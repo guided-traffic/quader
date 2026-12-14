@@ -21,12 +21,18 @@ type roundTripper struct {
 	attrs   []slog.Attr
 	base    http.RoundTripper
 	hop     HopPolicy
+	// bare is the pool whose handshakes never present the client certificate, and cert decides which requests use it; both nil for
+	// a client without a certificate to withhold (Q-REPO-594).
+	bare http.RoundTripper
+	cert *certChoice
 }
 
-// CloseIdleConnections lets http.Client.CloseIdleConnections reach the pool.
+// CloseIdleConnections lets http.Client.CloseIdleConnections reach the pools.
 func (rt *roundTripper) CloseIdleConnections() {
-	if c, ok := rt.base.(interface{ CloseIdleConnections() }); ok {
-		c.CloseIdleConnections()
+	for _, b := range []http.RoundTripper{rt.base, rt.bare} {
+		if c, ok := b.(interface{ CloseIdleConnections() }); ok {
+			c.CloseIdleConnections()
+		}
 	}
 }
 
@@ -41,8 +47,8 @@ func (rt *roundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
 		}
 	}
 	out := req.Clone(ctx)
+	hop := hopOf(req)
 	if rt.hop != nil {
-		hop := hopOf(req)
 		if r, ok := rt.hop.(HopRefuser); ok {
 			if err := r.Refuse(out, hop); err != nil {
 				(&record{rt: rt, req: req, start: start, endSpan: func(int, error) {}, call: callFrom(ctx)}).finish(0, 0, err)
@@ -50,9 +56,10 @@ func (rt *roundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
 			}
 		}
 		rt.hop.Decorate(out, hop)
-		if cp, ok := rt.hop.(ClientCertPolicy); ok {
-			out = out.WithContext(withCertAllowed(ctx, cp.AllowClientCertificate(out, hop)))
-		}
+	}
+	base := rt.base
+	if rt.cert != nil && !rt.cert.presents(out, hop) {
+		base = rt.bare
 	}
 	if out.Header.Get("User-Agent") == "" {
 		out.Header.Set("User-Agent", rt.f.userAgent())
@@ -68,7 +75,7 @@ func (rt *roundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
 		out = out.WithContext(sctx)
 		rt.f.tracer.Inject(sctx, out.Header)
 	}
-	resp, err := rt.base.RoundTrip(out)
+	resp, err := base.RoundTrip(out)
 	rec := &record{rt: rt, req: req, start: start, endSpan: endSpan, call: callFrom(ctx)}
 	if err != nil {
 		rec.finish(0, 0, err)

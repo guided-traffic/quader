@@ -236,7 +236,7 @@ func isTopLevelCode(code string) bool {
 	switch code {
 	case codeReservedName, errs.CodeRepositoryOutsideProject,
 		errs.CodeSecretValueRequired, errs.CodeOutboundPathRestricted,
-		errs.CodeVirtualCycle, errs.CodeVirtualTooDeep:
+		errs.CodeVirtualCycle, errs.CodeVirtualTooDeep, errs.CodeCertificateHostRefused:
 		return true
 	}
 	return false
@@ -246,8 +246,9 @@ func isTopLevelCode(code string) bool {
 // the top-level code is validation_failed whatever the number of violations, and
 // every violation, with its own code, is in errors[] (R-REPO-008). The exceptions
 // are the codes of isTopLevelCode: reserved_name, because R-API-004 defines it as
-// the code of that refusal, the project rules, whose code the contract names, and
-// virtual_cycle and virtual_too_deep, which R-REPO-018 names (Q-API-554).
+// the code of that refusal, the project rules, whose code the contract names,
+// virtual_cycle and virtual_too_deep, which R-REPO-018 names (Q-API-554), and
+// certificate_host_refused, which R-REPO-034 names (Q-REPO-593).
 func (v *validation) err() error {
 	if len(v.fields) == 0 {
 		return nil

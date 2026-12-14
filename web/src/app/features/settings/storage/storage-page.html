@@ -70,10 +70,12 @@
       <quader-loading i18n="@@storage.connections.loading">Loading the connections.</quader-loading>
     }
     <!-- The object store has a proxy of its own in the configuration (R-STOR-034); everything else Quader fetches goes through the
-         named outbound proxies (R-REPO-037), which have their page. -->
+         named outbound proxies (R-REPO-037), and a remote presents the client certificate it names (R-REPO-034): each has its page
+         (R-UI-034, Q-UI-2113). -->
     <p class="hint" data-testid="storage-outbound-proxies" i18n="@@storage.connections.proxies">
       The object store is reached through the proxy of the Helm configuration. Remote repositories and everything else Quader fetches use the
-      <a routerLink="/admin/settings/outbound-proxies">outbound proxies</a>.
+      <a routerLink="/admin/settings/outbound-proxies">outbound proxies</a>, and an upstream that asks who connects gets one of the
+      <a routerLink="/admin/settings/client-certificates">client certificates</a>.
     </p>
   </section>
 

@@ -11,6 +11,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/observability"
 )
 
@@ -262,6 +263,18 @@ func (s *Service) UpstreamTestUnsaved(ctx context.Context, c Caller, body []byte
 		v.add(bad.Pointer, bad.Code, bad.Detail)
 	} else {
 		probe.Path = path
+	}
+	// The certificate the section names exists and is presented to the upstream's host (R-REPO-034, Q-REPO-593), as at a save.
+	if rs, err := parseStoredRemote(d.Remote); err == nil && rs.ClientCertificate != nil {
+		if err := s.run.InTx(ctx, func(tx meta.Tx) error {
+			qs, err := queries(tx)
+			if err != nil {
+				return err
+			}
+			return checkClientCertificate(ctx, qs, v, &d)
+		}); err != nil {
+			return UpstreamTestResult{}, err
+		}
 	}
 	for _, ps := range d.pending {
 		switch {

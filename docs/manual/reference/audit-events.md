@@ -352,7 +352,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `cleanup.rule.created` | with the change | `key`, `revision`, `rule`, `scope` |
 | `cleanup.rule.deleted` | with the change | `key`, `revision`, `rule`, `scope` |
 | `cleanup.rules.disabled` | with the change | `disabled`, `stopped` |
-| `client_certificate.created` | with the change | `fingerprint`, `name` |
+| `client_certificate.created` | with the change | `fingerprint`, `hosts`, `name` |
 | `client_certificate.deleted` | with the change | `name` |
 | `limits.assignment.created` | with the change | `capped`, `id`, `overrides`, `place`, `profile`, `reason`, `who` |
 | `limits.assignment.deleted` | with the change | `capped`, `id`, `overrides`, `place`, `profile`, `reason`, `who` |

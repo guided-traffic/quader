@@ -961,6 +961,9 @@ const (
 	// CodeKeyMismatch: key_mismatch (Unprocessable), a client certificate whose private key is not the key of its leaf certificate
 	// (R-REPO-034).
 	CodeKeyMismatch = "key_mismatch"
+	// CodeCertificateHostRefused: certificate_host_refused (Invalid), a remote repository, or its unsaved upstream test, whose upstream
+	// host is outside the hosts of the client certificate it names (repositories-and-proxy.md R-REPO-034, Q-REPO-593).
+	CodeCertificateHostRefused = "certificate_host_refused"
 	// CodeUpstreamTLSFailed: upstream_tls_failed (UpstreamFailed), an upstream that ended the TLS handshake with an alert, such as
 	// one that requires a client certificate the repository does not present (R-REPO-034).
 	CodeUpstreamTLSFailed = "upstream_tls_failed"
@@ -1601,6 +1604,7 @@ var registry = []CodeInfo{
 	{CodeCertificateInUse, Conflict, "Client certificate in use", "Remote repositories name the client certificate; the member repositories names them. Choose another certificate in their settings first."},
 	{CodeEncryptedKeyUnsupported, Unprocessable, "Encrypted key not supported", "The private key of the client certificate is protected by a password; upload it unencrypted (PKCS #8, PKCS #1 or SEC 1). Quader seals it at once."},
 	{CodeKeyMismatch, Unprocessable, "Key does not match", "The private key of the upload is not the key of its leaf certificate, the first certificate of the bundle."},
+	{CodeCertificateHostRefused, Invalid, "Host outside the client certificate", "The upstream host of the remote repository is outside the hosts its client certificate may be presented to; the field error names them. Choose a certificate stored for the host, or store the certificate again with it."},
 	{CodeUpstreamTLSFailed, UpstreamFailed, "Upstream TLS handshake failed", "The upstream ended the TLS handshake with an alert, for example because it requires a client certificate the repository does not present or does not accept the one it presents."},
 	{CodeSignatureInvalid, Unprocessable, "Signature invalid", "The posted signature is no OpenPGP signature within the bounds, names no issuer fingerprint, or does not match the content it signs."},
 	{CodeSignatureLimitReached, Conflict, "Signature limit reached", "The version holds 16 signatures, the most it takes; remove one first."},

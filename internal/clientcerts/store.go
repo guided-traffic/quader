@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
@@ -44,15 +45,18 @@ type Options struct {
 type Certificate struct {
 	Name string
 	Facts
+	// Hosts are the host patterns the certificate may be presented to (Q-REPO-593), in lower case, in the order given.
+	Hosts []string
 	// Repositories are the remote repositories that name the certificate, as qualified names in byte order.
 	Repositories []string
 	CreatedAt    time.Time
 }
 
-// Input is a create: the name and the PEM bundle of the chain and its key.
+// Input is a create: the name, the PEM bundle of the chain and its key, and the hosts it may be presented to.
 type Input struct {
-	Name string
-	PEM  observability.Secret
+	Name  string
+	PEM   observability.Secret
+	Hosts []string
 }
 
 // Store reads and writes the certificates. Every write records its event and notifies the change area client_certificates in its
@@ -97,7 +101,7 @@ func listOn(ctx context.Context, qs *q.Queries, name string) ([]Certificate, err
 			repos = []string{}
 		}
 		out = append(out, Certificate{
-			Name: r.Name, Repositories: repos, CreatedAt: r.CreatedAt.Time.UTC(),
+			Name: r.Name, Hosts: r.Hosts, Repositories: repos, CreatedAt: r.CreatedAt.Time.UTC(),
 			Facts: Facts{
 				Subject: r.Subject, Issuer: r.Issuer, NotBefore: r.NotBefore.Time.UTC(), NotAfter: r.NotAfter.Time.UTC(),
 				Fingerprint: r.Sha256Fingerprint,
@@ -108,9 +112,13 @@ func listOn(ctx context.Context, qs *q.Queries, name string) ([]Certificate, err
 }
 
 // CreateTx stores a new certificate in the caller's transaction (the idempotent create of R-API-014): the bundle is parsed, the key
-// sealed under the name. A name a certificate has is the 409 already_exists.
+// sealed under the name, the hosts kept in lower case. A name a certificate has is the 409 already_exists.
 func (s *Store) CreateTx(ctx context.Context, tx meta.Tx, actor audit.Actor, in Input) (Certificate, error) {
 	if err := validateName(in.Name); err != nil {
+		return Certificate{}, err
+	}
+	hosts, err := checkHosts(in.Hosts)
+	if err != nil {
 		return Certificate{}, err
 	}
 	b, err := ParseBundle([]byte(in.PEM.Reveal()), "/pem/value")
@@ -131,7 +139,7 @@ func (s *Store) CreateTx(ctx context.Context, tx meta.Tx, actor audit.Actor, in 
 	}
 	n, err := qs.InsertClientCertificate(ctx, q.InsertClientCertificateParams{
 		Name: in.Name, CertificatePem: string(b.ChainPEM), PrivateKey: sealed, Subject: b.Leaf.Subject, Issuer: b.Leaf.Issuer,
-		NotBefore: ts(b.Leaf.NotBefore), NotAfter: ts(b.Leaf.NotAfter), Sha256Fingerprint: b.Leaf.Fingerprint, Actor: actor.ID,
+		NotBefore: ts(b.Leaf.NotBefore), NotAfter: ts(b.Leaf.NotAfter), Sha256Fingerprint: b.Leaf.Fingerprint, Hosts: hosts, Actor: actor.ID,
 	})
 	if err != nil {
 		return Certificate{}, err
@@ -140,7 +148,7 @@ func (s *Store) CreateTx(ctx context.Context, tx meta.Tx, actor audit.Actor, in 
 		return Certificate{}, errs.E(errs.Conflict, errs.CodeAlreadyExists,
 			fmt.Sprintf("A client certificate named %q exists; choose another name, or delete that certificate first.", in.Name))
 	}
-	if err := s.changed(ctx, tx, actor, audit.EventClientCertificateCreated, in.Name, b.Leaf.Fingerprint); err != nil {
+	if err := s.changed(ctx, tx, actor, audit.EventClientCertificateCreated, in.Name, map[string]any{"fingerprint": b.Leaf.Fingerprint, "hosts": hosts}); err != nil {
 		return Certificate{}, err
 	}
 	created, err := listOn(ctx, qs, in.Name)
@@ -181,21 +189,19 @@ func (s *Store) Delete(ctx context.Context, actor audit.Actor, name string) erro
 		if _, err := qs.DeleteClientCertificate(ctx, name); err != nil {
 			return err
 		}
-		return s.changed(ctx, tx, actor, audit.EventClientCertificateDeleted, name, "")
+		return s.changed(ctx, tx, actor, audit.EventClientCertificateDeleted, name, nil)
 	})
 }
 
-// changed records the event of a write and notifies the change area, in the write's transaction.
-func (s *Store) changed(ctx context.Context, tx meta.Tx, actor audit.Actor, event, name, fingerprint string) error {
+// changed records the event of a write with the name and the further data, and notifies the change area, in the write's transaction.
+func (s *Store) changed(ctx context.Context, tx meta.Tx, actor audit.Actor, event, name string, more map[string]any) error {
 	if s.o.Changes != nil {
 		if err := s.o.Changes.Notify(tx, cluster.AreaClientCertificates, 1, map[string]string{"name": name}); err != nil {
 			return err
 		}
 	}
 	data := map[string]any{"name": name}
-	if fingerprint != "" {
-		data["fingerprint"] = fingerprint
-	}
+	maps.Copy(data, more)
 	raw, err := json.Marshal(data)
 	if err != nil {
 		return err

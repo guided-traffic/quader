@@ -336,17 +336,16 @@ func (f *Factory) Client(purpose string, opts ...ClientOption) *http.Client {
 	for _, o := range opts {
 		o(&s)
 	}
-	rt := &roundTripper{f: f, purpose: purpose, attrs: s.logAttrs, hop: s.hop}
-	if f.setupErr != nil {
-		rt.base = failing{err: fmt.Errorf("outbound client unavailable: %w", f.setupErr)}
-	} else {
-		trust, what := f.trust, "proxy.outbound.tls.ca_files"
-		if s.trust != nil {
-			trust, what = s.trust, "the client's CA bundle"
-		}
-		rt.base = &trustedTransport{
-			trust: trust, every: f.trustEvery, what: what,
-			build: func(roots *x509.CertPool) *http.Transport { return f.transport(purpose, s, roots) },
+	rt := &roundTripper{f: f, purpose: purpose, attrs: s.logAttrs, hop: s.hop, base: f.base(purpose, s)}
+	// A client whose certificate is presented to some requests only keeps a second pool for the others (certChoice, Q-REPO-594).
+	policy, scoped := s.hop.(ClientCertPolicy)
+	if s.namedCert != "" || (scoped && len(s.clientCert) > 0) {
+		bare := s
+		bare.clientCert, bare.namedCert = nil, ""
+		rt.bare = f.base(purpose, bare)
+		rt.cert = &certChoice{f: f, named: s.namedCert}
+		if scoped {
+			rt.cert.policy = policy
 		}
 	}
 	c := &http.Client{Transport: rt, Timeout: s.overall}
@@ -370,6 +369,21 @@ func (f *Factory) Client(purpose string, opts ...ClientOption) *http.Client {
 		return nil
 	}
 	return c
+}
+
+// base is the transport of a client's pool: one per generation of its trust store, or the failure of a factory whose setup failed.
+func (f *Factory) base(purpose string, s clientSettings) http.RoundTripper {
+	if f.setupErr != nil {
+		return failing{err: fmt.Errorf("outbound client unavailable: %w", f.setupErr)}
+	}
+	trust, what := f.trust, "proxy.outbound.tls.ca_files"
+	if s.trust != nil {
+		trust, what = s.trust, "the client's CA bundle"
+	}
+	return &trustedTransport{
+		trust: trust, every: f.trustEvery, what: what,
+		build: func(roots *x509.CertPool) *http.Transport { return f.transport(purpose, s, roots) },
+	}
 }
 
 // transport builds the transport of one client for one generation of its trust
@@ -425,10 +439,6 @@ func (f *Factory) transport(purpose string, s clientSettings, roots *x509.CertPo
 	}
 	if s.streamWindow > 0 {
 		tr.HTTP2 = &http.HTTP2Config{MaxReceiveBufferPerStream: s.streamWindow}
-	}
-	if _, ok := s.hop.(ClientCertPolicy); ok && len(s.clientCert) > 0 {
-		tr.TLSClientConfig.Certificates = nil
-		tr.TLSClientConfig.GetClientCertificate = certGetter(s.clientCert)
 	}
 	if s.namedCert != "" {
 		tr.TLSClientConfig.Certificates = nil

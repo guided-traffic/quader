@@ -840,6 +840,7 @@ type ClientCertificate struct {
 	Sha256Fingerprint string
 	CreatedAt         pgtype.Timestamptz
 	CreatedBy         pgtype.UUID
+	Hosts             []string
 }
 
 type ClusterChange struct {

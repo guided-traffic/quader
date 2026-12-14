@@ -41,12 +41,12 @@ func row(t *testing.T, name, chain, sealed, subject string, notAfter time.Time) 
 	if err := json.Unmarshal([]byte(`{"NotAfter":"`+notAfter.Format(time.RFC3339)+`"}`), &r); err != nil {
 		t.Fatal(err)
 	}
-	r.Name, r.CertificatePem, r.PrivateKey, r.Subject = name, chain, sealed, subject
+	r.Name, r.CertificatePem, r.PrivateKey, r.Subject, r.Hosts = name, chain, sealed, subject, []string{"*.partner.example"}
 	return r
 }
 
 // TestR_REPO_034_TheSnapshotPresentsTheCertificateAndExportsItsExpiry: a stored certificate whose key opens is the pair the handshake
-// presents; one whose key does not open, and a name the replica does not hold, fail with 502 upstream_secret_unavailable; the gauge
+// presents, with its hosts; one whose key does not open, and a name the replica does not hold, fail with 502 upstream_secret_unavailable; the gauge
 // quader_client_certificate_expiry_timestamp_seconds holds every stored certificate's notAfter and loses a deleted one.
 func TestR_REPO_034_TheSnapshotPresentsTheCertificateAndExportsItsExpiry(t *testing.T) {
 	ring := testRing(t)
@@ -73,13 +73,14 @@ func TestR_REPO_034_TheSnapshotPresentsTheCertificateAndExportsItsExpiry(t *test
 		row(t, "copied", string(b.ChainPEM), misplaced, b.Leaf.Subject, partnerEnd.Add(time.Hour)),
 	})
 
-	cert, subject, err := x.Certificate("partner")
-	if err != nil || cert == nil || subject != "CN=quader-client" || len(cert.Certificate) != 1 {
-		t.Fatalf("partner: %v %q %v", cert, subject, err)
+	nc, err := x.Certificate("partner")
+	if err != nil || nc.Certificate == nil || nc.Subject != "CN=quader-client" || len(nc.Certificate.Certificate) != 1 ||
+		len(nc.Hosts) != 1 || nc.Hosts[0] != "*.partner.example" {
+		t.Fatalf("partner: %+v %v", nc, err)
 	}
 	for _, name := range []string{"copied", "missing"} {
 		var e *errs.Error
-		if _, _, err := x.Certificate(name); !errors.As(err, &e) || e.Code != errs.CodeUpstreamSecretUnavailable || e.Kind != errs.UpstreamFailed {
+		if _, err := x.Certificate(name); !errors.As(err, &e) || e.Code != errs.CodeUpstreamSecretUnavailable || e.Kind != errs.UpstreamFailed {
 			t.Fatalf("%s: %v", name, err)
 		}
 	}

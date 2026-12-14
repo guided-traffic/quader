@@ -147,10 +147,13 @@ to other origins of a redirect chain only with `forwardAuthOnRedirect` ([R-REPO-
 [R-REPO-039](../spec/repositories-and-proxy.md), Q-ARCH-199). The rule is enforced in the client's round tripper, once per request and
 per redirect hop ([hop.go](../../internal/outbound/hop.go), `CredentialPolicy`), not by the caller. The custom headers of R-REPO-036
 travel with the credential, a sensitive value read from its sealed row on every request
-([secret.go](../../internal/proxy/upstream/secret.go)). The client certificate of R-REPO-034 is decided at the TLS handshake: the policy
-as `ClientCertPolicy` marks the request, and the factory's `GetClientCertificate` asks the replica's snapshot for the named certificate
-only where the mark allows it ([certificates.go](../../internal/outbound/certificates.go)). A connection keeps what its handshake decided
-([H-3589](#h-3589--a-pooled-connection-keeps-the-client-certificate-decision-of-the-request-that-opened-it)):
+([secret.go](../../internal/proxy/upstream/secret.go)). The client certificate of R-REPO-034 is decided per request and per hop as well, and
+narrower: the policy as `ClientCertPolicy` must allow the hop, and the hop's host must match one of the hosts stored with the certificate
+([Q-REPO-593](../spec/repositories-and-proxy.md#q-repo-593--a-client-certificate-stores-the-hosts-it-may-be-presented-to)). A client with a
+certificate holds two transports, one whose handshake presents it and one whose handshake never does, and the round tripper sends each
+hop through the transport of its decision (`certChoice` of [certificates.go](../../internal/outbound/certificates.go),
+[Q-REPO-594](../spec/repositories-and-proxy.md#q-repo-594--a-request-that-must-not-present-the-certificate-goes-on-a-connection-pool-of-its-own)), so a
+kept-alive connection never carries a request of the other decision:
 
 | Request | Credentials and custom headers | Client certificate |
 |---|---|---|
@@ -160,6 +163,10 @@ only where the mark allows it ([certificates.go](../../internal/outbound/certifi
 | redirect to any other origin, `forwardAuthOnRedirect: true` | sent | presented |
 | first request to any other host | removed, whatever the flag says | not presented |
 | any hop that is not `https` while the origin is `https` | removed, whatever the rows above say | not presented |
+| any hop to a host that matches none of the certificate's hosts | as the rows above | not presented, whatever the rows above say |
+
+A remote whose upstream host matches none of its certificate's hosts is refused at save and in the unsaved upstream test
+(`422 certificate_host_refused`), so the last row is met only by a redirect hop or an `extraHosts` host.
 
 The last row is checked first (`CredentialPolicy.allowed`, Q-ARCH-224): an `https` upstream's credential never travels in cleartext,
 not to its own host over `http`, not to a `sendCredentials` host, not along a forwarded redirect. An `http` upstream is the operator's
@@ -169,8 +176,8 @@ to a host outside the file's domain folder fails the request with `502 upstream_
 
 `net/http` copies the headers of the first request to every redirect and strips only a few of them on a change of domain; the
 policy removes `Authorization` and every credential or custom header it knows on every hop and sets them again only where the
-table allows, so a header that is not one of the standard sensitive ones does not travel. The certificate is withheld in the TLS
-handshake from the decision stored in the request context ([factory.go](../../internal/outbound/factory.go), `certGetter`).
+table allows, so a header that is not one of the standard sensitive ones does not travel. The certificate is withheld by sending the
+hop through the transport that has none ([roundtripper.go](../../internal/outbound/roundtripper.go)).
 Pre-signed object-storage redirects therefore receive nothing by default.
 
 A credential in a request's body is out of the policy's reach: no hop can strip a body, and `net/http` sends it again on a `307` or
@@ -290,8 +297,6 @@ The gaps of the spec pages whose mechanism this page describes:
 - [H-971](#h-971--the-upstream-test-tells-its-caller-whether-a-credential-is-accepted-from-quaders-address): the upstream test tells its caller whether a credential is accepted, from Quader's address.
 - [H-3534](#h-3534--a-password-to-an-http-proxy-crosses-the-network-in-clear): a password to an `http://` proxy crosses the network in clear.
 - [H-3535](#h-3535--a-replica-uses-the-proxies-it-read-until-the-change-reaches-it): a replica uses the proxies it read until the change reaches it.
-- [H-3589](#h-3589--a-pooled-connection-keeps-the-client-certificate-decision-of-the-request-that-opened-it): a pooled connection keeps the client certificate decision of the request that opened it.
-- [H-3590](#h-3590--a-repository-administrator-uses-any-stored-client-certificate-for-an-upstream-of-their-choice): a repository administrator uses any stored client certificate for an upstream of their choice.
 
 ### H-1023 · An address override of a well-known repository moves every project's traffic to a host of the administrator's choice
 
@@ -433,36 +438,3 @@ and its next read of the table.
   it cannot, and logs each failed read.
 - What makes it real: an administrator who removes a proxy because it is compromised; requests in that window still go through it.
   Proxy-side: revoke the account on the proxy itself, which ends it at once.
-
-### H-3589 · A pooled connection keeps the client certificate decision of the request that opened it
-
-Stage: the TLS handshake of a remote's client with a client certificate (`namedCertGetter` of
-[certificates.go](../../internal/outbound/certificates.go)). Subject: the requests that reuse a kept-alive connection.
-
-- **What holds.** Go's transport keeps idle connections per proxy, scheme and address, not per request, and asks for a client
-  certificate only during the handshake. Every remote has a client of its own, so no connection crosses repositories, and a deleted or
-  changed certificate is never presented to a new handshake.
-- **Live, narrow:** a mirror with a client certificate whose lister names a discovery host that an `extraHosts` entry with
-  `sendCredentials` also matches. A client request opens the connection with the certificate; a discovery request that reuses it is seen by
-  the host under the certificate's identity, against the table above. The reverse also holds: a connection opened by a discovery request
-  carries no certificate, and a host that checks the certificate per request answers the client requests on it as anonymous.
-- **Dormant** for redirects: a host that a redirect hop may get the certificate on (a `sendCredentials` match, or `forwardAuthOnRedirect`)
-  got it on the hop that opened the connection already.
-- What ends it: a pool per decision (a second transport for the requests that must not present it). Not built; not verified by a test.
-
-### H-3590 · A repository administrator uses any stored client certificate for an upstream of their choice
-
-Stage: the reference check of `remote.clientCertificate` (`checkClientCertificate` of
-[outbound_proxy.go](../../internal/repository/outbound_proxy.go)) and the upstream test of an unsaved section. Subject: the identity a
-client certificate stands for, issued to the installation by a partner.
-
-- **Live** wherever the role `repository-admin` is held by someone who is not an administrator: storing a certificate needs
-  `settings:write`, but naming one in a remote needs `repositories:write-config` only, and the check asks only whether the name exists.
-  The holder names the certificate in a remote of any project, or in the unsaved upstream test, with any URL on any host that trusts
-  the certificate's issuer, and reads what that host gives the installation's identity into a repository whose readers they choose. The
-  key itself never leaves Quader: TLS binds the certificate's signature to the handshake, so a host of the holder's choosing cannot pass
-  the identity on. A project's Owner cannot (Q-REPO-586).
-- What makes it real: a partner whose upstream trusts the certificate for more than the remotes the administrator meant it for, and a
-  repository administrator who should not speak for the installation to that partner. What would end it: the hosts or repositories a
-  certificate may be used for, stored with it. Not built.
-

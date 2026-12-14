@@ -169,3 +169,36 @@ func TestR_REPO_034_AnUploadIsAChainAndItsUnencryptedKey(t *testing.T) {
 		}
 	}
 }
+
+// TestR_REPO_034_ACertificateNamesTheHostsItGoesTo: the hosts of a new certificate are required, at most MaxHosts, each a host pattern
+// in the spelling of extraHosts, kept in lower case and once each (Q-REPO-593). Unit tier, no I/O.
+func TestR_REPO_034_ACertificateNamesTheHostsItGoesTo(t *testing.T) {
+	got, err := checkHosts([]string{" Registry.Partner.Example ", "*.cdn.partner.example", "registry.partner.example", "10.0.0.7"})
+	if err != nil || strings.Join(got, ",") != "registry.partner.example,*.cdn.partner.example,10.0.0.7" {
+		t.Fatalf("got %v %v", got, err)
+	}
+	many := make([]string, MaxHosts+1)
+	for i := range many {
+		many[i] = "h" + strings.Repeat("x", i) + ".example"
+	}
+	for name, tc := range map[string]struct {
+		in      []string
+		pointer string
+		code    string
+	}{
+		"none":            {nil, "/hosts", "required"},
+		"too many":        {many, "/hosts", "too_many"},
+		"a port":          {[]string{"registry.partner.example:8443"}, "/hosts/0", "invalid_pattern"},
+		"a path":          {[]string{"ok.example", "registry.partner.example/v2"}, "/hosts/1", "invalid_pattern"},
+		"a broken class":  {[]string{"[a-.example"}, "/hosts/0", "invalid_pattern"},
+		"an empty string": {[]string{" "}, "/hosts/0", "invalid_pattern"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := checkHosts(tc.in)
+			var e *errs.Error
+			if !errors.As(err, &e) || len(e.Fields) == 0 || e.Fields[0].Pointer != tc.pointer || e.Fields[0].Code != tc.code {
+				t.Fatalf("got %v", err)
+			}
+		})
+	}
+}

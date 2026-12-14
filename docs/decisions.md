@@ -7659,10 +7659,8 @@ and the certificate must reach only the hosts the credential goes to (R-REPO-039
   the repositories that name it and answers `409 certificate_in_use`, as for the outbound proxies (ADR-490).
 
 **Consequences.** The remote's client is not rebuilt when a certificate is stored; the next handshake takes it. The key lives opened in
-the memory of every replica that sends remote requests, like a named proxy's password. A connection keeps the decision of the handshake
-that opened it ([security/egress.md](security/egress.md#h-3589--a-pooled-connection-keeps-the-client-certificate-decision-of-the-request-that-opened-it)),
-and naming a certificate needs `repositories:write-config`, not `settings:write`
-([security/egress.md](security/egress.md#h-3590--a-repository-administrator-uses-any-stored-client-certificate-for-an-upstream-of-their-choice)).
+the memory of every replica that sends remote requests, like a named proxy's password. Which requests present it, and on which
+connections, is [ADR-526](#adr-526--a-client-certificate-goes-only-to-its-hosts-and-each-decision-has-a-connection-pool-of-its-own).
 
 **Alternatives considered.** The certificate in the repository document as a secret field: the same key pasted into every remote, no
 expiry overview, and a rotation touches every repository. A certificate loaded into the client when it is built: a stored certificate
@@ -7709,6 +7707,53 @@ the generic format's, with its own names, redirects and probes, and npm would de
 would arrive without one (formats/npm.md R-NPM-004).
 
 **Spec:** [formats/npm.md](spec/formats/npm.md) R-NPM-034; [architecture.md](spec/architecture.md) R-ARCH-008's contract block.
+
+### ADR-526 · A client certificate goes only to its hosts, and each decision has a connection pool of its own
+
+**Status:** The hosts decided by the owner on 2026-12-14 (option (a) of
+[Q-REPO-593](spec/repositories-and-proxy.md#q-repo-593--a-client-certificate-stores-the-hosts-it-may-be-presented-to)); the pools decided
+by the development agent on 2026-12-14 while building package RS-26 — they stand until the owner objects. Built:
+[internal/outbound/certificates.go](../internal/outbound/certificates.go) (`certChoice`), `Client` of
+[internal/outbound/factory.go](../internal/outbound/factory.go), `checkHosts` of [internal/clientcerts](../internal/clientcerts/parse.go),
+`checkClientCertificate` of [outbound_proxy.go](../internal/repository/outbound_proxy.go).
+
+**Context.** Storing a certificate needs `settings:write`, naming one in a remote only `repositories:write-config`, and the check asked only
+whether the name exists: a repository administrator could present a partner's certificate to any host that trusts its issuer. And Go's
+transport keeps idle connections per proxy, scheme and address and asks for a client certificate only in the handshake, so a request reused
+whatever the request that opened the connection had decided ([ADR-518](#adr-518--a-named-client-certificate-is-read-from-the-replicas-snapshot-at-the-handshake)
+marked each request, and the mark mattered only at a handshake).
+
+**Decision.**
+
+- **The certificate names its hosts.** `client_certificates.hosts` holds 1 to 20 host patterns in the spelling of `extraHosts`, given at the
+  create and never changed ([Q-API-558](spec/api-and-ui.md#q-api-558--a-client-certificates-hosts-are-required-at-its-creation-and-fixed-with-it)).
+  A remote whose upstream host is outside them is refused at save and in the unsaved upstream test (`422 certificate_host_refused`).
+- **Two pools per client.** A client with a client certificate builds two transports: one whose handshakes present it and one whose
+  handshakes never do. The round tripper decides per request, after the hop policy: the policy's `AllowClientCertificate` and, for a named
+  certificate, the request's host among the certificate's hosts (`HostIn`); the request goes to the pool of its decision. A connection is
+  opened by a request of its pool's decision, so no request reuses a connection the other decision opened.
+
+```mermaid
+flowchart LR
+  R[request, hop n] --> P{hop policy allows,<br/>host in the hosts?}
+  P -- yes --> A[pool A: handshake presents the certificate]
+  P -- no --> B[pool B: handshake presents none]
+```
+
+**Consequences.** A redirect hop to a host outside the hosts gets no certificate even with `forwardAuthOnRedirect`; an `extraHosts` entry with
+`sendCredentials` outside them is not refused at save, it gets no certificate. A host that both kinds of request reach holds up to two
+idle connections per client. A certificate for a further host is a new certificate, chosen in the remotes.
+
+**Alternatives considered.** Naming a certificate needs `settings:write` too (option (b) of Q-REPO-593): a repository administrator could
+no longer set up a partner's remote alone. The repositories a certificate may serve: a list to keep beside every new remote, and a host is
+what the partner trusts. One pool and the request's decision in the TLS session: Go's transport cannot key its pool by a request's value.
+Disabling keep-alive for the requests without the certificate: a TLS handshake per discovery request.
+
+**Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-034,
+[Q-REPO-593](spec/repositories-and-proxy.md#q-repo-593--a-client-certificate-stores-the-hosts-it-may-be-presented-to),
+[Q-REPO-594](spec/repositories-and-proxy.md#q-repo-594--a-request-that-must-not-present-the-certificate-goes-on-a-connection-pool-of-its-own);
+[api-and-ui.md](spec/api-and-ui.md) [Q-API-558](spec/api-and-ui.md#q-api-558--a-client-certificates-hosts-are-required-at-its-creation-and-fixed-with-it);
+[security/egress.md](security/egress.md#which-hosts-receive-credentials).
 
 ## Storage
 
@@ -12859,10 +12904,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-215 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+216 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 215 questions</summary>
+<summary>Q-API: 216 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13081,6 +13126,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-554](spec/api-and-ui.md#q-api-554--a-nesting-refusal-names-its-code-at-the-top-and-the-member-in-errors) | A nesting refusal names its code at the top and the member in `errors[]` | Decided by the development agent on 2026-12-14 (RS-10) | (a) The problem's `code` is `virtual_cycle` or `virtual_too_deep`, and `errors[]` holds that code at `/virtual/members/<i>` for each member that causes it | — |
 | [Q-API-555](spec/api-and-ui.md#q-api-555--a-ci-provisioning-token-reads-the-client-certificates-and-does-not-write-them) | A CI provisioning token reads the client certificates and does not write them | Decided by the development agent on 2026-12-14 (RS-3) | (a), as for the outbound proxies (Q-API-538). | [ADR-518](#adr-518--a-named-client-certificate-is-read-from-the-replicas-snapshot-at-the-handshake) |
 | [Q-API-556](spec/api-and-ui.md#q-api-556--a-client-certificate-is-stored-and-deleted-never-changed-and-its-bundle-is-bounded-as-a-ca-bundle) | A client certificate is stored and deleted, never changed, and its bundle is bounded as a CA bundle | Decided by the development agent on 2026-12-14 (RS-3) | (a) No change operation; a renewed certificate is stored under a new name and chosen in the repositories, then the old one deleted; the bundle at most 64 KiB and 10 certificates, refused at `/pem/value` | [ADR-518](#adr-518--a-named-client-certificate-is-read-from-the-replicas-snapshot-at-the-handshake) |
+| [Q-API-558](spec/api-and-ui.md#q-api-558--a-client-certificates-hosts-are-required-at-its-creation-and-fixed-with-it) | A client certificate's hosts are required at its creation and fixed with it | Decided by the development agent on 2026-12-14 (RS-26) | (a) `hosts` required in the create's body, 1 to 20 patterns (the spelling of `sendCredentials`), lowercased and without duplicates, refused at `/hosts` or `/hosts/<i>`; no change operation, so a new host is a new certificate under a new name | [ADR-526](#adr-526--a-client-certificate-goes-only-to-its-hosts-and-each-decision-has-a-connection-pool-of-its-own) |
 
 </details>
 
@@ -16219,10 +16265,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OPS
 
-139 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
+140 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
 
 <details>
-<summary>Q-OPS: 139 questions</summary>
+<summary>Q-OPS: 140 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16365,6 +16411,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OPS-482](spec/operations-and-observability.md#q-ops-482--the-override-travels-in-the-area-cache-and-its-expiry-is-the-databases-time) | The override travels in the area `cache`, and its expiry is the database's time | Decided by the development agent on 2026-12-14, building package RS-13 | (a) The area `cache` with the kind `log_levels`, the database's clock, a follower per replica | [ADR-502](#adr-502--a-log-level-override-is-stored-once-and-every-replica-applies-and-reverts-it-itself) |
 | [Q-OPS-483](spec/operations-and-observability.md#q-ops-483--a-flush-entry-carries-an-id-and-a-resynchronised-area-cache-flushes-every-cache) | A flush entry carries an ID, and a resynchronised area `cache` flushes every cache | Decided by the development agent on 2026-12-14, building package RS-14 | (a) An ID per flush, a listener beside the registry | — |
 | [Q-OPS-484](spec/operations-and-observability.md#q-ops-484--the-negative-part-is-one-statement-and-one-reload-not-a-change-per-repository) | The negative part is one statement and one reload, not a change per repository | Decided by the development agent on 2026-12-14, building package RS-14 | (a) One `INSERT … SELECT` and one change `{"k":"reload"}` | — |
+| [Q-OPS-485](spec/operations-and-observability.md#q-ops-485--one-alert-warns-of-a-client-certificate-14-days-before-its-end-and-after-it) | One alert warns of a client certificate 14 days before its end and after it | Decided by the development agent on 2026-12-14, building package RS-26 | (a) One warning `QuaderClientCertificateExpiring`: `min by (name) (…) - time() < 14 * 86400` for 1 h, one alert per name, always rendered | — |
 
 </details>
 
@@ -16425,10 +16472,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-295 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+297 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 295 questions</summary>
+<summary>Q-REPO: 297 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16727,6 +16774,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-588](spec/repositories-and-proxy.md#q-repo-588--a-request-passes-every-virtual-repository-on-its-members-chain) | A request passes every virtual repository on its member's chain | Decided by the development agent on 2026-12-14 (RS-11) | (a) The routing applies, per effective member, the patterns and pin rules of each virtual repository on its chain, and the grant index the gate of each | — |
 | [Q-REPO-589](spec/repositories-and-proxy.md#q-repo-589--the-exposure-check-of-a-first-publish-and-its-confirmation-follow-the-effective-members) | The exposure check of a first publish and its confirmation follow the effective members | Decided by the development agent on 2026-12-14 (RS-11) | (a) The basis holds, per virtual repository that reaches the local one, its effective members, the nested repositories on the way and their versions; a membership save locks the effective members of itself, of every repository above it and of the virtual members it names, in one statement | — |
 | [Q-REPO-590](spec/repositories-and-proxy.md#q-repo-590--listedby-counts-the-virtual-repositories-that-reach-a-repository-through-nested-ones) | listedBy counts the virtual repositories that reach a repository through nested ones | Decided by the development agent on 2026-12-14 (RS-11) | (a) Every virtual repository that reaches the repository through member lists, nested ones included, or names it in a pin rule | — |
+| [Q-REPO-593](spec/repositories-and-proxy.md#q-repo-593--a-client-certificate-stores-the-hosts-it-may-be-presented-to) | A client certificate stores the hosts it may be presented to | Decided by the owner on 2026-12-14, option (a) | (a) Each certificate stores the host patterns it may be presented to; a remote whose URL is outside them is refused at save and in the upstream test, and the client presents it to no other host (chosen by the owner) | [ADR-526](#adr-526--a-client-certificate-goes-only-to-its-hosts-and-each-decision-has-a-connection-pool-of-its-own) |
+| [Q-REPO-594](spec/repositories-and-proxy.md#q-repo-594--a-request-that-must-not-present-the-certificate-goes-on-a-connection-pool-of-its-own) | A request that must not present the certificate goes on a connection pool of its own | Decided by the development agent on 2026-12-14 (RS-26) | (a) Two transports per client with a certificate: one whose handshakes present it, one whose handshakes never do; the round tripper sends each request to the pool of its decision | [ADR-526](#adr-526--a-client-certificate-goes-only-to-its-hosts-and-each-decision-has-a-connection-pool-of-its-own) |
 
 </details>
 
@@ -17486,10 +17535,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1044 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1046 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1044 questions</summary>
+<summary>Q-UI: 1046 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18537,6 +18586,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2104](spec/api-and-ui.md#q-ui-2104--the-warning-before-the-session-ends-stands-five-minutes-before-its-end-confirmed-by-whoami) | The warning before the session ends stands five minutes before its end, confirmed by whoami | Decided by the development agent on 2026-12-14 (RS-20) | (a) A non-modal dialog at the top end under the top bar, five minutes before the end: the end's time, **Not now**, **Sign in again** (the sign-in with the screen as `returnTo`); `whoami` read again before it shows and at the end, and only while the tab is seen | — |
 | [Q-UI-2105](spec/api-and-ui.md#q-ui-2105--the-sign-in-protection-is-part-of-the-authentication-settings-no-page-sign-in) | The sign-in protection is part of the authentication settings, no page Sign-in | Decided by the development agent on 2026-12-14 (RS-20) | (a); the route `/admin/settings/sign-in` is gone from R-UI-003's table. | — |
 | [Q-UI-2106](spec/api-and-ui.md#q-ui-2106--a-versions-cell-says-a-verified-signatures-scope-under-the-version-not-on-its-badge) | A version's cell says a verified signature's scope under the version, not on its badge | Decided by the development agent on 2026-12-14 (RS-20) | (a) In a version's cell the badge says **Verified**; "public" or "internal" is the line under the version, as "signer not trusted" is (Q-UI-1076) | — |
+| [Q-UI-2112](spec/api-and-ui.md#q-ui-2112--a-certificates-hosts-are-a-field-of-new-client-certificate-and-a-fact-of-its-page) | A certificate's hosts are a field of New client certificate and a fact of its page | Decided by the development agent on 2026-12-14 (RS-26) | (a) **Hosts**, a required text area between **Name** and the PEM bundle, one pattern a line, checked as typed (pattern, at most 20); the certificate's page shows them as **Presented to**, the list no column of them | — |
+| [Q-UI-2113](spec/api-and-ui.md#q-ui-2113--the-storage-page-links-the-client-certificates-in-the-sentence-that-links-the-outbound-proxies) | The storage page links the client certificates in the sentence that links the outbound proxies | Decided by the development agent on 2026-12-14 (RS-26) | (a) The hint of the section **Connections** that names the outbound proxies goes on: "…, and an upstream that asks who connects gets one of the client certificates", the last words the link | — |
 
 </details>
 

@@ -15,7 +15,7 @@ import (
 
 // TestR_REPO_034_TheClientCertificateOperations: the operations of /api/v1/system/client-certificates over HTTP against a migrated
 // database, every answer validated against the OpenAPI document: a create seals the key and answers the leaf's facts, never the key;
-// a password-protected key is 422 encrypted_key_unsupported; a certificate a remote names is 409 certificate_in_use with the
+// a create without hosts is 422; a password-protected key is 422 encrypted_key_unsupported; a certificate a remote names is 409 certificate_in_use with the
 // repository; reads need settings:read and writes settings:write. That the outbound clients present it is the proxy area's.
 // Integration tier, one component server, rows only; about 1.5 s.
 func TestR_REPO_034_TheClientCertificateOperations(t *testing.T) {
@@ -36,21 +36,28 @@ func TestR_REPO_034_TheClientCertificateOperations(t *testing.T) {
 	key := bundle[strings.Index(bundle, "-----BEGIN PRIVATE KEY-----"):]
 
 	t.Run("R-REPO-034 a create seals the key and answers the leaf's facts", func(t *testing.T) {
-		a := send(t, c, "POST", base, map[string]any{"name": "partner", "pem": map[string]any{"value": bundle}}, admin...)
+		a := send(t, c, "POST", base, map[string]any{"name": "partner", "pem": map[string]any{"value": bundle}, "hosts": []string{"Registry.Partner.Example"}}, admin...)
 		if a.Status != 201 || !strings.HasSuffix(a.Header.Get("Location"), base+"/partner") {
 			t.Fatalf("%d %v %s", a.Status, a.Header, a.Body)
 		}
 		got := a.JSON(t)
-		if got["subject"] != "CN=quader-it-client" || len(got["fingerprint"].(string)) != 64 || strings.Contains(string(a.Body), "PRIVATE KEY") {
+		if got["subject"] != "CN=quader-it-client" || len(got["fingerprint"].(string)) != 64 || strings.Contains(string(a.Body), "PRIVATE KEY") ||
+			!strings.Contains(string(a.Body), `"hosts":["registry.partner.example"]`) {
 			t.Fatalf("%s", a.Body)
 		}
 		if v := e.scalar(`SELECT count(*) FROM client_certificates WHERE name = 'partner' AND private_key LIKE 'v1:%' AND private_key NOT LIKE '%PRIVATE KEY%'`); v != 1 {
 			t.Fatal("the key is not stored sealed")
 		}
 	})
+	t.Run("R-REPO-034 a certificate names its hosts", func(t *testing.T) {
+		a := send(t, c, "POST", base, map[string]any{"name": "anywhere", "pem": map[string]any{"value": bundle}, "hosts": []string{}}, admin...)
+		if a.Status != 422 || !strings.Contains(string(a.Body), `"/hosts"`) {
+			t.Fatalf("%d %s", a.Status, a.Body)
+		}
+	})
 	t.Run("R-REPO-034 a password-protected key is refused", func(t *testing.T) {
 		enc := strings.Replace(bundle, key, "-----BEGIN ENCRYPTED PRIVATE KEY-----\nAAAA\n-----END ENCRYPTED PRIVATE KEY-----\n", 1)
-		a := send(t, c, "POST", base, map[string]any{"name": "locked", "pem": map[string]any{"value": enc}}, admin...)
+		a := send(t, c, "POST", base, map[string]any{"name": "locked", "pem": map[string]any{"value": enc}, "hosts": []string{"registry.partner.example"}}, admin...)
 		if a.Status != 422 || a.Code(t) != "encrypted_key_unsupported" {
 			t.Fatalf("%d %s", a.Status, a.Body)
 		}
@@ -76,7 +83,7 @@ func TestR_REPO_034_TheClientCertificateOperations(t *testing.T) {
 		if a := send(t, c, "GET", base, nil); a.Status != 401 {
 			t.Errorf("anonymous: %d", a.Status)
 		}
-		if a := send(t, c, "POST", base, map[string]any{"name": "x", "pem": map[string]any{"value": bundle}}, reader...); a.Status != 403 {
+		if a := send(t, c, "POST", base, map[string]any{"name": "x", "pem": map[string]any{"value": bundle}, "hosts": []string{"x.example"}}, reader...); a.Status != 403 {
 			t.Errorf("a reader's create: %d %s", a.Status, a.Body)
 		}
 	})

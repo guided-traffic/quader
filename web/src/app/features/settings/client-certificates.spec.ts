@@ -3,7 +3,7 @@ import { ClientCertificatesApi } from '../../api/client-certificates-api';
 import { FakeClientCertificatesApi, clientCertificate } from '../../api/testing/fakes-client-certificates';
 import { Confirm, ConfirmData } from '../../shared/confirm-dialog';
 import { button, expectAccessible, renderScreen, settle, text } from '../../testing/screen';
-import { ClientCertificatesEditor } from './client-certificates-editor';
+import { ClientCertificatesEditor, hostsOf } from './client-certificates-editor';
 import { ClientCertificatesPage, certificateValidity } from './client-certificates-page';
 
 type Get = <A>(token: abstract new (...args: never[]) => A) => A;
@@ -42,14 +42,24 @@ describe('The client certificates of the admin area (R-REPO-034)', () => {
     expect(text(reader.root)).not.toContain('New client certificate');
   });
 
-  it('R-REPO-034 stores a certificate after it asked for the bundle, and shows the server refusal at the field', async () => {
+  it('R-REPO-034 the hosts field takes one host or pattern per line, in lower case, each once', () => {
+    expect(hostsOf(' Registry.Partner.Example \n\n*.cdn.partner.example\nregistry.partner.example')).toEqual(['registry.partner.example', '*.cdn.partner.example']);
+  });
+
+  it('R-REPO-034 stores a certificate after it asked for the hosts and the bundle, and shows the server refusal at the field', async () => {
     const { root, fixture, get } = await renderScreen(ClientCertificatesEditor, { capabilities: ['settings:read', 'settings:write'] });
     input(root, 'input[name="name"]', 'partner');
     await settle(fixture);
     button(root, 'Store client certificate').click();
     await settle(fixture);
-    expect(text(root.querySelector('quader-error-summary')!)).toContain('Paste the certificate and its private key, or read them from a file.');
+    const summary = text(root.querySelector('quader-error-summary')!);
+    expect(summary).toContain('Enter at least one host the certificate is for.');
+    expect(summary).toContain('Paste the certificate and its private key, or read them from a file.');
     expect(fake(get).calls.filter((c) => c.op === 'create')).toEqual([]);
+    input(root, 'textarea[name="hosts"]', 'registry.partner.example:8443');
+    await settle(fixture);
+    expect(text(root.querySelector('#clientcert-hosts')!)).toContain('registry.partner.example:8443 is no host name');
+    input(root, 'textarea[name="hosts"]', 'Registry.Partner.Example\n*.cdn.partner.example');
     input(root, 'textarea[name="pem"]', '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----');
     await settle(fixture);
     button(root, 'Store client certificate').click();
@@ -59,11 +69,15 @@ describe('The client certificates of the admin area (R-REPO-034)', () => {
     await settle(fixture);
     button(root, 'Store client certificate').click();
     await settle(fixture);
-    expect(fake(get).calls.filter((c) => c.op === 'create').at(-1)!.body).toEqual({ name: 'partner', pem: { value: BUNDLE.trim() } });
+    expect(fake(get).calls.filter((c) => c.op === 'create').at(-1)!.body).toEqual({
+      name: 'partner',
+      hosts: ['registry.partner.example', '*.cdn.partner.example'],
+      pem: { value: BUNDLE.trim() },
+    });
     expect(fake(get).certificates.map((c) => c.name)).toEqual(['partner-mtls', 'partner']);
   });
 
-  it('R-REPO-034 R-UI-283 a certificate shows its subject with the fingerprint behind the button; one a repository names is refused deletion', async () => {
+  it('R-REPO-034 R-UI-283 a certificate shows its subject with the fingerprint behind the button and its hosts; one a repository names is refused deletion', async () => {
     const { root, fixture } = await renderScreen(ClientCertificatesEditor, {
       capabilities: ['settings:read', 'settings:write'],
       inputs: { name: 'partner-mtls' },
@@ -74,6 +88,7 @@ describe('The client certificates of the admin area (R-REPO-034)', () => {
     });
     const facts = root.querySelector('[data-testid="clientcert-facts"]')!;
     expect(text(facts)).toContain('CN=quader,O=Example Corp');
+    expect([...root.querySelectorAll('[data-testid="clientcert-hosts"] li')].map((li) => text(li))).toEqual(['registry.partner.example', '*.cdn.partner.example']);
     expect(text(facts)).not.toContain('3f3f3f');
     expect(facts.querySelector('quader-hash-details button')?.getAttribute('aria-label')).toBe('Fingerprints of partner-mtls');
     expect(text(root.querySelector('[data-testid="clientcert-used-by"]')!)).toBe('web/npm');

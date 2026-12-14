@@ -1193,10 +1193,12 @@ export interface paths {
          * Store a client certificate
          * @description Stores a named client certificate (R-REPO-034): a name of 1 to 64 lower-case letters, digits, dots, hyphens and underscores,
          *     and one PEM bundle of at most 64 KiB with the certificate chain, the leaf first, at most 10 certificates, and its unencrypted
-         *     private key (PKCS #8, PKCS #1 or SEC 1). The key is sealed at once and never returned. A password-protected key answers
+         *     private key (PKCS #8, PKCS #1 or SEC 1), and the hosts it may be presented to, at least one and at most 20 (Q-REPO-593). The
+         *     key is sealed at once and never returned. A password-protected key answers
          *     `422 encrypted_key_unsupported`, a key that is not the leaf's `422 key_mismatch`, a bundle without a readable chain or key
          *     `422 validation_failed` with `invalid_certificate` at `/pem/value`; a name a certificate has `409 already_exists`. There is no
-         *     change: a renewed certificate is stored under a new name and chosen in the repositories. Every replica presents it within
+         *     change, of the hosts neither (Q-API-558): a renewed certificate, or one for more hosts, is stored under a new name and chosen in
+         *     the repositories. Every replica presents it within
          *     2 s. Writes `client_certificate.created`. Needs `settings:write`.
          */
         post: operations["createClientCertificate"];
@@ -19580,6 +19582,8 @@ export interface components {
             notAfter: string;
             /** @description The SHA-256 of the leaf's DER form, 64 lower-case hex digits. */
             fingerprint: string;
+            /** @description The host patterns the certificate is presented to, in lower case, in the order given (Q-REPO-593): a remote whose upstream host is outside them is refused, and no other host receives it. */
+            hosts: string[];
             /** @description The remote repositories whose `clientCertificate` names it, `<projectKey>/<repoKey>`, in byte order. */
             repositories: string[];
             /** Format: date-time */
@@ -19591,6 +19595,8 @@ export interface components {
         /** @description A new client certificate (R-REPO-034). */
         ClientCertificateInput: {
             name: string;
+            /** @description The hosts the certificate may be presented to, at least one (Q-REPO-593): host names in the spelling of a remote's `extraHosts` (letters, digits, `.`, `-`, `_`, with `*` and `?` as wildcards, no port), kept in lower case, once each. A pattern that is none is `422 validation_failed` with `invalid_pattern` at `/hosts/<index>`. */
+            hosts: string[];
             /** @description The PEM bundle of the chain, the leaf first, and the unencrypted private key; sealed at once. */
             pem: {
                 value: string;
@@ -21032,7 +21038,9 @@ export interface components {
             password?: components["schemas"]["SecretField"] | null;
             /**
              * @description A client certificate of Settings › Client certificates (R-REPO-034), presented on the TLS connections to the upstream's
-             *     origin and the hosts that receive the credentials; `422 unknown_reference` for a name no certificate has. An Owner without
+             *     origin and the hosts that receive the credentials, and only to the certificate's `hosts`; `422 unknown_reference` for a name
+             *     no certificate has, `422 certificate_host_refused` for an upstream host outside its `hosts`, also in the unsaved upstream
+             *     test (Q-REPO-593). An Owner without
              *     `repositories:write-config` names none and keeps the one an administrator chose while `url`, the `sendCredentials` hosts
              *     and `forwardAuthOnRedirect` stay, otherwise `422 outbound_path_restricted` (Q-REPO-586).
              * @default null
@@ -31191,6 +31199,9 @@ export interface operations {
                 /**
                  * @example {
                  *       "name": "partner-mtls",
+                 *       "hosts": [
+                 *         "registry.partner.example"
+                 *       ],
                  *       "pem": {
                  *         "value": "-----BEGIN CERTIFICATE-----\n…\n-----END CERTIFICATE-----\n-----BEGIN PRIVATE KEY-----\n…\n-----END PRIVATE KEY-----\n"
                  *       }

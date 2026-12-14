@@ -3,19 +3,31 @@ package outbound
 import (
 	"context"
 	"crypto/tls"
+	"net/http"
 	"sync"
 	"sync/atomic"
 
 	"github.com/guided-traffic/quader/internal/errs"
 )
 
+// NamedCertificate is a stored client certificate as a handshake presents it.
+type NamedCertificate struct {
+	// Certificate is the chain with its private key.
+	Certificate *tls.Certificate
+	// Subject is the leaf's subject, for the upstream test's answer.
+	Subject string
+	// Hosts are the host patterns the certificate may be presented to (path.Match syntax in lower case, the spelling of extraHosts,
+	// repositories-and-proxy.md Q-REPO-593): a request to any other host goes out without it.
+	Hosts []string
+}
+
 // CertificateSource holds the named client certificates of the installation: the replica's snapshot of the table
-// (internal/clientcerts, repositories-and-proxy.md R-REPO-034). The handshake asks it each time, so a certificate stored a moment
-// ago is presented without building the client again.
+// (internal/clientcerts, repositories-and-proxy.md R-REPO-034). The client asks it at each request and handshake, so a certificate
+// stored a moment ago is presented without building the client again.
 type CertificateSource interface {
-	// Certificate returns the certificate of the name with its private key, and its leaf's subject. An error fails the handshake:
-	// the request is not sent without the certificate the repository names.
-	Certificate(name string) (*tls.Certificate, string, error)
+	// Certificate returns the certificate of the name. An error fails the handshake: the request is not sent without the
+	// certificate the repository names.
+	Certificate(name string) (NamedCertificate, error)
 }
 
 type certificateSourceBox struct{ CertificateSource }
@@ -31,35 +43,61 @@ func (f *Factory) UseCertificates(src CertificateSource) {
 }
 
 // WithNamedClientCertificate presents the named client certificate of the factory's source (a remote repository's
-// remote.clientCertificate). With a ClientCertPolicy as the hop policy it is presented only where the policy allows it, as the
-// certificate of WithClientCertificate; a name the source does not hold fails the handshake, never a handshake without it.
+// remote.clientCertificate), only to the hosts the certificate names and, with a ClientCertPolicy as the hop policy, only where the
+// policy allows it, as the certificate of WithClientCertificate; a name the source does not hold fails the handshake, never a
+// handshake without it.
 func WithNamedClientCertificate(name string) ClientOption {
 	return func(s *clientSettings) { s.namedCert = name }
 }
 
-// namedCertGetter picks the named certificate at a handshake: none where the hop policy withholds it, an error where the source
-// cannot give it, and only to a server that asks for a certificate at all (crypto/tls calls it only then).
+// namedCertGetter gives the named certificate at a handshake of the client's certificate pool, and only to a server that asks for a
+// certificate at all (crypto/tls calls it only then). Which requests use that pool is the round tripper's decision
+// (certChoice.presents); a handshake of the other pool never calls this.
 func (f *Factory) namedCertGetter(name string) func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
 	return func(info *tls.CertificateRequestInfo) (*tls.Certificate, error) {
-		ctx := info.Context()
-		if allowed, ok := ctx.Value(certKey{}).(bool); ok && !allowed {
-			return &tls.Certificate{}, nil
-		}
 		box := f.certs.Load()
 		if box == nil {
 			return nil, certificateUnavailable(name, nil)
 		}
-		c, subject, err := box.Certificate(name)
+		c, err := box.Certificate(name)
 		if err != nil {
 			return nil, err
 		}
-		noteCertificate(ctx, subject)
-		return c, nil
+		noteCertificate(info.Context(), c.Subject)
+		return c.Certificate, nil
 	}
 }
 
 // certSourceHolder is the factory's late-bound source (UseCertificates).
 type certSourceHolder = atomic.Pointer[certificateSourceBox]
+
+// certChoice decides per request whether a client with a client certificate presents it (repositories-and-proxy.md Q-REPO-594). The
+// client keeps two connection pools: one whose handshakes present the certificate and one whose handshakes never do, and every
+// request goes to the pool of its decision. A connection is opened by a request of its pool's decision, so no request reuses a
+// connection whose handshake decided otherwise (net/http keys its idle connections by proxy, scheme and address, not by request).
+type certChoice struct {
+	f      *Factory
+	policy ClientCertPolicy // nil: the hop policy does not scope the certificate
+	named  string           // WithNamedClientCertificate; "" for the certificates of WithClientCertificate
+}
+
+// presents reports whether req, at hop, goes to the pool that presents the certificate: where the hop policy allows it, and for a
+// named certificate only to a host among its hosts. A name the source cannot give goes to that pool too, whose handshake then fails
+// with upstream_secret_unavailable: the request is not sent without the certificate.
+func (c *certChoice) presents(req *http.Request, hop int) bool {
+	if c.policy != nil && !c.policy.AllowClientCertificate(req, hop) {
+		return false
+	}
+	if c.named == "" {
+		return true
+	}
+	box := c.f.certs.Load()
+	if box == nil {
+		return true
+	}
+	nc, err := box.Certificate(c.named)
+	return err != nil || HostIn(nc.Hosts, req.URL.Hostname())
+}
 
 // CertificateNote records the subject of the client certificate the requests of a context presented, for the upstream test's
 // answer (R-REPO-034).

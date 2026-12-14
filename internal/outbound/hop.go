@@ -2,7 +2,6 @@ package outbound
 
 import (
 	"context"
-	"crypto/tls"
 	"net/http"
 	"net/url"
 	"path"
@@ -20,8 +19,9 @@ type HopPolicy interface {
 }
 
 // ClientCertPolicy is implemented by a HopPolicy that also scopes the client
-// certificate of WithClientCertificate: the certificate is presented only on
-// connections for which AllowClientCertificate reports true.
+// certificate of WithClientCertificate and WithNamedClientCertificate: a request
+// for which AllowClientCertificate reports false goes to the client's pool whose
+// connections never present it (certChoice).
 type ClientCertPolicy interface {
 	AllowClientCertificate(req *http.Request, hop int) bool
 }
@@ -33,11 +33,9 @@ type HopRefuser interface {
 }
 
 // WithHopPolicy makes p decide the credentials and headers of every hop. A
-// client certificate is presented to every host unless p is a
-// ClientCertPolicy.
+// client certificate of WithClientCertificate is presented to every host unless
+// p is a ClientCertPolicy.
 func WithHopPolicy(p HopPolicy) ClientOption { return func(s *clientSettings) { s.hop = p } }
-
-type certKey struct{}
 
 // hopOf is the number of redirects that led to req: net/http links a request
 // made after a redirect to the redirect response through req.Response.
@@ -49,24 +47,16 @@ func hopOf(req *http.Request) int {
 	return n
 }
 
-// certGetter picks the client certificate of one handshake: the first of certs
-// the server accepts, and none where the hop policy withholds it.
-func certGetter(certs []tls.Certificate) func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
-	return func(info *tls.CertificateRequestInfo) (*tls.Certificate, error) {
-		if allowed, ok := info.Context().Value(certKey{}).(bool); ok && !allowed {
-			return &tls.Certificate{}, nil
+// HostIn reports whether host matches one of patterns (path.Match syntax with * and ?, compared in lower case): the rule of an
+// extraHosts entry with sendCredentials and of a client certificate's hosts (repositories-and-proxy.md Q-REPO-593).
+func HostIn(patterns []string, host string) bool {
+	host = strings.ToLower(host)
+	for _, pat := range patterns {
+		if ok, _ := path.Match(strings.ToLower(pat), host); ok {
+			return true
 		}
-		for i := range certs {
-			if info.SupportsCertificate(&certs[i]) == nil {
-				return &certs[i], nil
-			}
-		}
-		return &tls.Certificate{}, nil
 	}
-}
-
-func withCertAllowed(ctx context.Context, allowed bool) context.Context {
-	return context.WithValue(ctx, certKey{}, allowed)
+	return false
 }
 
 // CredentialPolicy is the HopPolicy of a remote repository.
@@ -115,11 +105,8 @@ func (p *CredentialPolicy) hostAllowed(u *url.URL, hop int) bool {
 	if p.Origin != nil && sameOrigin(p.Origin, u) {
 		return true
 	}
-	host := strings.ToLower(u.Hostname())
-	for _, pat := range p.SendCredentials {
-		if ok, _ := path.Match(strings.ToLower(pat), host); ok {
-			return true
-		}
+	if HostIn(p.SendCredentials, u.Hostname()) {
+		return true
 	}
 	return hop > 0 && p.ForwardOnRedirect
 }

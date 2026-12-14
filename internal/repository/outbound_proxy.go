@@ -2,8 +2,12 @@ package repository
 
 import (
 	"context"
+	"net/url"
+	"strings"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/outbound"
 )
 
 // checkReferences checks what a write's document names in other tables: the signature anchors (R-SIG-061), the outbound proxy
@@ -19,8 +23,10 @@ func checkReferences(ctx context.Context, qs *q.Queries, v *validation, project 
 }
 
 // checkClientCertificate refuses a remote section that names a client certificate no row has (422 unknown_reference at
-// /remote/clientCertificate, R-REPO-034), in the write's transaction, and holds the row (FOR KEY SHARE) until the write commits, as
-// checkOutboundProxy holds a proxy's: a delete of the certificate either sees this write's document or finds the name in use.
+// /remote/clientCertificate, R-REPO-034), or one whose hosts the upstream's host is outside (422 certificate_host_refused, Q-REPO-593),
+// in the write's transaction, and holds the row (FOR KEY SHARE) until the write commits, as checkOutboundProxy holds a proxy's: a delete
+// of the certificate either sees this write's document or finds the name in use. The unsaved upstream test asks it too. An extraHosts
+// entry with sendCredentials outside the hosts is not refused: the outbound client withholds the certificate from it at the request.
 func checkClientCertificate(ctx context.Context, qs *q.Queries, v *validation, d *Document) error {
 	if d.Class != Remote {
 		return nil
@@ -36,6 +42,15 @@ func checkClientCertificate(ctx context.Context, qs *q.Queries, v *validation, d
 	}
 	if len(rows) == 0 {
 		v.add("/remote/clientCertificate", codeUnknownReference, "no client certificate is named "+quoteName(name)+": an administrator stores it under Settings › Client certificates")
+		return nil
+	}
+	u, err := url.Parse(s.URL)
+	if err != nil || u.Hostname() == "" {
+		return nil //nolint:nilerr // a url that does not read is refused by its validation
+	}
+	if hosts := rows[0].Hosts; !outbound.HostIn(hosts, u.Hostname()) {
+		v.add("/remote/clientCertificate", errs.CodeCertificateHostRefused, "the client certificate "+quoteName(name)+" is presented only to "+
+			strings.Join(hosts, ", ")+"; the upstream host "+u.Hostname()+" is none of them")
 	}
 	return nil
 }

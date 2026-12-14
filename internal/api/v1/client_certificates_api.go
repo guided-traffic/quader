@@ -17,7 +17,7 @@ import (
 
 // The named client certificates (repositories-and-proxy.md R-REPO-034): the list, a create and a delete under
 // /api/v1/system/client-certificates, for settings:read and settings:write. The private key is uploaded in the PEM bundle, sealed at
-// once, and never returned.
+// once, and never returned; the hosts it may be presented to are given with it (Q-REPO-593).
 
 // clientCertificates returns the store, or the 503 of a replica without it.
 func (s *Server) clientCertificates() (*clientcerts.Store, error) {
@@ -30,7 +30,7 @@ func (s *Server) clientCertificates() (*clientcerts.Store, error) {
 func clientCertificateRep(in clientcerts.Certificate) gen.ClientCertificate {
 	return gen.ClientCertificate{
 		Name: in.Name, Subject: in.Subject, Issuer: in.Issuer, NotBefore: in.NotBefore, NotAfter: in.NotAfter,
-		Fingerprint: in.Fingerprint, Repositories: in.Repositories, CreatedAt: in.CreatedAt,
+		Fingerprint: in.Fingerprint, Hosts: in.Hosts, Repositories: in.Repositories, CreatedAt: in.CreatedAt,
 	}
 }
 
@@ -72,7 +72,7 @@ func (s *Server) CreateClientCertificate(w http.ResponseWriter, r *http.Request,
 	}
 	if err == nil {
 		// Idempotent with Idempotency-Key (R-API-014).
-		input := clientcerts.Input{Name: in.Name, PEM: observability.Secret(*in.Pem.Value)}
+		input := clientcerts.Input{Name: in.Name, PEM: observability.Secret(*in.Pem.Value), Hosts: in.Hosts}
 		actor := edge.ActorFrom(httpcaller.PrincipalFrom(r.Context()))
 		base := httpserver.InfoFrom(r.Context()).BaseURL
 		err = s.idem.Do(w, r, body, IdempotentOp{Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {

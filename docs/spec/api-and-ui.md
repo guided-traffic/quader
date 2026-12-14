@@ -5,7 +5,7 @@ R-API-027 (copy, move, trash can), R-API-028 (`property`; the search itself is b
 (format helper operations), R-API-041 (webhooks), R-API-042 (build information), R-API-043 (the cleanup rules of build records; the
 cleanup rules' operations are built), R-API-044 (configuration as code), R-API-045 (the support bundles of the diagnostics),
 R-UI-008 (images
-embedded in a README), R-UI-013 (copy and move dialog), R-UI-034 (the UI-only limits shown read-only, the link to client certificates), R-UI-039 (webhooks) and R-UI-040 (builds); the
+embedded in a README), R-UI-013 (copy and move dialog), R-UI-034 (the UI-only limits shown read-only), R-UI-039 (webhooks) and R-UI-040 (builds); the
 decision blocks record the state at the time of their decision.
 
 This page specifies Quader's management HTTP API and the Angular UI built on it. Part A fixes the
@@ -6450,7 +6450,9 @@ The UI-only limits (`ui.deploy.max_upload_bytes`, `ui.browser.page_size`) are sh
 Built of it: the trash can's two settings, the section **Trash** after **Capacity** (package M8-P5, R-UI-014); the global offline
 mode, the section **Offline** after **Trash** (package RS-2,
 [offline-section.ts](../../web/src/app/features/settings/storage/offline-section.ts),
-[Q-UI-2094](#q-ui-2094--the-section-offline-is-a-check-box-and-a-reason-confirmed-only-when-it-stops-the-remotes)).
+[Q-UI-2094](#q-ui-2094--the-section-offline-is-a-check-box-and-a-reason-confirmed-only-when-it-stops-the-remotes)); the links to the
+outbound proxies and the client certificates, in the hint of the section **Connections** (package RS-26,
+[Q-UI-2113](#q-ui-2113--the-storage-page-links-the-client-certificates-in-the-sentence-that-links-the-outbound-proxies)).
 
 Acceptance criteria:
 
@@ -23425,6 +23427,24 @@ for a chain with its key.
 **Choice:** (a). The list answers every certificate in one page, ordered by name; an installation keeps a handful. **Applied in the
 spec:** R-API-017's key material row; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-034.
 
+### Q-API-558 · A client certificate's hosts are required at its creation and fixed with it
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-26) — selected from the options below; it stands until the owner
+objects. Built: `checkHosts` of [parse.go](../../internal/clientcerts/parse.go), the member `hosts` of `ClientCertificateInput` and
+`ClientCertificate` in [openapi.yaml](../../api/openapi.yaml).
+
+Context: the owner's decision of 2026-12-14 ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-593, option (a)) gives every
+stored certificate the hosts it is presented to, required at its creation, with no "any host" default, and keeps Q-API-556's store and
+delete unless the hosts have to be changeable.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `hosts` required in the create's body, 1 to 20 patterns (the spelling of `sendCredentials`), lowercased and without duplicates, refused at `/hosts` or `/hosts/<i>`; no change operation, so a new host is a new certificate under a new name (chosen) | Q-API-556's reason holds for the hosts as for the key: what a repository presents, and to whom, never changes under its name unseen; the create's audit event names the hosts once and for all | Adding a host to a certificate in use is a new upload and a change of every remote that names it |
+| (b) `PATCH …/{name}` changes `hosts` alone, refused when a remote that names the certificate would fall outside | A new host is one write | A second write path whose refusal has to read every remote; a widened list lets every remote present the key to a host the administrator added for one of them |
+
+**Choice:** (a). The development agent revisits (b) if adding a host to a certificate in use turns out common. **Applied in the spec:**
+[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-034.
+
 ### Q-API-275 · A package in a repository read in part is decided on its document
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
@@ -40183,6 +40203,32 @@ objects. Built: the fields **Client certificate** and **Custom headers** of
 **Choice:** (a). The upstream test reports the certificate it presented (**Client certificate** among Q-UI-346's facts), and a
 refused handshake reads as such (`upstream_tls_failed`). **Applied in the spec:**
 [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-034, R-REPO-036.
+
+### Q-UI-2112 · A certificate's hosts are a field of New client certificate and a fact of its page
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-26) — selected from the options below; it stands until the owner
+objects. Built: the field **Hosts** and the fact **Presented to** of
+[client-certificates-editor.ts](../../web/src/app/features/settings/client-certificates-editor.ts).
+
+| Option | For | Against |
+|---|---|---|
+| (a) **Hosts**, a required text area between **Name** and the PEM bundle, one pattern a line, checked as typed (pattern, at most 20); the certificate's page shows them as **Presented to**, the list no column of them (chosen) | Where a key is uploaded, to whom it goes is said in the same step; the list stays name and expiry (Q-UI-2102) | Which hosts a certificate serves is read on its page |
+| (b) A column **Hosts** in the list | Visible at a glance | Patterns are long; the list's point is the expiry |
+
+**Choice:** (a). **Applied in the spec:** [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-034.
+
+### Q-UI-2113 · The storage page links the client certificates in the sentence that links the outbound proxies
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-26) — selected from the options below; it stands until the owner
+objects. Built: the hint `storage-outbound-proxies` of
+[storage-page.html](../../web/src/app/features/settings/storage/storage-page.html).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The hint of the section **Connections** that names the outbound proxies goes on: "…, and an upstream that asks who connects gets one of the client certificates", the last words the link (chosen) | Both settings of how Quader connects out stand in one sentence, as R-UI-034 names them together; no new section | A sentence longer by a clause |
+| (b) A hint of its own | Each link alone | Two sentences about the same connections |
+
+**Choice:** (a). **Applied in the spec:** R-UI-034.
 
 ## What this does not cover
 

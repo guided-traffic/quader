@@ -54631,7 +54631,7 @@
     </unit>
     <unit id="clientcert.delete">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:41,43</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:61,63</note>
       </notes>
       <segment>
         <source> Delete </source>
@@ -54639,7 +54639,7 @@
     </unit>
     <unit id="clientcert.file">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:84,86</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:120,122</note>
       </notes>
       <segment>
         <source>Read from a file</source>
@@ -54647,7 +54647,7 @@
     </unit>
     <unit id="clientcert.create">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:91,92</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:127,128</note>
       </notes>
       <segment>
         <source> Store client certificate </source>
@@ -54655,7 +54655,7 @@
     </unit>
     <unit id="clientcert.cancel">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:93,96</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:129,132</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -54663,7 +54663,7 @@
     </unit>
     <unit id="clientcert.fact.subject">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:104,105</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:140,141</note>
       </notes>
       <segment>
         <source>Subject</source>
@@ -54671,15 +54671,23 @@
     </unit>
     <unit id="clientcert.fact.issuer">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:106,107</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:142,143</note>
       </notes>
       <segment>
         <source>Issuer</source>
       </segment>
     </unit>
+    <unit id="clientcert.fact.hosts">
+      <notes>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:144,145</note>
+      </notes>
+      <segment>
+        <source>Presented to</source>
+      </segment>
+    </unit>
     <unit id="clientcert.fact.from">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:108,109</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:152,153</note>
       </notes>
       <segment>
         <source>Valid from</source>
@@ -54687,7 +54695,7 @@
     </unit>
     <unit id="clientcert.fact.until">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:110,111</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:154,155</note>
       </notes>
       <segment>
         <source>Valid until</source>
@@ -54695,7 +54703,7 @@
     </unit>
     <unit id="clientcerts.expired">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:116,117</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:160,161</note>
         <note category="location">src/app/features/settings/client-certificates-page.ts:60,61</note>
       </notes>
       <segment>
@@ -54704,7 +54712,7 @@
     </unit>
     <unit id="clientcerts.expires-in">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:122,123</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:166,167</note>
         <note category="location">src/app/features/settings/client-certificates-page.ts:66,67</note>
       </notes>
       <segment>
@@ -54713,7 +54721,7 @@
     </unit>
     <unit id="clientcert.used-by">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:129,130</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:173,174</note>
       </notes>
       <segment>
         <source>Used by</source>
@@ -54721,7 +54729,7 @@
     </unit>
     <unit id="clientcert.used-by.none">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:131,133</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:175,177</note>
       </notes>
       <segment>
         <source>No remote repository names this certificate.</source>
@@ -54729,7 +54737,7 @@
     </unit>
     <unit id="clientcert.loading">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:141,144</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:185,188</note>
       </notes>
       <segment>
         <source>Loading the client certificate.</source>
@@ -54737,7 +54745,7 @@
     </unit>
     <unit id="clientcert.new-title">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:220</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:265</note>
       </notes>
       <segment>
         <source>New client certificate</source>
@@ -54745,7 +54753,7 @@
     </unit>
     <unit id="clientcert.not-found">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:227</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:272</note>
       </notes>
       <segment>
         <source>The client certificate does not exist.</source>
@@ -54753,7 +54761,7 @@
     </unit>
     <unit id="clientcert.name">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:241</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:287</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -54761,15 +54769,39 @@
     </unit>
     <unit id="clientcert.name-hint">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:242</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:288</note>
       </notes>
       <segment>
         <source>Lower-case letters, digits, dots, hyphens and underscores, at most 64.</source>
       </segment>
     </unit>
+    <unit id="clientcert.hosts">
+      <notes>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:289</note>
+      </notes>
+      <segment>
+        <source>Hosts</source>
+      </segment>
+    </unit>
+    <unit id="clientcert.hosts-hint">
+      <notes>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:290</note>
+      </notes>
+      <segment>
+        <source>One host or pattern per line, such as registry.partner.example or *.partner.example.</source>
+      </segment>
+    </unit>
+    <unit id="clientcert.hosts-help">
+      <notes>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:291</note>
+      </notes>
+      <segment>
+        <source>Quader presents the certificate only to these hosts. A remote repository whose upstream is another host cannot use it. To add a host later, store the certificate again under a new name.</source>
+      </segment>
+    </unit>
     <unit id="clientcert.pem">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:243</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:292</note>
       </notes>
       <segment>
         <source>Certificate and private key</source>
@@ -54777,7 +54809,7 @@
     </unit>
     <unit id="clientcert.pem-hint">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:244</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:293</note>
       </notes>
       <segment>
         <source>PEM text: the certificate first, then its intermediate certificates, and its private key without a password.</source>
@@ -54785,7 +54817,7 @@
     </unit>
     <unit id="clientcert.pem-help">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:245</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:294</note>
       </notes>
       <segment>
         <source>Quader encrypts the private key when it stores it and never shows it again. Remove a password from the key before, for example with openssl pkey.</source>
@@ -54793,15 +54825,39 @@
     </unit>
     <unit id="clientcert.problem.name">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:252</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:301</note>
       </notes>
       <segment>
         <source>Enter a name of lower-case letters, digits, dots, hyphens and underscores, at most 64.</source>
       </segment>
     </unit>
+    <unit id="clientcert.problem.hosts">
+      <notes>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:305</note>
+      </notes>
+      <segment>
+        <source>Enter at least one host the certificate is for.</source>
+      </segment>
+    </unit>
+    <unit id="clientcert.problem.host">
+      <notes>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:306</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="host" disp="bad"/> is no host name: letters, digits, dots, hyphens, underscores and * or ? only, without port or path.</source>
+      </segment>
+    </unit>
+    <unit id="clientcert.problem.hosts-many">
+      <notes>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:307</note>
+      </notes>
+      <segment>
+        <source>At most 20 hosts.</source>
+      </segment>
+    </unit>
     <unit id="clientcert.problem.pem">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:255</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:309</note>
       </notes>
       <segment>
         <source>Paste the certificate and its private key, or read them from a file.</source>
@@ -54809,7 +54865,7 @@
     </unit>
     <unit id="clientcert.problem.pem-size">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:256</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:310</note>
       </notes>
       <segment>
         <source>At most 64 KiB.</source>
@@ -54817,7 +54873,7 @@
     </unit>
     <unit id="clientcert.fact.fingerprint">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:289</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:344</note>
       </notes>
       <segment>
         <source>Fingerprint (SHA-256)</source>
@@ -54825,7 +54881,7 @@
     </unit>
     <unit id="clientcert.saved">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:327</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:383</note>
       </notes>
       <segment>
         <source>Client certificate <ph id="0" equiv="name" disp="saved.name"/> stored.</source>
@@ -54833,7 +54889,7 @@
     </unit>
     <unit id="clientcert.delete.title">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:340</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:396</note>
       </notes>
       <segment>
         <source>Delete the client certificate <ph id="0" equiv="name" disp="name"/>?</source>
@@ -54841,7 +54897,7 @@
     </unit>
     <unit id="clientcert.delete.text">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:341</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:397</note>
       </notes>
       <segment>
         <source>Its private key is removed for good. Store it again to use it once more.</source>
@@ -54849,7 +54905,7 @@
     </unit>
     <unit id="clientcert.delete.action">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:342</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:398</note>
       </notes>
       <segment>
         <source>Delete client certificate</source>
@@ -54857,7 +54913,7 @@
     </unit>
     <unit id="clientcert.deleted">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:349</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:405</note>
       </notes>
       <segment>
         <source>Client certificate <ph id="0" equiv="name" disp="name"/> deleted.</source>
@@ -62320,15 +62376,15 @@
     </unit>
     <unit id="storage.connections.proxies">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:75,78</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:76,80</note>
       </notes>
       <segment>
-        <source> The object store is reached through the proxy of the Helm configuration. Remote repositories and everything else Quader fetches use the <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a routerLink=&quot;/admin/settings/outbound-proxies&quot;&gt;" dispEnd="&lt;/a&gt;">outbound proxies</pc>. </source>
+        <source> The object store is reached through the proxy of the Helm configuration. Remote repositories and everything else Quader fetches use the <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a routerLink=&quot;/admin/settings/outbound-proxies&quot;&gt;" dispEnd="&lt;/a&gt;">outbound proxies</pc>, and an upstream that asks who connects gets one of the <pc id="1" equivStart="START_LINK_1" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a routerLink=&quot;/admin/settings/client-certificates&quot;&gt;" dispEnd="&lt;/a&gt;">client certificates</pc>. </source>
       </segment>
     </unit>
     <unit id="storage.availability.heading">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:82,83</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:84,85</note>
       </notes>
       <segment>
         <source>Availability</source>
@@ -62336,7 +62392,7 @@
     </unit>
     <unit id="storage.availability.about">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:83,84</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:85,86</note>
       </notes>
       <segment>
         <source>About the availability</source>
@@ -62344,7 +62400,7 @@
     </unit>
     <unit id="storage.availability.loading">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:99,101</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:101,103</note>
       </notes>
       <segment>
         <source>Loading the copies.</source>
@@ -62352,7 +62408,7 @@
     </unit>
     <unit id="storage.encryption.heading">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:112,113</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:114,115</note>
       </notes>
       <segment>
         <source>Encryption</source>
@@ -62360,7 +62416,7 @@
     </unit>
     <unit id="storage.encryption.about">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:113,114</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:115,116</note>
       </notes>
       <segment>
         <source>About the encryption</source>
@@ -62368,7 +62424,7 @@
     </unit>
     <unit id="storage.encryption.loading">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:120,124</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:122,126</note>
       </notes>
       <segment>
         <source>Loading the encryption.</source>
@@ -62376,7 +62432,7 @@
     </unit>
     <unit id="storage.integrity.heading">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:126,127</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:128,129</note>
       </notes>
       <segment>
         <source>Integrity</source>
@@ -62384,7 +62440,7 @@
     </unit>
     <unit id="storage.integrity.about">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:127,128</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:129,130</note>
       </notes>
       <segment>
         <source>About the integrity</source>
@@ -62392,7 +62448,7 @@
     </unit>
     <unit id="storage.integrity.loading">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:146,150</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:148,152</note>
       </notes>
       <segment>
         <source>Loading the checks.</source>
@@ -62400,7 +62456,7 @@
     </unit>
     <unit id="storage.problems.heading">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:152,153</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:154,155</note>
       </notes>
       <segment>
         <source>Problems</source>
@@ -62408,7 +62464,7 @@
     </unit>
     <unit id="storage.problems.about">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:153,154</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:155,156</note>
       </notes>
       <segment>
         <source>About the problems</source>
@@ -62416,7 +62472,7 @@
     </unit>
     <unit id="storage.loading">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:194,196</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:196,198</note>
       </notes>
       <segment>
         <source>Loading the storage.</source>

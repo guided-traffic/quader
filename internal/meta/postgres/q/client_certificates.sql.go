@@ -132,10 +132,12 @@ func (q *Queries) DeleteClientCertificate(ctx context.Context, name string) (int
 }
 
 const insertClientCertificate = `-- name: InsertClientCertificate :execrows
-INSERT INTO client_certificates (name, certificate_pem, private_key, subject, issuer, not_before, not_after, sha256_fingerprint, created_by)
+INSERT INTO client_certificates (name, certificate_pem, private_key, subject, issuer, not_before, not_after, sha256_fingerprint, hosts,
+                                 created_by)
 VALUES ($1::text, $2::text, $3::text, $4::text,
         $5::text, $6::text::timestamptz, $7::text::timestamptz,
-        $8::text, (SELECT pr.id FROM principal pr WHERE pr.id::text = $9::text))
+        $8::text, $9::text[],
+        (SELECT pr.id FROM principal pr WHERE pr.id::text = $10::text))
 ON CONFLICT (name) DO NOTHING
 `
 
@@ -148,6 +150,7 @@ type InsertClientCertificateParams struct {
 	NotBefore         string
 	NotAfter          string
 	Sha256Fingerprint string
+	Hosts             []string
 	Actor             string
 }
 
@@ -161,6 +164,7 @@ func (q *Queries) InsertClientCertificate(ctx context.Context, arg InsertClientC
 		arg.NotBefore,
 		arg.NotAfter,
 		arg.Sha256Fingerprint,
+		arg.Hosts,
 		arg.Actor,
 	)
 	if err != nil {
@@ -171,7 +175,8 @@ func (q *Queries) InsertClientCertificate(ctx context.Context, arg InsertClientC
 
 const listClientCertificates = `-- name: ListClientCertificates :many
 
-SELECT c.name, c.certificate_pem, c.private_key, c.subject, c.issuer, c.not_before, c.not_after, c.sha256_fingerprint, c.created_at,
+SELECT c.name, c.certificate_pem, c.private_key, c.subject, c.issuer, c.not_before, c.not_after, c.sha256_fingerprint, c.hosts,
+       c.created_at,
        COALESCE((SELECT array_agg(p.key || '/' || r.key ORDER BY p.key || '/' || r.key)
                    FROM repositories r
                    JOIN project p ON p.id = r.project_id
@@ -190,11 +195,12 @@ type ListClientCertificatesRow struct {
 	NotBefore         pgtype.Timestamptz
 	NotAfter          pgtype.Timestamptz
 	Sha256Fingerprint string
+	Hosts             []string
 	CreatedAt         pgtype.Timestamptz
 	Repositories      []string
 }
 
-// Named client certificates (repositories-and-proxy.md R-REPO-034, 00266): read by every replica's snapshot and by the management API,
+// Named client certificates (repositories-and-proxy.md R-REPO-034, 00266; their hosts 00267): read by every replica's snapshot and by the management API,
 // written by the store internal/clientcerts, the remote repositories that name one read from repositories.config.
 // Every certificate with the remote repositories that name it, as qualified names; an empty name lists all.
 func (q *Queries) ListClientCertificates(ctx context.Context, name string) ([]ListClientCertificatesRow, error) {
@@ -215,6 +221,7 @@ func (q *Queries) ListClientCertificates(ctx context.Context, name string) ([]Li
 			&i.NotBefore,
 			&i.NotAfter,
 			&i.Sha256Fingerprint,
+			&i.Hosts,
 			&i.CreatedAt,
 			&i.Repositories,
 		); err != nil {
@@ -229,24 +236,29 @@ func (q *Queries) ListClientCertificates(ctx context.Context, name string) ([]Li
 }
 
 const shareClientCertificate = `-- name: ShareClientCertificate :many
-SELECT name FROM client_certificates WHERE name = $1::text FOR KEY SHARE
+SELECT name, hosts FROM client_certificates WHERE name = $1::text FOR KEY SHARE
 `
 
-// A repository write that names a certificate holds its row against a delete until it commits (FOR KEY SHARE); no row is the 422
-// unknown_reference of a name no certificate has.
-func (q *Queries) ShareClientCertificate(ctx context.Context, name string) ([]string, error) {
+type ShareClientCertificateRow struct {
+	Name  string
+	Hosts []string
+}
+
+// A repository write that names a certificate holds its row against a delete until it commits (FOR KEY SHARE) and checks its upstream
+// host against the hosts (Q-REPO-593); no row is the 422 unknown_reference of a name no certificate has.
+func (q *Queries) ShareClientCertificate(ctx context.Context, name string) ([]ShareClientCertificateRow, error) {
 	rows, err := q.db.Query(ctx, shareClientCertificate, name)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []string{}
+	items := []ShareClientCertificateRow{}
 	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
+		var i ShareClientCertificateRow
+		if err := rows.Scan(&i.Name, &i.Hosts); err != nil {
 			return nil, err
 		}
-		items = append(items, name)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

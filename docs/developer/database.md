@@ -974,6 +974,13 @@ column (re-sealed by `secrets-reencrypt`), and the change area `client_certifica
 name a certificate are read from the repository documents (`remote.clientCertificate`), as a proxy's references are
 ([client_certificates.sql](../../internal/meta/postgres/queries/client_certificates.sql)).
 
+## A client certificate's hosts (00267)
+
+[00267_client_certificate_hosts](../../internal/meta/postgres/migrations/00267_client_certificate_hosts.sql) adds
+`client_certificates.hosts` (text array, at most 20 patterns, no default) of Q-REPO-593: the hosts a certificate is presented to,
+written once by `InsertClientCertificate` and read by the list and by `ShareClientCertificate`, which the save of a remote takes to
+refuse an upstream host outside them. A row stored before the migration has an empty list and is presented to no host.
+
 ## A remote npm version's repository (00252)
 
 [00252_npm_remote_repository](../../internal/meta/postgres/migrations/00252_npm_remote_repository.sql) is an expand step of R-SIG-084:

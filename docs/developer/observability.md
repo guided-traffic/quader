@@ -311,7 +311,13 @@ are on [tls.md](tls.md#metrics).
 
 The named client certificates for upstreams report `quader_client_certificate_expiry_timestamp_seconds{name}`, the leaf's notAfter,
 set by every replica's snapshot ([internal/clientcerts/snapshot.go](../../internal/clientcerts/snapshot.go)) on each reload; a
-deleted certificate's series is removed (R-REPO-034).
+deleted certificate's series is removed (R-REPO-034). The chart's alert `QuaderClientCertificateExpiring` fires 14 days before
+the earliest notAfter of a name (Q-OPS-485).
+
+A client with a client certificate (`outbound.WithNamedClientCertificate`, or `ClientCertPolicy` with a fixed one) holds two
+transports: the round tripper sends a hop on which the certificate may be presented (the policy allows it and the host matches the
+certificate's hosts) through the one whose handshake presents it, every other hop through the one without it, so a pooled connection
+never serves the other decision (Q-REPO-594, `certChoice` of [certificates.go](../../internal/outbound/certificates.go)).
 
 Build one client per purpose or per remote repository and keep it: a client owns a connection pool.
 `outbound.NewDialer` and the alias `outbound.Dialer` serve drivers (PostgreSQL, Valkey) that need a socket

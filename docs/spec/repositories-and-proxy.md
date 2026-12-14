@@ -2757,7 +2757,7 @@ R-CUR-017). Clients cannot deploy into it. Every setting below is a member of th
 | `authMode` | `none`, `basic`, `bearer` | `none` | | RMT-005, RMT-006 | R-REPO-033 |
 | `username` | Upstream account | `""` | ≤ 256 | RMT-005 | R-REPO-033 |
 | `password` | Password or token; secret field | unset | ≤ 8 KiB | RMT-005 | R-REPO-033 |
-| `clientCertificate` | Name of a stored client certificate | `null` | | RMT-007 | R-REPO-034 |
+| `clientCertificate` | Name of a stored client certificate whose hosts hold the upstream's host | `null` | | RMT-007 | R-REPO-034 |
 | `headers` | Extra request headers | `[]` | ≤ 32 | RMT-009 | R-REPO-036 |
 | `forwardAuthOnRedirect` | Send credentials to other origins on redirects | `false` | | RMT-012 | R-REPO-039 |
 | `outboundProxy` | `{"mode": "default"\|"named"\|"direct", "name": …}` | `{"mode": "default"}` | | RMT-016 | R-REPO-037 |
@@ -4183,11 +4183,12 @@ Acceptance criteria:
 Priority: **P1** · Covers: RMT-007
 
 Built: the table, the API, the handshake of the outbound factory, the expiry gauge and the screen **Client certificates** (package
-RS-3). Code: [internal/clientcerts](../../internal/clientcerts/),
-[client_certificates_api.go](../../internal/api/v1/client_certificates_api.go), `WithNamedClientCertificate` of
-[internal/outbound/certificates.go](../../internal/outbound/certificates.go), `checkClientCertificate` of
-[internal/repository/outbound_proxy.go](../../internal/repository/outbound_proxy.go)
-([ADR-518](../decisions.md#adr-518--a-named-client-certificate-is-read-from-the-replicas-snapshot-at-the-handshake)).
+RS-3); a certificate's hosts, the two connection pools of a client and the alert `QuaderClientCertificateExpiring` (package RS-26). Code:
+[internal/clientcerts](../../internal/clientcerts/), [client_certificates_api.go](../../internal/api/v1/client_certificates_api.go),
+`WithNamedClientCertificate` and `certChoice` of [internal/outbound/certificates.go](../../internal/outbound/certificates.go),
+`checkClientCertificate` of [internal/repository/outbound_proxy.go](../../internal/repository/outbound_proxy.go)
+([ADR-518](../decisions.md#adr-518--a-named-client-certificate-is-read-from-the-replicas-snapshot-at-the-handshake),
+[ADR-526](../decisions.md#adr-526--a-client-certificate-goes-only-to-its-hosts-and-each-decision-has-a-connection-pool-of-its-own)).
 
 ```mermaid
 sequenceDiagram
@@ -4201,19 +4202,27 @@ sequenceDiagram
   API->>DB: chain, facts, key sealed
   DB-->>S: change area client_certificates
   S->>S: open key, set expiry gauge
-  F->>U: TLS handshake of a remote naming it
+  F->>S: Certificate(name): hosts
+  F->>F: hop policy and hosts pick the pool
+  F->>U: TLS handshake of the pool that presents it
   U-->>F: CertificateRequest
   F->>S: Certificate(name)
   S-->>F: chain + key
-  F->>U: client certificate (origin and credential hosts only)
+  F->>U: client certificate (origin and credential hosts, inside its hosts)
 ```
 
 - The system keeps named client certificates: a PEM bundle with the certificate chain and an
   unencrypted private key (PKCS #8, PKCS #1 or SEC 1). Password-protected keys are refused with 422
   `encrypted_key_unsupported`, a key that does not match the leaf certificate with 422
   `key_mismatch`.
+- A certificate names the hosts it may be presented to, at least one, given at the create and never changed
+  ([Q-REPO-593](#q-repo-593--a-client-certificate-stores-the-hosts-it-may-be-presented-to)): host patterns in the spelling of
+  `extraHosts`. A remote repository whose upstream host is outside them is refused at save and in the unsaved upstream test with
+  422 `certificate_host_refused`.
 - A remote repository selects one by name; it is presented only on connections made for that
-  repository to its upstream origin and its `extraHosts`.
+  repository to its upstream origin and its `extraHosts` with `sendCredentials`, and only to a host among its hosts, a redirect hop
+  included. A request that must not present it goes on a connection pool of its own
+  ([Q-REPO-594](#q-repo-594--a-request-that-must-not-present-the-certificate-goes-on-a-connection-pool-of-its-own)).
 - The private key is a secret field (R-REPO-033) and never returned.
 - Deleting a certificate in use answers 409 `certificate_in_use` naming the repositories.
 - Expiry is exported as `quader_client_certificate_expiry_timestamp_seconds{name}` so alerts can
@@ -4231,6 +4240,7 @@ CREATE TABLE client_certificates (
   not_before         timestamptz NOT NULL,
   not_after          timestamptz NOT NULL,
   sha256_fingerprint text NOT NULL,
+  hosts              text[] NOT NULL,  -- 1 to 20 host patterns (Q-REPO-593)
   created_at         timestamptz NOT NULL DEFAULT now(),
   created_by         uuid
 );
@@ -4241,7 +4251,7 @@ API:
 | Method and path | Body | Response | Permission |
 |---|---|---|---|
 | `GET /api/v1/system/client-certificates` | — | 200, name, subject, issuer, validity, fingerprint, referencing repositories | `settings:read` |
-| `POST /api/v1/system/client-certificates` | `{"name": "partner-mtls", "pem": {"value": "-----BEGIN CERTIFICATE-----…"}}` | 201; 409 name exists; 422 | `settings:write` |
+| `POST /api/v1/system/client-certificates` | `{"name": "partner-mtls", "hosts": ["registry.partner.example"], "pem": {"value": "-----BEGIN CERTIFICATE-----…"}}` | 201; 409 name exists; 422 | `settings:write` |
 | `DELETE /api/v1/system/client-certificates/{name}` | — | 204; 404; 409 `certificate_in_use` | `settings:write` |
 
 Acceptance criteria:
@@ -4250,6 +4260,9 @@ Acceptance criteria:
   `upstream_tls_failed`) and serves it once `clientCertificate` names a valid certificate; the
   upstream test reports the presented subject.
 - Uploading an encrypted PEM returns 422 `encrypted_key_unsupported`.
+- A remote whose upstream host is outside the certificate's hosts is refused with 422 `certificate_host_refused`; a redirect to such a
+  host gets no certificate; a discovery request to a host a client request reached with the certificate goes on another connection
+  without it (`TestR_REPO_034_ACertificateGoesOnlyToItsHostsAndOnConnectionsOfItsOwn`).
 
 ### R-REPO-035 · Trusted CA bundles
 Priority: **P1** · Covers: RMT-008
@@ -12777,6 +12790,50 @@ Through nesting, an outer virtual repository loses it as well.
 **Choice:** (a).
 **Applied in the spec:** R-REPO-068, R-REPO-073, [api-and-ui.md](api-and-ui.md) (the item's `listedBy`),
 [operations-and-observability.md](operations-and-observability.md) (`repository.disabled`).
+
+### Q-REPO-593 · A client certificate stores the hosts it may be presented to
+
+Status: **Decided by the owner** on 2026-12-14, option (a). Built (package RS-26): `checkHosts` of
+[parse.go](../../internal/clientcerts/parse.go), `checkClientCertificate` of [outbound_proxy.go](../../internal/repository/outbound_proxy.go)
+(at save and in `UpstreamTestUnsaved` of [upstream.go](../../internal/repository/upstream.go)), `certChoice` of
+[certificates.go](../../internal/outbound/certificates.go).
+
+Context: storing a certificate needs `settings:write`, naming one in a remote only `repositories:write-config`, and the reference check asked
+only whether the name exists. A repository administrator could name a partner's certificate in a remote of any project, or in the unsaved
+upstream test, with any URL on a host that trusts its issuer, and read what that host gives the installation's identity.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each certificate stores the host patterns it may be presented to; a remote whose URL is outside them is refused at save and in the upstream test, and the client presents it to no other host (chosen by the owner) | The administrator who stores the identity says where it goes; a repository administrator still sets up a partner's remote alone | A field to fill at the create |
+| (b) Naming a certificate needs `settings:write` too | Smallest | A repository administrator can no longer set up a partner's remote |
+| (c) As built, documented as a gap | Nothing to build | A partner's identity lent to every host a repository administrator names |
+
+**Choice:** (a). The patterns are those of `extraHosts` (lower case, `*` and `?`, no port, matched by `path.Match`), 1 to 20, required, no
+"any host" default. The save checks the upstream URL's host (`422 certificate_host_refused` at `/remote/clientCertificate`, its code at the
+top as R-AUTHZ-026 asks for a named rule); an `extraHosts` entry with `sendCredentials` outside the hosts is not refused, the client
+withholds the certificate from it per request, as from a redirect hop to such a host. The hosts are fixed at the create
+([api-and-ui.md](api-and-ui.md) Q-API-558). **Applied in the spec:** R-REPO-034.
+
+### Q-REPO-594 · A request that must not present the certificate goes on a connection pool of its own
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-26) — selected from the options below; it stands until the owner
+objects. Built: `certChoice` of [certificates.go](../../internal/outbound/certificates.go), `Client` and `base` of
+[factory.go](../../internal/outbound/factory.go), `RoundTrip` of [roundtripper.go](../../internal/outbound/roundtripper.go).
+
+Context: Go's transport keeps idle connections per proxy, scheme and address, and asks for a client certificate only in the handshake. A
+remote's requests to one host decide differently: a client request to an `extraHosts` entry with `sendCredentials` presents the
+certificate, a mirror's discovery request to the same host must not (R-REPO-051). One pool let the second reuse the first's connection,
+seen by the host under the certificate's identity, and the reverse.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Two transports per client with a certificate: one whose handshakes present it, one whose handshakes never do; the round tripper sends each request to the pool of its decision (chosen) | A connection only ever carries requests of the decision that opened it; nothing in the request needs to reach the handshake | Up to two idle connections per host and client |
+| (b) No keep-alive for the requests without the certificate | One pool | A TLS handshake per discovery request, and the client requests still reuse nothing a discovery request opened |
+| (c) A transport per request decision and host | Exact | The same as (a) with more pools: the host is already part of the pool's key |
+
+**Choice:** (a). The decision is the hop policy's (`AllowClientCertificate`) and, for a named certificate, its hosts (Q-REPO-593); a name
+the snapshot cannot give goes to the presenting pool, whose handshake fails with `upstream_secret_unavailable`. A client without a
+certificate keeps one pool. **Applied in the spec:** R-REPO-034; [security/egress.md](../security/egress.md#which-hosts-receive-credentials).
 
 ## What this does not cover
 

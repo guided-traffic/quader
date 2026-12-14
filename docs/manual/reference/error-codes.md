@@ -7,7 +7,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 400 Bad Request
 
 <details>
-<summary>123 codes</summary>
+<summary>124 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -23,6 +23,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `browser_mismatch` | **Browser mismatch.** The login callback arrived in a browser other than the one that started the login. Start the login again in one browser. |
 | `catalogue_not_offered` | **Not offered by the upstream.** The upstream of this remote repository does not answer this call of the catalogue, for example a search where it has none. Look the package up by its exact name. |
 | `catch_all_condition` | **Catch-all condition.** A condition needs at least one leaf; a mapping that matches every token is refused. |
+| `certificate_host_refused` | **Host outside the client certificate.** The upstream host of the remote repository is outside the hosts its client certificate may be presented to; the field error names them. Choose a certificate stored for the host, or store the certificate again with it. |
 | `checksum_invalid` | **Checksum file invalid.** An uploaded checksum file (.sha256, .sha512, .sha1, .md5) must start with the file's digest of that algorithm in hexadecimal; the detail says what was found. Nothing was recorded. |
 | `claim_groups_allowed_unanchored` | **Unanchored allowed pattern.** Every allowed pattern of groups from a claim has a literal character beside \* and ?, so a claim value cannot name any group. |
 | `claim_groups_on_public_issuer` | **Groups from a claim on a public issuer.** On a public CI issuer anyone can create a group under any free path and join it, so a claim proves no membership: groups from a claim need an issuer with public\_issuer false, and an issuer whose mappings take groups from a claim does not become public; the problem lists them in mappings. |

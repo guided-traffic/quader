@@ -57,11 +57,10 @@ type Snapshot struct {
 	wg     sync.WaitGroup
 }
 
-// entry is one certificate of the snapshot: the pair, or why this replica cannot present it.
+// entry is one certificate of the snapshot: the pair with its subject and hosts, or why this replica cannot present it.
 type entry struct {
-	cert    *tls.Certificate
-	subject string
-	err     error
+	cert outbound.NamedCertificate
+	err  error
 }
 
 var _ outbound.CertificateSource = (*Snapshot)(nil)
@@ -87,16 +86,16 @@ func NewSnapshot(o SnapshotOptions) *Snapshot {
 
 // Certificate implements outbound.CertificateSource. A name the snapshot does not hold asks for a reload, so a certificate stored on
 // another replica a moment ago is there for the next request, and fails this one with 502 upstream_secret_unavailable.
-func (x *Snapshot) Certificate(name string) (*tls.Certificate, string, error) {
+func (x *Snapshot) Certificate(name string) (outbound.NamedCertificate, error) {
 	e, ok := (*x.state.Load())[name]
 	switch {
 	case !ok:
 		x.Reload()
-		return nil, "", unavailable(name, fmt.Errorf("this replica holds no client certificate of the name"))
+		return outbound.NamedCertificate{}, unavailable(name, fmt.Errorf("this replica holds no client certificate of the name"))
 	case e.err != nil:
-		return nil, "", unavailable(name, e.err)
+		return outbound.NamedCertificate{}, unavailable(name, e.err)
 	}
-	return e.cert, e.subject, nil
+	return e.cert, nil
 }
 
 // Reload asks the loop to read the table now.
@@ -202,7 +201,7 @@ func (x *Snapshot) entryOf(r q.ListClientCertificatesRow) entry {
 	if err != nil {
 		return entry{err: fmt.Errorf("the stored chain and key do not pair: %w", err)}
 	}
-	return entry{cert: &pair, subject: r.Subject}
+	return entry{cert: outbound.NamedCertificate{Certificate: &pair, Subject: r.Subject, Hosts: r.Hosts}}
 }
 
 // unavailable is the 502 upstream_secret_unavailable of a certificate the replica cannot present: the request is not sent.

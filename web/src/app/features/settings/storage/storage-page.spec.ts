@@ -129,6 +129,9 @@ describe('Admin area › Settings › Storage (R-UI-262)', () => {
     ]);
     expect(text(section(root, 'availability'))).toContain('One store: no copy elsewhere');
     expect(root.querySelector('[data-tile="connections"] a')?.getAttribute('href')).toBe('/admin/settings/storage#connections');
+    // R-UI-034: the hint below the connections leads to the outbound proxies and the client certificates.
+    const hint = [...root.querySelectorAll('[data-testid="storage-outbound-proxies"] a')].map((a) => a.getAttribute('href'));
+    expect(hint).toEqual(['/admin/settings/outbound-proxies', '/admin/settings/client-certificates']);
     await expectAccessible(root);
   });
 

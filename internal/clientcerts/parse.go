@@ -1,7 +1,8 @@
 // Package clientcerts is the administrator's named client certificates (repositories-and-proxy.md R-REPO-034): the store of the table
 // client_certificates with its sealed private keys, the operations of the management API, and the replica's snapshot from which the TLS
 // handshake of a remote repository takes the certificate its document names (remote.clientCertificate, outbound.CertificateSource).
-// The expiry of every certificate is the gauge quader_client_certificate_expiry_timestamp_seconds{name}.
+// Each certificate names the hosts it may be presented to (Q-REPO-593). The expiry of every certificate is the gauge
+// quader_client_certificate_expiry_timestamp_seconds{name}.
 package clientcerts
 
 import (
@@ -15,8 +16,11 @@ import (
 	"encoding/hex"
 	"encoding/pem"
 	"errors"
+	"path"
 	"regexp"
+	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -28,12 +32,19 @@ const (
 	MaxPEMBytes = 64 << 10
 	// MaxChain is the most certificates of one bundle: the leaf and its intermediates.
 	MaxChain = 10
+	// MaxHosts is the most host patterns of one certificate, the bound of a remote's extraHosts.
+	MaxHosts = 20
 )
 
 // codeInvalidCertificate is the field code of a bundle that holds no readable chain and key.
 const codeInvalidCertificate = "invalid_certificate"
 
-var nameRE = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,63}$`)
+var (
+	nameRE = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,63}$`)
+	// hostRE is a host pattern in the spelling of a remote's extraHosts (R-REPO-024): a lower-case host name or address with the
+	// wildcards * and ?, no port, no path.
+	hostRE = regexp.MustCompile(`^[a-z0-9*?.\-_]{1,253}$`)
+)
 
 // Bundle is a parsed upload: the chain as PEM without the key, the key as one PEM block, and the facts of the leaf.
 type Bundle struct {
@@ -177,6 +188,39 @@ func validateName(name string) error {
 		Pointer: "/name", Code: "invalid_value",
 		Detail: "is 1 to 64 lower-case letters, digits, dots, hyphens and underscores, starting with a letter or digit",
 	}))
+}
+
+// checkHosts returns the host patterns of a new certificate in lower case, once each, in the order given: at least one and at most
+// MaxHosts, each in the spelling of extraHosts. There is no default: a certificate is presented to no host its creator did not name.
+func checkHosts(in []string) ([]string, error) {
+	var fields []errs.FieldError
+	switch {
+	case len(in) == 0:
+		fields = append(fields, errs.FieldError{
+			Pointer: "/hosts", Code: "required",
+			Detail: "names at least one host the certificate may be presented to, such as registry.partner.example or *.partner.example",
+		})
+	case len(in) > MaxHosts:
+		fields = append(fields, errs.FieldError{Pointer: "/hosts", Code: "too_many", Detail: "at most " + strconv.Itoa(MaxHosts) + " patterns"})
+	}
+	out := make([]string, 0, len(in))
+	for i, raw := range in {
+		p := strings.ToLower(strings.TrimSpace(raw))
+		if _, err := path.Match(p, ""); err != nil || !hostRE.MatchString(p) {
+			fields = append(fields, errs.FieldError{
+				Pointer: "/hosts/" + strconv.Itoa(i), Code: "invalid_pattern",
+				Detail: "is a host name in lower case: letters, digits, '.', '-', '_', with * and ? as wildcards (*.partner.example), without port or path",
+			})
+			continue
+		}
+		if !slices.Contains(out, p) {
+			out = append(out, p)
+		}
+	}
+	if len(fields) > 0 {
+		return nil, errs.E(errs.Invalid, errs.CodeValidation, "The client certificate breaks one or more rules.", errs.WithFields(fields...))
+	}
+	return out, nil
 }
 
 func invalid(pointer, detail string) error {

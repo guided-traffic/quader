@@ -2633,7 +2633,9 @@ type RemoteSettings struct {
 	CacheFillAction *RemoteSettingsCacheFillAction `json:"cacheFillAction,omitempty"`
 
 	// ClientCertificate A client certificate of Settings › Client certificates (R-REPO-034), presented on the TLS connections to the upstream's
-	// origin and the hosts that receive the credentials; `422 unknown_reference` for a name no certificate has. An Owner without
+	// origin and the hosts that receive the credentials, and only to the certificate's `hosts`; `422 unknown_reference` for a name
+	// no certificate has, `422 certificate_host_refused` for an upstream host outside its `hosts`, also in the unsaved upstream
+	// test (Q-REPO-593). An Owner without
 	// `repositories:write-config` names none and keeps the one an administrator chose while `url`, the `sendCredentials` hosts
 	// and `forwardAuthOnRedirect` stay, otherwise `422 outbound_path_restricted` (Q-REPO-586).
 	ClientCertificate *string `json:"clientCertificate,omitempty"`

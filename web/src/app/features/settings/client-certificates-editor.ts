@@ -20,12 +20,32 @@ import { certificateDaysLeft, certificateValidity } from './client-certificates-
 const NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 /** The bound of an upload (R-API-017's key material, 64 KiB), counted as the server counts it: bytes of UTF-8. */
 const MAX_PEM_BYTES = 64 * 1024;
+/** A host pattern in the spelling of a remote's extraHosts: letters, digits, '.', '-', '_' and the wildcards * and ?, no port. */
+const HOST = /^[a-z0-9*?._-]{1,253}$/;
+/** The most hosts of one certificate (Q-REPO-593). */
+const MAX_HOSTS = 20;
+
+type Field = 'name' | 'hosts' | 'pem';
+const FIELDS: readonly Field[] = ['name', 'hosts', 'pem'];
+
+/** The host patterns of the field: one per line, trimmed, in lower case, without blank lines, each once. */
+export function hostsOf(text: string): string[] {
+  return [
+    ...new Set(
+      text
+        .split('\n')
+        .map((l) => l.trim().toLowerCase())
+        .filter((l) => l !== ''),
+    ),
+  ];
+}
 
 /**
- * A page of Settings › Client certificates (repositories-and-proxy.md R-REPO-034, Q-UI-2102). **New client certificate**: a name and the
- * PEM bundle, pasted or read from a file, of the certificate chain, the leaf first, and its unencrypted private key, which Quader seals
- * at once and never shows again. A stored certificate: its subject (its fingerprint behind the button beside it, with a copy action,
- * R-UI-283), its issuer, its validity, marked when it has ended or ends within 14 days, and the remote repositories that name it.
+ * A page of Settings › Client certificates (repositories-and-proxy.md R-REPO-034, Q-UI-2102, Q-UI-2112). **New client certificate**: a
+ * name, the hosts it may be presented to, one per line, and the PEM bundle, pasted or read from a file, of the certificate chain, the leaf
+ * first, and its unencrypted private key, which Quader seals at once and never shows again. A stored certificate: its subject (its
+ * fingerprint behind the button beside it, with a copy action, R-UI-283), its issuer, its hosts, its validity, marked when it has ended or
+ * ends within 14 days, and the remote repositories that name it.
  * There is no edit: a renewed certificate is stored under a new name and chosen in the repositories. **Delete** asks first; a
  * certificate a remote repository names is refused with the repositories named (`409 certificate_in_use`), shown whole.
  */
@@ -62,6 +82,22 @@ const MAX_PEM_BYTES = 64 * 1024;
               [value]="name_()"
               (valueChange)="name_.set($event)"
               [error]="problem('name')"
+            />
+          </div>
+          <div id="clientcert-hosts">
+            <quader-text-field
+              [label]="hostsLabel"
+              [hint]="hostsHint"
+              [help]="hostsHelp"
+              type="textarea"
+              width="name"
+              [grow]="true"
+              [minRows]="2"
+              name="hosts"
+              [required]="true"
+              [value]="hosts()"
+              (valueChange)="hosts.set($event)"
+              [error]="problem('hosts')"
             />
           </div>
           <div id="clientcert-pem">
@@ -105,6 +141,14 @@ const MAX_PEM_BYTES = 64 * 1024;
         <dd class="digest"><span translate="no">{{ c.subject }}</span><quader-hash-details [hashes]="hashes(c)" [label]="hashesLabel(c)" /></dd>
         <dt i18n="@@clientcert.fact.issuer">Issuer</dt>
         <dd translate="no">{{ c.issuer }}</dd>
+        <dt i18n="@@clientcert.fact.hosts">Presented to</dt>
+        <dd data-testid="clientcert-hosts">
+          <ul class="plain hosts">
+            @for (h of c.hosts; track h) {
+              <li translate="no">{{ h }}</li>
+            }
+          </ul>
+        </dd>
         <dt i18n="@@clientcert.fact.from">Valid from</dt>
         <dd><time [attr.datetime]="c.notBefore">{{ c.notBefore | time }}</time></dd>
         <dt i18n="@@clientcert.fact.until">Valid until</dt>
@@ -182,7 +226,8 @@ const MAX_PEM_BYTES = 64 * 1024;
       font-size: 1rem;
       font-weight: 600;
     }
-    ul.used-by {
+    ul.used-by,
+    ul.hosts {
       margin: 0;
       padding: 0;
       list-style: none;
@@ -232,6 +277,7 @@ export class ClientCertificatesEditor implements HasUnsavedChanges {
   protected readonly certificate = computed(() => valueOf(this.load));
 
   protected readonly name_ = signal('');
+  protected readonly hosts = signal('');
   protected readonly pem = signal('');
   protected readonly busy = signal(false);
   protected readonly tried = signal(false);
@@ -240,17 +286,25 @@ export class ClientCertificatesEditor implements HasUnsavedChanges {
 
   protected readonly nameLabel = $localize`:@@clientcert.name:Name`;
   protected readonly nameHint = $localize`:@@clientcert.name-hint:Lower-case letters, digits, dots, hyphens and underscores, at most 64.`;
+  protected readonly hostsLabel = $localize`:@@clientcert.hosts:Hosts`;
+  protected readonly hostsHint = $localize`:@@clientcert.hosts-hint:One host or pattern per line, such as registry.partner.example or *.partner.example.`;
+  protected readonly hostsHelp = $localize`:@@clientcert.hosts-help:Quader presents the certificate only to these hosts. A remote repository whose upstream is another host cannot use it. To add a host later, store the certificate again under a new name.`;
   protected readonly pemLabel = $localize`:@@clientcert.pem:Certificate and private key`;
   protected readonly pemHint = $localize`:@@clientcert.pem-hint:PEM text: the certificate first, then its intermediate certificates, and its private key without a password.`;
   protected readonly pemHelp = $localize`:@@clientcert.pem-help:Quader encrypts the private key when it stores it and never shows it again. Remove a password from the key before, for example with openssl pkey.`;
 
   /** The draft's own problems, shown once a save was tried. */
   private readonly ownProblems = computed(() => {
-    if (!this.tried()) return new Map<'name' | 'pem', string>();
-    const out = new Map<'name' | 'pem', string>();
+    if (!this.tried()) return new Map<Field, string>();
+    const out = new Map<Field, string>();
     if (!NAME.test(this.name_().trim())) {
       out.set('name', $localize`:@@clientcert.problem.name:Enter a name of lower-case letters, digits, dots, hyphens and underscores, at most 64.`);
     }
+    const hosts = hostsOf(this.hosts());
+    const bad = hosts.find((h) => !HOST.test(h));
+    if (hosts.length === 0) out.set('hosts', $localize`:@@clientcert.problem.hosts:Enter at least one host the certificate is for.`);
+    else if (bad !== undefined) out.set('hosts', $localize`:@@clientcert.problem.host:${bad}:host: is no host name: letters, digits, dots, hyphens, underscores and * or ? only, without port or path.`);
+    else if (hosts.length > MAX_HOSTS) out.set('hosts', $localize`:@@clientcert.problem.hosts-many:At most 20\u00a0hosts.`);
     const pem = this.pem().trim();
     if (pem === '') out.set('pem', $localize`:@@clientcert.problem.pem:Paste the certificate and its private key, or read them from a file.`);
     else if (new TextEncoder().encode(pem).length > MAX_PEM_BYTES) out.set('pem', $localize`:@@clientcert.problem.pem-size:At most 64\u00a0KiB.`);
@@ -258,21 +312,22 @@ export class ClientCertificatesEditor implements HasUnsavedChanges {
   });
   /** The server's field problems by field, the first of each. */
   private readonly serverProblems = computed(() => {
-    const out = new Map<'name' | 'pem', string>();
+    const out = new Map<Field, string>();
     for (const [pointer, problem] of this.saveFailure()?.fieldErrors ?? []) {
-      const field = pointer.startsWith('/name') ? 'name' : 'pem';
+      const field: Field = pointer.startsWith('/name') ? 'name' : pointer.startsWith('/hosts') ? 'hosts' : 'pem';
       if (!out.has(field)) out.set(field, fieldMessage(problem));
     }
     return out;
   });
+  private readonly labels: Record<Field, string> = { name: this.nameLabel, hosts: this.hostsLabel, pem: this.pemLabel };
   protected readonly summary = computed<readonly SummaryItem[]>(() =>
-    (['name', 'pem'] as const).flatMap((f) => {
+    FIELDS.flatMap((f) => {
       const message = this.problem(f);
-      return message ? [{ label: f === 'name' ? this.nameLabel : this.pemLabel, message, targetId: `clientcert-${f}` }] : [];
+      return message ? [{ label: this.labels[f], message, targetId: `clientcert-${f}` }] : [];
     }),
   );
 
-  protected problem(field: 'name' | 'pem'): string | null {
+  protected problem(field: Field): string | null {
     return this.ownProblems().get(field) ?? this.serverProblems().get(field) ?? null;
   }
 
@@ -310,7 +365,7 @@ export class ClientCertificatesEditor implements HasUnsavedChanges {
   }
 
   hasUnsavedChanges(): boolean {
-    return this.creating() && this.canWrite() && !this.busy() && (this.name_() !== '' || this.pem() !== '');
+    return this.creating() && this.canWrite() && !this.busy() && (this.name_() !== '' || this.hosts() !== '' || this.pem() !== '');
   }
 
   protected async save(event: Event): Promise<void> {
@@ -320,8 +375,9 @@ export class ClientCertificatesEditor implements HasUnsavedChanges {
     this.busy.set(true);
     this.saveFailure.set(null);
     try {
-      const saved = await this.api.create({ name: this.name_().trim(), pem: { value: this.pem().trim() } });
+      const saved = await this.api.create({ name: this.name_().trim(), hosts: hostsOf(this.hosts()), pem: { value: this.pem().trim() } });
       this.name_.set('');
+      this.hosts.set('');
       this.pem.set('');
       this.tried.set(false);
       this.notifier.status($localize`:@@clientcert.saved:Client certificate ${saved.name}:name: stored.`);

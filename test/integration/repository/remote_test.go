@@ -318,8 +318,8 @@ func TestRemoteSettings(t *testing.T) {
 		if got := fieldCodes(t, err); got["/remote/clientCertificate"] != "unknown_reference" {
 			t.Fatalf("fields = %v", got)
 		}
-		e.exec(`INSERT INTO client_certificates (name, certificate_pem, private_key, subject, issuer, not_before, not_after, sha256_fingerprint)
-		        VALUES ('partner', 'x', 'v1:k:x', 'CN=a', 'CN=b', now(), now() + interval '1 day', repeat('a', 64))`)
+		e.exec(`INSERT INTO client_certificates (name, certificate_pem, private_key, subject, issuer, not_before, not_after, sha256_fingerprint, hosts)
+		        VALUES ('partner', 'x', 'v1:k:x', 'CN=a', 'CN=b', now(), now() + interval '1 day', repeat('a', 64), '{*.partner.example,r.example}')`)
 		if _, err := r.svc.Create(ctx, caller, "it", []byte(doc)); err != nil {
 			t.Fatal(err)
 		}
@@ -335,6 +335,24 @@ func TestRemoteSettings(t *testing.T) {
 		                   WHERE r.key = 'npm-mtls' AND s.field = '/remote/headers/x-api-key/value' AND s.sealed LIKE 'v1:%'`); n != 1 {
 			t.Fatalf("sealed header rows = %d", n)
 		}
+	})
+
+	t.Run("R-REPO-034 an upstream host outside the certificate's hosts is refused at save and in the unsaved test", func(t *testing.T) {
+		outside := `{"url":"https://registry.other.example/","clientCertificate":"partner"}`
+		_, err := r.svc.Create(ctx, caller, "it", []byte(`{"key":"npm-elsewhere","class":"remote","format":"npmlike","remote":`+outside+`}`))
+		wantCode(t, err, 422, errs.CodeCertificateHostRefused)
+		if got := fieldCodes(t, err); got["/remote/clientCertificate"] != errs.CodeCertificateHostRefused {
+			t.Fatalf("fields = %v", got)
+		}
+		_, err = r.svc.UpstreamTestUnsaved(ctx, caller, []byte(`{"format":"npmlike","remote":`+outside+`}`))
+		wantCode(t, err, 422, errs.CodeCertificateHostRefused)
+		// A host the wildcard matches is saved; moving it to a host outside afterwards is refused as the creation is.
+		inside := `{"key":"npm-wild","class":"remote","format":"npmlike","remote":{"url":"https://registry.partner.example/","clientCertificate":"partner"}}`
+		if _, err := r.svc.Create(ctx, caller, "it", []byte(inside)); err != nil {
+			t.Fatal(err)
+		}
+		_, err = r.svc.Patch(ctx, caller, qr("npm-wild"), repository.MatchAny(), mergePatch(`{"remote":{"url":"https://registry.other.example/"}}`))
+		wantCode(t, err, 422, errs.CodeCertificateHostRefused)
 	})
 }
 

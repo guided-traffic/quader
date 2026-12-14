@@ -1,9 +1,10 @@
--- Named client certificates (repositories-and-proxy.md R-REPO-034, 00266): read by every replica's snapshot and by the management API,
+-- Named client certificates (repositories-and-proxy.md R-REPO-034, 00266; their hosts 00267): read by every replica's snapshot and by the management API,
 -- written by the store internal/clientcerts, the remote repositories that name one read from repositories.config.
 
 -- name: ListClientCertificates :many
 -- Every certificate with the remote repositories that name it, as qualified names; an empty name lists all.
-SELECT c.name, c.certificate_pem, c.private_key, c.subject, c.issuer, c.not_before, c.not_after, c.sha256_fingerprint, c.created_at,
+SELECT c.name, c.certificate_pem, c.private_key, c.subject, c.issuer, c.not_before, c.not_after, c.sha256_fingerprint, c.hosts,
+       c.created_at,
        COALESCE((SELECT array_agg(p.key || '/' || r.key ORDER BY p.key || '/' || r.key)
                    FROM repositories r
                    JOIN project p ON p.id = r.project_id
@@ -13,10 +14,12 @@ SELECT c.name, c.certificate_pem, c.private_key, c.subject, c.issuer, c.not_befo
  ORDER BY c.name COLLATE "C";
 
 -- name: InsertClientCertificate :execrows
-INSERT INTO client_certificates (name, certificate_pem, private_key, subject, issuer, not_before, not_after, sha256_fingerprint, created_by)
+INSERT INTO client_certificates (name, certificate_pem, private_key, subject, issuer, not_before, not_after, sha256_fingerprint, hosts,
+                                 created_by)
 VALUES (sqlc.arg(name)::text, sqlc.arg(certificate_pem)::text, sqlc.arg(private_key)::text, sqlc.arg(subject)::text,
         sqlc.arg(issuer)::text, sqlc.arg(not_before)::text::timestamptz, sqlc.arg(not_after)::text::timestamptz,
-        sqlc.arg(sha256_fingerprint)::text, (SELECT pr.id FROM principal pr WHERE pr.id::text = sqlc.arg(actor)::text))
+        sqlc.arg(sha256_fingerprint)::text, sqlc.arg(hosts)::text[],
+        (SELECT pr.id FROM principal pr WHERE pr.id::text = sqlc.arg(actor)::text))
 ON CONFLICT (name) DO NOTHING;
 
 -- name: ClientCertificateForUpdate :many
@@ -35,9 +38,9 @@ SELECT (p.key || '/' || r.key)::text AS repository
 DELETE FROM client_certificates WHERE name = sqlc.arg(name)::text;
 
 -- name: ShareClientCertificate :many
--- A repository write that names a certificate holds its row against a delete until it commits (FOR KEY SHARE); no row is the 422
--- unknown_reference of a name no certificate has.
-SELECT name FROM client_certificates WHERE name = sqlc.arg(name)::text FOR KEY SHARE;
+-- A repository write that names a certificate holds its row against a delete until it commits (FOR KEY SHARE) and checks its upstream
+-- host against the hosts (Q-REPO-593); no row is the 422 unknown_reference of a name no certificate has.
+SELECT name, hosts FROM client_certificates WHERE name = sqlc.arg(name)::text FOR KEY SHARE;
 
 -- name: ClientCertificateSealedAfter :many
 -- A batch of the walk of secrets-reencrypt over client_certificates.private_key, by name.

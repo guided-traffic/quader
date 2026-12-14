@@ -2,7 +2,7 @@ import { Injectable, Provider } from '@angular/core';
 import { ClientCertificate, ClientCertificateInput, ClientCertificatesApi } from '../client-certificates-api';
 import { ApiError } from '../problem';
 
-/** A stored certificate: the partner's mutual-TLS client certificate, valid until mid 2027, named by no repository. */
+/** A stored certificate: the partner's mutual-TLS client certificate for its registry, valid until mid 2027, named by no repository. */
 export function clientCertificate(over: Partial<ClientCertificate> = {}): ClientCertificate {
   return {
     name: 'partner-mtls',
@@ -11,6 +11,7 @@ export function clientCertificate(over: Partial<ClientCertificate> = {}): Client
     notBefore: '2026-06-01T00:00:00Z',
     notAfter: '2027-06-30T12:00:00Z',
     fingerprint: '3f'.repeat(32),
+    hosts: ['registry.partner.example', '*.cdn.partner.example'],
     repositories: [],
     createdAt: '2026-12-01T09:00:00Z',
     ...over,
@@ -58,7 +59,7 @@ export class FakeClientCertificatesApi extends ClientCertificatesApi {
         null,
       );
     }
-    const c = clientCertificate({ name: input.name });
+    const c = clientCertificate({ name: input.name, hosts: input.hosts });
     this.certificates = [...this.certificates, c];
     return c;
   }

@@ -24,6 +24,7 @@ function certificates(now: number): Schema<'ClientCertificate'>[] {
       notBefore: at(-400),
       notAfter: at(-3),
       fingerprint: '9c41d0a7e2b35f8812c6044be3d9a1f07c25e6b8d4f31a90e7c2b5d8a6f04e13',
+      hosts: ['registry.partner.example'],
       repositories: [],
       createdAt: at(-400),
     },
@@ -34,6 +35,7 @@ function certificates(now: number): Schema<'ClientCertificate'>[] {
       notBefore: at(-355),
       notAfter: at(9),
       fingerprint: '51e8a2c07d93b6f4e1a05c28d7b39e6f0a4c81d25b7e3f96c0d2a8e4b1f57c39',
+      hosts: ['build-cache.corp.example'],
       repositories: ['platform/maven-internal'],
       createdAt: at(-355),
     },
@@ -44,6 +46,7 @@ function certificates(now: number): Schema<'ClientCertificate'>[] {
       notBefore: at(-20),
       notAfter: at(345),
       fingerprint: '3fa7c90e15d2b84f6e0a39c7d1b5e82f4c06a9d3e7b12f580c4d9a6e3b7f2015',
+      hosts: ['registry.npmjs.org', 'repo.maven.apache.org', '*.partner-mirror.example'],
       repositories: [`${mainProject}/npmjs`, 'platform/maven-central'],
       createdAt: at(-20),
     },
@@ -69,7 +72,7 @@ export async function* certificateList(page: Page): AsyncGenerator<string> {
   await page.unroute(listPath);
 }
 
-/** A certificate's page: its facts, the fingerprint under Details, the repositories that name it. */
+/** A certificate's page: its facts, the fingerprint under Details, the hosts it is presented to, the repositories that name it. */
 export async function* certificatePage(page: Page): AsyncGenerator<string> {
   await answerList(page);
   await page.reload();
