@@ -5218,6 +5218,31 @@ version switch before the first stable release).
 [formats/huggingface.md](spec/formats/huggingface.md#q-hf-16--a-model-file-is-checked-by-a-check-of-quaders-own-whose-verdict-counts)
 Q-HF-16; [security/malware-scanning.md](security/malware-scanning.md#the-model-check-a-model-files-code-read-by-quader-itself).
 
+### ADR-563 · The model check's walk is bounded by its opcodes, not by a time
+
+**Status:** Decided by the development agent on 2026-12-14, building package RS-39
+([Q-MAL-161](spec/malware-scanning.md#q-mal-161--a-check-walks-at-most-227-opcodes-of-one-blob)); it stands until the owner objects.
+
+**Context.** The model check walks a pickle on the worker beside ClamAV's call, and the row keeps its slot until both end. Measured on
+2026-12-14 ([developer/malware.md](developer/malware.md#its-speed-and-the-slot-it-holds)): a pickle of weights walks at 10 GB/s, its
+tensors read past; a crafted stream of imports at 3.3 to 4.1 MB/s, so a 4 GB one ran past the call's deadline of 16 minutes, which counts
+as a read that failed and repeats the walk on each of five attempts. The walk had bounds of memory and none of work.
+
+**Decision.** A check walks at most 2^27 opcodes of one blob, every stream of it (a tar's entries, a zip's `data.pkl`, a probe) and both
+readings of a joblib file together; beyond it the blob is `unreadable` `past_bound`. The list's groups are searched as one, and a walk
+keeps the judgments of its first 4,096 distinct imports ([Q-MAL-160](spec/malware-scanning.md#q-mal-160--a-walk-judges-each-of-its-first-4096-distinct-imports-once-and-searches-the-list-as-one)).
+
+**Consequences.** A crafted pickle ends `model_unreadable` after at most about 30 s on the development machine, the same verdict on every
+worker; refused under **Only checked artifacts can be downloaded**, served otherwise. A data pickle of more than about 134 million objects
+ends the same way. The row still keeps its slot until the walk ends
+([H-3666](security/malware-scanning.md#h-3666--a-crafted-pickle-holds-a-scan-slot-for-up-to-half-a-minute-after-its-call-ended)).
+
+**Alternatives considered.** A deadline of the walk's own whose end is `past_bound` (the verdict would depend on the worker and its
+load); a bound per stream (a tar's entries multiply it); freeing the replica's slot when ClamAV answers and running the walks under a
+budget of their own (a second capacity to configure and show, for a hold the bound already caps).
+
+**Spec:** [malware-scanning.md](spec/malware-scanning.md) R-MAL-044, Q-MAL-160, Q-MAL-161.
+
 ## Design invariants
 
 The invariants of [spec/README.md](spec/README.md#design-invariants) are the baseline every spec
@@ -16112,10 +16137,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MAL
 
-128 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
+130 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
 
 <details>
-<summary>Q-MAL: 128 questions</summary>
+<summary>Q-MAL: 130 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16247,6 +16272,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-157](spec/malware-scanning.md#q-mal-157--a-tar-is-split-the-model-check-reads-its-large-entries-clamav-its-small-ones) | A tar is split: the model check reads its large entries, ClamAV its small ones | Decided by the development agent on 2026-12-11 | (a) The model check walks an uncompressed tar's entries and takes those above `max_file_size`; the scanner gets the ranges of the rest | — |
 | [Q-MAL-158](spec/malware-scanning.md#q-mal-158--a-copy-is-scanned-as-the-targets-content-and-served-by-the-targets-gate) | A copy is scanned as the target's content and served by the target's gate | Decided by the development agent on 2026-12-13 in building package M8-4 | (a) The copy hook inserts the row of each blob it linked anew in a scannable target and wakes the job | [ADR-489](#adr-489--a-copy-is-judged-by-the-target-and-the-contract-carries-what-the-target-needs-to-judge-it) |
 | [Q-MAL-159](spec/malware-scanning.md#q-mal-159--a-compressed-joblib-file-is-read-inside) | A compressed joblib file is read inside | Decided by the development agent on 2026-12-14 in building package RS-23 | (a) A container of joblib's whose decompressed first bytes begin a pickle is walked as one, bounded by `max_uncompressed_size` | — |
+| [Q-MAL-160](spec/malware-scanning.md#q-mal-160--a-walk-judges-each-of-its-first-4096-distinct-imports-once-and-searches-the-list-as-one) | A walk judges each of its first 4,096 distinct imports once, and searches the list as one | Decided by the development agent on 2026-12-14 in building package RS-39 | (a) The seven groups searched as one sorted list, and the judgment of each of a walk's first 4,096 distinct imports of up to 64 bytes kept | [ADR-563](#adr-563--the-model-checks-walk-is-bounded-by-its-opcodes-not-by-a-time) |
+| [Q-MAL-161](spec/malware-scanning.md#q-mal-161--a-check-walks-at-most-227-opcodes-of-one-blob) | A check walks at most 2^27 opcodes of one blob | Decided by the development agent on 2026-12-14 in building package RS-39 | (a) At most 2^27 opcodes of one blob, every stream and both readings of a joblib file together; beyond it `past_bound` | [ADR-563](#adr-563--the-model-checks-walk-is-bounded-by-its-opcodes-not-by-a-time) |
 
 </details>
 
