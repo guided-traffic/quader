@@ -391,7 +391,7 @@ guards:
 The restore holds no Valkey credential, and the fix-ups give the installation a new keyspace and incarnation, so entries of the old
 installation are never read ([system_state.go](../../internal/backup/fixup/system_state.go)). The incarnation also derives the keys of the
 registry tokens, so every registry token in flight fails once after a restore, and a copy restored with the source's key ring refuses the
-source's registry tokens ([oci-registry.md](oci-registry.md#keys)); the copy still accepts the source's Quader tokens
+source's registry tokens ([oci-registry.md](oci-registry.md#keys)); the copy accepts the source's Quader tokens by the owner's choice
 ([H-2883](#h-2883--a-copy-restored-from-a-backup-accepts-the-originals-quader-tokens)).
 
 ## A restore onto existing blob stores
@@ -535,11 +535,14 @@ for the removals of that window.
 Stage: the token check of the authentication stage ([stage.go](../../internal/auth/stage.go), `token.Service`) on an installation restored
 from a backup ([R-BAK-021](../spec/backup-and-restore.md#r-bak-021--restore-procedure)). Subject: every Quader token of the source whose row
 the backup holds and that no revocation before the snapshot or replayed from the journal ended: personal, service-account, CI and Bastion
-tokens. A copy that holds those rows authenticates their secrets as the source does, within the grants of the copy, and a Bastion of the
-source connects to it. Registry tokens do not cross ([Q-OCI-282](../spec/formats/oci.md#q-oci-282--a-registry-token-is-bound-to-the-installations-incarnation)),
-and sessions do not come with a backup ([R-BAK-004](../spec/backup-and-restore.md#r-bak-004--table-registry-and-export-classes)). Binding the
-Quader tokens to the incarnation as well would end every token of an installation after its own restore, so a repair has to decide what a
-copy does with them: end them, keep them (a disaster-recovery copy takes over its source's clients), or leave it to the operator. Live
-where a backup is restored as a second installation that the source's callers reach (a staging copy, a test of the backup); dormant where
-the source is restored in its own place. What makes it real: a token that leaked at the source, used against a copy guarded less well, or a
-token revoked at the source after the copy was made.
+tokens. The copy authenticates them as the source does, within its own grants, and a Bastion of the source connects to it. Registry tokens
+do not cross ([Q-OCI-282](../spec/formats/oci.md#q-oci-282--a-registry-token-is-bound-to-the-installations-incarnation)), and sessions do
+not come with a backup ([R-BAK-004](../spec/backup-and-restore.md#r-bak-004--table-registry-and-export-classes)).
+
+This is the accepted rest of the owner's choice that a copy keeps its source's tokens, so that a disaster-recovery copy takes over its
+clients ([Q-BAK-136](../spec/backup-and-restore.md#q-bak-136--a-copy-restored-from-a-backup-keeps-the-sources-quader-tokens)). Live where
+a copy runs beside its source and the source's callers reach it (a staging copy, a test of the backup); dormant where the source is
+restored in its own place. What makes it real: a token that leaked at the source, used against a copy guarded less well, or a token
+revoked at the source after the restore. The copy's operator ends them there: **Revoke selected** on the Tokens screen for personal,
+service-account and CI tokens, **Invalidate** on each Bastion card for a Bastion token, and a declared Bastion token by leaving it out of
+the copy's `bastions.declared`, whose migration then revokes it ([declared.go](../../internal/bastionmain/declared.go)).

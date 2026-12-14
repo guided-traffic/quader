@@ -14355,10 +14355,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAK
 
-76 questions on [spec/backup-and-restore.md](spec/backup-and-restore.md).
+77 questions on [spec/backup-and-restore.md](spec/backup-and-restore.md).
 
 <details>
-<summary>Q-BAK: 76 questions</summary>
+<summary>Q-BAK: 77 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14438,6 +14438,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAK-130](spec/backup-and-restore.md#q-bak-130--the-deletion-pause-is-seen-by-every-reader-of-settings--storage-and-ended-there-by-an-instance-administrator) | The deletion pause is seen by every reader of Settings › Storage and ended there by an instance administrator | Decided by the development agent | (a), with these details: | — |
 | [Q-BAK-131](spec/backup-and-restore.md#q-bak-131--the-restore-records-beside-its-pause-what-it-left-for-the-orphan-sweep) | The restore records beside its pause what it left for the orphan sweep | Decided by the development agent | (a) A `system_state` key `deletions_paused_restore` beside the pause, `{backupId, orphans, orphanBytes}` summed over the connections | — |
 | [Q-BAK-132](spec/backup-and-restore.md#q-bak-132--one-check-holds-the-backup-role-to-its-grants-at-both-places) | One check holds the backup role to its grants at both places | Decided by the development agent | (a) One function, `BackupRoleMissing(schema, role)`, its queries taking the role (empty: the current login); `create` calls it for itself, the migration for the configured role after its grants | — |
+| [Q-BAK-136](spec/backup-and-restore.md#q-bak-136--a-copy-restored-from-a-backup-keeps-the-sources-quader-tokens) | A copy restored from a backup keeps the source's Quader tokens | Decided by the owner on 2026-12-14 | (b) Keep them always (chosen by the owner) | — |
 
 </details>
 

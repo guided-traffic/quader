@@ -155,12 +155,12 @@ After an exit that is not retried, fix the cause, delete the Job and repeat the 
 ### After the restore
 
 - The first backup into the old target exits `4`: set `backup.adoptTarget: true` once, or use a new target.
-- Tokens created after the snapshot answer `401`; packages published after it are gone; everyone signs in again.
-- Read the journal replay's output ([below](#access-removed-after-the-restore-point)). Repositories' upstream, storage and format
-  settings and signing keys come back as at the snapshot ([Known limitations](limitations.md#backup-and-restore)): repeat every
-  `*.signing_key.promoted` audited since.
-- NuGet versions deleted after the snapshot are back as `revived`; a number published after it stays reserved for its bytes.
-- OCI images and Ollama models deleted after it stay withheld, layers too, until reinstated.
+- Tokens newer than the snapshot answer `401`, older ones work: on a copy the source's callers reach, revoke them
+  ([Tokens](../administer/tokens.md#the-tokens-screen), Bastion cards); packages published after it are gone; everyone signs in again.
+- Read the [journal replay's output](#access-removed-after-the-restore-point). Upstream, storage, format settings and signing keys are
+  the snapshot's ([Known limitations](limitations.md#backup-and-restore)): repeat every `*.signing_key.promoted` audited since.
+- NuGet version numbers published after the snapshot stay reserved for their bytes; OCI images and Ollama models deleted after it stay
+  withheld, layers too, until reinstated.
 
 ### Only the database was lost
 

@@ -1565,8 +1565,9 @@ What `quader backup restore` does:
   describes. The restored installation takes the old blob prefix only with `--existing-blobs reuse`, and only once the old
   installation is stopped for good: its garbage collection would delete what the restored database references (R-BAK-025). A
   shared Valkey is harmless, because the restored installation uses a new keyspace (R-BAK-022).
-- **What clients see.** With the same `server.base_url`, tokens that existed at `snapshotAt` keep
-  working unless the journal replay revokes them; tokens created later answer `401` and must be
+- **What clients see.** Tokens that existed at `snapshotAt` keep working unless the journal replay revokes them, also on a copy
+  under another `server.base_url` ([Q-BAK-136](#q-bak-136--a-copy-restored-from-a-backup-keeps-the-sources-quader-tokens));
+  tokens created later answer `401` and must be
   issued again; UI users sign in again; packages published after `snapshotAt` are absent. For
   NuGet, the journal replay reserves a lost version's number for its journaled bytes: the version
   can be published again only with its identical `.nupkg`, and any other build takes a new version
@@ -3739,6 +3740,27 @@ role owns stays unreadable to the backup role while the migration succeeds.
 `grantBackupRole` in [backup_grants.go](../../internal/meta/postgres/backup_grants.go), `CheckGrants` in
 [pgfacts.go](../../internal/backup/pgfacts.go), [backup_snapshot.sql](../../internal/meta/postgres/queries/backup_snapshot.sql);
 `TestR_HA_014_TheMigrationRefusesABackupRoleWithoutItsGrants`.
+
+### Q-BAK-136 · A copy restored from a backup keeps the source's Quader tokens
+
+Status: **Decided by the owner on 2026-12-14**: "Option b". Asked in the sweep of 2026-12-14
+([H-2883](../security/backup-and-restore.md#h-2883--a-copy-restored-from-a-backup-accepts-the-originals-quader-tokens)).
+
+Context: R-BAK-021. A restore loads the backup's token rows, so the restored installation accepts every personal, service-account, CI
+and Bastion token of the source that no revocation before the snapshot or replayed from the journal ended. Registry tokens do not cross
+([formats/oci.md](formats/oci.md) Q-OCI-282), and sessions do not come with a backup (R-BAK-004). Binding the Quader tokens to the
+incarnation as the registry tokens are would end them after every restore, also of the source in its own place.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) End them always | The restore revokes every token it loads | No copy accepts a token of its source | A disaster-recovery restore re-issues every client's token, CI variables and Bastion Secrets included, before its clients work again |
+| (b) Keep them always (chosen by the owner) | As built | A disaster-recovery copy takes over its source's clients without a change on their side | A copy the source's callers reach accepts their tokens, one revoked at the source after the restore included (H-2883) |
+| (c) Decide by the base URL | Keep them for a restore in place, end them for a copy under another `server.base_url`, with a flag of the restore for the exception | Both usual cases right without a flag | A rule and a flag to build and test; a disaster-recovery copy under a new name needs the flag |
+
+**Choice:** (b). The restore is unchanged; where the source's callers reach a copy, its operator revokes the tokens there (the manual's
+[After the restore](../manual/operate/backup-and-restore.md#after-the-restore)). **Applied in the spec:** R-BAK-021;
+[H-2883](../security/backup-and-restore.md#h-2883--a-copy-restored-from-a-backup-accepts-the-originals-quader-tokens) is the accepted
+rest of the choice.
 
 ## What this does not cover
 
