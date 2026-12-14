@@ -334,6 +334,8 @@ func TestClassify(t *testing.T) {
 		{"R-HA-058 a pooler whose server died while it set the client's parameters", &pgconn.PgError{Code: "08P01", Message: "invalid server parameter"}, retryFailover},
 		{"R-HA-058 a pooler whose server login failed while the client waited", &pgconn.PgError{Code: "28P01", Message: `password authentication failed for user "quader"`}, retryFailover},
 		{"R-HA-058 a wrong password at connect is Quader's own", passwordRejectedAtConnect(t), retryNo},
+		{"R-HA-058 a pooler that reloads its configuration refuses the login", refusedAtConnect(t, "08P01", "bouncer config error"), retryFailover},
+		{"the same text on an established connection is no outage", &pgconn.PgError{Code: "08P01", Message: "bouncer config error"}, retryNo},
 		{"unique violation is the caller's", pg("23505"), retryNo},
 		{"statement timeout is not retried", pg("57014"), retryNo},
 		{"io.EOF", io.EOF, retryFailover},
@@ -426,10 +428,16 @@ func pg40001() error { return &pgconn.PgError{Code: "40001"} }
 
 func discardLogger() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
 
-// passwordRejectedAtConnect is the error pgconn returns when the server refuses the password during authentication: a
-// backend that answers the startup message with FATAL 28P01, so the error has the shape it has in production (a
-// *pgconn.ConnectError around the *pgconn.PgError), which no struct literal can build (the field is unexported).
+// passwordRejectedAtConnect is the error pgconn returns when the server refuses the password during authentication.
 func passwordRejectedAtConnect(t *testing.T) error {
+	t.Helper()
+	return refusedAtConnect(t, "28P01", `password authentication failed for user "quader"`)
+}
+
+// refusedAtConnect is the error pgconn returns from a backend that answers the startup message with FATAL code and message,
+// so the error has the shape it has in production (a *pgconn.ConnectError around the *pgconn.PgError), which no struct
+// literal can build (the field is unexported).
+func refusedAtConnect(t *testing.T, code, message string) error {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -454,7 +462,7 @@ func passwordRejectedAtConnect(t *testing.T) error {
 			}
 			break
 		}
-		be.Send(&pgproto3.ErrorResponse{Severity: "FATAL", Code: "28P01", Message: `password authentication failed for user "quader"`})
+		be.Send(&pgproto3.ErrorResponse{Severity: "FATAL", Code: code, Message: message})
 		_ = be.Flush()
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -466,8 +474,8 @@ func passwordRejectedAtConnect(t *testing.T) error {
 	}
 	var ce *pgconn.ConnectError
 	var pe *pgconn.PgError
-	if !errors.As(err, &ce) || !errors.As(err, &pe) || pe.Code != "28P01" {
-		t.Fatalf("not a ConnectError around 28P01: %v", err)
+	if !errors.As(err, &ce) || !errors.As(err, &pe) || pe.Code != code {
+		t.Fatalf("not a ConnectError around %s: %v", code, err)
 	}
 	return err
 }

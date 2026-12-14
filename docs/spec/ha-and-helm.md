@@ -2558,8 +2558,9 @@ connections stay supported and remain the default.
   authentication query that is as long without a new client. Each pooler therefore sets `server_connect_timeout` to 5 s
   ([Q-HA-371](#q-ha-371--the-poolers-give-up-a-server-connect-after-5-s)).
   What the pooler answers a client during the switchover is retried within `database.retry.max_elapsed` like the
-  switchover itself, also the two answers that look final: `invalid server parameter` (`08P01`) and `password authentication
-  failed` (`28P01`) on a connection that is already authenticated ([Q-HA-306](#q-ha-306--the-poolers-own-answers-to-a-switchover-are-retried-a-wrong-password-at-connect-is-not)).
+  switchover itself, also the three answers that look final: `invalid server parameter` (`08P01`) and `password authentication
+  failed` (`28P01`) on a connection that is already authenticated ([Q-HA-306](#q-ha-306--the-poolers-own-answers-to-a-switchover-are-retried-a-wrong-password-at-connect-is-not)),
+  and `bouncer config error` (`08P01`) at login, which a pooler answers while it reloads its configuration ([Q-HA-564](#q-ha-564--a-pooler-that-refuses-a-login-with-bouncer-config-error-is-a-switchover-the-retry-rides-out)).
 - **Pooler limits.** Each request-pooler instance accepts `max_client_conn ≥ (web_max + worker_max)
   × database.pool.max_conns`, because one instance may receive every client while the other
   drains; each control-pooler instance accepts `max_client_conn ≥ web_max + worker_max`.
@@ -14015,6 +14016,26 @@ balancer in front of the Gateway.
 **Choice:** (a). **Applied in the spec:** R-HA-053. **Built:** `quader.gatewayRouteListeners` of
 [_edge.tpl](../../deploy/helm/quader/templates/_edge.tpl), [httproute.yaml](../../deploy/helm/quader/templates/httproute.yaml),
 [_validate.tpl](../../deploy/helm/quader/templates/_validate.tpl), `TestR_HA_053_ChartCreatedGateway`. Closes H-3634.
+
+### Q-HA-564 · A pooler that refuses a login with bouncer config error is a switchover the retry rides out
+
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects.
+
+Context: in the nightly of 2026-12-10, `e2e (ha-pooler)` failed the pooler switchover with one `500`: the replica logged `failed
+to connect … server error: FATAL: bouncer config error (SQLSTATE 08P01)` for a package document. PgBouncer answers this at login
+when it finds no database to authenticate the client against, which a CloudNativePG pooler does for a moment while it reloads its
+configuration in a switchover. The classifier knew `08P01` only as `invalid server parameter` and answered the rest of the code as
+final.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `bouncer config error` at connect is retried like the switchover (chosen) | The connection is made again within `database.retry.max_elapsed` | The pooler serves again within a second; the answer comes before any statement, so nothing ran twice | A pooler configured wrongly for good answers `503` after `max_elapsed` instead of `500` at once |
+| (b) Every `08P01` at connect is retried | — | One rule | `08P01` is also a protocol violation, which no retry mends |
+| (c) As it is | — | — | A switchover the spec promises to ride out answers `500` |
+
+**Choice:** (a). The same text on a connection that is already established is no outage and stays final. **Applied in the spec:**
+R-HA-058 (the pooler's answers during a switchover). Code: `classify` of [retry.go](../../internal/meta/postgres/retry.go), held by
+`TestClassify` ([connect_test.go](../../internal/meta/postgres/connect_test.go)).
 
 ## What this does not cover
 

@@ -80,6 +80,13 @@ func classify(err error) retryKind {
 			if strings.Contains(pe.Message, "invalid server parameter") {
 				return retryFailover
 			}
+			// "bouncer config error" at login: PgBouncer found no database to authenticate the client against, which a CloudNativePG
+			// pooler answers while it reloads its configuration during a switchover. It comes before any statement, so the
+			// connection is made again (Q-HA-564).
+			var ce *pgconn.ConnectError
+			if errors.As(err, &ce) && strings.Contains(pe.Message, "bouncer config error") {
+				return retryFailover
+			}
 			return retryNo
 		case pe.Code == "28P01":
 			// invalid_password. At connect it is Quader's own credential, which no wait repairs. On a connection that is

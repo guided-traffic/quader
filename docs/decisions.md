@@ -15607,10 +15607,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HA
 
-290 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
+291 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
 
 <details>
-<summary>Q-HA: 290 questions</summary>
+<summary>Q-HA: 291 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15904,6 +15904,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-560](spec/ha-and-helm.md#q-ha-560--the-recovery-sites-release-runs-no-migration-job-while-its-database-is-a-replica) | The recovery site's release runs no migration Job while its database is a replica | Decided by the development agent | (a) `migrations.mode: disabled` in the recovery site's values until the failover's post-restore upgrade, which turns it back on | — |
 | [Q-HA-561](spec/ha-and-helm.md#q-ha-561--the-recovery-sites-release-leaves-the-lost-sites-connection-out-until-that-site-is-back) | The recovery site's release leaves the lost site's connection out until that site is back | Decided by the development agent | (a) The recovery release lists its own connections alone; the lost site's comes back into the values when its site does | — |
 | [Q-HA-562](spec/ha-and-helm.md#q-ha-562--the-route-attaches-to-the-https-listeners-of-the-charts-gateway-alone) | The route attaches to the HTTPS listeners of the chart's Gateway alone | Decided by the development agent on 2026-12-14 | (a) The route attaches by `sectionName` to each `HTTPS` listener; to `HTTP` listeners too only with `gateway.create.routeHTTPListeners: true`; listeners none of which it attaches to are refused | — |
+| [Q-HA-564](spec/ha-and-helm.md#q-ha-564--a-pooler-that-refuses-a-login-with-bouncer-config-error-is-a-switchover-the-retry-rides-out) | A pooler that refuses a login with bouncer config error is a switchover the retry rides out | Decided by the development agent on 2026-12-14 | (a) `bouncer config error` at connect is retried like the switchover | — |
 
 </details>
 
