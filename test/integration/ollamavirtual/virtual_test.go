@@ -16,8 +16,8 @@ import (
 // TestR_OLL_015_OllamaPushesAndPullsThroughAVirtualRepository runs Ollama's sequences against the host bound to a virtual repository, one
 // installation for all of them, in the order a team meets them: a push lands in the deploy target and is pulled back from the local
 // member, a model of the remote's upstream is pulled through the same host, a Location names the virtual repository's host, the shadowing
-// check refuses a writer's push of a name the remote serves and admits a manager's, whose blobs the remote member holds, and a host
-// without a deploy target refuses a push.
+// check refuses a writer's push of a name the remote serves, or of one it only stores a tag of, and admits a manager's, whose blobs the
+// remote member holds, and a host without a deploy target refuses a push.
 func TestR_OLL_015_OllamaPushesAndPullsThroughAVirtualRepository(t *testing.T) {
 	e := newEnv(t)
 	alice, maria := e.ollama(e.alice), e.ollama(e.maria)
@@ -84,6 +84,18 @@ func TestR_OLL_015_OllamaPushesAndPullsThroughAVirtualRepository(t *testing.T) {
 			if a := alice.Call(http.MethodGet, base+"/v2/"+ollamastub.ModelSmol+"/blobs/"+l.Digest, nil, nil); a.Status != http.StatusOK || !bytes.Equal(a.Body, want) {
 				t.Fatalf("the blob %s: %d", l.Digest, a.Status)
 			}
+		}
+	})
+
+	t.Run("R-REPO-048 a tag the remote stores keeps a writer's first push of the name out while the upstream answers none", func(t *testing.T) {
+		// The upstream answers no tag of the model, `latest` neither; the remote stores the tag pulled above, which the check reads
+		// from the cache's rows (Q-OLL-63). Before, the push passed as not served and claimed the name.
+		e.stub.SetMode(ollamastub.Mode{Gone: []string{ollamastub.ModelSmol}})
+		defer e.stub.SetMode(ollamastub.Mode{})
+		mine := ollamaclient.NewModel("mine", 256, []byte("{{ .Prompt }}"))
+		a := alice.Push(base, ollamastub.ModelSmol, "mine", mine)
+		if a.Status != http.StatusForbidden || !strings.Contains(string(a.Body), `"DENIED"`) {
+			t.Fatalf("a writer's push of a name the remote stores a tag of: %d %s", a.Status, a.Body)
 		}
 	})
 

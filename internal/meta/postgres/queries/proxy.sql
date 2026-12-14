@@ -70,6 +70,18 @@ SELECT count(*)::bigint AS total,
  WHERE repo_id = sqlc.arg(repo_id)::bigint
    AND path = sqlc.arg(path)::text COLLATE "C";
 
+-- name: ProxyEntryBelow :one
+-- Whether one repository holds an entry, any kind and variant, gone or not, in the byte range [from, to) (a prefix: the caller computes
+-- the end of its range): a package document that is the folder of its versions' entries (formats.FolderDocument, ADR-581) is stored
+-- when one of them is (R-REPO-048 steps 1 and 2). The primary key serves the range.
+SELECT EXISTS (
+  SELECT 1
+    FROM remote_cache_entries
+   WHERE repo_id = sqlc.arg(repo_id)::bigint
+     AND path >= sqlc.arg(range_from)::text COLLATE "C"
+     AND (sqlc.arg(range_to)::text = '' OR path < sqlc.arg(range_to)::text COLLATE "C")
+)::boolean AS stored;
+
 -- name: ProxyMetadataUpsert :many
 -- The entry of a fetched document. A row that is already newer (fetched_at) is kept:
 -- the statement then returns no row and the caller serves what is stored

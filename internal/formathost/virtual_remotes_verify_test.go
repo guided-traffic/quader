@@ -29,6 +29,10 @@ func (e *askedEngine) Peek(context.Context, proxy.Remote, string, string) (proxy
 	return proxy.Peek{}, nil
 }
 
+func (e *askedEngine) StoredBelow(context.Context, int64, string) (bool, error) {
+	return false, nil
+}
+
 func (e *askedEngine) CachedArtifacts(context.Context, int64, string) ([]string, error) {
 	return nil, nil
 }

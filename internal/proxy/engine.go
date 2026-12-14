@@ -515,6 +515,13 @@ func (e *Engine) EntryState(ctx context.Context, repoID int64, path string) (Ent
 	return e.entryState(ctx, repoID, path)
 }
 
+// StoredBelow reports whether the repository holds a cache entry below the prefix, any kind and variant, gone or not: the stored
+// state of a package document that is the folder of its versions' entries (formats.FolderDocument, R-REPO-048 steps 1 and 2). It never
+// contacts the upstream.
+func (e *Engine) StoredBelow(ctx context.Context, repoID int64, prefix string) (bool, error) {
+	return e.storedBelow(ctx, repoID, prefix)
+}
+
 // maxCachedArtifacts bounds the list of CachedArtifacts.
 const maxCachedArtifacts = 100000
 

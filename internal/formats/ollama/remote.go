@@ -49,6 +49,7 @@ var (
 	_ formats.StagedFillInspector = remoteAdapter{}
 	_ formats.DigestAddressed     = remoteAdapter{}
 	_ formats.Authenticator       = remoteAdapter{}
+	_ formats.FolderDocument      = remoteAdapter{}
 )
 
 // target is a canonical path of the layout taken apart: the name, the part of the layout and the tag or digest after it.
@@ -135,6 +136,16 @@ func documentTarget(ctx context.Context, name string) target {
 		return target{name: name, kind: dirTags, tail: tag}
 	}
 	return target{name: name, kind: dirTags, tail: lookedUpTag}
+}
+
+// DocumentEntries implements [formats.FolderDocument] (Q-OLL-63): the package document "<name>/_tags" is the folder of the tags the
+// remote stores, "<name>/_tags/<tag>", so a stored tag counts as the stored document in the shadowing check (R-REPO-048 step 1), as a
+// tag the upstream answers counts in its probe; no upstream lists a name's tags (H-3114).
+func (remoteAdapter) DocumentEntries(doc formats.Path) (string, bool) {
+	if _, kind, tail, ok := splitLayout(doc.Path); !ok || kind != dirTags || tail != "" {
+		return "", false
+	}
+	return doc.Path + "/", true
 }
 
 // UpstreamRequest maps a canonical path to the upstream request (R-OLL-011): the address is derived from the repository's URL, the name

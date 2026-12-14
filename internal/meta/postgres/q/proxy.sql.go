@@ -285,6 +285,32 @@ func (q *Queries) ProxyClock(ctx context.Context) (int64, error) {
 	return now_us, err
 }
 
+const proxyEntryBelow = `-- name: ProxyEntryBelow :one
+SELECT EXISTS (
+  SELECT 1
+    FROM remote_cache_entries
+   WHERE repo_id = $1::bigint
+     AND path >= $2::text COLLATE "C"
+     AND ($3::text = '' OR path < $3::text COLLATE "C")
+)::boolean AS stored
+`
+
+type ProxyEntryBelowParams struct {
+	RepoID    int64
+	RangeFrom string
+	RangeTo   string
+}
+
+// Whether one repository holds an entry, any kind and variant, gone or not, in the byte range [from, to) (a prefix: the caller computes
+// the end of its range): a package document that is the folder of its versions' entries (formats.FolderDocument, ADR-581) is stored
+// when one of them is (R-REPO-048 steps 1 and 2). The primary key serves the range.
+func (q *Queries) ProxyEntryBelow(ctx context.Context, arg ProxyEntryBelowParams) (bool, error) {
+	row := q.db.QueryRow(ctx, proxyEntryBelow, arg.RepoID, arg.RangeFrom, arg.RangeTo)
+	var stored bool
+	err := row.Scan(&stored)
+	return stored, err
+}
+
 const proxyEntryGet = `-- name: ProxyEntryGet :many
 SELECT e.kind,
        COALESCE(e.item_id, 0)::bigint AS item_id,

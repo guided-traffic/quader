@@ -23,6 +23,7 @@ import (
 type RemotesReader interface {
 	Cached(ctx context.Context, rq proxy.Request) (items.Item, bool, error)
 	EntryState(ctx context.Context, repoID int64, path string) (proxy.EntryState, error)
+	StoredBelow(ctx context.Context, repoID int64, prefix string) (bool, error)
 	Peek(ctx context.Context, rem proxy.Remote, path, variant string) (proxy.Peek, error)
 	CachedArtifacts(ctx context.Context, repoID int64, prefix string) ([]string, error)
 }
@@ -178,7 +179,8 @@ func (v *vremotes) Metadata(ctx context.Context, rc virtual.RemoteCall) (*virtua
 	return &virtual.RemoteDoc{Digest: d.Digest, Bytes: d.Bytes, ExpiresAt: d.ExpiresAt, Stale: d.Stale, Fetched: !d.Status.Hit}, nil
 }
 
-// EntryState implements [virtual.Remotes].
+// EntryState implements [virtual.Remotes]. A package document that the member's format declares a folder (formats.FolderDocument,
+// Ollama's "<name>/_tags") is stored when an entry below it is, a tag the remote fetched (ADR-581).
 func (v *vremotes) EntryState(ctx context.Context, repoID int64, path string) (virtual.EntryState, error) {
 	st, err := v.rd.EntryState(ctx, repoID, path)
 	if err != nil {
@@ -188,6 +190,11 @@ func (v *vremotes) EntryState(ctx context.Context, repoID int64, path string) (v
 	repo, ok, err := v.byID(ctx, repoID)
 	if err != nil || !ok {
 		return out, err
+	}
+	if !out.Stored {
+		if out.Stored, err = v.storedBelow(ctx, repo, repoID, path); err != nil {
+			return out, err
+		}
 	}
 	rem, err := proxy.NewRemote(repo)
 	if err != nil {
@@ -199,6 +206,24 @@ func (v *vremotes) EntryState(ctx context.Context, repoID int64, path string) (v
 	}
 	out.Negative, out.Offline, out.CircuitOpenFor = p.Negative, p.Offline, p.CircuitOpenFor
 	return out, nil
+}
+
+// storedBelow reports whether the remote stores an entry below path, where its format declares path a folder document; false for a
+// format whose documents are stored at their own paths, which reads nothing.
+func (v *vremotes) storedBelow(ctx context.Context, repo repository.Repository, repoID int64, path string) (bool, error) {
+	f, ok := v.o.Deps.lookup(repo.Format)
+	if !ok {
+		return false, nil
+	}
+	folder := formats.CapabilitiesOf(f).Remote.Folder
+	if folder == nil {
+		return false, nil
+	}
+	prefix, ok := folder.DocumentEntries(formats.Path{Path: path})
+	if !ok {
+		return false, nil
+	}
+	return v.rd.StoredBelow(ctx, repoID, prefix)
 }
 
 // byID finds a repository by its row id.

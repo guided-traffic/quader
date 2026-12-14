@@ -1872,7 +1872,10 @@ any upstream request.
 (R-REPO-003; npm: the package document `n`; NuGet: the version list `{lower_id}/index.json`,
 R-NUGET-015):
 
-1. A stored metadata entry for that path (any variant), fresh or expired: served.
+1. A stored metadata entry for that path (any variant), fresh or expired: served. For a package document that is the folder of its
+   versions' entries (Ollama's `<name>/_tags`, which no upstream answers), an entry stored below it counts
+   ([ADR-581](../decisions.md#adr-581--the-format-contract-gains-the-package-document-that-is-a-folder-of-entries),
+   [Q-OLL-63](formats/ollama.md#q-oll-63--a-tag-the-remote-stores-serves-the-name-in-the-shadowing-check)).
 2. A stored entry marked upstream gone: served, since R keeps serving what it holds (R-REPO-029,
    Q-REPO-494). Negative entries (R-REPO-028) are not consulted. They live in Valkey, and a value
    read from Valkey may make Quader refuse, never admit a write ([architecture.md](architecture.md)

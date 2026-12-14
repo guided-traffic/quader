@@ -573,9 +573,10 @@ Priority: **P2** · Covers: quader-only
 Status: **Built** (2026-12-12, package OL-4): [virtual.go](../../../internal/formats/ollama/virtual.go), the write routes of
 [format.go](../../../internal/formats/ollama/format.go) with the classes `local` and `virtual`, the deploy target in
 [push.go](../../../internal/formats/ollama/push.go) and [handlers_manifest.go](../../../internal/formats/ollama/handlers_manifest.go); the
-shadowing probe of a remote member (Q-OLL-51, the pushed tag since LF-3); unit `TestR_REPO_065_WhatAProbeOfOllamaIsThroughAVirtualRepository`,
+shadowing probe of a remote member (Q-OLL-51, the pushed tag since LF-3; a tag the remote stores since SW-10, [Q-OLL-63](#q-oll-63--a-tag-the-remote-stores-serves-the-name-in-the-shadowing-check));
+unit `TestR_REPO_065_WhatAProbeOfOllamaIsThroughAVirtualRepository`,
 `TestR_REPO_048_TheShadowingProbeOfAnOllamaRemoteAsksForTheReferenceThePushNames`, `TestR_REPO_048_AModelWithoutLatestIsSeenByThePushedTag`,
-the kit's checks over the virtual adapter; integration
+`TestR_REPO_048_AStoredTagOfAnOllamaRemoteIsItsStoredDocument`, the kit's checks over the virtual adapter; integration
 `TestR_OLL_015_OllamaPushesAndPullsThroughAVirtualRepository` ([virtual_test.go](../../../test/integration/ollamavirtual/virtual_test.go)).
 
 ```mermaid
@@ -595,9 +596,10 @@ flowchart LR
   write answers 405 `UNSUPPORTED` (`no_deploy_target`) to a caller with `read` on the virtual repository, on the bound host too, whose
   token service grants `push` for it ([Q-REPO-549](../repositories-and-proxy.md#q-repo-549--every-formats-write-to-a-virtual-repository-without-a-deploy-target-answers-405)). A manifest whose blobs the deploy target lacks links them from the member that holds
   them before it is checked, so `ollama push` of a model it pulled through the virtual repository sends only the manifest: its `HEAD` of
-  each blob is answered by the member (R-OCI-028's link step). The first version of a name is the shadowing check's (R-REPO-048), whose
-  probe of a remote member asks for the tag or digest the push names and, while that is not served, for `latest` (Q-OLL-51); a
-  configuration change's check names no tag and asks for `latest`.
+  each blob is answered by the member (R-OCI-028's link step). The first version of a name is the shadowing check's (R-REPO-048): a
+  remote member that stores a tag of the name serves it, read from the cache without an upstream request (Q-OLL-63); otherwise the probe
+  asks the upstream for the tag or digest the push names and, while that is not served, for `latest` (Q-OLL-51). A configuration
+  change's check reads the stored tags the same way and asks for `latest`.
 - One host bound to a virtual repository that holds a local repository and the remotes gives a team one address for every model it
   pulls and pushes (Q-OLL-4).
 - The `Location` of a blob names the virtual repository's URL; its grant is bound to the caller's credential and decided at use on the
@@ -1209,7 +1211,7 @@ virtual repository asks no remote for any tag of it.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The tag or digest the push names, then `latest` while that is not served (chosen) | Sees a model without `latest` by the tag a push names, and every model with `latest` whatever tag is pushed | Two probes for a name no remote serves; a model without `latest` is still missed when the first push names a tag the upstream lacks (H-3226) |
+| (a) The tag or digest the push names, then `latest` while that is not served (chosen) | Sees a model without `latest` by the tag a push names, and every model with `latest` whatever tag is pushed | Two probes for a name no remote serves; a model without `latest` that no remote stores a tag of is still missed when the first push names a tag the upstream lacks (H-3226, Q-OLL-63) |
 | (b) The manifest of `latest` alone | One request; the tag Ollama pulls when none is named, as the lookup of Q-OLL-30 asks | A model without `latest` is not seen |
 | (c) The pushed tag alone | The very tag | A first push of a tag the upstream lacks claims a served name and hides its tags |
 | (d) Every first version undetermined, so only a holder of `manage` pushes it | Nothing passes unseen | A team's first push of every model of its own needs `manage` |
@@ -1286,6 +1288,32 @@ been fetched.
 **Choice:** (a). A remote's tag is a cached document, no item: the target's tag item is linked to the manifest item the document names.
 **Applied in the spec:** R-OLL-005.
 
+### Q-OLL-63 · A tag the remote stores serves the name in the shadowing check
+
+Status: **Decided by the development agent** on 2026-12-15 (package SW-10, H-3226 closed) — selected from the options below; it stands
+until the owner objects. **Built.**
+
+Context: the shadowing check reads a remote member's stored package document first (R-REPO-048 steps 1 and 2) and probes its upstream
+only when none is stored. Ollama's document `<name>/_tags` is the folder of the tags, which no upstream answers and no remote stores at
+its own path; the remote stores one entry per tag it fetched below it. So the check read nothing stored, and the probe asked the upstream
+for the pushed tag and `latest` alone (Q-OLL-51): a first push of a tag the upstream lacks, of a model the remote holds as `8b` only,
+claimed the name and hid `8b` in the virtual repository.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The remote adapter declares its document a folder (`formats.FolderDocument`), and an entry stored below it counts as the stored document: one indexed read of the cache's rows (chosen) | A tag the remote holds keeps the name, whatever the upstream answers, also while the remote is offline; no upstream request; the publish's and a configuration change's checks alike | One optional interface more in the contract (ADR-581) |
+| (b) Probe the upstream for every tag the remote stores | No contract change | One upstream request per stored tag; a tag the upstream dropped, which the remote still serves, is missed |
+| (c) Count the manifests the remote caches (`<name>/_manifests/`) | An existing read (`CachedArtifacts`) | Misses a tag whose manifest was evicted, and a gone-marked entry |
+| (d) Every format's document counts the entries below it | No interface | Changes the check of every format for one format's layout |
+
+**Choice:** (a). A tag entry marked gone counts too, as a stored document does (Q-REPO-494). **Applied in the spec:** R-OLL-015,
+[repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-048 step 1; `DocumentEntries` of
+[remote.go](../../../internal/formats/ollama/remote.go), `vremotes.EntryState` of
+[virtual_remotes.go](../../../internal/formathost/virtual_remotes.go), the statement `ProxyEntryBelow`. Tests:
+`TestR_REPO_048_AStoredTagOfAnOllamaRemoteIsItsStoredDocument` (unit, microseconds, paths only) and the subtest "a tag the remote stores
+keeps a writer's first push of the name out while the upstream answers none" of `TestR_OLL_015_OllamaPushesAndPullsThroughAVirtualRepository`
+(integration `ollamavirtual`, a model of 256 B, the statement against PostgreSQL).
+
 ## What this does not cover
 
 ### H-3110 · A Quader at a private address needs a proxy for `ollama pull`
@@ -1333,9 +1361,11 @@ request, such as another Quader with private models; it costs a database read pe
 
 ### H-3226 · A model without `latest` is seen only by the tag a push names
 
+**Closed on 2026-12-15** by SW-10 ([Q-OLL-63](#q-oll-63--a-tag-the-remote-stores-serves-the-name-in-the-shadowing-check)): a tag the remote member stores serves the name, read from the cache's rows
+without an upstream request, so a writer's first push of another tag no longer claims a name the remote holds tags of. What remains, by
+the protocol: a model without `latest` that the remote never fetched is seen only by the tag the push names, because no upstream lists a
+name's tags (H-3114); a configuration change's check asks the upstream for `latest` alone.
+
 Component: the shadowing check's probe of a remote member (R-OLL-015, Q-OLL-51). Subject: a writer without `manage` who pushes the first
 version of a name through a local repository that a virtual repository holds beside a remote; an administrator whose configuration
-change the check reads (Q-REPO-502). Live. No upstream lists tags, so the probe asks the upstream for the pushed tag and for `latest` and
-reads no tag the remote stores: a first push of a tag the upstream lacks, of a model it serves only under other tags (`8b`), passes as
-not served and claims the name, which then hides the remote's tags in the virtual repository; a configuration change asks for `latest`
-alone. What makes it real: an upstream model without `latest`; the library's models and the Hub's GGUF view have one.
+change the check reads (Q-REPO-502).

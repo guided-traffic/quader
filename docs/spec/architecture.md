@@ -2052,6 +2052,15 @@ type NameQuery struct {
 	Name        string
 }
 
+// FolderDocument: an optional interface of a RemoteAdapter whose package document is the folder of the version entries below it
+// (Ollama's "<name>/_tags"): no upstream answers it and a remote stores none at its path. Where the shadowing check of
+// repositories-and-proxy.md R-REPO-048 reads the stored state of a remote's package document (steps 1 and 2), an entry stored below such
+// a document counts as the document (ADR-581, formats/ollama.md Q-OLL-63). DocumentEntries is the prefix of those entries, with its
+// trailing slash; ok is false for a path that is no such document.
+type FolderDocument interface {
+	DocumentEntries(doc Path) (prefix string, ok bool)
+}
+
 // RemoteCaps are the optional interfaces Register found on a format's remote adapter; a field is nil for one the
 // adapter lacks. They are the Remote field of Capabilities, and RemoteCapabilities returns them by format ID.
 type RemoteCaps struct {
@@ -2073,6 +2082,7 @@ type RemoteCaps struct {
 	Redirects  RedirectNamer // the documents that are the name a redirect within the upstream's origin gives a path; nil for none
 	DocumentNamed DocumentNamedArtifacts // the document that alone gives an artifact's upstream address (Q-REPO-552, Q-REPO-570); nil for none
 	Names      NameServer    // the shadowing check from the rows of the remote's indexes, for a format without a package document; nil otherwise
+	Folder     FolderDocument // the package documents that are folders, whose stored entries count as the document in the shadowing check; nil for none
 	Signatures SignatureFetcher // the background fetch of a remote's signatures (signatures.md R-SIG-026); nil for a format whose signatures come with what a client fetches anyway
 	Catalogue  Catalogue        // the view of the upstream for a person (remote-curation.md R-CUR-007); nil until the format's catalogue is built
 	VersionProbe VersionProber  // what a download of one version starts from (remote-curation.md R-CUR-011, Q-CUR-80); a Catalogue implements it
@@ -3257,7 +3267,7 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 56: 32 on the format and 24 on its remote adapter, the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 57: 32 on the format and 25 on its remote adapter, the
 fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from seven of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
@@ -3317,6 +3327,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `RedirectNamer` | `Redirects` | a document that is the name a redirect within the upstream's origin gives a path | R-GENERIC-021, [Q-ARCH-1176](#q-arch-1176--a-format-may-keep-a-redirect-within-the-upstreams-origin-as-a-document) |
 | `DocumentNamedArtifacts` | `DocumentNamed` | an artifact whose upstream address only a document gives, its package's or the repository's one, filled after that document | R-REPO-043, [Q-REPO-552](repositories-and-proxy.md#q-repo-552--an-artifact-whose-upstream-address-only-its-packages-document-names-is-fetched-after-that-document), [Q-REPO-570](repositories-and-proxy.md#q-repo-570--the-document-that-names-an-artifact-may-be-the-repositorys-one-document), [ADR-447](../decisions.md#adr-447--the-document-that-names-an-artifact-is-the-formats-to-name) |
 | `NameServer` | `Names` | the shadowing check answered from the remote's indexes, for an upstream without a document per package | R-REPO-048, [ADR-172](../decisions.md#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote) |
+| `FolderDocument` | `Folder` | a package document that is the folder of its versions' entries, stored when one of them is, for the shadowing check | R-REPO-048, [ADR-581](../decisions.md#adr-581--the-format-contract-gains-the-package-document-that-is-a-folder-of-entries) |
 | `SignatureFetcher` | `Signatures` | a remote's signatures fetched in the background where a client's fetch does not bring them | R-SIG-026 |
 | `Catalogue` | `Catalogue` | the view of the upstream for a person: browse, search, a package | R-CUR-007 |
 | `VersionProber` | `VersionProbe` | what a download of one version starts from | R-CUR-011 |

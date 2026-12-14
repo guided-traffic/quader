@@ -227,7 +227,8 @@ func (r *Resolver) serves(ctx context.Context, c Caller, x Exposure, name, docPa
 		return shadowResult{err: err}
 	}
 	if st.Stored {
-		// A stored document is served, also one the upstream deleted: the cache keeps serving it (R-REPO-029, Q-REPO-494).
+		// A stored document is served, also one the upstream deleted: the cache keeps serving it (R-REPO-029, Q-REPO-494). A folder
+		// document (Ollama's tags) is stored with an entry below it (ADR-581).
 		return shadowResult{outcome: Served}
 	}
 	pr, err := r.o.Remotes.Probe(ctx, RemoteCall{

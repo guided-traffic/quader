@@ -388,7 +388,8 @@ type Remotes interface {
 	// stale. An error of kind NotFound says the member does not know the package; one of kind
 	// UpstreamFailed, UpstreamTimeout or Unavailable says it could not be asked and has no copy.
 	Metadata(ctx context.Context, rc RemoteCall) (*RemoteDoc, error)
-	// EntryState reads the cache entries of a path.
+	// EntryState reads the cache entries of a path; a package document its format declares a folder (formats.FolderDocument) is
+	// stored when an entry below it is (ADR-581).
 	EntryState(ctx context.Context, repoID int64, path string) (EntryState, error)
 	// Probe is R-REPO-048 steps 3 to 5 for a path with nothing stored: offline is NotServed, an
 	// open circuit is Undetermined, else one GET through the fetch client, storing nothing.

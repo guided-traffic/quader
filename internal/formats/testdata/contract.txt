@@ -266,6 +266,7 @@ formats.FillEvent: field Variant string
 formats.FillInspector: method InspectFill(context.Context, RemoteContext, Path, Spooled) (*Inspection, error)
 formats.FillInspector: method InspectsFill(Path) bool
 formats.FillStreamer: method StreamsFill(Path) bool
+formats.FolderDocument: method DocumentEntries(Path) (string, bool)
 formats.Format: method Classify(Path) PathInfo
 formats.Format: method Descriptor() Descriptor
 formats.Format: method Exposure() ExposureAdapter
@@ -546,6 +547,7 @@ formats.RemoteCaps: field Fill FillInspector
 formats.RemoteCaps: field FillLead LeadFillInspector
 formats.RemoteCaps: field FillStaged StagedFillInspector
 formats.RemoteCaps: field FillStreams FillStreamer
+formats.RemoteCaps: field Folder FolderDocument
 formats.RemoteCaps: field Gate FactsGate
 formats.RemoteCaps: field Hint ProbeHinter
 formats.RemoteCaps: field Index IndexReader

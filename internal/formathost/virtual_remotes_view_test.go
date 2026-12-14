@@ -29,6 +29,10 @@ func (v *viewOnly) Peek(context.Context, proxy.Remote, string, string) (proxy.Pe
 	return proxy.Peek{Offline: true}, nil
 }
 
+func (v *viewOnly) StoredBelow(context.Context, int64, string) (bool, error) {
+	return false, nil
+}
+
 func (v *viewOnly) CachedArtifacts(context.Context, int64, string) ([]string, error) {
 	return []string{"a/-/a-1.tgz"}, nil
 }

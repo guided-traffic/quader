@@ -167,6 +167,19 @@ func prefixEnd(prefix string) string {
 	return ""
 }
 
+// storedBelow reports whether the repository holds an entry below the prefix, any kind and variant, gone or not.
+func (e *Engine) storedBelow(ctx context.Context, repoID int64, prefix string) (stored bool, err error) {
+	err = e.o.Runner.InTx(ctx, func(tx meta.Tx) error {
+		qs, err := queries(tx)
+		if err != nil {
+			return err
+		}
+		stored, err = qs.ProxyEntryBelow(ctx, q.ProxyEntryBelowParams{RepoID: repoID, RangeFrom: prefix, RangeTo: prefixEnd(prefix)})
+		return err
+	})
+	return stored, err
+}
+
 // cachedArtifacts lists the cached artifact paths below a prefix (a package's
 // folder), at most limit.
 func (e *Engine) cachedArtifacts(ctx context.Context, repoID int64, prefix string, limit int) (paths []string, err error) {

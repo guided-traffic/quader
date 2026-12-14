@@ -592,6 +592,7 @@ func CapabilitiesOf(f Format) Capabilities {
 		c.Remote.Redirects, _ = ra.(RedirectNamer)
 		c.Remote.DocumentNamed, _ = ra.(DocumentNamedArtifacts)
 		c.Remote.Names, _ = ra.(NameServer)
+		c.Remote.Folder, _ = ra.(FolderDocument)
 		c.Remote.Signatures, _ = ra.(SignatureFetcher)
 		c.Remote.Catalogue, _ = ra.(Catalogue)
 		c.Remote.VersionProbe, _ = ra.(VersionProber)

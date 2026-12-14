@@ -426,6 +426,16 @@ type NameQuery struct {
 	Name        string
 }
 
+// FolderDocument is the optional interface of a [RemoteAdapter] whose package document is the folder of the version entries below it
+// (Ollama's "<name>/_tags", R-OLL-005): no upstream answers the folder and a remote stores no entry at its path, only one per tag it
+// fetched below it. Where the shadowing check of repositories-and-proxy.md R-REPO-048 reads the stored state of a remote's package
+// document (steps 1 and 2), an entry stored below such a document counts as the document stored: the remote serves the name from its
+// cache, whatever its upstream answers (ADR-581, formats/ollama.md Q-OLL-63). DocumentEntries returns the prefix of those entries,
+// with its trailing slash; ok is false for a path that is no such document.
+type FolderDocument interface {
+	DocumentEntries(doc Path) (prefix string, ok bool)
+}
+
 // RemoteCaps are the optional interfaces a format's remote adapter implements, as Register found them.
 // A field is nil for a capability the adapter does not have.
 type RemoteCaps struct {
@@ -471,6 +481,9 @@ type RemoteCaps struct {
 	// Names answers the shadowing check of a format without a package document from the rows of the remote's indexes (Q-DEB-37);
 	// nil for a format whose upstream has a document per package.
 	Names NameServer
+	// Folder names the package documents that are folders, whose stored entries below them count as the document in the shadowing
+	// check (ADR-581); nil for an adapter whose documents are stored at their own paths.
+	Folder FolderDocument
 	// Signatures fetches a remote's signatures in the background (signatures.md R-SIG-026); nil for a format whose signatures come with
 	// what a client fetches anyway.
 	Signatures SignatureFetcher

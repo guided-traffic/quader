@@ -32,6 +32,11 @@ func (v *View) EntryState(ctx context.Context, repoID int64, path string) (Entry
 	return v.e.EntryState(ctx, repoID, path)
 }
 
+// StoredBelow is [Engine.StoredBelow]: whether an entry is stored below a prefix.
+func (v *View) StoredBelow(ctx context.Context, repoID int64, prefix string) (bool, error) {
+	return v.e.StoredBelow(ctx, repoID, prefix)
+}
+
 // CachedArtifacts is [Engine.CachedArtifacts]: the cached artifact paths below a prefix.
 func (v *View) CachedArtifacts(ctx context.Context, repoID int64, prefix string) ([]string, error) {
 	return v.e.CachedArtifacts(ctx, repoID, prefix)

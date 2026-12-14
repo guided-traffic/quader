@@ -13383,6 +13383,32 @@ probes the format has besides Xet. A link that fetches the file itself: Q-HF-99 
 **Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-065; [formats/huggingface.md](spec/formats/huggingface.md)
 R-HF-034, Q-HF-123.
 
+### ADR-581 · The format contract gains the package document that is a folder of entries
+
+**Status:** Decided by the development agent on 2026-12-15, building package SW-10
+([Q-OLL-63](spec/formats/ollama.md#q-oll-63--a-tag-the-remote-stores-serves-the-name-in-the-shadowing-check)). An addition:
+`ContractVersion` stays 24.
+
+**Context.** The shadowing check (R-REPO-048) reads a remote member's stored package document before it probes the upstream. Ollama's
+document `<name>/_tags` is the folder of its tags: no upstream answers it and the remote stores one entry per tag below it, none at its path.
+The check read nothing stored, so a writer's first push of a tag the upstream lacks claimed a name whose other tags the remote held
+(H-3226).
+
+**Decision.** `formats.FolderDocument` (`DocumentEntries(doc) (prefix, ok)`) is an optional interface of a remote adapter, found by
+`CapabilitiesOf` (`RemoteCaps.Folder`). The virtual engine's seam (`vremotes.EntryState`) reads an entry below such a document
+(`Engine.StoredBelow`, the statement `ProxyEntryBelow`, a range of the cache's primary key) where none is stored at its path, so the
+publish's and a configuration change's checks count it as the stored document. Ollama's remote adapter is the first to implement it.
+
+**Consequences.** A tag the remote holds keeps the name, whatever its upstream answers and also while the remote is offline; no upstream
+request is made for it. `internal/formats/testdata/contract.txt` records the members. Every other format reads exactly what it read before.
+
+**Alternatives considered.** Every format's document counting the entries below it (changes the check of every format for one format's
+layout); the cached manifests through the existing `CachedArtifacts` (misses a tag whose manifest was evicted); probing the upstream for
+each stored tag (a request per tag, and a tag the upstream dropped is missed).
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-008; [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-048;
+[formats/ollama.md](spec/formats/ollama.md) R-OLL-015, Q-OLL-63.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -16947,10 +16973,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OLL
 
-29 questions on [spec/formats/ollama.md](spec/formats/ollama.md).
+30 questions on [spec/formats/ollama.md](spec/formats/ollama.md).
 
 <details>
-<summary>Q-OLL: 29 questions</summary>
+<summary>Q-OLL: 30 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16983,6 +17009,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OLL-60](spec/formats/ollama.md#q-oll-60--a-restore-from-the-trash-journals-the-models-it-brings-back) | A restore from the trash journals the models it brings back | Decided by the development agent on 2026-12-14, building M8-P2 | (a) `ollama.manifest.restored`, journaled, per manifest the restore brings back (a list's child that comes back with its blob included); its replay lifts the mark while the row and an item with the digest are stored | — |
 | [Q-OLL-61](spec/formats/ollama.md#q-oll-61--a-copied-tag-takes-its-manifest-a-lists-children-and-their-blobs-and-may-be-renamed) | A copied tag takes its manifest, a list's children and their blobs, and may be renamed | Decided by the development agent on 2026-12-14 (package M8-12) | (a) A `VersionCopier` that walks the source's rows from the tag: the manifest, a list's children as blobs, every config and layer, bounded at 4096 manifests; the target's rows copied by SQL; renames allowed | — |
 | [Q-OLL-62](spec/formats/ollama.md#q-oll-62--a-remote-copies-only-what-it-cached) | A remote copies only what it cached | Decided by the development agent on 2026-12-14 (package M8-12) | (a) An item of the closure the cache does not hold refuses the copy, item by item, with `ollama_not_cached` | — |
+| [Q-OLL-63](spec/formats/ollama.md#q-oll-63--a-tag-the-remote-stores-serves-the-name-in-the-shadowing-check) | A tag the remote stores serves the name in the shadowing check | Decided by the development agent on 2026-12-15 (package SW-10, H-3226 closed) | (a) The remote adapter declares its document a folder (`formats.FolderDocument`), and an entry stored below it counts as the stored document: one indexed read of the cache's rows | [ADR-581](#adr-581--the-format-contract-gains-the-package-document-that-is-a-folder-of-entries) |
 
 </details>
 
