@@ -33,6 +33,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/test/e2e/typeahead"
 	"github.com/guided-traffic/quader/test/npmstub"
 )
 
@@ -492,8 +493,8 @@ func (c *npmClient) exec(dir string, extraEnv []string, argv ...string) npmRun {
 }
 
 // execPTY runs argv under a pseudo-terminal in the pod (util-linux script), as a person at a prompt would: the
-// clients ask for a user name and a password only when stdin is a terminal. Each answer is typed after a pause,
-// so the prompt that reads it is already there.
+// clients ask for a user name and a password only when stdin is a terminal. The answers are typed ahead, each after a
+// pause, and stdin stays open until the client ends; its 2-minute context ends a client that does not (typeahead.Run).
 func (c *npmClient) execPTY(dir string, answers []string, argv ...string) npmRun {
 	c.t.Helper()
 	pod := npmClientPod(c.t, c.pod)
@@ -503,26 +504,10 @@ func (c *npmClient) execPTY(dir string, answers []string, argv ...string) npmRun
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "kubectl", args...)
-	pr, pw := io.Pipe()
-	cmd.Stdin = pr
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out
-	// The answers are typed ahead into the terminal; stdin stays open until the program ends. Closed after the last answer, it
-	// made script end the program while its request was still out, with nothing printed (the e2e (npm) leg of 2026-12-13,
-	// a login during valkey's FLUSHALL).
-	go func() {
-		time.Sleep(1500 * time.Millisecond)
-		for _, a := range answers {
-			if _, err := io.WriteString(pw, a+"\n"); err != nil {
-				return
-			}
-			time.Sleep(1200 * time.Millisecond)
-		}
-	}()
 	start := time.Now()
-	err := cmd.Run()
-	_ = pw.Close()
-	_ = pr.Close()
+	err := typeahead.Run(cmd, answers, 1500*time.Millisecond, 1200*time.Millisecond)
 	r := npmRun{Out: ansiEscape.ReplaceAllString(out.String(), ""), Dur: time.Since(start)}
 	var ee *exec.ExitError
 	switch {

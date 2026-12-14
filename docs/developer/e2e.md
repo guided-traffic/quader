@@ -1531,7 +1531,9 @@ The registry is `npm-all` when the build serves the virtual class and `npm-local
 | `yarn4-switch-registry` (R-NPM-042) | n/a | n/a | install through `npm-all`, point `npmRegistryServer` at `npm-remote`, `yarn install --immutable` | n/a |
 | `pnpm-workspace` (R-NPM-040) | n/a | 3 internal and 300 corpus packages: install, install `--frozen-lockfile`, delete `node_modules`, install again | n/a | n/a |
 
-The logins ask for a user name and a password only at a terminal; `npmClient.execPTY` runs them under `script` with typed answers. The status a
+The logins ask for a user name and a password only at a terminal; `npmClient.execPTY` runs them under `script` with typed answers
+([typeahead](../../test/e2e/typeahead/typeahead.go), without the build tag, checked by `go test ./test/e2e/typeahead/`): stdin stays
+open until the client ends, and the 2-minute context ends one that does not. The status a
 client reports depends on whether it sends its credential to the login endpoint: npm does and gets the 501 of the `POST` and the 404 of the `PUT`;
 pnpm, Yarn 4 and Yarn 1 log in anonymously and, at a repository that requires authentication, get the 401 of the authentication gate first.
 
