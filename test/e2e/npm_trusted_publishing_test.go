@@ -4,8 +4,9 @@ package e2e
 
 // npm's trusted publishing with the real clients (formats/npm.md R-NPM-022): npm 11, pnpm 11 and Yarn 4, run with GITLAB_CI and an
 // ID token of the issuer double in NPM_ID_TOKEN and no configured credential, post the token to the exchange and publish with the
-// token it answers. npm posts at the host root, pnpm and Yarn below the registry URL, which reaches the role api only through the
-// chart's edge rule of its own (Q-HA-72): this is the one tier that sees that rule work. One small package per client; the
+// token it answers. npm posts at the host root, which the edge sends to the role api, pnpm and Yarn below the registry URL, which
+// the edge's /api prefix sends to the role packages (ha-and-helm.md Q-HA-72): this is the one tier that sees both roles answer
+// through the chart's edge. One small package per client; the
 // installation is the npm set's (npmFx) with a CI issuer for the double and one mapping that grants deploy of the run's scope.
 
 import (

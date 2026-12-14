@@ -248,7 +248,9 @@ func wiringSteps() []step {
 		newStep(AreaAuth, withListener, (*App).wireAuth, withOptional(sessionsArea{})),
 		newStep(AreaEndpoints, withListener, (*App).wireEndpoints),
 		newStep(AreaAPI, withListener, (*App).wireAPI),
-		newStep(AreaCIExchange, onManagement, (*App).wireCIExchange),
+		// The CI exchange where a client listener is: api answers POST /api/v1/auth/oidc/token and npm's exchange at the host root,
+		// packages npm's exchange below a registry URL (formats/npm.md R-NPM-022, ha-and-helm.md Q-HA-72 (b)).
+		newStep(AreaCIExchange, withListener, (*App).wireCIExchange),
 		newStep(AreaScanner, onScanner|onAll, (*App).wireScanner, withOptional(blobArea{})),
 		newStep(AreaShell, onShell, (*App).wireShell),
 	}

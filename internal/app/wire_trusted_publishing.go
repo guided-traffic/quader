@@ -17,12 +17,12 @@ import (
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
-// registerTrustedPublishing mounts npm's two trusted-publishing routes (formats/npm.md R-NPM-022) on an endpoint that serves the
-// family ci_exchange: the host root and the path below every registry URL. They are the composition root's, not the dispatcher's,
-// because the role api serves ci_exchange without the format host; on web and all, where the dispatcher serves /api/npm/ too, the
-// method and the longer path make the registry-relative pattern the more specific one. The router drops both where the endpoint's
-// surface leaves ci_exchange out, and there the dispatcher refuses the registry-relative path as a path of a family the endpoint
-// does not serve.
+// registerTrustedPublishing mounts npm's two trusted-publishing routes (formats/npm.md R-NPM-022) on every endpoint router: the host
+// root, which the router keeps where the endpoint serves ci_exchange (the role api), and the path below every registry URL, which it
+// keeps where the configured surface holds ci_exchange and the role serves packages (ha-and-helm.md Q-HA-72 (b)). They are the
+// composition root's, not the dispatcher's, because api has no format host; where the dispatcher serves /api/npm/ too, the method
+// and the longer path make the registry-relative pattern the more specific one. Where the router drops it, the dispatcher refuses
+// the registry-relative path as a path the endpoint does not serve.
 func (a *App) registerTrustedPublishing(r *httpserver.Router) {
 	f, ok := formats.Lookup(string(npmformat.ID))
 	if !ok {

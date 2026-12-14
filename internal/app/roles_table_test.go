@@ -18,11 +18,13 @@ func roleTable() map[string][]Area {
 		AreaKeyRing, AreaOutboundProxies, AreaClientCertificates, AreaLogLevels, AreaFormatPorts, AreaExposure, AreaRepository, AreaVirtual, AreaInvalidation, AreaProxy,
 		AreaIdentity, AreaAuthz, AreaOwnership, AreaCI, AreaVuln, AreaMalware, AreaSignatures, AreaSigning, AreaMirror, AreaDeliveryRules, AreaFormats, AreaFiles, AreaDownloadLimits, AreaUpstreamDownloads,
 	}
-	listener := []Area{AreaLimits, AreaDownloadLinks, AreaVirtualEngine, AreaAuth, AreaEndpoints, AreaAPI}
+	// The CI exchange is built where a client listener is: api answers the generic route and npm's at the host root, packages npm's
+	// below a registry URL (ha-and-helm.md Q-HA-72 (b)).
+	listener := []Area{AreaLimits, AreaDownloadLinks, AreaVirtualEngine, AreaAuth, AreaEndpoints, AreaAPI, AreaCIExchange}
 	filling := []Area{AreaProxyEngine, AreaFormatHost}
 	// The shared asset store of the UI is where the UI is served (R-HA-020, Q-HA-120): api, web and all.
 	// The Host of the management operations a format decides is the format host where the role builds one (Q-ARCH-1070).
-	management := []Area{AreaManagementHost, AreaSessions, AreaLogin, AreaUIAssets, AreaCIExchange}
+	management := []Area{AreaManagementHost, AreaSessions, AreaLogin, AreaUIAssets}
 	// The background engine runs where jobs are claimed (R-REPO-053) and where the management API lends the upstream catalogue an
 	// upstream (remote-curation.md R-CUR-008): worker, api, web and all. The package and vulnerability services serve the management
 	// API and the renderer of the Bastions' public catalogue, which a replica that claims jobs runs (bastion.md R-BAS-104).
@@ -60,7 +62,7 @@ func inStepOrder(want []Area) []Area {
 }
 
 // TestR_ARCH_001_RoleTableIsData is the architecture test of the role table (Q-ARCH-294, E6a.1): the areas of each role equal
-// its column of the table, in step order; packages has none of sessions, login, ci_exchange, packages-api, vuln-api and ui-assets; api has
+// its column of the table, in step order; packages has none of sessions, login, packages-api, vuln-api and ui-assets; api has
 // neither proxy-engine nor formathost; web is the union of api and packages; and planSteps accepts every role.
 func TestR_ARCH_001_RoleTableIsData(t *testing.T) {
 	table := roleTable()
@@ -79,10 +81,10 @@ func TestR_ARCH_001_RoleTableIsData(t *testing.T) {
 		}
 	})
 
-	t.Run("R-ARCH-001 packages builds none of sessions, login, ci_exchange, packages-api, vuln-api and ui-assets; api builds neither proxy-engine nor formathost", func(t *testing.T) {
+	t.Run("R-ARCH-001 packages builds none of sessions, login, packages-api, vuln-api and ui-assets; api builds neither proxy-engine nor formathost", func(t *testing.T) {
 		packages, _ := SubsystemsFor("packages")
 		api, _ := SubsystemsFor("api")
-		for _, a := range []Area{AreaSessions, AreaLogin, AreaCIExchange, AreaPackagesAPI, AreaVulnAPI, AreaUIAssets} {
+		for _, a := range []Area{AreaSessions, AreaLogin, AreaPackagesAPI, AreaVulnAPI, AreaUIAssets} {
 			if packages.Has(a) {
 				t.Errorf("packages builds %s", a)
 			}

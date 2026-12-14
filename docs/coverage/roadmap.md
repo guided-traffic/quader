@@ -1122,8 +1122,8 @@ environment variables and values (R-HA-028, R-HA-030, R-HA-031), the content rou
 | WP6a.5 | Tests and the dev profile: `values-dev.yaml` with the three roles and a `vuln` pool, the Bastions' URLs to the role Services, the certificates' names for the role Services, the dev PostgreSQL's `max_connections` for the budget (231, 311 during the bridge); the e2e control clients' port-forwards to the role Services; the e2e set with every role, the drain per role, the access-log separation, the upgrade across the cut | `deploy/dev`, `test/e2e`, `docs/developer/e2e.md`, `docs/developer/local-profile.md` | WP6a.1 to WP6a.4 | The e2e helpers that forward to `svc/quader` or `deploy/quader-web` (for example `test/e2e/e1_13_transfer_test.go`) move to the role names; the upgrade test needs the image of the latest release before the cut |
 
 **Not in phase 6a:** a network seam between roles or an upstream fetch service (dropped by the owner, ADR-153); data access of
-its own for a role (option (c) of ADR-153); an egress policy (ADR-154); the npm exchange's edge rule, which comes with
-R-NPM-022 (P1, Q-HA-72).
+its own for a role (option (c) of ADR-153); an egress policy (ADR-154); the npm exchange below a registry URL, which
+`packages` answers since R-NPM-022 (P1, Q-HA-72).
 
 ## Phase 6b · Remote full mirror
 

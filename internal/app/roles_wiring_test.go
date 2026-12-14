@@ -65,8 +65,8 @@ func TestR_ARCH_001_RequireServingPerRole(t *testing.T) {
 			notNamed: []string{"format dispatcher", "remote engine"},
 		},
 		"packages": {
-			named:    []string{"format dispatcher", "remote engine", "virtual engine", "authentication stage", "files service"},
-			notNamed: []string{"login handler", "session store", "CI exchange", "package services", "vulnerability report"},
+			named:    []string{"format dispatcher", "remote engine", "virtual engine", "authentication stage", "files service", "CI exchange"},
+			notNamed: []string{"login handler", "session store", "package services", "vulnerability report"},
 		},
 		"web": {
 			named: []string{"login handler", "session store", "CI exchange", "package services", "format dispatcher", "remote engine"},

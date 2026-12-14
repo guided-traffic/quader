@@ -11,7 +11,7 @@ This page lists what a user meets; the open gaps with their causes end each page
 |---|---|
 | A format without a page under Formats, such as Cargo or RubyGems | — |
 | Remote or virtual generic repositories | Local generic repositories |
-| npm's `adduser`, `search`, `token`, `access`, `org`, `team`, staged and trusted publishing: `404`, or `501` for a `POST` | A Quader token in `.npmrc`, as **Set up client** shows, or `npm login` |
+| npm's `adduser`, `search`, `token`, `access`, `org`, `team` and staged publishing: `404`, or `501` for a `POST` | A Quader token in `.npmrc`, as **Set up client** shows, or `npm login` |
 | npm 6's legacy audit (`501`) | npm 7 or later, pnpm, Yarn |
 | Uploading an npm tarball or a Debian package on the screen | `npm publish`; Debian's [upload through the API](../formats/apt-packages.md#upload-and-install) |
 | Giving an Ansible collection's signature on the screen | [Post it through the API](../formats/ansible-collections.md#sign-a-collection), from CI for example |
@@ -57,7 +57,6 @@ This page lists what a user meets; the open gaps with their causes end each page
 | Backward compatibility before the first stable release: an upgrade may need a fresh database, no rollback | [Upgrade](upgrades.md#before-the-first-stable-release) |
 | A fix for pods killed for memory under drains with heavy npm load | Keep the `packages` memory limit at 2 GiB or more |
 | A drain delay for every ingress: the default was measured against HAProxy Ingress (removal at most 1.8 s) | Raise `health.shutdown_drain_delay` if drains cut connections |
-| npm's trusted publishing below a registry URL (pnpm 11.28.7 and later, Yarn 4) on Traefik, ingress-nginx, a further endpoint, or HAProxy Ingress with its default `path-type-order`: the edge sends the exchange to `packages`, which answers `404` | HAProxy Ingress with `path-type-order: regex,exact,prefix,begin` (this also ranks every regex path and wildcard host of the controller first), or a Gateway that ranks a `RegularExpression` match above `PathPrefix`; npm itself exchanges at the host root and works on every edge |
 | An egress NetworkPolicy, in both charts | Your own |
 | Sharing a database or a Valkey user between installations: locks delay each other, keys are readable | One of each per installation |
 | Valkey Cluster and services that speak only its protocol (a managed Valkey with cluster mode enabled, serverless offers); Redis, also as a managed cache | Valkey with Sentinel, or a managed Valkey with cluster mode disabled behind its primary endpoint |

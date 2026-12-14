@@ -161,12 +161,13 @@ func TestR_ARCH_001_ReplicasBuildTheAreasOfTheirRole(t *testing.T) {
 		}
 		switch role {
 		case "packages":
-			for _, a := range []string{"sessions", "login", "ci_exchange", "packages-api", "vuln-api"} {
+			for _, a := range []string{"sessions", "login", "packages-api", "vuln-api"} {
 				if built[a] {
 					t.Errorf("packages built %s", a)
 				}
 			}
-			if !built["proxy-engine"] || !built["formathost"] || !built["auth"] {
+			// ci_exchange answers npm's exchange below a registry URL (ha-and-helm.md Q-HA-72 (b)).
+			if !built["proxy-engine"] || !built["formathost"] || !built["auth"] || !built["ci_exchange"] {
 				t.Errorf("packages lacks an area of its families: %v", r.App.Areas())
 			}
 		case "api":

@@ -177,11 +177,11 @@ validation, audience check, replay rules, identity mappings, token service and a
 ([wire_trusted_publishing.go](../../internal/app/wire_trusted_publishing.go)).
 
 ```
- GitLab job (NPM_ID_TOKEN)                         role api, family ci_exchange
+ GitLab job (NPM_ID_TOKEN)                         family ci_exchange, one handler
  ─────────────────────────   POST …/oidc/token/   ───────────────────────────────────────────────
  npm  ── host root ─────────▶ exchange/package/  ─▶ address limiter → name is a new name (400)
- pnpm ┐                      {name}               → Bearer present (401) → CI exchange: issuer,
- Yarn ┴ below registry URL ─▶ (edge rule, Q-HA-72)  signature, audience, claims, mappings (401/403)
+ pnpm ┐                      {name}  (role api)   → Bearer present (401) → CI exchange: issuer,
+ Yarn ┴ below registry URL ─▶ (role packages)       signature, audience, claims, mappings (401/403)
                                                   → deploy of {name} in an npm local repository? (403)
                                                   → qdr_cit_: read+deploy of {name} on @any:npm
 ```
@@ -200,8 +200,11 @@ validation, audience check, replay rules, identity mappings, token service and a
   The message of a refusal names the exchange's reason unless `ci.exchange.expose_reason` is false, as on the generic route
   ([H-420](ci-federation.md#h-420--the-reason-of-a-refusal-tells-an-anonymous-caller-which-issuers-quader-trusts)).
 - **Where the ID token can go.** Quader owns the host root of its base URL (R-OPS-005), so the exchange URL npm derives from a registry
-  URL on that host reaches Quader and no other service. On an endpoint that does not serve `ci_exchange` the paths are no exchange
-  routes, and an ID token in `Authorization` is evaluated and refused like any other unknown credential.
+  URL on that host reaches Quader and no other service. The host-root route is answered by `api`, the route below a registry URL by
+  `packages`, whose `/api` prefix holds it ([Q-HA-72](../spec/ha-and-helm.md), no edge rule): both run the same code against the same
+  issuers and mappings, and neither needs a login or OIDC client secret, which stay on `api` alone. On an endpoint that does not serve
+  `ci_exchange` the paths are no exchange routes, and an ID token in `Authorization` is evaluated and refused like any other unknown
+  credential.
 - **What is recorded.** `ci.exchange.succeeded` with the bound package and `npm.trusted_publishing.exchange` (package, mapping, issuer),
   in the transaction of the token row; refusals as the CI exchange records them. Neither an answer nor a log line holds the ID token;
   only the 201 holds the issued token, with `Cache-Control: no-store`.

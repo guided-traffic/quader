@@ -2,6 +2,7 @@ package httpserver
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/config"
@@ -27,19 +28,15 @@ const ScanPrefix = "/scan"
 //	             /scan/… (the malware scanning's routes, which only the scan listener registers)
 //	files        /files/…
 //
-// Anything else is FamilyOther.
+// Anything else is FamilyOther. The exchange below a registry URL is the one route of two families: the endpoint's configured
+// surface admits it by ci_exchange, and the role that serves packages, whose prefix it lies in, answers it ([Endpoint.servesPath],
+// Q-HA-72 (b)).
 func FamilyOf(pattern string) string {
 	if pattern == RootPattern {
 		return config.SurfaceUI
 	}
 	return familyOfPath(PatternPath(pattern))
 }
-
-// FamilyOfPath is [FamilyOf] for a request path, which unlike a pattern may
-// contain spaces. The format dispatcher asks it for the paths below /api/<id>/
-// that belong to a family of their own (npm's trusted-publishing exchange,
-// R-NPM-022).
-func FamilyOfPath(path string) string { return familyOfPath(path) }
 
 // familyOfPath is FamilyOf for a path without method and host. A request path
 // goes through it as it is: unlike a pattern it may contain spaces.
@@ -70,6 +67,9 @@ func (e *Endpoint) servesPattern(pattern string) bool {
 	if pattern == CatchAllPattern {
 		return true
 	}
+	if exchangeBelowRegistry(PatternPath(pattern)) {
+		return e.servesExchangeBelowRegistry()
+	}
 	f := FamilyOf(pattern)
 	if f == FamilyOther {
 		return e.IsDefault()
@@ -77,10 +77,26 @@ func (e *Endpoint) servesPattern(pattern string) bool {
 	return e.Serves(f)
 }
 
+// exchangeBelowRegistry reports whether a path is npm's trusted-publishing exchange below a registry URL,
+// /api/<format>/<projectKey>/<repoKey>/-/npm/v1/oidc/… (R-NPM-022).
+func exchangeBelowRegistry(path string) bool {
+	return strings.HasPrefix(path, "/api/") && strings.Contains(path, "/-/npm/v1/oidc/")
+}
+
+// servesExchangeBelowRegistry is the rule of the exchange below a registry URL (Q-HA-72 (b)): the endpoint's configured surface
+// holds ci_exchange, so an operator still switches the exchange off per endpoint, and the process serves packages, the role whose
+// /api prefix the edge sends the path to. The role packages answers it, api does not, web and all do.
+func (e *Endpoint) servesExchangeBelowRegistry() bool {
+	return e != nil && slices.Contains(e.configured, config.SurfaceCIExchange) && e.Serves(config.SurfacePackages)
+}
+
 // servesPath reports whether the endpoint serves the family a request path
 // belongs to. A path of a family outside the surface is answered like any
 // unknown path (R-EP-005).
 func (e *Endpoint) servesPath(path string) bool {
+	if exchangeBelowRegistry(path) {
+		return e.servesExchangeBelowRegistry()
+	}
 	switch f := familyOfPath(path); f {
 	case FamilyOther:
 		return true // the router has nothing for it unless the default endpoint registered it

@@ -60,9 +60,11 @@ func TestR_ARCH_001_ServesRequestFollowsTheEffectiveSurface(t *testing.T) {
 		"/api/v1/system/ping":             {true, false},
 		"/api/v1/auth/oidc/token":         {true, false},
 		"/-/npm/v1/oidc/token/exchange/x": {true, false},
-		"/files/it/generic-local/x":       {false, true},
-		"/api/npm/it/npm-local/lodash":    {false, true},
-		"/api/nuget/it/nuget-local/v3/index.json": {false, true},
+		// npm's exchange below a registry URL: packages answers it where the surface holds ci_exchange (Q-HA-72 (b)).
+		"/api/npm/it/npm-local/-/npm/v1/oidc/token/exchange/package/x": {false, true},
+		"/files/it/generic-local/x":                                    {false, true},
+		"/api/npm/it/npm-local/lodash":                                 {false, true},
+		"/api/nuget/it/nuget-local/v3/index.json":                      {false, true},
 		"/v2/":            {false, true},
 		"/.well-known/x":  {false, true},
 		"/-/v1/login":     {false, true},
@@ -121,5 +123,39 @@ func TestR_EP_005_ARoleNarrowedRouterAnswersTheOtherFamiliesLikeAnUnknownPath(t 
 				t.Errorf("%s %s %s: %d, want the handler's", role, p[0], p[1], got.Code)
 			}
 		}
+	}
+}
+
+// TestR_NPM_022_TheRolePackagesRegistersTheExchangeBelowARegistryURL: npm's exchange below a registry URL is registered where the
+// configured surface holds ci_exchange and the role serves packages (ha-and-helm.md Q-HA-72 (b)): on packages, web and all, never on
+// api, and on no role of an endpoint whose surface leaves ci_exchange out; the host-root exchange stays api's.
+func TestR_NPM_022_TheRolePackagesRegistersTheExchangeBelowARegistryURL(t *testing.T) {
+	const below = "POST /api/npm/{projectKey}/{repoKey}/-/npm/v1/oidc/token/exchange/package/{name...}"
+	const root = "POST /-/npm/v1/oidc/token/exchange/package/{name...}"
+	noExchange := []string{"packages", "files", "api"}
+	for name, tc := range map[string]struct {
+		surface     []string
+		role        string
+		below, root bool
+	}{
+		"default on packages":               {config.Surfaces(), "packages", true, false},
+		"default on api":                    {config.Surfaces(), "api", false, true},
+		"default on web":                    {config.Surfaces(), "web", true, true},
+		"without ci_exchange on packages":   {noExchange, "packages", false, false},
+		"without ci_exchange on web":        {noExchange, "web", false, false},
+		"ci_exchange without packages, web": {[]string{"api", "ci_exchange"}, "web", false, true},
+	} {
+		t.Run("R-NPM-022 "+name, func(t *testing.T) {
+			e := roleEndpoint(t, tc.surface, tc.role)
+			if got := e.servesPattern(below); got != tc.below {
+				t.Errorf("below a registry URL: %v, want %v", got, tc.below)
+			}
+			if got := e.servesPattern(root); got != tc.root {
+				t.Errorf("host root: %v, want %v", got, tc.root)
+			}
+			if got := len(CheckSurface([]string{below}, e)) == 0; got != tc.below {
+				t.Errorf("CheckSurface admits it: %v, want %v", got, tc.below)
+			}
+		})
 	}
 }

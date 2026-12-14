@@ -197,7 +197,7 @@ checked every earlier decision against them:
 | [ADR-187](#adr-187--the-jobs-of-the-debian-remote-class-run-on-the-worker-roles-and-find-their-runtime-at-run-time) | The jobs of the Debian remote class run on the worker roles and find their runtime at run time | Decided by the development agent — it stands until the owner objects |
 | [ADR-153](#adr-153--quader-is-cut-into-task-areas-roles-of-one-binary-network-seams-only-at-trust-or-load-boundaries) | Quader is cut into task areas: roles of one binary, network seams only at trust or load boundaries | Accepted (owner decision of 2026-11-04); changed the same day: no fetch service; the cut is ADR-155 |
 | [ADR-154](#adr-154--network-policies-are-ingress-rules-between-the-charts-pods-each-with-its-port) | Network policies are ingress rules between the chart's pods, each with its port | Accepted (owner constraint of 2026-11-04; both charts, owner decision of 2026-11-05) |
-| [ADR-155](#adr-155--three-roles-api-packages-and-worker-variants-are-pools) | Three roles: api, packages and worker; variants are pools | Accepted (owner decision of 2026-11-04; the fetch role dropped the same day) |
+| [ADR-155](#adr-155--three-roles-api-packages-and-worker-variants-are-pools) | Three roles: api, packages and worker; variants are pools | Accepted (owner decision of 2026-11-04; the fetch role dropped the same day; amended on 2026-12-14: `packages` answers npm's exchange below a registry URL) |
 | [ADR-156](#adr-156--projects-own-their-repositories-members-hold-roles-names-are-scoped-to-the-project) | Projects own their repositories, members hold roles, names are scoped to the project | Accepted (owner decision of 2026-11-06); the details decided by the development agent — it stands until the owner objects |
 | [ADR-199](#adr-199--the-product-is-renamed-from-trove-to-quader-with-the-token-prefix-qdr_-and-a-new-mark) | The product is renamed from trove to Quader, with the token prefix `qdr_` and a new mark | Accepted (owner decision of 2026-11-17); the prefix `qdr_` chosen by the development agent, open to the owner's objection |
 | [ADR-200](#adr-200--a-lists-filters-open-in-a-drawer-the-apps-one-pattern-for-content-over-the-page) | A list's filters open in a drawer, the app's one pattern for content over the page | Accepted (owner decision of 2026-11-18) for the drawer; its build decided by the development agent, owner review at the walkthrough |
@@ -784,7 +784,7 @@ rejected keeping its egress policy as an exception, and keeping it off by defaul
 
 ### ADR-155 · Three roles: api, packages and worker; variants are pools
 
-**Status:** Accepted (owner decision of 2026-11-04); the role `fetch` dropped by the owner the same day
+**Status:** Accepted (owner decision of 2026-11-04); the role `fetch` dropped by the owner the same day. Amended on 2026-12-14 by the owner's choice of [Q-HA-72](spec/ha-and-helm.md#q-ha-72--which-role-answers-the-npm-exchange-below-a-registry-url) (b): `packages` answers npm's exchange below a registry URL
 
 **Context.** [ADR-153](#adr-153--quader-is-cut-into-task-areas-roles-of-one-binary-network-seams-only-at-trust-or-load-boundaries)
 cuts Quader into roles of one binary. Which roles exist was
@@ -805,8 +805,8 @@ queue is a pool of that role (R-HA-062), rendered from values without code.
 
 | Role | Serves | Holds | Admitted by its ingress rules (ADR-154) |
 |---|---|---|---|
-| `api` | route families `ui`, `api`, `ci_exchange` | sessions, the OIDC client secret, the local administrator's password | 8080 from the edge, 8081 from monitoring |
-| `packages` | route families `packages`, `files`; tokens only; the fills of client misses | no session store, no login secret | 8080 from the edge, 8081 from monitoring |
+| `api` | route families `ui`, `api`, `ci_exchange` (npm's exchange below a registry URL excepted) | sessions, the OIDC client secret, the local administrator's password | 8080 from the edge, 8081 from monitoring |
+| `packages` | route families `packages`, `files`, and npm's exchange below a registry URL (of `ci_exchange`); tokens only; the fills of client misses | no session store, no login secret | 8080 from the edge, 8081 from monitoring |
 | `worker` | the job queue, leases, the scheduler, the mirror's passes and the advisory sync; pools by queue (`maintenance`, `index`, `vuln`, `mirror`) | the lease pool | 8081 from monitoring |
 
 `bastion` and `backup` stay as they are. A pool per format (`/api/npm/`, `/api/nuget/`) or per queue is option (C)'s
@@ -825,6 +825,13 @@ for upstream tests, `worker` for the mirror's passes and the advisory sync.
 **Changed on 2026-11-04.** The owner chose option (B) with a fourth role `fetch`, the only role that contacts upstream
 registries, and dropped it the same day after its gains were checked (ADR-153, "Changed on 2026-11-04"). Options (A)
 and (C) named it as well; without it, (A) is `web` and `worker` with queue pools.
+
+**Amended on 2026-12-14.** npm's trusted-publishing exchange below a registry URL (`/api/npm/<projectKey>/<repoKey>/-/npm/v1/oidc/…`,
+[R-NPM-022](spec/formats/npm.md#r-npm-022--trusted-publishing-through-ci-oidc-exchange)) lies in the `/api` prefix of `packages`, and a
+regular-expression edge rule to `api` worked on two controllers only. The owner chose that `packages` answers it ("(b) packages bedient
+Exchange", [Q-HA-72](spec/ha-and-helm.md#q-ha-72--which-role-answers-the-npm-exchange-below-a-registry-url)): it builds the area
+`ci_exchange`, whose router keeps only that route, and runs the same validation as `api`; it holds no login secret for it. The family
+`ci_exchange` stays one family, so an endpoint without it serves the exchange on neither role.
 
 **Revisit condition.** Two formats need different subsystems or secrets (then a format becomes a role), or a queue's
 work needs a secret the others must not hold.
@@ -15117,7 +15124,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-69](spec/ha-and-helm.md#q-ha-69--the-storage-check-of-the-pod-crash-before-quader-admin-storage-verify-exists) | The storage check of the pod crash before `quader admin storage verify` exists | Decided by the development agent | (a), `committedTarballsReadable` in [npm_load_test.go](../test/e2e/npm_load_test.go). | — |
 | [Q-HA-70](spec/ha-and-helm.md#q-ha-70--the-chart-refuses-a-web-pod-whose-memory-cannot-hold-what-it-admits) | The chart refuses a `web` pod whose memory cannot hold what it admits | Decided by the development agent | (a) Require the limit and at least 64 slots | — |
 | [Q-HA-71](spec/ha-and-helm.md#q-ha-71--how-the-edge-splits-one-host-between-api-and-packages) | How the edge splits one host between `api` and `packages` | Decided by the development agent | (a) Six fixed `Prefix` rules per host, `/` and `/api/v1` to `api`, `/api`, `/files`, `/v2`, `/.well-known` to `packages` | [ADR-155](#adr-155--three-roles-api-packages-and-worker-variants-are-pools) |
-| [Q-HA-72](spec/ha-and-helm.md#q-ha-72--how-the-npm-exchange-below-a-registry-url-reaches-api) | How the npm exchange below a registry URL reaches `api` | Decided by the development agent | (a), scheduled with R-NPM-022 (P1). | [ADR-155](#adr-155--three-roles-api-packages-and-worker-variants-are-pools) |
+| [Q-HA-72](spec/ha-and-helm.md#q-ha-72--which-role-answers-the-npm-exchange-below-a-registry-url) | Which role answers the npm exchange below a registry URL | Decided by the owner on 2026-12-14 | (b) `packages` answers npm's exchange below a registry URL, the owner's. | [ADR-155](#adr-155--three-roles-api-packages-and-worker-variants-are-pools) |
 | [Q-HA-73](spec/ha-and-helm.md#q-ha-73--how-an-installation-upgrades-across-the-cut-into-roles) | How an installation upgrades across the cut into roles | Decided by the development agent | (a) Two steps joined by `web.enabled`: step 1 keeps the old Service and edge in front of `<fullname>-web` while `api` and `packages` start; step 2 switches the edge and removes `web`; a `lookup` guard refuses step 2 while the new Deployments are not ready | [ADR-013](#adr-013--one-binary-roles-split-from-the-start-identical-replicas-per-role-inv-2) |
 | [Q-HA-74](spec/ha-and-helm.md#q-ha-74--which-client-services-exist-after-the-cut-and-how-in-cluster-callers-reach-quader) | Which client Services exist after the cut, and how in-cluster callers reach Quader | Decided by the development agent | (a) One Service per role, `<fullname>-api` and `<fullname>-packages`; `<fullname>` only in the bridge; an in-cluster caller uses the Service of the family it calls, and the Bastion gains an optional `bastion.main.packages_url` for its forwards | — |
 | [Q-HA-75](spec/ha-and-helm.md#q-ha-75--default-replica-counts-resources-and-drain-capacity-per-role) | Default replica counts, resources and drain capacity per role | Decided by the development agent | (a) `api` 2, `packages` 3, `worker` 2; `api` with half the requests of `web` (500m, 512Mi, a 1Gi limit) and a 5Gi spool; `packages` with the values of `web` | [ADR-105](#adr-105--drain-capacity-one-replica-more-than-the-peak-needs-per-role) |
@@ -15358,7 +15365,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-550](spec/ha-and-helm.md#q-ha-550--the-sizes-of-a-pod-of-grype-are-the-measurements) | The sizes of a pod of Grype are the measurements | Decided by the development agent | (a) `grype-db` 10 Gi, refused below 8 Gi; the loader's limit 1,536 Mi; the scanner 1 Gi requested, 2 Gi limit, 4 Gi of ephemeral storage, a spool of 16 Gi | [ADR-371](#adr-371--grypes-detector-keeps-its-database-open-and-answers-one-detection-per-line) |
 | [Q-HA-551](spec/ha-and-helm.md#q-ha-551--the-unit-carries-the-tool-and-the-database-volume-is-mounted-at-a-path-of-no-tool) | The unit carries the tool, and the database volume is mounted at a path of no tool | Decided by the development agent | (a) One template for both tools, the unit `vuln-scanner-<tool>`, the volume `<tool>-db` at `/var/lib/quader/scanner-db` | — |
 | [Q-HA-552](spec/ha-and-helm.md#q-ha-552--syft-and-grype-are-pinned-in-the-programs-module-one-renovate-group-a-new-version-reviewed) | Syft and Grype are pinned in the program's module, one Renovate group, a new version reviewed | Decided by the development agent | (a) `cmd/quader-grype/go.mod` pins both; `SYFT_VERSION` in `tools/versions.env` is held to it by `make versions-check`; Renovate groups them and a new version needs a review | — |
-| [Q-HA-553](spec/ha-and-helm.md#q-ha-553--haproxy-ingress-checks-the-exchanges-regex-path-first-by-its-path-type-order) | HAProxy Ingress checks the exchange's regex path first by its `path-type-order` | Superseded by the owner on 2026-12-14 | (a), until the owner decides between (a) and (b). | [ADR-155](#adr-155--three-roles-api-packages-and-worker-variants-are-pools) |
+| [Q-HA-553](spec/ha-and-helm.md#q-ha-553--haproxy-ingress-checks-the-exchanges-regex-path-first-by-its-path-type-order) | HAProxy Ingress checks the exchange's regex path first by its `path-type-order` | Superseded by the owner on 2026-12-14 | (b) Q-HA-72 (b), the owner's. | [ADR-155](#adr-155--three-roles-api-packages-and-worker-variants-are-pools) |
 
 </details>
 

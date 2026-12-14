@@ -494,7 +494,7 @@ The gaps of the spec page whose mechanisms this page describes ([ci-federation.m
   provider's page): a restriction in the screen is given back by the pipeline's next run; an imported or unchanged object carries no
   marker; the notice names the choice, not the code.
 
-npm's trusted-publishing exchange, which would rest on these mappings, is not built; its gap
+npm's trusted-publishing exchange rests on these mappings ([npm.md](npm.md#trusted-publishing)); its gap
 [H-31](../spec/formats/npm.md#h-31--trusted-publishing-widens-the-set-of-credentials-that-can-publish) is linked on [npm.md](npm.md).
 
 ### H-408 · A writer on `ci_issuer_keys` can plant a signing key

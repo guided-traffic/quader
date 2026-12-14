@@ -120,7 +120,7 @@ of the client listener are split by route family:
 | Role | Route families | Listener areas it builds | Listener areas it does not build |
 |---|---|---|---|
 | `api` | `ui`, `api`, `ci_exchange` | `limits`, `virtual-engine` (the explanation only, over `proxy.View`, a read-only view of the remote members), `management-host` (a Host of its own, Q-ARCH-1070), `packages-api`, `vuln-api`, `status-badges` (the store and the cache of the badges), `sessions`, `login`, `ui-assets` (the UI's shared asset store, [web-ui.md](web-ui.md#the-shared-asset-store)), `auth` (with sessions), `endpoints`, `api`, `ci_exchange` | `proxy-engine`, `formathost` |
-| `packages` | `packages`, `files` | `limits`, `proxy-engine`, `virtual-engine`, `formathost`, `auth` (tokens only), `endpoints`, `api` | `sessions`, `login`, `ui-assets`, `ci_exchange`, `packages-api`, `vuln-api`, `status-badges` |
+| `packages` | `packages`, `files`, npm's exchange below a registry URL | `limits`, `proxy-engine`, `virtual-engine`, `formathost`, `auth` (tokens only), `endpoints`, `api`, `ci_exchange` (whose router keeps only that exchange) | `sessions`, `login`, `ui-assets`, `packages-api`, `vuln-api`, `status-badges` |
 | `web`, `all` | all | the union | none |
 | `worker` | none | `packages-api` and `vuln-api` (for the renderer of the Bastions' public catalogue, [bastion.md](bastion.md#the-public-catalogues-builder-package-p6)), `bastion-catalogue`, `status-badges` (the job and its trigger, [status-badges.md](status-badges.md)) | all the others |
 | `scanner` | none | the area `scanner` alone: no infrastructure area at all | everything else |
@@ -552,7 +552,7 @@ One new file and one line in the list.
    request finds.
 2. Add `newStep(AreaFoo, everyRole, (*App).wireFoo),` to `wiringSteps` after the steps it needs. The role set says where
    it runs: `everyRole` (`api`, `packages`, `worker`, `web`, `all`), `withListener` (all but `worker`), `onFilling` (`packages`,
-   `web`, `all`: the remote engine and the format host), `onManagement` (`api`, `web`, `all`: sessions, login, the CI exchange and
+   `web`, `all`: the remote engine and the format host), `onManagement` (`api`, `web`, `all`: sessions, login and
    the services of the management API). A part of another area that a role may leave out is an optional input:
    `newStep(..., withOptional(otherArea{}))` (Q-ARCH-300), and the step requires it with `a.sub.Has(AreaOther)`. Add the area to the
    column of the right roles in `roleTable()` of [roles_table_test.go](../../internal/app/roles_table_test.go) and to the table of

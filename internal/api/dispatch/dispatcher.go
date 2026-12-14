@@ -205,7 +205,7 @@ func (d *Dispatcher) DownloadGrantRoute(r *http.Request) bool {
 // in the context, it does.
 func servedHere(r *http.Request) bool {
 	ep := httpserver.EndpointFrom(r.Context())
-	return ep == nil || (ep.Serves(config.SurfacePackages) && ep.Serves(httpserver.FamilyOfPath(r.URL.Path)))
+	return ep == nil || (ep.Serves(config.SurfacePackages) && ep.ServesRequest(r.URL.Path))
 }
 
 // matchedRoute is the route the request reaches, or nil: the dispatcher's own match, which the stage asks before the dispatcher runs.
@@ -288,13 +288,12 @@ func (d *Dispatcher) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	fail := func(err error) { f.WriteError(w, r, err) }
 	ctx := r.Context()
 	// A path below the prefix that belongs to a family of its own (npm's exchange)
-	// is served only where the endpoint's surface holds that family; elsewhere it
-	// answers in no format's shape, as every path without a route does (H-521).
-	if fam := httpserver.FamilyOfPath(r.URL.Path); fam != config.SurfacePackages {
-		if ep := httpserver.EndpointFrom(ctx); ep != nil && !ep.Serves(fam) {
-			httpserver.Problem(w, r, errs.E(errs.NotFound, errs.CodeNotFound, "No route matches the request path."))
-			return
-		}
+	// is served only where the endpoint serves it (an endpoint whose configured surface
+	// holds ci_exchange, Q-HA-72 (b)); elsewhere it answers in no format's shape, as
+	// every path without a route does (H-521).
+	if ep := httpserver.EndpointFrom(ctx); ep != nil && !ep.ServesRequest(r.URL.Path) {
+		httpserver.Problem(w, r, errs.E(errs.NotFound, errs.CodeNotFound, "No route matches the request path."))
+		return
 	}
 	// The path is cleaned before authorization (R-ARCH-005): an escaped dot is as
 	// dead as a dot, and an invalid path never reaches the decision point.

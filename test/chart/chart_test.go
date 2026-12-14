@@ -1335,15 +1335,10 @@ func TestChart(t *testing.T) {
 				}
 			}
 			for _, ing := range ofKind(docs, "Ingress") {
-				// The npm exchange's Ingress is the one regular expression of the edge (formats/npm.md R-NPM-022, Q-HA-553).
-				want := "Prefix"
-				if strings.HasSuffix(str(ing, "metadata", "name"), "-npm-exchange") {
-					want = "ImplementationSpecific"
-				}
 				for _, r := range list(ing, "spec", "rules") {
 					for _, p := range list(r, "http", "paths") {
-						if str(p, "pathType") != want {
-							t.Errorf("ingress rule %v is not pathType %s", p, want)
+						if str(p, "pathType") != "Prefix" {
+							t.Errorf("ingress rule %v is not pathType Prefix", p)
 						}
 						if at(p, "backend", "service", "port", "number") == 8081 || str(p, "backend", "service", "port", "name") == "ops" {
 							t.Errorf("ingress rule %v routes the operations port", p)

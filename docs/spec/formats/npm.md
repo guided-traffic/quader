@@ -1288,9 +1288,9 @@ Built on 2026-12-14: [trusted_publishing.go](../../../internal/formats/npm/trust
 handler), [wire_trusted_publishing.go](../../../internal/app/wire_trusted_publishing.go) (the registration and the exchange over
 `internal/ci`), the package binding of the CI exchange (`ci.PackageBinding`, `bindPackage` in
 [exchange_scope.go](../../../internal/ci/exchange_scope.go), `CIScope.DeploysPackage` in
-[ci_scope.go](../../../internal/authz/ci_scope.go)), the edge rule of
-[edge-npm-exchange.yaml](../../../deploy/helm/quader/templates/edge-npm-exchange.yaml) and `npm.trusted_publishing` in
-[npm.go](../../../internal/config/npm.go); where they are served is
+[ci_scope.go](../../../internal/authz/ci_scope.go)), `npm.trusted_publishing` in [npm.go](../../../internal/config/npm.go), and
+since FC-43 the role `packages` answering the route below a registry URL (`servesExchangeBelowRegistry` in
+[surface.go](../../../internal/httpserver/surface.go)); where they are served is
 [Q-NPM-108](#q-npm-108--the-exchange-routes-are-the-composition-roots-and-look-up-no-repository), the answers while it is switched
 off [Q-NPM-109](#q-npm-109--switched-off-each-route-answers-as-a-path-without-it).
 
@@ -1298,11 +1298,12 @@ off [Q-NPM-109](#q-npm-109--switched-off-each-route-answers-as-a-path-without-it
 sequenceDiagram
     participant C as npm / pnpm / Yarn 4 in a GitLab job
     participant E as edge
-    participant A as api (ci_exchange)
+    participant A as api
     participant P as packages
     C->>E: POST …/-/npm/v1/oidc/token/exchange/package/@acme%2fui<br/>Authorization: Bearer <NPM_ID_TOKEN>
-    E->>A: host root through "/", below a registry URL through the rule of Q-HA-72
-    A->>A: name rules of a new name, CI exchange (issuer, audience, mappings),<br/>deploy of @acme/ui in an npm local repository?
+    E->>A: host root through "/" (npm)
+    E->>P: below a registry URL through "/api" (pnpm, Yarn 4)
+    Note over A,P: one handler: name rules of a new name, CI exchange (issuer, audience, mappings),<br/>deploy of @acme/ui in an npm local repository?
     A-->>C: 201 {"token": "qdr_cit_…"} (scope: read, deploy of @acme/ui on @any:npm)
     C->>E: PUT /api/npm/web/npm-all/@acme%2fui, Bearer qdr_cit_…
     E->>P: /api
@@ -1343,14 +1344,12 @@ Read again on 2026-12-14 in the published packages npm 11.21.3 (`lib/utils/oidc.
   pnpm and Yarn set the header themselves. Like `POST /api/v1/auth/oidc/token`, both routes are
   exchange endpoints: the ID token is their input, not a credential of the authentication stage
   ([identity-and-authentication.md](../identity-and-authentication.md) R-AUTH-001 exempts them).
-- Both routes belong to the family `ci_exchange`, which the role `api` serves after the cut into roles (phase 6a,
-  [ha-and-helm.md](../ha-and-helm.md) R-HA-037). The host-root route reaches `api` through the edge's catch-all; the route
-  below a registry URL lies inside the `/api` prefix of `packages`, so the chart renders a rule of its own for it with this
-  requirement ([ha-and-helm.md](../ha-and-helm.md) Q-HA-72): HAProxy Ingress and the Gateway API get it, HAProxy Ingress only ranks
-  it above `/api` with regular-expression paths first in its `path-type-order` ([Q-HA-553](../ha-and-helm.md#q-ha-553--haproxy-ingress-checks-the-exchanges-regex-path-first-by-its-path-type-order)),
-  and the acceptance criteria below run through the chart's edge. The composition root registers both routes on every endpoint
-  whose surface holds `ci_exchange`, not the format dispatcher, which `api` does not build
-  ([Q-NPM-108](#q-npm-108--the-exchange-routes-are-the-composition-roots-and-look-up-no-repository)).
+- Both routes belong to the family `ci_exchange`: an endpoint whose surface leaves it out serves neither. The host-root route
+  reaches `api` through the edge's catch-all; the route below a registry URL lies inside the `/api` prefix, and the role `packages`
+  answers it there with the same handler, on every edge and without a rule of its own ([ha-and-helm.md](../ha-and-helm.md) R-HA-037,
+  Q-HA-72, the owner's choice of 2026-12-14). The composition root registers both routes, not the format dispatcher, which `api`
+  does not build ([Q-NPM-108](#q-npm-108--the-exchange-routes-are-the-composition-roots-and-look-up-no-repository)); the router
+  keeps the host-root route where the role serves `ci_exchange` and the other where it serves `packages`.
 - Quader owns the host root of `server.base_url`, which is an origin without a path
   ([operations-and-observability.md](../operations-and-observability.md) R-OPS-005, INV-6). The
   exchange URL npm derives from a registry URL on that host therefore always reaches Quader. npm
@@ -5848,6 +5847,9 @@ serving what it served. **Applied in the spec:** R-NPM-035. Code: `rewriteOf` an
 ### Q-NPM-108 · The exchange routes are the composition root's and look up no repository
 
 Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects.
+Amended the same day by the owner's choice of [Q-HA-72](../ha-and-helm.md) (b): the registry-relative pattern is kept where the role
+serves `packages` (`packages`, `web`, `all`), where it is more specific than the dispatcher's, and the host-root one where it serves
+`ci_exchange`; both still need `ci_exchange` in the endpoint's surface.
 
 Context: both exchange routes belong to `ci_exchange`, which the role `api` serves (R-HA-037). `api` builds no format host and no
 dispatcher (those run where packages are served), and the dispatcher serves a path below `/api/npm/` only where the endpoint serves

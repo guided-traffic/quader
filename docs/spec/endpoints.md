@@ -424,7 +424,10 @@ An endpoint serves only the route families of its `surface`:
   packages without accepting identity-provider tokens on any route.
 - **The role narrows the surface** (phase 6a, built; [architecture.md](architecture.md) R-ARCH-001,
   Q-ARCH-298). A process registers on each endpoint the families of its surface that its role serves: `api` the families
-  `ui`, `api` and `ci_exchange`, `packages` the families `packages` and `files`, `web` and `all` every family. A path of a
+  `ui`, `api` and `ci_exchange`, `packages` the families `packages` and `files`, `web` and `all` every family. One route
+  needs two: npm's exchange below a registry URL is registered where the configured surface holds `ci_exchange` and the role
+  serves `packages`, because it lies in the `/api` prefix the edge sends to `packages` ([ha-and-helm.md](ha-and-helm.md)
+  Q-HA-72); the host-root exchange stays with `api`. A path of a
   family of the surface that the process's role does not serve answers the same `404` as a family outside the surface, and
   without a credential the same answer as an unknown path, also on the routes that are open without one where they are served
   (Q-ARCH-302). The effective surface is what the endpoint serves on the process: `httpserver.NewEndpoint` with
@@ -441,8 +444,8 @@ Acceptance criteria:
   `server.endpoints.customers.surface`.
 - The route-table test lists, per endpoint, exactly the registered patterns of its families, and
   fails on a fixture that registers a `files` pattern on an endpoint without `files`. Run per role, it lists on the
-  default endpoint of a `packages` process no pattern of `ui`, `api` or `ci_exchange`, and on an `api` process no pattern of
-  `packages` or `files`.
+  default endpoint of a `packages` process no pattern of `ui`, `api` or `ci_exchange` but npm's exchange below a registry URL,
+  and on an `api` process no pattern of `packages` or `files` and not that exchange.
 
 ## Host roots and wildcard hosts
 

@@ -155,7 +155,7 @@ Priority: **MVP** · Covers: HA-001, HA-002, HA-010
   - `api` serves the route families `ui`, `api` and `ci_exchange` on the client listener and the operations listener, and
     never claims jobs or leases;
   - `packages` serves the route families `packages` and `files` on the client listener and the operations listener, with
-    tokens only, and never claims jobs or leases;
+    tokens only, and of `ci_exchange` npm's exchange below a registry URL (Q-HA-72), and never claims jobs or leases;
   - `worker` claims jobs and leases, and serves only the operations listener;
   - `scanner` analyses container images for the worker's image scanning on its own listener and the operations listener, holds
     no credential of PostgreSQL, the object store or Valkey and no key of the key ring, and never claims jobs or leases
@@ -6032,13 +6032,10 @@ The HTTPRoute of R-HA-038 reads the same table and is not rendered yet (Q-HA-81)
   The path pools of R-HA-062 add their more specific prefixes onto their own Services. A path the edge matches against a
   rule of the other role (an encoded segment that the router decodes into another family, for example) reaches a role that
   does not register its family and answers the `404` of an unknown path: the edge shares load, each role's router decides
-  what it serves. One family is nested inside another's prefix: the npm trusted-publishing exchange below a registry URL
-  (`/api/npm/<projectKey>/<repoKey>/-/npm/v1/oidc/token/exchange/package/<name>`, [formats/npm.md](formats/npm.md) R-NPM-022, P1) belongs
-  to `ci_exchange` but matches `/api`. The chart renders a rule of its own for it (Q-HA-72,
-  [edge-npm-exchange.yaml](../../deploy/helm/quader/templates/edge-npm-exchange.yaml)): a regular-expression path
-  `/api/npm/[^/]+/[^/]+/-/npm/v1/oidc/.*` onto `<fullname>-api`, on an Ingress of its own for HAProxy Ingress and an HTTPRoute of its
-  own for the Gateway API, beside the prefix table and not in it. HAProxy Ingress ranks it above `/api` only with regular-expression
-  paths first in its global `path-type-order` (Q-HA-553); the other controllers get no rule (H-3591).
+  what it serves. The npm trusted-publishing exchange below a registry URL
+  (`/api/npm/<projectKey>/<repoKey>/-/npm/v1/oidc/token/exchange/package/<name>`, [formats/npm.md](formats/npm.md) R-NPM-022, P1) needs no
+  rule of its own: it matches `/api`, and `packages` answers it where the endpoint's surface holds `ci_exchange`, through the same
+  validation as `api` (Q-HA-72). The chart renders no regular-expression path and no controller setting for it, so every edge carries it.
 - **Further endpoints.** Each further endpoint has its own port, its own Ingress or HTTPRoute with its own class, hosts,
   optional wildcard host and TLS Secret, and Services by role: `<fullname>-ep-<name>` and, when its surface holds families
   of both roles, `<fullname>-api-ep-<name>` ([endpoints.md](endpoints.md) R-EP-008, Q-EP-71). Its rules are the rows of the
@@ -8487,42 +8484,45 @@ onto path prefixes ([internal/httpserver/surface.go](../../internal/httpserver/s
 **Choice:** (a).
 
 **Rationale:** prefix rules are the one routing feature every Ingress controller and Gateway implementation agrees on, and the
-families are prefixes, with one P1 exception (Q-HA-72). Sending what no rule names to `api` keeps the UI's paths free of chart
-rules. The edge is load sharing, not a trust boundary: each role's own router registers only its families (Q-ARCH-298), so a
+families are prefixes; npm's exchange below a registry URL lies in `/api` and is answered by `packages` (Q-HA-72). Sending what
+no rule names to `api` keeps the UI's paths free of chart rules. The edge is load sharing, not a trust boundary: each role's own router registers only its families (Q-ARCH-298), so a
 decoded or unusual path never reaches a handler of the other role. The development agent would revisit this if scanner traffic
 measurably loads `api`; then (b) with an `Exact` rule for `/`.
 
 **Applied in the spec:** R-HA-037 (the prefix table and its criteria), R-HA-038 (the HTTPRoute rules), R-HA-055 (the content
 host to `packages`), R-HA-062 (path pools inside their role's prefixes).
 
-### Q-HA-72 · How the npm exchange below a registry URL reaches `api`
+### Q-HA-72 · Which role answers the npm exchange below a registry URL
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Superseded in part by [Q-REPO-212](repositories-and-proxy.md#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared): the registry URL holds the project key and the repository key, so the rule's path is `^/api/npm/[^/]+/[^/]+/-/npm/v1/oidc/`.
-Applied on 2026-12-14 with R-NPM-022 as `/api/npm/[^/]+/[^/]+/-/npm/v1/oidc/.*` (no `^`, since an Ingress path starts with `/`; `.*`
-for implementations that match the whole path). The revisit condition below holds for HAProxy Ingress with its default order;
-[Q-HA-553](#q-ha-553--haproxy-ingress-checks-the-exchanges-regex-path-first-by-its-path-type-order) records how it is met.
-**The owner chose (b) on 2026-12-14** (asked between Q-HA-553's (a) and this block's (b), he picked "(b) packages bedient Exchange"):
-`packages` answers the exchange below a registry URL itself, on every edge, and the regular-expression rule goes. FC-43 builds it;
-until it lands the rule of (a) stays.
+Status: **Decided by the owner on 2026-12-14 — option (b)** (asked between Q-HA-553's (a) and this block's (b): "(b) packages bedient
+Exchange"). Until then (a) stood, decided by the development agent and applied the same day as a regular-expression rule with
+[Q-HA-553](#q-ha-553--haproxy-ingress-checks-the-exchanges-regex-path-first-by-its-path-type-order)'s controller key; FC-43 removed both.
 
-Context: R-NPM-022 (built on 2026-12-14) serves the trusted-publishing exchange at the host root
-(npm) and below every registry URL (pnpm from 11.28.7 and 12.15.0, Yarn 4): `/api/npm/<repoKey>/-/npm/v1/oidc/token/exchange/package/<name>`.
-It belongs to `ci_exchange`, so to `api` (ADR-155), but matches the `/api` prefix of `packages`, and a repository key in the
-middle of the path cannot be named by a prefix rule.
+Context: R-NPM-022 serves the trusted-publishing exchange at the host root (npm) and below every registry URL (pnpm from 11.28.7 and
+12.15.0, Yarn 4): `/api/npm/<projectKey>/<repoKey>/-/npm/v1/oidc/token/exchange/package/<name>`. It belongs to `ci_exchange`, which
+ADR-155 gave to `api`, but matches the `/api` prefix of `packages`, and the repository key in the middle of the path cannot be named by a
+prefix rule.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) A rule of its own when R-NPM-022 is built: a regular-expression path `^/api/npm/[^/]+/-/npm/v1/oidc/` to `<fullname>-api` where the edge supports it (an HTTPRoute `RegularExpression` match; HAProxy Ingress's regular-expression path type on an Ingress of its own), with a chart test per supported edge; until then nothing (chosen) | The family table holds; the edge carries one exception | ADR-155's family assignment is kept; no secret or area moves | Regular-expression matches are implementation-specific, and their precedence over a prefix differs between controllers; on an edge that ranks them below prefixes the exchange keeps reaching `packages` |
-| (b) `packages` serves npm's exchange routes as an exception to the family table | The exchange is built on `packages` | No edge rule; works on every edge | `packages` would build the CI exchange area and issue tokens against identity-provider tokens, which ADR-155 put in `api`; an owner decision to change |
+| (a) A regular-expression rule `/api/npm/[^/]+/[^/]+/-/npm/v1/oidc/.*` onto `<fullname>-api` where the edge supports it | The family table holds; the edge carries one exception | No area moves | Precedence over a prefix differs per controller: HAProxy Ingress needs a global controller key (Q-HA-553), Traefik, ingress-nginx and a further endpoint get no rule |
+| **(b) `packages` answers npm's exchange below a registry URL (chosen, the owner's)** | `packages` builds the area `ci_exchange`, whose router keeps only that route | Works on every edge with the prefix table alone; one validator | `packages` issues tokens against identity-provider tokens, which ADR-155 had kept in `api` |
 | (c) Only the host-root form | Registry-URL clients use the host root | No nested rule | pnpm since 11.28.7 and Yarn 4 post below the registry URL and cannot be configured otherwise |
 
-**Choice:** (a), scheduled with R-NPM-022 (P1).
+**Choice:** (b) `packages` answers npm's exchange below a registry URL, the owner's.
 
-**Rationale:** the owner put the exchange in `api`; the edge is where a nested path can be told apart without moving an area.
-The development agent would revisit this when R-NPM-022 is built and a supported edge cannot rank the rule above `/api`: then
-(b), for the owner to decide, since it changes ADR-155's table.
+**Rationale:** an edge rule that works on two controllers, one of them only with a global key, leaves the exchange broken wherever an
+operator runs another edge. The exchange holds no secret of `api`: it validates the CI provider's ID token against the issuer's JWKS and
+writes the issuance, both of which every role reaches (the chart's policies restrict ingress only), so `packages` answers it with the
+same code.
 
-**Applied in the spec:** R-HA-037 (the nested family), [formats/npm.md](formats/npm.md) R-NPM-022 (a note on the edge rule).
+**Applied:** R-HA-037 (no rule of its own), [formats/npm.md](formats/npm.md) R-NPM-022, [endpoints.md](endpoints.md) R-EP-005 (the role
+narrows the surface), [architecture.md](architecture.md) R-ARCH-001 (the role table), [ADR-155](../decisions.md) (amended). Code:
+`servesExchangeBelowRegistry` in [surface.go](../../internal/httpserver/surface.go), the step `AreaCIExchange` on every role with a
+listener in [steps.go](../../internal/app/steps.go); the chart's `edge-npm-exchange.yaml` and the dev profile's `path-type-order` are gone.
+Tests: `TestR_NPM_022_TheRolePackagesRegistersTheExchangeBelowARegistryURL` (unit), the role split of
+[trusted_publishing_test.go](../../test/integration/ci/trusted_publishing_test.go) (integration),
+`TestR_NPM_022_TheRegistryExchangeReachesPackagesThroughThePrefixTable` (chart).
 
 ### Q-HA-73 · How an installation upgrades across the cut into roles
 
@@ -14271,25 +14271,20 @@ nightly's `drain-roles` leg shows the commands (about 530) and the replicas' CPU
 ### Q-HA-553 · HAProxy Ingress checks the exchange's regex path first by its `path-type-order`
 
 Status: **Superseded by the owner** on 2026-12-14: he chose Q-HA-72 (b), `packages` serves the exchange ("(b) packages bedient
-Exchange"); FC-43 builds it and removes the rule and this block's controller key. Until then the block below describes what is built.
+Exchange"). FC-43 removed the chart's rule and the dev profile's controller key; no installation needs `path-type-order` for Quader.
 
-Context: Q-HA-72 (a) renders the npm exchange below a registry URL as a regular-expression path. HAProxy Ingress documents its global
-key `path-type-order` (default `exact,prefix,begin,regex`) as the order in which paths of different types are matched, with regex paths
-outside its overlap calculation ([V-doc] haproxy-ingress.github.io, configuration keys, `path-type-order`, read 2026-12-14): with the
-default, the prefix `/api` of `packages` matches first and the exchange never reaches `api`. The key belongs to the controller's
-ConfigMap, not to an Ingress, so the chart cannot set it, and it also orders wildcard hosts, which HAProxy Ingress matches as regex.
+Context: Q-HA-72 (a) rendered the npm exchange below a registry URL as a regular-expression path. HAProxy Ingress documents its global
+key `path-type-order` (default `exact,prefix,begin,regex`) as the order in which paths of different types are matched ([V-doc]
+haproxy-ingress.github.io, configuration keys, `path-type-order`, read 2026-12-14): with the default, the prefix `/api` of `packages`
+matched first. The key belongs to the controller's ConfigMap, not to an Ingress, and also orders wildcard hosts.
 
 | Option | For | Against |
 |---|---|---|
-| **(a) The chart renders the rule; the controller's ConfigMap sets `path-type-order: regex,exact,prefix,begin`; the dev profile does (`deploy/dev/haproxy-values.yaml`), and the manual's installation and limitations pages name it (chosen)** | ADR-155's table holds; the e2e set runs the real clients through the real edge | A setting outside the chart, global to the controller: it also moves every other application's regex paths and every wildcard host ahead |
-| (b) Q-HA-72 (b): `packages` serves the exchange | Works on every edge without a rule | Changes ADR-155: `packages` builds the CI exchange area; an owner decision |
-| (c) Leave the controller as it is | Nothing outside the chart | pnpm 11.28.7 and later and Yarn 4 never exchange behind HAProxy Ingress; their publish goes on with whatever credential is configured |
+| (a) The chart renders the rule; the controller's ConfigMap sets `path-type-order: regex,exact,prefix,begin` | ADR-155's table holds | A setting outside the chart, global to the controller |
+| **(b) Q-HA-72 (b): `packages` serves the exchange (chosen, the owner's)** | Works on every edge without a rule | Changes ADR-155: `packages` builds the CI exchange area |
+| (c) Leave the controller as it is | Nothing outside the chart | pnpm 11.28.7 and later and Yarn 4 never exchange behind HAProxy Ingress |
 
-**Choice:** (a), until the owner decides between (a) and (b). **Rationale:** (a) keeps the owner's family table and makes the exchange
-work for every client on the primary controller; its cost, a global controller key, is named where an operator reads it. **Applied in the
-spec:** R-HA-037, [formats/npm.md](formats/npm.md) R-NPM-022. Code: [edge-npm-exchange.yaml](../../deploy/helm/quader/templates/edge-npm-exchange.yaml),
-[haproxy-values.yaml](../../deploy/dev/haproxy-values.yaml). Not run on a cluster before it landed: the npm set's `TestNPMTrustedPublishing`
-shows pnpm's and Yarn's exchange through the dev edge.
+**Choice:** (b) Q-HA-72 (b), the owner's. **Applied:** see Q-HA-72.
 
 ### H-37 · A database restore revives revoked credentials and removed grants
 
@@ -14458,14 +14453,3 @@ forwarder in front of the integration stack's Sentinel failover in `TestEndpoint
 their documentation of 2026-12-06. Whether a provider's ACL allows every command of [architecture.md](architecture.md) R-ARCH-031's
 rule (`DELIFEQ`, `CLIENT SETINFO` among them) is not known: a refused one stops the first readiness with `NOPERM` and the command
 (Q-HA-331), so it shows at the first start.
-
-### H-3591 · The npm exchange below a registry URL reaches `api` only on two edges
-
-Component: the chart's edge rule of R-NPM-022 (Q-HA-72, Q-HA-553,
-[edge-npm-exchange.yaml](../../deploy/helm/quader/templates/edge-npm-exchange.yaml)). Subject: pnpm 11.28.7 and later and Yarn 4, which post
-the exchange below the registry URL. Live with the controllers `traefik`, `ingress-nginx` and `manual`, with HAProxy Ingress whose
-`path-type-order` keeps regex paths after prefix paths, with a Gateway implementation that ranks a `RegularExpression` match below a
-longer `PathPrefix`, and on a further endpoint's edge, for which the chart renders no rule. What makes it real: the request reaches
-`packages`, which does not serve `ci_exchange` and answers `404`; the client goes on with its configured credential, so the publish fails
-with `401` or uses a stored token. Nothing is issued or widened; npm's exchange at the host root is not affected. Which Gateway
-implementations rank the match first was not checked.

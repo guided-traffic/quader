@@ -17,11 +17,11 @@ import (
 //	POST /-/npm/v1/oidc/token/exchange/package/{name}                the host root: npm, and pnpm before 11.28.7 and 12.15.0
 //	POST <registry URL>/-/npm/v1/oidc/token/exchange/package/{name}  below every registry URL: Yarn 4 and current pnpm
 //
-// Both belong to the route family ci_exchange, which the role api serves (ha-and-helm.md R-HA-037), a role without the format
-// dispatcher. The composition root therefore registers both patterns itself, on every endpoint that serves ci_exchange, with
-// [Format.ExchangeHandler]. The registry-relative route looks up no repository (Q-NPM-108): the token is bound to the package, not
-// to the repository in the path, and an answer that is the same below any two keys tells an anonymous caller nothing about which
-// repositories exist.
+// Both belong to the route family ci_exchange: the role api answers the host root, the role packages the route below a registry
+// URL, whose /api prefix the edge sends it to (ha-and-helm.md R-HA-037, Q-HA-72 (b)). api has no format dispatcher, so the
+// composition root registers both patterns itself with [Format.ExchangeHandler], and the router keeps each where its role serves it.
+// The registry-relative route looks up no repository (Q-NPM-108): the token is bound to the package, not to the repository in the
+// path, and an answer that is the same below any two keys tells an anonymous caller nothing about which repositories exist.
 
 // TrustedPublishing is the exchange behind the routes: the composition root builds it over the CI exchange (ci-federation.md
 // R-CI-007, INV-10), a second entry into that code, not a second trust path. npm owns the protocol (the paths, the name, the
