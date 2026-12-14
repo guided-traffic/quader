@@ -14188,7 +14188,9 @@ flowchart LR
 | (c) The move removes the version's tag alone and lets the format's cascade decide | No contract change | OCI keeps an untagged manifest and its layers in the source until a sweep; a tag's attachments would stay behind |
 
 **Choice:** (b), with (a) for what is left. A kept item is reported at level `info` as `kept_in_source`; the version is `done`.
-**Applied in the spec:** R-STOR-019; [formats/oci.md](formats/oci.md) R-OCI-059, [formats/ollama.md](formats/ollama.md) R-OLL-005.
+**Applied in the spec:** R-STOR-019; [formats/oci.md](formats/oci.md) R-OCI-059, [formats/ollama.md](formats/ollama.md) R-OLL-005. Tests:
+`TestR_STOR_119_AMoveLeavesWhatAKeptTagNamesInTheSource` (integration), `TestR_STOR_019_AMovesSourceRemovalThatConflictsRefusesThatUnitOnly`
+(unit, microseconds: a removal's conflict after a keep step that keeps nothing is the unit's refusal, any other error the request's).
 
 
 ### Q-STOR-779 · A signature attachment whose carrier is in the trash counts nowhere until the restore

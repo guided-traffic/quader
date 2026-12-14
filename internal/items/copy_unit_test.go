@@ -178,3 +178,63 @@ func TestR_STOR_019_ARefusedUnitSendsNothingAtTheCommit(t *testing.T) {
 		t.Error("an internal error was taken for a refusal")
 	}
 }
+
+// moveHooks keeps nothing in a move's source and answers the source's removal with lock.
+type moveHooks struct {
+	closureHooks
+	asked *[]string
+	lock  error
+}
+
+func (h moveHooks) KeptByMove(_ context.Context, _ meta.Tx, _ RepoRef, paths []string) ([]string, error) {
+	*h.asked = append(*h.asked, paths...)
+	return nil, nil
+}
+
+func (h moveHooks) LockRemoval(context.Context, meta.Tx, RepoRef, []string) error { return h.lock }
+
+// TestR_STOR_019_AMovesSourceRemovalThatConflictsRefusesThatUnitOnly: a moved version whose source format keeps none of its sources
+// (MoveKeeper) and whose removal there still answers a conflict (a concurrent write named a source after the format looked) is that
+// unit's refusal: its savepoint is rolled back and every item of the unit is reported with the conflict's code, while the request goes
+// on; any other error of the removal ends the request (Q-STOR-778). Microseconds, no data.
+func TestR_STOR_019_AMovesSourceRemovalThatConflictsRefusesThatUnitOnly(t *testing.T) {
+	const manifest, tag = "app/_manifests/sha256:m", "app/_tags/1.0"
+	u := CopyUnit{
+		Key: "v7", Version: &CopyVersion{ID: 7, Package: "app", Version: "1.0", TargetPackage: "app", TargetVersion: "1.0"},
+		Files: []CopyFile{{ID: 1, Source: manifest, Target: manifest}, {ID: 2, Source: tag, Target: tag}},
+	}
+	sources := map[int64]copySource{1: {ID: 1, Path: manifest, Size: 3}, 2: {ID: 2, Path: tag, Size: 3}}
+	spec := CopySpec{From: RepoRef{ID: 1, Format: "oci"}, To: RepoRef{ID: 2, Format: "oci"}, Move: true}
+	move := func(lock error) (*unitRefusal, []string, *fakeSavepoint, error) {
+		var asked []string
+		s := &Store{hooks: moveHooks{asked: &asked, lock: lock}}
+		sp := &fakeSavepoint{}
+		refusal, err := inUnit(t.Context(), &hookTx{}, sp, func() error {
+			_, err := s.moveSources(t.Context(), nil, nil, spec, u, sources)
+			return err
+		})
+		return refusal, asked, sp, err
+	}
+
+	refusal, asked, sp, err := move(errs.E(errs.Conflict, errs.CodeConflict, "a concurrent write names it"))
+	if err != nil || refusal == nil {
+		t.Fatalf("a removal that answers a conflict: refusal %v, err %v", refusal, err)
+	}
+	if !slices.Equal(asked, []string{manifest, tag}) {
+		t.Errorf("the source format was asked to keep %v, want both sources", asked)
+	}
+	want := []CopyMessage{
+		{Level: "error", Path: manifest, Code: errs.CodeConflict, Text: "a concurrent write names it"},
+		{Level: "error", Path: tag, Code: errs.CodeConflict, Text: "Not copied: " + manifest + " of the same version was refused."},
+	}
+	if got := refusedUnit(u, refusal); !slices.Equal(got, want) {
+		t.Errorf("the unit's report %+v, want %+v", got, want)
+	}
+	if !slices.Equal(sp.log, []string{"savepoint", "rollback"}) {
+		t.Errorf("the unit's savepoint: %v, want it rolled back", sp.log)
+	}
+
+	if refusal, _, _, err := move(errs.E(errs.Internal, errs.CodeInternal, "broken")); err == nil || refusal != nil {
+		t.Errorf("a removal that fails otherwise: refusal %v, err %v; want the request's error", refusal, err)
+	}
+}
