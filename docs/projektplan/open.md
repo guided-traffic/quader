@@ -356,7 +356,14 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    [secrets.md](../developer/secrets.md) counts the sealed columns wrong. FC-21 landed on 2026-12-14: a cleanup rule never removes the
    commit a branch, a tag or a named revision of a Hugging Face remote's stored documents names, `main` included, read as the model's page
    reads them (`formats.ProtectedRef`, R-HF-004, Q-HF-82, Q-HF-83, ADR-499); a deleted tag a client resolved keeps its last commit (H-3554).
-   What it left: the class local protects nothing until FC-11 stores refs; no run report says why a version was kept, for any format.
+   What it left: the class local protects nothing until FC-11 stores refs; no run report says why a version was kept, for any format. FC-26
+   landed on 2026-12-14: a Terraform provider's zip is a route of its own that declares its clients' digest check, so with signed links
+   switched on the zip may go by a link of the object store while `SHA256SUMS` and its signatures always stream through Quader's check
+   (R-STOR-071, Q-TF-86); the terraform set gains Q-TF-38's case of an overwritten object, which each of the three clients must refuse.
+   That case first ran in CI with this landing. RS-7 landed on 2026-12-14: `batch-create`, `batch-update`, `batch-get` and `batch-delete`
+   under a project's repositories, each entry a savepoint of one transaction, a write batch all or nothing with every refused entry
+   pointed at, `repositories.batch_limit` bounding the count (R-REPO-014, R-API-023, Q-REPO-574 to Q-REPO-576, Q-API-542, Q-API-543,
+   H-3555, H-3556, ADR-500).
 
 ## 2 · Open work
 
