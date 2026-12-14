@@ -61,7 +61,7 @@ func (t *twin) RemoteChartEntries(_ context.Context, _ int64, name string) ([]ro
 
 // RemoteIndexRows hands the entries, each as stored where the remote holds its version, and the live versions no entry lists, by name
 // byte for byte, as the statement does.
-func (t *twin) RemoteIndexRows(_ context.Context, _ int64, begin func(rows.Revision) error, row func(*rows.IndexRow) error) error {
+func (t *twin) RemoteIndexRows(_ context.Context, repoID int64, begin func(rows.Revision) error, row func(*rows.IndexRow) error) error {
 	t.mu.Lock()
 	rev := rows.Revision{Revision: t.revision, ChangedAt: t.changed}
 	var out []rows.IndexRow
@@ -70,7 +70,7 @@ func (t *twin) RemoteIndexRows(_ context.Context, _ int64, begin func(rows.Revis
 		if e.HasDigest {
 			r.SHA256 = e.SHA256
 		}
-		if v, ok := t.versions[[2]string{k.Name, k.Version}]; ok && v.State == rows.StateLive {
+		if v, ok := t.versions[vkey{repoID, k.Name, k.Version}]; ok && v.State == rows.StateLive {
 			r.Display, r.SHA256, r.Chart = v.Display, v.SHA256, v.Chart
 			if r.UploadedAt.IsZero() {
 				r.UploadedAt = v.UploadedAt
@@ -79,7 +79,7 @@ func (t *twin) RemoteIndexRows(_ context.Context, _ int64, begin func(rows.Revis
 		out = append(out, r)
 	}
 	for k, v := range t.versions {
-		if _, listed := t.entries[rows.EntryKey{Name: k[0], Version: k[1]}]; !listed && v.State == rows.StateLive {
+		if _, listed := t.entries[rows.EntryKey{Name: k.name, Version: k.version}]; k.repo == repoID && !listed && v.State == rows.StateLive {
 			out = append(out, rows.IndexRow{Name: v.Name, Display: v.Display, SHA256: v.SHA256, Chart: v.Chart, UploadedAt: v.UploadedAt})
 		}
 	}

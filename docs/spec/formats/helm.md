@@ -431,7 +431,11 @@ Status: **Built** (HELM-3: `DELETE api/charts/<name>/<version>` with the `.prov`
 permanent removal in `OnItemsRemoved`; unit `TestR_HELM_012_*`, integration `TestR_HELM_006_TheIndexOfALocalRepository` and
 `TestR_HELM_023_AProvenanceFileIsStoredServedAndVerified`; the restore hook HELM-2's; HELM-7: the deprecation,
 [deprecation.go](../../../internal/formats/helm/deprecation.go) and the queries of [helm_view.sql](../../../internal/meta/postgres/queries/helm_view.sql),
-unit `TestR_HELM_012_AVersionIsDeprecatedByItsChartOrThroughThePlatform`, integration `TestR_HELM_022_AVersionsFactsReachThePlatform`).
+unit `TestR_HELM_012_AVersionIsDeprecatedByItsChartOrThroughThePlatform`, integration `TestR_HELM_022_AVersionsFactsReachThePlatform`;
+M8-7: the copy and the move, `OnItemsCopied` of [copy.go](../../../internal/formats/helm/copy.go) and the query `HelmCopyVersion` of
+[helm.sql](../../../internal/meta/postgres/queries/helm.sql), unit `TestR_HELM_012_ACopyIsDecidedAsAnUploadOfTheSameArchive` and
+`TestR_HELM_012_ACopiedProvenanceFileThatReplacedAnotherIsRefused`, the kit's check 31, integration
+`TestR_HELM_012_ACopiedChartKeepsItsDigestItsProvenanceAndItsDeprecation`).
 
 - `DELETE <repo>api/charts/<name>/<version>` (ChartMuseum's) and the platform's delete of the version or its folder remove the archive and
   its `.prov` together (`ItemsEvent.Cascade`); a delete of the `.prov` alone removes only it. The caller needs `delete` (R-AUTHZ-006). The
@@ -444,11 +448,29 @@ unit `TestR_HELM_012_AVersionIsDeprecatedByItsChartOrThroughThePlatform`, integr
     carries the flag alone, as an OCI chart's `Chart.yaml` does ([api-and-ui.md](../api-and-ui.md) R-API-085).
   - The flag is `deprecated: true` in the facts the index writes (`helm_versions.chart`, Q-HELM-32), set or cleared in one transaction with
     the index's revision and the audit event `package.metadata_changed`; a repeat changes nothing and records nothing.
+- **A copy is an upload of the same archive** ([storage.md](../storage.md) R-STOR-019,
+  [Q-HELM-38](#q-helm-38--a-copied-version-is-decided-as-an-upload-of-the-same-archive-and-its-row-is-copied)). The copy of a version
+  into a local repository brings the archive and its `.prov`; the target raises its revision, so its index lists the version with the
+  source's `digest`, facts and platform deprecation, and `created` the copy's time. The `.prov` signs the archive's bytes and file name,
+  both kept, so `helm verify` passes in the target. `package.published` names the source as `copiedFrom`.
+
+  | Target holds | Outcome |
+  |---|---|
+  | the version, same archive | `unchanged`; a `.prov` it lacked is added, another one refused `helm_provenance_exists` ([Q-HELM-39](#q-helm-39--a-copy-adds-a-missing-provenance-file-to-the-same-version-and-refuses-another)) |
+  | the version, other bytes, or its tombstone of other bytes | `helm_version_exists`, also with `overwrite` |
+  | a chart whose name differs only by case | `helm_name_confused` (Q-HELM-3) |
+  | the chart, owned by another | `package_owned_by_other_owner` (R-AUTHZ-018) |
+  | nothing of the name | the first version, auto-claimed for the copy's caller (R-REPO-023) |
+
+  A **move** is the copy and the source's permanent removal: the source keeps the version's tombstone, which takes back only the same
+  archive (R-HELM-010).
 
 Acceptance criteria:
 
 - Integration (`helmlocal`): `DELETE api/charts/<name>/<version>` removes both files and the entry; the platform's deprecation shows in
   the index; the restore lists the version again.
+- Integration (`helmlocal`): a signed, deprecated version copied into a second local repository is listed there with the source's digest
+  and `deprecated: true`, its `.prov` byte for byte; a moved version leaves the source a tombstone that refuses other bytes.
 
 ## The remote class
 
@@ -888,7 +910,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 | Tier | Cases | Data | Seconds [I] |
 |---|---|---|---|
 | Unit and kit | names, versions, the archive reader, the index writer, the hint, the snippets, the extractor; the kit's checks | strings and archives of a few hundred bytes built in the test | about 4 |
-| Integration `helmlocal` | R-HELM-002, R-HELM-006 to R-HELM-012, the store's SQL of R-HELM-022, R-HELM-023 | archives of 300 to 600 bytes built in the test; the `.prov` fixture | about 7 |
+| Integration `helmlocal` | R-HELM-002, R-HELM-006 to R-HELM-012 (the copy's SQL included), the store's SQL of R-HELM-022, R-HELM-023 | archives of 300 to 600 bytes built in the test; the `.prov` fixture | about 10 |
 | Integration `helmremote` | R-HELM-013 to R-HELM-016 | the counting stub `test/helmstub` (an index, two host names), archives of 300 bytes | about 7 |
 | Integration `helmvirtual` | R-HELM-017, R-HELM-018 | the same | about 4 |
 | e2e `e2e (helm)` | three cases, one per client's difference (R-HELM-019), and what `helm` prints on Quader's `403` and `503` | `helm` of the runner, the plugin pinned in `tools/versions.env`; the stub's three charts of about 400 bytes, three of the same size and one `.prov` of about 600 bytes built in the test, about 3 KB in all; the stub as upstream | the set 5.1 s, its step 33 s in runs with the images built [V, locally]; the leg 4 min 9 s (`make dev-up` 3 min 22 s, the step 38 s, `make dev-down` 8 s) [V, locally], about 9 runner-minutes [I] |
@@ -1392,6 +1414,42 @@ it uploads it (R-HELM-019 [V-e2e]), so it cannot carry a `.prov`; and what Quade
 
 **Choice:** (a). **Applied in the spec:** R-HELM-019, R-HELM-024.
 
+### Q-HELM-38 · A copied version is decided as an upload of the same archive, and its row is copied
+
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built
+(package M8-7).
+
+Context: R-STOR-019 has the target's format decide a copied version as a publish of the same bytes without reading a byte (storage.md
+Q-STOR-741). An upload stores the facts the index writes in `helm_versions.chart`, read from `Chart.yaml`, and the platform's deprecation
+lives in the same column (Q-HELM-32) [V, `commitArchive` of [hooks.go](../../../internal/formats/helm/hooks.go)]. A `.prov` names the
+archive's file name and SHA-256 and no repository [V, `ParseProvenance` of
+[provenance.go](../../../internal/formats/chartarchive/provenance.go)].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The copier runs the upload's own checks under the target's revision row and copies the source's `helm_versions` row by SQL (`HelmCopyVersion`) (chosen) | No byte read; the facts the index writes and the platform's deprecation travel in one statement; a version once, tombstones and case by the upload's code | `created` is the copy's time, not the source's |
+| (b) Read the archive again and run the upload's pass | The archive checked again | Reads every byte, which R-STOR-019 rules out; loses the platform's deprecation |
+| (c) Keep the source's `created` | The index shows the original date | The target's index would say the version arrived before the repository held it |
+
+**Choice:** (a). The `.prov` stays valid: what it signs, the archive's bytes and its file name, is unchanged by the copy. A move leaves the
+source a tombstone, as any permanent removal. **Applied in the spec:** R-HELM-012.
+
+### Q-HELM-39 · A copy adds a missing provenance file to the same version, and refuses another
+
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built
+(package M8-7).
+
+Context: a provenance file is published once per version (R-HELM-010), and one can be added later to a version stored without it
+(R-HELM-023). A copy of a version the target holds with the same archive is `unchanged`; the platform links the `.prov` beside it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The same archive in the target takes a `.prov` it lacks; one that replaced another is refused `helm_provenance_exists` (chosen) | A repeated copy completes what an upload of the `.prov` would add; a `.prov` is still published once | A second copy can change what the target holds |
+| (b) The whole unit `unchanged`, the `.prov` dropped | Nothing changes | The target stays unsigned though the source is signed |
+| (c) Every `.prov` accepted | Simple | A published `.prov` replaced, against R-HELM-010 |
+
+**Choice:** (a). **Applied in the spec:** R-HELM-012.
+
 ## What this does not cover
 
 ### H-3300 · A remote's archive whose index entry has no digest is stored unverified
@@ -1459,3 +1517,10 @@ Component: the screen's **Upload chart** (R-HELM-011, Q-HELM-36). Subject: an ar
 since HELM-8. The archive and the `.prov` are two requests: the archive is stored first, and a `.prov` the server refuses (R-HELM-023)
 is shown in the dialog while the version stays published without it. What makes it real: a `.prov` signed for another archive. Uploading
 the right `.prov` from the screen or through `/files/` adds it to the stored version.
+
+### H-3546 · A chart copied from a remote that has not cached its provenance file arrives without it
+
+Component: the copy (R-HELM-012, Q-HELM-38). Subject: a version copied or moved out of a remote repository. Live since M8-7. A remote
+caches a `.prov` only when a client fetched it; the copy takes the files the source holds, so the target's version is stored unsigned and
+`helm verify` fails there. What makes it real: a promotion from a remote of signed charts that no client verified through Quader.
+Fetching the `.prov` through the remote and copying the version again adds it (Q-HELM-39).

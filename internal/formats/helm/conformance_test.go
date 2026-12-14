@@ -76,7 +76,9 @@ func conformance() formattest.Fixture {
 			{Spellings: []string{"my_chart.v2"}},
 		},
 		OtherPackage: &formattest.OtherPackage{Name: "redis", Seed: push("redis", "1.0.0")},
-		Inspect:      formattest.InspectTarGz(ArchivePath("nginx", "1.0.0"), "nginx/Chart.yaml"),
+		// Check 31 copies a signed version: the archive leads the target's version and the provenance file joins it (R-HELM-012).
+		Copy:    &formattest.CopyFixture{Package: "nginx", Version: "1.0.0", Seed: signed},
+		Inspect: formattest.InspectTarGz(ArchivePath("nginx", "1.0.0"), "nginx/Chart.yaml"),
 		Content: []formattest.ContentCase{
 			{Name: "the index", Path: fileIndex, Seed: nginx},
 			{Name: "the index, HEAD", Method: http.MethodHead, Path: fileIndex, Seed: nginx},
@@ -160,9 +162,9 @@ func conformance() formattest.Fixture {
 }
 
 // TestR_HELM_001_Conformance runs the conformance kit over the format (R-HELM-001, R-ARCH-010): the routes and their examples, the
-// error shape, the crafted archives of check 6, the package rows of an upload, a removal and a restore, the view, and the class remote's
-// checks over an upstream index of three versions (R-HELM-013), and the virtual class's merge of check 5 over a local and a remote
-// member (R-HELM-017). Milliseconds to a second; chart archives of a few hundred bytes.
+// error shape, the crafted archives of check 6, the package rows of an upload, a removal and a restore, the view, the copy of a signed
+// version (check 31), the class remote's checks over an upstream index of three versions (R-HELM-013), and the virtual class's merge
+// of check 5 over a local and a remote member (R-HELM-017). Milliseconds to a second; chart archives of a few hundred bytes.
 func TestR_HELM_001_Conformance(t *testing.T) {
 	fx := conformance()
 	remoteConformance(&fx)

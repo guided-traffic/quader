@@ -26,6 +26,7 @@ flowchart LR
   G["GET charts/&lt;name&gt;/&lt;archive&gt;[.prov]"] --> S["read decision, the stored item"]
   I["GET index.yaml"] --> IX["handlers_local.go: revision → key → 304<br/>or rendition, else IndexRows →<br/>PathsAllowed per batch → index.Writer"]
   DP["PUT/DELETE …/deprecation"] --> DE["deprecation.go: deploy, lock,<br/>helm_versions.chart deprecated,<br/>revision, event"]
+  CP["copy or move of a version<br/>(the archive and its .prov linked)"] --> CO["copy.go OnItemsCopied: package lock,<br/>revision row, the upload's checks,<br/>version, helm_versions row copied, event"]
 ```
 
 The index of a caller who reads the whole repository is kept in the replica's rendition cache under the repository's revision, and its
@@ -158,6 +159,7 @@ same blocks for both, with **Images** and **Provenance** for Helm.
 | [signatures.go](../../internal/formats/helm/signatures.go) | The declaration, `Detect` of a `.prov` (subject the archive, content the cleartext), `Gate`, `AttestationSubjects` (R-SIG-002, R-SIG-044, R-SIG-063) |
 | [chartarchive/provenance.go](../../internal/formats/chartarchive/provenance.go) | `ParseProvenance`, in the leaf the format `oci` shares: a provenance file as Helm reads it, the cleartext, the chart's name and version, the archive's digest under `files` |
 | [hooks.go](../../internal/formats/helm/hooks.go) | `OnCommit`, `OnItemsRemoved` (with the `.prov`'s cascade), `OnItemsRestored`: the version, its row and the repository's revision in the transaction of the item |
+| [copy.go](../../internal/formats/helm/copy.go) | `OnItemsCopied` (R-HELM-012, Q-HELM-38): a copied version decided as an upload of its archive under the target's revision row, its `helm_versions` row copied by `HelmCopyVersion`, the `.prov` linked; the same archive again takes a missing `.prov` (Q-HELM-39) |
 | [errors.go](../../internal/formats/helm/errors.go) | ChartMuseum's `{"error": …}` with the Basic challenge (Q-HELM-22) |
 | [store.go](../../internal/formats/helm/store.go), [rows/rows.go](../../internal/formats/helm/rows/rows.go) | The data port and its row types |
 | [view.go](../../internal/formats/helm/view.go) | The version order and sort key; `Find`; `Describe` in the OCI chart's shape (Q-HELM-31): `chart`, `images`, `digest`, and `chartFiles` and the README out of the stored archive for a details read; the deprecation of `Chart.yaml` or the platform |
@@ -218,6 +220,8 @@ All three cascade with their repository and are purged with a retired one (`upst
 | `TestR_HELM_009_TheChartRepositoryAPI`, `TestR_HELM_010_AVersionIsPublishedOnce` of [helmlocal](../../test/integration/helmlocal/) | integration, one installation each, about 25 requests with archives of about 250 bytes | 1.0 and 1.1 |
 | `TestR_HELM_006_TheIndexOfALocalRepository` of helmlocal | integration, a second replica, about ten requests | 3.9 |
 | `TestR_HELM_023_AProvenanceFileIsStoredServedAndVerified` of helmlocal | integration, a worker replica, the fixture of [testdata/](../../test/integration/helmlocal/testdata/): an archive of 211 bytes, its `.prov` of 556 bytes, the public key | 1.4 |
+| `TestR_HELM_012_ACopy…`, `TestR_HELM_012_ACopiedProvenance…` of `helm` ([copy_test.go](../../internal/formats/helm/copy_test.go)); the kit's check 31 | unit over the twin, keyed by repository: two repositories on one port, signed archives of about 260 bytes | under 0.01 each |
+| `TestR_HELM_012_ACopiedChartKeepsItsDigestItsProvenanceAndItsDeprecation` of helmlocal | integration, one installation, two local repositories, the signed fixture and one archive of about 250 bytes, about ten requests: the copy's SQL and the deprecation it carries | 2.7 |
 | `TestR_HELM_022_AVersionsFactsReachThePlatform` of helmlocal | integration, one installation, two archives of 900 and 300 bytes, about ten requests: the store's SQL the twin stands in for | 3.2 |
 | `TestR_HELM_013_*` of `helm/index` | unit, indexes of a few hundred bytes; 100,001 empty entries (about 500 KB); one buffer of 32 MiB and one byte | 0.06 |
 | `TestR_HELM_013_*`, `TestR_REPO_065_WhatAProbeOfHelmIs` of `helm` | unit over the twin, indexes of about 1 KB and archives of a few hundred bytes; the body of 32 MiB and one byte is a counter, never a buffer | under 0.01 each |

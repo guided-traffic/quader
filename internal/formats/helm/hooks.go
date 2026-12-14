@@ -26,8 +26,8 @@ var _ formats.ItemsRestorer = (*Format)(nil)
 // commits: the version once and the name's case (another upload may have taken either meanwhile). It creates the version (claiming the
 // chart for its first one), sets the archive's properties and records the version's row and package.published. A provenance file joins
 // its version (commitProv, R-HELM-023). A file a remote stored is recorded by commitFill (R-HELM-013). Anything else is refused: an
-// archive enters a Helm repository through its upload, the deploy through /files/ included (R-HELM-011), and an archive that reached it
-// any other way would be one the index does not list.
+// archive enters a Helm repository through its upload, the deploy through /files/ included (R-HELM-011), or a copy, which writes its rows
+// in OnItemsCopied (copy.go, R-HELM-012); an archive that reached it any other way would be one the index does not list.
 func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	switch p := c.Payload.(type) {
 	case *upload:
@@ -39,8 +39,8 @@ func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEv
 		return f.commitFill(ctx, tx, c)
 	}
 	return errs.E(errs.Conflict, errs.CodeConflict,
-		"A chart archive reaches a Helm repository through its upload API or a deploy through /files/; a copy, a move or a write of a "+
-			"generated file is not accepted.")
+		"A chart archive reaches a Helm repository through its upload API, a deploy through /files/ or a copy of its version; a write of "+
+			"another kind is not accepted.")
 }
 
 func (f *Format) commitArchive(ctx context.Context, tx formats.Tx, c formats.CommitEvent, p *upload) error {
@@ -58,7 +58,7 @@ func (f *Format) commitArchive(ctx context.Context, tx formats.Tx, c formats.Com
 	if err != nil {
 		return err
 	}
-	if err := admissible(ctx, st, tx, c.Repo.ID, in); err != nil {
+	if err := admissible(ctx, st, tx, c.Repo.ID, in.name(), in.version(), in.sp.Digests().SHA256); err != nil {
 		return err
 	}
 	live, err := c.Packages.Versions(ctx, pkg)

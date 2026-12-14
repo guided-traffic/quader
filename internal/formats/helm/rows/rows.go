@@ -41,8 +41,8 @@ type Revision struct {
 	ChangedAt time.Time
 }
 
-// Published is the event package.published of an upload that stored a chart version (R-HELM-009): the archive, the auto claim's outcome
-// and the shadowing check's for the chart's first version.
+// Published is the event package.published of an upload or a copy that stored a chart version (R-HELM-009, R-HELM-012): the archive,
+// the auto claim's outcome and the shadowing check's for the chart's first version, and the repository a copy took it from.
 type Published struct {
 	RepoKey string
 	Name    string
@@ -58,6 +58,8 @@ type Published struct {
 	// virtual repository and its remote member whose chart the upload shadows (R-REPO-048).
 	ShadowUndetermined bool
 	Shadowed           []ShadowPair
+	// CopiedFrom is the source repository ("<project>/<key>") of a version a copy stored, "" for an upload.
+	CopiedFrom string
 }
 
 // ShadowPair names a virtual repository and its remote member, both "<project>/<key>".

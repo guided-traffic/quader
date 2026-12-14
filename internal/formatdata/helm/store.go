@@ -125,6 +125,16 @@ func (s *Store) PutVersion(ctx context.Context, tx meta.Tx, v rows.Version) erro
 	return s.run(ctx, tx, func(qs *q.Queries) error { return qs.HelmPutVersion(ctx, p) })
 }
 
+// CopyVersion implements the port.
+func (s *Store) CopyVersion(ctx context.Context, tx meta.Tx, fromRepoID, toRepoID int64, name, version string) (bool, error) {
+	var n int64
+	err := s.run(ctx, tx, func(qs *q.Queries) (err error) {
+		n, err = qs.HelmCopyVersion(ctx, q.HelmCopyVersionParams{ToRepoID: toRepoID, FromRepoID: fromRepoID, Name: name, Version: version})
+		return err
+	})
+	return n > 0, err
+}
+
 // RemoveVersion implements the port.
 func (s *Store) RemoveVersion(ctx context.Context, tx meta.Tx, repoID int64, name, version, state string) (bool, error) {
 	if state != rows.StateTrashed && state != rows.StateDeleted {
@@ -246,6 +256,9 @@ func (s *Store) RecordPublished(ctx context.Context, tx meta.Tx, in rows.Publish
 		"format": "helm", "unit": in.Name,
 	}
 	audit.PublishGuards(details, in.Claim, in.ShadowUndetermined)
+	if in.CopiedFrom != "" {
+		details["copiedFrom"] = in.CopiedFrom
+	}
 	raw, err := json.Marshal(details)
 	if err != nil {
 		return err

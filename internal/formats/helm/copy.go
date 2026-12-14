@@ -1,0 +1,147 @@
+package helm
+
+import (
+	"context"
+	"strings"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/helm/rows"
+)
+
+var _ formats.ItemsCopier = (*Format)(nil)
+
+// OnItemsCopied implements formats.ItemsCopier (R-HELM-012, storage.md R-STOR-019, Q-HELM-38): a chart version copied into a local Helm
+// repository is stored there as an upload of the same archive stores it, in the copy's transaction. The platform has linked the archive
+// and its provenance file to the source's blobs at their own paths; the copier writes the target's rows and decides what an upload
+// decides:
+//
+//   - under the target's revision row, raised so that the index lists the version: the version once (R-HELM-010), a tombstone taking
+//     back its own archive only, and a name that differs from a held chart's only by case (Q-HELM-3), by the upload's own check;
+//   - the chart's ownership and, for its first version, the auto claim, as the caller of the copy (storage.md Q-STOR-762);
+//   - the version with the archive as its lead and the provenance file linked to it, the facts the index writes copied from the source's
+//     row (the platform's deprecation included), and package.published with the source repository.
+//
+// The provenance file signs the archive's bytes and file name, which the copy keeps, so it verifies in the target as in the source. A
+// version the target holds with the same archive is the same copy again: it takes a provenance file it lacked, and refuses another
+// (helm_provenance_exists, Q-HELM-39). A move leaves the source the version's tombstone (OnItemsRemoved, reason move).
+func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.CopyEvent) error {
+	if e.Version == "" {
+		return nil
+	}
+	st, err := portOf(e.Data)
+	if err != nil {
+		return err
+	}
+	lead, prov := copiedChart(e)
+	if lead == nil {
+		return errs.E(errs.Conflict, errs.CodeConflict, e.Package+" "+e.Version+" brought no chart archive; it is not copied.")
+	}
+	name, ver := e.TargetPackage, e.TargetVersion
+	// The package row lock first and the revision row last, in every hook: no two transactions wait on each other in a circle.
+	pkg, _, err := e.Packages.EnsureLocked(ctx, e.Target, name, name)
+	if err != nil {
+		return err
+	}
+	live, err := e.Packages.Versions(ctx, pkg)
+	if err != nil {
+		return err
+	}
+	if i := indexOfVersion(live, ver); i >= 0 && lead.Unchanged {
+		return completeCopied(ctx, e, live[i], prov)
+	}
+	if _, err := st.RaiseRevision(ctx, tx, e.Target.ID); err != nil {
+		return err
+	}
+	if err := admissible(ctx, st, tx, e.Target.ID, name, ver, lead.SHA256); err != nil {
+		return err
+	}
+	if indexOfVersion(live, ver) >= 0 {
+		return errs.E(errs.Conflict, errs.CodeHelmVersionExists,
+			name+" "+e.SourceVersion.DisplayVersion+" is published; a published chart version is never replaced. Publish a new version.")
+	}
+	return storeCopied(ctx, tx, st, e, copiedVersion{pkg: pkg, first: len(live) == 0, lead: lead, prov: prov})
+}
+
+// copiedVersion is a chart version the copier stores in the target.
+type copiedVersion struct {
+	pkg        formats.PackageRef
+	first      bool
+	lead, prov *formats.CopiedItem
+}
+
+// storeCopied writes the target's rows of a new version, as commitArchive and newVersion write those of an upload.
+func storeCopied(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEvent, c copiedVersion) error {
+	name, ver := e.TargetPackage, e.TargetVersion
+	target := formats.Target{Package: name, Version: ver, Path: c.lead.Target.Path, Actions: []formats.Action{formats.ActionDeploy}}
+	if err := e.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: c.first}); err != nil {
+		return err
+	}
+	claim := ""
+	if c.first {
+		res, err := e.Packages.AutoClaim(ctx, name)
+		if err != nil {
+			return err
+		}
+		claim = res.String()
+	}
+	facts := e.SourceVersion.Attributes
+	id, err := e.Packages.InsertVersion(ctx, c.pkg, formats.NewVersion{
+		Version: ver, DisplayVersion: e.SourceVersion.DisplayVersion, LeadItem: &c.lead.Target, Attributes: facts, CreatedBy: e.Actor,
+	})
+	if err != nil {
+		return err
+	}
+	// The runtime and the dependencies the version declares (R-HELM-022), from the facts the source's version holds.
+	if err := st.PutVersionFacts(ctx, tx, int64(id), facts); err != nil {
+		return err
+	}
+	if c.prov != nil {
+		if err := e.Packages.LinkItem(ctx, c.prov.Target, id, false); err != nil {
+			return err
+		}
+	}
+	found, err := st.CopyVersion(ctx, tx, e.Source.ID, e.Target.ID, e.Package, e.Version)
+	if err != nil {
+		return err
+	}
+	if !found {
+		return errs.E(errs.Conflict, errs.CodeConflict, e.Package+" "+e.Version+" is not described in the source; it is not copied.")
+	}
+	return st.RecordPublished(ctx, tx, rows.Published{
+		RepoKey: e.Target.Name.String(), Name: name, Version: ver, Path: c.lead.Target.Path, SHA256: sum32(c.lead.SHA256), Size: c.lead.Size,
+		Actor: e.Actor, Claim: claim, CopiedFrom: e.Source.Name.String(),
+	})
+}
+
+// completeCopied completes a version the target holds with the same archive: a provenance file the copy brought that the version lacked
+// joins it, as POST api/prov adds it; one that replaced another is refused, since a version's provenance file is published once
+// (R-HELM-010, Q-HELM-39).
+func completeCopied(ctx context.Context, e formats.CopyEvent, held formats.VersionRow, prov *formats.CopiedItem) error {
+	if prov == nil || prov.Unchanged {
+		return nil
+	}
+	if prov.Replaced != nil {
+		return errs.E(errs.Conflict, errs.CodeHelmProvenanceExists,
+			e.TargetPackage+" "+held.DisplayVersion+" holds its provenance file already; a provenance file is published once per version.")
+	}
+	return e.Packages.LinkItem(ctx, prov.Target, held.ID, false)
+}
+
+// copiedChart picks a unit's archive, the copy of the source version's lead, and its provenance file, the archive's path with .prov.
+func copiedChart(e formats.CopyEvent) (lead, prov *formats.CopiedItem) {
+	for i, it := range e.Items {
+		if it.Source.ID == e.SourceVersion.LeadItem {
+			lead = &e.Items[i]
+		}
+	}
+	if lead == nil {
+		return nil, nil
+	}
+	for i, it := range e.Items {
+		if p, ok := strings.CutSuffix(it.Target.Path, suffixProvenance); ok && p == lead.Target.Path {
+			prov = &e.Items[i]
+		}
+	}
+	return lead, prov
+}

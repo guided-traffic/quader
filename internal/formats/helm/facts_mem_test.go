@@ -19,7 +19,7 @@ import (
 type twinFacts struct {
 	charts       map[int64][]byte
 	keys         map[int64][2]string
-	deprecations map[[2]string]bool
+	deprecations map[vkey]bool
 	blobs        map[[32]byte][]byte
 }
 
@@ -49,11 +49,12 @@ func (t *twin) ViewVersions(_ context.Context, ids []int64) (map[int64]rows.View
 		}
 		k := t.facts.keys[id]
 		v := rows.ViewVersion{VersionID: id, Chart: c}
-		if row, ok := t.versions[k]; ok && row.State == rows.StateLive {
+		row, rk, ok := t.live(k[0], k[1])
+		if ok {
 			v.Path, v.SHA256, v.Size = ArchivePath(row.Name, row.Display), row.SHA256, row.Size
 		}
 		// The index's facts say deprecated for a Chart.yaml that does and for the platform's flag (Q-HELM-32).
-		v.Deprecated = t.facts.deprecations[k] || chartDeprecated(c)
+		v.Deprecated = (ok && t.facts.deprecations[rk]) || chartDeprecated(c)
 		out[id] = v
 	}
 	return out, nil
@@ -79,7 +80,9 @@ func (t *twin) ViewDeprecated(_ context.Context, _ []string, limit int) ([]int64
 	defer t.mu.Unlock()
 	var out []int64
 	for _, id := range t.sortedIDs() {
-		if t.facts.deprecations[t.facts.keys[id]] || chartDeprecated(t.facts.charts[id]) {
+		k := t.facts.keys[id]
+		_, rk, ok := t.live(k[0], k[1])
+		if (ok && t.facts.deprecations[rk]) || chartDeprecated(t.facts.charts[id]) {
 			out = append(out, id)
 		}
 	}
@@ -89,7 +92,7 @@ func (t *twin) ViewDeprecated(_ context.Context, _ []string, limit int) ([]int64
 func (t *twin) SetDeprecation(_ context.Context, _ formats.Tx, c rows.DeprecationChange) (bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	k := [2]string{c.Name, c.Version}
+	k := vkey{c.RepoID, c.Name, c.Version}
 	row, ok := t.versions[k]
 	if !ok || row.State != rows.StateLive {
 		return false, nil
@@ -99,7 +102,7 @@ func (t *twin) SetDeprecation(_ context.Context, _ formats.Tx, c rows.Deprecatio
 		return false, nil
 	}
 	if t.facts.deprecations == nil {
-		t.facts.deprecations = map[[2]string]bool{}
+		t.facts.deprecations = map[vkey]bool{}
 	}
 	t.facts.deprecations[k] = c.Deprecated
 	return true, nil

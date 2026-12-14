@@ -49,14 +49,14 @@ func (t *twin) RemoteSearch(_ context.Context, _ int64, words []string, namesOnl
 	}, after, limit), nil
 }
 
-func (t *twin) RemoteServesName(_ context.Context, _ int64, name string) (served, known bool, err error) {
+func (t *twin) RemoteServesName(_ context.Context, repoID int64, name string) (served, known bool, err error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	for k := range t.entries {
 		served = served || k.Name == name
 	}
 	for k, v := range t.versions {
-		served = served || (k[0] == name && v.State == rows.StateLive)
+		served = served || (k.repo == repoID && k.name == name && v.State == rows.StateLive)
 	}
 	return served, t.indexStored, nil
 }

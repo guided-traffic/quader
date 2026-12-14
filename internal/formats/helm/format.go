@@ -70,7 +70,6 @@ func (f *Format) Descriptor() formats.Descriptor {
 			Bastion:          bastionFacts(),
 		},
 		ContractVersion: formats.ContractVersion,
-		NoCopy:          "a copy must take a chart's archive with its .prov and raise the target's index revision, which no copier of the format does yet",
 		Clients:         clients(), // helm and its push plugin, and their setup (setup.go, R-HELM-020)
 		Names:           chartNames{},
 		PropertyPrefix:  "helm.",

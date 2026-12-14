@@ -48,6 +48,40 @@ func (q *Queries) HelmConfused(ctx context.Context, arg HelmConfusedParams) ([]s
 	return items, nil
 }
 
+const helmCopyVersion = `-- name: HelmCopyVersion :execrows
+INSERT INTO helm_versions (repo_id, name, name_folded, version, display_version, sha256, size, chart)
+SELECT $1::bigint, s.name, s.name_folded, s.version, s.display_version, s.sha256, s.size, s.chart
+FROM helm_versions s
+WHERE s.repo_id = $2::bigint AND s.name = $3::text AND s.version = $4::text
+  AND s.state = 'live'
+ON CONFLICT (repo_id, name, version) DO UPDATE
+   SET name_folded = EXCLUDED.name_folded, display_version = EXCLUDED.display_version, sha256 = EXCLUDED.sha256, size = EXCLUDED.size,
+       chart = EXCLUDED.chart, uploaded_at = now(), state = 'live', removed_at = NULL
+`
+
+type HelmCopyVersionParams struct {
+	ToRepoID   int64
+	FromRepoID int64
+	Name       string
+	Version    string
+}
+
+// Records a version a copy stored in the target repository (R-HELM-012, Q-HELM-38): the source's live row as its index writes it, the
+// platform's deprecation included, under the target; a tombstone of the version in the target holds the same digest (the format checked
+// it under the target's revision row) and becomes live again. No row is written when the source holds no live row of the version.
+func (q *Queries) HelmCopyVersion(ctx context.Context, arg HelmCopyVersionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, helmCopyVersion,
+		arg.ToRepoID,
+		arg.FromRepoID,
+		arg.Name,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const helmIndexRows = `-- name: HelmIndexRows :many
 WITH rev AS (
     SELECT revision, changed_at FROM helm_index_revisions WHERE repo_id = $1::bigint
@@ -294,8 +328,8 @@ type HelmVersionRow struct {
 	UploadedAt     pgtype.Timestamptz
 }
 
-// The statements of the Helm data port (internal/formatdata/helm; formats/helm.md R-HELM-006, R-HELM-010, Q-HELM-3): the row of a chart
-// version an upload writes, the checks of a version and of a name's case under the repository's revision row, a version's removal to the
+// The statements of the Helm data port (internal/formatdata/helm; formats/helm.md R-HELM-006, R-HELM-010, R-HELM-012, Q-HELM-3): the row
+// of a chart version an upload or a copy writes, the checks of a version and of a name's case under the repository's revision row, a version's removal to the
 // trash or to its tombstone and its restore, and the revision every commit raises. A digest travels as bytea; the name is as written, its
 // fold and the version's canonical form are built by the format.
 // The row of a chart version, whatever its state: a deleted row is the version's tombstone.

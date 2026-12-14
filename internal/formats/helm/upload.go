@@ -303,7 +303,7 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, in *incoming)
 	if err := rq.Host.CheckOwnership(ctx, rq, target, formats.OwnershipWrite{Publish: true, FirstVersion: len(live) == 0}); err != nil {
 		return false, err
 	}
-	if err := admissible(ctx, st, nil, repo.ID, in); err != nil {
+	if err := admissible(ctx, st, nil, repo.ID, in.name(), in.version(), in.sp.Digests().SHA256); err != nil {
 		return false, err
 	}
 	shadow, skipped, err := shadowCheck(ctx, rq, in.name(), len(live))
@@ -327,43 +327,43 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, in *incoming)
 	return true, nil
 }
 
-// admissible applies the rules of R-HELM-010 and Q-HELM-3 to a version before it is stored: a version the repository never took passes,
-// and so does a tombstone of the same bytes; a live version, one in the trash and a tombstone of other bytes are 409; so is a name that
-// differs from a live chart's only by case.
-func admissible(ctx context.Context, st Store, tx formats.Tx, repoID int64, in *incoming) error {
-	row, found, err := st.Version(ctx, tx, repoID, in.name(), in.version())
+// admissible applies the rules of R-HELM-010 and Q-HELM-3 to the version version of the chart name, whose archive has the SHA-256 sum,
+// before it is stored by an upload or a copy: a version the repository never took passes, and so does a tombstone of the same bytes; a
+// live version, one in the trash and a tombstone of other bytes are 409; so is a name that differs from a live chart's only by case.
+func admissible(ctx context.Context, st Store, tx formats.Tx, repoID int64, name, version string, sum []byte) error {
+	row, found, err := st.Version(ctx, tx, repoID, name, version)
 	if err != nil {
 		return err
 	}
 	if found {
-		if err := versionTaken(in, row); err != nil {
+		if err := versionTaken(name, sum, row); err != nil {
 			return err
 		}
 	}
-	held, found, err := st.Confused(ctx, tx, repoID, in.name(), names.Fold(in.name()))
+	held, found, err := st.Confused(ctx, tx, repoID, name, names.Fold(name))
 	switch {
 	case err != nil:
 		return err
 	case found:
 		return errs.E(errs.Conflict, errs.CodeHelmNameConfused,
-			"The repository holds the chart "+held+", whose name differs from "+in.name()+" only by case; a chart's name is its identity, case and all. Publish it as "+held+".")
+			"The repository holds the chart "+held+", whose name differs from "+name+" only by case; a chart's name is its identity, case and all. Publish it as "+held+".")
 	}
 	return nil
 }
 
-// versionTaken is the answer of a version the repository took before.
-func versionTaken(in *incoming, row rows.Version) error {
+// versionTaken is the answer of a version the repository took before, for an archive of the SHA-256 sum.
+func versionTaken(name string, sum []byte, row rows.Version) error {
 	switch row.State {
 	case rows.StateLive:
 		return errs.E(errs.Conflict, errs.CodeHelmVersionExists,
-			in.name()+" "+row.Display+" is published; a published chart version is never replaced. Publish a new version.")
+			name+" "+row.Display+" is published; a published chart version is never replaced. Publish a new version.")
 	case rows.StateTrashed:
 		return errs.E(errs.Conflict, errs.CodeHelmVersionExists,
-			in.name()+" "+row.Display+" is in the trash; restore it, or publish a new version.")
+			name+" "+row.Display+" is in the trash; restore it, or publish a new version.")
 	}
-	if !bytes.Equal(row.SHA256[:], in.sp.Digests().SHA256) {
+	if !bytes.Equal(row.SHA256[:], sum) {
 		return errs.E(errs.Conflict, errs.CodeHelmVersionExists,
-			in.name()+" "+row.Display+" was published with other bytes and deleted; a deleted chart version comes back with its own archive only. Publish a new version.")
+			name+" "+row.Display+" was published with other bytes and deleted; a deleted chart version comes back with its own archive only. Publish a new version.")
 	}
 	return nil
 }
@@ -375,7 +375,7 @@ func commitError(ctx context.Context, st Store, repoID int64, in *incoming, err 
 	if !ok || e.Kind != errs.Forbidden || e.Code != errs.CodeForbidden {
 		return err
 	}
-	if terr := admissible(ctx, st, nil, repoID, in); terr != nil {
+	if terr := admissible(ctx, st, nil, repoID, in.name(), in.version(), in.sp.Digests().SHA256); terr != nil {
 		return terr
 	}
 	return err

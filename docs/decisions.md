@@ -7784,7 +7784,7 @@ client: the private key would leave the data port, which opens it for one signat
 ([Q-STOR-741](spec/storage.md#q-stor-741--a-copied-items-format-rows-are-written-by-the-targets-format-from-the-sources-rows-decided-there-as-a-publish),
 [Q-STOR-742](spec/storage.md#q-stor-742--a-copy-or-a-move-in-a-format-with-package-names-takes-whole-versions)) — it stands until the
 owner objects. Built in part: the two interfaces, `Descriptor.NoCopy` with every format's reason, kit check 31 and the R-ARCH-008 tables
-(package M8-P3); npm's copier (package M8-2); NuGet's copier (package M8-3); OCI's copier and closure (package M8-4, ADR-489); Terraform's copier (package M8-11); Ollama's copier and closure (package M8-12); `Register`'s requirement (M8-P6 of [m8-plan.md](projektplan/plans/m8-plan.md)) and the other
+(package M8-P3); npm's copier (package M8-2); NuGet's copier (package M8-3); OCI's copier and closure (package M8-4, ADR-489); Terraform's copier (package M8-11); Ollama's copier and closure (package M8-12); Helm's copier (package M8-7); `Register`'s requirement (M8-P6 of [m8-plan.md](projektplan/plans/m8-plan.md)) and the other
 formats' copiers are not built.
 
 **Context.** R-STOR-019 promised format hooks for a copy that the contract does not have: the item store's hooks are `OnCommit` and
@@ -14860,10 +14860,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HELM
 
-35 questions on [spec/formats/helm.md](spec/formats/helm.md).
+37 questions on [spec/formats/helm.md](spec/formats/helm.md).
 
 <details>
-<summary>Q-HELM: 35 questions</summary>
+<summary>Q-HELM: 37 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14902,6 +14902,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HELM-35](spec/formats/helm.md#q-helm-35--a-virtual-index-is-merged-by-the-format-from-its-members-rows-and-its-rendition-is-checked-against-the-claims-it-decided) | A virtual index is merged by the format from its members' rows, and its rendition is checked against the claims it decided | Decided by the development agent on 2026-12-12 | (a) The handler merges the members' rows; the rendition is keyed by each member's id, tier, fill right, revision, settings and delivery rules and carries the claim decisions it was rendered under, which a hit evaluates again in memory | — |
 | [Q-HELM-36](spec/formats/helm.md#q-helm-36--the-screens-upload-reads-chartyaml-in-the-browser-and-the-server-names-the-path) | The screen's upload reads `Chart.yaml` in the browser, and the server names the path | Decided by the development agent on 2026-12-12 | (a) The browser reads the archive's `Chart.yaml` (the reader npm's upload uses, [tar-gz.ts](../web/src/app/api/tar-gz.ts)) and puts it at its canonical path; a `PUT` elsewhere answers `400 invalid_chart` with `canonicalPath`, which the browser follows once | — |
 | [Q-HELM-37](spec/formats/helm.md#q-helm-37--the-e2e-set-renders-with-helm-template-and-uploads-its-signed-chart-with-curl) | The e2e set renders with `helm template` and uploads its signed chart with `curl` | Decided by the development agent on 2026-12-12 | (a) `helm template` of a chart from each class; the signed chart by `curl` with `chart` and `prov`, `helm pull --verify` and `helm verify` of it; `helm cm-push` for the unsigned ones | — |
+| [Q-HELM-38](spec/formats/helm.md#q-helm-38--a-copied-version-is-decided-as-an-upload-of-the-same-archive-and-its-row-is-copied) | A copied version is decided as an upload of the same archive, and its row is copied | Decided by the development agent on 2026-12-14 | (a) The copier runs the upload's own checks under the target's revision row and copies the source's `helm_versions` row by SQL (`HelmCopyVersion`) | — |
+| [Q-HELM-39](spec/formats/helm.md#q-helm-39--a-copy-adds-a-missing-provenance-file-to-the-same-version-and-refuses-another) | A copy adds a missing provenance file to the same version, and refuses another | Decided by the development agent on 2026-12-14 | (a) The same archive in the target takes a `.prov` it lacks; one that replaced another is refused `helm_provenance_exists` | — |
 
 </details>
 

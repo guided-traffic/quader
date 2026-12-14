@@ -85,7 +85,7 @@ func TestR_HELM_009_AnUploadStoresTheArchive(t *testing.T) {
 		t.Fatalf("the versions of nginx are %v, want [1.2.0=v1.2]", got)
 	}
 	tw := twinOf(h)
-	row, ok, _ := tw.Version(context.Background(), nil, 0, "nginx", "1.2.0")
+	row, ok, _ := tw.Version(context.Background(), nil, 1, "nginx", "1.2.0")
 	if !ok || row.Display != "v1.2" || row.State != rows.StateLive || row.Size == 0 || row.SHA256 == ([32]byte{}) {
 		t.Fatalf("the version's row is %+v (%v)", row, ok)
 	}
@@ -237,7 +237,7 @@ func TestR_HELM_010_AVersionIsPublishedOnce(t *testing.T) {
 	if err := h.Restore(context.Background(), nil, ArchivePath("nginx", "1.0.0")); err != nil {
 		t.Fatal(err)
 	}
-	if row, _, _ := twinOf(h).Version(context.Background(), nil, 0, "nginx", "1.0.0"); row.State != rows.StateLive {
+	if row, _, _ := twinOf(h).Version(context.Background(), nil, 1, "nginx", "1.0.0"); row.State != rows.StateLive {
 		t.Fatalf("a restored version's row is %s", row.State)
 	}
 	remove("delete", "1.0.0+a")
@@ -245,7 +245,7 @@ func TestR_HELM_010_AVersionIsPublishedOnce(t *testing.T) {
 	wantAnswer(t, r, err, http.StatusConflict, "deleted")
 	r, err = upload("nginx-1.0.0+a.tgz", plusA, "")
 	wantAnswer(t, r, err, http.StatusCreated, "")
-	if row, _, _ := twinOf(h).Version(context.Background(), nil, 0, "nginx", "1.0.0+a"); row.State != rows.StateLive {
+	if row, _, _ := twinOf(h).Version(context.Background(), nil, 1, "nginx", "1.0.0+a"); row.State != rows.StateLive {
 		t.Fatalf("the version taken back from its tombstone has the row %s", row.State)
 	}
 }

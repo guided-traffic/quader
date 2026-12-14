@@ -21,12 +21,12 @@ import (
 	"github.com/guided-traffic/quader/internal/openpgp"
 )
 
-// twin is the in-memory twin of the data port: the rows of helm_versions by chart and canonical version, the repository's revision, and
-// the published events.
+// twin is the in-memory twin of the data port: the rows of helm_versions by repository, chart and canonical version, the revision, and
+// the published events. One twin may serve several repositories, as the data port does (check 31's copy).
 type twin struct {
 	mu        sync.Mutex
-	versions  map[[2]string]rows.Version
-	order     [][2]string
+	versions  map[vkey]rows.Version
+	order     []vkey
 	revision  int64
 	changed   time.Time
 	published []rows.Published
@@ -44,22 +44,38 @@ type twin struct {
 
 var _ Store = (*twin)(nil)
 
-func newTwin() *twin {
-	return &twin{versions: map[[2]string]rows.Version{}, entries: map[rows.EntryKey]rows.RemoteEntry{}}
+// vkey is the key of a version's row: the repository, the chart's name and the canonical version.
+type vkey struct {
+	repo          int64
+	name, version string
 }
 
-func (t *twin) Version(_ context.Context, _ formats.Tx, _ int64, name, version string) (rows.Version, bool, error) {
+// live finds the live row of a chart version in any repository, for the reads of the facts that know a version by its id alone.
+func (t *twin) live(name, version string) (rows.Version, vkey, bool) {
+	for _, k := range t.order {
+		if v := t.versions[k]; k.name == name && k.version == version && v.State == rows.StateLive {
+			return v, k, true
+		}
+	}
+	return rows.Version{}, vkey{}, false
+}
+
+func newTwin() *twin {
+	return &twin{versions: map[vkey]rows.Version{}, entries: map[rows.EntryKey]rows.RemoteEntry{}}
+}
+
+func (t *twin) Version(_ context.Context, _ formats.Tx, repoID int64, name, version string) (rows.Version, bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	v, ok := t.versions[[2]string{name, version}]
+	v, ok := t.versions[vkey{repoID, name, version}]
 	return v, ok, nil
 }
 
-func (t *twin) Confused(_ context.Context, _ formats.Tx, _ int64, name, folded string) (string, bool, error) {
+func (t *twin) Confused(_ context.Context, _ formats.Tx, repoID int64, name, folded string) (string, bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	for _, v := range t.versions {
-		if v.Folded == folded && v.Name != name && v.State == rows.StateLive {
+	for k, v := range t.versions {
+		if k.repo == repoID && v.Folded == folded && v.Name != name && v.State == rows.StateLive {
 			return v.Name, true, nil
 		}
 	}
@@ -69,17 +85,34 @@ func (t *twin) Confused(_ context.Context, _ formats.Tx, _ int64, name, folded s
 func (t *twin) PutVersion(_ context.Context, _ formats.Tx, v rows.Version) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	k := [2]string{v.Name, v.Version}
+	k := vkey{v.RepoID, v.Name, v.Version}
 	v.State = rows.StateLive
 	t.versions[k] = v
 	t.order = append(t.order, k)
 	return nil
 }
 
-func (t *twin) RemoveVersion(_ context.Context, _ formats.Tx, _ int64, name, version, state string) (bool, error) {
+func (t *twin) CopyVersion(_ context.Context, _ formats.Tx, fromRepoID, toRepoID int64, name, version string) (bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	k := [2]string{name, version}
+	v, ok := t.versions[vkey{fromRepoID, name, version}]
+	if !ok || v.State != rows.StateLive {
+		return false, nil
+	}
+	k := vkey{toRepoID, name, version}
+	v.RepoID = toRepoID
+	if d := t.facts.deprecations[vkey{fromRepoID, name, version}]; d {
+		t.facts.deprecations[k] = true
+	}
+	t.versions[k] = v
+	t.order = append(t.order, k)
+	return true, nil
+}
+
+func (t *twin) RemoveVersion(_ context.Context, _ formats.Tx, repoID int64, name, version, state string) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	k := vkey{repoID, name, version}
 	v, ok := t.versions[k]
 	if !ok || v.State == rows.StateDeleted {
 		return false, nil
@@ -89,10 +122,10 @@ func (t *twin) RemoveVersion(_ context.Context, _ formats.Tx, _ int64, name, ver
 	return true, nil
 }
 
-func (t *twin) RestoreVersion(_ context.Context, _ formats.Tx, _ int64, name, version string) (bool, error) {
+func (t *twin) RestoreVersion(_ context.Context, _ formats.Tx, repoID int64, name, version string) (bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	k := [2]string{name, version}
+	k := vkey{repoID, name, version}
 	v, ok := t.versions[k]
 	if !ok || v.State != rows.StateTrashed {
 		return false, nil
@@ -117,12 +150,12 @@ func (t *twin) Revision(context.Context, int64) (rows.Revision, error) {
 }
 
 // IndexRows hands the live rows by name, byte for byte, each chart's newest upload first, as the statement orders them.
-func (t *twin) IndexRows(_ context.Context, _ int64, begin func(rows.Revision) error, row func(*rows.IndexRow) error) error {
+func (t *twin) IndexRows(_ context.Context, repoID int64, begin func(rows.Revision) error, row func(*rows.IndexRow) error) error {
 	t.mu.Lock()
 	rev := rows.Revision{Revision: t.revision, ChangedAt: t.changed}
 	var live []rows.Version
-	for _, v := range t.versions {
-		if v.State == rows.StateLive {
+	for k, v := range t.versions {
+		if k.repo == repoID && v.State == rows.StateLive {
 			live = append(live, v)
 		}
 	}
@@ -149,14 +182,14 @@ func (t *twin) IndexRows(_ context.Context, _ int64, begin func(rows.Revision) e
 	return nil
 }
 
-func (t *twin) StoredVersions(_ context.Context, _ int64, name string, limit int) ([]string, error) {
+func (t *twin) StoredVersions(_ context.Context, repoID int64, name string, limit int) ([]string, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	var out []string
 	for i := len(t.order) - 1; i >= 0 && len(out) < limit; i-- {
 		k := t.order[i]
-		if k[0] == name && t.versions[k].State == rows.StateLive && !slices.Contains(out, k[1]) {
-			out = append(out, k[1])
+		if k.repo == repoID && k.name == name && t.versions[k].State == rows.StateLive && !slices.Contains(out, k.version) {
+			out = append(out, k.version)
 		}
 	}
 	return out, nil
