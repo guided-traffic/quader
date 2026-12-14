@@ -87,7 +87,7 @@ import { Notifier } from '../../core/notifier';
                   <div class="menu-divider" role="separator"></div>
                 }
                 @if (yanked()) {
-                  <button class="menu-item" cdkMenuItem type="button" (cdkMenuItemTriggered)="openYank()" i18n="@@pkg.acts.change-yank">
+                  <button class="menu-item" cdkMenuItem type="button" data-testid="version-change-yank" (cdkMenuItemTriggered)="openYank()" i18n="@@pkg.acts.change-yank">
                     Change reason
                   </button>
                   <button class="menu-item" cdkMenuItem type="button" [disabled]="actBusy()" (cdkMenuItemTriggered)="undoYank()" i18n="@@pkg.acts.undo-yank">

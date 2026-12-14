@@ -97,9 +97,12 @@ test('R-UI-025 R-UI-026 a group, a policy with its preview, and the effect for b
     await bob.getByRole('link', { name: 'docs', exact: true }).click();
     await expect(bob.getByRole('navigation', { name: 'Folder path' })).toContainText('docs');
     await expect(bob.getByRole('table')).toContainText('readme.txt');
-    // A reader is offered the list and nothing that changes it (Q-UI-512).
+    // A reader is offered the list and nothing that changes it (Q-UI-512): the folder's menu holds Copy to… alone, which writes only
+    // into a target the reader may deploy to (Q-UI-2082).
     await expect(bob.getByRole('button', { name: 'Upload files' })).toHaveCount(0);
-    await expect(bob.getByRole('button', { name: 'More actions for this folder' })).toHaveCount(0);
+    await bob.getByRole('button', { name: 'More actions for this folder' }).click();
+    await expect(bob.getByRole('menuitem')).toHaveText(['Copy to…']);
+    await bob.keyboard.press('Escape');
     await expectAccessible(bob, 'the files of a repository, as a consumer');
     // The same read on more requests, which land on other replicas, shows the grant everywhere.
     for (let i = 0; i < 4; i++) {

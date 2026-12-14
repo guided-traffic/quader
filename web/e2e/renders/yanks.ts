@@ -73,8 +73,8 @@ export async function* yankActs(page: Page): AsyncGenerator<string> {
   await acts.click();
   await expect(page.locator('.cdk-overlay-container .menu')).toBeVisible();
   yield 'acts';
-  // Change reason: the item after the divider that stands below the deprecation's act.
-  await page.locator('.cdk-overlay-container .menu .menu-divider ~ .menu-item').first().click();
+  // Change reason by its test id: the items above it (Copy to…, the deprecation's acts) change with the page, its name with the language.
+  await page.locator('.cdk-overlay-container [data-testid="version-change-yank"]').click();
   const dialog = page.locator('.quader-dialog');
   await expect(dialog.locator('textarea')).toBeVisible();
   yield 'dialog';
