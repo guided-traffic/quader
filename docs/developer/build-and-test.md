@@ -216,13 +216,14 @@ wait, because the code under test reads it at a moment the test does not see. Th
 ### The cap of the cores
 
 A local gate runs on 6 cores: the Makefile's `LOCAL_CORES ?= 6` exports `GOMAXPROCS` and `-p=6` in `GOFLAGS` to every Go command
-of a target and passes `--concurrency 6` to the pinned lint, and [run.sh](../../test/integration/run.sh) does the same for an
+of a target and passes the `GOMAXPROCS` it runs with to the pinned lint as `--concurrency`, and [run.sh](../../test/integration/run.sh) does the same for an
 integration run called without `make`. On 2026-11-23 four builders' gates beside each other took the development machine to a load
 above 100, and tests failed by it; the cap keeps four gates inside the machine's 20 cores. A `GOMAXPROCS` or a `-p` the caller sets
 stays (`GOMAXPROCS=1 test/integration/run.sh …` to show that a test holds on a starved host). `make cores` prints what a gate gets.
 
 To lift it for a single run on an idle machine: `LOCAL_CORES= make unit`, `LOCAL_CORES= test/integration/run.sh ./test/integration/<area>/`.
-The pipeline's workflows set `LOCAL_CORES: ""`, so a job keeps its own `GOMAXPROCS` (8) and the lint its default;
+The pipeline's workflows set `LOCAL_CORES: ""`, so a job keeps its own `GOMAXPROCS` (8), and the lint runs 8 analyses at once: its
+default is the node's cores, 32 packages' analyses in memory, which took a small runner's 10 GiB pod to its limit twice on 2026-12-14;
 `TestEveryJobThatRunsACappedTargetLiftsTheCap` ([localcores_test.go](../../internal/tools/ciworkflows/localcores_test.go)) fails on a
 job that runs `make` or the integration runner without it, and `TestTheMakefileCapsTheCoresUnlessLifted` holds what `make cores`
 prints (milliseconds and about a second).

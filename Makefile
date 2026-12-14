@@ -27,7 +27,7 @@ LDFLAGS     := -s -w \
 	-X $(MODULE)/internal/buildinfo.date=$(DATE)
 
 # LOCAL_CORES caps the cores of a local gate: every Go command of a target runs with GOMAXPROCS and -p of that number, and the
-# pinned lint with --concurrency of it. Four builders' gates beside each other took the development machine to a load above 100 on
+# pinned lint with --concurrency of the GOMAXPROCS it runs with. Four builders' gates beside each other took the development machine to a load above 100 on
 # 2026-11-23, and tests failed by it. LOCAL_CORES= (empty) lifts the cap, for a single run on an idle machine; the pipeline's
 # workflows set it empty, so a job keeps its own settings (docs/developer/build-and-test.md, "The cap of the cores").
 # test/integration/run.sh honours the same variable. A GOMAXPROCS or a -p in GOFLAGS that the caller set stays.
@@ -38,7 +38,12 @@ export GOMAXPROCS
 ifeq ($(filter -p=%,$(GOFLAGS)),)
 export GOFLAGS := $(strip $(GOFLAGS) -p=$(LOCAL_CORES))
 endif
-LINT_CONCURRENCY := --concurrency $(LOCAL_CORES)
+endif
+# The lint's concurrency follows GOMAXPROCS, the cap's or the caller's (the pipeline sets 8): golangci-lint otherwise takes the
+# node's cores and holds that many packages' analyses in memory at once, whatever threads it runs on. On a 32-core node that took
+# a small runner's 10 GiB pod to its limit and lost the runner twice on 2026-12-14.
+ifneq ($(strip $(GOMAXPROCS)),)
+LINT_CONCURRENCY := --concurrency $(GOMAXPROCS)
 endif
 
 # The tools' binary names carry their pin and the Go toolchain that built them, so a change

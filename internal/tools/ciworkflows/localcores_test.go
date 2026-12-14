@@ -96,7 +96,11 @@ func TestTheMakefileCapsTheCoresUnlessLifted(t *testing.T) {
 	if got, want := cores("LOCAL_CORES="), "GOMAXPROCS= GOFLAGS= lint="; got != want {
 		t.Errorf("lifted: %q, want %q", got, want)
 	}
-	if got, want := cores("GOMAXPROCS=1", "GOFLAGS=-p=2"), "GOMAXPROCS=1 GOFLAGS=-p=2 lint=--concurrency 6"; got != want {
+	if got, want := cores("GOMAXPROCS=1", "GOFLAGS=-p=2"), "GOMAXPROCS=1 GOFLAGS=-p=2 lint=--concurrency 1"; got != want {
 		t.Errorf("the caller's own: %q, want %q", got, want)
+	}
+	// The pipeline lifts the cap and sets GOMAXPROCS: the lint runs as many analyses as it has threads, not the node's cores.
+	if got, want := cores("LOCAL_CORES=", "GOMAXPROCS=8"), "GOMAXPROCS=8 GOFLAGS= lint=--concurrency 8"; got != want {
+		t.Errorf("the pipeline's: %q, want %q", got, want)
 	}
 }
