@@ -52,6 +52,7 @@ func TestProtocol(t *testing.T) {
 		{"R-OCI-056_only_a_foreign_media_type_spares_an_upload", foreignLayers},
 		{"R-AUTHZ-005_path_patterns_decide_the_protocol_routes_like_the_files_routes", pathPatterns},
 		{"R-OCI-057_an_endpoint_with_rules_exposes_tags_by_range_and_digests_by_what_reaches_them", exposureRules},
+		{"R-OCI-057_a_virtual_behind_a_range_exposes_what_its_rule_admits_of_its_members", exposureVirtual},
 	} {
 		t.Run(c.name, func(t *testing.T) { c.run(t, p) })
 	}

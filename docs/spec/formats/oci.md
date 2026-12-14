@@ -2528,7 +2528,10 @@ exposed set of a fixture graph (an index of two platforms, a referrer, a `.sig` 
 rule on `oci-local` sets `versions.range` `>=1.0 <2`, with `expo/app:1.0`, `2.0`, a referrer of `1.0` and a `.sig` tag of `2.0`: the tags
 list names `1.0` alone; `2.0` by tag and by digest, its `.sig` tag and its layer answer 404 `MANIFEST_UNKNOWN` and `BLOB_UNKNOWN`; `1.0`,
 its layer and its referrer answer 200 and the referrer is listed, `2.0`'s referrers list is empty; `_catalog` names `expo/app`; a push answers
-403 `DENIED`; the default endpoint serves `2.0` (`TestProtocol/R-OCI-057_…`).
+403 `DENIED`; the default endpoint serves `2.0` (`TestProtocol/R-OCI-057_an_endpoint_…`). A rule with the same range on the virtual
+`oci-virtual` over `oci-local`: through the virtual the tags list names `1.0` alone, `1.0` and its layer answer 200, `2.0` by tag and by digest
+and its layer 404; the member's own address on the endpoint answers 404 for the name, as the rule is the addressed repository's
+([endpoints.md](../endpoints.md) Q-EP-11; `TestProtocol/R-OCI-057_a_virtual_…`).
 
 ### R-OCI-058 · The earlier images of a tag
 Priority: **P1** · Covers: PKG-DOCKER-029

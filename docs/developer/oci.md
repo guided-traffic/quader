@@ -1003,8 +1003,9 @@ flowchart LR
 `reachOf` walks from the tags the view admits along the references (children, configs, layers), the referrers by subject and the
 attachment tags by subject; the result is a sorted list of digests with a flag for a cut read. A member of a virtual repository is asked
 with the virtual repository's rules (the variant names the addressed repository). The bound and its measurement are H-3341; a remote's
-referrer not stored yet is H-3371. Tests: `TestR_OCI_057_*` (unit), kit check 29, `TestProtocol/R-OCI-057_…` (integration,
-[exposure_test.go](../../test/integration/oci/exposure_test.go), the endpoint `customers` of `proto_env_test.go`).
+referrer not stored yet is H-3371. Tests: `TestR_OCI_057_*` (unit), kit check 29, `TestProtocol/R-OCI-057_…` (integration, a rule on
+the local repository and one on the virtual over it, [exposure_test.go](../../test/integration/oci/exposure_test.go), the endpoint
+`customers` of `proto_env_test.go`).
 
 ## A tag's earlier images (R-OCI-058)
 

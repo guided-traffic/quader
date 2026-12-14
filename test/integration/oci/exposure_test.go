@@ -23,10 +23,11 @@ const (
 	customersEndpoint = `{"customers":{"listen":"127.0.0.1:0","base_url":"https://` + customersHost + `","surface":["packages"]}}`
 )
 
-// exposurePeople is the service account of the customer: it reads and deploys in the local repository, with a token bound to customers.
+// exposurePeople is the service account of the customer: it reads and deploys in the local repository and the virtual one over it,
+// with a token bound to customers.
 func exposurePeople(p *proto) {
 	acme := p.st.ServiceAccount("customer-acme")
-	p.st.Policy("p-customer-acme", []string{"read", "deploy"}, []string{repoLocal}, acme)
+	p.st.Policy("p-customer-acme", []string{"read", "deploy"}, []string{repoLocal, repoVirt}, acme)
 	p.quaderToken["customer-acme"] = p.st.Token(acme, scope.Scope{Inherit: true, Endpoints: []string{"customers"}})
 }
 
@@ -112,6 +113,42 @@ func exposureRules(t *testing.T, p *proto) {
 	}
 	want(t, at(http.MethodPut, repo(repoLocal, name)+"/manifests/3.0", one.manifest, "Content-Type", manifestType), http.StatusForbidden, "DENIED")
 	want(t, p.as1("reader", http.MethodGet, repo(repoLocal, name)+"/manifests/"+two.digest(), nil), http.StatusOK, "")
+}
+
+// exposureVirtual: R-OCI-057 through a virtual repository (Q-EP-11). A rule on customers exposes expo/virt of the virtual repository over
+// the local one from 1.0 below 2: through the virtual the tags list names 1.0 alone, 1.0's manifest and layer are served, 2.0 by tag and
+// by digest and its layer answer 404 as what does not exist; the local member, which no rule names, exposes nothing of the name on
+// customers. Manifests of bytes on the installation of TestProtocol.
+func exposureVirtual(t *testing.T, p *proto) {
+	const name = "expo/virt"
+	one, two := newImage("virt-1.0"), newImage("virt-2.0")
+	want(t, p.pushImage(p.as("pusher"), repoLocal, name, "1.0", one), http.StatusCreated, "")
+	want(t, p.pushImage(p.as("pusher"), repoLocal, name, "2.0", two), http.StatusCreated, "")
+	rule := fmt.Sprintf(`{"name":"expo-virt","repository":%q,"packages":{"include":[%q],"exclude":[]},"versions":{"include":[],"exclude":[],"range":">=1.0 <2"},"prereleases":false}`,
+		project+"/"+repoVirt, name)
+	a := p.st.DoAt(p.reps[0].Addr("default"), testenv.DefaultHost, http.MethodPost, "/api/v1/endpoints/customers/exposure-rules", p.admin, rule)
+	if a.Status != http.StatusCreated {
+		t.Fatalf("create the rule: %d %s", a.Status, a.Body)
+	}
+	epoch := a.Header.Get("Quader-Authz-Epoch")
+	get := func(r, path string) testenv.Answer {
+		t.Helper()
+		return customersCall(t, p, http.MethodGet, repo(r, name)+path, p.quaderToken["customer-acme"], nil, "Quader-Authz-Min-Epoch", epoch)
+	}
+	var tags struct {
+		Tags []string `json:"tags"`
+	}
+	if a := get(repoVirt, "/tags/list"); a.Status != http.StatusOK || json.Unmarshal(a.Body, &tags) != nil || !slices.Equal(tags.Tags, []string{"1.0"}) {
+		t.Fatalf("the tags list of the virtual on customers: %d %s, want 1.0 alone", a.Status, a.Body)
+	}
+	want(t, get(repoVirt, "/manifests/1.0"), http.StatusOK, "")
+	want(t, get(repoVirt, "/blobs/"+digestOf(one.layers[0])), http.StatusOK, "")
+	want(t, get(repoVirt, "/manifests/2.0"), http.StatusNotFound, "MANIFEST_UNKNOWN")
+	want(t, get(repoVirt, "/manifests/"+two.digest()), http.StatusNotFound, "MANIFEST_UNKNOWN")
+	want(t, get(repoVirt, "/blobs/"+digestOf(two.layers[0])), http.StatusNotFound, "BLOB_UNKNOWN")
+	// The rule is the addressed repository's: the member's own address exposes nothing of the name, NAME_UNKNOWN while no rule names
+	// the member and MANIFEST_UNKNOWN beside exposureRules' rule on it.
+	want(t, get(repoLocal, "/manifests/1.0"), http.StatusNotFound, "")
 }
 
 // customersCall sends one request to the customers endpoint of the first replica with a token as the password of a Basic header.
