@@ -596,6 +596,16 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    search is rendered; deploy by checksum's cases run on the property cases' stack (0.9 s alone, 0.3 s there). RS-25: a render state
    no longer waits after the window shrinks back (5,029 waits of 246.6 s became bare resizes of 11 s in a full pass; derived 12 to 14 s
    a CI render leg); every recorded field but sizes and per-run URLs was identical across two full passes on fresh instances.
+   RS-30, FC-31 and FC-45 landed the same day. RS-30 (with FC-32): the package search and its suggestions find a version by its wiki
+   text only for a caller who may read that wiki (`formats.ViewWikiFinder`, kit check 15's wiki part, a wiki-only match ranked below
+   every other); Terraform finds a provider by a resource's name, `aws_s3_bucket` finds `hashicorp/aws` (R-API-029, Q-API-568,
+   Q-API-569, Q-TF-82 revised, H-3656, ADR-555, migration 00272). FC-31: a remote of the OpenTofu Registry fetches its providers'
+   documentation in the job `terraform-provider-docs` after the first zip, only under an OSI-approved licence, at most 5,000 pages;
+   a remote of registry.terraform.io fetches none, since its terms forbid scraping and storing a significant portion of its content
+   (R-TF-024, Q-TF-94 to Q-TF-98, H-3652, H-3653, migration 00273). FC-45: a Bastion serves a Hugging Face file read by Xet: it
+   forwards the token and the reconstruction, keeps the file once and synthesizes its xorbs, and refuses a Xet upload at its first
+   request; the main installation refuses a forwarded read of a writing route (`403 read_only`; R-HF-034, R-BAS-019, R-BAS-021,
+   R-BAS-095, Q-BAS-570 to Q-BAS-572, Q-HF-118, H-3626 closed, H-3648, H-3649, ADR-554, interface version 27).
 
 ## 2 · Open work
 
@@ -679,9 +689,16 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   without a claim it changes the module's bytes behind that version number, and a module has no lock-file entry that would catch it;
   auto claim stays on by default (the builder of TF-8, 2026-12-11).
 
-- **A search by a provider's resource name** (Q-TF-82) needs the package search to check the wiki permission (R-AUTHZ-034): RS-30
-  builds the check with FC-32 as its first user. Ansible's documentation search already asks it per newest version
-  (`readableDocs` of `docs_search_api.go`).
+- **What RS-30, FC-31 and FC-45 left** (their builders, 2026-12-14):
+  - H-3656: nothing stops a format's description search (`Find`) from reading wiki text; no format does today, and RS-31 adds the
+    kit check. The suggestions' wiki step names at most 200 versions a format, so a wiki text more versions share may leave newer
+    ones unsuggested; the list answers `tooBroad` instead. `TerraformDocFind`'s use of its partial index is derived, not measured.
+  - A provider's documentation set left partial after its five attempts resumes only with another zip of that version (a nightly
+    re-enqueue of partial sets if it matters); its `listed` count can stand too high while a rerun runs (cosmetic). Not run: a live
+    fetch from api.opentofu.org through Quader; whether it throttles one client beyond its CDN.
+  - Not run: a real `hf download` through a Bastion (the integration case replays the client's requests); the refusal of the LFS
+    upload's POST through a Bastion is derived from the method rule, not tested. A HEAD a Bastion answers from a file it kept
+    through a plain GET carries no Xet signal (recorded under H-3649).
 - **A Rekor v2 log entry carries an inclusion proof and no promise, and the upload's check refuses it as `log_entry_invalid`**
   (PY-P5, 2026-12-12: an inclusion proof signs no time, so the check takes the time from the promise): once publishers' attestations
   carry such entries, a signed timestamp (RFC 3161) is the time source to accept beside the promise (the builder of PY-P5's
@@ -692,6 +709,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   (R-STOR-022/023) is built (the builder of FU-5, 2026-12-13).
 
 ## 3 · Findings of tests and CI
+
+- **Chain 15's push (2026-12-14):** the lander's tab fix moved lines of the version page and was pushed without `make web-i18n`, so
+  the translation files' location notes were stale and the run of `ccf0561ec` would have failed its generate check; `072cc4265`
+  regenerated them and that run was cancelled. A fix the lander writes runs `make generate-check` before its push, as a builder's
+  does.
 
 - **Chain 15's gate (2026-12-14):** one unit test red, `TestR_VULN_056_TheEndOfLifeDataReadsAsTheSourcesDocument` in
   `test/osvstub`: FC-29 added the runtimes `terraform` and `opentofu` to the products the end-of-life sync keeps, and the stub's data,
@@ -931,7 +953,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 4 · Waiting for the owner
 
-Nothing open: the owner answered every question on 2026-12-14 (§1 item 5).
+One question waits since 2026-12-14 (H-3649, below); the owner answered every other on 2026-12-14 (§1 item 5).
 
 Decisions to present, one at a time ([rules.md](rules.md#5--decisions-and-the-owners-answers)), after deciding by his rules
 whatever they already answer (his answers of 2026-12-09: [decisions.md](decisions.md#2026-12-09--the-security-gaps-of-2026-12-01-are-to-be-closed-and-the-open-questions-of-his-installation)): none open since his answers
@@ -948,6 +970,9 @@ Acts only he can do:
   mapping that grants `deploy` on it to the release job of `build.yml` on a `v*` tag (the conditions are in
   [releasing.md](../developer/releasing.md#secrets-and-settings)). The issuer can come from his Helm values, which the lander prepares
   in his Flux checkout on his word.
+- **A Bastion keeps nothing of a Xet-read file with the defaults** (H-3649, the builder of FC-45, 2026-12-14): a Bastion keeps a file
+  up to `max_object_bytes` (2 GiB), and Xet reads a file only above `huggingface.xet_read_threshold` (50 GB), so every Xet-read file
+  passes through xorb by xorb. To decide: a sizing note for Hugging Face in the Bastion chart, or a lower default threshold.
 - **A Hugging Face account for one live probe, from 2026-12-21** (the owner, 2026-12-14: "Account bekommst du erst ab 21.12. … Das
   besorge ich dir dann"). Until then nothing asks for it. On that day, one probe of the answers the spec marks [NV]
   ([formats/huggingface.md](../spec/formats/huggingface.md), the list under its research table), each written back as `[V-live <date>]`

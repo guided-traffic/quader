@@ -1668,7 +1668,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
-| (a) Preset, `pullThrough` only, the terms named on the form (chosen) | Caching what the installation's users fetch | A sentence and a mode rule | The owner's rule offers the well-known upstreams; a cache of fetched versions is not a copy of a significant portion | The terms' current text is not verified |
+| (a) Preset, `pullThrough` only, the terms named on the form (chosen) | Caching what the installation's users fetch | A sentence and a mode rule | The owner's rule offers the well-known upstreams; a cache of fetched versions is not a copy of a significant portion | The terms' text of 2025-05-28 was read for FC-31 ([Q-TF-94](#q-tf-94--no-documentation-is-fetched-from-registryterraformio-a-remote-of-the-opentofu-registry-fetches-it)) |
 | (b) No preset | The administrator types the URL | None | No reading of the terms needed | Against the owner's rule on presets |
 | (c) Preset with mirror mode | A copy of the registry | None | Parity with other formats | The terms (as quoted in 2023) forbid storing a significant portion |
 
