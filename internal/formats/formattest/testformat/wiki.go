@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/versionkey"
 )
 
 // The test format's wiki search (formats.ViewWikiFinder, api-and-ui.md R-API-029, authorization.md R-AUTHZ-034): a version of a format
@@ -59,4 +60,50 @@ func (m *MemStore) FindWiki(repos []string, everyRepo bool, text string, limit i
 		}
 	}
 	return out
+}
+
+// FindsWikiText lets the description search of a format with a package view (Searching) match a version's README as it would match a
+// description: a caller who reads the artifacts and not the wiki would learn which version's wiki holds a text. Check 15 (visibility.md
+// H-3656, api-and-ui.md R-API-029).
+const FindsWikiText Defect = "finds-wiki-text"
+
+// Searcher is the test format with a package view whose description search (ViewAdapter.Find) check 15 judges: Searching wraps it, so
+// only a variant that asks for one has a view and every other runs no check of it.
+type Searcher struct{ Format }
+
+// Searching returns the format with a package view.
+func Searching(f Format) Searcher { return Searcher{f} }
+
+// View implements [formats.Format]: the view of the description search alone.
+func (s Searcher) View() formats.ViewAdapter { return searchView(s) }
+
+// searchView is the view adapter of Searcher: its versions in byte order, none a pre-release, nothing described, withheld or listed;
+// the test format stores no description, so its description search finds nothing, and with FindsWikiText the versions whose README
+// holds the text.
+type searchView Searcher
+
+var _ formats.ViewAdapter = searchView{}
+
+func (searchView) Compare(a, b string) int { return strings.Compare(a, b) }
+func (searchView) SortKey(v string) []byte { return versionkey.Of(nil, false, v) }
+func (searchView) Prerelease(string) bool  { return false }
+func (searchView) Describe(context.Context, formats.DataPorts, []formats.ViewVersion, formats.ViewFields, func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
+	return nil, nil //nolint:nilnil // nothing to describe
+}
+
+// Find implements [formats.ViewAdapter]: nothing, or with FindsWikiText the noted versions of the repositories whose README holds the text.
+func (v searchView) Find(_ context.Context, ports formats.DataPorts, f formats.ViewFind, limit int) ([]formats.VersionID, error) {
+	st, ok := ports.FormatData(ID).(Store)
+	if !ok || f.Text == "" || !v.has(string(FindsWikiText)) {
+		return nil, nil
+	}
+	return st.FindWiki(f.Repos, false, f.Text, limit+1), nil
+}
+
+func (searchView) Withheld(context.Context, formats.DataPorts, []string) ([]formats.VersionID, error) {
+	return nil, nil
+}
+
+func (searchView) Stored(context.Context, formats.DataPorts, formats.StoredQuery) (formats.Stored, error) {
+	return formats.Stored{}, nil
 }

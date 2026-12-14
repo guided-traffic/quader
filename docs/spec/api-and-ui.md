@@ -23716,6 +23716,8 @@ flowchart LR
 found by a version's wiki text alone has −1, so it sorts after every package found by its name, description or keywords and a wiki match
 adds nothing to a package its name found. The found versions count against the search's bound (`maxMatches`, the answer `400` of a
 search term too broad). A virtual repository shows the version of the member whose row it is, decided there, as every read of the view.
+`Find` matches only what every reader of the artifacts may read: kit check 15 searches each seeded repository by the format's wiki
+samples and fails a `Find` that finds a version ([H-3656](../security/visibility.md#h-3656--the-kit-holds-a-formats-description-search-on-its-in-memory-port-not-on-its-statement)).
 **Applied in the spec:** R-API-029, [authorization.md](authorization.md) R-AUTHZ-034.
 
 ### Q-API-569 · A suggestion found by a version's wiki text ranks below every match of a name

@@ -151,3 +151,31 @@ func TestR_API_029_Check15HoldsTheWikiSearchToTheWikiRule(t *testing.T) {
 		}
 	})
 }
+
+// TestR_API_029_Check15HoldsTheDescriptionSearchToTheArtifacts: a format with a package view never finds a version through its
+// description search (ViewAdapter.Find) by a text only its wiki holds, since the core keeps what Find found for every caller who reads
+// the artifacts (R-API-029, R-AUTHZ-034, visibility.md H-3656): the search runs over every content case's seeded repository and the
+// WikiSearch case's by each wiki sample. A format without a view, or without wiki content, is not searched. Unit tier, in process,
+// milliseconds: the shared fixture's tarballs of a few hundred bytes.
+func TestR_API_029_Check15HoldsTheDescriptionSearchToTheArtifacts(t *testing.T) {
+	check := func(f formats.Format, fx formattest.Fixture) string {
+		return checkMessages(f, fx, formattest.CheckWiki)
+	}
+	t.Run("R-API-029 a description search that finds nothing by a wiki sample passes", func(t *testing.T) {
+		if got := check(testformat.Searching(testformat.With(testformat.WithWiki)), wikiFixture()); got != "" {
+			t.Fatalf("%s", got)
+		}
+	})
+	t.Run("R-API-029 a description search that matches the README fails", func(t *testing.T) {
+		f := testformat.Searching(testformat.New(string(testformat.WithWiki), string(testformat.FindsWikiText)))
+		got := check(f, wikiFixture())
+		if want := `the description search Find("` + testformat.ReadmeSample + `") found the versions`; !strings.Contains(got, want) {
+			t.Fatalf("check 15 does not name the search:\n%s", got)
+		}
+	})
+	t.Run("R-API-029 a format without wiki content is not searched", func(t *testing.T) {
+		if got := check(testformat.Searching(testformat.New(string(testformat.FindsWikiText))), sharedFixture()); got != "" {
+			t.Fatalf("%s", got)
+		}
+	})
+}

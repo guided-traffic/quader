@@ -25,6 +25,9 @@ func (r *run) hasWiki() bool { return r.d.Wiki || len(r.fx.WikiSamples) > 0 }
 //     serves none; every other answer holds no byte of any sample, in its body or its headers.
 //   - A format whose package search finds a version by its wiki text (formats.ViewWikiFinder, api-and-ui.md R-API-029) has wiki
 //     content and a WikiSearch case; see wikiSearch.
+//   - A format with a package view never finds a version by a wiki sample through its description search (ViewAdapter.Find): the
+//     core keeps what Find found for every caller who reads the artifacts, so a wiki text there would tell a caller who may not read
+//     the wiki which version holds it (visibility.md H-3656); see wikiFind.
 //
 // A format without wiki content declares no Wiki route and has nothing more to judge.
 func (r *run) wiki() {
@@ -51,7 +54,7 @@ func (r *run) wiki() {
 		r.failf("%s: the fixture has no content case to serve for a caller who may not read the wiki", CheckWiki)
 		return
 	}
-	served := 0
+	served, searched := 0, 0
 	for _, c := range r.fx.Content {
 		h := r.contentHost(c, false, func(o *HostOptions) { o.WikiDenied = true })
 		if c.Seed != nil {
@@ -73,6 +76,9 @@ func (r *run) wiki() {
 		}
 		resp := h.ServeRequest(rq, false)
 		served++
+		if c.Seed != nil && r.wikiFind(h, "content case "+quoteName(c.Name), r.fx.WikiSamples) {
+			searched++
+		}
 		for _, s := range r.fx.WikiSamples {
 			if s == "" {
 				continue
@@ -86,7 +92,43 @@ func (r *run) wiki() {
 	if served == 0 {
 		r.failf("%s: no content case was served for a caller who may not read the wiki, so the check judged nothing", CheckWiki)
 	}
+	if ws := r.fx.WikiSearch; ws != nil && ws.Seed != nil && ws.Text != "" {
+		h := r.hostWith(r.wikiClass(), nil)
+		if err := ws.Seed(h); err == nil && r.wikiFind(h, "the WikiSearch case", append([]string{ws.Text}, r.fx.WikiSamples...)) {
+			searched++
+		}
+	}
+	if r.f.View() != nil && searched == 0 {
+		r.failf("%s: no content case with a seed and no WikiSearch case was searched by a wiki sample, so the description search was judged on nothing", CheckWiki)
+	}
 }
+
+// wikiFind is the part of check 15 for a format with a package view (H-3656): its description search (ViewAdapter.Find) over the
+// repository h seeded, by each sample of the wiki content, finds no version. It reports whether it searched (the format has a view).
+func (r *run) wikiFind(h *Host, what string, samples []string) bool {
+	view := r.f.View()
+	if view == nil {
+		return false
+	}
+	repos := []string{h.Ref().Name.String()}
+	for _, s := range samples {
+		if s == "" {
+			continue
+		}
+		ids, err := view.Find(context.Background(), h, formats.ViewFind{Repos: repos, Text: s}, 10)
+		switch {
+		case err != nil:
+			r.failf("%s: %s: Find(%q): %v", CheckWiki, what, s, err)
+		case len(ids) > 0:
+			r.failf("%s: %s: the description search Find(%q) found the versions %v by a text only the wiki holds: Find matches what every "+
+				"reader of the artifacts may read (the description, the keywords), and a wiki text is found through formats.ViewWikiFinder alone", CheckWiki, what, s, ids)
+		}
+	}
+	return true
+}
+
+// quoteName is a case's name in quotes.
+func quoteName(name string) string { return fmt.Sprintf("%q", name) }
 
 // wikiMiss is a search text no wiki content of a check holds.
 const wikiMiss = "\x00kit: a text no wiki holds"
@@ -117,10 +159,7 @@ func (r *run) wikiSearch() {
 		r.failf("%s: the format finds versions by their wiki text and the fixture has no WikiSearch case with a Package, a Text and a Seed", CheckWiki)
 		return
 	}
-	class := formats.Local
-	if !r.supports(formats.Local) {
-		class = formats.Remote
-	}
+	class := r.wikiClass()
 	ctx := context.Background()
 	find := func(h *Host, repos []string, text string, limit int) []formats.VersionID {
 		ids, err := wf.FindWiki(ctx, h, formats.ViewFind{Repos: repos, Text: text}, limit)
@@ -165,6 +204,14 @@ func (r *run) wikiSearch() {
 	if kept := r.wikiKept(h, ws.Package, found); len(found) > 0 && len(kept) != len(stored) {
 		r.failf("%s: a caller who reads the artifacts and the wiki found %v of %v by the wiki text %q", CheckWiki, kept, found, ws.Text)
 	}
+}
+
+// wikiClass is the class of the WikiSearch case's repository: local, or remote for a format without the class local.
+func (r *run) wikiClass() formats.Class {
+	if !r.supports(formats.Local) {
+		return formats.Remote
+	}
+	return formats.Local
 }
 
 // wikiVersions are the stored versions of pkg in the Host's repository among ids, by id.
