@@ -17933,10 +17933,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TF
 
-65 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
+70 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
 
 <details>
-<summary>Q-TF: 65 questions</summary>
+<summary>Q-TF: 70 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18005,6 +18005,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TF-91](spec/formats/terraform.md#q-tf-91--loginv1-announces-the-client-terraform-cli-the-ports-10000-to-10010-and-the-two-endpoints-on-the-host-asked) | login.v1 announces the client terraform-cli, the ports 10000 to 10010 and the two endpoints on the host asked | Decided by the development agent on 2026-12-14 | (a) `client: terraform-cli`, `grant_types: ["authz_code"]`, the paths `/api/v1/auth/code/authorize` and `/api/v1/auth/code/token`, `ports: [10000, 10010]`; offered where the endpoint's configured surface has `api`, it takes `pat` tokens and the request is no Bastion's forward | — |
 | [Q-TF-92](spec/formats/terraform.md#q-tf-92--an-anonymous-caller-who-may-not-read-the-repository-gets-loginv1-alone) | An anonymous caller who may not read the repository gets login.v1 alone | Decided by the development agent on 2026-12-14 | (a) A refusal for want of a credential reaches the handler, which answers `{"login.v1":…}` alone | [ADR-550](#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login) |
 | [Q-TF-93](spec/formats/terraform.md#q-tf-93--the-setup-offers-the-clients-login-of-the-host-as-a-fold-beside-the-variable) | The setup offers the client's login of the host as a fold beside the variable | Decided by the development agent on 2026-12-14 | (a) `terraform login <host>` as a snippet of its own behind the fold "With terraform login", only for a bound host whose repository needs a credential | — |
+| [Q-TF-94](spec/formats/terraform.md#q-tf-94--no-documentation-is-fetched-from-registryterraformio-a-remote-of-the-opentofu-registry-fetches-it) | No documentation is fetched from registry.terraform.io; a remote of the OpenTofu Registry fetches it | Decided by the development agent on 2026-12-14 | (a) Only the OpenTofu Registry's remotes fetch documentation; registry.terraform.io's do not | — |
+| [Q-TF-95](spec/formats/terraform.md#q-tf-95--a-version-is-copied-only-under-an-osi-approved-licence-and-its-licence-is-kept-and-shown) | A version is copied only under an OSI-approved licence, and its licence is kept and shown | Decided by the development agent on 2026-12-14 | (a) A version with `incompatible_license` or blocked stores nothing; any other keeps its compatible licences' SPDX and the first one's `https` link, shown beside the source | — |
+| [Q-TF-96](spec/formats/terraform.md#q-tf-96--the-whole-set-in-one-job-after-the-first-zip-one-request-at-a-time-resumed-from-the-pages-it-holds) | The whole set in one job after the first zip, one request at a time, resumed from the pages it holds | Decided by the development agent on 2026-12-14 | (a) A job of the queue `index` after a version's zip is stored: the index, then every page in order, one request at a time and 50 ms apart, through the remote's background requests; pages written in batches of 50, an attempt resumed from the pages held | — |
+| [Q-TF-97](spec/formats/terraform.md#q-tf-97--registryterraformios-page-list-pages-by-number-without-links) | registry.terraform.io's page list pages by number, without links | Decided by the development agent on 2026-12-14 | (a) Record the fact; no reader | — |
+| [Q-TF-98](spec/formats/terraform.md#q-tf-98--a-virtual-repositorys-set-is-the-one-of-the-member-its-route-takes) | A virtual repository's set is the one of the member its route takes | Decided by the development agent on 2026-12-14 | (a) The member its route takes for the version, as for the files (R-TF-020); a local member that holds the version without a set shows none | — |
 
 </details>
 

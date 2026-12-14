@@ -11,8 +11,9 @@ grant, the client surface) is what that pipeline needs; phase B (TF-6 to TF-9: r
 the format, and both go before Hugging Face (the owner, 2026-12-10: "Phase A und B vor HF"). The pipeline's state lives outside Quader
 (Q-TF-19). Built in nine packages, TF-1 to TF-9, on 2026-12-10 and 2026-12-11; the virtual repository over a remote member that
 serves modules was a tenth, TF-8b. A provider's documentation, published with it and shown as pages, came with TF-PDOC
-(R-TF-023, 2026-12-11); the remote's fetch of an upstream's documentation is prepared, not built (R-TF-024). Since FC-27 (2026-12-14) a
-remote also serves a module in a subdirectory of a GitHub repository itself (Q-TF-60).
+(R-TF-023, 2026-12-11); since FC-31 (2026-12-14) a remote of the OpenTofu Registry fetches a provider version's documentation itself,
+and a remote of registry.terraform.io does not, by that registry's terms (R-TF-024, Q-TF-94). Since FC-27 (2026-12-14) a remote also
+serves a module in a subdirectory of a GitHub repository itself (Q-TF-60).
 
 This page specifies how Quader serves the registry protocols of Terraform and OpenTofu: the format `terraform` for local, remote and
 virtual repositories; how a host bound to a repository answers service discovery; how a local repository takes module archives and
@@ -100,17 +101,17 @@ published 2026-11-30). No client was run against Quader; the e2e set (R-TF-014) 
 | `TF_TOKEN_<host>` (Terraform 1.2.0 and later, every OpenTofu): dots as `_`, hyphens as `__`, Unicode as punycode; the variable's name has no form for a port | the CLI configuration pages; `collectCredentialsFromEnv` of both clients (`main`) | R-TF-009, Q-TF-10 |
 | A provider's documentation is the folder `docs/` of its source repository: `index.md`, `guides/`, `resources/`, `data-sources/`, `ephemeral-resources/`, `list-resources/`, `actions/`, `functions/`, one Markdown file per page named without the provider's prefix, each with a YAML front matter `page_title` (required only for a guide), `subcategory` and `description`; the legacy layout `website/docs/` with `r/`, `d/` and `*.html.markdown` or `*.html.md` is still read; the callouts `->`, `~>`, `!>` open a note or a warning; a page above 500 KB is cut | [V] 2026-12-11, one `curl` of developer.hashicorp.com/terraform/registry/providers/docs | R-TF-023, Q-TF-76, Q-TF-77 |
 | registry.terraform.io lists a version's pages in `GET /v1/providers/<ns>/<type>` under `docs` (id, title, path, slug, category, subcategory, language), hashicorp/aws 6.75.0 with 2,786 entries: resources 1,769, data-sources 687, list-resources 291, actions 12, ephemeral-resources 11, guides 11, functions 4, overview 1; 270 subcategories, the longest slug 65 characters, the longest title 73 | [V] 2026-12-11, one `curl` | R-TF-024, Q-TF-78 |
-| registry.terraform.io's v2: `GET /v2/providers/<ns>/<type>?include=provider-versions` gives the version's numeric ID; `GET /v2/provider-docs?filter[provider-version]=<id>&filter[category]=<c>&filter[language]=hcl&page[size]=100` lists pages without their content (the answer of the guides of aws 6.75.0 showed no paging links); `GET /v2/provider-docs/<doc id>` answers one page's `content` with its front matter, `category`, `slug`, `subcategory`, `title` and `truncated` (aws's overview: 46,651 bytes) | [V] 2026-12-11, one `curl` each | R-TF-024 |
+| registry.terraform.io's v2: `GET /v2/providers/<ns>/<type>?include=provider-versions` gives the version's numeric ID; `GET /v2/provider-docs?filter[provider-version]=<id>&filter[category]=<c>&filter[language]=hcl&page[size]=100` lists pages without their content (no paging links, `links` and `meta` null; `&page[number]=2` answers the next 100, none of the first); `GET /v2/provider-docs/<doc id>` answers one page's `content` with its front matter, `category`, `slug`, `subcategory`, `title` and `truncated` (aws's overview: 46,651 bytes) | [V] 2026-12-11, one `curl` each; paging [V] 2026-12-14, three requests | R-TF-024, Q-TF-97 |
+| registry.terraform.io's terms ("Last updated: May 28, 2025"): "the use of manual or automated software, devices, or other processes to “crawl,” “scrape,” or “spider” any portion of the Services is strictly prohibited"; Content "solely for use with, or in support of, HashiCorp Terraform"; "You shall not store any significant portion of any Content in any form"; `robots.txt` disallows nothing | [V] 2026-12-14, the terms read from the page's script bundle | Q-TF-94, Q-TF-13 |
+| api.opentofu.org is the documented "OpenTofu Registry Docs API" (`/openapi.yml`, 1.0.0-beta, MPL-2.0): `…/index.json`, `…/index.md`, `…/<kind>s/<name>.md` for resource, datasource, function and guide; answers carry `cache-control: public, max-age=3600` and no rate-limit header; no `robots.txt`; a version with `incompatible_license` or a blocked provider gets an index root page "451 Unavailable for Legal Reasons" (opentofu/registry-ui's scraper); the site's terms are the Linux Foundation Projects' (2017), without a clause on automated access, the documentation's content "licensed under the MPL-2.0 license from other authors"; hashicorp/null 3.2.4: MPL-2.0, compatible | [V] 2026-12-14, one `curl` each, the scraper's source read | Q-TF-95, Q-TF-96 |
 | registry.opentofu.org serves no documentation API of its own; its documentation is the static `https://api.opentofu.org/registry/docs/providers/<ns>/<type>/v<version>/index.json` (aws 6.75.0: 793,405 bytes, groups `index`, `resources` 1,769, `datasources` 687, `functions` 4, `guides` 11, no ephemeral or list resources and no actions; each entry `name`, `title`, `subcategory`, `description`, `edit_link` into a fork at the tag; the version's `license` and `incompatible_license`) and one page as `…/v<version>/<kind>/<name>.md` (`text/markdown`, with its front matter) | [V] 2026-12-11, one `curl` each | R-TF-024 |
 | OSV's list of ecosystems (49 entries on 2026-12-10) names no Terraform or OpenTofu ecosystem; endoflife.date has `terraform` and `opentofu` products | `curl` of `ecosystems.txt` and `/api/v1/products/<p>` | Q-TF-16, Q-TF-17 |
 
 Not verified: that the Terraform 1.5.7 binary accepts Quader's signature (its library does, above; the e2e set proves the binary, R-TF-008);
 that `terraform init` never runs the provider's
 executable (the e2e set's tiny provider proves it); the name of the executable inside a provider zip that each client accepts beyond the
-prefix `terraform-provider-<type>`; the current text of registry.terraform.io's terms (its page is a script application; Q-TF-13 rests
-on secondary quotes of 2023); which client log level prints a grant-bearing URL (H-2961). [NV]: whether the v2 list of provider-docs
-pages past 100 entries (the resources of aws), whether api.opentofu.org bounds its requests, and the terms of either for a copy of the
-documentation (R-TF-024).
+prefix `terraform-provider-<type>`; which client log level prints a grant-bearing URL (H-2961). [NV]: whether api.opentofu.org bounds the requests of one client beyond
+its CDN (no header says so; Q-TF-96 paces the fetch regardless).
 
 </details>
 
@@ -995,7 +996,7 @@ Status: **Built** (TF-6), without the mirror mode of the OpenTofu preset
 | Preset | Upstream URL | Extra hosts the fill may reach | Modes |
 |---|---|---|---|
 | Terraform Registry | `https://registry.terraform.io/` | `releases.hashicorp.com`, `github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`, `codeload.github.com` | `pullThrough` only |
-| OpenTofu Registry | `https://registry.opentofu.org/` | `github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`, `codeload.github.com` | `pullThrough`, `mirror` |
+| OpenTofu Registry | `https://registry.opentofu.org/` | `api.opentofu.org` (the documentation, R-TF-024), `github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`, `codeload.github.com` | `pullThrough`, `mirror` |
 
 - The creation form offers both as one-click choices, with the connection test (`GET /.well-known/terraform.json` of the upstream).
 - The Terraform Registry preset carries the sentence that its terms limit use to Terraform and forbid storing a significant portion of
@@ -1303,8 +1304,9 @@ flowchart LR
   `subcategory` and `description` (bounded to 512, 256 and 4,096 bytes, one line), and the Markdown after it, cut at 500 KB as the
   registries cut it (`truncated`).
 - **The stored set** ([Q-TF-78](#q-tf-78--the-set-is-a-head-row-and-a-row-per-page-whatever-its-source)) is `tf_doc_sets` (`source`
-  `publish` or `registry`, the counts, `built_at`) and `tf_doc_pages`, written in the publish's transaction, keyed by the version and
-  removed with its row; delete, restore and reindex carry it (R-TF-011). Nothing in it depends on the source: R-TF-024 writes the same.
+  `publish` or `registry`, the counts, `listed`, the licence a registry names, `built_at`) and `tf_doc_pages`, written in the publish's
+  transaction, keyed by the version and removed with its row; delete, restore and reindex carry it (R-TF-011). Nothing in it depends on
+  the source but `listed` and the licence: R-TF-024 writes the same.
   A page's Markdown counts into the repository's usage and so against the storage quota (storage.md R-STOR-049), written and removed
   with the rows by triggers as a file's size is; a version in the trash keeps its set for a restore, so its pages count until the purge.
 - **A re-publish** of the same zips is the same version only with the same archive, or again without one
@@ -1318,8 +1320,8 @@ flowchart LR
   external images as links), the callouts `->`, `~>`, `!>` as quotes, with a strong `ETag`. A version without a set, a repository whose
   wiki the caller may not read and a page the set does not hold answer `404`. `?repository=` names the repository; a virtual one is read
   from the member its route takes for the version (R-TF-020), as Ansible's documentation is (R-ANS-036).
-- **The version details** carry `metadata.providerDocs` (`source`, `pages`), wiki content too, so the page shows its tab without a
-  probing request.
+- **The version details** carry `metadata.providerDocs` (`source`, `pages`, `listed`), wiki content too, so the page shows its tab
+  without a probing request.
 - **The screen** ([terraform-docs.ts](../../../web/src/app/views/packages/terraform-docs.ts),
   [Q-TF-83](#q-tf-83--one-column-the-index-or-a-page-each-with-its-address)): the tab **Documentation**, first, only when the version
   announces a set. The index is one column that grows the page; from 12 pages on a filter by name stands above it. A page has its own
@@ -1357,21 +1359,64 @@ Acceptance criteria:
 ### R-TF-024 · A remote fetches its provider's documentation
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built (a later package)**. Prepared: the stored shape of R-TF-023, `source` `registry`, and the facts of the research table.
+Status: **Built** (FC-31) for the OpenTofu Registry; registry.terraform.io's terms forbid the fetch
+([Q-TF-94](#q-tf-94--no-documentation-is-fetched-from-registryterraformio-a-remote-of-the-opentofu-registry-fetches-it)).
 
-- **What.** For a provider version a remote filled (R-TF-016), the documentation its upstream serves: registry.terraform.io's v2
-  `provider-docs` (a list per category, then one request per page), registry.opentofu.org's static `index.json` and one `.md` per page.
-- **When.** After the fill of the version, as a job of the queue `index`, never on the install's path; bounded in requests (pages of the
-  version at most 5,000, Q-TF-79) and bytes (500 KB a page), paced against the upstream.
-- **What is shown.** The same tab and operations, `source` `registry`; a version whose set is not fetched yet, or only in part, says so,
-  and a page the upstream does not serve is not in the index.
-- **Patterns and terms.** A remote's include and exclude patterns decide which versions are fetched, as they decide the fill
-  (R-TF-019); the upstream's terms decide whether a copy may be kept at all (Q-TF-13).
+A remote that filled a provider version (R-TF-016) fetches the documentation its upstream serves and keeps it in R-TF-023's shape, with
+`source` `registry`; the tab and the operations are R-TF-023's.
 
-Open questions: one request per page means about 2,800 requests for hashicorp/aws on registry.terraform.io; whether a page is fetched
-only when it is opened, and kept then; whether the v2 list pages past 100 entries; whether the OpenTofu registry's terms or its license
-fields (`incompatible_license`) bound the copy; whether a virtual repository's set may come from a remote member when a local member holds
-the version without one.
+```mermaid
+flowchart LR
+  Z["zip stored<br/>(commitMirrorZip)"] -->|"origin registry.opentofu.org,<br/>set not complete"| J["job terraform-provider-docs<br/>queue index, coalesced per version"]
+  J --> I["GET api.opentofu.org/…/v&lt;ver&gt;/index.json"]
+  I -- "incompatible_license, blocked" --> W["nothing stored"]
+  I -- entries --> H["tf_doc_sets: source registry,<br/>listed, licence"]
+  H --> P["GET …/&lt;kind&gt;s/&lt;name&gt;.md<br/>one at a time, 50 ms apart"]
+  P -- "batch of 50" --> T["tf_doc_pages, pages"]
+  P -- "404, error page" --> L["listed - 1"]
+```
+
+- **Which remotes** ([Q-TF-94](#q-tf-94--no-documentation-is-fetched-from-registryterraformio-a-remote-of-the-opentofu-registry-fetches-it)):
+  a provider whose origin hostname is `registry.opentofu.org`, through the remote's background requests to `api.opentofu.org`, which the
+  OpenTofu Registry's preset lists as an extra host (R-TF-018) and which gets no credential. A remote whose extra hosts lack it, or
+  whose egress rules refuse it, fetches nothing; the job fails at once, without retries.
+- **What is copied** ([Q-TF-95](#q-tf-95--a-version-is-copied-only-under-an-osi-approved-licence-and-its-licence-is-kept-and-shown)):
+  nothing of a version whose index says `incompatible_license` or that the registry blocks; for any other the index's entries in the
+  screen's order (overview, guides, resources, data sources, functions), each a page of R-TF-023 with the index's title, subcategory and
+  description and the page's Markdown after its front matter; and the compatible licences' SPDX names with the first one's `https` link.
+- **When and how** ([Q-TF-96](#q-tf-96--the-whole-set-in-one-job-after-the-first-zip-one-request-at-a-time-resumed-from-the-pages-it-holds)):
+  a job of the queue `index`, enqueued in the transaction that stores each zip of the version unless its set is complete, never on the
+  install's path. One request at a time, 50 ms apart, as a background request of the remote: the offline switch, the outbound proxy,
+  the egress rules, the background share (R-REPO-055) and the waits of a rate-limit answer (R-REPO-054) apply. Pages are written 50 at a
+  time; a failed attempt keeps them and the queue's next attempt (five, 2^n seconds apart) asks only for the rest. A server's failure, a
+  transport failure and a rate limit are retried; any other refusal fails the job with the pages kept.
+- **Bounds:** 5,000 pages of a version (Q-TF-79), the index's further entries counted in `listed` and never fetched; the index at 8 MiB,
+  a page's answer at 2 MiB, its Markdown cut at 500 KB (`truncated`); the outbound client's own limits; 30 minutes an attempt.
+- **What is shown.** The tab of R-TF-023 with "Taken from the upstream registry" and the licence linked; a set that holds fewer pages
+  than its index lists (`pages < listed`, while the job runs or after it stopped) says how many it holds of how many and reads its index
+  again by itself until it is complete (R-UI-213). A page the upstream does not serve (`404`, the registry's error page) is not in the
+  index and not counted in `listed`.
+- **Patterns.** A remote's include and exclude patterns decide which versions are filled (R-TF-019), and so which are fetched.
+- **A virtual repository** shows the set of the member its route takes for the version
+  ([Q-TF-98](#q-tf-98--a-virtual-repositorys-set-is-the-one-of-the-member-its-route-takes)).
+
+Acceptance criteria:
+
+- The index is read in the screen's order, bounded at 5,000 entries, and a withheld version lists nothing; the page and index requests
+  ask the right addresses with their bounds; an error page is not served, a server's failure is retried, another refusal is not (unit).
+- A remote of the OpenTofu Registry fetches a provider version's documentation after its zip: every page, the licence, `listed`; a set
+  whose pages fail in part says so, and the queue's next attempt completes it, asking only for the missing pages (integration area
+  `terraformremote`, against the stub's documentation host).
+- The licence and the notice of a set fetched in part, and the index read again until the set is complete (web unit); both schemes,
+  wide and narrow, English and German (renders `package-version-terraform-provider-docs-fetched`).
+
+- **Built** (FC-31): the reader in [fetch.go](../../../internal/formats/terraform/providerdocs/fetch.go), the job in
+  [docs_fetch.go](../../../internal/formatdata/terraform/docs_fetch.go) and [docs.go](../../../internal/formatdata/terraform/docs.go)
+  (`QueueProviderDocs`), the enqueue in `commitMirrorZip` of [mirror_handlers.go](../../../internal/formats/terraform/mirror_handlers.go),
+  the preset's extra host in [format.go](../../../internal/formats/terraform/format.go), migration `00273_terraform_registry_docs.sql`
+  (`listed`, `license`, `license_url`), the stub's documentation host in [docs.go](../../../test/terraformstub/docs.go). Unit:
+  `TestR_TF_024_*` of `providerdocs`; web: the cases `R-TF-024` of `package-version.spec.ts`; integration:
+  `TestR_TF_024_ARemoteFetchesItsProvidersDocumentation` (`terraformremote`).
 
 ## Test plan
 
@@ -1388,6 +1433,7 @@ packages measure them; payloads are bytes to kilobytes.
 | e2e `terraform` (its own leg) | Terraform 1.5.7, newest Terraform, newest OpenTofu: install of a module and a two-platform provider from the bound host, the key each names (Q-TF-38), a zip through a signed link and its altered bytes refused (R-STOR-071, about 6 s), each client at a refused download (R-LIM-039), the mirror and a remote module from the stub (TF-6, TF-7) | under 50 KB | about 1 to 2 minutes of tests in a leg of about 12 minutes |
 | Renders | creation, setup, repository with key panel, module version with its README, its inputs and outputs and a submodule's, provider version | one module, one provider | at most 12 pairs |
 | Unit, `providerdocs`; integration `terraformlocal`, `terraformvirtual` | the documentation's reader, index, publish, wiki rule, reindex, delete, virtual member (R-TF-023) | the null provider's `docs/` (6 KB), archives under 1 KB | under 1; 4.9 and 0.4 measured |
+| Unit, `providerdocs`; integration `terraformremote` | the registry's index and pages, bounds, withheld versions (R-TF-024); a remote's fetch, a set in part and its completion | index and pages under 2 KiB; the stub's two providers, 6 pages | 0.2 to 0.3 package; 5.3 to 7.7 measured |
 
 - The tiny provider is a zip of a shell script named `terraform-provider-inventory_v0.3.0` per platform: `init` verifies and unpacks it
   but does not run it (`TestTerraformProviders`).
@@ -2513,6 +2559,100 @@ Status: **Decided by the development agent** (FC-29) — selected from the optio
 A panic of the parser is recovered and skips the file. `.tf.json` and `.tofu` files are not read, nor an override file
 (`override.tf`, `<name>_override.tf`), which Terraform merges into the other files' blocks.
 **Applied in the spec:** R-TF-022, R-TF-004.
+
+### Q-TF-94 · No documentation is fetched from registry.terraform.io; a remote of the OpenTofu Registry fetches it
+
+Status: **Decided by the development agent on 2026-12-14**, building package FC-31 — selected from the options below; it stands until the
+owner objects. Built: `SourceOf` of [fetch.go](../../../internal/formats/terraform/providerdocs/fetch.go).
+
+registry.terraform.io's terms ([registry.terraform.io/terms](https://registry.terraform.io/terms), "Last updated: May 28, 2025", read
+from the page's script bundle on 2026-12-14 [V]) say in RESTRICTIONS: "the use of manual or automated software, devices, or other
+processes to “crawl,” “scrape,” or “spider” any portion of the Services is strictly prohibited", and in SERVICES CONTENT: "You may
+download providers, modules, policy libraries and/or other Services or Content from this website solely for use with, or in support of,
+HashiCorp Terraform" and "You shall not store any significant portion of any Content in any form." Its `robots.txt` disallows nothing
+[V]; the terms decide, not the file. The OpenTofu Registry's documentation is served by a public, documented API (`api.opentofu.org`,
+"OpenTofu Registry Docs API", MPL-2.0 [V]) under the Linux Foundation Projects' terms of use, which hold no clause on automated access
+(Q-TF-95).
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) Only the OpenTofu Registry's remotes fetch documentation; registry.terraform.io's do not (chosen) | A job reads `api.opentofu.org` for a provider whose origin is `registry.opentofu.org` | One reader | Within both upstreams' terms; the OpenTofu Registry serves `hashicorp/*` too | A remote of registry.terraform.io shows no documentation |
+| (b) Both, registry.terraform.io's v2 `provider-docs` too | One request per page on registry.terraform.io | A second reader | The documentation of every remote | An automated fetch of its pages is the crawl its terms prohibit, and a provider's set is a significant portion stored |
+| (c) None | R-TF-024 not built | None | No term to read | The remotes of an upstream that allows it stay without documentation |
+
+**Choice:** (a). The v2 reader of registry.terraform.io is not built; the facts of its API stay in the research table. A remote whose URL
+is a mirror of either registry fetches by the provider's origin hostname, not by the remote's URL. **Applied in the spec:** R-TF-024.
+
+### Q-TF-95 · A version is copied only under an OSI-approved licence, and its licence is kept and shown
+
+Status: **Decided by the development agent on 2026-12-14**, building package FC-31 — selected from the options below; it stands until the
+owner objects. Built: `ParseIndex` of [fetch.go](../../../internal/formats/terraform/providerdocs/fetch.go), migration
+`00273_terraform_registry_docs.sql`, the licence on the tab.
+
+The OpenTofu Registry's footer: "Documentation materials incorporate content licensed under the MPL-2.0 license from other authors. For
+web site terms of use … see https://lfprojects.org/policies." [V]. The [Linux Foundation Projects' terms of use](https://lfprojects.org/policies/terms-of-use/)
+(effective September 14, 2017) hold no clause on crawling or automated access; content is used under its own notices [V]. The index of a
+version names the licences found in the provider's repository (`license[]`: `spdx`, `is_compatible`, `link`) and `incompatible_license`,
+"no license was detected or at least one detected license is not OSI-approved" [V, `api.opentofu.org/openapi.yml`]; for such a version,
+and for a provider the registry blocks, the registry's own scraper writes an index of one page "451 Unavailable for Legal Reasons"
+(`opentofu/registry-ui`, [V]).
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) A version with `incompatible_license` or blocked stores nothing; any other keeps its compatible licences' SPDX and the first one's `https` link, shown beside the source (chosen) | Two columns of the set | One migration | The copy rests on the documentation's own licence, which the tab names as the MPL asks of a copy | A licence the registry did not detect withholds a set the author meant to share |
+| (b) Copy every version | No check | None | Simple | A version the registry itself withholds would be copied from the upstream's error page |
+| (c) Copy only MPL-2.0 | One SPDX | None | The licence the footer names | Other OSI licences (Apache-2.0, MIT) withheld for no reason |
+
+**Choice:** (a). **Applied in the spec:** R-TF-024, R-TF-023 (the set's licence).
+
+### Q-TF-96 · The whole set in one job after the first zip, one request at a time, resumed from the pages it holds
+
+Status: **Decided by the development agent on 2026-12-14**, building package FC-31 — selected from the options below; it stands until the
+owner objects. Built: [docs_fetch.go](../../../internal/formatdata/terraform/docs_fetch.go), the enqueue in `commitMirrorZip` of
+[mirror_handlers.go](../../../internal/formats/terraform/mirror_handlers.go).
+
+hashicorp/aws 6.75.0 lists 2,472 pages on the OpenTofu Registry (1,769 resources, 687 data sources, 11 guides, 4 functions, the overview;
+research table [V]): 2,473 requests for one version. `api.opentofu.org` answers through a CDN with `cache-control: public,
+max-age=3600` and sends no rate-limit header [V].
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) A job of the queue `index` after a version's zip is stored: the index, then every page in order, one request at a time and 50 ms apart, through the remote's background requests; pages written in batches of 50, an attempt resumed from the pages held (chosen) | About two minutes of waits for aws, nothing for a small provider | One job kind | Never on an install's path; the offline switch, the proxy, the background share and the rate-limit waits apply as to every background request; the tab is complete without a person's wait | Requests for pages nobody opens |
+| (b) A page fetched when it is opened, then kept | The index at the fill, a page on its first read | A fetch on the read path | Few requests | A person waits on the upstream; an offline remote shows an index of pages it cannot open; the read path gains an outbound request |
+| (c) The index only, each page a link to the registry | No copy of a page | Smallest | No requests per page | The documentation leaves Quader; an offline installation has none |
+
+**Choice:** (a). The job is enqueued in the transaction that stores each zip of the version and coalesces by version; a version whose set
+is complete is not enqueued again, so a later platform's zip resumes a set an earlier run left in part. Bounds: 5,000 pages (the
+index's further entries counted in `listed`, never fetched), the index at 8 MiB, a page's answer at 2 MiB and its Markdown cut at 500 KB
+(Q-TF-79), five attempts of 30 minutes each. **Applied in the spec:** R-TF-024.
+
+### Q-TF-97 · registry.terraform.io's page list pages by number, without links
+
+Status: **Decided by the development agent on 2026-12-14**, building package FC-31 — selected from the options below; it stands until the
+owner objects. Nothing built (Q-TF-94).
+
+`GET /v2/provider-docs?filter[provider-version]=120622&filter[category]=resources&filter[language]=hcl&page[size]=100` (hashicorp/aws
+6.75.0) answered 100 entries with `links` and `meta` both null; the same with `&page[number]=2` answered 100 other entries, none of the
+first [V, 2026-12-14, three requests].
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) Record the fact; no reader (chosen) | The research table holds it | None | A later reader, should the terms change, starts from a verified fact | None |
+| (b) A reader that counts `page[number]` up until an answer holds fewer than 100 | The list read whole | A reader | Ready | Built against Q-TF-94 |
+
+**Choice:** (a). **Applied in the spec:** the research table.
+
+### Q-TF-98 · A virtual repository's set is the one of the member its route takes
+
+Status: **Decided by the development agent on 2026-12-14**, building package FC-31 — selected from the options below; it stands until the
+owner objects. Built before (R-TF-023): the documentation is read from the member `?repository=` or the route names.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) The member its route takes for the version, as for the files (R-TF-020); a local member that holds the version without a set shows none (chosen) | No change | None | The documentation shown is that of the bytes a client gets | A remote member's set is not shown in its place |
+| (b) The first member that holds a set of the version | A second lookup | A query per member | More versions show documentation | A local provider shows the documentation of another provider of the same name and version |
+
+**Choice:** (a). **Applied in the spec:** R-TF-024, R-TF-020.
 
 ## What this does not cover
 

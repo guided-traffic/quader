@@ -3,8 +3,8 @@
 Status: built for the local class's modules and providers ([R-TF-002 to R-TF-008, R-TF-010 and
 R-TF-011](../spec/formats/terraform.md)), the key rotation (R-TF-021), the remote class: its providers through the network mirror
 (R-TF-015, R-TF-016, R-TF-018, R-TF-019) and its modules (R-TF-017), virtual repositories (R-TF-020) and a provider's documentation
-published with it (R-TF-023) and what a module documents, its README, views, inputs and outputs (R-TF-022); the developer view is
-[terraform.md](../developer/terraform.md).
+published with it (R-TF-023) or fetched by a remote (R-TF-024) and what a module documents, its README, views, inputs and outputs
+(R-TF-022); the developer view is [terraform.md](../developer/terraform.md).
 
 Perspective: what a caller can put into a local Terraform repository through the two upload routes, what stands between an uploaded
 archive or provider release and the stored rows, what Quader signs and with which key, where that key lives, what a reader gets back on a
@@ -136,6 +136,35 @@ a link; nothing of the archive is served as a file (the archive lies below `publ
 content (R-AUTHZ-034, Q-TF-81): the two operations answer `404` to a caller who reads the version but not the wiki, and the version
 details leave `providerDocs` out for that caller. A virtual repository reads the set of the member its route takes, under that member's
 wiki level.
+
+## A remote's fetched documentation
+
+A remote of the OpenTofu Registry fetches a provider version's documentation after it stored a zip (R-TF-024,
+[docs_fetch.go](../../internal/formatdata/terraform/docs_fetch.go), [fetch.go](../../internal/formats/terraform/providerdocs/fetch.go)).
+Nothing of it runs on a client's request, and nothing of it decides what a client installs.
+
+```
+zip stored ──▶ job (queue index) ──▶ api.opentofu.org index.json ──▶ withheld licence or blocked: nothing stored
+                     │ background request of the remote          └──▶ page by page ──▶ Page(): UTF-8, no NUL, cut ──▶ tf_doc_pages
+                     └ egress rules, outbound proxy, offline switch, no credential
+```
+
+- **Where it asks.** Only `api.opentofu.org`, which the preset lists as an extra host (`sendCredentials: false`): the remote's
+  credential never goes there. A remote whose extra hosts lack the host, or whose egress rules refuse it, sends nothing, and the job
+  fails without retries. The requests are the remote's background requests, so the offline switch, the outbound proxy and its TLS
+  settings apply as to a fill. The host is in the preset's list for every remote of it, so a download answer of the registry may also
+  name it (the class of [H-3040](#h-3040--the-extra-hosts-of-the-two-presets-are-not-confirmed-against-the-registries-live-answers)).
+- **What a fetched page may carry.** Whatever the provider's authors wrote in the `docs/` of their repository at the tag, as the
+  registry copied it: Markdown with links anywhere and images. It is read as the publish's pages are: bytes that are no UTF-8 and a NUL
+  are replaced, the front matter is read by the small parser of the publish, title, subcategory and description are bounded (512, 256
+  and 4,096 bytes) also where they come from the index, and the Markdown is cut at 500 KB. The answers are bounded before they are read:
+  the index at 8 MiB, a page at 2 MiB, at most 5,000 pages. A reader gets a page as a published one, through the README renderer of
+  R-UI-008, sanitized, an external image as a link, under the remote's wiki level.
+- **The licence.** A version whose index says `incompatible_license`, or that the registry blocks, stores nothing (Q-TF-95). The SPDX
+  names are stored as one bounded line, the link only when it is an absolute `https` address; the tab shows the link with
+  `rel="noopener noreferrer"`.
+- **Quota.** A fetched page counts into the remote's usage as a published one does (R-STOR-049): a large provider's documentation (about
+  2,500 pages for hashicorp/aws) is part of what the remote stores.
 
 ## The signing key
 
@@ -459,6 +488,20 @@ Live with R-TF-023 (TF-PDOC), real for a repository whose signature gate is `onl
 `SHA256SUMS` signature, but the documentation's archive is no artifact of the gate (`GateNone`) and the publisher's `SHA256SUMS` does not
 name it. Whoever holds `deploy` and publishes a version whose zips an anchor signed can put any text beside them, links included. The
 re-publish rule (Q-TF-80) keeps it from changing afterwards.
+
+### H-3652 · A fetched documentation page is not tied to the provider it is shown beside
+
+Live with R-TF-024 (FC-31), for every remote of the OpenTofu Registry. The zip is held to the verified `SHA256SUMS` (R-TF-016); its
+documentation is the registry's copy of the provider repository's `docs/`, which no signature or digest covers. Whoever controls the
+registry's answer on the remote's TLS connection, or the provider's repository at the tag the registry read, decides the text shown
+beside a verified zip, links included. It cannot change what a client installs. The published case is
+[H-3083](#h-3083--a-providers-documentation-passes-no-signature-gate).
+
+### H-3653 · A fetched page is never fetched again
+
+Live with R-TF-024 (FC-31). A set is fetched until it is complete and then kept as it was: a page the registry corrects, a page it later
+withdraws and a version it later withholds for its licence or blocks stay in the remote as fetched. The licence is judged once, at the
+fetch. Removing the version (R-TF-011) removes its set.
 
 ### H-2963 · Remote module locations outside GitHub bypass Quader
 

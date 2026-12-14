@@ -106,6 +106,8 @@ flowchart LR
 | [errors.go](../../internal/formats/terraform/errors.go) | `WriteError` as problem details and the format's codes `terraform_*` |
 | [signatures.go](../../internal/formats/terraform/signatures.go) | The publisher's signature over its `SHA256SUMS` (role `publisher`) and a remote's upstream signature over the stored one (role `registry`), the gate's kinds, the remote's `SHA256SUMS` as the document that covers its zips (`Covering`), every module archive and local provider zip attested ([signatures.md](../spec/signatures.md) R-SIG-002, R-SIG-044, R-SIG-063, Q-SIG-440, Q-SIG-499) |
 | [providerdocs/](../../internal/formats/terraform/providerdocs/read.go) | The documentation's reader (R-TF-023): `Read` over `untrusted.NewTarGz`, the two layouts and their kinds, `FrontMatter` (a subset of YAML, nothing resolved), `Callouts` (`->`, `~>`, `!>` as quotes), `Index` (the groups by kind, subcategory, slug); the fixture of `testdata` is `tfplugindocs`' output for terraform-provider-null v3.2.4 |
+| [providerdocs/fetch.go](../../internal/formats/terraform/providerdocs/fetch.go) | The OpenTofu Registry's documentation (R-TF-024): `SourceOf` (which origin has a source), `ParseIndex` (the entries in the screen's order, `MaxPages`, the licence, a withheld version), `Source.Index` and `Source.Page` over a `Getter` with their bounds, `RegistryPage` (an error page is not served) |
+| [internal/formatdata/terraform/docs_fetch.go](../../internal/formatdata/terraform/docs_fetch.go) | The job `terraform-provider-docs`: `ProviderDocsHandler`, its pace, batches and outcomes; `QueueProviderDocs`, `startRegistrySet` and `addRegistryPages` are in [docs.go](../../internal/formatdata/terraform/docs.go) |
 | [internal/formatdata/terraform/docs.go](../../internal/formatdata/terraform/docs.go), [internal/api/v1/terraform_docs.go](../../internal/api/v1/terraform_docs.go) | The set's statements (`putDocSet`, `DocHead`, `DocIndex`, `DocPage`); the two operations, the candidates of a virtual repository by `docsCandidates` with the wiki's check per member, the page rendered by `readme` with a strong ETag |
 | [web/…/terraform-docs.ts](../../web/src/app/views/packages/terraform-docs.ts), [terraform-docs-model.ts](../../web/src/app/views/packages/terraform-docs-model.ts) | The tab **Documentation** of a provider version: the index with its filter from 12 pages, one page per `?doc=<kind>/<slug>` |
 | [view.go](../../internal/formats/terraform/view.go), [cleanup.go](../../internal/formats/terraform/cleanup.go) | The package view (precedence, stored versions; the details of a version: a module's archive, a provider's protocols, platforms with file, `zh:` and `h1:`, `signedBy` and `keyId`) and the release line of the cleanup |
@@ -150,6 +152,28 @@ flowchart LR
   dropped is served from the rows and files the remote holds.
 - **The token reaches the registry only.** A remote's credential goes to the upstream's registry host, never to the release hosts the
   download answers name (`extraHosts` admits them as fetch targets).
+- **The documentation follows the zip** (R-TF-024). `commitMirrorZip` enqueues the job `terraform-provider-docs` in the zip's
+  transaction (`QueueProviderDocs`: queue `index`, coalesced per version, skipped while the set is complete) for a provider whose origin
+  `providerdocs.SourceOf` knows: only `registry.opentofu.org`, read from `api.opentofu.org`, an extra host of the preset (Q-TF-94).
+  `ProviderDocsHandler` ([docs_fetch.go](../../internal/formatdata/terraform/docs_fetch.go)) asks through `Host.BackgroundUpstream`:
+  the index, then each page not held, one at a time and `docsPace` apart, written `docsBatch` at a time.
+
+```mermaid
+sequenceDiagram
+  participant M as commitMirrorZip
+  participant Q as jobs (index)
+  participant H as ProviderDocsHandler
+  participant U as api.opentofu.org
+  participant D as tf_doc_sets / tf_doc_pages
+  M->>Q: QueueProviderDocs (same tx)
+  Q->>H: run
+  H->>U: index.json
+  H->>D: startRegistrySet (listed, licence) → held slugs
+  loop each page not held, 50 ms apart
+    H->>U: <kind>s/<name>.md
+  end
+  H->>D: addRegistryPages per 50 (pages += n, listed -= not served)
+```
 | [module_location.go](../../internal/formats/terraform/module_location.go) | A remote module's location: `parseGitHubLocation` (the GitHub forms Q-TF-60 translates, with the subdirectory as both clients' detection joins it), the codeload address, `withDirectory` (`//<dir>` before the grant) |
 | [remote_modules.go](../../internal/formats/terraform/remote_modules.go) | The remote's module documents: the upstream's addresses below `modules.v1`, `acceptLocation` (the download answer as `{"location":…}`), `prepareModule` (the URL map of a GitHub archive), the archive's gate and the inspection of the stored archive |
 | [module_repack.go](../../internal/formats/terraform/module_repack.go) | `acceptGitHubArchive`: codeload's archive rewritten as it arrives, without its top directory and the PAX global header, each entry checked and kept with its mode (Q-TF-61, Q-TF-65); the bounded reader's option `GlobalHeaders` is in [untrusted/tar.go](../../internal/formats/untrusted/tar.go) |
@@ -415,6 +439,8 @@ flowchart LR
 | Integration | `TestR_TF_022_AModulesReadmeIsReadOnItsVersion` of [terraformlocal](../../test/integration/terraformlocal/readme_test.go) | 2.1 s and 2.4 s, most of it the replica of role `api` [V, 2026-12-11, two runs of three areas] | the nested fixture and `module-v2.tar.gz`; the README read on the web and the api replica, `404` without one, the README columns emptied in the database and the reindex run |
 | Unit | [providerdocs](../../internal/formats/terraform/providerdocs), [provider_docs_upload_test.go](../../internal/formats/terraform/provider_docs_upload_test.go), the kit's wiki check | under 1 s [V, 2026-12-11] | the `docs/` of terraform-provider-null v3.2.4 as `tfplugindocs` wrote it (6 KB); crafted archives under 1 KB |
 | Integration | `TestR_TF_023_AProviderVersionShowsItsDocumentation` ([terraformlocal](../../test/integration/terraformlocal/docs_test.go)); the subtest `memberDocs` of `terraformvirtual` | 4.9 s, most of it the replica of role `api`; `memberDocs` 0.37 s [V, 2026-12-11] | archives of three pages and of one, under 1 KB; a replica of role `api` |
+| Unit | `TestR_TF_024_*` of [providerdocs](../../internal/formats/terraform/providerdocs/fetch_test.go) | the package 0.2 to 0.3 s [V, 2026-12-14] | indexes and pages under 2 KiB written in the tests; one generated index of 5,001 entries for the bound |
+| Integration | `TestR_TF_024_ARemoteFetchesItsProvidersDocumentation` ([terraformremote](../../test/integration/terraformremote/docs_test.go)) | 5.3 to 7.7 s, most of it waiting for the queue's retry of the failed pages [V, 2026-12-14, two runs] | the stub's documentation host as api.opentofu.org (DialOverride): hashicorp/null with four pages and acme/tiny with two listed, one absent, each under 1 KB; `Mode.DocsFail` fails the pages for a run |
 | e2e | `TestTerraformRemoteModules` of the set `terraform` | 1.0 s, two `init` of 0.18 to 0.30 s; the stub's step 8 s warm, 18 s cold ([e2e.md](e2e.md#the-terraform-tests)) | the stub of `deploy/dev/terraformstub.yaml`; two `init` of one module of about 300 bytes |
 
 The bound host and the module's grant are cases of `TestR_TF_004_AModuleIsPublishedAndReadByPath` on the same replica: the discovery
