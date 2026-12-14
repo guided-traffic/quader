@@ -1,10 +1,11 @@
 # Maven repositories
 
-Status: specified on 2026-12-13 for block B's F7; built are its rule libraries (MVN-1), the product Java of the end-of-life data
+Status: specified on 2026-12-13 for block B's F7 and built whole; built are its rule libraries (MVN-1), the product Java of the end-of-life data
 (MVN-P1), the deploy and the file reads of the class local (MVN-2) and its documents, removal, signatures and Bastion facts (MVN-3), and
 the class remote with its presets and mirror (MVN-4, MVN-5), the class virtual (MVN-6), the view's facts and the adapters of the
 scanning, the runtime, the dependencies and the cleanup (MVN-7), the exposure on an endpoint (MVN-8), the sweep of superseded snapshot
-builds (MVN-9), the setup, the guide and the screens (MVN-10), the e2e set of Maven and Gradle (MVN-11). Every requirement names the package of [maven-plan.md](../../projektplan/plans/maven-plan.md) that builds it
+builds (MVN-9), the setup, the guide and the screens (MVN-10), the e2e set of Maven and Gradle (MVN-11), the copy and the promotion
+(M8-5) and the screen's upload (FC-36). Every requirement names the package of [maven-plan.md](../../projektplan/plans/maven-plan.md) that builds it
 (`MVN-<n>` the format's, `MVN-P<n>` the platform's). Facts marked [V] were read in the code at `7a79b4191` (2026-12-13).
 
 This page specifies how Quader serves Maven repositories: the format `maven` with the classes `local`, `remote` and `virtual`; the
@@ -76,7 +77,7 @@ clients' documented behaviour and not run here, proven by the test the requireme
 ### R-MVN-001 · The Maven format and its descriptor
 Priority: **P1** · Covers: PKG-MAVEN-001
 
-Status: **Partly built**: the format is registered with the classes local (MVN-2, [format.go](../../../internal/formats/maven/format.go))
+Status: **Built**: the format is registered with the classes local (MVN-2, [format.go](../../../internal/formats/maven/format.go))
 remote (MVN-4, [remote.go](../../../internal/formats/maven/remote.go)) and virtual with `priorityMembers` (MVN-6,
 [virtual.go](../../../internal/formats/maven/virtual.go)), the remote's rows of the descriptor (`probePath`, the TTLs,
 `checksumAlwaysVerified`, `checksumRequireUnsupported`, `MaxDocumentBytes`, `VersionCanon`, `DownloadUnit`, `Probes`, `Catalogue`,
@@ -86,6 +87,7 @@ the remote adapter `Catalogue` and `VersionProber`; kit `TestR_MVN_001_Conforman
 `clients` ([setup.go](../../../internal/formats/maven/setup.go)) and the guide ([guide.go](../../../internal/formats/maven/guide.go)), kit check 8.
 MVN-6 added the class virtual with `priorityMembers` and its adapter ([virtual.go](../../../internal/formats/maven/virtual.go), kit check 5).
 MVN-7 built `VulnerabilityAdapter`, `VersionLiner` and `DependencyRanges` (R-MVN-023, R-MVN-025) and the view's facts (R-MVN-021).
+M8-5 added `ItemsCopier` ([copy.go](../../../internal/formats/maven/copy.go), kit check 31).
 
 The format `maven` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V]) after `go` (F6), with this
 descriptor; `GET /api/v1/formats` returns it:
@@ -128,7 +130,7 @@ descriptor; `GET /api/v1/formats` returns it:
 ### R-MVN-002 · Routes
 Priority: **P1** · Covers: PKG-MAVEN-036
 
-Status: **Partly built**: every route of the class local is built: the `PUT` and the read of a file and its checksum files (MVN-2,
+Status: **Built**: every route of the class local is built: the `PUT` and the read of a file and its checksum files (MVN-2,
 [routes.go](../../../internal/formats/maven/routes.go), [handlers_local.go](../../../internal/formats/maven/handlers_local.go)), the
 documents and the base-version name on `maven.metadata.get` (MVN-3, [documents.go](../../../internal/formats/maven/documents.go)); kit
 `TestR_MVN_001_Conformance`, integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation` of `mavenlocal`. The reads of the class
@@ -158,9 +160,11 @@ Below `<repo>` (R-ARCH-005's route row; every path is the Maven 2 layout of R-MV
 ### R-MVN-003 · Coordinates, names and the Maven 2 layout
 Priority: **P1** · Covers: PKG-MAVEN-002, PKG-MAVEN-038
 
-Status: **Partly built**: the parse is built (MVN-1): `Parse`, `Path.String` (its inverse) and `ParseBuild` of
+Status: **Built**: the parse is built (MVN-1): `Parse`, `Path.String` (its inverse) and `ParseBuild` of
 [layout/layout.go](../../../internal/formats/maven/layout/layout.go); unit `TestR_MVN_003_*`. The rows, the properties and the `400` are
-not (package MVN-2).
+built (MVN-2): `properties` of [format.go](../../../internal/formats/maven/format.go) set by the deploy's hook
+([hooks.go](../../../internal/formats/maven/hooks.go)), the `400 invalid_path` of [upload.go](../../../internal/formats/maven/upload.go);
+integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation` (its case "a path outside the layout is refused").
 
 ```text
 <g>/<a>/<v>/<a>-<v>[-<c>].<ext>[.asc][.<sha1|md5|sha256|sha512>]        a release or a snapshot build's file
@@ -212,7 +216,7 @@ tests, and the port compared with Maven Resolver 2.0.27 itself on 205,984 compar
 ### R-MVN-005 · Releases and snapshots in one repository
 Priority: **P1** · Covers: PKG-MAVEN-003
 
-Status: **Partly built** (MVN-2): one repository takes both kinds, and the setting `maven.versionPolicy`
+Status: **Built** (MVN-2, MVN-4, MVN-6): one repository takes both kinds, and the setting `maven.versionPolicy`
 ([settings.go](../../../internal/formats/maven/settings.go)) refuses the other kind on a local's `PUT`; unit
 `TestR_MVN_005_AVersionPolicyRefusesTheOtherKind`. The remote's half is built (MVN-4): a file, a checksum file, a snapshot document and a
 base-version name of the other kind answer `404` without asking the upstream, on every road to the file (`BeforeArtifact`), and an
@@ -277,7 +281,7 @@ flowchart LR
 ### R-MVN-007 · The POM and its consistency check
 Priority: **P1** · Covers: PKG-MAVEN-005
 
-Status: **Partly built**: the reader is built (MVN-1): `Read`, `Coordinates` and `Resolve` of
+Status: **Built**: the reader is built (MVN-1): `Read`, `Coordinates` and `Resolve` of
 [pom/pom.go](../../../internal/formats/maven/pom/pom.go); unit `TestR_MVN_007_*`. The check and its answers are built (MVN-2):
 `checkPOM` of [upload.go](../../../internal/formats/maven/upload.go), unit `TestR_MVN_007_APOMNamesItsPathsCoordinates`. Only the identity's
 elements are refused when repeated (Q-MVN-28). The facts the version shows are read by the version page (MVN-10, R-MVN-021).
@@ -371,7 +375,7 @@ flowchart LR
 ### R-MVN-010 · The computed `maven-metadata.xml`
 Priority: **P1** · Covers: PKG-MAVEN-014, PKG-MAVEN-037
 
-Status: **Partly built**: the writer is built (MVN-1): `Render` and `Newest` of
+Status: **Built**: the writer is built (MVN-1): `Render` and `Newest` of
 [metadata/metadata.go](../../../internal/formats/maven/metadata/metadata.go), and `Plugin` of [jar/jar.go](../../../internal/formats/maven/jar/jar.go), the
 read of a plugin's `goalPrefix`; unit `TestR_MVN_010_*` with three golden documents, the bytes Maven 3.10.3's own writer writes of them
 [V, run on 2026-12-13]. The documents of the class local are built (MVN-3): `handleDocument` and `renderDocument` of

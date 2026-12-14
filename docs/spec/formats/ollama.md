@@ -76,7 +76,7 @@ verified.
 ### R-OLL-001 · The format `ollama`, its classes and where a client reaches a repository
 Priority: **P2** · Covers: quader-only
 
-Status: **Built in part** (OL-1, OL-3, OL-2, OL-4): [internal/formats/ollama](../../../internal/formats/ollama) registered by
+Status: **Built** (OL-1, OL-3, OL-2, OL-4): [internal/formats/ollama](../../../internal/formats/ollama) registered by
 `internal/formats/all` with the classes `local`, `remote` and `virtual` (Q-OLL-18), `ollama` among `FormatName`, `LocalFormatName`,
 `RemoteFormatName` and `VirtualFormatName` of the API, the two presets, the default artifact limit, `DownloadUnitImage`, `NoSignatures`, no runtimes, no dependencies and no version
 line; `BoundRegistry` (OL-2) on the bound `/v2/` of OL-P1, integration `TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost`
@@ -422,11 +422,11 @@ Acceptance criteria:
 ### R-OLL-010 · Large models: what bounds a push and a fill
 Priority: **P2** · Covers: quader-only
 
-Status: **Built in part** (2026-12-12, package OL-2): a push's bound, the session bound of
+Status: **Built** (2026-12-12, packages OL-2 and OL-3): a push's bound, the session bound of
 [storage.md](../storage.md#r-stor-117--an-upload-session-is-bounded-by-a-size-of-its-own), tested for Ollama in
 `TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost` (subtest `R-OLL-010`). The refusal names the bound in bytes and the key that raises
 it, and a tensor push declaring more is refused at its `POST` (LF-1, R-STOR-117). A fill's bound is R-STOR-118's, built with the remote
-(OL-3).
+(OL-3), tested in `TestR_OLL_013_Blobs` (subtest "a blob above the remote's limit is refused before its first byte, naming the remote").
 
 | Ingest | Bounded by | With the defaults |
 |---|---|---|
@@ -808,7 +808,7 @@ Acceptance criteria:
 ### R-OLL-021 · Test suites and their cost
 Priority: **P2** · Covers: quader-only
 
-Status: **Built in part**: the unit, kit and integration tiers of OL-1 to OL-4; the e2e set `ollama` with the real `ollama serve`
+Status: **Built**: the unit, kit and integration tiers of OL-1 to OL-4; the e2e set `ollama` with the real `ollama serve`
 (OL-6): [ollama_test.go](../../../test/e2e/ollama_test.go), the image of [test/e2e/ollamaclients](../../../test/e2e/ollamaclients), the
 stub and its proxy in the cluster from [deploy/dev/ollamastub.yaml](../../../deploy/dev/ollamastub.yaml), the leg `e2e (ollama)` and the
 nightly's `format-ollama` ([e2e.md](../../developer/e2e.md#the-ollama-tests)). The renders are OL-5's.

@@ -6,10 +6,10 @@ delivery rules by path, R-GENERIC-024; the format registers the classes `local`,
 [generic.go](../../../internal/formats/generic/generic.go)); the virtual class is built (GN-2: R-GENERIC-010, R-GENERIC-027 to
 R-GENERIC-030, [virtual.go](../../../internal/formats/generic/virtual.go)); block B's F1 is built whole, with the screens, the setup and
 the guide of each class (GN-3: R-GENERIC-031, the screens of R-GENERIC-026, R-GENERIC-029 and R-GENERIC-033) and the test suites
-(R-GENERIC-032). Not built: of R-GENERIC-011, the copy and move of items (the management API has no item copy or move operation), while its
-first rule, that a generic repository refuses nothing on format grounds, is R-GENERIC-004's and built; R-GENERIC-012, which waits for a
-second layout and until then has only the value `generic`; R-GENERIC-013, which needs the remote class; and the search by pattern and
-property, the copy, move and delete by pattern of R-GENERIC-015. R-GENERIC-014 asks for nothing beyond the local class's `PUT` and `GET`
+(R-GENERIC-032). R-GENERIC-011 is built: its first rule is R-GENERIC-004's, the copy and move of items of any format into a generic
+repository is M8-P3's. Not built: R-GENERIC-012, which waits for a second layout and until then has only the value `generic`;
+R-GENERIC-013's digest stated only in a header, specified when the requirement is scheduled; and the search by pattern and property, the
+copy, move and delete by pattern of R-GENERIC-015. R-GENERIC-014 asks for nothing beyond the local class's `PUT` and `GET`
 and has no test of its own.
 
 This page specifies the generic format: repositories that store files of any kind at paths the
@@ -508,7 +508,7 @@ Acceptance criteria:
 
 ## The remote class
 
-The remote and the virtual class are specified for block B's F1 and not built: the packages and their order are those of
+The remote and the virtual class are specified for block B's F1 and built by the packages of
 [generic-plan.md](../../projektplan/plans/generic-plan.md). Each requirement below names its package. Facts marked [V] were read in the
 code at `fe41e9ebc` (2026-12-12).
 

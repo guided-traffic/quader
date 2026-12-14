@@ -1,8 +1,7 @@
 # PyPI package indexes
 
-Status: specified on 2026-12-12 for block B's F2; the rules of names, versions and file names are built (PY-1), the format with the class
-local and its upload (PY-2), a local repository's index, yank and signature declaration (PY-3), the class remote without the connection
-test's hint (PY-4), the class virtual (PY-5), the rest not. Every requirement names the package of
+Status: specified on 2026-12-12 for block B's F2 and built whole: every package of the plan, PY-1 to PY-21 and PY-P1 to PY-P7, landed
+on 2026-12-12 and 2026-12-13. Every requirement names the package of
 [pypi-plan.md](../../projektplan/plans/pypi-plan.md) that builds it (`PY-<n>` the format's, `PY-P<n>` the platform's). Facts marked [V]
 were read in the code at `b476004d3` (2026-12-12).
 
@@ -69,7 +68,7 @@ that records requests, on 2026-12-12; [I] inferred, proven by the test the requi
 ### R-PYPI-001 · The PyPI format and its descriptor
 Priority: **P1** · Covers: PKG-PYPI-001
 
-Status: **Partly built** (PY-2, PY-3, PY-4, PY-5, PY-6, PY-7, PY-8): [format.go](../../../internal/formats/pypi/format.go) registers the format with
+Status: **Built** (PY-2 to PY-8): [format.go](../../../internal/formats/pypi/format.go) registers the format with
 the classes `local`, `remote` and `virtual` (`virtualFacts`, with `priorityMembers` and `pypi` among `VirtualFormatName` of the API,
 PY-5) and the rows `name`, `clients` (pip and Twine, uv, Poetry: [setup.go](../../../internal/formats/pypi/setup.go), Q-PYPI-35), `protocolBasePath`, `upstreamPresets`, `probePath`, the periods, `patternSubject`, `packageNames`, `pinsAndClaims`, `ownershipDefault`, `checksumAlwaysVerified`, `VerifyAnnouncedDigests`, `PropertyPrefix`,
 `VersionCanon`, `VersionFetch`, `DownloadUnit`, `Probes`, `Catalogue`, the Bastion's facts, `DataPort` and `NotifyAreas` of the table
@@ -162,11 +161,13 @@ Acceptance criteria:
 ### R-PYPI-003 · One project per normalized name
 Priority: **P1** · Covers: PKG-PYPI-003
 
-Status: **Partly built**: the name rule is built (PY-1): `Check`, `Normalize` and `Parse` of
+Status: **Built**: the name rule is built (PY-1): `Check`, `Normalize` and `Parse` of
 [names/names.go](../../../internal/formats/pypi/names/names.go); unit `TestR_PYPI_003_NamesNormalizeAsPEP503`. The upload's refusal, the
 one package row, the display name, the patterns and claims on the normalized name and the path grants below `packages/<project>/` are
-built (PY-2, integration `TestR_PYPI_003_OneProjectPerNormalizedName`, the kit's name cases, `TestR_AUTHZ_005_…`'s rows); the delivery
-rules and the shadowing check of a remote's project are not (PY-4).
+built (PY-2, integration `TestR_PYPI_003_OneProjectPerNormalizedName`, the kit's name cases, `TestR_AUTHZ_005_…`'s rows); so are the
+delivery rules on the normalized name (PY-4, the descriptor's `Names` in the kit's check 23 with `remoteDelivery` of
+[remote_conformance_test.go](../../../internal/formats/pypi/remote_conformance_test.go)) and the shadowing check of a project's first
+version (`shadowCheck` of [upload.go](../../../internal/formats/pypi/upload.go), the kit's check 27).
 
 - A project's name is valid when it matches PEP 508's `^([A-Z0-9]|[A-Z0-9][A-Z0-9._-]*[A-Z0-9])$` without regard to case and has at most
   214 characters; anything else is refused at an upload with `400 invalid_name`.
@@ -186,13 +187,14 @@ Acceptance criteria:
 ### R-PYPI-004 · Versions are PEP 440's
 Priority: **P1** · Covers: PKG-PYPI-007
 
-Status: **Partly built**: the leaf is built (PY-1): `Parse`, `String`, `Canonical`, `Compare` and `SortKey` of
+Status: **Built**: the leaf is built (PY-1): `Parse`, `String`, `Canonical`, `Compare` and `SortKey` of
 [pep440/version.go](../../../internal/formats/pypi/pep440/version.go) and [pep440/order.go](../../../internal/formats/pypi/pep440/order.go),
 `ParseSpecifiers`, `Match`, `Admits` and `Filter` of [pep440/specifier.go](../../../internal/formats/pypi/pep440/specifier.go); unit
 `TestR_PYPI_004_*` and `FuzzR_PYPI_004_TheNormalFormIsIdempotent`. The upload's refusal and the version row keyed by the canonical form,
 shown by its first file's spelling, are built (PY-2, `TestR_PYPI_009_AWheelAndAnSdistAreStored`), and so is `VersionLiner` (PY-6,
-[cleanup.go](../../../internal/formats/pypi/cleanup.go), the kit's lines and `TestR_PYPI_004_AnEpochIsALineOfItsOwn`); the refusal in a
-delivery rule comes with the class remote (PY-4).
+[cleanup.go](../../../internal/formats/pypi/cleanup.go), the kit's lines and `TestR_PYPI_004_AnEpochIsALineOfItsOwn`), and so is a
+delivery rule's version in the normal form (PY-4, `VersionCanon` of [remote.go](../../../internal/formats/pypi/remote.go), the kit's
+check 23).
 
 - A version is parsed by PEP 440: an optional epoch `N!`, release segments, a pre-release (`a`, `b`, `rc`), a post-release, a
   development release and a local label `+…`. A string that does not parse is no version: `400 invalid_version` at an upload, `422
@@ -336,13 +338,13 @@ Acceptance criteria:
 ### R-PYPI-008 · A file, and a wheel's core metadata beside it
 Priority: **P1** · Covers: PKG-PYPI-028
 
-Status: **Partly built** (PY-2, PY-3): a local repository writes the companion beside a wheel and none for an sdist, serves both from
+Status: **Built** (PY-2, PY-3, PY-4, PY-5): a local repository writes the companion beside a wheel and none for an sdist, serves both from
 their items `immutable`, a delete of the wheel takes the companion and a delete of the companion alone is refused
 ([hooks.go](../../../internal/formats/pypi/hooks.go)); unit `TestR_PYPI_008_AWheelsCoreMetadataIsStoredBesideIt`,
 `TestR_PYPI_008_AFileIsServedImmutable`, `TestR_PYPI_008_TheCoreMetadataGoesOnlyWithItsWheel`; integration
 `TestR_PYPI_008_AWheelsCoreMetadataBesideIt`, `TestR_PYPI_006_TheReadsTheDeleteAndTheYank`. The trash and the restore of a wheel take
-the companion through `ItemsRestorer` and the cascade, which only the kit's change case and the unit test drive while the platform has no
-trash. A remote fetches a `.metadata` its upstream's page announced, checked against the announced SHA-256, and stores it as an item no
+the companion through `ItemsRestorer` and the cascade, which the kit's change case and the unit test drive; no integration case of this
+format restores a wheel from the platform's trash can. A remote fetches a `.metadata` its upstream's page announced, checked against the announced SHA-256, and stores it as an item no
 version links (PY-4); integration `TestR_PYPI_013_ARemoteServesAnUpstreamIndex`. A remote's `.metadata` is cached on its own: it neither
 holds nor follows its wheel. A virtual serves a file and a `.metadata` through the member that holds them, by the engine's walk of the
 tiers (PY-5, `virtualFile` of [handlers_virtual.go](../../../internal/formats/pypi/handlers_virtual.go)); integration

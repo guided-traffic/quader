@@ -60,7 +60,7 @@ func (p simplePage) yanks() map[string]any {
 // TestR_PYPI_006_TheReadsTheDeleteAndTheYank: the reads of a local repository through the stack (R-PYPI-006 to R-PYPI-008), the delete of
 // a file and of a project (R-PYPI-012), the yank through the management API (R-PYPI-012, R-API-085) and the copy of a project into
 // another local repository (R-PYPI-012). One installation; three files below
-// 600 bytes; about twenty requests. The restore from the trash is the kit's: the platform has no trash yet (storage.md R-STOR-022).
+// 600 bytes; about twenty requests. The restore from the trash is the kit's change case (storage.md R-STOR-022).
 func TestR_PYPI_006_TheReadsTheDeleteAndTheYank(t *testing.T) {
 	e := newEnv(t)
 	const whl, tgz, whl18 = "six-1.17.0-py3-none-any.whl", "six-1.17.0.tar.gz", "six-1.18.0-py3-none-any.whl"

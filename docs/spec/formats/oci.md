@@ -2015,7 +2015,7 @@ Priority: **P1** · Covers: PKG-OCI-018
 
 The owner's decision of 2026-11-25 ([Q-OCI-275](#q-oci-275--a-helm-chart-in-an-oci-repository-shows-its-facts-its-readme-and-its-values-read-only)):
 a Helm chart an OCI repository holds is shown as a chart, read-only, with Helm's commands. A chart is stored, served and removed as every
-OCI artifact is; the index-based flavor (`index.yaml`, `helm repo add`) is the format `helm` ([helm.md](helm.md) R-HELM-001, not built),
+OCI artifact is; the index-based flavor (`index.yaml`, `helm repo add`) is the format `helm` ([helm.md](helm.md) R-HELM-001),
 whose version page shows the same blocks ([api-and-ui.md](../api-and-ui.md) Q-UI-2030).
 
 - **What a chart is.** A manifest whose config is of the media type `application/vnd.cncf.helm.config.v1+json` and whose layer is the
@@ -2764,7 +2764,7 @@ Acceptance criteria:
 | PKG-DOCKER-030 | P2 | Download statistics shared across the tags of a digest. |
 | PKG-DOCKER-045 (Kaniko, OpenShift) | P2 | Further producers, no registry behaviour of their own. |
 | PKG-OCI-006 (extra tags in the query) | P2 | `PUT …/manifests/<digest>?tag=…`; answered 400 `UNSUPPORTED` until then. |
-| A build cache's kind, WebAssembly, attachment tags, a tag's earlier images, promotion, Helm charts | P1, P2 | Specified in [F4's rest and F5](#f4s-rest-and-f5) (R-OCI-053 to R-OCI-060), not built (a cache's index form, foreign layers and exposure rules, R-OCI-057, are); tag resolution by push time and labels as properties are not offered (Q-OCI-316, Q-OCI-317). |
+| A build cache's kind, WebAssembly, attachment tags, a tag's earlier images, promotion, Helm charts | P1, P2 | *Built:* specified in [F4's rest and F5](#f4s-rest-and-f5) (R-OCI-053 to R-OCI-060) and built by OC-P1 and OC-1 to OC-9; tag resolution by push time and labels as properties are not offered (Q-OCI-316, Q-OCI-317). |
 | Cosign beyond referrers | — | *Built:* Notation, Sigstore and the older cosign layout are stage 1 of [signatures.md](../signatures.md) (R-SIG-023 to R-SIG-027), a policy that refuses stage 3; a second signature by the tag scheme moves the `.sig` tag with `deploy` (R-OCI-055). |
 | OCI through the Bastion | — | *Superseded on 2026-11-22:* a Bastion serves the registry root and its token flow ([bastion.md](../bastion.md#r-bas-051--the-registry-root-at-a-bastion) R-BAS-051 to R-BAS-054, MVP; built). |
 

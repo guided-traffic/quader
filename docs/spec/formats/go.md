@@ -1,8 +1,8 @@
 # Go modules
 
-Status: specified on 2026-12-13 for block B's F6; the leaves (GO-1), the class local (GO-2), its delete with the receipt attestation
-(GO-3), the view data, dependencies, advisories and endpoint exposure (GO-7), the class virtual (GO-8) and the e2e set `go` (GO-10)
-are built. Every
+Status: specified on 2026-12-13 for block B's F6 and built whole: GO-1 to GO-11 (the leaves, the class local, its delete, the remote,
+the checksum database, the preset and catalogue, the view data and advisories, the virtual, the screens and the setup, the e2e set `go`,
+the virtual's screens) and the copy and move of M8-8. Every
 requirement names the package of [go-plan.md](../../projektplan/plans/go-plan.md) that builds it (`GO-<n>`); F6 needs no package of
 the platform, and the plan's table says why. Facts marked [V] were read in the code at `a9524f166` (2026-12-13).
 
@@ -72,7 +72,7 @@ in runs of the set `go` with the go command 1.27.5 on 2026-12-13; [I] inferred, 
 ### R-GO-001 · The Go format and its descriptor
 Priority: **P1** · Covers: PKG-GO-001
 
-Status: **Partly built** (GO-2, GO-3, GO-4, GO-7, GO-8): the format is registered with the classes local, remote and virtual
+Status: **Built** (GO-2 to GO-9): the format is registered with the classes local, remote and virtual
 ([format.go](../../../internal/formats/go/format.go)), the remote's rows `probePath`, the TTLs, `MaxDocumentBytes`, `VersionCanon`,
 `DownloadUnit` and `Probes` ([remote.go](../../../internal/formats/go/remote.go)), its data port
 ([formatdata/go](../../../internal/formatdata/go/store.go)), `RawDeployer`, `ScreenPublisher`, `ItemsRestorer`, `RemovalLocker` and, on the
@@ -167,12 +167,14 @@ Acceptance criteria:
 ### R-GO-003 · Module paths
 Priority: **P1** · Covers: PKG-GO-002
 
-Status: **Partly built**: the rules are built (GO-1): `Check`, `Escape`, `Unescape`, `EscapeVersion`, `UnescapeVersion`, `SplitMajor`,
+Status: **Built**: the rules are built (GO-1): `Check`, `Escape`, `Unescape`, `EscapeVersion`, `UnescapeVersion`, `SplitMajor`,
 `Fold`, `Confused` and `MatchPrefix` of [modpath/modpath.go](../../../internal/formats/go/modpath/modpath.go); unit `TestR_GO_003_*`. The
 path as the identity of patterns and claims, the case-encoded storage path and the `409` of a local repository are built (GO-2,
 [upload.go](../../../internal/formats/go/upload.go), integration `golocal`). The screens show the path as written and the screen's upload
 case-encodes it (GO-9, `caseEncode` of [go-api.ts](../../../web/src/app/api/go-api.ts), web unit `go-api.spec.ts`). A remote's two
-spellings (GO-4) are not.
+spellings are built (GO-4): its storage path is the request's case-encoded path ([remote.go](../../../internal/formats/go/remote.go)) and
+the check of case confusion, `admissible` of [upload.go](../../../internal/formats/go/upload.go), runs for a publish and a copy only; no
+test asks a remote for both spellings.
 
 - A module path is what `module.CheckPath` of golang.org/x/mod accepts: a valid import path whose first element is a host name in lower
   case with a dot, a major version suffix `/vN` (N ≥ 2) or gopkg.in's `.vN`, no element that begins with a dot; at most 512 bytes.
@@ -191,10 +193,11 @@ Acceptance criteria:
 ### R-GO-004 · Versions
 Priority: **P1** · Covers: PKG-GO-002
 
-Status: **Partly built**: the rules are built (GO-1): `Check`, `Canonical`, `CheckIncompatible`, `IsPseudo`, `IsPrerelease`, `Compare`,
+Status: **Built**: the rules are built (GO-1): `Check`, `Canonical`, `CheckIncompatible`, `IsPseudo`, `IsPrerelease`, `Compare`,
 `Sort` and `SortKey` of [version/version.go](../../../internal/formats/go/version/version.go); unit `TestR_GO_004_*`. The `404` of a read,
 the `400` of an upload and a pseudo-version left out of a list are built (GO-2, integration `golocal`); the non-canonical query of a
-remote is not (GO-4).
+remote is passed through as a query (GO-4, `UpstreamQuery` of [remote.go](../../../internal/formats/go/remote.go); integration
+`TestR_GO_010_ARemoteSpeaksTheModuleProxyProtocolToItsUpstream/the_.info_of_a_query_is_passed_through_and_kept`).
 
 - **Canonical only.** A version is a canonical semantic version with a leading `v` ([V-doc] `module.CanonicalVersion`, `semver`): `v1.2`,
   `1.2.3` and `v1.2.3+build` are not versions of a module and answer `404` on a read and `400` on an upload. At most 128 bytes.
@@ -346,7 +349,7 @@ Acceptance criteria:
 ### R-GO-009 · Deleting a version; Go's retractions and deprecations
 Priority: **P1** · Covers: PKG-GO-006
 
-Status: **Partly built** (GO-3): the delete, its cascade, the tombstone and the restore's hook
+Status: **Built** (GO-3, GO-7, M8-8): the delete, its cascade, the tombstone and the restore's hook
 ([delete.go](../../../internal/formats/go/delete.go)); integration `TestR_GO_009_ADeleteTakesTheVersionAndLeavesItsTombstone`, unit
 `TestR_GO_009_TheTrashTakesTheModAndItsRestoreBringsBothBack`, kit `TestR_GO_001_Conformance` (check 9). Go's own marks are built
 (GO-7): [view.go](../../../internal/formats/go/view.go) reads them with the summary, `DeprecatedVersions` answers the package list's filter

@@ -11,15 +11,21 @@ them; teams list them in their virtual repositories instead of configuring the s
 ([Members of a virtual repository](repositories.md#members-of-a-virtual-repository)). Nobody creates, moves or deletes a repository
 in it, and it has no members, policies or service accounts.
 
-| Format | Registries |
+| Format | Registries, each `upstream/<key>` |
 |---|---|
-| npm | npm public registry (`upstream/npmjs`) |
-| NuGet | nuget.org (`upstream/nuget-org`) |
-| OCI | Docker Hub (`upstream/docker-hub`), Quay (`upstream/quay`), GitHub (ghcr.io) (`upstream/ghcr`), GitLab (`upstream/gitlab`) |
-| Debian | Debian, Debian security updates, Ubuntu, Ubuntu security updates, Ubuntu ports (`upstream/debian`, `-security`, `ubuntu`, …), each with its archive keys |
-| Ansible Galaxy | Ansible Galaxy (`upstream/galaxy`) |
-| Go | Go module mirror (`upstream/golang`), its modules checked against sum.golang.org |
-| Maven | Maven Central, Google Maven, Gradle Plugin Portal (`upstream/maven-central`, `google`, `gradle-plugins`) |
+| npm | `npmjs` |
+| NuGet | `nuget-org` |
+| OCI | `docker-hub`, `quay`, `ghcr` (ghcr.io), `gitlab` |
+| Debian | `debian`, `debian-security`, `ubuntu`, `ubuntu-security`, `ubuntu-ports`, each with its archive keys |
+| Ansible Galaxy | `galaxy` |
+| Go | `golang`, its modules checked against sum.golang.org |
+| Maven | `maven-central`, `google`, `gradle-plugins` |
+| PyPI | `pypi` |
+| Helm | `prometheus-community`, `jetstack`, `argo`, `grafana` |
+| Hugging Face | `huggingface` |
+| Ollama | `ollama`, `huggingface-gguf` (GGUF models of Hugging Face) |
+| Terraform | `terraform-registry`, `opentofu-registry` |
+| Generic | `github` (GitHub releases) |
 
 Each is addressed like any repository: `docker pull quader.example.com/upstream/docker-hub/library/nginx:1.27`. A release adds a new
 registry switched off, moves a changed address unless you set your own, and keeps a registry it drops as **No longer offered**, its
