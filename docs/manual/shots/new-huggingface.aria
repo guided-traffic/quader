@@ -26,7 +26,7 @@
   - textbox "Negative cache period in seconds": "300"
   - paragraph: How long a "not found" answer of the upstream is remembered.
   - text: Largest file in bytes
-  - textbox "Largest file in bytes": "50000000000"
+  - textbox "Largest file in bytes": "<digest>"
   - paragraph: A larger file of the upstream is refused before it is fetched.
   - text: Remove cached files no client used
   - combobox "Remove cached files no client used":
