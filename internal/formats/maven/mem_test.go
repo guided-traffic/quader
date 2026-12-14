@@ -19,14 +19,14 @@ import (
 	"github.com/guided-traffic/quader/internal/openpgp"
 )
 
-// twin is the in-memory twin of the data port: the rows of maven_files by path in the order of their deploys, the builds, the
-// published events, and the facts of each version by its id as PutVersionFacts wrote them (view_test.go). A file is stored a second
-// after the one before it, from t0, unless stamps names its time. host is the Host whose version rows GroupPluginFacts reads, as the
-// PostgreSQL port reads package_versions (bound by newHostOf); reads counts the calls that read the port.
+// twin is the in-memory twin of the data port: the rows of maven_files by repository and path in the order of their deploys, the
+// builds, the published events, and the facts of each version by its id as PutVersionFacts wrote them (view_test.go). A file is stored
+// a second after the one before it, from t0, unless stamps names its time. host is the Host whose version rows GroupPluginFacts reads,
+// as the PostgreSQL port reads package_versions (bound by newHostOf); reads counts the calls that read the port.
 type twin struct {
 	mu        sync.Mutex
-	files     map[string]rows.File
-	order     []string
+	files     map[fileKey]rows.File
+	order     []fileKey
 	builds    []rows.Build
 	published []rows.Published
 	stamps    map[string]time.Time
@@ -37,18 +37,27 @@ type twin struct {
 
 var _ Store = (*twin)(nil)
 
+// fileKey is a row's key: the repository and the path, as maven_files keys it. Kit check 31 copies between two repositories of one twin.
+type fileKey struct {
+	repo int64
+	path string
+}
+
+// at is the key of a path in the repository of the kit's Host (id 1).
+func at(path string) fileKey { return fileKey{1, path} }
+
 // t0 is when the twin's first file is stored.
 var t0 = time.Date(2026, 12, 13, 10, 15, 0, 0, time.UTC)
 
 func newTwin() *twin {
-	return &twin{files: map[string]rows.File{}, stamps: map[string]time.Time{}, facts: map[int64][]byte{}}
+	return &twin{files: map[fileKey]rows.File{}, stamps: map[string]time.Time{}, facts: map[int64][]byte{}}
 }
 
-func (t *twin) File(_ context.Context, _ formats.Tx, _ int64, path string) (rows.File, bool, error) {
+func (t *twin) File(_ context.Context, _ formats.Tx, repoID int64, path string) (rows.File, bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.reads++
-	f, ok := t.files[path]
+	f, ok := t.files[fileKey{repoID, path}]
 	return f, ok, nil
 }
 
@@ -59,8 +68,9 @@ func (t *twin) PutFile(_ context.Context, _ formats.Tx, f rows.File) error {
 	if at, ok := t.stamps[f.Path]; ok {
 		f.StoredAt = at
 	}
-	t.files[f.Path] = f
-	t.order = append(t.order, f.Path)
+	k := fileKey{f.RepoID, f.Path}
+	t.files[k] = f
+	t.order = append(t.order, k)
 	return nil
 }
 
@@ -68,7 +78,7 @@ func (t *twin) PutBuild(_ context.Context, _ formats.Tx, b rows.Build) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	for _, x := range t.builds {
-		if x.GroupID == b.GroupID && x.ArtifactID == b.ArtifactID && x.Version == b.Version && x.Number == b.Number && x.Time.Equal(b.Time) {
+		if x.RepoID == b.RepoID && x.GroupID == b.GroupID && x.ArtifactID == b.ArtifactID && x.Version == b.Version && x.Number == b.Number && x.Time.Equal(b.Time) {
 			return nil
 		}
 	}
@@ -76,27 +86,27 @@ func (t *twin) PutBuild(_ context.Context, _ formats.Tx, b rows.Build) error {
 	return nil
 }
 
-func (t *twin) StoredVersions(_ context.Context, _ int64, groupID, artifactID string, limit int) ([]string, error) {
+func (t *twin) StoredVersions(_ context.Context, repoID int64, groupID, artifactID string, limit int) ([]string, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.reads++
 	var out []string
 	for i := len(t.order) - 1; i >= 0 && len(out) < limit; i-- {
 		f := t.files[t.order[i]]
-		if f.GroupID == groupID && f.ArtifactID == artifactID && !f.Removed && !slices.Contains(out, f.Version) {
+		if t.order[i].repo == repoID && f.GroupID == groupID && f.ArtifactID == artifactID && !f.Removed && !slices.Contains(out, f.Version) {
 			out = append(out, f.Version)
 		}
 	}
 	return out, nil
 }
 
-func (t *twin) LiveFiles(_ context.Context, _ formats.Tx, _ int64, groupID, artifactID, version string) ([]rows.File, error) {
+func (t *twin) LiveFiles(_ context.Context, _ formats.Tx, repoID int64, groupID, artifactID, version string) ([]rows.File, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.reads++
 	var out []rows.File
-	for _, f := range t.files {
-		if f.GroupID == groupID && f.ArtifactID == artifactID && (version == "" || f.Version == version) && !f.Removed {
+	for k, f := range t.files {
+		if k.repo == repoID && f.GroupID == groupID && f.ArtifactID == artifactID && (version == "" || f.Version == version) && !f.Removed {
 			out = append(out, f)
 		}
 	}
@@ -104,13 +114,13 @@ func (t *twin) LiveFiles(_ context.Context, _ formats.Tx, _ int64, groupID, arti
 	return out, nil
 }
 
-func (t *twin) GroupJARs(_ context.Context, _ int64, groupID string) ([]rows.File, error) {
+func (t *twin) GroupJARs(_ context.Context, repoID int64, groupID string) ([]rows.File, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.reads++
 	var out []rows.File
-	for _, f := range t.files {
-		if f.GroupID == groupID && f.Classifier == "" && f.Extension == "jar" && !f.Removed {
+	for k, f := range t.files {
+		if k.repo == repoID && f.GroupID == groupID && f.Classifier == "" && f.Extension == "jar" && !f.Removed {
 			out = append(out, f)
 		}
 	}
@@ -136,24 +146,24 @@ func (t *twin) GroupPluginFacts(_ context.Context, _ int64, groupID string, vers
 	return out, nil
 }
 
-func (t *twin) MarkRemoved(_ context.Context, _ formats.Tx, _ int64, path string) (rows.File, bool, error) {
+func (t *twin) MarkRemoved(_ context.Context, _ formats.Tx, repoID int64, path string) (rows.File, bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	f, ok := t.files[path]
+	f, ok := t.files[fileKey{repoID, path}]
 	if !ok || f.Removed {
 		return rows.File{}, false, nil
 	}
 	f.Removed = true
-	t.files[path] = f
+	t.files[fileKey{repoID, path}] = f
 	return f, true, nil
 }
 
-func (t *twin) MarkRestored(_ context.Context, _ formats.Tx, _ int64, path string) error {
+func (t *twin) MarkRestored(_ context.Context, _ formats.Tx, repoID int64, path string) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if f, ok := t.files[path]; ok {
+	if f, ok := t.files[fileKey{repoID, path}]; ok {
 		f.Removed = false
-		t.files[path] = f
+		t.files[fileKey{repoID, path}] = f
 	}
 	return nil
 }
@@ -161,14 +171,14 @@ func (t *twin) MarkRestored(_ context.Context, _ formats.Tx, _ int64, path strin
 func (t *twin) DeleteEmptyBuild(_ context.Context, _ formats.Tx, b rows.Build) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	for _, f := range t.files {
-		if f.GroupID == b.GroupID && f.ArtifactID == b.ArtifactID && f.Version == b.Version && f.BuildNumber == b.Number &&
+	for k, f := range t.files {
+		if k.repo == b.RepoID && f.GroupID == b.GroupID && f.ArtifactID == b.ArtifactID && f.Version == b.Version && f.BuildNumber == b.Number &&
 			f.BuildTime.Equal(b.Time) && !f.Removed {
 			return nil
 		}
 	}
 	t.builds = slices.DeleteFunc(t.builds, func(x rows.Build) bool {
-		return x.GroupID == b.GroupID && x.ArtifactID == b.ArtifactID && x.Version == b.Version && x.Number == b.Number && x.Time.Equal(b.Time)
+		return x.RepoID == b.RepoID && x.GroupID == b.GroupID && x.ArtifactID == b.ArtifactID && x.Version == b.Version && x.Number == b.Number && x.Time.Equal(b.Time)
 	})
 	return nil
 }

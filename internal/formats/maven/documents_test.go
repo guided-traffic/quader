@@ -215,7 +215,7 @@ func TestR_MVN_013_ARemovalLeavesTombstonesAndRestoreLiftsThem(t *testing.T) {
 	if err := h.Remove(ctx, nil, "delete", jar); err != nil {
 		t.Fatal(err)
 	}
-	if f := twinOf(h).files[jar]; !f.Removed || f.SHA256 == ([32]byte{}) {
+	if f := twinOf(h).files[at(jar)]; !f.Removed || f.SHA256 == ([32]byte{}) {
 		t.Fatalf("the JAR's row after its delete is %+v, want a tombstone of its bytes", f)
 	}
 	if stored(t, h, jar+".asc") {
@@ -272,7 +272,7 @@ func TestR_MVN_013_APurgeLeavesAFileDeployedAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, p := range []string{jar, jar + ".asc"} {
-		if f, ok := twinOf(h).files[p]; !ok || f.Removed || !stored(t, h, p) {
+		if f, ok := twinOf(h).files[at(p)]; !ok || f.Removed || !stored(t, h, p) {
 			t.Errorf("%s after the purge: row %+v (%v), want the live row and the file deployed again", p, f, ok)
 		}
 	}

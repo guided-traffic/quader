@@ -111,10 +111,10 @@ func TestR_MVN_014_ARemoteRecordsWhatItFetchesAsALocalDoes(t *testing.T) {
 		t.Fatalf("versions %+v, want %s %s led by its POM", vs, kitPackage, kitKept)
 	}
 	tw := twinOf(h)
-	if _, ok := tw.files[pom]; !ok {
+	if _, ok := tw.files[at(pom)]; !ok {
 		t.Errorf("no row of %s", pom)
 	}
-	if _, ok := tw.files[jar]; !ok {
+	if _, ok := tw.files[at(jar)]; !ok {
 		t.Errorf("no row of %s", jar)
 	}
 

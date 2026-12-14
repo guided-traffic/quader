@@ -40,9 +40,9 @@ const (
 	files = "/files/" + project + "/" + repo + "/"
 )
 
-// env is one installation with two private local Maven repositories, the second with the sweep on, and three people: alice may read,
-// deploy and delete, carol may only read, ops administers the installation and writes the exposure rules of the endpoint customers
-// (customersEndpoint).
+// env is one installation with three private local Maven repositories, the second with the sweep on, the third a copy's target
+// (promoted), and three people: alice may read, deploy and delete, carol may only read, ops administers the installation and writes
+// the exposure rules of the endpoint customers (customersEndpoint).
 type env struct {
 	t  *testing.T
 	st *testenv.Stack
@@ -61,8 +61,9 @@ func newEnv(t *testing.T) *env {
 	alice, carol, ops := st.User("alice"), st.User("carol"), st.User("ops")
 	st.Repository(repo, "local", "maven", "")
 	st.Repository(swept, "local", "maven", `{"maven":{"snapshotBuildSweep":true,"snapshotBuildRetentionDays":1}}`)
-	st.Policy("maven-writers", []string{"read", "deploy", "delete"}, []string{repo, swept}, alice)
-	st.Policy("maven-readers", []string{"read"}, []string{repo, swept}, carol)
+	st.Repository(promoted, "local", "maven", "")
+	st.Policy("maven-writers", []string{"read", "deploy", "delete"}, []string{repo, swept, promoted}, alice)
+	st.Policy("maven-readers", []string{"read"}, []string{repo, swept, promoted}, carol)
 	st.Bind("admin", ops)
 	e.tokA, e.tokC = st.Token(alice, scope.Default()), st.Token(carol, scope.Default())
 	e.tokAdmin = st.Token(ops, scope.Scope{Inherit: true, Admin: true})

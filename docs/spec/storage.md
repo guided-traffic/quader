@@ -2582,8 +2582,8 @@ runs them in one transaction, each in a savepoint, rolled back whole for `dryRun
   reason `move`, without an `artifact.deleted` event, and its storage hooks' cascades follow that reason (Q-STOR-744, ADR-481).
 - A copy from generic or another format into a format's repository answers `422 not_a_package`; no raw deploy is run
   ([Q-STOR-751](#q-stor-751--a-copy-into-a-formats-repository-takes-only-that-formats-items)).
-- Only npm, OCI, NuGet and the contract's test format have `OnItemsCopied`; every other format with package names declares `NoCopy` and
-  answers `422 copy_not_supported` (M8-5 onward).
+- Only npm, OCI, NuGet, Maven and the contract's test format have `OnItemsCopied`; every other format with package names declares
+  `NoCopy` and answers `422 copy_not_supported` (M8-6 onward).
 
 Built (package M8-2): the shadowing check, in `shadowUnits` of [files/copy.go](../../internal/files/copy.go) through
 `FilesSeam.CopyShadowCheck` of [formathost/copy.go](../../internal/formathost/copy.go), which runs the publish's own check
@@ -2606,6 +2606,8 @@ Built (package M8-3): NuGet's copier ([formats/nuget.md](formats/nuget.md) R-NUG
 and a target item with the same bytes counts as `unchanged` before a generated target refuses, in `InsertCopiedFile` of
 [queries/copy.sql](../../internal/meta/postgres/queries/copy.sql) and `linkCopy` of [items/copy.go](../../internal/items/copy.go)
 ([Q-STOR-770](#q-stor-770--a-copied-generated-item-stays-generated-and-the-same-bytes-are-unchanged)).
+
+Built (package M8-5): Maven's copier ([formats/maven.md](formats/maven.md) R-MVN-025), every build of a snapshot version included.
 
 ```mermaid
 flowchart LR
@@ -2742,7 +2744,7 @@ Acceptance criteria:
 Priority: **P1** · Covers: quader-only
 
 Status: **Built in part**: the route on R-STOR-019's engine (package M8-P3), npm's copier (M8-2), NuGet's (M8-3), OCI's closure (M8-4,
-OC-8) and the screen (M8-P4); the other formats' copiers (M8-5 to M8-12) are not built. The owner placed promotion in M8 on 2026-12-12. The plain path of a promotion, for every format
+OC-8), Maven's copier (M8-5) and the screen (M8-P4); the other formats' copiers (M8-6 to M8-12) are not built. The owner placed promotion in M8 on 2026-12-12. The plain path of a promotion, for every format
 ([Q-STOR-740](#q-stor-740--a-promotion-is-the-copy-of-a-version-whose-closure-the-format-names)):
 
 Built (package M8-P3): `CopyPackageVersion` of [copy_api.go](../../internal/api/v1/copy_api.go) hands the version to `Service.Copy` of

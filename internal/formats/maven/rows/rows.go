@@ -56,6 +56,9 @@ type Published struct {
 	// virtual repository and its remote member whose package the deploy shadows (R-REPO-048).
 	ShadowUndetermined bool
 	Shadowed           []ShadowPair
+	// CopiedFrom is the source repository ("<projectKey>/<repoKey>") of a file a copy stored (formats/maven.md R-MVN-025), "" for a
+	// deploy.
+	CopiedFrom string
 }
 
 // ShadowPair names a virtual repository and its remote member, both "<project>/<key>".

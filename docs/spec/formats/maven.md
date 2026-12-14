@@ -420,8 +420,10 @@ Priority: **P1** · Covers: PKG-MAVEN-015, PKG-MAVEN-016
 Status: **Built** (MVN-3) for the deploy, the removal and the restore of the class local: the documents read the live rows at each
 request, and the hooks change those rows in the item's transaction and raise the revision ([hooks.go](../../../internal/formats/maven/hooks.go),
 [hooks_remove.go](../../../internal/formats/maven/hooks_remove.go)); kit check 9, unit `TestR_MVN_013_ARemovalLeavesTombstonesAndRestoreLiftsThem`,
-integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation`. The copy waits for [storage.md](../storage.md) R-STOR-019, which is not built
-(package M8-P3, Maven's copier M8-5 of [m8-plan.md](../../projektplan/plans/m8-plan.md)); the sweep is MVN-9's.
+integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation`. Built (M8-5) for a copy and a move into a local repository
+([storage.md](../storage.md) R-STOR-019): the copier writes the target's rows in the copy's transaction and raises its revision
+([copy.go](../../../internal/formats/maven/copy.go)); kit check 31, unit `TestR_MVN_025_ACopiedVersionIsStoredAsItsDeploy`, the case
+R-MVN-025 of the integration test. The sweep is MVN-9's.
 
 - A deploy, a removal (a file, a build, a version, a folder through `/files/`), a restore from the trash, a copy and a sweep change rows in
   their transaction and raise the repository's revision; the next read renders the documents anew. There is no recalculation operation:
@@ -812,18 +814,32 @@ Maven implements `Exposure` (R-EP-012, R-EP-018, Q-MVN-21):
 ### R-MVN-025 · Cleanup, quotas and promotion
 Priority: **P1** · Covers: PKG-MAVEN-011
 
-Status: **Partly built** (MVN-7): the cleanup's row, `VersionLine` of [cleanup.go](../../../internal/formats/maven/cleanup.go) (kit check
+Status: **Built** (MVN-7, M8-5): the cleanup's row, `VersionLine` of [cleanup.go](../../../internal/formats/maven/cleanup.go) (kit check
 11, unit `TestR_MVN_004_AVersionLineIsItsLeadingNumbers`); a rule removes a version's linked items, every file of every build linked to
 its version at its deploy or fill ([hooks.go](../../../internal/formats/maven/hooks.go)). Quotas count stored items with nothing of the
-format's. Promotion is not built: it waits for [storage.md](../storage.md) R-STOR-119, which is not built (packages M8-P3 and M8-5 of
-[m8-plan.md](../../projektplan/plans/m8-plan.md)).
+format's. Promotion (M8-5): the copier of [copy.go](../../../internal/formats/maven/copy.go); kit check 31 over a snapshot version of two
+builds and a signature, unit `TestR_MVN_025_ACopiedVersionIsStoredAsItsDeploy`, integration
+`TestR_MVN_002_ALocalRepositoryOnOneInstallation` (case R-MVN-025: a copy by the version route and a move by the folder).
 
 - **Cleanup rules** (R-STOR-038) act on versions: a release, or a snapshot version with all its builds (Q-MVN-14). R-STOR-038's table
   gains the row: Maven, version line major.minor.patch, nothing protected by the format, a removal removes every file of the version and
   of each build. Superseded builds are R-MVN-009's.
 - **Quotas** count every stored file, superseded builds until their version or, with the sweep on, the sweep removes them.
 - **Promotion** (R-STOR-119): a version's closure is its files, every build of a snapshot version included; Maven names no
-  `VersionCopier`, and a copy cannot rename (`422 rename_not_supported`): the coordinates are inside the POM.
+  `VersionCopier`, and a copy cannot rename (`422 rename_not_supported`): the coordinates are inside the POM. The target stores the
+  copy as a deploy of the same files: the package's claim for the caller (Q-STOR-762), a new version with the source's facts and lead
+  POM, each file's and build's row, `package.published` with `copiedFrom`. A version the target holds takes the files it lacks, and the
+  same files again change nothing ([Q-MVN-47](#q-mvn-47--a-copy-into-a-version-the-target-holds-adds-the-files-it-lacks)); a copied
+  build is the caller's ([Q-MVN-48](#q-mvn-48--a-copied-build-is-the-copys-callers)). A path the target holds or held with other bytes
+  refuses the version with `maven_file_exists`, `overwrite` included (Q-MVN-6). No document is written: `maven-metadata.xml` and the
+  checksums follow the rows (R-MVN-011). A move leaves the source's tombstones (R-MVN-013).
+
+```mermaid
+flowchart LR
+  S["source version<br/>every build's files"] -->|"engine links blobs"| T["target items"]
+  T --> C["copier: claim, version row,<br/>file and build rows, revision"]
+  C --> D["maven-metadata.xml and checksums<br/>computed at the next read"]
+```
 
 ## Tests
 
@@ -842,7 +858,7 @@ documents of two snapshot builds, a release and a plugin (0.7 to 0.8 s, 10 files
 the whole test 4.8 to 5.1 s over two runs. MVN-4 adds [measured 2026-12-13]: kit checks 4, 22, 23, 24 and 28 over a remote fixture of one
 artifact with two versions (the fixture 0.05 s with the local's); five unit tests of the remote and one of the document's reader (each
 under 0.01 s); the stub's own test (0.01 s); and `mavenremote`, one test on one installation over the counting stub with five cases and the
-purge (3.7 s, 4.7 s with the stack's start; 9 files under 1 KiB and one wait of 1.1 s for a document's period). MVN-5 adds [measured 2026-12-13]: three unit tests of the hint, a version's files and the mirror's plan (each under 0.01 s, the package 0.37 s); the presets' rules in `catalog` (under 0.01 s); kit check 28 now compares a POM and its JAR; and in `mavenremote` a mirror pass of one artifact (0.44 to 0.47 s, 4 files of bytes) and the shadowing check of a local's first deploy (0.10 to 0.15 s, two POMs), the test 4.5 to 6.0 s over two runs. MVN-7 adds [measured 2026-12-13]: kit check 11 over the local fixture (the fixture still 0.03 s); nine unit tests of the Java's read, the view, the lines, the ranges, the advisory's order and the extractors (each under 0.01 s; the format's package 0.26 to 0.30 s, 1.9 s with the race detector and coverage); in `mavenlocal` one case of a version's facts over the store's SQL (1.0 to 1.3 s, 9 files under 1 KiB). MVN-9 adds [measured 2026-12-13]: five unit tests of the sweep's decision, its window, a Bastion's hold, the settings' defaults and the earlier builds (each under 0.01 s, `formatdata/maven` 0.37 s); in `mavenlocal` one case of the sweep under a test clock and a one-day window, a dry run through the API included (1.0 to 1.5 s over three runs, the upper two on a loaded machine; 11 files of bytes). MVN-10 adds [measured 2026-12-13]: two unit tests of the snippets and the marks of settings.xml (each under 0.01 s), kit check 8 (the kit 0.08 s), five web unit cases (0.02 s together) and the renders: 11 pairs of screen and kind, 56 s of worker time, of which the 9 pairs of Maven's budget take 48 s on every push. MVN-11 adds [measured 2026-12-13]: the stub's test of its e2e corpus (`TestR_MVN_026_TheStubServesTheE2ECorpusOnItsOwnHost`, 0.01 s); the leg's cases in `internal/tools/ciworkflows`; and the e2e set `maven` on the kind cluster ([maven_test.go](../../../test/e2e/maven_test.go)): `TestR_MVN_026_MavenClients` (3.2 to 4.3 s) and the four cases of `TestR_MVN_026_MavenAndGradle` (36.9 to 38.3 s, the installation 1.5 to 1.9 s), the step 80 s on a running cluster and 108 s on a fresh one, run by the leg `e2e (maven)` and the nightly's `format-maven` ([e2e.md](../../developer/e2e.md#the-maven-tests)); each case failed first.
+purge (3.7 s, 4.7 s with the stack's start; 9 files under 1 KiB and one wait of 1.1 s for a document's period). MVN-5 adds [measured 2026-12-13]: three unit tests of the hint, a version's files and the mirror's plan (each under 0.01 s, the package 0.37 s); the presets' rules in `catalog` (under 0.01 s); kit check 28 now compares a POM and its JAR; and in `mavenremote` a mirror pass of one artifact (0.44 to 0.47 s, 4 files of bytes) and the shadowing check of a local's first deploy (0.10 to 0.15 s, two POMs), the test 4.5 to 6.0 s over two runs. MVN-7 adds [measured 2026-12-13]: kit check 11 over the local fixture (the fixture still 0.03 s); nine unit tests of the Java's read, the view, the lines, the ranges, the advisory's order and the extractors (each under 0.01 s; the format's package 0.26 to 0.30 s, 1.9 s with the race detector and coverage); in `mavenlocal` one case of a version's facts over the store's SQL (1.0 to 1.3 s, 9 files under 1 KiB). MVN-9 adds [measured 2026-12-13]: five unit tests of the sweep's decision, its window, a Bastion's hold, the settings' defaults and the earlier builds (each under 0.01 s, `formatdata/maven` 0.37 s); in `mavenlocal` one case of the sweep under a test clock and a one-day window, a dry run through the API included (1.0 to 1.5 s over three runs, the upper two on a loaded machine; 11 files of bytes). MVN-10 adds [measured 2026-12-13]: two unit tests of the snippets and the marks of settings.xml (each under 0.01 s), kit check 8 (the kit 0.08 s), five web unit cases (0.02 s together) and the renders: 11 pairs of screen and kind, 56 s of worker time, of which the 9 pairs of Maven's budget take 48 s on every push. MVN-11 adds [measured 2026-12-13]: the stub's test of its e2e corpus (`TestR_MVN_026_TheStubServesTheE2ECorpusOnItsOwnHost`, 0.01 s); the leg's cases in `internal/tools/ciworkflows`; and the e2e set `maven` on the kind cluster ([maven_test.go](../../../test/e2e/maven_test.go)): `TestR_MVN_026_MavenClients` (3.2 to 4.3 s) and the four cases of `TestR_MVN_026_MavenAndGradle` (36.9 to 38.3 s, the installation 1.5 to 1.9 s), the step 80 s on a running cluster and 108 s on a fresh one, run by the leg `e2e (maven)` and the nightly's `format-maven` ([e2e.md](../../developer/e2e.md#the-maven-tests)); each case failed first. M8-5 adds [measured 2026-12-14]: kit check 31 over a snapshot version of two builds and a signature (under 0.01 s); one unit test of the copier (under 0.01 s); in `mavenlocal` one case of a copy and a move into a second local repository (0.98 s on a loaded machine, 6 files of bytes).
 
 | Tier | What | Data | Run time [I] |
 |---|---|---|---|
@@ -1562,6 +1578,37 @@ version, and Maven resolves the base name. A stamp is a build's hash-like detail
 | (c) The path | Unique | Long, the coordinates repeated |
 
 **Choice:** (a). **Applied in the spec:** R-MVN-021.
+
+### Q-MVN-47 · A copy into a version the target holds adds the files it lacks
+
+Status: **Decided by the development agent** on 2026-12-14 while building M8-5 — selected from the options below; it stands until the
+owner objects.
+
+Context: a snapshot version is promoted again after a new build, a release is copied twice, two sources hold builds of one snapshot.
+R-STOR-019 links each item the target does not hold with the same bytes; the format decides what a held version answers.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The files the target lacks join its version as a deploy of them joins it; the same files again change nothing; a path with other bytes refuses the version with `maven_file_exists` (chosen) | The deploy's own rules (R-MVN-006, Q-MVN-6); a snapshot promoted again brings only its new builds; a repeated copy is `unchanged` | A target's snapshot version can hold builds of two sources |
+| (b) A version the target holds refuses the copy | Simple | A snapshot cannot be promoted twice; a retried copy fails |
+| (c) The source's version replaces the held one | The target mirrors the source | Removes files clients cached; contradicts Q-MVN-6 |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-025.
+
+### Q-MVN-48 · A copied build is the copy's caller's
+
+Status: **Decided by the development agent** on 2026-12-14 while building M8-5 — selected from the options below; it stands until the
+owner objects.
+
+Context: a build's row names who stored its first file (the version page's "Build 12, built …"). A copy stores files in the target that
+the source's uploader never wrote there.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The copy's caller, the stamp's time unchanged (chosen) | Who wrote to the target, as the claim (Q-STOR-762) and the audit's actor name it; the source's uploader stays in the source; `package.published` carries `copiedFrom` | The target's page does not show who built it |
+| (b) The source build's uploader | The build's history | Names a person who may not be a member of the target and did nothing there |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-025.
 
 ## What this does not cover
 

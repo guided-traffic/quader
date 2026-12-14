@@ -100,6 +100,9 @@ func conformance(t testing.TB) formattest.Fixture {
 			},
 		},
 		Merge: mergeFixture(),
+		// A snapshot version of two builds, the newer signed: the copy takes every build's files and the .asc, the newer POM leads
+		// (R-MVN-025).
+		Copy: &formattest.CopyFixture{Package: lib, Version: "4.3-SNAPSHOT", Seed: twoBuilds(asc)},
 		// A rule's range is Maven's syntax by Maven's order, a union of ranges included; a plain version is no range (R-MVN-024).
 		Exposure: &formattest.ExposureFixture{
 			Ranges: []formattest.ExposureRange{
@@ -162,6 +165,22 @@ func conformance(t testing.TB) formattest.Fixture {
 		Skip: map[formattest.Check]string{
 			formattest.CheckWiki: "no wiki content: a POM's description is shown as the version's facts (R-MVN-001)",
 		},
+	}
+}
+
+// twoBuilds is a seed step: the builds 6 and 7 of org.acme:lib:4.3-SNAPSHOT, each a JAR and a POM, the JAR of build 7 signed by asc.
+func twoBuilds(asc []byte) func(h *formattest.Host) error {
+	return func(h *formattest.Host) error {
+		dir := folderOf("org.acme", "lib", "4.3-SNAPSHOT") + "/lib-4.3-"
+		for _, b := range []string{"20261212.090000-6", "20261213.101500-7"} {
+			if err := deployed(dir+b+".jar", jarOf("build "+b))(h); err != nil {
+				return err
+			}
+			if err := deployed(dir+b+".pom", pomOf("org.acme", "lib", "4.3-SNAPSHOT"))(h); err != nil {
+				return err
+			}
+		}
+		return deployed(dir+"20261213.101500-7.jar.asc", asc)(h)
 	}
 }
 

@@ -59,7 +59,7 @@ func TestR_MVN_006_ARemovedFilesPathTakesItsOwnBytesAlone(t *testing.T) {
 	const p = "org/acme/lib/1.0/lib-1.0.jar"
 	h := newHost()
 	held := jarOf("1.0")
-	twinOf(h).files[p] = rows.File{Path: p, GroupID: "org.acme", ArtifactID: "lib", Version: "1.0", Extension: "jar", SHA256: sha256.Sum256(held), Removed: true}
+	twinOf(h).files[at(p)] = rows.File{RepoID: 1, Path: p, GroupID: "org.acme", ArtifactID: "lib", Version: "1.0", Extension: "jar", SHA256: sha256.Sum256(held), Removed: true}
 	mustPut(t, h, p, jarOf("other"), http.StatusConflict, "maven_file_exists")
 	mustPut(t, h, p, held, http.StatusCreated, "")
 	if !stored(t, h, p) {
@@ -135,7 +135,7 @@ func TestR_MVN_008_ASnapshotIsDeployedUnderItsBuildsStamp(t *testing.T) {
 	if n := len(twinOf(h).builds); n != 2 {
 		t.Fatalf("%d builds recorded, want 2", n)
 	}
-	if f := twinOf(h).files[dir+"lib-4.3-20261212.090000-7.pom"]; f.BuildNumber != 7 || f.BuildTime.IsZero() {
+	if f := twinOf(h).files[at(dir+"lib-4.3-20261212.090000-7.pom")]; f.BuildNumber != 7 || f.BuildTime.IsZero() {
 		t.Fatalf("the build's file row is %+v", f)
 	}
 }
@@ -166,7 +166,7 @@ func TestR_MVN_019_GradlesModuleFileIsAVersionFile(t *testing.T) {
 	mustPut(t, h, dir+"lib-1.0.jar", jarOf("1.0"), http.StatusCreated, "")
 	mustPut(t, h, dir+"lib-1.0.module", module, http.StatusCreated, "")
 	mustPut(t, h, dir+"lib-1.0.pom", pomOf("org.acme", "lib", "1.0"), http.StatusCreated, "")
-	if f := twinOf(h).files[dir+"lib-1.0.module"]; f.Extension != "module" || f.Version != "1.0" {
+	if f := twinOf(h).files[at(dir+"lib-1.0.module")]; f.Extension != "module" || f.Version != "1.0" {
 		t.Fatalf("the .module's row is %+v", f)
 	}
 	r, err := get(h, dir+"lib-1.0.module")
