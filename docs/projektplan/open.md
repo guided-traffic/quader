@@ -315,8 +315,19 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    default), a folder browse, a dry run reported by version and refusals in the reader's language, **Advanced** for a format that renames
    (Q-UI-2082 to Q-UI-2084, Q-STOR-766). What it left: a virtual target whose deployment target is the source is refused only by the dry
    run (H-3536); a grant that covers another folder of a generic target hides that target (H-3537); the browse reads one page of 1000
-   entries for want of a folders-only filter. M8-5 and M8-6 (Maven's and PyPI's copiers), M8-7 and M8-8 (Helm's and Go's), M8-9 and
-   M8-10 (Debian's and Ansible's), M8-11 and M8-12 (Terraform's and Ollama's) **in work** since 2026-12-14.
+   entries for want of a folders-only filter. The copiers of the other formats landed on 2026-12-14: Maven every snapshot build included
+   (M8-5), PyPI with its companions (M8-6, ADR-494, and `Descriptor.CopyRenames`: only a format that states it renames, OCI and Ollama),
+   Helm with its `.prov` (M8-7), Go keeping its checksums (M8-8), Debian into the target's distributions (M8-9, Q-DEB-158, Q-DEB-159),
+   Ansible with its documentation (M8-10, Q-ANS-156, Q-ANS-157), Terraform signed with the target's keys (M8-11, Q-TF-84, Q-TF-85) and
+   Ollama under another name or tag (M8-12, Q-OLL-61, Q-OLL-62, `ollama_not_cached`). What they left: a move of an Ollama tag whose
+   closure another kept tag shares answers `409 ollama_referenced` for the whole request, a status `content/move` does not list (OCI very
+   likely the same; to make a source's refusal a unit's refusal, or let the format's cascade take what nothing else names); the copy
+   dialog maps `ollama_not_cached` and Terraform's refusals to "The target refused it."; a public Go module copied into a virtual's member
+   counts as private to the checksum relay (H-3545); a Helm chart copied from a remote without its `.prov` arrives unsigned (H-3546); an
+   Ansible version copied from a remote takes no upstream signature along (H-3548) and shows its documentation after the target's reindex
+   (H-3547); a refused Debian unit can leave a spurious index build (`pendingRaises` survives the savepoint); a copied Terraform version
+   whose row is lost cannot be reindexed (H-3549); `package.published` details are not held to the event's schema. **Next of M8:** M8-P6
+   (`Register`'s requirement), then H-3538 with these leftovers.
 5. **What is begun, built whole; what is left, worked off** (the owner, 2026-12-13, [decisions.md](decisions.md#2026-12-13--this-session-completes-what-is-begun-no-new-registry)): no format of block D is
    begun. Planned on 2026-12-13 in two plans: [formats-completion-plan.md](plans/formats-completion-plan.md) (every begun format
    whole, Hugging Face's L3 included: 40 packages FC-1 to FC-42, 76 builder-days, FC-6 only on the owner's answer to Q-NPM-68, §4) and
@@ -342,7 +353,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    remote's mode or the purpose's default, else the environment; `Proxy-Authorization` goes to the proxy only; a replica that cannot read
    the table does not start (Q-REPO-571 to Q-REPO-573, Q-API-536 to Q-API-538, Q-UI-2080, Q-UI-2081, ADR-490, H-3534, H-3535). What it
    left, for the next small package: the property sets' breadcrumb lacks its list step as the proxies' did, and
-   [secrets.md](../developer/secrets.md) counts the sealed columns wrong.
+   [secrets.md](../developer/secrets.md) counts the sealed columns wrong. FC-21 landed on 2026-12-14: a cleanup rule never removes the
+   commit a branch, a tag or a named revision of a Hugging Face remote's stored documents names, `main` included, read as the model's page
+   reads them (`formats.ProtectedRef`, R-HF-004, Q-HF-82, Q-HF-83, ADR-499); a deleted tag a client resolved keeps its last commit (H-3554).
+   What it left: the class local protects nothing until FC-11 stores refs; no run report says why a version was kept, for any format.
 
 ## 2 · Open work
 
@@ -418,6 +432,15 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   HF-LATEST, 2026-12-11).
 
 ## 3 · Findings of tests and CI
+
+- **Test and Release 49182205359** (7b4d045ce, 2026-12-14) released v0.287.0; jobs that do not gate failed. `integration (shard c)`:
+  `TestOCIConformance/local` failed ten specifications: since the trash can, a client's manifest `DELETE` keeps the manifest's rows in the
+  trash, and the blob `DELETE` that follows answered `409 DENIED` (R-OCI-018 read every row). Fixed with the next landing: a manifest in
+  the trash holds nothing against a deletion, its restore waits for what it names (Q-OCI-340); the suite runs only under its own build
+  tag, so the local gates had not run it. `e2e (vuln)`: the second `up.sh` timed out because the new api revision never passed its
+  `startup` check (every other check passed, no further log line; the scanners waited on it); passed on its rerun. Cause not found: a
+  start-up step logs nothing while it runs. Since the next landing a step past 30 s logs its area every 30 s (R-ARCH-024), so a recurrence
+  names the step.
 
 - **Test and Release 49170736868** (78ef0677e, 2026-12-13) released nothing: `Code Linting`, which gates, ran past its 25 minutes
   ("The job has exceeded the maximum execution time of 25m0s"); golangci-lint lints cold in every job (its cache under `.out/`), and

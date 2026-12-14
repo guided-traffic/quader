@@ -203,7 +203,7 @@ this block (owner, 2026-11-28). The other orders follow the
 - 🟢 Spec page `formats/maven.md` (specified on 2026-12-13, [maven-plan.md](plans/maven-plan.md))
 - 🟢 Releases and timestamped snapshots, `maven-metadata.xml` computed from the stored versions, checksum files; the Maven 2 layout only;
   the remote with Maven Central's presets and a mirror, the virtual, the exposure, the sweep of superseded snapshot builds, the screens
-  and the setup of Maven and Gradle (MVN-P1, MVN-1 to MVN-10); promotion and the copy wait for M8 (R-MVN-025, R-MVN-011; M8-5 of [m8-plan.md](plans/m8-plan.md))
+  and the setup of Maven and Gradle (MVN-P1, MVN-1 to MVN-10); promotion and the copy built with M8 (R-MVN-025, R-MVN-011, M8-5 of [m8-plan.md](plans/m8-plan.md))
 - 🟢 Integration tests (the areas `mavenlocal`, `mavenremote`, `mavenvirtual`)
 - 🟢 E2E tests: the set `maven`, `mvn deploy` and resolution with Maven and Gradle through a local, a remote of the Maven repository test
   upstream and a virtual over both (MVN-11)
@@ -228,7 +228,7 @@ parallel.
 - 🟡 Cleanup of unused cached remote content; trash can — open: the trash screens (M8-P5 of [m8-plan.md](plans/m8-plan.md)); the trash, its restore and its permanent removal are built (R-STOR-022, R-STOR-023)
 
 ### M8 · Content operations and search
-- 🟡 Copy, move and properties on files and packages — open: the copiers of the formats other than npm, OCI and NuGet (M8-5 to M8-12, M8-P6 of [m8-plan.md](plans/m8-plan.md)); the API (R-STOR-019, R-API-027), the dialog (R-UI-013) and npm's, OCI's and NuGet's copiers are built
+- 🟡 Copy, move and properties on files and packages — open: `Register`'s requirement (M8-P6 of [m8-plan.md](plans/m8-plan.md)); every format's copier is built (M8-2 to M8-12); the API (R-STOR-019, R-API-027), the dialog (R-UI-013) and npm's, OCI's and NuGet's copiers are built
 - 🟢 Checksum files, folder listings, chunked upload sessions
 - 🟡 Search API and search in the UI (R-API-028, R-UI-015) — open: the `property` filter
 
