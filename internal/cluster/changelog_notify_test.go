@@ -111,6 +111,26 @@ func TestNotifyAttempts(t *testing.T) {
 			t.Fatalf("the transaction wrote %q before COMMIT", got)
 		}
 	})
+	t.Run("R-STOR-019 a note of work rolled back to a savepoint is not written", func(t *testing.T) {
+		// A copy's refused unit (storage.md Q-STOR-763, Q-STOR-776): its note goes with its savepoint, also when an earlier note's hook holds
+		// the transaction's notes.
+		c := newAttemptChanges(t)
+		tx := &attemptTx{}
+		if err := c.Notify(tx, "unit_attempt", 1, "kept"); err != nil {
+			t.Fatal(err)
+		}
+		mark := tx.Mark()
+		if err := c.Notify(tx, "unit_attempt", 1, "refused"); err != nil {
+			t.Fatal(err)
+		}
+		tx.Discard(mark)
+		if err := tx.RunBefore(context.Background(), tx); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Join(tx.stmts, ","); got != "BUMP unit_attempt,INSERT unit_attempt" {
+			t.Fatalf("the transaction wrote %q before COMMIT", got)
+		}
+	})
 	t.Run("R-ARCH-018 a retried attempt notifies again from an empty slot", func(t *testing.T) {
 		c := newAttemptChanges(t)
 		first := &attemptTx{}

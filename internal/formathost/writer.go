@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"time"
 
@@ -275,6 +276,22 @@ func (w *writer) Notify(area string, payload any) error {
 
 type notifiedKey struct{}
 
+// notified are the signals a transaction attached, by area and payload. They rewind with a savepoint (meta.Rewindable), as the notes
+// the signals wrote do, so a signal of a copy's refused unit does not keep a later unit's same signal from being attached (storage.md
+// Q-STOR-776).
+type notified map[[2]string]bool
+
+var _ meta.Rewindable = notified(nil)
+
+// Checkpoint implements meta.Rewindable.
+func (n notified) Checkpoint() func() {
+	saved := maps.Clone(n)
+	return func() {
+		clear(n)
+		maps.Copy(n, saved)
+	}
+}
+
 // notifyOnce attaches a signal to the transaction unless the same one is already
 // attached. A replica without signals loses the wake-up; consumers validate their
 // entries by revision.
@@ -282,9 +299,9 @@ func notifyOnce(sig Signaler, tx meta.Tx, area, payload string) {
 	if sig == nil {
 		return
 	}
-	seen, _ := tx.Value(notifiedKey{}).(map[[2]string]bool)
+	seen, _ := tx.Value(notifiedKey{}).(notified)
 	if seen == nil {
-		seen = map[[2]string]bool{}
+		seen = notified{}
 		tx.SetValue(notifiedKey{}, seen)
 	}
 	k := [2]string{area, payload}

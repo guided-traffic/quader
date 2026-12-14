@@ -972,6 +972,15 @@ type exposureChecks struct {
 	checks []exposureCheck
 }
 
+var _ meta.Rewindable = (*exposureChecks)(nil)
+
+// Checkpoint implements meta.Rewindable: a check of work rolled back to a savepoint (a copy's refused unit, storage.md Q-STOR-763) is
+// not confirmed at the commit, so a name the transaction no longer publishes cannot refuse it (Q-STOR-776).
+func (ec *exposureChecks) Checkpoint() func() {
+	n, member := len(ec.checks), ec.member
+	return func() { ec.checks, ec.member = ec.checks[:n], member }
+}
+
 // exposureCheck is what the shadowing check of one name read, with the name as the format normalizes it.
 type exposureCheck struct {
 	norm  string

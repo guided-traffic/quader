@@ -46,3 +46,31 @@ func TestR_STOR_019_DiscardPutsTheValuesBackAsTheyWereAtTheMark(t *testing.T) {
 		t.Errorf("after Discard: new %v, kept %v", s.Value(key("new")), s.Value(key("kept")))
 	}
 }
+
+// counter is a value of the slot that its step changes in place and a hook holds.
+type counter struct{ n int }
+
+func (c *counter) Checkpoint() func() {
+	n := c.n
+	return func() { c.n = n }
+}
+
+// TestR_STOR_019_DiscardRewindsAValueAKeptHookHolds: a value a hook registered before the mark holds, changed in place by the undone
+// work, is put back for that hook too (Q-STOR-776), so the commit acts only on what the kept work added.
+func TestR_STOR_019_DiscardRewindsAValueAKeptHookHolds(t *testing.T) {
+	type key struct{}
+	var s TxState
+	c := &counter{n: 1}
+	s.SetValue(key{}, c)
+	var seen int
+	s.Before(func(context.Context, Tx) error { seen = c.n; return nil })
+	mark := s.Mark()
+	s.Value(key{}).(*counter).n++
+	s.Discard(mark)
+	if err := s.RunBefore(t.Context(), nil); err != nil {
+		t.Fatal(err)
+	}
+	if seen != 1 || s.Value(key{}) != c {
+		t.Fatalf("the hook saw %d, the slot holds %v; want 1 and the same value", seen, s.Value(key{}))
+	}
+}

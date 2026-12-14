@@ -68,8 +68,20 @@ func (g *group) raise(tx meta.Tx, repoID int64, suites []string, changed bool, a
 type raisesKey struct{}
 
 // pendingRaises are the raises of one transaction attempt, per repository. They live in the attempt's value slot and in the closure of
-// its pre-commit step, so a retried attempt starts empty.
+// its pre-commit step, so a retried attempt starts empty, and they rewind with a savepoint (meta.Rewindable): the raise of a copy's
+// refused unit leaves no change_seq raise and no build in the target (storage.md Q-STOR-776).
 type pendingRaises struct{ repos map[int64]*pendingRaise }
+
+var _ meta.Rewindable = (*pendingRaises)(nil)
+
+// Checkpoint implements meta.Rewindable: a copy of every repository's raise, put back by the function it returns.
+func (p *pendingRaises) Checkpoint() func() {
+	saved := make(map[int64]*pendingRaise, len(p.repos))
+	for id, r := range p.repos {
+		saved[id] = &pendingRaise{suites: maps.Clone(r.suites), changed: r.changed, after: slices.Clone(r.after)}
+	}
+	return func() { p.repos = saved }
+}
 
 type pendingRaise struct {
 	suites  map[string]bool

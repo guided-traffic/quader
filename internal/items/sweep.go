@@ -29,6 +29,18 @@ import (
 // heldKey is the slot of a removing transaction that lists the folders it found held.
 type heldKey struct{}
 
+// heldFolders are the folders a removing transaction found held. They rewind with a savepoint (meta.Rewindable, storage.md
+// Q-STOR-776): a folder of work rolled back is not swept for it.
+type heldFolders []heldFolder
+
+var _ meta.Rewindable = (*heldFolders)(nil)
+
+// Checkpoint implements meta.Rewindable.
+func (h *heldFolders) Checkpoint() func() {
+	n := len(*h)
+	return func() { *h = (*h)[:n] }
+}
+
 // heldFolder is a folder a removing transaction found held by another transaction.
 type heldFolder struct {
 	repo  int64
@@ -87,9 +99,9 @@ func removedOrGone(ctx context.Context, qs *q.Queries, rid int64, path string, f
 // the sweep that runs once the transaction committed. A retried attempt starts with an empty
 // slot and registers again; a rolled-back one sweeps nothing.
 func (s *Store) afterCommit(ctx context.Context, tx meta.Tx, f heldFolder) {
-	held, _ := tx.Value(heldKey{}).(*[]heldFolder)
+	held, _ := tx.Value(heldKey{}).(*heldFolders)
 	if held == nil {
-		held = new([]heldFolder)
+		held = new(heldFolders)
 		tx.SetValue(heldKey{}, held)
 		// The sweep belongs to the committed removal, not to the request that asked for it.
 		bg := context.WithoutCancel(ctx)

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"maps"
 	"strings"
 	"time"
 
@@ -23,6 +24,15 @@ type bumpsKey struct{}
 type bumps struct {
 	rev  map[int64]int64
 	refs map[int64]Ref
+}
+
+var _ meta.Rewindable = (*bumps)(nil)
+
+// Checkpoint implements meta.Rewindable: a raise rolled back to a savepoint (a copy's refused unit, storage.md Q-STOR-763) is forgotten
+// with it, so a later unit of the same package raises the revision again instead of taking one the database no longer holds (Q-STOR-776).
+func (b *bumps) Checkpoint() func() {
+	rev, refs := maps.Clone(b.rev), maps.Clone(b.refs)
+	return func() { b.rev, b.refs = rev, refs }
 }
 
 func bumpsOf(tx meta.Tx) *bumps {

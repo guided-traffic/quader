@@ -13941,7 +13941,8 @@ rollback to the savepoint undoes the rows but not these [V, [meta/txstate.go](..
 | (b) The format undoes what it registered | — | Every format and every helper it calls would have to know |
 | (c) Hooks per unit in a transaction of their own | Clean | Breaks R-STOR-019's one transaction and the dry run |
 
-**Choice:** (a). **Applied in the spec:** R-STOR-019.
+**Choice:** (a). A value of the slot that a kept hook holds and the unit changed in place is restored in place
+([Q-STOR-776](#q-stor-776--a-value-a-kept-hook-holds-rewinds-with-a-refused-units-savepoint)). **Applied in the spec:** R-STOR-019.
 
 ### Q-STOR-764 · A copy takes the signatures of its items along
 
@@ -14087,6 +14088,26 @@ live file at a unit's path is replaced only with `overwrite`.
 | (b) A restore as the inverse of the delete, unchecked | Always succeeds | A full repository grows past its quota; a version blocked before its delete is served unblocked |
 
 **Choice:** (a). **Applied in the spec:** R-STOR-023.
+
+### Q-STOR-776 · A value a kept hook holds rewinds with a refused unit's savepoint
+
+Status: **Decided by the development agent** on 2026-12-14 (package M8-P6) — selected from the options below; it stands until the owner
+objects. **Built**: `meta.Rewindable` of [txstate.go](../../internal/meta/txstate.go), implemented by every value of the slot a step
+changes in place.
+
+Context: Q-STOR-763's `Discard` put back a shallow copy of the slot. Six values are changed in place and held by a `Before` or `After`
+hook registered before a unit's mark [V]: Debian's pending raises, the cluster's notes, the package writer's record of raised revisions,
+its record of attached signals, the exposure checks and the held folders. A refused unit's change to one of them survived: a `change_seq`
+raise and an index build in the target, a change row for nothing, a check that could refuse the whole copy, and a later unit of the same
+package that took a revision the database no longer held and raised none.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A value that is changed in place implements `meta.Rewindable`; `Mark` takes its checkpoint, `Discard` restores it in place (chosen) | The hook that holds the pointer sees the restored value; one place for every slot value; a value that is only replaced needs nothing | Each such value writes a short `Checkpoint` |
+| (b) A deep copy of the slot in `Mark` | No per-value code | The hooks keep the old pointer, so the copy reaches no hook; a generic deep copy cannot know a value's parts |
+| (c) Copy-on-write in each value, the hook reading the slot at the commit | No new interface | A convention nothing enforces; every hook changes |
+
+**Choice:** (a). **Applied in the spec:** Q-STOR-763.
 
 ## What this does not cover
 

@@ -78,6 +78,15 @@ type txNotes struct {
 	written bool
 }
 
+var _ meta.Rewindable = (*txNotes)(nil)
+
+// Checkpoint implements meta.Rewindable: the notes of work rolled back to a savepoint (a copy's refused unit, storage.md Q-STOR-763)
+// are dropped from the hooks that hold them, so no change row announces a change that did not commit (Q-STOR-776).
+func (t *txNotes) Checkpoint() func() {
+	n, written := len(t.notes), t.written
+	return func() { t.notes, t.written = t.notes[:n], written }
+}
+
 // Notify attaches a change of a change area to the writing transaction
 // (R-ARCH-018 step 1). Just before COMMIT, whatever point of the transaction
 // called Notify, the area's epoch is raised and the change row inserted; a

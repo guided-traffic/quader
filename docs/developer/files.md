@@ -255,7 +255,8 @@ flowchart TD
   subject, actor, source and the check's basis per name) travels through `CopySpec.Binding` to the host, whose `copyWriter` decides
   `Claim` and `AutoClaim` for the caller (Q-STOR-762).
 - `inUnit` of items/copy.go marks the transaction's hooks and values at each unit's savepoint (`TxState.Mark`) and discards back to the
-  mark when the unit is refused, so a refused unit's claim, audit record or notification never runs at the commit (Q-STOR-763).
+  mark when the unit is refused, so a refused unit's claim, audit record or notification never runs at the commit (Q-STOR-763); a value
+  changed in place that a kept hook holds rewinds through `meta.Rewindable` (Q-STOR-776).
 - `Store.Copy` turns a `unitRefusal` (a conflict, a gone source, a hook's 409/422/403/507) into per-item messages and rolls the unit's
   savepoint back; `dryRun` rolls the whole transaction back with `errDryRun`.
 - The target's rows come from `Hooks.OnItemsCopied` of [formathost/copy.go](../../internal/formathost/copy.go) with a writer on the target

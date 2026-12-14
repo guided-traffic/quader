@@ -42,7 +42,8 @@ The connection string carries neither.
   transaction; change-log writes, R-ARCH-018), `After` (once COMMIT succeeded), `OnRollback` (once when the attempt
   ends without a commit: failed body, failed `Before` hook, failed COMMIT) and a per-attempt value slot
   (`Value`/`SetValue`, a retried attempt starts empty). Hooks and slot are `meta.TxState`, which the unit-test
-  fakes embed too (`RunBefore`, `RunAfter`, `RunRollback`).
+  fakes embed too (`RunBefore`, `RunAfter`, `RunRollback`). A slot value that a step changes in place while a hook holds
+  it implements `meta.Rewindable`, so `Mark`/`Discard` around a savepoint restore it for that hook too (storage.md Q-STOR-776).
 - Stores reach SQL only through `postgres.Unwrap(tx)` (the pgx transaction) and sqlc (`q.New(ptx)`), as
   `internal/jobs` and `internal/blob` do. `DB.InPgxTx(ctx, func(pgx.Tx) error)` is the hook-less pgx form for this
   package and the retry tests. `DB.Tx` is an old name of `InTx` that stays only until the coordination integration

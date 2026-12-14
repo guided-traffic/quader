@@ -42,18 +42,35 @@ func (s *TxState) OnRollback(fn func()) {
 }
 
 // HookMark is a position in the hooks of a transaction attempt, with the values
-// the slot held there.
+// the slot held there and the restores of those that change in place.
 type HookMark struct {
 	before, after, rollback int
 	values                  map[any]any
+	rewinds                 []func()
 }
 
-// Mark returns the current position of the hooks and a copy of the values, for
-// [TxState.Discard].
+// Rewindable is a value of the slot that its step changes in place and that a
+// hook the step registered holds as well: a pending raise, a list of notes, a
+// record of what was raised. A copy of the slot keeps the pointer, so work undone
+// to a savepoint would still reach the commit through the hook; Mark therefore
+// asks the value for a function that puts it back as it is, and Discard runs it
+// (storage.md Q-STOR-776). A value the step only replaces needs nothing.
+type Rewindable interface {
+	Checkpoint() (restore func())
+}
+
+// Mark returns the current position of the hooks, a copy of the values and the
+// checkpoints of the Rewindable ones, for [TxState.Discard].
 func (s *TxState) Mark() HookMark {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return HookMark{len(s.before), len(s.after), len(s.rollback), maps.Clone(s.values)}
+	m := HookMark{before: len(s.before), after: len(s.after), rollback: len(s.rollback), values: maps.Clone(s.values)}
+	for _, v := range s.values {
+		if r, ok := v.(Rewindable); ok {
+			m.rewinds = append(m.rewinds, r.Checkpoint())
+		}
+	}
+	return m
 }
 
 // Discard forgets the Before and After hooks registered since the mark, runs
@@ -61,8 +78,12 @@ func (s *TxState) Mark() HookMark {
 // at the mark: the work that registered them was undone inside the transaction (a
 // rollback to a savepoint), so it must neither write at commit, nor keep what it
 // holds, nor leave a value a later step decides on (a pending claim, a check the
-// commit confirms). The transaction goes on.
+// commit confirms), also inside a value a kept hook holds ([Rewindable]). The
+// transaction goes on.
 func (s *TxState) Discard(m HookMark) {
+	for _, restore := range m.rewinds {
+		restore()
+	}
 	s.mu.Lock()
 	s.values = m.values
 	var undo []func()
