@@ -1510,7 +1510,10 @@ the guide's section `publish` in [setup.go](../../../internal/formats/huggingfac
 `TestR_HF_037_TheModelsAndTheCommitsURLRedirectToTheirPages`, `TestR_HF_037_R_UI_283_ALocalCommitIsNamedByItsNamesElseItsSummary`; web
 unit `huggingface-api.spec.ts`, `huggingface-upload-dialog.spec.ts`, `commit-name.spec.ts`, `repository-content.spec.ts`. The model's page
 names a commit no branch or tag names by its summary as the branch's list does (FC-46: `commitSummary` of
-[package-versions-model.ts](../../../web/src/app/views/packages/package-versions-model.ts), web unit `package-versions-model.spec.ts`).
+[package-versions-model.ts](../../../web/src/app/views/packages/package-versions-model.ts), web unit `package-versions-model.spec.ts`). The
+renders (FC-46) `package-huggingface-local` (the model, the commit by its refs, the commit by its summary), `setup-huggingface-local` and
+`setup-huggingface-virtual`, against the seed's local model of three commits on `main` with the tag `v1.0` and the branch `experiment`,
+written through the format's own routes (`seedLocalModel` of [models.ts](../../../web/e2e/renders/models.ts)).
 
 By the owner's product rules ("simple by default, details on demand", R-UI-067):
 
@@ -1568,7 +1571,7 @@ Acceptance criteria: unit per row; R-ARCH-028's fuzz targets over the NDJSON rea
 ### R-HF-039 · The test suites of L3
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (FC-11 to FC-20), but for the renders (FC-19): the tiers below; the e2e case
+Status: **Built** (FC-11 to FC-20, the renders FC-46): the tiers below; the e2e case
 `TestHuggingFace_R_HF_039_HfUploadsBranchesAndReadsByXetAndThroughAVirtual`
 ([huggingface_upload_test.go](../../../test/e2e/huggingface_upload_test.go), FC-20), with the threshold at 1 MiB in the dev profile
 ([values-dev.yaml](../../../deploy/dev/values-dev.yaml)). Seconds measured on the development machine
@@ -1582,7 +1585,7 @@ Status: **Built** (FC-11 to FC-20), but for the renders (FC-19): the tiers below
 | Integration `huggingfacevirtual` (new area) | R-HF-035 | a few KiB | the package 3.7 |
 | Integration `huggingfaceremote` | R-HF-033 and R-HF-034 for a remote | one file of 2 MiB | 4.1 more, 2.5 of it a token's expiry |
 | e2e set `huggingface` | `hf upload` with `HF_HUB_DISABLE_XET=1` (LFS) and with `hf_xet` (Xet) into a local repository, each read back; `hf upload --revision dev` creating the branch and `hf repos tag create` a tag on it, read back by the tag; `hf download` of the 2 MiB file by Xet; `hf download` through a virtual of its local member's model and its remote member's | files of 0.1 to 4 KiB, one of 2 MiB | 10.9 to 11.5 more |
-| Renders | R-HF-037 | one model of two branches and a tag | about 8 tests |
+| Renders | R-HF-037: `package-huggingface-local` and its two walks, `setup-huggingface-local`, `setup-huggingface-virtual` | one model of three commits, two branches and a tag; files of bytes, one LFS file of 4 KiB | 3 screens, 7 states |
 | Web unit (FC-19) | R-HF-037: the upload's calls, the dialog, the commit's name, the toolbar | bytes | about 1 |
 
 With 25 formats nothing changes for another format: the cases stay in the format's own areas and its own leg, which no shared push starts.

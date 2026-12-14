@@ -18,7 +18,7 @@ import {
   zipArchive,
 } from './advisories';
 import { edge, root, stateDir } from './paths';
-import { hubUrl, model, seedModels } from './models';
+import { hubUrl, localModel, model, seedModels } from './models';
 import { ollamaRepos, seedOllama } from './ollama';
 import { helmRepos, seedHelm } from './helm';
 import { goRemoteSettings, goRepos, seedGo } from './go';
@@ -284,6 +284,10 @@ export const repositories: readonly RepoSeed[] = [
     downloadOnProbe: false,
     visibility: { artifacts: 'public', wiki: 'public' },
   },
+  // The models of the support team (models.ts seedLocalModel, formats/huggingface.md R-HF-020): one model of three commits written through
+  // the format's routes, and the team's one address of it and the Hub's, the local one its deploy target (R-HF-035).
+  { project: otherProject, key: localModel.key, format: 'huggingface', class: 'local', description: 'Models of the support team.' },
+  { project: otherProject, key: localModel.virtual, format: 'huggingface', class: 'virtual', members: [localModel.key, model.key], description: 'Models of the support team and the Hub in one place.' },
   // The models of the platform team (formats/ollama.md R-OLL-018, ollama.ts): the profile binds no host to it, so its setup says how
   // one is bound (setup-ollama shows the snippets of a bound one too).
   { project: otherProject, key: ollamaRepos.local, format: 'ollama', class: 'local', description: 'Language models of the platform team.' },

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { crc32, deflateSync } from 'node:zlib';
 import { createServer } from 'node:http';
 import { AddressInfo } from 'node:net';
-import { APIRequestContext } from '@playwright/test';
+import { APIRequestContext, APIResponse } from '@playwright/test';
 import { edge } from './paths';
 
 /*
@@ -266,6 +266,12 @@ function startHub(): Promise<{ close: () => Promise<void> }> {
       res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
     };
     if (path === base) return json(info(commits[0]!));
+    // Another model is unknown to the Hub, which answers 401 RepoNotFound: the shadowing check of the local model's create (seedLocalModel)
+    // reads it as a model the remote does not serve (formats/huggingface.md R-HF-022).
+    if (path.startsWith('/api/models/') && path !== base && !path.startsWith(`${base}/`)) {
+      res.writeHead(401, { 'Content-Type': 'application/json', 'X-Error-Code': 'RepoNotFound' }).end('{"error":"Repository not found"}');
+      return;
+    }
     if (path.startsWith(`${base}/revision/`)) {
       const ref = path.slice(`${base}/revision/`.length);
       const c = commits.find((x) => x.ref === ref || commitOf(x.ref) === ref);
@@ -307,6 +313,7 @@ function startHub(): Promise<{ close: () => Promise<void> }> {
 export async function seedModels(ctx: APIRequestContext, project: string, token: string): Promise<void> {
   const hub = await startHub();
   try {
+    await seedLocalModel(ctx, project, token);
     const auth = { Authorization: `Bearer ${token}` };
     const at = `/api/huggingface/${project}/${model.key}`;
     const get = async (path: string, what: string): Promise<void> => {
@@ -335,3 +342,99 @@ export const modelCommits = {
   former: commitOf('preview'),
   pinned: commitOf('pinned'),
 } as const;
+
+/*
+ * The local model of the renders (formats/huggingface.md R-HF-020 to R-HF-026, R-HF-037), written through the format's own write routes
+ * as hf upload writes it, by the power user's token, while the stub of the Hub answers the shadowing check of its create (the virtual
+ * repository holds the remote beside it):
+ *
+ *   initial commit   create_repo's commit, which no name names any more: named by its summary
+ *   main, v1.0       a card, a config, the labels and a weights file in LFS (through the LFS batch and its upload grant), tagged
+ *   experiment       a branch from main with a smaller config
+ */
+
+/** The local model, its repository, the virtual repository over it and the remote, and its branch and tag. */
+export const localModel = { id: 'acme/support-intent', key: 'hf-local', virtual: 'hf', branch: 'experiment', tag: 'v1.0' } as const;
+
+const localCard = [
+  '---',
+  'license: apache-2.0',
+  'pipeline_tag: text-classification',
+  'library_name: transformers',
+  'language:',
+  '- en',
+  '---',
+  '',
+  '# support-intent',
+  '',
+  'Sorts the first message of a support chat into one of six intents, so that the chat reaches the right team.',
+  '',
+].join('\n');
+const localConfig = (layers: number): string =>
+  JSON.stringify({ architectures: ['BertForSequenceClassification'], hidden_size: 384, num_hidden_layers: layers, num_labels: 6 }, null, 2) + '\n';
+const localLabels = JSON.stringify(['billing', 'delivery', 'returns', 'account', 'technical', 'other'], null, 2) + '\n';
+
+/**
+ * The answer of a request, sent again while it answers 429 (seed.ts's patient, which this file does not import: seed.ts imports this one),
+ * and checked against the statuses that are fine.
+ */
+async function sent(send: () => Promise<APIResponse>, ok: readonly number[], what: string): Promise<APIResponse> {
+  for (let i = 0; ; i++) {
+    const res = await send();
+    if (res.status() === 429 && i < 10) {
+      await new Promise((r) => setTimeout(r, 1000));
+      continue;
+    }
+    if (!ok.includes(res.status())) throw new Error(`${what}: ${res.status()} ${(await res.text()).slice(0, 600)}`);
+    return res;
+  }
+}
+
+/** A line of a commit's body as huggingface_hub writes it. */
+const line = (key: string, value: unknown): string => JSON.stringify({ key, value });
+const regular = (path: string, body: string): string => line('file', { path, content: Buffer.from(body).toString('base64'), encoding: 'base64' });
+
+/**
+ * Writes the local model through the routes: its create, a commit on main with a file in LFS and a tag on it, a branch and a commit on it.
+ * A model whose branch exists already is left as it is, so a second seed adds nothing.
+ */
+async function seedLocalModel(ctx: APIRequestContext, project: string, token: string): Promise<void> {
+  const auth = { Authorization: `Bearer ${token}` };
+  const at = `/api/huggingface/${project}/${localModel.key}`;
+  const api = `${at}/api/models/${localModel.id}`;
+  const refs = await sent(() => ctx.get(`${api}/refs`, { headers: auth }), [200, 404], `the refs of ${localModel.id}`);
+  if (refs.status() === 200 && ((await refs.json()) as { branches: { name: string }[] }).branches.some((b) => b.name === localModel.branch)) return;
+  const [org, name] = localModel.id.split('/');
+  await sent(() => ctx.post(`${at}/api/repos/create`, { data: { name, organization: org }, headers: auth }), [200, 409], `create ${localModel.id}`);
+
+  // The weights travel by LFS: the batch names the object's URL with its upload grant, which takes the bytes without a credential.
+  const weights = Buffer.alloc(4096, 0x5a);
+  const oid = createHash('sha256').update(weights).digest('hex');
+  const batch = await sent(
+    () =>
+      ctx.post(`${at}/${localModel.id}.git/info/lfs/objects/batch`, {
+        data: { operation: 'upload', transfers: ['basic'], hash_algo: 'sha256', objects: [{ oid, size: weights.length }] },
+        headers: { ...auth, 'Content-Type': 'application/vnd.git-lfs+json' },
+      }),
+    [200],
+    `the LFS batch of ${localModel.id}`,
+  );
+  const href = ((await batch.json()) as { objects: { actions?: { upload?: { href: string } } }[] }).objects[0]?.actions?.upload?.href;
+  if (href) await sent(() => ctx.put(href, { data: weights }), [200], `the weights of ${localModel.id}`);
+
+  const commit = async (branch: string, summary: string, lines: string[]): Promise<void> => {
+    const body = [line('header', { summary, description: '' }), ...lines].join('\n') + '\n';
+    const headers = { ...auth, 'Content-Type': 'application/x-ndjson' };
+    await sent(() => ctx.post(`${api}/commit/${encodeURIComponent(branch)}`, { data: body, headers }), [200], `the commit "${summary}" of ${localModel.id}`);
+  };
+  await commit('main', 'Add the intent classifier', [
+    regular('README.md', localCard),
+    regular('config.json', localConfig(6)),
+    regular('labels.json', localLabels),
+    line('lfsFile', { path: 'model.safetensors', algo: 'sha256', oid, size: weights.length }),
+  ]);
+  const tag = { tag: localModel.tag, message: 'The first release' };
+  await sent(() => ctx.post(`${api}/tag/main`, { data: tag, headers: auth }), [200, 409], `the tag ${localModel.tag} of ${localModel.id}`);
+  await sent(() => ctx.post(`${api}/branch/${localModel.branch}`, { data: {}, headers: auth }), [200, 409], `the branch ${localModel.branch}`);
+  await commit(localModel.branch, 'Try four layers', [regular('config.json', localConfig(4))]);
+}

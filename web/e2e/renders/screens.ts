@@ -78,7 +78,7 @@ import { signingAnswer } from './signing';
 import { withVerify } from './verify';
 import { boundRepository, boundSetup, ciSnippetTerraform, keyRotation, upstreamSignature } from './terraform';
 import { ollamaCached, ollamaKeysPage, ollamaModel, ollamaRemoteForm, ollamaRemoteKey, ollamaRepos, ollamaSetup } from './ollama';
-import { model, modelCommits } from './models';
+import { localModel, model, modelCommits } from './models';
 import { routeTooMany } from './suggestions';
 import { clamavDatabases, clamavRegistry, clamavRow, definitionsExpected, definitionsWith, switchState } from './clamav';
 import { accountsNone, accountsOne, accountsOutcome, accountsThree, providerConnections, userAccounts } from './ci-accounts';
@@ -752,6 +752,27 @@ async function* hfUpload(page: Page): AsyncGenerator<string> {
   yield 'completed';
   await page.keyboard.press('Escape');
   for (const u of [protocol, tokens, revoke, doc]) await page.unroute(u);
+}
+
+/**
+ * A local model's page (formats/huggingface.md R-HF-037, models.ts seedLocalModel): its commits, each named by the branches and tags that
+ * name it now, the create's commit no name names by its summary; then the commit main and v1.0 name, and the one named by its summary.
+ * By the names the seed wrote, which are the same in German.
+ */
+async function* hfLocalCommits(page: Page): AsyncGenerator<string> {
+  const rows = page.locator(`main ${versionList} tbody tr`);
+  await expect(rows).toHaveCount(3);
+  yield '';
+  for (const [name, state] of [
+    [localModel.tag, 'named'],
+    ['initial commit', 'summary'],
+  ] as const) {
+    await page.goto(pkg(O, hfLocal));
+    await rows.locator('.version-cell a', { hasText: name }).first().click();
+    await expect(page).toHaveURL(/@[0-9a-f]{40}/);
+    await expect(page.locator('main h1')).toBeVisible();
+    yield state;
+  }
 }
 
 /**
@@ -4772,6 +4793,8 @@ const table = (base: string, p: { readonly format: string; readonly name: string
 const versionList = 'quader-data-table.versions-table';
 /** The model of the Hugging Face remote (models.ts). */
 const hfModel = { format: 'huggingface', name: model.id, key: model.key } as const;
+/** The model of the local Hugging Face repository (models.ts seedLocalModel). */
+const hfLocal = { format: 'huggingface', name: localModel.id } as const;
 /**
  * The search results' packages and documentation, which say where each hit is in one column (R-UI-098): tables from 1,024 px with the
  * side bar pinned, the packages with the format after the name and the time under the version (Option e, as `packageList`).
@@ -5281,6 +5304,9 @@ export const screens: readonly Screen[] = [
   // A commit's model card, the tab it opens on, with the licence, the base model and the task of its front matter on the facts line
   // (R-HF-018, R-HF-019); the model's page above shows the card of the commit main names.
   { id: 'package-version-huggingface-card', path: ver(O, hfModel, modelCommits.main), kinds: ['plain'], de: true },
+  // A local model (formats/huggingface.md R-HF-037, models.ts seedLocalModel): its three commits named by their branches and tags or by
+  // their summary, and the commit opened by each kind of name.
+  { id: 'package-huggingface-local', path: pkg(O, hfLocal), kinds: ['plain'], tables: versionList, walk: hfLocalCommits, de: true },
   // An Ollama model's tags (formats/ollama.md R-OLL-018): the model's page opens on its sections (facts, template, system prompt, licence,
   // parameters), its Details hold the digest and the layers, its Files name the blobs by their role; a model list shows its children.
   { id: 'package-ollama-versions', path: pkg(O, ollamaModel), kinds: ['plain'], tables: versionList, de: true },
@@ -5854,6 +5880,9 @@ export const screens: readonly Screen[] = [
   { id: 'setup-terraform-remote', path: `${O}/repositories/terraform-registry/setup`, kinds: ['power'], de: true },
   // A Hugging Face remote: the endpoint and the token in the environment of hf, huggingface_hub and llama.cpp (formats/huggingface.md R-HF-013).
   { id: 'setup-huggingface', path: `${O}/repositories/${hfModel.key}/setup`, kinds: ['power'], de: true },
+  // A local and a virtual one (formats/huggingface.md R-HF-037): hf upload into it, and hf download, through the virtual too.
+  { id: 'setup-huggingface-local', path: `${O}/repositories/${localModel.key}/setup`, kinds: ['power'], de: true },
+  { id: 'setup-huggingface-virtual', path: `${O}/repositories/${localModel.virtual}/setup`, kinds: ['power'], de: true },
   // An Ollama repository bound to no host: the value an administrator adds; then as a bound host answers, with its guide (R-OLL-019).
   { id: 'setup-pypi-local', path: `${O}/repositories/${pypiRepos.local}/setup`, kinds: ['plain', 'power'], de: true },
   { id: 'setup-pypi-remote', path: `${P}/repositories/${pypiRepos.cache}/setup`, kinds: ['power'] },
