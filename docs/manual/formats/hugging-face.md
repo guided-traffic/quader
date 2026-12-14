@@ -133,5 +133,6 @@ facts line shows to every reader, and `README.md` downloads with the model's fil
   (`bastion.cache.max_object_bytes`, 2 GiB by default) and reads a larger one from the main installation for every reader.
 - A file uploaded by Xet counts up to twice its size toward the staged bytes of its uploader (the server setting
   `storage.uploads.max_staged_bytes`, 256 GiB by default) until its commit: upload a larger file with `HF_HUB_DISABLE_XET=1`, by LFS.
+- A model's organisation and name have up to 96 characters each, as `huggingface_hub` allows.
 - Datasets and Spaces are not served.
 - Desktop apps that take no endpoint variable (LM Studio, Jan, GPT4All) cannot use the repository; they can load a file downloaded through it.

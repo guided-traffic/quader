@@ -10,8 +10,10 @@ import (
 
 // The bounds of a name, a revision and a file path (R-HF-002, R-HF-016).
 const (
-	// MaxIDBytes bounds a model ID, both segments and the slash (the client's validate_repo_id).
-	MaxIDBytes = 96
+	// MaxSegmentBytes bounds each segment of a model ID, the namespace and the name (validate_repo_id of huggingface_hub 2.7.0).
+	MaxSegmentBytes = 96
+	// MaxIDBytes bounds a model ID, both segments and the slash: the width of the model columns of a local repository.
+	MaxIDBytes = 2*MaxSegmentBytes + 1
 	// MaxRevisionBytes bounds a revision as the client writes it: a branch or tag name of git's rules is far shorter.
 	MaxRevisionBytes = 255
 	// MaxFilePathBytes bounds the path of a file of a commit.
@@ -55,11 +57,12 @@ const (
 	opXetWriteToken = "xet-write-token" //nolint:gosec // the word of a route, not a credential
 )
 
-// ValidID reports whether s is a model ID: one or two segments joined by "/", each of A-Z a-z 0-9 . _ -, not starting or ending with
-// "." or "-", without "--" or "..", at most 96 bytes in all; the first segment is none of api, datasets and spaces, and the name of a
-// two-segment ID is neither a word of the routes nor a commit (Q-HF-17).
+// ValidID reports whether s is a model ID as the client's validate_repo_id takes it (huggingface_hub 2.7.0): one or two segments joined
+// by "/", each of 1 to 96 of A-Z a-z 0-9 . _ -, not starting or ending with "." or "-", without "--" or "..", the whole not ending in
+// ".git"; the first segment is none of api, datasets and spaces, and the name of a two-segment ID is neither a word of the routes nor a
+// commit (Q-HF-17).
 func ValidID(s string) bool {
-	if s == "" || len(s) > MaxIDBytes {
+	if strings.HasSuffix(s, gitSuffix) {
 		return false
 	}
 	first, second, two := strings.Cut(s, "/")
@@ -74,7 +77,7 @@ func ValidID(s string) bool {
 
 // validSegment is one segment of a model ID.
 func validSegment(s string) bool {
-	if s == "" {
+	if s == "" || len(s) > MaxSegmentBytes {
 		return false
 	}
 	if c := s[0]; c == '.' || c == '-' {

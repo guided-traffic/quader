@@ -15997,10 +15997,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-84 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+85 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 84 questions</summary>
+<summary>Q-HF: 85 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16088,6 +16088,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-118](spec/formats/huggingface.md#q-hf-118--a-bastions-ask-for-a-xorbs-source-is-answered-with-the-stored-file) | A Bastion's ask for a xorb's source is answered with the stored file | Decided by the development agent on 2026-12-14 | (a) `xetXorb` answers a request with `SourceMaxBytes` at least the file's size with the stored file through `Items.Serve`, after `Items.Check`, without the caller's `Range` | [ADR-554](#adr-554--the-format-contract-gains-a-bastions-ask-for-the-stored-file-a-volatile-answer-is-computed-from) |
 | [Q-HF-121](spec/formats/huggingface.md#q-hf-121--a-local-or-a-virtual-repositorys-download-example-names-a-model-of-the-repository) | A local or a virtual repository's download example names a model of the repository | Decided by the development agent on 2026-12-14 | (a) An install template per class: a remote's names a model of the Hub, a local or a virtual repository's the model the upload writes, `acme/my-model` (`hf.install.local`, `llama.cpp.install.local`) | — |
 | [Q-HF-122](spec/formats/huggingface.md#q-hf-122--the-model-cards-body-is-wiki-content-and-the-format-says-so) | The model card's body is wiki content, and the format says so | Decided by the development agent on 2026-12-14 | (a) `Wiki: true` | — |
+| [Q-HF-124](spec/formats/huggingface.md#q-hf-124--a-model-id-is-what-the-pinned-clients-validate_repo_id-takes) | A model ID is what the pinned client's `validate_repo_id` takes | Decided by the development agent on 2026-12-14 | (a) The client's rule: 96 characters a segment, its characters, `--`, `..`, a leading or trailing `-` or `.`, a trailing `.git` | — |
 
 </details>
 

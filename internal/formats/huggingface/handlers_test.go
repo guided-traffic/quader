@@ -370,13 +370,20 @@ func TestR_HF_010_ErrorsTakeTheHubsShape(t *testing.T) {
 	}
 }
 
-// TestR_HF_002_NamesAndRevisions: a model ID is one or two segments of the Hub's characters without a reserved first segment; a commit
-// is 40 hexadecimal characters, compared without case; a revision is one opaque segment (its "/" escaped into the stored path) without
-// control characters or backslash, not "." or "..", at most 255 bytes (R-HF-002). Unit tier, microseconds.
+// TestR_HF_002_NamesAndRevisions: a model ID is what huggingface_hub 2.7.0's validate_repo_id takes, one or two segments of 1 to 96 of
+// the Hub's characters, without "--" or "..", a leading or trailing "-" or ".", or a trailing ".git", and without a reserved first
+// segment; a commit is 40 hexadecimal characters, compared without case; a revision is one opaque segment (its "/" escaped into the
+// stored path) without control characters or backslash, not "." or "..", at most 255 bytes (R-HF-002, Q-HF-124). Unit tier,
+// microseconds.
 func TestR_HF_002_NamesAndRevisions(t *testing.T) {
+	seg := strings.Repeat("a", MaxSegmentBytes)
 	for id, want := range map[string]bool{
-		"gpt2": true, "Qwen/Qwen2.5-0.5B-Instruct": true, "a/b/c": false, "api/x": false, "datasets/x": false, "-a/b": false, "a--b/c": false,
-		"a/b.": false, "": false, strings.Repeat("a", MaxIDBytes+1): false,
+		"gpt2": true, "Qwen/Qwen2.5-0.5B-Instruct": true, "_a/b_": true, "a.b-c_d/E.F-g_9": true,
+		seg: true, seg + "/" + seg: true, seg + "a": false, seg + "a/" + seg: false, seg + "/" + seg + "a": false,
+		"a/b/c": false, "/a": false, "a/": false, "api/x": false, "datasets/x": false, "spaces/x": false, "a/resolve": false,
+		"a/" + keptCommit: false, "-a/b": false, ".a/b": false, "a-/b": false, "a/b.": false, "a/-b": false,
+		"a--b/c": false, "a/b..c": false, "a/b.git": false, "b.git": false, "a.git/b": true, "a/b.GIT": true,
+		"a b/c": false, "a/b+c": false, "caf\u00e9/x": false, "": false,
 	} {
 		if ValidID(id) != want {
 			t.Errorf("ValidID(%q) = %v", id, !want)

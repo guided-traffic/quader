@@ -122,6 +122,7 @@ Sources: `huggingface_hub` 2.7.0 (tag `v2.7.0`, commit b91bdbd, the version of t
 | A copy from another repository asks `api/{type}s/{repo}/lfs-files/duplicate` | [V-code] `hf_api.py` `_duplicate_lfs_files` | R-HF-021 |
 | Branches and tags: `POST`/`DELETE api/models/{id}/branch/{branch}` (`{startingPoint?}`), `POST api/models/{id}/tag/{revision}` (`{tag, message?}`), `DELETE …/tag/{tag}`; a 409 with `exist_ok` passes; `main` cannot be deleted (docstring); `refs` reads `branches`, `converts`, `tags` | [V-code] `hf_api.py` | R-HF-026, R-HF-020 |
 | `delete_repo`: `DELETE api/repos/delete` with `{name, organization, type?}`; a 404 with `missing_ok` passes | [V-code] `hf_api.py` | R-HF-022, R-HF-036 |
+| A repository ID is `[namespace/]name`, each segment 1 to 96 of `A-Z a-z 0-9 _ . -` that starts and ends with a letter, a digit or `_`; `--`, `..` and a trailing `.git` are refused | [V-code] `utils/_validators.py` `validate_repo_id`, `REPO_ID_REGEX` | R-HF-002 |
 | `ModelInfo` requires `id` alone; `foo.git` is no valid repository ID | [V-code] `hf_api.py`, `utils/_validators.py` | R-HF-020 |
 | LFS batch: `POST {id}.git/info/lfs/objects/batch`, `application/vnd.git-lfs+json`, `{operation, transfers, objects: [{oid, size}], hash_algo: "sha256", ref?}`; per object `oid` and `size` required, no `actions` means stored and skipped, `error {code, message}`; multipart when `actions.upload.header.chunk_size` is set: the header's digit keys are the part URLs, as many as ⌈size / chunk_size⌉; each part a `PUT` without credential, one after another, whose `ETag` is required; the completion a `POST` of `{oid, parts: [{partNumber, etag}]}` without credential; basic a `PUT` without credential; `verify` a `POST` of `{oid, size}` with the token | [V-code] `lfs.py` | R-HF-027, R-HF-028 |
 | huggingface.js asks `transfers` `basic`, `multipart` and optionally `xet`, `hash_algo: "sha_256"`, uses Xet only when the batch answers `transfer: "xet"`, sends five parts at once without a retry, and verifies nothing | [V-code] `packages/hub/src/lib/commit.ts` | R-HF-027, R-HF-028 |
@@ -200,16 +201,19 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-HF-004, PKG-HF-009
 
 Status: **Built** (HF-12): [names.go](../../../internal/formats/huggingface/names.go); unit `TestR_HF_002_NamesAndRevisions` and the kit's
-path cases.
+path cases. 96 characters a segment and the trailing `.git` since SW-8
+([Q-HF-124](#q-hf-124--a-model-id-is-what-the-pinned-clients-validate_repo_id-takes)), the model columns of a local repository widened
+to 193 bytes by [00276](../../../internal/meta/postgres/migrations/00276_huggingface_model_width.sql).
 
-- **Model ID.** One or two segments joined by `/`, each of `A-Z a-z 0-9 . _ -`, not starting or ending with `.` or `-`, without `--` or
-  `..`, at most 96 characters in all (the client's `validate_repo_id` [NV]). Another string is no name: 404 `RepoNotFound`. A one-segment
+- **Model ID.** What the client's `validate_repo_id` takes [V-code]: one or two segments joined by `/`, each of 1 to 96 characters
+  `A-Z a-z 0-9 . _ -`, not starting or ending with `.` or `-`, without `--` or `..`, the whole not ending in `.git`
+  ([Q-HF-124](#q-hf-124--a-model-id-is-what-the-pinned-clients-validate_repo_id-takes)). Another string is no name: 404 `RepoNotFound`. A one-segment
   name is passed to the upstream as written; a redirect the upstream answers is followed (R-REPO-039) [NV]. The first segment `api`,
   `datasets` and `spaces` is refused as a name, because the routes below take those words; so is a second segment that is a word of
   the routes (`resolve`, `revision`, `tree`, `refs`, `paths-info`, `xet-read-token`; from L3 also `preupload`, `commit`, `branch`, `tag`,
   `xet-write-token`) or a commit, so that every request path reads one
-  way ([Q-HF-17](#q-hf-17--a-second-segment-that-is-a-word-of-the-routes-is-no-model-name)). A local model's ID has two segments and
-  its second does not end in `.git` (R-HF-020).
+  way ([Q-HF-17](#q-hf-17--a-second-segment-that-is-a-word-of-the-routes-is-no-model-name)). A local model's ID has two segments
+  (R-HF-020).
 - **Revision.** A branch, a tag or a commit, one path segment; an encoded `/` stays inside it (`refs%2Fpr%2F1`) [V: `Params`]. A string of
   40 hexadecimal characters is a commit, compared in lower case; anything else names a branch or a tag and resolves to a commit by R-HF-004.
   A revision holds no control character or backslash, is not `.` or `..` and has at most 255 bytes; its `/` is escaped again in the
@@ -2988,6 +2992,22 @@ showed the body to a caller who reads the artifacts and not the wiki (kit check 
 
 **Choice:** (a). **Applied in the spec:** R-HF-001's facts, R-HF-018, R-AUTHZ-034; [format.go](../../../internal/formats/huggingface/format.go),
 the fixture's `WikiSamples` of [conformance_test.go](../../../internal/formats/huggingface/conformance_test.go).
+
+### Q-HF-124 · A model ID is what the pinned client's `validate_repo_id` takes
+
+Status: **Decided by the development agent on 2026-12-14** (package SW-8) — selected from the options below; it stands until the owner
+objects.
+
+`ValidID` bounded an ID at 96 characters in all, so a model whose namespace and name were longer answered 404; `validate_repo_id` of
+huggingface_hub 2.7.0 (`utils/_validators.py` at tag `v2.7.0`, the e2e image's version) allows 96 a segment and refuses an ID that ends
+in `.git`.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The client's rule: 96 characters a segment, its characters, `--`, `..`, a leading or trailing `-` or `.`, a trailing `.git` (chosen) | An ID the client sends is a name; one it refuses is none | Every model the client can name is reachable | The model columns of a local repository widen to 193 bytes (migration 00276) |
+| (b) 96 in all | — | — | A model with a long organization is out of reach |
+
+**Choice:** (a). **Applied in the spec:** R-HF-002; [names.go](../../../internal/formats/huggingface/names.go).
 
 ## What this does not cover
 
