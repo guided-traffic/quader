@@ -371,6 +371,17 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 
 </details>
 
+## `content_types`
+
+<details>
+<summary>1 key</summary>
+
+| Key and variable | Type and default | Description |
+|---|---|---|
+| `content_types.overrides` `QUADER_CONTENT_TYPES_OVERRIDES` | map; default `{}` | Content types by file-name suffix, added to and replacing Quader's own table of raw downloads, e.g. {".mjs":"text/javascript",".sbom.json":"application/json"}. A key starts with a dot and is compared without case; the longest suffix of a name wins. Every raw download stays an attachment with nosniff and the sandboxing policy whatever its type. As an environment variable the map is JSON. |
+
+</details>
+
 ## `database`
 
 <details>

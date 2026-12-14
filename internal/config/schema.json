@@ -2155,6 +2155,18 @@
       },
       "type": "object"
     },
+    "content_types": {
+      "additionalProperties": false,
+      "properties": {
+        "overrides": {
+          "default": {},
+          "description": "Content types by file-name suffix, added to and replacing Quader's own table of raw downloads, e.g. {\".mjs\":\"text/javascript\",\".sbom.json\":\"application/json\"}. A key starts with a dot and is compared without case; the longest suffix of a name wins. Every raw download stays an attachment with nosniff and the sandboxing policy whatever its type (R-OPS-034, R-ARCH-007). As an environment variable the map is JSON.",
+          "type": "object",
+          "x-quader-env": "QUADER_CONTENT_TYPES_OVERRIDES"
+        }
+      },
+      "type": "object"
+    },
     "database": {
       "additionalProperties": false,
       "properties": {

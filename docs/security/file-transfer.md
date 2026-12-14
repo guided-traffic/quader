@@ -51,18 +51,21 @@ policy from inside such a handler and reads it back at the status line. Before t
 core guarantees the headers and the kit still fails a `Volatile` route that serves a stored item, or an `Upload`, `Delete` or `Admin` route that returns
 package bytes.
 The media type is the one the uploader sent, parsed as a media type and stored in its normalised form (a value that does not
-parse is `400 invalid_header`). It is never derived from the content. An upload without one, or with the type of a form's body
-(`application/x-www-form-urlencoded`, which wget and PowerShell send by default), stores the type its name says for a closed list of
-text types: Markdown, plain text and logs, JSON, YAML, TOML and CSV (`guessMediaType` of
-[guess.go](../../internal/api/rawfiles/guess.go), R-GENERIC-017, Q-GENERIC-11); any other upload stores none and is served as
-`application/octet-stream`.
+parse is `400 invalid_header`). It is never derived from the content. An upload without one, with `application/octet-stream` or
+with the type of a form's body (`application/x-www-form-urlencoded`, which wget and PowerShell send by default), stores the type its
+name has in the table of content types (`ContentTypes` of [guess.go](../../internal/api/rawfiles/guess.go), R-OPS-034, Q-GENERIC-11):
+passive text (Markdown, plain text, JSON, YAML, TOML, CSV), archive and package types, and the operator's
+`content_types.overrides`. A read of a file whose stored type is empty or `application/octet-stream` asks the same table (Q-OPS-487);
+any other name is served as `application/octet-stream`. The table is Quader's own and reads no host file such as `/etc/mime.types`
+(Q-OPS-486).
 
 **What a stored `text/html` does today, and what the guess can cause.** An uploader who sends `Content-Type: text/html` stores it, and
 the file is served with it, but as an attachment (`Content-Disposition: attachment`), with `nosniff` and the policy `sandbox;
 default-src 'none'`: a browser that opens the address saves the file, and one that renders it anyway runs it without an origin and
 without scripts. The same holds for `image/svg+xml` (the `evil.svg` of the integration test `TestE1_4_RawTransfer`). The guess adds no
-type a browser renders as a document or runs: the list holds no HTML, SVG, XML, JavaScript, CSS, PDF or image type, a unit test
-(`TestR_GENERIC_017_TheGuessIsAClosedListOfText`) fails for one, and a name like `index.html` stays `application/octet-stream`. So the
+type a browser renders as a document or runs: Quader's own part of the table holds no HTML, SVG, XML, JavaScript, CSS, PDF or image
+type, a unit test (`TestR_OPS_034_TheTableHoldsNoTypeABrowserRendersOrRuns`) fails for one, an override an operator adds is his
+decision and still served under the headers above, and a name like `index.html` stays `application/octet-stream`. So the
 guess gives no uploader a way to get a script to run on Quader's origin that sending the type itself did not give, and that one is
 closed by the headers above, not by the type.
 

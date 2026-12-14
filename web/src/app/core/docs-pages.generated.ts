@@ -580,6 +580,7 @@ export interface DocPages {
     | 'cleanup'
     | 'cluster'
     | 'config_as_code'
+    | 'content_types'
     | 'database'
     | 'deb'
     | 'health'

@@ -16343,10 +16343,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OPS
 
-140 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
+142 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
 
 <details>
-<summary>Q-OPS: 140 questions</summary>
+<summary>Q-OPS: 142 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16490,6 +16490,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OPS-483](spec/operations-and-observability.md#q-ops-483--a-flush-entry-carries-an-id-and-a-resynchronised-area-cache-flushes-every-cache) | A flush entry carries an ID, and a resynchronised area `cache` flushes every cache | Decided by the development agent on 2026-12-14, building package RS-14 | (a) An ID per flush, a listener beside the registry | — |
 | [Q-OPS-484](spec/operations-and-observability.md#q-ops-484--the-negative-part-is-one-statement-and-one-reload-not-a-change-per-repository) | The negative part is one statement and one reload, not a change per repository | Decided by the development agent on 2026-12-14, building package RS-14 | (a) One `INSERT … SELECT` and one change `{"k":"reload"}` | — |
 | [Q-OPS-485](spec/operations-and-observability.md#q-ops-485--one-alert-warns-of-a-client-certificate-14-days-before-its-end-and-after-it) | One alert warns of a client certificate 14 days before its end and after it | Decided by the development agent on 2026-12-14, building package RS-26 | (a) One warning `QuaderClientCertificateExpiring`: `min by (name) (…) - time() < 14 * 86400` for 1 h, one alert per name, always rendered | — |
+| [Q-OPS-486](spec/operations-and-observability.md#q-ops-486--the-table-of-content-types-holds-no-type-a-browser-renders-or-runs-and-no-hosts-list) | The table of content types holds no type a browser renders or runs, and no host's list | — | — | — |
+| [Q-OPS-487](spec/operations-and-observability.md#q-ops-487--a-stored-type-that-says-nothing-gives-way-to-the-table) | A stored type that says nothing gives way to the table | — | — | — |
 
 </details>
 

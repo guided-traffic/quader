@@ -204,10 +204,11 @@ address, `Repr-Digest`, a single byte range, `If-Range`, conditional requests) a
 - The response carries the content headers of R-ARCH-007 whatever the media type of the file: a
   generic repository is where `evil.svg` and `evil.html` are stored, and the core sets
   `Content-Disposition: attachment` and the sandbox policy before the handler runs.
-- The media type is the one recorded at deploy time from `Content-Type`; a deploy without one, or with the type of a form's body,
-  records the type the file's name says for a closed list of text types (R-GENERIC-017), and any other file is served as
-  `application/octet-stream`. The generic format never derives a type from the content, and never guesses a type a browser renders
-  or runs.
+- The media type is the one recorded at deploy time from `Content-Type`; a deploy without one, with `application/octet-stream` or
+  with the type of a form's body records the type the file's name has in the table of content types
+  ([R-OPS-034](../operations-and-observability.md#r-ops-034--content-types-for-raw-downloads)), and a read of a file whose stored type is
+  empty or `application/octet-stream` asks the same table; any other file is served as `application/octet-stream`. The generic format
+  never derives a type from the content, and the table holds no type a browser renders or runs.
 - `GET` on a folder returns the directory index (R-STOR-017, P1) and, before it exists, 404; a
   folder is never served as an archive in the MVP.
 - Download of a single entry from inside an archive, and of a folder as an archive, are not part of
@@ -402,12 +403,14 @@ theirs, and the server writes each of them (R-API-030).
 - **Upload** (Q-UI-1334). A folder's **Upload files** keeps its dialog as the main act; its chevron, **Upload with a client**, opens
   the panel of the folder's upload command in each client.
 - **The content type** (Q-GENERIC-11, Q-GENERIC-12). A file deployed through `/files/` or the UI's content route without a
-  `Content-Type`, or with the type of a form's body (`application/x-www-form-urlencoded`, which wget and PowerShell send for a body
-  they were not given a type for), records the type its name says, compared without case: `.md` and `.markdown` as `text/markdown`,
-  `.txt` and `.log` as `text/plain`, `.json` as `application/json`, `.yaml` and `.yml` as `application/yaml`, `.toml` as
-  `application/toml`, `.csv` as `text/csv`. Any other name records none and is served as `application/octet-stream`. A deployed type
-  wins. The list is closed and holds no type a browser renders as a document or runs (HTML, SVG, XML, JavaScript, CSS, PDF, images);
-  it lives in one place, `guessMediaType` of [guess.go](../../../internal/api/rawfiles/guess.go). Whatever the type, a file is served
+  `Content-Type`, with `application/octet-stream`, or with the type of a form's body (`application/x-www-form-urlencoded`, which wget
+  and PowerShell send for a body they were not given a type for), records the type its name has in the table of
+  [R-OPS-034](../operations-and-observability.md#r-ops-034--content-types-for-raw-downloads), longest suffix first and compared without
+  case: `.md` as `text/markdown`, `.txt` as `text/plain`, `.json` as `application/json`, `.yaml` as `application/yaml`, `.tgz` as
+  `application/gzip`, `.zip` as `application/zip`, and the operator's `content_types.overrides`. Any other name records none and is
+  served as `application/octet-stream`. Another deployed type wins. Quader's own part of the table holds no type a browser renders as a
+  document or runs (HTML, SVG, XML, JavaScript, CSS, PDF, images); it lives in one place, `builtinTypes` of
+  [guess.go](../../../internal/api/rawfiles/guess.go). Whatever the type, a file is served
   as an attachment with `nosniff` and the sandboxing policy (R-ARCH-007), so the guess adds no way to get a script to run on
   Quader's origin ([file-transfer.md](../../security/file-transfer.md#content-isolation-r-arch-007)).
 - The file's page names the type in a word a person knows where the product has one, with the media type beside it ("Markdown
@@ -1474,6 +1477,10 @@ origin.
 development agent would revisit this when the owner names a text type that is regularly uploaded and missing.
 
 **Applied in the spec:** R-GENERIC-005, R-GENERIC-017; [file-transfer.md](../../security/file-transfer.md).
+
+Since [R-OPS-034](../operations-and-observability.md#r-ops-034--content-types-for-raw-downloads): the list is that page's table, which
+adds the archive and package types and the operator's overrides, and a read also asks it for a file whose stored type is empty or
+`application/octet-stream` (Q-OPS-487), so a file stored before the table knew its name is covered too.
 
 ### Q-GENERIC-12 · The type of a form's body is no file's type
 

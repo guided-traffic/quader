@@ -80,6 +80,9 @@ type Config struct {
 	// The cleanup rules' bounds (cleanup.go, storage.md R-STOR-040, R-STOR-042).
 	Cleanup Cleanup `yaml:"cleanup"`
 
+	// The content types of raw downloads (content_types.go, operations-and-observability.md R-OPS-034).
+	ContentTypes ContentTypes `yaml:"content_types"`
+
 	// ConfigAsCode holds secrets_dir, which the secret references of M2 use.
 	ConfigAsCode AsCode `yaml:"config_as_code"`
 }

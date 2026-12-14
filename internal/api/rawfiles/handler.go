@@ -68,6 +68,9 @@ type Options struct {
 	// Reads serves a file's GET or HEAD of a remote or virtual repository whose format's protocol is /files/ itself with that
 	// format's route (architecture.md Q-ARCH-1172); nil hands none over, and /files/ answers from what such a repository stored.
 	Reads FormatReads
+	// ContentTypes is the table of content types (operations-and-observability.md R-OPS-034): a deploy without a type stores the
+	// table's type for the file's name, and a stored file whose type says nothing is served with it. Nil is Quader's own part alone.
+	ContentTypes *ContentTypes
 }
 
 // FormatReads serves a file's GET or HEAD through /files/ of a remote or virtual repository whose format's protocol is /files/
@@ -104,13 +107,18 @@ type Handler struct {
 	uses    LinkUses
 	deploys FormatDeploys
 	reads   FormatReads
+	types   *ContentTypes
 }
 
 // New creates the handler.
 func New(o Options) *Handler {
 	api := o.API
 	api.PageSizeDefault, api.PageSizeMax = 1000, 10_000
-	return &Handler{svc: o.Service, decider: o.Decider, creds: o.Credentials, buf: max(int(o.Download.BufferSize), 4096), api: api, dlinks: o.Links, uses: o.LinkUses, deploys: o.Deploys, reads: o.Reads}
+	types := o.ContentTypes
+	if types == nil {
+		types = NewContentTypes(nil)
+	}
+	return &Handler{svc: o.Service, decider: o.Decider, creds: o.Credentials, buf: max(int(o.Download.BufferSize), 4096), api: api, dlinks: o.Links, uses: o.LinkUses, deploys: o.Deploys, reads: o.Reads, types: types}
 }
 
 // Register mounts the routes of the files family on the router: the four methods
@@ -441,6 +449,8 @@ func (h *Handler) serveFile(w http.ResponseWriter, r *http.Request, caller files
 			Record: func(e items.ServedEvent) { h.svc.HandedOver(r.Context(), caller, e, stats) },
 		})
 	}
+	// The Content-Type of the file: its stored type, or the table's for its name where the stored one says nothing (R-OPS-034).
+	res.Item.MediaType = h.types.served(res.Item)
 	// An object that cannot be opened is the error: 503 content_unavailable when it is missing, 500 when it failed verification,
 	// 503 object_store_unavailable during an outage (R-STOR-012, R-STOR-036). The files service never contacts an upstream, so an item
 	// of a remote repository answers the same here; its own route fills it again (R-STOR-027), which a format whose protocol is /files/
@@ -480,7 +490,7 @@ func (h *Handler) put(w http.ResponseWriter, r *http.Request, caller files.Calle
 		return
 	}
 	if mt == "" && !p.Folder {
-		mt = guessMediaType(p.Path) // a deployed type wins (R-GENERIC-017)
+		mt = h.types.Lookup(p.Path) // a deployed type wins (R-GENERIC-017, R-OPS-034)
 	}
 	ctx := r.Context()
 	var body io.Reader = r.Body
@@ -591,8 +601,9 @@ func checksumMode(r *http.Request, expect items.Expected, literal bool) (files.C
 }
 
 // mediaType reads the Content-Type to store with the item: a well-formed media
-// type, kept as sent, at most 255 bytes. An absent header, and the type of a form's
-// body, store none; the caller then guesses one from the name (guessMediaType).
+// type, kept as sent, at most 255 bytes. An absent header, the type of a form's
+// body and application/octet-stream, which name no type, store none; the caller then
+// takes the table's type for the name (ContentTypes.Lookup, Q-OPS-487).
 func mediaType(r *http.Request) (string, error) {
 	v := strings.TrimSpace(r.Header.Get("Content-Type"))
 	if v == "" {
@@ -609,8 +620,9 @@ func mediaType(r *http.Request) (string, error) {
 	if err != nil {
 		return "", bad
 	}
-	if mt == formEncoded {
-		// wget and PowerShell send it for a body they were not told the type of; a file is never a form (R-GENERIC-017).
+	if mt == formEncoded || mt == octetStream {
+		// wget and PowerShell send the form's type for a body they were not told the type of; a file is never a form
+		// (R-GENERIC-017). application/octet-stream says only that the bytes are bytes (Q-OPS-487).
 		return "", nil
 	}
 	out := mime.FormatMediaType(mt, params)

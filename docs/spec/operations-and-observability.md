@@ -1,8 +1,8 @@
 # Operations and observability
 
 Status: built, except R-OPS-022 (metadata reindex: the endpoint of [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-016
-rebuilds only a job-built index; npm's and NuGet's rebuild, `mode` and the dry run are not built), R-OPS-027 (support bundle), R-OPS-029 to R-OPS-032 (configuration as code), R-OPS-033 (outgoing mail),
-R-OPS-034 (the table of content types; the headers of a raw download are built) and R-OPS-035 to R-OPS-044 (the event outbox and
+rebuilds only a job-built index; npm's and NuGet's rebuild, `mode` and the dry run are not built), R-OPS-027 (support bundle), R-OPS-029 to R-OPS-032 (configuration as code), R-OPS-033 (outgoing mail)
+and R-OPS-035 to R-OPS-044 (the event outbox and
 webhooks), all P1. Of the maintenance tasks of R-OPS-019,
 `webhook-retention` and `support-bundle-expiry` are not built.
 
@@ -4400,15 +4400,25 @@ Priority: **P1** · Covers: OPS-050
 Raw file downloads (`/files/<projectKey>/<repoKey>/<path>`, INV-6) and the UI's file viewer take their
 `Content-Type` from one table.
 
-**Building the table.** The table is built in this order:
+**Building the table.** The table is Quader's own list, then `content_types.overrides` from the configuration file on top
+(restart required). The own list names text a browser shows passively (`.md`, `.txt`, `.json`, `.yaml`, `.toml`, `.csv`, …) and
+the archive and package types (`.tgz` and `.crate` → `application/gzip`, `.nupkg` and `.whl` → `application/zip`, `.jar` →
+`application/java-archive`, …); it holds no type a browser renders or runs (HTML, SVG, XML, JavaScript) (Q-OPS-486). An override
+is a suffix with its dot and a media type; a malformed one stops the start.
 
-1. Go's [`mime`](https://pkg.go.dev/mime) package built-ins;
-2. Quader's additions (`.tgz` → `application/gzip`, `.nupkg` and `.snupkg` → `application/zip`,
-   `.nuspec` → `application/xml`, …);
-3. `content_types.overrides` from the configuration file (restart required).
+**Matching.** The longest matching suffix wins, compared without case, so `.tar.gz` beats `.gz`. At read, the type stored with
+the file wins unless it is empty or `application/octet-stream`; then the table decides by the file's name; an unknown name gets
+`application/octet-stream` (Q-OPS-487). The type a deploy without `Content-Type` stores is looked up in the same table
+([generic.md](formats/generic.md) R-GENERIC-017).
 
-**Matching.** The longest matching suffix wins, so `.tar.gz` beats `.gz`. An unknown extension
-gets `application/octet-stream`.
+```mermaid
+flowchart LR
+  A[raw download] --> B{stored type says something?}
+  B -- yes --> T[stored type]
+  B -- "empty or octet-stream" --> C{longest suffix in the table?}
+  C -- yes --> U[table's type]
+  C -- no --> O[application/octet-stream]
+```
 
 **Response headers.** Package content is uploaded by users and served from the same origin as the
 UI, so every raw download MUST carry, whatever its content type:
@@ -4432,7 +4442,7 @@ table. They carry the content headers of R-ARCH-007 as well.
 
 ```yaml
 content_types:
-  overrides: {}                   # default (proposed); example {".mjs": "text/javascript", ".sbom.json": "application/json"}
+  overrides: {}                   # default; example {".nuspec": "application/xml", ".sbom.json": "application/json"}
 ```
 
 **Acceptance criteria:**
@@ -4444,6 +4454,13 @@ content_types:
   `Content-Disposition: attachment; filename*=UTF-8''ui-2.4.0.tgz`.
 - With `content_types.overrides: {".txt": "text/plain"}`, `curl -sI …/files/web/generic-local/notes.txt`
   still shows `Content-Disposition: attachment` and the sandbox CSP.
+- A file stored as `application/octet-stream` under the name `README.md` is served as `text/markdown`; `index.html` stays
+  `application/octet-stream`.
+
+Built: `ContentTypes` in [guess.go](../../internal/api/rawfiles/guess.go) and `serveFile` of
+[handler.go](../../internal/api/rawfiles/handler.go); `content_types` in
+[content_types.go](../../internal/config/content_types.go). A remote or virtual repository whose format's protocol is `/files/` (generic) is
+answered by its format's route, which serves the type it stored and does not consult the table.
 
 ## Webhooks
 
@@ -8405,6 +8422,23 @@ R-OPS-047 inserts one invalidation of scope `negative` for every remote reposito
 `system.caches_flushed` is. A remote that is being deleted gets no row. **Applied in the spec:** R-OPS-047 (Built). Code:
 `InvalidateNegativeEverywhereTx` of [service.go](../../internal/proxy/invalidation/service.go), `InvalidationInsertNegativeAll` of
 [invalidation.sql](../../internal/meta/postgres/queries/invalidation.sql).
+
+### Q-OPS-486 · The table of content types holds no type a browser renders or runs, and no host's list
+
+Context: R-OPS-034 built the table from Go's `mime` package first. That package holds `text/html`, `image/svg+xml` and
+`text/javascript`, and on Linux it reads `/etc/mime.types` and friends, so the image's base layer would decide a served type.
+Decision: the table is Quader's own list plus the operator's overrides. Its own list names only text a browser shows passively and
+archive and package types; an operator who wants another type adds it as an override.
+Consequence: the served type is the same on every host. The download headers of R-ARCH-007 (`nosniff`, the sandbox CSP,
+`attachment`) stay whatever the table says.
+
+### Q-OPS-487 · A stored type that says nothing gives way to the table
+
+Context: a client that sends no type, or `application/octet-stream`, stores a file whose type tells a reader nothing.
+Decision: at read, a stored type wins unless it is empty or `application/octet-stream`; then the table decides by the file's name;
+else `application/octet-stream`. A deploy that sends `application/octet-stream` counts as one that sent no type.
+Consequence: a file stored before the table knew its suffix gets the table's type at its next read, and an operator's override
+reaches files already stored.
 
 ### Q-OPS-485 · One alert warns of a client certificate 14 days before its end and after it
 
