@@ -496,7 +496,8 @@ serve point that reads them are built ([download-links.md](download-links.md)).
 | Every `GET` answer `200` of a declaring route is served through `rq.Host.Items().Serve` and is the stored blob under its content address; a route only the remote or the virtual class serves cannot show it in the kit and does not declare | kit check 20 ([checks_links.go](../../internal/formats/formattest/checks_links.go)); `NoContent` and `NoBastion` do not exempt from it ([Q-STOR-295](../spec/storage.md#q-stor-295--kit-check-20-judges-every-200-a-declaring-route-answers-to-a-get-against-the-stored-blob-and-a-skip-while-a-route-declares-is-refused)) |
 | Every format has its row of declaring routes | `TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck` ([all_test.go](../../internal/formats/all/all_test.go)) |
 
-Declaring today: `oci.blob.get` (the digest in the path) and `ansible.artifact.get` (`artifact.sha256` of the collection version); each
+Declaring today: `oci.blob.get` (the digest in the path), `ansible.artifact.get` (`artifact.sha256` of the collection version) and
+`terraform.provider.zip` (`shasum` and the zip's line of the signed `SHA256SUMS`); each
 declaration sits beside its route with the evidence, and the end-to-end case in the format's own leg shows that every client family refuses
 a link whose object was altered in the bucket. `npm.tarball.get` declared until that case showed Yarn 4 installing such a tarball: its npm
 fetcher compares nothing with `dist.integrity` ([Q-STOR-354](../spec/storage.md#q-stor-354--yarn-4-installs-a-tarball-whose-object-was-altered-so-npms-tarball-route-declares-nothing)).
@@ -530,7 +531,7 @@ sequenceDiagram
 | `URL` takes an absolute URL and appends the grant; a request with nothing to give (anonymous, session, certificate, link, a registry token where the route does not declare it, a grant) gets the URL unchanged, so the client sends its own credential | `formats.DownloadGrants` ([grants.go](../../internal/formats/grants.go), [formathost/grants.go](../../internal/formathost/grants.go)) |
 | The in-memory host returns the URL unchanged unless `HostOptions.Grants` is set | [formattest/host.go](../../internal/formats/formattest/host.go) |
 
-Declaring today: `terraform.module.archive`, the URL of Terraform's `X-Terraform-Get`, and `terraform.provider.file`, the three URLs of a provider's download answer
+Declaring today: `terraform.module.archive`, the URL of Terraform's `X-Terraform-Get`, and `terraform.provider.zip` and `terraform.provider.file`, the three URLs of a provider's download answer
 ([handlers.go](../../internal/formats/terraform/handlers.go) `download`, [provider_handlers.go](../../internal/formats/terraform/provider_handlers.go) `providerDownload`). The mechanism's own test format is in
 [grant_test.go](../../internal/api/dispatch/grant_test.go); a registry token's grant is declared by the fixture `testformat.Registry`'s blob
 ([registry.go](../../internal/formats/formattest/testformat/registry.go)).

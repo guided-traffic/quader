@@ -50,8 +50,12 @@ address for a team's modules and providers, merged over its members; and a modul
   the key only for the registry root.
 - **Every URL a client fetches without its credential carries the token's grant.** The module download hands
   `rq.Host.DownloadGrants().URL` the archive's absolute address, the provider download the addresses of the zip, `SHA256SUMS` and its
-  signature; only the archive route and the provider file route declare `DownloadGrant`
+  signature; only the archive route, the provider's zip route and its file route declare `DownloadGrant`
   ([formats.md](formats.md#what-a-download-grant-needs-of-a-format)).
+- **Only the zip declares a client digest.** `terraform.provider.zip` declares `ClientDigest` (both clients compare the zip with `shasum`
+  and its line of the signed `SHA256SUMS`), so with the signed links on it may go by a link; `SHA256SUMS` and its signatures stay on
+  `terraform.provider.file` and always stream. `matchProviderFile(zip)` tells the two routes of one template apart by the file's kind
+  ([Q-TF-86](../spec/formats/terraform.md#q-tf-86--a-providers-zip-is-a-route-of-its-own-the-one-that-declares-a-client-digest)).
 - **The publisher's files are kept, never served.** They are stored below `providers/<ns>/<type>/<version>/publisher/`, which no route
   matches, the documentation's archive among them (read again only by the reindex); [signatures.go](../../internal/formats/terraform/signatures.go) declares the publisher's signature to the signature layer
   (Q-SIG-440), so a gate judges a provider zip by it and refuses a module archive.
@@ -83,7 +87,7 @@ flowchart LR
 
 | File | Responsibility |
 |---|---|
-| [format.go](../../internal/formats/terraform/format.go) | The descriptor (classes `local`, `remote` and `virtual`, clients `terraform` and `tofu`, namespace rule `/`, `untrusted.Limits`), the ten routes, `Classify`, `PackageDocumentPath` and its two rewrite rules |
+| [format.go](../../internal/formats/terraform/format.go) | The descriptor (classes `local`, `remote` and `virtual`, clients `terraform` and `tofu`, namespace rule `/`, `untrusted.Limits`), the eleven routes, `Classify`, `PackageDocumentPath` and its two rewrite rules |
 | [names.go](../../internal/formats/terraform/names.go) | The module address grammar of R-TF-003 (held against terraform-registry-address v0.5.0), `Normalize`, the stored layout (`ArchivePath`, `ParsePath`) |
 | [provider_names.go](../../internal/formats/terraform/provider_names.go) | The provider address grammar, `Provider`, the stored layout of a provider version (`ProviderFilePath`, `ParseProviderPath`, the folder `publisher/`), `SigningKeyPath` |
 | [version/](../../internal/formats/terraform/version/version.go) | A leaf: SemVer 2.0.0 without build metadata, the leading `v` of an upload, the memcmp-ordered key of `versionkey` |

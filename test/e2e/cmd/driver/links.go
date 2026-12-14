@@ -26,7 +26,8 @@ import (
 //
 //	driver links on|off                      the switch on with minSize 0, or off; prints the stored settings
 //	driver overwrite <sha256 hex>            other bytes of the same length over the blob's object on the first connection: the
-//	                                         header time of a gzip stream flipped (it still unpacks), any other object random
+//	                                         header time of a gzip stream or of a zip's first local header flipped (either still
+//	                                         unpacks), any other object random
 
 func linksCmd(ctx context.Context, cfg *config.Config, args []string, out io.Writer) error {
 	if len(args) != 1 || (args[0] != "on" && args[0] != "off") {
@@ -96,6 +97,12 @@ func overwriteCmd(ctx context.Context, cfg *config.Config, args []string, out io
 			other[i] ^= 0xff
 		}
 		altered = "gzip-mtime"
+	} else if len(other) > 30 && bytes.HasPrefix(other, []byte("PK\x03\x04")) {
+		// A zip (a Terraform provider): the modification time of its first local header is outside the entry's CRC, and a reader
+		// takes the time from the central directory, so the altered bytes still unpack to the same files.
+		other[10] ^= 0xff
+		other[11] ^= 0xff
+		altered = "zip-mtime"
 	} else {
 		_, _ = rand.Read(other)
 	}

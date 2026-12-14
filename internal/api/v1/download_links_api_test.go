@@ -168,13 +168,14 @@ func TestR_STOR_014_TheOperations(t *testing.T) {
 		for _, rt := range got.Routes {
 			routes[rt.Route] = rt.Format
 		}
-		if routes["oci.blob.get"] != "oci" || routes["ansible.artifact.get"] != "ansible" || routes["npm.tarball.get"] != "" {
+		if routes["oci.blob.get"] != "oci" || routes["ansible.artifact.get"] != "ansible" || routes["terraform.provider.zip"] != "terraform" ||
+			routes["npm.tarball.get"] != "" || routes["terraform.provider.file"] != "" {
 			t.Fatalf("routes %+v", got.Routes)
 		}
 	})
 	t.Run("R-STOR-014 every signed-in caller reads the switch and the formats it reaches", func(t *testing.T) {
 		w := linkCall(h, http.MethodGet, "/api/v1/download-links/switch", "", "")
-		if w.Code != http.StatusOK || w.Body.String() != `{"enabled":false,"formats":["ansible","oci"]}`+"\n" {
+		if w.Code != http.StatusOK || w.Body.String() != `{"enabled":false,"formats":["ansible","oci","terraform"]}`+"\n" {
 			t.Fatalf("%d %s", w.Code, w.Body)
 		}
 	})

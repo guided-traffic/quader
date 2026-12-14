@@ -4679,6 +4679,7 @@ the first line of `<cli> version` with the pins.
 | `TestTerraformClients` | [terraform_clients_test.go](../../test/e2e/terraform_clients_test.go) | each pod runs the release its pin names, reaches the bound host on 443 and the edge's port with the edge's certificate verified, and starts every command in a clean home |
 | `TestTerraformModules` | [terraform_modules_test.go](../../test/e2e/terraform_modules_test.go) | the publish snippet uploads two modules with curl; Terraform 1.5.7 and the newest Terraform install both with the snippet of `TF_TOKEN_<host>`, the newest OpenTofu with the snippet of the credentials block of `~/.tofurc`; the second module is published as `Acme_Corp/Net-Work_2/aws` and asked for as `ACME_corp/net-WORK_2/aws`, so the path each client writes for upper case, `_` and `-` is folded by the registry (R-TF-003); each archive is read through the grant of `X-Terraform-Get` |
 | `TestTerraformProviders` | [terraform_providers_test.go](../../test/e2e/terraform_providers_test.go) | the publish snippet uploads the release directory of `acme/inventory` 0.3.0, unchanged (a zip for `linux_amd64` and one for `linux_arm64`, each a shell script of about 60 bytes, and the manifest); each client installs it with the snippet of its setup, names the key ID the publish answers and `listTerraformSigningKeys` lists as the signer, unpacks the zip of its own platform, and writes both `zh:` and that zip's `h1:` into its lock file; no case alters the signature ([Q-TF-38](../spec/formats/terraform.md#q-tf-38--the-e2e-set-proves-the-clients-verification-by-the-key-they-name-not-by-an-altered-signature)) |
+| `TestTerraform_R_STOR_071_ClientsCheckALink` | [terraform_links_test.go](../../test/e2e/terraform_links_test.go) | the set's case of [the signed links](#the-signed-links-cases): a fresh 0.3.0 whose zips carry the run's time; each client installs it through a link, and after `driver overwrite` of both zips refuses it on the checksum |
 | `TestTerraformMirror` | [terraform_mirror_test.go](../../test/e2e/terraform_mirror_test.go) | a remote of the Terraform registry test upstream (below); the newest Terraform and the newest OpenTofu each write the snippet `<client>.mirror.configure`, require `<stub host>/hashicorp/null` with the snippet `<client>.mirror-provider.install` and run `init`: each writes the provider, version 3.2.4 and its `h1:` into its lock file (the log shows `Installed … v3.2.4 (verified checksum)`); the stub served the zip once for both clients (R-TF-012 item 5, R-TF-015) |
 | `TestTerraformRemoteModules` | [terraform_remote_modules_test.go](../../test/e2e/terraform_remote_modules_test.go) | the newest Terraform and the newest OpenTofu each install `acme/network/aws` 1.0.0 of the test upstream from `tf-remote.quader.localhost`: Quader answers its own archive address with the grant, fetches the archive from the stub's codeload route once for both installs and serves it without GitHub's top directory, so `main.tf` lies at the root of `.terraform/modules/network` (R-TF-017, Q-TF-61). Its first run, with the answer `archive.tar.gz//*`, failed with both clients: `Cannot find directory "*"` |
 | `TestTerraformLimits_R_LIM_021_R_LIM_039_…` | [terraform_limits_test.go](../../test/e2e/terraform_limits_test.go) | the set's case of the download limits (R-LIM-039): a module in `e2e/terraform-limits`, a rule of one byte an hour for every technical token, the versions document and `awaitFlush`; each client's `init` is refused at the archive and prints `bad response code: 429.` without the reason, once, exit 1 (`noteRefusal`, a row of the manual's table) |
@@ -5195,20 +5196,23 @@ of the nightly; it does not hold Semantic Release back.
 ## The signed links' cases
 
 One case in the leg of each format whose route declares that its clients check a digest ([storage.md](../spec/storage.md) R-STOR-071,
-R-STOR-074; [download-links.md](download-links.md)): `TestOCI_R_STOR_071_ClientsCheckALink` in `oci` (Docker and Podman) and
-`TestAnsible_R_STOR_071_ClientsCheckALink` in `ansible` (both ansible-core images). npm has none: its case showed Yarn 4 installing an
+R-STOR-074; [download-links.md](download-links.md)): `TestOCI_R_STOR_071_ClientsCheckALink` in `oci` (Docker and Podman),
+`TestAnsible_R_STOR_071_ClientsCheckALink` in `ansible` (both ansible-core images) and `TestTerraform_R_STOR_071_ClientsCheckALink` in
+`terraform` (its three clients, a provider zip). npm has none: its case showed Yarn 4 installing an
 altered tarball, and npm's tarball route declares nothing since
 ([Q-STOR-354](../spec/storage.md#q-stor-354--yarn-4-installs-a-tarball-whose-object-was-altered-so-npms-tarball-route-declares-nothing)). Each publishes a fresh one-file artifact of kilobytes, marks its blob `clean` with a statement (the
 case is about the clients' check, not the scanner), switches the delivery on with `driver links on` (off again when the test ends), waits
 for a `307` with the e2e administrator's token, installs with every client, and after `driver overwrite` installs again and requires
-every client to refuse. `driver overwrite` flips the header time of a gzip stream (an image layer, a collection), which lies outside the
-stream's CRC: the altered bytes unpack to the same files, so only a check of the digest refuses them, never the unpacking. Each attempt must raise
+every client to refuse. `driver overwrite` flips the header time of a gzip stream (an image layer, a collection) or of a zip's first local
+header (a provider), which lies outside the CRC: the altered bytes unpack to the same files, so only a check of the digest refuses them,
+never the unpacking. Each attempt must raise
 `quader_storage_download_links_total` of the format over the serving replicas, so a refusal is the client's and never Quader's stream,
 which would abort on the digest as well. The harness is [links_env_test.go](../../test/e2e/links_env_test.go). The clients reach the dev
 profile's store at its endpoint `https://quader-s3.quader.svc:9000`, whose certificate is issued by the dev CA they trust.
 
 Run once on 2026-11-22 on a kind cluster of their own: the OCI case 36 s (Docker and Podman pulled through links and refused the altered
-layer), the Ansible case 54 s (both images installed through a link and refused the altered archive on its hash). To run one case alone,
+layer), the Ansible case 54 s (both images installed through a link and refused the altered archive on its hash). The Terraform case was
+written on 2026-12-14 and not run before it landed; about 6 to 10 s are estimated from the set's measured `init` of 0.2 to 0.3 s. To run one case alone,
 name it: `QUADER_E2E_RUN='^TestOCI_R_STOR_071_ClientsCheckALink$' make e2e SET=oci`.
 
 ## Extension checklist

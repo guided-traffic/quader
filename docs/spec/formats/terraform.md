@@ -400,7 +400,10 @@ Status: **Built** (TF-4, the e2e set TF-5).
 - `signing_keys.gpg_public_keys` holds exactly the key that made the signature `shasums_signature_url` names: the primary key when it has
   signed the version after its publish (R-TF-021), else the key of the publish; `key_id` its 64-bit key ID in upper-case hex,
   `ascii_armor` its armored public key. No `trust_signature`, no `packages`, no `use_registry_credentials` ([Deferred](#deferred)).
-- The zip route declares no client digest in phase A (R-STOR-071; [Deferred](#deferred)).
+- A platform's zip is the route `terraform.provider.zip`, which declares that its clients check a digest (R-STOR-071): both compare it
+  with `shasum` and with its line of the signed `SHA256SUMS`. With the delivery by signed links on (R-STOR-070) a zip may therefore come
+  from a link of the object store. `SHA256SUMS` and its signatures are the route `terraform.provider.file`, which declares nothing
+  ([Q-TF-86](#q-tf-86--a-providers-zip-is-a-route-of-its-own-the-one-that-declares-a-client-digest)).
 
 Acceptance criteria:
 
@@ -411,20 +414,28 @@ Acceptance criteria:
   only for a signature it verified with the key of the download answer; a `SHA256SUMS.sig` altered in the bucket never reaches a client,
   because Quader's download check cuts it off (R-STOR-013), so the set has no case of it
   ([Q-TF-38](#q-tf-38--the-e2e-set-proves-the-clients-verification-by-the-key-they-name-not-by-an-altered-signature)).
+- Only a zip reaches the declaring route (unit). With the switch on, each of the three clients installs a zip through a link, and refuses
+  it once its object was altered in the bucket (e2e `terraform`).
 
 - **Built** (TF-4): [provider_handlers.go](../../../internal/formats/terraform/provider_handlers.go) and
   [provider_docs.go](../../../internal/formats/terraform/provider_docs.go). Both documents read the generic version's attributes
   (`kind`, `protocols`, `platforms` with each zip's file, SHA-256 and `h1:`, `signedBy`), so they read no row of the format but the
-  public key; the three files are stored downloads on the route `terraform.provider.file`, which declares `DownloadGrant`; a path below
-  `publisher/` matches no route. The discovery document names `providers.v1` beside `modules.v1`. Unit:
-  `TestR_TF_007_TheVersionsOfAProvider`, `TestR_TF_007_TheDownloadAnswerOfAPlatform`, `TestR_TF_007_SHA256SUMSIsRenderedFromQuadersDigests`,
-  `TestR_TF_007_TheProviderDocumentsAndTheSignature`; integration: `TestR_TF_006_AProviderIsPublishedSignedAndFetchedThroughItsGrants`
+  public key; the three files are stored downloads, the zip on the route `terraform.provider.zip` and `SHA256SUMS` with its signatures on
+  `terraform.provider.file`, both declaring `DownloadGrant`; a path below `publisher/` matches no route. The discovery document names
+  `providers.v1` beside `modules.v1`. Unit: `TestR_TF_007_TheVersionsOfAProvider`, `TestR_TF_007_TheDownloadAnswerOfAPlatform`,
+  `TestR_TF_007_SHA256SUMSIsRenderedFromQuadersDigests`, `TestR_TF_007_TheProviderDocumentsAndTheSignature`; integration: `TestR_TF_006_AProviderIsPublishedSignedAndFetchedThroughItsGrants`
   of `terraformlocal` fetches the three URLs of the answer without a credential, for a PAT and for a CI token of the exchange, `401`
   without the grant, and verifies the served signature over the served `SHA256SUMS` with the key the answer names. e2e (TF-5):
   `TestTerraformProviders` of [terraform_providers_test.go](../../../test/e2e/terraform_providers_test.go): the publish snippet uploads
   `acme/inventory` 0.3.0 with a zip for `linux_amd64` and one for `linux_arm64` (a shell script of about 60 bytes each, which `init`
   unpacks and never runs) and the manifest; each client installs it with the snippets of its setup, names the key ID of the publish's
   answer and of `listTerraformSigningKeys`, unpacks the zip of its own platform, and its lock file holds both `zh:` and that zip's `h1:`.
+- **Built** (FC-26, the client digest): the declaration on `terraform.provider.zip` in [format.go](../../../internal/formats/terraform/format.go)
+  (`matchProviderFile`), held by kit check 20 over the content case of a zip; unit `TestR_STOR_071_OnlyAProviderZipReachesTheDeclaringRoute`;
+  e2e `TestTerraform_R_STOR_071_ClientsCheckALink` of [terraform_links_test.go](../../../test/e2e/terraform_links_test.go): with the
+  switch on, a fresh version's zips are installed through links by the three clients, then overwritten in the bucket (`driver overwrite`
+  flips the time of the zip's first local header, so the zip still unpacks), and each client must refuse them on the checksum, every
+  attempt counted as an issued link. Not run on the kind cluster when it landed: the leg `terraform` of CI runs it.
 
 ### R-TF-008 · The signing key of a repository
 Priority: **P2** · Covers: PKG-TF-010
@@ -1254,7 +1265,7 @@ packages measure them; payloads are bytes to kilobytes.
 | Integration, `terraformlocal` (shard a) | publish, idempotence, conflicts, grants with a token and a CI token, delete, restore, reindex, rotation, a module's README | kilobytes | 60 to 90 |
 | Integration, `terraformremote` (shard c) | fill and verification against `test/terraformstub` (stubkit), refusals, presets | the stub's two providers and one module | 40 to 60 |
 | Integration, `terraformvirtual` (shard d) | merge, winning key, mirror dispatch, upload | kilobytes | 20 to 40 |
-| e2e `terraform` (its own leg) | Terraform 1.5.7, newest Terraform, newest OpenTofu: install of a module and a two-platform provider from the bound host, the key each names (Q-TF-38), each client at a refused download (R-LIM-039), the mirror and a remote module from the stub (TF-6, TF-7) | under 50 KB | about 1 to 2 minutes of tests in a leg of about 12 minutes |
+| e2e `terraform` (its own leg) | Terraform 1.5.7, newest Terraform, newest OpenTofu: install of a module and a two-platform provider from the bound host, the key each names (Q-TF-38), a zip through a signed link and its altered bytes refused (R-STOR-071, about 6 s), each client at a refused download (R-LIM-039), the mirror and a remote module from the stub (TF-6, TF-7) | under 50 KB | about 1 to 2 minutes of tests in a leg of about 12 minutes |
 | Renders | creation, setup, repository with key panel, module version with its README, provider version | one module, one provider | at most 12 pairs |
 | Unit, `providerdocs`; integration `terraformlocal`, `terraformvirtual` | the documentation's reader, index, publish, wiki rule, reindex, delete, virtual member (R-TF-023) | the null provider's `docs/` (6 KB), archives under 1 KB | under 1; 4.9 and 0.4 measured |
 
@@ -1311,7 +1322,7 @@ code by tests; the decision IDs below are reserved for those edits:
 | [signatures.md](../signatures.md) | R-SIG-002: the Terraform row (OpenPGP over `SHA256SUMS`, roles `registry` and `publisher`); R-SIG-063: what the gate judges | TF-4 | Q-SIG-440 |
 | [ci-federation.md](../ci-federation.md) | R-CI-027: `format=terraform` | TF-5 | Q-TF-10 |
 | [vulnerability-scanning.md](../vulnerability-scanning.md) | R-VULN-038: the row without a runtime; R-VULN-003: no ecosystem | TF-3 | Q-TF-16, Q-TF-17 |
-| [storage.md](../storage.md) | R-STOR-071: the format's row, nothing declared | TF-4 | — |
+| [storage.md](../storage.md) | R-STOR-071: the format's rows, `terraform.provider.zip` declares | TF-4, FC-26 | Q-TF-86 |
 | [operations-and-observability.md](../operations-and-observability.md) | R-OPS-049: `DownloadUnitFile`; the audit events of a publish and of a key | TF-4, TF-6 | — |
 | [backup-and-restore.md](../backup-and-restore.md) | R-BAK-004: the format's tables; R-BAK-008: the remote's purger | TF-3, TF-6 | — |
 | [api-and-ui.md](../api-and-ui.md) | None: the signing-key panel and its read operation, the setup templates and the guide are R-TF-008, R-TF-012 and R-TF-013 of this page | TF-4, TF-5 | — |
@@ -1323,7 +1334,6 @@ code by tests; the decision IDs below are reserved for those edits:
 | A state backend (PKG-TF-003, PKG-TF-018 to PKG-TF-022) | The provisioning pipeline keeps its state in an `s3` bucket beside Quader (Q-TF-19); a backend in Quader stays in FULL.md block D |
 | `terraform login` and `tofu login` (`login.v1`, PKG-TF-016) | A pipeline uses `TF_TOKEN_<host>`; an OAuth flow with loopback redirects for people comes after phase B |
 | OpenTofu's `packages` and `use_registry_credentials` in the download answer | Optional; Terraform does not read them |
-| The client digest of the zip route (R-STOR-071) | Both clients compare the zip with `shasum`; the declaration needs its e2e case of an altered object |
 | A binding made at run time in the administration | `host_roots` is Helm configuration today (R-EP-006); a second registry needs a values change and a rollout |
 | Runtime end of life from a module's `required_version` | Needs the HCL parsed (Q-TF-16) |
 | The READMEs of a module's submodules (`modules/<name>/README.md`) and examples (`examples/<name>/README.md`) | The version page shows one README (R-TF-022); a submodule's needs a view of its own, addressed by the path `//modules/<name>` a client writes |
@@ -1764,8 +1774,10 @@ signature.
 | (b) Each client names the repository's key ID, and the signature's own checks stay at the cheaper tiers (chosen) | Terraform prints `(self-signed, key ID …)` and OpenTofu `(signed, key ID …)` only after the signature verified with the key of the download answer; the unit and the integration tests of R-TF-008 verify the served signature over the served `SHA256SUMS` | None beyond the provider cases | The clients' verification of Quader's signature is shown by each client; Quader's part of a refusal (its download check) is tested once, where it is cheapest | A client's refusal of a bad signature, which is the client's own behaviour, is not run |
 | (c) Turn the download check off for the set | `storage.download.verify: false` in the set's values | A profile of its own | The clients would read the altered bytes | Tests a configuration the dev profile does not run, in a leg of its own |
 
-**Choice:** (b). The altered object belongs to the declaration of a client digest on the zip route ([Deferred](#deferred)): that
-declaration turns Quader's check off for the route, and its case is the one that needs a client's refusal.
+**Choice:** (b). The altered object belongs to the declaration of a client digest on the zip route: that declaration turns Quader's
+check off for the route, and its case is the one that needs a client's refusal. *Applied on 2026-12-14 (FC-26): `terraform.provider.zip`
+declares, and `TestTerraform_R_STOR_071_ClientsCheckALink` alters a zip behind a link, which each client must refuse
+([Q-TF-86](#q-tf-86--a-providers-zip-is-a-route-of-its-own-the-one-that-declares-a-client-digest)).*
 
 **Rationale:** the owner's rule "Tests stay runnable" (2026-11-20): a behaviour once, at the cheapest tier that shows it. That a
 client prints the key ID only after the check is derived from the clients' installers (they authenticate the package before they report
@@ -2216,6 +2228,23 @@ number (R-TF-003). The copy leaves the publish's `.sig` out (Q-TF-84), so the mo
 | (c) No tombstone on a move | A move back works | A pinned number in the source could later name other bytes |
 
 **Choice:** (a), as NuGet decides it ([nuget.md](nuget.md) R-NUGET-006). **Applied in the spec:** R-TF-011.
+
+### Q-TF-86 · A provider's zip is a route of its own, the one that declares a client digest
+
+Status: **Decided by the development agent** (FC-26) — selected from the options below; it stands until the owner objects.
+
+R-STOR-071 declares per route, and `terraform.provider.file` served the zip, `SHA256SUMS` and its signatures. The clients compare a zip
+with `shasum` and its line of `SHA256SUMS`; nothing they know before the request covers `SHA256SUMS` or a signature by a digest, and a
+rotation's signature (`…SHA256SUMS.<KEY ID>.sig`) is written from its row, not through `Items().Serve`, which kit check 20 refuses.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) The zip on `terraform.provider.zip`, which declares; `SHA256SUMS` and its signatures stay on `terraform.provider.file` (chosen) | Two routes of one template, told apart by the file's kind | One route and a matcher's flag | The declaration says exactly what holds; the largest file of a version may go by a link | One more route name in the metrics and the limits |
+| (b) Declare on `terraform.provider.file` | Every file of the route may go by a link | None | One route | `SHA256SUMS` and its signature would leave Quader's check for a signature R-STOR-071 does not count as a digest; the rotation's signature fails kit check 20 |
+| (c) Declare nothing | Every provider file streams through Quader | None | No case | The largest file of a version never goes by a link though its clients check it |
+
+**Choice:** (a). **Rationale:** R-STOR-071's rule that a route declares only what every client checks of every answer it serves; the
+zip is the one file of a version with that check, and the bulk of its bytes. **Applied in the spec:** R-TF-007, storage.md R-STOR-071.
 
 ## What this does not cover
 

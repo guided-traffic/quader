@@ -1739,10 +1739,10 @@ Acceptance criteria:
   ([Q-STOR-353](#q-stor-353--the-cases-of-package-2-write-the-switch-through-the-store-and-the-end-to-end-cases-are-named-after-their-legs-sets));
   since package 3 the case switches on and off through `PATCH` on the first replica and checks the `428` and an auditor's `403` first.*
 - Unit (`internal/api/v1`): the settings carry their `ETag`, the defaults and the routes whose clients check (`oci.blob.get`,
-  `ansible.artifact.get`, not `npm.tarball.get`); the switch names `ansible` and `oci` for every signed-in caller; a change without
-  `If-Match` is `428`, with a stale one `412`, by a caller without `settings:write` `403`; values outside their ranges and an unknown
-  connection are `422` at their pointers, another member `400`; a `null` address returns the connection to its endpoint; without the area
-  the operations answer `503` (`TestR_STOR_014_TheOperations`).
+  `ansible.artifact.get`, `terraform.provider.zip`, not `npm.tarball.get`); the switch names `ansible`, `oci` and `terraform` for every
+  signed-in caller; a change without `If-Match` is `428`, with a stale one `412`, by a caller without `settings:write` `403`; values
+  outside their ranges and an unknown connection are `422` at their pointers, another member `400`; a `null` address returns the
+  connection to its endpoint; without the area the operations answer `503` (`TestR_STOR_014_TheOperations`).
 - Unit (`internal/downloadlinks`): a new installation is off with 1 MiB and 60 s; a write outside the ranges, an address that is not an
   `https` origin or lies below a host of Quader, and a connection the installation does not have are refused; a merge patch's `null` returns
   a connection to its endpoint (`TestR_STOR_014_TheSettings`).
@@ -1857,7 +1857,9 @@ declarations of the table below and the table test. The contract's version stays
 table names as still to be shown are shown by that package's end-to-end cases (R-STOR-074's last criterion), and a family that takes altered
 bytes turns its route's declaration back. *Changed on 2026-11-22 by package 2: the npm leg's case showed Yarn 4 installing a tarball whose
 object was altered, so `npm.tarball.get` declares nothing
-([Q-STOR-354](#q-stor-354--yarn-4-installs-a-tarball-whose-object-was-altered-so-npms-tarball-route-declares-nothing)).*
+([Q-STOR-354](#q-stor-354--yarn-4-installs-a-tarball-whose-object-was-altered-so-npms-tarball-route-declares-nothing)). Changed on
+2026-12-14 by FC-26: a Terraform provider's zip got a route of its own, `terraform.provider.zip`, which declares
+([formats/terraform.md](formats/terraform.md#q-tf-86--a-providers-zip-is-a-route-of-its-own-the-one-that-declares-a-client-digest) Q-TF-86).*
 
 - **The contract's addition** ([ADR-243](../decisions.md#adr-243--a-route-declares-whether-its-clients-check-a-digest-and-kit-check-20-holds-it);
   [Q-STOR-286](#q-stor-286--the-declaration-is-a-field-of-the-route)). `formats.Route` gains `ClientDigest`; the Go block of
@@ -1904,7 +1906,8 @@ What each format declares (the clients' behaviour read on 2026-11-22 in their so
 | NuGet | `nuget.flatcontainer.nupkg`, `nuget.flatcontainer.nuspec`, `nuget.flatcontainer.embedded`, `nuget.symbols` | does not check | | no check found; the client's own handling beyond .NET's `HttpClientHandler` was not read | the NuGet client |
 | Debian | `deb.pool.get`, `deb.members.get`, `deb.flat.file`, `deb.dists.by_hash` | does not check | | apt checks a file against the signed index, but its hash path was not read | apt: a builder may add the case to the leg `apt` and then declare it |
 | generic | (no routes; `/files/`) | never | | `curl` checks nothing; `/files/` is never a link (R-STOR-070) | |
-| Terraform | `terraform.module.archive`, `terraform.provider.file` | does not check | | a module: Terraform and OpenTofu record no hash of a module, so nothing compares it; a provider zip: both clients compare it with `shasum` and with its line of `SHA256SUMS` (R-TF-007), and the route serves `SHA256SUMS` and its signature too, which no digest covers | Terraform and OpenTofu refusing a zip altered in the bucket: the case the e2e set `terraform` adds (TF-5) before the zip's route may declare ([formats/terraform.md](formats/terraform.md#deferred)) |
+| Terraform | `terraform.provider.zip` | checks | `shasum` of the download answer and the zip's line of the signed `SHA256SUMS` | both clients compare the zip with `shasum` and with its line of `SHA256SUMS` ([formats/terraform.md](formats/terraform.md) R-TF-007) | the first run of `TestTerraform_R_STOR_071_ClientsCheckALink` in the leg `terraform` (Terraform 1.5.7, the newest Terraform, the newest OpenTofu): written with the declaration on 2026-12-14, not run before it landed |
+| Terraform | `terraform.module.archive`, `terraform.provider.file` | does not check | | a module: Terraform and OpenTofu record no hash of a module, so nothing compares it; `SHA256SUMS` and its signatures: no digest the clients know before covers them | |
 | ClamAV definitions | `clamav.container.get`, `clamav.signature.get` | cannot declare: the routes are `Metadata` | | `freshclam` was not researched | |
 
 Acceptance criteria:
@@ -1913,7 +1916,7 @@ Acceptance criteria:
   evidence (`TestR_STOR_071_RegisterRefusesADeclarationItCannotHold`); each defect fails check 20 and no other check, with the exemption
   another check grants its route (Q-STOR-296); OCI, npm, NuGet, Debian, Ansible Galaxy, Terraform, the ClamAV definitions and generic pass it, in
   each format's `TestR_ARCH_010_Conformance` (`TestR_STOR_071_KitCheck20`).
-- Unit (`internal/formats/all`): the table names `oci.blob.get` and `ansible.artifact.get` and no other route
+- Unit (`internal/formats/all`): the table names `oci.blob.get`, `ansible.artifact.get` and `terraform.provider.zip` and no other route
   (`TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck`).
 - End-to-end, one case in each leg of a format that declares `Checks`, constant in size (R-STOR-070's client case, below).
 
@@ -2094,12 +2097,13 @@ Acceptance criteria:
   `link_check_failed` with what the store answered) and the handover's own; the link from the first copy on a connection that can serve
   links, against its public address, with the three overrides; an encrypted connection, a copy marked damaged and an open circuit pass to
   the next copy or stream (`TestR_STOR_074_WhichConnectionsCanServeLinks`, `TestR_STOR_074_TheConnectionOfALink`).
-- End-to-end, in the leg of each format that declares `Checks` (`oci`, `ansible`), one case with bytes to kilobytes: with
-  `{"enabled": true, "minSize": 0}` the leg's clients fetch a fresh one-file artifact through a `307` (Docker and Podman;
-  `ansible-galaxy`), and after its object was overwritten in the bucket with other bytes of the same length (a gzip stream's header time
-  flipped, so the files are the same and only a digest tells the bytes apart) every one of them refuses it
-  (`TestOCI_R_STOR_071_ClientsCheckALink`, `TestAnsible_R_STOR_071_ClientsCheckALink`, named after the prefixes their legs select by,
-  Q-STOR-353). The npm leg's case turned npm's declaration back and was removed with it (Q-STOR-354).
+- End-to-end, in the leg of each format that declares `Checks` (`oci`, `ansible`, `terraform`), one case with bytes to kilobytes: with
+  `{"enabled": true, "minSize": 0}` the leg's clients fetch a fresh artifact through a `307` (Docker and Podman; `ansible-galaxy`;
+  Terraform and OpenTofu), and after its object was overwritten in the bucket with other bytes of the same length (a gzip stream's header
+  time or a zip's local header time flipped, so the files are the same and only a digest tells the bytes apart) every one of them refuses
+  it (`TestOCI_R_STOR_071_ClientsCheckALink`, `TestAnsible_R_STOR_071_ClientsCheckALink`, `TestTerraform_R_STOR_071_ClientsCheckALink`,
+  named after the prefixes their legs select by, Q-STOR-353). The npm leg's case turned npm's declaration back and was removed with it
+  (Q-STOR-354).
 
 ### R-STOR-095 · The handover to a Bastion at the serve point
 Priority: **P1** · Covers: quader-only

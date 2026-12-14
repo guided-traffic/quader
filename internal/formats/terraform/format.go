@@ -46,6 +46,7 @@ const (
 
 	RouteProviderVersions = "terraform.provider.versions"
 	RouteProviderDownload = "terraform.provider.download"
+	RouteProviderZip      = "terraform.provider.zip"
 	RouteProviderFile     = "terraform.provider.file"
 	RouteProviderUpload   = "terraform.provider.upload"
 	RouteSigningKey       = "terraform.signing_key.get"
@@ -221,15 +222,28 @@ func (f Format) Routes() []formats.Route {
 			Action:   formats.ActionRead, Kind: formats.Volatile, Handler: f.providerDownload, Match: matchProviderDownload,
 		},
 		{
+			Name: RouteProviderZip, Method: http.MethodGet, Template: "/v1/providers/{namespace}/{type}/{version}/{file}",
+			Examples: []string{"v1/providers/acme/inventory/0.3.0/terraform-provider-inventory_0.3.0_linux_amd64.zip"},
+			Action:   formats.ActionRead, Kind: formats.Download, Handler: f.serveProviderFile, Match: matchProviderFile(true),
+			// The clients fetch the three URLs of the download answer without a credential (R-TF-007, endpoints.md R-EP-021).
+			DownloadGrant: true,
+			ClientDigest: formats.ClientDigest{
+				Checks:  true,
+				Against: "shasum of the download answer and the zip's line of SHA256SUMS, whose signature the clients verify with the answer's key",
+				Evidence: "both clients authenticate the zip before they unpack it, its SHA-256 against shasum and against its line of the " +
+					"verified SHA256SUMS (formats/terraform.md R-TF-007, the install flow); Terraform 1.5.7, the newest Terraform and the newest " +
+					"OpenTofu refuse a zip altered in the bucket (TestTerraformProviders of the e2e set terraform)",
+			},
+		},
+		{
 			Name: RouteProviderFile, Method: http.MethodGet, Template: "/v1/providers/{namespace}/{type}/{version}/{file}",
 			Examples: []string{
-				"v1/providers/acme/inventory/0.3.0/terraform-provider-inventory_0.3.0_linux_amd64.zip",
 				"v1/providers/acme/inventory/0.3.0/terraform-provider-inventory_0.3.0_SHA256SUMS",
 				"v1/providers/acme/inventory/0.3.0/terraform-provider-inventory_0.3.0_SHA256SUMS.sig",
 				"v1/providers/acme/inventory/0.3.0/terraform-provider-inventory_0.3.0_SHA256SUMS.F31B10CF819D2DA4.sig",
 			},
-			Action: formats.ActionRead, Kind: formats.Download, Handler: f.serveProviderFile, Match: matchProviderFile,
-			// The clients fetch the three URLs of the download answer without a credential (R-TF-007, endpoints.md R-EP-021).
+			Action: formats.ActionRead, Kind: formats.Download, Handler: f.serveProviderFile, Match: matchProviderFile(false),
+			// SHA256SUMS and its signatures: no digest the clients know before covers them, so the route declares none (R-STOR-071).
 			DownloadGrant: true,
 		},
 		{
@@ -292,22 +306,28 @@ func matchProviderDownload(escaped string) (formats.Params, bool) {
 	return p, true
 }
 
-// matchProviderFile takes a zip, SHA256SUMS and its signature of a version, spelled as the stored names are; the publisher's files
-// below publisher/ are no route's.
-func matchProviderFile(escaped string) (formats.Params, bool) {
-	p, rest, ok := providerParams(escaped)
-	if !ok || len(rest) != 2 || !version.Valid(rest[0]) {
-		return nil, false
-	}
-	pr := Provider{Namespace: p.Get(paramNamespace), Type: p.Get(paramType)}
-	if _, keyed := resignedKeyID(pr.Release(rest[0]), rest[1]); !keyed {
-		s, ok := ParseProviderPath(ProviderFilePath(pr.Package(), rest[0], rest[1]))
-		if !ok || s.File == "" || s.Publisher {
+// matchProviderFile takes a version's files, spelled as the stored names are: with zip a platform's zip, the one file whose clients
+// check a digest (R-STOR-071), without it SHA256SUMS and its signatures. The publisher's files below publisher/ are no route's.
+func matchProviderFile(zip bool) func(string) (formats.Params, bool) {
+	return func(escaped string) (formats.Params, bool) {
+		p, rest, ok := providerParams(escaped)
+		if !ok || len(rest) != 2 || !version.Valid(rest[0]) {
 			return nil, false
 		}
+		pr := Provider{Namespace: p.Get(paramNamespace), Type: p.Get(paramType)}
+		if _, keyed := resignedKeyID(pr.Release(rest[0]), rest[1]); keyed {
+			if zip {
+				return nil, false
+			}
+		} else {
+			s, ok := ParseProviderPath(ProviderFilePath(pr.Package(), rest[0], rest[1]))
+			if !ok || s.File == "" || s.Publisher || (s.Kind == providerFileZip) != zip {
+				return nil, false
+			}
+		}
+		p[paramVersion], p[paramFile] = rest[0], rest[1]
+		return p, true
 	}
-	p[paramVersion], p[paramFile] = rest[0], rest[1]
-	return p, true
 }
 
 // matchProviderUpload takes any three plain segments after upload/providers/: the handler checks them and answers 422 with the rule.

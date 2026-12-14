@@ -172,3 +172,32 @@ func TestR_TF_007_TheProviderDocumentsAndTheSignature(t *testing.T) {
 		t.Errorf("a platform the version lacks: %d", nf.Code)
 	}
 }
+
+// TestR_STOR_071_OnlyAProviderZipReachesTheDeclaringRoute: a platform's zip reaches terraform.provider.zip, the one route of the format
+// that declares that its clients check a digest, and SHA256SUMS and its signatures reach terraform.provider.file, which declares none,
+// because no digest the clients know before covers them (formats/terraform.md R-TF-007). Kit check 20 shows that the zip route serves the
+// stored blob; it does not show which files reach it. Microseconds, no data.
+func TestR_STOR_071_OnlyAProviderZipReachesTheDeclaringRoute(t *testing.T) {
+	const v = "v1/providers/acme/inventory/0.3.0/terraform-provider-inventory_0.3.0_"
+	for path, want := range map[string]string{
+		v + "linux_amd64.zip":                 RouteProviderZip,
+		v + "darwin_arm64.zip":                RouteProviderZip,
+		v + "SHA256SUMS":                      RouteProviderFile,
+		v + "SHA256SUMS.sig":                  RouteProviderFile,
+		v + "SHA256SUMS.F31B10CF819D2DA4.sig": RouteProviderFile,
+	} {
+		rt, _, err := (Format{}).Match(http.MethodGet, path)
+		if err != nil || rt.Name != want {
+			t.Errorf("GET %s: %v %v, want %s", path, rt, err, want)
+			continue
+		}
+		if rt.ClientDigest.Checks != (want == RouteProviderZip) {
+			t.Errorf("GET %s: route %s declares ClientDigest.Checks %v", path, rt.Name, rt.ClientDigest.Checks)
+		}
+	}
+	for _, path := range []string{v + "manifest.json", "v1/providers/acme/inventory/0.3.0/publisher/terraform-provider-inventory_0.3.0_SHA256SUMS"} {
+		if rt, _, err := (Format{}).Match(http.MethodGet, path); err == nil {
+			t.Errorf("GET %s matched %s", path, rt.Name)
+		}
+	}
+}

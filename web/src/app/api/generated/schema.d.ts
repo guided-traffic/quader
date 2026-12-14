@@ -45432,6 +45432,10 @@ export interface operations {
                      *         {
                      *           "format": "oci",
                      *           "route": "oci.blob.get"
+                     *         },
+                     *         {
+                     *           "format": "terraform",
+                     *           "route": "terraform.provider.zip"
                      *         }
                      *       ],
                      *       "version": 4,
@@ -45556,7 +45560,8 @@ export interface operations {
                      *       "enabled": true,
                      *       "formats": [
                      *         "ansible",
-                     *         "oci"
+                     *         "oci",
+                     *         "terraform"
                      *       ]
                      *     }
                      */

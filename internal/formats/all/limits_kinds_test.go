@@ -129,6 +129,7 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"terraform.module.upload":     formats.Upload,
 			"terraform.provider.versions": formats.Metadata,
 			"terraform.provider.download": formats.Volatile,
+			"terraform.provider.zip":      formats.Download,
 			"terraform.provider.file":     formats.Download,
 			"terraform.provider.upload":   formats.Upload,
 			"terraform.signing_key.get":   formats.Computed,

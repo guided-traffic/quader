@@ -197,8 +197,9 @@ func TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck(t *testing.T) {
 		"deb":     nil,                      // apt's hash path was not read
 		"generic": nil,                      // no routes; /files/ is never a link
 		"clamav":  nil,                      // freshclam was not researched, and its routes are Metadata
-		// Terraform and OpenTofu check no digest of a module archive they fetch by X-Terraform-Get (R-TF-005).
-		"terraform": nil,
+		// A provider zip: shasum and its line of the signed SHA256SUMS; SHA256SUMS, its signatures and a module archive declare nothing
+		// (formats/terraform.md R-TF-005, R-TF-007).
+		"terraform": {"terraform.provider.zip"},
 		// No client's check was read: huggingface_hub compares the size of a download with the HEAD's, llama.cpp checks nothing
 		// (formats/huggingface.md, the platform facts), so no route may hand a download to a signed link.
 		"huggingface": nil,

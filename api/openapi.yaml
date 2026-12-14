@@ -22022,6 +22022,7 @@ paths:
                 routes:
                   - {format: ansible, route: ansible.artifact.get}
                   - {format: oci, route: oci.blob.get}
+                  - {format: terraform, route: terraform.provider.zip}
                 version: 4
                 updatedAt: "2026-11-23T08:10:00Z"
                 updatedBy: "user:ada"
@@ -22161,7 +22162,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DownloadLinkSwitch"
-              example: {enabled: true, formats: [ansible, oci]}
+              example: {enabled: true, formats: [ansible, oci, terraform]}
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "429":

@@ -180,13 +180,20 @@ every later request is decided on as on the shared host.
 Terraform and OpenTofu fetch the URL of `X-Terraform-Get` and the three URLs of a provider's download answer without their credential.
 The download answer is a `read` with the token; each URL carries the token's grant
 ([R-EP-021](../spec/endpoints.md#r-ep-021--download-grant-a-tokens-short-lived-url-for-a-client-that-sends-no-credential)): bound to the
-token, to the host and to the escaped path of that one file, and valid until `qdr_exp`. Only the module archive route and the provider
-file route take a grant (`DownloadGrant`); a grant on any other route is `401`. At use the grant is decided as the token's own request, so
+token, to the host and to the escaped path of that one file, and valid until `qdr_exp`. Only the module archive route and the provider's
+zip and file routes take a grant (`DownloadGrant`); a grant on any other route is `401`. At use the grant is decided as the token's own request, so
 a revoked or expired token, or a permission withdrawn since, ends it at once; this holds for a CI token of the exchange as for a PAT.
 An anonymous caller of a public repository and a session get the URL without a grant, and a request a grant authenticated gets none
 either, so a grant never renews itself. The module and provider paths are drawn from the grammar of R-TF-003 (letters, digits, `-`, `_`,
 `.`), so the escaped path the grant covers is the path the clients send. What the URL gives whoever holds it is H-2961 below; how the
 grant's key is held is [tokens-and-credentials.md](tokens-and-credentials.md#what-this-does-not-cover).
+
+**A zip by a signed link.** With the installation's delivery by signed links on, the grant's request for a provider zip may be answered
+`307` to a link of the object store ([download-links.md](download-links.md)): the zip then reaches the client without Quader's download
+check (R-STOR-013), and the client's own check stands in for it, the zip's SHA-256 against `shasum` and its line of the `SHA256SUMS`
+whose signature it verifies with the answer's key (R-STOR-071, Q-TF-86). Those three come from Quader, never from the store, so a zip
+altered in the bucket is refused by the client. `SHA256SUMS`, its signatures and a module archive, which no such digest covers, always
+stream through Quader's check.
 
 ## Where the setup puts the token
 

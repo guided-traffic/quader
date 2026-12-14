@@ -29,18 +29,18 @@ const (
 // machine arm64, so each client installs one and locks both.
 var tfProviderPlatforms = []string{"linux_amd64", "linux_arm64"}
 
-// tfProviderZip is the zip of one platform: a shell script named as the provider's executable, which `init` verifies and unpacks but never
-// runs (formats/terraform.md, Test plan). Its text names the platform, so the two zips' hashes differ and the unpacked file shows which
-// one the client chose: about 200 bytes.
-func tfProviderZip(t testing.TB, platform string) []byte {
+// tfProviderZip is the zip of one platform of a version: a shell script named as the provider's executable, which `init` verifies and
+// unpacks but never runs (formats/terraform.md, Test plan). Its text names the marker and the platform, so the two zips' hashes differ and
+// the unpacked file shows which one the client chose: about 200 bytes.
+func tfProviderZip(t testing.TB, version, marker, platform string) []byte {
 	t.Helper()
 	var b bytes.Buffer
 	zw := zip.NewWriter(&b)
-	h := &zip.FileHeader{Name: "terraform-provider-inventory_v" + tfProviderVersion, Method: zip.Deflate}
+	h := &zip.FileHeader{Name: "terraform-provider-inventory_v" + version, Method: zip.Deflate}
 	h.SetMode(0o755)
 	w, err := zw.CreateHeader(h)
 	if err == nil {
-		_, err = fmt.Fprintf(w, "#!/bin/sh\necho %s %s\n", tfProviderMarker, platform)
+		_, err = fmt.Fprintf(w, "#!/bin/sh\necho %s %s\n", marker, platform)
 	}
 	if err == nil {
 		err = zw.Close()
@@ -51,16 +51,16 @@ func tfProviderZip(t testing.TB, platform string) []byte {
 	return b.Bytes()
 }
 
-// tfProviderRelease is the script that writes the release directory the publish snippet reads (its example dist): the two zips and the
-// manifest that names the plugin protocol, as goreleaser names them. The publisher's own SHA256SUMS and signature are left out, which the
-// snippet allows: Quader writes and signs its own.
-func tfProviderRelease(t testing.TB) string {
+// tfProviderRelease is the script that writes the release directory of a version the publish snippet reads (its example dist): the two
+// zips and the manifest that names the plugin protocol, as goreleaser names them. The publisher's own SHA256SUMS and signature are left
+// out, which the snippet allows: Quader writes and signs its own.
+func tfProviderRelease(t testing.TB, version, marker string) string {
 	t.Helper()
 	files := map[string][]byte{
-		"terraform-provider-inventory_" + tfProviderVersion + "_manifest.json": []byte(`{"version":1,"metadata":{"protocol_versions":["5.0"]}}`),
+		"terraform-provider-inventory_" + version + "_manifest.json": []byte(`{"version":1,"metadata":{"protocol_versions":["5.0"]}}`),
 	}
 	for _, p := range tfProviderPlatforms {
-		files["terraform-provider-inventory_"+tfProviderVersion+"_"+p+".zip"] = tfProviderZip(t, p)
+		files["terraform-provider-inventory_"+version+"_"+p+".zip"] = tfProviderZip(t, version, marker, p)
 	}
 	script := "mkdir dist\n"
 	for name, body := range files {
@@ -96,7 +96,7 @@ func TestTerraformProviders(t *testing.T) {
 		if want := "upload/providers/" + tfProvider + "/" + tfProviderVersion; !strings.Contains(publish, want) {
 			t.Fatalf("the publish snippet does not name %s:\n%s", want, publish)
 		}
-		out := fx.must(t, tfTerraform, "set -e\n"+tfProviderRelease(t)+publish)
+		out := fx.must(t, tfTerraform, "set -e\n"+tfProviderRelease(t, tfProviderVersion, tfProviderMarker)+publish)
 		if i := strings.IndexByte(out, '{'); i < 0 || json.Unmarshal([]byte(out[i:]), &pub) != nil {
 			t.Fatalf("the publish printed no answer of the expected shape:\n%s", tailLines(out, 20))
 		}
@@ -119,24 +119,10 @@ func TestTerraformProviders(t *testing.T) {
 		return
 	}
 
-	for _, tc := range []struct {
-		img       tfImage
-		configure string // the id of the configure snippet the client is set up with
-	}{
-		{tfTerraform15, "terraform.configure.token-env"},
-		{tfTerraform, "terraform.configure.token-env"},
-		{tfTofu, "tofu.configure.tofurc"},
-	} {
+	for _, tc := range tfProviderClients {
 		t.Run("R-TF-007 R-TF-008 R-TF-014 "+tc.img.name+" installs the provider from the bound host, verified by the repository's key", func(t *testing.T) {
 			caseStart := time.Now()
-			snippets := fx.setupSnippets(t, tfRepo, tc.img.cli, tfProvider, tfProviderVersion)
-			configure, provider, init := snippets[tc.configure], snippets[tc.img.cli+".install.provider"], snippets[tc.img.cli+".install.init"]
-			for id, s := range map[string]string{tc.configure: configure, "install.provider": provider, "install.init": init} {
-				if s == "" {
-					t.Fatalf("the setup of %s for %s has no snippet %s: %v", tfRepo, tc.img.cli, id, snippets)
-				}
-			}
-			script := "set -e\n" + configure + "printf %s " + shellQuoteWord(provider) + " >versions.tf\n" + init +
+			script := fx.installScript(t, tc, tfProviderVersion) +
 				"echo \"platform: $(uname -m)\"\n" +
 				"cat .terraform/providers/" + tfBoundHost + "/" + tfProvider + "/" + tfProviderVersion + "/linux_*/terraform-provider-inventory_v" + tfProviderVersion + "\n" +
 				"cat .terraform.lock.hcl\n"
@@ -163,4 +149,31 @@ func TestTerraformProviders(t *testing.T) {
 		})
 	}
 	t.Logf("terraform: the provider cases took %s beyond the fixture of the set", time.Since(start).Round(100*time.Millisecond))
+}
+
+// tfProviderClient is one client of the provider cases with the configure snippet it is set up with.
+type tfProviderClient struct {
+	img       tfImage
+	configure string // the id of the configure snippet
+}
+
+// tfProviderClients are the three clients, each with the configure snippet of its own setup.
+var tfProviderClients = []tfProviderClient{
+	{tfTerraform15, "terraform.configure.token-env"},
+	{tfTerraform, "terraform.configure.token-env"},
+	{tfTofu, "tofu.configure.tofurc"},
+}
+
+// installScript is the script that installs a version of the provider with the snippets of the client's setup, unchanged: configure,
+// versions.tf and init.
+func (fx *tfFixture) installScript(t testing.TB, c tfProviderClient, version string) string {
+	t.Helper()
+	snippets := fx.setupSnippets(t, tfRepo, c.img.cli, tfProvider, version)
+	configure, provider, init := snippets[c.configure], snippets[c.img.cli+".install.provider"], snippets[c.img.cli+".install.init"]
+	for id, s := range map[string]string{c.configure: configure, "install.provider": provider, "install.init": init} {
+		if s == "" {
+			t.Fatalf("the setup of %s for %s has no snippet %s: %v", tfRepo, c.img.cli, id, snippets)
+		}
+	}
+	return "set -e\n" + configure + "printf %s " + shellQuoteWord(provider) + " >versions.tf\n" + init
 }

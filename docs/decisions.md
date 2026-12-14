@@ -16982,10 +16982,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TF
 
-57 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
+58 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
 
 <details>
-<summary>Q-TF: 57 questions</summary>
+<summary>Q-TF: 58 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17046,6 +17046,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TF-83](spec/formats/terraform.md#q-tf-83--one-column-the-index-or-a-page-each-with-its-address) | One column: the index or a page, each with its address | Decided by the development agent | (a) The index grows the page; a page replaces it, addressed by `doc=<kind>/<slug>` | [ADR-366](#adr-366--a-terraform-providers-documentation-is-a-stored-set-of-pages-whatever-its-source-and-wiki-content) |
 | [Q-TF-84](spec/formats/terraform.md#q-tf-84--a-copied-provider-version-is-signed-with-the-targets-keys-every-signature-a-row) | A copied provider version is signed with the target's keys, every signature a row | Decided by the development agent on 2026-12-14 (package M8-11) | (b) The publish as it is; the copy leaves the `.sig` out, signs the copied `SHA256SUMS` with the target's keys and stores every signature as a row, `signed_by` the target's primary key | — |
 | [Q-TF-85](spec/formats/terraform.md#q-tf-85--a-move-leaves-a-tombstone-and-the-publishs-signature-file-in-the-source) | A move leaves a tombstone and the publish's signature file in the source | Decided by the development agent on 2026-12-14 (package M8-11) | (a), as NuGet decides it ([nuget.md](spec/formats/nuget.md) R-NUGET-006). | [ADR-480](#adr-480--the-format-contract-gains-the-copy-of-a-version-its-closure-its-rows-in-the-target-or-a-reason) |
+| [Q-TF-86](spec/formats/terraform.md#q-tf-86--a-providers-zip-is-a-route-of-its-own-the-one-that-declares-a-client-digest) | A provider's zip is a route of its own, the one that declares a client digest | Decided by the development agent | (a) The zip on `terraform.provider.zip`, which declares; `SHA256SUMS` and its signatures stay on `terraform.provider.file` | — |
 
 </details>
 
