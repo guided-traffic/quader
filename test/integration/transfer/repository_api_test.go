@@ -231,7 +231,9 @@ func TestR_REPO_009_to_013_RepositoryLifecycle(t *testing.T) {
 		if errs, _ := m["errors"].([]any); len(errs) == 0 || errs[0].(map[string]any)["pointer"] != "/excludePattern" {
 			t.Errorf("errors = %v", m["errors"])
 		}
-		problemOf(t, post(base(map[string]any{"generic": map[string]any{}})), 400, "malformed_request")
+		// A generic repository has settings since R-GENERIC-012, checked against the format's schema: a member that is no object is
+		// a violation of it.
+		problemOf(t, post(base(map[string]any{"generic": "maven"})), 422, "validation_failed")
 		// Hugging Face has the class remote alone.
 		violation(t, post(base(map[string]any{"format": "huggingface"})), "unsupported_class")
 		violation(t, post(base(map[string]any{"format": "huggingface", "class": "virtual"})), "unsupported_class")
