@@ -345,7 +345,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    reindexes only the archives without rows (Q-ANS-159, H-3505 narrowed), every format writes `package.published` in its one documented
    shape, kit check 31's dead branch is gone. Open with their reason: H-3546 (Helm: the copy reads no byte to ask for a `.prov`) and H-3549
    (Terraform: a backup repairs what a lost row needs); H-3541 and H-3548 are fixable and are M8-L3's (running), with the per-unit refusal's
-   test. M8-L2 is running.
+   test. M8-L2 landed the same day: the copy dialog says why each item was refused, one sentence per code of a closed list `CopyCode` that a
+   test holds to every copier's refusals (Q-UI-2090); targets of files are asked for `deploy` without a path, which the permission check
+   already answers as "anywhere in this repository" (Q-API-549, H-3537 closed; H-3551 was no gap, Q-UI-2085 corrected); a virtual target
+   that writes into the source is left out before the dry run (`deployTarget`, Q-API-550, H-3536 closed); a deletion's files have a page
+   of their own (Q-UI-2091, H-3552 closed); the browse asks `files=false` (Q-STOR-780, migration 00264); the capacity section keeps what
+   is typed; the property sets' trail shows the list; secrets.md counts 11 sealed columns. Not measured: whether PostgreSQL plans
+   `ListChildFoldersDirect` on its partial index (an `EXPLAIN` on a stack settles it).
 5. **What is begun, built whole; what is left, worked off** (the owner, 2026-12-13, [decisions.md](decisions.md#2026-12-13--this-session-completes-what-is-begun-no-new-registry)): no format of block D is
    begun. Planned on 2026-12-13 in two plans: [formats-completion-plan.md](plans/formats-completion-plan.md) (every begun format
    whole, Hugging Face's L3 included: 40 packages FC-1 to FC-42, 76 builder-days, FC-6 only on the owner's answer to Q-NPM-68, §4) and
