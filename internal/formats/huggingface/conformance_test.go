@@ -46,13 +46,50 @@ func canonicalOf(example string) (string, bool) {
 	return "", false
 }
 
-// conformance is the fixture of the kit (R-HF-001 to R-HF-012): every route over a remote repository of the fixture's Hub.
+// The reasons of the routes of R-HF-021 that answer before their packages build them.
+const (
+	notBuiltYet  = "a write the format does not build yet answers 501 and changes nothing (R-HF-021); its package adds the case"
+	notServedYet = "a Xet read or a page the format does not serve yet answers 404 EntryNotFound (R-HF-021, R-HF-008); its package adds the case"
+)
+
+// localContent are the content cases of a local repository (R-HF-020): a model of two commits on main, the first tagged v1.0.
+func localContent(file func(commit, path string) string) []formattest.ContentCase {
+	seed := func(h *formattest.Host) error {
+		if err := seedLocal(testModel, keptCommit, refusedCommit)(h); err != nil {
+			return err
+		}
+		tagLocal(h, testModel, "v1.0", keptCommit)
+		return nil
+	}
+	return []formattest.ContentCase{
+		{Name: "local model info", Path: "api/models/" + testModel, Seed: seed},
+		{Name: "local model info of a tag", Path: "api/models/" + testModel + "/revision/v1.0", Seed: seed},
+		{Name: "local model info of a commit", Path: "api/models/" + testModel + "/revision/" + keptCommit, Seed: seed},
+		{Name: "local model info of an unknown model", Path: "api/models/acme/nope", Seed: seed, Status: http.StatusNotFound},
+		{Name: "local model info of an unknown revision", Path: "api/models/" + testModel + "/revision/nope", Seed: seed, Status: http.StatusNotFound},
+		{Name: "local tree", Path: "api/models/" + testModel + "/tree/main?recursive=true", Seed: seed},
+		{Name: "local refs", Path: "api/models/" + testModel + "/refs", Seed: seed},
+		{Name: "local file", Path: file("main", "config.json"), Seed: seed},
+		{Name: "local file of a tag", Path: file("v1.0", "config.json"), Seed: seed},
+		{Name: "local file in LFS", Path: file(refusedCommit, "model.gguf"), Seed: seed},
+		{Name: "HEAD of a local file", Method: http.MethodHead, Path: file("main", "model.gguf"), Seed: seed},
+		{Name: "local file the commit lacks", Path: file("main", "nope.bin"), Seed: seed, Status: http.StatusNotFound},
+		{Name: "Xet read token", Path: "api/models/" + testModel + "/xet-read-token/main", Seed: seed, Status: http.StatusNotFound},
+		{Name: "Xet reconstruction", Path: "api/xet/read/" + testModel + "/v1/reconstructions/" + exampleSHA256, Seed: seed, Status: http.StatusNotFound},
+		{Name: "Xet xorb", Path: "api/xet/read/" + testModel + "/xorbs/" + exampleSHA256 + "/0", Seed: seed, Status: http.StatusNotFound},
+		{Name: "model page", Path: testModel, Seed: seed, Status: http.StatusNotFound},
+		{Name: "commit page", Path: testModel + "/commit/" + keptCommit, Seed: seed, Status: http.StatusNotFound},
+	}
+}
+
+// conformance is the fixture of the kit (R-HF-001 to R-HF-021): every read route over a remote repository of the fixture's Hub and over a
+// local repository of commits seeded through the ingest commit.
 func conformance() formattest.Fixture {
 	file := func(commit, path string) string { return testModel + "/resolve/" + commit + "/" + path }
 	return formattest.Fixture{
 		Host: hostOptions,
 		Rejects: []string{
-			"api/models/api/tiny", "api/models/acme/tiny/xet-read-token/" + refusedCommit, "datasets/acme/tiny/resolve/main/x",
+			"api/models/api/tiny", "acme/tiny.git/info/refs", "datasets/acme/tiny/resolve/main/x",
 			"api/datasets/acme/tiny", "spaces/acme/tiny/resolve/main/x", "acme/tiny/resolve/main/..%2Fx", "api/models/-acme/tiny",
 			"api/models/acme/tiny/revision/refs%2F..%2Fx", "acme/" + refusedCommit + "/resolve/main/x",
 		},
@@ -65,7 +102,8 @@ func conformance() formattest.Fixture {
 			{Path: RevisionInfoPath(testModel, refusedCommit), Want: formats.PathInfo{Kind: formats.PathMetadata, Package: testModel, Version: refusedCommit}},
 			{Path: whoamiPath, Want: formats.PathInfo{Kind: formats.PathComputed}},
 			{Path: "", Want: formats.PathInfo{Kind: formats.PathComputed}},
-			{Path: "other/file", Want: formats.PathInfo{Kind: formats.PathMetadata}},
+			{Path: "other/file/x", Want: formats.PathInfo{Kind: formats.PathMetadata}},
+			{Path: "acme/tiny", Want: formats.PathInfo{Kind: formats.PathMetadata, Package: testModel}},
 		},
 		Canonical: canonicalOf,
 		Names: []formattest.NameCase{
@@ -83,7 +121,7 @@ func conformance() formattest.Fixture {
 			Identity: "the handlers render every answer from the stored documents, and no stored document names an address of the upstream (R-HF-008)",
 		},
 		Inspect: formattest.InspectJSON(FilePath(testModel, refusedCommit, "config.json")),
-		Content: []formattest.ContentCase{
+		Content: append([]formattest.ContentCase{
 			{Name: "model info", Path: "api/models/" + testModel, Remote: onRemote()},
 			{Name: "model info of an unknown model", Path: "api/models/acme/nope", Remote: onRemote(), Status: http.StatusNotFound},
 			{Name: "model info of a branch", Path: "api/models/" + testModel + "/revision/main", Remote: onRemote()},
@@ -103,19 +141,33 @@ func conformance() formattest.Fixture {
 			{Name: "HEAD of a file", Method: http.MethodHead, Path: file(refusedCommit, "model.gguf"), Remote: onRemote()},
 			{Name: "file the commit lacks", Path: file(refusedCommit, "nope.bin"), Remote: onRemote(), Status: http.StatusNotFound},
 			{Name: "whoami of an anonymous caller", Path: whoamiPath, Remote: onRemote(), Status: http.StatusUnauthorized},
-		},
+		}, localContent(file)...),
 		OptionNames: []string{"HF_TOKEN", "--token"},
 		NoContent: map[string]string{
-			RoutePathsInfo: "a POST, which the checks of a document's headers and of a Bastion's kept answers do not send: its case here only refuses, TestR_HF_005_PathsInfoAnswersFromTheListing serves it",
-			RouteWhoami:    "the kit's caller is anonymous, and whoami answers 401 to an anonymous caller (R-HF-009); TestR_HF_009_WhoamiNamesTheCaller serves it signed in",
+			RoutePathsInfo:    "a POST, which the checks of a document's headers and of a Bastion's kept answers do not send: its case here only refuses, TestR_HF_005_PathsInfoAnswersFromTheListing serves it",
+			RouteWhoami:       "the kit's caller is anonymous, and whoami answers 401 to an anonymous caller (R-HF-009); TestR_HF_009_WhoamiNamesTheCaller serves it signed in",
+			RouteXetReadToken: notServedYet, RouteXetRecon: notServedYet, RouteXetXorb: notServedYet,
+			RouteModelPage: notServedYet, RouteCommitPage: notServedYet,
 		},
 		NoRevision: map[string]string{
-			"OnItemsRemoved": "a remote's file removed by the cache cleanup leaves the commit's version to the core's rows",
+			RouteRepoCreate: notBuiltYet, RouteValidateYAML: notBuiltYet, RouteRepoDelete: notBuiltYet, RoutePreupload: notBuiltYet, RouteCommit: notBuiltYet,
+			RouteBranchCreate: notBuiltYet, RouteBranchDelete: notBuiltYet, RouteTagCreate: notBuiltYet, RouteTagDelete: notBuiltYet,
+			RouteLFSBatch: notBuiltYet, RouteLFSObject: notBuiltYet, RouteLFSComplete: notBuiltYet, RouteLFSVerify: notBuiltYet,
+			RouteXetWriteToken: notBuiltYet, RouteXetWriteGet: notBuiltYet, RouteXetWritePost: notBuiltYet,
 		},
 		Changes: []formattest.ChangeCase{
-			{Name: "the first file of a commit (OnCommit)", Package: testModel, Do: func(ctx context.Context, h *formattest.Host) error {
-				_, err := h.Fill(ctx, formats.Path{Path: FilePath(testModel, keptCommit, "config.json")}, "", commitFiles(keptCommit)[0].data, nil)
-				return err
+			{Name: "a local commit (OnCommit)", Package: testModel, Do: func(ctx context.Context, h *formattest.Host) error {
+				return commitLocal(ctx, h, testModel, keptCommit, "", defaultRevision)
+			}},
+			{Name: "a local commit removed (OnItemsRemoved)", Package: testModel, Seed: seedLocal(testModel, keptCommit, refusedCommit), Do: func(ctx context.Context, h *formattest.Host) error {
+				var paths []string
+				for _, f := range commitFiles(keptCommit) {
+					paths = append(paths, FilePath(testModel, keptCommit, f.path))
+				}
+				return h.Remove(ctx, nil, "delete", paths...)
+			}},
+			{Name: "the next local commit (OnCommit)", Package: testModel, Seed: seedLocal(testModel, keptCommit), Do: func(ctx context.Context, h *formattest.Host) error {
+				return commitLocal(ctx, h, testModel, refusedCommit, keptCommit, defaultRevision)
 			}},
 		},
 		View: &formattest.ViewFixture{
@@ -123,17 +175,15 @@ func conformance() formattest.Fixture {
 			NoPrereleases:  "a commit is no pre-release",
 			NoVersionLine:  "a commit has no major and no minor: it is a git commit's SHA-1",
 			NoDependencies: "a model names no other model as a dependency the format reads",
-			Seed: func(h *formattest.Host) error {
-				for _, c := range []string{keptCommit, otherCommit, refusedCommit} {
-					if err := fillCommit(testModel, c)(h); err != nil {
-						return err
-					}
-				}
-				return nil
-			},
+			Seed:           seedLocal(testModel, keptCommit, otherCommit, refusedCommit),
 		},
-		OtherPackage: &formattest.OtherPackage{Name: otherModel, Seed: fillCommit(otherModel, otherCommit)},
-		Catalogue:    catalogueFixture(),
+		OtherPackage: &formattest.OtherPackage{Name: otherModel, Seed: func(h *formattest.Host) error {
+			if h.Ref().Class == formats.Local {
+				return seedLocal(otherModel, otherCommit)(h)
+			}
+			return fillCommit(otherModel, otherCommit)(h)
+		}},
+		Catalogue: catalogueFixture(),
 		Delivery: &formattest.DeliveryFixture{
 			Remote: upstream, Upstream: hubURL, Package: testModel, Refused: refusedCommit, Kept: keptCommit,
 			Documents:    []string{"api/models/" + testModel + "/refs"},
@@ -142,11 +192,13 @@ func conformance() formattest.Fixture {
 			NoHeld: "the refs name branches and tags, and a commit the upstream no longer names has no name to list it under; a held commit " +
 				"stays readable by its commit (R-HF-004)",
 		},
+		Actions: map[string]formattest.RouteAction{
+			RouteValidateYAML: {Own: formats.ActionRead, Why: "the card's check before a commit (R-HF-025) reads and writes nothing, and asks read on the repository"},
+		},
 		Probes: []string{"api/models/" + testModel, "api/models/" + testModel + "/revision/" + refusedCommit},
 		Skip: map[formattest.Check]string{
-			formattest.CheckMerge:         "no virtual class (Q-HF-2)",
-			formattest.CheckWiki:          "no wiki content: the model card is a file of the commit",
-			formattest.CheckWriteRefusals: "a remote takes no writes and no claims: no route of the format writes (R-HF-003)",
+			formattest.CheckMerge: "no virtual class (Q-HF-2)",
+			formattest.CheckWiki:  "no wiki content: the model card is a file of the commit",
 		},
 	}
 }

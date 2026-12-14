@@ -52,8 +52,9 @@ const (
 //go:embed guide/*.md
 var guideFiles embed.FS
 
-// Guide is the guide of a remote Hugging Face repository (R-HF-013, api-and-ui.md R-UI-049): what it holds and how it reads the Hub, the
-// two variables, the token, a download with each client, and the answers a client may meet.
+// Guide is the guide of a Hugging Face repository (R-HF-013, api-and-ui.md R-UI-049): what it holds (a remote's cache of the Hub, a local
+// repository's commits, by the class in "what"), the two variables, the token, a download with each client, and the answers a client may
+// meet.
 func (Format) Guide() []formats.GuideSection {
 	return []formats.GuideSection{
 		{ID: "huggingface.what", Topic: formats.GuideWhat, Title: "What this repository is", Markdown: guideText("what")},

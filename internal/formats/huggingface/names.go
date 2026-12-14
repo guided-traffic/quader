@@ -33,7 +33,7 @@ func reservedFirst(seg string) bool {
 // gpt2/resolve/main/x), which no two-segment ID has as its name, so that every request path reads one way (Q-HF-17).
 func reservedSecond(seg string) bool {
 	switch seg {
-	case opResolve, opRevision, opTree, opRefs, opPathsInfo, opXetReadToken:
+	case opResolve, opRevision, opTree, opRefs, opPathsInfo, opXetReadToken, opPreupload, opCommit, opBranch, opTag, opXetWriteToken:
 		return true
 	}
 	return false
@@ -47,6 +47,12 @@ const (
 	opRefs         = "refs"
 	opPathsInfo    = "paths-info"
 	opXetReadToken = "xet-read-token" //nolint:gosec // the word of a route, not a credential
+	// The words of the write routes of the classes local and virtual (R-HF-021).
+	opPreupload     = "preupload"
+	opCommit        = "commit"
+	opBranch        = "branch"
+	opTag           = "tag"
+	opXetWriteToken = "xet-write-token" //nolint:gosec // the word of a route, not a credential
 )
 
 // ValidID reports whether s is a model ID: one or two segments joined by "/", each of A-Z a-z 0-9 . _ -, not starting or ending with

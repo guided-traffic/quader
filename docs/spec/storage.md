@@ -13500,8 +13500,9 @@ queues the target's index build). What a publish queues for the target is queued
 (signature attachments, vulnerability findings) become due there; a verdict held by content (the malware scan's, by SHA-256) holds at once.
 
 - A format with package names and a local class but without the hook refuses a copy into it with `422 copy_not_supported` and declares
-  `NoCopy` with its reason, as `NoProbe` is declared. `Register` requires the hook or a reason, and refuses both (Hugging Face needs
-  neither: it has no local class; ClamAV's reason: system repositories only).
+  `NoCopy` with its reason, as `NoProbe` is declared. `Register` requires the hook or a reason, and refuses both (Hugging Face's reason:
+  a model's file exists only in a commit its client made, and a copy brings no commit, branch or tag, R-HF-020; ClamAV's reason: system
+  repositories only).
 - Generic needs no hook: it keeps no rows of its own, and it takes a copy of any format's items as plain files (R-GENERIC-011).
 - A copy from a generic repository, or from a repository of another format, into a format's repository is refused (`422 not_a_package`,
   [Q-STOR-751](#q-stor-751--a-copy-into-a-formats-repository-takes-only-that-formats-items)).

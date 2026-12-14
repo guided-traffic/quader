@@ -578,12 +578,12 @@ export const HUGGINGFACE_PRESETS: readonly UpstreamPreset[] = [
   { id: 'huggingface', displayName: 'Hugging Face', url: 'https://huggingface.co/', extraHosts: [], default: true },
 ];
 
-/** Hugging Face as the catalog lists it: remote alone, hf and llama.cpp, the Hub, a 50 GB artifact limit (R-HF-001, R-HF-011). */
+/** Hugging Face as the catalog lists it: local and remote, hf and llama.cpp, the Hub, a 50 GB artifact limit (R-HF-001, R-HF-011, R-HF-020). */
 export const HUGGINGFACE_FORMAT: FormatDescriptor = {
   ...PACKAGE_FORMAT,
   name: 'huggingface',
   displayName: 'Hugging Face',
-  classes: ['remote'],
+  classes: ['local', 'remote'],
   priorityMembers: false,
   pinsAndClaims: false,
   namespaces: null,

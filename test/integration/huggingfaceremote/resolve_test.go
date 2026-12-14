@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -32,8 +33,8 @@ func sha(t *testing.T, body []byte) string {
 	return doc.SHA
 }
 
-// TestR_HF_001_TheFormatsListNamesHuggingface: the formats list names huggingface with the class remote, its base path and the one
-// preset of huggingface.co. Integration, shard c; one request, no data.
+// TestR_HF_001_TheFormatsListNamesHuggingface: the formats list names huggingface with the classes local and remote (R-HF-020), its base
+// path and the one preset of huggingface.co. Integration, shard c; one request, no data.
 func TestR_HF_001_TheFormatsListNamesHuggingface(t *testing.T) {
 	e := newEnv(t, nil)
 	r := e.start()
@@ -56,7 +57,7 @@ func TestR_HF_001_TheFormatsListNamesHuggingface(t *testing.T) {
 		if f.Name != "huggingface" {
 			continue
 		}
-		if f.ProtocolBasePath != "/api/huggingface/{project}/{key}/" || len(f.Classes) != 1 || f.Classes[0] != "remote" ||
+		if f.ProtocolBasePath != "/api/huggingface/{project}/{key}/" || strings.Join(f.Classes, ",") != "local,remote" ||
 			len(f.UpstreamPresets) != 1 || f.UpstreamPresets[0].URL != "https://huggingface.co/" || !f.UpstreamPresets[0].Default {
 			t.Errorf("huggingface: %+v", f)
 		}

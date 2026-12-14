@@ -1,0 +1,139 @@
+//go:build integration
+
+// Package huggingfacelocal tests the class local of the Hugging Face format against the integration stack (formats/huggingface.md
+// R-HF-020 to R-HF-036): commits seeded through the item store and the format's data port, as the commit route will write them, and read
+// through L1's routes, a branch, a tag and a commit each resolving at the request. The documents' shapes, the LFS pointer's oid, the 501
+// of the writes and the removal's refusals are the unit tests' and the kit's (internal/formats/huggingface).
+//
+// What these tests do not prove, and who does: that hf uploads to a local repository, which the packages of L3 add (the commit route,
+// the LFS transfers, Xet).
+package huggingfacelocal
+
+import (
+	"context"
+	"crypto/sha1" //nolint:gosec // git's object ids of the seeded files
+	"crypto/sha256"
+	"os"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/auth/scope"
+	hfdata "github.com/guided-traffic/quader/internal/formatdata/huggingface"
+	_ "github.com/guided-traffic/quader/internal/formats/all"
+	hfformat "github.com/guided-traffic/quader/internal/formats/huggingface"
+	"github.com/guided-traffic/quader/internal/formats/huggingface/rows"
+	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/test/integration/testenv"
+)
+
+func TestMain(m *testing.M) { os.Exit(testenv.Main(m)) }
+
+const (
+	project = testenv.DefaultProject
+	repo    = "hf-local"
+	model   = "acme/tiny"
+	base    = "/api/huggingface/" + project + "/" + repo + "/"
+)
+
+// env is one installation with the local repository hf-local, a replica, a reader's token and the format's data port over the stack's
+// database.
+type env struct {
+	t     *testing.T
+	st    *testenv.Stack
+	r     *testenv.Replica
+	db    *postgres.DB
+	port  *hfdata.Store
+	token string
+}
+
+func newEnv(t *testing.T) *env {
+	t.Helper()
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "huggingfacelocal", Env: []string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}})
+	st.Repository(repo, "local", "huggingface", "")
+	alice := st.User("alice")
+	st.Policy("hf-readers", []string{"read"}, []string{repo}, alice)
+	e := &env{t: t, st: st, token: st.Token(alice, scope.Default())}
+	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all"})
+	db, err := postgres.Open(context.Background(), st.DatabaseConfig(), "it-huggingfacelocal", "web", testenv.Quiet())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(db.Close)
+	e.db = db
+	if e.port, err = hfdata.New(db, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	return e
+}
+
+// file is a file of a seeded commit.
+type file struct {
+	path, body string
+	lfs        bool
+}
+
+// commit writes a commit of the files on branch through the item store, the first file carrying it as the commit route's payload
+// (hfformat.SeededCommit), the rest its companions in the one transaction.
+func (e *env) commit(commit, parent, branch string, files ...file) {
+	e.t.Helper()
+	ctx := context.Background()
+	rp, err := e.r.App.Repositories().ByName(ctx, qname.Repo{Project: project, Key: repo})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	listing := make([]rows.LocalFile, 0, len(files))
+	spools := make([]*items.Spooled, 0, len(files))
+	defer func() {
+		for _, sp := range spools {
+			_ = sp.Close()
+		}
+	}()
+	for _, f := range files {
+		lf := rows.LocalFile{Path: f.path, Size: int64(len(f.body)), SHA256: sha256.Sum256([]byte(f.body))}
+		if !f.lfs {
+			h := sha1.New() //nolint:gosec // see the import
+			h.Write([]byte("blob " + strconv.Itoa(len(f.body)) + "\x00" + f.body))
+			g := [20]byte(h.Sum(nil))
+			lf.GitSHA1 = &g
+		}
+		listing = append(listing, lf)
+		sp, err := e.r.App.Items().Spool(ctx, strings.NewReader(f.body), items.IngestOptions{ContentLength: int64(len(f.body))})
+		if err != nil {
+			e.t.Fatal(err)
+		}
+		spools = append(spools, sp)
+	}
+	spec := items.CommitSpec{
+		Repo: rp, Path: repository.Cleaned{Path: hfformat.FilePath(model, commit, files[0].path)}, Spooled: spools[0],
+		MediaType: "application/octet-stream", Origin: items.OriginUpload, Actor: audit.Actor{Kind: "user", Name: "alice"},
+		Payload: &hfformat.SeededCommit{LocalCommit: hfformat.LocalCommit{
+			Commit: commit, Parent: parent, Summary: "Upload " + commit[:8], Branch: branch, Files: listing,
+		}},
+	}
+	for i, f := range files[1:] {
+		spec.Companions = append(spec.Companions, items.Companion{
+			Path: repository.Cleaned{Path: hfformat.FilePath(model, commit, f.path)}, Spooled: spools[i+1], MediaType: "application/octet-stream",
+		})
+	}
+	if _, err := e.r.App.Items().Commit(ctx, spec); err != nil {
+		e.t.Fatalf("commit %s: %v", commit, err)
+	}
+}
+
+// tag points a tag at a commit through the data port, as the tag route will (R-HF-026).
+func (e *env) tag(name, commit string) {
+	e.t.Helper()
+	v := e.st.Number(`SELECT version_id FROM huggingface_commits WHERE model = $1 AND commit_id = $2`, model, commit)
+	repoID := e.st.Number(`SELECT r.id FROM repositories r JOIN project p ON p.id = r.project_id WHERE p.key = $1 AND r.key = $2`, project, repo)
+	if err := e.db.InTx(context.Background(), func(tx meta.Tx) error {
+		return e.port.SetLocalRef(context.Background(), tx, repoID, model, rows.LocalRef{Name: name, Kind: rows.KindTag, VersionID: v})
+	}); err != nil {
+		e.t.Fatal(err)
+	}
+}

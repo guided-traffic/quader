@@ -40,7 +40,7 @@ export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
     'package-version-go-details',
   ],
   helm: ['new-helm-local', 'new-helm-remote', 'setup-helm-local', 'package-helm-versions', 'package-version-helm', 'package-version-helm-details'],
-  huggingface: ['new-huggingface-remote', 'setup-huggingface', 'package-huggingface-versions', 'package-version-huggingface-files'],
+  huggingface: ['new-huggingface-local', 'new-huggingface-remote', 'setup-huggingface', 'package-huggingface-versions', 'package-version-huggingface-files'],
   maven: [
     'new-maven-local',
     'new-maven-remote',

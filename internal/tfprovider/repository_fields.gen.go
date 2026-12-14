@@ -295,7 +295,7 @@ func repositoryFields() []field {
 			json:        "huggingface",
 			kind:        kindObject,
 			block:       blockFormat,
-			description: "The settings of the Hugging Face format, the `huggingface` member of a repository document (R-REPO-004, formats/huggingface.md R-HF-012). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. The format has the remote class alone. An omitted setting takes its default.",
+			description: "The settings of the Hugging Face format, the `huggingface` member of a repository document (R-REPO-004, formats/huggingface.md R-HF-012). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. Every setting is one of the class remote's. An omitted setting takes its default.",
 			fields: []field{
 				{
 					name:        "download_files",

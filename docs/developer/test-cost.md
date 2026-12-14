@@ -2406,3 +2406,17 @@ order, the second release with the first's bytes, Gradle's module metadata off) 
 format's own: one leg started by its own files alone, one client image for both clients and nothing loaded into another format's leg. What
 the deploy, the documents, the remote and the virtual repository do between the clients and the upstream is tested once, in process, in
 the format's three integration areas.
+
+## 44. What the class local of Hugging Face adds (FC-11, 2026-12-14)
+
+A local Hugging Face repository's commit rows, its read routes and the declared route table of L3. Measured on the development machine
+(`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/huggingface` | `TestR_HF_020_LocalReadsAnswerFromTheCommitRows` (info, tree, paths-info, refs, `resolve` by branch, tag and commit, the git and LFS digests against `git hash-object`), `TestR_HF_021_WriteRoutesServeTheClassLocalAndAnswer501` (16 write routes, `create_pr`, the Xet reads and pages), `TestR_HF_036_ACommitIsRemovedWholeAndNotWhileNamed` | under 5 ms each; the package 0.35 s (0.26 to 0.45 s before) [V] | the kit's twin; files of 2 to 127 bytes | the job `unit tests`: nothing measurable |
+| Kit, `TestR_ARCH_010_Conformance` | the class local beside remote: 12 content cases, three change cases (a commit, its removal, the next commit), the write refusals | 0.10 s [V] | as above | nothing measurable |
+| Integration, `huggingfacelocal` | `TestR_HF_020_TheReadRoutesAnswerFromLocalCommits`: two commits seeded through the item store, a tag, every read route over HTTP | the package 3.4 and 6.8 s in two runs [V]; weight 7 s in `weights.txt` | four files of a few dozen bytes | its shard: about 7 s plus the package's share of the fixed cost (3.7 s per package, section 8.1) [I] |
+
+No e2e: the writes a client makes come with FC-12, whose case runs in the format's own set. With 25 formats the cost stays the format's
+own: one small area and nothing in another format's leg.

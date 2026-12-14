@@ -86,8 +86,9 @@ func (Format) Descriptor() formats.Descriptor {
 		Facts: catalog.Facts{
 			ID:          ID,
 			DisplayName: "Hugging Face",
-			// The class remote alone: local and virtual repositories, datasets and Xet are L3 (Q-HF-2).
-			Classes: []formats.Class{formats.Remote},
+			// A remote of the Hub, and a local repository of the models its clients upload (R-HF-020). The class virtual, datasets
+			// and Xet come with their packages of L3 (Q-HF-2).
+			Classes: []formats.Class{formats.Local, formats.Remote},
 			// The Hub as the one-click upstream. No extra host: the CDN a download is redirected to receives no credential, and a
 			// redirect is followed to any host without one (R-REPO-039).
 			UpstreamPresets: []catalog.UpstreamPreset{
@@ -128,9 +129,11 @@ func (Format) Descriptor() formats.Descriptor {
 			{ID: ClientLlamaCpp, DisplayName: "llama.cpp"},
 		},
 		PropertyPrefix: "huggingface.",
-		// The port reads the generic rows of a remote's commits for the view and holds the replica's cache of listings (port.go,
-		// Q-HF-18); the format has no side tables.
-		DataPort:         reflect.TypeFor[Store](),
+		// The port reads the generic rows of a remote's commits for the view, holds the replica's cache of listings (port.go,
+		// Q-HF-18), and keeps a local repository's commits, listings, branches and tags (migration 00268).
+		DataPort: reflect.TypeFor[Store](),
+		// A model's file exists only in a commit its client made (R-HF-020, Q-STOR-741): a copy brings no commit.
+		NoCopy:           "A model's file exists only in a commit its client made; a copy brings no commit, branch or tag.",
 		MaxDocumentBytes: MaxDocumentBytes,
 		// A file's digest comes from its commit's listing, which its address names (Q-HF-9).
 		VerifyAnnouncedDigests: true,
@@ -163,12 +166,12 @@ type versionCanon struct{}
 
 func (versionCanon) Canonical(v string) (string, bool) { return CommitOf(v) }
 
-// readAction is the action every route of the format asks for: a remote is read-only.
+// readAction is the action of every read route of the format.
 func readAction() []formats.Action { return []formats.Action{formats.ActionRead} }
 
-// Routes are the requests of the Hub's read API that the clients send (R-HF-003). A HEAD reaches the GET route of its path. Every other
-// path, the Xet token and the writes among them, matches none and answers 404 EntryNotFound (R-HF-008). Every route reads a Quader token
-// in the Hub's spelling too, the one form llama.cpp sends (R-HF-009, ADR-368).
+// Routes are the requests of the Hub's read API that the clients send (R-HF-003), then the writes, Xet's routes and the pages of L3
+// (R-HF-021, routes_l3.go). A HEAD reaches the GET route of its path. Every other path matches none and answers 404 EntryNotFound
+// (R-HF-008). Every route reads a Quader token in the Hub's spelling too, the one form llama.cpp sends (R-HF-009, ADR-368).
 func (f Format) Routes() []formats.Route {
 	routes := []formats.Route{
 		{
@@ -206,6 +209,7 @@ func (f Format) Routes() []formats.Route {
 			Action: formats.ActionRead, Kind: formats.Computed, Handler: f.whoami,
 		},
 	}
+	routes = append(routes, f.l3Routes()...)
 	for i := range routes {
 		routes[i].HubTokenSpelling = true
 	}
@@ -233,7 +237,7 @@ func matchModel(op string) func(string) (formats.Params, bool) {
 		switch op {
 		case "", opRefs:
 			return p, tail == ""
-		case opRevision, opPathsInfo:
+		case opRevision, opPathsInfo, opPreupload, opCommit, opBranch, opTag, opXetWriteToken, opXetReadToken:
 			rev, ok := unescapeRevision(tail)
 			p[paramRev] = rev
 			return p, ok

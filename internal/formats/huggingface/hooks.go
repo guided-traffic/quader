@@ -8,13 +8,16 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 )
 
-// OnCommit records a file a remote stored (R-HF-002): the model is the package, the commit the version, and every file of the commit
-// is an item of that version. The first file of a commit raises the version, with the file as its lead item and the commit's origin as
-// its attributes (the ref it was stored through and its date, R-HF-014); every further one joins it. Nothing else is committed: a
-// Hugging Face repository takes no upload.
+// OnCommit records a file a remote stored (R-HF-002), or a file of a local commit (R-HF-020, onLocalCommit): the model is the package,
+// the commit the version, and every file of the commit is an item of that version. The first file of a remote's commit raises the
+// version, with the file as its lead item and the commit's origin as its attributes (the ref it was stored through and its date,
+// R-HF-014); every further one joins it. A remote takes nothing but its fills.
 func (Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
+	if c.Repo.Class == formats.Local {
+		return onLocalCommit(ctx, tx, c)
+	}
 	if c.Origin != formats.OriginFill {
-		return errs.E(errs.Conflict, errs.CodeConflict, "A Hugging Face repository takes no uploads.")
+		return errs.E(errs.Conflict, errs.CodeConflict, "A remote Hugging Face repository takes no uploads.")
 	}
 	s, ok := parseStored(c.Path.Path)
 	if !ok || s.kind != kindFile {
@@ -62,4 +65,13 @@ type versionAttributes struct {
 	Kind        string `json:"kind"`
 	StoredAs    string `json:"storedAs,omitempty"`
 	CommittedAt string `json:"committedAt,omitempty"`
+}
+
+// OnItemsRemoved removes the commits of a local repository whose files a removal took (R-HF-036, onLocalItemsRemoved). A remote's file
+// removed by the cache cleanup leaves the commit's version to the core's rows.
+func (Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
+	if e.Repo.Class != formats.Local {
+		return nil
+	}
+	return onLocalItemsRemoved(ctx, tx, e)
 }

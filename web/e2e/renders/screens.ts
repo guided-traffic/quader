@@ -2633,7 +2633,7 @@ function createForm(cls: 'Local' | 'Remote' | 'Virtual'): Screen['walk'] {
 }
 
 /**
- * The creation form of a Hugging Face repository (formats/huggingface.md R-HF-014): a remote alone, so it opens on its upstream, the
+ * The creation form of a Hugging Face remote (formats/huggingface.md R-HF-014): the class remote chosen, it shows its upstream, the
  * preset Hugging Face pressed and the field of the optional access token; then its Upstream details with the largest file, the format
  * default in it, the cache periods and the background download; then the Advanced settings with the files a background download
  * fetches; then a token typed. Nothing is created; the Advanced settings are found by their message ID, so the German pass walks it.
@@ -2641,6 +2641,7 @@ function createForm(cls: 'Local' | 'Remote' | 'Virtual'): Screen['walk'] {
 async function* modelCreateForm(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main h1')).toBeVisible();
   await chooseProject(page);
+  await page.locator('main #class-remote').check();
   await expect(page.locator('main #f-remote-url')).toHaveValue('https://huggingface.co/');
   yield 'opened';
   await page.locator('main quader-upstream-settings quader-disclosure.upstream-details button.inline-toggle').click();
@@ -2812,7 +2813,9 @@ const terraformCreate: Screen[] = [
   { id: 'new-terraform-remote', path: `/ui/projects/${mainProject}/repositories/new/terraform`, kinds: ['power'], walk: createForm('Remote'), de: true },
   // In the project of the seeded Terraform repositories, so the members offered are its local repository and its remote.
   { id: 'new-terraform-virtual', path: `/ui/projects/${otherProject}/repositories/new/terraform`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
-  // A Hugging Face repository is a remote alone (formats/huggingface.md R-HF-014): the Hub, the token and the largest file.
+  // A Hugging Face local holds the models its clients upload (formats/huggingface.md R-HF-020): the plain form.
+  { id: 'new-huggingface-local', path: `/ui/projects/${mainProject}/repositories/new/huggingface`, kinds: ['power'], walk: createForm('Local'), de: true },
+  // A Hugging Face remote (formats/huggingface.md R-HF-014): the Hub, the token and the largest file.
   { id: 'new-huggingface-remote', path: `/ui/projects/${mainProject}/repositories/new/huggingface`, kinds: ['power'], walk: modelCreateForm, de: true },
   // An Ollama repository (formats/ollama.md R-OLL-011): a local one asks nothing else; a remote opens on the library and offers Hugging
   // Face's Ollama view beside it.

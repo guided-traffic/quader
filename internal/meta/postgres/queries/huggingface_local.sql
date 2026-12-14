@@ -1,0 +1,103 @@
+-- The statements of a local Hugging Face repository (formats/huggingface.md R-HF-020, R-HF-036): the rows of a commit, its listing and
+-- its model's branches and tags (migration 00268), written in the transaction that writes the commit's items and read by the routes of
+-- L1. A commit is visible while its version row is live: a trashed version hides its commit, its listing and the names on it.
+
+-- name: HuggingFacePutLocalCommit :exec
+-- Records a commit on its version row.
+INSERT INTO huggingface_commits (version_id, repo_id, model, commit_id, parent_id, summary, description)
+VALUES (sqlc.arg(version_id)::bigint, sqlc.arg(repo_id)::bigint, sqlc.arg(model)::text, sqlc.arg(commit_id)::text,
+        NULLIF(sqlc.arg(parent_id)::text, ''), sqlc.arg(summary)::text, sqlc.arg(description)::text);
+
+-- name: HuggingFacePutLocalFiles :exec
+-- The listing of a commit, one row per file. The files travel as one JSON array of {"path", "size", "sha256": "<hex>", "git": "<hex>"}
+-- (sqlc has no multi-array unnest); an empty git is an LFS file.
+INSERT INTO huggingface_commit_files (version_id, path, size, sha256, git_sha1)
+SELECT sqlc.arg(version_id)::bigint, e ->> 'path', (e ->> 'size')::bigint, decode(e ->> 'sha256', 'hex'),
+       CASE WHEN e ->> 'git' = '' THEN NULL ELSE decode(e ->> 'git', 'hex') END
+  FROM jsonb_array_elements(sqlc.arg(files)::jsonb) AS e;
+
+-- name: HuggingFaceLocalCommit :many
+-- The live commit of a model by its ID, with its version's time and the time of the model's first live commit. At most one row.
+SELECT c.version_id, c.commit_id::text AS commit_id, COALESCE(c.parent_id, '')::text AS parent_id, c.summary, c.description,
+       pv.created_at,
+       (SELECT min(fv.created_at) FROM huggingface_commits f JOIN package_versions fv ON fv.id = f.version_id
+         WHERE f.repo_id = c.repo_id AND f.model = c.model AND fv.trashed_at IS NULL)::timestamptz AS model_created_at
+  FROM huggingface_commits c
+  JOIN package_versions pv ON pv.id = c.version_id
+ WHERE c.repo_id = sqlc.arg(repo_id)::bigint AND c.model = sqlc.arg(model)::text AND c.commit_id = sqlc.arg(commit_id)::text
+   AND pv.trashed_at IS NULL
+ LIMIT 1;
+
+-- name: HuggingFaceLocalFiles :many
+-- The listing of a commit in the order of its paths, at most max_rows.
+SELECT path::text AS path, size, sha256, git_sha1
+  FROM huggingface_commit_files
+ WHERE version_id = sqlc.arg(version_id)::bigint
+ ORDER BY path
+ LIMIT sqlc.arg(max_rows)::int;
+
+-- name: HuggingFaceLocalRefs :many
+-- The branches and tags of a model whose commit is live, by kind and name, at most max_rows.
+SELECT r.name::text AS name, r.kind, c.commit_id::text AS commit_id, r.version_id, r.message, r.created_at
+  FROM huggingface_refs r
+  JOIN huggingface_commits c ON c.version_id = r.version_id
+  JOIN package_versions pv ON pv.id = r.version_id
+ WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.model = sqlc.arg(model)::text AND pv.trashed_at IS NULL
+ ORDER BY r.kind, r.name
+ LIMIT sqlc.arg(max_rows)::int;
+
+-- name: HuggingFaceLocalRef :many
+-- A branch or tag of a model by its name, when its commit is live. At most one row.
+SELECT r.name::text AS name, r.kind, c.commit_id::text AS commit_id, r.version_id, r.message, r.created_at
+  FROM huggingface_refs r
+  JOIN huggingface_commits c ON c.version_id = r.version_id
+  JOIN package_versions pv ON pv.id = r.version_id
+ WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.model = sqlc.arg(model)::text AND r.name = sqlc.arg(name)::text
+   AND pv.trashed_at IS NULL
+ LIMIT 1;
+
+-- name: HuggingFaceLocalModelExists :one
+-- Whether a model holds a live commit.
+SELECT EXISTS (
+  SELECT 1 FROM huggingface_commits c JOIN package_versions pv ON pv.id = c.version_id
+   WHERE c.repo_id = sqlc.arg(repo_id)::bigint AND c.model = sqlc.arg(model)::text AND pv.trashed_at IS NULL
+)::boolean AS found;
+
+-- name: HuggingFaceSetLocalRef :exec
+-- Points a branch or a tag at a commit: a new name is created, a name of the same kind moves (a tag only by its delete and create, which
+-- the caller decides). A name of the other kind keeps its kind and target: the caller refuses it first (Q-HF-77).
+INSERT INTO huggingface_refs (repo_id, model, name, kind, version_id, message)
+VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(model)::text, sqlc.arg(name)::text, sqlc.arg(kind)::text, sqlc.arg(version_id)::bigint,
+        sqlc.arg(message)::text)
+ON CONFLICT (repo_id, model, name) DO UPDATE SET version_id = EXCLUDED.version_id, message = EXCLUDED.message
+ WHERE huggingface_refs.kind = EXCLUDED.kind;
+
+-- name: HuggingFaceDeleteLocalRef :execrows
+-- Deletes a branch or a tag of a model by its name.
+DELETE FROM huggingface_refs
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND model = sqlc.arg(model)::text AND name = sqlc.arg(name)::text;
+
+-- name: HuggingFaceLocalNames :many
+-- The branches and tags that name the given commits (their version rows), by commit and name: what a removal of a commit refuses and what
+-- a cleanup rule keeps (R-HF-036, R-HF-004).
+SELECT version_id, name::text AS name, kind
+  FROM huggingface_refs
+ WHERE version_id = ANY(sqlc.arg(version_ids)::bigint[])
+ ORDER BY version_id, name;
+
+-- name: HuggingFaceLocalModelNames :many
+-- The commits a model's branches and tags name, by name, at most max_rows: a cleanup rule's protection (R-HF-004).
+SELECT r.name::text AS name, r.kind, c.commit_id::text AS commit_id
+  FROM huggingface_refs r
+  JOIN huggingface_commits c ON c.version_id = r.version_id
+ WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.model = sqlc.arg(model)::text
+ ORDER BY r.name
+ LIMIT sqlc.arg(max_rows)::int;
+
+-- name: HuggingFaceLiveVersionFiles :many
+-- The paths of the live files of a version, at most max_rows: what a removal of some of a commit's files leaves (R-HF-036).
+SELECT path::text AS path
+  FROM items
+ WHERE version_id = sqlc.arg(version_id)::bigint AND kind = 'file' AND trashed_at IS NULL
+ ORDER BY path
+ LIMIT sqlc.arg(max_rows)::int;

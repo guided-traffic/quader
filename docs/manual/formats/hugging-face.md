@@ -5,8 +5,9 @@ Cache models of the Hugging Face Hub for hf, huggingface_hub and llama.cpp, see 
 | Class | What it serves | How a client reaches it |
 |---|---|---|
 | Remote | the models of the Hub, or of a Hub-compatible upstream, each file checked against its commit's listing before it is kept | by the endpoint variable of the client: `HF_ENDPOINT` for `hf` and `huggingface_hub`, `MODEL_ENDPOINT` for llama.cpp |
+| Local | the models your clients commit, with their branches and tags | the same variables |
 
-A Hugging Face repository is a remote: nobody uploads to it. A model is a package, each commit of it a version.
+A model is a package, each commit of it a version. A file of a local repository exists only in a commit: Quader refuses a file uploaded on its own and a copy into a local repository. The commit itself (`hf upload`, `create_repo`, branches and tags) is not taken yet: the client's write answers `501 Not Implemented` until a later release builds it.
 
 ## Create a repository
 

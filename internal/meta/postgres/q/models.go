@@ -1132,6 +1132,34 @@ type HelmVersion struct {
 	RemovedAt      pgtype.Timestamptz
 }
 
+type HuggingfaceCommit struct {
+	VersionID   int64
+	RepoID      int64
+	Model       string
+	CommitID    string
+	ParentID    pgtype.Text
+	Summary     string
+	Description string
+}
+
+type HuggingfaceCommitFile struct {
+	VersionID int64
+	Path      string
+	Size      int64
+	Sha256    []byte
+	GitSha1   []byte
+}
+
+type HuggingfaceRef struct {
+	RepoID    int64
+	Model     string
+	Name      string
+	Kind      string
+	VersionID int64
+	Message   string
+	CreatedAt pgtype.Timestamptz
+}
+
 type Item struct {
 	ID             int64
 	RepoID         int64

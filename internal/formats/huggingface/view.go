@@ -61,9 +61,10 @@ func (viewAdapter) Withheld(context.Context, formats.DataPorts, []string) ([]for
 	return nil, nil
 }
 
-// Stored lists the commits of a model a remote holds, newest first by the time the first file of each was stored (R-EP-016).
+// Stored lists the commits of a model a remote or a local repository holds, newest first by the time the first file of each was stored
+// (R-EP-016).
 func (viewAdapter) Stored(ctx context.Context, ports formats.DataPorts, q formats.StoredQuery) (formats.Stored, error) {
-	if q.Repo.Class != formats.Remote || q.Limit <= 0 {
+	if (q.Repo.Class != formats.Remote && q.Repo.Class != formats.Local) || q.Limit <= 0 {
 		return formats.Stored{}, nil
 	}
 	st, err := storeOf(ports)
@@ -76,8 +77,8 @@ func (viewAdapter) Stored(ctx context.Context, ports formats.DataPorts, q format
 
 var _ formats.ViewLatestNamer = Format{}
 
-// ViewLatest names a model's latest commit (R-HF-014, Q-HF-53): the commit its default branch names now, by the newest stored document
-// that names main (the refs, the model info, the model info at revision main), and then the stored commit with the newest upstream date
+// ViewLatest names a model's latest commit (R-HF-014, Q-HF-53): the commit its default branch names now, a local model's by its branch
+// main (R-HF-020), a remote's by the newest stored document that names main (the refs, the model info, the model info at revision main), and then the stored commit with the newest upstream date
 // (committedAt, Q-HF-42), for a repository that holds no commit of the branch. The core shows the first of them the caller may read and
 // keeps the order of the versions where none is. One read of the port for every model of the page; no listing.
 func (Format) ViewLatest(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion) (map[formats.VersionID][]string, error) {
@@ -100,6 +101,17 @@ func (Format) ViewLatest(ctx context.Context, ports formats.DataPorts, vs []form
 	}
 	out := make(map[formats.VersionID][]string, len(vs))
 	for _, v := range vs {
+		if v.Repo.Class == formats.Local {
+			// A local model's latest commit is the one its main names now (R-HF-020).
+			ref, found, err := st.LocalRef(ctx, v.Repo.ID, v.Package, defaultBranch)
+			if err != nil {
+				return nil, err
+			}
+			if found {
+				out[v.ID] = []string{ref.Commit}
+				continue
+			}
+		}
 		if named := latestCommits(facts[int64(v.ID)]); len(named) > 0 {
 			out[v.ID] = named
 		}

@@ -1,0 +1,262 @@
+package huggingface
+
+import (
+	"cmp"
+	"context"
+	"crypto/sha1" //nolint:gosec // the git blob digest of the fixture's files
+	"crypto/sha256"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/huggingface/rows"
+)
+
+// The twin of the port's rows of a local repository (internal/formatdata/huggingface/local.go): a commit lives while the kit host's
+// version row of it is live, as the database's statements join package_versions.
+
+// memLocal are the twin's rows of a local repository.
+type memLocal struct {
+	commits map[int64]*memCommit // by version row
+	refs    map[string]rows.LocalRef
+}
+
+type memCommit struct {
+	model string
+	c     rows.NewLocalCommit
+	at    time.Time
+}
+
+func refKey(repoID int64, model, name string) string {
+	return model + "\x00" + name + "\x00" + strconv.FormatInt(repoID, 10)
+}
+
+func (m *memStore) local() *memLocal {
+	if m.loc == nil {
+		m.loc = &memLocal{commits: map[int64]*memCommit{}, refs: map[string]rows.LocalRef{}}
+	}
+	return m.loc
+}
+
+// liveCommit reports whether the commit of a version row is live: the kit host holds its version row live.
+func (m *memStore) liveCommit(v int64) (*memCommit, bool) {
+	c, ok := m.local().commits[v]
+	if !ok {
+		return nil, false
+	}
+	if m.h == nil {
+		return c, true
+	}
+	_, row, found := m.h.VersionRows(c.model, c.c.Commit)
+	return c, found && int64(row.ID) == v
+}
+
+func (m *memStore) PutLocalCommit(_ context.Context, _ formats.Tx, c rows.NewLocalCommit) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.local().commits[c.VersionID] = &memCommit{model: c.Model, c: c, at: time.Now()}
+	return nil
+}
+
+func (m *memStore) SetLocalRef(_ context.Context, _ formats.Tx, repoID int64, model string, r rows.LocalRef) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	k := refKey(repoID, model, r.Name)
+	if old, ok := m.local().refs[k]; ok && old.Kind != r.Kind {
+		return nil
+	}
+	r.CreatedAt = time.Now()
+	m.local().refs[k] = r
+	return nil
+}
+
+func (m *memStore) DeleteLocalRef(_ context.Context, _ formats.Tx, repoID int64, model, name string) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	k := refKey(repoID, model, name)
+	_, ok := m.local().refs[k]
+	delete(m.local().refs, k)
+	return ok, nil
+}
+
+func (m *memStore) LocalCommit(_ context.Context, _ int64, model, commit string) (rows.LocalCommit, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var first time.Time
+	var out rows.LocalCommit
+	found := false
+	for v := range m.local().commits {
+		c, live := m.liveCommit(v)
+		if !live || c.model != model {
+			continue
+		}
+		if first.IsZero() || c.at.Before(first) {
+			first = c.at
+		}
+		if c.c.Commit == commit {
+			out = rows.LocalCommit{VersionID: v, Commit: commit, Parent: c.c.Parent, Summary: c.c.Summary, Description: c.c.Description, CreatedAt: c.at}
+			found = true
+		}
+	}
+	out.ModelCreatedAt = first
+	return out, found, nil
+}
+
+func (m *memStore) LocalFiles(_ context.Context, versionID int64, max int) ([]rows.LocalFile, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	c, ok := m.local().commits[versionID]
+	if !ok {
+		return nil, nil
+	}
+	out := slices.Clone(c.c.Files)
+	slices.SortFunc(out, func(a, b rows.LocalFile) int { return strings.Compare(a.Path, b.Path) })
+	return out[:min(len(out), max)], nil
+}
+
+// liveRefs are the names of a model whose commit is live, by kind and name.
+func (m *memStore) liveRefs(model string) []rows.LocalRef {
+	var out []rows.LocalRef
+	for k, r := range m.local().refs {
+		if !strings.HasPrefix(k, model+"\x00") {
+			continue
+		}
+		c, live := m.liveCommit(r.VersionID)
+		if !live {
+			continue
+		}
+		r.Commit = c.c.Commit
+		out = append(out, r)
+	}
+	slices.SortFunc(out, func(a, b rows.LocalRef) int { return cmp.Or(cmp.Compare(a.Kind, b.Kind), cmp.Compare(a.Name, b.Name)) })
+	return out
+}
+
+func (m *memStore) LocalRef(_ context.Context, _ int64, model, name string) (rows.LocalRef, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, r := range m.liveRefs(model) {
+		if r.Name == name {
+			return r, true, nil
+		}
+	}
+	return rows.LocalRef{}, false, nil
+}
+
+func (m *memStore) LocalRefs(_ context.Context, _ int64, model string) ([]rows.LocalRef, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.liveRefs(model), nil
+}
+
+func (m *memStore) LocalModelExists(_ context.Context, _ int64, model string) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for v, c := range m.local().commits {
+		if _, live := m.liveCommit(v); live && c.model == model {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (m *memStore) LocalNames(_ context.Context, _ formats.Tx, versionIDs []int64) (map[int64][]string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := map[int64][]string{}
+	for _, r := range m.local().refs {
+		if slices.Contains(versionIDs, r.VersionID) {
+			out[r.VersionID] = append(out[r.VersionID], r.Name)
+		}
+	}
+	return out, nil
+}
+
+func (m *memStore) LocalModelNames(ctx context.Context, repoID int64, model string) ([]rows.LocalRef, error) {
+	return m.LocalRefs(ctx, repoID, model)
+}
+
+func (m *memStore) LiveVersionFiles(_ context.Context, _ formats.Tx, versionID int64, max int) ([]string, error) {
+	m.mu.Lock()
+	c, ok := m.local().commits[versionID]
+	m.mu.Unlock()
+	if !ok || m.h == nil {
+		return nil, nil
+	}
+	var out []string
+	for p := range m.h.LiveItems(FilePath(c.model, c.c.Commit, "")) {
+		out = append(out, p)
+	}
+	slices.Sort(out)
+	return out[:min(len(out), max)], nil
+}
+
+// localFiles are the files of a local commit of the fixture: config.json and README.md regular, model.gguf in LFS.
+func localFiles(commit string) []rows.LocalFile {
+	var out []rows.LocalFile
+	for _, f := range commitFiles(commit) {
+		lf := rows.LocalFile{Path: f.path, Size: int64(len(f.data)), SHA256: sha256.Sum256(f.data)}
+		if !f.lfs {
+			h := sha1.New() //nolint:gosec // see the import
+			h.Write([]byte("blob " + strconv.Itoa(len(f.data)) + "\x00"))
+			h.Write(f.data)
+			g := [20]byte(h.Sum(nil))
+			lf.GitSHA1 = &g
+		}
+		out = append(out, lf)
+	}
+	return out
+}
+
+// commitLocal writes a commit of the fixture's files through the ingest commit, as the commit route will (R-HF-025): the first file
+// carries the commit, the rest are its companions, and the commit moves branch.
+func commitLocal(ctx context.Context, h *formattest.Host, id, commit, parent, branch string) error {
+	bind(h)
+	files := commitFiles(commit)
+	lead := files[0]
+	c := formats.Commit{
+		Path: formats.Path{Path: FilePath(id, commit, lead.path)},
+		Payload: &LocalCommit{
+			Commit: commit, Parent: parent, Summary: "Upload " + commit[:8], Branch: branch, Files: localFiles(commit),
+		},
+	}
+	for _, f := range files[1:] {
+		c.Companions = append(c.Companions, formats.Companion{Spooled: formattest.Spool(f.data), Path: formats.Path{Path: FilePath(id, commit, f.path)}})
+	}
+	rq, err := h.NewRequest(ctx, http.MethodPost, apiModels+"/"+id+"/"+opCommit+"/"+branch, nil)
+	if err != nil {
+		return err
+	}
+	_, err = h.Ingest().Commit(ctx, rq, formattest.Spool(lead.data), c)
+	return err
+}
+
+// seedLocal seeds a local model of commits in order, each on main.
+func seedLocal(id string, commits ...string) func(h *formattest.Host) error {
+	return func(h *formattest.Host) error {
+		parent := ""
+		for _, c := range commits {
+			if err := commitLocal(ctxBackground(), h, id, c, parent, defaultRevision); err != nil {
+				return err
+			}
+			parent = c
+		}
+		return nil
+	}
+}
+
+// tagLocal points the tag name at a commit of the twin's rows, as the tag route will (R-HF-026).
+func tagLocal(h *formattest.Host, id, name, commit string) {
+	m := h.FormatData(ID).(*memStore)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for v, c := range m.local().commits {
+		if c.model == id && c.c.Commit == commit {
+			m.local().refs[refKey(h.Ref().ID, id, name)] = rows.LocalRef{Name: name, Kind: rows.KindTag, VersionID: v, CreatedAt: time.Now()}
+		}
+	}
+}

@@ -35,6 +35,7 @@ goremote 7
 helmlocal 11
 helmremote 8
 helmvirtual 5
+huggingfacelocal 7
 huggingfaceremote 27
 idapi 1
 identity 75

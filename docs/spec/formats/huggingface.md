@@ -6,7 +6,8 @@ Status: L1 built (block L of [FULL.md](../../projektplan/FULL.md#l--local-llm-mo
 HF-5 the e2e leg with `hf` and llama.cpp and HF-7 the model card the same day. Each requirement names what is built. This page
 specifies phase L1: a remote repository of the Hub's read API for models, without Xet; what L1 needs of the platform is on the
 owning pages (R-REPO-078, R-STOR-114). L3 (R-HF-020 to R-HF-039, Q-HF-62 to Q-HF-81, specified on 2026-12-13 by package FC-10 of the
-formats completion plan; built of it: R-HF-032's codecs, FC-14, 2026-12-14) adds the classes local and virtual: uploads by `hf upload` through the LFS batch or Xet, branches and
+formats completion plan; built of it: R-HF-032's codecs, FC-14, 2026-12-14; the class local with its read routes, R-HF-021's route table
+and R-HF-036's removal of a commit, FC-11, 2026-12-14) adds the classes local and virtual: uploads by `hf upload` through the LFS batch or Xet, branches and
 tags, removal, and Xet downloads of files above 50 GB. Datasets stay in [Deferred](#deferred).
 
 This page specifies how Quader serves the Hugging Face Hub's read API: the format `huggingface` for remote repositories of
@@ -148,17 +149,17 @@ request cut by a dropped connection.
 Priority: **P2** · Covers: PKG-HF-001, PKG-HF-002, PKG-HF-012
 
 Status: **Built** (HF-12): [internal/formats/huggingface](../../../internal/formats/huggingface) registered by `internal/formats/all`,
-with `huggingface` among `FormatName` and `RemoteFormatName` of the API; integration `TestR_HF_001_TheFormatsListNamesHuggingface`
+with `huggingface` among `FormatName`, `LocalFormatName` and `RemoteFormatName` of the API; integration `TestR_HF_001_TheFormatsListNamesHuggingface`
 ([huggingfaceremote](../../../test/integration/huggingfaceremote), HF-3); e2e
 `TestHuggingFace_R_HF_001_HfDownloadsAModelAndAFileAndAgainFromItsCache` (set `huggingface`, HF-5).
 
-Quader MUST offer the format `huggingface` with the class `remote` (Q-HF-1, Q-HF-2). Its clients are `huggingface_hub` with everything
+Quader MUST offer the format `huggingface` with the classes `remote` and, from L3, `local` (Q-HF-1, Q-HF-2, R-HF-020). Its clients are `huggingface_hub` with everything
 built on it (the CLI `hf`, transformers, diffusers, vLLM, SGLang, mlx_lm, TGI) and llama.cpp's `-hf`.
 
 | Fact | Value |
 |---|---|
 | ID, display name, layout | `huggingface`, `Hugging Face`, `huggingface` |
-| Classes | `remote`; `local` and `virtual` from L3 (R-HF-020, R-HF-035; not built) |
+| Classes | `remote`, `local` (R-HF-020, FC-11); `virtual` from L3 (R-HF-035; not built) |
 | Protocol base path | `/api/huggingface/{project}/{key}/` |
 | Upstream presets ([R-REPO-062](../repositories-and-proxy.md#r-repo-062--upstream-presets-of-a-format)) | Hugging Face (`huggingface`, `https://huggingface.co/`, the default), no extra hosts: the CDN a download is redirected to receives no credential (R-REPO-039); the well-known repository `upstream/huggingface` follows (R-REPO-066) |
 | Upstream test | probe path empty: the upstream URL itself (Q-HF-3) |
@@ -169,7 +170,7 @@ built on it (the CLI `hf`, transformers, diffusers, vLLM, SGLang, mlx_lm, TGI) a
 | Package document | `api/models/{org}/{name}`, the model info |
 | `VerifyAnnouncedDigests`, `ChecksumAlwaysVerified`, `ChecksumRequireUnsupported` | `true`: a file's digest comes from its commit's listing, which its address names (Q-HF-9); a file in git announces no SHA-256 (Q-HF-34) |
 | `DownloadUnit` | `DownloadUnitVersion`: the files of one commit that one caller fetches at once (R-OPS-049) |
-| Data port | [internal/formatdata/huggingface](../../../internal/formatdata/huggingface): no table of its own; it reads the generic rows of the commits a remote holds for the view, and holds the replica's cache of commit listings `huggingface_listings` ([Q-HF-18](#q-hf-18--a-commits-listing-is-stored-page-by-page-and-kept-merged-in-the-replicas-cache)) and of stored documents' content `huggingface_documents` ([Q-HF-54](#q-hf-54--a-stored-documents-content-is-kept-in-the-replicas-cache-by-its-blob)) |
+| Data port | [internal/formatdata/huggingface](../../../internal/formatdata/huggingface): the tables of a local repository's commits, listings, branches and tags (R-HF-020, migration 00268); it reads the generic rows of the commits a remote holds for the view, and holds the replica's cache of commit listings `huggingface_listings` ([Q-HF-18](#q-hf-18--a-commits-listing-is-stored-page-by-page-and-kept-merged-in-the-replicas-cache)) and of stored documents' content `huggingface_documents` ([Q-HF-54](#q-hf-54--a-stored-documents-content-is-kept-in-the-replicas-cache-by-its-blob)) |
 | Settings | the member `huggingface` of the repository document: `downloadFiles` (R-HF-012) |
 | Error shape | `npm` (`{"error": "<message>"}`) with the Hub's headers (R-HF-010) |
 | Signatures | none: `formats.NoSignatures`, the clients check no signature |
@@ -798,8 +799,17 @@ the integration case of R-HF-018 reads the three facts of the stub's card; the w
 ### R-HF-020 · The class local: models, commits, branches and tags
 Priority: **P2** · Covers: PKG-HF-001, PKG-HF-005
 
-Status: **Not built** (package FC-11): the class, its rows and the read routes over them. The format declares `NoCopy` (Q-STOR-741): a
-copy into a local repository answers 422 `copy_not_supported`, because a model's file exists only in a commit its client made.
+Status: **Built** (FC-11): [local.go](../../../internal/formats/huggingface/local.go), the port's rows
+[internal/formatdata/huggingface/local.go](../../../internal/formatdata/huggingface/local.go) over the tables `huggingface_commits`,
+`huggingface_commit_files` and `huggingface_refs` (migration 00268, each on the commit's version row, so a trashed version hides its
+commit, listing and names); unit `TestR_HF_020_LocalReadsAnswerFromTheCommitRows`, the kit with the class local, integration
+`TestR_HF_020_TheReadRoutesAnswerFromLocalCommits` ([huggingfacelocal](../../../test/integration/huggingfacelocal)). The commit route
+that writes a commit is FC-12's: it hands the files of a commit to one ingest commit, the first file carrying the commit
+(`huggingface.LocalCommit`), whose `OnCommit` raises the version, records the commit and its listing, moves the branch and decides the
+claim (R-AUTHZ-018); a file without a commit is refused 409
+([Q-HF-87](#q-hf-87--a-file-of-a-local-repository-arrives-only-in-a-commit)). The format declares `NoCopy` (Q-STOR-741): a copy into a
+local repository answers 422 `copy_not_supported`, because a model's file exists only in a commit its client made. Not built here: the
+first commit of `create_repo` that holds no file (FC-12), a model ID's `.git` rule (enforced by `create_repo`, FC-12).
 
 A local repository holds the models its clients upload and serves them on L1's read routes. How an upload travels, in one picture:
 
@@ -833,7 +843,7 @@ flowchart LR
   | Route | The local answer |
   |---|---|
   | model info | `id`, `modelId`, `author` (the first segment), `sha`, `lastModified`, `createdAt`, `private` (the repository is not public), `disabled: false`, `gated: false`, `downloads: 0`, `likes: 0`, `tags: []`, `siblings` (`rfilename` each); the client's `ModelInfo` requires `id` alone [V-code] |
-  | tree, paths-info | L1's shape (R-HF-005). An LFS file's `oid` is the git blob SHA-1 of its pointer (`version https://git-lfs.github.com/spec/v1`, `oid sha256:<hex>`, `size <n>`, one per line), its `lfs` the SHA-256, the size and the pointer's size, as the Hub names them |
+  | tree, paths-info | L1's shape (R-HF-005), the files alone: a folder is derived where a non-recursive tree names it, and a recursive tree lists no folder entry, which needs a git tree's id. An LFS file's `oid` is the git blob SHA-1 of its pointer (`version https://git-lfs.github.com/spec/v1`, `oid sha256:<hex>`, `size <n>`, one per line), its `lfs` the SHA-256, the size and the pointer's size, as the Hub names them |
   | refs | `branches` and `tags` (`name`, `ref` as `refs/heads/…` or `refs/tags/…`, `targetCommit`), `converts: []`, and `pullRequests: []` with `include_prs=1` |
   | `HEAD`, `GET` of `resolve` | R-HF-006's headers from the listing; the stored item |
 
@@ -850,13 +860,17 @@ Acceptance criteria:
 ### R-HF-021 · The routes of the classes local and virtual
 Priority: **P2** · Covers: PKG-HF-005, PKG-HF-018
 
-Status: **Not built**: package FC-11 declares every route, each write answering 501 until the package beside it builds it.
+Status: **Built** (FC-11): [routes_l3.go](../../../internal/formats/huggingface/routes_l3.go) declares every row; each write serves the
+class local alone and answers 501 until the package of its row builds it, `create_pr` 400; the Xet reads and the pages answer 404
+`EntryNotFound` until theirs ([Q-HF-88](#q-hf-88--a-route-of-l3-not-yet-built-answers-501-a-xet-read-or-a-page-404)); unit
+`TestR_HF_021_WriteRoutesServeTheClassLocalAndAnswer501` and the kit's route checks. The class virtual's half of each row comes with
+R-HF-035 (FC-16).
 
 | Request (below `<repo URL>`) | Classes | Action | Requirement, package |
 |---|---|---|---|
 | the reads of R-HF-003 | all | read | R-HF-020, R-HF-035 |
 | `POST api/repos/create`, `DELETE api/repos/delete` | local, virtual | `deploy`, `delete` | R-HF-022, FC-12 |
-| `POST api/validate-yaml` | local, virtual | read | R-HF-025, FC-12 |
+| `POST api/validate-yaml` | local, virtual | read, a write's kind (Q-HF-88) | R-HF-025, FC-12 |
 | `POST api/models/{org}/{name}/preupload/{rev}` | local, virtual | `deploy` | R-HF-024, FC-12 |
 | `POST api/models/{org}/{name}/commit/{rev}` | local, virtual | `deploy` | R-HF-025, FC-12 |
 | `POST`, `DELETE api/models/{org}/{name}/branch/{branch}`; `POST …/tag/{rev}`, `DELETE …/tag/{tag}` | local, virtual | `deploy`, `delete` | R-HF-026, FC-12 |
@@ -1322,7 +1336,11 @@ through the virtual lands in the target and its `commitUrl` names the virtual.
 ### R-HF-036 · Removal and the trash
 Priority: **P2** · Covers: PKG-HF-005
 
-Status: **Not built** (package FC-11 on the trash of M8-P1; `delete_repo` FC-12).
+Status: **Built in part** (FC-11): a commit's removal, its trash and its restore, the 409 for a commit a name names and for part of a
+commit's files ([Q-HF-86](#q-hf-86--a-commits-files-are-removed-together)), and the cleanup protection of every named commit
+([cleanup.go](../../../internal/formats/huggingface/cleanup.go)); unit `TestR_HF_036_ACommitIsRemovedWholeAndNotWhileNamed` and the
+kit's removal replay. Not built: `delete_repo` and its integration case, and the refusal `model_exists` of a restore over a model created
+again (FC-12).
 
 | What | How | The trash (R-STOR-022) |
 |---|---|---|
@@ -1408,6 +1426,8 @@ With 25 formats nothing changes for another format: the cases stay in the format
 |---|---|---|---|
 | Unit (`internal/formats/huggingface`) | grammar, routes, listing merge and filtering, `HEAD` headers, git blob digest, error mapping, probes, the card's front matter and facts, the cleanup protection | JSON fixtures of a few KB; two recorded cards of 4.9 and 17 KB | 50 package seconds |
 | Kit (`formattest.Run`, `FuzzMatch`) | the checks of R-ARCH-010 with the format's fixtures: routes, catalogue (check 22), held (check 24), error shape (check 19) | fixtures | 0.5 |
+| Unit and kit, the class local (FC-11) | R-HF-020's reads and digests, R-HF-021's write routes and their 501, R-HF-036's removal of a commit; the kit with the class local beside remote | the kit's twin; files of 2 to 127 bytes | under 0.1 [V] |
+| Integration (`test/integration/huggingfacelocal`) | R-HF-020: the read routes over two commits seeded through the item store and the data port, by branch, tag and commit | four files of a few dozen bytes | 3.4 to 6.8 for the package [V], weight 7 |
 | Integration (`test/integration/huggingfaceremote`, shard c) | R-HF-001, R-HF-004 to R-HF-011, R-HF-018 against the stack and `hfstub` in process, a cleanup rule that keeps `main`'s commit | bytes to KB; one declared size of 49 GB, 128 KiB streamed | 80; 15 measured [V] |
 | e2e (`e2e (huggingface)`) | `hf download` (snapshot and one file, a second run from the client's cache), llama.cpp `-hf` of a GGUF, each on a private remote with the snippet's `HF_TOKEN` | four files of 1.5 KB, one GGUF of 112 bytes | the set 9 to 10 s, the step 1 to 2 minutes, the leg 3.8 to 4.7 minutes locally [V]; the leg about 9 minutes in CI and in the nightly [I] |
 | Renders | creation form, model page, version page with its card, setup | one model of three commits | 40 tests |
@@ -1420,7 +1440,7 @@ every leg.
 
 | Entry | Priority | Where |
 |---|---|---|
-| PKG-HF-001 | P2 | the class `remote` (R-HF-001); `local` (R-HF-020) and `virtual` (R-HF-035) in L3 |
+| PKG-HF-001 | P2 | the classes `remote` (R-HF-001) and `local` (R-HF-020); `virtual` (R-HF-035) in L3 |
 | PKG-HF-002 | P2 | R-HF-001 |
 | PKG-HF-003 | P2 | R-HF-009 |
 | PKG-HF-004 | P2 | R-HF-002 |
@@ -1455,8 +1475,8 @@ Made by the packages that build it:
 | [architecture.md](../architecture.md) R-ARCH-008 | `Route.UploadGrant` and `Route.XetToken`; `RegistryTokenGrant` allowed on a `XetToken` route outside `v2/` | FC-13, FC-15 |
 | [endpoints.md](../endpoints.md) R-EP-021, R-EP-023 | the upload grant beside the download grant; a Xet token's request gets a grant for the xorb link | FC-13, FC-17 |
 | [formats/oci.md](oci.md) R-OCI-005, [identity-and-authentication.md](../identity-and-authentication.md) R-AUTH-001 | the registry token's kind Xet (claim `x`), accepted only on `XetToken` routes | FC-15 |
-| [storage.md](../storage.md) Q-STOR-741 | Hugging Face declares `NoCopy` for its commits, no longer for "no local class" | FC-11 |
-| [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-078 | the format's classes; the catalog fact `DefaultMaxArtifactBytes` 161,061,273,600 | FC-11, FC-16 |
+| [storage.md](../storage.md) Q-STOR-741 | Hugging Face declares `NoCopy` for its commits, no longer for "no local class" | FC-11, made |
+| [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-078 | the format's classes (made by FC-11); the catalog fact `DefaultMaxArtifactBytes` 161,061,273,600 | FC-11, FC-16 |
 
 ## Deferred
 
@@ -2243,17 +2263,18 @@ objects.
 
 ### Q-HF-78 · A local commit's files are items of the commit
 
-Status: **Open, for the owner** — the spec is written with the recommended option (a) until the owner decides.
+Status: **Decided by the owner on 2026-12-14**: option (a), the gross size counted once per commit, by his rule of 2026-12-03 "Immer
+Brutto".
 
 Context: a new commit keeps most files of its parent. The answer decides what a quota on a Hugging Face repository counts, which no
 client source answers: the clients see the same listing either way.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Every file of a commit is an item of the commit's version; an unchanged file is linked again by its content address (recommended) | One version per commit, whole | Every per-version operation works as in every format: a cleanup rule frees the weights of old commits, the trash takes a commit, a version's page lists its files; the bytes are stored once | The gross size (R-STOR-029) counts an unchanged file once per commit: 20 commits of a 10 GB model count 200 GB ([H-3523](#h-3523--a-local-models-gross-size-counts-an-unchanged-file-once-per-commit)) |
+| (a) Every file of a commit is an item of the commit's version; an unchanged file is linked again by its content address (chosen) | One version per commit, whole | Every per-version operation works as in every format: a cleanup rule frees the weights of old commits, the trash takes a commit, a version's page lists its files; the bytes are stored once | The gross size (R-STOR-029) counts an unchanged file once per commit: 20 commits of a 10 GB model count 200 GB ([H-3523](#h-3523--a-local-models-gross-size-counts-an-unchanged-file-once-per-commit)) |
 | (b) One item per distinct file; a commit's listing names items of earlier commits | A version holds its changed files | The gross size is the stored bytes | Removing an old commit could free a file a newer commit lists: every cleanup, trash and copy checks every later listing, unlike every other format |
 
-**Recommendation:** (a). Its cost is in a number the quota reads; the cost of (b) is in what a removal may delete.
+**Choice:** (a). Its cost is in a number the quota reads; the cost of (b) is in what a removal may delete.
 **Applied in the spec:** R-HF-020, R-HF-036.
 
 ### Q-HF-79 · A virtual resolves a model to one member, writes go to the deployment target and answer with the virtual's address
@@ -2367,6 +2388,54 @@ API's shape, which a Bastion serves as the builder wrote them (R-BAS-103) and wh
 stored the document that moved it ([bastion.md](../bastion.md) Q-BAS-566). **Applied in the spec:** R-HF-014; [bastion.md](../bastion.md)
 R-BAS-104.
 
+### Q-HF-86 · A commit's files are removed together
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-11) — selected from the options below; it stands until the owner
+objects.
+
+A removal through the items API, `/files/` or a job can name single files of a commit (R-STOR-018); the commit's listing names every
+file (R-HF-020).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A removal that takes some of a commit's files and leaves others answers 409; the commit goes when its last file goes (chosen) | One commit, one unit, as its version is | The listing never names a file the repository lost; a version's delete, a cleanup rule and a model's delete take whole commits anyway | A single file of a commit is not removed by the items API: a new commit leaves it out (R-HF-025's `deletedFile`) |
+| (b) The file goes, the listing keeps it | — | Any removal passes | `resolve` of a listed file answers 404 and `hf download` of the snapshot fails |
+| (c) The file goes and the listing drops it | — | The listing stays true | A commit changes after it was made: its ID no longer names one tree |
+
+**Choice:** (a). A file a later event of the same removal takes counts as taken (`ItemsEvent.InScope`).
+**Applied in the spec:** R-HF-036.
+
+### Q-HF-87 · A file of a local repository arrives only in a commit
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-11) — selected from the options below; it stands until the owner
+objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The storage hook refuses a file that comes without its commit with 409; the commit route hands the commit to the first file's commit (chosen) | `PUT` through `/files/` and every upload that is no commit is refused | A model's tree is always a commit's; one transaction writes the commit's rows, its items and the branch | No plain upload of a model's file |
+| (b) A file uploaded alone makes a commit of its own on `main` | — | `curl` uploads | A commit per file, a summary nobody wrote, and a second write path beside R-HF-025 |
+
+**Choice:** (a). It is the same answer as a copy's (`NoCopy`, Q-STOR-741).
+**Applied in the spec:** R-HF-020.
+
+### Q-HF-88 · A route of L3 not yet built answers 501, a Xet read or a page 404
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-11) — selected from the options below; it stands until the owner
+objects.
+
+R-HF-021's table is declared whole by FC-11 so that the packages beside it own only their handlers.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A write answers 501 once the caller holds the route's action on the model, `create_pr` 400 first; the Xet token, the Xet reads and the pages answer 404 `EntryNotFound` (chosen) | The answers each package replaces | `huggingface_hub` falls back to the plain download on a 404 of a Xet read, as on L1 (R-HF-008); a 501 names an operation that exists and is not built | A client that writes learns no more than "not built" |
+| (b) Every route of L3 answers 404 until built | — | One answer | A write looks like a wrong address |
+| (c) Declare a route only with its handler | — | Nothing answers before it works | Every package edits the one route table, and the kit's route checks change with each |
+
+`POST api/validate-yaml` is a step of a commit: it has the kind upload with the action read, so a virtual sends it to its deployment
+target with the commit and a Bastion refuses it as a write.
+
+**Choice:** (a). **Applied in the spec:** R-HF-021.
+
 ## What this does not cover
 
 ### H-2921 · Files over 50 GB are out of reach for `huggingface_hub`
@@ -2445,9 +2514,10 @@ of a file above the threshold through a remote.
 
 ### H-3523 · A local model's gross size counts an unchanged file once per commit
 
-Stage: R-HF-020, R-STOR-029 ([Q-HF-78](#q-hf-78--a-local-commits-files-are-items-of-the-commit) (a), open for the owner). 20 commits of a
-10 GB model that change only its card count 200 GB gross while 10 GB are stored. Dormant until FC-11 is built. What makes it real: a quota
-on a repository whose models are committed often. Q-HF-78's option (b), or a quota of stored bytes, closes it.
+Stage: R-HF-020, R-STOR-029 ([Q-HF-78](#q-hf-78--a-local-commits-files-are-items-of-the-commit) (a), the owner's choice). 20 commits
+of a 10 GB model that change only its card count 200 GB gross while 10 GB are stored. Live since FC-11 for commits seeded through the
+item store; for clients once the commit route (FC-12) is built. What makes it real: a quota on a repository whose models are committed
+often. A quota of stored bytes closes it.
 
 ### H-3524 · Parallel LFS parts are taken one at a time
 

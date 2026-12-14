@@ -15378,10 +15378,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-58 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+61 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 58 questions</summary>
+<summary>Q-HF: 61 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15435,13 +15435,16 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-75](spec/formats/huggingface.md#q-hf-75--a-commit-takes-an-lfs-file-the-caller-uploaded-for-the-model-or-the-model-already-holds) | A commit takes an LFS file the caller uploaded for the model, or the model already holds | Decided by the development agent on 2026-12-13 | (a) The caller's own assembled upload for the model, or a file the model holds at any commit | — |
 | [Q-HF-76](spec/formats/huggingface.md#q-hf-76--commit-ids-are-drawn-at-random-and-a-parent-commit-is-a-prefix-of-the-branchs-head) | Commit IDs are drawn at random, and a parent commit is a prefix of the branch's head | Decided by the development agent on 2026-12-13 | (a) 40 random hexadecimal characters; `parentCommit` of 5 to 40 characters compared as a prefix of the head, without case; another head 412 | — |
 | [Q-HF-77](spec/formats/huggingface.md#q-hf-77--branch-and-tag-names-read-one-way-main-stays-a-tag-does-not-move) | Branch and tag names read one way, main stays, a tag does not move | Decided by the development agent on 2026-12-13 | (a) R-HF-002's revision grammar, not 40 hexadecimal characters, not `refs/`; one name for one branch or tag; `main` kept; a tag never moves | — |
-| [Q-HF-78](spec/formats/huggingface.md#q-hf-78--a-local-commits-files-are-items-of-the-commit) | A local commit's files are items of the commit | Open, for the owner | — | — |
+| [Q-HF-78](spec/formats/huggingface.md#q-hf-78--a-local-commits-files-are-items-of-the-commit) | A local commit's files are items of the commit | Decided by the owner on 2026-12-14 | (a) Every file of a commit is an item of the commit's version; an unchanged file is linked again by its content address | — |
 | [Q-HF-79](spec/formats/huggingface.md#q-hf-79--a-virtual-resolves-a-model-to-one-member-writes-go-to-the-deployment-target-and-answer-with-the-virtuals-address) | A virtual resolves a model to one member, writes go to the deployment target and answer with the virtual's address | Decided by the development agent on 2026-12-13 | (a) One member per model and request | — |
 | [Q-HF-80](spec/formats/huggingface.md#q-hf-80--a-model-is-removed-to-the-trash-as-one-operation-a-commit-a-ref-names-is-not-removed-alone) | A model is removed to the trash as one operation; a commit a ref names is not removed alone | Decided by the development agent on 2026-12-13 | (a) A model's removal trashes everything in one operation; a commit a branch or tag names answers 409; a restore over a model created again answers 409 `model_exists` | — |
 | [Q-HF-81](spec/formats/huggingface.md#q-hf-81--what-l3-does-not-offer-pull-requests-git-copies-from-another-repository-the-cards-check) | What L3 does not offer: pull requests, git, copies from another repository, the card's check | Decided by the development agent on 2026-12-13 | (a) Not offered | — |
 | [Q-HF-82](spec/formats/huggingface.md#q-hf-82--a-cleanup-rule-keeps-the-commit-each-name-resolves-to-in-the-remotes-stored-documents) | A cleanup rule keeps the commit each name resolves to in the remote's stored documents | Decided by the development agent on 2026-12-14 | (a) The names of the stored documents, each at the commit its newest document names, as the model's page shows them | [ADR-499](#adr-499--a-branch-or-tag-a-hugging-face-remote-stores-protects-its-commit-from-a-cleanup-rule) |
 | [Q-HF-83](spec/formats/huggingface.md#q-hf-83--the-stored-refs-are-read-without-the-packages-lock-and-a-read-past-its-bounds-fails-the-run) | The stored refs are read without the package's lock, and a read past its bounds fails the run | Decided by the development agent on 2026-12-14 | (a) Read the documents as they are committed when the engine asks; a read past R-HF-014's bounds fails the call | [ADR-499](#adr-499--a-branch-or-tag-a-hugging-face-remote-stores-protects-its-commit-from-a-cleanup-rule) |
 | [Q-HF-84](spec/formats/huggingface.md#q-hf-84--the-lz4-frame-of-a-xet-chunk-is-decoded-by-pierreclz4v4) | The LZ4 frame of a Xet chunk is decoded by pierrec/lz4/v4 | Decided by the development agent on 2026-12-14 | (a) `github.com/pierrec/lz4/v4` v4.1.35 | — |
+| [Q-HF-86](spec/formats/huggingface.md#q-hf-86--a-commits-files-are-removed-together) | A commit's files are removed together | Decided by the development agent on 2026-12-14 | (a) A removal that takes some of a commit's files and leaves others answers 409; the commit goes when its last file goes | — |
+| [Q-HF-87](spec/formats/huggingface.md#q-hf-87--a-file-of-a-local-repository-arrives-only-in-a-commit) | A file of a local repository arrives only in a commit | Decided by the development agent on 2026-12-14 | (a) The storage hook refuses a file that comes without its commit with 409; the commit route hands the commit to the first file's commit | — |
+| [Q-HF-88](spec/formats/huggingface.md#q-hf-88--a-route-of-l3-not-yet-built-answers-501-a-xet-read-or-a-page-404) | A route of L3 not yet built answers 501, a Xet read or a page 404 | Decided by the development agent on 2026-12-14 | (a) A write answers 501 once the caller holds the route's action on the model, `create_pr` 400 first; the Xet token, the Xet reads and the pages answer 404 `EntryNotFound` | — |
 | [Q-HF-91](spec/formats/huggingface.md#q-hf-91--the-bastions-list-of-a-models-commits-carries-their-refs-dates-and-declared-sizes) | The Bastion's list of a model's commits carries their refs, dates and declared sizes | Decided by the development agent on 2026-12-14 | (a) The builder reads every package's list with `include=refs` and `include=declaredSize`, as the main installation's model page asks | — |
 
 </details>

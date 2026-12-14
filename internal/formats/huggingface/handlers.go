@@ -164,6 +164,9 @@ func (f Format) modelInfo(ctx context.Context, rq *formats.Request, w http.Respo
 	if err := authorize(ctx, rq, id, "", docPath, rules.KindDocument); err != nil {
 		return err
 	}
+	if isLocal(rq) {
+		return localModel(ctx, rq, w, id, rev)
+	}
 	ri, err := resolveRevision(ctx, rq.Host, rq, id, rev)
 	if err != nil {
 		return err
@@ -261,6 +264,9 @@ func (f Format) refs(ctx context.Context, rq *formats.Request, w http.ResponseWr
 	if err := authorize(ctx, rq, id, "", RefsPath(id), rules.KindDocument); err != nil {
 		return err
 	}
+	if isLocal(rq) {
+		return localRefs(ctx, rq, w, id)
+	}
 	doc, err := rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: RefsPath(id)}, "")
 	raw, found, err := documentBytes(ctx, doc, err)
 	switch {
@@ -314,6 +320,19 @@ func commitOf(ctx context.Context, rq *formats.Request, id, rev string) (string,
 	return commit, formats.Undelivered(rq, id, commit, rules.KindDocument)
 }
 
+// listingOf resolves the revision of a request to its commit and reads the commit's listing: a local repository's from its rows, a
+// remote's from its stored pages.
+func listingOf(ctx context.Context, rq *formats.Request, id, rev string) (*Listing, error) {
+	if isLocal(rq) {
+		return localListingOf(ctx, rq, id, rev)
+	}
+	commit, err := commitOf(ctx, rq, id, rev)
+	if err != nil {
+		return nil, err
+	}
+	return readListing(ctx, rq.Host, rq, id, commit)
+}
+
 // tree is GET api/models/{id}/tree/{rev}[/{path}] (R-HF-005): the entries of the commit's listing below path, all of them with
 // recursive=true, else the direct children, in one page without Link; expand, cursor and limit are answered with the same page.
 func (f Format) tree(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
@@ -321,14 +340,11 @@ func (f Format) tree(ctx context.Context, rq *formats.Request, w http.ResponseWr
 	if err := authorize(ctx, rq, id, "", ModelInfoPath(id), rules.KindDocument); err != nil {
 		return err
 	}
-	commit, err := commitOf(ctx, rq, id, rev)
+	l, err := listingOf(ctx, rq, id, rev)
 	if err != nil {
 		return err
 	}
-	l, err := readListing(ctx, rq.Host, rq, id, commit)
-	if err != nil {
-		return err
-	}
+	commit := l.Commit
 	recursive, _ := strconv.ParseBool(rq.URL.Query().Get("recursive"))
 	entries, ok := l.Tree(sub, recursive)
 	if !ok {
@@ -358,11 +374,7 @@ func (f Format) pathsInfo(ctx context.Context, rq *formats.Request, w http.Respo
 	if err != nil {
 		return err
 	}
-	commit, err := commitOf(ctx, rq, id, rev)
-	if err != nil {
-		return err
-	}
-	l, err := readListing(ctx, rq.Host, rq, id, commit)
+	l, err := listingOf(ctx, rq, id, rev)
 	if err != nil {
 		return err
 	}
@@ -370,7 +382,7 @@ func (f Format) pathsInfo(ctx context.Context, rq *formats.Request, w http.Respo
 	if err != nil {
 		return err
 	}
-	return writeDocument(rq, w, body, commit)
+	return writeDocument(rq, w, body, l.Commit)
 }
 
 // formPaths reads the paths of a paths-info form: form-encoded (paths=a&paths=b) or a JSON object {"paths": [...]}.
@@ -414,6 +426,9 @@ func (f Format) file(ctx context.Context, rq *formats.Request, w http.ResponseWr
 	id, rev, file := rq.Params.Get(paramModel), rq.Params.Get(paramRev), rq.Params.Get(paramFile)
 	if err := authorize(ctx, rq, id, "", ModelInfoPath(id), rules.KindArtifact); err != nil {
 		return err
+	}
+	if isLocal(rq) {
+		return localFile(ctx, rq, w, id, rev, file)
 	}
 	commit, ok := CommitOf(rev)
 	if !ok {
@@ -489,6 +504,16 @@ func (f Format) headFile(ctx context.Context, rq *formats.Request, w http.Respon
 	if err := withinLimit(rq, e); err != nil {
 		return err
 	}
+	writeFileHeaders(w, commit, e)
+	w.WriteHeader(http.StatusOK)
+	p := formats.Probe{Name: id, Version: commit, Files: []formats.Path{{Path: FilePath(id, commit, file)}}}
+	rq.Host.Remote().Probed(ctx, rq, withCard(p, l, id))
+	return nil
+}
+
+// writeFileHeaders sets the headers of a file's HEAD from its listing entry (R-HF-006): the commit, the identity in ETag and
+// X-Linked-Etag, the size in Content-Length and X-Linked-Size.
+func writeFileHeaders(w http.ResponseWriter, commit string, e Entry) {
 	size := strconv.FormatInt(e.FileSize(), 10)
 	etag := `"` + e.ETag() + `"`
 	h := w.Header()
@@ -499,10 +524,6 @@ func (f Format) headFile(ctx context.Context, rq *formats.Request, w http.Respon
 	h.Set("X-Linked-Size", size)
 	h.Set("Accept-Ranges", "bytes")
 	h.Set("Content-Type", "application/octet-stream")
-	w.WriteHeader(http.StatusOK)
-	p := formats.Probe{Name: id, Version: commit, Files: []formats.Path{{Path: FilePath(id, commit, file)}}}
-	rq.Host.Remote().Probed(ctx, rq, withCard(p, l, id))
-	return nil
 }
 
 // whoami is GET api/whoami-v2 (R-HF-009): the caller's name, so that hf auth login --token accepts a Quader token; 401 for an anonymous

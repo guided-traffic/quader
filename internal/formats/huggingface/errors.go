@@ -154,7 +154,7 @@ func retryAfterSeconds(d time.Duration) string {
 
 // repoNotFound is the 404 of a model the remote cannot serve: a name that is no model ID, or one its upstream does not have.
 func repoNotFound(id string) error {
-	return errs.NotFoundBecause("the upstream has no model "+quote(id), errs.WithHeader(headerErrorCode, codeRepoNotFound))
+	return errs.NotFoundBecause("there is no model "+quote(id), errs.WithHeader(headerErrorCode, codeRepoNotFound))
 }
 
 // revisionNotFound is the 404 of a branch or tag the model does not have.

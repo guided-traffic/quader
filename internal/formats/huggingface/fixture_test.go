@@ -144,6 +144,8 @@ type memStore struct {
 	attrs map[int64][]byte
 	// commits are the commits of the versions of attrs by row id, which LatestFacts reads the newest of.
 	commits map[int64]string
+	// loc are the rows of a local repository (fixture_local_test.go).
+	loc *memLocal
 }
 
 func (m *memStore) File(_ context.Context, _ int64, path string, max int64) ([]byte, bool, error) {

@@ -40,3 +40,52 @@ type LatestFacts struct {
 type RefsQuery struct {
 	Info, Refs, Revisions string
 }
+
+// The rows of a local repository (formats/huggingface.md R-HF-020, migration 00268): a commit on its version row, the files of its
+// listing, and the branches and tags of its model.
+
+// LocalCommit is a commit of a local repository as the routes read it: its version row's id, its ID and its parent's ("" for a model's
+// first commit), its summary and description, the time of its version and the time of its model's first live commit.
+type LocalCommit struct {
+	VersionID            int64
+	Commit, Parent       string
+	Summary, Description string
+	CreatedAt            time.Time
+	ModelCreatedAt       time.Time
+}
+
+// LocalFile is a file of a commit's listing: its path, size and SHA-256, and the git blob SHA-1 of a regular file; GitSHA1 is nil for an
+// LFS file.
+type LocalFile struct {
+	Path    string
+	Size    int64
+	SHA256  [32]byte
+	GitSHA1 *[20]byte
+}
+
+// NewLocalCommit is a commit to record on its version row (RepoID, VersionID) with its listing.
+type NewLocalCommit struct {
+	RepoID, VersionID    int64
+	Model                string
+	Commit, Parent       string
+	Summary, Description string
+	Files                []LocalFile
+}
+
+// The kinds of a name of a commit.
+const (
+	KindBranch = "branch"
+	KindTag    = "tag"
+)
+
+// LocalRef is a branch or a tag of a model and the commit it names, with that commit's version row.
+type LocalRef struct {
+	Name, Kind string
+	Commit     string
+	VersionID  int64
+	Message    string
+	CreatedAt  time.Time
+}
+
+// MaxLocalRefs bounds the branches and tags of a model the routes read: the bound of a remote's refs (R-HF-016).
+const MaxLocalRefs = 10_000

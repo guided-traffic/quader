@@ -13,6 +13,7 @@ import (
 // because a format package keeps no state of its own (R-ARCH-032). internal/formatdata/huggingface implements it; the kit's tests bind
 // an in-memory twin over the kit's rows.
 type Store interface {
+	LocalStore
 	// Stored lists the commits of a model a repository holds, newest first by the time the first file of each was stored, at most limit.
 	Stored(ctx context.Context, repoID int64, name string, limit int) ([]string, error)
 	// CachedListing is the value CacheListing kept under key, false when the replica's cache holds none.
@@ -41,6 +42,37 @@ type Store interface {
 	// repository that holds it (R-HF-014): the documents of the query the repository stores, read as Documents reads them, and its stored
 	// commit with the newest recorded upstream date. A version without a row, and one of a model that has neither, is absent.
 	LatestFacts(ctx context.Context, qs []rows.LatestQuery) (map[int64]rows.LatestFacts, error)
+}
+
+// LocalStore is the part of the port that holds a local repository's rows (R-HF-020, migration 00268): a commit on its version row with
+// its listing, and its model's branches and tags. A commit is visible while its version row is live. Where a method takes a transaction,
+// it runs in it; the reads run in a transaction of their own.
+type LocalStore interface {
+	// PutLocalCommit records a commit and its listing on its version row, in tx.
+	PutLocalCommit(ctx context.Context, tx formats.Tx, c rows.NewLocalCommit) error
+	// SetLocalRef points the branch or the tag name of a model at the commit of the version row versionID, in tx: a new name is created,
+	// a name of the same kind moves; a name of the other kind stays as it is, which the caller refuses first.
+	SetLocalRef(ctx context.Context, tx formats.Tx, repoID int64, model string, r rows.LocalRef) error
+	// DeleteLocalRef deletes a branch or a tag of a model, in tx; found is false for a name the model does not have.
+	DeleteLocalRef(ctx context.Context, tx formats.Tx, repoID int64, model, name string) (found bool, err error)
+	// LocalCommit reads a live commit of a model by its ID.
+	LocalCommit(ctx context.Context, repoID int64, model, commit string) (rows.LocalCommit, bool, error)
+	// LocalFiles reads the listing of the commit of the version row versionID in the order of its paths, at most max files.
+	LocalFiles(ctx context.Context, versionID int64, max int) ([]rows.LocalFile, error)
+	// LocalRef reads a branch or a tag of a model by its name, when its commit is live.
+	LocalRef(ctx context.Context, repoID int64, model, name string) (rows.LocalRef, bool, error)
+	// LocalRefs reads the branches and tags of a model whose commit is live, by kind and name, at most rows.MaxLocalRefs + 1.
+	LocalRefs(ctx context.Context, repoID int64, model string) ([]rows.LocalRef, error)
+	// LocalModelExists reports whether a model holds a live commit.
+	LocalModelExists(ctx context.Context, repoID int64, model string) (bool, error)
+	// LocalNames reads, in tx, the names of the commits of the given version rows, by version row: what a removal refuses (R-HF-036).
+	LocalNames(ctx context.Context, tx formats.Tx, versionIDs []int64) (map[int64][]string, error)
+	// LocalModelNames reads the commits a model's branches and tags name, by name, at most rows.MaxLocalRefs + 1: a cleanup rule's
+	// protection (R-HF-004).
+	LocalModelNames(ctx context.Context, repoID int64, model string) ([]rows.LocalRef, error)
+	// LiveVersionFiles reads, in tx, the paths of the live files of a version row, at most max: what a removal of some of a commit's
+	// files leaves (R-HF-036).
+	LiveVersionFiles(ctx context.Context, tx formats.Tx, versionID int64, max int) ([]string, error)
 }
 
 // storeOf is the format's port among the bound ports.

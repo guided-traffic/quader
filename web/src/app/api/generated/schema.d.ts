@@ -18872,7 +18872,7 @@ export interface components {
          *     is created. The create form offers these for a local repository.
          * @enum {string}
          */
-        LocalFormatName: "ansible" | "deb" | "generic" | "go" | "helm" | "maven" | "npm" | "nuget" | "oci" | "ollama" | "pypi" | "terraform";
+        LocalFormatName: "ansible" | "deb" | "generic" | "go" | "helm" | "huggingface" | "maven" | "npm" | "nuget" | "oci" | "ollama" | "pypi" | "terraform";
         /**
          * @description The formats whose classes contain `remote`. The create form offers these for a remote repository.
          * @enum {string}
@@ -26152,8 +26152,8 @@ export interface components {
         /**
          * @description The settings of the Hugging Face format, the `huggingface` member of a repository document (R-REPO-004, formats/huggingface.md
          *     R-HF-012). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
-         *     `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. The format has the
-         *     remote class alone. An omitted setting takes its default.
+         *     `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. Every setting is
+         *     one of the class remote's. An omitted setting takes its default.
          */
         HuggingfaceSettings: {
             /**

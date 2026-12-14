@@ -104,7 +104,8 @@ func (c ctxReader) Read(p []byte) (int, error) {
 	return c.r.Read(p)
 }
 
-// Inspect refuses every upload: a Hugging Face repository is a remote and takes none (R-HF-001); no route of the format reaches it.
+// Inspect refuses every upload: a remote takes none (R-HF-001), and a local repository's file arrives only in its client's commit,
+// whose route checks the commit's files itself (R-HF-020, R-HF-025); no route of the format reaches it.
 func (Format) Inspect(context.Context, formats.InspectInput) (*formats.Inspection, error) {
-	return nil, untrusted.Refused("A Hugging Face repository takes no uploads.")
+	return nil, untrusted.Refused("A Hugging Face file arrives in a commit of its client, not as an upload of its own.")
 }

@@ -4404,18 +4404,19 @@ func (e LimitWhoUserKind) Valid() bool {
 
 // Defines values for LocalFormatName.
 const (
-	LocalFormatNameAnsible   LocalFormatName = "ansible"
-	LocalFormatNameDeb       LocalFormatName = "deb"
-	LocalFormatNameGeneric   LocalFormatName = "generic"
-	LocalFormatNameGo        LocalFormatName = "go"
-	LocalFormatNameHelm      LocalFormatName = "helm"
-	LocalFormatNameMaven     LocalFormatName = "maven"
-	LocalFormatNameNpm       LocalFormatName = "npm"
-	LocalFormatNameNuget     LocalFormatName = "nuget"
-	LocalFormatNameOci       LocalFormatName = "oci"
-	LocalFormatNameOllama    LocalFormatName = "ollama"
-	LocalFormatNamePypi      LocalFormatName = "pypi"
-	LocalFormatNameTerraform LocalFormatName = "terraform"
+	LocalFormatNameAnsible     LocalFormatName = "ansible"
+	LocalFormatNameDeb         LocalFormatName = "deb"
+	LocalFormatNameGeneric     LocalFormatName = "generic"
+	LocalFormatNameGo          LocalFormatName = "go"
+	LocalFormatNameHelm        LocalFormatName = "helm"
+	LocalFormatNameHuggingface LocalFormatName = "huggingface"
+	LocalFormatNameMaven       LocalFormatName = "maven"
+	LocalFormatNameNpm         LocalFormatName = "npm"
+	LocalFormatNameNuget       LocalFormatName = "nuget"
+	LocalFormatNameOci         LocalFormatName = "oci"
+	LocalFormatNameOllama      LocalFormatName = "ollama"
+	LocalFormatNamePypi        LocalFormatName = "pypi"
+	LocalFormatNameTerraform   LocalFormatName = "terraform"
 )
 
 // Valid indicates whether the value is a known member of the LocalFormatName enum.
@@ -4430,6 +4431,8 @@ func (e LocalFormatName) Valid() bool {
 	case LocalFormatNameGo:
 		return true
 	case LocalFormatNameHelm:
+		return true
+	case LocalFormatNameHuggingface:
 		return true
 	case LocalFormatNameMaven:
 		return true
@@ -19347,8 +19350,8 @@ type HeldBlob struct {
 
 // HuggingfaceSettings The settings of the Hugging Face format, the `huggingface` member of a repository document (R-REPO-004, formats/huggingface.md
 // R-HF-012). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
-// `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. The format has the
-// remote class alone. An omitted setting takes its default.
+// `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. Every setting is
+// one of the class remote's. An omitted setting takes its default.
 type HuggingfaceSettings struct {
 	// DownloadFiles Remote repositories (R-HF-012). The patterns of the files of a commit that a read of a model's information downloads
 	// ahead: `*` matches within one path segment, `**` across segments, and a pattern without `/` matches a file at the top
@@ -24367,8 +24370,8 @@ type Repository struct {
 
 	// Huggingface The settings of the Hugging Face format, the `huggingface` member of a repository document (R-REPO-004, formats/huggingface.md
 	// R-HF-012). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
-	// `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. The format has the
-	// remote class alone. An omitted setting takes its default.
+	// `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. Every setting is
+	// one of the class remote's. An omitted setting takes its default.
 	Huggingface *HuggingfaceSettings `json:"huggingface,omitempty"`
 
 	// IncludePatterns Local and virtual repositories (R-REPO-005); a remote has none and answers `422 not_applicable` (R-CUR-002).

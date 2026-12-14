@@ -2,7 +2,9 @@
 
 Status: specified, not built: [R-HF-020 to R-HF-039](../spec/formats/huggingface.md#r-hf-020--the-class-local-models-commits-branches-and-tags)
 (packages FC-11 to FC-20 of the formats completion plan), but for the codecs of Xet's objects
-([R-HF-032](../spec/formats/huggingface.md#r-hf-032--the-codecs-of-xets-objects), built). The remote class's read path is built; its notes
+([R-HF-032](../spec/formats/huggingface.md#r-hf-032--the-codecs-of-xets-objects), built) and the class local's read path (FC-11, built):
+a local repository answers its reads from its commits under the repository's members and visibility like every format, and every write
+route answers `501` to a caller who holds its action, `403` or `404` to one who does not, until its package builds it. The remote class's read path is built; its notes
 are the spec page's [Security notes](../spec/formats/huggingface.md#security-notes).
 
 Perspective: who may write a model into a local or virtual Hugging Face repository, which credential each request of an upload carries
