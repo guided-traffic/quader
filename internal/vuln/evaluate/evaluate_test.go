@@ -496,6 +496,10 @@ func (h innerHooks) OnItemsCopied(context.Context, meta.Tx, items.CopiedEvent) e
 	return h.err
 }
 
+func (innerHooks) KeptByMove(context.Context, meta.Tx, items.RepoRef, []string) ([]string, error) {
+	return nil, nil
+}
+
 // R-VULN-011, R-STOR-119: a copy is evaluated in the target, with the target's repository, after the format's OnItemsCopied gave the
 // copied items their versions there, once per copied item, as a publish; a copy the format refused is not evaluated.
 func TestR_VULN_011_ACopyIsEvaluatedInTheTargetAfterTheFormatsHook(t *testing.T) {

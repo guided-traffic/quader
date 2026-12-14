@@ -265,9 +265,9 @@ CREATE INDEX ollama_references_target ON ollama_references (repo_id, name, targe
   under another name and tag: digests do not change, so every path is the target name's. The platform links the items to the same
   blobs and reads no byte; the target writes the source's manifest and reference rows under its name, and a new tag publishes a version
   (package ownership and, for the name's first version, the auto claim); a tag the target holds already stays its version. A move removes
-  every item of the closure from the source with the reason `move`; when another tag of the source still names part of it (a list's child
-  that is a tagged model too, a layer two models share), the removal hook refuses the blob as a delete would (Q-OLL-19), and the move is
-  refused whole with 409 `ollama_referenced` (measured in `ollamalocal` on 2026-12-14). A closure of more than 4096 manifests is refused (`copy_not_supported`), a
+  from the source what the tag alone holds: what another tag or a manifest the move leaves still names (a layer two models share, the
+  manifest another tag names) stays there and is reported as `kept_in_source` (`KeptByMove` of [move.go](../../../internal/formats/ollama/move.go),
+  [storage.md](../storage.md) Q-STOR-778). A closure of more than 4096 manifests is refused (`copy_not_supported`), a
   manifest withheld after a restore with `ollama_manifest_unknown`, and a target name or tag outside the grammar with `invalid_name` or
   `invalid_version`. A remote copies only what its clients pulled: an item its cache does not hold is refused with `ollama_not_cached`
   ([Q-OLL-62](#q-oll-62--a-remote-copies-only-what-it-cached)).
@@ -276,13 +276,14 @@ Acceptance criteria:
 
 - Unit with the kit's memory host: a push of a model writes its manifest row and one reference per blob; removing its last tag removes
   the manifest and the blobs no other manifest of the name references, and keeps a shared one.
-- A list's tag copied under another name into another local repository is pulled there with its child and blobs (integration area
-  `ollamalocal`).
+- A list's tag copied under another name into another local repository is pulled there with its child and blobs; a moved tag leaves the
+  template another tag shares (integration area `ollamalocal`).
 
 - **Built** (M8-12, the copy): `VersionClosure` and `OnItemsCopied` of [copy.go](../../../internal/formats/ollama/copy.go) over the
   port's `TagTargets` and `CopyManifests` ([formatdata/ollama/copy.go](../../../internal/formatdata/ollama/copy.go), the statements
   `OllamaTagTargets`, `OllamaCopyManifests` and `OllamaCopyReferences` of [ollama.sql](../../../internal/meta/postgres/queries/ollama.sql));
-  `Descriptor.CopyRenames`. Unit: kit check 31 (a list with its child), `TestR_STOR_119_TheClosureOfAnOllamaTag`; integration:
+  `Descriptor.CopyRenames`; what a move keeps, `KeptByMove` of [move.go](../../../internal/formats/ollama/move.go) (M8-L1). Unit: kit check
+  31 (a list with its child), `TestR_STOR_119_TheClosureOfAnOllamaTag`, `TestR_STOR_119_AMoveOfAnOllamaTagKeepsWhatAnotherTagNames`; integration:
   `TestR_STOR_119_AnOllamaListIsCopiedUnderAnotherNameWithItsChild` of `ollamalocal`.
 
 ### R-OLL-006 · The token handshake on a bound host

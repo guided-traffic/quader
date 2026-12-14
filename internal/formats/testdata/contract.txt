@@ -54,6 +54,7 @@ formats.Capabilities: field DocumentRewriter DocumentRewriter
 formats.Capabilities: field ImageScanned ImageScanned
 formats.Capabilities: field ItemsCopier ItemsCopier
 formats.Capabilities: field ItemsRestorer ItemsRestorer
+formats.Capabilities: field MoveKeeper MoveKeeper
 formats.Capabilities: field NameSpeller NameSpeller
 formats.Capabilities: field NameSpellingRewriter NameSpellingRewriter
 formats.Capabilities: field PackagePrefixer PackagePrefixer
@@ -391,6 +392,7 @@ formats.Merged: field CacheStatus string
 formats.Merged: field MergeFingerprint [32]byte
 formats.Merged: field Partial bool
 formats.MirrorLister: alias discover.Lister
+formats.MoveKeeper: method KeptByMove(context.Context, Tx, DataPorts, RepoRef, []string) ([]string, error)
 formats.NameQuery: field Name string
 formats.NameQuery: field Remote RepoRef
 formats.NameQuery: field Via RepoRef

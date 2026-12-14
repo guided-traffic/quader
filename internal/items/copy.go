@@ -28,6 +28,9 @@ const (
 	CopyTypeConflict  = "type_conflict"
 	CopyNotInAVersion = "not_in_a_version"
 	CopySourceGone    = "source_gone"
+	// CopyKeptInSource is the info of a moved version's item the move leaves in the source, since something there still names it
+	// (Q-STOR-778).
+	CopyKeptInSource = "kept_in_source"
 )
 
 // reasonMove is the reason of the source's removal in a move (Q-STOR-743).
@@ -123,10 +126,13 @@ type ClosurePath struct {
 
 // CopyHooks is an optional interface of [Hooks]: the format side of a copy. VersionClosure names the closure of a version when the
 // repository's format names one (formats.VersionCopier), ok false otherwise; OnItemsCopied runs the target's copier
-// (formats.ItemsCopier) in the unit's savepoint, after the target items were linked. internal/formathost implements it.
+// (formats.ItemsCopier) in the unit's savepoint, after the target items were linked; KeptByMove names the source paths of a moved unit
+// that the source format keeps because something there still names them (formats.MoveKeeper, Q-STOR-778), none for a format without
+// it. internal/formathost implements it.
 type CopyHooks interface {
 	VersionClosure(ctx context.Context, repo RepoRef, v CopyVersionKey) (closure []ClosurePath, ok bool, err error)
 	OnItemsCopied(ctx context.Context, tx meta.Tx, e CopiedEvent) error
+	KeptByMove(ctx context.Context, tx meta.Tx, repo RepoRef, paths []string) ([]string, error)
 }
 
 // CopyHooksOf hands a copy's hooks through a wrapper of [Hooks] (the scanning's, the evaluation's): the wrapped hooks' CopyHooks, or
@@ -146,6 +152,10 @@ func (noCopyHooks) VersionClosure(context.Context, RepoRef, CopyVersionKey) ([]C
 }
 
 func (noCopyHooks) OnItemsCopied(context.Context, meta.Tx, CopiedEvent) error { return nil }
+
+func (noCopyHooks) KeptByMove(context.Context, meta.Tx, RepoRef, []string) ([]string, error) {
+	return nil, nil
+}
 
 // CopiedEvent is one unit as the target's format meets it.
 type CopiedEvent struct {
@@ -690,9 +700,11 @@ func (s *Store) linkUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec Co
 		}
 	}
 	if spec.Move {
-		if err := s.moveSources(ctx, tx, qs, spec, u, sources); err != nil {
+		kept, err := s.moveSources(ctx, tx, qs, spec, u, sources)
+		if err != nil {
 			return CopyResult{}, err
 		}
+		out.Messages = append(out.Messages, kept...)
 	}
 	return out, nil
 }
@@ -909,23 +921,44 @@ func (s *Store) copied(ctx context.Context, tx meta.Tx, qs *q.Queries, ev Copied
 }
 
 // moveSources removes a moved unit's sources with the reason "move" (Q-STOR-743): the source format's removal hook runs, and the
-// implicit folders the sources leave empty go. Until the trash can exists the sources are removed as a delete removes them.
-func (s *Store) moveSources(ctx context.Context, tx meta.Tx, qs *q.Queries, spec CopySpec, u CopyUnit, sources map[int64]copySource) error {
+// implicit folders the sources leave empty go. What the source format keeps, because something the move leaves in the source still
+// names it (another tag, a manifest of another version), stays and is reported at level info (Q-STOR-778). A conflict the source's
+// removal answers (a concurrent write that named a source after the format looked) refuses the unit, as a refusal of the target's
+// copier does, instead of the whole operation.
+func (s *Store) moveSources(ctx context.Context, tx meta.Tx, qs *q.Queries, spec CopySpec, u CopyUnit, sources map[int64]copySource) ([]CopyMessage, error) {
+	keep, err := s.keptByMove(ctx, tx, spec.From, u, sources)
+	if err != nil {
+		return nil, err
+	}
 	rows := make([]subtreeRow, 0, len(u.Files))
 	parents := map[string]bool{}
 	removed := make(map[int64]bool, len(u.Files))
+	var msgs []CopyMessage
 	for _, f := range u.Files {
 		src := sources[f.ID]
 		if removed[src.ID] {
 			continue // a source a closure names twice is removed once
 		}
 		removed[src.ID] = true
+		if keep[src.Path] {
+			msgs = append(msgs, CopyMessage{
+				Level: "info", Path: src.Path, Code: CopyKeptInSource,
+				Text: "Copied and left in the source: another version there still uses it.",
+			})
+			continue
+		}
 		rows = append(rows, subtreeRow{ID: src.ID, Path: src.Path, Kind: KindFile, Digest: src.BlobSha256, Size: src.Size})
 		parents[ParentOf(src.Path)] = true
 	}
+	if len(rows) == 0 {
+		return msgs, nil
+	}
 	w := who{actor: spec.Actor, source: spec.Source, endpoint: spec.Endpoint, reason: reasonMove}
 	if err := s.removeRows(ctx, tx, qs, w, spec.From, rows, scopeOf(rows)); err != nil {
-		return err
+		if e, ok := errs.As(err); ok && e.Kind == errs.Conflict {
+			return nil, &unitRefusal{path: rows[0].Path, code: e.Code, text: e.Detail}
+		}
+		return nil, err
 	}
 	ps := make([]string, 0, len(parents))
 	for p := range parents {
@@ -934,10 +967,31 @@ func (s *Store) moveSources(ctx context.Context, tx meta.Tx, qs *q.Queries, spec
 	sort.Sort(sort.Reverse(sort.StringSlice(ps)))
 	for _, p := range ps {
 		if err := s.sweepAncestors(ctx, tx, qs, spec.From.ID, p); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return nil
+	return msgs, nil
+}
+
+// keptByMove asks the source format which of a version unit's sources the move leaves (formats.MoveKeeper); a unit of files keeps none.
+func (s *Store) keptByMove(ctx context.Context, tx meta.Tx, from RepoRef, u CopyUnit, sources map[int64]copySource) (map[string]bool, error) {
+	h, ok := s.hooks.(CopyHooks)
+	if !ok || u.Version == nil {
+		return nil, nil
+	}
+	paths := make([]string, 0, len(u.Files))
+	for _, f := range u.Files {
+		paths = append(paths, sources[f.ID].Path)
+	}
+	kept, err := h.KeptByMove(ctx, tx, from, paths)
+	if err != nil || len(kept) == 0 {
+		return nil, err
+	}
+	out := make(map[string]bool, len(kept))
+	for _, p := range kept {
+		out[p] = true
+	}
+	return out, nil
 }
 
 // recordCopied writes artifact.copied, or artifact.moved for a move, for one file: the source's repository and path are the event's,

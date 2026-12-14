@@ -71,6 +71,10 @@ func (h closureHooks) VersionClosure(context.Context, RepoRef, CopyVersionKey) (
 
 func (closureHooks) OnItemsCopied(context.Context, meta.Tx, CopiedEvent) error { return nil }
 
+func (closureHooks) KeptByMove(context.Context, meta.Tx, RepoRef, []string) ([]string, error) {
+	return nil, nil
+}
+
 // TestR_STOR_119_OnlyAFormatThatNamesAClosureRenamesAVersion: a version is copied under another name or version only when its format
 // names a closure (VersionCopier); otherwise 422 rename_not_supported, before a row is read. Microseconds, no data.
 func TestR_STOR_119_OnlyAFormatThatNamesAClosureRenamesAVersion(t *testing.T) {

@@ -18,6 +18,13 @@ import (
 
 // fake is a format whose parts a test sets. It embeds Base for the hooks and
 // adapters it does not exercise.
+// keepsWithoutClosure is a format that names what a move keeps and names no closure.
+type keepsWithoutClosure struct{ fake }
+
+func (keepsWithoutClosure) KeptByMove(context.Context, Tx, DataPorts, RepoRef, []string) ([]string, error) {
+	return nil, nil
+}
+
 type fake struct {
 	Base
 	d      Descriptor
@@ -125,6 +132,10 @@ func TestRegister(t *testing.T) {
 			mustPanic(t, c.f, c.want)
 		})
 	}
+	// What a move keeps is part of a closure, which only a VersionCopier names (Q-STOR-778).
+	t.Run("R-ARCH-010 Register panics on a MoveKeeper without a closure", func(t *testing.T) {
+		mustPanic(t, keepsWithoutClosure{fake{d: valid("keepfmt")}}, "no VersionCopier whose closure")
+	})
 	t.Run("R-ARCH-010 a duplicate ID panics, a lookup finds the format", func(t *testing.T) {
 		Register(fake{d: valid("probe-fmt")})
 		if f, ok := Lookup("probe-fmt"); !ok || f.Descriptor().ID != "probe-fmt" {

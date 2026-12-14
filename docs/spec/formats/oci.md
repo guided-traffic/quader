@@ -2612,6 +2612,10 @@ flowchart LR
   of each manifest are the source's under the target's repository and name ([Q-OCI-337](#q-oci-337--a-copied-manifests-rows-are-the-sources-under-the-target-name)).
   A target name or tag a push would refuse answers `oci_name_invalid` or `oci_tag_invalid`; an attachment tag is no version and is copied
   only with its subject ([Q-OCI-338](#q-oci-338--the-target-name-and-tag-are-checked-as-a-push-checks-them)).
+- **A move** takes from the source what the tag alone holds: a manifest another tag or a kept manifest names stays with its attachment tags
+  and referrers, and a layer or config a kept manifest names stays, each reported as `kept_in_source` (`KeptByMove` of
+  [move.go](../../../internal/formats/oci/move.go), [storage.md](../storage.md) Q-STOR-778); integration
+  `TestR_STOR_119_AMoveLeavesWhatAKeptTagNamesInTheSource` of [oci_move_test.go](../../../test/integration/files/oci_move_test.go).
 - **A remote source** copies only what it holds: its tag is the cached document, so the target's tag is linked to the manifest item it names;
   a closure item the cache does not hold is refused per item with `oci_not_cached`, a manifest the journal replay withheld with
   `oci_manifest_unknown`, and the rest of the unit with the first refusal's code ([Q-OCI-336](#q-oci-336--a-closure-item-the-source-cannot-give-refuses-the-version-item-by-item)).

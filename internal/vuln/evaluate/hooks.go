@@ -68,6 +68,11 @@ func (h *hooks) VersionClosure(ctx context.Context, repo items.RepoRef, v items.
 	return items.CopyHooksOf(h.inner).VersionClosure(ctx, repo, v)
 }
 
+// KeptByMove implements [items.CopyHooks]: the wrapped hooks' answer; a move's removal is the source format's to decide.
+func (h *hooks) KeptByMove(ctx context.Context, tx meta.Tx, repo items.RepoRef, paths []string) ([]string, error) {
+	return items.CopyHooksOf(h.inner).KeptByMove(ctx, tx, repo, paths)
+}
+
 // OnItemsRestored implements [items.Restorer]: after the format's restore hook, the restored versions are evaluated again in the
 // restoring transaction, as a publish of them is (storage.md R-STOR-023): their findings resolved with version_removed when they went to
 // the trash, and a restore that left them resolved would serve a blocked version unblocked. A companion file is passed over by the

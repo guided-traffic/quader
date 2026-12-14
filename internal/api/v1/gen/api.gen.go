@@ -16908,7 +16908,9 @@ type ContentLocation struct {
 // CopyMessage The outcome of one item of a copy or a move that did not simply succeed.
 type CopyMessage struct {
 	// Code `exists`, `type_conflict`, `not_admitted`, `forbidden`, `quota_exceeded`, `generated_item`, `source_gone`, a target
-	// format's own code; at level `info` `not_in_a_version` or `generated_item` for an item no unit takes.
+	// format's own code, and for a move the source format's refusal of a removal (`oci_referenced`, `ollama_referenced`); at
+	// level `info` `not_in_a_version` or `generated_item` for an item no unit takes, and `kept_in_source` for an item a move
+	// copied and left in the source because a version there still names it (Q-STOR-778).
 	Code  string           `json:"code"`
 	Level CopyMessageLevel `json:"level"`
 

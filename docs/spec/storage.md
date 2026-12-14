@@ -2718,7 +2718,10 @@ Content-Type: application/json
   ([Q-STOR-754](#q-stor-754--a-copy-goes-on-after-a-refused-unit-and-a-formats-namespace-travels-with-its-version)).
 - The target format's `OnItemsCopied` (`formats.ItemsCopier`) runs in the same transaction and decides each unit as a publish of the
   same bytes in the target: its tombstones, claims, ownership and quota (Q-STOR-741). A format with package names without it answers
-  `422 copy_not_supported`. A move then runs the source format's `OnItemsRemoved` with the reason `move`. Each hook increments the
+  `422 copy_not_supported`. A move then runs the source format's `OnItemsRemoved` with the reason `move` over what it takes of the
+  source: an item that a version the move leaves still names (OCI's and Ollama's shared layers and manifests, `formats.MoveKeeper`) stays
+  there, reported at level `info` as `kept_in_source`, and a removal the source's format refuses refuses that unit, not the operation
+  ([Q-STOR-778](#q-stor-778--a-move-leaves-what-a-kept-version-names-and-a-sources-refusal-refuses-its-unit)). Each hook increments the
   `rev_seq` of every package it changes: in the target repository for a copy, in both repositories for a move (R-STOR-003).
 - A move out of a local npm or NuGet repository runs the source format's removal hook
   (`OnItemsRemoved`), which writes the version's tombstone in the source repository
@@ -2728,9 +2731,10 @@ Content-Type: application/json
 - `dryRun: true` runs the operation's transaction and rolls it back, so it reports exactly the per-item codes a real run would, the
   target format's included, and changes nothing.
 - Per-item codes: `exists`, `type_conflict`, `not_admitted`, `forbidden`, `shadows_remote_package`,
-  `shadow_check_unavailable`, `quota_exceeded`, `source_gone` (the source changed while the operation ran), and the target format's own
-  codes (NuGet: `nuget_version_exists`, `nuget_version_deleted`); at level `info`, `not_in_a_version` for an item no copied version takes
-  and `generated_item` for a file Quader builds from the repository's rows, which the target builds itself.
+  `shadow_check_unavailable`, `quota_exceeded`, `source_gone` (the source changed while the operation ran), the target format's own
+  codes (NuGet: `nuget_version_exists`, `nuget_version_deleted`) and, for a move, the source format's (`oci_referenced`,
+  `ollama_referenced`); at level `info`, `not_in_a_version` for an item no copied version takes, `generated_item` for a file Quader
+  builds from the repository's rows, which the target builds itself, and `kept_in_source` for an item a move copied and left.
 - The audit records `artifact.copied` or `artifact.moved` per file in the operation's transaction
   ([operations-and-observability.md](operations-and-observability.md) R-OPS-037); a move records no `artifact.deleted`.
 - Response `200`: `{"files": 12, "folders": 3, "unchanged": 0, "bytes": 81233920, "messages": [{"level": "error", "path": "tools/widget/2.3/a.bin", "code": "exists", "text": "target exists and overwrite is false"}], "versions": []}`.
@@ -14149,6 +14153,36 @@ sequenceDiagram
 NuGet needs no event: its replay of a deletion leaves a version that is stored with the journaled bytes (`revived`, R-NUGET-033).
 **Applied in the spec:** R-STOR-023, Q-STOR-760; [formats/npm.md](formats/npm.md) R-NPM-044, R-NPM-047;
 [formats/debian.md](formats/debian.md) R-DEB-032, R-DEB-033.
+
+### Q-STOR-778 · A move leaves what a kept version names, and a source's refusal refuses its unit
+
+Status: **Decided by the development agent** on 2026-12-14 (package M8-L1) — selected from the options below; it stands until the owner
+objects. **Built**: `formats.MoveKeeper` ([ADR-506](../decisions.md#adr-506--a-move-leaves-in-the-source-what-a-kept-version-names)),
+implemented by OCI ([move.go](../../internal/formats/oci/move.go)) and Ollama ([move.go](../../internal/formats/ollama/move.go)), asked by
+`moveSources` of [items/copy.go](../../internal/items/copy.go).
+
+Context: a move removed every item of a version's closure from the source. An OCI or Ollama tag shares its layers, its config and often
+its manifest with other tags, so the source's removal hook refused a shared blob (`409 oci_referenced`, `409 ollama_referenced`) and the
+whole request failed with a status the operation does not list [V, integration `TestR_STOR_119_AMoveLeavesWhatAKeptTagNamesInTheSource`
+on the base]; a manifest another tag names would have taken that tag with it.
+
+```mermaid
+flowchart LR
+  M[move app:2.0] --> C[copy the closure to the target]
+  C --> K{"source format: does a kept tag<br/>or manifest name the item?"}
+  K -- yes --> S[stays in the source<br/>info kept_in_source]
+  K -- no --> R[removed, reason move]
+  R -- the removal refuses --> U[the unit is refused,<br/>the other units run]
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) A source's refusal becomes the unit's refusal; the other units move | One change in the item store | A tag whose layer any other tag shares can never be moved |
+| (b) The move takes only what nothing kept names; the format names what stays, in the unit's savepoint, and a refusal that remains (a write in between) refuses the unit (chosen) | A move is a copy and a delete of the version: the source keeps what its other versions need; decided in the transaction, so a folder's later units see what earlier ones took | A new optional method of the format contract, for the two formats whose versions share items |
+| (c) The move removes the version's tag alone and lets the format's cascade decide | No contract change | OCI keeps an untagged manifest and its layers in the source until a sweep; a tag's attachments would stay behind |
+
+**Choice:** (b), with (a) for what is left. A kept item is reported at level `info` as `kept_in_source`; the version is `done`.
+**Applied in the spec:** R-STOR-019; [formats/oci.md](formats/oci.md) R-OCI-059, [formats/ollama.md](formats/ollama.md) R-OLL-005.
 
 ## What this does not cover
 

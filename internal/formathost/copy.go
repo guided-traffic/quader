@@ -176,3 +176,17 @@ func (s *FilesSeam) CopyShadowCheck(ctx context.Context, target repository.Repos
 	}
 	return res, nil
 }
+
+// KeptByMove implements [items.CopyHooks]: the source format's answer (formats.MoveKeeper, Q-STOR-778) of what a move leaves in the
+// source because something there still names it; none for a format without one, whose whole closure the move removes.
+func (h *Hooks) KeptByMove(ctx context.Context, tx meta.Tx, repo items.RepoRef, paths []string) ([]string, error) {
+	f, ok := h.d.lookup(repo.Format)
+	if !ok {
+		return nil, nil
+	}
+	mk := formats.CapabilitiesOf(f).MoveKeeper
+	if mk == nil {
+		return nil, nil
+	}
+	return mk.KeptByMove(ctx, tx, h.d.Bindings, refOf(repo), paths)
+}

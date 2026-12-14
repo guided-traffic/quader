@@ -65,6 +65,16 @@ type VersionCopier interface {
 	VersionClosure(ctx context.Context, ports DataPorts, repo RepoRef, v CopyVersion) ([]ClosureItem, error)
 }
 
+// MoveKeeper is the optional hook of a format with a [VersionCopier] whose versions share items (OCI's and Ollama's manifests and blobs,
+// storage.md Q-STOR-778): KeptByMove runs in a move's transaction, in the unit's savepoint, before the platform removes a moved version's
+// sources, and names those of paths that something the move keeps in repo still names (another tag, a manifest the move does not take).
+// The platform leaves them in the source, reported at level info as kept_in_source, and removes the rest with the reason move, so the
+// format's removal takes what a delete of the version would and refuses nothing the source still needs. A format without it has the
+// whole closure removed. [CapabilitiesOf] finds it.
+type MoveKeeper interface {
+	KeptByMove(ctx context.Context, tx Tx, ports DataPorts, repo RepoRef, paths []string) ([]string, error)
+}
+
 // CopyVersion is the version a [VersionCopier] names the closure of: normalized names and versions.
 type CopyVersion struct {
 	Package, Version             string

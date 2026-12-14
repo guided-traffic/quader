@@ -372,6 +372,9 @@ type Capabilities struct {
 	ItemsCopier ItemsCopier
 	// VersionCopier names a version's closure for a copy (R-STOR-119, ADR-480); nil for a format whose version is the items of its row.
 	VersionCopier VersionCopier
+	// MoveKeeper names what a move leaves in the source because something there still names it (Q-STOR-778); nil for a format whose
+	// versions share no item.
+	MoveKeeper MoveKeeper
 	// RemovalLocker takes the locks a format's writers take first, before a removal deletes item rows; nil for a format without one.
 	RemovalLocker RemovalLocker
 	// Remote are the optional interfaces of the format's remote adapter (the fill
@@ -460,6 +463,9 @@ func CapabilitiesOf(f Format) Capabilities {
 	}
 	if vc, ok := f.(VersionCopier); ok {
 		c.VersionCopier = vc
+	}
+	if mk, ok := f.(MoveKeeper); ok {
+		c.MoveKeeper = mk
 	}
 	if v, ok := f.(VulnerabilityAdapter); ok {
 		c.Vulnerability = v
@@ -821,7 +827,7 @@ func checkDownloadUnit(_ Format, d Descriptor) error {
 
 // checkCopy holds a format with package names and the class local to its copier or its reason for having none (R-STOR-019, Q-STOR-741,
 // ADR-480), as checkProbes holds a remote to its probes, and refuses a copier beside a reason. A rename is the closure's to name
-// (Q-STOR-771).
+// (Q-STOR-771), and so is what a move keeps of it (Q-STOR-778).
 func checkCopy(f Format, d Descriptor) error {
 	caps := CapabilitiesOf(f)
 	switch {
@@ -831,6 +837,8 @@ func checkCopy(f Format, d Descriptor) error {
 		return fmt.Errorf("%q has package names and the class local and declares neither an ItemsCopier nor why it has none (NoCopy)", d.ID)
 	case caps.ItemsCopier != nil && d.NoCopy != "":
 		return fmt.Errorf("%q has an ItemsCopier and a reason it takes no copy", d.ID)
+	case caps.MoveKeeper != nil && caps.VersionCopier == nil:
+		return fmt.Errorf("%q has a MoveKeeper and no VersionCopier whose closure it would keep part of (Q-STOR-778)", d.ID)
 	}
 	return nil
 }

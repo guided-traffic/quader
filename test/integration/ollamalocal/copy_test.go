@@ -17,10 +17,11 @@ import (
 // management API into the public repository as another name and tag, is pulled there as Ollama pulls it: the list by the new tag, its
 // child and the child's config and layers by digest (R-STOR-119, formats/ollama.md Q-OLL-61). The target records the list's and the
 // child's rows with their references, package.published names the source, and the same copy again finds every item unchanged. A move
-// of a model that shares nothing with another tag of the source leaves nothing of it there.
+// of a model that shares nothing with another tag of the source leaves nothing of it there; a move of a tag whose template another tag
+// shares leaves the template.
 //
-// Integration, area ollamalocal: two models of a config, a GGUF of 256 bytes and a template each, and a list naming one; about 1 s on the area's
-// shared installation.
+// Integration, area ollamalocal: four models of a config, a GGUF of 256 bytes and a template each, and a list naming one; about 1 s on the
+// area's shared installation.
 func TestR_STOR_119_AnOllamaListIsCopiedUnderAnotherNameWithItsChild(t *testing.T) {
 	e := newEnv(t)
 	carol := e.ollama(e.carolKey)
@@ -107,5 +108,30 @@ func TestR_STOR_119_AnOllamaListIsCopiedUnderAnotherNameWithItsChild(t *testing.
 	}
 	if a := carol.Manifest(published, "copy/solo", "1"); a.Status != http.StatusOK || !bytes.Equal(a.Body, solo.Manifest) {
 		t.Errorf("the moved tag: %d %s", a.Status, a.Body)
+	}
+
+	// A move of a tag whose template another tag of the source shares: the template stays in the source for the kept tag, reported as
+	// kept_in_source, and the rest moves (storage.md Q-STOR-778).
+	template := []byte("{{ .Prompt }} shared")
+	kept, gone := ollamaclient.NewModel("kept", 256, template), ollamaclient.NewModel("gone", 256, template)
+	for tag, m := range map[string]ollamaclient.Model{"kept": kept, "gone": gone} {
+		if a := carol.Push(bound, "copy/shared", tag, m); a.Status != http.StatusCreated {
+			t.Fatalf("push copy/shared:%s: %d %s", tag, a.Status, a.Body)
+		}
+	}
+	mv = e.st.Do(e.rep, http.MethodPost, "/api/v1/content/move", e.admin, map[string]any{
+		"source": map[string]string{"repository": project + "/" + private, "path": "copy/shared/_tags/gone"},
+		"target": map[string]string{"repository": project + "/" + public, "path": "copy/shared/_tags/gone"},
+	})
+	moved = result{}
+	if mv.Status != http.StatusOK || json.Unmarshal(mv.Body, &moved) != nil || len(moved.Messages) != 1 || moved.Messages[0].Code != "kept_in_source" ||
+		moved.Messages[0].Path != "copy/shared/_blobs/"+ollamaclient.Sha(template) {
+		t.Fatalf("the move of a tag that shares its template: %d %s", mv.Status, mv.Body)
+	}
+	if got := carol.PullBlob(bound, "copy/shared", ollamaclient.Sha(template)); !bytes.Equal(got, template) {
+		t.Errorf("the kept tag's template in the source: %q", got)
+	}
+	if a := carol.Manifest(published, "copy/shared", "gone"); a.Status != http.StatusOK || !bytes.Equal(a.Body, gone.Manifest) {
+		t.Errorf("the moved tag in the target: %d %s", a.Status, a.Body)
 	}
 }

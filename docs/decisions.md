@@ -8082,6 +8082,30 @@ never read them. Reading the bytes in the copy: the cost ADR-480 avoids.
 **Spec:** [formats/debian.md](spec/formats/debian.md) R-DEB-006, Q-DEB-158; [formats/ansible.md](spec/formats/ansible.md) R-ANS-012,
 Q-ANS-157; [storage.md](spec/storage.md) R-STOR-019.
 
+### ADR-506 · A move leaves in the source what a kept version names
+
+**Status:** Decided by the development agent on 2026-12-14 while building M8-L1
+([Q-STOR-778](spec/storage.md#q-stor-778--a-move-leaves-what-a-kept-version-names-and-a-sources-refusal-refuses-its-unit)) — it stands
+until the owner objects. Built: `formats.MoveKeeper` of [copy.go](../internal/formats/copy.go), OCI's and Ollama's `KeptByMove`, the item
+store's `moveSources`.
+
+**Context.** A move removed a version's whole closure from the source. An OCI or Ollama tag shares layers, its config and often its
+manifest with other tags, so the source's removal hook refused the shared blob and the whole request failed with `409`.
+
+**Decision.** The format contract gains the optional `MoveKeeper`, for a format with a `VersionCopier`. In the move's transaction, in the
+unit's savepoint, the source format names the closure items that a tag or a manifest the move leaves still names; the item store leaves
+them in the source, reports each at level `info` as `kept_in_source`, and removes the rest with the reason `move`. A conflict the
+removal still answers refuses the unit, not the request.
+
+**Consequences.** A move is a copy and a delete of the version: the source keeps what its other versions need. A folder's later units see
+what earlier units took, since the question is asked in the transaction. `Register` refuses a `MoveKeeper` without a `VersionCopier`.
+
+**Alternatives considered.** Making the refusal the unit's alone: a tag that shares a layer could never move. Removing only the tag and
+letting the cascade decide: OCI keeps an untagged manifest and its layers until a sweep.
+
+**Spec:** [storage.md](spec/storage.md) R-STOR-019, Q-STOR-778; [formats/oci.md](spec/formats/oci.md) R-OCI-059;
+[formats/ollama.md](spec/formats/ollama.md) R-OLL-005.
+
 ## Identity and authentication
 
 ### ADR-046 · Server-side UI sessions behind an opaque cookie
@@ -16719,10 +16743,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-337 questions on [spec/storage.md](spec/storage.md).
+338 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 337 questions</summary>
+<summary>Q-STOR: 338 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17063,6 +17087,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-771](spec/storage.md#q-stor-771--a-format-states-whether-its-version-copy-renames) | A format states whether its version copy renames | Decided by the development agent on 2026-12-14 (package M8-6) | (a) A descriptor field `CopyRenames`, false by default; the platform refuses a rename before it asks the closure; `renames` reads it; Register refuses it without a `VersionCopier` | [ADR-494](#adr-494--a-versions-companions-that-no-version-links-travel-in-the-formats-closure-and-a-format-states-whether-its-closure-renames) |
 | [Q-STOR-776](spec/storage.md#q-stor-776--a-value-a-kept-hook-holds-rewinds-with-a-refused-units-savepoint) | A value a kept hook holds rewinds with a refused unit's savepoint | Decided by the development agent on 2026-12-14 (package M8-P6) | (a) A value that is changed in place implements `meta.Rewindable`; `Mark` takes its checkpoint, `Discard` restores it in place | — |
 | [Q-STOR-777](spec/storage.md#q-stor-777--npm-and-debian-journal-a-restore-from-the-trash-and-its-replay-lifts-the-mark-for-the-same-bytes) | npm and Debian journal a restore from the trash, and its replay lifts the mark for the same bytes | Decided by the development agent on 2026-12-14 (package M8-P6) | (a) The restore writes a journaled event with the deletion's entry; its replay lifts the mark only as the reinstate command does: npm a `journal` tombstone of the entry's integrity on a version stored with it, Debian a mark of the entry's digest on a file stored with it | — |
+| [Q-STOR-778](spec/storage.md#q-stor-778--a-move-leaves-what-a-kept-version-names-and-a-sources-refusal-refuses-its-unit) | A move leaves what a kept version names, and a source's refusal refuses its unit | Decided by the development agent on 2026-12-14 (package M8-L1) | (b), with (a) for what is left. | [ADR-506](#adr-506--a-move-leaves-in-the-source-what-a-kept-version-names) |
 
 </details>
 
