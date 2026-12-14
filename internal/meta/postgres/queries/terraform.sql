@@ -54,7 +54,7 @@ SELECT pv.id AS version_id, v.repo_id, v.name, v.version, v.kind, v.sort_key, v.
                   WHERE k.repo_id = v.repo_id AND k.state = 'primary' AND s.name = v.name AND s.version = v.version),
                 v.signed_by, '')::text AS signed_by,
        f.file, f.item_id, f.sha256, f.size, COALESCE(f.h1, '')::text AS h1,
-       COALESCE(d.source, '')::text AS docs_source, COALESCE(d.pages, 0)::int AS docs_pages,
+       COALESCE(d.source, '')::text AS docs_source, COALESCE(d.pages, 0)::int AS docs_pages, COALESCE(d.listed, 0)::int AS docs_listed,
        CASE WHEN sqlc.arg(views)::boolean THEN
          COALESCE((SELECT array_agg(mv.path ORDER BY mv.path) FROM tf_module_views mv
                     WHERE mv.repo_id = v.repo_id AND mv.name = v.name AND mv.version = v.version), '{}')
@@ -322,9 +322,60 @@ UPDATE tf_signing_keys SET private_key = sqlc.arg(sealed)::text WHERE id = sqlc.
 DELETE FROM tf_doc_sets WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text;
 
 -- name: TerraformPutDocSet :exec
-INSERT INTO tf_doc_sets (repo_id, name, version, source, pages, ignored)
+INSERT INTO tf_doc_sets (repo_id, name, version, source, pages, ignored, listed, license, license_url)
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(version)::text, sqlc.arg(source)::text, sqlc.arg(pages)::int,
-        sqlc.arg(ignored)::int);
+        sqlc.arg(ignored)::int, sqlc.arg(listed)::int, sqlc.arg(license)::text, sqlc.arg(license_url)::text);
+
+-- name: TerraformStartRegistryDocSet :exec
+-- The head of a set a remote fetches from its upstream (R-TF-024, Q-TF-96): written before its first page, or brought up to date by a
+-- later run with what the upstream lists now; the pages it holds stay. A version without a row writes nothing (the foreign key's
+-- refusal is the caller's sign that the version is gone).
+INSERT INTO tf_doc_sets (repo_id, name, version, source, pages, ignored, listed, license, license_url)
+VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(version)::text, 'registry', 0, sqlc.arg(ignored)::int,
+        sqlc.arg(listed)::int, sqlc.arg(license)::text, sqlc.arg(license_url)::text)
+ON CONFLICT (repo_id, name, version) DO UPDATE
+   SET listed = GREATEST(EXCLUDED.listed, tf_doc_sets.pages), ignored = EXCLUDED.ignored, license = EXCLUDED.license,
+       license_url = EXCLUDED.license_url, built_at = now()
+ WHERE tf_doc_sets.source = 'registry';
+
+-- name: TerraformAddDocPages :execrows
+-- Pages of a registry set as the job fetched them (R-TF-024): a page the set holds already stays; the head counts what the set holds
+-- after the statement. listed drops by the pages the upstream did not serve.
+WITH added AS (
+  INSERT INTO tf_doc_pages (repo_id, name, version, kind, slug, title, subcategory, description, body, truncated)
+  SELECT sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(version)::text, p.kind, p.slug, p.title, p.subcategory,
+         p.description, p.body, p.truncated
+    FROM (SELECT unnest(sqlc.arg(kinds)::text[]) AS kind, unnest(sqlc.arg(slugs)::text[]) AS slug,
+                 unnest(sqlc.arg(titles)::text[]) AS title, unnest(sqlc.arg(subcategories)::text[]) AS subcategory,
+                 unnest(sqlc.arg(descriptions)::text[]) AS description, unnest(sqlc.arg(bodies)::text[]) AS body,
+                 unnest(sqlc.arg(truncated)::boolean[]) AS truncated) p
+  ON CONFLICT (repo_id, name, version, kind, slug) DO NOTHING
+  RETURNING 1
+)
+UPDATE tf_doc_sets d
+   SET pages = d.pages + (SELECT count(*) FROM added)::int,
+       listed = GREATEST(d.listed - sqlc.arg(not_served)::int, d.pages + (SELECT count(*) FROM added)::int)
+ WHERE d.repo_id = sqlc.arg(repo_id)::bigint AND d.name = sqlc.arg(name)::text AND d.version = sqlc.arg(version)::text
+   AND d.source = 'registry';
+
+-- name: TerraformDocSetComplete :one
+-- Whether a version holds a set that needs no further fetch (R-TF-024): a publish's, or a registry set with every page it lists up to
+-- the bound of a set.
+SELECT EXISTS (SELECT 1 FROM tf_doc_sets d
+                WHERE d.repo_id = sqlc.arg(repo_id)::bigint AND d.name = sqlc.arg(name)::text AND d.version = sqlc.arg(version)::text
+                  AND (d.source = 'publish' OR d.pages >= LEAST(d.listed, 5000)))::boolean;
+
+-- name: TerraformDocSlugs :many
+-- The pages a set holds, by kind and slug: what a further run of the fetch does not ask for again.
+SELECT p.kind, p.slug FROM tf_doc_pages p
+ WHERE p.repo_id = sqlc.arg(repo_id)::bigint AND p.name = sqlc.arg(name)::text AND p.version = sqlc.arg(version)::text;
+
+-- name: TerraformDocProviderVersion :many
+-- The row of a remote's provider version whose documentation the job fetches; none when the version, or the remote, is gone.
+SELECT v.version FROM tf_versions v
+  JOIN repositories r ON r.id = v.repo_id
+ WHERE v.repo_id = sqlc.arg(repo_id)::bigint AND v.name = sqlc.arg(name)::text AND v.version = sqlc.arg(version)::text
+   AND v.kind = 'provider' AND r.class = 'remote' AND r.format = 'terraform';
 
 -- name: TerraformPutDocPages :exec
 -- The pages of a set in one statement: hashicorp/aws has 2,786 (R-TF-023).
@@ -337,7 +388,7 @@ SELECT sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(version)::text,
 
 -- name: TerraformDocSet :many
 -- The head of a version's set, none when it has none.
-SELECT d.source, d.pages, d.ignored, d.built_at FROM tf_doc_sets d
+SELECT d.source, d.pages, d.ignored, d.built_at, d.listed, d.license, d.license_url FROM tf_doc_sets d
  WHERE d.repo_id = sqlc.arg(repo_id)::bigint AND d.name = sqlc.arg(name)::text AND d.version = sqlc.arg(version)::text;
 
 -- name: TerraformDocEntries :many
@@ -383,8 +434,8 @@ SELECT sqlc.arg(target_repo_id)::bigint, f.name, f.version, f.file, m.target, f.
 
 -- name: TerraformCopyDocSet :execrows
 -- The head of a copied provider version's documentation set (R-TF-023).
-INSERT INTO tf_doc_sets (repo_id, name, version, source, pages, ignored)
-SELECT sqlc.arg(target_repo_id)::bigint, d.name, d.version, d.source, d.pages, d.ignored
+INSERT INTO tf_doc_sets (repo_id, name, version, source, pages, ignored, listed, license, license_url)
+SELECT sqlc.arg(target_repo_id)::bigint, d.name, d.version, d.source, d.pages, d.ignored, d.listed, d.license, d.license_url
   FROM tf_doc_sets d
  WHERE d.repo_id = sqlc.arg(source_repo_id)::bigint AND d.name = sqlc.arg(name)::text AND d.version = sqlc.arg(version)::text;
 

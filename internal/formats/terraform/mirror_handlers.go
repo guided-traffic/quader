@@ -10,6 +10,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/terraform/providerdocs"
 	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
 	"github.com/guided-traffic/quader/internal/formats/terraform/version"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
@@ -355,6 +356,13 @@ func commitMirrorZip(ctx context.Context, tx formats.Tx, st Store, c formats.Com
 	if !found {
 		return errs.E(errs.UpstreamFailed, errs.CodeTerraformUpstreamUnverified,
 			"Quader did not take the provider version from the upstream: "+s.Provider.Display()+" "+s.Version+" has not been verified.")
+	}
+	// The version's documentation follows its zip, fetched in the background from an upstream whose documentation Quader takes
+	// (R-TF-024, Q-TF-94); a further platform's zip goes on with a set fetched in part.
+	if _, ok := providerdocs.SourceOf(s.Provider.Hostname); ok {
+		if err := st.QueueProviderDocs(ctx, tx, c.Repo.ID, s.Package, s.Version); err != nil {
+			return err
+		}
 	}
 	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, s.Package, s.Provider.Display())
 	if err != nil {

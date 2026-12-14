@@ -23,6 +23,8 @@ const (
 	KindModuleDownload   = "module-download"
 	KindCodeload         = "codeload"
 	KindGitHub           = "github"
+	KindDocsIndex        = "docs-index"
+	KindDocsPage         = "docs-page"
 	KindOther            = "other"
 )
 
@@ -45,6 +47,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		kind, serve = KindCodeload, s.serveCodeload
 	case s.cfg.GitHubHost:
 		kind, serve = KindGitHub, s.serveGitHub
+	case s.cfg.DocsHost:
+		kind, serve = docsKind(seg), s.serveDocs
 	default:
 		kind, serve = registryKind(r.URL.Path, seg), s.serveRegistry
 	}

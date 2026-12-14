@@ -17,6 +17,8 @@
 //	the release host (Config.ReleaseHost)    /<ns>/<type>/<version>/<file>: the zips, SHA256SUMS and SHA256SUMS.<id>.sig
 //	the codeload host (Config.CodeloadHost)  /<owner>/<repo>/tar.gz/<ref>: the module's archive, one top directory
 //	the GitHub host (Config.GitHubHost)      /<owner>/<repo>/archive/<ref>.tar.gz: 302 to the codeload host
+//	the documentation host (Config.DocsHost) /registry/docs/providers/<ns>/<type>/v<version>/…: api.opentofu.org's index and pages
+//	                                         (docs.go)
 //
 // The corpus: the providers hashicorp/null (3.2.3 and 3.2.4 on darwin_arm64, linux_amd64 and linux_arm64) and acme/tiny (0.1.0 on two
 // Linux platforms), the module acme/network/aws (1.0.0 and 1.1.0) at its repository's root and the module acme/subnet/aws (2.0.0) in the
@@ -45,6 +47,7 @@ const (
 	DefaultReleaseHost   = "releases.localhost"
 	DefaultCodeloadHost  = "codeload.localhost"
 	DefaultGitHubHost    = "github.localhost"
+	DefaultDocsHost      = "docs.localhost"
 )
 
 // Config configures a Server; the zero value serves the default corpus without a control API.
@@ -55,6 +58,8 @@ type Config struct {
 	ReleaseHost  string
 	CodeloadHost string
 	GitHubHost   string
+	// DocsHost is the name of the documentation host; empty means DefaultDocsHost.
+	DocsHost string
 	// ControlToken enables the control API under /-/stub/ for requests with this bearer token; empty: there is none.
 	ControlToken string
 	// Logger receives one line per request; nil discards.
@@ -75,6 +80,10 @@ type Mode struct {
 	NoKeys []string `json:"noKeys,omitempty"`
 	// LooseArchive names modules whose codeload archive has a file at its root beside the top directory, which no GitHub archive has.
 	LooseArchive []string `json:"looseArchive,omitempty"`
+	// DocsFail answers 500 for every documentation page of a provider but its overview.
+	DocsFail []string `json:"docsFail,omitempty"`
+	// DocsWithheld answers the documentation index of a provider as one whose source has no OSI-approved licence.
+	DocsWithheld []string `json:"docsWithheld,omitempty"`
 	// Down answers 503 to every request but the control API's.
 	Down bool `json:"down,omitempty"`
 }
@@ -82,7 +91,8 @@ type Mode struct {
 func (m Mode) clone() Mode {
 	return Mode{
 		AlteredZip: slices.Clone(m.AlteredZip), AlteredSums: slices.Clone(m.AlteredSums), UnknownKey: slices.Clone(m.UnknownKey),
-		NoKeys: slices.Clone(m.NoKeys), LooseArchive: slices.Clone(m.LooseArchive), Down: m.Down,
+		NoKeys: slices.Clone(m.NoKeys), LooseArchive: slices.Clone(m.LooseArchive), DocsFail: slices.Clone(m.DocsFail),
+		DocsWithheld: slices.Clone(m.DocsWithheld), Down: m.Down,
 	}
 }
 
@@ -108,14 +118,14 @@ func New(cfg Config) (*Server, error) {
 	for _, d := range []struct {
 		field *string
 		def   string
-	}{{&cfg.ReleaseHost, DefaultReleaseHost}, {&cfg.CodeloadHost, DefaultCodeloadHost}, {&cfg.GitHubHost, DefaultGitHubHost}} {
+	}{{&cfg.ReleaseHost, DefaultReleaseHost}, {&cfg.CodeloadHost, DefaultCodeloadHost}, {&cfg.GitHubHost, DefaultGitHubHost}, {&cfg.DocsHost, DefaultDocsHost}} {
 		if *d.field == "" {
 			*d.field = d.def
 		}
 		*d.field = strings.ToLower(*d.field)
 	}
-	if cfg.ReleaseHost == cfg.CodeloadHost || cfg.ReleaseHost == cfg.GitHubHost || cfg.CodeloadHost == cfg.GitHubHost {
-		return nil, errors.New("terraformstub: the release, codeload and GitHub hosts need three names")
+	if names := []string{cfg.ReleaseHost, cfg.CodeloadHost, cfg.GitHubHost, cfg.DocsHost}; len(slices.Compact(slices.Sorted(slices.Values(names)))) != len(names) {
+		return nil, errors.New("terraformstub: the release, codeload, GitHub and documentation hosts need four names")
 	}
 	if cfg.Logger == nil {
 		cfg.Logger = slog.New(slog.DiscardHandler)

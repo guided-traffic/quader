@@ -1,5 +1,7 @@
 import { Component, computed, inject, input, resource, signal } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { live, refreshResource, slowingWhile } from '../../core/live-refresh';
 import { PackageReadme, TerraformProviderDocPage } from '../../api/packages-api';
 import { PackageReads } from '../../api/package-reads';
 import { ErrorNotice } from '../../shared/error-notice';
@@ -15,10 +17,13 @@ import { FILTER_MIN_PAGES, docParam, entryLabel, filterGroups, kindLabel, parseD
  * subcategory; it grows the page and never scrolls by itself (R-UI-215), and a filter by name narrows it when it is long. A page is one
  * call of `getTerraformProviderDocPage`, addressed by the query parameter `doc` (`<kind>/<slug>`), so a link, a reload and the back
  * button open it again; a `doc` that names no page shows the index. The HTML of a page is bound the way the README is.
+ *
+ * A remote's set fetched in part (R-TF-024) says how many of the upstream's pages it holds, and the index reads itself again while it
+ * grows (R-UI-213); a registry set names the licence the upstream gives for its source (Q-TF-95).
  */
 @Component({
   selector: 'quader-terraform-docs',
-  imports: [ErrorNotice, Loading, PackageReadmeView, RouterLink, TimePipe],
+  imports: [DecimalPipe, ErrorNotice, Loading, PackageReadmeView, RouterLink, TimePipe],
   templateUrl: './terraform-docs.html',
   styleUrl: './terraform-docs.scss',
 })
@@ -45,6 +50,22 @@ export class TerraformDocs {
   protected readonly indexValue = computed(() => valueOf(this.index) ?? null);
   /** The index's failure, kept while its notice reads it again (R-UI-216). */
   protected readonly indexFailure = failureOf(this.index);
+  /** The set holds fewer pages than its source lists: a remote's fetch that runs or stopped (R-TF-024). */
+  protected readonly partial = computed(() => {
+    const idx = this.indexValue();
+    return !!idx && idx.pages < idx.listed;
+  });
+
+  constructor() {
+    // While a remote's set grows, the index reads itself again, fast at first and slower the longer it lasts, and at once when the
+    // index is shown again after a page; a complete set is never read again by itself, a page opened and closed included (R-UI-213).
+    const cadence = slowingWhile(() => this.partial());
+    live({
+      reload: () => refreshResource(this.index, () => this.api.providerDocs(this.packageId(), this.version())),
+      every: () => (this.partial() ? cadence() : null),
+      when: () => !(this.partial() && this.open()),
+    });
+  }
 
   /** The page the address names, once the index holds it. */
   protected readonly open = computed(() => {

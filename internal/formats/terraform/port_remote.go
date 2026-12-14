@@ -28,4 +28,7 @@ type RemoteStore interface {
 	// subdirectory names the module's root in the stored archive (Q-TF-89). found is false when none is stored or it is larger than
 	// limit bytes.
 	StoredDocument(ctx context.Context, repoID int64, path string, limit int64) (doc []byte, found bool, err error)
+	// QueueProviderDocs queues in tx the fetch of a provider version's documentation from the upstream (R-TF-024), unless the version
+	// holds a complete set; a set fetched in part is fetched on.
+	QueueProviderDocs(ctx context.Context, tx formats.Tx, repoID int64, name, ver string) error
 }

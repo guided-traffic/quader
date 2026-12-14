@@ -199,7 +199,7 @@ func TestR_TF_023_AProviderVersionShowsItsDocumentation(t *testing.T) {
 	if a := e.st.Do(api, http.MethodGet, pkg+"0.3.0", "", nil); a.Status != http.StatusOK || strings.Contains(string(a.Body), `"providerDocs"`) {
 		t.Errorf("the anonymous version's details: %d %s", a.Status, a.Body)
 	}
-	if a := e.st.Do(api, http.MethodGet, pkg+"0.3.0", e.tokAdmin, nil); !strings.Contains(string(a.Body), `"providerDocs":{"pages":3,"source":"publish"}`) {
+	if a := e.st.Do(api, http.MethodGet, pkg+"0.3.0", e.tokAdmin, nil); !strings.Contains(string(a.Body), `"providerDocs":{"listed":3,"pages":3,"source":"publish"}`) {
 		t.Errorf("the administrator's version's details: %d %s", a.Status, a.Body)
 	}
 	for _, path := range []string{"0.3.0/provider-docs", "0.3.0/provider-docs/resources/item"} {

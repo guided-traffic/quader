@@ -225,11 +225,17 @@ type DocSet struct {
 	Ignored int
 }
 
-// DocHead is what the package view announces of a set: its source and the number of its pages.
+// DocHead is what the package view announces of a set: its source, the number of its pages and the number its source lists. A set
+// a remote fetches from its upstream holds fewer pages than it lists while it is fetched, after its attempts ran out, or when the
+// upstream lists more than a set holds (R-TF-024); a publish's set holds every page it lists.
 type DocHead struct {
 	Source string
 	Pages  int
+	Listed int
 }
+
+// Partial says that the set holds fewer pages than its source lists.
+func (h DocHead) Partial() bool { return h.Pages < h.Listed }
 
 // DocEntry is a page in the index of a set: everything but its body.
 type DocEntry struct {
@@ -243,6 +249,14 @@ type DocIndex struct {
 	Ignored int
 	BuiltAt time.Time
 	Entries []DocEntry
+	// License is what the upstream says of the licence of a registry set's source; empty for a publish (Q-TF-95).
+	License DocLicense
+}
+
+// DocLicense is what an upstream says of the licence of a set's source (Q-TF-95).
+type DocLicense struct {
+	// SPDX are the identifiers joined by ", "; URL the address of the licence file, "" where the upstream names none.
+	SPDX, URL string
 }
 
 // The states of a signing key (R-TF-008); next and retired are the rotation's (R-TF-021).

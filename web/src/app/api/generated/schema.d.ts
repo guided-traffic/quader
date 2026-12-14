@@ -20848,6 +20848,12 @@ export interface components {
             source: components["schemas"]["TerraformProviderDocSource"];
             /** Format: int32 */
             pages: number;
+            /**
+             * Format: int32
+             * @description The pages the source lists. A set a remote fetches from its upstream holds fewer while it is fetched, after its attempts ran
+             *     out, or when the upstream lists more than the 5,000 pages a set holds (R-TF-024); `pages` may then be 0.
+             */
+            listed: number;
         };
         /**
          * @description What the reader of a package file's data archive kept (formats/debian.md R-DEB-039). For the states `pending` and `unavailable`
@@ -21200,13 +21206,28 @@ export interface components {
          * @enum {string}
          */
         TerraformProviderDocSource: "publish" | "registry";
-        /** @description The index of a provider version's documentation (R-TF-023). */
+        /** @description The index of a provider version's documentation (R-TF-023, R-TF-024). */
         TerraformProviderDocIndex: {
             /** @description The repository the documentation was read from, `<projectKey>/<repoKey>`. */
             repository: string;
             source: components["schemas"]["TerraformProviderDocSource"];
             /** Format: int32 */
             pages: number;
+            /**
+             * Format: int32
+             * @description The pages the source lists; more than `pages` while a remote's set is fetched in part (R-TF-024).
+             */
+            listed: number;
+            /**
+             * @description The SPDX identifiers the upstream names for the licence of a `registry` set's source, joined by `, `; absent for a publish
+             *     (Q-TF-95).
+             */
+            license?: string;
+            /**
+             * Format: uri
+             * @description The `https` address of that licence file, where the upstream names one.
+             */
+            licenseUrl?: string;
             /**
              * Format: int32
              * @description The files of the source that are no page (another folder or extension, a second file of a page).

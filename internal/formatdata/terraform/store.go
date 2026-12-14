@@ -253,7 +253,7 @@ func (s *Store) ViewRows(ctx context.Context, keys []rows.VersionKey, want rows.
 				Protocols: providerProtocols(r.Kind, r.Protocols), SignedBy: r.SignedBy, Readme: rows.Readme{File: r.ReadmeFile, Text: r.Readme},
 			}})
 			if r.DocsSource != "" {
-				out[len(out)-1].Docs = &rows.DocHead{Source: r.DocsSource, Pages: int(r.DocsPages)}
+				out[len(out)-1].Docs = &rows.DocHead{Source: r.DocsSource, Pages: int(r.DocsPages), Listed: int(r.DocsListed)}
 			}
 			out[len(out)-1].Interface = interfaceOf(r.Interface)
 			for i, path := range r.ViewPaths {

@@ -289,19 +289,25 @@ func ReindexHandler(st *Store) jobs.Handler {
 const reindexTimeout = 30 * time.Minute
 
 // RegisterJobs registers the kinds in the registry the composition root freezes. reindex is the handler of terraform-reindex
-// ([ReindexHandler]), resign the one of terraform-resign ([ResignHandler]); nil answers the permanent not_implemented of a job nothing
-// can run.
-func RegisterJobs(r *jobs.Registry, reindex, resign jobs.Handler) {
+// ([ReindexHandler]), resign the one of terraform-resign ([ResignHandler]), docs the one of terraform-provider-docs
+// ([ProviderDocsHandler]); nil answers the permanent not_implemented of a job nothing can run.
+func RegisterJobs(r *jobs.Registry, reindex, resign, docs jobs.Handler) {
 	if reindex == nil {
 		reindex = func(context.Context, *jobs.Run) error { return jobs.Permanent(errNotBuilt("the reindex")) }
 	}
 	if resign == nil {
 		resign = func(context.Context, *jobs.Run) error { return jobs.Permanent(errNotBuilt("the re-signing")) }
 	}
+	if docs == nil {
+		docs = func(context.Context, *jobs.Run) error { return jobs.Permanent(errNotBuilt("the documentation fetch")) }
+	}
 	r.RegisterKind(ReindexJobKind, jobs.KindSpec{
 		Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: 5, Timeout: reindexTimeout, Handler: reindex,
 	})
 	r.RegisterKind(ResignJobKind, jobs.KindSpec{
 		Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: 5, Timeout: resignTimeout, Handler: resign,
+	})
+	r.RegisterKind(ProviderDocsJobKind, jobs.KindSpec{
+		Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: docsAttempts, Timeout: docsTimeout, Handler: docs,
 	})
 }

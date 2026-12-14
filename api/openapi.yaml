@@ -44428,7 +44428,7 @@ components:
     TerraformProviderDocHead:
       type: object
       additionalProperties: false
-      required: [source, pages]
+      required: [source, pages, listed]
       description: |
         The announcement of a Terraform provider version's documentation, `metadata.providerDocs` of the version details (R-TF-023), so
         that the page shows its tab without a probing request.
@@ -44438,6 +44438,12 @@ components:
         pages:
           type: integer
           format: int32
+        listed:
+          type: integer
+          format: int32
+          description: |
+            The pages the source lists. A set a remote fetches from its upstream holds fewer while it is fetched, after its attempts ran
+            out, or when the upstream lists more than the 5,000 pages a set holds (R-TF-024); `pages` may then be 0.
     PackageVersionContents:
       type: object
       additionalProperties: false
@@ -45055,8 +45061,8 @@ components:
     TerraformProviderDocIndex:
       type: object
       additionalProperties: false
-      required: [repository, source, pages, ignored, builtAt, groups]
-      description: The index of a provider version's documentation (R-TF-023).
+      required: [repository, source, pages, listed, ignored, builtAt, groups]
+      description: The index of a provider version's documentation (R-TF-023, R-TF-024).
       properties:
         repository:
           type: string
@@ -45066,6 +45072,19 @@ components:
         pages:
           type: integer
           format: int32
+        listed:
+          type: integer
+          format: int32
+          description: The pages the source lists; more than `pages` while a remote's set is fetched in part (R-TF-024).
+        license:
+          type: string
+          description: |
+            The SPDX identifiers the upstream names for the licence of a `registry` set's source, joined by `, `; absent for a publish
+            (Q-TF-95).
+        licenseUrl:
+          type: string
+          format: uri
+          description: The `https` address of that licence file, where the upstream names one.
         ignored:
           type: integer
           format: int32

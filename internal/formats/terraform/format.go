@@ -103,8 +103,10 @@ func (Format) Descriptor() formats.Descriptor {
 					},
 				},
 				{
+					// api.opentofu.org serves the registry's provider documentation, which a remote fetches (R-TF-024).
 					ID: PresetOpenTofuRegistry, DisplayName: "OpenTofu Registry", URL: "https://registry.opentofu.org/",
 					ExtraHosts: []catalog.PresetHost{
+						{Pattern: "api.opentofu.org"},
 						{Pattern: "github.com"},
 						{Pattern: "objects.githubusercontent.com"},
 						{Pattern: "release-assets.githubusercontent.com"},

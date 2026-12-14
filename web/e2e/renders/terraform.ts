@@ -253,3 +253,30 @@ export async function* upstreamSignature(page: Page): AsyncGenerator<string> {
   yield '';
   await page.unroute(report);
 }
+
+/**
+ * The tab **Documentation** of a provider version as a remote of the OpenTofu Registry answers it (R-TF-024): the set taken from the
+ * registry with the licence the registry names, then a set fetched in part, whose notice says how many of the listed pages Quader holds.
+ * The seed fetches nothing from a registry, so the seeded set's real index gets the source, the licence and the count in the browser;
+ * nothing is changed on the server.
+ */
+export async function* fetchedProviderDocs(page: Page): AsyncGenerator<string> {
+  const index = `**/api/v1/packages/*/versions/${coveredVersion}/provider-docs`;
+  const fetched = (listed: (pages: number) => number) => (b: Schema<'TerraformProviderDocIndex'>): Schema<'TerraformProviderDocIndex'> => ({
+    ...b,
+    source: 'registry',
+    listed: listed(b.pages),
+    license: 'MPL-2.0',
+    licenseUrl: `https://github.com/acme/terraform-provider-inventory/blob/v${coveredVersion}/LICENSE`,
+  });
+  await page.route(index, (route) => (route.request().method() === 'GET' ? amend<'TerraformProviderDocIndex'>(route, fetched((n) => n)) : route.fallback()));
+  await page.reload();
+  await expect(page.locator('main [data-testid="tfdocs-license"]')).toBeVisible();
+  yield '';
+  await page.unroute(index);
+  await page.route(index, (route) => (route.request().method() === 'GET' ? amend<'TerraformProviderDocIndex'>(route, fetched((n) => n + 1_236)) : route.fallback()));
+  await page.reload();
+  await expect(page.locator('main [data-testid="tfdocs-partial"]')).toBeVisible();
+  yield 'partial';
+  await page.unroute(index);
+}

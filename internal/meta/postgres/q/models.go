@@ -2681,13 +2681,16 @@ type TfDocPage struct {
 }
 
 type TfDocSet struct {
-	RepoID  int64
-	Name    string
-	Version string
-	Source  string
-	Pages   int32
-	Ignored int32
-	BuiltAt pgtype.Timestamptz
+	RepoID     int64
+	Name       string
+	Version    string
+	Source     string
+	Pages      int32
+	Ignored    int32
+	BuiltAt    pgtype.Timestamptz
+	Listed     int32
+	License    string
+	LicenseUrl string
 }
 
 type TfFile struct {

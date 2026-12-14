@@ -239,6 +239,8 @@ type App struct {
 	terraformReindex late[jobs.Handler]
 	// terraformResign is the handler of the job terraform-resign (wire_formats.go).
 	terraformResign late[jobs.Handler]
+	// terraformDocs is the handler of the job terraform-provider-docs (wire_formats.go).
+	terraformDocs late[jobs.Handler]
 	// npmDescribe is the handler of the job npm-remote-describe (wire_remote_describe.go).
 	npmDescribe late[jobs.Handler]
 	// npmReindex is the handler of the job npm-reindex, which reads a local npm repository's tarballs again (R-NPM-035,

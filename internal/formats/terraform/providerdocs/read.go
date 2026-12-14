@@ -235,9 +235,10 @@ func quote(s string) string {
 }
 
 // Page makes the page of one Markdown file: its front matter's page_title, subcategory and description, each cut at its bound, and the
-// Markdown after the front matter, cut at MaxPageBytes on a character's start. Bytes that are no UTF-8 are replaced.
+// Markdown after the front matter, cut at MaxPageBytes on a character's start. Bytes that are no UTF-8 are replaced, and so is a NUL,
+// which a text column does not hold.
 func Page(kind, slug string, raw []byte) rows.DocPage {
-	text := strings.ToValidUTF8(string(raw), "�")
+	text := strings.ReplaceAll(strings.ToValidUTF8(string(raw), "�"), "\x00", "�")
 	fm, body := FrontMatter(text)
 	p := rows.DocPage{
 		Kind: kind, Slug: slug,

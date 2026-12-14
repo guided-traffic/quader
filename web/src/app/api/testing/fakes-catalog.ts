@@ -159,6 +159,7 @@ export const TERRAFORM_PRESETS: readonly UpstreamPreset[] = [
     displayName: 'OpenTofu Registry',
     url: 'https://registry.opentofu.org/',
     extraHosts: [
+      { pattern: 'api.opentofu.org', sendCredentials: false },
       { pattern: 'github.com', sendCredentials: false },
       { pattern: 'objects.githubusercontent.com', sendCredentials: false },
       { pattern: 'release-assets.githubusercontent.com', sendCredentials: false },

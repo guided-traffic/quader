@@ -1305,6 +1305,41 @@ describe('The page of a version (R-UI-111)', () => {
       await expectAccessible(r.root);
     });
 
+    it('R-TF-024 a set a remote fetched names its licence, and a set fetched in part says how many pages it holds', async () => {
+      const r = await open({ format: 'terraform', version: '0.3.0', tab: 'documentation' }, (fake) => terraformProviderDocsFixture(fake, 0, { listed: 9 }), 'acme/inventory');
+      expect(text(r.root.querySelector('[data-testid="tfdocs-source"]')!)).toContain('Taken from the upstream registry');
+      const license = r.root.querySelector<HTMLAnchorElement>('[data-testid="tfdocs-license"] a')!;
+      expect(text(license)).toBe('MPL-2.0');
+      expect(license.getAttribute('href')).toBe('https://github.com/acme/terraform-provider-inventory/blob/v0.3.0/LICENSE');
+      expect(license.getAttribute('rel')).toBe('noopener noreferrer');
+      expect(text(r.root.querySelector('[data-testid="tfdocs-partial"] span:last-child')!)).toBe('Quader holds 6 of the 9 pages the upstream lists for this version.');
+      await expectAccessible(r.root);
+    });
+
+    it('R-TF-024 R-UI-213 a set fetched in part reads itself again until it is whole, then no more', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        const r = await open({ format: 'terraform', version: '0.3.0', tab: 'documentation' }, (fake) => terraformProviderDocsFixture(fake, 0, { listed: 9 }), 'acme/inventory');
+        const reads = () => r.fake.providerDocCalls.filter((c) => c === 'index').length;
+        expect(reads()).toBe(1);
+        vi.advanceTimersByTime(3_000);
+        await settle(r.fixture);
+        expect(reads()).toBe(2);
+        // The fetch has taken the rest: the notice goes, and the index is not read again by itself.
+        const fx = r.fake.providerDocFixtures.get('pkg_01JBQ9TFPROV@0.3.0')!;
+        fx.index = { ...fx.index, listed: fx.index.pages };
+        vi.advanceTimersByTime(3_000);
+        await settle(r.fixture);
+        expect(reads()).toBe(3);
+        expect(r.root.querySelector('[data-testid="tfdocs-partial"]')).toBeNull();
+        vi.advanceTimersByTime(120_000);
+        await settle(r.fixture);
+        expect(reads()).toBe(3);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('R-TF-023 a provider version without documentation shows no Documentation tab and asks for none', async () => {
       const r = await open({ format: 'terraform', version: '0.3.0' }, terraformProviderFixture, 'acme/inventory');
       expect(tabLabels(r)).not.toContain('Documentation');

@@ -76,7 +76,7 @@ import { attestedFiles, signedFile, signedImage, signedVersions } from './signat
 import { issuedFile, issuedImage, issuedVersion, pendingReceiptFile } from './receipts';
 import { signingAnswer } from './signing';
 import { withVerify } from './verify';
-import { boundRepository, boundSetup, ciSnippetTerraform, keyRotation, upstreamSignature } from './terraform';
+import { boundRepository, boundSetup, ciSnippetTerraform, fetchedProviderDocs, keyRotation, upstreamSignature } from './terraform';
 import { ollamaCached, ollamaKeysPage, ollamaModel, ollamaRemoteForm, ollamaRemoteKey, ollamaRepos, ollamaSetup } from './ollama';
 import { localModel, model, modelCommits } from './models';
 import { routeTooMany } from './suggestions';
@@ -5388,6 +5388,14 @@ export const screens: readonly Screen[] = [
   },
   // A provider version's documentation (R-TF-023): its index by kind and subcategory, and one resource's page.
   { id: 'package-version-terraform-provider-docs', path: `${ver(O, terraformProvider, terraformProvider.version)}?tab=documentation`, kinds: ['plain'], de: true },
+  // The documentation as a remote of the OpenTofu Registry fetched it (R-TF-024): its licence, then a set fetched in part.
+  {
+    id: 'package-version-terraform-provider-docs-fetched',
+    path: `${ver(O, terraformProvider, terraformProvider.version)}?tab=documentation`,
+    kinds: ['plain'],
+    walk: fetchedProviderDocs,
+    de: true,
+  },
   {
     id: 'package-version-terraform-provider-doc-page',
     path: `${ver(O, terraformProvider, terraformProvider.version)}?tab=documentation&doc=resources%2Fitem`,

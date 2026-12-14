@@ -121,8 +121,9 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 	return formatPortsArea{bindings: b, views: formathost.NewViewAdapters(formats.List(), b), oci: ociStore}, nil
 }
 
-// startTerraformReindex builds the handlers of the jobs terraform-reindex and terraform-resign (formats/terraform.md R-TF-011, R-TF-021)
-// on a replica that claims jobs; the kinds are registered earlier, with handlers that find these when a run starts.
+// startTerraformReindex builds the handlers of the jobs terraform-reindex, terraform-resign and terraform-provider-docs
+// (formats/terraform.md R-TF-011, R-TF-021, R-TF-024) on a replica that claims jobs; the kinds are registered earlier, with handlers that
+// find these when a run starts. The documentation fetch reaches a remote's upstream as the Debian jobs do (debBackground).
 func (a *App) startTerraformReindex(ports map[formats.ID]any) error {
 	st, ok := ports[terraformformat.ID].(*terraformdata.Store)
 	if !ok {
@@ -130,6 +131,7 @@ func (a *App) startTerraformReindex(ports map[formats.ID]any) error {
 	}
 	a.terraformReindex.set(terraformdata.ReindexHandler(st))
 	a.terraformResign.set(terraformdata.ResignHandler(st))
+	a.terraformDocs.set(terraformdata.ProviderDocsHandler(st, debBackground{a}))
 	return nil
 }
 
@@ -205,7 +207,8 @@ func (a *App) registerFormatJobs(r *jobs.Registry) {
 	r.RegisterTask(mavendata.SweepJobKind, jobs.TaskSpec{Schedule: mavendata.SweepSchedule, Mutating: true})
 	debdata.RegisterJobs(r, a.debHandlers())
 	ansibledata.RegisterJobs(r, ansibledata.Handlers{Reindex: a.ansibleReindexHandler(), DocsFill: a.ansibleDocsFillHandler(), Describe: a.ansibleDescribe.handler("Ansible Galaxy remote describe", runLate), ImportTaskKeep: a.cfg.Ansible.ImportTaskKeep})
-	terraformdata.RegisterJobs(r, a.terraformReindex.handler("Terraform reindex", runLate), a.terraformResign.handler("Terraform re-signing", runLate))
+	terraformdata.RegisterJobs(r, a.terraformReindex.handler("Terraform reindex", runLate), a.terraformResign.handler("Terraform re-signing", runLate),
+		a.terraformDocs.handler("Terraform provider documentation fetch", runLate))
 	npm.RegisterJobs(r, a.npmDescribe.handler("npm remote describe", runLate))
 	npm.RegisterReindexJob(r, a.npmReindex.handler("npm reindex", runLate))
 	debdata.RegisterDescribeJob(r, a.debDescribe.handler("Debian remote describe", runLate))

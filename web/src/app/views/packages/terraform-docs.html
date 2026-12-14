@@ -37,6 +37,13 @@
   } @else {
     <section class="tfdocs-index" data-testid="tfdocs-index" aria-labelledby="tfdocs-index-heading">
       <h2 id="tfdocs-index-heading" class="visually-hidden" i18n="@@docs.tree.heading">Documentation</h2>
+      @if (idx.pages < idx.listed) {
+        <!-- A remote's set fetched in part (R-TF-024): while the job runs, after its attempts ran out, or above the bound of a set. -->
+        <p class="hint tfdocs-partial" role="status" data-testid="tfdocs-partial">
+          <span class="material-icons" aria-hidden="true">downloading</span>
+          <span i18n="@@tfdocs.partial">{idx.listed, plural, =1 {Quader holds {{ idx.pages | number }} of the 1&nbsp;page the upstream lists for this version.} other {Quader holds {{ idx.pages | number }} of the {{ idx.listed | number }}&nbsp;pages the upstream lists for this version.}}</span>
+        </p>
+      }
       @if (filterShown()) {
         <label class="filter-field tfdocs-filter">
           <span class="material-icons" aria-hidden="true">filter_list</span>
@@ -94,10 +101,12 @@
         </section>
         }
       } @empty {
+        @if (idx.pages > 0) {
         <div class="tfdocs-none" data-testid="tfdocs-no-match">
           <p i18n="@@tfdocs.filter.none">No page matches the filter.</p>
           <button type="button" class="btn btn-default" (click)="filter.set('')" i18n="@@tfdocs.filter.clear">Clear the filter</button>
         </div>
+        }
       }
       <p class="doc-source" data-testid="tfdocs-source">
         @if (idx.source === 'registry') {
@@ -107,6 +116,18 @@
         }{{ ', ' }}<time [attr.datetime]="idx.builtAt">{{
           idx.builtAt | time
         }}</time>
+        @if (idx.license) {
+          <!-- What the upstream names as the licence of the documentation's source (Q-TF-95). -->
+          <span class="dot-before tfdocs-license" data-testid="tfdocs-license"
+            ><ng-container i18n="@@upstream.docs.license">License</ng-container>{{ ': ' }}@if (idx.licenseUrl) {<a
+                [href]="idx.licenseUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                translate="no"
+                >{{ idx.license }}</a
+              >} @else {<span translate="no">{{ idx.license }}</span>}</span
+          >
+        }
         @if (severalRepositories()) {
           <span class="dot-before"
             ><ng-container i18n="@@docs.source.repository">Repository</ng-container>{{ ': ' }}<span translate="no">{{ idx.repository }}</span></span

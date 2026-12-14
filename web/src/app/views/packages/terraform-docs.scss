@@ -111,3 +111,22 @@
 .doc-source {
   margin-block: var(--quader-space-4) 0;
 }
+
+// The notice of a set fetched in part (R-TF-024): its icon on the first line of the text, which wraps at 390 px.
+.tfdocs-partial {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--quader-space-2);
+  margin-block: 0 var(--quader-space-3);
+
+  > .material-icons {
+    flex: none;
+    font-size: 1.125rem;
+    margin-block: calc((var(--quader-line) - 1.125rem) / 2);
+  }
+}
+
+// A licence's name is one word: "MPL-2.0" never breaks at its hyphen at 390 px.
+.tfdocs-license [translate='no'] {
+  white-space: nowrap;
+}

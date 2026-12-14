@@ -28075,20 +28075,33 @@ type TerraformProviderDocGroup struct {
 // TerraformProviderDocHead The announcement of a Terraform provider version's documentation, `metadata.providerDocs` of the version details (R-TF-023), so
 // that the page shows its tab without a probing request.
 type TerraformProviderDocHead struct {
-	Pages int32 `json:"pages"`
+	// Listed The pages the source lists. A set a remote fetches from its upstream holds fewer while it is fetched, after its attempts ran
+	// out, or when the upstream lists more than the 5,000 pages a set holds (R-TF-024); `pages` may then be 0.
+	Listed int32 `json:"listed"`
+	Pages  int32 `json:"pages"`
 
 	// Source Where a documentation set came from; `publish` is the archive the publish carried, `registry` an upstream registry's (R-TF-024).
 	Source TerraformProviderDocSource `json:"source"`
 }
 
-// TerraformProviderDocIndex The index of a provider version's documentation (R-TF-023).
+// TerraformProviderDocIndex The index of a provider version's documentation (R-TF-023, R-TF-024).
 type TerraformProviderDocIndex struct {
 	BuiltAt time.Time                   `json:"builtAt"`
 	Groups  []TerraformProviderDocGroup `json:"groups"`
 
 	// Ignored The files of the source that are no page (another folder or extension, a second file of a page).
 	Ignored int32 `json:"ignored"`
-	Pages   int32 `json:"pages"`
+
+	// License The SPDX identifiers the upstream names for the licence of a `registry` set's source, joined by `, `; absent for a publish
+	// (Q-TF-95).
+	License *string `json:"license,omitempty"`
+
+	// LicenseUrl The `https` address of that licence file, where the upstream names one.
+	LicenseUrl *string `json:"licenseUrl,omitempty"`
+
+	// Listed The pages the source lists; more than `pages` while a remote's set is fetched in part (R-TF-024).
+	Listed int32 `json:"listed"`
+	Pages  int32 `json:"pages"`
 
 	// Repository The repository the documentation was read from, `<projectKey>/<repoKey>`.
 	Repository string `json:"repository"`

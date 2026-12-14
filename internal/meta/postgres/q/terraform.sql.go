@@ -54,6 +54,61 @@ func (q *Queries) ListSealedTerraformKeysAfter(ctx context.Context, arg ListSeal
 	return items, nil
 }
 
+const terraformAddDocPages = `-- name: TerraformAddDocPages :execrows
+WITH added AS (
+  INSERT INTO tf_doc_pages (repo_id, name, version, kind, slug, title, subcategory, description, body, truncated)
+  SELECT $2::bigint, $3::text, $4::text, p.kind, p.slug, p.title, p.subcategory,
+         p.description, p.body, p.truncated
+    FROM (SELECT unnest($5::text[]) AS kind, unnest($6::text[]) AS slug,
+                 unnest($7::text[]) AS title, unnest($8::text[]) AS subcategory,
+                 unnest($9::text[]) AS description, unnest($10::text[]) AS body,
+                 unnest($11::boolean[]) AS truncated) p
+  ON CONFLICT (repo_id, name, version, kind, slug) DO NOTHING
+  RETURNING 1
+)
+UPDATE tf_doc_sets d
+   SET pages = d.pages + (SELECT count(*) FROM added)::int,
+       listed = GREATEST(d.listed - $1::int, d.pages + (SELECT count(*) FROM added)::int)
+ WHERE d.repo_id = $2::bigint AND d.name = $3::text AND d.version = $4::text
+   AND d.source = 'registry'
+`
+
+type TerraformAddDocPagesParams struct {
+	NotServed     int32
+	RepoID        int64
+	Name          string
+	Version       string
+	Kinds         []string
+	Slugs         []string
+	Titles        []string
+	Subcategories []string
+	Descriptions  []string
+	Bodies        []string
+	Truncated     []bool
+}
+
+// Pages of a registry set as the job fetched them (R-TF-024): a page the set holds already stays; the head counts what the set holds
+// after the statement. listed drops by the pages the upstream did not serve.
+func (q *Queries) TerraformAddDocPages(ctx context.Context, arg TerraformAddDocPagesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, terraformAddDocPages,
+		arg.NotServed,
+		arg.RepoID,
+		arg.Name,
+		arg.Version,
+		arg.Kinds,
+		arg.Slugs,
+		arg.Titles,
+		arg.Subcategories,
+		arg.Descriptions,
+		arg.Bodies,
+		arg.Truncated,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const terraformArchivesAfter = `-- name: TerraformArchivesAfter :many
 SELECT i.id AS item_id, i.path, COALESCE(i.blob_sha256, ''::bytea)::bytea AS sha256, COALESCE(i.size, 0)::bigint AS size,
        COALESCE(i.created_by::text, '00000000-0000-0000-0000-000000000000')::text AS created_by, i.created_at
@@ -170,8 +225,8 @@ func (q *Queries) TerraformCopyDocPages(ctx context.Context, arg TerraformCopyDo
 }
 
 const terraformCopyDocSet = `-- name: TerraformCopyDocSet :execrows
-INSERT INTO tf_doc_sets (repo_id, name, version, source, pages, ignored)
-SELECT $1::bigint, d.name, d.version, d.source, d.pages, d.ignored
+INSERT INTO tf_doc_sets (repo_id, name, version, source, pages, ignored, listed, license, license_url)
+SELECT $1::bigint, d.name, d.version, d.source, d.pages, d.ignored, d.listed, d.license, d.license_url
   FROM tf_doc_sets d
  WHERE d.repo_id = $2::bigint AND d.name = $3::text AND d.version = $4::text
 `
@@ -496,8 +551,42 @@ func (q *Queries) TerraformDocPage(ctx context.Context, arg TerraformDocPagePara
 	return items, nil
 }
 
+const terraformDocProviderVersion = `-- name: TerraformDocProviderVersion :many
+SELECT v.version FROM tf_versions v
+  JOIN repositories r ON r.id = v.repo_id
+ WHERE v.repo_id = $1::bigint AND v.name = $2::text AND v.version = $3::text
+   AND v.kind = 'provider' AND r.class = 'remote' AND r.format = 'terraform'
+`
+
+type TerraformDocProviderVersionParams struct {
+	RepoID  int64
+	Name    string
+	Version string
+}
+
+// The row of a remote's provider version whose documentation the job fetches; none when the version, or the remote, is gone.
+func (q *Queries) TerraformDocProviderVersion(ctx context.Context, arg TerraformDocProviderVersionParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, terraformDocProviderVersion, arg.RepoID, arg.Name, arg.Version)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var version string
+		if err := rows.Scan(&version); err != nil {
+			return nil, err
+		}
+		items = append(items, version)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const terraformDocSet = `-- name: TerraformDocSet :many
-SELECT d.source, d.pages, d.ignored, d.built_at FROM tf_doc_sets d
+SELECT d.source, d.pages, d.ignored, d.built_at, d.listed, d.license, d.license_url FROM tf_doc_sets d
  WHERE d.repo_id = $1::bigint AND d.name = $2::text AND d.version = $3::text
 `
 
@@ -508,10 +597,13 @@ type TerraformDocSetParams struct {
 }
 
 type TerraformDocSetRow struct {
-	Source  string
-	Pages   int32
-	Ignored int32
-	BuiltAt pgtype.Timestamptz
+	Source     string
+	Pages      int32
+	Ignored    int32
+	BuiltAt    pgtype.Timestamptz
+	Listed     int32
+	License    string
+	LicenseUrl string
 }
 
 // The head of a version's set, none when it has none.
@@ -529,7 +621,68 @@ func (q *Queries) TerraformDocSet(ctx context.Context, arg TerraformDocSetParams
 			&i.Pages,
 			&i.Ignored,
 			&i.BuiltAt,
+			&i.Listed,
+			&i.License,
+			&i.LicenseUrl,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const terraformDocSetComplete = `-- name: TerraformDocSetComplete :one
+SELECT EXISTS (SELECT 1 FROM tf_doc_sets d
+                WHERE d.repo_id = $1::bigint AND d.name = $2::text AND d.version = $3::text
+                  AND (d.source = 'publish' OR d.pages >= LEAST(d.listed, 5000)))::boolean
+`
+
+type TerraformDocSetCompleteParams struct {
+	RepoID  int64
+	Name    string
+	Version string
+}
+
+// Whether a version holds a set that needs no further fetch (R-TF-024): a publish's, or a registry set with every page it lists up to
+// the bound of a set.
+func (q *Queries) TerraformDocSetComplete(ctx context.Context, arg TerraformDocSetCompleteParams) (bool, error) {
+	row := q.db.QueryRow(ctx, terraformDocSetComplete, arg.RepoID, arg.Name, arg.Version)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const terraformDocSlugs = `-- name: TerraformDocSlugs :many
+SELECT p.kind, p.slug FROM tf_doc_pages p
+ WHERE p.repo_id = $1::bigint AND p.name = $2::text AND p.version = $3::text
+`
+
+type TerraformDocSlugsParams struct {
+	RepoID  int64
+	Name    string
+	Version string
+}
+
+type TerraformDocSlugsRow struct {
+	Kind string
+	Slug string
+}
+
+// The pages a set holds, by kind and slug: what a further run of the fetch does not ask for again.
+func (q *Queries) TerraformDocSlugs(ctx context.Context, arg TerraformDocSlugsParams) ([]TerraformDocSlugsRow, error) {
+	rows, err := q.db.Query(ctx, terraformDocSlugs, arg.RepoID, arg.Name, arg.Version)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TerraformDocSlugsRow{}
+	for rows.Next() {
+		var i TerraformDocSlugsRow
+		if err := rows.Scan(&i.Kind, &i.Slug); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -887,18 +1040,21 @@ func (q *Queries) TerraformPutDocPages(ctx context.Context, arg TerraformPutDocP
 }
 
 const terraformPutDocSet = `-- name: TerraformPutDocSet :exec
-INSERT INTO tf_doc_sets (repo_id, name, version, source, pages, ignored)
+INSERT INTO tf_doc_sets (repo_id, name, version, source, pages, ignored, listed, license, license_url)
 VALUES ($1::bigint, $2::text, $3::text, $4::text, $5::int,
-        $6::int)
+        $6::int, $7::int, $8::text, $9::text)
 `
 
 type TerraformPutDocSetParams struct {
-	RepoID  int64
-	Name    string
-	Version string
-	Source  string
-	Pages   int32
-	Ignored int32
+	RepoID     int64
+	Name       string
+	Version    string
+	Source     string
+	Pages      int32
+	Ignored    int32
+	Listed     int32
+	License    string
+	LicenseUrl string
 }
 
 func (q *Queries) TerraformPutDocSet(ctx context.Context, arg TerraformPutDocSetParams) error {
@@ -909,6 +1065,9 @@ func (q *Queries) TerraformPutDocSet(ctx context.Context, arg TerraformPutDocSet
 		arg.Source,
 		arg.Pages,
 		arg.Ignored,
+		arg.Listed,
+		arg.License,
+		arg.LicenseUrl,
 	)
 	return err
 }
@@ -1417,6 +1576,42 @@ func (q *Queries) TerraformSigningKeySecrets(ctx context.Context, repoID int64) 
 	return items, nil
 }
 
+const terraformStartRegistryDocSet = `-- name: TerraformStartRegistryDocSet :exec
+INSERT INTO tf_doc_sets (repo_id, name, version, source, pages, ignored, listed, license, license_url)
+VALUES ($1::bigint, $2::text, $3::text, 'registry', 0, $4::int,
+        $5::int, $6::text, $7::text)
+ON CONFLICT (repo_id, name, version) DO UPDATE
+   SET listed = GREATEST(EXCLUDED.listed, tf_doc_sets.pages), ignored = EXCLUDED.ignored, license = EXCLUDED.license,
+       license_url = EXCLUDED.license_url, built_at = now()
+ WHERE tf_doc_sets.source = 'registry'
+`
+
+type TerraformStartRegistryDocSetParams struct {
+	RepoID     int64
+	Name       string
+	Version    string
+	Ignored    int32
+	Listed     int32
+	License    string
+	LicenseUrl string
+}
+
+// The head of a set a remote fetches from its upstream (R-TF-024, Q-TF-96): written before its first page, or brought up to date by a
+// later run with what the upstream lists now; the pages it holds stay. A version without a row writes nothing (the foreign key's
+// refusal is the caller's sign that the version is gone).
+func (q *Queries) TerraformStartRegistryDocSet(ctx context.Context, arg TerraformStartRegistryDocSetParams) error {
+	_, err := q.db.Exec(ctx, terraformStartRegistryDocSet,
+		arg.RepoID,
+		arg.Name,
+		arg.Version,
+		arg.Ignored,
+		arg.Listed,
+		arg.License,
+		arg.LicenseUrl,
+	)
+	return err
+}
+
 const terraformStored = `-- name: TerraformStored :many
 SELECT v.version
   FROM tf_versions v
@@ -1690,7 +1885,7 @@ SELECT pv.id AS version_id, v.repo_id, v.name, v.version, v.kind, v.sort_key, v.
                   WHERE k.repo_id = v.repo_id AND k.state = 'primary' AND s.name = v.name AND s.version = v.version),
                 v.signed_by, '')::text AS signed_by,
        f.file, f.item_id, f.sha256, f.size, COALESCE(f.h1, '')::text AS h1,
-       COALESCE(d.source, '')::text AS docs_source, COALESCE(d.pages, 0)::int AS docs_pages,
+       COALESCE(d.source, '')::text AS docs_source, COALESCE(d.pages, 0)::int AS docs_pages, COALESCE(d.listed, 0)::int AS docs_listed,
        CASE WHEN $2::boolean THEN
          COALESCE((SELECT array_agg(mv.path ORDER BY mv.path) FROM tf_module_views mv
                     WHERE mv.repo_id = v.repo_id AND mv.name = v.name AND mv.version = v.version), '{}')
@@ -1736,6 +1931,7 @@ type TerraformViewRowsRow struct {
 	H1              string
 	DocsSource      string
 	DocsPages       int32
+	DocsListed      int32
 	ViewPaths       []string
 	ViewReadmeFiles []string
 	Interface       json.RawMessage
@@ -1777,6 +1973,7 @@ func (q *Queries) TerraformViewRows(ctx context.Context, arg TerraformViewRowsPa
 			&i.H1,
 			&i.DocsSource,
 			&i.DocsPages,
+			&i.DocsListed,
 			&i.ViewPaths,
 			&i.ViewReadmeFiles,
 			&i.Interface,

@@ -35,6 +35,8 @@ type memStore struct {
 	docs map[string]rows.DocSet
 	// queued are the repositories whose reindex is queued.
 	queued map[int64]bool
+	// docsQueued are the provider versions ("<name> <version>") whose documentation fetch is queued (R-TF-024).
+	docsQueued []string
 	// sums are the SHA-256 of a remote's stored SHA256SUMS documents by their stored paths (RemoteSums).
 	sums map[string][32]byte
 	// documents are a remote's stored documents by their paths (StoredDocument), and remoteDocs reads those of a remote engine's store.
@@ -181,6 +183,13 @@ func (m *memStore) ModuleView(_ context.Context, repoID int64, name, ver, path s
 		}
 	}
 	return rows.ModuleView{}, false, nil
+}
+
+func (m *memStore) QueueProviderDocs(_ context.Context, _ formats.Tx, _ int64, name, ver string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.docsQueued = append(m.docsQueued, name+" "+ver)
+	return nil
 }
 
 func (m *memStore) StoredDocument(_ context.Context, _ int64, path string, limit int64) ([]byte, bool, error) {
