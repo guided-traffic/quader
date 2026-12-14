@@ -2468,3 +2468,80 @@ fresh `make dev-up` of the worktree's own cluster) [V] unless marked [I].
 
 The dev profile's `huggingface.xet_read_threshold: 1MiB` costs nothing: no other set holds a Hugging Face file above 1 MiB. With 25 formats
 the cost stays the format's own: one test in its own set, started only by its own files and in the nightly.
+
+## 48. The release's critical path, and the kit's bounds out of the unit job (UT-14, 2026-12-14)
+
+For [Q-ARCH-1277](../spec/architecture.md#q-arch-1277--a-stack-schedules-no-sync-of-an-advisory-source-or-a-scanners-database) and
+[Q-ARCH-1278](../spec/architecture.md#q-arch-1278--the-conformance-kits-time-bounds-run-after-the-plain-build-not-after-the-unit-run).
+Read with `gh` from Test and Release 49366659482 (chain 18) and 49375386632 (chain 19) on main [V]; measured on the development
+machine (`GOMAXPROCS=8`, beside other builders, load 49 to 59) [V]; derived [I].
+
+**The jobs Semantic Release needs [V].** Eighteen, none of which needs another, all on the small runners (`self-hosted`); "waited" is
+from the push to the job's start (for Semantic Release from its queueing), "ended" from the push. Run 18 / run 19, seconds:
+
+| Job | Waited | Ran | Ended |
+|---|---:|---:|---:|
+| unit tests | 155 / 410 | 919 / 770 | 1074 / 1180 |
+| Code Linting | 102 / 632 | 799 / 532 | 901 / 1164 |
+| Container Scan (Trivy, built image) | 155 / 183 | 787 / 632 | 942 / 815 |
+| coverage generator (links and rules) | 954 / 904 | 695 / 69 (its checkout 627 s in run 18) | 1649 / 973 |
+| web (Angular) | 679 / 170 | 554 / 654 | 1233 / 824 |
+| GoSec Security Scan | 155 / 103 | 495 / 228 | 650 / 331 |
+| image (host architecture, no push) | 306 / 18 | 465 / 365 | 771 / 383 |
+| the eleven others | 13 to 702 | 37 to 349 | 90 to 891 |
+| Semantic Release | 197 / 582 | 88 / 80 | 1935 / 1842 |
+
+**The critical path [V].** Run 18: the coverage generator waited 954 s for a runner and ran 695 s, Semantic Release waited 197 s and
+ran 88 s: the release 32.3 min after the push, 1151 s of it waiting for runners. Run 19: the unit job waited 410 s and ran 770 s,
+Semantic Release waited 582 s and ran 80 s: 30.7 min, 992 s of it waiting. The longest jobs of the runs gate nothing: `e2e (npm)`
+1845 s and integration shards c and a 1803 and 1670 s in run 18; integration c, d and a 1731, 1675 and 1574 s in run 19. Of the jobs
+that gate, the unit job is the longest in both runs.
+
+**The biggest cost on that path is the wait for a runner, not a test.** Each push ran 37 and 39 jobs on the small runners (four integration
+shards and six layout legs of 20 to 30 minutes among them), and a gating job or Semantic Release queues behind them and behind the run
+before, whose legs still ran. That is the runner classes' question, the owner's (open in the report of UT-14), and nothing measured here
+cuts it. The next is the unit job. Its `make test` [V]:
+
+| Part of `make test` | Run 18 (s) | Run 19 (s) |
+|---|---:|---:|
+| the build until the first package starts | 257 | 145 |
+| the packages under the race detector (445; the sum of their seconds 2758 and 2599) | 494 | 490 |
+| `covermerge` | 3 | 4 |
+| the kit again without the race detector (`-run TestR_ARCH_010 ./internal/formats/...`) | 47 | 60 |
+| `make test` whole | 802 | 699 |
+
+The build has no cache to start from (Q-ARCH-523), and the packages' window is bound by the runner's CPUs ([the unit run's time](build-and-test.md#the-unit-runs-time)). The kit's second run is a serial tail: it compiled the formats' packages a second time without the race detector,
+after the race run. It moved to the job `build-no-node`, after its `make build`, with the build's flags (`make test-kit-bounds`).
+Measured locally, two alternating rounds, each from an empty build cache as a new runner has [V]:
+
+| What | Round 1 | Round 2 |
+|---|---|---|
+| before: the kit's run at the end of the unit job (nothing of it compiled) | 41.7 s, 296 CPU s | 51.1 s, 304 CPU s |
+| `make build` (the step `build-no-node` runs anyway) | 38.4 s, 229 CPU s | 65.7 s, 246 CPU s |
+| after: `make test-kit-bounds` behind that build | 22.3 s, 141 CPU s | 23.7 s, 145 CPU s |
+
+What CI gains [I]: the unit job 47 to 60 s, the push's runner time about 20 to 30 s (the build's packages are not compiled twice), and
+the release the same 47 to 60 s whenever the unit job is the last gating job, as in run 19; `build-no-node` about 25 to 30 s longer
+(the local 22 to 24 s at the ratio of the kit's run in CI and here), and it ended at 378 and 391 s, long before the unit job. Not run on
+a runner yet.
+
+**The integration shards' weights [V, I].** Refreshed from run 19, all four shards green (`weights.sh`): 99 areas (`govirtual`,
+`mavenremote`, `mavenvirtual` new), 5488 s in all against 6085 (UT-7's to UT-12's gains: `backup` 559 → 352, `proxy` 359 → 174,
+`authz` 138 → 57, `bastioniface` 102 → 41, `login` 132 → 74). The shards' packages took 1336, 1262, 1406 and 1438 s in run 19 (a, b, c,
+d) under the old plan; the new plan at run 19's seconds is 1376, 1377, 1315 (and the conformance suite's 60) and 1375 s: the slowest
+shard's packages about 60 s shorter, the spread 176 s → 62 s [I].
+
+**The stack's first tick [V].** A new stack's worker logged 29 WARN and ERROR lines in its first 6 s, 21 of them the failed syncs (8
+egress-denied WARN, 9 `advisory sync failed`, the image scanner database's among them, and 4 `job failed`), and its first tick left 4
+failed jobs; after Q-ARCH-1277 8 lines (readiness, Valkey, the schema owner) and every job of the first tick succeeded. No time is claimed: the
+refusals cost milliseconds.
+
+**Tests added.**
+
+| Test | Tier | Run time | Data |
+|---|---|---|---|
+| `TestR_ARCH_028_TheKitsTimeBoundsRunWithoutTheRaceDetectorInAGatingJob` (`internal/tools/ciworkflows`) | unit, two `make -n` | 0.3 to 0.5 s | the Makefile and the parsed workflows |
+| `TestATestsTaskListIsMergedOverTheStacks` (`test/integration/testenv`) | unit | under 1 ms | a seven-task list |
+
+Each fails on a mutation [V]: the kit's run with `-race`, the step left out of the workflow; `mergeTasks` keeping only the last list.
+The unit job gains about 1 s of tests for them.

@@ -15962,6 +15962,27 @@ switched the same tasks off with a list of their own, and a list replaces the wh
 five areas already did. **Applied:** `stackTasks` and `mergeTasks` of [stack.go](../../test/integration/testenv/stack.go);
 [build-and-test.md](../developer/build-and-test.md#a-job-a-feed-a-pool-and-a-retry-instead-of-a-clock).
 
+### Q-ARCH-1278 · The conformance kit's time bounds run after the plain build, not after the unit run
+
+Status: **Decided by the development agent on 2026-12-14**, building package UT-14 — selected from the options below; it stands until
+the owner objects.
+
+Context: `make test` ended with a second run of the kit without the race detector (R-ARCH-028: a crafted input is refused within 5 s,
+which the race run stretches about tenfold). It compiled the formats' packages again without the race detector and ran after the race
+run, on the unit job, the longest job Semantic Release needs (770 to 919 s in Test and Release 49366659482 and 49375386632): 47 and 60 s
+of those runs.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `make test-kit-bounds` with the build's flags (`CGO_ENABLED=0`, `-trimpath`), run by the job `build-no-node` after its `make build` (chosen) | The kit compiles only its test files there | The unit job ends 47 to 60 s sooner; the bound is held on the flags the binary ships with; no new job waits for a runner | `build-no-node` takes 22 to 24 s longer (measured locally); its name grows |
+| (b) A job of its own | — | Its name says one thing | One more job of the release path waits for a small runner, which held single gating jobs up to 16 minutes in those runs, and compiles the module cold |
+| (c) The plain run beside the race run in the unit job | — | No workflow change | The job is bound by its CPUs: the run would stretch the race run and the race run its bounds |
+
+**Choice:** (a). **Rationale:** the plain build already compiles what the plain kit needs, and only (a) removes the work from the
+unit job without adding a queue. `TestR_ARCH_028_TheKitsTimeBoundsRunWithoutTheRaceDetectorInAGatingJob` holds it. **Applied:**
+[Makefile](../../Makefile) (`test-kit-bounds`), [release.yml](../../.github/workflows/release.yml) (job `build-no-node`);
+[test-cost.md](../developer/test-cost.md) section 48.
+
 ## What this does not cover
 
 

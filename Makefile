@@ -602,8 +602,8 @@ UNIT_ENV := env -u AWS_REGION -u AWS_DEFAULT_REGION -u AWS_PROFILE -u AWS_ACCESS
 # signatures' second package, over 600 s with the image analyser's move (Test and Release 44930739304); the next slowest
 # (formattest, archtest, app) take 100 to 160 s. 20 minutes is twice what that package took in the morning and stays below
 # the job's own limit of 30, whose whole run took 11.9 to 14.1 minutes that day: setup and the build take about 3 minutes
-# before the first package ends and the kit's plain run and the uploads about 1 minute after the last, so a package that
-# hangs is ended by this bound with its goroutines printed, not by the runner without them.
+# before the first package ends and the uploads seconds after the last, so a package that hangs is ended by this bound with its
+# goroutines printed, not by the runner without them.
 UNIT_TIMEOUT ?= 20m
 
 .PHONY: test
@@ -613,9 +613,14 @@ test: ## Unit tests with the race detector, without the host's AWS configuration
 	  -exec $(CURDIR)/test/coverage/exec.sh -coverprofile=$(COVERAGE_DIR)/unit.out -json $(PKGS) | tee .out/test-unit.json | $(TESTLOG); status=$$?; \
 	  if [ -s $(COVERAGE_DIR)/unit.out ]; then $(COVERMERGE) -o $(COVERAGE_DIR)/unit.out $(COVERAGE_DIR)/unit.out || exit 1; fi; \
 	  exit $$status
-	@# The time bounds of the conformance kit (R-ARCH-028: a crafted input is rejected within 5 s) hold for the code as it
-	@# ships: the race run above stretches them, this plain run of the kit holds them as specified.
-	$(UNIT_ENV) go test -count=1 -run 'TestR_ARCH_010' ./internal/formats/...
+
+# The time bounds of the conformance kit (R-ARCH-028: a crafted input is rejected within 5 s) hold for the code as it ships: the race
+# run of `make test` stretches them about tenfold, so the kit runs once more without it, with the flags of `make build`
+# (CGO_ENABLED=0, -trimpath), and takes every package the build compiled. The job `build-no-node` runs it after its build; at the
+# end of `make test` it held the unit job, the longest gating job, 47 to 60 s longer (Q-ARCH-1278).
+.PHONY: test-kit-bounds
+test-kit-bounds: ## The conformance kit without the race detector and with the build's flags, so its time bounds hold for the code as it ships (after make build)
+	$(UNIT_ENV) CGO_ENABLED=0 go test -trimpath -count=1 -run 'TestR_ARCH_010' ./internal/formats/...
 
 # The unit run before a push: the packages of `make test` with the environment a runner has (UNIT_ENV), without the race
 # detector and the coverage, so it takes minutes, not the unit job's quarter of an hour. A plain `go test` reads the host's

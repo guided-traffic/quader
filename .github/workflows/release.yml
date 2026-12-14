@@ -429,7 +429,7 @@ jobs:
         run: make nuget-vectors-check
 
   build-no-node:
-    name: build without Node.js
+    name: build without Node.js, and the kit's time bounds
     runs-on: self-hosted
     timeout-minutes: 15
     steps:
@@ -496,6 +496,11 @@ jobs:
             echo "::error::bin/quader was not built with CGO_ENABLED=0"
             exit 1
           fi
+
+      # The conformance kit's time bounds (R-ARCH-028) without the race detector, with the build's flags: it takes the packages the step
+      # above compiled. The unit job runs the kit under the race detector, which stretches the bounds (Q-ARCH-1278).
+      - name: make test-kit-bounds
+        run: make test-kit-bounds
 
   unit:
     name: unit tests
