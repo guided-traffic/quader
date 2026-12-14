@@ -523,8 +523,22 @@ seven screens calls were open for at most 0.4 s a screen; the rest was the fixed
 of it 0.4 to 3.7 s for open calls and 1.2 to 1.4 s of quiet.
 
 Now `settleAct` of [settle.ts](../../web/e2e/renders/settle.ts) waits after an act for three frames in a row without a change to the
-document, every timer of the document due within 500 ms and every idle callback, and then the fonts and the animations; when an
-animation was still running, all of it once more. `watchCalls` of [requests.ts](../../web/e2e/renders/requests.ts) keeps the timers,
+document, every timer of the document due within 500 ms and every idle callback, and then the fonts and the animations. When a finite
+animation ran at a look of that wait or still runs after it, all of it once more, at most five looks: what its end begins is the act's.
+An animation that ended during the frames is no longer listed after them, and its end event comes a frame later, so only the next
+look's frames show what the event began. Asking only whether one still runs after the frames answered `frames` for the dialog below
+in WebKit on a loaded runner (run 49354245641).
+
+```mermaid
+flowchart LR
+  act["act"] --> look["look: 3 still frames,<br/>timers, idle callbacks"]
+  look -->|"call began or open,<br/>file loads"| settle["as settle"]
+  look --> anim{"finite animation ran<br/>or still runs?"}
+  anim -->|no| frames["frames"]
+  anim -->|"yes: wait for it,<br/>at most 5 looks"| look
+```
+
+`watchCalls` of [requests.ts](../../web/e2e/renders/requests.ts) keeps the timers,
 the idle callbacks and the calls in the page. It waits as `settle` does when a call began or is open, when a file of the page (a module
 a view loads) is open or began or ended, when the first paint shows or the document loads, when the document changed for 3 s, or on
 a page that does not watch its calls. A load waits as [the next section](#a-screens-loads) says. Each rule is a case of
@@ -549,6 +563,18 @@ first look 1.0 to 1.8 s: 12 of 32 runs of the eight cases failed beside four of 
 none of 32 with calls of 2.5 s beside six. The fixtures in the three engines
 take about 17 s longer for it (40 s, 57 s after, `requests.spec.ts` alone). A `settleAct` that takes an open call for still frames
 fails the call still open and the dialog in Chromium and WebKit, and the idle read in WebKit.
+
+The look after an animation: CPU load alone did not reproduce the dialog's failure locally (0 of 30 in WebKit at background
+priority). A scratch probe whose page spends 90 to 150 ms of each frame did: before, the dialog answered `frames` in 10 of 30 runs
+in WebKit (all at 90 ms) and 9 of 30 in Chromium; after, 0 of 60. The look costs its frames, only where an animation ran. Two
+alternating pairs of `renders.sh --grep` (instance 7, load 31 to 42), five screens as a kind of user, 163 acts:
+
+| | Before | After |
+|---|---|---|
+| Act waits | 28.4 s, 26.3 s | 32.4 s, 28.6 s |
+| Looks after an animation (acts and loads) | none | 94, 100 |
+
+About 20 ms an act; a leg's 700 acts in three workers, about 5 s (derived, not seen on a runner).
 
 Three alternating runs of `renders.sh --grep` (instance 7, three workers, load 26 to 64): the slowest screens of the tables above and of
 the parts of Test and Release 49045599019. Seconds of the act waits and of the screen as one test:

@@ -117,8 +117,11 @@ async function loadOpen(page: Page, deadline: number): Promise<string> {
 
 /**
  * The frames' wait of `settleAct` and `settleLoad`: three frames without a change of the document, the timers due within SOON_MS and
- * the idle callbacks run out (`quiet`, in the page), then the fonts and the finite animations, and all of it once more when an
- * animation was still running. Answers '' when nothing is left that begins a call, or why the screen may not stand still yet.
+ * the idle callbacks run out (`quiet`, in the page), then the fonts and the finite animations. When a finite animation ran at any look
+ * of that wait or was still running after it, all of it once more, at most five times: what its end begins (a dialog that loads once
+ * it stands) is the act's. An animation that ended during the frames is no longer listed by the time they are over, and its end event
+ * may come a frame after its end, so the frames of the next look are the ones that show what the event began. Answers '' when nothing
+ * is left that begins a call, or why the screen may not stand still yet.
  */
 async function standing(page: Page): Promise<string> {
   // Why the screen may not stand still yet, from the browser's events: a call of the API open (one that is no fetch), or a file (a
@@ -126,29 +129,34 @@ async function standing(page: Page): Promise<string> {
   const files = filesOf(page).changes;
   const busy = (): string =>
     [...openCalls(page)].some((r) => !isHeld(r)) ? 'a call of the browser is open' : filesOf(page).open > 0 || filesOf(page).changes !== files ? 'a file loads' : '';
-  const still = await page.evaluate(quiet, { soon: SOON_MS, bound: 3_000 }).catch(() => null);
-  if (still === null) return 'not watched';
-  if (still.reason !== '') return still.reason;
-  const why = busy();
-  // What the end of an animation begins or schedules (a dialog that loads once it stands) is waited for as what the act did.
-  if (why !== '' || (await page.evaluate(finished)) === 0) return why;
-  const again = await page.evaluate(quiet, { soon: SOON_MS, bound: 3_000 }).catch(() => null);
-  if (again === null) return 'not watched';
-  return again.reason || (again.begun !== still.begun ? 'a call began' : busy());
+  let before: number | undefined;
+  for (let look = 1; look <= 5; look++) {
+    const still = await page.evaluate(quiet, { soon: SOON_MS, bound: 3_000 }).catch(() => null);
+    if (still === null) return 'not watched';
+    if (still.reason !== '') return still.reason;
+    if (before !== undefined && still.begun !== before) return 'a call began';
+    const why = busy();
+    if (why !== '') return why;
+    const running = await page.evaluate(finished);
+    if (!still.ran && running === 0) return '';
+    debug(`frames: an animation ran, look ${look + 1}`);
+    before = still.begun;
+  }
+  return 'animations kept coming';
 }
 
 /**
- * Waits after a walk's act (a click, a key, a load the walk awaited) until the screen stands still, without the 400 ms of quiet
- * `settle` asks for where they are equivalent: when the act began no call, or every call it began has answered whole, and nothing
- * can begin one within those 400 ms. The pointer leaves the screen first, as in `settle`. Then the document must change in none of
- * three frames in a row, with every timer the document set that is due within SOON_MS run out and every idle callback run (a debounced
- * search, a tooltip that hides, a poll about to read), and then the fonts and the finite animations; when an animation was still
- * running, all of it again, as what its end begins (a dialog that loads once it stands). It waits as `settle` does when a call began in
- * that time or is open (the document's own count, or the browser's events for a call that is no fetch), when a file of the page (a
- * module a view loads before it begins its calls) is open or began or ended in that time, when the first paint shows or the document
- * is still loading, when it changed for 3 s without a pause, and on a page that does not watch its calls (watchCalls of requests.ts).
- * A poll due later than SOON_MS is not waited for, as `settle` does not wait for it. Answers which of the two it waited: `calls` or
- * `frames` (docs/developer/build-and-test.md#a-walks-acts).
+ * Waits after a walk's act (a click, a key, a load the walk awaited) until the screen stands still, without the 400 ms of quiet `settle`
+ * asks for where they are equivalent: when the act began no call, or every call it began has answered whole, and nothing can begin one
+ * within those 400 ms. The pointer leaves the screen first, as in `settle`. Then the document must change in none of three frames in a
+ * row, with every timer the document set that is due within SOON_MS run out and every idle callback run (a debounced search, a tooltip
+ * that hides, a poll about to read), and then the fonts and the finite animations; when an animation ran in that time, all of it again, as
+ * what its end begins (a dialog that loads once it stands), at most five times (`standing`). It waits as `settle` does when a call began
+ * in that time or is open (the document's own count, or the browser's events for a call that is no fetch), when a file of the page (a
+ * module a view loads before it begins its calls) is open or began or ended in that time, when the first paint shows or the document is
+ * still loading, when it changed for 3 s without a pause, when animations kept coming for five looks, and on a page that does not watch
+ * its calls (watchCalls of requests.ts). A poll due later than SOON_MS is not waited for, as `settle` does not wait for it. Answers which
+ * of the two it waited: `calls` or `frames` (docs/developer/build-and-test.md#a-walks-acts).
  */
 export async function settleAct(page: Page): Promise<'calls' | 'frames'> {
   const t0 = Date.now();
@@ -242,20 +250,27 @@ async function stillFrames(): Promise<number | undefined> {
 /**
  * The wait of `settleAct` in the page (it holds what it needs, since the page runs it alone): three frames in a row without a change of
  * the document, then every timer due within `soon` ms run out and every idle callback run, and again, until neither is left, at most
- * `bound` ms. Answers the calls the document began by then and why the wait is not over: '' when it is, null on a page that does not
- * watch its calls.
+ * `bound` ms. Answers the calls the document began by then, whether a finite animation was running at its start or in one of its
+ * frames, and why the wait is not over: '' when it is, null on a page that does not watch its calls.
  */
-async function quiet({ soon, bound }: { soon: number; bound: number }): Promise<{ begun: number; reason: string } | null> {
+async function quiet({ soon, bound }: { soon: number; bound: number }): Promise<{ begun: number; ran: boolean; reason: string } | null> {
   const watched = (window as unknown as { __renders?: Watched }).__renders;
   if (!watched) return null;
   const begun = watched.begun;
   const end = performance.now() + bound;
+  // Whether a finite animation ran at a look: at the start or in one of the frames.
+  let ran = false;
+  const look = (): void => {
+    ran ||= document.getAnimations().some((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity);
+  };
+  look();
   const frames = (): Promise<boolean> =>
     new Promise((done) => {
       let still = 0;
       const changes = new MutationObserver(() => (still = 0));
       changes.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
       const frame = (): void => {
+        look();
         if (++still >= 3 || performance.now() > end) {
           changes.disconnect();
           done(still >= 3);
@@ -264,17 +279,17 @@ async function quiet({ soon, bound }: { soon: number; bound: number }): Promise<
       requestAnimationFrame(frame);
     });
   for (;;) {
-    if (!(await frames())) return { begun, reason: 'the document kept changing' };
-    if (watched.begun !== begun) return { begun, reason: 'a call began' };
+    if (!(await frames())) return { begun, ran, reason: 'the document kept changing' };
+    if (watched.begun !== begun) return { begun, ran, reason: 'a call began' };
     const now = performance.now();
     let next = watched.idle.size > 0 ? now : Infinity;
     for (const due of watched.timers.values()) if (due - now <= soon) next = Math.min(next, due);
     if (next === Infinity) break;
-    if (now > end) return { begun, reason: 'timers kept coming' };
+    if (now > end) return { begun, ran, reason: 'timers kept coming' };
     await watched.wait(Math.max(0, next - now) + 4);
   }
-  if (watched.open > 0) return { begun, reason: 'a call is open' };
-  if (document.readyState !== 'complete') return { begun, reason: 'the document loads' };
-  if (document.querySelector('.quader-boot') !== null) return { begun, reason: 'the first paint shows' };
-  return { begun, reason: '' };
+  if (watched.open > 0) return { begun, ran, reason: 'a call is open' };
+  if (document.readyState !== 'complete') return { begun, ran, reason: 'the document loads' };
+  if (document.querySelector('.quader-boot') !== null) return { begun, ran, reason: 'the first paint shows' };
+  return { begun, ran, reason: '' };
 }
