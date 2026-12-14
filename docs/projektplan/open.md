@@ -606,6 +606,18 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    forwards the token and the reconstruction, keeps the file once and synthesizes its xorbs, and refuses a Xet upload at its first
    request; the main installation refuses a forwarded read of a writing route (`403 read_only`; R-HF-034, R-BAS-019, R-BAS-021,
    R-BAS-095, Q-BAS-570 to Q-BAS-572, Q-HF-118, H-3626 closed, H-3648, H-3649, ADR-554, interface version 27).
+   FC-47, FC-48, RS-31, FC-49 and RS-32 landed the same day. FC-47: Ansible declares the rows its fill writes from documents and
+   drops them with the removed document, a held collection's or role's rows kept (Q-ANS-162, H-3650 closed, kit check 34 runs for
+   Ansible). FC-48: a Debian package whose index rows went queues the parse of the indexes that could list it and waits at most
+   10 s before its digest is checked (Q-DEB-160, Q-DEB-161, H-3651 closed). FC-49: a flat Debian remote's indexes were never parsed,
+   since the parse read them by hash at a path with a `.` segment that the client path rules refuse; a flat directory's index is
+   now read at its plain path, so its package files are verified; a scope's parse runs again only after the not-found period
+   (R-DEB-021, R-DEB-023, Q-DEB-162, Q-DEB-163, H-3659). RS-31: a local or virtual Hugging Face setup names a model of the
+   repository (Q-HF-121); a suggestion asks about the latest version with its repository and class; a list's chip row keeps its
+   first chip before "+N more" (Q-UI-2134); the Hugging Face kit fixture plans four files; kit check 15 fails a description
+   search that finds wiki text; the UI development profile gives the anonymous class the read budget, so a render pass meets no
+   `429` (Q-UI-686); the German npm file page is a render state. RS-32: the description search's SQL of npm, NuGet and Ansible is
+   held to finding no version by its wiki text, and Ansible's in-memory port searches as its SQL does (Q-API-570, H-3656 closed).
 
 ## 2 · Open work
 
@@ -625,11 +637,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
     `503`; to be watched in the nightly shards. A chart value whose grace period the API role would refuse fails `helm template`
     since RS-27. A start whose grace period is unknown is not checked (accepted: the 25 s default would refuse the defaults).
 - **What RS-28, FC-30, FC-28 and FC-29 left** (their builders, 2026-12-14):
-  - H-3650: Ansible's fill writes rows from documents too (the upstream's deprecation flag, documentation rows, roles a lookup
-    found) but declares no document rows, so they stay and the kit cannot notice: FC-47. H-3651: after a Debian index's rows go, a
-    package fetched before the client's next update has no digest to check (stored unverified under `verify-if-available`, refused
-    under `require`); the gate is to queue the parse of the suite's indexes when it finds no row: FC-48. A kept npm record still counts
-    as proxied when the audit decides what to forward; accepted (Q-STOR-788).
+  - A kept npm record still counts as proxied when the audit decides what to forward; accepted (Q-STOR-788).
   - H-3654 (another user of the machine can listen on the loopback port) and H-3655 (the login's token is not bound to the host and
     the client stores it in plain text) follow from what the clients do; accepted. Terraform does not create `~/.terraform.d` and then
     fails to save the token: the manual and the e2e script run `mkdir -p` first. Approve answers 200 with the redirect for every kind
@@ -639,11 +647,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
     catalogue carries `metadata.moduleDocs`; the German renders of the Inputs tab. The Terraform manual page stands at about 1,497
     of its 1,500 words.
 - **What FC-19, FC-44, FC-46 and RS-29 left** (their builders, 2026-12-14):
-  - The setup of a local or virtual Hugging Face repository shows a Hub model in its install example; it should show a model of the
-    repository (`acme/my-model`). The package suggestions build their versions without repository id and class (`suggest.go`), so
-    a suggested local model is named by the order's latest, not by `main`, as the list was before FC-46.
-  - In German at 390 px the file search's chip row shows "+1 weitere" with no chip in front of it. The Hugging Face kit fixture plans
-    only `config.json`, so the kit's check of a probe of the version sees a plan of one file; two files would hold it.
   - The screen's upload hashes a file whole in memory, so it refuses a file above 1 GB; accepted (`hf upload` takes any size), a
     streaming hash only if large uploads from the screen are asked for.
 - **What FC-13, FC-27, RS-17 and RS-16 left** (their builders, 2026-12-14):
@@ -664,19 +667,15 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
     read in its source, not run.
 - **FU-6 landed on 2026-12-13** (a Debian remote's and an upstream registry's keys listed by user ID and date, `archive-keys.ts`;
   the render check `tall-page`; the confirmation before access is taken away names the pipeline; a format's `FileProperties`, so a
-  provider version shows kind, namespace and type and each zip its platform and `h1:`, ADR-477). **What it left:** the refusal of a
-  file property outside the format's prefix is held by `Validate` and a unit test, not by a kit check with a defect of `testformat`
-  (formats.md step 5); removing every upstream key of a Debian remote is a step of the API only (`deb.upstreamKeys: null`), no longer of
-  the screen; the renders of the members screen do not open the remove dialog, so its confirmation is seen only in the states'
-  pictures; H-3488 (the fixture of `tall-page` fails only with the clip removed too, the effect of `contain: paint` alone was not
+  provider version shows kind, namespace and type and each zip its platform and `h1:`, ADR-477). **What it left:** removing every
+  upstream key of a Debian remote is a step of the API only (`deb.upstreamKeys: null`), no longer of the screen; H-3488 (the fixture of `tall-page` fails only with the clip removed too, the effect of `contain: paint` alone was not
   reproduced outside the page) (the builder of FU-6, 2026-12-13).
 - **FU-7 landed on 2026-12-13** (a Go virtual's GONOSUMDB hint reaches only a caller who may read the module; the audit log names an
   Ollama key by its description and a revoked token as a created one, the fingerprint a detail; a model card on the Upstream tab keeps
   its images' text; a malware find's file name from `fileWords`; the Downloads tab's failure filter as wide as its longest class; an
   earlier image's details button beside its row's text; Q-GO-39, Q-UI-2066, Q-UI-2067, ADR-478). **What it left:** the 126 regions
   that scroll sideways were not reproduced: at 1,024 px and wider they are the designed tables of the reference
-  (`docs-reference div.table-wrap`), the rest are tables and tab strips at 390 px; in German an npm version's download buttons wrap
-  (derived, older than FU-7) (the builder of FU-7, 2026-12-13).
+  (`docs-reference div.table-wrap`), the rest are tables and tab strips at 390 px (the builder of FU-7, 2026-12-13).
 
 - **A file that starts like a pickle is walked as one** (`0x80` and a protocol 0 to 5): no model file and clean for ClamAV, it ends
   `unscannable` `model_unreadable` and is refused under the switch; how often that happens is to be measured on a real artifact corpus
@@ -690,15 +689,24 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   auto claim stays on by default (the builder of TF-8, 2026-12-11).
 
 - **What RS-30, FC-31 and FC-45 left** (their builders, 2026-12-14):
-  - H-3656: nothing stops a format's description search (`Find`) from reading wiki text; no format does today, and RS-31 adds the
-    kit check. The suggestions' wiki step names at most 200 versions a format, so a wiki text more versions share may leave newer
-    ones unsuggested; the list answers `tooBroad` instead. `TerraformDocFind`'s use of its partial index is derived, not measured.
+  - The suggestions' wiki step names at most 200 versions a format, so a wiki text more versions share may leave newer ones
+    unsuggested; the list answers `tooBroad` instead. `TerraformDocFind`'s use of its partial index is derived, not measured.
   - A provider's documentation set left partial after its five attempts resumes only with another zip of that version (a nightly
     re-enqueue of partial sets if it matters); its `listed` count can stand too high while a rerun runs (cosmetic). Not run: a live
     fetch from api.opentofu.org through Quader; whether it throttles one client beyond its CDN.
   - Not run: a real `hf download` through a Bastion (the integration case replays the client's requests); the refusal of the LFS
     upload's POST through a Bastion is derived from the method rule, not tested. A HEAD a Bastion answers from a file it kept
     through a plain GET carries no Xet signal (recorded under H-3649).
+- **What FC-47, FC-48, RS-31, FC-49 and RS-32 left** (their builders, 2026-12-14):
+  - Whether an APT client asks a flat directory for a file by hash is not measured (H-3659): such a path is stored as a package
+    file, refused under `require`. A path the client path rules refuse is reported as `not_admitted`, which made FC-49's bug look
+    like an admission problem. Both are FC-50's. Each replica remembers its own parses (Q-DEB-163), so N replicas parse a scope up
+    to N times a period (derived).
+  - Kit check 15 searches nothing for NuGet: its in-memory port's view rows are not tied to the kit host's version ids (the SQL is
+    held by RS-32's integration case). Hugging Face's catalogue facts do not set `Wiki` although R-AUTHZ-034 lists the model card
+    as wiki content, so check 15 skips it; whether a caller without wiki permission reads a model card is RS-33's first question.
+  - The suggestions' fix of RS-31 shows no effect today (Hugging Face's details do not read by class, Terraform selects by version
+    id; derived from the code).
 - **A Rekor v2 log entry carries an inclusion proof and no promise, and the upload's check refuses it as `log_entry_invalid`**
   (PY-P5, 2026-12-12: an inclusion proof signs no time, so the check takes the time from the promise): once publishers' attestations
   carry such entries, a signed timestamp (RFC 3161) is the time source to accept beside the promise (the builder of PY-P5's
@@ -709,6 +717,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   (R-STOR-022/023) is built (the builder of FU-5, 2026-12-13).
 
 ## 3 · Findings of tests and CI
+
+- **Chain 16's run (35fe235df, 2026-12-14):** the integration shard b failed in `TestR_OPS_017_Export`: the test compared the
+  events' times as text, and RFC 3339 drops a fraction's trailing zeros, so `…24.95Z` sorted after `…24.951Z` although the export's
+  order was right; the list's check of newest first had the same flaw. Chain 18 compares them as times.
+- **The screen `repository-npm-remote-downloads` as admin hit its 5-minute limit** in the run of 072cc4265 (part 5 of 6), after
+  3.3 minutes in the green run before. If it stays above 3 minutes in the next runs, a package cuts its states.
 
 - **Chain 15's push (2026-12-14):** the lander's tab fix moved lines of the version page and was pushed without `make web-i18n`, so
   the translation files' location notes were stale and the run of `ccf0561ec` would have failed its generate check; `072cc4265`
@@ -914,9 +928,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   whole step 34 to 38 s on kind): the first nightly replaces them in `nightlyMinutes` and test-cost.md §17 (the builder of OL-6, 2026-12-12).
 - **The Hugging Face nightly set's minutes are derived** (about 9 from Terraform's leg of the same shape; the push leg measured 7 min 47 s
   in CI on 2026-12-11, its client images 1 min 52 s): the first nightly replaces them in `nightlyMinutes` and test-cost.md §17.
-- **The 82 anonymous screens meet the anonymous rate limit at the start of a render pass** (`429`, 2 to 5 failures a run with a warm
-  dev server, old and new code alike): either their pace stays under R-API-016's anonymous class or the render seed's instance
-  lifts that class (the builder of RS-25, 2026-12-14).
 - **A Debian publish's commit step runs one at a time per repository** (Q-ARCH-1118): 10 to 15 ms at normal load, 200 to 300 ms on a
   starved host; at host load 38 to 52, 5 or 6 of 50 parallel uploads still met the 5 s timeouts (measured by the builder,
   2026-12-10; `TestR_DEB_010_FiftyParallelUploadsThroughThreeReplicas` runs with the session's timeouts since). Shorter needs shared
