@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/backup"
@@ -214,7 +215,7 @@ func storageVerifyCmd(args []string, s streams) error {
 
 // verifyExit is the exit status of a verification (R-STOR-058, backup-and-restore.md R-BAK-013): 5 for a lost blob or, with
 // --connection, a finding on that connection; 2 when a store refused the checks of a connection; 75 when a check was not
-// answered; 0 otherwise.
+// answered or a store could not be reached; 0 otherwise.
 func verifyExit(rep *verify.Report, err error, conn string) error {
 	switch {
 	case rep != nil && rep.Lost > 0:
@@ -227,8 +228,11 @@ func verifyExit(rep *verify.Report, err error, conn string) error {
 		return backup.Fail(backup.ExitUsage, backup.CodeConfig, err)
 	case err != nil:
 		return backupExit(err)
-	case len(rep.Unchecked) > 0:
-		return backup.Fail(backup.ExitTemporary, backup.CodeTemporary, fmt.Errorf("%d copies could not be checked: the object store did not answer", len(rep.Unchecked)))
+	case len(rep.Unreachable()) > 0:
+		return backup.Fail(backup.ExitTemporary, backup.CodeTemporary, fmt.Errorf("%d copies could not be checked: the object store of connection %s is unreachable",
+			rep.NotChecked, strings.Join(rep.Unreachable(), ", ")))
+	case rep.NotChecked > 0:
+		return backup.Fail(backup.ExitTemporary, backup.CodeTemporary, fmt.Errorf("%d copies could not be checked: the object store did not answer", rep.NotChecked))
 	}
 	return nil
 }
@@ -254,7 +258,10 @@ func writeVerifyReport(w io.Writer, rep *verify.Report) error {
 	}
 	for _, c := range rep.Connections {
 		ended := ""
-		if c.Error != "" {
+		switch {
+		case c.Unreachable:
+			ended = ", unreachable: " + c.Error
+		case c.Error != "":
 			ended = ", ended: " + c.Error
 		}
 		if c.Record > 0 {
@@ -270,7 +277,7 @@ func writeVerifyReport(w io.Writer, rep *verify.Report) error {
 		since = " since " + rep.Since.UTC().Format(time.RFC3339)
 	}
 	_, err := fmt.Fprintf(w, "storage verify%s: %d blobs checked, %d without object, %d of another size, %d not checked, %d items affected\n",
-		since, rep.Checked, rep.Missing, rep.SizeMismatch, len(rep.Unchecked), rep.ItemsAffected)
+		since, rep.Checked, rep.Missing, rep.SizeMismatch, rep.NotChecked, rep.ItemsAffected)
 	return err
 }
 

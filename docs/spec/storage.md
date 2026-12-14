@@ -5057,12 +5057,19 @@ The operator check moved here from R-STOR-027, whose scrub it is not
   unasked (on a connection the configuration lacks, outside `--connection`, or not answered). A blob without a `present` copy is lost
   without a question to a store.
 - An answer other than "no such object" (a timeout, `5xx`, throttling) is retried twice and then counted as *not checked*, never as
-  missing; `AccessDenied` ends the run for that connection (a store answers it for a missing object when the credential may not list the
-  bucket), whose remaining copies count as not checked, and the run goes on with the others. `--since` limits the run to blobs created or changed at or after the time (Q-STOR-200); `--json` prints the report as one
+  missing. Two causes end a connection's checks, its remaining copies counted as not checked, and the run goes on with the others:
+
+  | Cause | The connection's line | Exit |
+  |---|---|---|
+  | `AccessDenied` (a store answers it for a missing object when the credential may not list the bucket) | `ended: <error>` | `2` |
+  | Three copies in a row whose every attempt found the store unreachable: connection refused, a name that does not resolve, no route, a timeout; a check the store answers starts the count again ([Q-STOR-786](#q-stor-786--the-operator-check-ends-a-connection-that-proves-unreachable)) | `unreachable: <error>`, with the number not checked | `75` |
+
+  A copy left this way is counted, not listed. `--since` limits the run to blobs created or changed at or after the time (Q-STOR-200); `--json` prints the report as one
   document.
 - **Exit status:** `0` when no blob is lost (missing copies are listed, the scrub and the reconciliation repair them); `5` when at least
   one blob is lost, or, with `--connection`, when a copy on that connection is missing or of another size; `2` a usage or configuration
-  error, a store that refused a connection's checks included; `75` when nothing is lost but a check was not answered; `1` another failure ([backup-and-restore.md](backup-and-restore.md) R-BAK-013 holds
+  error, a store that refused a connection's checks included; `75` when nothing is lost but a check was not answered or a store was
+  unreachable; `1` another failure ([backup-and-restore.md](backup-and-restore.md) R-BAK-013 holds
   the codes).
 - The recovery procedure runs it after a point-in-time restore ([ha-and-helm.md](ha-and-helm.md) R-HA-024, R-HA-025), whose
   post-restore step reads `Report.Lost` and the missing copies per connection; the pod-crash scenario of R-HA-052 and the cold-install
@@ -14386,6 +14393,25 @@ Context: an upload with `Expect: 100-continue` states its digest and usually its
 | (b) Link on the SHA-256 alone | One condition | A client whose digest is wrong gets `201` for bytes it never sent |
 
 **Choice:** (a). **Applied in the spec:** R-STOR-008.
+
+### Q-STOR-786 · The operator check ends a connection that proves unreachable
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-27) — selected from the options below; it stands until the owner
+objects. Built: `noteReach` and `unreachable` of [verify.go](../../internal/blob/verify/verify.go), `verifyExit` of
+[admin_storage.go](../../cmd/quader/admin_storage.go), `TestR_STOR_058_VerifyEndsTheChecksOfAnUnreachableConnection`.
+
+Context: a failover's post-restore spent 740 s on `storage verify` while the lost site's store did not answer: every copy there took its
+three attempts, about 11 s per copy at 16 at a time ([ha-and-helm.md](ha-and-helm.md) Q-HA-561, option (c)). The time grows with the
+number of blobs.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) End the connection's checks after three copies in a row whose every attempt found the store unreachable (refused, DNS, no route, a timeout); report it `unreachable` with the copies not checked, no error of the run, exit `75` (chosen) | One check of an answer per connection, and its round of concurrent checks | A dead store costs about one copy's attempts, whatever the number of blobs; a store that answers anything, a `5xx` included, keeps its checks; the post-restore prints its counts and names the connection | A store that is down for a few seconds while the run starts ends unchecked, and the run is repeated |
+| (b) A deadline per connection | — | Bounds the time | Too short for a large healthy store, too long for a dead one |
+| (c) Keep every copy's attempts | As before | Nothing to explain | The failover's time grows with the blobs: about eight days at a million |
+
+**Choice:** (a). The ended copies are counted (`Report.NotChecked`, the connection's `unchecked`), not listed, so a dead store adds no line
+per copy. **Applied in the spec:** R-STOR-058.
 
 ## What this does not cover
 

@@ -17383,10 +17383,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-344 questions on [spec/storage.md](spec/storage.md).
+345 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 344 questions</summary>
+<summary>Q-STOR: 345 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17734,6 +17734,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-783](spec/storage.md#q-stor-783--a-reference-counts-when-the-caller-may-list-it-and-download-it-now) | A reference counts when the caller may list it and download it now | Decided by the development agent on 2026-12-14 (RS-12) | (a) The file search's rule (`read` on the path as a listing, Q-API-502) and a download served now: the patterns admit it, the format's serve check passes, no gate holds it; over at most `max_candidates` files in the order of the index | — |
 | [Q-STOR-784](spec/storage.md#q-stor-784--where-a-deploy-by-checksum-does-not-apply) | Where a deploy by checksum does not apply | Decided by the development agent on 2026-12-14 (RS-12) | (a) `enabled: false` makes the explicit form answer `404 content_not_found` and the transparent one upload; the UI's content route takes neither form; a format that builds its rows from the body answers `409` as for every raw deploy without its handover; a folder, a request without a SHA-256 or with a body answers `400` | — |
 | [Q-STOR-785](spec/storage.md#q-stor-785--the-transparent-form-links-only-a-body-of-the-stored-length) | The transparent form links only a body of the stored length | Decided by the development agent on 2026-12-14 (RS-12) | (a) Link only when `Content-Length` is absent or equals the stored size, and a `sha-512` member matches; else upload, and the body's check answers | — |
+| [Q-STOR-786](spec/storage.md#q-stor-786--the-operator-check-ends-a-connection-that-proves-unreachable) | The operator check ends a connection that proves unreachable | Decided by the development agent on 2026-12-14 (RS-27) | (a) End the connection's checks after three copies in a row whose every attempt found the store unreachable (refused, DNS, no route, a timeout); report it `unreachable` with the copies not checked, no error of the run, exit `75` | — |
 
 </details>
 

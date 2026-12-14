@@ -68,7 +68,7 @@ func TestR_HA_025_StorageVerifyPrintsOneLinePerItem(t *testing.T) {
 }
 
 // TestR_STOR_058_StorageVerifyExitsByLostBlobs: missing copies alone exit 0, a lost blob 5, and with --connection a finding of
-// that connection 5; an unanswered check alone 75.
+// that connection 5; an unanswered check or an unreachable connection alone 75.
 func TestR_STOR_058_StorageVerifyExitsByLostBlobs(t *testing.T) {
 	code := func(err error) int {
 		var ee *backup.ExitError
@@ -94,7 +94,8 @@ func TestR_STOR_058_StorageVerifyExitsByLostBlobs(t *testing.T) {
 		{"the same with --connection default", oneMissing, "default", 5},
 		{"the same with --connection secondary", oneMissing, "secondary", 0},
 		{"a lost blob", &verify.Report{Lost: 1}, "", 5},
-		{"an unanswered check", &verify.Report{Unchecked: []verify.Unchecked{{Connection: "default"}}}, "", 75},
+		{"an unanswered check", &verify.Report{Unchecked: []verify.Unchecked{{Connection: "default"}}, NotChecked: 1}, "", 75},
+		{"an unreachable connection", &verify.Report{NotChecked: 40, Connections: []verify.ConnectionReport{{Connection: "dr", Unchecked: 40, Unreachable: true}}}, "", 75},
 	} {
 		if got := code(verifyExit(tc.rep, nil, tc.conn)); got != tc.want {
 			t.Errorf("%s: exit %d, want %d", tc.name, got, tc.want)

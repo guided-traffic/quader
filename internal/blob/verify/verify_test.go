@@ -5,9 +5,13 @@ import (
 	"context"
 	"crypto/sha256"
 	"errors"
+	"net"
+	"os"
+	"slices"
 	"sort"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -249,6 +253,66 @@ func TestR_STOR_058_VerifyTreatsAStoreErrorAsUncheckedNotMissing(t *testing.T) {
 	}
 	if denied.Count("head") != 1 || open.Count("head") != 3 || rep.Lost != 0 || rep.Connections[0].Error == "" || rep.Connections[0].Unchecked != 3 {
 		t.Errorf("heads = %d / %d, rep = %+v", denied.Count("head"), open.Count("head"), rep)
+	}
+}
+
+// refused is the error the S3 client returns for a store whose address refuses the connection.
+func refused() error {
+	return &object.StoreError{
+		Op: "HeadObject", Kind: object.KindTransient,
+		Err: &net.OpError{Op: "dial", Net: "tcp", Err: os.NewSyscallError("connect", syscall.ECONNREFUSED)},
+	}
+}
+
+// TestR_STOR_058_VerifyEndsTheChecksOfAnUnreachableConnection: a store that refuses every connection ends its connection's checks after
+// UnreachableAfter copies in a row instead of spending the attempts on every copy (the 740 s of a failover's post-restore, Q-HA-561);
+// the report marks the connection unreachable with the number of copies not checked, lists only the copies it asked, loses no blob on its
+// account, and the run goes on with the other connection without an error. A store that answers between refusals is not ended. 40 blobs
+// of 3 bytes, about 0.1 s.
+func TestR_STOR_058_VerifyEndsTheChecksOfAnUnreachableConnection(t *testing.T) {
+	open, dead := blobtest.New(), blobtest.New()
+	db := fixture(t, 40, open, dead)
+	dead.SetFault(func(op, _ string) error {
+		if op == "head" {
+			return refused()
+		}
+		return nil
+	})
+	const conc = 4
+	rep, err := Run(context.Background(), Options{DB: db, Connections: conns(open, dead), PageSize: 10, Concurrency: conc, Sleep: noSleep})
+	if err != nil {
+		t.Fatalf("err = %v, want none: an unreachable store is in the report", err)
+	}
+	if got := open.Count("head"); got != 40 {
+		t.Errorf("heads on the reachable store = %d, want 40", got)
+	}
+	if got := dead.Count("head"); got > (UnreachableAfter+conc)*headAttempts {
+		t.Errorf("heads on the unreachable store = %d, want at most %d", got, (UnreachableAfter+conc)*headAttempts)
+	}
+	c := rep.Connections[1]
+	if c.Connection != "secondary" || !c.Unreachable || c.Unchecked != 40 || !strings.Contains(c.Error, "unreachable") || rep.Connections[0].Unchecked != 0 {
+		t.Errorf("connections = %+v", rep.Connections)
+	}
+	if rep.NotChecked != 40 || len(rep.Unchecked) < UnreachableAfter || len(rep.Unchecked) > UnreachableAfter+conc || rep.Lost != 0 || rep.OK() {
+		t.Errorf("not checked = %d, listed = %d, lost = %d", rep.NotChecked, len(rep.Unchecked), rep.Lost)
+	}
+	if got := rep.Unreachable(); !slices.Equal(got, []string{"secondary"}) {
+		t.Errorf("Unreachable() = %v", got)
+	}
+
+	// Two copies refused (a name that does not resolve), one answered, two refused again: never three in a row.
+	flaky := blobtest.New()
+	db = fixture(t, 5, flaky)
+	answered := db.rows[2].Copies[0].Key
+	flaky.SetFault(func(op, key string) error {
+		if op == "head" && key != answered {
+			return &object.StoreError{Op: "HeadObject", Kind: object.KindTransient, Err: &net.DNSError{Err: "no such host", Name: "s3.lost.example"}}
+		}
+		return nil
+	})
+	rep, err = Run(context.Background(), Options{DB: db, Connections: conns(flaky), Concurrency: 1, Sleep: noSleep})
+	if err != nil || rep.Connections[0].Unreachable || len(rep.Unchecked) != 4 || rep.NotChecked != 4 || flaky.Count("head") != 4*headAttempts+1 {
+		t.Errorf("err = %v, rep = %+v, heads = %d", err, rep, flaky.Count("head"))
 	}
 }
 

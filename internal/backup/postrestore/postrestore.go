@@ -52,6 +52,8 @@ type StorageCheck struct {
 	// Checked is the number of blobs whose object was asked for; Missing those without an object; SizeMismatch those of another
 	// size; Unchecked those the store did not answer for; ItemsAffected the items that reference a damaged blob.
 	Checked, Missing, SizeMismatch, Unchecked, ItemsAffected int64
+	// Unreachable names the connections whose store could not be reached, whose checks ended (R-STOR-058).
+	Unreachable []string
 }
 
 // PostRestorer is the [backup.PostRestorer].
@@ -308,6 +310,9 @@ func (p *PostRestorer) verifyStorage(ctx context.Context, step func(string)) {
 	}
 	step(fmt.Sprintf("storage verify: %d blobs checked, %d without object, %d of another size, %d not checked, %d items affected",
 		c.Checked, c.Missing, c.SizeMismatch, c.Unchecked, c.ItemsAffected))
+	for _, id := range c.Unreachable {
+		step(fmt.Sprintf("storage verify: the object store of connection %s is unreachable, its copies are not checked; run `quader admin storage verify --connection %s` once it answers", id, id))
+	}
 	if c.Missing > 0 || c.SizeMismatch > 0 {
 		step("referenced blobs without their object: repair them (step 5, `quader admin storage restore-versions` on a versioned bucket) and run `quader admin storage verify` before step 6")
 	}

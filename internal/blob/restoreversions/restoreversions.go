@@ -135,7 +135,7 @@ func Run(ctx context.Context, o Options) (*Report, error) {
 	if vr == nil {
 		return nil, err
 	}
-	rep := &Report{Before: o.Before, DryRun: o.DryRun, Checked: vr.Checked, Entries: []Entry{}, Unchecked: len(vr.Unchecked)}
+	rep := &Report{Before: o.Before, DryRun: o.DryRun, Checked: vr.Checked, Entries: []Entry{}, Unchecked: int(vr.NotChecked)}
 	if err != nil {
 		return rep, err
 	}

@@ -114,7 +114,10 @@ func (r postRestoreRunner) PostRestore(ctx context.Context, opts backup.PostRest
 			if rep == nil {
 				return postrestore.StorageCheck{}, err
 			}
-			return postrestore.StorageCheck{Checked: rep.Checked, Missing: rep.Missing, SizeMismatch: rep.SizeMismatch, Unchecked: int64(len(rep.Unchecked)), ItemsAffected: rep.ItemsAffected}, err
+			return postrestore.StorageCheck{
+				Checked: rep.Checked, Missing: rep.Missing, SizeMismatch: rep.SizeMismatch, Unchecked: rep.NotChecked, ItemsAffected: rep.ItemsAffected,
+				Unreachable: rep.Unreachable(),
+			}, err
 		},
 		OpenReplayer: func(ctx context.Context, credentialsFile string) (journal.Replayer, error) {
 			locs, err := journalLocations(cfg)

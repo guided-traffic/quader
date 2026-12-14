@@ -8,7 +8,7 @@ import (
 )
 
 // TestR_HA_025_StorageVerifyLine: step 4 prints the count of referenced blobs without their object (Q-HA-213), points to the repair when
-// there are some, and reports a check that could not run as a line.
+// there are some, names a connection whose store was unreachable (R-STOR-058), and reports a check that could not run as a line.
 func TestR_HA_025_StorageVerifyLine(t *testing.T) {
 	run := func(c StorageCheck, err error) string {
 		p := New(Options{VerifyStorage: func(context.Context) (StorageCheck, error) { return c, err }})
@@ -21,6 +21,10 @@ func TestR_HA_025_StorageVerifyLine(t *testing.T) {
 	}
 	if got := run(StorageCheck{Checked: 40, Missing: 2, ItemsAffected: 3}, nil); !strings.Contains(got, "2 without object") || !strings.Contains(got, "step 5") {
 		t.Errorf("missing: %q", got)
+	}
+	if got := run(StorageCheck{Checked: 40, Unchecked: 40, Unreachable: []string{"dr"}}, nil); !strings.Contains(got, "40 not checked") ||
+		!strings.Contains(got, "connection dr is unreachable") || !strings.Contains(got, "--connection dr") {
+		t.Errorf("unreachable: %q", got)
 	}
 	if got := run(StorageCheck{}, errors.New("no store")); !strings.Contains(got, "storage verify failed: no store") {
 		t.Errorf("error: %q", got)

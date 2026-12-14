@@ -11,7 +11,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/blob"
@@ -25,6 +27,9 @@ const (
 	DefaultConcurrency = 16
 	DefaultMaxItems    = 20
 	headAttempts       = 3
+	// UnreachableAfter is the number of copies in a row whose every attempt found the store unreachable (connection refused, a
+	// name that does not resolve, no route, a timeout) after which the checks of their connection end (R-STOR-058, Q-STOR-786).
+	UnreachableAfter = 3
 )
 
 // Copy is one copy row of a live blob.
@@ -124,8 +129,8 @@ type Finding struct {
 	ItemCount int64  `json:"itemCount"`
 }
 
-// Unchecked is a copy whose store could not be asked about it (a timeout, a 5xx, throttling) after the attempts, or whose
-// connection's checks had ended.
+// Unchecked is a copy whose store could not be asked about it (a timeout, a 5xx, throttling) after the attempts. A copy left because
+// its connection's checks had ended is counted in Report.NotChecked and its connection's Unchecked, not listed.
 type Unchecked struct {
 	Connection string `json:"connection"`
 	SHA256     string `json:"sha256"`
@@ -140,8 +145,11 @@ type ConnectionReport struct {
 	SizeMismatch int64  `json:"sizeMismatch"`
 	Record       int64  `json:"record"`
 	Unchecked    int64  `json:"unchecked"`
-	// Error is why the connection's checks ended early: a permission or configuration error of its store.
+	// Error is why the connection's checks ended early: a permission or configuration error of its store, or a store that proved
+	// unreachable.
 	Error string `json:"error,omitempty"`
+	// Unreachable is set when the checks ended because UnreachableAfter copies in a row found the store unreachable.
+	Unreachable bool `json:"unreachable,omitempty"`
 }
 
 // Report is the result of a run.
@@ -151,21 +159,34 @@ type Report struct {
 	Checked int64 `json:"checked"`
 	// Lost is the number of lost blobs (the number R-HA-025 step 4 prints); Missing counts those none of whose copies has an
 	// object, SizeMismatch those one of whose copies had another size.
-	Lost         int64              `json:"lost"`
-	Missing      int64              `json:"missing"`
-	SizeMismatch int64              `json:"sizeMismatch"`
-	Record       int64              `json:"record"`
-	Findings     []Finding          `json:"findings"`
-	Copies       []CopyFinding      `json:"copies"`
-	Unchecked    []Unchecked        `json:"unchecked"`
-	Connections  []ConnectionReport `json:"connections"`
+	Lost         int64         `json:"lost"`
+	Missing      int64         `json:"missing"`
+	SizeMismatch int64         `json:"sizeMismatch"`
+	Record       int64         `json:"record"`
+	Findings     []Finding     `json:"findings"`
+	Copies       []CopyFinding `json:"copies"`
+	Unchecked    []Unchecked   `json:"unchecked"`
+	// NotChecked is the number of copies not checked: those of Unchecked and those left because their connection's checks ended.
+	NotChecked  int64              `json:"notChecked"`
+	Connections []ConnectionReport `json:"connections"`
 	// ItemsAffected is the number of items that reference a lost blob.
 	ItemsAffected int64 `json:"itemsAffected"`
 }
 
 // OK reports whether no copy is missing or of another size and every store answered.
 func (r *Report) OK() bool {
-	return len(r.Copies) == 0 && len(r.Findings) == 0 && len(r.Unchecked) == 0
+	return len(r.Copies) == 0 && len(r.Findings) == 0 && r.NotChecked == 0
+}
+
+// Unreachable is the connections whose checks ended because their store proved unreachable.
+func (r *Report) Unreachable() []string {
+	var out []string
+	for _, c := range r.Connections {
+		if c.Unreachable {
+			out = append(out, c.Connection)
+		}
+	}
+	return out
 }
 
 // ConnectionFindings is the number of copies on the connection that are missing or of another size.
@@ -184,7 +205,10 @@ var ErrUnknownConnection = errors.New("verify: the connection is not in the conf
 // Run walks the live blobs and checks the object of each present copy on its connection. It returns the report so far with the
 // error when the run ends early (the database). A permission or configuration error of a store (for example AccessDenied, which
 // a store answers for a missing object when the credential may not list the bucket) ends the checks of that connection, because
-// every further check would fail the same way; the run goes on with the others and returns that error with the whole report.
+// every further check would fail the same way; the run goes on with the others and returns that error with the whole report. A store
+// that UnreachableAfter copies in a row could not reach ends its connection's checks too, which the report marks Unreachable; that is
+// no error of the run, since a failover's post-restore runs while a lost site's store cannot answer (ha-and-helm.md Q-HA-561), and
+// its remaining copies count as not checked.
 func Run(ctx context.Context, o Options) (*Report, error) {
 	if o.DB == nil || len(o.Connections) == 0 {
 		return nil, errors.New("verify: a database source and a connection are required")
@@ -243,9 +267,11 @@ func withDefaults(o Options) Options {
 
 // connState is one connection's counters and whether its checks ended.
 type connState struct {
-	conn  Conn
-	rep   ConnectionReport
-	ended error
+	conn        Conn
+	rep         ConnectionReport
+	ended       error
+	unreachable bool // ended because the store proved unreachable
+	misses      int  // copies in a row whose every attempt found the store unreachable
 }
 
 // state is a run's connections and report.
@@ -278,11 +304,13 @@ func (st *state) checked(c Copy) *connState {
 
 // The results of one copy's check.
 type result struct {
-	kind       string // KindMissing, KindSizeMismatch, KindRecord, or "" when there
-	objectSize int64
-	reason     string // the reason of a KindRecord
-	err        error  // the copy could not be checked
-	skipped    bool   // not a copy this run checks
+	kind        string // KindMissing, KindSizeMismatch, KindRecord, or "" when there
+	objectSize  int64
+	reason      string // the reason of a KindRecord
+	err         error  // the copy could not be checked
+	skipped     bool   // not a copy this run checks
+	ended       bool   // not checked because the connection's checks had ended
+	unreachable bool   // every attempt found the store unreachable
 }
 
 // checkPage asks the stores about every present copy of a page with at most o.Concurrency checks at a time.
@@ -318,12 +346,23 @@ func (st *state) checkPage(ctx context.Context, rows []Row) [][]result {
 
 // check is one existence check with its attempts. A missing object, a size mismatch and, on an encrypted connection, a record that
 // does not open against the copy row are results; a transient error that outlasts the attempts is a result too (the copy is not
-// checked); a configuration error ends the connection's checks.
+// checked); a configuration error ends the connection's checks, and so does a store that UnreachableAfter copies in a row could not
+// reach.
 func (st *state) check(ctx context.Context, cs *connState, row Row, c Copy) result {
+	r := st.attempt(ctx, cs, row, c)
+	if !r.ended && ctx.Err() == nil {
+		st.noteReach(cs, r)
+	}
+	return r
+}
+
+// attempt runs the attempts of one existence check.
+func (st *state) attempt(ctx context.Context, cs *connState, row Row, c Copy) result {
 	var last error
+	unreachableAll := true
 	for attempt := range headAttempts {
 		if err := st.endedErr(cs); err != nil {
-			return result{err: err}
+			return result{err: err, ended: true}
 		}
 		if attempt > 0 {
 			if err := st.o.Sleep(ctx, time.Duration(attempt)*time.Second); err != nil {
@@ -351,8 +390,43 @@ func (st *state) check(ctx context.Context, cs *connState, row Row, c Copy) resu
 			return result{err: ctx.Err()}
 		}
 		last = err
+		unreachableAll = unreachableAll && unreachable(err)
 	}
-	return result{err: last}
+	return result{err: last, unreachable: unreachableAll}
+}
+
+// noteReach counts the copies in a row whose store could not be reached, and ends the connection's checks at UnreachableAfter of
+// them; a check the store answered, whatever the answer, starts the count again.
+func (st *state) noteReach(cs *connState, r result) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	if !r.unreachable {
+		cs.misses = 0
+		return
+	}
+	cs.misses++
+	if cs.misses >= UnreachableAfter && cs.ended == nil {
+		cs.ended = fmt.Errorf("the object store of connection %s is unreachable: %d copies in a row found no answer: %w", cs.conn.ID, cs.misses, r.err)
+		cs.unreachable = true
+	}
+}
+
+// unreachable reports whether err says the store could not be reached at all: the connection was refused, the endpoint's name did not
+// resolve, there was no route to it, or the request timed out without an answer. An answer of the store, whatever its status, is none.
+func unreachable(err error) bool {
+	var se *object.StoreError
+	if errors.As(err, &se) && (se.Status != 0 || se.Code != "") {
+		return false
+	}
+	var dnsErr *net.DNSError
+	var netErr net.Error
+	switch {
+	case errors.As(err, &dnsErr), errors.Is(err, syscall.ECONNREFUSED), errors.Is(err, syscall.EHOSTUNREACH), errors.Is(err, syscall.ENETUNREACH):
+		return true
+	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &netErr) && netErr.Timeout():
+		return true
+	}
+	return false
 }
 
 func (st *state) endedErr(cs *connState) error {
@@ -382,7 +456,10 @@ func (st *state) record(ctx context.Context, row Row, results []result) error {
 		case r.err != nil:
 			open = true
 			cs.rep.Unchecked++
-			rep.Unchecked = append(rep.Unchecked, Unchecked{Connection: c.Connection, SHA256: row.Digest.Hex(), Error: r.err.Error()})
+			rep.NotChecked++
+			if !r.ended {
+				rep.Unchecked = append(rep.Unchecked, Unchecked{Connection: c.Connection, SHA256: row.Digest.Hex(), Error: r.err.Error()})
+			}
 		case r.kind == "":
 			there = true
 		default:
@@ -438,16 +515,17 @@ func (st *state) connections() []ConnectionReport {
 		r := cs.rep
 		if cs.ended != nil {
 			r.Error = cs.ended.Error()
+			r.Unreachable = cs.unreachable
 		}
 		out = append(out, r)
 	}
 	return out
 }
 
-// configError is the first connection's error that ended its checks.
+// configError is the first connection's configuration error that ended its checks; an unreachable store is in the report alone.
 func (st *state) configError() error {
 	for _, cs := range st.list {
-		if cs.ended != nil {
+		if cs.ended != nil && !cs.unreachable {
 			return cs.ended
 		}
 	}
