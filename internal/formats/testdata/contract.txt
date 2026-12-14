@@ -1117,6 +1117,7 @@ catalog.Facts: field Namespaces *NamespaceRule
 catalog.Facts: field NoPackageDocument string
 catalog.Facts: field OwnershipDefault string
 catalog.Facts: field PackageNames bool
+catalog.Facts: field PassThrough bool
 catalog.Facts: field PatternSubject PatternSubject
 catalog.Facts: field PinsAndClaims bool
 catalog.Facts: field PriorityMembers bool

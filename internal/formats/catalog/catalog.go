@@ -180,6 +180,11 @@ type Facts struct {
 	// model refuses `unlisted` on any other format with 422 not_applicable. A format whose clients read a listing (a packument, a tag
 	// list, a Packages index, a collection index) declares false, because hiding it would break them.
 	Unlistable bool
+	// PassThrough is true for a format whose remote repository can pass an artifact through without storing it
+	// (remote.cache.storeArtifacts false, repositories-and-proxy.md R-REPO-044): its routes answer an artifact from the remote engine's
+	// answer and read no stored copy of it afterwards, which the kit's check 32 holds the format to. False, the default, refuses the
+	// setting with 422 not_applicable. Register refuses it on a format without the class remote.
+	PassThrough bool
 	// SystemOnly is true for a format whose only repository is one the product declares in the project upstream (ClamAV's
 	// definitions, formats/clamav.md R-CLAMAV-001, ADR-225): no caller creates a repository of it (422 format_system_only at
 	// /format), GET /api/v1/formats lists it with systemOnly true so that no creation form offers it, and the per-class enums of
@@ -661,7 +666,7 @@ func check(e Entry) error {
 	case e.SystemOnly && (e.Supports(Remote) || e.Supports(Virtual)):
 		return fmt.Errorf("%q is system only and declares the class remote or virtual: only the product writes its repository (R-CLAMAV-001)", e.ID)
 	}
-	if err := checkDefaultMaxArtifactBytes(e.Facts); err != nil {
+	if err := checkRemoteFacts(e.Facts); err != nil {
 		return err
 	}
 	if err := checkPresets(e.Facts); err != nil {
@@ -683,11 +688,15 @@ func check(e Entry) error {
 	return nil
 }
 
-// checkDefaultMaxArtifactBytes refuses a default artifact limit below one byte or on a format without the class remote, whose
-// repositories have no limits section to store it in (Q-HF-11).
-func checkDefaultMaxArtifactBytes(f Facts) error {
+// checkRemoteFacts refuses the facts that only a remote repository reads on a format without the class remote: a default artifact
+// limit, also one below one byte, which a repository without a limits section cannot store (Q-HF-11), and pass-through, which only the
+// class that fetches an artifact can do (repositories-and-proxy.md R-REPO-044).
+func checkRemoteFacts(f Facts) error {
 	if l := f.DefaultMaxArtifactBytes; l != nil && (*l < 1 || !f.Supports(Remote)) {
 		return fmt.Errorf("%q declares the default artifact limit %d, which needs the class remote and at least one byte (Q-HF-11)", f.ID, *l)
+	}
+	if f.PassThrough && !f.Supports(Remote) {
+		return fmt.Errorf("%q declares pass-through and has no class remote, the only class that fetches an artifact (R-REPO-044)", f.ID)
 	}
 	return nil
 }

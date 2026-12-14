@@ -3147,6 +3147,10 @@ The owner's decision ([Q-SIG-9](#q-sig-9--display-or-gate)): a detail setting pe
   answer 422 `not_applicable`. A system repository of `upstream` (`scanner-trivy`, `clamav`) keeps the defaults (422 `managed_by_product`);
   a well-known repository of `upstream` takes the setting from an administrator, as its other narrowing settings
   ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-069). `fetch` stays `not_applicable` on local and virtual repositories.
+- **Pass-through** ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-044): a remote with `onlyVerified: true` refuses
+  `cache.storeArtifacts: false` at save with 422 `not_applicable`, and the member cannot be switched on while it passes through: the gate
+  verifies a signature against a stored artifact
+  ([Q-REPO-595](repositories-and-proxy.md#q-repo-595--pass-through-is-a-formats-choice-and-a-gate-that-needs-the-stored-copy-refuses-it)).
 - **`anchors`** names anchors by scope and key ([Q-SIG-77](#q-sig-77--chosen-anchors-are-named-by-scope-and-key-and-the-anchors-own-restrictions-narrow)):
   `shipped/<key>`, `configuration/<key>`, `installation/<key>`, and `project/<key>` for an anchor of the repository's own project. On a
   write each reference must name an anchor that exists in the repository's scope (one of another project, or one that does not exist,

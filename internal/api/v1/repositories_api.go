@@ -501,6 +501,8 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 		Renames bool `json:"renames"`
 		// Mirror is the catalog fact Entry.Mirror: a remote of the format can run in mode mirror (R-UI-021).
 		Mirror bool `json:"mirror"`
+		// PassThrough is the catalog fact Facts.PassThrough: a remote of the format can pass artifacts through unstored (R-REPO-044).
+		PassThrough bool `json:"passThrough"`
 		// Wiki is the catalog fact Facts.Wiki: the format has wiki content, so the wiki level of its repositories is worth setting
 		// (R-AUTHZ-034).
 		Wiki bool `json:"wiki"`
@@ -537,7 +539,7 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 			UpstreamPresets:  presetsOf(d.UpstreamPresets),
 			ProtocolBasePath: d.ProtocolBasePath, DefaultMetadataTTLSeconds: d.DefaultMetadataTTLSeconds,
 			DefaultNotFoundTTLSeconds: d.DefaultNotFoundTTLSeconds, DefaultMaxArtifactBytes: d.DefaultMaxArtifactBytes, PatternSubject: string(d.PatternSubject), PackageNames: d.PackageNames, PathPatterns: d.NoPackageDocument == "",
-			PriorityMembers: d.PriorityMembers, PinsAndClaims: d.PinsAndClaims, ChecksumSidecars: d.ChecksumSidecars, Wiki: d.Wiki, Unlistable: d.Unlistable, SystemOnly: d.SystemOnly, SettingsSchema: json.RawMessage("null"),
+			PriorityMembers: d.PriorityMembers, PinsAndClaims: d.PinsAndClaims, ChecksumSidecars: d.ChecksumSidecars, PassThrough: d.PassThrough, Wiki: d.Wiki, Unlistable: d.Unlistable, SystemOnly: d.SystemOnly, SettingsSchema: json.RawMessage("null"),
 			SignatureKinds: []gen.FormatSignatureKind{},
 		}
 		if len(d.SettingsSchema) > 0 {

@@ -197,12 +197,12 @@ func endDownload(ctx context.Context, d Download, res flightResult) {
 }
 
 // downloadOutcome maps the result of an artifact's fetch to the outcome of its download (R-OPS-049): stored (also by a duplicate flight)
-// is completed; a fetch whose context ended before its result, a pre-emption among them, is cancelled; every other result failed, with
+// or passed through whole to its client (R-REPO-044) is completed; a fetch whose context ended before its result, a pre-emption among them, is cancelled; every other result failed, with
 // the failure's class and code of R-CUR-011. A body that went to its client unstored because the object store was unavailable failed
 // with the class storage.
 func downloadOutcome(ctx context.Context, res flightResult) (string, *remotecuration.Failure) {
 	switch {
-	case res.stored:
+	case res.stored, res.passed:
 		return DownloadCompleted, nil
 	case ctx.Err() != nil, errors.Is(res.own, ErrPreempted):
 		return DownloadCancelled, nil

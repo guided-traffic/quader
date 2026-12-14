@@ -91,7 +91,8 @@ func TestR_REPO_025_AnArtifactWhoseContentTheRepositoryHoldsUnderAnotherPathIsLi
 	}
 	cfg := hsProxyConfig(t)
 	s := repository.RemoteSettings{
-		URL: srv.URL + "/", AuthMode: repository.AuthNone, OutboundProxy: repository.OutboundProxy{Mode: repository.ProxyDirect},
+		Cache: repository.RemoteCache{StoreArtifacts: true},
+		URL:   srv.URL + "/", AuthMode: repository.AuthNone, OutboundProxy: repository.OutboundProxy{Mode: repository.ProxyDirect},
 		ConnectTimeoutMs: 1000, ReadTimeoutMs: 1000, Limits: repository.RemoteLimits{MaxConcurrentFetches: 4},
 	}
 	clients, err := upstream.New(upstream.Options{Factory: outbound.New(allowLoopbackOutbound()), Caches: reg, Proxy: cfg, SafetyTTL: time.Minute})
@@ -217,6 +218,7 @@ func TestR_REPO_025_AnOfflineRemoteOrOneWhoseCircuitIsOpenServesSharedContentItH
 	request := func(mode, source string, served *int) Request {
 		rem := Remote{Repo: repository.Repository{ID: "7", Name: qname.Repo{Project: "it", Key: "r"}, Class: repository.Remote}, id: 7}
 		rem.Settings.URL = "https://upstream.invalid/"
+		rem.Settings.Cache.StoreArtifacts = true
 		rem.Settings.Availability.Mode = mode
 		rem.Settings.Availability.CircuitOpenSeconds = 300
 		return Request{

@@ -995,7 +995,9 @@ Priority: **P1** · Covers: quader-only
   [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-025 step 10 that got a success answer (2xx) and passed the checks before
   the first byte (`fetcher.artifact` in `internal/proxy/artifact.go`, after `admitBody`). A file begins there and ends when the fetch's
   result is known; the engine reports each to the tracker, which joins it to its unit.
-- **What counts, whatever caused it and in every format:** a client's miss; a row of the download queue
+- **What counts, whatever caused it and in every format:** a client's miss, each download of a remote that passes artifacts through
+  included ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-044: completed when its client received the body whole,
+  though nothing is stored); a row of the download queue
   ([remote-curation.md](remote-curation.md) R-CUR-011: a person's download ahead, a bulk's row, a probe's background download, the
   examination of a request or an allow, a sync's run); a mirror's pass (R-REPO-057); the vulnerability scanning's database fetched through
   its repository (`upstream/scanner-trivy`, [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-044). The repositories of the

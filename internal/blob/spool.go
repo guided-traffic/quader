@@ -481,6 +481,22 @@ func (h *hashers) sum() Digests {
 	return d
 }
 
+// Hasher computes the digests of a body in one pass, as Ingest does, and keeps none of it: the digests of an artifact the remote engine
+// passes to its client without storing it (repositories-and-proxy.md R-REPO-044).
+type Hasher struct{ h *hashers }
+
+// NewHasher returns a Hasher that has seen no byte.
+func NewHasher() *Hasher { return &Hasher{h: newHashers()} }
+
+// Write hashes p; it never fails.
+func (h *Hasher) Write(p []byte) (int, error) {
+	h.h.write(p)
+	return len(p), nil
+}
+
+// Digests returns the digests and the size of what was written.
+func (h *Hasher) Digests() Digests { return h.h.sum() }
+
 var copyBuffers = sync.Pool{New: func() any { b := make([]byte, copyBuffer); return &b }}
 
 // Ingest runs admission, spools the body and hashes it in one pass (R-STOR-004

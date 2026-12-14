@@ -1,7 +1,7 @@
 import { describe, it } from 'vitest';
 import { RepositoriesApi } from '../../api/repositories-api';
-import { expectState, failNext, fieldRefusal, fill, openDialog, serverFailure, stable, submit } from '../../testing/states';
-import { CacheInvalidateData, CacheInvalidateDialog } from './remote-cache';
+import { expectState, failNext, fieldRefusal, fill, openDialog, openInPage, serverFailure, stable, submit } from '../../testing/states';
+import { CacheInvalidateData, CacheInvalidateDialog, RemoteCacheInvalidation } from './remote-cache';
 
 /**
  * The question of **Invalidate cache** in a browser (R-UI-011, Q-UI-2098, R-UI-173, R-UI-175), opened as RemoteCacheInvalidation of
@@ -53,5 +53,34 @@ describe('the question of Invalidate cache in a browser (R-UI-011)', () => {
       failNext(get(RepositoriesApi), 'invalidateCache', serverFailure());
       await submit(panel);
     });
+  });
+});
+
+/**
+ * The section **Cache** of a remote whose format can pass artifacts through (R-REPO-044, Q-UI-2114), open, as the settings page shows it:
+ * a copy kept and the box cleared with its unsaved note, a remote that keeps none, and the box a mirror holds with its reason.
+ */
+describe('the section Cache with Keep a copy in a browser (R-REPO-044)', () => {
+  const section = async (inputs: Record<string, unknown>) => {
+    const fixture = await openInPage(RemoteCacheInvalidation, { project: 'platform-engineering', repository: 'release-downloads-eu-central-1', canChange: true, ...inputs });
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('quader-disclosure button[aria-expanded]')!.click();
+    await stable(fixture);
+    return fixture;
+  };
+
+  it('a copy kept, the box cleared: Save changes and Discard changes', async () => {
+    await expectState('cache-store-cleared', async () => {
+      const fixture = await section({ storeArtifacts: true });
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('[data-testid="cache-store"] .check-row input')!.click();
+      await stable(fixture);
+    });
+  });
+
+  it('a remote that keeps no copy', async () => {
+    await expectState('cache-store-off', () => section({ storeArtifacts: false }));
+  });
+
+  it('a mirror holds the box', async () => {
+    await expectState('cache-store-fixed', () => section({ storeArtifacts: true, fixedBy: 'A mirror keeps every artifact it discovers.' }));
   });
 });

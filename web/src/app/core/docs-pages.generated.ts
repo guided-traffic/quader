@@ -170,7 +170,8 @@ export interface DocPages {
     | 'with-curl-wget-or-powershell';
   'formats/files-remote-and-virtual':
     | 'a-remote-of-an-http-server'
-    | 'a-virtual-repository-over-every-format';
+    | 'a-virtual-repository-over-every-format'
+    | 'without-a-copy';
   'security/vulnerabilities':
     | 'a-versions-tab-vulnerabilities'
     | 'grades'

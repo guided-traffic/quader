@@ -229,7 +229,8 @@ func newHSWorldDeny(t *testing.T, deny []string, mutate ...func(*repository.Remo
 	t.Cleanup(w.registry.Close)
 
 	s := repository.RemoteSettings{
-		URL: w.registry.URL + "/", ExtraHosts: []repository.ExtraHost{{Pattern: "127.0.0.1"}}, AuthMode: repository.AuthNone,
+		Cache: repository.RemoteCache{StoreArtifacts: true},
+		URL:   w.registry.URL + "/", ExtraHosts: []repository.ExtraHost{{Pattern: "127.0.0.1"}}, AuthMode: repository.AuthNone,
 		Headers: []repository.Header{}, OutboundProxy: repository.OutboundProxy{Mode: repository.ProxyDirect},
 		ConnectTimeoutMs: 10000, ReadTimeoutMs: 15000, CacheFillAction: repository.FillRead,
 		Availability: repository.Availability{Mode: repository.AvailabilityOnline},

@@ -158,9 +158,11 @@ func (t Target) rulesTarget() store.Target {
 	return store.Target{ID: t.Repo.NumericID(), Name: t.Repo.Name, Format: t.Repo.Format, Mode: t.Repo.Delivery().Mode(), Spelling: t.Repo.Spellings}
 }
 
+// examineOnRequest says that a new request starts a download for examination (R-CUR-015): the remote's switch is on and it stores
+// what it fetches; a remote that passes artifacts through stores nothing to examine (repositories-and-proxy.md R-REPO-044, Q-REPO-596).
 func (t Target) examineOnRequest() bool {
 	st, ok := t.Repo.Remote()
-	return ok && st.Delivery.ExamineOnRequest
+	return ok && st.Delivery.ExamineOnRequest && st.Cache.StoreArtifacts
 }
 
 // Caller is who acts.

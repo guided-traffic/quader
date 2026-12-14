@@ -33,7 +33,8 @@ func TestR_REPO_026_AFetchWhoseClientsLeftBeforeItsSlotGivesItsPlaceUp(t *testin
 	cfg := hsProxyConfig(t)
 	cfg.QueueTimeoutSeconds = 30
 	s := repository.RemoteSettings{
-		URL: "http://127.0.0.1:9/", AuthMode: repository.AuthNone, OutboundProxy: repository.OutboundProxy{Mode: repository.ProxyDirect},
+		Cache: repository.RemoteCache{StoreArtifacts: true},
+		URL:   "http://127.0.0.1:9/", AuthMode: repository.AuthNone, OutboundProxy: repository.OutboundProxy{Mode: repository.ProxyDirect},
 		ConnectTimeoutMs: 1000, ReadTimeoutMs: 1000, Limits: repository.RemoteLimits{MaxConcurrentFetches: 1},
 	}
 	clients, err := upstream.New(upstream.Options{Factory: outbound.New(allowLoopbackOutbound()), Caches: reg, Proxy: cfg, SafetyTTL: time.Minute})

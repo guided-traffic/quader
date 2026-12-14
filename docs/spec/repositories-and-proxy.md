@@ -1,7 +1,6 @@
 # Repositories and pull-through proxy
 
-Status: built, except R-REPO-044 (pass-through mode), R-REPO-046's removal of unused metadata entries (H-2583; its cached files
-go) and the rebuild of npm's and NuGet's derived rows of R-REPO-016, all P1.
+Status: built, except R-REPO-046's removal of unused metadata entries (H-2583; its cached files go) and the rebuild of npm's and NuGet's derived rows of R-REPO-016, all P1.
 
 This page specifies Quader's repository model and the management API around it: the configuration
 document of a repository, keys and addresses, validation, create, read, update, list and delete. It
@@ -2765,7 +2764,7 @@ R-CUR-017). Clients cannot deploy into it. Every setting below is a member of th
 | `readTimeoutMs` | Longest time without receiving a byte | `15000` | 1000–600000 | RMT-015 | here |
 | `sourceNetwork` | Network prefix from which each replica takes its own local address for upstream connections (Q-REPO-9) | `null` (kernel choice) | an IPv4 or IPv6 CIDR prefix | RMT-015 | here |
 | `cacheFillAction` | `read` or `deploy` | `read` | | IAM-023 | [R-AUTHZ-008](authorization.md); who may fill says nothing of how much: the upstream figures and the ceilings of [usage-and-limits.md](usage-and-limits.md) R-LIM-015, R-LIM-022 bound that |
-| `cache.storeArtifacts` | `false` = pass-through | `true` | | RMT-017 | R-REPO-044 |
+| `cache.storeArtifacts` | `false` = pass-through: an artifact is streamed to its client and stored nowhere; only for a format that declares it, and not with a gate that needs the stored copy ([Q-REPO-595](#q-repo-595--pass-through-is-a-formats-choice-and-a-gate-that-needs-the-stored-copy-refuses-it)) | `true` | | RMT-017 | R-REPO-044 |
 | `cache.metadataTtlSeconds` | Metadata period | format default (npm: `7200`, NuGet: `300`) | 0–2592000 | RMT-018 | R-REPO-027 |
 | `cache.metadataRefreshTimeoutSeconds` | Wait for a refresh before serving stale | `60` | 1–600 | RMT-019 | R-REPO-027 |
 | `cache.notFoundTtlSeconds` | Negative-cache period | format default (npm and NuGet: `1800`) | 0–86400 | RMT-020 | R-REPO-028 |
@@ -2813,8 +2812,9 @@ R-CUR-017). Clients cannot deploy into it. Every setting below is a member of th
   request omitted it, and a read returns exactly that. `password` reads `null`, `{"set": true}` or its
   reference (R-REPO-033); `sourceNetwork` reads as the network (`10.99.0.77/24` is stored as
   `10.99.0.0/24`).
-- Until its requirement is built, `cache.storeArtifacts: false` (R-REPO-044) is refused
-  with 422 `not_applicable`: a setting that is accepted and not enforced would leave the operator believing it is in effect.
+- `cache.storeArtifacts: false` (R-REPO-044) is refused with 422 `not_applicable` at `/remote/cache/storeArtifacts` for a format
+  that does not declare pass-through, a mirror, and a repository whose own malware or signature gate needs the stored copy
+  ([Q-REPO-595](#q-repo-595--pass-through-is-a-formats-choice-and-a-gate-that-needs-the-stored-copy-refuses-it)).
   `cache.unusedRetentionHours` above 0 is built (R-REPO-046) and saved with the warning `unused_cache_removed`.
   `outboundProxy.mode: direct` is built and means no proxy (Q-REPO-91); `named` takes a proxy of R-REPO-037.
 - `sourceNetwork` names a prefix, never a single address: replicas are interchangeable, and every
@@ -4880,19 +4880,54 @@ Acceptance criteria:
 ### R-REPO-044 · Pass-through mode
 Priority: **P1** · Covers: RMT-017
 
+Built (package RS-4): the format's facet `catalog.Facts.PassThrough` (generic and the kit's test format declare it), the save's
+refusals ([validate_remote.go](../../internal/repository/validate_remote.go) `passThrough`), the engine's path
+([passthrough.go](../../internal/proxy/passthrough.go)), the kit's check 32 and the setting **Keep a copy of every downloaded artifact**
+in the section **Cache** of a remote's settings ([api-and-ui.md](api-and-ui.md) Q-UI-2114).
+
 - With `cache.storeArtifacts: false`, artifacts MUST be streamed from the upstream to the client
   without being stored; verification and the withheld tail (R-REPO-041) still apply. Metadata is
   cached as usual, because rewriting and freshness depend on it. Negative caching, the circuit and
   offline modes apply; uncached artifacts are unavailable while the upstream cannot be asked.
 - Artifact requests are not collapsed across clients (nothing is shared afterwards), and no items are
   created, so browsing, properties, copy and cleanup do not apply to them.
-- A format whose plug-in requires stored artifacts refuses the setting with 422 `validation_failed` with `not_applicable` in `errors[]`.
+- A format whose plug-in requires stored artifacts refuses the setting with 422 `validation_failed` with `not_applicable` in `errors[]`;
+  so do a mirror and a repository whose own malware or signature gate needs the stored copy
+  ([Q-REPO-595](#q-repo-595--pass-through-is-a-formats-choice-and-a-gate-that-needs-the-stored-copy-refuses-it)).
+- Nothing stores into such a repository by another way: no download ahead, sync, probe download or examination
+  ([Q-REPO-596](#q-repo-596--a-remote-that-passes-through-downloads-nothing-ahead)).
+- The body streams through a hash, without the spool or the object store; a range or a conditional request is answered with the whole
+  body, `200`, and `Cache-Status` reads `fwd=uri-miss; fwd-status=200; detail=pass-through`
+  ([Q-REPO-597](#q-repo-597--an-artifact-passed-through-streams-through-a-hash-and-answers-a-range-whole)).
+- An item stored before the switch is still served from the store; a lost one is passed through, not filled again.
 - Use case: a replica group next to another Quader instance that already caches the upstream.
+
+```mermaid
+flowchart LR
+  C[client GET] --> L{stored item?}
+  L -- yes --> S[served from the store]
+  L -- no --> G[populate check, vulnerability block]
+  G --> U[upstream request, outside every flight]
+  U --> H{held, inspected, small or of unknown length?}
+  H -- no --> T[streamed through a hash]
+  H -- yes --> P[spooled whole]
+  T --> V[verify, gate of an unstored body]
+  P --> V
+  V -- passes --> W[withheld tail released, nothing stored]
+  V -- refused --> X[stream cut or refusal answered]
+```
 
 Acceptance criteria:
 
 - With pass-through on, two installs of the same tarball cause two upstream artifact requests and
   leave no item; the package document is fetched once within its period.
+
+Tests: unit, [passthrough_test.go](../../internal/proxy/passthrough_test.go) (two downloads, two upstream requests, nothing spooled
+or stored; a digest mismatch and the gate's refusal never complete; Fill refuses) and
+[remote_test.go](../../internal/repository/remote_test.go) (the save's refusals); the kit's check 32 (a format that declares it streams
+without an item); integration `genericremote`
+([remote_test.go](../../test/integration/genericremote/remote_test.go) `TestR_REPO_044_…`: two GETs of 64 bytes, two upstream requests,
+no item, no row of a probe's download).
 
 ### R-REPO-045 · Cache invalidation
 Priority: **MVP** · Covers: RMT-026, ART-050
@@ -5083,7 +5118,7 @@ the same. Every format with the classes remote and virtual answers its probes th
 probe's answer is the one it would have been ([Q-REPO-362](#q-repo-362--the-decision-on-a-probe-runs-after-the-answer-on-the-probes-replica)):
 
 1. The repository is a remote, not disabled, its `remote.downloadOnProbe` is on (R-REPO-024, [Q-REPO-360](#q-repo-360--a-remote-repository-can-turn-the-background-download-off)),
-   it may contact its upstream (not offline, not `proxy.global_offline`), and the request may (not the cache view, not
+   it stores what it fetches (not pass-through, R-REPO-044, [Q-REPO-596](#q-repo-596--a-remote-that-passes-through-downloads-nothing-ahead)), it may contact its upstream (not offline, not `proxy.global_offline`), and the request may (not the cache view, not
    `Cache-Control: only-if-cached`).
 2. No global claim refuses the name at the remote (R-REPO-023), as `Host.Authorize` decides a client's read of it. A remote has no
    patterns, and a probe answered with success was delivered by the delivery rules ([remote-curation.md](remote-curation.md) R-CUR-002, R-CUR-003).
@@ -5927,6 +5962,7 @@ Priority: **MVP** · Covers: quader-only
 | Fresh hit | `quader; hit; ttl=<seconds left>` |
 | Miss, fetched and stored | `quader; fwd=uri-miss; fwd-status=200; stored` |
 | Miss, linked from content the repository held under another path, nothing fetched ([formats/oci.md](formats/oci.md) Q-OCI-280) | `quader; hit; stored; detail=shared` |
+| Artifact passed through, stored nowhere (R-REPO-044, [Q-REPO-597](#q-repo-597--an-artifact-passed-through-streams-through-a-hash-and-answers-a-range-whole)) | `quader; fwd=uri-miss; fwd-status=200; detail=pass-through` |
 | Expired, revalidated | `quader; fwd=stale; fwd-status=304` (or `fwd-status=200; stored`) |
 | Stale served after a failed or slow refresh | `quader; fwd=stale; fwd-status=<status, if any>; detail=served-stale` |
 | Stale served without asking (offline, circuit open, no cache-fill right) | `quader; hit; detail=served-stale` |
@@ -12834,6 +12870,71 @@ seen by the host under the certificate's identity, and the reverse.
 **Choice:** (a). The decision is the hop policy's (`AllowClientCertificate`) and, for a named certificate, its hosts (Q-REPO-593); a name
 the snapshot cannot give goes to the presenting pool, whose handshake fails with `upstream_secret_unavailable`. A client without a
 certificate keeps one pool. **Applied in the spec:** R-REPO-034; [security/egress.md](../security/egress.md#which-hosts-receive-credentials).
+
+### Q-REPO-595 · Pass-through is a format's choice, and a gate that needs the stored copy refuses it
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-4) — selected from the options below; it stands until the owner
+objects. Built: `passThrough` of [validate_remote.go](../../internal/repository/validate_remote.go), `catalog.Facts.PassThrough`.
+
+Context: R-REPO-044 lets a format refuse pass-through. A format's routes may read an artifact back from the store after the engine
+answered (a manifest's digest, an index built from stored files), and the malware gate of a repository (R-MAL-020) and its signature
+gate ([signatures.md](signatures.md) R-SIG-061) decide on a stored copy: an artifact nothing keeps is never scanned, and a signature
+nothing fetched beside it is never verified.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A facet of the format, default no; the save refuses a format without it, a mirror, and the repository's own `malware.onlyChecked` and `signatures.onlyVerified` (chosen) | `422 not_applicable` at `/remote/cache/storeArtifacts` | A setting is never accepted where it cannot work; the save names the reason | The installation's malware switch and a virtual repository's strictness are not known to the save and are met at download (below) |
+| (b) Accept everywhere and pass through what the gate lets through | Nothing refused | One rule | Under a strict gate every download waits for a scan that never comes: a setting that silently serves nothing |
+| (c) Refuse under the installation's switch too | The save reads the switch | Covers the strict installation | The switch is turned on later as well, so download time has to fail closed anyway; a save that depends on another setting's state at that moment |
+
+**Choice:** (a). Where the save does not see the gate, the download fails closed: under the installation's switch or a strict virtual
+repository the body is spooled (`HoldFill`) and the gate of an unstored body ([malware-scanning.md](malware-scanning.md) R-MAL-013)
+answers it pending before its first byte unless its digest already has a clean verdict. The settings page shows the box read-only
+with the reason for a mirror, the repository's own gates and the installation's switch ([api-and-ui.md](api-and-ui.md) Q-UI-2114).
+
+**Applied in the spec:** R-REPO-024 (the table, the refusals), R-REPO-044, [malware-scanning.md](malware-scanning.md) R-MAL-020,
+[signatures.md](signatures.md) R-SIG-061.
+
+### Q-REPO-596 · A remote that passes through downloads nothing ahead
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-4) — selected from the options below; it stands until the owner
+objects. Built: `Engine.Fill` ([fill.go](../../internal/proxy/fill.go)), the probe's decision
+([probe.go](../../internal/formathost/probe.go) `precheck`), the download queue (`downloadable` of
+[background_download.go](../../internal/formathost/background_download.go)), `examineOnRequest` of
+[requests.go](../../internal/remotecuration/requests/requests.go), `packageSetup` of
+[remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go).
+
+Context: a download ahead, a sync, a probe's download (R-REPO-065) and a download for examination
+([remote-curation.md](remote-curation.md) R-CUR-015) exist to store an artifact. `downloadOnProbe` and `examineOnRequest` are on by
+default.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Pass-through wins: the switches keep their stored values and do nothing while `storeArtifacts` is `false`; a download ahead and a sync answer `422 not_applicable`, `Fill` refuses, a waiting row is skipped (chosen) | One rule, read at each place | Turning pass-through off restores what was set; nothing is lost | A stored `true` that does nothing |
+| (b) The save turns the switches off with pass-through | The document says what happens | — | The UI shows `downloadOnProbe` nowhere; switching back loses the earlier values |
+| (c) The save refuses pass-through while a switch is on | Explicit | — | The default configuration could never pass through without a second change |
+
+**Choice:** (a).
+
+**Applied in the spec:** R-REPO-044, R-REPO-065 (the decision's step 1), the API's `downloadOnProbe`, [remote-curation.md](remote-curation.md) R-CUR-018.
+
+### Q-REPO-597 · An artifact passed through streams through a hash and answers a range whole
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-4) — selected from the options below; it stands until the owner
+objects. Built: [passthrough.go](../../internal/proxy/passthrough.go) (`passStreamed`, `passSpooled`), `blob.Hasher`.
+
+Context: a fill spools the body (R-STOR-114) and commits it; a range is served from the stored item. Pass-through stores nothing, so the
+spool would only cost disk, and no item holds the bytes a range would be cut from.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Stream through a hash, spool only what must be read whole first; a range and a conditional request get the whole body, `200` (chosen) | The digests are computed in passing; a body the host holds (R-MAL-015), the format inspects, that fits in the withheld tail or announces no length is spooled whole | No disk for the common case; RFC 9110 lets a server ignore `Range` ("A server MAY ignore the Range header field") | A client that resumes gets the whole body again |
+| (b) Spool every body, as a fill does | The fill's path without its commit | One path with the fill | The spool's budget spent on bytes that are discarded |
+| (c) Forward `Range` to the upstream | The client gets the upstream's `206` | Saves the transfer | The part cannot be verified against the announced digests; the withheld tail and the gate decide on whole bodies |
+
+**Choice:** (a). `Cache-Status` names it: `quader; fwd=uri-miss; fwd-status=200; detail=pass-through`.
+
+**Applied in the spec:** R-REPO-044, R-REPO-047.
 
 ## What this does not cover
 

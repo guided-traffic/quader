@@ -61,6 +61,7 @@ func (Format) Descriptor() formats.Descriptor {
 			// curl, wget, PowerShell and the build tools that deploy raw files fetch and upload <file>.sha256 and its kind beside a
 			// file (R-STOR-010, R-GENERIC-019).
 			ChecksumSidecars: true,
+			PassThrough:      true, // a file is answered from the remote engine's answer, never read back from the store (R-REPO-044)
 			// generic.moduleLayout names the layout the version-oriented functions read modules by (R-GENERIC-012).
 			SettingsSchema: settingsSchema,
 		},

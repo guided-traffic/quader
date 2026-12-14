@@ -1,9 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/problem';
 import { RepositoriesApi } from '../../api/repositories-api';
 import { FakeRepositoriesApi } from '../../api/testing/fakes-catalog';
 import { Notifier } from '../../core/notifier';
-import { expectAccessible, renderScreen, settle, text } from '../../testing/screen';
+import { expectAccessible, helpSigns, renderScreen, settle, text } from '../../testing/screen';
 import { RemoteCacheInvalidation } from './remote-cache';
 
 /**
@@ -112,5 +112,66 @@ describe('Invalidate cache (R-UI-011)', () => {
     expect(dialog()).toBeNull();
     expect(r.api.cacheInvalidations).toEqual([]);
     expect(r.get(Notifier).notices()).toEqual([]);
+  });
+});
+
+/**
+ * **Keep a copy of every downloaded artifact** in the section Cache (R-REPO-044, Q-UI-2114): only on the settings page of a remote whose
+ * format can pass artifacts through, checked by default, saved on its own; a gate that needs the copy holds it checked and says why.
+ */
+describe('Keep a copy of every downloaded artifact (R-REPO-044)', () => {
+  const box = (root: ParentNode) => root.querySelector<HTMLInputElement>('[data-testid="cache-store"] .check-row input');
+  const reason = (el: Element) => document.getElementById(el.getAttribute('aria-describedby') ?? '')?.textContent ?? undefined;
+  const storage = (inputs: Record<string, unknown>) =>
+    renderScreen(RemoteCacheInvalidation, { inputs: { project: 'web', repository: 'releases', canChange: true, ...inputs } });
+
+  it('R-REPO-044 a repository whose format stores every artifact shows no box', async () => {
+    const r = await storage({});
+    expect(box(r.root)).toBeNull();
+  });
+
+  it('R-REPO-044 is checked by default and saves what the writer clears, with what stops working as its help', async () => {
+    const r = await storage({ storeArtifacts: true });
+    const saved = vi.spyOn(r.fixture.componentInstance.save, 'emit');
+    expect(box(r.root)!.checked).toBe(true);
+    expect(box(r.root)!.hasAttribute('aria-disabled')).toBe(false);
+    expect(helpSigns(r.root)).toEqual([
+      [
+        'About Keep a copy of every downloaded artifact',
+        'Without a copy, every download is fetched from the upstream again and streamed to the client: the upstream must answer each one, and the artifact is never scanned, counted or downloaded ahead.',
+      ],
+    ]);
+    expect(text(r.root)).toContain('Downloaded artifacts are kept. Ask the upstream again for what the repository cached.');
+    box(r.root)!.click();
+    await settle(r.fixture);
+    expect(text(r.root)).toContain('Unsaved changes');
+    r.root.querySelector<HTMLButtonElement>('[data-testid="cache-store"] button[type="submit"]')!.click();
+    expect(saved.mock.calls).toEqual([[false]]);
+    await expectAccessible(r.root);
+  });
+
+  it('R-REPO-044 a gate that needs the copy holds it checked and read-only, which is its tooltip', async () => {
+    const r = await storage({ storeArtifacts: true, fixedBy: 'A mirror keeps every artifact it discovers.' });
+    expect(box(r.root)!.checked).toBe(true);
+    expect(box(r.root)!.getAttribute('aria-disabled')).toBe('true');
+    expect(reason(box(r.root)!)).toBe('A mirror keeps every artifact it discovers.');
+    expect(r.root.querySelector('[data-testid="cache-store"] button[type="submit"]')).toBeNull();
+  });
+
+  it('R-REPO-044 a repository that keeps no copy says so while the section is closed, and can be checked again', async () => {
+    const r = await storage({ storeArtifacts: false, fixedBy: 'A mirror keeps every artifact it discovers.' });
+    const saved = vi.spyOn(r.fixture.componentInstance.save, 'emit');
+    expect(text(r.root)).toContain('Downloaded artifacts are not kept.');
+    expect(box(r.root)!.checked).toBe(false);
+    box(r.root)!.click();
+    await settle(r.fixture);
+    r.root.querySelector<HTMLButtonElement>('[data-testid="cache-store"] button[type="submit"]')!.click();
+    expect(saved.mock.calls).toEqual([[true]]);
+  });
+
+  it('R-REPO-044 a reader who may not change the settings sees the box read-only, without a save', async () => {
+    const r = await storage({ storeArtifacts: true, canChange: false });
+    expect(box(r.root)!.disabled).toBe(true);
+    expect(r.root.querySelector('[data-testid="cache-store"] button[type="submit"]')).toBeNull();
   });
 });

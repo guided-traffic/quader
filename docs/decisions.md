@@ -12752,6 +12752,40 @@ R-OCI-017 pages them, on a bound host those of the bound repository without the 
 while a replica holds no state of the catalogue the answer is `503 not_ready`. The alternatives were a forward while the web interface is
 off (row 14 of R-BAS-099 would hold only part of the time) and `404` (a client reads it as a broken registry). Spec: R-BAS-094, R-BAS-099.
 
+### ADR-528 · A remote passes artifacts through only where its format and its gates allow, streaming through a hash and storing nothing
+
+**Status:** Decided by the development agent on 2026-12-14, building package RS-4 of the rest plan
+([Q-REPO-595](spec/repositories-and-proxy.md#q-repo-595--pass-through-is-a-formats-choice-and-a-gate-that-needs-the-stored-copy-refuses-it),
+[Q-REPO-596](spec/repositories-and-proxy.md#q-repo-596--a-remote-that-passes-through-downloads-nothing-ahead),
+[Q-REPO-597](spec/repositories-and-proxy.md#q-repo-597--an-artifact-passed-through-streams-through-a-hash-and-answers-a-range-whole),
+[Q-UI-2114](spec/api-and-ui.md#q-ui-2114--keep-a-copy-of-every-downloaded-artifact-is-a-check-box-in-the-section-cache)). The format
+contract gains a fact; `ContractVersion` stays, since nothing a format had changes.
+
+**Context.** R-REPO-044 was refused at save until built. A format's routes may read an artifact back from the store after the engine
+answered, the malware and signature gates decide on a stored copy, and a download ahead, a sync and a probe exist to store.
+
+**Decision.**
+- `catalog.Facts.PassThrough`, default false; the catalog refuses it without the class remote. Generic and the kit's test format declare
+  it; kit check 32 holds a declaring format to answering from the engine and leaving no item.
+- The save refuses `cache.storeArtifacts: false` with `422 not_applicable` for a format without the fact, a mirror, and the repository's
+  own `malware.onlyChecked` or `signatures.onlyVerified`. Under the installation's switch or a strict virtual repository the body is held
+  and the gate of an unstored body answers it pending unless its digest is known clean.
+- The engine fetches each client's request outside every flight, streams the body through a hash to its client with the tail withheld
+  until the digests match and the gate passes, and spools only a body that is held, inspected, small or of unknown length. A range is
+  answered whole. Nothing is committed.
+- `Engine.Fill`, a probe's download, the download queue, a download ahead, a sync and the examination on request do nothing on such a
+  remote; `downloadOnProbe` and `examineOnRequest` keep their values.
+
+**Consequences.** A remote next to another cache stores nothing twice. Its artifacts are never scanned or counted (H-3610), and a burst
+costs the upstream one request per download (H-3611).
+
+**Alternatives considered.** Accept everywhere (a strict gate would serve nothing); spool every body (disk for bytes that are discarded);
+forward a range (an unverifiable part); turn the background switches off with the setting (state lost on the way back).
+
+**Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-024, R-REPO-044, R-REPO-047, R-REPO-065;
+[malware-scanning.md](spec/malware-scanning.md) R-MAL-020; [signatures.md](spec/signatures.md) R-SIG-061;
+[api-and-ui.md](spec/api-and-ui.md) R-API-079; [architecture.md](spec/architecture.md) R-ARCH-010.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -16475,10 +16509,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-297 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+300 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 297 questions</summary>
+<summary>Q-REPO: 300 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16779,6 +16813,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-590](spec/repositories-and-proxy.md#q-repo-590--listedby-counts-the-virtual-repositories-that-reach-a-repository-through-nested-ones) | listedBy counts the virtual repositories that reach a repository through nested ones | Decided by the development agent on 2026-12-14 (RS-11) | (a) Every virtual repository that reaches the repository through member lists, nested ones included, or names it in a pin rule | — |
 | [Q-REPO-593](spec/repositories-and-proxy.md#q-repo-593--a-client-certificate-stores-the-hosts-it-may-be-presented-to) | A client certificate stores the hosts it may be presented to | Decided by the owner on 2026-12-14, option (a) | (a) Each certificate stores the host patterns it may be presented to; a remote whose URL is outside them is refused at save and in the upstream test, and the client presents it to no other host (chosen by the owner) | [ADR-526](#adr-526--a-client-certificate-goes-only-to-its-hosts-and-each-decision-has-a-connection-pool-of-its-own) |
 | [Q-REPO-594](spec/repositories-and-proxy.md#q-repo-594--a-request-that-must-not-present-the-certificate-goes-on-a-connection-pool-of-its-own) | A request that must not present the certificate goes on a connection pool of its own | Decided by the development agent on 2026-12-14 (RS-26) | (a) Two transports per client with a certificate: one whose handshakes present it, one whose handshakes never do; the round tripper sends each request to the pool of its decision | [ADR-526](#adr-526--a-client-certificate-goes-only-to-its-hosts-and-each-decision-has-a-connection-pool-of-its-own) |
+| [Q-REPO-595](spec/repositories-and-proxy.md#q-repo-595--pass-through-is-a-formats-choice-and-a-gate-that-needs-the-stored-copy-refuses-it) | Pass-through is a format's choice, and a gate that needs the stored copy refuses it | Decided by the development agent on 2026-12-14 (RS-4) | (a) A facet of the format, default no; the save refuses a format without it, a mirror, and the repository's own `malware.onlyChecked` and `signatures.onlyVerified` | [ADR-528](#adr-528--a-remote-passes-artifacts-through-only-where-its-format-and-its-gates-allow-streaming-through-a-hash-and-storing-nothing) |
+| [Q-REPO-596](spec/repositories-and-proxy.md#q-repo-596--a-remote-that-passes-through-downloads-nothing-ahead) | A remote that passes through downloads nothing ahead | Decided by the development agent on 2026-12-14 (RS-4) | (a) Pass-through wins: the switches keep their stored values and do nothing while `storeArtifacts` is `false`; a download ahead and a sync answer `422 not_applicable`, `Fill` refuses, a waiting row is skipped | [ADR-528](#adr-528--a-remote-passes-artifacts-through-only-where-its-format-and-its-gates-allow-streaming-through-a-hash-and-storing-nothing) |
+| [Q-REPO-597](spec/repositories-and-proxy.md#q-repo-597--an-artifact-passed-through-streams-through-a-hash-and-answers-a-range-whole) | An artifact passed through streams through a hash and answers a range whole | Decided by the development agent on 2026-12-14 (RS-4) | (a) Stream through a hash, spool only what must be read whole first; a range and a conditional request get the whole body, `200` | [ADR-528](#adr-528--a-remote-passes-artifacts-through-only-where-its-format-and-its-gates-allow-streaming-through-a-hash-and-storing-nothing) |
 
 </details>
 
@@ -17538,10 +17575,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1046 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1047 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1046 questions</summary>
+<summary>Q-UI: 1047 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18591,6 +18628,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2106](spec/api-and-ui.md#q-ui-2106--a-versions-cell-says-a-verified-signatures-scope-under-the-version-not-on-its-badge) | A version's cell says a verified signature's scope under the version, not on its badge | Decided by the development agent on 2026-12-14 (RS-20) | (a) In a version's cell the badge says **Verified**; "public" or "internal" is the line under the version, as "signer not trusted" is (Q-UI-1076) | — |
 | [Q-UI-2112](spec/api-and-ui.md#q-ui-2112--a-certificates-hosts-are-a-field-of-new-client-certificate-and-a-fact-of-its-page) | A certificate's hosts are a field of New client certificate and a fact of its page | Decided by the development agent on 2026-12-14 (RS-26) | (a) **Hosts**, a required text area between **Name** and the PEM bundle, one pattern a line, checked as typed (pattern, at most 20); the certificate's page shows them as **Presented to**, the list no column of them | — |
 | [Q-UI-2113](spec/api-and-ui.md#q-ui-2113--the-storage-page-links-the-client-certificates-in-the-sentence-that-links-the-outbound-proxies) | The storage page links the client certificates in the sentence that links the outbound proxies | Decided by the development agent on 2026-12-14 (RS-26) | (a) The hint of the section **Connections** that names the outbound proxies goes on: "…, and an upstream that asks who connects gets one of the client certificates", the last words the link | — |
+| [Q-UI-2114](spec/api-and-ui.md#q-ui-2114--keep-a-copy-of-every-downloaded-artifact-is-a-check-box-in-the-section-cache) | Keep a copy of every downloaded artifact is a check box in the section Cache | Decided by the development agent on 2026-12-14 (RS-4) | (a) A check box **Keep a copy of every downloaded artifact**, checked by default, in the closed section **Cache** above **Invalidate cache**, saved on its own with the page's `ETag`; offered only where the format declares `passThrough`; its help says what stops working; a mirror, the repository's malware or signature gate and the installation's malware switch hold it checked and read-only with the reason as its tooltip | [ADR-528](#adr-528--a-remote-passes-artifacts-through-only-where-its-format-and-its-gates-allow-streaming-through-a-hash-and-storing-nothing) |
 
 </details>
 

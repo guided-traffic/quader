@@ -42,7 +42,8 @@ func newQueryWorld(t *testing.T, h http.HandlerFunc, mutate ...func(*repository.
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
 	s := repository.RemoteSettings{
-		URL: srv.URL + "/", AuthMode: repository.AuthNone, Headers: []repository.Header{},
+		Cache: repository.RemoteCache{StoreArtifacts: true},
+		URL:   srv.URL + "/", AuthMode: repository.AuthNone, Headers: []repository.Header{},
 		OutboundProxy: repository.OutboundProxy{Mode: repository.ProxyDirect}, ConnectTimeoutMs: 10000, ReadTimeoutMs: 15000,
 		CacheFillAction: repository.FillRead,
 		Availability:    repository.Availability{Mode: repository.AvailabilityOnline, FailureThreshold: 5, CircuitOpenSeconds: 300},

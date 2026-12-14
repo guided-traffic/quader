@@ -26,7 +26,10 @@ import (
 // certificate and a deadline; the data is a few hundred bytes.
 
 func testRemote() Remote {
-	return Remote{Repo: repository.Repository{Name: qname.Repo{Project: "web", Key: "npm-remote"}}, id: 7}
+	return Remote{
+		Repo: repository.Repository{Name: qname.Repo{Project: "web", Key: "npm-remote"}}, id: 7,
+		Settings: repository.RemoteSettings{Cache: repository.RemoteCache{StoreArtifacts: true}},
+	}
 }
 
 // answer fetches path from a server that answers status with body and the headers, and classifies the answer as the engine does.

@@ -23,7 +23,7 @@ import (
 func (f *fetcher) linkShared(ctx context.Context) (res flightResult, linked bool) {
 	e, rq := f.e, f.rq
 	sc, ok := rq.Adapter.(SharedContent)
-	if !ok || rq.Kind != Artifact || rq.Variant != "" || !rq.Expected.Strong() {
+	if !ok || rq.Kind != Artifact || rq.Variant != "" || !rq.Expected.Strong() || passesThrough(rq) {
 		return flightResult{}, false
 	}
 	src, found, err := sc.SharedSource(ctx, rq.Path)
@@ -74,7 +74,7 @@ func (f *fetcher) linkShared(ctx context.Context) (res flightResult, linked bool
 // false under the global offline switch, which read-only maintenance without cache filling raises too (R-OPS-024). A HEAD and a
 // background request are refused as before.
 func (e *Engine) linkOrRefuse(ctx context.Context, rq Request, w http.ResponseWriter, r *http.Request, may bool, refusal error) error {
-	if !may || r.Method == http.MethodHead || rq.background() {
+	if !may || r.Method == http.MethodHead || rq.background() || passesThrough(rq) {
 		return refusal
 	}
 	if _, hit := e.neg.lookup(ctx, rq.Remote, rq.Path, rq.Variant); hit || !e.mayFill(ctx, rq) {

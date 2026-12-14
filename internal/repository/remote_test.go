@@ -364,17 +364,50 @@ func TestRemoteWarnings(t *testing.T) {
 	})
 }
 
-func TestRemoteNotApplicable(t *testing.T) {
-	for _, c := range []struct{ pointer, remote string }{
-		{"/remote/cache/storeArtifacts", `{"cache":{"storeArtifacts":false}}`},
+// TestR_REPO_044_PassThroughIsAFormatsChoiceAndNeedsNoGateOfAStoredCopy: cache.storeArtifacts false is stored for a format that
+// declares pass-through, and answers 422 not_applicable at the member for a format that does not, for a mirror, and beside the
+// repository's own malware.onlyChecked or signatures.onlyVerified (Q-REPO-595). Unit tier, in process, documents of a few hundred bytes.
+func TestR_REPO_044_PassThroughIsAFormatsChoiceAndNeedsNoGateOfAStoredCopy(t *testing.T) {
+	cat := remoteCatalog()
+	cat.Register(catalog.Entry{Facts: catalog.Facts{
+		ID: "passlike", Classes: []Class{Local, Remote, Virtual}, Layout: "passlike", ProtocolBasePath: catalog.FilesBasePath,
+		PatternSubject: SubjectPath, PassThrough: true,
+	}})
+	check := func(format, members string) (Document, *validation) {
+		t.Helper()
+		d, err := DecodeDocument([]byte(`{"key":"pass-remote","class":"remote","format":"` + format + `",` + members + `}`))
+		if err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+		_, v := validate(cat, &d, true)
+		return d, v
+	}
+	const pass = `"remote":{"url":"https://files.example.org/","cache":{"storeArtifacts":false}}`
+	t.Run("R-REPO-044 a format that declares pass-through stores it", func(t *testing.T) {
+		d, v := check("passlike", pass)
+		if err := v.err(); err != nil {
+			t.Fatal(err)
+		}
+		if settingsOf(t, d).Cache.StoreArtifacts {
+			t.Fatal("storeArtifacts is stored true")
+		}
+	})
+	for name, c := range map[string]struct{ format, members string }{
+		"a format that does not declare pass-through": {"npmlike", `"remote":{"cache":{"storeArtifacts":false}}`},
+		"a mirror": {"passlike", `"remote":{"url":"https://files.example.org/","mode":"mirror","cache":{"storeArtifacts":false}}`},
+		"the repository's malware gate, which serves only checked artifacts":    {"passlike", pass + `,"malware":{"onlyChecked":true}`},
+		"the repository's signature gate, which serves only verified artifacts": {"passlike", pass + `,"signatures":{"onlyVerified":true}`},
 	} {
-		t.Run("R-REPO-008 "+c.pointer+" is refused until it is built", func(t *testing.T) {
-			_, v := validateRemoteDoc(t, c.remote)
-			if got := fieldsOf(v.err())[c.pointer]; got != errs.CodeNotApplicable {
+		t.Run("R-REPO-044 pass-through is not applicable to "+name, func(t *testing.T) {
+			_, v := check(c.format, c.members)
+			if got := fieldsOf(v.err())["/remote/cache/storeArtifacts"]; got != errs.CodeNotApplicable {
 				t.Fatalf("code = %q (%v)", got, fieldsOf(v.err()))
 			}
 		})
 	}
+}
+
+func TestRemoteNotApplicable(t *testing.T) {
 	t.Run("R-REPO-046 an unused period is saved with the warning that what the upstream removed does not come back", func(t *testing.T) {
 		d, v := validateRemoteDoc(t, `{"cache":{"unusedRetentionHours":24}}`)
 		if err := v.err(); err != nil {

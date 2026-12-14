@@ -1140,6 +1140,52 @@ export class RepositoryDetail implements HasUnsavedChanges {
     }
   }
 
+  // ---- Whether a remote keeps a copy of what it fetches (R-REPO-044, Q-UI-2114) ----
+
+  /** `remote.cache.storeArtifacts` of a remote whose format can pass artifacts through; null for every other repository. */
+  protected readonly storeArtifacts = computed(() => {
+    const repo = this.stored();
+    if (repo?.class !== 'remote' || this.format()?.passThrough !== true) return null;
+    return repo.remote?.cache?.storeArtifacts ?? true;
+  });
+  /** What needs the stored copy, so that the box cannot be cleared (Q-REPO-595): the mirror mode, a malware gate, a signature gate. */
+  protected readonly storeArtifactsFixedBy = computed(() => {
+    const repo = this.stored();
+    if (repo?.remote?.mode === 'mirror') return $localize`:@@repo.cache.store.fixed-mirror:A mirror keeps every artifact it discovers.`;
+    if (this.malwareSwitch.onlyChecked()) {
+      return $localize`:@@repo.cache.store.fixed-installation:The installation lets only checked artifacts be downloaded, and only a kept copy is checked.`;
+    }
+    if (repo?.malware?.onlyChecked) {
+      return $localize`:@@repo.cache.store.fixed-malware:Only checked artifacts can be downloaded from this repository, and only a kept copy is checked.`;
+    }
+    if (repo?.signatures?.onlyVerified) {
+      return $localize`:@@repo.cache.store.fixed-signatures:Only artifacts with a verified signature can be downloaded from this repository, and only a kept copy is verified.`;
+    }
+    return '';
+  });
+  protected readonly storageSaving = signal(false);
+  protected readonly storageFailure = signal<ApiError | null>(null);
+
+  /** Stores `remote.cache.storeArtifacts` with the loaded `ETag`; the patch carries that member only, so other unsaved edits stay. */
+  protected async saveStorage(storeArtifacts: boolean): Promise<void> {
+    if (this.storageSaving() || !this.stored()) return;
+    this.storageSaving.set(true);
+    this.storageFailure.set(null);
+    try {
+      const saved = await this.api.patch(this.ref(), { remote: { cache: { storeArtifacts } } }, this.etag);
+      this.takeStored(saved.value, saved.etag);
+      this.notifier.status(
+        storeArtifacts
+          ? $localize`:@@repo.cache.store.saved-on:This repository keeps a copy of every downloaded artifact again.`
+          : $localize`:@@repo.cache.store.saved-off:This repository keeps no copy now: every download is fetched from the upstream.`,
+      );
+    } catch (e) {
+      this.storageFailure.set(asApiError(e));
+    } finally {
+      this.storageSaving.set(false);
+    }
+  }
+
   // ---- The vulnerability scanning's settings (R-VULN-002, Q-UI-1880) ----
 
   /**

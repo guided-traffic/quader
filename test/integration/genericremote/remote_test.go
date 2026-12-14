@@ -214,3 +214,36 @@ func TestR_GENERIC_025_AChecksumFileIsTheUpstreamsElseQuaders(t *testing.T) {
 		t.Errorf("Quader's checksum of the stored u.bin: %d %q", a.Status, a.Body)
 	}
 }
+
+// Integration, area genericremote: one file of 64 bytes, downloaded twice from a remote that passes artifacts through, its checksum
+// file the upstream does not have, and a HEAD.
+func TestR_REPO_044_ARemoteThatPassesThroughStreamsEachDownloadAndStoresNothing(t *testing.T) {
+	e := newEnv(t)
+	e.repo("gr-pass", map[string]any{"storeArtifacts": false}, nil)
+	e.start()
+	tool := bytesOf("pass ", 64)
+	e.stub.file("v1/tool.bin", "application/octet-stream", tool)
+
+	for _, what := range []string{"the first GET", "the second GET"} {
+		a := e.get("gr-pass", "v1/tool.bin")
+		served(t, what, a, tool)
+		if got := a.Header.Get("Cache-Status"); !strings.Contains(got, "detail=pass-through") {
+			t.Errorf("%s: Cache-Status %q, want the detail pass-through", what, got)
+		}
+	}
+	if n := e.stub.requests(http.MethodGet, "v1/tool.bin"); n != 2 {
+		t.Errorf("the stub was asked %d times, want once per download", n)
+	}
+	if n := e.stored("gr-pass", "v1/tool.bin"); n != 0 {
+		t.Errorf("%d items of the file are stored, want none", n)
+	}
+	if a := e.get("gr-pass", "v1/tool.bin.sha256"); a.Status != http.StatusNotFound {
+		t.Errorf("Quader's own checksum file of a file it does not store: %d, want 404", a.Status)
+	}
+	if a := e.do(http.MethodHead, "gr-pass", "v1/tool.bin", nil); a.Status != http.StatusOK {
+		t.Fatalf("the HEAD: %d, want 200", a.Status)
+	}
+	if n := e.st.Number(`SELECT count(*) FROM remote_download WHERE name = 'v1/tool.bin'`); n != 0 {
+		t.Errorf("the HEAD queued %d background downloads, want none", n)
+	}
+}

@@ -714,6 +714,7 @@ first, so that the probe names the file a download stores.
 | `fixup.RegisterPurger` (R-BAK-008) | `generic-remote`: deletes the cached items of every generic remote through the storage delete path; the format has no table of its own (`TestR_BAK_008_TheFormatsRegisterTheirPurgers`) |
 | `Route.ClientDigest` (R-STOR-071) | none: curl checks no digest |
 | Signatures fetched in the background (signatures.md R-SIG-026) | none ([Q-GENERIC-35](#q-generic-35--a-remote-fetches-no-signature-beside-a-file-by-itself)); a signature file beside a file is fetched when a client asks for it, and detected then (R-SIG-032) |
+| `catalog.Facts.PassThrough` ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-044) | declared: a file is answered from the engine's answer and never read back from the store, so a remote may set `cache.storeArtifacts: false`; kit check 32 holds it. A checksum file then passes through as well (R-GENERIC-025 step 2), and Quader's own digest of step 3, which needs the stored file, is not answered: `404` |
 
 Acceptance criteria:
 

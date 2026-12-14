@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, LOCALE_ID, booleanAttribute, computed, inject, input, resource, signal } from '@angular/core';
+import { Component, LOCALE_ID, booleanAttribute, computed, effect, inject, input, output, resource, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { newIdempotencyKey } from '../../api/client';
 import { Job, JobReference } from '../../api/jobs-api';
@@ -16,6 +16,7 @@ import { formatCount } from '../../shared/format-count';
 import { JobProgress } from '../../shared/job-progress';
 import { asApiError, valueOf } from '../../shared/paged-resource';
 import { Busy } from '../../shared/ui/busy';
+import { Checkbox } from '../../shared/ui/checkbox';
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle, QuaderDialog } from '../../shared/ui/dialog';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { formatSize } from '../packages/format-size';
@@ -317,12 +318,46 @@ export class CacheInvalidateDialog {
  * and never a step of a flow, for whoever may manage the repository; the parent places it only while the repository serves. The button
  * opens [CacheInvalidateDialog]; once it closed with a count, a status line says what happened. Nothing on the page shows the cache, so
  * nothing needs reading again.
+ *
+ * On the settings page of a remote whose format can pass artifacts through (`passThrough` of its format, repositories-and-proxy.md
+ * R-REPO-044, Q-UI-2114), the section holds `remote.cache.storeArtifacts` above it: one check box, **Keep a copy of every downloaded
+ * artifact**, checked by default and saved on its own with the page's `ETag` (`save`). What stops working without a copy is its help; a
+ * gate that needs the copy (`fixedBy`: the repository's malware or signature gate, a mirror) holds it checked and read-only, which is its
+ * tooltip. `storeArtifacts` null shows no box: the format stores every artifact, or the view is not the settings page.
  */
 @Component({
   selector: 'quader-remote-cache-invalidation',
-  imports: [Disclosure],
+  imports: [Busy, Checkbox, Disclosure, ErrorNotice],
   template: `
-    <quader-disclosure i18n-heading="@@repo.cache.invalidate.heading" heading="Cache" [hint]="hint()">
+    <quader-disclosure i18n-heading="@@repo.cache.invalidate.heading" heading="Cache" [hint]="hint()" [note]="dirty() ? unsavedNote : ''">
+      @if (storeArtifacts() !== null) {
+        <form class="storage" (submit)="submit($event)" novalidate data-testid="cache-store">
+          @if (failure(); as e) {
+            <quader-error-notice [error]="e" />
+          }
+          <quader-checkbox
+            [checked]="keep()"
+            [disabled]="readOnly()"
+            [unavailable]="whyFixed()"
+            [help]="keepHelp"
+            [about]="keepName"
+            (checkedChange)="keep.set($event)"
+          >
+            <ng-container i18n="@@repo.cache.store.keep">Keep a copy of every downloaded artifact</ng-container>
+          </quader-checkbox>
+          @if (canChange() && !whyFixed()) {
+            <div class="actions">
+              <button class="btn btn-confirm" type="submit" [disabled]="!dirty() || saving()" [quaderBusy]="saving()">
+                <ng-container i18n="@@repo.settings.save">Save changes</ng-container>
+                <span class="visually-hidden" i18n="@@repo.cache.store.save-for"> (cache)</span>
+              </button>
+              @if (dirty()) {
+                <button class="btn btn-tertiary" type="button" (click)="keep.set(storeArtifacts()!)" i18n="@@repo.edit.reset">Discard changes</button>
+              }
+            </div>
+          }
+        </form>
+      }
       <p class="hint">{{ intro() }}</p>
       <button class="btn btn-default" type="button" (click)="open()" data-testid="cache-invalidate" i18n="@@repo.cache.invalidate.action">
         Invalidate cache
@@ -332,6 +367,19 @@ export class CacheInvalidateDialog {
   styles: `
     .hint {
       margin-block: 0 var(--quader-space-3);
+    }
+    .storage {
+      margin-block-end: var(--quader-space-5);
+    }
+    quader-error-notice {
+      display: block;
+      margin-block-end: var(--quader-space-3);
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--quader-space-2);
+      margin-block-start: var(--quader-space-4);
     }
   `,
 })
@@ -344,11 +392,46 @@ export class RemoteCacheInvalidation {
   readonly repository = input.required<string>();
   /** A virtual repository, whose cache is the metadata merged from its members. */
   readonly virtual = input(false, { transform: booleanAttribute });
+  /** `remote.cache.storeArtifacts` as stored, on the settings page of a remote whose format can pass through; null shows no box. */
+  readonly storeArtifacts = input<boolean | null>(null);
+  /** The caller may write the repository's settings, and the repository is not being deleted. */
+  readonly canChange = input(false);
+  /** Why a stored copy is needed, so the box cannot be cleared: a gate of the repository or the mirror mode; empty when nothing holds it. */
+  readonly fixedBy = input('');
+  readonly saving = input(false);
+  readonly failure = input<ApiError | null>(null);
+  readonly save = output<boolean>();
+
+  protected readonly keep = signal(true);
+  /** Checked, and a gate that needs the copy holds it so: a box already cleared can always be checked again. */
+  protected readonly whyFixed = computed(() => (this.storeArtifacts() === true ? this.fixedBy() : ''));
+  protected readonly readOnly = computed(() => !this.canChange() || this.whyFixed() !== '' || this.saving());
+  protected readonly dirty = computed(() => this.storeArtifacts() !== null && this.keep() !== this.storeArtifacts());
+  protected readonly unsavedNote = $localize`:@@repo.settings.unsaved:Unsaved changes`;
+  protected readonly keepName = $localize`:@@repo.cache.store.keep:Keep a copy of every downloaded artifact`;
+  protected readonly keepHelp = $localize`:@@repo.cache.store.help:Without a copy, every download is fetched from the upstream again and streamed to the client: the upstream must answer each one, and the artifact is never scanned, counted or downloaded ahead.`;
+
+  constructor() {
+    // The box follows what is stored, after the load and after a save.
+    effect(() => {
+      const stored = this.storeArtifacts();
+      untracked(() => this.keep.set(stored ?? true));
+    });
+  }
+
+  protected submit(event: Event): void {
+    event.preventDefault();
+    if (this.dirty() && !this.saving()) this.save.emit(this.keep());
+  }
 
   protected readonly hint = computed(() =>
     this.virtual()
       ? $localize`:@@repo.cache.invalidate.virtual-hint:Merge the metadata from the members again.`
-      : $localize`:@@repo.cache.invalidate.hint:Ask the upstream again for what the repository cached.`,
+      : this.storeArtifacts() === false
+        ? $localize`:@@repo.cache.store.hint-off:Downloaded artifacts are not kept. Ask the upstream again for what the repository cached.`
+        : this.storeArtifacts() === true
+          ? $localize`:@@repo.cache.store.hint-on:Downloaded artifacts are kept. Ask the upstream again for what the repository cached.`
+          : $localize`:@@repo.cache.invalidate.hint:Ask the upstream again for what the repository cached.`,
   );
   protected readonly intro = computed(() =>
     this.virtual()

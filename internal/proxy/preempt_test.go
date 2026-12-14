@@ -441,6 +441,7 @@ func TestBackgroundClassification(t *testing.T) {
 	slowDown := "<Error><Code>SlowDown</Code><Message>Please reduce your request rate.</Message></Error>"
 	rem := Remote{Repo: f.rq.Remote.Repo}
 	rem.Settings.Availability.CircuitOpenSeconds = 300
+	rem.Settings.Cache.StoreArtifacts = true
 	for name, tc := range map[string]struct {
 		status int
 		body   string

@@ -705,6 +705,9 @@ func (f *fetcher) admitBody(ctx context.Context, resp *http.Response) (flightRes
 	if f.stages(resp.ContentLength) {
 		return flightResult{}, true // the spool holds one part of it at a time (R-STOR-118)
 	}
+	if passesThrough(f.rq) && !passSpools(f.rq, resp.ContentLength) {
+		return flightResult{}, true // streamed through a hash: no spool holds it (R-REPO-044)
+	}
 	if err := f.e.o.Spool.Admits(resp.ContentLength); err != nil {
 		return flightResult{err: beyondSpool(err), status: resp.StatusCode}, false
 	}

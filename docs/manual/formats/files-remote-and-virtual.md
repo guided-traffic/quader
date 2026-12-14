@@ -46,6 +46,21 @@ it from then on without asking the server again.
 | 502 | `egress_denied` | The address is in a range the remote may not reach |
 | 503 | `upstream_assumed_offline` | The server failed repeatedly; `Retry-After` says when it is asked again |
 
+### Without a copy
+
+Clear **Keep a copy of every downloaded artifact** in the section **Cache** of the settings when another cache already keeps the
+files. Each download is then fetched from the server again and streamed to the client; Quader stores nothing of it.
+
+| | Kept (default) | Not kept |
+|---|---|---|
+| Server requests | One per file, then the stored copy | One per download |
+| Malware scan, download counts, file list | Yes | No: nothing is stored |
+| While the server is down | The stored copy is served | One of the errors above |
+| `HEAD` and the tab **Downloads** | A `HEAD` downloads the file in the background | Nothing is downloaded ahead |
+| `<file>.sha256` the server lacks | Quader's digest | `404` |
+
+A mirror and a **Malware scan** or **Signatures** gate need the copy: the box stays checked and read-only, and its tooltip says why.
+
 ## A virtual repository over every format
 
 **Who creates it:** the project's Owner, and holders of `repositories:write-config`

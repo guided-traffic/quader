@@ -63,6 +63,8 @@ type flightResult struct {
 	// unrepaired: the fill committed and left the entry lost (a format kept the stored document, Q-REPO-205); err says so.
 	// The flight is released stored, so that a waiter elsewhere does not fetch the same again.
 	unrepaired bool
+	// passed: the artifact went to its client whole and was not stored, as pass-through asks (R-REPO-044); it is in no flight.
+	passed bool
 }
 
 // usable reports whether the result answers the requests that waited for it. An

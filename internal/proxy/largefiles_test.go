@@ -143,7 +143,7 @@ func newLargeWorld(t *testing.T, handler http.HandlerFunc) *largeWorld {
 	s := repository.RemoteSettings{
 		URL: srv.URL + "/", AuthMode: repository.AuthNone, OutboundProxy: repository.OutboundProxy{Mode: repository.ProxyDirect},
 		ConnectTimeoutMs: 1000, ReadTimeoutMs: 5000, Limits: repository.RemoteLimits{MaxConcurrentFetches: 4},
-		Cache:        repository.RemoteCache{NotFoundTTLSeconds: 60},
+		Cache:        repository.RemoteCache{StoreArtifacts: true, NotFoundTTLSeconds: 60},
 		Availability: repository.Availability{CircuitOpenSeconds: 30},
 	}
 	clients, err := upstream.New(upstream.Options{Factory: outbound.New(allowLoopbackOutbound()), Caches: reg, Proxy: cfg, SafetyTTL: time.Minute})

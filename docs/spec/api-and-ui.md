@@ -2092,6 +2092,9 @@ format ([Q-API-340](#q-api-340--the-format-contract-declares-what-a-fetch-of-a-v
   the repository that holds it; through a virtual repository on the item of the serving member. The image scanning's pull with a scan
   token is none: it moves neither **Downloads** nor **Last download** of a version, and lists no tag of a remote
   ([formats/oci.md](formats/oci.md) R-OCI-037).
+- An artifact a remote passes through ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-044) has no item, so it is
+  counted nowhere: neither **Downloads** nor **Last download** moves. Each is still a client's download from the upstream, completed
+  when its client received it whole ([operations-and-observability.md](operations-and-observability.md) R-OPS-049).
 - A fetch of a version is a download of one of the version's **fetch items**, which the format declares in its descriptor
   (`Descriptor.VersionFetch`, [architecture.md](architecture.md) R-ARCH-008, ADR-205); a format with package screens that declares
   none does not register:
@@ -5215,6 +5218,7 @@ Priority: **MVP** · Covers: UI-012, UI-016
 | Edit properties | File, folder | the file's Details | `annotate` | P1 (not built) |
 | Reindex | Repository | its settings (R-UI-087) | `manage` | P1 (built for Debian, **Rebuild all indexes**; the API also rebuilds Ansible, the other formats answer `405`) |
 | Invalidate cache (scope metadata, negative or all, R-API-024) | A remote or virtual repository that serves | its settings, a closed section **Cache**; path prefix and scope under **Advanced** in the question ([Q-UI-2098](#q-ui-2098--invalidate-cache-is-a-closed-section-of-the-settings-and-its-question-invalidates-everything-unless-advanced-says-otherwise)) | `manage` | MVP (built) |
+| Keep a copy of every downloaded artifact (`remote.cache.storeArtifacts`, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-044) | A remote repository whose format can pass artifacts through (`passThrough` of `GET /api/v1/formats`) | its settings, the closed section **Cache**, above **Invalidate cache** ([Q-UI-2114](#q-ui-2114--keep-a-copy-of-every-downloaded-artifact-is-a-check-box-in-the-section-cache)) | writing the settings | P1 (built) |
 | Delete cache ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-045, Q-REPO-505) | A disabled remote repository | a well-known registry's page while it is off (R-UI-188); a remote's settings under **Advanced**, alone there for a holder who may not change them and on a well-known registry (R-UI-087); with a question | `delete` | P1 (built) |
 
 - What the caller may do is one batched check at the page's path (R-UI-005: `deploy`, `overwrite`, `delete`), cached by the session.
@@ -40229,6 +40233,25 @@ objects. Built: the hint `storage-outbound-proxies` of
 | (b) A hint of its own | Each link alone | Two sentences about the same connections |
 
 **Choice:** (a). **Applied in the spec:** R-UI-034.
+
+### Q-UI-2114 · Keep a copy of every downloaded artifact is a check box in the section Cache
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-4) — selected from the options below; it stands until the owner
+objects. Built: the box of `RemoteCacheInvalidation` ([remote-cache.ts](../../web/src/app/features/repositories/remote-cache.ts)),
+`storeArtifacts`, `storeArtifactsFixedBy` and `saveStorage` of
+[repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts).
+
+Context: pass-through ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-044) is a setting only an expert needs; the product
+rule keeps it out of the creation flow and the main form. What it costs a plain user (every download asks the upstream, nothing is
+scanned or counted) has to stand where it is set.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A check box **Keep a copy of every downloaded artifact**, checked by default, in the closed section **Cache** above **Invalidate cache**, saved on its own with the page's `ETag`; offered only where the format declares `passThrough`; its help says what stops working; a mirror, the repository's malware or signature gate and the installation's malware switch hold it checked and read-only with the reason as its tooltip (chosen) | One section for what the repository keeps and asks again; the words say what is kept, not the API's term; the closed section's hint says whether copies are kept | Two actions in one section |
+| (b) A section **Pass-through** of its own | Easy to find by the API's name | A technical term in the plain words of the page; one more section |
+| (c) A field of the remote's main form or of the creation flow | Visible at once | A detail in the plain path, against the product rule |
+
+**Choice:** (a). **Applied in the spec:** R-UI-011's table.
 
 ## What this does not cover
 

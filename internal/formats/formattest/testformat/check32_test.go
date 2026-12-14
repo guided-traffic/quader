@@ -1,0 +1,47 @@
+package testformat_test
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/formattest/testformat"
+)
+
+// TestR_REPO_044_KitCheck32: a format that declares pass-through answers the file a remote with cache.storeArtifacts false passes
+// through from the engine's answer and keeps no copy (repositories-and-proxy.md R-REPO-044). The test format, which serves its remote's
+// files from the rows its seed stored, is skipped with the reason; with PassesThrough it passes check 32 and every other check; the
+// defect ReadsStoredCopy, which declares pass-through and serves its remote's files from the store alone, fails check 32 and no other
+// check. That generic passes it is its TestR_ARCH_010_Conformance. Unit tier, in process, the fixture's tarball of a few hundred bytes.
+func TestR_REPO_044_KitCheck32(t *testing.T) {
+	notInspect := slices.DeleteFunc(formattest.Checks(), func(c formattest.Check) bool { return c == formattest.CheckInspect })
+	fx := sharedFixture()
+	check32 := func(rep formattest.Report) string {
+		return strings.Join(rep.Result(formattest.CheckPassThrough).Failures, "\n")
+	}
+	t.Run("R-REPO-044 a format that does not declare pass-through skips check 32", func(t *testing.T) {
+		res := formattest.EvaluateChecks(testformat.New(), fx, formattest.CheckPassThrough).Result(formattest.CheckPassThrough)
+		if len(res.Failures) != 0 || !strings.Contains(res.Skipped, "does not declare pass-through") {
+			t.Fatalf("check 32 = %+v, want it skipped for a format that stores every artifact", res)
+		}
+	})
+	t.Run("R-REPO-044 a format that answers the engine's answer passes check 32 and every other check", func(t *testing.T) {
+		rep := formattest.EvaluateChecks(testformat.With(testformat.PassesThrough), fx, notInspect...)
+		if failed := rep.Failed(); len(failed) != 0 {
+			t.Fatalf("failed checks = %v:\n%v", failed, rep)
+		}
+		if res := rep.Result(formattest.CheckPassThrough); res.Skipped != "" {
+			t.Fatalf("check 32 is skipped: %s", res.Skipped)
+		}
+	})
+	t.Run("R-REPO-044 a format that reads the stored copy fails check 32 and no other check", func(t *testing.T) {
+		rep := formattest.EvaluateChecks(testformat.With(testformat.ReadsStoredCopy), fx, notInspect...)
+		if failed := rep.Failed(); !slices.Equal(failed, []formattest.Check{formattest.CheckPassThrough}) {
+			t.Fatalf("failed checks = %v, want check 32 alone:\n%v", failed, rep)
+		}
+		if got, want := check32(rep), "without asking the remote engine for the file"; !strings.Contains(got, want) {
+			t.Fatalf("failures do not say %q:\n%s", want, got)
+		}
+	})
+}

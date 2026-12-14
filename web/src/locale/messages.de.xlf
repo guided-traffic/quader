@@ -22935,6 +22935,7 @@
       <notes>
         <note category="location">src/app/features/endpoints/exposure-rule-editor.html:426,428</note>
         <note category="location">src/app/features/projects/project-storage-quota.ts:50,52</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:355,357</note>
         <note category="location">src/app/features/repositories/repository-delivery.ts:108,110</note>
         <note category="location">src/app/features/repositories/repository-detail.html:39,42</note>
         <note category="location">src/app/features/repositories/repository-download-links.ts:82,84</note>
@@ -24539,7 +24540,7 @@
       <notes>
         <note category="location">src/app/features/guides/guide-format.ts:167</note>
         <note category="location">src/app/features/repositories/repository-detail.html:145,146</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:693,694</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:704,705</note>
         <note category="location">src/app/features/repositories/repository-list.html:70,71</note>
         <note category="location">src/app/features/repositories/repository-list.html:74</note>
         <note category="location">src/app/features/repositories/repository-list.ts:374</note>
@@ -36565,6 +36566,7 @@
     <unit id="repo.settings.unsaved">
       <notes>
         <note category="location">src/app/features/projects/project-storage-quota.ts:99</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:410</note>
         <note category="location">src/app/features/repositories/repository-delivery.ts:202</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:674</note>
         <note category="location">src/app/features/repositories/repository-download-links.ts:131</note>
@@ -41085,7 +41087,7 @@
     <unit id="repo.deleting">
       <notes>
         <note category="location">src/app/features/repositories/content/repository-content.html:268,269</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:805,806</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:816,817</note>
         <note category="location">src/app/features/repositories/repository-list.html:271,272</note>
       </notes>
       <segment>
@@ -46951,9 +46953,9 @@
     </unit>
     <unit id="repo.detail.advanced">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:46,47</note>
-        <note category="location">src/app/features/repositories/remote-cache.ts:235,236</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:747,748</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:47,48</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:236,237</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:758,759</note>
       </notes>
       <segment>
         <source>Advanced</source>
@@ -46962,7 +46964,7 @@
     </unit>
     <unit id="repo.cache.heading">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:57,58</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:58,59</note>
       </notes>
       <segment>
         <source>Delete cache</source>
@@ -46971,7 +46973,7 @@
     </unit>
     <unit id="repo.cache.delete">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:66,68</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:67,69</note>
       </notes>
       <segment>
         <source> Delete cache </source>
@@ -46980,7 +46982,7 @@
     </unit>
     <unit id="repo.cache.progress">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:125</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:126</note>
       </notes>
       <segment>
         <source>Deleting the cache</source>
@@ -46989,7 +46991,7 @@
     </unit>
     <unit id="repo.cache.advanced-hint">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:136</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:137</note>
       </notes>
       <segment>
         <source>Delete the cache of this disabled repository.</source>
@@ -46998,7 +47000,7 @@
     </unit>
     <unit id="repo.cache.advanced-hint-not-switched-on">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:138</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:139</note>
       </notes>
       <segment>
         <source>Delete the cache of this registry, which is not switched on.</source>
@@ -47007,7 +47009,7 @@
     </unit>
     <unit id="repo.cache.advanced-hint-switched-off">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:140</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:141</note>
       </notes>
       <segment>
         <source>Delete the cache of this registry, which is switched off.</source>
@@ -47016,7 +47018,7 @@
     </unit>
     <unit id="repo.cache.advanced-hint-off">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:142</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:143</note>
       </notes>
       <segment>
         <source>Delete the cache of this registry, which is off.</source>
@@ -47025,7 +47027,7 @@
     </unit>
     <unit id="repo.cache.registry-held-unknown">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:150</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:151</note>
       </notes>
       <segment>
         <source>Its cache takes storage while the registry is off.</source>
@@ -47034,7 +47036,7 @@
     </unit>
     <unit id="repo.cache.registry-held">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:151</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:152</note>
       </notes>
       <segment>
         <source>Its cache holds <ph id="0" equiv="size" disp="formatSize(bytes, this.locale)"/> that take storage while the registry is off.</source>
@@ -47043,7 +47045,7 @@
     </unit>
     <unit id="repo.cache.held-unknown">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:154</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:155</note>
       </notes>
       <segment>
         <source>Its cache takes storage while the repository is disabled.</source>
@@ -47052,7 +47054,7 @@
     </unit>
     <unit id="repo.cache.held">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:155</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:156</note>
       </notes>
       <segment>
         <source>Its cache holds <ph id="0" equiv="size" disp="formatSize(bytes, this.locale)"/> that take storage while the repository is disabled.</source>
@@ -47061,7 +47063,7 @@
     </unit>
     <unit id="repo.cache.registry-question-unknown">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:162</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:163</note>
       </notes>
       <segment>
         <source>Everything it cached is deleted for good. Switched on, the registry fetches what a client asks for from its upstream anew.</source>
@@ -47070,7 +47072,7 @@
     </unit>
     <unit id="repo.cache.registry-question">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:163</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:164</note>
       </notes>
       <segment>
         <source>The <ph id="0" equiv="size" disp="formatSize(bytes, this.locale)"/> it cached are deleted for good. Switched on, the registry fetches what a client asks for from its upstream anew.</source>
@@ -47079,7 +47081,7 @@
     </unit>
     <unit id="repo.cache.question-unknown">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:166</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:167</note>
       </notes>
       <segment>
         <source>Everything it cached is deleted for good. Enabled again, the repository fetches what a client asks for from its upstream anew.</source>
@@ -47088,7 +47090,7 @@
     </unit>
     <unit id="repo.cache.question">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:167</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:168</note>
       </notes>
       <segment>
         <source>The <ph id="0" equiv="size" disp="formatSize(bytes, this.locale)"/> it cached are deleted for good. Enabled again, the repository fetches what a client asks for from its upstream anew.</source>
@@ -47097,7 +47099,7 @@
     </unit>
     <unit id="repo.cache.title">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:175</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:176</note>
       </notes>
       <segment>
         <source>Delete the cache of <ph id="0" equiv="key" disp="this.ref()"/>?</source>
@@ -47106,7 +47108,7 @@
     </unit>
     <unit id="repo.cache.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:177</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:178</note>
       </notes>
       <segment>
         <source>Delete cache</source>
@@ -47115,7 +47117,7 @@
     </unit>
     <unit id="repo.cache.done">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:203</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:204</note>
       </notes>
       <segment>
         <source>The cache is deleted.</source>
@@ -47124,7 +47126,7 @@
     </unit>
     <unit id="repo.cache.stopped">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:205</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:206</note>
       </notes>
       <segment>
         <source>The cache deletion stopped before its end. What is left stays in the cache.</source>
@@ -47133,7 +47135,7 @@
     </unit>
     <unit id="repo.cache.invalidate.prefix">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:240,241</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:241,242</note>
       </notes>
       <segment>
         <source>Path prefix</source>
@@ -47142,7 +47144,7 @@
     </unit>
     <unit id="repo.cache.invalidate.prefix-hint">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:242,244</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:243,245</note>
       </notes>
       <segment>
         <source>Empty for the whole repository. A path or package name as whole segments: @acme covers @acme/util, not @acmecorp/util.</source>
@@ -47151,7 +47153,7 @@
     </unit>
     <unit id="repo.cache.invalidate.scope">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:250,252</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:251,253</note>
       </notes>
       <segment>
         <source>What is invalidated</source>
@@ -47160,7 +47162,7 @@
     </unit>
     <unit id="repo.cache.invalidate.cancel">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:258,259</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:259,260</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -47169,7 +47171,7 @@
     </unit>
     <unit id="repo.cache.invalidate.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:260,263</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:261,264</note>
       </notes>
       <segment>
         <source> Invalidate cache </source>
@@ -47178,7 +47180,7 @@
     </unit>
     <unit id="repo.cache.invalidate.title">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:280</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:281</note>
       </notes>
       <segment>
         <source>Invalidate the cache of <ph id="0" equiv="key" disp="this.data.ref"/>?</source>
@@ -47187,7 +47189,7 @@
     </unit>
     <unit id="repo.cache.invalidate.virtual-line">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:282</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:283</note>
       </notes>
       <segment>
         <source>The next request for each package merges its metadata from the members again. The members&apos; own caches are not touched.</source>
@@ -47196,7 +47198,7 @@
     </unit>
     <unit id="repo.cache.invalidate.line">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:283</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:284</note>
       </notes>
       <segment>
         <source>The next request for each package asks the upstream again. Cached files stay, and while the upstream cannot be reached the cached copy is still served.</source>
@@ -47205,7 +47207,7 @@
     </unit>
     <unit id="repo.cache.invalidate.scope-all">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:285</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:286</note>
       </notes>
       <segment>
         <source>Metadata and misses</source>
@@ -47214,7 +47216,7 @@
     </unit>
     <unit id="repo.cache.invalidate.scope-metadata">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:286</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:287</note>
       </notes>
       <segment>
         <source>Metadata only: package lists and versions</source>
@@ -47223,7 +47225,7 @@
     </unit>
     <unit id="repo.cache.invalidate.scope-negative">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:287</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:288</note>
       </notes>
       <segment>
         <source>Misses only: what the upstream did not have</source>
@@ -47232,34 +47234,99 @@
     </unit>
     <unit id="repo.cache.invalidate.heading">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:325,326</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:332</note>
       </notes>
       <segment>
         <source>Cache</source>
         <target>Cache</target>
       </segment>
     </unit>
+    <unit id="repo.cache.store.keep">
+      <notes>
+        <note category="location">src/app/features/repositories/remote-cache.ts:346,347</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:411</note>
+      </notes>
+      <segment>
+        <source>Keep a copy of every downloaded artifact</source>
+        <target>Von jedem heruntergeladenen Artefakt eine Kopie behalten</target>
+      </segment>
+    </unit>
+    <unit id="repo.settings.save">
+      <notes>
+        <note category="location">src/app/features/repositories/remote-cache.ts:351,352</note>
+        <note category="location">src/app/features/repositories/repository-delivery.ts:104,105</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:33,34</note>
+        <note category="location">src/app/features/repositories/repository-download-links.ts:78,79</note>
+        <note category="location">src/app/features/repositories/repository-malware.ts:47,48</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:206,207</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:209,210</note>
+        <note category="location">src/app/features/repositories/repository-storage-quota.ts:47,48</note>
+        <note category="location">src/app/features/repositories/repository-syncs.ts:99,100</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:135,136</note>
+        <note category="location">src/app/features/repositories/virtual-members.html:56,57</note>
+      </notes>
+      <segment>
+        <source>Save changes</source>
+        <target>Änderungen speichern</target>
+      </segment>
+    </unit>
+    <unit id="repo.cache.store.save-for">
+      <notes>
+        <note category="location">src/app/features/repositories/remote-cache.ts:352,354</note>
+      </notes>
+      <segment>
+        <source> (cache)</source>
+        <target> (Cache)</target>
+      </segment>
+    </unit>
     <unit id="repo.cache.invalidate.action">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:328,330</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:363,365</note>
       </notes>
       <segment>
         <source> Invalidate cache </source>
         <target>Cache invalidieren</target>
       </segment>
     </unit>
+    <unit id="repo.cache.store.help">
+      <notes>
+        <note category="location">src/app/features/repositories/remote-cache.ts:412</note>
+      </notes>
+      <segment>
+        <source>Without a copy, every download is fetched from the upstream again and streamed to the client: the upstream must answer each one, and the artifact is never scanned, counted or downloaded ahead.</source>
+        <target>Ohne Kopie wird jeder Download erneut vom Upstream geholt und an den Client durchgereicht: Der Upstream muss jeden beantworten, und das Artefakt wird nie geprüft, gezählt oder vorab heruntergeladen.</target>
+      </segment>
+    </unit>
     <unit id="repo.cache.invalidate.virtual-hint">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:350</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:429</note>
       </notes>
       <segment>
         <source>Merge the metadata from the members again.</source>
         <target>Die Metadaten erneut aus den Mitgliedern zusammenführen.</target>
       </segment>
     </unit>
+    <unit id="repo.cache.store.hint-off">
+      <notes>
+        <note category="location">src/app/features/repositories/remote-cache.ts:431</note>
+      </notes>
+      <segment>
+        <source>Downloaded artifacts are not kept. Ask the upstream again for what the repository cached.</source>
+        <target>Heruntergeladene Artefakte werden nicht behalten. Den Upstream erneut nach dem fragen, was das Repository im Cache hält.</target>
+      </segment>
+    </unit>
+    <unit id="repo.cache.store.hint-on">
+      <notes>
+        <note category="location">src/app/features/repositories/remote-cache.ts:433</note>
+      </notes>
+      <segment>
+        <source>Downloaded artifacts are kept. Ask the upstream again for what the repository cached.</source>
+        <target>Heruntergeladene Artefakte werden behalten. Den Upstream erneut nach dem fragen, was das Repository im Cache hält.</target>
+      </segment>
+    </unit>
     <unit id="repo.cache.invalidate.hint">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:351</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:434</note>
       </notes>
       <segment>
         <source>Ask the upstream again for what the repository cached.</source>
@@ -47268,7 +47335,7 @@
     </unit>
     <unit id="repo.cache.invalidate.virtual-intro">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:355</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:438</note>
       </notes>
       <segment>
         <source>Quader keeps the metadata it merged from the members. Invalidate it when a client should see a member&apos;s change at once.</source>
@@ -47277,7 +47344,7 @@
     </unit>
     <unit id="repo.cache.invalidate.intro">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:356</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:439</note>
       </notes>
       <segment>
         <source>Quader keeps what the upstream answered (package lists, versions, and the packages it did not have) for the repository&apos;s cache period. Invalidate the cache when the upstream changed and clients should see it now.</source>
@@ -47286,7 +47353,7 @@
     </unit>
     <unit id="repo.cache.invalidate.virtual-done">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:371</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:454</note>
       </notes>
       <segment>
         <source>The merged metadata is invalidated.</source>
@@ -47295,7 +47362,7 @@
     </unit>
     <unit id="repo.cache.invalidate.done-one">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:372</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:455</note>
       </notes>
       <segment>
         <source>The cache is invalidated: 1 cached metadata entry asks the upstream again.</source>
@@ -47304,7 +47371,7 @@
     </unit>
     <unit id="repo.cache.invalidate.done">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:374</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:457</note>
       </notes>
       <segment>
         <source>The cache is invalidated: <ph id="0" equiv="count" disp="formatCount(covered, this.locale)"/> cached metadata entries ask the upstream again.</source>
@@ -47313,7 +47380,7 @@
     </unit>
     <unit id="repo.cache.invalidate.done-none">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:376</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:459</note>
       </notes>
       <segment>
         <source>The cache is invalidated.</source>
@@ -47788,7 +47855,7 @@
     <unit id="repo.api.function-hint">
       <notes>
         <note category="location">src/app/features/repositories/repository-create.html:248,251</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:732,734</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:743,745</note>
       </notes>
       <segment>
         <source><pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code&gt;" dispEnd="&lt;/code&gt;">quader_curl</pc> is the function of the manual&apos;s Personal access tokens: it hands curl the token from <pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code&gt;" dispEnd="&lt;/code&gt;">QUADER_TOKEN</pc> on standard input, so no process list shows it. </source>
@@ -47994,24 +48061,6 @@
         <target>Geprüftes und nicht Erlaubtes nach so vielen Tagen entfernen</target>
       </segment>
     </unit>
-    <unit id="repo.settings.save">
-      <notes>
-        <note category="location">src/app/features/repositories/repository-delivery.ts:104,105</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:33,34</note>
-        <note category="location">src/app/features/repositories/repository-download-links.ts:78,79</note>
-        <note category="location">src/app/features/repositories/repository-malware.ts:47,48</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:206,207</note>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:209,210</note>
-        <note category="location">src/app/features/repositories/repository-storage-quota.ts:47,48</note>
-        <note category="location">src/app/features/repositories/repository-syncs.ts:99,100</note>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:135,136</note>
-        <note category="location">src/app/features/repositories/virtual-members.html:56,57</note>
-      </notes>
-      <segment>
-        <source>Save changes</source>
-        <target>Änderungen speichern</target>
-      </segment>
-    </unit>
     <unit id="delivery.save-for">
       <notes>
         <note category="location">src/app/features/repositories/repository-delivery.ts:105,107</note>
@@ -48213,7 +48262,7 @@
     <unit id="repo.col.format">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:147,148</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:695,696</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:706,707</note>
         <note category="location">src/app/features/repositories/repository-list.html:57,58</note>
         <note category="location">src/app/features/repositories/repository-list.html:61</note>
         <note category="location">src/app/features/repositories/repository-list.ts:372</note>
@@ -48378,7 +48427,7 @@
     </unit>
     <unit id="repo.settings.service-accounts">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:674,675</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:685,686</note>
       </notes>
       <segment>
         <source>Service accounts</source>
@@ -48387,7 +48436,7 @@
     </unit>
     <unit id="repo.settings.service-accounts-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:676,677</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:687,688</note>
       </notes>
       <segment>
         <source>Accounts that hold their rights on this repository and nowhere else, each with its technical tokens.</source>
@@ -48396,7 +48445,7 @@
     </unit>
     <unit id="repo.settings.details">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:689</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:700</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:489</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:508</note>
       </notes>
@@ -48407,7 +48456,7 @@
     </unit>
     <unit id="repo.settings.details-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:690,693</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:701,704</note>
       </notes>
       <segment>
         <source>The class, the format, the layout and the dates of the repository.</source>
@@ -48416,7 +48465,7 @@
     </unit>
     <unit id="repo.detail.layout">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:697,698</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:708,709</note>
       </notes>
       <segment>
         <source>Layout</source>
@@ -48425,7 +48474,7 @@
     </unit>
     <unit id="repo.detail.project">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:700,701</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:711,712</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -48434,7 +48483,7 @@
     </unit>
     <unit id="repo.detail.created">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:704,705</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:715,716</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:541,542</note>
       </notes>
       <segment>
@@ -48444,7 +48493,7 @@
     </unit>
     <unit id="repo.detail.updated">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:708,709</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:719,720</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:545,546</note>
       </notes>
       <segment>
@@ -48454,7 +48503,7 @@
     </unit>
     <unit id="repo.col.activity">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:712,713</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:723,724</note>
         <note category="location">src/app/features/repositories/repository-list.ts:457</note>
       </notes>
       <segment>
@@ -48464,7 +48513,7 @@
     </unit>
     <unit id="repo.tab.api">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:721</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:732</note>
       </notes>
       <segment>
         <source>API</source>
@@ -48473,7 +48522,7 @@
     </unit>
     <unit id="repo.settings.api-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:722,724</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:733,735</note>
       </notes>
       <segment>
         <source>The stored document, and each unsaved change as the request that saves it.</source>
@@ -48482,7 +48531,7 @@
     </unit>
     <unit id="repo.detail.api.document">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:724,725</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:735,736</note>
       </notes>
       <segment>
         <source>Stored document</source>
@@ -48491,7 +48540,7 @@
     </unit>
     <unit id="repo.detail.api.patch">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:726,727</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:737,738</note>
       </notes>
       <segment>
         <source>Your change as a request</source>
@@ -48500,7 +48549,7 @@
     </unit>
     <unit id="repo.detail.api.nochange">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:737,739</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:748,750</note>
       </notes>
       <segment>
         <source>Change a setting to see the request that saves it.</source>
@@ -48509,7 +48558,7 @@
     </unit>
     <unit id="repo.settings.advanced-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:749,751</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:760,762</note>
       </notes>
       <segment>
         <source>Disable, move or delete this repository.</source>
@@ -48518,7 +48567,7 @@
     </unit>
     <unit id="repo.enable.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:756,757</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:767,768</note>
       </notes>
       <segment>
         <source>Enable repository</source>
@@ -48527,7 +48576,7 @@
     </unit>
     <unit id="repo.enable.hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:757,758</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:768,769</note>
       </notes>
       <segment>
         <source>The repository is disabled: it serves nothing and takes no publish.</source>
@@ -48536,8 +48585,8 @@
     </unit>
     <unit id="repo.enable.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:758,760</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1482</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:769,771</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1528</note>
       </notes>
       <segment>
         <source>Enable repository</source>
@@ -48546,7 +48595,7 @@
     </unit>
     <unit id="repo.disable.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:760,761</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:771,772</note>
       </notes>
       <segment>
         <source>Disable repository</source>
@@ -48555,7 +48604,7 @@
     </unit>
     <unit id="repo.disable.hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:761,762</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:772,773</note>
       </notes>
       <segment>
         <source>Clients can no longer download from it or publish to it; its content stays.</source>
@@ -48564,8 +48613,8 @@
     </unit>
     <unit id="repo.disable.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:762,764</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1477</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:773,775</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1523</note>
       </notes>
       <segment>
         <source>Disable repository</source>
@@ -48574,7 +48623,7 @@
     </unit>
     <unit id="repo.move.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:772,773</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:783,784</note>
       </notes>
       <segment>
         <source>Move to another project</source>
@@ -48583,7 +48632,7 @@
     </unit>
     <unit id="repo.move.hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:774,775</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:785,786</note>
       </notes>
       <segment>
         <source> The repository keeps its key and its content; its address changes. You must be Owner of the target project too. </source>
@@ -48592,7 +48641,7 @@
     </unit>
     <unit id="repo.move.target">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:779,780</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:790,791</note>
       </notes>
       <segment>
         <source>Target project</source>
@@ -48601,7 +48650,7 @@
     </unit>
     <unit id="repo.move.action">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:785,786</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:796,797</note>
       </notes>
       <segment>
         <source> Move repository </source>
@@ -48610,7 +48659,7 @@
     </unit>
     <unit id="repo.delete.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:791,792</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:802,803</note>
       </notes>
       <segment>
         <source>Delete repository</source>
@@ -48619,7 +48668,7 @@
     </unit>
     <unit id="repo.detail.delete-note">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:792,793</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:803,804</note>
       </notes>
       <segment>
         <source>Deleting the repository removes it and everything in it for good. It runs as a job, and the key stays taken until it has finished.</source>
@@ -48628,7 +48677,7 @@
     </unit>
     <unit id="repo.detail.delete">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:793,795</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:804,806</note>
       </notes>
       <segment>
         <source>Delete repository</source>
@@ -48830,9 +48879,63 @@
         <target>Dieses Repository folgt wieder der Malware-Einstellung der Installation.</target>
       </segment>
     </unit>
+    <unit id="repo.cache.store.fixed-mirror">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1154</note>
+      </notes>
+      <segment>
+        <source>A mirror keeps every artifact it discovers.</source>
+        <target>Ein Mirror behält jedes Artefakt, das er findet.</target>
+      </segment>
+    </unit>
+    <unit id="repo.cache.store.fixed-installation">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1156</note>
+      </notes>
+      <segment>
+        <source>The installation lets only checked artifacts be downloaded, and only a kept copy is checked.</source>
+        <target>Die Installation lässt nur geprüfte Artefakte herunterladen, und geprüft wird nur eine behaltene Kopie.</target>
+      </segment>
+    </unit>
+    <unit id="repo.cache.store.fixed-malware">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1159</note>
+      </notes>
+      <segment>
+        <source>Only checked artifacts can be downloaded from this repository, and only a kept copy is checked.</source>
+        <target>Aus diesem Repository können nur geprüfte Artefakte heruntergeladen werden, und geprüft wird nur eine behaltene Kopie.</target>
+      </segment>
+    </unit>
+    <unit id="repo.cache.store.fixed-signatures">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1162</note>
+      </notes>
+      <segment>
+        <source>Only artifacts with a verified signature can be downloaded from this repository, and only a kept copy is verified.</source>
+        <target>Aus diesem Repository können nur Artefakte mit verifizierter Signatur heruntergeladen werden, und verifiziert wird nur eine behaltene Kopie.</target>
+      </segment>
+    </unit>
+    <unit id="repo.cache.store.saved-on">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1179</note>
+      </notes>
+      <segment>
+        <source>This repository keeps a copy of every downloaded artifact again.</source>
+        <target>Dieses Repository behält wieder von jedem heruntergeladenen Artefakt eine Kopie.</target>
+      </segment>
+    </unit>
+    <unit id="repo.cache.store.saved-off">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1180</note>
+      </notes>
+      <segment>
+        <source>This repository keeps no copy now: every download is fetched from the upstream.</source>
+        <target>Dieses Repository behält jetzt keine Kopie: Jeder Download wird vom Upstream geholt.</target>
+      </segment>
+    </unit>
     <unit id="repo.vuln.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1173</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1219</note>
       </notes>
       <segment>
         <source>The vulnerability scanning of this repository is saved.</source>
@@ -48841,7 +48944,7 @@
     </unit>
     <unit id="repo.vuln.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1174</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1220</note>
       </notes>
       <segment>
         <source>This repository&apos;s versions are no longer checked for vulnerabilities.</source>
@@ -48850,7 +48953,7 @@
     </unit>
     <unit id="repo.links.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1236</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1282</note>
       </notes>
       <segment>
         <source>Large downloads of this repository may go by signed links again.</source>
@@ -48859,7 +48962,7 @@
     </unit>
     <unit id="repo.links.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1237</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1283</note>
       </notes>
       <segment>
         <source>Quader delivers every download of this repository itself now.</source>
@@ -48868,7 +48971,7 @@
     </unit>
     <unit id="repo.quota.removed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1276</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1322</note>
       </notes>
       <segment>
         <source>Storage quota of this repository removed.</source>
@@ -48877,7 +48980,7 @@
     </unit>
     <unit id="repo.quota.saved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1277</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1323</note>
       </notes>
       <segment>
         <source>Storage quota of this repository saved.</source>
@@ -48886,7 +48989,7 @@
     </unit>
     <unit id="delivery.saved-only-allowed-one">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1316</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1362</note>
       </notes>
       <segment>
         <source>Saved. 1 stored package is allowed, and the repository delivers only what is allowed.</source>
@@ -48895,7 +48998,7 @@
     </unit>
     <unit id="delivery.saved-only-allowed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1318</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1364</note>
       </notes>
       <segment>
         <source>Saved. <ph id="0" equiv="count" disp="allowed"/> stored packages are allowed, and the repository delivers only what is allowed.</source>
@@ -48904,7 +49007,7 @@
     </unit>
     <unit id="delivery.saved-only">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1320</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1366</note>
       </notes>
       <segment>
         <source>Saved. The repository delivers only what is allowed.</source>
@@ -48913,7 +49016,7 @@
     </unit>
     <unit id="delivery.saved-all">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1321</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1367</note>
       </notes>
       <segment>
         <source>Saved. The repository delivers everything except what is blocked.</source>
@@ -48922,7 +49025,7 @@
     </unit>
     <unit id="syncs.settings.saved-paused">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1343</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1389</note>
       </notes>
       <segment>
         <source>Saved. No sync of this repository starts a run until they are resumed.</source>
@@ -48931,7 +49034,7 @@
     </unit>
     <unit id="syncs.settings.saved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1344</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1390</note>
       </notes>
       <segment>
         <source>Saved. The syncs of this repository run at the new interval from their next run.</source>
@@ -48940,7 +49043,7 @@
     </unit>
     <unit id="repo.members.saved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1377</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1423</note>
       </notes>
       <segment>
         <source>Members saved.</source>
@@ -48949,7 +49052,7 @@
     </unit>
     <unit id="mirror.paused-notice">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1406</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1452</note>
       </notes>
       <segment>
         <source>Mirror paused.</source>
@@ -48958,7 +49061,7 @@
     </unit>
     <unit id="mirror.resumed-notice">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1406</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1452</note>
       </notes>
       <segment>
         <source>Mirror resumed.</source>
@@ -48967,7 +49070,7 @@
     </unit>
     <unit id="repo.disable.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1473</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1519</note>
       </notes>
       <segment>
         <source>Disable repository <ph id="0" equiv="key" disp="this.ref()"/>?</source>
@@ -48976,7 +49079,7 @@
     </unit>
     <unit id="repo.disable.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1475</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1521</note>
       </notes>
       <segment>
         <source>Clients can no longer download from it or publish to it, and virtual repositories skip it, until it is enabled again. Its content stays.</source>
@@ -48985,7 +49088,7 @@
     </unit>
     <unit id="repo.enable.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1480</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1526</note>
       </notes>
       <segment>
         <source>Enable repository <ph id="0" equiv="key" disp="this.ref()"/>?</source>
@@ -48994,7 +49097,7 @@
     </unit>
     <unit id="repo.enable.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1481</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1527</note>
       </notes>
       <segment>
         <source>Clients can download from it and publish to it again.</source>
@@ -49003,7 +49106,7 @@
     </unit>
     <unit id="repo.disable.done">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1517</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1563</note>
       </notes>
       <segment>
         <source>Repository <ph id="0" equiv="key" disp="this.ref()"/> disabled.</source>
@@ -49012,7 +49115,7 @@
     </unit>
     <unit id="repo.enable.done">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1518</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1564</note>
       </notes>
       <segment>
         <source>Repository <ph id="0" equiv="key" disp="this.ref()"/> enabled.</source>
@@ -49021,7 +49124,7 @@
     </unit>
     <unit id="repo.delete.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1524</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1570</note>
         <note category="location">src/app/features/repositories/repository-list.ts:556</note>
       </notes>
       <segment>
@@ -49031,7 +49134,7 @@
     </unit>
     <unit id="repo.delete.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1526</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1572</note>
         <note category="location">src/app/features/repositories/repository-list.ts:558</note>
       </notes>
       <segment>
@@ -49041,7 +49144,7 @@
     </unit>
     <unit id="repo.delete.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1528</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1574</note>
         <note category="location">src/app/features/repositories/repository-list.ts:560</note>
         <note category="location">src/app/features/repositories/shadowing-dialog.ts:101,103</note>
       </notes>
@@ -49052,7 +49155,7 @@
     </unit>
     <unit id="repo.move.choose">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1568</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1614</note>
       </notes>
       <segment>
         <source>Choose a project</source>
@@ -49061,7 +49164,7 @@
     </unit>
     <unit id="repo.move.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1586</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1632</note>
       </notes>
       <segment>
         <source>Move repository <ph id="0" equiv="key" disp="this.ref()"/> to project <ph id="1" equiv="project" disp="target"/>?</source>
@@ -49070,7 +49173,7 @@
     </unit>
     <unit id="repo.move.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1588</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1634</note>
       </notes>
       <segment>
         <source>The repository gets a new address; clients must switch to it. Policies, pins, virtual memberships and CI mappings that name it in this project stop applying, and the move is refused while any of them exists.</source>
@@ -49079,7 +49182,7 @@
     </unit>
     <unit id="repo.move.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1590</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1636</note>
       </notes>
       <segment>
         <source>Move repository</source>
@@ -49088,7 +49191,7 @@
     </unit>
     <unit id="repo.move.done">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1599</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1645</note>
       </notes>
       <segment>
         <source>Repository moved to project <ph id="0" equiv="project" disp="target"/>.</source>
@@ -49097,7 +49200,7 @@
     </unit>
     <unit id="repo.delete.failed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1613</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1659</note>
         <note category="location">src/app/features/repositories/repository-list.ts:609</note>
       </notes>
       <segment>
@@ -49107,7 +49210,7 @@
     </unit>
     <unit id="repo.delete.done">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1618</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1664</note>
         <note category="location">src/app/features/repositories/repository-list.ts:599</note>
       </notes>
       <segment>
@@ -49117,7 +49220,7 @@
     </unit>
     <unit id="repo.delete.progress">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1623</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1669</note>
         <note category="location">src/app/features/repositories/repository-list.ts:503</note>
       </notes>
       <segment>
@@ -49127,7 +49230,7 @@
     </unit>
     <unit id="repo.gate.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1629</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1675</note>
       </notes>
       <segment>
         <source>Only artifacts with a verified signature can be downloaded from this repository now.</source>
@@ -49136,7 +49239,7 @@
     </unit>
     <unit id="repo.gate.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1632</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1678</note>
       </notes>
       <segment>
         <source>This repository serves artifacts whatever their signatures say again.</source>
@@ -49145,7 +49248,7 @@
     </unit>
     <unit id="repo.signatures.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1635</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1681</note>
       </notes>
       <segment>
         <source>Quader no longer fetches the upstream&apos;s signatures for this repository.</source>
@@ -49154,7 +49257,7 @@
     </unit>
     <unit id="repo.signatures.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1636</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1682</note>
       </notes>
       <segment>
         <source>Quader fetches the upstream&apos;s signatures for this repository again.</source>

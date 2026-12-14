@@ -375,6 +375,33 @@ describe('Repository edit form', () => {
     expect(fine.root.querySelector('[data-testid="credential-unresolved"]')).toBeNull();
   });
 
+  it('R-REPO-044 the section Cache of a remote whose format can pass through holds Keep a copy, saved on its own; a gate that needs the copy holds it', async () => {
+    const remote = (key: string, format: string, more: Record<string, unknown> = {}) => (fake: FakeRepositoriesApi) => {
+      fake.formatsResult = [GENERIC_FORMAT, PACKAGE_FORMAT];
+      fake.repositories.push({ key, project: 'web', class: 'remote', format, description: 'Releases', disabled: false, ...more } as never);
+    };
+    const keep = (root: ParentNode) => root.querySelector<HTMLInputElement>('[data-testid="cache-store"] .check-row input');
+    const r = await open(remote('downloads-remote', 'generic', { remote: { url: 'https://downloads.example/', cache: { storeArtifacts: true } } }), 'downloads-remote');
+    await openSection(r.fixture, r.root, 'Cache');
+    expect(keep(r.root)!.checked).toBe(true);
+    keep(r.root)!.click();
+    await settle(r.fixture);
+    saveButton(r.root, 'cache').click();
+    await settle(r.fixture);
+    const fake = r.get(RepositoriesApi) as FakeRepositoriesApi;
+    expect(fake.patches.at(-1)?.patch).toEqual({ remote: { cache: { storeArtifacts: false } } });
+    expect(text(r.root)).toContain('Downloaded artifacts are not kept.');
+    await expectAccessible(r.root);
+
+    const gated = await open(remote('gated-remote', 'generic', { malware: { onlyChecked: true } }), 'gated-remote');
+    await openSection(gated.fixture, gated.root, 'Cache');
+    expect(keep(gated.root)!.getAttribute('aria-disabled')).toBe('true');
+
+    const npm = await open(remote('npmjs-remote', 'npm'), 'npmjs-remote');
+    await openSection(npm.fixture, npm.root, 'Cache');
+    expect(keep(npm.root)).toBeNull();
+  });
+
   describe('Debian', () => {
     const withDeb = (cls: 'local' | 'remote' | 'virtual', deb?: Record<string, unknown>) => (fake: FakeRepositoriesApi) => {
       fake.formatsResult = [GENERIC_FORMAT, DEB_FORMAT];

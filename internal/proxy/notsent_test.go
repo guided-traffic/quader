@@ -33,6 +33,7 @@ func TestR_LIM_022_AnUpstreamRequestTheRemoteEngineDoesNotSendIsGivenBack(t *tes
 	rem := Remote{Repo: repository.Repository{ID: "7", Name: qname.Repo{Project: "it", Key: "r"}, Class: repository.Remote}, id: 7}
 	rem.Settings.Availability.CircuitOpenSeconds = 300
 	rem.Settings.Limits.MaxConcurrentFetches = 1
+	rem.Settings.Cache.StoreArtifacts = true
 
 	var one limits.Figures
 	one[limits.UpstreamRequestsPerHour] = 1

@@ -3,9 +3,8 @@
 Status: built (M2). The generic engine of the remote repositories ([internal/proxy](../../internal/proxy)) serves every format that has
 a remote adapter, today npm, NuGet, OCI, Debian and Ansible; [internal/formathost](../../internal/formathost) (`remote.go`) adapts a format to it and computes
 the populate check per request. Not built, and refused with `422 not_applicable` when a configuration sets them, so that no setting is
-accepted without being enforced ([validate_remote.go](../../internal/repository/validate_remote.go)): the pass-through mode
-(`cache.storeArtifacts: false`, R-REPO-044), the cleanup of unused cache content (`cache.unusedRetentionHours` above 0, R-REPO-046),
-client certificates (R-REPO-034), custom upstream headers (R-REPO-036) and named outbound proxies (`outboundProxy.mode: named`, R-REPO-037).
+accepted without being enforced ([validate_remote.go](../../internal/repository/validate_remote.go)): the cleanup of unused cache content
+(`cache.unusedRetentionHours` above 0, R-REPO-046), client certificates (R-REPO-034), custom upstream headers (R-REPO-036) and named outbound proxies (`outboundProxy.mode: named`, R-REPO-037).
 The global offline mode (R-REPO-031) is the configuration key `proxy.global_offline` or the runtime switch of
 `/api/v1/system/proxy-offline` ([internal/proxy/offline](../../internal/proxy/offline/offline.go)).
 
@@ -124,6 +123,22 @@ Fetched artifacts become items of the remote through the commit of an upload (or
 `upstream_url`); documents are cache entries whose bytes are blobs. While the object store is unavailable a verified artifact is streamed to the
 leader's client and nothing is stored.
 
+**Pass-through** (`cache.storeArtifacts: false`, R-REPO-044, [passthrough.go](../../internal/proxy/passthrough.go)). Every check of the table
+runs, the store is skipped: the body streams through a hash to its one client, the last 64 KiB withheld until the digests match and the gate of
+an unstored body ([malware-scanning.md](malware-scanning.md)) let it pass; a body the host holds, the format inspects, that fits in the tail or
+announces no length is spooled whole first and refused before its first byte. Nothing of it is kept, so it is never scanned afterwards
+([H-3610](malware-scanning.md#h-3610--an-artifact-passed-through-is-never-scanned)). The save refuses the setting for a format that does not
+declare it, a mirror, and a repository whose own malware or signature gate needs the stored copy
+([Q-REPO-595](../spec/repositories-and-proxy.md#q-repo-595--pass-through-is-a-formats-choice-and-a-gate-that-needs-the-stored-copy-refuses-it)).
+
+```mermaid
+flowchart LR
+  U[upstream body] --> H[hash] --> T[client, all but the last 64 KiB]
+  H --> V{digests match, gate passes?}
+  V -- yes --> R[tail released]
+  V -- no --> X[connection cut]
+```
+
 ## The negative cache
 
 A negative entry remembers an upstream `404` or `410` for one path of one repository ([negative.go](../../internal/proxy/negative.go)).
@@ -187,6 +202,9 @@ Concurrent misses of one entry cause one upstream fetch per cluster ([flight.go]
 - **Across replicas.** The flight lock in Valkey (`kv.FlightLock`, [R-ARCH-033](../spec/architecture.md#r-arch-033--cross-replica-request-collapsing-through-valkey-flightlock));
   a waiter repeats the checks of steps 4 to 8 after every wait and fetches without the lock after `proxy.fetch_wait_timeout_seconds` (120 s by
   default), so a stuck or foreign lock delays a request and never fails it. Without Valkey each replica fetches under its own single flight.
+- **Pass-through joins no flight.** A remote with `cache.storeArtifacts: false` fetches every artifact request on its own, under the
+  client's context, since nothing is left for another request to read (`passArtifact`); its metadata still collapses
+  ([H-3611](#h-3611--a-remote-that-passes-through-sends-the-upstream-one-request-per-download)).
 - **Duplicates are correct.** A bypass, a lost lock or an unavailable Valkey can fetch one entry twice: blob commits are idempotent by content,
   the metadata upsert keeps the later fetch, and the artifact upsert refuses a different digest (above).
 
@@ -364,6 +382,8 @@ freshness without a body or makes the engine fetch ([Q-OCI-81](../spec/formats/o
 - [H-569](backup-and-restore.md#h-569--upstream-storage-and-format-settings-of-a-repository-come-back-with-a-restore): a restore brings back the upstream URL, the credential's hosts, the integrity settings and the offline mode of the restore point.
 - [H-3573](#h-3573--a-fetch-already-running-when-the-offline-switch-turns-on-completes): a fetch that is already running when the global offline switch turns on completes.
 - [H-3574](#h-3574--the-offline-switch-stops-the-remotes-not-the-installations-other-outbound-clients): the global offline switch stops the remotes, not the installation's other outbound clients.
+- [H-3610](malware-scanning.md#h-3610--an-artifact-passed-through-is-never-scanned): an artifact passed through is never scanned.
+- [H-3611](#h-3611--a-remote-that-passes-through-sends-the-upstream-one-request-per-download): a remote that passes through sends the upstream one request per download.
 
 ### H-610 · A hostile upstream can direct the credential to every `sendCredentials` host
 
@@ -510,3 +530,14 @@ what remote repositories fetch, not those clients, which keep their own settings
 switch to cut every connection Quader opens, for example in an incident of the network rather than of a registry; the egress
 policy of [egress.md](egress.md) is the place that stops every client.
 
+### H-3611 · A remote that passes through sends the upstream one request per download
+
+Component: the pass-through path of the remote engine ([passthrough.go](../../internal/proxy/passthrough.go) `passArtifact`), which joins no
+flight (R-REPO-044).
+
+Subject: the upstream of a remote with `cache.storeArtifacts: false`, and the installation's standing with it. Live from the setting on.
+A burst of N clients for one artifact is N upstream requests and N transfers; only the fetch slots (`limits.maxConcurrentFetches`, the
+replica's share of [the fetch slots](#the-fetch-slots)) and the download limits of
+[usage-and-limits.md](usage-and-limits.md) bound it. What makes it real: a CI fleet that installs one large artifact at once through such a
+remote, against an upstream that rate-limits or bills per transfer. A remote that stores keeps the one fetch per cluster of
+[one fetch for many requests](#one-fetch-for-many-requests).

@@ -61,6 +61,7 @@ func (c countReader) Read(p []byte) (int, error) {
 // 404, a HEAD, a hit and a document) is test/integration/proxy TestR_OPS_049_OneDownloadPerBodyFromTheUpstream.
 func TestR_OPS_049_TheEngineReportsEachArtifactBody(t *testing.T) {
 	rem := Remote{Repo: repository.Repository{Name: qname.Repo{Project: "web", Key: "npm-remote"}, Format: "npm"}, id: 7}
+	rem.Settings.Cache.StoreArtifacts = true
 	body := strings.Repeat("x", 64<<10)
 
 	t.Run("R-OPS-049 a client's download with its length", func(t *testing.T) {

@@ -3868,6 +3868,14 @@ Check 30 is specified with the hiding answer ([authorization.md](authorization.m
     (`MemRemote.NegativeMisses`). A format none of whose reads answers `404` for a missing item fails it. In process, bytes,
     milliseconds.
 
+Check 32 is specified with the pass-through mode ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-044, built in
+`checks_passthrough.go`):
+
+32. Pass-through, for a format that declares it (`catalog.Facts.PassThrough`): on a remote with `cache.storeArtifacts: false` and nothing
+    stored, a `GET` of the `Delivery` fixture's artifact asks the remote engine, answers `200` with the upstream's bytes, reads no stored
+    copy after the engine answered and leaves no item. A format that does not declare it skips with that reason; the catalog refuses the
+    facet on a format without the class remote. In process, bytes, milliseconds.
+
 A check that cannot apply to a format is skipped in the format's test with a stated reason (generic
 has no routes, no clients and no package names); a skip without a reason fails the check, so a
 later class cannot pass a check vacuously. The kit also refuses a skip that the format contradicts:
@@ -3949,6 +3957,8 @@ Acceptance criteria:
   format without one (`TestR_EP_018_KitCheck29`).
 - A test format whose missing tarball says why it is missing (`SaysWhyMissing`) fails kit check 30 and no other check, and so does a
   fixture none of whose reads answers `404` (`TestR_AUTHZ_016_KitCheck30`).
+- A test format that declares pass-through and reads the stored copy after the engine answered (`ReadsStoredCopy`) fails kit check 32
+  and no other check; one that streams the engine's answer (`PassesThrough`) passes it (`TestR_REPO_044_KitCheck32`).
 
 ## Request paths
 

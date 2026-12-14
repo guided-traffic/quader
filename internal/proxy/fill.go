@@ -26,14 +26,8 @@ type FillOutcome struct {
 // rate-limited the request); any other error is a failure of the item. Offline, a negative entry, a refused populate check and a
 // blocked version of the vulnerability scanning are failures of the item too: every rule of a client's fill applies.
 func (e *Engine) Fill(ctx context.Context, rq Request) (FillOutcome, error) {
-	if !rq.background() {
-		return FillOutcome{}, errs.E(errs.Internal, errs.CodeInternal, "proxy: Fill is the request path of a background request")
-	}
-	if err := e.validate(rq, Artifact); err != nil {
+	if err := e.fillAdmits(rq); err != nil {
 		return FillOutcome{}, err
-	}
-	if rq.Mode != Normal {
-		return FillOutcome{}, errs.E(errs.Internal, errs.CodeInternal, "proxy: a background request contacts the upstream")
 	}
 	rem := rq.Remote
 	_, state, err := e.lookupHit(ctx, rq, true)
@@ -117,6 +111,25 @@ func (e *Engine) Fill(ctx context.Context, rq Request) (FillOutcome, error) {
 	}
 	return FillOutcome{}, errs.E(errs.Unavailable, errs.CodeObjectStoreUnavail,
 		"The artifact could not be stored; retry.", errs.WithRetryAfter(5*time.Second))
+}
+
+// fillAdmits refuses a request Fill does not run: one of a client, one the engine's rules refuse as malformed, one that may not contact
+// the upstream, and one of a remote that passes artifacts through, since a background request exists to store and such a remote stores
+// nothing (R-REPO-044, Q-REPO-596).
+func (e *Engine) fillAdmits(rq Request) error {
+	if !rq.background() {
+		return errs.E(errs.Internal, errs.CodeInternal, "proxy: Fill is the request path of a background request")
+	}
+	if err := e.validate(rq, Artifact); err != nil {
+		return err
+	}
+	if rq.Mode != Normal {
+		return errs.E(errs.Internal, errs.CodeInternal, "proxy: a background request contacts the upstream")
+	}
+	if !rq.Remote.Settings.Cache.StoreArtifacts {
+		return errPassThrough(rq.Remote)
+	}
+	return nil
 }
 
 // filled is the outcome of a pass's fill whose flight stored the artifact: Present when another request's flight stored it,

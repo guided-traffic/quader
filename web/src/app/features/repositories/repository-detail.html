@@ -656,9 +656,20 @@
         @if (npmReindexSection() && canManage()) {
           <ng-container *ngTemplateOutlet="npmReindexPanel" />
         }
-        <!-- Invalidate cache of a remote or virtual repository while it serves (R-UI-011, Q-UI-2098): a closed section, details on demand. -->
+        <!-- Invalidate cache of a remote or virtual repository while it serves (R-UI-011, Q-UI-2098): a closed section, details on demand;
+             on a remote whose format can pass through it holds Keep a copy of every downloaded artifact too (R-REPO-044, Q-UI-2114). -->
         @if (cacheInvalidationSection() && canManage()) {
-          <quader-remote-cache-invalidation [project]="project()" [repository]="key()" [virtual]="repo.class === 'virtual'" />
+          <quader-remote-cache-invalidation
+            [project]="project()"
+            [repository]="key()"
+            [virtual]="repo.class === 'virtual'"
+            [storeArtifacts]="storeArtifacts()"
+            [canChange]="canChange()"
+            [fixedBy]="storeArtifactsFixedBy()"
+            [saving]="storageSaving()"
+            [failure]="storageFailure()"
+            (save)="saveStorage($event)"
+          />
         }
 
         @if (ansibleImportsSection()) {

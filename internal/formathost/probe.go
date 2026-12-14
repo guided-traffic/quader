@@ -40,8 +40,8 @@ import (
 const (
 	// ProbeStarted: the row was queued.
 	ProbeStarted = "started"
-	// ProbeOff: the repository's switch remote.downloadOnProbe is off, or the repository cannot fetch now (offline, disabled, the
-	// cache view, only-if-cached).
+	// ProbeOff: the repository's switch remote.downloadOnProbe is off, it passes artifacts through (R-REPO-044), or it cannot fetch now
+	// (offline, disabled, the cache view, only-if-cached).
 	ProbeOff = "off"
 	// ProbeStored: every file the probe named is stored already.
 	ProbeStored = "stored"
@@ -329,7 +329,7 @@ func (r *remote) precheck(rq *formats.Request, p formats.Probe) string {
 	switch {
 	case !ok || rq.Repo.Class != repository.Remote || rq.Repo.Disabled:
 		return ProbeOff
-	case !st.DownloadOnProbe:
+	case !st.DownloadOnProbe || !st.Cache.StoreArtifacts: // a remote that passes through downloads nothing ahead (Q-REPO-596)
 		return ProbeOff
 	case modeOf(rq) != proxy.Normal:
 		return ProbeOff

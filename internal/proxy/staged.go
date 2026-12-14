@@ -22,10 +22,10 @@ type Stager interface {
 
 // stages says that the artifact's body goes through the stager: one whose announced length is above one part, or unknown and so maybe
 // above it. A body the format's fill hook reads is spooled whole, since the hook reads it from the spool; so is every body on a replica
-// without a stager.
+// without a stager, and none that is passed through, which the object store never receives (R-REPO-044).
 func (f *fetcher) stages(contentLength int64) bool {
 	st := f.e.o.Stager
-	return st != nil && f.rq.Kind == Artifact && hookTakesStaged(f.rq) && (contentLength < 0 || contentLength > st.PartSize())
+	return st != nil && f.rq.Kind == Artifact && !passesThrough(f.rq) && hookTakesStaged(f.rq) && (contentLength < 0 || contentLength > st.PartSize())
 }
 
 // hookTakesStaged says that the format's fill hook, if it has one for the path, reads the size and the digests alone ([StagedFill]).

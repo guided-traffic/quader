@@ -1481,6 +1481,9 @@ style guide's; every screen is rendered in both schemes, wide and narrow, with r
   **Cancel bulk**. The tab refreshes every 5 s while something waits or runs and the window is seen, at once when it is seen again
   ([api-and-ui.md](api-and-ui.md) R-UI-213), with **Pause automatic refresh** as the page System status has it; every 30 s otherwise
   ([Q-UI-1102](api-and-ui.md#q-ui-1102--the-tab-downloads-is-live-by-the-shared-poll-5-s-while-something-moves-30-s-otherwise)).
+  - **A remote that passes artifacts through** ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-044) queues nothing: a
+    download ahead, a bulk and a sync answer `422 not_applicable`, a probe and a request start no row, and a row that waited when the
+    setting changed ends skipped ([Q-REPO-596](repositories-and-proxy.md#q-repo-596--a-remote-that-passes-through-downloads-nothing-ahead)).
   - **As built (R5a).** One muted sentence says what the tab lists. The head: **All** and the four states as pressed buttons with their
     counts, **Failure** as a select of the fifteen classes, and at the row's end **Retry all failed** and **Pause automatic refresh**;
     the address carries `state`, `failure` (the class) and `bulk`

@@ -57,7 +57,7 @@ type HostOptions struct {
 	// format's spellings of a name bound to it (repository.Repository.Spellings). Empty: a remote without a remote section.
 	RemoteURL string
 	// Document holds further members of that remote repository's document beside remote (a format's settings member, remote.integrity
-	// under the key "integrity"); nil adds none.
+	// under the key "integrity", remote.cache under the key "cache"); nil adds none.
 	Document map[string]any
 	// BaseURL is the response base URL; [DefaultBaseURL] when empty.
 	BaseURL string
@@ -362,7 +362,7 @@ func remoteRepository(f formats.Format, o HostOptions) *repository.Repository {
 	remote := map[string]any{"url": o.RemoteURL}
 	doc := map[string]any{"remote": remote}
 	for k, v := range o.Document {
-		if k == "integrity" {
+		if k == "integrity" || k == "cache" {
 			remote[k] = v
 			continue
 		}

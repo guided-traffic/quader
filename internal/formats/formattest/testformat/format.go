@@ -325,6 +325,10 @@ const (
 	// SaysWhyMissing answers a tarball the repository does not hold with a sentence of its own, while a tarball the caller may not read
 	// answers the one not found: the answer tells which names the rules hide. Check 30 (authorization.md R-AUTHZ-016).
 	SaysWhyMissing Defect = "says-why-missing"
+	// ReadsStoredCopy declares pass-through (catalog.Facts.PassThrough) and serves a remote's tarball only from what the repository
+	// stores, as the test format's remote class does without PassesThrough: a file the engine passed through without storing it answers
+	// 404. Check 32 (repositories-and-proxy.md R-REPO-044).
+	ReadsStoredCopy Defect = "reads-stored-copy"
 )
 
 // UndeclaredHeader is the protocol header the defect UndeclaredReplayHeader puts on the package document.
@@ -379,6 +383,11 @@ const NamesFilesByDocument Option = "names-files-by-document"
 // gives (formats.DocumentNamedArtifacts, repositories-and-proxy.md Q-REPO-570), as a Helm chart repository's index.yaml gives its
 // archives'. `-/all` belongs to no package and is no content, so the variant passes check 3.
 const NamesFilesByIndex Option = "names-files-by-index"
+
+// PassesThrough declares pass-through (catalog.Facts.PassThrough, repositories-and-proxy.md R-REPO-044) and serves a remote's tarball
+// that the repository does not store from the remote engine's answer, which a remote with cache.storeArtifacts false never stores, so the
+// variant passes check 32. The test format's remote class otherwise serves its files from the rows its seed stored.
+const PassesThrough Option = "passes-through"
 
 // ReadmeSample is the README text the format of WithWiki puts into the package document; its fixture lists it as a wiki sample.
 const ReadmeSample = "tf wiki sample: the README of this package"
@@ -604,6 +613,7 @@ func (f Format) Descriptor() formats.Descriptor {
 			Layout: "testfmt", ProtocolBasePath: "/api/testfmt/{project}/{key}/", PatternSubject: formats.SubjectName, PackageNames: true,
 			DefaultMetadataTTLSeconds: &ttl, OwnershipDefault: catalog.OwnershipEnforce, Wiki: f.has(string(WithWiki)),
 			Bastion: bastion, NoPackageDocument: noDocument, PinsAndClaims: f.checksShadowing(),
+			PassThrough: f.has(string(PassesThrough)) || f.has(string(ReadsStoredCopy)),
 		},
 		ContractVersion: formats.ContractVersion,
 		NoProbe:         "the kit's test format answers no request of its remote class without fetching it; check 28 holds the probes of the formats that declare them",
@@ -1399,6 +1409,9 @@ func (f Format) tarballGet(ctx context.Context, rq *formats.Request, w http.Resp
 	it, ok, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), rq.Path)
 	if err != nil {
 		return err
+	}
+	if !ok && f.has(string(PassesThrough)) && rq.Repo.Class == formats.Remote {
+		return rq.Host.Remote().Artifact(ctx, rq, rq.Path, formats.Digests{}, w)
 	}
 	if !ok {
 		if f.has(string(SaysWhyMissing)) {

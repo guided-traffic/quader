@@ -77,9 +77,12 @@ func (e *Engine) Artifact(ctx context.Context, rq Request, w http.ResponseWriter
 		e.m.lookup(rem.Repo.Name.String(), Artifact, resultMiss)
 		return rq.Undelivered
 	}
+	pass := passesThrough(rq)
 	switch state {
 	case hitDamaged:
-		return e.refillArtifact(ctx, rq, w, r, it)
+		if !pass { // a remote that passes through fills nothing again: the lost item is a miss that passes through
+			return e.refillArtifact(ctx, rq, w, r, it)
+		}
 	case hitEntryOnly:
 		e.m.lookup(rem.Repo.Name.String(), Artifact, resultHit)
 		return errs.NotFoundBecause("the cache entry names an item that does not exist")
@@ -128,21 +131,37 @@ func (e *Engine) Artifact(ctx context.Context, rq Request, w http.ResponseWriter
 	if r.Method == http.MethodHead {
 		return e.head(ctx, rq, w)
 	}
+	return e.fetchArtifact(ctx, rq, w, r, pass)
+}
+
+// fetchArtifact is step 10 of a miss that may fetch: the capacity guard, then the fetch, in a flight or, for an artifact the remote passes
+// through, on its own (R-REPO-044), and the answer.
+func (e *Engine) fetchArtifact(ctx context.Context, rq Request, w http.ResponseWriter, r *http.Request, pass bool) error {
+	rem := rq.Remote
 	// The capacity guard (storage.md R-STOR-029, P10 of #68): at its refusal level nothing new is fetched into the store. A quota
 	// never refuses a fill (the owner's O1 of #68), and the product's own system repositories are never refused.
-	if e.o.Capacity != nil && !rem.Repo.Upstream.System() {
+	if e.o.Capacity != nil && !rem.Repo.Upstream.System() && !pass {
 		if err := e.o.Capacity.AdmitFill(ctx); err != nil {
 			return err
 		}
 	}
 	// Step 10. Step 9a, the budget of the download limits, is the fetch's own first act (fetcher.run): only the request that
-	// fetches passes it, a follower of the flight pays cached bytes only (R-LIM-006, R-LIM-022).
+	// fetches passes it, a follower of the flight pays cached bytes only (R-LIM-006, R-LIM-022). An artifact passed through has no
+	// stored copy to answer a Range from: its client gets the whole body, 200, as RFC 9110 lets a server ignore Range (Q-REPO-597).
 	st := &reqState{role: roleLeader, get: r.Method == http.MethodGet}
-	if st.get && r.Header.Get("Range") == "" {
+	if st.get && (pass || r.Header.Get("Range") == "") {
 		st.stream = newStream(w)
 		st.stream.charge = limits.FromContext(ctx)
 	}
-	res, end := e.collapse(ctx, rq, st)
+	var (
+		res flightResult
+		end waitEnd
+	)
+	if pass {
+		res, end = e.passArtifact(ctx, rq, st)
+	} else {
+		res, end = e.collapse(ctx, rq, st)
+	}
 	if st.stream != nil {
 		st.stream.detach() // the handler is about to return: nothing writes to w afterwards
 	}
@@ -442,7 +461,12 @@ func (f *fetcher) artifact(ctx context.Context, resp *http.Response, idle *atomi
 	}
 	return f.inStagedRoom(resp.ContentLength, func() flightResult {
 		dl := f.beginDownload(resp)
-		res := f.artifactBody(ctx, resp, idle)
+		var res flightResult
+		if passesThrough(f.rq) {
+			res = f.passBody(ctx, resp, idle)
+		} else {
+			res = f.artifactBody(ctx, resp, idle)
+		}
 		endDownload(ctx, dl, res)
 		return res
 	})

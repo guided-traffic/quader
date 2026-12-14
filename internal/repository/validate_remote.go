@@ -94,6 +94,7 @@ func validateRemote(v *validation, info catalog.Entry, d *Document) {
 	}
 	r := &remoteResolver{v: v, info: info}
 	s := r.resolve(in)
+	r.passThrough(&s, d)
 	d.pending = r.pending
 	raw, err := json.Marshal(s)
 	if err != nil {
@@ -430,9 +431,6 @@ func (r *remoteResolver) cache(s *RemoteSettings, in remoteInput) {
 		MaxStaleSeconds:               intOr(c.MaxStaleSeconds, 0),
 		UnusedRetentionHours:          intOr(c.UnusedRetentionHours, 0),
 	}
-	if !s.Cache.StoreArtifacts {
-		r.notApplicable("/remote/cache/storeArtifacts", "pass-through mode is not available yet (R-REPO-044)")
-	}
 	r.rng("/remote/cache/metadataTtlSeconds", s.Cache.MetadataTTLSeconds, 0, 2592000)
 	r.rng("/remote/cache/metadataRefreshTimeoutSeconds", s.Cache.MetadataRefreshTimeoutSeconds, 1, 600)
 	r.rng("/remote/cache/notFoundTtlSeconds", s.Cache.NotFoundTTLSeconds, 0, 86400)
@@ -443,6 +441,28 @@ func (r *remoteResolver) cache(s *RemoteSettings, in remoteInput) {
 		// no longer has does not come back: a remote otherwise keeps it (D11).
 		r.warn(WarnUnusedRetention, "/remote/cache/unusedRetentionHours",
 			"cached files no client used for this period are removed by the task remote-cache-cleanup; one the upstream no longer has cannot be fetched again")
+	}
+}
+
+// passThrough holds cache.storeArtifacts false, pass-through (R-REPO-044), to where it can hold: a format that declares it
+// (catalog.Facts.PassThrough), a remote that is no mirror, and a repository whose own malware and signature gates need no stored copy
+// (Q-REPO-595): an artifact that is never stored is never checked, and a gate that let it through would be no gate.
+func (r *remoteResolver) passThrough(s *RemoteSettings, d *Document) {
+	if s.Cache.StoreArtifacts {
+		return
+	}
+	const at = "/remote/cache/storeArtifacts"
+	if !r.info.PassThrough {
+		r.notApplicable(at, "the "+string(r.info.ID)+" format's routes need a stored copy of every artifact, so its remote repository cannot pass artifacts through")
+	}
+	if s.Mode == ModeMirror {
+		r.notApplicable(at, "a mirror stores every artifact it discovers, so it cannot pass artifacts through")
+	}
+	if malwareOnlyChecked(d.Malware) {
+		r.notApplicable(at, "malware.onlyChecked serves only checked artifacts, and an artifact that is passed through is never stored to be checked")
+	}
+	if signatureGateOf(d.Signatures).OnlyVerified {
+		r.notApplicable(at, "signatures.onlyVerified serves only artifacts with a verified signature, and an artifact that is passed through is never stored to be verified")
 	}
 }
 

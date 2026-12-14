@@ -190,6 +190,7 @@ export const GENERIC_FORMAT: FormatDescriptor = {
   copies: false,
   renames: false,
   mirror: false,
+  passThrough: true,
   settingsSchema: null,
   wiki: false,
   unlistable: true,
@@ -224,6 +225,7 @@ export const CLAMAV_DEFINITIONS_FORMAT: FormatDescriptor = {
   copies: false,
   renames: false,
   mirror: false,
+  passThrough: false,
   settingsSchema: null,
   wiki: false,
   unlistable: false,
@@ -317,6 +319,7 @@ export const RICH_SETTINGS_SCHEMA = {
 export const PACKAGE_FORMAT: FormatDescriptor = {
   ...GENERIC_FORMAT,
   unlistable: false,
+  passThrough: false,
   name: 'npm',
   displayName: 'npm',
   // npm's copier takes a version into another npm repository (R-STOR-119, formats/npm.md R-NPM-008).
@@ -404,6 +407,7 @@ export const NUGET_FORMAT: FormatDescriptor = {
 export const OCI_FORMAT: FormatDescriptor = {
   ...GENERIC_FORMAT,
   unlistable: false,
+  passThrough: false,
   name: 'oci',
   namespaces: { kind: 'path', separator: '/', marker: '', nested: true },
   signatureKinds: [

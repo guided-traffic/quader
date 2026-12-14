@@ -69,6 +69,8 @@ type downloadTarget struct {
 	RaisesLimit bool
 	// Syncs is the remote's remote.syncs: the interval and the pause a sync's screens say (R-CUR-027).
 	Syncs repository.SyncSettings
+	// PassesThrough: the remote's cache.storeArtifacts is false, so it stores nothing a download ahead or a sync would keep (R-REPO-044).
+	PassesThrough bool
 }
 
 // downloadAccess resolves the request's decisions on the repository; 503 without a decision point.
@@ -157,7 +159,7 @@ func (s *Server) downloadRemote(ctx context.Context, key qname.Repo) (downloadTa
 	}
 	t := downloadTarget{ID: id, Key: key, Format: st.Repository.Format}
 	if rs, ok := st.Repository.Remote(); ok {
-		t.Upstream, t.Syncs = rs.URL, rs.Syncs
+		t.Upstream, t.Syncs, t.PassesThrough = rs.URL, rs.Syncs, !rs.Cache.StoreArtifacts
 		_, declared := svc.ConfiguredAccountFor(key.Project, key.Key)
 		t.RaisesLimit = svc.AccountRaisesLimit(t.Format, rs.URL, declared || rs.AuthMode != repository.AuthNone)
 	}
@@ -199,12 +201,17 @@ func (s *Server) downloadSetup(ctx context.Context, key qname.Repo) (context.Con
 
 // packageSetup is downloadSetup of an operation that starts what names a package (a download ahead and its preview, which a bulk is,
 // and a sync): 422 not_applicable on a remote of a format without package names, whose queue holds the rows of probes and of clients'
-// fetches alone (remote-curation.md R-CUR-001, repositories-and-proxy.md Q-REPO-545). The lists and the acts on what exists answer as
+// fetches alone (remote-curation.md R-CUR-001, repositories-and-proxy.md Q-REPO-545), and on a remote that passes artifacts through,
+// which stores nothing such a row would fetch (R-REPO-044, Q-REPO-596). The lists and the acts on what exists answer as
 // for any remote: such a remote has no bulk or sync to list.
 func (s *Server) packageSetup(ctx context.Context, key qname.Repo, what string) (context.Context, *queue.Service, *edge.Access, downloadTarget, error) {
 	ctx, svc, acc, t, err := s.downloadSetup(ctx, key)
 	if err == nil {
 		err = namesNoPackage(t.Format, what)
+	}
+	if err == nil && t.PassesThrough {
+		err = errs.E(errs.Unprocessable, errs.CodeNotApplicable, what+" stores what it fetches, and "+strconv.Quote(key.String())+
+			" passes artifacts through and stores none (cache.storeArtifacts is false).")
 	}
 	return ctx, svc, acc, t, err
 }

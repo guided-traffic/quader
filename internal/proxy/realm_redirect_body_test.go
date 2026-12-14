@@ -82,7 +82,8 @@ func TestR_REPO_033_ARealmRequestWithTheCredentialInItsBodyFollowsNoRedirect(t *
 	t.Cleanup(origin.Close)
 
 	s := repository.RemoteSettings{
-		URL: origin.URL + "/", ExtraHosts: []repository.ExtraHost{}, AuthMode: repository.AuthBearer,
+		Cache: repository.RemoteCache{StoreArtifacts: true},
+		URL:   origin.URL + "/", ExtraHosts: []repository.ExtraHost{}, AuthMode: repository.AuthBearer,
 		Headers: []repository.Header{}, OutboundProxy: repository.OutboundProxy{Mode: repository.ProxyDirect},
 		ConnectTimeoutMs: 10000, ReadTimeoutMs: 15000, CacheFillAction: repository.FillRead,
 		Availability: repository.Availability{Mode: repository.AvailabilityOnline},

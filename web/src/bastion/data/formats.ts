@@ -29,6 +29,7 @@ function format(f: Entry & Pick<FormatDescriptor, 'name'>): FormatDescriptor {
     copies: false,
     renames: false,
     mirror: false,
+    passThrough: false,
     settingsSchema: null,
     wiki: false,
     unlistable: false,

@@ -18440,6 +18440,12 @@ export interface components {
              */
             mirror: boolean;
             /**
+             * @description Whether a remote repository of this format can pass artifacts through without storing them (`remote.cache.storeArtifacts`
+             *     `false`, R-REPO-044): the generic format. `false` for a format whose routes need a stored copy of every artifact; the setting
+             *     on it answers `422 not_applicable`, and a settings page does not offer it.
+             */
+            passThrough: boolean;
+            /**
              * @description Whether the format has wiki content, the documentation Quader serves or shows apart from the files (R-AUTHZ-034):
              *     a repository of such a format has a wiki level of its own that is worth setting. `false` for a format whose
              *     repository serves no documentation; its wiki level then changes nothing.
@@ -21107,7 +21113,10 @@ export interface components {
             cacheFillAction: "read" | "deploy";
             cache?: {
                 /**
-                 * @description `false` is pass-through (R-REPO-044, P1) and is refused with `not_applicable` until it is built.
+                 * @description `false` is pass-through (R-REPO-044): an artifact is streamed to the client that asks for it and stored nowhere, each
+                 *     request is its own upstream request, metadata is cached as usual, and nothing is downloaded ahead (`downloadOnProbe`, the
+                 *     examination, a download ahead and a sync do nothing on it). `422 not_applicable` for a format whose `passThrough` is
+                 *     false, for `mode: mirror`, and beside `malware.onlyChecked` or `signatures.onlyVerified` (Q-REPO-595).
                  * @default true
                  */
                 storeArtifacts: boolean;
@@ -21180,6 +21189,7 @@ export interface components {
              * @description A request that names exactly one version or file without fetching its content (the manifest of an OCI tag, an npm version
              *     document, a HEAD of a file) starts the download of that version's content in the background, charged to the caller's
              *     upstream budget (R-REPO-065, usage-and-limits.md R-LIM-037). `false` for an upstream that counts every request it answers.
+             *     No effect while `cache.storeArtifacts` is `false`, which stores nothing to download (Q-REPO-596).
              * @default true
              */
             downloadOnProbe: boolean;
@@ -36734,6 +36744,7 @@ export interface operations {
                      *           "copies": false,
                      *           "renames": false,
                      *           "mirror": false,
+                     *           "passThrough": true,
                      *           "wiki": false,
                      *           "unlistable": true,
                      *           "systemOnly": false,
