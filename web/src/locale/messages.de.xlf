@@ -51016,8 +51016,8 @@
         <note category="location">src/app/features/repositories/upstream-settings.ts:611,614</note>
       </notes>
       <segment>
-        <source>Cached files no client used for this period are removed. One the upstream no longer has cannot be fetched again.</source>
-        <target>Dateien im Cache, die kein Client in diesem Zeitraum genutzt hat, werden entfernt. Eine Datei, die der Upstream nicht mehr hat, lässt sich danach nicht erneut holen.</target>
+        <source>Cached content no client used for this period is removed. What the upstream no longer has cannot be fetched again.</source>
+        <target>Inhalte im Cache, die kein Client in diesem Zeitraum genutzt hat, werden entfernt. Was der Upstream nicht mehr hat, lässt sich danach nicht erneut holen.</target>
       </segment>
     </unit>
     <unit id="repo.warning.mirror-unbounded">
@@ -53422,8 +53422,8 @@
         <note category="location">src/app/features/repositories/upstream-settings.ts:582,583</note>
       </notes>
       <segment>
-        <source>Remove cached files no client used</source>
-        <target>Ungenutzte Dateien aus dem Cache entfernen</target>
+        <source>Remove cached content no client used</source>
+        <target>Ungenutzte Inhalte aus dem Cache entfernen</target>
       </segment>
     </unit>
     <unit id="upstream.proxy.direct">
@@ -53765,8 +53765,8 @@
         <note category="location">src/app/features/repositories/upstream-settings.ts:590,591</note>
       </notes>
       <segment>
-        <source>Never: keep every cached file</source>
-        <target>Nie: jede Datei im Cache behalten</target>
+        <source>Never: keep all cached content</source>
+        <target>Nie: alle Inhalte im Cache behalten</target>
       </segment>
     </unit>
     <unit id="upstream.unused.after">
@@ -53774,8 +53774,8 @@
         <note category="location">src/app/features/repositories/upstream-settings.ts:591,593</note>
       </notes>
       <segment>
-        <source>After a period without a download</source>
-        <target>Nach einer Zeit ohne Download</target>
+        <source>After a period without use</source>
+        <target>Nach einer Zeit ohne Nutzung</target>
       </segment>
     </unit>
     <unit id="upstream.unused.days">
@@ -53982,8 +53982,8 @@
         <note category="location">src/app/features/repositories/upstream-settings.ts:1110</note>
       </notes>
       <segment>
-        <source>Days without a download</source>
-        <target>Tage ohne Download</target>
+        <source>Days without use</source>
+        <target>Tage ohne Nutzung</target>
       </segment>
     </unit>
     <unit id="upstream.client-certificate.not-for">

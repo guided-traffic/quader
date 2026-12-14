@@ -28,10 +28,10 @@
   - text: Largest file in bytes
   - textbox "Largest file in bytes": "<digest>"
   - paragraph: A larger file of the upstream is refused before it is fetched.
-  - text: Remove cached files no client used
-  - combobox "Remove cached files no client used":
-    - 'option "Never: keep every cached file" [selected]'
-    - option "After a period without a download"
+  - text: Remove cached content no client used
+  - combobox "Remove cached content no client used":
+    - 'option "Never: keep all cached content" [selected]'
+    - option "After a period without use"
   - checkbox "Start the download when a version is asked for" [checked]
   - text: Start the download when a version is asked for
   - paragraph: A client that asks for one version without downloading it, such as for an image's manifest, starts its download in the background while it is within its limits; the download does not count against the client's limits.

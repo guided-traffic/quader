@@ -46,4 +46,4 @@ batch.
 
 - **Admin area › Settings › Storage › Untagged images**: how long an image that lost its last tag stays for pulls by its digest (90 days).
   A local OCI repository can keep a value of its own in its **Advanced settings**.
-- A remote repository's upstream details: **Remove cached files no client used**, never by default.
+- A remote repository's upstream details: **Remove cached content no client used**, never by default.

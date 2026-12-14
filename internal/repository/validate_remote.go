@@ -29,8 +29,8 @@ const (
 const (
 	WarnPlainHTTPUpstream   = "plain_http_upstream"
 	WarnSourceNetworkSingle = "source_network_single_address"
-	// WarnUnusedRetention: remote.cache.unusedRetentionHours is set, so unused cached files are removed, and a file the upstream
-	// removed in the meantime is gone for good (R-REPO-046, R-STOR-045).
+	// WarnUnusedRetention: remote.cache.unusedRetentionHours is set, so unused cached content (files and metadata documents) is
+	// removed, and what the upstream removed in the meantime is gone for good (R-REPO-046, R-STOR-045).
 	WarnUnusedRetention = "unused_cache_removed"
 )
 
@@ -424,10 +424,10 @@ func (r *remoteResolver) cache(s *RemoteSettings, in remoteInput) {
 	r.rng("/remote/cache/maxStaleSeconds", s.Cache.MaxStaleSeconds, 0, 31536000)
 	r.rng("/remote/cache/unusedRetentionHours", s.Cache.UnusedRetentionHours, 0, 87600)
 	if h := s.Cache.UnusedRetentionHours; h > 0 && h <= 87600 {
-		// The task remote-cache-cleanup removes a cached file no client used for this period (storage.md R-STOR-045). What the upstream
-		// no longer has does not come back: a remote otherwise keeps it (D11).
+		// The task remote-cache-cleanup removes cached content no client used for this period, files and metadata documents (storage.md
+		// R-STOR-045). What the upstream no longer has does not come back: a remote otherwise keeps it (D11).
 		r.warn(WarnUnusedRetention, "/remote/cache/unusedRetentionHours",
-			"cached files no client used for this period are removed by the task remote-cache-cleanup; one the upstream no longer has cannot be fetched again")
+			"cached content no client used for this period is removed by the task remote-cache-cleanup; what the upstream no longer has cannot be fetched again")
 	}
 }
 

@@ -48,8 +48,8 @@ export interface UpstreamForm {
   readonly metadataTtl: number | string | null;
   readonly notFoundTtl: number | string | null;
   /**
-   * `remote.cache.unusedRetentionHours` in days (storage.md R-STOR-045): null keeps every cached file, the default; a number removes a
-   * cached file no client downloaded for so many days. A text that is no number stays text for the server to reject.
+   * `remote.cache.unusedRetentionHours` in days (storage.md R-STOR-045): null keeps all cached content, the default; a number removes a
+   * cached file or document no client used for so many days. A text that is no number stays text for the server to reject.
    */
   readonly unusedRetentionDays: number | string | null;
   /** `remote.availability.mode: offline` (INV-11, R-REPO-030). */

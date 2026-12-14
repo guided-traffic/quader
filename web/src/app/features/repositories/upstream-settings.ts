@@ -103,7 +103,7 @@ export function upstreamPointerLabel(pointer: string): string | null {
     return $localize`:@@upstream.notfound-ttl:Negative cache period in seconds`;
   }
   if (pointer.startsWith('/remote/cache/unusedRetentionHours')) {
-    return $localize`:@@upstream.unused:Remove cached files no client used`;
+    return $localize`:@@upstream.unused:Remove cached content no client used`;
   }
   if (pointer.startsWith('/remote/limits/maxArtifactBytes')) return $localize`:@@upstream.max-artifact:Largest file in bytes`;
   if (pointer.startsWith('/remote/availability')) return $localize`:@@upstream.offline:Offline`;
@@ -579,7 +579,7 @@ export function upstreamAuthLabel(mode: string): string {
           <!-- The cache's own expiry (storage.md R-STOR-045, the owner's O2 "b" of W-82): kept forever is the default and a value of the
                choice; a period stands in its field, with what it costs. -->
           <div class="field">
-            <label class="field-label" for="f-remote-cache-unusedRetentionHours" i18n="@@upstream.unused">Remove cached files no client used</label>
+            <label class="field-label" for="f-remote-cache-unusedRetentionHours" i18n="@@upstream.unused">Remove cached content no client used</label>
             <div class="inline-fields">
               <select
                 id="f-remote-cache-unusedRetentionHours"
@@ -587,8 +587,8 @@ export function upstreamAuthLabel(mode: string): string {
                 [attr.aria-invalid]="invalid('/remote/cache/unusedRetentionHours')"
                 (change)="set({ unusedRetentionDays: $any($event.target).value === 'after' ? 90 : null })"
               >
-                <option value="never" [selected]="upstream().unusedRetentionDays === null" i18n="@@upstream.unused.never">Never: keep every cached file</option>
-                <option value="after" [selected]="upstream().unusedRetentionDays !== null" i18n="@@upstream.unused.after">After a period without a download</option>
+                <option value="never" [selected]="upstream().unusedRetentionDays === null" i18n="@@upstream.unused.never">Never: keep all cached content</option>
+                <option value="after" [selected]="upstream().unusedRetentionDays !== null" i18n="@@upstream.unused.after">After a period without use</option>
               </select>
               @if (upstream().unusedRetentionDays !== null) {
                 <input
@@ -608,7 +608,7 @@ export function upstreamAuthLabel(mode: string): string {
             @if (upstream().unusedRetentionDays !== null) {
               <p class="hint warn-line">
                 <span class="material-icons inline warn" aria-hidden="true">warning</span
-                ><span i18n="@@repo.warning.unused-cache-removed">Cached files no client used for this period are removed. One the upstream no longer has cannot be fetched again.</span>
+                ><span i18n="@@repo.warning.unused-cache-removed">Cached content no client used for this period is removed. What the upstream no longer has cannot be fetched again.</span>
               </p>
             }
             @for (e of problems('/remote/cache/unusedRetentionHours'); track $index) {
@@ -849,7 +849,6 @@ export function upstreamAuthLabel(mode: string): string {
       align-items: center;
       gap: var(--quader-space-2);
     }
-    .unused-choice,
     .header-row {
       display: flex;
       flex-wrap: wrap;
@@ -858,7 +857,8 @@ export function upstreamAuthLabel(mode: string): string {
       margin-block-end: var(--quader-space-2);
     }
     .certificate-choice,
-    .proxy-choice {
+    .proxy-choice,
+    .unused-choice {
       inline-size: auto;
       max-inline-size: 100%;
     }
@@ -1107,7 +1107,7 @@ export class UpstreamSettings {
     return v === null ? '' : String(v);
   }
 
-  protected readonly unusedDaysLabel = $localize`:@@upstream.unused.days-label:Days without a download`;
+  protected readonly unusedDaysLabel = $localize`:@@upstream.unused.days-label:Days without use`;
 
   protected number(text: string): number | string {
     const v = numberOrText(text);

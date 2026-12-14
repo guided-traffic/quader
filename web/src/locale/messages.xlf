@@ -45450,7 +45450,7 @@
         <note category="location">src/app/features/repositories/upstream-settings.ts:611,614</note>
       </notes>
       <segment>
-        <source>Cached files no client used for this period are removed. One the upstream no longer has cannot be fetched again.</source>
+        <source>Cached content no client used for this period is removed. What the upstream no longer has cannot be fetched again.</source>
       </segment>
     </unit>
     <unit id="repo.warning.mirror-unbounded">
@@ -47590,7 +47590,7 @@
         <note category="location">src/app/features/repositories/upstream-settings.ts:582,583</note>
       </notes>
       <segment>
-        <source>Remove cached files no client used</source>
+        <source>Remove cached content no client used</source>
       </segment>
     </unit>
     <unit id="upstream.proxy.direct">
@@ -47896,7 +47896,7 @@
         <note category="location">src/app/features/repositories/upstream-settings.ts:590,591</note>
       </notes>
       <segment>
-        <source>Never: keep every cached file</source>
+        <source>Never: keep all cached content</source>
       </segment>
     </unit>
     <unit id="upstream.unused.after">
@@ -47904,7 +47904,7 @@
         <note category="location">src/app/features/repositories/upstream-settings.ts:591,593</note>
       </notes>
       <segment>
-        <source>After a period without a download</source>
+        <source>After a period without use</source>
       </segment>
     </unit>
     <unit id="upstream.unused.days">
@@ -48089,7 +48089,7 @@
         <note category="location">src/app/features/repositories/upstream-settings.ts:1110</note>
       </notes>
       <segment>
-        <source>Days without a download</source>
+        <source>Days without use</source>
       </segment>
     </unit>
     <unit id="upstream.client-certificate.not-for">

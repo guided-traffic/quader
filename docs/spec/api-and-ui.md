@@ -14519,7 +14519,7 @@ description are **Advanced settings**, every help is behind its info sign.
 Two settings of the same topic (package W82-D): **Admin area › Settings › Storage › Untagged images**, the installation's days, read only with
 where it is set while the Helm configuration declares it; and a repository's own value, a choice that names the installation's figure
 ([Q-UI-1705](#q-ui-1705--a-setting-that-follows-the-installation-is-a-choice-that-names-the-installations-figure)); a remote's
-**Remove cached files no client used** in its upstream details ([Q-UI-1706](#q-ui-1706--a-remotes-cache-expiry-is-a-choice-whose-default-keeps-every-file)).
+**Remove cached content no client used** in its upstream details ([Q-UI-1706](#q-ui-1706--a-remotes-cache-expiry-is-a-choice-whose-default-keeps-every-file)).
 
 Built: [features/cleanup](../../web/src/app/features/cleanup), [cleanup-badge.ts](../../web/src/app/views/packages/cleanup-badge.ts),
 [cleanup-keep-act.ts](../../web/src/app/features/packages/cleanup-keep-act.ts),
@@ -37878,8 +37878,9 @@ is "Use the installation setting".
 Status: **Decided by the development agent** under the same rule; it stands until the owner objects. R-UI-282, storage.md R-STOR-045.
 
 `remote.cache.unusedRetentionHours` had no field. It stands in the remote's upstream details beside the cache periods as **Remove cached
-files no client used**: "Never: keep every cached file" (0, the default) or "After a period without a download" with its days (90 when
-chosen; sent as hours), and the warning `unused_cache_removed`'s sentence under it while a period is set.
+content no client used**: "Never: keep all cached content" (0, the default) or "After a period without use" with its days (90 when
+chosen; sent as hours), and the warning `unused_cache_removed`'s sentence under it while a period is set. It says content, not files,
+since the cleanup removes metadata documents too (R-STOR-045, RS-5).
 
 ### Q-UI-1707 · A package's versions are read again for the marks of a cleanup run
 

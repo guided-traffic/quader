@@ -3192,6 +3192,9 @@ function upstreamWalk(preset: string | null, full: boolean): Screen['walk'] {
     await expect(rows).toHaveCount(n);
     await rows.nth(n - 2).fill('cdn.registry.example-company.com');
     await rows.nth(n - 1).fill('a-very-long-host-name-of-a-token-service.eu-central.example-co.com');
+    // A period for the cache cleanup: its days and the warning under it (storage.md R-STOR-045, Q-UI-1706).
+    await upstream.locator('#f-remote-cache-unusedRetentionHours').selectOption('after');
+    await expect(upstream.locator('#f-remote-cache-unusedRetentionHours ~ input')).toBeVisible();
     yield 'details';
     if (full && preset) {
       // Both further hosts receive the credential: the line under the password names every host, the long one last, and its full
