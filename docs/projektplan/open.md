@@ -300,8 +300,23 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    becomes an attachment of the target's carrier without the installation's trust (Q-STOR-765), every copy is judged by the target's
    vulnerability policy, malware scan, image scan and grades as a publish there (Q-VULN-369, Q-MAL-158, ADR-489), and npm's copy moves
    `latest` by the target's guard (Q-NPM-101). What it left: a copy from a remote source is tested at the unit tier only, the grade's
-   poke not at all. M8-P4 (the copy and move dialog) and M8-P2 (the restore and the permanent removal, with H-3509 and H-3505) **in
-   work** since 2026-12-13, M8-3 (NuGet's copier) since 2026-12-14.
+   poke not at all. M8-P2 landed on 2026-12-14: the trash can lists, restores and
+   removes for good (`/api/v1/trash-can/operations`, `/items`, `/restorations`, `DELETE /items`, `/purge` as the job `trash-purge`);
+   a restore takes whole units, by package within a deletion, each in a savepoint and admitted by the patterns, the quota and the
+   shadowing check; a version published again stays in the trash; `artifact.restored`, `artifact.purged` (Q-STOR-747, Q-STOR-767 to
+   Q-STOR-769; H-3260 closed); OCI and Ollama journal what a restore brings back (Q-OCI-339, Q-OLL-60); a restore brings a signature
+   attachment back (Q-SIG-498). What it left: npm's and Debian's restores are not journaled and NuGet's replay brings a revived version
+   back (H-3538, the next M8 package after the copiers); an attachment of a trashed carrier stays listed (H-3509); the Ansible reindex
+   after a restore stays whole (H-3505, Q-ANS-155). M8-3 landed on 2026-12-14: a NuGet version is copied and moved as a push into the
+   target decides (`nuget_version_exists`, `nuget_symbol_package_exists`, `nuget_version_deleted`, the ID's owner, a move's tombstone),
+   its symbols served by key in the target (Q-NUGET-187 to Q-NUGET-189); a copied generated item stays generated (Q-STOR-770). What it
+   left: a version copied from a remote has no `.nuspec` in the target (H-3541). M8-P4 landed on 2026-12-14: **Copy to…** and
+   **Move to…** in a file's and a folder's menu and **Copy to…** in a version's, one dialog with the target (the first local one by
+   default), a folder browse, a dry run reported by version and refusals in the reader's language, **Advanced** for a format that renames
+   (Q-UI-2082 to Q-UI-2084, Q-STOR-766). What it left: a virtual target whose deployment target is the source is refused only by the dry
+   run (H-3536); a grant that covers another folder of a generic target hides that target (H-3537); the browse reads one page of 1000
+   entries for want of a folders-only filter. M8-5 and M8-6 (Maven's and PyPI's copiers), M8-7 and M8-8 (Helm's and Go's), M8-9 and
+   M8-10 (Debian's and Ansible's), M8-11 and M8-12 (Terraform's and Ollama's) **in work** since 2026-12-14.
 5. **What is begun, built whole; what is left, worked off** (the owner, 2026-12-13, [decisions.md](decisions.md#2026-12-13--this-session-completes-what-is-begun-no-new-registry)): no format of block D is
    begun. Planned on 2026-12-13 in two plans: [formats-completion-plan.md](plans/formats-completion-plan.md) (every begun format
    whole, Hugging Face's L3 included: 40 packages FC-1 to FC-42, 76 builder-days, FC-6 only on the owner's answer to Q-NPM-68, §4) and
@@ -321,8 +336,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    and `pnpm search` find a repository's packages (`-/v1/search` with `scope:`, `keywords:` and prefixes, a virtual searching its
    members in order, a remote only what it stores, each name through the caller's read and the resolver's claims; Q-NPM-99, Q-NPM-100,
    ADR-488); a package whose `latest` a view hides is not listed (H-3530), a search deciding names one by one reads at most 50,000
-   matches (H-3531); its kind scenario runs first in the npm leg. RS-1 (named outbound proxies, the first of the rest plan) **in work**
-   since 2026-12-13.
+   matches (H-3531); its kind scenario runs first in the npm leg. RS-1 landed on
+   2026-12-14: named outbound proxies under Settings › Outbound proxies and `/api/v1/system/outbound-proxies` (`409 proxy_in_use`,
+   `proxy_default_taken`, a sealed password, bypass hosts, one default per scope `repositories` and `system`), chosen per request by a
+   remote's mode or the purpose's default, else the environment; `Proxy-Authorization` goes to the proxy only; a replica that cannot read
+   the table does not start (Q-REPO-571 to Q-REPO-573, Q-API-536 to Q-API-538, Q-UI-2080, Q-UI-2081, ADR-490, H-3534, H-3535). What it
+   left, for the next small package: the property sets' breadcrumb lacks its list step as the proxies' did, and
+   [secrets.md](../developer/secrets.md) counts the sealed columns wrong.
 
 ## 2 · Open work
 

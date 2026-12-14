@@ -225,10 +225,10 @@ parallel.
 ### M7 · Storage lifecycle and retention
 - 🟢 Cleanup and retention policies with dry run
 - 🟢 Storage accounting and quotas
-- 🟡 Cleanup of unused cached remote content; trash can — open: the restore and the permanent removal (R-STOR-023, M8-P2) and the trash screens (M8-P5) of [m8-plan.md](plans/m8-plan.md); the trash itself is built (R-STOR-022, M8-P1)
+- 🟡 Cleanup of unused cached remote content; trash can — open: the trash screens (M8-P5 of [m8-plan.md](plans/m8-plan.md)); the trash, its restore and its permanent removal are built (R-STOR-022, R-STOR-023)
 
 ### M8 · Content operations and search
-- 🟡 Copy, move and properties on files and packages — open: the dialog (R-UI-013, M8-P4) and the copiers of the formats other than npm and OCI (M8-3, M8-5 to M8-12, M8-P6 of [m8-plan.md](plans/m8-plan.md)); the API (R-STOR-019, R-API-027) and npm's and OCI's copiers are built
+- 🟡 Copy, move and properties on files and packages — open: the copiers of the formats other than npm, OCI and NuGet (M8-5 to M8-12, M8-P6 of [m8-plan.md](plans/m8-plan.md)); the API (R-STOR-019, R-API-027), the dialog (R-UI-013) and npm's, OCI's and NuGet's copiers are built
 - 🟢 Checksum files, folder listings, chunked upload sessions
 - 🟡 Search API and search in the UI (R-API-028, R-UI-015) — open: the `property` filter
 
