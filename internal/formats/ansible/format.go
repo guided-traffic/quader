@@ -164,6 +164,9 @@ func (f *Format) Descriptor() formats.Descriptor {
 		// A remote fill stores a document without raising a package row, so it signals the early eviction of merged documents
 		// itself (R-REPO-020).
 		NotifyAreas: []string{catalog.MetadataChangedArea},
+		// A remote's fill records a collection's deprecation flag, a version's digest and documentation and the facts of the roles a
+		// lookup found; the cache cleanup takes them with the document (storage.md R-STOR-045, remote_rows.go DropDocumentRows).
+		DocumentRows: true,
 	}
 }
 

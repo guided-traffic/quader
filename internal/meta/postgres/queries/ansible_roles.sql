@@ -93,3 +93,27 @@ UPDATE ansible_roles ro
 -- name: AnsibleRolesPurge :execrows
 -- The facts of one remote repository's roles (R-BAK-008): they go with its cache entries.
 DELETE FROM ansible_roles WHERE repo_id = sqlc.arg(repo_id)::bigint;
+
+-- name: AnsibleRolesDropLookups :exec
+-- The facts of the roles whose lookups the cache cleanup removes (storage.md R-STOR-045, Q-ANS-162), by the owner and the name each
+-- lookup asked for, compared without case as the upstream does: owner_patterns and name_patterns are the anchored patterns of
+-- textfold.Pattern side by side (R-HA-013). A role the repository holds a live version of (its package role/<id>) keeps its facts and
+-- README: its pages show them.
+DELETE FROM ansible_roles r
+ USING (SELECT unnest(sqlc.arg(owner_patterns)::text[]) AS owner, unnest(sqlc.arg(name_patterns)::text[]) AS name) l
+ WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.owner ~ l.owner AND r.name ~ l.name
+   AND NOT EXISTS (SELECT 1
+                     FROM packages pk
+                     JOIN package_versions pv ON pv.package_id = pk.id AND pv.trashed_at IS NULL
+                    WHERE pk.repo_id = r.repo_id AND pk.name = 'role/' || r.role_id::text);
+
+-- name: AnsibleRolesDropReadmes :exec
+-- The READMEs of the roles whose content documents the cache cleanup removes (storage.md R-STOR-045, Q-ANS-162): the state is none
+-- again, so the fill of the role's next archive asks for it. A role the repository holds a live version of keeps its README.
+UPDATE ansible_roles r
+   SET readme_state = 'none', readme_reason = '', readme_file = '', readme_html = '', readme_commit = ''
+ WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.role_id = ANY (sqlc.arg(ids)::bigint[])
+   AND NOT EXISTS (SELECT 1
+                     FROM packages pk
+                     JOIN package_versions pv ON pv.package_id = pk.id AND pv.trashed_at IS NULL
+                    WHERE pk.repo_id = r.repo_id AND pk.name = 'role/' || r.role_id::text);

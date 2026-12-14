@@ -7480,7 +7480,8 @@ Priority: **P1** · Covers: RET-036
   batch's transaction the format drops the rows its fill parsed from the removed documents, those no document or file the repository
   still stores needs (`formats.DocumentRowsDropper`, [Q-STOR-787](#q-stor-787--a-formats-hook-drops-the-rows-of-the-documents-the-cache-cleanup-removes)):
   npm's package records and version facts, Helm's index entries, Debian's index rows with the index's last stored copy
-  ([Q-STOR-788](#q-stor-788--what-a-format-keeps-of-a-removed-documents-rows)); the next fill writes them again. A format that states
+  ([Q-STOR-788](#q-stor-788--what-a-format-keeps-of-a-removed-documents-rows)), Ansible's flags, digests, documentation and role facts of
+  what the remote holds no archive of ([formats/ansible.md](formats/ansible.md) Q-ANS-162); the next fill writes them again. A format that states
   `Descriptor.DocumentRows` without the hook, or has the hook without the statement, fails kit check 34
   ([architecture.md](architecture.md) R-ARCH-010). Built on 2026-12-14 (RS-28): `OnDocumentsRemoved` of
   [formathost/hooks.go](../../internal/formathost/hooks.go), the formats' `DropDocumentRows`.
@@ -14608,6 +14609,10 @@ bytes per version, the bulk of a cache stays the files. What would close it: a h
 with its entry.
 
 ### H-3650 · Ansible's remote keeps the rows of a removed document
+
+**Closed on 2026-12-14** by FC-47: the Ansible format states `Descriptor.DocumentRows` and its `DocumentRowsDropper` drops a removed
+document's rows but those of a collection, version or role the remote holds an archive of ([formats/ansible.md](formats/ansible.md)
+Q-ANS-162); kit check 34 asks it.
 
 Component: the task `remote-cache-cleanup` (R-STOR-045) and the Ansible format's remote fill. Subject: an Ansible remote whose
 `remote.cache.unusedRetentionHours` is above 0. Its fill writes rows parsed from documents (the upstream's deprecation flag of a

@@ -959,10 +959,10 @@ and writes its row there.
    `formats.UnreachedHost`; a README the lookup read anyway handed over on `PackageInfo.Readme`), and its kit case names `License` and
    `Readme` or `NoReadme` ([R-CUR-028](../spec/remote-curation.md#r-cur-028--an-opened-package-of-the-tab-upstream-shows-its-documentation-and-the-facts-of-its-newest-version-read-through-and-not-stored), ADR-291).
    A format with the class `remote` whose `OnFill` writes rows it parsed from a document (npm's package records, Helm's index entries,
-   Debian's index rows) states `Descriptor.DocumentRows` and implements `formats.DocumentRowsDropper` on its remote adapter: the task
+   Debian's index rows, Ansible's flags, digests, documentation and role facts) states `Descriptor.DocumentRows` and implements `formats.DocumentRowsDropper` on its remote adapter: the task
    `remote-cache-cleanup` calls it in the transaction that removes the documents, and the format drops the rows they produced that no
    stored document or file needs ([storage.md](../spec/storage.md) Q-STOR-787, Q-STOR-788). **Held:** kit check 34, either half alone.
-   **Not held:** a format that writes such rows and states nothing ([H-3650](../spec/storage.md#h-3650--ansibles-remote-keeps-the-rows-of-a-removed-document)).
+   **Not held:** a format that writes such rows and states nothing (Ansible did until [H-3650](../spec/storage.md#h-3650--ansibles-remote-keeps-the-rows-of-a-removed-document) closed).
    A format with the class `remote` declares what one download from an upstream is for its clients (`Descriptor.DownloadUnit`:
    `DownloadUnitFile`, `DownloadUnitVersion`, or `DownloadUnitImage` where a version's files name no version, as an image's blobs do;
    `Register` refuses a remote format without it), writes its row into the table "The unit per format" of

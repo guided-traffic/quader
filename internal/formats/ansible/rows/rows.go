@@ -225,3 +225,26 @@ type Found struct {
 	ID   int64
 	Rank int
 }
+
+// RemovedDocuments are the documents of one remote repository the cache cleanup removed, by the rows each kind produced at its fill
+// (storage.md R-STOR-045, Q-ANS-162): a collection document the upstream's deprecation flag of the collection ("<ns>.<name>"), a version
+// document the digest it announced and the fetch row of the version's documentation, a docs-blob document the documentation rows of the
+// version, a role lookup the facts of the roles it found, and a role's content document its README.
+type RemovedDocuments struct {
+	Collections []string
+	Versions    []VersionKey
+	Docs        []VersionKey
+	Lookups     []RoleLookup
+	Contents    []int64
+}
+
+// Empty reports whether no removed document produced a row.
+func (d RemovedDocuments) Empty() bool {
+	return len(d.Collections) == 0 && len(d.Versions) == 0 && len(d.Docs) == 0 && len(d.Lookups) == 0 && len(d.Contents) == 0
+}
+
+// VersionKey names a version of a collection, "<ns>.<name>" and the version.
+type VersionKey struct{ Name, Version string }
+
+// RoleLookup is the owner and the role name a lookup asked for (the variant of its stored document).
+type RoleLookup struct{ Owner, Name string }

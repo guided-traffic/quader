@@ -343,6 +343,53 @@ func (q *Queries) AnsibleRoleViewRows(ctx context.Context, arg AnsibleRoleViewRo
 	return items, nil
 }
 
+const ansibleRolesDropLookups = `-- name: AnsibleRolesDropLookups :exec
+DELETE FROM ansible_roles r
+ USING (SELECT unnest($1::text[]) AS owner, unnest($2::text[]) AS name) l
+ WHERE r.repo_id = $3::bigint AND r.owner ~ l.owner AND r.name ~ l.name
+   AND NOT EXISTS (SELECT 1
+                     FROM packages pk
+                     JOIN package_versions pv ON pv.package_id = pk.id AND pv.trashed_at IS NULL
+                    WHERE pk.repo_id = r.repo_id AND pk.name = 'role/' || r.role_id::text)
+`
+
+type AnsibleRolesDropLookupsParams struct {
+	OwnerPatterns []string
+	NamePatterns  []string
+	RepoID        int64
+}
+
+// The facts of the roles whose lookups the cache cleanup removes (storage.md R-STOR-045, Q-ANS-162), by the owner and the name each
+// lookup asked for, compared without case as the upstream does: owner_patterns and name_patterns are the anchored patterns of
+// textfold.Pattern side by side (R-HA-013). A role the repository holds a live version of (its package role/<id>) keeps its facts and
+// README: its pages show them.
+func (q *Queries) AnsibleRolesDropLookups(ctx context.Context, arg AnsibleRolesDropLookupsParams) error {
+	_, err := q.db.Exec(ctx, ansibleRolesDropLookups, arg.OwnerPatterns, arg.NamePatterns, arg.RepoID)
+	return err
+}
+
+const ansibleRolesDropReadmes = `-- name: AnsibleRolesDropReadmes :exec
+UPDATE ansible_roles r
+   SET readme_state = 'none', readme_reason = '', readme_file = '', readme_html = '', readme_commit = ''
+ WHERE r.repo_id = $1::bigint AND r.role_id = ANY ($2::bigint[])
+   AND NOT EXISTS (SELECT 1
+                     FROM packages pk
+                     JOIN package_versions pv ON pv.package_id = pk.id AND pv.trashed_at IS NULL
+                    WHERE pk.repo_id = r.repo_id AND pk.name = 'role/' || r.role_id::text)
+`
+
+type AnsibleRolesDropReadmesParams struct {
+	RepoID int64
+	Ids    []int64
+}
+
+// The READMEs of the roles whose content documents the cache cleanup removes (storage.md R-STOR-045, Q-ANS-162): the state is none
+// again, so the fill of the role's next archive asks for it. A role the repository holds a live version of keeps its README.
+func (q *Queries) AnsibleRolesDropReadmes(ctx context.Context, arg AnsibleRolesDropReadmesParams) error {
+	_, err := q.db.Exec(ctx, ansibleRolesDropReadmes, arg.RepoID, arg.Ids)
+	return err
+}
+
 const ansibleRolesPurge = `-- name: AnsibleRolesPurge :execrows
 DELETE FROM ansible_roles WHERE repo_id = $1::bigint
 `

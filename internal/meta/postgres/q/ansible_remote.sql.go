@@ -11,6 +11,101 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const ansibleRemoteDropAnnounced = `-- name: AnsibleRemoteDropAnnounced :exec
+DELETE FROM ansible_upstream_versions u
+ USING (SELECT unnest($1::text[]) AS name, unnest($2::text[]) AS version) k
+ WHERE u.repo_id = $3::bigint AND u.name = k.name AND u.version = k.version
+   AND NOT EXISTS (
+         SELECT 1 FROM items i
+          WHERE i.repo_id = u.repo_id AND i.trashed_at IS NULL
+            AND i.path = 'collections/' || split_part(u.name, '.', 1) || '/' || split_part(u.name, '.', 2)
+                         || '/' || replace(u.name, '.', '-') || '-' || u.version || '.tar.gz')
+`
+
+type AnsibleRemoteDropAnnouncedParams struct {
+	Names    []string
+	Versions []string
+	RepoID   int64
+}
+
+// The digests of the version documents the cache cleanup removes (storage.md R-STOR-045, Q-ANS-162). A version whose archive is cached,
+// a live item at the canonical path, keeps the digest recorded first: the cached bytes were verified against it (R-ANS-018, Q-ANS-38).
+// names and versions name the versions side by side, names "<ns>.<name>".
+func (q *Queries) AnsibleRemoteDropAnnounced(ctx context.Context, arg AnsibleRemoteDropAnnouncedParams) error {
+	_, err := q.db.Exec(ctx, ansibleRemoteDropAnnounced, arg.Names, arg.Versions, arg.RepoID)
+	return err
+}
+
+const ansibleRemoteDropDeprecations = `-- name: AnsibleRemoteDropDeprecations :exec
+DELETE FROM ansible_collection_deprecations d
+ WHERE d.repo_id = $1::bigint AND d.name = ANY ($2::text[])
+   AND NOT EXISTS (SELECT 1
+                     FROM packages p
+                     JOIN package_versions pv ON pv.package_id = p.id AND pv.trashed_at IS NULL
+                    WHERE p.repo_id = d.repo_id AND p.name = d.name)
+`
+
+type AnsibleRemoteDropDeprecationsParams struct {
+	RepoID int64
+	Names  []string
+}
+
+// The upstream's flags of the collections whose documents the cache cleanup removes (storage.md R-STOR-045, Q-ANS-162), in its
+// transaction. A collection the repository holds a live version of, an archive it cached, keeps its flag: its pages show it.
+func (q *Queries) AnsibleRemoteDropDeprecations(ctx context.Context, arg AnsibleRemoteDropDeprecationsParams) error {
+	_, err := q.db.Exec(ctx, ansibleRemoteDropDeprecations, arg.RepoID, arg.Names)
+	return err
+}
+
+const ansibleRemoteDropDocs = `-- name: AnsibleRemoteDropDocs :exec
+DELETE FROM ansible_version_docs d
+ USING (SELECT unnest($1::text[]) AS name, unnest($2::text[]) AS version) k
+ WHERE d.repo_id = $3::bigint AND d.name = k.name AND d.version = k.version
+   AND NOT EXISTS (
+         SELECT 1 FROM items i
+          WHERE i.repo_id = d.repo_id AND i.trashed_at IS NULL
+            AND i.path = 'collections/' || split_part(d.name, '.', 1) || '/' || split_part(d.name, '.', 2)
+                         || '/' || replace(d.name, '.', '-') || '-' || d.version || '.tar.gz')
+`
+
+type AnsibleRemoteDropDocsParams struct {
+	Names    []string
+	Versions []string
+	RepoID   int64
+}
+
+// The documentation rows of the versions whose docs-blob documents the cache cleanup removes (storage.md R-STOR-045, Q-ANS-162); the
+// entries and files cascade. A version whose archive is cached keeps its documentation: its page reads the rows, never the document, so
+// the document's use says nothing about the page's.
+func (q *Queries) AnsibleRemoteDropDocs(ctx context.Context, arg AnsibleRemoteDropDocsParams) error {
+	_, err := q.db.Exec(ctx, ansibleRemoteDropDocs, arg.Names, arg.Versions, arg.RepoID)
+	return err
+}
+
+const ansibleRemoteDropFetches = `-- name: AnsibleRemoteDropFetches :exec
+DELETE FROM ansible_doc_fetches f
+ USING (SELECT unnest($1::text[]) AS name, unnest($2::text[]) AS version) k
+ WHERE f.repo_id = $3::bigint AND f.name = k.name AND f.version = k.version
+   AND NOT EXISTS (
+         SELECT 1 FROM items i
+          WHERE i.repo_id = f.repo_id AND i.trashed_at IS NULL
+            AND i.path = 'collections/' || split_part(f.name, '.', 1) || '/' || split_part(f.name, '.', 2)
+                         || '/' || replace(f.name, '.', '-') || '-' || f.version || '.tar.gz')
+`
+
+type AnsibleRemoteDropFetchesParams struct {
+	Names    []string
+	Versions []string
+	RepoID   int64
+}
+
+// The fetch rows of the documentation of the versions whose version or docs-blob documents the cache cleanup removes (storage.md
+// R-STOR-045, Q-ANS-162), but of a version whose archive is cached: the next fill of the version document decides the fetch again.
+func (q *Queries) AnsibleRemoteDropFetches(ctx context.Context, arg AnsibleRemoteDropFetchesParams) error {
+	_, err := q.db.Exec(ctx, ansibleRemoteDropFetches, arg.Names, arg.Versions, arg.RepoID)
+	return err
+}
+
 const ansibleRepositoryRef = `-- name: AnsibleRepositoryRef :many
 SELECT (p.key || '/' || r.key)::text AS ref
   FROM repositories r

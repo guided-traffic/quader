@@ -2184,6 +2184,8 @@ source). The general rule is [api-and-ui.md](../api-and-ui.md) R-API-085.
   collection, key `ansible-describe:<repository id>:<namespace>.<name>`, 5 attempts, 5 minutes): it reads the collection document through
   the remote as a background request, the stored copy while it is fresh, and records its flag
   ([Q-ANS-152](#q-ans-152--a-fill-of-a-collection-archive-queues-a-job-that-reads-the-collection-document-through-the-remote)).
+  When the cache cleanup removes the collection document, the flag goes with it unless the remote holds a version of the collection
+  ([Q-ANS-162](#q-ans-162--the-cache-cleanup-takes-the-rows-a-removed-galaxy-document-wrote-but-what-a-cached-archive-needs)).
 
 | Event at a remote | What reads the collection document | What is recorded |
 |---|---|---|
@@ -2242,7 +2244,9 @@ Galaxy of 2026-11-25, recorded in `internal/formats/ansible/testdata/roles/`):
   upstream's id, the owner (`username`, else `summary_fields.namespace.name`), the name (both of the lookup's grammar), the description (at
   most 4,096 characters), the GitHub user, repository and branch (at most 256 bytes each, no control character), the tags and the
   dependencies (at most 64 of 64 and 129 bytes), the download count and the commit. A role the upstream sends without a usable id, owner or
-  name is left out. A role whose package exists gets the display name `<owner>.<name>` there and then.
+  name is left out. A role whose package exists gets the display name `<owner>.<name>` there and then. When the cache cleanup removes the
+  lookup, the facts of the roles it matched go, and with the content document the README, unless the remote holds a version of the role
+  ([Q-ANS-162](#q-ans-162--the-cache-cleanup-takes-the-rows-a-removed-galaxy-document-wrote-but-what-a-cached-archive-needs)).
 - **The package.** The fill of a role archive records the package `role/<id>` (display name `<owner>.<name>` when the facts are there,
   `role/<id>` otherwise) and the version named as the upstream names it, with the archive as its file, as a cached collection's are
   (Q-ANS-76). A version that is no semantic version sorts before the others (the order of R-ANS-002).
@@ -4612,6 +4616,35 @@ deprecation of a `PATCH` without it. **Applied:** `handleCollectionPatch` of
 [deprecation.go](../../../internal/formats/ansible/deprecation.go), the route `ansible.collection.deprecate` of
 [routes.go](../../../internal/formats/ansible/routes.go). Tests: `TestR_ANS_060_GalaxysPatchDeprecatesTheCollection` (unit, milliseconds),
 the `PATCH` of `TestR_ANS_060_ACollectionIsDeprecatedThroughTheManagementAPIAndServed` (`ansiblelocal`).
+
+### Q-ANS-162 · The cache cleanup takes the rows a removed Galaxy document wrote, but what a cached archive needs
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-47, [storage.md](../storage.md) H-3650 closed) — selected from the
+options below; it stands until the owner objects. **Built.** [storage.md](../storage.md) R-STOR-045.
+
+Context: a remote's fill writes rows from five kinds of document; the cache cleanup removes a document whose use is older than the period
+(R-STOR-045). The screens read the rows, never the documents, so a document's last use says nothing about whether its page is viewed.
+
+| Document (canonical path) | Rows its fill wrote | Kept while |
+|---|---|---|
+| `collections/<ns>/<name>/collection.json` | the upstream's flag (`ansible_collection_deprecations`, R-ANS-060) | the remote holds a live version of the collection |
+| `collections/<ns>/<name>/<version>.json` | the announced digest (`ansible_upstream_versions`), the documentation's fetch row | the version's archive is a live item (R-ANS-018, Q-ANS-38) |
+| the docs-blob document of a version | the documentation (`ansible_version_docs`, entries and files cascade) and its fetch row | the version's archive is a live item |
+| `roles/lookup.json` (variant `owner=…&name=…`) | the facts of the roles it matched, owner and name without case (`ansible_roles`) | the remote holds a live version of the role (`role/<id>`) |
+| `roles/<id>/content.json` | the role's README (state back to none) | the remote holds a live version of the role |
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A document's rows go with it, but those of what the remote holds an archive of (chosen)** | A collection or role nobody asks for leaves the screens and the search; a cached archive keeps its first digest, its documentation and its README, which its page shows | A held version's documentation stays when its docs-blob document went: the next fill of the document rewrites it |
+| (b) Every row goes with its document | One rule | A cached archive loses the digest it was verified against (R-ANS-018) and its page its documentation until a client reads the version again |
+| (c) Rows stay, as before | No change | H-3650: a collection nobody asks for keeps the upstream's flag of the day its document was fetched |
+
+**Choice:** (a). The version lists, the root and a role's version pages wrote only the engine's own rows. One `package.metadata_changed`
+change notice goes per collection whose documents the batch removed, as npm sends (Q-STOR-787). **Applied:** `DropDocumentRows` of
+[remote_rows.go](../../../internal/formats/ansible/remote_rows.go), `DropDocuments` of
+[formatdata/ansible/remote_rows.go](../../../internal/formatdata/ansible/remote_rows.go), the statements `AnsibleRemoteDrop*` and
+`AnsibleRolesDrop*`; `Descriptor.DocumentRows`. Tests: `TestR_STOR_045_ARemovedGalaxyDocumentTakesTheRowsItsFillWrote` (unit, milliseconds),
+kit check 34.
 
 ## What this does not cover
 

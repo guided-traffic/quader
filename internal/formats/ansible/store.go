@@ -142,6 +142,11 @@ type RemoteStore interface {
 	// package screens read for the description, the licences, the dependencies and the links. It writes no event and no tombstone; a row of
 	// the same version is replaced, and it goes with the cached item.
 	PutCachedVersion(ctx context.Context, tx formats.Tx, v rows.VersionRow) error
+	// DropDocuments drops, in tx, the rows the remote's fill parsed from the documents the cache cleanup removes (storage.md R-STOR-045,
+	// Q-ANS-162), and keeps what an archive the repository holds still needs: the deprecation flag of a collection it holds a version of,
+	// the digest and the documentation of a version whose archive is cached (R-ANS-018), the facts and the README of a role it holds a
+	// version of.
+	DropDocuments(ctx context.Context, tx formats.Tx, repoID int64, d rows.RemovedDocuments) error
 }
 
 // RoleStore is the part of the data port that keeps the facts of the roles a remote read from its upstream (R-ANS-056): the table

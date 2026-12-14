@@ -61,3 +61,51 @@ DELETE FROM ansible_collection_deprecations WHERE repo_id = sqlc.arg(repo_id)::b
 -- name: BackupAnsibleDeleteUpstreamVersions :execrows
 -- The recorded digests of one remote repository (R-BAK-008): they go with its cache entries and cached items.
 DELETE FROM ansible_upstream_versions WHERE repo_id = sqlc.arg(repo_id)::bigint;
+
+-- name: AnsibleRemoteDropDeprecations :exec
+-- The upstream's flags of the collections whose documents the cache cleanup removes (storage.md R-STOR-045, Q-ANS-162), in its
+-- transaction. A collection the repository holds a live version of, an archive it cached, keeps its flag: its pages show it.
+DELETE FROM ansible_collection_deprecations d
+ WHERE d.repo_id = sqlc.arg(repo_id)::bigint AND d.name = ANY (sqlc.arg(names)::text[])
+   AND NOT EXISTS (SELECT 1
+                     FROM packages p
+                     JOIN package_versions pv ON pv.package_id = p.id AND pv.trashed_at IS NULL
+                    WHERE p.repo_id = d.repo_id AND p.name = d.name);
+
+-- name: AnsibleRemoteDropAnnounced :exec
+-- The digests of the version documents the cache cleanup removes (storage.md R-STOR-045, Q-ANS-162). A version whose archive is cached,
+-- a live item at the canonical path, keeps the digest recorded first: the cached bytes were verified against it (R-ANS-018, Q-ANS-38).
+-- names and versions name the versions side by side, names "<ns>.<name>".
+DELETE FROM ansible_upstream_versions u
+ USING (SELECT unnest(sqlc.arg(names)::text[]) AS name, unnest(sqlc.arg(versions)::text[]) AS version) k
+ WHERE u.repo_id = sqlc.arg(repo_id)::bigint AND u.name = k.name AND u.version = k.version
+   AND NOT EXISTS (
+         SELECT 1 FROM items i
+          WHERE i.repo_id = u.repo_id AND i.trashed_at IS NULL
+            AND i.path = 'collections/' || split_part(u.name, '.', 1) || '/' || split_part(u.name, '.', 2)
+                         || '/' || replace(u.name, '.', '-') || '-' || u.version || '.tar.gz');
+
+-- name: AnsibleRemoteDropDocs :exec
+-- The documentation rows of the versions whose docs-blob documents the cache cleanup removes (storage.md R-STOR-045, Q-ANS-162); the
+-- entries and files cascade. A version whose archive is cached keeps its documentation: its page reads the rows, never the document, so
+-- the document's use says nothing about the page's.
+DELETE FROM ansible_version_docs d
+ USING (SELECT unnest(sqlc.arg(names)::text[]) AS name, unnest(sqlc.arg(versions)::text[]) AS version) k
+ WHERE d.repo_id = sqlc.arg(repo_id)::bigint AND d.name = k.name AND d.version = k.version
+   AND NOT EXISTS (
+         SELECT 1 FROM items i
+          WHERE i.repo_id = d.repo_id AND i.trashed_at IS NULL
+            AND i.path = 'collections/' || split_part(d.name, '.', 1) || '/' || split_part(d.name, '.', 2)
+                         || '/' || replace(d.name, '.', '-') || '-' || d.version || '.tar.gz');
+
+-- name: AnsibleRemoteDropFetches :exec
+-- The fetch rows of the documentation of the versions whose version or docs-blob documents the cache cleanup removes (storage.md
+-- R-STOR-045, Q-ANS-162), but of a version whose archive is cached: the next fill of the version document decides the fetch again.
+DELETE FROM ansible_doc_fetches f
+ USING (SELECT unnest(sqlc.arg(names)::text[]) AS name, unnest(sqlc.arg(versions)::text[]) AS version) k
+ WHERE f.repo_id = sqlc.arg(repo_id)::bigint AND f.name = k.name AND f.version = k.version
+   AND NOT EXISTS (
+         SELECT 1 FROM items i
+          WHERE i.repo_id = f.repo_id AND i.trashed_at IS NULL
+            AND i.path = 'collections/' || split_part(f.name, '.', 1) || '/' || split_part(f.name, '.', 2)
+                         || '/' || replace(f.name, '.', '-') || '-' || f.version || '.tar.gz');
