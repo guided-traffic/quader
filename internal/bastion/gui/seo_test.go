@@ -465,3 +465,66 @@ func TestR_BAS_123_APageOverTheLimitIsAPageInTheBastionsShape(t *testing.T) {
 		t.Errorf("blocked:\n%s", body)
 	}
 }
+
+// TestR_UI_283_AModelsCommitIsNamedInTheCrawlerText: a model's page and its commit's page name the commit as the application does,
+// by its refs and dates from the rows of the list (formats/huggingface.md R-HF-014), in both languages; the hash stands only in the
+// addresses (R-UI-283). Four rows of a few bytes; the case runs in a millisecond.
+func TestR_UI_283_AModelsCommitIsNamedInTheCrawlerText(t *testing.T) {
+	const id = "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a99"
+	hash := func(c byte) string { return strings.Repeat(string(c), 40) }
+	r := seoReader()
+	// The model is held by a public repository of acme; the reader's public set has no model repository, and a page reads no
+	// repository's format.
+	r.pkgs = append(r.pkgs, catalogue.Entry{
+		ID: id, Format: "huggingface", Name: "bert", Key: "bert", Repositories: []string{"acme/npm"},
+		LatestVersion: hash('a'), Summary: json.RawMessage(`{"id":"` + id + `","name":"bert"}`),
+	})
+	r.docs["packages/"+id+"/versions"] = []byte(`{"items":[` +
+		`{"version":"` + hash('a') + `","publishedAt":"2026-12-02T09:00:00Z","refs":[{"name":"main","kind":"branch"},{"name":"v2","kind":"tag"}]},` +
+		`{"version":"` + hash('b') + `","publishedAt":"2026-12-01T09:00:00Z","refs":[{"name":"v1","kind":"former"}]},` +
+		`{"version":"` + hash('c') + `","publishedAt":"2026-11-30T09:00:00Z","committedAt":"2026-11-29T17:45:10Z"},` +
+		`{"version":"` + hash('d') + `","publishedAt":"2026-11-28T08:05:00Z"}],"nextCursor":null}`)
+	for _, c := range []byte("abcd") {
+		r.docs["packages/"+id+"/versions/"+hash(c)] = []byte(`{"version":"` + hash(c) + `","publishedAt":"2026-12-02T09:00:00Z","licenses":["apache-2.0"]}`)
+	}
+	h := seoGUI(t, r, nil)
+	pkg := "/projects/acme/packages/huggingface/bert"
+	at := func(l string, c byte) string { return `/ui/` + l + pkg + `@` + hash(c) }
+
+	cases := []struct {
+		target string
+		want   []string
+	}{
+		{"/ui/en" + pkg, []string{
+			`<dt>Latest version</dt><dd><a href="` + at("en", 'a') + `">main, v2</a></dd>`,
+			`<a href="` + at("en", 'b') + `">formerly v1</a>`,
+			`<a href="` + at("en", 'c') + `">Commit of 2026-11-29 17:45 UTC</a>`,
+			`<a href="` + at("en", 'd') + `">Commit stored 2026-11-28 08:05 UTC</a>`,
+			`"softwareVersion":"main, v2"`,
+		}},
+		{"/ui/de" + pkg, []string{
+			`<dt>Neueste Version</dt><dd><a href="` + at("de", 'a') + `">main, v2</a></dd>`,
+			`<a href="` + at("de", 'b') + `">früher v1</a>`,
+			`<a href="` + at("de", 'c') + `">Commit vom 2026-11-29 17:45 UTC</a>`,
+			`<a href="` + at("de", 'd') + `">Commit gespeichert 2026-11-28 08:05 UTC</a>`,
+		}},
+		{at("en", 'a'), []string{`<title>bert main, v2 – Bastion by Quader</title>`, `<h1>bert main, v2</h1>`}},
+		{at("de", 'c'), []string{`<title>bert Commit vom 2026-11-29 17:45 UTC – Bastion by Quader</title>`}},
+	}
+	addresses := regexp.MustCompile(`(href|content)="[^"]*"|"url":"[^"]*"`)
+	for _, c := range cases {
+		rec := do(h, http.MethodGet, c.target)
+		body := rec.Body.String()
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s = %d", c.target, rec.Code)
+		}
+		for _, w := range c.want {
+			if !strings.Contains(body, w) {
+				t.Errorf("%s lacks %q:\n%s", c.target, w, body)
+			}
+		}
+		if text := addresses.ReplaceAllString(body, ""); strings.Contains(text, hash('a')[:7]) || strings.Contains(text, hash('c')[:7]) {
+			t.Errorf("%s names a commit by its hash outside an address:\n%s", c.target, text)
+		}
+	}
+}

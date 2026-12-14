@@ -54,6 +54,11 @@ func TestR_UI_272_TheCrawlerTextsMatchTheApplicationsGermanWords(t *testing.T) {
 		// The project view's title and the way's step (api-and-ui.md R-UI-273), which the application's pages say too.
 		"bastion.title.repositories": {en.RepositoriesIn("{project}"), de.RepositoriesIn("{project}")},
 		"route.repositories.title":   {en.Repositories, de.Repositories},
+		// The words that name a model's commit (R-UI-283), the application's commitName.
+		"pkg.commit.formerly": {en.Formerly("{ref}"), de.Formerly("{ref}")},
+		"pkg.commit.of":       {en.CommitOf("{date}"), de.CommitOf("{date}")},
+		"pkg.commit.stored":   {en.CommitStored("{date}"), de.CommitStored("{date}")},
+		"pkg.commit.plain":    {en.Commit, de.Commit},
 	}
 	for key, w := range en.WellKnown {
 		if properNames()[key] == w {

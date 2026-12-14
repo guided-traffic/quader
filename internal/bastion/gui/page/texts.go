@@ -3,6 +3,8 @@ package page
 import (
 	"maps"
 	"strconv"
+	"strings"
+	"time"
 )
 
 // Texts are the few fixed words of what this package writes, in both languages of the application (W-35's B.11): the titles are the
@@ -31,6 +33,46 @@ type Texts struct {
 	// them (R-REPO-066), and the application words them by key (web/src/app/core/upstream-project.ts).
 	UpstreamDescription string
 	WellKnown           map[string]string
+	// The words that name a model's commit (CommitName): the application's commitName of web/src/app/views/packages/commit-name.ts.
+	Formerly, CommitOf, CommitStored func(string) string
+	Commit                           string
+}
+
+// Ref is a branch or a tag that resolves to a model's commit, as a row of the main installation's list carries it
+// (formats/huggingface.md R-HF-014): kind is branch, tag, revision or former.
+type Ref struct {
+	Name string `json:"name"`
+	Kind string `json:"kind"`
+}
+
+// stampLayout writes a commit's time to the minute, as the application's stamp does; in UTC, which it names, since a page the server
+// writes knows no reader's zone.
+const stampLayout = "2006-01-02 15:04 UTC"
+
+// CommitName names a model's commit as the application's commitName does, never by its hash (R-UI-283): the branches and tags that
+// name it now, else the ref it was stored through ("formerly main"), else the upstream's date of it, else when it was stored.
+func (t Texts) CommitName(refs []Ref, committedAt, storedAt time.Time) string {
+	var current []string
+	former := ""
+	for _, r := range refs {
+		switch {
+		case r.Kind != "former":
+			current = append(current, r.Name)
+		case former == "":
+			former = r.Name
+		}
+	}
+	switch {
+	case len(current) > 0:
+		return strings.Join(current, ", ")
+	case former != "":
+		return t.Formerly(former)
+	case !committedAt.IsZero():
+		return t.CommitOf(committedAt.UTC().Format(stampLayout))
+	case !storedAt.IsZero():
+		return t.CommitStored(storedAt.UTC().Format(stampLayout))
+	}
+	return t.Commit
 }
 
 // UpstreamProject is the key of the built-in project of the product's well-known repositories (R-REPO-066), the same in every
@@ -116,6 +158,10 @@ func TextsOf(locale string) Texts {
 			UnavailableText:     "Zurzeit nicht verfügbar. Versuchen Sie es später noch einmal.",
 			UpstreamDescription: "Die öffentlichen Registrys, die diese Installation jedem Projekt anbietet.",
 			WellKnown:           wellKnownDE(),
+			Formerly:            func(r string) string { return "früher " + r },
+			CommitOf:            func(d string) string { return "Commit vom " + d },
+			CommitStored:        func(d string) string { return "Commit gespeichert " + d },
+			Commit:              "Commit",
 		}
 	}
 	return Texts{
@@ -141,6 +187,10 @@ func TextsOf(locale string) Texts {
 		UnavailableText:     "Not available at the moment. Try again later.",
 		UpstreamDescription: "The public registries this installation offers to every project.",
 		WellKnown:           wellKnownEN(),
+		Formerly:            func(r string) string { return "formerly " + r },
+		CommitOf:            func(d string) string { return "Commit of " + d },
+		CommitStored:        func(d string) string { return "Commit stored " + d },
+		Commit:              "Commit",
 	}
 }
 

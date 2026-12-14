@@ -7670,7 +7670,9 @@ Priority: **P1** · Covers: quader-only
 - **No format knowledge** (W-35's B.11). The head and the text read only the members of the main installation's shapes that are the same
   for every format: the summary's `name`, `description`, `latestVersion`, `keywords` and `updatedAt`, a version's `version`, `publishedAt`,
   `licenses` and `keywords`, the README's `html`, the documentation tree's entry `name` and `shortDescription`, and the versions list's
-  `version`. A format's `metadata` is never decoded. There is no install command in the text
+  `version`. A format's `metadata` is never decoded. One exception, the application's own: a model's commit (Hugging Face) is named by
+  its row's `refs` and `committedAt` as the application names it, never by its hash, which stays in the addresses (R-UI-283,
+  [Q-BAS-569](#q-bas-569--the-crawler-text-names-a-models-commit-as-the-application-does)). There is no install command in the text
   ([Q-BAS-409](#q-bas-409--the-text-carries-no-install-command)).
 - **Status and indexing** ([Q-BAS-407](#q-bas-407--an-address-the-catalogue-does-not-show-is-404),
   [Q-BAS-408](#q-bas-408--what-is-indexed-the-pages-themselves-never-the-findings-or-a-list-of-results)). An address the catalogue does not
@@ -7687,11 +7689,15 @@ Priority: **P1** · Covers: quader-only
   ([Q-BAS-483](#q-bas-483--a-public-generic-repositorys-folders-and-files-are-pages-a-crawler-finds-and-indexes)). While the replica holds
   no state a page is `503` with `Retry-After: 30`, `noindex` and the title "Quader" alone (R-BAS-117).
 - **Cost** ([Q-BAS-410](#q-bas-410--a-pages-head-and-text-are-written-per-request-without-a-cache)). Two or three documents of the
-  catalogue per page, as a person's browser reads them a moment later; nothing is kept per address.
+  catalogue per page, as a person's browser reads them a moment later, a model's page its versions list besides (Q-BAS-569); nothing is
+  kept per address.
 
 *Built on 2026-11-26 (W-35's P10):* [seo.go](../../internal/bastion/gui/seo.go), [page](../../internal/bastion/gui/page),
 `webui.Options.Page` and `webui.Fill` of [webui.go](../../internal/webui/webui.go), the slots of `web/src/bastion/index.html` and of the
 placeholder [dist/index.html](../../internal/bastion/gui/dist/index.html).
+
+*Built on 2026-12-14 (RS-23):* a model's commit named in the text (Q-BAS-569), `versionName` of [seo.go](../../internal/bastion/gui/seo.go)
+and `CommitName` of [texts.go](../../internal/bastion/gui/page/texts.go).
 
 Acceptance criteria:
 
@@ -7703,7 +7709,9 @@ Acceptance criteria:
   page (R-BAS-132); `tab=vulnerabilities` and `severity` noindex, a list's
   search noindex, other queries dropped; fifteen addresses `404` with `noindex` and no canonical; a README the catalogue does not show is not
   in the text; not ready `503`; the text hidden under the page's nonce; a description with `</script>` closes nothing; a sentinel in a
-  version's `metadata` is on no page); [page_test.go](../../internal/bastion/gui/page/page_test.go):
+  version's `metadata` is on no page); `TestR_UI_283_AModelsCommitIsNamedInTheCrawlerText` (a model's newest version, its four links by
+  refs, former ref, date and stored time, and two commits' titles in both languages, no hash outside an address, Q-BAS-569);
+  [page_test.go](../../internal/bastion/gui/page/page_test.go):
   `TestR_BAS_121_TheAddressGrammarIsTheApplicationsRoutes` (twenty-two addresses, the one spelling of a route, the absolute address).
 - Vitest ([search-engines.spec.ts](../../web/src/bastion/search-engines.spec.ts)): the page holds both slots and no `<title>` of its own.
 - Integration (area `bastion`, inside `TestR_BAS_109_TheBastionMirrorsTheCatalogueAndServesOnWhileTheLinkIsCut`, no world of its own, about
@@ -18235,6 +18243,25 @@ no Bastion serves: every picture of a card was a broken image (FC-23's render `b
 
 **Choice:** (a). **Applied in the spec:** R-BAS-107. Code: `cardImages` of
 [prepare.go](../../internal/bastionmain/catalogue/prepare.go), set for a Hugging Face version's README by the builder.
+
+### Q-BAS-569 · The crawler text names a model's commit as the application does
+
+Status: **Decided by the development agent** on 2026-12-14, building package RS-23 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-UI-283 ([api-and-ui.md](api-and-ui.md)) names a model's commit by its branches and tags, its former ref or its date, never by
+its hash. The text of R-BAS-121 wrote a model's title, its newest version and its version links with the hash, which the application
+replaces a moment later with the name: a crawler and a reader without script read the hash.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The text names a Hugging Face version from its row of the versions list, `refs` and `committedAt`, with the application's words of `commitName`; a time to the minute in UTC (chosen) | The title, the newest version, the version links and the JSON-LD's `softwareVersion` say what the application says; the hash stays in the addresses | The crawler text and the application agree; the words are tested against the application's translation file | The text knows one format (the application's `MODEL_FORMAT`) and two members of the list beyond the shapes every format has |
+| (b) The hash, cut to seven characters | The text as it was, shorter | Nothing to read beyond the version | A hash is still the name, against R-UI-283 |
+| (c) No name: "Commit" alone | One word for every commit | No list read | The links of the versions cannot be told apart |
+
+**Choice:** (a). The server knows no reader's zone or form of time, so a date is `2026-11-29 17:45 UTC`, the application's stamp to the
+minute with its zone named. **Applied in the spec:** R-BAS-121. Code: `versionName` and `named` of
+[seo.go](../../internal/bastion/gui/seo.go), `CommitName` of [texts.go](../../internal/bastion/gui/page/texts.go).
 
 ## What this does not cover
 

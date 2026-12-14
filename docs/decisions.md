@@ -14035,10 +14035,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-472 questions on [spec/bastion.md](spec/bastion.md).
+473 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 472 questions</summary>
+<summary>Q-BAS: 473 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14514,6 +14514,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-565](spec/bastion.md#q-bas-565--a-bastion-answers-the-anonymous-catalog-from-its-public-catalogue-and-an-empty-list-while-its-web-interface-is-off) | A Bastion answers the anonymous catalog from its public catalogue, and an empty list while its web interface is off | Decided by the development agent on 2026-12-14, building package RS-22 of the rest plan | (a) Always from the catalogue: off is `200` with an empty list, no state yet `503 not_ready` with `Retry-After` | [ADR-524](#adr-524--a-bastion-serves-a-bound-host-of-every-format-and-passes-a-signed-token-request-and-a-download-grant-to-the-main-installation) |
 | [Q-BAS-566](spec/bastion.md#q-bas-566--a-hugging-face-models-stored-documents-that-name-its-commits-are-part-of-its-fingerprint) | A Hugging Face model's stored documents that name its commits are part of its fingerprint | Decided by the development agent on 2026-12-14, building package FC-23 of the formats completion plan | (a) The fingerprint's statement reads the model's stored documents of the format's layout (`api/models/<id>`, `…/refs`, `…/revision/<rev>`, `…/tree/<commit>`) by path, variant and blob | — |
 | [Q-BAS-568](spec/bastion.md#q-bas-568--a-model-cards-image-is-its-file-at-the-bastions-package-route) | A model card's image is its file at the Bastion's package route | Decided by the development agent on 2026-12-14, building package RS-23 | (a) The builder rewrites such an image of a Hugging Face README to `{id}/resolve/{commit}/{file}` below the format's protocol base path | — |
+| [Q-BAS-569](spec/bastion.md#q-bas-569--the-crawler-text-names-a-models-commit-as-the-application-does) | The crawler text names a model's commit as the application does | Decided by the development agent on 2026-12-14, building package RS-23 | (a) The text names a Hugging Face version from its row of the versions list, `refs` and `committedAt`, with the application's words of `commitName`; a time to the minute in UTC | — |
 
 </details>
 

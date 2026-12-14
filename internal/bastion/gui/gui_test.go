@@ -163,6 +163,14 @@ func (r *reader) Versions(_ context.Context, id, after string, limit int) (catal
 		return catalogue.VersionPage{}, err
 	}
 	all := []json.RawMessage{json.RawMessage(`{"version":"1.1.0"}`), json.RawMessage(`{"version":"1.0.0"}`)}
+	if raw, ok := r.docs["packages/"+id+"/versions"]; ok {
+		// A package whose list the case wrote answers its rows.
+		var list struct {
+			Items []json.RawMessage `json:"items"`
+		}
+		_ = json.Unmarshal(raw, &list)
+		return catalogue.VersionPage{Items: list.Items}, nil
+	}
 	if after == "1.1.0" {
 		return catalogue.VersionPage{Items: all[1:]}, nil
 	}

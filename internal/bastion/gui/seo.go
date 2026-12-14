@@ -469,6 +469,9 @@ type (
 		PublishedAt time.Time `json:"publishedAt"`
 		Licenses    []string  `json:"licenses"`
 		Keywords    []string  `json:"keywords"`
+		// A model's commit's refs and the upstream's date of it, which a row of the list carries (formats/huggingface.md R-HF-014).
+		Refs        []pg.Ref  `json:"refs"`
+		CommittedAt time.Time `json:"committedAt"`
 	}
 	readmeDoc struct {
 		HTML string `json:"html"`
@@ -527,6 +530,7 @@ func (h *Handler) packagePage(ctx context.Context, a pg.Address) (pg.Page, int) 
 	if !h.readJSON(ctx, iface.CataloguePath{Kind: iface.CatalogueVersion, Package: e.ID, Version: version}, &v) && a.Kind == pg.Version {
 		return pg.Page{}, http.StatusNotFound
 	}
+	name := h.versionName(ctx, t, e, version, v)
 	route := a.Route()
 	pkgRoute := pg.PackageRoute(a.Project, a.Format, a.Name)
 	var query url.Values
@@ -548,26 +552,26 @@ func (h *Handler) packagePage(ctx context.Context, a pg.Address) (pg.Page, int) 
 		p.LD = webPage(p.Title, p.Canonical)
 		p.Crumbs = append(p.Crumbs, pg.Link{Text: e.Name, Href: local(a.Locale, pkgRoute)})
 	case pg.Version:
-		p.Title = e.Name + " " + version
+		p.Title = e.Name + " " + name
 		p.Heading = p.Title
 		p.Crumbs = append(p.Crumbs, pg.Link{Text: e.Name, Href: local(a.Locale, pkgRoute)})
 	default:
 		p.Title, p.Heading = e.Name, e.Name
 	}
 	if a.Kind != pg.Versions {
-		p.Facts = facts(t, a, e, v, version)
-		p.LD = softwareLD(e, v, version, p.Canonical)
+		p.Facts = facts(t, a, e, v, version, name)
+		p.LD = softwareLD(e, v, name, p.Canonical)
 		var rd readmeDoc
 		if h.readJSON(ctx, iface.CataloguePath{Kind: iface.CatalogueReadme, Package: e.ID, Version: version}, &rd) {
 			p.Readme = template.HTML(rd.HTML) //nolint:gosec // rendered and sanitized by the main installation's README renderer (R-UI-008)
 		}
 	}
 	if entry != nil {
-		p.Title = entry.name + " – " + e.Name + " " + version
+		p.Title = entry.name + " – " + e.Name + " " + name
 		p.Heading, p.Lead, p.Description = entry.name, entry.short, entry.short
 		p.LD = map[string]any{
 			"@context": "https://schema.org", "@type": "TechArticle", "headline": entry.name, "description": entry.short, "url": p.Canonical,
-			"about": map[string]any{"@type": "SoftwareApplication", "name": e.Name, "softwareVersion": version},
+			"about": map[string]any{"@type": "SoftwareApplication", "name": e.Name, "softwareVersion": name},
 		}
 		p.Readme = ""
 	}
@@ -577,11 +581,44 @@ func (h *Handler) packagePage(ctx context.Context, a pg.Address) (pg.Page, int) 
 	return p, http.StatusOK
 }
 
-// facts are the version's facts every format has: its newest version, when it was published, its licences and keywords.
-func facts(t pg.Texts, a pg.Address, e catalogue.Entry, v versionDoc, version string) []pg.Fact {
+// modelFormat is the format whose versions are commits, named by their refs and dates and never by their hash (R-UI-283), as the
+// application's MODEL_FORMAT (web/src/app/views/packages/model-commit.ts).
+const modelFormat = "huggingface"
+
+// named is a version as a reader names it: a model's commit by its refs and dates (pg.Texts.CommitName), every other version as it is
+// written.
+func named(t pg.Texts, format string, v versionDoc) string {
+	if format != modelFormat {
+		return v.Version
+	}
+	return t.CommitName(v.Refs, v.CommittedAt, v.PublishedAt)
+}
+
+// versionName is the name of a package's version (named) from its row of the list, which carries a commit's refs and date; a version
+// the list does not hold is named from its own document.
+func (h *Handler) versionName(ctx context.Context, t pg.Texts, e catalogue.Entry, version string, v versionDoc) string {
+	if e.Format != modelFormat || version == "" {
+		return version
+	}
+	var list struct {
+		Items []versionDoc `json:"items"`
+	}
+	if h.readJSON(ctx, iface.CataloguePath{Kind: iface.CatalogueVersions, Package: e.ID}, &list) {
+		for _, row := range list.Items {
+			if row.Version == version {
+				return named(t, e.Format, row)
+			}
+		}
+	}
+	v.Version = version
+	return named(t, e.Format, v)
+}
+
+// facts are the version's facts every format has: its newest version by its name, when it was published, its licences and keywords.
+func facts(t pg.Texts, a pg.Address, e catalogue.Entry, v versionDoc, version, name string) []pg.Fact {
 	var out []pg.Fact
 	if a.Kind == pg.Package && version != "" {
-		out = append(out, pg.Fact{Term: t.LatestVersion, Text: version, Href: local(a.Locale, pg.VersionRoute(a.Project, a.Format, a.Name, version))})
+		out = append(out, pg.Fact{Term: t.LatestVersion, Text: name, Href: local(a.Locale, pg.VersionRoute(a.Project, a.Format, a.Name, version))})
 	}
 	if !v.PublishedAt.IsZero() {
 		out = append(out, pg.Fact{Term: t.Published, Text: v.PublishedAt.UTC().Format("2006-01-02"), Datetime: v.PublishedAt.UTC().Format(time.RFC3339)})
@@ -599,7 +636,8 @@ func facts(t pg.Texts, a pg.Address, e catalogue.Entry, v versionDoc, version st
 	return out
 }
 
-// softwareLD is a package's or a version's JSON-LD (W-35's B.11): SoftwareApplication with what every format has.
+// softwareLD is a package's or a version's JSON-LD (W-35's B.11): SoftwareApplication with what every format has, the version by its
+// name (named), which a search result may show.
 func softwareLD(e catalogue.Entry, v versionDoc, version, url string) map[string]any {
 	ld := map[string]any{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": e.Name, "url": url}
 	if version != "" {
@@ -636,7 +674,7 @@ func (h *Handler) versionLinks(ctx context.Context, t pg.Texts, a pg.Address, e 
 		if json.Unmarshal(item, &v) != nil || v.Version == "" {
 			continue
 		}
-		s.Links = append(s.Links, pg.Link{Text: v.Version, Href: local(a.Locale, pg.VersionRoute(a.Project, a.Format, a.Name, v.Version))})
+		s.Links = append(s.Links, pg.Link{Text: named(t, a.Format, v), Href: local(a.Locale, pg.VersionRoute(a.Project, a.Format, a.Name, v.Version))})
 	}
 	return s
 }
