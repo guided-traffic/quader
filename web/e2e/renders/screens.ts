@@ -4918,8 +4918,10 @@ export const screens: readonly Screen[] = [
   { id: 'search-results-files-long', path: '/ui/search?q=icon&kind=file', kinds: ['plain'], de: true, tables: searchHits },
   { id: 'search-results-files-none', path: '/ui/search?q=zzqx&kind=file', kinds: ['plain'], de: true },
   { id: 'search-results-files-filtered', path: '/ui/search?q=setup&kind=file&format=nuget&pathGlob=installers/**', kinds: ['plain'], de: true },
-  // A property alone selects files (R-UI-015, Q-UI-2116): its chip, and the empty answer that names the pair.
+  // A property alone selects files (R-UI-015, Q-UI-2116): its chip and the two files the seed gave it (properties.ts); a value no file
+  // carries, the empty answer that names the pair.
   { id: 'search-results-files-property', path: '/ui/search?kind=file&property=qa.status%3Dpassed', kinds: ['plain'], de: true },
+  { id: 'search-results-files-property-none', path: '/ui/search?kind=file&property=qa.status%3Dfailed', kinds: ['plain'], de: true },
   { id: 'search-field-files', path: '/ui/projects', kinds: ['plain'], walk: fileSuggestions, de: true },
   { id: 'repositories', path: `${P}/repositories`, kinds: all, de: ['admin'], walk: filtersOpen(repositoryChips), widths: [1100] },
   // The column Size of a project's list in both languages, sizes from KiB to TiB (R-UI-020; the owner, 2026-12-03); the walk of the
