@@ -544,6 +544,16 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    R-HA-053, R-BAK-015, Q-HA-556 to Q-HA-558, Q-BAK-132, H-3633, H-3634). RS-16: an administrator collects a support bundle of every
    replica's diagnostics, redacted by what a value is, and downloads it as one tar; a bundle expires after seven days (R-OPS-019,
    R-OPS-027, R-API-045, Q-OPS-489 to Q-OPS-491, Q-API-563, Q-API-564, migration 00269, H-3630, H-3631). What they left is in §2.
+   FC-18, RS-6 and FC-15 landed the same day. FC-18: a Hugging Face virtual repository resolves each model to one member (claims and
+   pins, then a local member, a remote whose cache holds it, the remotes' upstreams) and runs every write on its deployment target, its
+   answers naming the virtual; the first create of a model a remote member serves needs `manage` and is audited (R-HF-021, R-HF-022,
+   R-HF-035, R-REPO-048, R-REPO-065, Q-HF-112; H-3617 closed, H-3641). RS-6: an endpoint that does not restrict serves one rendition of
+   a filtered document; a file's page shows the type its download is served with; a management API timeout that the shutdown cannot
+   wait out stops the start; a size's default reads in its largest exact unit; a remote's cleanup says cached content; the manual shows
+   npm trusted publishing from a GitLab job (R-EP-018, R-OPS-034, R-API-017, R-OPS-028, R-STOR-045, R-NPM-022, Q-API-565). FC-15:
+   `hf_xet` uploads into a local repository: the Xet token gains its write half, the CAS routes hold an upload's xorbs as upload
+   sessions of one group, and a shard's files are reassembled into sessions the commit takes (R-HF-029 to R-HF-031, R-STOR-011,
+   R-STOR-117, Q-HF-107 to Q-HF-109, ADR-541; H-3635 to H-3637, H-3646). What they left is in §2.
 
 ## 2 · Open work
 
@@ -553,16 +563,21 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   - FC-19 corrects `content-shape.ts`, which still says a Hugging Face repository is a remote alone. The creation form preselects Local
     for Hugging Face as for every format with a local class; the chooser offers the repository set first.
 - **What RS-15, RS-5, RS-23, FC-16 and FC-17 left** (their builders, 2026-12-14):
-  - A file stored as `application/octet-stream` before RS-15 is served with the table's type while its page shows the stored one; the
-    item description should apply the served type too (RS-6). `api.handler_timeout` is not checked against the drain period (RS-6). The file links'
-    list and get stay uncompressed (they share the schema that carries the secret); accepted. Not run: a real gzip client.
+  - The file links' list and get stay uncompressed (they share the schema that carries the secret); accepted. Not run: a real gzip
+    client.
   - H-3627: the rows a format parsed from a removed metadata document (npm's package and version rows, Helm entries, Debian index rows)
-    stay until it is fetched again, so a remote's search still finds them; a format-contract hook that drops them with the entry. The
-    remote form's label and the `unused_cache_removed` warning still say "files" for what is now any cached content (RS-6).
+    stay until it is fetched again, so a remote's search still finds them; a format-contract hook that drops them with the entry.
   - A Hugging Face file's `downloadUrl` and `contentUrl` at a Bastion are built as `…/models/<id>/<commit>/<file>`, which no route
     matches (read in `packages_api.go`, not run); H-3626, a file above the Xet threshold through a Bastion (the Bastion parses no Xet
-    token); both for FC-19. H-3625: a remote's file not stored yet is not read by Xet while `downloadOnProbe` is off. The
-    configuration reference writes the threshold's default as `48828125KiB` (RS-6).
+    token); both for FC-19. H-3625: a remote's file not stored yet is not read by Xet while `downloadOnProbe` is off.
+- **What FC-18, RS-6 and FC-15 left** (their builders, 2026-12-14):
+  - H-3641: a `manage` holder's create whose shadowing check is undetermined is recorded nowhere (FC-19 writes `package.published`).
+    The web's fake catalog still says Hugging Face has no class virtual, and the Bastion lists the readable claims of a registry token
+    without the Xet kind's `x` (Q-BAS-339), so H-3626 and H-3635 (Xet through a Bastion) are FC-19's. Not run: `hf_xet` itself (FC-20).
+  - The integration harness runs with `api.handler_timeout` at 5 s since RS-6: a slow management handler on a loaded runner answers
+    `503`; to be watched in the nightly shards. A chart value with a short grace period for the API role now stops its start; the chart
+    has no render-time check of it. A start whose grace period is unknown is not checked (accepted: the 25 s default would refuse the
+    defaults).
 - **What FC-13, FC-27, RS-17 and RS-16 left** (their builders, 2026-12-14):
   - An LFS batch costs about five queries an object, up to 5,000 for its 1,000 objects: measured once with a large batch before anything
     is optimised. `hf` itself and huggingface.js's five parts at once were not run against the routes (FC-20).
@@ -584,7 +599,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
     tables after a restore was not checked.
   - Deploy by checksum's integration test starts a stack of its own (3.1 s in `files`; inside `TestR_STOR_020`'s stack it would cost
     about 0.4 s). The property filter's query plan is not measured; the empty "no file has the property" text is not rendered.
-  - The manual has no page on npm trusted publishing (a short how-to with a GitLab pipeline; RS-6). pnpm printing the `400` body of FC-6 is
+  - pnpm printing the `400` body of FC-6 is
     read in its source, not run.
 - **FU-6 landed on 2026-12-13** (a Debian remote's and an upstream registry's keys listed by user ID and date, `archive-keys.ts`;
   the render check `tall-page`; the confirmation before access is taken away names the pipeline; a format's `FileProperties`, so a
