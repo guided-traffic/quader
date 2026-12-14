@@ -560,7 +560,7 @@ func (e *Engine) goneGate(ctx context.Context, rq Request) (*errs.Error, error) 
 func documentRequest(rq Request, docPath, variant string) Request {
 	doc := rq
 	doc.Path, doc.Variant, doc.Kind, doc.Mode, doc.Version = docPath, variant, Metadata, Normal, ""
-	doc.Expected, doc.Serve, doc.Hit, doc.Headers, doc.Streamed, doc.HoldFill, doc.Unstored = Digests{}, nil, nil, nil, nil, false, nil
+	doc.Expected, doc.Serve, doc.Hit, doc.Headers, doc.Streamed, doc.HoldFill, doc.Unstored, doc.Uncounted = Digests{}, nil, nil, nil, nil, false, nil, nil
 	return doc
 }
 

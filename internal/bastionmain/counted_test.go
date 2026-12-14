@@ -103,3 +103,26 @@ func (n *noteAtStatus) Flush() {
 	}
 	n.ResponseRecorder.Flush()
 }
+
+// TestR_BAS_059_AnAnswerFromABodyThatIsNotStoredIsNotMarkedCounted: an answer the remote engine starts from a body it does not store
+// (NoteUnstored, Q-BAS-576) is not counted at its status line, whether the counting writer notes the 200 after it or a note came
+// before; on an ordinary request the note does nothing.
+func TestR_BAS_059_AnAnswerFromABodyThatIsNotStoredIsNotMarkedCounted(t *testing.T) {
+	ctx, a := WithAbsence(t.Context())
+	r := httptest.NewRequest(http.MethodGet, "/v2/web/oci-remote/library/alpine/blobs/sha256:00", nil).WithContext(ctx)
+	atStatus := true
+	below := &noteAtStatus{ResponseRecorder: httptest.NewRecorder(), at: func() { atStatus = a.Counted() }}
+	NoteUnstored(ctx)
+	w := CountingWriter(r, below)
+	w.WriteHeader(http.StatusOK)
+	if a.Counted() || atStatus {
+		t.Fatalf("counted %v, at the status line %v", a.Counted(), atStatus)
+	}
+	ctx, a = WithAbsence(t.Context())
+	NoteCounted(ctx)
+	NoteUnstored(ctx)
+	if a.Counted() {
+		t.Fatal("a note of counted outlived the note of an unstored body")
+	}
+	NoteUnstored(t.Context()) // no recognized Bastion request: nothing to note, nothing to fail
+}

@@ -1,0 +1,79 @@
+package proxy
+
+import (
+	"context"
+	"net/http"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/items"
+)
+
+// downItems is an item store whose object store is unavailable: every commit fails as blob.storeUnavailable fails it.
+type downItems struct{ *spoolingItems }
+
+func (downItems) Commit(context.Context, items.CommitSpec) (items.CommitResult, error) {
+	return items.CommitResult{}, errs.E(errs.Unavailable, errs.CodeObjectStoreUnavail, "the object store is unavailable; retry")
+}
+
+// TestR_BAS_059_AnArtifactTheEngineDoesNotStoreIsToldUncountedBeforeItsStatusLine: the engine tells the host (Request.Uncounted) before
+// the status line of an answer whose body it does not store, so a Bastion's marking does not say counted (Q-BAS-576): a pass-through
+// (R-REPO-044), streamed or spooled, and a held fill whose commit the object store refused, which the leader's client then gets whole
+// from the spool. A stored miss is not told. A streamed miss whose commit fails is not told either: its status line left before the
+// commit (H-1290). The engine of the large-file tests, bodies of 80 KiB and 5 bytes; about 0.1 s.
+func TestR_BAS_059_AnArtifactTheEngineDoesNotStoreIsToldUncountedBeforeItsStatusLine(t *testing.T) {
+	const size = 80 << 10
+	w := newLargeWorld(t, func(rw http.ResponseWriter, r *http.Request) {
+		b := bodyOf(size)
+		if strings.HasPrefix(r.URL.Path, "/tiny") {
+			b = []byte("bytes")
+		}
+		rw.Header().Set("Content-Length", strconv.Itoa(len(b)))
+		_, _ = rw.Write(b)
+	})
+	stores := w.e.o.Items
+	for _, c := range []struct {
+		name       string
+		path       string
+		pass, down bool
+		told       bool
+		want       int
+	}{
+		{"a pass-through past the withheld tail", "pkg/a.tgz", true, false, true, size},
+		{"a pass-through within the withheld tail", "tiny/b.txt", true, false, true, 5},
+		{"a stored miss", "pkg/c.tgz", false, false, false, size},
+		{"a held fill the object store refused", "tiny/d.txt", false, true, true, 5},
+		{"a streamed miss the object store refused after its status line", "pkg/e.tgz", false, true, false, size},
+	} {
+		t.Run("R-BAS-059 "+c.name, func(t *testing.T) {
+			w.rem.Settings.Cache.StoreArtifacts = !c.pass
+			w.e.o.Items = stores
+			if c.down {
+				w.e.o.Items = downItems{w.items}
+			}
+			rq := w.artifact(c.path)
+			rq.Remote = w.rem
+			cw := &clientWriter{header: http.Header{}}
+			told, before := false, false
+			rq.Uncounted = func(context.Context) {
+				told, before = true, cw.header.Get("Cache-Status") == ""
+			}
+			st := &reqState{role: roleLeader, get: true}
+			st.stream = newStream(cw)
+			if c.pass {
+				_, _ = w.e.passArtifact(context.Background(), rq, st)
+			} else {
+				_, _ = w.e.collapse(context.Background(), rq, st)
+			}
+			st.stream.detach()
+			if told != c.told || (told && !before) {
+				t.Fatalf("told %v (before the status line %v), want %v", told, before, c.told)
+			}
+			if n, _ := cw.got(); n != c.want {
+				t.Fatalf("the client got %d bytes, want %d", n, c.want)
+			}
+		})
+	}
+}

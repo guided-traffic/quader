@@ -4243,8 +4243,11 @@ The existing rules hold for every format: a hit at the Bastion is not counted at
   the count too, and the format records it before its status line (it counted after the body before; the bytes are in memory and a `200`
   follows, so it counts the same requests). Every call of `items.Store.Served` is therefore preceded by the note on a Bastion request,
   which is how the marking follows the main installation's own rule of a download for every format. The marking sets `Counted` on a `200`
-  only. Marked although not counted: a streamed miss the remote engine passes through during an outage of the object store
-  ([H-1290](#h-1290--a-miss-passed-through-during-an-outage-of-the-object-store-is-marked-as-counted)).
+  only. *Since 2026-12-14 ([Q-BAS-576](#q-bas-576--an-answer-the-main-installation-does-not-store-is-not-marked-counted-where-that-is-known-before-its-status-line)):*
+  an answer the remote engine starts from a body it does not store is not marked: a remote's pass-through (R-REPO-044) and a held fill
+  whose commit the object store refused (`proxy.Request.Uncounted`, `bastionmain.NoteUnstored`). Marked although not counted: a miss
+  streamed before its commit found the object store unavailable
+  ([H-1290](#h-1290--a-miss-streamed-before-the-object-store-refused-its-commit-is-marked-as-counted)).
 - **An image.** By the main installation's rule (formats/oci.md Q-OCI-222), a pull of a tag is the download of its manifest by the tag or
   by its digest, a `HEAD` is none, and a blob is a download of its item. Through a Bastion: `docker pull` of a warm single-platform image
   `GET`s the tag (a document, counted at its fill, so reported) and the blobs (artifacts, reported); containerd `HEAD`s the tag (not
@@ -4273,7 +4276,10 @@ Acceptance criteria:
   `HEAD` of the tag; a warm `npm ci` still reports its tarballs and no packument (`TestR_BAS_059_AHitIsReportedWhenTheMainInstallationCountedItsFill`).
 - Unit, the main installation's side:
   `TestR_BAS_059_ACountedDownloadIsNotedAtItsStatusLine` (`internal/bastionmain`: which status lines note, before the stage below reads
-  the note), `TestR_BAS_059_ARemoteTagIsCountedBeforeItsStatusLine` (`internal/formats/oci`: a remote tag's download exists when its status
+  the note), `TestR_BAS_059_AnAnswerFromABodyThatIsNotStoredIsNotMarkedCounted` (`internal/bastionmain`) and
+  `TestR_BAS_059_AnArtifactTheEngineDoesNotStoreIsToldUncountedBeforeItsStatusLine` (`internal/proxy`: a pass-through and a held fill the
+  object store refused are told before their status line, a stored miss and a streamed one are not; bodies of 80 KiB and 5 bytes, about
+  0.03 s), `TestR_BAS_059_ARemoteTagIsCountedBeforeItsStatusLine` (`internal/formats/oci`: a remote tag's download exists when its status
   line goes out) and `TestR_BAS_059_ADownloadTheCoreCountedIsMarkedCounted` (`internal/api/bastionmark`: a download and a document marked, a
   `304`, a `404` and an ordinary caller not).
 - *Added on 2026-11-26 (W34-E19, [Q-BAS-479](#q-bas-479--a-get-a-bastion-sends-for-a-head-says-so-in-a-header-of-the-request) to [Q-BAS-482](#q-bas-482--the-main-installation-honours-the-statement-of-a-head-on-a-documents-route-only)), as built:*
@@ -12685,7 +12691,7 @@ the marking calls counted, so a counted download the marking misses is missing f
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The writer of a counting serve notes the count when it writes the status line of a download it counts once complete: a `GET` answered `200`, or `206` from byte 0 (`bastionmain.CountingWriter`, at the item store's serve, the remote engine's artifact answer and `/files/`) (chosen) | A statement of the rule's verdict, made when the answer starts | Every format's stored artifacts and documents and `/files/` are marked without format code; the condition is R-STOR-015's, read from the status line; an ordinary request pays nothing (the writer is returned unwrapped); `RecordDownload` notes as well, and OCI records a remote tag before its status line | A format that counts a download of an answer it writes itself must record it before its status line; an answer that starts as a counted download and is then not counted is marked ([H-1290](#h-1290--a-miss-passed-through-during-an-outage-of-the-object-store-is-marked-as-counted)) |
+| (a) The writer of a counting serve notes the count when it writes the status line of a download it counts once complete: a `GET` answered `200`, or `206` from byte 0 (`bastionmain.CountingWriter`, at the item store's serve, the remote engine's artifact answer and `/files/`) (chosen) | A statement of the rule's verdict, made when the answer starts | Every format's stored artifacts and documents and `/files/` are marked without format code; the condition is R-STOR-015's, read from the status line; an ordinary request pays nothing (the writer is returned unwrapped); `RecordDownload` notes as well, and OCI records a remote tag before its status line | A format that counts a download of an answer it writes itself must record it before its status line; an answer that starts as a counted download and is then not counted is marked ([H-1290](#h-1290--a-miss-streamed-before-the-object-store-refused-its-commit-is-marked-as-counted)) |
 | (b) The note where the recording counts | As the sentence of R-BAS-059 reads | Exact | After the status line: no response is ever marked |
 | (c) A trailer `Quader-Bastion-Counted` after the body | The note when the count happens | Exact, also for an aborted body | A content answer always carries `Content-Length` (R-STOR-012), and HTTP/1.1 sends trailers only with chunked framing; proxies drop trailers; the interface defines the member as a header (A's version 4) |
 | (d) The marking derives it from the route kind and the status | `artifact` means counted | No note at all | The rule of what a download is would live in the marking, and a document that counts (the manifest of an OCI tag, Q-OCI-222) would not be marked |
@@ -18499,6 +18505,26 @@ code: `internal/tools/bastionformats` writes `internal/bastion/settings/builtin_
 `Server.Start` hands it to `link.Link.UseStartFormats` when `Holder.LoadStored` applied nothing;
 `TestR_BAS_095_TheBuiltInFormatTableIsTheHandshakesOfThisRelease` (`internal/api/v1`) holds it equal to the handshake's.
 
+### Q-BAS-576 · An answer the main installation does not store is not marked counted where that is known before its status line
+
+Status: **Decided by the development agent** on 2026-12-14, building package SW-5 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-BAS-059, [Q-BAS-186](#q-bas-186--a-counted-download-is-noted-at-the-status-line-of-the-serve-that-counts-it). The counted note
+is made at the status line of the remote engine's artifact answer; the download is counted after the body, and only for a stored item. A
+body the engine does not store counts nothing at the main installation, yet its answer was marked counted, so a Bastion that kept it
+reported its hits as downloads: a remote's pass-through (R-REPO-044), a held fill whose commit the object store refused, and a miss
+streamed before that refusal.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The engine tells the host before the status line of a body it does not store (`proxy.Request.Uncounted`), and the marking leaves the note out (`bastionmain.NoteUnstored`) (chosen) | Wherever it is known in time: a pass-through, a held fill replayed from the spool | No interface change; a few lines | A miss streamed before the refusal keeps the note ([H-1290](#h-1290--a-miss-streamed-before-the-object-store-refused-its-commit-is-marked-as-counted)) |
+| (b) A trailer after the body that takes the note back | Closes the streamed case too | Exact | A change of the interface (a version), and a Bastion's fill reads trailers |
+| (c) Hold the fill of every forward of a Bastion until the commit | No status line before the commit | Exact | A cold large artifact reaches the Bastion only after the main installation fetched and stored it whole |
+| (d) The intake records a reported download only of content the repository holds | Closes every path | No interface change | Drops the record of a real delivery of an item evicted or deleted meanwhile |
+
+**Choice:** (a). **Applied in the spec:** R-BAS-059, H-1290.
+
 ## What this does not cover
 
 ### H-382 · A volumetric attack on bandwidth is not absorbed by the Bastion
@@ -19143,17 +19169,19 @@ the old repository's bytes to a caller who reads it in full until the next hands
 bound host to another repository while clients pull through the Bastion. What closes it: a `settings` feed entry for a change of
 `host_roots`, which is configuration and journals nothing today.
 
-### H-1290 · A miss passed through during an outage of the object store is marked as counted
+### H-1290 · A miss streamed before the object store refused its commit is marked as counted
 
-Stage: R-BAS-059, the counted note at the status line of the remote engine's artifact answer (Q-BAS-186). Subject: the main
+Stage: R-BAS-059, the counted note at the status line of the remote engine's artifact answer (Q-BAS-186, Q-BAS-576). Subject: the main
 installation's audit trail of the downloads a Bastion serves from its cache.
 
-Live while the main installation's object store is unavailable: the Bastion's side reports counted entries (R-BAS-059). The remote
-engine streams a miss to the first caller and writes its status line before the commit; when the commit finds the object store
-unavailable, the body is passed through, not stored and not counted (`passThrough` in [artifact.go](../../internal/proxy/artifact.go)),
-yet the answer carries `Quader-Bastion-Counted`. A Bastion that keeps the answer reports its later hits as downloads of a fill the main
-installation recorded none for. It over-reports and hands no caller anything its own permission does not cover. What makes it real: an
-outage of the object store during a cold fill through a Bastion, and an answer whose `ETag` is a content address, which the Bastion keeps.
+Live while the main installation's object store is unavailable: the remote engine streams a miss to the first caller and writes its status
+line, with `Quader-Bastion-Counted`, before the commit; when the commit finds the object store unavailable, the body is passed through, not
+stored and not counted (`passThrough` in [artifact.go](../../internal/proxy/artifact.go)). A Bastion that keeps the answer reports its later
+hits as downloads (`artifact.downloaded`) of a fill the main installation recorded none for; the statistics of R-BAS-140 move nothing, since
+no item holds the content. It over-reports and hands no caller anything its own permission does not cover. A pass-through and a held fill
+are not marked (Q-BAS-576). What makes it real: an outage of the object store during a cold fill of more than 64 KiB through a Bastion,
+and an answer whose `ETag` is a content address (an OCI blob), which the Bastion keeps. Taking the note back after the status line needs a
+signal after the body, a change of the interface (Q-BAS-576 option b).
 
 ### H-1296 · A Bastion asks the main installation for each database's .cld once per negative period and replica
 

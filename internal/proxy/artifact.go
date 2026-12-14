@@ -541,7 +541,10 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 				return flightResult{err: err} // a staged body is in the store that cannot be asked, not in the spool: nothing to pass on
 			}
 			if held && f.st.stream != nil && resp.ContentLength >= 0 {
-				tee = f.replay(sp, resp) // verified, and inspected where the format inspects, so the leader's client may have it now
+				// Verified, and inspected where the format inspects, so the leader's client may have it now; its status line leaves
+				// after the commit failed, so it is known to count nothing (Q-BAS-576).
+				f.uncounted(ctx)
+				tee = f.replay(sp, resp)
 			}
 			return f.passThrough(tee)
 		}

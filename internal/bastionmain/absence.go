@@ -25,6 +25,9 @@ import (
 //     that could not tell (offline, not cached, only-if-cached).
 //   - [NoteCounted] is called, through [CountingWriter], when the core starts an answer whose complete body it counts
 //     as a download (items.Store.Served after edge.ServeItem, the remote engine's streamed miss).
+//   - [NoteUnstored] is called by the remote engine before the status line of an artifact it answers from a body it does
+//     not store (a pass-through, a body the object store could not take): such an answer counts no download, so the
+//     marking does not say counted (Q-BAS-576).
 //   - [NotePackage] is called by every rights decision the host makes for a format (R-BAS-081, Q-BAS-241):
 //     Host.Authorize, whether it allows or refuses, Host.WikiReadable, each path of Host.PathsAllowed in the package
 //     the format's Classify places it in, and each MayRead row of the read scope the host hands out. These are the
@@ -37,7 +40,7 @@ import (
 // A 404 is absent exactly when something was noted missing, nothing unknown, and the caller's read shape of
 // the addressed repository is full, so that no subject-dependent hiding exists to begin with.
 type Absence struct {
-	missing, unknown, counted atomic.Bool
+	missing, unknown, counted, unstored atomic.Bool
 
 	// kind is the kind of the route the request matched (NoteRoute), "" before the route is known.
 	kind atomic.Pointer[string]
@@ -102,7 +105,7 @@ func (a *Absence) volatileRoute() bool {
 }
 
 // Counted reports whether the core started an answer of the request that it counts as a download.
-func (a *Absence) Counted() bool { return a != nil && a.counted.Load() }
+func (a *Absence) Counted() bool { return a != nil && a.counted.Load() && !a.unstored.Load() }
 
 // Package returns the package of the response (R-BAS-081): P exactly when at least one decision of the request named P,
 // every decision named P, and none named no package; "" otherwise. The marking reads it at the status line, so a decision
@@ -182,6 +185,16 @@ func NotesPackages(ctx context.Context) bool { return absenceFrom(ctx) != nil }
 func NoteCounted(ctx context.Context) {
 	if a := absenceFrom(ctx); a != nil {
 		a.counted.Store(true)
+	}
+}
+
+// NoteUnstored records that the answer the core starts next is a body it does not store and counts as no download (R-BAS-059,
+// Q-BAS-576): a remote's pass-through (R-REPO-044) or a miss the object store could not take, answered before its status line. The
+// marking then leaves Quader-Bastion-Counted out, whatever [NoteCounted] noted, so a Bastion that keeps the answer reports none of
+// its hits. It is a no-op on a request that is no recognized Bastion request.
+func NoteUnstored(ctx context.Context) {
+	if a := absenceFrom(ctx); a != nil {
+		a.unstored.Store(true)
 	}
 }
 

@@ -216,6 +216,10 @@ type Request struct {
 	// artifact was stored as it: a download of the item it, like a stored answer through Serve (R-STOR-015, Q-REPO-331). It is not
 	// run for an answer that Serve wrote, which counts itself, nor for a body that was passed through unstored. nil counts nothing.
 	Streamed func(ctx context.Context, it items.Item)
+	// Uncounted is told, before the status line, that the answer the engine starts is a body it does not store: a pass-through
+	// (R-REPO-044) or a held fill the object store could not take (R-STOR-036). Such an answer counts no download, and the host takes
+	// the counted note of a Bastion's marking back with it (bastion.md R-BAS-059, Q-BAS-576). nil tells nothing.
+	Uncounted func(ctx context.Context)
 	// HoldFill holds the fill of an artifact: the leader's own client gets no byte while the body arrives, and is served from the
 	// stored item like every waiter of the flight. The host sets it where the malware gate is strict for the addressed or the
 	// storing repository, so that no byte of content without a verdict reaches a client (malware-scanning.md R-MAL-015, Q-MAL-30).

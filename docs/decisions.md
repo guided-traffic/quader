@@ -14505,10 +14505,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-480 questions on [spec/bastion.md](spec/bastion.md).
+481 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 480 questions</summary>
+<summary>Q-BAS: 481 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14991,6 +14991,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-573](spec/bastion.md#q-bas-573--the-request-to-the-main-installation-is-the-fills-from-the-moment-its-answer-is-in) | The request to the main installation is the fill's from the moment its answer is in | Decided by the development agent on 2026-12-14, building package RS-37 | (b) The answer is the fill's from the moment it is in: a handover or a `200` to a `GET` of an artifact or shared document is kept from the client right after the answer arrives; the fill takes it, and what is passed through after all is bound to the client again | — |
 | [Q-BAS-574](spec/bastion.md#q-bas-574--the-builder-asks-for-a-versions-documentation-tree-only-where-the-version-announces-it) | The builder asks for a version's documentation tree only where the version announces it | Decided by the development agent on 2026-12-14, building package RS-35 | (a) The version's `metadata.docs` | — |
 | [Q-BAS-575](spec/bastion.md#q-bas-575--a-bastion-keeps-a-hugging-face-file-above-2-gib-only-when-its-operator-sizes-the-cache-for-it) | A Bastion keeps a Hugging Face file above 2 GiB only when its operator sizes the cache for it | Decided by the owner on 2026-12-14 | (a) A sizing note; the defaults stay (chosen by the owner) | — |
+| [Q-BAS-576](spec/bastion.md#q-bas-576--an-answer-the-main-installation-does-not-store-is-not-marked-counted-where-that-is-known-before-its-status-line) | An answer the main installation does not store is not marked counted where that is known before its status line | Decided by the development agent on 2026-12-14, building package SW-5 | (a) The engine tells the host before the status line of a body it does not store (`proxy.Request.Uncounted`), and the marking leaves the note out (`bastionmain.NoteUnstored`) | — |
 | [Q-BAS-577](spec/bastion.md#q-bas-577--a-replica-without-a-stored-format-table-starts-with-the-one-built-into-its-binary) | A replica without a stored format table starts with the one built into its binary | Decided by the development agent on 2026-12-14, building package SW-5 | (a) The handshake's table of the binary's own release, generated from the formats' descriptors into the Bastion's tree as data (`settings.BuiltinFormats`) | — |
 
 </details>

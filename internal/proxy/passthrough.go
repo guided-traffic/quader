@@ -67,6 +67,7 @@ func (f *fetcher) passBody(ctx context.Context, resp *http.Response, idle *atomi
 // passStreamed streams the body to the client while it arrives, all but the withheld tail, and hashes it on the way.
 func (f *fetcher) passStreamed(ctx context.Context, resp *http.Response, idle *atomic.Bool) flightResult {
 	tee := f.st.stream
+	f.uncounted(ctx)
 	tee.begin(resp.Header.Get("Content-Type"), resp.ContentLength, passStatus(resp.StatusCode).Header(), f.rq.Headers)
 	h := blob.NewHasher()
 	body, done := f.bodyReader(ctx, resp, io.MultiWriter(h, tee))
@@ -112,10 +113,18 @@ func (f *fetcher) passSpooled(ctx context.Context, resp *http.Response, idle *at
 		return flightResult{err: refused, status: resp.StatusCode} // nothing went out: the refusal is the answer
 	}
 	tee := f.st.stream
+	f.uncounted(ctx)
 	tee.begin(resp.Header.Get("Content-Type"), sp.Size, passStatus(resp.StatusCode).Header(), f.rq.Headers)
 	_, _ = io.Copy(tee, sp.Reader()) // the stream drops a client that went away and never fails
 	tee.finish()
 	return flightResult{passed: true, status: resp.StatusCode}
+}
+
+// uncounted tells the host, before the status line, that the answer is a body the engine does not store (Request.Uncounted).
+func (f *fetcher) uncounted(ctx context.Context) {
+	if f.rq.Uncounted != nil {
+		f.rq.Uncounted(ctx)
+	}
 }
 
 // passRefusal is the gate of a body the store does not hold (R-MAL-013): the malware gate decides on its digest's row, a signature gate
