@@ -16912,10 +16912,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OPS
 
-146 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
+147 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
 
 <details>
-<summary>Q-OPS: 146 questions</summary>
+<summary>Q-OPS: 147 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17065,6 +17065,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OPS-490](spec/operations-and-observability.md#q-ops-490--the-configuration-export-is-listed-as-absent-until-configuration-as-code-exists) | The configuration export is listed as absent until configuration as code exists | Decided by the development agent on 2026-12-14, building package RS-16 | (a) `config-export.json` stays in the part list, `absent` with the reason "configuration as code (R-OPS-032) is not built", and `configExport` stays a parameter | — |
 | [Q-OPS-491](spec/operations-and-observability.md#q-ops-491--one-stored-deadline-and-the-last-part-turns-the-bundle-ready) | One stored deadline, and the last part turns the bundle ready | Decided by the development agent on 2026-12-14, building package RS-16 | (a) `collect_until` written at the creation from `support.collect_timeout`; a part is linked only while the bundle collects, and the link of the last part turns it `ready` in the same transaction; the job turns it `partial` at `collect_until`, or `failed` when it could not write the part `cluster` by then | — |
 | [Q-OPS-492](spec/operations-and-observability.md#q-ops-492--a-readiness-checks-own-request-that-passes-is-logged-at-debug) | A readiness check's own request that passes is logged at debug | Decided by the development agent on 2026-12-14, building package SW-12 | (a) The check's own request logs at `debug` while it passes, at `info` when it fails | — |
+| [Q-OPS-493](spec/operations-and-observability.md#q-ops-493--a-bastions-client-listener-logs-a-broken-tls-handshake-at-debug-without-the-address) | A Bastion's client listener logs a broken TLS handshake at DEBUG, without the address | Decided by the development agent on 2026-12-14, building package SW-5 | (a) The Bastion's client listener writes it at `DEBUG` and every net/http line of the listener without the peer's address; the ops listener and the main installation keep `WARN` | — |
 
 </details>
 

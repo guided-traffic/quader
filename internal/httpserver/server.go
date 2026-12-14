@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"log/slog"
 	"net"
 	"net/http"
@@ -38,6 +39,9 @@ type ServerConfig struct {
 	// Serve runs its reloader until the listener stops accepting.
 	TLS *ListenerTLS
 	Log *slog.Logger
+	// ErrorLog receives net/http's own lines about a connection (a broken TLS handshake, an accept error); nil writes them to Log
+	// at WARN. The Bastion's client listener writes a broken handshake at DEBUG without the peer's address (bastion.md R-BAS-042, Q-OPS-493).
+	ErrorLog *log.Logger
 
 	ReadHeaderTimeout time.Duration
 	IdleTimeout       time.Duration
@@ -171,6 +175,10 @@ func NewServer(cfg ServerConfig) (*Server, error) {
 	if cfg.CommitGrace == 0 {
 		cfg.CommitGrace = DefaultCommitGrace
 	}
+	errLog := cfg.ErrorLog
+	if errLog == nil {
+		errLog = slog.NewLogLogger(cfg.Log.Handler(), slog.LevelWarn)
+	}
 	s := &Server{
 		cfg: cfg, active: map[*activeRequest]struct{}{}, flushing: map[any]struct{}{}, lingering: map[*lingerConn]*held{},
 		queue: readQueue, stall: lingerStall,
@@ -180,7 +188,7 @@ func NewServer(cfg ServerConfig) (*Server, error) {
 		ReadHeaderTimeout: cfg.ReadHeaderTimeout,
 		IdleTimeout:       cfg.IdleTimeout,
 		MaxHeaderBytes:    cfg.MaxHeaderBytes,
-		ErrorLog:          slog.NewLogLogger(cfg.Log.Handler(), slog.LevelWarn),
+		ErrorLog:          errLog,
 		ConnContext: func(ctx context.Context, c net.Conn) context.Context {
 			return context.WithValue(ctx, ctxKeyConn{}, c)
 		},

@@ -317,7 +317,8 @@ func TestR_BAS_032_ATooShortSigningKeyStopsStartup(t *testing.T) {
 }
 
 // TestR_BAS_044_TLSMaterialIsServedAndReloadedWithoutARestart: the client and the ops listener serve TLS from
-// server.tls, and a rotated pair serves the next handshake (R-BAS-044, R-ARCH-035).
+// server.tls, and a rotated pair serves the next handshake (R-BAS-044, R-ARCH-035); a plaintext request's broken handshake leaves no
+// line at the role's log level (R-BAS-042).
 func TestR_BAS_044_TLSMaterialIsServedAndReloadedWithoutARestart(t *testing.T) {
 	ca := tlstest.NewCA(t, "bastion test ca")
 	dir := t.TempDir()
@@ -348,6 +349,12 @@ func TestR_BAS_044_TLSMaterialIsServedAndReloadedWithoutARestart(t *testing.T) {
 		if resp.StatusCode == 404 && resp.Header.Get("X-Request-Id") != "" {
 			t.Error("plaintext reached the TLS client listener")
 		}
+	}
+	// The plaintext request broke the client listener's handshake: a DEBUG line below the role's level, never a WARN with the
+	// client's address (Q-OPS-493).
+	time.Sleep(50 * time.Millisecond)
+	if l := grepLines(h.logs.String(), "TLS handshake error"); l != "" {
+		t.Errorf("the broken handshake is logged at the role's level: %s", l)
 	}
 	ca.Issue(t, tlstest.Options{Serial: big.NewInt(12)}).Write(t, certFile, keyFile)
 	deadline := time.Now().Add(10 * time.Second)

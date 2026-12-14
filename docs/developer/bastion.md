@@ -732,7 +732,9 @@ runs in the engine: the link, the token reload, the download buffer and the cach
 **Logs and trace** (R-BAS-042): `rq.end` sets the fields of the request log (`bastion_class`, `bastion_result`, `token_hint`, `main_request_id`, the
 repository, the token ID, the refusal reason, the limiter) and the attributes `quader.bastion.class`, `quader.bastion.result` and
 `quader.bastion.refusal` on the span the server's chain started; the forwarded request carries the request's context, which `mainclient` propagates. A
-refusal whose `guard.Verdict` is `Quiet` marks the request through `engine.WithQuietSlot` (below).
+refusal whose `guard.Verdict` is `Quiet` marks the request through `engine.WithQuietSlot` (below). net/http's own lines about a connection
+of the client listener go through `connLines` ([connlog.go](../../internal/bastion/server/connlog.go), `httpserver.ServerConfig.ErrorLog`):
+a broken TLS handshake at `DEBUG`, every line without the peer's address (Q-OPS-493); the ops listener keeps `WARN`.
 
 ## The handover per blob at the Bastion
 

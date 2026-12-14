@@ -2914,6 +2914,12 @@ Priority: **MVP** · Covers: quader-only
   fixed for the role); the main installation accepts the Bastion's context when the Bastion's addresses are among its
   `tracing.trusted_peers`.
 - `Authorization`, `Quader-Bastion-Authorization`, the token file and the signing key are redacted everywhere (R-OPS-013).
+- **A connection's own lines.** A TLS handshake a client breaks off at the client listener is one `DEBUG` line, and every line net/http
+  writes about a connection of it leaves out the peer's address
+  ([operations-and-observability.md Q-OPS-493](operations-and-observability.md#q-ops-493--a-bastions-client-listener-logs-a-broken-tls-handshake-at-debug-without-the-address)).
+  *Built on 2026-12-14 (SW-5):* `connLines` of [connlog.go](../../internal/bastion/server/connlog.go), `httpserver.ServerConfig.ErrorLog`;
+  units `TestR_BAS_042_ABrokenTLSHandshakeIsLoggedAtDebugWithoutTheAddress` and `TestR_BAS_044_TLSMaterialIsServedAndReloadedWithoutARestart`
+  (a plaintext request leaves no line at the role's level), milliseconds.
 
 Acceptance criteria:
 

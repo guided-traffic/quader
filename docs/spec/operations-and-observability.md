@@ -8580,6 +8580,23 @@ nothing the readiness endpoint does not. **Applied in the spec:** R-OPS-011. Cod
 [wire_blob.go](../../internal/app/wire_blob.go), `Call.Quiet` of [factory.go](../../internal/outbound/factory.go);
 `TestR_OPS_011_TheReadinessCheckLogsItsOwnRequestAtDebugWhileItPasses`.
 
+### Q-OPS-493 · A Bastion's client listener logs a broken TLS handshake at DEBUG, without the address
+
+Status: **Decided by the development agent** on 2026-12-14, building package SW-5; it stands until the owner objects.
+
+Go's server writes `http: TLS handshake error from <address>: <reason>` for every handshake a client breaks off. An internet-facing
+Bastion met 18 in 26 minutes on two replicas (scanners, a load balancer's probes), each a `WARN` with an address no request line names.
+No metric counts them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The Bastion's client listener writes it at `DEBUG` and every net/http line of the listener without the peer's address; the ops listener and the main installation keep `WARN` (chosen) | The internet's noise leaves the Bastion's log; the documentation server's rule (R-ARCH-039) for the address | Nothing at the default level shows a client whose handshakes fail |
+| (b) The same for every listener of every role, in `httpserver` | One rule | The main installation's mTLS listener of the ClamAV definitions logs a refused client certificate only there ([clamav.md](formats/clamav.md)) |
+| (c) A counter instead of the line | Visible at any level | A metric nobody asked for; the line stays at `DEBUG` for a diagnosis |
+
+**Choice:** (a). **Applied in the spec:** [bastion.md](bastion.md) R-BAS-042. Code: `connLines` of
+[connlog.go](../../internal/bastion/server/connlog.go), `httpserver.ServerConfig.ErrorLog`.
+
 ## What this does not cover
 
 ### H-1995 · A scanner that ends in order while no scan listener can take its sign-off is listed as lost for a day

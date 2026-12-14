@@ -24,6 +24,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"log/slog"
 	"net"
 	"net/http"
@@ -626,12 +627,15 @@ func (s *Server) addTLSReadiness() {
 // open (Q-ARCH-1081), 4,096 with the role's default; the ops listener is uncapped.
 func (s *Server) newServer(name, addr string, h http.Handler, tls *httpserver.ListenerTLS) (*httpserver.Server, error) {
 	sec := s.cfg.ServerSection()
+	lg := s.log.With("component", "http", "listener", name)
 	conns := 0
+	var errLog *log.Logger // the ops listener: net/http's lines at WARN
 	if name == "client" {
 		conns = httpserver.ConnectionCap(sec.MaxInFlight)
+		errLog = log.New(connLines{log: lg}, "", 0)
 	}
 	return httpserver.NewServer(httpserver.ServerConfig{
-		Name: name, Addr: addr, Handler: h, TLS: tls, Log: s.log.With("component", "http", "listener", name),
+		Name: name, Addr: addr, Handler: h, TLS: tls, Log: lg, ErrorLog: errLog,
 		ReadHeaderTimeout: sec.ReadHeaderTimeout, IdleTimeout: sec.IdleTimeout, MaxHeaderBytes: sec.MaxHeaderBytes,
 		MaxConnections: conns, StallTimeout: sec.TransferStallTimeout, OnTransferCut: s.metrics.TransferCut,
 	})
