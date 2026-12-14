@@ -446,6 +446,8 @@ describe("A Hugging Face model's page (formats/huggingface.md R-HF-014)", () => 
         inputs: { format: 'huggingface', name: 'acme/tiny-llm' },
         setup: (get) => {
           modelFixture(get(PackagesApi) as FakePackagesApi);
+          // The model's one repository is a remote: only a remote's queue is asked (model-downloads.ts).
+          (get(RepositoriesApi) as FakeRepositoriesApi).repositories.push({ key: 'hf-remote', project: 'web', class: 'remote', format: 'huggingface', description: '' });
           if (running) (get(RemoteDownloadsApi) as FakeRemoteDownloadsApi).rows = [downloadRow({ name: 'acme/tiny-llm', origin: 'probe', state: 'running' })];
         },
       }),

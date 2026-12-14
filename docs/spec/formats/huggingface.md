@@ -571,7 +571,8 @@ Status: **Built** (HF-4): the creation form's token and largest file ([upstream-
 ([screens.go](../../../internal/formats/huggingface/screens.go), the store's `Documents`); the commits' refs and declared size behind
 `include=refs` and `include=declaredSize` of the version list; the model page ([model-commit.ts](../../../web/src/app/views/packages/model-commit.ts))
 and the commit's files ([model-files.ts](../../../web/src/app/views/packages/model-files.ts)); the read of a model's background downloads
-([model-downloads.ts](../../../web/src/app/features/packages/model-downloads.ts)). The naming of a commit (UI-HASH): the ref and the date
+([model-downloads.ts](../../../web/src/app/features/packages/model-downloads.ts)), which asks only the remotes among the repositories that
+hold the model, found once by the list of repositories (FC-46; web unit `model-downloads.spec.ts`). The naming of a commit (UI-HASH): the ref and the date
 recorded at the first file ([hooks.go](../../../internal/formats/huggingface/hooks.go) `OnCommit`, `origin` of screens.go, Q-HF-42), the
 names of [commit-name.ts](../../../web/src/app/views/packages/commit-name.ts) and the checksums button of
 [hash-details.ts](../../../web/src/app/shared/ui/hash-details.ts). The latest commit (Q-HF-53): `ViewLatest` of
@@ -1507,7 +1508,9 @@ carries `commitSummary`; `commitName` in [commit-name.ts](../../../web/src/app/v
 the guide's section `publish` in [setup.go](../../../internal/formats/huggingface/setup.go); the redirects in
 [routes_l3.go](../../../internal/formats/huggingface/routes_l3.go). Unit `TestR_HF_037_TheUploadSnippetOfALocalAndAVirtualRepository`,
 `TestR_HF_037_TheModelsAndTheCommitsURLRedirectToTheirPages`, `TestR_HF_037_R_UI_283_ALocalCommitIsNamedByItsNamesElseItsSummary`; web
-unit `huggingface-api.spec.ts`, `huggingface-upload-dialog.spec.ts`, `commit-name.spec.ts`, `repository-content.spec.ts`.
+unit `huggingface-api.spec.ts`, `huggingface-upload-dialog.spec.ts`, `commit-name.spec.ts`, `repository-content.spec.ts`. The model's page
+names a commit no branch or tag names by its summary as the branch's list does (FC-46: `commitSummary` of
+[package-versions-model.ts](../../../web/src/app/views/packages/package-versions-model.ts), web unit `package-versions-model.spec.ts`).
 
 By the owner's product rules ("simple by default, details on demand", R-UI-067):
 

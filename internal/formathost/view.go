@@ -282,7 +282,7 @@ func viewVersions(vs []view.Version) []formats.ViewVersion {
 // repoOfVersion is the repository of a read model's version as the format contract names it: its id, name, class and format, so that a
 // format reads a local repository's rows by its class (formats/huggingface.md R-HF-014's ViewLatest).
 func repoOfVersion(v view.Version) formats.RepoRef {
-	return formats.RepoRef{ID: v.RepoID, Name: nameOf(v.Repo), Class: formats.Class(v.Class), Format: formats.ID(v.Format)}
+	return formats.RepoRef{ID: v.RepoID, Name: nameOf(v.Repo), Class: v.Class, Format: formats.ID(v.Format)}
 }
 
 func toInt64(in []formats.VersionID) []int64 {

@@ -64,6 +64,8 @@ export interface VersionRow {
   readonly refs: readonly PackageVersionRef[];
   /** When the upstream says it was committed (a Hugging Face commit, `include=refs`); null when not known. */
   readonly committedAt: string | null;
+  /** The summary of a local commit (a Hugging Face commit, `include=refs`, R-HF-037): its name where no branch or tag names it. */
+  readonly commitSummary: string | null;
   /** The size its listing declares, of which `sizeBytes` is held (a Hugging Face commit, `include=declaredSize`); null when not known. */
   readonly declaredSizeBytes: number | null;
 }
@@ -118,6 +120,7 @@ export function versionRows(
     cleanup: v.cleanup ?? null,
     refs: v.refs ?? [],
     committedAt: v.committedAt ?? null,
+    commitSummary: v.commitSummary ?? null,
     declaredSizeBytes: v.declaredSizeBytes ?? null,
   }));
 }

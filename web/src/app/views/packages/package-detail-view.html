@@ -113,7 +113,7 @@
               <span class="version-cell">
                 <!-- A model's commit by its name, never by its hash (R-UI-283): its refs, the ref it was stored through, or its date. -->
                 <a [routerLink]="versionLink(v.version)" translate="no">{{
-                  model() ? commitName(v.refs, v.committedAt, v.publishedAt) : v.version
+                  model() ? commitName(v.refs, v.committedAt, v.publishedAt, v.commitSummary) : v.version
                 }}</a>
                 <quader-dist-tags [tags]="v.tags" [package]="name()" />
                 @if (v.prerelease) {

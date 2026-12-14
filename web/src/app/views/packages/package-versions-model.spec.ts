@@ -1,4 +1,5 @@
 import { PackageVersionSummary } from '../../api/packages-api';
+import { commitName } from './commit-name';
 import { sampleGrade } from '../../api/testing/fakes-vulnerabilities';
 import { VulnerabilityGrade } from '../../api/vulnerabilities-api';
 import {
@@ -172,7 +173,7 @@ describe('The commits of a Hugging Face model (formats/huggingface.md R-HF-014)'
         ],
       }),
       summary(commit('b'), { sizeBytes: 2_000, declaredSizeBytes: 2_000, refs: [{ name: 'gguf', kind: 'branch' }] }),
-      summary(commit('c'), { sizeBytes: 5 }),
+      summary(commit('c'), { sizeBytes: 5, commitSummary: 'initial commit' }),
     ],
     new Map(),
     [],
@@ -184,6 +185,11 @@ describe('The commits of a Hugging Face model (formats/huggingface.md R-HF-014)'
       [['gguf'], 2_000, 2_000],
       [[], 5, null],
     ]);
+  });
+
+  it('R-HF-037 R-UI-283 a local commit no branch or tag names keeps its summary, which names it on the model\'s page', () => {
+    expect(commits.map((r) => r.commitSummary)).toEqual([null, null, 'initial commit']);
+    expect(commitName(commits[2]!.refs, '2026-12-14T15:03:00Z', commits[2]!.publishedAt, commits[2]!.commitSummary)).toMatch(/^initial commit, /);
   });
 
   it('R-HF-014 R-UI-283 the commits open newest first by their date, an undated one as the oldest; the commit itself sorts nothing', () => {
