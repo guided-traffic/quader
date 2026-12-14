@@ -1579,8 +1579,10 @@ of R-STOR-055.
   starts the interval again. A lost object therefore costs the store one request per blob and 30 s, not one per read.
   `/files/` never contacts an upstream: an item of a remote repository answers the `503` there. The exception is a remote of a format
   whose protocol is `/files/` (generic): its file's `GET` and `HEAD` are the format's route, which fills
-  ([architecture.md](architecture.md) Q-ARCH-1172; the hand-over and the generic remote's route are built). Through `/files/`, a virtual repository of another format finds its own items
-  only ([H-3234](#h-3234--a-files-read-of-a-virtual-repository-of-another-format-finds-only-its-own-items)). `503` with `Retry-After` when the object store is unreachable (R-STOR-036).
+  ([architecture.md](architecture.md) Q-ARCH-1172; the hand-over and the generic remote's route are built). A file of any other virtual repository is the one it serves: a generated item of its own,
+  else the first member in the order of R-REPO-019 step 6 whose stored file the caller may read through it, named by
+  `Quader-Resolved-From`; the member's format, gates and delivery rules decide it, and a remote member answers from what it stores
+  ([Q-STOR-795](#q-stor-795--a-files-read-of-a-virtual-repository-serves-the-file-a-member-stores)). `503` with `Retry-After` when the object store is unreachable (R-STOR-036).
 - A `GET` on a folder returns the directory index (R-STOR-017).
 - `?stats=false` suppresses the download statistics update (R-STOR-015).
 
@@ -13264,11 +13266,11 @@ refused).
 ### Q-STOR-626 · A virtual repository's properties are its serving member's, read only
 
 Status: **Decided by the development agent** (the plan of W-STOR, 2.1); it stands until the owner objects. Built:
-[properties.go](../../internal/files/properties.go) (`servingMember`).
+[properties.go](../../internal/files/properties.go) (`servingItem`, `servingMember`).
 
 | Option | For | Against |
 |---|---|---|
-| (a) The read answers the properties of the item the virtual repository serves: the routing's members, local first, then the remote members' caches, the first that holds the path and that the caller may read, named by `resolvedFrom`; no upstream is asked; a write is `405` (chosen) | What a client of the virtual repository gets is what the read describes; a read never causes a fetch | An item only an upstream holds has no properties through the virtual repository until it is cached |
+| (a) The read answers the properties of the item the virtual repository serves, as its download finds it (Q-STOR-795): a generated item of its own, else the routing's members, local first, then the remote members' caches, the first that holds the path and that the caller may read through it, named by `resolvedFrom`; no upstream is asked; a write is `405` (chosen) | What a client of the virtual repository gets is what the read describes; a read never causes a fetch | An item only an upstream holds has no properties through the virtual repository until it is cached |
 | (b) `404` for every read through a virtual repository | Nothing to resolve | The version page of a virtual repository shows nothing |
 
 The operations declare `read` and the files service decides `annotate`, so that a caller who reads the virtual repository is told `405`,
@@ -14565,6 +14567,40 @@ is ranked in.
 
 **Choice:** (a). **Applied in the spec:** R-STOR-042.
 
+### Q-STOR-795 · A `/files/` read of a virtual repository serves the file a member stores
+
+Status: **Decided by the development agent** on 2026-12-14 (SW-2) — selected from the options below; it stands until the owner objects.
+Built: `servingItem` and `servingMember` of [files/properties.go](../../internal/files/properties.go), `Stat` and `serveOf` of
+[files/download.go](../../internal/files/download.go), `TestR_STOR_012_AFilesReadOfAVirtualRepositoryResolvesThroughItsMembers`, the
+integration area `virtual`.
+
+Context: R-STOR-012 says a `/files/` read resolves the item through a virtual repository, and that `/files/` never contacts an upstream.
+`Stat` read the virtual repository's own items, which only a job-built index makes (Q-STOR-180), so a file its members hold was a `404`
+(H-3234). The description and the properties already walked the members (Q-STOR-626). A virtual repository of a format whose protocol is
+`/files/` is served by its format's route and fills there (Q-ARCH-1172).
+
+```mermaid
+flowchart LR
+  R["GET /files/ of a virtual repository,<br/>read decided on it"] --> O{"a generated item<br/>of its own?"}
+  O -- yes --> G
+  O -- no --> M["routing's members, local first,<br/>then the remotes' stored files"]
+  M --> D{"the member's file, read<br/>through the virtual allowed?"}
+  D -- no --> M
+  D -- yes --> G["the holder's serve check, malware, vulnerability,<br/>delivery rules, both signature gates"]
+  M -- none --> N["404"]
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) The members' stored files, walked as `servingMember` walks them: a generated item of the virtual repository's own first, then the routing's members that take part, local before remote, the first whose file the caller may read as a read through the virtual repository (the coordinate's `Addressed`: the member's grants, nested gates, a token scope that names the virtual repository, the endpoint's exposure of it); the holder's checks decide, a refusal ends the walk (chosen) | One rule for the description, the properties and the download; no upstream request, as R-STOR-012 says; each member decided as the format's own resolution decides it | A file only an upstream holds is a `404` here until a client of the format's address fetched it |
+| (b) Hand the read to the format's virtual resolution (`Resolver.Artifact`), with its upstream tier | The format's address and `/files/` answer alike | `/files/` would contact an upstream, against R-STOR-012; a storage path is not a format's route, so most formats have no handler to hand it to |
+| (c) Keep the `404` and document it | Nothing to build | The raw address of a virtual repository serves nothing its members hold |
+
+**Choice:** (a). A folder of a member is no file here: the virtual repository of a package format lists its own items (Q-STOR-719). The
+member answers `Quader-Resolved-From` except on an endpoint with exposure rules (R-EP-018). The malware gate is strict when either
+repository's `malware.onlyChecked` is on (Q-MAL-32); the virtual repository's signature gate reads the members the caller may read
+(R-SIG-065). **Applied in the spec:** R-STOR-012, Q-STOR-626.
+
 ## What this does not cover
 
 ### H-11 · Object-store principals bypass Quader's authorization and integrity checks
@@ -14791,6 +14827,8 @@ here), so only a part size between 5 MiB and 10 MiB makes it real. Closed when t
 pass, or the hook tells a file in git from an LFS file before the fetch.
 
 ### H-3234 · A `/files/` read of a virtual repository of another format finds only its own items
+
+**Closed on 2026-12-14** by SW-2: the read resolves through the members ([Q-STOR-795](#q-stor-795--a-files-read-of-a-virtual-repository-serves-the-file-a-member-stores)).
 
 Component: `Stat` of [download.go](../../internal/files/download.go) for a virtual repository (R-STOR-012). Subject: a person or a script
 that reads a file of an npm, NuGet, OCI or other virtual repository by its raw address. Live. R-STOR-012 says a `GET` on `/files/`

@@ -5,7 +5,8 @@
 // several in-process "replicas" that have connection pools of their own, and no Valkey (the
 // signal path has no bus, as on a replica whose Valkey client is unavailable). The remote engine is
 // the fake of virtualtest, the decision point a table of grants: the unit tests of internal/virtual
-// run the real decision point. Every test creates a database of its own.
+// run the real decision point. Every test creates a database of its own. One test (files_test.go) runs a replica of the whole server
+// instead, for a /files/ read through npm and PyPI virtual repositories (storage.md R-STOR-012, Q-STOR-795).
 package virtual
 
 import (

@@ -34,14 +34,18 @@ type Resolved struct {
 	// Sidecar is set when the path holds no item and is the checksum file of the file Item (storage.md R-STOR-010): the answer is
 	// [SidecarBody], not the file.
 	Sidecar sidecar.Algorithm
+	// ResolvedFrom names the member of a virtual repository whose file a read through it serves (servingMember), as
+	// Quader-Resolved-From names it (R-REPO-019); "" for a read of the repository's own item. Repo is then that member.
+	ResolvedFrom string
 }
 
 // Stat resolves a GET or HEAD of /files/ (R-ARCH-011 steps 4 to 6): `read` on the
 // coordinate the format gives the path (R-EP-014) is decided before the item is
 // looked up, a path that the repository's patterns do not admit is a missing path
 // (R-GENERIC-007, R-REPO-005), and a blob whose object is missing or damaged is
-// refused (R-STOR-012). A folder is returned as a folder; the caller renders its
-// index. The root of the repository is a folder.
+// refused (R-STOR-012). A file of a virtual repository is the file it serves, from
+// what its members store (servingItem, Q-STOR-795). A folder is returned as a folder;
+// the caller renders its index. The root of the repository is a folder.
 func (s *Service) Stat(ctx context.Context, c Caller, repoKey qname.Repo, p repository.Cleaned) (Resolved, error) {
 	kind := authz.KindArtifact
 	if p.Folder {
@@ -66,15 +70,20 @@ func (s *Service) Stat(ctx context.Context, c Caller, repoKey qname.Repo, p repo
 		// may read holds the folder (R-STOR-017, Q-STOR-719).
 		return Resolved{Repo: repo, Item: items.Item{Repository: repoKey, Path: p.Path, Kind: items.KindFolder}, IsFolder: true}, nil
 	}
-	ref := items.RepoOf(repo)
-	ref.Vuln = s.enforce.PolicyOf(repo) // the block of the version is read by the lookup itself (R-VULN-015)
-	if s.formats != nil {
-		ref.Facts = s.formats.ServeFactsKey(repo, p.Path) // and the rows the format's serve check decides on (R-ARCH-027)
+	// The lookup reads the block of the version itself (R-VULN-015) and the rows the format's serve check decides on (R-ARCH-027). A
+	// file of a virtual repository is the file it serves: a generated item of its own, else its serving member's, decided as a read
+	// through it, of what the member stores (R-STOR-012, Q-STOR-795).
+	sv := served{repo: repo, class: t.class}
+	var found bool
+	if repo.Class == repository.Virtual && !p.Folder {
+		sv, found, err = s.servingItem(ctx, c, repo, p.Path, true)
+	} else {
+		sv.item, found, err = s.items.Live(ctx, s.liveRef(repo, p.Path, true), p.Path)
 	}
-	it, found, err := s.items.Live(ctx, ref, p.Path)
 	if err != nil {
 		return Resolved{}, err
 	}
+	holder, it := sv.repo, sv.item
 	if !found {
 		if res, ok, err := s.sidecarRead(ctx, c, repoKey, repo, p); ok || err != nil {
 			return res, err
@@ -100,7 +109,7 @@ func (s *Service) Stat(ctx context.Context, c Caller, repoKey qname.Repo, p repo
 				return Resolved{}, notFound()
 			}
 		}
-		return Resolved{Repo: repo, Item: it, IsFolder: true}, nil
+		return Resolved{Repo: holder, Item: it, IsFolder: true}, nil
 	}
 	// A blob marked missing is looked for again once per interval, and served when its object is back (Q-STOR-153).
 	if it, err = s.items.Usable(ctx, it); err != nil {
@@ -109,14 +118,14 @@ func (s *Service) Stat(ctx context.Context, c Caller, repoKey qname.Repo, p repo
 	// A format keeps a say about its own items on this raw view too (R-ARCH-008
 	// "Serve-time check"): npm's tombstoned tarball is a 404 here as on its route.
 	if s.formats != nil {
-		if err := s.formats.ServeCheck(ctx, repo, it); err != nil {
+		if err := s.formats.ServeCheck(ctx, holder, it); err != nil {
 			return Resolved{}, err
 		}
 	}
 	// The three checks of a stored item, after authorization and the format's own check, so that a version the caller may not read
 	// stays a 404 and a tombstoned one the format's: the malware gate (R-MAL-013; every file of /files/ is a download), the block of the
 	// vulnerability scanning (R-VULN-015) and the gate of signatures (R-SIG-064), decided together before one wait (R-SIG-069).
-	srv := s.serveOf(ctx, c, repoKey, repo, it, t.class)
+	srv := s.serveOf(ctx, c, repoKey, repo, holder, it, sv.class)
 	decided, err := srv.RunDecided(ctx)
 	if err != nil {
 		if rf, ok := rules.RefusalOf(err); ok {
@@ -124,7 +133,7 @@ func (s *Service) Stat(ctx context.Context, c Caller, repoKey qname.Repo, p repo
 		}
 		return Resolved{}, err
 	}
-	return Resolved{Repo: repo, Item: it, Decided: decided}, nil
+	return Resolved{Repo: holder, Item: it, Decided: decided, ResolvedFrom: sv.from(repo)}, nil
 }
 
 // Folder reports whether a path asked without its trailing slash names a folder the caller may list (R-STOR-017): a folder of the
@@ -174,12 +183,15 @@ func (s *Service) noFile(ctx context.Context, c Caller, repoKey qname.Repo, p re
 }
 
 // serveOf is the decision of the checks of a stored file of /files/ for the caller (sgate.Serve), built once for Stat, which runs it,
-// and for Hold, which asks it, so that the two cannot drift apart.
-func (s *Service) serveOf(ctx context.Context, c Caller, repoKey qname.Repo, repo repository.Repository, it items.Item, class PathClass) sgate.Serve {
+// and for Hold, which asks it, so that the two cannot drift apart. addressed is the repository the request names, holder the one that
+// stores the item: the same, or a member of a virtual addressed. The holder's policy of the vulnerability scanning and its delivery
+// rules decide (R-VULN-015, R-CUR-003); the malware gate is strict when either repository says so (Q-MAL-32), and the signature gate
+// of either applies (R-SIG-065).
+func (s *Service) serveOf(ctx context.Context, c Caller, repoKey qname.Repo, addressed, holder repository.Repository, it items.Item, class PathClass) sgate.Serve {
 	srv := sgate.Serve{
 		Enforce: s.enforce,
 		VulnOf: enforce.Download{
-			Addressed: repoKey.String(), Store: repo.Name.String(), RepoID: repo.ID, Format: repo.Format, Path: it.Path, VersionID: it.VersionID,
+			Addressed: repoKey.String(), Store: holder.Name.String(), RepoID: holder.ID, Format: holder.Format, Path: it.Path, VersionID: it.VersionID,
 			Stored: true, Block: s.enforce.Decide(ctx, it.Policy, it.Block, it.VersionID), Actor: c.Actor, Source: c.Source,
 			Endpoint: c.Subject.Endpoint, Ecosystem: it.Policy.Ecosystem,
 		},
@@ -187,21 +199,36 @@ func (s *Service) serveOf(ctx context.Context, c Caller, repoKey qname.Repo, rep
 	if s.malware.Enabled() {
 		srv.Malware = s.malware
 		srv.MalwareOf = gate.Download{
-			Addressed: repoKey, HolderID: repo.NumericID(), Path: it.Path, Digest: it.Digest, Size: it.Size, Generated: it.Generated, System: repo.Upstream.System(),
-			Verdict: it.Malware, Strict: s.malware.Strict(repo.MalwareOnlyChecked()), Arrived: c.Received,
-			Actor: c.Actor, Source: c.Source, Endpoint: c.Subject.Endpoint,
+			Addressed: repoKey, HolderID: holder.NumericID(), Path: it.Path, Digest: it.Digest, Size: it.Size, Generated: it.Generated,
+			System: holder.Upstream.System(), Verdict: it.Malware, Strict: s.malware.Strict(holder.MalwareOnlyChecked(), addressed.MalwareOnlyChecked()),
+			Arrived: c.Received, Actor: c.Actor, Source: c.Source, Endpoint: c.Subject.Endpoint,
 		}
 	}
 	if s.sigs.Enabled() {
-		gr := GateRepo(repo)
+		ar, hr := GateRepo(addressed), GateRepo(holder)
 		srv.Signatures = s.sigs
 		srv.SignaturesOf = sgate.Download{
-			Addressed: gr, Holder: gr, Members: []sgate.Repo{gr}, Path: it.Path, Blob: it.Digest, Generated: it.Generated, Arrived: c.Received,
+			Addressed: ar, Holder: hr, Members: []sgate.Repo{hr}, Path: it.Path, Blob: it.Digest, Generated: it.Generated, Arrived: c.Received,
 			Actor: c.Actor, Source: c.Source, Endpoint: c.Subject.Endpoint,
 		}
+		if addressed.ID != holder.ID && ar.Setting.OnlyVerified {
+			srv.SignaturesOf.Members = s.gateMembers(ctx, c, addressed, it.Path)
+		}
 	}
-	srv.Rules = s.rulesRefusal(c, repo, it, class)
+	srv.Rules = s.rulesRefusal(c, holder, it, class)
 	return srv
+}
+
+// gateMembers are the members of the virtual repository v whose attachments its own signature gate reads for a file at the path: those
+// the caller may read the path of through it (R-SIG-065), as the format's serve point names them.
+func (s *Service) gateMembers(ctx context.Context, c Caller, v repository.Repository, path string) []sgate.Repo {
+	var out []sgate.Repo
+	for _, m := range v.Members() {
+		if ok, err := c.mayReadThrough(ctx, v, m, path, s.classify(m, path, false), authz.KindArtifact); err == nil && ok {
+			out = append(out, GateRepo(m))
+		}
+	}
+	return out
 }
 
 // Hold is what a download of the stored file at the path of the repository would answer the caller now (sgate.Serve.Hold, formats/oci.md
@@ -231,7 +258,7 @@ func (s *Service) Hold(ctx context.Context, c Caller, repoKey qname.Repo, path s
 			return "", err
 		}
 	}
-	return s.serveOf(ctx, c, repoKey, repo, it, t.class).Hold(ctx)
+	return s.serveOf(ctx, c, repoKey, repo, repo, it, t.class).Hold(ctx)
 }
 
 // rulesRefusal is the fourth check of a file of /files/ (remote-curation.md R-CUR-003 point 2): the refusal of a remote repository's

@@ -15,9 +15,8 @@ import (
 
 // The properties of items through the generic layer (storage.md R-STOR-020, R-STOR-009, api-and-ui.md R-API-026): the read is decided
 // as the description of the item is (`read` on the coordinate the format gives the path), a write needs `annotate` on the path and,
-// with recursive, on every item below it. A virtual repository holds no items: its read answers the properties of the item it
-// serves, from the first member in its order that holds the path and that the caller may read, without asking an upstream; a write
-// through it is 405. The root of a repository has no row and no properties.
+// with recursive, on every item below it. A read through a virtual repository answers the properties of the item it serves
+// (servingItem), without asking an upstream; a write through it is 405. The root of a repository has no row and no properties.
 
 // Router is the routing of a virtual repository (members, pin rules, claims; R-REPO-019 steps 2 and 3): *repository.Routing
 // implements it. Without one a virtual repository's read consults its members in their order.
@@ -56,66 +55,134 @@ func (s *Service) Properties(ctx context.Context, c Caller, repoKey qname.Repo, 
 		return PropertiesView{}, err
 	}
 	view := PropertiesView{Path: path, Reserved: s.Reserved().Prefixes()}
-	holder := repo
-	if repo.Class == repository.Virtual {
-		if holder, err = s.servingMember(ctx, c, repo, path); err != nil {
-			return PropertiesView{}, err
-		}
-		view.ResolvedFrom = repository.MemberRef(repo.Name.Project, holder.Name)
-	}
-	it, found, err := s.items.Live(ctx, items.RepoOf(holder), path)
+	sv, found, err := s.resolveItem(ctx, c, repo, path)
 	if err != nil {
 		return PropertiesView{}, err
 	}
 	if !found {
 		return PropertiesView{}, notFound()
 	}
-	if view.Properties, err = s.items.Properties(ctx, it.ID, keys); err != nil {
+	view.ResolvedFrom = sv.from(repo)
+	if view.Properties, err = s.items.Properties(ctx, sv.item.ID, keys); err != nil {
 		return PropertiesView{}, err
 	}
 	return view, nil
 }
 
-// servingMember is the member of a virtual repository whose item a read through it answers: the members the routing admits for the
-// path (claims, pin rules, the members' patterns), the local ones in their order and then the remote ones' caches, the first that
-// holds a live item at the path and whose item the caller may read. No upstream is asked. None is the 404 of a missing item.
-func (s *Service) servingMember(ctx context.Context, c Caller, v repository.Repository, path string) (repository.Repository, error) {
+// served is what a read through a virtual repository answers at a path: the repository that holds the item (the virtual repository
+// itself for a generated item of its job-built index, Q-STOR-180, else the serving member), the item, and the class the holder's
+// format gives the path.
+type served struct {
+	repo  repository.Repository
+	item  items.Item
+	class PathClass
+}
+
+// from names the member that served the read as Quader-Resolved-From and resolvedFrom name it (R-REPO-019); "" for the virtual
+// repository's own item.
+func (sv served) from(v repository.Repository) string {
+	if sv.repo.ID == v.ID {
+		return ""
+	}
+	return repository.MemberRef(v.Name.Project, sv.repo.Name)
+}
+
+// servingItem is the item a read through the virtual repository v answers at the path: its own item when it holds one (only a
+// job-built index makes one, Q-STOR-180), else the serving member's (servingMember). found is false when neither holds one the
+// caller may read.
+func (s *Service) servingItem(ctx context.Context, c Caller, v repository.Repository, path string, download bool) (served, bool, error) {
+	it, found, err := s.items.Live(ctx, s.liveRef(v, path, download), path)
+	if err != nil || found {
+		return served{repo: v, item: it, class: s.classify(v, path, false)}, found, err
+	}
+	return s.servingMember(ctx, c, v, path, download)
+}
+
+// resolveItem is the item of a description or of a read of properties at the path: the repository's own, or through a virtual
+// repository the item it serves (servingItem).
+func (s *Service) resolveItem(ctx context.Context, c Caller, repo repository.Repository, path string) (served, bool, error) {
+	if repo.Class == repository.Virtual {
+		return s.servingItem(ctx, c, repo, path, false)
+	}
+	it, found, err := s.items.Live(ctx, items.RepoOf(repo), path)
+	return served{repo: repo, item: it}, found, err
+}
+
+// servingMember is the member of a virtual repository whose item a read through it answers, with that item: the members the routing
+// admits for the path (claims, pin rules, the members' patterns) that take part, the local ones in their order and then the remote
+// ones' stored items, the first that holds a live item at the path and whose item the caller may read. The read of a member is decided
+// as a read through the virtual repository (the coordinate's Addressed, R-AUTHZ-009 rule 2): the member's grants, the gates of nested
+// virtual repositories, a token scope that names the virtual repository and the endpoint's exposure of it, as the format's resolution
+// decides it (R-REPO-019). No upstream is asked. A download (R-STOR-012, Q-STOR-795) decides the read of an artifact, takes a file only
+// and looks it up with the member's policy of the vulnerability scanning and its format's serve facts; a description or the properties
+// decide the read of metadata (a listing, R-GENERIC-018) and take a folder as well. found is false when no member serves the path.
+func (s *Service) servingMember(ctx context.Context, c Caller, v repository.Repository, path string, download bool) (served, bool, error) {
 	members := v.Members()
 	if s.router != nil {
 		route, err := s.router.Route(ctx, v, repository.RouteRequest{Name: s.classify(v, path, false).Package, Path: path})
-		if err != nil {
-			return repository.Repository{}, err
-		}
-		if !route.Admitted {
-			return repository.Repository{}, notFound()
+		if err != nil || !route.Admitted {
+			return served{}, false, err
 		}
 		members = route.Members
+	}
+	kind := authz.KindMetadata
+	if download {
+		kind = authz.KindArtifact
 	}
 	ordered := slices.Clone(members)
 	slices.SortStableFunc(ordered, func(a, b repository.Repository) int {
 		return rank(a) - rank(b)
 	})
 	for _, m := range ordered {
-		if m.Class == repository.Virtual || m.Lifecycle == repository.Deleting || m.Disabled {
+		if m.Class == repository.Virtual || !m.TakesPart() {
 			continue
 		}
 		pc := s.classify(m, path, false)
 		if !admits(m, path, false, pc) {
 			continue
 		}
-		ok, err := c.Access.PathsAllowed(ctx, coordinate(m.Name, "", pc, authz.KindMetadata), authz.Read, []string{path},
-			func(string) (string, string) { return pc.Package, pc.Version })
-		if err != nil {
-			return repository.Repository{}, err
-		}
-		if len(ok) != 1 || !ok[0] {
+		if ok, err := c.mayReadThrough(ctx, v, m, path, pc, kind); err != nil || !ok {
+			if err != nil {
+				return served{}, false, err
+			}
 			continue
 		}
-		if _, found, err := s.items.Live(ctx, items.RepoOf(m), path); err != nil || found {
-			return m, err
+		it, found, err := s.items.Live(ctx, s.liveRef(m, path, download), path)
+		if err != nil {
+			return served{}, false, err
+		}
+		if found && (!download || it.Kind == items.KindFile) {
+			return served{repo: m, item: it, class: pc}, true, nil
 		}
 	}
-	return repository.Repository{}, notFound()
+	return served{}, false, nil
+}
+
+// mayReadThrough asks the decision point, without an audit event, whether the caller may read the path of the member m through the
+// virtual repository v, with the request's kind and the class the member's format gives the path.
+func (c Caller) mayReadThrough(ctx context.Context, v, m repository.Repository, path string, pc PathClass, kind authz.RequestKind) (bool, error) {
+	base := coordinate(m.Name, "", pc, kind)
+	base.Addressed = v.Name
+	ok, err := c.Access.PathsAllowed(ctx, base, authz.Read, []string{path}, func(string) (string, string) { return pc.Package, pc.Version })
+	if err != nil {
+		return false, err
+	}
+	return len(ok) == 1 && ok[0], nil
+}
+
+// liveRef is the reference the item store looks the path of the repository up with: for a download with the repository's policy of
+// the vulnerability scanning, whose block of the version the lookup reads itself (R-VULN-015), and the rows its format's serve check
+// decides on (R-ARCH-027); for a description its key alone.
+func (s *Service) liveRef(repo repository.Repository, path string, download bool) items.RepoRef {
+	ref := items.RepoOf(repo)
+	if !download {
+		return ref
+	}
+	ref.Vuln = s.enforce.PolicyOf(repo)
+	if s.formats != nil {
+		ref.Facts = s.formats.ServeFactsKey(repo, path)
+	}
+	return ref
 }
 
 // rank orders the local members before the remote ones (the tiers of R-REPO-019 step 6, without the upstreams).

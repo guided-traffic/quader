@@ -28,7 +28,8 @@ format upload (header)     ──► formathost Spool/Link/commit: ParseHeader, 
   `ParseHeader` (RFC 8941 with RFC 9651 display strings, fuzzed: `FuzzR_STOR_009_Header`), `CutMatrix`, `Merge`.
 - **The decisions** ([files/properties.go](../../internal/files/properties.go)): a read decides `read` like the item's description; a
   write decides `annotate` on the path, then on every item of a recursive change inside the store's transaction (`Check`). A virtual
-  repository's read walks `servingMember` (the routing's members, local first, then the remotes' caches, no upstream); its write is `405`.
+  repository's read takes `servingItem`, as its download does (its own generated item, else `servingMember`: the routing's members, local
+  first, then the remotes' caches, each read decided through it, no upstream); its write is `405`.
 - **The rows** ([items/properties.go](../../internal/items/properties.go)): `ChangeProperties` counts the subtree before it opens the
   transaction (`CountSubtree`), reads it again inside, skips generated files, removes the named keys and adds the set values in two
   statements for all items, refuses an item past the values bound, and moves `updated_at`. No package's `rev_seq` and no document

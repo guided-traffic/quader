@@ -47,6 +47,9 @@ A repository is named by its project's key and its own: `web/npm-internal`. Its 
 | Ansible | `https://quader.example.com/api/ansible/<project>/<key>/` | none |
 | Generic | `https://quader.example.com/files/<project>/<key>/` | the same |
 
+The raw files of a virtual repository of a package format are the files its members store: the first member that holds the file and that
+you may read serves it. Nothing is fetched from an upstream there; a file no member has stored yet comes through the client address.
+
 **Set up client** shows the address with this installation's host and your client's configuration
 ([Connecting a package client](../formats/client-setup.md)). A repository moved to another project changes its address; the old one
 answers `404`.

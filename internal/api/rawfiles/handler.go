@@ -452,8 +452,26 @@ func (h *Handler) serveFile(w http.ResponseWriter, r *http.Request, caller files
 	// 503 object_store_unavailable during an outage (R-STOR-012, R-STOR-036). The files service never contacts an upstream, so an item
 	// of a remote repository answers the same here; its own route fills it again (R-STOR-027), which a format whose protocol is /files/
 	// is handed in serve.
-	return edge.ServeItem(bastionmain.CountingWriter(r, w), r, res.Item,
+	if res.ResolvedFrom != "" && !exposureRules(r) {
+		// The member of the virtual repository that serves the file, as a format's virtual repository names it (R-REPO-019); an
+		// endpoint with exposure rules names no member (R-EP-018). An error's answer names none.
+		w.Header().Set(resolvedFromHeader, res.ResolvedFrom)
+	}
+	err := edge.ServeItem(bastionmain.CountingWriter(r, w), r, res.Item,
 		func(rng *items.Range) (io.ReadCloser, error) { return h.svc.Open(r.Context(), res.Item, rng) }, o)
+	if err != nil {
+		w.Header().Del(resolvedFromHeader)
+	}
+	return err
+}
+
+// resolvedFromHeader names the member of a virtual repository that served a file (R-REPO-019).
+const resolvedFromHeader = "Quader-Resolved-From"
+
+// exposureRules reports whether the request came through an endpoint whose exposure is a list of rules (R-EP-018).
+func exposureRules(r *http.Request) bool {
+	ep := httpserver.EndpointFrom(r.Context())
+	return ep != nil && ep.ExposureMode() == config.ExposureRules
 }
 
 func queryOf(r *http.Request) string {

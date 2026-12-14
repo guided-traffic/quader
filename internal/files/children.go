@@ -13,10 +13,10 @@ import (
 // ItemInfo implements R-STOR-016: the description of a file or folder, decided on
 // the coordinate the format gives the path (R-EP-014). An empty path is the root
 // of the repository. The management API reads a repository that is disabled as
-// well; /files does not (Stat). A virtual repository holds no items: a path through it
-// is the item of the member that serves it (servingMember: the first member in the order
-// of a read that holds the path and whose item the caller may read, no upstream asked), and
-// the item's Repository names that member.
+// well; /files does not (Stat). A path through a virtual repository is the item it serves
+// (servingItem: a generated item of its own, else the first member in the order of a read
+// that holds the path and whose item the caller may read, no upstream asked), and the item's
+// Repository names its holder.
 func (s *Service) ItemInfo(ctx context.Context, c Caller, repoKey qname.Repo, path string) (items.Item, error) {
 	t := s.locate(ctx, repoKey, path, false)
 	if _, err := c.decide(ctx, repoKey, path, t.class, authz.KindMetadata, authz.Read); err != nil {
@@ -29,19 +29,14 @@ func (s *Service) ItemInfo(ctx context.Context, c Caller, repoKey qname.Repo, pa
 	if path == "" {
 		return items.Root(repoKey, repo.CreatedAt, repo.UpdatedAt), nil
 	}
-	if repo.Class == repository.Virtual {
-		if repo, err = s.servingMember(ctx, c, repo, path); err != nil {
-			return items.Item{}, err
-		}
-	}
-	it, found, err := s.items.Live(ctx, items.RepoOf(repo), path)
+	sv, found, err := s.resolveItem(ctx, c, repo, path)
 	if err != nil {
 		return items.Item{}, err
 	}
 	if !found {
 		return items.Item{}, notFound()
 	}
-	return it, nil
+	return sv.item, nil
 }
 
 // Stats implements GET /repositories/{repoKey}/stats: the counts of PostgreSQL,

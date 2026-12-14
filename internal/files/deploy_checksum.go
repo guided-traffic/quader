@@ -179,6 +179,6 @@ func (s *Service) servable(ctx context.Context, c Caller, repo repository.Reposi
 	if hidden := s.formats != nil && s.formats.ServeCheck(ctx, repo, it) != nil; hidden {
 		return false, nil
 	}
-	code, err := s.serveOf(ctx, c, repo.Name, repo, it, class).Hold(ctx)
+	code, err := s.serveOf(ctx, c, repo.Name, repo, repo, it, class).Hold(ctx)
 	return err == nil && code == "", err
 }
