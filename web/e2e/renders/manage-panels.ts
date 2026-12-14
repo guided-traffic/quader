@@ -31,7 +31,7 @@ const MIRROR_STATUS: Schema<'MirrorStatus'> = {
  * sees the consumer view and under its facts the panels the API lets it use. With `manage`, the permission check of the page answers
  * `manage` on the repository as a policy would grant it, in the browser, so the seed grants nothing it does not need; without it, the
  * reader's own answer stands (the import tasks of an Ansible repository). Reads that need `manage` are answered in the browser too: an
- * Ansible repository's tombstones (two deleted versions), a remote's mirror status and a NuGet repository's newest reindex (none). The other
+ * Ansible repository's tombstones (two deleted versions), a remote's mirror status and a NuGet or npm repository's newest reindex (none). The other
  * reads are the server's.
  */
 export function managePanels(repository: string, manage = true): (page: Page) => AsyncGenerator<string> {
@@ -82,7 +82,7 @@ export function managePanels(repository: string, manage = true): (page: Page) =>
       await expect(toggle).toHaveAttribute('aria-expanded', 'true');
       await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
     }
-    await expect(page.locator('main .consumer-panels table, main .consumer-panels quader-mirror-status [data-testid="mirror-state"], main .consumer-panels [data-testid="nuget-reindex"]').first()).toBeVisible();
+    await expect(page.locator('main .consumer-panels table, main .consumer-panels quader-mirror-status [data-testid="mirror-state"], main .consumer-panels [data-testid="nuget-reindex"], main .consumer-panels [data-testid="npm-reindex"]').first()).toBeVisible();
     yield 'open';
     await page.unroute(check);
     await page.unroute(tombstones);

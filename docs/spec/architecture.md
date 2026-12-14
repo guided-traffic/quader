@@ -14537,8 +14537,8 @@ the default queue's four slots and delayed the catalogue and the badges.
 
 **Choice:** (a), no setting beyond the worker count every queue has. The queue holds the kinds whose work is to read the inside of a
 stored package for what the screens show; a kind that writes the row a client or a listing reads (`npm-remote-describe`,
-`deb-remote-describe`, `oci-describe`) or builds an index (`ansible-reindex`, `nuget-symbol-index`, `terraform-reindex`) stays in
-`index`.
+`deb-remote-describe`, `oci-describe`) or builds an index (`ansible-reindex`, `npm-reindex`, `nuget-symbol-index`, `terraform-reindex`)
+stays in `index`.
 **Applied in the spec:** R-ARCH-016's queues; [formats/debian.md](formats/debian.md) R-DEB-039; [formats/nuget.md](formats/nuget.md)
 R-NUGET-039.
 

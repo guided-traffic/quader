@@ -117,3 +117,14 @@ A remote starts at **npm public registry** (`https://registry.npmjs.org/`), with
 **Automatic** answers from Quader's advisory data while vulnerability scanning is on and its OSV source is not off; else it forwards on remote and virtual repositories and is off on local ones. Without imported npm advisory data, the mode from Quader's data answers `503 vulnerability_data_unavailable`.
 
 The installation's limits of a publish (tarball size, entries) are the keys of [`npm`](../reference/configuration.md#npm).
+
+**Package metadata** of a local repository is for whoever may manage it (`manage` on the repository). Use **Read all packages again** after an upgrade whose release notes name a fix of the npm tarball reader:
+
+- Every stored tarball is read once more as a publish reads it.
+- Where it now reads differently, Quader rewrites what it keeps: file count, unpacked size, install script, shrinkwrap and README.
+- The dist-tags are put right and the search words rebuilt.
+- Clients keep being served throughout. The stored files never change.
+- The section shows the progress without a reload, also of a reindex started elsewhere. Closed, its heading says **Reading the packages again**.
+- At the end it counts the packages read and rewritten. It names the versions left as stored: a damaged tarball, or one the reader refuses now.
+
+On a virtual repository, `POST …/reindex` in the [API](../reference/api.md#repositories) drops the merged package documents on every replica.

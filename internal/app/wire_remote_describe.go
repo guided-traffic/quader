@@ -70,6 +70,9 @@ func (a *App) startRemoteDescribe(ctx context.Context, in infra, ports map[forma
 		return nugetformat.DescribeCached(ctx, up, nuget, repoID, id)
 	}))
 	a.npmDescribe.set(npmdata.DescribeHandler(npm))
+	// The reindex of a local npm repository reads the tarballs with the publish limits of this replica (R-NPM-035) and signals the
+	// packages it raised as the NuGet reindex does.
+	a.npmReindex.set(npmdata.ReindexHandler(npm, npmformat.StoredTarballs(a.cfg.NPM.Publish), npmdata.Raised(nugetRaised(in.signals))))
 	a.debDescribe.set(debdata.DescribeHandler(deb))
 	a.debContents.set(debdata.ContentsHandler(deb))
 	a.ociDescribe.set(ocidata.DescribeHandler(oci))

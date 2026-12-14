@@ -207,6 +207,7 @@ func (a *App) registerFormatJobs(r *jobs.Registry) {
 	ansibledata.RegisterJobs(r, ansibledata.Handlers{Reindex: a.ansibleReindexHandler(), DocsFill: a.ansibleDocsFillHandler(), Describe: a.ansibleDescribe.handler("Ansible Galaxy remote describe", runLate), ImportTaskKeep: a.cfg.Ansible.ImportTaskKeep})
 	terraformdata.RegisterJobs(r, a.terraformReindex.handler("Terraform reindex", runLate), a.terraformResign.handler("Terraform re-signing", runLate))
 	npm.RegisterJobs(r, a.npmDescribe.handler("npm remote describe", runLate))
+	npm.RegisterReindexJob(r, a.npmReindex.handler("npm reindex", runLate))
 	debdata.RegisterDescribeJob(r, a.debDescribe.handler("Debian remote describe", runLate))
 	debdata.RegisterContentsJob(r, a.debContents.handler("the reading of a Debian data archive", runLate))
 	ocidata.RegisterDescribeJob(r, a.ociDescribe.handler("OCI describe", runLate))
@@ -307,6 +308,11 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	}
 	if sig.NPMSigning != nil {
 		npmOpts.Signing = sig.NPMSigning
+	}
+	// The reindex of a virtual repository drops its merged documents on every replica through the change area cache_invalidation
+	// (R-NPM-035); a restore reindexes nothing.
+	if changes != nil {
+		npmOpts.Notifier = changes
 	}
 	st, err := npm.New(npmOpts)
 	if err != nil {
@@ -847,8 +853,8 @@ func (a *App) debContentsStore() v1.DebContentsStore {
 	return nil
 }
 
-// reindexers are the formats with a job-built index, by format ID: every data port that implements v1.Reindexer (the Debian one,
-// R-REPO-016). A replica without the ports offers none.
+// reindexers are the formats with a reindex, by format ID: every data port that implements v1.Reindexer (Debian, Ansible Galaxy, npm,
+// NuGet and Terraform; R-REPO-016). A replica without the ports offers none.
 func (a *App) reindexers() map[string]v1.Reindexer {
 	fp := part[formatPortsArea](a.parts)
 	if fp.bindings == nil {

@@ -1,8 +1,8 @@
 # npm registry
 
 Status: built, except R-NPM-022 (trusted
-publishing), R-NPM-034 (the external dependency rewrite) and R-NPM-035 (the recalculation of npm metadata); R-NPM-039 (the
-build-tool lookup, built on 2026-12-14), R-NPM-037 (search, built on 2026-12-13), R-NPM-049 (the upstream catalogue and the delivery rules of a remote,
+publishing) and R-NPM-034 (the external dependency rewrite); R-NPM-035 (the recalculation of npm metadata, built on 2026-12-14),
+R-NPM-039 (the build-tool lookup, built on 2026-12-14), R-NPM-037 (search, built on 2026-12-13), R-NPM-049 (the upstream catalogue and the delivery rules of a remote,
 [remote-curation.md](../remote-curation.md)) and R-NPM-036 (a deploy of a tarball without the npm client, through `/files/` and the
 screen's **Upload package**) are built
 
@@ -2010,33 +2010,48 @@ Acceptance criteria:
 ### R-NPM-035 · Recalculate npm metadata
 Priority: **P1** · Covers: PKG-NPM-030, FMT-012, REPO-009
 
-`POST /api/v1/projects/{projectKey}/repositories/{repoKey}/reindex` ([repositories-and-proxy.md](../repositories-and-proxy.md)
-R-REPO-016) on an npm local repository runs the npm rebuild as a job: for every live version it
-re-reads the tarball from the blob store, recomputes `file_count`, `unpacked_size`,
-`has_install_script`, `has_shrinkwrap` and the readme source, re-checks the dist-tag invariants of
-R-NPM-016, rebuilds the search vector, and increments `packages.rev_seq` of every changed package.
-It never changes a stored integrity value; a tarball whose bytes no longer match it is reported,
-and blob damage is handled by storage.md's integrity checks. On a virtual repository the reindex
-drops the merged cache (R-REPO-016) on every replica through a change area of
-[architecture.md](../architecture.md) R-ARCH-018, so the drop reaches replicas that miss the Valkey
-message at the next change-log poll; on a remote it answers 405.
+Built on 2026-12-14: [formatdata/npm/reindex.go](../../../internal/formatdata/npm/reindex.go) (the job `npm-reindex`, the comparison,
+the writes), [npm_reindex.sql](../../../internal/meta/postgres/queries/npm_reindex.sql) (the statements) and
+[reindex.go](../../../internal/formats/npm/reindex.go) (the reader with the publish limits), and the section **Package metadata** of a
+local repository's page, built as NuGet's ([npm-reindex.ts](../../../web/src/app/features/repositories/npm-reindex.ts)); the checkpoint is
+[Q-NPM-106](#q-npm-106--a-reindex-saves-its-checkpoint-right-after-a-step-commits), what it writes and reports
+[Q-NPM-107](#q-npm-107--a-reindex-writes-the-tarballs-facts-into-the-columns-and-the-stored-manifest-and-leaves-an-unreadable-version-as-stored).
 
-The rebuild runs on a `worker` replica (INV-2) and reads each tarball into that replica's scratch
-space, outside any transaction: no transaction is open while a tarball is read from the object
-store. It walks packages in `packages.id` order and writes each batch's changes in one short
-transaction that also stores the last package ID of the batch in the job's `checkpoint`
-([architecture.md](../architecture.md) R-ARCH-016), so the checkpoint never runs ahead of committed
-work. A worker that is drained releases the job, a lost one lets its lock expire, and another
-worker continues after the checkpoint; repeating a package is harmless, because the rebuild is
-idempotent and increments `rev_seq` only for a package whose values changed.
+`POST /api/v1/projects/{projectKey}/repositories/{repoKey}/reindex` ([repositories-and-proxy.md](../repositories-and-proxy.md)
+R-REPO-016) on an npm local repository runs the npm rebuild as the job `npm-reindex`: for every live version it re-reads the tarball
+from the blob store, recomputes `file_count`, `unpacked_size`, `has_install_script`, `has_shrinkwrap` and the readme source (with the
+server's members of the stored manifest npm's clients read), re-checks the dist-tag invariants of R-NPM-016, rebuilds the search vector
+(R-NPM-037), and increments `packages.rev_seq` of every changed package. It never changes a stored integrity value; a tarball whose
+bytes no longer match it is reported, and blob damage is handled by storage.md's integrity checks. On a virtual repository the
+transaction that records the reindex drops the merged cache (R-REPO-016) on every replica through the change area `cache_invalidation`
+of [architecture.md](../architecture.md) R-ARCH-018, so the drop reaches replicas that miss the Valkey message at the next change-log
+poll, and its job ends with nothing to do; on a remote it answers 405. The repository page offers it as **Package metadata**, the
+section NuGet's reindex has (R-UI-213).
+
+```mermaid
+flowchart LR
+    W[worker] -->|short read| P[next 50 packages after the checkpoint]
+    P --> T[each live version's tarball, streamed, no transaction open]
+    T -->|differs| X[one short transaction: rows, tags, search, rev_seq under the row locks]
+    X --> C[checkpoint = last package ID]
+    C --> W
+```
+
+The rebuild runs on a `worker` replica (INV-2) and streams each tarball from the object store outside any transaction. It walks
+packages in `packages.id` order and writes each batch's changes in one short transaction under the packages' row locks; the last package
+ID of the batch is stored in the job's `checkpoint` ([architecture.md](../architecture.md) R-ARCH-016) right after that transaction
+commits, so the checkpoint never runs ahead of committed work. A worker that is drained releases the job, a lost one lets its lock
+expire, and another worker continues after the checkpoint; repeating a package is harmless, because the rebuild is idempotent and
+increments `rev_seq` only for a package whose values changed. The job's result counts the packages and versions read, the packages
+rewritten, and the versions left as stored (`damaged`, `refused`), naming up to 20 of each.
 
 Acceptance criteria:
 
-- After the `file_count` column of all versions is cleared in a test database, a reindex restores
-  them and `npm view @acme/ui dist.fileCount` is correct again.
-- A reindex of 10,000 packages runs while the worker pod that holds it is deleted. The job
-  finishes on the other worker with `attempt` unchanged, and the packages before the persisted
-  checkpoint are not read again.
+- After the `file_count` of all versions is cleared in a test database, a reindex restores them and `npm view @acme/ui dist.fileCount`
+  is correct again.
+- A reindex resumed from a checkpoint does not read the packages before it, and a second reindex raises the revision of no package it
+  left unchanged. The release of the job at a drain and its resumption with `attempt` unchanged are the job engine's, tested once
+  ([architecture.md](../architecture.md) R-ARCH-016).
 
 ### R-NPM-036 · Deploy a tarball without the npm client
 Priority: **P1** · Covers: PKG-NPM-017, PKG-NPM-018, ART-006
@@ -5694,6 +5709,41 @@ exist only for bytes Quader holds; a remote's stored document lists versions it 
 **Rationale:** a build records what it installed, and what it installed through Quader is stored; (b) and (c) answer what was not
 installed. **Applied in the spec:** R-NPM-039. Code: `LookupVersion` in `internal/formats/npm/lookup.go`.
 
+### Q-NPM-106 · A reindex saves its checkpoint right after a step commits
+
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects.
+
+Context: R-NPM-035 asked for the last package ID in the step's own transaction. The job engine writes a checkpoint through `SaveCheckpoint`
+on the main pool, guarded by the lease, as every reindex (Ansible, NuGet, Terraform) does.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Write the checkpoint in the step's transaction | Never behind the committed work either | A second way to write the job row, outside the lease check of `SaveCheckpoint`, for one format |
+| **(b) `SaveCheckpoint` right after the step commits (chosen)** | The engine's one mechanism; the checkpoint still never runs ahead of the committed work | A worker lost between the commit and the save repeats that step, which writes nothing a second time |
+
+**Choice:** (b). **Rationale:** the rebuild is idempotent, so the only cost of (b) is one step read twice after a lost worker, and
+(a) would build a second checkpoint path. **Applied in the spec:** R-NPM-035. Code: `reindexPass` in
+`internal/formatdata/npm/reindex.go`.
+
+### Q-NPM-107 · A reindex writes the tarball's facts into the columns and the stored manifest, and leaves an unreadable version as stored
+
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects.
+
+Context: a version's document is its stored manifest, which carries `dist.fileCount`, `dist.unpackedSize`, `hasInstallScript` and
+`_hasShrinkwrap` beside the columns of the same facts (`manifest.Stored`). A tarball can no longer be read (no copy, other bytes) or be
+refused by today's reader and limits.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Write the columns only | Smallest write | `npm view … dist.fileCount` reads the manifest, so a repaired column repairs no client |
+| **(b) Write the columns and those four members of the stored manifest, nothing else of it; a version whose bytes lack their integrity is `damaged`, one the reader refuses `refused`, both left as stored and counted (chosen)** | Columns and document agree again; the publisher's manifest stays as published | A member a client wrote into its manifest under those names is replaced, as at the publish |
+| (c) Rebuild the manifest from the tarball's `package.json` | Repairs everything | The stored manifest is the publish request's, not the tarball's (R-NPM-007); a rebuild would rewrite what was published |
+
+**Choice:** (b). The comparison reads the README's SHA-256, not its text, and a step holds a changed README's text until it writes it
+(at most 8 MiB before it writes). Like NuGet's (R-REPO-016), the reindex creates no rows for items without one.
+**Rationale:** the four members are the server's (R-NPM-007), the rest is the publisher's; a version the reindex cannot read keeps
+serving what it served. **Applied in the spec:** R-NPM-035. Code: `rewriteOf` and `rereadVersion` in `internal/formatdata/npm/reindex.go`.
+
 ## What this does not cover
 
 ### H-31 · Trusted publishing widens the set of credentials that can publish
@@ -5803,3 +5853,10 @@ Component: the search (R-NPM-037, Q-NPM-100). Subject: a search through a virtua
 decided per name, on an endpoint with exposure rules, or of a repository with patterns. Such a request reads the matches of its members
 up to 50,000 and answers 400 "The search matches too many packages to decide which you may see. Narrow the search." beyond, also when
 the caller would see few of them. Live; reached by a text of one or two letters, or of qualifiers only, over a large remote cache.
+
+### H-3571 · A tarball whose bytes lack their integrity is reported only in the reindex's result
+
+Component: the npm reindex (R-NPM-035). Subject: an operator who relies on it to find damaged packages. Live: a version whose stored
+bytes do not have their `integrity`, or whose blob has no readable copy, is counted as `damaged` and named (up to 20) in the job's result
+and on the repository page, with no audit event, metric or alert, and it keeps being served as it is. Finding and marking a damaged copy
+is the blob store's ([storage.md](../storage.md) integrity checks); the reindex only reports what it met.

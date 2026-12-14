@@ -2,7 +2,7 @@
 
 Status: built (M2): the publish, the unpublish and the dist-tags of a local npm repository with the immutability of a version number and
 its tombstones, the remote class with its document checks, takedown marks and tarball digests, the merge of a virtual repository, the
-audit forward of R-NPM-038, the search of R-NPM-037, the build tool's lookup of R-NPM-039, and the journal entry a restore replays. The local audit (mode `local`, M4b) is on
+audit forward of R-NPM-038, the search of R-NPM-037, the build tool's lookup of R-NPM-039, the reindex of R-NPM-035, and the journal entry a restore replays. The local audit (mode `local`, M4b) is on
 [vulnerability-scanning.md](vulnerability-scanning.md#client-audits), the mirror passes of a remote (phase 6b) on [mirror.md](mirror.md).
 Not built: the trusted-publishing exchange of R-NPM-022. A deprecation is set by `npm deprecate` (R-NPM-018) or the management operation of
 R-API-085 ([below](#deprecation)). The registry signatures, the keys and the
@@ -343,6 +343,17 @@ tarball's download does: the virtual repository's plan of the tarball (patterns,
 read scope per member and a remote's delivery rules. A version that fails any of them answers the same 404 as one that does not exist,
 and `repository` names only a member the caller may read. It reads stored rows only: no upstream request, no cache fill.
 
+## The reindex
+
+`POST …/reindex` needs `manage` on the repository ([R-NPM-035](../spec/formats/npm.md#r-npm-035--recalculate-npm-metadata),
+[reindex.go](../../internal/formatdata/npm/reindex.go)). On a local repository the job reads every live version's stored tarball with a
+publish's reader and limits, on a `worker` and outside any transaction, and writes only what a publish derived from it: the file count,
+the unpacked size, the install-script and shrinkwrap flags, the README and the server's members of the stored manifest. It never writes
+an `integrity` or stored bytes; a tarball whose bytes lack their integrity, or that the reader refuses, is left as stored and reported
+([Q-NPM-107](../spec/formats/npm.md#q-npm-107--a-reindex-writes-the-tarballs-facts-into-the-columns-and-the-stored-manifest-and-leaves-an-unreadable-version-as-stored)).
+On a virtual repository it only drops the merged documents on every replica. One reindex per repository waits or runs at a time
+(409 `reindex_running`), so a holder of `manage` cannot queue more than one pass of reads.
+
 ## What the audit trail and the journal record
 
 The state changes are written in the transaction of the change ([R-NPM-044](../spec/formats/npm.md#r-npm-044--npm-audit-events-and-metrics),
@@ -374,6 +385,7 @@ is on [backup-and-restore.md](backup-and-restore.md#the-revocation-journal).
 - [H-51](../spec/formats/npm.md#h-51--a-restore-reverts-npm-metadata-changes-made-after-the-backups-snapshot): a restore reverts npm metadata changes made after the backup's snapshot.
 - [H-3530](../spec/formats/npm.md#h-3530--a-package-whose-latest-a-view-hides-is-not-found-by-the-search): a package whose `latest` a view hides is not found by the search; nothing hidden is shown.
 - [H-3531](../spec/formats/npm.md#h-3531--a-search-whose-hits-are-decided-name-by-name-reads-at-most-50000-matches): a search whose hits are decided name by name reads at most 50,000 matches.
+- [H-3571](../spec/formats/npm.md#h-3571--a-tarball-whose-bytes-lack-their-integrity-is-reported-only-in-the-reindexs-result): a tarball whose bytes lack their integrity is reported only in the reindex's result.
 - [H-300](data-and-secret-flow.md#h-300--the-advisory-providers-answer-is-trusted-as-it-is): the advisory provider's answer is trusted as it is.
 - [H-301](data-and-secret-flow.md#h-301--a-replica-holds-up-to-four-audit-bodies-in-memory): a replica holds up to four audit bodies in memory.
 - [H-302](data-and-secret-flow.md#h-302--pnpm-and-yarn-do-not-show-that-an-audit-was-partial): pnpm and Yarn do not show that an audit was partial.

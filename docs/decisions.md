@@ -15445,10 +15445,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NPM
 
-98 questions on [spec/formats/npm.md](spec/formats/npm.md).
+100 questions on [spec/formats/npm.md](spec/formats/npm.md).
 
 <details>
-<summary>Q-NPM: 98 questions</summary>
+<summary>Q-NPM: 100 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15550,6 +15550,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NPM-100](spec/formats/npm.md#q-npm-100--size-from-and-the-scans-of-a-search-are-bounded) | Size, from and the scans of a search are bounded | Decided by the development agent on 2026-12-13 | (a) `from` up to 5,000 (a later page is empty, with the total); a local repository read whole is counted and paged by the database; every other search reads the matches of its members in resolution order, decides each name, keeps it from the first member that supplies it, orders the kept by score, member and name, and stops at 50,000 matches with a 400 that asks for a narrower text | [ADR-488](#adr-488--npms-search-columns-are-written-with-every-write-of-a-packages-latest) |
 | [Q-NPM-101](spec/formats/npm.md#q-npm-101--a-copy-moves-latest-by-the-targets-latest-guard) | A copy moves `latest` by the target's latest guard | Decided by the development agent on 2026-12-13 | (a) The copy event carries the target's configuration document (`CopyEvent.TargetConfig`, as a publish's request carries the repository), and the copier tags `latest` under the target's guard | [ADR-489](#adr-489--a-copy-is-judged-by-the-target-and-the-contract-carries-what-the-target-needs-to-judge-it) |
 | [Q-NPM-104](spec/formats/npm.md#q-npm-104--the-build-tools-lookup-answers-from-what-the-repositories-store) | The build tool's lookup answers from what the repositories store | Decided by the development agent on 2026-12-14 | (a). | — |
+| [Q-NPM-106](spec/formats/npm.md#q-npm-106--a-reindex-saves-its-checkpoint-right-after-a-step-commits) | A reindex saves its checkpoint right after a step commits | Decided by the development agent on 2026-12-14 | (b). | — |
+| [Q-NPM-107](spec/formats/npm.md#q-npm-107--a-reindex-writes-the-tarballs-facts-into-the-columns-and-the-stored-manifest-and-leaves-an-unreadable-version-as-stored) | A reindex writes the tarball's facts into the columns and the stored manifest, and leaves an unreadable version as stored | Decided by the development agent on 2026-12-14 | (b). | — |
 
 </details>
 

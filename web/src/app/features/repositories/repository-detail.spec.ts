@@ -288,7 +288,7 @@ describe('Repository edit form', () => {
 
   it('R-UI-120 the settings have no section about the client: the guide is on Set up client of the repository\'s header', async () => {
     const r = await open(withNpmLocal(), 'npm-local');
-    expect(sectionHeadings(r.root)).toEqual(['npm settings', 'Access details', 'Malware scan', 'Vulnerability scanning', 'Signatures', 'Download links', 'Storage quota', 'Property sets', 'Administrator notes', 'Service accounts', 'Details', 'API', 'Advanced']);
+    expect(sectionHeadings(r.root)).toEqual(['npm settings', 'Access details', 'Malware scan', 'Vulnerability scanning', 'Signatures', 'Download links', 'Storage quota', 'Property sets', 'Administrator notes', 'Package metadata', 'Service accounts', 'Details', 'API', 'Advanced']);
     const guides = r.get(GuidesApi) as FakeGuidesApi;
     expect(guides.calls).toEqual([]);
     const consumer = await open((fake) => {

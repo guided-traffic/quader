@@ -1,7 +1,11 @@
 import { Injectable, forwardRef, inject } from '@angular/core';
+import { ApiClient } from './client';
+import { Job, JobReference } from './jobs-api';
 import { readNpmManifest, npmTarballOf, npmTarballPath } from './npm-tarball';
 import { ApiError } from './problem';
 import { encodePath } from './refs';
+import { repositoryUrl } from './repositories-api';
+import { Schema } from './types';
 import { ScreenPublish, TransferAnswer, TransferOptions, UploadTransfer } from './upload-transfer';
 
 /* The screens' upload of an npm package (formats/npm.md R-NPM-036, api-and-ui.md Q-UI-1879): the tarball's deploy through /files/. */
@@ -31,12 +35,63 @@ export abstract class NpmApi {
    * result's `notice`. A refusal rejects with the `ApiError` of the files API's problem.
    */
   abstract publish(ref: string, tarball: Blob, options?: TransferOptions): Promise<NpmPublished>;
+  /**
+   * `POST …/reindex` of a local repository (R-NPM-035): the job that reads every stored tarball again and rewrites what Quader keeps of
+   * each version where it now reads differently. A reindex that is queued or running already rejects with `409 reindex_running`, whose
+   * problem names that job.
+   */
+  abstract reindex(ref: string, idempotencyKey: string): Promise<JobReference>;
+  /** `GET …/reindex` (R-REPO-016): the repository's newest reindex job, whatever its state, or null when none is kept. */
+  abstract latestReindex(ref: string): Promise<Job | null>;
+}
+
+/**
+ * What a finished npm reindex recorded (R-NPM-035): the packages and versions read, the packages rewritten, and the versions left as
+ * stored, damaged (their tarball no longer has its integrity) or refused (the reader refuses them now), each named up to twenty times.
+ */
+export interface NpmReindexResult {
+  readonly packages: number;
+  readonly versions: number;
+  readonly rewritten: number;
+  readonly damaged: number;
+  readonly refused: number;
+  readonly damagedVersions: readonly string[];
+  readonly refusedVersions: readonly string[];
+}
+
+/** The counts of an npm reindex job's result, or null for a result that has none of them. */
+export function npmReindexResultOf(result: unknown): NpmReindexResult | null {
+  if (!result || typeof result !== 'object') return null;
+  const r = result as Record<string, unknown>;
+  const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  const names = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+  const counts = [n(r['packages']), n(r['versions']), n(r['rewritten']), n(r['damaged']), n(r['refused'])];
+  if (counts.some((c) => c === null)) return null;
+  const [packages, versions, rewritten, damaged, refused] = counts as number[];
+  return {
+    packages: packages!,
+    versions: versions!,
+    rewritten: rewritten!,
+    damaged: damaged!,
+    refused: refused!,
+    damagedVersions: names(r['damagedVersions']),
+    refusedVersions: names(r['refusedVersions']),
+  };
 }
 
 @Injectable()
 export class HttpNpmApi extends NpmApi {
   private readonly transfer = inject(UploadTransfer);
   private readonly tokens = inject(ScreenPublish);
+  private readonly client = inject(ApiClient);
+
+  override async reindex(ref: string, idempotencyKey: string): Promise<JobReference> {
+    return (await this.client.post<{ job: JobReference }>(`${repositoryUrl(ref)}/reindex`, undefined, { idempotencyKey })).body.job;
+  }
+
+  override async latestReindex(ref: string): Promise<Job | null> {
+    return (await this.client.getJson<Schema<'RepositoryReindex'>>(`${repositoryUrl(ref)}/reindex`)).body.job;
+  }
 
   override async publish(ref: string, tarball: Blob, options: TransferOptions = {}): Promise<NpmPublished> {
     const read = await readNpmManifest(tarball);

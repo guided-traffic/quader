@@ -160,6 +160,7 @@ import { debUpload } from './deb-upload';
 import { brokenDeb, debRelationLookups, docLinkedDeb, docsDeb, forwarderDeb, manyFilesDeb } from './debdocs';
 import { managePanels } from './manage-panels';
 import { nugetReindex } from './nuget-reindex';
+import { npmReindex } from './npm-reindex';
 import { deleteRemoteCache, deleteRemoteCacheAlone, deleteRemoteCacheWellKnown } from './remote-cache';
 import { factsCollection, factsImage, factsNpm, factsNuget, factsNugetPlain, factsNugetTemplate, factsNugetTool } from './facts';
 import { usedByMany, usedByNone, usedByTwo } from './used-by';
@@ -5871,6 +5872,10 @@ export const screens: readonly Screen[] = [
     de: true,
   },
   { id: 'repository-consumer-nuget-manage', path: `${O}/repositories/nuget-internal/settings`, kinds: ['plain'], walk: managePanels(`${otherProject}/nuget-internal`), de: true },
+  // The reindex of a local npm repository (R-NPM-035), built as NuGet's: its section open, the question, the job's progress and its outcome
+  // with the versions left as stored; for a holder of manage in the consumer view, closed and open.
+  { id: 'repository-settings-npm-reindex', path: `${P}/repositories/npm-internal/settings`, kinds: admins, walk: npmReindex, de: true },
+  { id: 'repository-consumer-npm-manage', path: `${P}/repositories/npm-internal/settings`, kinds: ['plain'], walk: managePanels(`${mainProject}/npm-internal`), de: true },
   // The same view of a remote npm repository in mode mirror for a holder of manage: the mirror's status with Run a pass now and no Pause;
   // and of a local Ansible repository for a plain reader: the import tasks alone (R-UI-087).
   { id: 'repository-consumer-mirror-manage', path: `${P}/repositories/npmjs/settings`, kinds: ['plain'], walk: managePanels(`${mainProject}/npmjs`), de: true },

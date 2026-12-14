@@ -10530,7 +10530,12 @@ export interface paths {
          * Rebuild the derived metadata of a repository
          * @description A full build of the repository's derived metadata from the rows (R-REPO-016): for a Debian repository every suite is rebuilt,
          *     suites without files are dropped and rows of items that no longer exist are removed; for a virtual repository the members are
-         *     read again. An Ansible Galaxy repository rereads its archives (R-ANS-012). A local NuGet repository reads every stored `.nupkg`
+         *     read again. An Ansible Galaxy repository rereads its archives (R-ANS-012). A local npm repository reads every live version's
+         *     tarball again and rewrites what a publish read from it where it differs (file count, unpacked size, install script,
+         *     shrinkwrap, README), puts the dist-tags right and rebuilds the search words; its progress counts the packages read, its result
+         *     `packages`, `versions`, `rewritten`, `damaged` and `refused`, with up to 20 versions named in `damagedVersions` and
+         *     `refusedVersions` (R-NPM-035). A virtual npm repository's request drops its merged package documents on every replica, and
+         *     its job does nothing else. A local NuGet repository reads every stored `.nupkg`
          *     again and rewrites the version rows its reading fills where they differ, then clears `index_error` of its symbol packages and
          *     queues their indexing again; the job's progress counts the packages read, its result `read`, `rewritten`, `refused`, `cleared`
          *     and `queued` (R-NUGET-025, Q-NUGET-181, Q-NUGET-182). A virtual NuGet repository's job does nothing. A local Terraform

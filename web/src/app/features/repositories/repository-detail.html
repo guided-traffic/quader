@@ -85,6 +85,20 @@
   </quader-disclosure>
 </ng-template>
 
+<!-- The reindex of a local npm repository (R-NPM-035), built as NuGet's. -->
+<ng-template #npmReindexPanel>
+  <quader-disclosure
+    i18n-heading="@@repo.settings.npm-reindex"
+    heading="Package metadata"
+    i18n-hint="@@repo.settings.npm-reindex-hint"
+    hint="Read the stored tarballs again after a fix of the tarball reader."
+    [note]="npmReindexNote()"
+    (expandedChange)="npmReindexOpen.set($event)"
+  >
+    <quader-npm-reindex [key]="ref()" [open]="npmReindexOpen()" (runningChange)="npmReindexRunning.set($event)" />
+  </quader-disclosure>
+</ng-template>
+
 <ng-template #importsPanel>
   <quader-disclosure
     i18n-heading="@@repo.tab.ansible-imports"
@@ -160,6 +174,9 @@
         }
         @if (nugetReindexSection() && manages()) {
           <ng-container *ngTemplateOutlet="nugetReindexPanel" />
+        }
+        @if (npmReindexSection() && manages()) {
+          <ng-container *ngTemplateOutlet="npmReindexPanel" />
         }
         @if (ansibleImportsSection()) {
           <ng-container *ngTemplateOutlet="importsPanel" />
@@ -630,6 +647,9 @@
         }
         @if (nugetReindexSection() && canManage()) {
           <ng-container *ngTemplateOutlet="nugetReindexPanel" />
+        }
+        @if (npmReindexSection() && canManage()) {
+          <ng-container *ngTemplateOutlet="npmReindexPanel" />
         }
 
         @if (ansibleImportsSection()) {

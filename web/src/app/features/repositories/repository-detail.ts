@@ -50,6 +50,7 @@ import { AnsibleImportTasks } from './ansible-import-tasks';
 import { AnsibleTombstones } from './ansible-tombstones';
 import { DebIndexStatePanel } from './deb-index-state';
 import { NuGetReindexPanel } from './nuget-reindex';
+import { NpmReindexPanel } from './npm-reindex';
 import { RemoteCacheSection } from './remote-cache';
 import { DebSigningKeys } from './deb-signing-keys';
 import { DebUpstreamKeys } from './deb-upstream-keys';
@@ -126,6 +127,7 @@ type LazySection = 'deb-keys' | 'deb-index' | 'ansible-imports' | 'ansible-tombs
     TechnicalDetails,
     DebIndexStatePanel,
     NuGetReindexPanel,
+    NpmReindexPanel,
     DebSigningKeys,
     DebUpstreamKeys,
     Disclosure,
@@ -389,6 +391,16 @@ export class RepositoryDetail implements HasUnsavedChanges {
   protected readonly nugetReindexNote = computed(() =>
     this.nugetReindexRunning() && !this.nugetReindexOpen() ? $localize`:@@repo.settings.nuget-reindex-running:Reading the packages again` : '',
   );
+  /** The package metadata and its reindex of a local npm repository (R-NPM-035), as NuGet's: its section's state and heading note. */
+  protected readonly npmReindexSection = computed(() => {
+    const repo = this.stored() ?? this.consumer();
+    return repo?.format === 'npm' && repo.class === 'local';
+  });
+  protected readonly npmReindexOpen = signal(false);
+  protected readonly npmReindexRunning = signal(false);
+  protected readonly npmReindexNote = computed(() =>
+    this.npmReindexRunning() && !this.npmReindexOpen() ? $localize`:@@repo.settings.npm-reindex-running:Reading the packages again` : '',
+  );
   /** The tombstones: a local Ansible Galaxy repository (R-ANS-012, R-ANS-026), in the settings or the consumer view as the keys. */
   protected readonly ansibleTombstonesSection = computed(() => {
     const repo = this.stored() ?? this.consumer();
@@ -402,13 +414,18 @@ export class RepositoryDetail implements HasUnsavedChanges {
   });
   /**
    * Whether the caller holds `manage` on the repository, which the server asks of a key change, an index rebuild (R-DEB-018,
-   * deb-signing.md), a NuGet reindex (R-NUGET-025), a tombstone's list and clearing (R-ANS-012) and a mirror pass on request
+   * deb-signing.md), a NuGet or npm reindex (R-NUGET-025, R-NPM-035), a tombstone's list and clearing (R-ANS-012) and a mirror pass on request
    * (R-REPO-056): a permission policy can grant it to someone who may not edit the repository's settings, or not even read them. Asked
    * only for a repository with such a panel.
    */
   private readonly manageRight = resource({
     params: () =>
-      this.debSection() || this.nugetReindexSection() || this.ansibleTombstonesSection() || this.mirrorCapable() || this.namesSection()
+      this.debSection() ||
+      this.nugetReindexSection() ||
+      this.npmReindexSection() ||
+      this.ansibleTombstonesSection() ||
+      this.mirrorCapable() ||
+      this.namesSection()
         ? this.ref()
         : undefined,
     loader: async ({ params }) => (await this.session.check([{ repository: params, action: 'manage' }]))[0] || this.session.hasRole('admin'),
@@ -446,6 +463,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
         (this.manages() &&
           (this.debSection() ||
             this.nugetReindexSection() ||
+            this.npmReindexSection() ||
             this.ansibleTombstonesSection() ||
             this.consumerMirrorShown() ||
             this.namesSection())) ||

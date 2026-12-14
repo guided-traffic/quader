@@ -234,6 +234,9 @@ type App struct {
 	terraformResign late[jobs.Handler]
 	// npmDescribe is the handler of the job npm-remote-describe (wire_remote_describe.go).
 	npmDescribe late[jobs.Handler]
+	// npmReindex is the handler of the job npm-reindex, which reads a local npm repository's tarballs again (R-NPM-035,
+	// wire_remote_describe.go).
+	npmReindex late[jobs.Handler]
 	// debDescribe is the handler of the job deb-remote-describe (wire_remote_describe.go).
 	debDescribe late[jobs.Handler]
 	// debContents is the handler of the job deb-contents, which reads a package file's data archive (wire_remote_describe.go).

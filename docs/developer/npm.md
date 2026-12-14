@@ -38,6 +38,7 @@ internal/formats/npm/
 ├── handlers_audit_ranges.go  vulnerable_versions as node-semver text, the pre-release completion, the adapter the audit hands to the matcher (R-VULN-017)
 ├── search.go        the search (R-NPM-037): the qualifiers and bounds, the members, the decision of each name, the answer
 ├── lookup.go        LookupVersion, the build tool's lookup the management API hands over (R-NPM-039): the members, the caller's read
+├── reindex.go       StoredTarballs, the reader of the reindex: a publish's pass with the replica's publish limits (R-NPM-035)
 ├── tags.go          the dist-tag rules of R-NPM-016 on the SemVer order
 ├── exposure.go      the exposure adapter (ranges, dimensions) and the filter of rows and documents (R-NPM-048)
 ├── versions.go      filterOf: the endpoint's filter of a local document's rows (R-NPM-048)
@@ -53,7 +54,8 @@ internal/formats/npm/
 ├── rows/            the values of the data port: a leaf the format and the data package share
 └── npmtest/         the in-memory twin of the data port, for the conformance kit and tests without PostgreSQL
 internal/formatdata/npm/   the data port's implementation (SQL in internal/meta/postgres/queries/npm_local.sql; the search's columns
-                           and statements in search.go and npm_search.sql; the lookup's in lookup.go and npm_lookup.sql)
+                           and statements in search.go and npm_search.sql; the lookup's in lookup.go and npm_lookup.sql; the
+                           reindex's in reindex.go and npm_reindex.sql)
 internal/api/v1/npm_versions.go  getNpmVersion: the request of the format for the lookup, the answer (R-NPM-039)
 internal/audit/events_npm.go   every audit event type of R-NPM-044
 ```
@@ -441,6 +443,26 @@ live (untrashed) `latest`, and no item.
 
 Nothing asks an upstream, so it runs on the role `api` too.
 
+## The reindex
+
+`POST …/reindex` (R-NPM-035, Q-NPM-106, Q-NPM-107) reaches `Store.Reindex` of [formatdata/npm/reindex.go](../../internal/formatdata/npm/reindex.go),
+the `api/v1.Reindexer` the composition root finds on the data port (`reindexers` in [wire_formats.go](../../internal/app/wire_formats.go)).
+It enqueues `npm-reindex` on `index:<repository id>`; on a virtual repository the same transaction notifies `cache_invalidation` with the
+kind `virt` (`Options.Notifier`), and the job ends at once. On a local repository `ReindexHandler` runs `reindexPass`:
+
+| Step | Function | Transaction |
+|---|---|---|
+| The next 50 packages after the checkpoint | `ReindexPackages` (`NPMReindexPackages`) | a short read |
+| Each package's live versions and what is stored of them | `rereadPackage` (`NPMReindexVersions`, the README as its SHA-256) | a short read per package |
+| Each tarball: SHA-512 over the blob beside the reader's pass (`StoredTarballs` of [reindex.go](../../internal/formats/npm/reindex.go)) | `rereadVersion`: `damaged`, `refused` or the facts | none |
+| What differs | `rewriteOf` | none |
+| The rows, the tag rules, the search columns, `rev_seq` and the signal of each changed package | `writePackages` (`NPMReindexLockPackage`, `NPMReindexWriteVersion`, `repairTags`, `NPMReindexRaise`) | one per step (one more per 8 MiB of changed READMEs) |
+| The checkpoint and the progress | `run.SaveCheckpoint`, `run.SaveProgress` | after the step's commit |
+
+A read the blob store cannot serve now (`errs.Unavailable`, the context) fails the step and the job tries it again; any other failed
+read is `damaged`. The section on the repository page is [npm-reindex.ts](../../web/src/app/features/repositories/npm-reindex.ts), the
+twin of NuGet's.
+
 ## The guide
 
 R-NPM-041 (the guide of npm), [R-UI-049](../spec/api-and-ui.md), decisions Q-NPM-66, Q-NPM-67. [guide.go](../../internal/formats/npm/guide.go) returns twelve
@@ -520,10 +542,11 @@ cleaned for the columns (valid UTF-8, no NUL, 64 KiB) in `Publish`.
 | Conformance | `TestR_ARCH_010_Conformance` | the thirteen checks of the kit (check 13 over the targets of every content and change case, Q-NPM-80; check 11 over a package published in an order that is not the SemVer order); check 7 over every document, tarball, tag and identity route (a subject is set in `HostOptions.Subject`), check 9 over a change case for publish, tag set and remove, the unpublish `PUT` and `DELETE` and the removal hook; checks 4 (rewrite) and 5 (merge) over the fixtures `Remote` (an unscoped and a scoped upstream document) and `Merge` (a local and a remote member sharing a version; a remote member with a cached tarball before one without) |
 | Unit, search | [search_test.go](../../internal/formats/npm/search_test.go), [remote/search_test.go](../../internal/formats/npm/remote/search_test.go), [manifest/keywords_test.go](../../internal/formats/npm/manifest/keywords_test.go), [formatdata/npm/search_test.go](../../internal/formatdata/npm/search_test.go) | the qualifiers and bounds (`TestR_NPM_037_TheQualifiersAndTheBoundsOfASearch`), the answer's bytes (`TestR_NPM_037_TheAnswerIsWhatNpmAndPnpmRead`), what a fill reads of a document, the keywords of a manifest, the folded columns |
 | Unit, lookup | [lookup_test.go](../../internal/formats/npm/lookup_test.go) | the digests as npm writes them and the 404s (`TestR_NPM_039_TheLookupAnswersWhatTheRepositoryStores`); the member of a virtual repository by tier, read scope and delivery rules (`TestR_NPM_039_AVirtualRepositoryAnswersFromTheMemberTheTarballWouldComeFrom`) |
+| Unit, reindex | [formatdata/npm/reindex_test.go](../../internal/formatdata/npm/reindex_test.go) | the rebuild of one version from a tiny tarball, damaged, refused and an unavailable blob store (`TestR_NPM_035_TheRebuildOfOneVersion`); the checkpoint after every step at a batch of two and the tag rules (`TestR_NPM_035_TheCheckpointFollowsEveryStep`) |
 | Unit, deploy | [deploy_test.go](../../internal/formats/npm/deploy_test.go) | the request read from tiny tarballs (`TestR_NPM_036_ADeployReadsThePublishFromTheTarball`: the normalized manifest, the canonical path, the name, version, tag and archive refusals), and the refusals before the body (`TestR_NPM_036_ADeployOfAnotherFileIsRefusedBeforeTheBody`) |
 | Scanner | [publish](../../internal/formats/npm/publish/) | the body rules, the 96 MiB streaming bound, `FuzzPublishScanner` |
 | Fuzz | `FuzzMatch` (own, escaped-path properties), `FuzzKitMatch` and `FuzzInspect` (the kit's, R-ARCH-028), `FuzzPublishScanner` | no panic, canonical names, classified errors |
-| Integration | [test/integration/npm](../../test/integration/npm/) | against PostgreSQL and the object store, with replicas started through `app.New` (`testenv.NewStack`, `Start`, `Do`): publish rows and item, tags and the latest guard, immutability, the retry on another replica, concurrent publishes of two versions, of one new name and of look-alike names, ownership races, auto claim, archive rules, limits, a slow 64 MiB publish (no transaction held while the body arrives, a live heap below the tarball's size), the route contract over the real chain and the store's writes; [documents_test.go](../../test/integration/npm/documents_test.go): publish then view on another of three replicas 100 times with Valkey reachable, 50 iterations of publish, tag and unpublish with Valkey unreachable, validators and `304` on every replica, the clock rules, 1,000 versions; [mutations_test.go](../../test/integration/npm/mutations_test.go): tag writes and concurrent writes of all kinds; [deploy_files_test.go](../../test/integration/npm/deploy_files_test.go): a tarball through `/files/` at another path and at its own, then the package document and the byte-identical tarball, then other bytes refused (R-NPM-036); [search_test.go](../../test/integration/npm/search_test.go): a package found right after its publish, `scope:`, a caller without `read` on a member, one name of two members, a remote's stored document and no search upstream (R-NPM-037); [lookup_test.go](../../test/integration/npm/lookup_test.go): the lookup on the role `api` for a local version, through `npm-all` a local and a cached remote version, an uncached one 404 without an upstream request, `read` required (R-NPM-039); [exposure_test.go](../../test/integration/npm/exposure_test.go): R-NPM-048 and R-EP-018 on a second endpoint `customers` with the rule of R-EP-012 (see [endpoints.md](endpoints.md#tests)) |
+| Integration | [test/integration/npm](../../test/integration/npm/) | against PostgreSQL and the object store, with replicas started through `app.New` (`testenv.NewStack`, `Start`, `Do`): publish rows and item, tags and the latest guard, immutability, the retry on another replica, concurrent publishes of two versions, of one new name and of look-alike names, ownership races, auto claim, archive rules, limits, a slow 64 MiB publish (no transaction held while the body arrives, a live heap below the tarball's size), the route contract over the real chain and the store's writes; [documents_test.go](../../test/integration/npm/documents_test.go): publish then view on another of three replicas 100 times with Valkey reachable, 50 iterations of publish, tag and unpublish with Valkey unreachable, validators and `304` on every replica, the clock rules, 1,000 versions; [mutations_test.go](../../test/integration/npm/mutations_test.go): tag writes and concurrent writes of all kinds; [deploy_files_test.go](../../test/integration/npm/deploy_files_test.go): a tarball through `/files/` at another path and at its own, then the package document and the byte-identical tarball, then other bytes refused (R-NPM-036); [search_test.go](../../test/integration/npm/search_test.go): a package found right after its publish, `scope:`, a caller without `read` on a member, one name of two members, a remote's stored document and no search upstream (R-NPM-037); [reindex_test.go](../../test/integration/npm/reindex_test.go): a cleared file count restored after a seeded checkpoint and by a second reindex, the revisions only where values changed, a virtual's drop in `cache_invalidation` (R-NPM-035); [lookup_test.go](../../test/integration/npm/lookup_test.go): the lookup on the role `api` for a local version, through `npm-all` a local and a cached remote version, an uncached one 404 without an upstream request, `read` required (R-NPM-039); [exposure_test.go](../../test/integration/npm/exposure_test.go): R-NPM-048 and R-EP-018 on a second endpoint `customers` with the rule of R-EP-012 (see [endpoints.md](endpoints.md#tests)) |
 
 ```sh
 go test ./internal/formats/npm/...
