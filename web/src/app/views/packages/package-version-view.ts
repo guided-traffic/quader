@@ -496,14 +496,11 @@ export class PackageVersionView {
           ]
         : []),
       ...(this.docsFirst() ? [] : readme),
-      // A Terraform module's inputs and outputs, then its submodules and examples, each with its README (R-TF-022).
+      // A Terraform module's inputs and outputs, then its submodules and examples, each with its README (R-TF-022). The two lists
+      // carry no count in the strip: the list shows it, and eight tabs of a module version in German fit at 1,024 px only without.
       ...(this.moduleInterface() !== null ? [{ id: 'inputs' as const, label: $localize`:@@pkg.tab.inputs:Inputs` }] : []),
-      ...(this.moduleViewCount('module') > 0
-        ? [{ id: 'submodules' as const, label: $localize`:@@pkg.tab.submodules:Submodules`, count: this.moduleViewCount('module') }]
-        : []),
-      ...(this.moduleViewCount('example') > 0
-        ? [{ id: 'examples' as const, label: $localize`:@@pkg.tab.examples:Examples`, count: this.moduleViewCount('example') }]
-        : []),
+      ...(this.moduleViewCount('module') > 0 ? [{ id: 'submodules' as const, label: $localize`:@@pkg.tab.submodules:Submodules` }] : []),
+      ...(this.moduleViewCount('example') > 0 ? [{ id: 'examples' as const, label: $localize`:@@pkg.tab.examples:Examples` }] : []),
       // A Helm chart's values.yaml, its documentation beside the README (R-OCI-042).
       ...(this.chartValues() ? [{ id: 'values' as const, label: $localize`:@@pkg.tab.values:Values` }] : []),
       { id: 'files', label: $localize`:@@pkg.tab.files:Files` },

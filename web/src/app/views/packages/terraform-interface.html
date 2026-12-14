@@ -18,7 +18,7 @@
             <span class="badge tfiface-mark" i18n="@@tfiface.sensitive">Sensitive</span>
           }
           @if (v.description) {
-            <span class="tfiface-text tfiface-about">{{ v.description }}</span>
+            <span class="tfiface-text tfiface-about" translate="no">{{ v.description }}</span>
           }
         </th>
         <td>
@@ -52,7 +52,7 @@
         </th>
         <td class="tfiface-text">
           @if (o.description) {
-            {{ o.description }}
+            <span translate="no">{{ o.description }}</span>
           } @else {
             <quader-no-value />
           }

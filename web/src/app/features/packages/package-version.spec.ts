@@ -1318,7 +1318,7 @@ describe('The page of a version (R-UI-111)', () => {
 
     it('R-TF-022 a module version lists its submodules and examples in tabs of their own, each with the path a client writes', async () => {
       const r = await open({ format: 'terraform', version: '1.2.0', tab: 'submodules' }, (fake) => terraformModuleFixture(fake), 'acme/network/aws');
-      expect(tabLabels(r)).toEqual(expect.arrayContaining(['README', 'Submodules 2', 'Examples 1']));
+      expect(tabLabels(r)).toEqual(expect.arrayContaining(['README', 'Submodules', 'Examples']));
       expect(listed(r)).toEqual([
         ['subnets', '//modules/subnets'],
         ['vpc', '//modules/vpc'],
