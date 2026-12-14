@@ -15,7 +15,7 @@ import (
 func roleTable() map[string][]Area {
 	common := []Area{
 		AreaKeys, AreaPostgres, AreaAudit, AreaBlob, AreaValkey, AreaCoordination, AreaInfra,
-		AreaKeyRing, AreaOutboundProxies, AreaFormatPorts, AreaExposure, AreaRepository, AreaVirtual, AreaInvalidation, AreaProxy,
+		AreaKeyRing, AreaOutboundProxies, AreaLogLevels, AreaFormatPorts, AreaExposure, AreaRepository, AreaVirtual, AreaInvalidation, AreaProxy,
 		AreaIdentity, AreaAuthz, AreaOwnership, AreaCI, AreaVuln, AreaMalware, AreaSignatures, AreaSigning, AreaMirror, AreaDeliveryRules, AreaFormats, AreaFiles, AreaDownloadLimits, AreaUpstreamDownloads,
 	}
 	listener := []Area{AreaLimits, AreaDownloadLinks, AreaVirtualEngine, AreaAuth, AreaEndpoints, AreaAPI}

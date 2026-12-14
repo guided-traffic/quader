@@ -676,6 +676,154 @@ paths:
           $ref: "#/components/responses/Internal"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /api/v1/system/locks:
+    get:
+      operationId: listSystemLocks
+      tags: [system]
+      summary: The coordination locks held or awaited
+      description: |
+        The PostgreSQL advisory locks of Quader's categories (R-OPS-026): the leases of the worker replicas, the migration lock
+        of the migration Job, a restore or a backup run in its database phase, and the configuration locks of one transaction.
+        Each item names its key, the replica and connection class from the session's `application_name`, the backend PID,
+        whether it is granted, `waitStart` for a waiter and `heldSince` for a held lease (from the replica registry). Read from
+        `pg_locks` with `pg_stat_activity` in one transaction on the request pool, so one answer covers the whole cluster and no
+        replica asks another. A point-in-time snapshot, not atomic. The flight locks that collapse remote fetches live in Valkey
+        and are not listed (Q-OPS-17).
+      x-quader-ci: provisioning
+      x-quader-permission:
+        permission: settings:read
+      parameters:
+        - name: category
+          in: query
+          description: Only the locks of one category.
+          schema:
+            type: string
+            enum: [lease, migration, config]
+            x-enum-varnames: [ListSystemLocksCategoryLease, ListSystemLocksCategoryMigration, ListSystemLocksCategoryConfig]
+      responses:
+        "200":
+          description: The locks.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LockList"
+              example:
+                snapshotAt: "2026-12-14T12:01:00.000Z"
+                items:
+                  - {category: lease, key: scheduler, replica: quader-worker-7c4d9f6b8-m3k8p, class: lease, pid: 4211, granted: true, heldSince: "2026-12-14T08:01:15.880Z", waitStart: null}
+                  - {category: migration, key: "0", replica: quader-backup-29361600-q7x2d, class: backup, pid: 4310, granted: true, heldSince: null, waitStart: null}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/system/log-levels:
+    get:
+      operationId: getLogLevels
+      tags: [system]
+      summary: The log levels and the temporary override
+      description: |
+        The registered log components with the level each is configured with (`log.levels`, else `log.level`, as the answering
+        replica is configured), and the temporary override in force, or `null` (R-OPS-012). The override is read from PostgreSQL,
+        so the answer shows a change another replica committed (R-API-052).
+      x-quader-ci: provisioning
+      x-quader-permission:
+        permission: settings:read
+      responses:
+        "200":
+          description: The levels.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LogLevels"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/system/log-levels/override:
+    put:
+      operationId: putLogLevelOverride
+      tags: [system]
+      summary: Raise or lower log levels for a while
+      description: |
+        Sets the levels of the named components until the duration has passed (R-OPS-012). A new override replaces the one in
+        force; there is one at a time. An unknown component, an unknown level or a duration outside `1m` to
+        `log.override_max_duration` (default `24h`) answers `422 validation_failed` with each fault at its pointer. Every `web` and `worker` replica puts it in force
+        within `cluster.epoch_poll_interval` plus 1 s, also while Valkey is stopped, and reverts it by itself at `expiresAt`, which
+        is the database's time of the change plus the duration. Writes `system.log_levels_changed`. Allowed in read-only
+        maintenance mode, because that is when it is needed.
+      x-quader-maintenance: allowed
+      x-quader-permission:
+        permission: settings:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LogLevelOverrideInput"
+            example: {levels: {auth: debug, proxy: debug}, duration: 15m}
+      responses:
+        "200":
+          description: The override as stored.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LogLevelOverride"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    delete:
+      operationId: deleteLogLevelOverride
+      tags: [system]
+      summary: End the log-level override
+      description: |
+        Removes the override; every replica returns to the configured levels within `cluster.epoch_poll_interval` plus 1 s (R-OPS-012).
+        Writes `system.log_levels_changed` when an override was in force; without one it changes nothing and answers `204` all the
+        same. Allowed in read-only maintenance mode.
+      x-quader-maintenance: allowed
+      x-quader-permission:
+        permission: settings:write
+      responses:
+        "204":
+          description: No override is in force.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /api/v1/system/scanners:
     get:
       operationId: listScanners
@@ -33000,6 +33148,114 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Replica"
+    LockList:
+      type: object
+      required: [snapshotAt, items]
+      description: The advisory locks of R-OPS-026 at one instant.
+      properties:
+        snapshotAt:
+          type: string
+          format: date-time
+          description: The database's time of the reading.
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Lock"
+    Lock:
+      type: object
+      required: [category, key, replica, class, pid, granted, heldSince, waitStart]
+      properties:
+        category:
+          type: string
+          enum: [lease, migration, config]
+          x-enum-varnames: [LockCategoryLease, LockCategoryMigration, LockCategoryConfig]
+        key:
+          type: string
+          description: The lease's registered name, the configuration object's name, or the migration lock's key (`0`); an unregistered number as its digits.
+        replica:
+          type: [string, "null"]
+          description: The replica or Job pod from the session's `application_name`; `null` for a session that does not name itself as Quader's.
+        class:
+          type: [string, "null"]
+          description: The connection class (`main`, `lease`, `migrate`, `backup`) from the session's `application_name`; `null` like `replica`.
+        pid:
+          type: integer
+          description: The backend PID; `0` for a lock of a prepared transaction.
+        granted:
+          type: boolean
+        heldSince:
+          type: [string, "null"]
+          format: date-time
+          description: When the holding replica acquired the lease, from the replica registry; `null` for every other lock.
+        waitStart:
+          type: [string, "null"]
+          format: date-time
+          description: When a waiter began to wait; `null` for a held lock.
+    LogLevels:
+      type: object
+      required: [level, components, override]
+      properties:
+        level:
+          type: string
+          enum: [debug, info, warn, error]
+          description: "`log.level` of the answering replica: the level of every component `log.levels` does not name."
+        components:
+          type: array
+          description: Every registered log component, by name, with its configured level.
+          items:
+            $ref: "#/components/schemas/LogComponent"
+        override:
+          oneOf:
+            - $ref: "#/components/schemas/LogLevelOverride"
+            - type: "null"
+          description: The override in force, or `null`.
+    LogComponent:
+      type: object
+      required: [name, level]
+      properties:
+        name:
+          type: string
+        level:
+          type: string
+          enum: [debug, info, warn, error]
+          description: The configured level, `log.levels` of the component, else `log.level`; the override does not change it.
+    LogLevelOverride:
+      type: object
+      required: [levels, expiresAt, setAt, setBy]
+      properties:
+        levels:
+          type: object
+          description: The level of each named component while the override is in force.
+          additionalProperties:
+            type: string
+            enum: [debug, info, warn, error]
+        expiresAt:
+          type: string
+          format: date-time
+          description: When every replica reverts it.
+        setAt:
+          type: string
+          format: date-time
+        setBy:
+          type: string
+          description: The name of the administrator who set it.
+    LogLevelOverrideInput:
+      type: object
+      required: [levels, duration]
+      additionalProperties: false
+      properties:
+        levels:
+          type: object
+          minProperties: 1
+          maxProperties: 128
+          description: The level of each component to change; the others keep their configured level.
+          additionalProperties:
+            type: string
+            enum: [debug, info, warn, error]
+        duration:
+          type: string
+          maxLength: 32
+          description: How long the override is in force, written like `15m` or `1h30m`; between `1m` and `log.override_max_duration`.
     Replica:
       type: object
       required:

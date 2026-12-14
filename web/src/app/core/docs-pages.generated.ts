@@ -533,8 +533,10 @@ export interface DocPages {
     | 'how-quader-reports-an-error'
     | 'npm-pnpm-and-yarn'
     | 'nuget'
+    | 'raise-a-log-level-for-a-while'
     | 'requests-answered-503'
-    | 'status-codes';
+    | 'status-codes'
+    | 'who-holds-a-lock';
   'operate/limitations':
     | 'access-tls-and-endpoints'
     | 'audit-trail'

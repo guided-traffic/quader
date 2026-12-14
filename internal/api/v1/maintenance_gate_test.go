@@ -26,6 +26,8 @@ var maintenanceAllowed = []string{
 	"createOllamaKey", "revokeOllamaKey",
 	// The command-line login: a sign-in of a tool, which reading needs in the read-only mode too (R-AUTH-034, R-AUTH-036).
 	"authorizeDevice", "exchangeDeviceCode", "verifyDeviceCode", "approveCliLogin", "denyCliLogin",
+	// R-OPS-024: the log-level override is a diagnosis the read-only mode needs most (R-OPS-012).
+	"putLogLevelOverride", "deleteLogLevelOverride",
 }
 
 func TestR_OPS_024_OperationsAllowedInMaintenanceMode(t *testing.T) {

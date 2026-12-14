@@ -84,7 +84,8 @@ Quader writes one JSON object per line to standard output (`log.format: text` fo
 | `audit` | a copy of every audit event |
 
 Tokens, passwords, cookies, URL credentials and the query parameters of `log.request.redact_query_params` are redacted. Probes and
-scrapes are logged only with `log.request.ops_listener: true`. The keys: [`log`](../reference/configuration.md#log).
+scrapes are logged only with `log.request.ops_listener: true`. The keys: [`log`](../reference/configuration.md#log). To raise a
+component's level for a while on every replica, see [Errors and troubleshooting](troubleshooting.md#raise-a-log-level-for-a-while).
 
 ## Follow one request
 

@@ -4282,6 +4282,123 @@ func (e LocalSettingsPackageOwnership) Valid() bool {
 	}
 }
 
+// Defines values for LockCategory.
+const (
+	LockCategoryConfig    LockCategory = "config"
+	LockCategoryLease     LockCategory = "lease"
+	LockCategoryMigration LockCategory = "migration"
+)
+
+// Valid indicates whether the value is a known member of the LockCategory enum.
+func (e LockCategory) Valid() bool {
+	switch e {
+	case LockCategoryConfig:
+		return true
+	case LockCategoryLease:
+		return true
+	case LockCategoryMigration:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LogComponentLevel.
+const (
+	LogComponentLevelDebug LogComponentLevel = "debug"
+	LogComponentLevelError LogComponentLevel = "error"
+	LogComponentLevelInfo  LogComponentLevel = "info"
+	LogComponentLevelWarn  LogComponentLevel = "warn"
+)
+
+// Valid indicates whether the value is a known member of the LogComponentLevel enum.
+func (e LogComponentLevel) Valid() bool {
+	switch e {
+	case LogComponentLevelDebug:
+		return true
+	case LogComponentLevelError:
+		return true
+	case LogComponentLevelInfo:
+		return true
+	case LogComponentLevelWarn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LogLevelOverrideLevels.
+const (
+	LogLevelOverrideLevelsDebug LogLevelOverrideLevels = "debug"
+	LogLevelOverrideLevelsError LogLevelOverrideLevels = "error"
+	LogLevelOverrideLevelsInfo  LogLevelOverrideLevels = "info"
+	LogLevelOverrideLevelsWarn  LogLevelOverrideLevels = "warn"
+)
+
+// Valid indicates whether the value is a known member of the LogLevelOverrideLevels enum.
+func (e LogLevelOverrideLevels) Valid() bool {
+	switch e {
+	case LogLevelOverrideLevelsDebug:
+		return true
+	case LogLevelOverrideLevelsError:
+		return true
+	case LogLevelOverrideLevelsInfo:
+		return true
+	case LogLevelOverrideLevelsWarn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LogLevelOverrideInputLevels.
+const (
+	LogLevelOverrideInputLevelsDebug LogLevelOverrideInputLevels = "debug"
+	LogLevelOverrideInputLevelsError LogLevelOverrideInputLevels = "error"
+	LogLevelOverrideInputLevelsInfo  LogLevelOverrideInputLevels = "info"
+	LogLevelOverrideInputLevelsWarn  LogLevelOverrideInputLevels = "warn"
+)
+
+// Valid indicates whether the value is a known member of the LogLevelOverrideInputLevels enum.
+func (e LogLevelOverrideInputLevels) Valid() bool {
+	switch e {
+	case LogLevelOverrideInputLevelsDebug:
+		return true
+	case LogLevelOverrideInputLevelsError:
+		return true
+	case LogLevelOverrideInputLevelsInfo:
+		return true
+	case LogLevelOverrideInputLevelsWarn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LogLevelsLevel.
+const (
+	LogLevelsLevelDebug LogLevelsLevel = "debug"
+	LogLevelsLevelError LogLevelsLevel = "error"
+	LogLevelsLevelInfo  LogLevelsLevel = "info"
+	LogLevelsLevelWarn  LogLevelsLevel = "warn"
+)
+
+// Valid indicates whether the value is a known member of the LogLevelsLevel enum.
+func (e LogLevelsLevel) Valid() bool {
+	switch e {
+	case LogLevelsLevelDebug:
+		return true
+	case LogLevelsLevelError:
+		return true
+	case LogLevelsLevelInfo:
+		return true
+	case LogLevelsLevelWarn:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MaintenanceInputMode.
 const (
 	MaintenanceInputModeNormal   MaintenanceInputMode = "normal"
@@ -12571,6 +12688,27 @@ func (e ListJobsParamsSort) Valid() bool {
 	}
 }
 
+// Defines values for ListSystemLocksParamsCategory.
+const (
+	ListSystemLocksCategoryConfig    ListSystemLocksParamsCategory = "config"
+	ListSystemLocksCategoryLease     ListSystemLocksParamsCategory = "lease"
+	ListSystemLocksCategoryMigration ListSystemLocksParamsCategory = "migration"
+)
+
+// Valid indicates whether the value is a known member of the ListSystemLocksParamsCategory enum.
+func (e ListSystemLocksParamsCategory) Valid() bool {
+	switch e {
+	case ListSystemLocksCategoryConfig:
+		return true
+	case ListSystemLocksCategoryLease:
+		return true
+	case ListSystemLocksCategoryMigration:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListTokensParamsType.
 const (
 	ListTokensParamsTypeCit ListTokensParamsType = "cit"
@@ -19598,6 +19736,94 @@ type LocalSettings struct {
 // LocalSettingsPackageOwnership The first publisher of a name owns it and a later version needs an owner (`enforce`), or anyone who may publish there
 // publishes every name (`off`, R-AUTHZ-018). Left out, the format's default, stored with the document (Q-AUTHZ-2).
 type LocalSettingsPackageOwnership string
+
+// Lock defines model for Lock.
+type Lock struct {
+	Category LockCategory `json:"category"`
+
+	// Class The connection class (`main`, `lease`, `migrate`, `backup`) from the session's `application_name`; `null` like `replica`.
+	Class   *string `json:"class"`
+	Granted bool    `json:"granted"`
+
+	// HeldSince When the holding replica acquired the lease, from the replica registry; `null` for every other lock.
+	HeldSince *time.Time `json:"heldSince"`
+
+	// Key The lease's registered name, the configuration object's name, or the migration lock's key (`0`); an unregistered number as its digits.
+	Key string `json:"key"`
+
+	// Pid The backend PID; `0` for a lock of a prepared transaction.
+	Pid int `json:"pid"`
+
+	// Replica The replica or Job pod from the session's `application_name`; `null` for a session that does not name itself as Quader's.
+	Replica *string `json:"replica"`
+
+	// WaitStart When a waiter began to wait; `null` for a held lock.
+	WaitStart *time.Time `json:"waitStart"`
+}
+
+// LockCategory defines model for Lock.Category.
+type LockCategory string
+
+// LockList The advisory locks of R-OPS-026 at one instant.
+type LockList struct {
+	Items []Lock `json:"items"`
+
+	// SnapshotAt The database's time of the reading.
+	SnapshotAt time.Time `json:"snapshotAt"`
+}
+
+// LogComponent defines model for LogComponent.
+type LogComponent struct {
+	// Level The configured level, `log.levels` of the component, else `log.level`; the override does not change it.
+	Level LogComponentLevel `json:"level"`
+	Name  string            `json:"name"`
+}
+
+// LogComponentLevel The configured level, `log.levels` of the component, else `log.level`; the override does not change it.
+type LogComponentLevel string
+
+// LogLevelOverride defines model for LogLevelOverride.
+type LogLevelOverride struct {
+	// ExpiresAt When every replica reverts it.
+	ExpiresAt time.Time `json:"expiresAt"`
+
+	// Levels The level of each named component while the override is in force.
+	Levels map[string]LogLevelOverrideLevels `json:"levels"`
+	SetAt  time.Time                         `json:"setAt"`
+
+	// SetBy The name of the administrator who set it.
+	SetBy string `json:"setBy"`
+}
+
+// LogLevelOverrideLevels defines model for LogLevelOverride.Levels.
+type LogLevelOverrideLevels string
+
+// LogLevelOverrideInput defines model for LogLevelOverrideInput.
+type LogLevelOverrideInput struct {
+	// Duration How long the override is in force, written like `15m` or `1h30m`; between `1m` and `log.override_max_duration`.
+	Duration string `json:"duration"`
+
+	// Levels The level of each component to change; the others keep their configured level.
+	Levels map[string]LogLevelOverrideInputLevels `json:"levels"`
+}
+
+// LogLevelOverrideInputLevels defines model for LogLevelOverrideInput.Levels.
+type LogLevelOverrideInputLevels string
+
+// LogLevels defines model for LogLevels.
+type LogLevels struct {
+	// Components Every registered log component, by name, with its configured level.
+	Components []LogComponent `json:"components"`
+
+	// Level `log.level` of the answering replica: the level of every component `log.levels` does not name.
+	Level LogLevelsLevel `json:"level"`
+
+	// Override The override in force, or `null`.
+	Override *LogLevelOverride `json:"override"`
+}
+
+// LogLevelsLevel `log.level` of the answering replica: the level of every component `log.levels` does not name.
+type LogLevelsLevel string
 
 // LoginOptions What the sign-in screen offers (R-AUTH-009). It names no issuer, client ID or error detail.
 type LoginOptions struct {
@@ -32950,6 +33176,15 @@ type ListJobsParams struct {
 // ListJobsParamsSort defines parameters for ListJobs.
 type ListJobsParamsSort string
 
+// ListSystemLocksParams defines parameters for ListSystemLocks.
+type ListSystemLocksParams struct {
+	// Category Only the locks of one category.
+	Category *ListSystemLocksParamsCategory `form:"category,omitempty" json:"category,omitempty"`
+}
+
+// ListSystemLocksParamsCategory defines parameters for ListSystemLocks.
+type ListSystemLocksParamsCategory string
+
 // CreateOutboundProxyParams defines parameters for CreateOutboundProxy.
 type CreateOutboundProxyParams struct {
 	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
@@ -34026,6 +34261,9 @@ type AcknowledgeStorageFindingJSONRequestBody = StorageFindingAcknowledgeInput
 
 // PutSystemBannerJSONRequestBody defines body for PutSystemBanner for application/json ContentType.
 type PutSystemBannerJSONRequestBody = BannerInput
+
+// PutLogLevelOverrideJSONRequestBody defines body for PutLogLevelOverride for application/json ContentType.
+type PutLogLevelOverrideJSONRequestBody = LogLevelOverrideInput
 
 // PutSystemMaintenanceJSONRequestBody defines body for PutSystemMaintenance for application/json ContentType.
 type PutSystemMaintenanceJSONRequestBody = MaintenanceInput
@@ -36631,6 +36869,18 @@ type ServerInterface interface {
 	// CancelJob Cancel a job
 	// (POST /api/v1/system/jobs/{id}/cancel)
 	CancelJob(w http.ResponseWriter, r *http.Request, id JobId)
+	// ListSystemLocks The coordination locks held or awaited
+	// (GET /api/v1/system/locks)
+	ListSystemLocks(w http.ResponseWriter, r *http.Request, params ListSystemLocksParams)
+	// GetLogLevels The log levels and the temporary override
+	// (GET /api/v1/system/log-levels)
+	GetLogLevels(w http.ResponseWriter, r *http.Request)
+	// DeleteLogLevelOverride End the log-level override
+	// (DELETE /api/v1/system/log-levels/override)
+	DeleteLogLevelOverride(w http.ResponseWriter, r *http.Request)
+	// PutLogLevelOverride Raise or lower log levels for a while
+	// (PUT /api/v1/system/log-levels/override)
+	PutLogLevelOverride(w http.ResponseWriter, r *http.Request)
 	// GetSystemMaintenance The maintenance mode
 	// (GET /api/v1/system/maintenance)
 	GetSystemMaintenance(w http.ResponseWriter, r *http.Request)
@@ -61242,6 +61492,81 @@ func (siw *ServerInterfaceWrapper) CancelJob(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// ListSystemLocks operation middleware
+func (siw *ServerInterfaceWrapper) ListSystemLocks(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListSystemLocksParams
+
+	// ------------- Optional query parameter "category" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "category", r.URL.Query(), &params.Category, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSystemLocks(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetLogLevels operation middleware
+func (siw *ServerInterfaceWrapper) GetLogLevels(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetLogLevels(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteLogLevelOverride operation middleware
+func (siw *ServerInterfaceWrapper) DeleteLogLevelOverride(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteLogLevelOverride(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutLogLevelOverride operation middleware
+func (siw *ServerInterfaceWrapper) PutLogLevelOverride(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutLogLevelOverride(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSystemMaintenance operation middleware
 func (siw *ServerInterfaceWrapper) GetSystemMaintenance(w http.ResponseWriter, r *http.Request) {
 
@@ -65426,6 +65751,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/system/time-format", wrapper.PutSystemTimeFormat)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/info", wrapper.GetSystemInfo)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/replicas", wrapper.ListReplicas)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/locks", wrapper.ListSystemLocks)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/log-levels", wrapper.GetLogLevels)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/system/log-levels/override", wrapper.DeleteLogLevelOverride)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/system/log-levels/override", wrapper.PutLogLevelOverride)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/scanners", wrapper.ListScanners)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/migrations", wrapper.GetMigrationStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/overview", wrapper.GetSystemOverview)

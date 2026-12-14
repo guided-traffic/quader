@@ -260,6 +260,11 @@ func TestReplicas(t *testing.T) {
 		}
 	})
 
+	t.Run("R-OPS-026 the lock list names the held scheduler lease with its replica", func(t *testing.T) { testLockList(t, web) })
+	t.Run("R-OPS-012 an override set through one replica is in force on another and ends there", func(t *testing.T) {
+		testLogLevelOverride(t, in, web, worker, all)
+	})
+
 	t.Run("R-ARCH-001 the web replica's instance UID never appears in job.locked_by, and the scheduled gc job runs on a worker-capable replica", func(t *testing.T) {
 		var webUID string
 		for _, it := range listReplicas(t, web) {

@@ -8674,8 +8674,10 @@ issuers (`createCiIssuer`, `testCiIssuer`, `replaceCiIssuer`, `deleteCiIssuer`, 
 pick the path of every remote's and every system request,
 [Q-API-538](api-and-ui.md#q-api-538--a-ci-provisioning-token-reads-the-outbound-proxies-and-does-not-write-them)), and the operator's levers, which run or start work on the installation instead of changing its
 configuration: a maintenance task (`runTask`, every task: garbage collection, `gc-full`, `secrets-reencrypt` and the rest), the
-maintenance mode (`putSystemMaintenance`), a malware rescan (`rescanMalware`), a blob's recheck (`recheckDamagedBlob`) and a storage
-finding's acknowledgement (`acknowledgeStorageFinding`). The banner, the time format and the storage, OCI and download-link settings
+maintenance mode (`putSystemMaintenance`), the log-level override (`putLogLevelOverride`, `deleteLogLevelOverride`,
+[Q-API-544](api-and-ui.md#q-api-544--the-log-level-override-is-written-with-settingswrite-and-never-by-a-ci-token)), a malware
+rescan (`rescanMalware`), a blob's recheck (`recheckDamagedBlob`) and a storage finding's acknowledgement
+(`acknowledgeStorageFinding`). The banner, the time format and the storage, OCI and download-link settings
 are configuration and stay admitted (Q-AUTHZ-445 administers the configuration, not the operation). A CI token's write of a group or a service account that holds a system role, directly or through a group,
 answers 403 `ci_token_restricted` ([auth_services.go](../../internal/api/v1/auth_services.go)).
 

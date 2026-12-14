@@ -7,3 +7,7 @@ SELECT value::text AS value FROM system_state WHERE key = sqlc.arg(key)::text;
 -- Writes one key of system_state with the actor that wrote it ('' for an actor without an ID).
 INSERT INTO system_state (key, value, updated_by) VALUES (sqlc.arg(key)::text, sqlc.arg(value)::text::jsonb, NULLIF(sqlc.arg(updated_by)::text, '')::uuid)
 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now(), updated_by = EXCLUDED.updated_by;
+
+-- name: SystemStateDelete :execrows
+-- Removes one key of system_state; used by the clear of the log-level override (R-OPS-012).
+DELETE FROM system_state WHERE key = sqlc.arg(key)::text;

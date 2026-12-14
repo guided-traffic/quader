@@ -32,7 +32,8 @@ const (
 	LockConfig int32 = 4
 )
 
-// Object types of LockConfig.
+// Object types of LockConfig. A new one gets its name in configObjectNames (lock_list.go), which the lock diagnostics show and
+// LockConfigObject accepts.
 const (
 	// ConfigVirtualMembership serialises virtual-membership changes.
 	ConfigVirtualMembership int32 = 1
@@ -53,7 +54,7 @@ const (
 // object type as the first statement of a configuration transaction. It ends
 // with the transaction and works through a transaction-mode pooler.
 func LockConfigObject(ctx context.Context, tx meta.Tx, object int32) error {
-	if object != ConfigVirtualMembership && object != ConfigDocuments && object != ConfigBastionRegistrations && object != ConfigAutoClaims {
+	if _, ok := configObjectNames[object]; !ok {
 		return fmt.Errorf("cluster: %d is not a registered configuration lock object", object)
 	}
 	ptx, ok := postgres.Unwrap(tx)

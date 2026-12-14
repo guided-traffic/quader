@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -37,6 +38,24 @@ func decode(t *testing.T, line string) map[string]any {
 		t.Fatalf("not JSON: %q: %v", line, err)
 	}
 	return m
+}
+
+// lockedBuffer is a log sink a timer's goroutine writes while the test reads it.
+type lockedBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *lockedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *lockedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
 }
 
 func lines(buf *bytes.Buffer) []string {
@@ -160,37 +179,90 @@ func TestComponentLevels(t *testing.T) {
 			t.Errorf("records = %v", got)
 		}
 	})
+}
 
-	t.Run("R-OPS-012 override changes the level without a restart and expires", func(t *testing.T) {
-		var buf bytes.Buffer
-		lg := NewLogging(testLogCfg(), &buf)
+// R-OPS-012: a temporary override is validated against the registry of components, the four levels and the duration's bounds; a
+// replica puts it in force at once and reverts it locally at its expiry. Unit tier, about 0.1 s (one 80 ms expiry), no data.
+func TestR_OPS_012_ATemporaryLogLevelOverride(t *testing.T) {
+	t.Run("R-OPS-012 an override changes the level without a restart and reverts at its expiry", func(t *testing.T) {
+		buf := &lockedBuffer{}
+		lg := NewLogging(testLogCfg(), buf)
 		proxy := lg.Component("proxy")
 		proxy.Debug("before")
-		if _, err := lg.SetOverride(map[string]string{"proxy": "debug"}, time.Minute); err != nil {
-			t.Fatal(err)
+		if !lg.ApplyOverride(Override{Levels: map[string]string{"proxy": "debug"}, ExpiresAt: time.Now().Add(80 * time.Millisecond)}) {
+			t.Fatal("the override changed nothing")
 		}
 		proxy.Debug("during")
-		lg.ClearOverride()
+		// The expiry's record is written by the timer after it released the override, so the wait is for both.
+		for end := time.Now().Add(5 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+			if _, ok := lg.ActiveOverride(); !ok && strings.Contains(buf.String(), "override expired") {
+				break
+			}
+			if time.Now().After(end) {
+				t.Fatal("the override did not revert at its expiry")
+			}
+		}
 		proxy.Debug("after")
-		got := lines(&buf)
-		if len(got) != 1 || decode(t, got[0])["msg"] != "during" {
-			t.Errorf("records = %v", got)
+		got := lines(bytes.NewBufferString(buf.String()))
+		if len(got) != 2 || decode(t, got[0])["msg"] != "during" || decode(t, got[1])["component"] != LogLevelsComponent {
+			t.Errorf("records = %v, want the debug record during the override and the record of its expiry", got)
 		}
 	})
 
-	t.Run("R-OPS-012 override rejects unknown component, level and duration", func(t *testing.T) {
+	t.Run("R-OPS-012 a replaced override's expiry does not end its successor, and an expired one clears", func(t *testing.T) {
 		lg := NewLogging(testLogCfg(), &bytes.Buffer{})
-		if _, err := lg.SetOverride(map[string]string{"nope": "debug"}, time.Minute); err == nil {
-			t.Error("unknown component accepted")
+		lg.ApplyOverride(Override{Levels: map[string]string{"proxy": "debug"}, ExpiresAt: time.Now().Add(20 * time.Millisecond)})
+		next := Override{Levels: map[string]string{"auth": "warn"}, ExpiresAt: time.Now().Add(time.Hour)}
+		lg.ApplyOverride(next)
+		if lg.ApplyOverride(next) {
+			t.Error("applying the override in force again reported a change")
 		}
-		if _, err := lg.SetOverride(map[string]string{"proxy": "loud"}, time.Minute); err == nil {
-			t.Error("unknown level accepted")
+		time.Sleep(60 * time.Millisecond)
+		if o, ok := lg.ActiveOverride(); !ok || o.Levels["auth"] != "warn" || len(o.Levels) != 1 {
+			t.Fatalf("active = %v %v", o, ok)
 		}
-		if _, err := lg.SetOverride(map[string]string{"proxy": "debug"}, time.Second); err == nil {
-			t.Error("duration below 1m accepted")
+		if !lg.ApplyOverride(Override{Levels: map[string]string{"auth": "debug"}, ExpiresAt: time.Now().Add(-time.Second)}) {
+			t.Error("an expired override did not clear the active one")
 		}
-		if _, err := lg.SetOverride(map[string]string{"proxy": "debug"}, 2*time.Hour); err == nil {
-			t.Error("duration above override_max_duration accepted")
+		if _, ok := lg.ActiveOverride(); ok {
+			t.Error("an override is still in force")
+		}
+		if lg.ClearOverride() {
+			t.Error("clearing without an override reported a change")
+		}
+	})
+
+	t.Run("R-OPS-012 an override's request is refused for an unknown component, level or duration", func(t *testing.T) {
+		if f := ValidateOverride(map[string]string{"proxy": "debug", "auth": "error"}, time.Minute, time.Hour); len(f) != 0 {
+			t.Errorf("a valid override refused: %v", f)
+		}
+		cases := []struct {
+			levels map[string]string
+			d      time.Duration
+			want   OverrideFault
+		}{
+			{map[string]string{"nope": "debug"}, time.Minute, OverrideFault{Component: "nope", Detail: `"nope" is not a registered log component.`}},
+			{map[string]string{"proxy": "loud"}, time.Minute, OverrideFault{Component: "proxy", Detail: "The level is debug, info, warn or error."}},
+			{map[string]string{"proxy": "DEBUG"}, time.Minute, OverrideFault{Component: "proxy", Detail: "The level is debug, info, warn or error."}},
+			{map[string]string{"proxy": "debug"}, 59 * time.Second, OverrideFault{Detail: "The duration lies between 1m and 1h0m0s."}},
+			{map[string]string{"proxy": "debug"}, time.Hour + time.Second, OverrideFault{Detail: "The duration lies between 1m and 1h0m0s."}},
+			{map[string]string{}, time.Minute, OverrideFault{Detail: "An override names at least one component."}},
+		}
+		for _, c := range cases {
+			if f := ValidateOverride(c.levels, c.d, time.Hour); len(f) != 1 || f[0] != c.want {
+				t.Errorf("%v %s: faults %v, want %v", c.levels, c.d, f, c.want)
+			}
+		}
+	})
+
+	t.Run("R-OPS-012 the configured levels leave the override out", func(t *testing.T) {
+		cfg := testLogCfg()
+		cfg.Levels = map[string]string{"proxy": "warn"}
+		lg := NewLogging(cfg, &bytes.Buffer{})
+		lg.ApplyOverride(Override{Levels: map[string]string{"proxy": "debug"}, ExpiresAt: time.Now().Add(time.Hour)})
+		got := lg.ConfiguredLevels()
+		if got["proxy"] != "warn" || got["auth"] != "info" || len(got) != len(Components()) || lg.ConfiguredLevel() != "info" {
+			t.Errorf("configured = %v", got)
 		}
 	})
 }

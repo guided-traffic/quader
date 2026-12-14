@@ -10082,6 +10082,42 @@ and awkward for form-encoded and plain-text bodies.
 **Spec:** [R-OPS-035](spec/operations-and-observability.md#r-ops-035--event-outbox-and-dispatch), [R-OPS-036](spec/operations-and-observability.md#r-ops-036--event-envelope), [R-OPS-040](spec/operations-and-observability.md#r-ops-040--request-signing), [R-OPS-041](spec/operations-and-observability.md#r-ops-041--templated-requests-and-handler-secrets), [R-OPS-042](spec/operations-and-observability.md#r-ops-042--delivery-retries-and-outbound-protection); decided:
 [Q-OPS-5](spec/operations-and-observability.md#q-ops-5--cloudevents-type-prefix), [Q-OPS-11](spec/operations-and-observability.md#q-ops-11--template-language-conditionals-loops-and-functions), [Q-OPS-19](spec/operations-and-observability.md#q-ops-19--per-subscription-delivery-limit-across-worker-replicas), [Q-OPS-20](spec/operations-and-observability.md#q-ops-20--final-event-for-a-successful-delivery-that-is-not-recorded), [Q-OPS-21](spec/operations-and-observability.md#q-ops-21--position-of-the-delivery-log-follow-stream).
 
+### ADR-502 · A log-level override is stored once and every replica applies and reverts it itself
+
+**Status:** Decided by the development agent on 2026-12-14 while building R-OPS-012 (package RS-13) — it stands until the owner objects.
+Built: [internal/sysstate/log_levels.go](../internal/sysstate/log_levels.go), `ApplyOverride` of
+[internal/observability/logger.go](../internal/observability/logger.go), [internal/app/wire_log_levels.go](../internal/app/wire_log_levels.go).
+
+**Context.** R-OPS-012 asks that an administrator raises the level of named components on every replica for a bounded time, and that
+the levels revert by themselves. The request reaches one replica; the levels live in each process's `slog.LevelVar`s. A replica can miss
+a note, start after the write, or run with a skewed clock.
+
+**Decision.**
+
+- **One stored value.** The override is the `system_state` key `log_level_override`: the levels, `expiresAt`, `setAt`, `setBy`.
+  `expiresAt` is the writing transaction's `now()` plus the duration, so every replica reverts at the same instant. The write, its note
+  in the change area `cache` (kind `log_levels`) and the audit event `system.log_levels_changed` are one transaction.
+- **A follower per replica.** Every role reads the key at start, on the note, on a flush of the area and once a minute, and hands it to
+  the logging root. An expired or absent key clears the override.
+- **The process reverts by itself.** `ApplyOverride` takes the absolute expiry and starts a timer; the timer clears only the override
+  it was set for, so a replaced override's timer never ends its successor. A replica that cannot reach the database still reverts on
+  time.
+- **One registry.** The components an override may name are one list in the code, the same on every replica, held by an archtest
+  ([Q-OPS-481](spec/operations-and-observability.md#q-ops-481--the-registry-of-log-components-is-every-name-the-code-logs-under)).
+
+**Consequences.** No migration and no new change area. A replica applies a change within the note's delivery, at most within the
+minute's read. The clearing is written and audited by the replica that took the request; the other replicas log only that the override
+ended. The configured levels are never written: a restart, a deletion or the expiry returns to them.
+
+**Alternatives considered.** An in-memory override on the replica that took the request: the others never learn of it. A new change
+area: a migration for one key, against Q-OPS-207. The writing replica's clock: a skewed replica moves the instant everyone reverts. A
+revert job on the scheduler: a replica cut off from the database would keep debug logging past the bound.
+
+**Spec:** [operations-and-observability.md](spec/operations-and-observability.md) R-OPS-012,
+[Q-OPS-482](spec/operations-and-observability.md#q-ops-482--the-override-travels-in-the-area-cache-and-its-expiry-is-the-databases-time);
+[api-and-ui.md](spec/api-and-ui.md) R-API-045,
+[Q-API-544](spec/api-and-ui.md#q-api-544--the-log-level-override-is-written-with-settingswrite-and-never-by-a-ci-token).
+
 ## Management API and UI
 
 ### ADR-083 · The OpenAPI 3.1 document is the API contract
@@ -12576,10 +12612,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-206 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+207 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 206 questions</summary>
+<summary>Q-API: 207 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12789,6 +12825,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-540](spec/api-and-ui.md#q-api-540--an-images-deletion-is-named-by-its-tag) | An image's deletion is named by its tag | Decided by the development agent on 2026-12-14 (package M8-P5) | (a) The files of one package: a file that names no version takes the version of the files beside it; two versions leave the version empty, two packages both | — |
 | [Q-API-542](spec/api-and-ui.md#q-api-542--a-refused-batch-points-into-every-refused-entry) | A refused batch points into every refused entry | Decided by the development agent on 2026-12-14 (RS-7) | (a) The status and code of the first refused entry; `errors` holds the field errors of every refused entry below `/repositories/<i>` (`/updates/<i>`), and a refusal without a field error names the entry itself with its code and detail | [ADR-500](#adr-500--a-batch-runs-its-entries-as-savepoints-of-the-requests-transaction) |
 | [Q-API-543](spec/api-and-ui.md#q-api-543--ifmatch-of-a-batch-entry-is-the-config_version-or-the-etag-of-a-read) | `ifMatch` of a batch entry is the config_version or the ETag of a read | Decided by the development agent on 2026-12-14 (RS-7) | (a) A string: `*`, the version as digits, or an entity tag as the read's `ETag` carries it; batch-get answers `configVersions` beside the documents | — |
+| [Q-API-544](spec/api-and-ui.md#q-api-544--the-log-level-override-is-written-with-settingswrite-and-never-by-a-ci-token) | The log-level override is written with `settings:write` and never by a CI token | Decided by the development agent on 2026-12-14 (RS-13) | (a) `settings:write`, the writes in Q-AUTHZ-448's guard, the reads admitted | [ADR-502](#adr-502--a-log-level-override-is-stored-once-and-every-replica-applies-and-reverts-it-itself) |
 
 </details>
 
@@ -15898,10 +15935,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OPS
 
-135 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
+137 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
 
 <details>
-<summary>Q-OPS: 135 questions</summary>
+<summary>Q-OPS: 137 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15988,7 +16025,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OPS-196](spec/operations-and-observability.md#q-ops-196--the-failed-backup-scenario-kills-the-runs-process-with-kill--9-the-run-is-left-abandoned-which-the-gauge-counts-as-a-failure) | The failed-backup scenario kills the run's process with kill -9; the run is left abandoned, which the gauge counts as a failure | Decided by the development agent | (b) Kill the process with kill -9 from the node during the copy, with a lease of 20 s and no retry | — |
 | [Q-OPS-197](spec/operations-and-observability.md#q-ops-197--the-slow-valkey-criterion-of-r-ops-045-is-injected-with-client-pause-and-asserts-the-timeout-counter-and-the-circuit-not-the-50-ms-bound) | The slow-Valkey criterion of R-OPS-045 is injected with CLIENT PAUSE and asserts the timeout counter and the circuit, not the 50 ms bound | Decided by the development agent | (b), `TestAlerts_R_OPS_045_SlowValkey`. | — |
 | [Q-OPS-198](spec/operations-and-observability.md#q-ops-198--quadervalkeyfailoverflapping-counts-the-changes-within-the-hour-instead-of-extrapolating-them) | QuaderValkeyFailoverFlapping counts the changes within the hour instead of extrapolating them | Decided by the development agent | (b) Count: `max_over_time - min_over_time` of the counter over the hour | — |
-| [Q-OPS-207](spec/operations-and-observability.md#q-ops-207--the-banner-and-the-maintenance-mode-propagate-through-the-change-area-cache-and-no-migration-adds-an-area) | The banner and the maintenance mode propagate through the change area `cache`, and no migration adds an area | Decided by the development agent | (b) Use the area `cache` with the payload `{"kind":"system_state"}` | — |
+| [Q-OPS-207](spec/operations-and-observability.md#q-ops-207--the-banner-and-the-maintenance-mode-propagate-through-the-change-area-cache-and-no-migration-adds-an-area) | The banner and the maintenance mode propagate through the change area `cache`, and no migration adds an area | Decided by the development agent | (b) Use the area `cache` with the payload `{"kind":"system_state"}` | [ADR-502](#adr-502--a-log-level-override-is-stored-once-and-every-replica-applies-and-reverts-it-itself) |
 | [Q-OPS-208](spec/operations-and-observability.md#q-ops-208--the-read-only-mode-is-refused-at-four-places-by-a-default-of-refusal-and-the-banner-write-is-refused-with-the-rest) | The read-only mode is refused at four places, by a default of refusal, and the banner write is refused with the rest | Decided by the development agent | (b) A list of the allowed operations | — |
 | [Q-OPS-209](spec/operations-and-observability.md#q-ops-209--the-settings-answer-422-with-the-member-that-is-wrong-take-no-if-match-and-report-maintenancemode-from-the-store) | The settings answer 422 with the member that is wrong, take no `If-Match` and report `maintenanceMode` from the store | Decided by the development agent | both documents are single rows an administrator replaces, so the two `PUT` operations are exempt from `If-Match` (the last write wins, a repeat of the stored values changes nothing, writes no event and keeps the time and the name of the switch); a body that parses and fails validation answers `422 validation_failed` with the JSON pointer of the member (`/severity`, `/title`, `/message`, `/enabled`, `/mode`, `/retryAfterSeconds`); `enabled` and `mode` are required. | — |
 | [Q-OPS-210](spec/operations-and-observability.md#q-ops-210--a-row-that-went-stale-while-draining-has-signed-off-the-list-leaves-it-out-and-the-prune-deletes-it) | A row that went stale while draining has signed off: the list leaves it out and the prune deletes it | Decided by the development agent | (d) (b) and (c) | — |
@@ -16040,6 +16077,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OPS-473](spec/operations-and-observability.md#q-ops-473--the-recheck-of-a-blob-is-an-event-of-the-registry) | The recheck of a blob is an event of the registry | Decided by the development agent while building W-37's package P1 ([storage.md](spec/storage.md) R-STOR-027) | (a) `storage.blob.rechecked` in R-OPS-014's registry, category `system`, transactional, no hook, not journaled; its data the digest, the content state after the reads and each copy's connection and state | — |
 | [Q-OPS-474](spec/operations-and-observability.md#q-ops-474--a-read-of-the-trail-is-an-event-once-per-reader-query-and-window) | A read of the trail is an event, once per reader, query and window | Decided by the development agent under the owner's rule of 2026-12-02 | (b), with a window of 15 minutes and no setting. | — |
 | [Q-OPS-480](spec/operations-and-observability.md#q-ops-480--a-grants-signature-is-redacted-by-a-fixed-rule) | A grant's signature is redacted by a fixed rule | Decided by the development agent on 2026-12-10, building package TF-2 | (a) A fixed pattern of the scrubber, beside the token pattern | — |
+| [Q-OPS-481](spec/operations-and-observability.md#q-ops-481--the-registry-of-log-components-is-every-name-the-code-logs-under) | The registry of log components is every name the code logs under | Decided by the development agent on 2026-12-14, building package RS-13 | (c) Every name the code logs under, in one list an archtest holds | [ADR-502](#adr-502--a-log-level-override-is-stored-once-and-every-replica-applies-and-reverts-it-itself) |
+| [Q-OPS-482](spec/operations-and-observability.md#q-ops-482--the-override-travels-in-the-area-cache-and-its-expiry-is-the-databases-time) | The override travels in the area `cache`, and its expiry is the database's time | Decided by the development agent on 2026-12-14, building package RS-13 | (a) The area `cache` with the kind `log_levels`, the database's clock, a follower per replica | [ADR-502](#adr-502--a-log-level-override-is-stored-once-and-every-replica-applies-and-reverts-it-itself) |
 
 </details>
 

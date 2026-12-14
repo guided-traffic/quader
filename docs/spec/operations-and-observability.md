@@ -1,7 +1,7 @@
 # Operations and observability
 
 Status: built, except R-OPS-022 (metadata reindex: the endpoint of [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-016
-rebuilds only a job-built index; npm's and NuGet's rebuild, `mode` and the dry run are not built), R-OPS-026 (lock diagnostics), R-OPS-027 (support bundle), R-OPS-029 to R-OPS-032 (configuration as code), R-OPS-033 (outgoing mail),
+rebuilds only a job-built index; npm's and NuGet's rebuild, `mode` and the dry run are not built), R-OPS-027 (support bundle), R-OPS-029 to R-OPS-032 (configuration as code), R-OPS-033 (outgoing mail),
 R-OPS-034 (the table of content types; the headers of a raw download are built), R-OPS-035 to R-OPS-044 (the event outbox and
 webhooks) and R-OPS-047 (installation-wide cache flush), all P1. Of the maintenance tasks of R-OPS-019,
 `webhook-retention` and `support-bundle-expiry` are not built.
@@ -73,8 +73,8 @@ Covers: features from [operations-and-monitoring.md](../features/operations-and-
   a bound goes to a *change area*: the writing transaction advances the area's epoch in PostgreSQL,
   every replica polls the change log every `cluster.epoch_poll_interval`, and a Valkey message sent
   after commit only makes it faster. A wake-up that nothing depends on goes to a *signal area*,
-  published to Valkey only. This page owns the change areas `system_state`, `support` and
-  `webhooks` and the signal areas `events` and `deliveries`. "In force on every replica" means
+  published to Valkey only. This page owns the change areas `support` and `webhooks` and the
+  signal areas `events` and `deliveries`; its settings in `system_state` travel in the area `cache` (Q-OPS-207, Q-OPS-482). "In force on every replica" means
   within `cluster.epoch_poll_interval` plus 1 s whether Valkey is available or not (P-13 of
   [architecture.md](architecture.md) R-ARCH-027).
 - **Permissions** used on this page. [authorization.md](authorization.md) defines them; the names
@@ -2072,10 +2072,10 @@ that caused it.
 ### R-OPS-012 · Log levels and temporary overrides
 Priority: **P1** · Covers: OPS-025, OPS-026, ADMAPI-080
 
-Every log call belongs to a registered component. The registry covers at least `api`, `audit`,
-`auth`, `authz`, `config`, `db`, `gc`, `http`, `jobs`, `metrics`, `npm`, `nuget`, `proxy`,
-`storage`, `tracing` and `webhooks`; other pages add their own. Each component has a level made of
-three parts:
+Every log call belongs to a registered component
+([Q-OPS-481](#q-ops-481--the-registry-of-log-components-is-every-name-the-code-logs-under)): the registry is
+[components.go](../../internal/observability/components.go), every name the code logs under; an archtest fails on a constant name that
+is not in it. Each component has a level made of three parts:
 
 1. `log.levels[<component>]` if set, else `log.level`;
 2. raised or lowered by an active temporary override;
@@ -2085,32 +2085,55 @@ API:
 
 | Method and path | Request | Response | Permission |
 |---|---|---|---|
-| `GET /api/v1/system/log-levels` | — | `200` configured levels, active override, component list | `system.read` |
-| `PUT /api/v1/system/log-levels/override` | `{"levels":{"auth":"debug","proxy":"debug"},"duration":"15m"}` | `200` stored override with `expiresAt` | system administrator |
-| `DELETE /api/v1/system/log-levels/override` | — | `204` | system administrator |
+| `GET /api/v1/system/log-levels` | — | `200` `log.level`, every registered component with its configured level, the override in force or `null` | `settings:read` |
+| `PUT /api/v1/system/log-levels/override` | `{"levels":{"auth":"debug","proxy":"debug"},"duration":"15m"}` | `200` the stored override with `expiresAt`, `setAt`, `setBy` | `settings:write` ([Q-API-544](api-and-ui.md#q-api-544--the-log-level-override-is-written-with-settingswrite-and-never-by-a-ci-token)) |
+| `DELETE /api/v1/system/log-levels/override` | — | `204` | `settings:write` |
 
 - **One override at a time.** A new override replaces the active one. Unlike the catalog
   behaviour, Quader does not require clearing it first.
-- **Validation.** An unknown component or level yields `400`, so a typo is never accepted
-  silently. The duration must lie between `1m` and `log.override_max_duration`.
-- **Propagation.** The override is stored in `system_state` (R-OPS-024) and written to the change
-  area `system_state` ([architecture.md](architecture.md) R-ARCH-018), so it is in force on every
-  `web` and `worker` replica within `cluster.epoch_poll_interval` plus 1 s, with or without Valkey.
-  A replica that starts later reads it at start-up, and each replica reverts it locally at
-  `expiresAt`, so no timer needs coordinating. `quader backup` and `quader migrate` use the configured
-  levels.
-- **Audit.** Each set and clear writes `system.log_levels_changed`.
+- **Validation.** An unknown component or level, no component, or a duration outside `1m` to `log.override_max_duration` answers
+  `422 validation_failed` with each fault at its pointer (R-API-009), so a typo is never accepted silently.
+- **Propagation** ([Q-OPS-482](#q-ops-482--the-override-travels-in-the-area-cache-and-its-expiry-is-the-databases-time)). The
+  override is stored under the `system_state` key `log_level_override` (R-OPS-024) and noted in the change area `cache` with the kind
+  `log_levels` ([architecture.md](architecture.md) R-ARCH-018), so it is in force on every `web` and `worker` replica within
+  `cluster.epoch_poll_interval` plus 1 s, with or without Valkey. `expiresAt` is the database's time of the write plus the duration.
+  A replica that starts later reads it at start-up and again at least once a minute; each replica reverts it locally at `expiresAt`,
+  so no timer needs coordinating. Each replica logs at `info`, component `log-levels`, when an override comes into force on it and
+  when it ends. `quader backup` and `quader migrate` use the configured levels.
+- **Read-only mode.** Both writes are allowed while the installation is read-only (R-OPS-024), when an operator needs them most.
+- **Audit.** Each set, and each clear of an override in force, writes `system.log_levels_changed`.
 - **Redaction.** Debug output follows R-OPS-013 like every other level.
 
 ```yaml
 log:
-  override_max_duration: 24h      # default (proposed)
+  override_max_duration: 24h      # default
+```
+
+```mermaid
+sequenceDiagram
+  participant A as Administrator
+  participant W as web replica
+  participant P as PostgreSQL
+  participant R as every replica
+  A->>W: PUT /api/v1/system/log-levels/override
+  W->>P: key log_level_override, epoch of cache + 1 (kind log_levels), audit event: one transaction
+  P-->>R: change-log poll (a Valkey message only makes it faster)
+  R->>P: read log_level_override
+  R->>R: levels in force until expiresAt, then reverted locally
 ```
 
 **Acceptance criteria:** with three `web` and two `worker` replicas, `PUT …/override` with
 `{"levels":{"proxy":"debug"},"duration":"2m"}` makes `"component":"proxy","level":"DEBUG"` records
 appear on all five within 5 s, also with Valkey stopped. They stop after 2 min without further
 calls.
+
+Built: the override, its validation and its local revert `TestR_OPS_012_ATemporaryLogLevelOverride`
+([logger_test.go](../../internal/observability/logger_test.go)), the faults at their pointers `TestR_OPS_012_AnOverrideIsRefusedAtItsPointer`
+([log_levels_test.go](../../internal/sysstate/log_levels_test.go)), the registry `TestR_OPS_012_EveryLogComponentIsRegistered`
+([logcomponents_test.go](../../internal/archtest/logcomponents_test.go)); an override set through the `web` replica comes into force on
+the `worker` and ends there, with its two events, in `TestReplicas` ([test/integration/server](../../test/integration/server/diagnostics_test.go)).
+The criterion's five replicas with Valkey stopped are not run: the propagation is the change log's, tested in
+[test/integration/coordination](../../test/integration/coordination/).
 
 ### R-OPS-013 · Secret redaction
 Priority: **MVP** · Covers: quader-only
@@ -3549,7 +3572,7 @@ MVP requirements keep keys in it from the first release:
   restore ([backup-and-restore.md](backup-and-restore.md) R-BAK-021, R-BAK-022);
 - `restored_at` ([ci-federation.md](ci-federation.md) R-CI-018).
 
-The keys `maintenance_mode` and `banner` are written by the operations of this requirement and R-OPS-025 (built for R-UI-033, [Q-OPS-207](#q-ops-207--the-banner-and-the-maintenance-mode-propagate-through-the-change-area-cache-and-no-migration-adds-an-area), [Q-OPS-208](#q-ops-208--the-read-only-mode-is-refused-at-four-places-by-a-default-of-refusal-and-the-banner-write-is-refused-with-the-rest)); `log_level_override` arrives with its P1 requirement.
+The keys `maintenance_mode` and `banner` are written by the operations of this requirement and R-OPS-025 (built for R-UI-033, [Q-OPS-207](#q-ops-207--the-banner-and-the-maintenance-mode-propagate-through-the-change-area-cache-and-no-migration-adds-an-area), [Q-OPS-208](#q-ops-208--the-read-only-mode-is-refused-at-four-places-by-a-default-of-refusal-and-the-banner-write-is-refused-with-the-rest)); `log_level_override` by R-OPS-012.
 The owning page of a key defines its value.
 
 ```sql
@@ -3654,7 +3677,7 @@ Built: `TestR_OPS_025_SystemBanner` ([test/integration/api](../../test/integrati
 ### R-OPS-026 · Coordination lock diagnostics
 Priority: **P1** · Covers: ADMAPI-078, OPS-009
 
-`GET /api/v1/system/locks?category=` (requires `system.read`) shows the PostgreSQL
+`GET /api/v1/system/locks?category=` (requires `settings:read`) shows the PostgreSQL
 [advisory locks](https://www.postgresql.org/docs/current/explicit-locking.html#ADVISORY-LOCKS) held
 or awaited by Quader, so stuck leases, a waiting migration or a contended configuration apply can be
 diagnosed without database access. Since 2026-10-28 these are mutual exclusions whose failure
@@ -3680,6 +3703,7 @@ view (Q-OPS-17).
   - `waitStart` for waiters;
   - `heldSince` for leases, taken from the replica registry (R-OPS-003); `null` where PostgreSQL
     does not record it.
+- **Filter.** `category` is `lease`, `migration` or `config`; another value answers `400 malformed_request`.
 - Leases are held only by `worker` replicas (on `lease` connections), the migration lock by the
   migration Job, the restore Job or a backup run in its database phase
   ([backup-and-restore.md](backup-and-restore.md) R-BAK-005), and `config` locks only for the
@@ -3709,6 +3733,13 @@ view (Q-OPS-17).
 - Ten parallel cold `npm install` runs of the same package show no `fetch` item; the upstream log
   holds one record with `"flight_role":"leader"` for the tarball, and
   `quader_remote_collapsed_requests_total` grows.
+
+Built: [lock_list.go](../../internal/cluster/lock_list.go) with [locks.sql](../../internal/meta/postgres/queries/locks.sql), read in one
+transaction on the request pool; the naming of a row `TestR_OPS_026_ALockIsNamedWithItsReplicaAndClass`
+([lock_list_test.go](../../internal/cluster/lock_list_test.go)); the scheduler lease listed once with its worker replica, class `lease`
+and `heldSince`, no `web` replica with class `lease`, and the filter, in `TestReplicas`
+([test/integration/server](../../test/integration/server/diagnostics_test.go)). No test runs the backup criterion (the backup's shared
+migration lock is the query's `migration` row) or the `fetch` criterion (no code takes category 2, `locks_scan_test.go`).
 
 ### R-OPS-027 · Support bundle
 Priority: **P1** · Covers: OPS-031, ADMAPI-081
@@ -8286,6 +8317,43 @@ Status: **Decided by the development agent** on 2026-12-10, building package TF-
 **Choice:** (a). `qdr_tid` and `qdr_exp` stay readable: a token ID is no secret and names the token a line is about. **Applied in the
 spec:** rule 3 of R-OPS-013; [endpoints.md](endpoints.md) R-EP-021. Code: the pattern `grant` of
 [redact.go](../../internal/observability/redact.go); `TestR_EP_021_TheScrubberRedactsAGrantsSignature`.
+
+### Q-OPS-481 · The registry of log components is every name the code logs under
+
+Status: **Decided by the development agent** on 2026-12-14, building package RS-13; it stands until the owner objects.
+
+R-OPS-012 refuses an unknown component and listed sixteen names "at least". Six of them (`api`, `config`, `db`, `gc`, `npm`, `nuget`)
+no code logged under, while the code used about a hundred others that no list held. A replica knew only the components it had built a
+logger for, which differ between `web` and `worker`.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The sixteen names alone | A fixed list | The same on every replica | An override of `db` changes nothing; `blob` or `outbound-proxies` cannot be raised |
+| (b) The fixed list plus what the answering replica built | The behaviour before | No list to keep | The same request answers `422` on a `web` replica and `200` on a `worker` |
+| (c) Every name the code logs under, in one list an archtest holds (chosen) | [components.go](../../internal/observability/components.go); `CheckLogComponents` fails on a constant name after `"component"` that the list lacks; a computed name (the image scanner's unit, the upstream records' purposes) is added by hand | Every replica answers the same; every name that logs can be raised; a new name is one line | A name computed at run time escapes the check |
+
+**Choice:** (c). **Rationale:** the requirement asks for "a registered component"; (c) makes the registry real and the refusal the same
+whichever replica answers. **Applied in the spec:** R-OPS-012. Code: [components.go](../../internal/observability/components.go),
+[logcomponents.go](../../internal/archtest/logcomponents.go).
+
+### Q-OPS-482 · The override travels in the area `cache`, and its expiry is the database's time
+
+Status: **Decided by the development agent** on 2026-12-14, building package RS-13; it stands until the owner objects.
+
+R-OPS-012 named a change area `system_state` that is not registered (Q-OPS-207 put the banner and the maintenance mode in `cache`), and
+left open whose clock sets `expiresAt` and how a replica catches a change it missed.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The area `cache` with the kind `log_levels`, the database's clock, a follower per replica (chosen) | The write notes `{"kind":"log_levels"}`; every replica's follower ([log_levels.go](../../internal/sysstate/log_levels.go)) reads the key on that note, on a flush of the area and once a minute, and puts it in force; `expiresAt` is `now()` of the writing transaction plus the duration | No migration, as Q-OPS-207; the banner's cached copy is not flushed by it; one clock for every replica | The requirement's text named another area |
+| (b) A new change area `log_levels` | A migration seeds its epoch row | An epoch of its own | A migration for one key, against Q-OPS-207 |
+| (c) The writing replica's clock for `expiresAt` | `time.Now()` of the replica that wrote | No query | A replica with a skewed clock moves the instance every other replica reverts at |
+
+**Choice:** (a). A first read that fails does not stop a replica: the configured levels stay, and the follower reads again within a
+minute. **Applied in the spec:** R-OPS-012 (propagation), the area table of [architecture.md](architecture.md) R-ARCH-018. Code:
+[log_levels.go](../../internal/sysstate/log_levels.go), `ApplyOverride` of [logger.go](../../internal/observability/logger.go),
+[wire_log_levels.go](../../internal/app/wire_log_levels.go). ADR:
+[ADR-502](../decisions.md#adr-502--a-log-level-override-is-stored-once-and-every-replica-applies-and-reverts-it-itself).
 
 ## What this does not cover
 

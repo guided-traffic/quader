@@ -236,6 +236,85 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system/locks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The coordination locks held or awaited
+         * @description The PostgreSQL advisory locks of Quader's categories (R-OPS-026): the leases of the worker replicas, the migration lock
+         *     of the migration Job, a restore or a backup run in its database phase, and the configuration locks of one transaction.
+         *     Each item names its key, the replica and connection class from the session's `application_name`, the backend PID,
+         *     whether it is granted, `waitStart` for a waiter and `heldSince` for a held lease (from the replica registry). Read from
+         *     `pg_locks` with `pg_stat_activity` in one transaction on the request pool, so one answer covers the whole cluster and no
+         *     replica asks another. A point-in-time snapshot, not atomic. The flight locks that collapse remote fetches live in Valkey
+         *     and are not listed (Q-OPS-17).
+         */
+        get: operations["listSystemLocks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/log-levels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The log levels and the temporary override
+         * @description The registered log components with the level each is configured with (`log.levels`, else `log.level`, as the answering
+         *     replica is configured), and the temporary override in force, or `null` (R-OPS-012). The override is read from PostgreSQL,
+         *     so the answer shows a change another replica committed (R-API-052).
+         */
+        get: operations["getLogLevels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/log-levels/override": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Raise or lower log levels for a while
+         * @description Sets the levels of the named components until the duration has passed (R-OPS-012). A new override replaces the one in
+         *     force; there is one at a time. An unknown component, an unknown level or a duration outside `1m` to
+         *     `log.override_max_duration` (default `24h`) answers `422 validation_failed` with each fault at its pointer. Every `web` and `worker` replica puts it in force
+         *     within `cluster.epoch_poll_interval` plus 1 s, also while Valkey is stopped, and reverts it by itself at `expiresAt`, which
+         *     is the database's time of the change plus the duration. Writes `system.log_levels_changed`. Allowed in read-only
+         *     maintenance mode, because that is when it is needed.
+         */
+        put: operations["putLogLevelOverride"];
+        post?: never;
+        /**
+         * End the log-level override
+         * @description Removes the override; every replica returns to the configured levels within `cluster.epoch_poll_interval` plus 1 s (R-OPS-012).
+         *     Writes `system.log_levels_changed` when an override was in force; without one it changes nothing and answers `204` all the
+         *     same. Allowed in read-only maintenance mode.
+         */
+        delete: operations["deleteLogLevelOverride"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/system/scanners": {
         parameters: {
             query?: never;
@@ -13177,6 +13256,80 @@ export interface components {
         };
         ReplicaList: {
             items: components["schemas"]["Replica"][];
+        };
+        /** @description The advisory locks of R-OPS-026 at one instant. */
+        LockList: {
+            /**
+             * Format: date-time
+             * @description The database's time of the reading.
+             */
+            snapshotAt: string;
+            items: components["schemas"]["Lock"][];
+        };
+        Lock: {
+            /** @enum {string} */
+            category: "lease" | "migration" | "config";
+            /** @description The lease's registered name, the configuration object's name, or the migration lock's key (`0`); an unregistered number as its digits. */
+            key: string;
+            /** @description The replica or Job pod from the session's `application_name`; `null` for a session that does not name itself as Quader's. */
+            replica: string | null;
+            /** @description The connection class (`main`, `lease`, `migrate`, `backup`) from the session's `application_name`; `null` like `replica`. */
+            class: string | null;
+            /** @description The backend PID; `0` for a lock of a prepared transaction. */
+            pid: number;
+            granted: boolean;
+            /**
+             * Format: date-time
+             * @description When the holding replica acquired the lease, from the replica registry; `null` for every other lock.
+             */
+            heldSince: string | null;
+            /**
+             * Format: date-time
+             * @description When a waiter began to wait; `null` for a held lock.
+             */
+            waitStart: string | null;
+        };
+        LogLevels: {
+            /**
+             * @description `log.level` of the answering replica: the level of every component `log.levels` does not name.
+             * @enum {string}
+             */
+            level: "debug" | "info" | "warn" | "error";
+            /** @description Every registered log component, by name, with its configured level. */
+            components: components["schemas"]["LogComponent"][];
+            /** @description The override in force, or `null`. */
+            override: components["schemas"]["LogLevelOverride"] | null;
+        };
+        LogComponent: {
+            name: string;
+            /**
+             * @description The configured level, `log.levels` of the component, else `log.level`; the override does not change it.
+             * @enum {string}
+             */
+            level: "debug" | "info" | "warn" | "error";
+        };
+        LogLevelOverride: {
+            /** @description The level of each named component while the override is in force. */
+            levels: {
+                [key: string]: "debug" | "info" | "warn" | "error";
+            };
+            /**
+             * Format: date-time
+             * @description When every replica reverts it.
+             */
+            expiresAt: string;
+            /** Format: date-time */
+            setAt: string;
+            /** @description The name of the administrator who set it. */
+            setBy: string;
+        };
+        LogLevelOverrideInput: {
+            /** @description The level of each component to change; the others keep their configured level. */
+            levels: {
+                [key: string]: "debug" | "info" | "warn" | "error";
+            };
+            /** @description How long the override is in force, written like `15m` or `1h30m`; between `1m` and `log.override_max_duration`. */
+            duration: string;
         };
         Replica: {
             /** @description The pod name, else the host name. */
@@ -28636,6 +28789,152 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReplicaList"];
                 };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listSystemLocks: {
+        parameters: {
+            query?: {
+                /** @description Only the locks of one category. */
+                category?: "lease" | "migration" | "config";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The locks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "snapshotAt": "2026-12-14T12:01:00.000Z",
+                     *       "items": [
+                     *         {
+                     *           "category": "lease",
+                     *           "key": "scheduler",
+                     *           "replica": "quader-worker-7c4d9f6b8-m3k8p",
+                     *           "class": "lease",
+                     *           "pid": 4211,
+                     *           "granted": true,
+                     *           "heldSince": "2026-12-14T08:01:15.880Z",
+                     *           "waitStart": null
+                     *         },
+                     *         {
+                     *           "category": "migration",
+                     *           "key": "0",
+                     *           "replica": "quader-backup-29361600-q7x2d",
+                     *           "class": "backup",
+                     *           "pid": 4310,
+                     *           "granted": true,
+                     *           "heldSince": null,
+                     *           "waitStart": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["LockList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getLogLevels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The levels. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogLevels"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    putLogLevelOverride: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "levels": {
+                 *         "auth": "debug",
+                 *         "proxy": "debug"
+                 *       },
+                 *       "duration": "15m"
+                 *     }
+                 */
+                "application/json": components["schemas"]["LogLevelOverrideInput"];
+            };
+        };
+        responses: {
+            /** @description The override as stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogLevelOverride"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deleteLogLevelOverride: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No override is in force. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];

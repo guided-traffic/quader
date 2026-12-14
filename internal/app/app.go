@@ -807,6 +807,8 @@ func (a *App) apiOptions(doc *v1.Document, bastion v1.BastionServices, legal *le
 		PackageState: v1.PackageStateServices{Host: func() formats.Host { return part[managementHostArea](a.parts).host }},
 		// The banner and the read-only maintenance mode (R-OPS-024, R-OPS-025).
 		SystemState: part[infra](a.parts).sys,
+		// The log levels and the lock diagnostics (wire_log_levels.go, R-OPS-012, R-OPS-026).
+		Logging: a.tele.logging, Locks: a.lockReader(),
 		// The deletion pause, seen and ended on Settings › Storage (R-HA-025, wire_deletions.go).
 		Deletions: a.deletionsAPI(),
 		// The download limits and the usage overview (wire_limits.go).

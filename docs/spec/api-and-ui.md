@@ -4,7 +4,7 @@ Status: built, except R-API-017 (response compression, the 30 s bound of a synch
 reserved), R-API-024 (the reindex of npm and NuGet), R-API-026 (deploy by checksum; the item properties are built),
 R-API-027 (copy, move, trash can), R-API-028 (`property`; the search itself is built), R-API-029 (the README cache table), R-API-036
 (format helper operations), R-API-041 (webhooks), R-API-042 (build information), R-API-043 (the cleanup rules of build records; the
-cleanup rules' operations are built), R-API-044 (configuration as code), R-API-045 (diagnostics),
+cleanup rules' operations are built), R-API-044 (configuration as code), R-API-045 (the support bundles of the diagnostics),
 R-API-048 (the owners on the package page; the operations are built), R-UI-002 (the session expiry warning), R-UI-008 (images
 embedded in a README), R-UI-011 (the control that invalidates a cache), R-UI-013 (copy and move dialog), R-UI-023
 (quick setup), R-UI-028 (the explainer's entry points in a file's Details, the no-access state and the claim tester), R-UI-032 (the page
@@ -3888,6 +3888,12 @@ Acceptance criteria:
 
 - While a garbage-collection run holds its lease, `GET /api/v1/system/locks` shows it with the
   holding replica.
+
+Built: the lock list ([system_locks_api.go](../../internal/api/v1/system_locks_api.go), R-OPS-026) and the log levels with their
+override ([system_log_levels_api.go](../../internal/api/v1/system_log_levels_api.go), R-OPS-012); the support bundles are not built
+(R-OPS-027). The criterion is run with the scheduler's lease, which a replica holds for its life, in `TestReplicas`
+([test/integration/server](../../test/integration/server/diagnostics_test.go)); a garbage-collection run's lease is listed by the
+same row.
 
 ### R-API-046 · SCIM provisioning
 Priority: **P1** · Covers: ADMAPI-035
@@ -23142,6 +23148,24 @@ tag therefore had neither, and the trash can could name it only by a digest path
 **Choice:** (a). **Applied in the spec:** R-UI-014; the descriptions of `TrashOperation.package` and `.version` in `api/openapi.yaml`;
 [storage.md](storage.md) R-STOR-023 (the table). Tests: unit `TestR_STOR_022_AnOperationNamesTheOneVersionItsFilesBelongTo` (`internal/items`,
 four OCI cases), integration `TestR_OCI_033_ARestoreFromTheTrashReplaysAfterItsDeletion` (`ocilocal`, the operation reads "app latest").
+
+### Q-API-544 · The log-level override is written with `settings:write` and never by a CI token
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-13) — selected from the options below; it stands until the owner
+objects. Built: `permission: settings:write` and `x-quader-maintenance: allowed` on `putLogLevelOverride` and
+`deleteLogLevelOverride`, both in the guard list of `internal/api/v1/ci_provisioning_test.go`; `x-quader-ci: provisioning` on
+`getLogLevels` and `listSystemLocks`, as on the replica list.
+
+Context: R-OPS-012 names the writer "system administrator", as R-OPS-024 does for the maintenance mode, which is built with
+`settings:write`. A provisioning token holds `settings:write` ([authorization.md](authorization.md) Q-AUTHZ-445).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `settings:write`, the writes in Q-AUTHZ-448's guard, the reads admitted (chosen) | The same capability as the maintenance mode and the banner; a token scoped to `settings:write` can do it without the whole role; a pipeline cannot raise what every replica logs | A pipeline cannot set an override |
+| (b) The role `admin` | The words "system administrator" | A narrower token cannot do it; the maintenance mode's neighbour differs |
+| (c) `settings:write`, admitted for a provisioning token | One rule for the capability | An override is an operator's diagnosis, not configuration a pipeline keeps |
+
+**Choice:** (a). **Applied in the spec:** R-OPS-012 (the permission column), [authorization.md](authorization.md) Q-AUTHZ-448's list.
 
 ### Q-API-275 · A package in a repository read in part is decided on its document
 

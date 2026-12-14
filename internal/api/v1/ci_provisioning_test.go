@@ -55,6 +55,8 @@ var provisioningGuard = map[string]string{
 	"rescanMalware":             "starts a malware rescan of stored content",
 	"recheckDamagedBlob":        "starts a recheck of a stored blob",
 	"acknowledgeStorageFinding": "settles a storage finding, the operator's triage",
+	"putLogLevelOverride":       "raises or lowers what every replica logs, the operator's diagnosis (R-OPS-012)",
+	"deleteLogLevelOverride":    "ends the operator's log-level override (R-OPS-012)",
 }
 
 // provisioningExtra are the operations a provisioning token is admitted on whose permission is no capability of the bundle.

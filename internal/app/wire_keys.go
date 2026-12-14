@@ -49,6 +49,7 @@ func (a *App) wireInfra(_ context.Context, keys keysArea, pg postgresArea, au au
 	listenStorageKeys(bl, co)
 	in.sys = sysstate.New(sysstate.Options{
 		DB: in.db, Notifier: in.changes, Recorder: in.rec, Cache: in.caches, Fresh: in.changes, Bound: a.cfg.Auth.RevocationBound,
+		LogOverrideMax: a.cfg.Log.OverrideMaxDuration,
 	})
 	// The exported accessors of the replica (Blobs, Queue, Caches, Changes, Signals)
 	// and the scheduler's read-only check read these; wireInfra is their only writer.

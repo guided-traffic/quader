@@ -7,10 +7,12 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -26,12 +28,6 @@ const (
 	StreamUpstream = "upstream"
 	StreamAudit    = "audit"
 )
-
-// Components returns the registered log components of R-OPS-012. Other
-// packages add theirs with Logging.Component.
-func Components() []string {
-	return []string{"api", "audit", "auth", "authz", "config", "db", "gc", "http", "jobs", "metrics", "npm", "nuget", "proxy", "storage", "tracing", "webhooks"}
-}
 
 // LogOption configures NewLogging and NewLogger.
 type LogOption func(*logOptions)
@@ -160,6 +156,11 @@ func (l *Logging) effectiveLocked(name string) slog.Level {
 	if lvl, ok := l.override[name]; ok {
 		return lvl
 	}
+	return l.configured(name)
+}
+
+// configured is the level log.levels gives a component, else log.level.
+func (l *Logging) configured(name string) slog.Level {
 	if s, ok := l.cfg.Levels[name]; ok {
 		return parseLevel(s)
 	}
@@ -172,65 +173,107 @@ func (l *Logging) refreshLocked() {
 	}
 }
 
-// Override is an active temporary level override.
+// LogLevelsComponent is the component of the records that say when an override began and ended on a replica.
+const LogLevelsComponent = "log-levels"
+
+// Override is a temporary level override (R-OPS-012): the level of each named component until ExpiresAt.
 type Override struct {
 	Levels    map[string]string
 	ExpiresAt time.Time
 }
 
-// SetOverride lowers or raises component levels until expiry and reverts them
-// locally at that time (R-OPS-012). An unknown component or level is an error.
-// A new override replaces the active one.
-func (l *Logging) SetOverride(levels map[string]string, d time.Duration) (Override, error) {
-	known := map[string]bool{}
-	for _, c := range Components() {
-		known[c] = true
+// Levels are the values a component's level takes, in the order of their severity.
+func Levels() []string { return []string{"debug", "info", "warn", "error"} }
+
+// OverrideFault is one rule a requested override breaks: Component names the component it is about, empty for the duration or for an
+// override that names none.
+type OverrideFault struct {
+	Component string
+	Detail    string
+}
+
+// ValidateOverride checks a requested override (R-OPS-012): at least one component, every component registered, every level one of
+// [Levels], the duration between 1m and max (log.override_max_duration). The faults are sorted by component, the duration's last.
+func ValidateOverride(levels map[string]string, d, max time.Duration) []OverrideFault {
+	var out []OverrideFault
+	if len(levels) == 0 {
+		out = append(out, OverrideFault{Detail: "An override names at least one component."})
 	}
-	l.mu.Lock()
-	for c := range l.levels {
-		known[c] = true
+	names := make([]string, 0, len(levels))
+	for c := range levels {
+		names = append(names, c)
 	}
-	l.mu.Unlock()
-	parsed := make(map[string]slog.Level, len(levels))
-	for c, s := range levels {
-		if !known[c] {
-			return Override{}, fmt.Errorf("unknown log component %q", c)
+	slices.Sort(names)
+	for _, c := range names {
+		switch {
+		case !RegisteredComponent(c):
+			out = append(out, OverrideFault{Component: c, Detail: fmt.Sprintf("%q is not a registered log component.", c)})
+		case !slices.Contains(Levels(), levels[c]):
+			out = append(out, OverrideFault{Component: c, Detail: "The level is debug, info, warn or error."})
 		}
-		switch strings.ToLower(s) {
-		case "debug", "info", "warn", "error":
+	}
+	if d < time.Minute || d > max {
+		out = append(out, OverrideFault{Detail: fmt.Sprintf("The duration lies between 1m and %s.", max)})
+	}
+	return out
+}
+
+// ApplyOverride puts an override in force on this replica until its expiry and reverts it locally at that time, so no timer needs
+// coordinating between replicas (R-OPS-012). A new override replaces the active one; one whose expiry has passed clears it. It
+// validates nothing: what is stored was validated when it was written, and a level it cannot read is skipped. It reports whether
+// the levels or the expiry in force changed.
+func (l *Logging) ApplyOverride(o Override) bool {
+	now := time.Now()
+	if !o.ExpiresAt.After(now) {
+		return l.clear(time.Time{}, true)
+	}
+	parsed := make(map[string]slog.Level, len(o.Levels))
+	for c, s := range o.Levels {
+		if slices.Contains(Levels(), s) {
 			parsed[c] = parseLevel(s)
-		default:
-			return Override{}, fmt.Errorf("level %q of component %q must be debug, info, warn or error", s, c)
 		}
-	}
-	if d < time.Minute || (l.cfg.OverrideMaxDuration > 0 && d > l.cfg.OverrideMaxDuration) {
-		return Override{}, fmt.Errorf("override duration %s must lie between 1m and %s", d, l.cfg.OverrideMaxDuration)
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	if l.override != nil && l.expiry.Equal(o.ExpiresAt) && maps.Equal(l.override, parsed) {
+		return false
+	}
 	if l.timer != nil {
 		l.timer.Stop()
 	}
-	l.override = parsed
-	l.expiry = time.Now().Add(d)
-	l.timer = time.AfterFunc(d, l.ClearOverride)
+	at := o.ExpiresAt
+	l.override, l.expiry = parsed, at
+	l.timer = time.AfterFunc(at.Sub(now), func() {
+		if l.clear(at, false) {
+			// Logged after the lock is released: the record asks the component's level, which takes it.
+			l.Component(LogLevelsComponent).Info("log-level override expired; the configured levels apply")
+		}
+	})
 	l.refreshLocked()
-	return Override{Levels: copyMap(levels), ExpiresAt: l.expiry}, nil
+	return true
 }
 
-// ClearOverride removes the active override.
-func (l *Logging) ClearOverride() {
+// ClearOverride removes the active override and reports whether one was in force.
+func (l *Logging) ClearOverride() bool { return l.clear(time.Time{}, true) }
+
+// clear removes the override; a timer's call (force false) removes only the override whose expiry it was set for, so the timer of a
+// replaced override cannot end its successor.
+func (l *Logging) clear(at time.Time, force bool) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	if l.override == nil || !force && !l.expiry.Equal(at) {
+		return false
+	}
 	if l.timer != nil {
 		l.timer.Stop()
 		l.timer = nil
 	}
 	l.override, l.expiry = nil, time.Time{}
 	l.refreshLocked()
+	return true
 }
 
-// ActiveOverride returns the active override, if any.
+// ActiveOverride returns the override in force on this replica, if any.
 func (l *Logging) ActiveOverride() (Override, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -244,27 +287,17 @@ func (l *Logging) ActiveOverride() (Override, bool) {
 	return out, true
 }
 
-// ConfiguredLevels returns the effective level of every known component.
+// ConfiguredLevels returns the configured level of every registered component (log.levels, else log.level), without the override.
 func (l *Logging) ConfiguredLevels() map[string]string {
-	l.mu.Lock()
-	defer l.mu.Unlock()
 	out := map[string]string{}
 	for _, c := range Components() {
-		out[c] = strings.ToLower(l.effectiveLocked(c).String())
-	}
-	for c := range l.levels {
-		out[c] = strings.ToLower(l.effectiveLocked(c).String())
+		out[c] = strings.ToLower(l.configured(c).String())
 	}
 	return out
 }
 
-func copyMap(m map[string]string) map[string]string {
-	out := make(map[string]string, len(m))
-	for k, v := range m {
-		out[k] = v
-	}
-	return out
-}
+// ConfiguredLevel is log.level, the level of every component log.levels does not name.
+func (l *Logging) ConfiguredLevel() string { return strings.ToLower(parseLevel(l.cfg.Level).String()) }
 
 // replaceAttr applies the format rules of R-OPS-009 and the redaction rules of
 // R-OPS-013 to every attribute.

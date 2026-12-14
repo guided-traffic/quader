@@ -80,6 +80,27 @@ cached, and through a virtual repository the member that stores the artifact dec
 | `signature_check_pending` | 503 | Its signatures are checked or fetched | Repeat in a minute; Docker and Podman show only `503 Service Unavailable` |
 | `not_allowed_in_repository` | 403 | The remote's delivery rules do not deliver it | Ask for it on the tab **Upstream** ([Curating a remote repository](../security/remote-curation.md)) |
 
+## Raise a log level for a while
+
+An administrator with `settings:write` raises the level of named components on every replica, without a restart. The levels return by
+themselves at `expiresAt`; a restart, the deletion or the end of the duration returns to `log.level` and `log.components`.
+
+| Request | Effect |
+|---|---|
+| `GET /api/v1/system/log-levels` | every registered component with its configured level, and the override in force |
+| `PUT /api/v1/system/log-levels/override` with `{"levels": {"blob": "debug"}, "duration": "30m"}` (example) | the override; the duration lies between `1m` and `log.override_max_duration` (24h by default) |
+| `DELETE /api/v1/system/log-levels/override` | the configured levels again |
+
+Every replica applies a change within seconds, and logs `log-level override in force` or `… ended` under the component `log-levels`. A
+setting and an early end are audit events `system.log_levels_changed`. An override changes which records are written, never what they
+keep: the redaction holds at `debug` too. A CI provisioning token cannot set one.
+
+## Who holds a lock
+
+`GET /api/v1/system/locks` (`settings:read`) lists the coordination locks the replicas hold or wait for: `category` (`lease`, `migration`,
+`config`), `key` (a lease's name), `replica`, `class`, `granted`, `heldSince` for a lease, `waitStart` for a waiter. `?category=lease`
+narrows it. A job that does not start while another replica holds its lease shows here which pod to look at.
+
 ## npm, pnpm and Yarn
 
 | You see | Cause | Do |

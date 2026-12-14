@@ -447,6 +447,17 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **Test and Release 49189960961** (3e842fcc4, 2026-12-14) released v0.288.0; four jobs that do not gate failed, none a flake.
+  `integration (shard c)`: OCI conformance's blob deletion after a trashed manifest, as in 49182205359; its fix (Q-OCI-340) was not yet
+  in the push. `UI layout checks` part 3: the yank screen's walk clicked the version menu's first item after a divider, which since
+  **Copy to…** (M8-P4) opens the deprecation's dialog with its button disabled; it opens **Change reason** by a test id now. `e2e
+  (access-long)`: the access journey expected no folder menu for a reader, who is offered **Copy to…** since Q-UI-2082; it expects that
+  item alone now. Part 6: the manual's shot `cleanup-tab` was stale against CI. Cause: the render seed starts the cleanup runs once per
+  instance, so on an instance seeded the day before the runs' times show as dates, the time column is wider and the runs table stacks at
+  1,024 px; CI seeds fresh every job and shows "Today …" unstacked. The shot of 3e842fcc4 was taken on such an instance; it is taken
+  again on a freshly seeded one. Open: a local render on an older instance still differs from CI wherever a seed's time decides a
+  layout; the lander's gate seeds as CI does or the seed's times stop depending on the instance's age (next small package).
+
 - **Test and Release 49182205359** (7b4d045ce, 2026-12-14) released v0.287.0; jobs that do not gate failed. `integration (shard c)`:
   `TestOCIConformance/local` failed ten specifications: since the trash can, a client's manifest `DELETE` keeps the manifest's rows in the
   trash, and the blob `DELETE` that follows answered `409 DENIED` (R-OCI-018 read every row). Fixed with the next landing: a manifest in

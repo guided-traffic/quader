@@ -527,6 +527,8 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.system.deletions_resumed:Deletions resumed`;
     case 'system.job.cancelled':
       return $localize`:@@audit.action.system.job.cancelled:Job cancelled`;
+    case 'system.log_levels_changed':
+      return $localize`:@@audit.action.system.log_levels_changed:Temporary log levels changed`;
     case 'system.maintenance_mode_changed':
       return $localize`:@@audit.action.system.maintenance_mode_changed:Maintenance mode changed`;
     case 'system.restore.journal_replayed':

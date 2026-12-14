@@ -138,6 +138,8 @@ type Options struct {
 	Bound time.Duration
 	// SafetyTTL bounds the age of the copy if a note is ever missed (R-OPS-024: 30 s when zero).
 	SafetyTTL time.Duration
+	// LogOverrideMax is log.override_max_duration, the longest duration of a log-level override (R-OPS-012).
+	LogOverrideMax time.Duration
 	// Now overrides the clock, for tests.
 	Now func() time.Time
 }

@@ -9,6 +9,19 @@ import (
 	"context"
 )
 
+const systemStateDelete = `-- name: SystemStateDelete :execrows
+DELETE FROM system_state WHERE key = $1::text
+`
+
+// Removes one key of system_state; used by the clear of the log-level override (R-OPS-012).
+func (q *Queries) SystemStateDelete(ctx context.Context, key string) (int64, error) {
+	result, err := q.db.Exec(ctx, systemStateDelete, key)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const systemStateRead = `-- name: SystemStateRead :many
 SELECT value::text AS value FROM system_state WHERE key = $1::text
 `

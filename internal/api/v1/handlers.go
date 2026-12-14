@@ -23,6 +23,7 @@ import (
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/legaltext"
 	"github.com/guided-traffic/quader/internal/managed"
+	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/outboundproxies"
 	"github.com/guided-traffic/quader/internal/properties/sets"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -250,6 +251,11 @@ type Options struct {
 	// SystemState is the store of the banner and the read-only maintenance mode (system_state_api.go); nil answers their operations
 	// with 503, shows the mode `normal` and refuses nothing.
 	SystemState *sysstate.Store
+	// Logging is the replica's logging, whose registered components and configured levels GET /api/v1/system/log-levels shows
+	// (system_log_levels_api.go, R-OPS-012); nil answers it with 503.
+	Logging *observability.Logging
+	// Locks reads the advisory locks of the lock diagnostics (system_locks_api.go, R-OPS-026); nil answers them with 503.
+	Locks LockReader
 
 	// Deletions is the deletion pause (system_deletions_api.go, ha-and-helm.md R-HA-025); nil answers its operations with 503.
 	Deletions DeletionPause

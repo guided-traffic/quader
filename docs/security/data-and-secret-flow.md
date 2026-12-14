@@ -292,6 +292,10 @@ Secrets are kept out of every log record, span attribute, error text and ring-bu
   absolute address in free text. A list of signatures to hide fails open at the next scheme; the list of what Quader writes fails
   closed.
 
+The redaction runs in the output handler's `replaceAttr`, below the per-component level, so a temporary log-level override
+([R-OPS-012](../spec/operations-and-observability.md#r-ops-012--log-levels-and-temporary-overrides)) changes which records are written,
+never what a record keeps: a `debug` record of a component passes the same rules as its `info` records.
+
 Where an address of an upstream is held, and in which form:
 
 | Place | Form |
