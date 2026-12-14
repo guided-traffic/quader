@@ -29,6 +29,9 @@ describe('The cleanup rules in words and as a form (R-STOR-037, R-STOR-038)', ()
     expect(capsOf('generic')).toEqual({ versioned: false, lines: false, prereleases: false });
     // R-GENERIC-012: a generic repository in the Maven 2 layout offers its modules' versions as a Maven repository does.
     expect(capsOfRepository('generic', 'maven')).toEqual(capsOf('maven'));
+    // Maven reads a release line, as the server accepts (formats/maven.md R-MVN-004), and so does the generic Maven 2 layout.
+    expect(capsOf('maven')).toEqual({ versioned: true, lines: true, prereleases: true });
+    expect(capsOfRepository('generic', 'maven').lines).toBe(true);
     expect(capsOfRepository('generic', 'none')).toEqual(capsOf('generic'));
     expect(capsOfRepository('npm', 'maven')).toEqual(capsOf('npm'));
     // A format the table does not know is offered no order condition.

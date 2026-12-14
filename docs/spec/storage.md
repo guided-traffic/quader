@@ -7209,6 +7209,10 @@ Acceptance criteria (built, `internal/cleanup` unit tests and test/integration/c
   notDownloadedForDays: 60, keepNewest: 2` selects exactly 1.0.0, 1.2.0 and 1.3.0.
 - A rule with only patterns answers `422` (`/spec/conditions` `required`).
 - A version downloaded after its mark is not deleted by the execution.
+- The rule editor offers the two conditions over the release line for a format exactly when the format reads a version's line:
+  `TestR_STOR_038_TheRuleEditorOffersTheReleaseLinesTheServerAccepts` (internal/formats/all, milliseconds) holds `CAPS` of
+  [cleanup-model.ts](../../web/src/app/features/cleanup/cleanup-model.ts) to `formats.VersionLiner` of every registered format (it found
+  Maven, Helm, PyPI and Go offered none, fixed 2026-12-14, RS-23); a generic repository in the Maven 2 layout takes Maven's.
 
 ### R-STOR-039 · Units: versions, and the files of a format without versions
 Priority: **P1** · Covers: RET-009, RET-010

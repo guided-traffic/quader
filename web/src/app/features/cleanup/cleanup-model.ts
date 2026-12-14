@@ -28,7 +28,9 @@ export interface ConditionCaps {
 
 /**
  * The conditions each format offers, as the server decides them (`checkConditions` of internal/cleanup/validate.go): generic has files,
- * not versions; Debian (the owner's answer "a" to O3 of W-82), the ClamAV definitions and Hugging Face's commits have no release line; Debian has no
+ * not versions; a format has the release lines exactly when it reads a version's line (formats.VersionLiner), which
+ * `TestR_STOR_038_TheRuleEditorOffersTheReleaseLinesTheServerAccepts` of internal/formats/all holds to this table; Debian (the owner's
+ * answer "a" to O3 of W-82), the ClamAV definitions, Hugging Face's commits and Ollama's tags have no release line; Debian has no
  * pre-releases, so the condition would select nothing. A key the format enum does not know is offered what every versioned format
  * answers, without the release lines: the server refuses what it cannot answer, and the editor never offers a condition that selects
  * the wrong versions.
@@ -46,16 +48,15 @@ const CAPS: Readonly<Record<FormatName, ConditionCaps>> = {
   huggingface: { versioned: true, lines: false, prereleases: false },
   // A version is a tag, which names a size and a quantization, not a release (formats/ollama.md Q-OLL-17).
   ollama: { versioned: true, lines: false, prereleases: false },
-  // PEP 440 versions have pre-releases; the release line is the server's once the format declares it (formats/pypi.md R-PYPI-004).
-  pypi: { versioned: true, lines: false, prereleases: true },
-  // SemVer 2 has pre-releases; the release line is the server's once the format declares it (formats/helm.md R-HELM-004).
-  helm: { versioned: true, lines: false, prereleases: true },
-  // Semantic versions have pre-releases, and a pseudo-version is one; the release line is the server's once the format declares it
-  // (formats/go.md R-GO-020).
-  go: { versioned: true, lines: false, prereleases: true },
-  // Maven's order has pre-releases, every snapshot version among them; the release line is the server's once the format declares it
-  // (formats/maven.md R-MVN-004).
-  maven: { versioned: true, lines: false, prereleases: true },
+  // PEP 440 versions have pre-releases and a release line (formats/pypi.md R-PYPI-004).
+  pypi: { versioned: true, lines: true, prereleases: true },
+  // SemVer 2 has pre-releases and a release line (formats/helm.md R-HELM-004).
+  helm: { versioned: true, lines: true, prereleases: true },
+  // Semantic versions have pre-releases, and a pseudo-version is one, and a release line (formats/go.md R-GO-020).
+  go: { versioned: true, lines: true, prereleases: true },
+  // Maven's order has pre-releases, every snapshot version among them, and a release line (formats/maven.md R-MVN-004); a generic
+  // repository whose module layout is maven takes these (capsOfRepository).
+  maven: { versioned: true, lines: true, prereleases: true },
 };
 
 export function capsOf(format: string): ConditionCaps {
