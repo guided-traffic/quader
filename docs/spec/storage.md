@@ -2582,8 +2582,8 @@ runs them in one transaction, each in a savepoint, rolled back whole for `dryRun
   reason `move`, without an `artifact.deleted` event, and its storage hooks' cascades follow that reason (Q-STOR-744, ADR-481).
 - A copy from generic or another format into a format's repository answers `422 not_a_package`; no raw deploy is run
   ([Q-STOR-751](#q-stor-751--a-copy-into-a-formats-repository-takes-only-that-formats-items)).
-- Only npm, OCI, NuGet, Maven, PyPI, Terraform, Ollama, Helm, Go, Debian, Ansible and the contract's test format have `OnItemsCopied`; every other format with package
-  names declares `NoCopy` and answers `422 copy_not_supported` (M8-7 onward).
+- npm, OCI, NuGet, Maven, PyPI, Helm, Go, Debian, Ansible, Terraform, Ollama and the contract's test format have `OnItemsCopied`; every
+  other format with package names declares `NoCopy` and answers `422 copy_not_supported`.
 
 Built (package M8-2): the shadowing check, in `shadowUnits` of [files/copy.go](../../internal/files/copy.go) through
 `FilesSeam.CopyShadowCheck` of [formathost/copy.go](../../internal/formathost/copy.go), which runs the publish's own check
@@ -2763,8 +2763,9 @@ Acceptance criteria:
 ### R-STOR-119 · Copy a version to another repository
 Priority: **P1** · Covers: quader-only
 
-Status: **Built in part**: the route on R-STOR-019's engine (package M8-P3), npm's copier (M8-2), NuGet's (M8-3), OCI's closure (M8-4,
-OC-8), Maven's copier (M8-5), PyPI's closure (M8-6), Terraform's (M8-11), Ollama's closure (M8-12) and the screen (M8-P4); the other formats' copiers (M8-7 to M8-12) are not built. The owner placed promotion in M8 on 2026-12-12. The plain path of a promotion, for every format
+Status: **Built in part**: the route on R-STOR-019's engine (package M8-P3), the copiers of npm (M8-2), NuGet (M8-3), OCI with its
+closure (M8-4, OC-8), Maven (M8-5), PyPI with its closure (M8-6), Helm (M8-7), Go (M8-8), Debian (M8-9), Ansible (M8-10), Terraform
+(M8-11) and Ollama with its closure (M8-12), and the screen (M8-P4); `Register`'s requirement (M8-P6) is not built. The owner placed promotion in M8 on 2026-12-12. The plain path of a promotion, for every format
 ([Q-STOR-740](#q-stor-740--a-promotion-is-the-copy-of-a-version-whose-closure-the-format-names)):
 
 Built (package M8-P3): `CopyPackageVersion` of [copy_api.go](../../internal/api/v1/copy_api.go) hands the version to `Service.Copy` of
@@ -13441,8 +13442,9 @@ decision at one format holds for every format (rules.md §5).
 ### Q-STOR-741 · A copied item's format rows are written by the target's format from the source's rows, decided there as a publish
 
 Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
-in part: the interface, `NoCopy` and the engine's call (package M8-P3); npm's (M8-2), NuGet's (M8-3), OCI's (M8-4), Terraform's
-(M8-11) and Ollama's (M8-12) copiers; the other formats' copiers (M8-5 to M8-12 of [m8-plan.md](../projektplan/plans/m8-plan.md)) are not built.
+in part: the interface, `NoCopy` and the engine's call (package M8-P3); the copiers of npm (M8-2), NuGet (M8-3), OCI (M8-4), Maven
+(M8-5), PyPI (M8-6), Helm (M8-7), Go (M8-8), Debian (M8-9), Ansible (M8-10), Terraform (M8-11) and Ollama (M8-12); `Register`'s
+requirement (M8-P6 of [m8-plan.md](../projektplan/plans/m8-plan.md)) is not built.
 
 Context: R-STOR-019 says "format plug-in hooks run for both repositories in the same transaction", but the format contract has no hook for
 a copy: the item store's `Hooks` carry `OnCommit` and `OnItemsRemoved` [V, [items/hooks.go](../../internal/items/hooks.go)]. Every format
