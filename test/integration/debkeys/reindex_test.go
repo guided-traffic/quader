@@ -70,11 +70,12 @@ func TestR_REPO_016_ReindexUpgradesTheWaitingBuildAndConflictsWithAReindex(t *te
 func TestR_REPO_016_ReindexWithoutAJobBuiltIndexAnswers405(t *testing.T) {
 	e := newEnv(t)
 	e.st.Repository("apt-remote", "remote", "deb", "{}")
-	if a := e.createRepo("npm-local", "local", "npm"); a.Status != 201 {
+	// A local repository of a format without a reindex (npm has one since R-NPM-035): generic files.
+	if a := e.createRepo("files-local", "local", "generic"); a.Status != 201 {
 		t.Fatalf("create: %d %s", a.Status, a.Body)
 	}
 	e.localRepo("apt-perm-reindex")
-	for _, repo := range []string{"apt-remote", "npm-local"} {
+	for _, repo := range []string{"apt-remote", "files-local"} {
 		a := e.call("admin", "POST", "/api/v1/projects/"+project+"/repositories/"+repo+"/reindex", nil)
 		if a.Status != 405 {
 			t.Errorf("%s: %d %s", repo, a.Status, a.Body)
