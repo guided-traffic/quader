@@ -23779,8 +23779,8 @@ not run, and the Ansible port's search answered nothing.
 | (d) A check of the statement's text | No run | Cheapest | Says nothing of what a column holds |
 
 **Choice:** (a). A new format whose `Find` reads a table adds its case; a format whose `Find` matches nothing (Hugging Face, Terraform)
-adds none. NuGet's twin finds nothing on the kit's host (its view rows are not the host's versions), so for NuGet the statement's case
-is the one that searches. **Applied in the spec:** R-API-029; [visibility.md](../security/visibility.md) (H-3656 closed on 2026-12-14).
+adds none. NuGet's twin searches on the kit's host too (*amended on 2026-12-14 by RS-33*): its rows carry the host's version ids and
+check 15 binds the repository (`TestR_API_029_Check15HoldsNuGetsDescriptionSearch`). **Applied in the spec:** R-API-029; [visibility.md](../security/visibility.md) (H-3656 closed on 2026-12-14).
 
 ### Q-API-275 · A package in a repository read in part is decided on its document
 

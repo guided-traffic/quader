@@ -173,8 +173,9 @@ func conformance(f *Format) formattest.Fixture {
 	feed := func(p string) string { return "v3/" + p }
 	return formattest.Fixture{
 		// The README is the text of a file inside the stored nupkg, which the view's port and the README route read (seedEmbedded).
-		// What the format owes check 15 is the route of the README declared Wiki (routes.go).
-		WikiSamples: []string{"# Acme.Widgets readme"},
+		// What the format owes check 15 is the route of the README declared Wiki (routes.go) and a description search that finds no
+		// version by it: the twin's rows carry the host's version ids and check 15 binds the host's repository (BindView).
+		WikiSamples: []string{widgetsReadme},
 		Signatures:  signatureCases(),
 		GateCases:   gateCases(),
 		Host: func() formattest.HostOptions {
@@ -457,15 +458,18 @@ func seedSymbols(h *formattest.Host) error {
 	return nil
 }
 
+// widgetsReadme is the README of the package seedEmbedded stores, the fixture's wiki sample (R-NUGET-024, R-AUTHZ-034).
+const widgetsReadme = "# Acme.Widgets readme"
+
 // seedEmbedded stores version 1.2.3 of acme.widgets as a package that embeds an icon, a license file and a README (R-NUGET-024): the
-// version row with the metadata the .nuspec gives, the .nupkg as the item and, in the twin, its bytes, where the database store reads
-// the object store.
+// version row with the metadata the .nuspec gives, the .nupkg as the item and, in the twin, its bytes and its README's text, where the
+// database store reads the object store.
 func seedEmbedded(h *formattest.Host) error {
 	st := h.FormatData(ID).(*docStore)
 	st.bind(h)
 	pkg, err := makeNupkg("Acme.Widgets", "1.2.3",
 		withEntry("icon.png", []byte("\x89PNG\r\n\x1a\n-kit")), withEntry("LICENSE.txt", []byte("MIT")),
-		withEntry("README.md", []byte("# Acme.Widgets readme")))
+		withEntry("README.md", []byte(widgetsReadme)))
 	if err != nil {
 		return err
 	}
@@ -475,7 +479,13 @@ func seedEmbedded(h *formattest.Host) error {
 	}
 	h.PutItem(NupkgPath("acme.widgets", "1.2.3"), "application/zip", pkg)
 	st.PutPackage(pkg)
-	return nil
+	vs, _, err := h.Packages().Versions(context.Background(), h.Ref(), "acme.widgets")
+	for _, v := range vs {
+		if v.Version == "1.2.3" {
+			st.SetReadme(int64(v.ID), widgetsReadme)
+		}
+	}
+	return err
 }
 
 // seedOtherPackage stores version 13.0.3 of newtonsoft.json, the package check 21 seeds beside every case's own (R-BAS-086).

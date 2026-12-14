@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
 	"github.com/guided-traffic/quader/internal/formats/nuget/version"
 )
@@ -99,6 +100,13 @@ func (s *Store) drop(versionID int64) {
 	s.view.mu.Lock()
 	defer s.view.mu.Unlock()
 	s.view.rows = slices.DeleteFunc(s.view.rows, func(r viewRow) bool { return r.in.VersionID == versionID })
+}
+
+// BindView binds the repository of a host as BindRepo does (kit check 15's hook): ViewFind then selects it by its key. The twin's rows
+// carry the ids the host's writer gave the versions, as nuget_version.version_id is package_versions.id, so the generic rows need no
+// join here.
+func (s *Store) BindView(repo formats.RepoRef, _ formats.PackageStore) {
+	s.BindRepo(repo.Name.String(), repo.ID)
 }
 
 // BindRepo tells the twin the key of a repository, so that ViewFind can select by key.
@@ -218,6 +226,9 @@ func (s *Store) ViewFind(_ context.Context, repos []string, text, keyword string
 		d, sum, tags, _ := metadataOf(r.in.Metadata)
 		if d == "" {
 			d = sum
+		}
+		if s.FindsReadme {
+			d += " " + s.view.readmes[r.in.VersionID]
 		}
 		if (text != "" && strings.Contains(strings.ToLower(d), strings.ToLower(text))) || (keyword != "" && slices.Contains(tags, keyword)) {
 			out = append(out, r.in.VersionID)

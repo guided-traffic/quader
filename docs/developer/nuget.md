@@ -33,7 +33,7 @@ imports the format contract and the leaf packages below, and reaches its tables 
 | [remote.go](../../internal/formats/nuget/remote.go), [remote_fill.go](../../internal/formats/nuget/remote_fill.go), [handlers_remote.go](../../internal/formats/nuget/handlers_remote.go) | The remote class ([below](#the-remote-class)) |
 | [handlers_symbols_serve.go](../../internal/formats/nuget/handlers_symbols_serve.go) | The symbol server (R-NUGET-021, R-NUGET-022): the key and the `SymbolChecksum` header, `SymbolCachePath` (a remote's cache path per set of checksums, Q-NUGET-176), the local, remote and virtual answers, `symbolMiss` (a symbol server's 403 to a request without checksums is a 404) |
 | [handlers_embedded.go](../../internal/formats/nuget/handlers_embedded.go) | The icon, the license and the README of a version, read out of the stored `.nupkg` ([the embedded files](#the-embedded-files)) |
-| [nugettest](../../internal/formats/nuget/nugettest/store.go), [view.go](../../internal/formats/nuget/nugettest/view.go) | The in-memory twin of the port, for the conformance kit and unit tests; it records the versions `InsertVersion` is handed and answers the view reads over them |
+| [nugettest](../../internal/formats/nuget/nugettest/store.go), [view.go](../../internal/formats/nuget/nugettest/view.go) | The in-memory twin of the port, for the conformance kit and unit tests; it records the versions `InsertVersion` is handed and answers the view reads over them, its find over the repositories `BindRepo` or kit check 15's `BindView` named |
 
 ### Two kinds of path
 
@@ -409,7 +409,8 @@ Things to know when changing a document:
 - The remote class is served by [handlers_remote.go](../../internal/formats/nuget/handlers_remote.go) and the virtual class is not served here. A handler for them switches on `rq.Repo.Class` before `serveDocument`; `registration.Doc.Extras` carries the pass-through
   `deprecation` and `vulnerabilities` of an upstream entry (without the upstream's `@id` and `@type`, Q-NUGET-85) and the members the remote keeps; the virtual class renders the same `Extras` from the merged entries (Q-NUGET-82).
 - Tests: the fixture in [documents_fixture_test.go](../../internal/formats/nuget/documents_fixture_test.go) is a Host of the kit over a `docStore` (the twin, with the two document
-  reads) and commits versions the way a write does, raising the revision. It is the place to start a test of a document.
+  reads) and commits versions the way a write does, raising the revision; each twin row carries the version id the host's writer gave,
+  as `nuget_version.version_id` is `package_versions.id`. It is the place to start a test of a document.
 
 ## NuGet on a customer endpoint
 

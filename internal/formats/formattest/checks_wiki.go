@@ -103,8 +103,8 @@ func (r *run) wiki() {
 	}
 }
 
-// viewBinder is a twin of a data port whose description search selects repositories by key and joins its rows to the generic ones, as
-// the statements join repositories and package_versions (the Ansible twin): check 15 binds the host's repository and its
+// viewBinder is a twin of a data port whose description search selects repositories by key and answers generic version ids, as the
+// statements join repositories and package_versions (the Ansible and the NuGet twins): check 15 binds the host's repository and its
 // generic rows before it searches, so the search reads what the host seeded.
 type viewBinder interface {
 	BindView(repo formats.RepoRef, generic formats.PackageStore)

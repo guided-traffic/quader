@@ -22,7 +22,6 @@ type docStore struct {
 	*nugettest.Store
 	mu      sync.Mutex
 	reads   int
-	nextID  int64
 	display map[string]string
 	// beforeRead runs once, at the start of the next read of the documents, before the twin
 	// reads: a commit that lands between the revision lookup and the read of the rows.
@@ -123,17 +122,22 @@ func (fx *docFixture) putAll(lowerID string, vs ...rows.RegistrationVersion) {
 }
 
 // commit stores versions of a package in the twin and in the host's package rows, the way a
-// commit does: the package row's revision rises once.
+// commit does: the package row's revision rises once, and each twin row carries the id the host's
+// writer gave the version, as nuget_version.version_id is package_versions.id (the package view's
+// reads and its find answer those ids).
 func (s *docStore) commit(h *formattest.Host, lowerID string, vs ...rows.RegistrationVersion) error {
+	ids := make([]int64, 0, len(vs))
 	err := h.Seed(context.Background(), func(w formats.PackageWriter) error {
 		pkg, _, err := w.EnsureLocked(context.Background(), h.Ref(), lowerID, lowerID)
 		if err != nil {
 			return err
 		}
 		for _, v := range vs {
-			if _, err := w.InsertVersion(context.Background(), pkg, formats.NewVersion{Version: v.LowerVersion}); err != nil {
+			id, err := w.InsertVersion(context.Background(), pkg, formats.NewVersion{Version: v.LowerVersion})
+			if err != nil {
 				return err
 			}
+			ids = append(ids, int64(id))
 		}
 		return nil
 	})
@@ -142,19 +146,18 @@ func (s *docStore) commit(h *formattest.Host, lowerID string, vs ...rows.Registr
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for _, v := range vs {
-		s.nextID++
+	for i, v := range vs {
 		if _, ok := s.display[lowerID]; !ok {
 			s.display[lowerID] = v.DeclaredID
 		}
 		s.Seed(rows.VersionInput{
-			RepoID: h.Ref().ID, VersionID: s.nextID, LowerID: lowerID, DeclaredID: v.DeclaredID,
+			RepoID: h.Ref().ID, VersionID: ids[i], LowerID: lowerID, DeclaredID: v.DeclaredID,
 			OriginalVersion: v.FullVersion, LowerVersion: v.LowerVersion, SortKey: version.MustParse(v.LowerVersion).SortKey(), FullVersion: v.FullVersion,
 			IsPrerelease: v.IsPrerelease, IsSemver2: v.IsSemver2, PublishedAt: v.PublishedAt,
 			PackageTypes: v.PackageTypes, Metadata: v.Metadata, Origin: rows.OriginPush,
 		})
 		if !v.Listed {
-			s.SetListed(context.Background(), nil, rows.ListingInput{VersionID: s.nextID, Listed: false})
+			s.SetListed(context.Background(), nil, rows.ListingInput{VersionID: ids[i], Listed: false})
 		}
 	}
 	return nil

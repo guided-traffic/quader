@@ -100,6 +100,9 @@ type Store struct {
 	// Describes logs the jobs nuget-remote-describe the fills queued, one per repository and ID while it waits: the job
 	// coalesces as the database store's does (R-NUGET-036). TakeDescribes empties it.
 	Describes []DescribeJob
+	// FindsReadme is a defect for the test of kit check 15: ViewFind matches a version's README text (SetReadme) as if it were its
+	// description, as a statement that read the wiki would.
+	FindsReadme bool
 }
 
 // DescribeJob is one job nuget-remote-describe the twin was asked to queue.
