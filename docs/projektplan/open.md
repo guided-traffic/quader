@@ -568,30 +568,38 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    role's handler timeout that the pod would refuse at start (R-API-017); an archtest rule refuses pprof labels in Quader's code
    (R-OPS-027, H-3631 kept dormant); `quader admin storage verify` ends a connection after three copies in a row found its store
    unreachable, reports the copies not checked and goes on with the others (R-STOR-058, Q-STOR-786; Q-HA-561 notes it and keeps (a));
-   an LFS batch measured once: two or three statements an object (R-HF-027).
+   an LFS batch measured once: two or three statements an object (R-HF-027). FC-19 landed the same day: a local or virtual Hugging
+   Face repository's toolbar has **Upload files** (one commit of chosen files or a folder, sent through the format's own write routes
+   with the caller's upload token, a file above 1 GB left to `hf upload`); a local commit is named by its branches and tags, else by
+   its summary and date, its hash in Details; the setup and guide show `hf upload` and both ways a file travels; the model's and the
+   commit's URL redirect to their pages; a stored file's download URL, and so a Bastion's, is its `resolve` URL (`DownloadPather`);
+   the first create of a model writes `package.published` (R-HF-021, R-HF-022, R-HF-037, R-API-029, R-ARCH-008, Q-HF-113 to
+   Q-HF-116, Q-UI-2124, ADR-543; H-3641 closed, H-3626 narrowed to the Bastion's Xet).
 
 ## 2 · Open work
 
 - **What FC-23, RS-26, FC-11 and RS-4 left** (their builders, 2026-12-14; RS-23 built the rest):
   - A certificate stored before 00267 has no hosts, is presented to no host and fails its remote's next save; accepted at pre-alpha.
     Other formats opt in to pass-through only after a review of their routes, one kit run each.
-  - FC-19 corrects `content-shape.ts`, which still says a Hugging Face repository is a remote alone. The creation form preselects Local
-    for Hugging Face as for every format with a local class; the chooser offers the repository set first.
+  - The creation form preselects Local for Hugging Face as for every format with a local class; the chooser offers the repository
+    set first.
 - **What RS-15, RS-5, RS-23, FC-16 and FC-17 left** (their builders, 2026-12-14):
   - The file links' list and get stay uncompressed (they share the schema that carries the secret); accepted. Not run: a real gzip
     client.
   - H-3627: the rows a format parsed from a removed metadata document (npm's package and version rows, Helm entries, Debian index rows)
     stay until it is fetched again, so a remote's search still finds them; a format-contract hook that drops them with the entry.
-  - A Hugging Face file's `downloadUrl` and `contentUrl` at a Bastion are built as `…/models/<id>/<commit>/<file>`, which no route
-    matches (read in `packages_api.go`, not run); H-3626, a file above the Xet threshold through a Bastion (the Bastion parses no Xet
-    token); both for FC-19. H-3625: a remote's file not stored yet is not read by Xet while `downloadOnProbe` is off.
+  - H-3625: a remote's file not stored yet is not read by Xet while `downloadOnProbe` is off.
 - **What FC-18, RS-6 and FC-15 left** (their builders, 2026-12-14):
-  - H-3641: a `manage` holder's create whose shadowing check is undetermined is recorded nowhere (FC-19 writes `package.published`).
-    The web's fake catalog still says Hugging Face has no class virtual, and the Bastion lists the readable claims of a registry token
-    without the Xet kind's `x` (Q-BAS-339), so H-3626 and H-3635 (Xet through a Bastion) are FC-19's. Not run: `hf_xet` itself (FC-20).
+  - The Bastion lists the readable claims of a registry token without the Xet kind's `x` (Q-BAS-339): H-3626 and H-3635 (Xet
+    through a Bastion) are FC-45's.
   - The integration harness runs with `api.handler_timeout` at 5 s since RS-6: a slow management handler on a loaded runner answers
     `503`; to be watched in the nightly shards. A chart value whose grace period the API role would refuse fails `helm template`
     since RS-27. A start whose grace period is unknown is not checked (accepted: the 25 s default would refuse the defaults).
+- **What FC-19 left** (its builder, 2026-12-14): the local model page and the local and virtual setup screens are not rendered (the
+  render seed has no local Hugging Face repository); `package.published` is written on a model's first create, not on each commit;
+  `ViewLatest`'s local branch never runs, since the host passes it the repository without its class; a branch with `/` is not shown
+  end to end. All four are FC-46's. The screen's upload hashes a file whole in memory, so it refuses a file above 1 GB; accepted
+  (`hf upload` takes any size), a streaming hash only if large uploads from the screen are asked for.
 - **What FC-13, FC-27, RS-17 and RS-16 left** (their builders, 2026-12-14):
   - An LFS batch costs two or three statements an object (RS-27 measured 2,002 for 1,000 objects not stored and 3,001 for 1,000
     stored, 3 to 10 s a batch on a loaded machine): one lookup per batch is FC-44's. `hf` ran against the routes (FC-20);
