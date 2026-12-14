@@ -101,6 +101,9 @@ type rq struct {
 	budgetRefused   bool
 	// headReadRefused marks a GET for a HEAD the caller's uncached bytes refused (Q-BAS-549): the request asks no second time.
 	headReadRefused bool
+	// xorb is set for a GET of a Xet xorb's link with its grant (Q-BAS-570): the request is kept and answered as the file it is
+	// synthesized from (xet.go).
+	xorb *xorbView
 }
 
 // countingWriter counts the body bytes served by their source (quader_bastion_bytes_served_total) and charges them to the
@@ -414,6 +417,8 @@ func (e *engine) readPath(q *rq) {
 		q.cred, q.credOK, q.hasAuth = c, ok, true
 		q.target = grantTarget(q.r)
 	}
+	// A Xet read of a Hugging Face repository: the Xet token of a reconstruction, the file a xorb is synthesized from (Q-BAS-570).
+	readXet(q)
 	// An anonymous registry token is no credential: the request takes the anonymous limits and slots (Q-BAS-168).
 	q.hasAuth = q.hasAuth && !q.cred.dropped
 }

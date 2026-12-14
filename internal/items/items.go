@@ -95,8 +95,8 @@ type Options struct {
 	// the audit log shows the act as one row. Nil names none.
 	Units func(format, path string) DownloadUnit
 	// NoDownload reports whether the answer of a request is no download although it serves the content: the GET a Bastion sends
-	// to answer a caller's HEAD (bastion.md R-BAS-059, Q-BAS-479), which [Store.Served] records as it records a HEAD, not at all.
-	// Nil makes every served answer a download.
+	// to answer a caller's HEAD (bastion.md R-BAS-059, Q-BAS-479) and the stored file a Bastion asks for as the source of a Xet
+	// xorb (Q-BAS-570), which [Store.Served] records as it records a HEAD, not at all. Nil makes every served answer a download.
 	NoDownload func(ctx context.Context) bool
 	// Cursors seal the hidden position of a listing's cursor (R-STOR-017): the key ring's keys under CursorKeyInfo, the same on every
 	// replica. Nil seals with a random key of this process (the restore's store and the unit tests list nothing across replicas).

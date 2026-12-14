@@ -684,6 +684,12 @@ func (c *HTTPClient) forwardRequest(ctx context.Context, f Forward) (*http.Reque
 	if f.ForHead && req.Method == http.MethodGet {
 		req.Header.Set(iface.HeaderForHead, iface.ForHeadValue)
 	}
+	if req.Method == http.MethodGet && f.Source.MaxSize >= 1 {
+		f.Source.Set(req.Header)
+		if f.SourceRange != "" && f.RangeFrom <= 0 {
+			req.Header.Set("Range", f.SourceRange)
+		}
+	}
 	if f.RangeFrom > 0 {
 		req.Header.Set("Range", "bytes="+strconv.FormatInt(f.RangeFrom, 10)+"-")
 		if f.IfRange != "" {

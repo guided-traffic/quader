@@ -126,7 +126,8 @@ Quader shows the card's text, not its header of facts (the YAML between the two 
 - `huggingface_hub` reads a file larger than 50 GB (the server setting `huggingface.xet_read_threshold`) by Xet, which Quader answers
   from the file it keeps. A remote fetches a file it does not keep yet first. With **Start the download when a version is asked for**
   on, the first Xet download starts that fetch and waits up to six minutes for it. With it off, download the file once by plain HTTP
-  first. A file read by Xet cannot be downloaded through a Bastion; read it from the main installation.
+  first. Through a Bastion a file read by Xet downloads too; the Bastion keeps it only up to its largest object
+  (`bastion.cache.max_object_bytes`, 2 GiB by default) and reads a larger one from the main installation for every reader.
 - A file uploaded by Xet counts up to twice its size toward the staged bytes of its uploader (the server setting
   `storage.uploads.max_staged_bytes`, 256 GiB by default) until its commit: upload a larger file with `HF_HUB_DISABLE_XET=1`, by LFS.
 - Datasets and Spaces are not served.

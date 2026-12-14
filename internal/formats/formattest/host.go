@@ -1200,7 +1200,8 @@ func (h *Host) ServeRequest(rq *formats.Request, sameOrigin bool) *Response {
 	}
 	h.answers[rq.Route.Name] = append(h.answers[rq.Route.Name], rec.Code)
 	if !rq.Route.Kind.ServesContent() {
-		if h.served {
+		// A Bastion's ask for the source of a route's answer is the one serve of a stored item a volatile route may make (ADR-554).
+		if h.served && (rq.Route.Kind != formats.Volatile || rq.SourceMaxBytes == 0) {
 			h.violation = append(h.violation, fmt.Sprintf("route %q of kind %s served a stored item", rq.Route.Name, rq.Route.Kind))
 		}
 	}

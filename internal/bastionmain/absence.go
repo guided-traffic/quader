@@ -92,6 +92,15 @@ func (a *Absence) documentRoute() bool {
 	return k != nil && (*k == KindMetadata || *k == KindComputed)
 }
 
+// volatileRoute reports whether the request matched a volatile route, whose answer is one caller's (the class pass, R-BAS-013).
+func (a *Absence) volatileRoute() bool {
+	if a == nil {
+		return false
+	}
+	k := a.kind.Load()
+	return k != nil && *k == KindVolatile
+}
+
 // Counted reports whether the core started an answer of the request that it counts as a download.
 func (a *Absence) Counted() bool { return a != nil && a.counted.Load() }
 

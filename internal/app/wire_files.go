@@ -107,7 +107,7 @@ func (a *App) wireFiles(ctx context.Context, in infra, repo repositoryArea, id i
 	store, err := items.New(items.Options{
 		Runner: in.db, Blobs: in.blobs, Recorder: in.rec, Jobs: in.queue,
 		Storage: a.cfg.Storage, RecordDownloads: a.cfg.Audit.RecordDownloads, Activity: activity, Stats: stats, Hooks: fm.hooks, Log: log,
-		Units: changeUnits, NoDownload: bastionmain.ForHead, Cursors: cursors,
+		Units: changeUnits, NoDownload: bastionmain.NoDownload, Cursors: cursors,
 	})
 	if err != nil {
 		return filesArea{}, err

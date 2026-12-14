@@ -180,6 +180,8 @@ func Recognize(o RecognizeOptions) func(http.Handler) http.Handler {
 				rec.Offer, rec.Offered, _ = iface.HandoverOfferFrom(r.Header)
 				// The statement that the GET answers a HEAD (Q-BAS-479): a value other than the one the interface names is none.
 				rec.ForHead = iface.ForHead(r.Header)
+				// The ask for a route's source (Q-BAS-570): a value the interface refuses, or more than one, is none.
+				rec.Source, rec.Sourced = iface.SourceAskFrom(r.Header)
 			}
 			// The stages behind this one get a request of their own: the credential that proved the
 			// Bastion is not in it, and the forwarded headers count with its registration's networks trusted.
@@ -193,9 +195,10 @@ func Recognize(o RecognizeOptions) func(http.Handler) http.Handler {
 			} else {
 				r2.Header.Del(iface.HeaderAuthorization)
 			}
-			// The offer and the statement of a HEAD are the Recognition's; no handler reads their headers.
+			// The offer, the statement of a HEAD and the ask for a source are the Recognition's; no handler reads their headers.
 			r2.Header.Del(iface.HeaderHandover)
 			r2.Header.Del(iface.HeaderForHead)
+			r2.Header.Del(iface.HeaderSource)
 			if !route {
 				o.forward(w, r2, next, tok.BastionID)
 				return
@@ -358,16 +361,18 @@ func storeError(err error) error {
 	return errs.E(errs.Unavailable, errs.CodeDatabaseUnavailable, "The Bastion token cannot be checked right now.", errs.WithCause(err))
 }
 
-// withoutOffer returns r, or a copy of it without Quader-Bastion-Handover and Quader-Bastion-For-Head when it carries one of
-// them: on a request that is no recognized forward they are ordinary headers that no handler may read (R-BAS-073, Q-BAS-479). A
-// request without them pays nothing.
+// withoutOffer returns r, or a copy of it without Quader-Bastion-Handover, Quader-Bastion-For-Head and Quader-Bastion-Source when
+// it carries one of them: on a request that is no recognized forward they are ordinary headers that no handler may read (R-BAS-073,
+// Q-BAS-479, Q-BAS-570). A request without them pays nothing.
 func withoutOffer(r *http.Request) *http.Request {
-	if len(r.Header.Values(iface.HeaderHandover)) == 0 && len(r.Header.Values(iface.HeaderForHead)) == 0 {
+	if len(r.Header.Values(iface.HeaderHandover)) == 0 && len(r.Header.Values(iface.HeaderForHead)) == 0 &&
+		len(r.Header.Values(iface.HeaderSource)) == 0 {
 		return r
 	}
 	r2 := r.Clone(r.Context())
 	r2.Header.Del(iface.HeaderHandover)
 	r2.Header.Del(iface.HeaderForHead)
+	r2.Header.Del(iface.HeaderSource)
 	return r2
 }
 

@@ -75,6 +75,10 @@ func bastionAllowed() []string {
 //     nonce of a page's policy) and the badge renderer, for internal/bastion/gui only, which serves the Bastion's own bundle
 //     with it (R-BAS-116). Both import the standard library only; the main installation's bundle is the package
 //     internal/webui/dist, which is not allowed, so its bytes never enter the role's binary through this edge.
+//   - internal/formats/huggingface/xet: the Xet codec of the Hugging Face format, whose synthesis of a xorb from a stored file
+//     (xet.WriteSynthXorb) a Bastion runs on the file it keeps (formats/huggingface.md R-HF-034, bastion.md Q-BAS-570), for
+//     internal/bastion/engine only. It holds no state, runs no subsystem and imports the standard library and lz4 only; the
+//     format package itself, internal/formats/huggingface, is not allowed.
 func bastionScoped() map[string][]string {
 	return map[string][]string{
 		"internal/cluster/kv":      {"internal/bastion/shared"},
@@ -84,6 +88,8 @@ func bastionScoped() map[string][]string {
 		"internal/legaltext":       {"internal/bastion/legal"},
 		"internal/webui":           {"internal/bastion/gui"},
 		"internal/statusbadge":     {"internal/bastion/gui"},
+		// The synthesis of a Xet xorb from the file a Bastion keeps (Q-BAS-570).
+		"internal/formats/huggingface/xet": {"internal/bastion/engine"},
 	}
 }
 

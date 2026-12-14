@@ -13202,6 +13202,35 @@ compiled decision for one search, where the found versions are few and one looku
 R-AUTHZ-034; [architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH-010; [formats/terraform.md](spec/formats/terraform.md) R-TF-023,
 Q-TF-82.
 
+### ADR-554 · The format contract gains a Bastion's ask for the stored file a volatile answer is computed from
+
+**Status:** Decided by the development agent on 2026-12-14, building package FC-45 of the formats completion plan. An addition:
+`ContractVersion` stays 24.
+
+**Context.** A file above the Xet threshold is read by Xet alone: a token, a reconstruction and xorbs the format synthesizes from the
+stored file (R-HF-034). Every Xet route is `Volatile` (Q-HF-100), so a Bastion kept nothing of them and fetched every xorb from the main
+installation, and kit check 7 forbade a `Volatile` route to serve a stored item. A Bastion that serves Xet itself needs the file it can
+synthesize the xorbs from, fetched once through the route whose grant the main installation verifies (bastion.md Q-BAS-570).
+
+**Decision.** `formats.Request.SourceMaxBytes` carries a Bastion's ask for the source (`Quader-Bastion-Source: max-size=<n>`, interface
+version 27), set by the dispatcher from the recognized forward of a `GET` (`bastionmain.SourceMaxBytes`); 0 everywhere else. A `Volatile`
+handler whose answer is computed from one stored file may serve that file through `Items.Serve` when it is at most that size, after the
+checks of its download (`Items.Check`). Hugging Face's xorb route is the one that does. The main installation marks such an answer as an
+artifact of the file's SHA-256 and counts no download for it; kit check 7 admits it, and the kit host records no violation for a
+`Volatile` serve of a request that carries the ask.
+
+**Consequences.** A Bastion keeps a Xet-read file as one artifact and synthesizes every xorb of it, each after one conditional request; a
+file above the ask is answered with the xorb, as without a Bastion. `internal/formats/testdata/contract.txt` records the field. Every other
+format and route is unchanged. `Items.Serve` asks the malware gate only for a `Download` route, so the handler calls `Items.Check` itself.
+
+**Alternatives considered.** The Bastion fetches the file by its `resolve` route: a xorb's link carries a grant and no Quader token, so
+the Bastion would need a credential of its own. A route of its own for the source: a second address of every file, read only by a
+Bastion. Keeping each xorb as it passes: a file is cut into xorbs by arithmetic, so one copy of the file serves every xorb, every model
+and every commit that names it.
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-007, R-ARCH-008, R-ARCH-010 check 7;
+[bastion.md](spec/bastion.md) Q-BAS-570; [formats/huggingface.md](spec/formats/huggingface.md) R-HF-034, Q-HF-118.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -14383,10 +14412,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-473 questions on [spec/bastion.md](spec/bastion.md).
+476 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 473 questions</summary>
+<summary>Q-BAS: 476 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14863,6 +14892,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-566](spec/bastion.md#q-bas-566--a-hugging-face-models-stored-documents-that-name-its-commits-are-part-of-its-fingerprint) | A Hugging Face model's stored documents that name its commits are part of its fingerprint | Decided by the development agent on 2026-12-14, building package FC-23 of the formats completion plan | (a) The fingerprint's statement reads the model's stored documents of the format's layout (`api/models/<id>`, `…/refs`, `…/revision/<rev>`, `…/tree/<commit>`) by path, variant and blob | — |
 | [Q-BAS-568](spec/bastion.md#q-bas-568--a-model-cards-image-is-its-file-at-the-bastions-package-route) | A model card's image is its file at the Bastion's package route | Decided by the development agent on 2026-12-14, building package RS-23 | (a) The builder rewrites such an image of a Hugging Face README to `{id}/resolve/{commit}/{file}` below the format's protocol base path | — |
 | [Q-BAS-569](spec/bastion.md#q-bas-569--the-crawler-text-names-a-models-commit-as-the-application-does) | The crawler text names a model's commit as the application does | Decided by the development agent on 2026-12-14, building package RS-23 | (a) The text names a Hugging Face version from its row of the versions list, `refs` and `committedAt`, with the application's words of `commitName`; a time to the minute in UTC | — |
+| [Q-BAS-570](spec/bastion.md#q-bas-570--a-bastion-serves-a-xet-read-the-main-installation-answers-the-token-and-the-reconstruction-the-bastion-synthesizes-the-xorbs-from-the-file-it-keeps) | A Bastion serves a Xet read: the main installation answers the token and the reconstruction, the Bastion synthesizes the xorbs from the file it keeps | Decided by the development agent on 2026-12-14, building package FC-45 | (a) The token route and the reconstructions are forwarded; the main installation verifies, counts and renders each xorb's link on the Bastion's host with its own grant. The Bastion accepts the Xet token on the Xet read paths by its form, its claim `x` and its expiry, and keeps none of its answers. A xorb's `GET` asks for the source; the main installation answers the stored file, which the Bastion keeps as one artifact and synthesizes every xorb from | [ADR-554](#adr-554--the-format-contract-gains-a-bastions-ask-for-the-stored-file-a-volatile-answer-is-computed-from) |
+| [Q-BAS-571](spec/bastion.md#q-bas-571--a-xet-upload-through-a-bastion-is-refused-at-its-first-request-the-write-tokens) | A Xet upload through a Bastion is refused at its first request, the write token's | Decided by the development agent on 2026-12-14, building package FC-45 | (b) The main installation's backstop refuses a forwarded `GET` or `HEAD` of a route whose kind writes (`Upload`, `Delete`, `Admin`) with `403 read_only` | — |
+| [Q-BAS-572](spec/bastion.md#q-bas-572--a-xorb-leaves-the-bastion-unverified-and-without-a-withheld-tail) | A xorb leaves the Bastion unverified and without a withheld tail | Decided by the development agent on 2026-12-14, building package FC-45 | (a) A xorb's bytes leave as they arrive, from a running fill and from a passed-through body; a kept entry was verified when it was committed | — |
 
 </details>
 
@@ -15853,10 +15885,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-81 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+82 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 81 questions</summary>
+<summary>Q-HF: 82 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15928,7 +15960,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-97](spec/formats/huggingface.md#q-hf-97--only-a-file-in-lfs-signals-xet) | Only a file in LFS signals Xet | Decided by the development agent on 2026-12-14 | (a) A file in git gets no signal whatever its size | — |
 | [Q-HF-98](spec/formats/huggingface.md#q-hf-98--the-read-tokens-casurl-names-the-commit) | The read token's `casUrl` names the commit | Decided by the development agent on 2026-12-14 | (a) `casUrl` is `<repo URL>/api/xet/read/{id}/{commit}`, the commit of the token route's revision | — |
 | [Q-HF-99](spec/formats/huggingface.md#q-hf-99--a-remotes-file-not-stored-starts-its-background-download-at-the-reconstruction) | A remote's file not stored starts its background download at the reconstruction | Decided by the development agent on 2026-12-14 | (a) The reconstruction answers from the listing and tells the remote of a probe of the file; each link tells it again and answers 503 with `Retry-After: 30` until the file is stored | — |
-| [Q-HF-100](spec/formats/huggingface.md#q-hf-100--every-xet-read-is-volatile) | Every Xet read is volatile | Decided by the development agent on 2026-12-14 | (a) The token route, both reconstructions and the xorb route have the kind `Volatile` | [ADR-535](#adr-535--the-format-contract-carries-the-xet-token-and-a-ranged-read-of-a-stored-item) |
+| [Q-HF-100](spec/formats/huggingface.md#q-hf-100--every-xet-read-is-volatile) | Every Xet read is volatile | Decided by the development agent on 2026-12-14 | (a) The token route, both reconstructions and the xorb route have the kind `Volatile` | [ADR-535](#adr-535--the-format-contract-carries-the-xet-token-and-a-ranged-read-of-a-stored-item), [ADR-554](#adr-554--the-format-contract-gains-a-bastions-ask-for-the-stored-file-a-volatile-answer-is-computed-from) |
 | [Q-HF-101](spec/formats/huggingface.md#q-hf-101--a-xet-read-counts-one-download-at-the-reconstruction-of-the-files-first-byte) | A Xet read counts one download at the reconstruction of the file's first byte | Decided by the development agent on 2026-12-14 | (a) A reconstruction whose range starts at byte 0 counts one download of the stored file | [ADR-535](#adr-535--the-format-contract-carries-the-xet-token-and-a-ranged-read-of-a-stored-item) |
 | [Q-HF-102](spec/formats/huggingface.md#q-hf-102--an-lfs-objects-session-is-found-by-the-caller-the-model-and-the-sha-256) | An LFS object's session is found by the caller, the model and the SHA-256 | Decided by the development agent on 2026-12-14 | (a) The session declares the SHA-256 at its start; one live session per principal, addressed repository, model and SHA-256, found by that key | [ADR-537](#adr-537--an-upload-session-declares-its-blobs-sha-256-at-its-start-and-waits-assembled-for-the-commit-of-another-request) |
 | [Q-HF-103](spec/formats/huggingface.md#q-hf-103--an-lfs-parts-etag-names-the-part-not-its-bytes) | An LFS part's ETag names the part, not its bytes | Decided by the development agent on 2026-12-14 | (a) `"<oid>-<n>"` | — |
@@ -15941,6 +15973,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-115](spec/formats/huggingface.md#q-hf-115--a-models-and-a-commits-url-answer-302-to-its-page-and-read-nothing) | A model's and a commit's URL answer 302 to its page and read nothing | Decided by the development agent on 2026-12-14 | (a) 302 to the model's or the commit's page in the addressed repository's project, `Cache-Control: no-store`, without reading the model | — |
 | [Q-HF-116](spec/formats/huggingface.md#q-hf-116--a-stored-files-download-url-is-its-resolve-url-by-commit) | A stored file's download URL is its resolve URL by commit | Decided by the development agent on 2026-12-14 | (a) An optional method of the format contract, `DownloadPath`, answers the path a client downloads a stored file at: `{id}/resolve/{commit}/{file}` | [ADR-543](#adr-543--the-format-contract-gains-the-path-a-client-downloads-a-stored-file-at) |
 | [Q-HF-117](spec/formats/huggingface.md#q-hf-117--every-commit-is-recorded-as-the-publish-of-a-version) | Every commit is recorded as the publish of a version | Decided by the development agent on 2026-12-14 | (a) `package.published` for every commit, with its files; the create's with the guards of a first version | — |
+| [Q-HF-118](spec/formats/huggingface.md#q-hf-118--a-bastions-ask-for-a-xorbs-source-is-answered-with-the-stored-file) | A Bastion's ask for a xorb's source is answered with the stored file | Decided by the development agent on 2026-12-14 | (a) `xetXorb` answers a request with `SourceMaxBytes` at least the file's size with the stored file through `Items.Serve`, after `Items.Check`, without the caller's `Range` | [ADR-554](#adr-554--the-format-contract-gains-a-bastions-ask-for-the-stored-file-a-volatile-answer-is-computed-from) |
 
 </details>
 

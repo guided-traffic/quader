@@ -242,6 +242,13 @@ type Forward struct {
 	// client sends iface.HeaderForHead with it, after the caller's headers were copied, and the main installation records no
 	// download for the answer.
 	ForHead bool
+	// Source asks for the stored file a route's answer is computed from instead of the answer (R-BAS-021, Q-BAS-570): the client
+	// sends iface.HeaderSource with it on a GET, after the caller's headers were copied; a MaxSize below 1 asks nothing.
+	Source iface.SourceAsk
+	// SourceRange is the caller's Range on a forward that asks for a source: the main installation applies it to the route's own
+	// answer when it answers that instead of the source (a xorb of a file above the ask), and never to the source, which is the
+	// whole file. It is sent only with Source and never with RangeFrom.
+	SourceRange string
 	// RangeFrom and IfRange are the Bastion's own continuation of a fill whose direct read broke off (R-BAS-075): Range
 	// "bytes=<RangeFrom>-" when RangeFrom is above 0, and If-Range with the fill's validator. The caller's own Range and
 	// If-* headers are never forwarded.

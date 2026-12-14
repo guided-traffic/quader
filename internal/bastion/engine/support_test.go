@@ -96,6 +96,9 @@ type recorded struct {
 	IfRange   string
 	// ForHead is the statement that the GET answers a HEAD (R-BAS-059, Q-BAS-479).
 	ForHead bool
+	// Source and SourceRange are the ask for a route's source and the caller's range sent with it (Q-BAS-570).
+	Source      iface.SourceAsk
+	SourceRange string
 }
 
 // fakeMain is the small double of mainclient.Client the tests use: handlers answer, every request is recorded.
@@ -231,7 +234,7 @@ func (m *fakeMain) Do(ctx context.Context, f mainclient.Forward) (*mainclient.Re
 	defer done()
 	r := recorded{
 		Kind: f.Kind, Class: f.Class, Method: f.Request.Method, Target: f.Request.URL.RequestURI(), Header: f.Request.Header.Clone(), INM: f.IfNoneMatch, Addr: f.ClientAddress,
-		Offer: f.Offer, RangeFrom: f.RangeFrom, IfRange: f.IfRange, ForHead: f.ForHead,
+		Offer: f.Offer, RangeFrom: f.RangeFrom, IfRange: f.IfRange, ForHead: f.ForHead, Source: f.Source, SourceRange: f.SourceRange,
 	}
 	if f.Body != nil {
 		r.Body, _ = io.ReadAll(f.Body)

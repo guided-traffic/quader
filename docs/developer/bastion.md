@@ -24,8 +24,9 @@ parallel: it says which package owns which file, which seams join them, how a re
   ([the guard](#the-interface-guard)).
 - **The Bastion's binary links no subsystem of the main installation.** An allow-list rule of the archtest
   ([bastion.go](../../internal/archtest/bastion.go), R-BAS-001, `CheckBastionBinary`) holds `cmd/quader-bastion` and `internal/bastion/**` to
-  the platform packages of `bastionAllowed()`; `internal/cluster/kv` (the Valkey client) is allowed for `shared` only and `internal/blob/s3`
-  for `cache` only (`bastionScoped()`). The rule is transitive, rooted at the binary and has no exception
+  the platform packages of `bastionAllowed()`; `internal/cluster/kv` (the Valkey client) is allowed for `shared` only, `internal/blob/s3`
+  for `cache` only, and `internal/formats/huggingface/xet` (the Xet synthesis, a leaf of the standard library and lz4) for `engine` only
+  (`bastionScoped()`, Q-BAS-570). The rule is transitive, rooted at the binary and has no exception
   ([Q-BAS-129](../spec/bastion.md#q-bas-129--the-import-rule-follows-the-dependency-closure-of-the-bastions-binary-and-lists-what-it-cannot-narrow)):
   what an allowed package imports must be allowed too, and anything else fails the rule with the chain from the binary. That holds
   because the platform packages are split ([below](#the-split-of-the-platform-packages-measured-2026-12-10)): the Bastion links
@@ -107,6 +108,7 @@ defaults):
 | `Marking.Counted`, written as `Quader-Bastion-Counted: download` by `Marking.Set` and read by `ParseMarking` | [iface/marking.go](../../internal/bastion/iface/marking.go) | B sets it from the item store's download note; C records it on the entry (`cache.Entry.Counted`, built) |
 | `RegistryTokenPrefix`, `MaxRegistryTokenBytes`, `RegistryTokenWellFormed`, `RegistryTokenAnonymous` | [iface/regtoken.go](../../internal/bastion/iface/regtoken.go) | C's credential step below `/v2/` (Q-BAS-185; built, `parseCredential`) |
 | *Since version 26 (RS-21, Q-BAS-563):* `Handshake.BoundFormat` and `Handshake.ValidateBinding`; `SignedTokenRequestWellFormed`; `DownloadGrantPresent`, `DownloadGrantExpiry` | [iface/wire.go](../../internal/bastion/iface/wire.go), [iface/signedrequest.go](../../internal/bastion/iface/signedrequest.go), [iface/downloadgrant.go](../../internal/bastion/iface/downloadgrant.go) | the link's handshake check, the engine's `classify`, `signedRequest` and `grantCredential`; `TestR_BAS_019_ABastionReadsTheFormOfEveryGrantTheMainInstallationMints` holds the grant's form equal to `downloadgrant`'s |
+| *Since version 27 (FC-45, Q-BAS-570):* `HeaderSource`, `SourceAsk` with `String` and `Set`, `SourceAskFrom`; `RegistryTokenXet` | [iface/source.go](../../internal/bastion/iface/source.go), [iface/regtoken.go](../../internal/bastion/iface/regtoken.go) | the engine's `sourceAsk` and `xetToken` ([engine/xet.go](../../internal/bastion/engine/xet.go)), `mainclient.Forward.Source`; the main installation's `recognize` and `bastionmain.SourceMaxBytes`; `TestR_BAS_021_TheAskForASourceHasOneSpelling`, `TestR_BAS_052_AXetTokenIsReadAsTheTokenServiceWritesIt` |
 | `catalog.RepresentationHeaders()` (what a cached answer replays besides the format's declared headers) and `catalog.PerRequestHeaders()` | [catalog/bastion.go](../../internal/formats/catalog/bastion.go) | C's `keepHeader`, `representationHeaders`, `perRequestHeaders` and `neverReplayed` follow them, held by `TestR_BAS_053_TheEnginesHeaderListsAreTheCatalogs`; a hit carries the three content headers of R-ARCH-007 (gap H-1250 closed by C) |
 | The OpenAPI schema `BastionHandshake` with `formats` (required) and `boundRepository`, `BastionHandshakeFormat`, `x-quader-bastion-interface: 4` | [api/openapi.yaml](../../api/openapi.yaml) | B's handshake answers it |
 

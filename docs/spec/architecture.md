@@ -1348,7 +1348,8 @@ Consequences, normative for every component:
     wrapper puts the headers of `Metadata` on it, without `Content-Disposition`, whatever the handler does
     (Q-ARCH-258, ADR-137). A route of another kind (`Upload`, `Delete`, `Admin`) that returns package-derived
     bytes is a contract violation, which the conformance kit detects (R-ARCH-010 check 7), and so is a
-    `Volatile` route that serves a stored item.
+    `Volatile` route that serves a stored item, but for the stored file a Bastion asks for as the source of the route's answer
+    (`Request.SourceMaxBytes`, [bastion.md](bastion.md) Q-BAS-570, ADR-554).
 - The UI never embeds package-provided HTML. It renders README content only as sanitized output of
   its own Markdown renderer ([api-and-ui.md](api-and-ui.md)).
 - **Content links from one place.** Every absolute URL to package content that a response hands to
@@ -1748,6 +1749,7 @@ type Request struct {
 	Index    *authz.Index           // the index the request began on; every decision of the request runs on it
 	Endpoint EndpointFacts          // Name, Rules, CacheFill, ExposureFingerprint, Exposure, Bound, BoundRepo, HostRoot: derived from the listener's endpoint and the match
 	CacheView bool                 // the request addressed the cache view of a remote repository, "<key>~cache" (R-REPO-032)
+	SourceMaxBytes int64           // a Bastion's ask for the stored file a route's answer is computed from, up to this size; 0 otherwise (bastion.md Q-BAS-570, ADR-554)
 	Host     Host                  // shadows http.Request.Host on purpose: no handler reads the Host header (R-ARCH-006)
 	Log      *slog.Logger          // request-scoped; nil logs to slog's default
 }
@@ -3789,7 +3791,8 @@ own tests:
 7. Responses of `Download`, `Metadata`, `Computed` and `Volatile` routes carry the content headers of
    R-ARCH-007, including when the handler tries to remove them; a `Volatile` route may return
    package-derived bytes, and none of the four serves a `Content-Disposition` but `Download`. No route of
-   another kind returns a body taken from package content, and a `Volatile` route serves no stored item. The headers
+   another kind returns a body taken from package content, and a `Volatile` route serves no stored item but the source a
+   Bastion asks for (`Request.SourceMaxBytes`, ADR-554). The headers
    are checked on what a route serves, so each of the four needs a content case it serves (a status below 400); a route
    whose cases only refuse (an operation not built yet, a refusal by design) is listed in the fixture's `NoContent` with
    the reason, and an entry for a route that a case serves fails (Q-ARCH-281). The format's `WriteError` answers a refusal

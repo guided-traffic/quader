@@ -39,15 +39,9 @@ import (
 // (MAX_HTTP_DOWNLOAD_SIZE), the default of huggingface.xet_read_threshold.
 const DefaultXetReadThreshold int64 = 50_000_000_000
 
-// The geometry of a synthesized xorb (Q-HF-67): within hf_xet's 128 KiB a chunk and 64 MiB a xorb.
-const (
-	xetChunkBytes = 65536
-	xetXorbChunks = 1000
-	// xetChunkSpan is a full chunk in a xorb, its header included.
-	xetChunkSpan = xetChunkBytes + xet.ChunkHeaderSize
-	// xetXorbDomain begins the input of a xorb's hash.
-	xetXorbDomain = "quader xet xorb v1"
-)
+// The geometry of a synthesized xorb (Q-HF-67) is the leaf's (xet.SynthChunkBytes, xet.SynthXorbChunks), which a Bastion shares
+// (bastion.md Q-BAS-570); xetXorbDomain begins the input of a xorb's hash.
+const xetXorbDomain = "quader xet xorb v1"
 
 // The life of a xorb link's grant (R-HF-034) and the wait a link of a remote's file that is not stored yet names.
 const (
@@ -303,19 +297,19 @@ func reconstruct(size int64, sum string, first, last int64) reconstruction {
 	if size == 0 {
 		return ans
 	}
-	ga, gb := first/xetChunkBytes, last/xetChunkBytes
-	ans.OffsetIntoFirstRange = first - ga*xetChunkBytes
-	for n := ga / xetXorbChunks; n <= gb/xetXorbChunks; n++ {
-		base := n * xetXorbChunks
-		ks, ke := max(ga, base)-base, min(gb, base+xetXorbChunks-1)-base+1
-		start, end := (base+ks)*xetChunkBytes, min(size, (base+ke)*xetChunkBytes)
-		lastLen := end - (base+ke-1)*xetChunkBytes
+	ga, gb := first/xet.SynthChunkBytes, last/xet.SynthChunkBytes
+	ans.OffsetIntoFirstRange = first - ga*xet.SynthChunkBytes
+	for n := ga / xet.SynthXorbChunks; n <= gb/xet.SynthXorbChunks; n++ {
+		base := n * xet.SynthXorbChunks
+		ks, ke := max(ga, base)-base, min(gb, base+xet.SynthXorbChunks-1)-base+1
+		start, end := (base+ks)*xet.SynthChunkBytes, min(size, (base+ke)*xet.SynthChunkBytes)
+		lastLen := end - (base+ke-1)*xet.SynthChunkBytes
 		hash := xorbHash(sum, n)
 		r := chunkRange{Start: ks, End: ke}
 		ans.Terms = append(ans.Terms, reconTerm{Hash: hash, UnpackedLength: end - start, Range: r})
 		ans.FetchInfo[hash] = append(ans.FetchInfo[hash], fetchInfo{
 			Range: r, URL: xorbLinkPath(sum, n),
-			URLRange: chunkRange{Start: ks * xetChunkSpan, End: (ke-1)*xetChunkSpan + xet.ChunkHeaderSize + lastLen - 1},
+			URLRange: chunkRange{Start: ks * xet.SynthChunkSpan, End: (ke-1)*xet.SynthChunkSpan + xet.ChunkHeaderSize + lastLen - 1},
 		})
 	}
 	return ans
@@ -338,64 +332,18 @@ func xorbHash(sum string, n int64) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-// xorbCount is how many xorbs a file of size bytes has.
-func xorbCount(size int64) int64 {
-	chunks := (size + xetChunkBytes - 1) / xetChunkBytes
-	return (chunks + xetXorbChunks - 1) / xetXorbChunks
-}
-
-// xorbSpan is where xorb n of a file of size bytes lies in the file (offset, length) and how long it is with its chunks' headers.
-func xorbSpan(size, n int64) (offset, length, xorbBytes int64) {
-	offset = n * xetXorbChunks * xetChunkBytes
-	length = min(size-offset, xetXorbChunks*xetChunkBytes)
-	chunks := (length + xetChunkBytes - 1) / xetChunkBytes
-	return offset, length, length + chunks*xet.ChunkHeaderSize
-}
-
 // fileRange reads the Range header of a reconstruction against a file of size bytes (R-HF-034): none is the whole file; one range
 // bytes=a-b, bytes=a- or bytes=-n; anything else, and a first byte at or past the end, answers 416 with the file's size.
 func fileRange(header string, size int64) (first, last int64, err error) {
 	if header == "" {
 		return 0, max(size-1, 0), nil
 	}
-	first, last, ok := oneRange(header, size)
+	first, last, ok := xet.OneRange(header, size)
 	if !ok {
 		return 0, 0, errs.E(errs.RangeNotSatisfiable, errs.CodeRangeNotSatisfiable, "The range is not one range within the file.",
 			errs.WithHeader("Content-Range", "bytes */"+strconv.FormatInt(size, 10)))
 	}
 	return first, last, nil
-}
-
-// oneRange reads one byte range of RFC 9110 section 14.1.2 against a body of size bytes, its last byte cut at the end.
-func oneRange(header string, size int64) (first, last int64, ok bool) {
-	spec, found := strings.CutPrefix(strings.TrimSpace(header), "bytes=")
-	if !found || strings.Contains(spec, ",") || size <= 0 {
-		return 0, 0, false
-	}
-	a, b, found := strings.Cut(strings.TrimSpace(spec), "-")
-	if !found {
-		return 0, 0, false
-	}
-	if a == "" {
-		n, err := strconv.ParseInt(b, 10, 64)
-		if err != nil || n <= 0 {
-			return 0, 0, false
-		}
-		return max(size-n, 0), size - 1, true
-	}
-	first, err := strconv.ParseInt(a, 10, 64)
-	if err != nil || first < 0 || first >= size {
-		return 0, 0, false
-	}
-	last = size - 1
-	if b != "" {
-		l, err := strconv.ParseInt(b, 10, 64)
-		if err != nil || l < first {
-			return 0, 0, false
-		}
-		last = min(l, size-1)
-	}
-	return first, last, true
 }
 
 // storedXetItem is the stored item of a Xet read's file: a local repository's item, a remote's cached file; found false for a remote's
@@ -411,7 +359,8 @@ func storedXetItem(ctx context.Context, rq *formats.Request, x xetFile) (formats
 // xetXorb is GET {casUrl}/xorbs/{sha256}/{n} (R-HF-034): the bytes of the synthesized xorb n of the file, the one range of the Range
 // header with 206, or the whole xorb with 200. The headers between its chunks are written here, the chunks' bytes read by one range from
 // the stored file after the checks of a download (Items.Check). A remote's file that is not stored yet starts its background download
-// (R-REPO-065) and answers 503 with Retry-After: 30 until it is (Q-HF-99).
+// (R-REPO-065) and answers 503 with Retry-After: 30 until it is (Q-HF-99). A Bastion's forward that asks for the source
+// (formats.Request.SourceMaxBytes) gets the stored file itself when it is within the ask.
 func (f Format) xetXorb(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	x, err := xetFileOf(ctx, rq)
 	if err != nil {
@@ -419,14 +368,14 @@ func (f Format) xetXorb(ctx context.Context, rq *formats.Request, w http.Respons
 	}
 	size := x.entry.FileSize()
 	n, err := strconv.ParseInt(rq.Params.Get(paramXetChunk), 10, 64)
-	if err != nil || n < 0 || n >= xorbCount(size) {
+	if err != nil || n < 0 || n >= xet.SynthXorbCount(size) {
 		return noXetFile(x.commit, x.entry.LFS.OID)
 	}
-	_, _, xorbBytes := xorbSpan(size, n)
+	_, _, xorbBytes := xet.SynthXorbSpan(size, n)
 	first, last, partial := int64(0), xorbBytes-1, false
 	if h := rq.Header.Get("Range"); h != "" {
 		var ok bool
-		if first, last, ok = oneRange(h, xorbBytes); !ok {
+		if first, last, ok = xet.OneRange(h, xorbBytes); !ok {
 			return errs.E(errs.RangeNotSatisfiable, errs.CodeRangeNotSatisfiable, "The range is not one range within the xorb.",
 				errs.WithHeader("Content-Range", "bytes */"+strconv.FormatInt(xorbBytes, 10)))
 		}
@@ -444,8 +393,19 @@ func (f Format) xetXorb(ctx context.Context, rq *formats.Request, w http.Respons
 	case it.Size != size:
 		return errs.E(errs.Internal, errs.CodeInternal, fmt.Sprintf("huggingface: the stored file has %d bytes, its listing %d", it.Size, size))
 	}
+	// The checks of a download, the malware gate's included, which a serve of a volatile route does not ask by itself.
 	if err := rq.Host.Items().Check(ctx, rq, it); err != nil {
 		return err
+	}
+	if rq.SourceMaxBytes > 0 && size <= rq.SourceMaxBytes {
+		// A Bastion asks for the stored file and synthesizes the xorb itself (bastion.md Q-BAS-570): the file's 200, or its 304 for
+		// the copy the Bastion keeps, without counting a download, which the reconstruction counted. The caller's range is the xorb's,
+		// so the source is served whole.
+		src := *rq
+		src.Request = rq.Clone(ctx)
+		src.Header.Del("Range")
+		src.Header.Del("If-Range")
+		return rq.Host.Items().Serve(ctx, &src, w, it, formats.ServeStored)
 	}
 	h := w.Header()
 	h.Set("Content-Type", "application/octet-stream")
@@ -461,7 +421,7 @@ func (f Format) xetXorb(ctx context.Context, rq *formats.Request, w http.Respons
 		w.WriteHeader(status)
 		return nil
 	}
-	off, length := xorbFileRange(size, n, first, last)
+	off, length := xet.SynthFileRange(size, n, first, last)
 	body := io.NopCloser(strings.NewReader(""))
 	if length > 0 {
 		if body, err = rq.Host.Items().OpenRange(ctx, it, off, length); err != nil {
@@ -470,60 +430,9 @@ func (f Format) xetXorb(ctx context.Context, rq *formats.Request, w http.Respons
 	}
 	defer body.Close()
 	w.WriteHeader(status)
-	if err := writeXorb(w, body, size, n, first, last); err != nil {
+	if err := xet.WriteSynthXorb(w, body, size, n, first, last); err != nil {
 		// The status line is out: the connection is cut (formats.ServeRoute), never a short body taken for a whole one.
 		panic(http.ErrAbortHandler)
-	}
-	return nil
-}
-
-// xorbFileRange is the one range of the file whose bytes stand within bytes first to last of xorb n: from the first chunk byte at or
-// after first to the last at or before last. length 0 when the range holds headers alone.
-func xorbFileRange(size, n, first, last int64) (offset, length int64) {
-	base, _, _ := xorbSpan(size, n)
-	from, to := int64(-1), int64(-1)
-	for k := first / xetChunkSpan; k <= last/xetChunkSpan; k++ {
-		ds := k*xetChunkSpan + xet.ChunkHeaderSize
-		l := chunkLen(size, n, k)
-		a, b := max(first, ds), min(last, ds+l-1)
-		if a > b {
-			continue
-		}
-		if from < 0 {
-			from = base + k*xetChunkBytes + (a - ds)
-		}
-		to = base + k*xetChunkBytes + (b - ds)
-	}
-	if from < 0 {
-		return 0, 0
-	}
-	return from, to - from + 1
-}
-
-// chunkLen is the length of chunk k of xorb n of a file of size bytes.
-func chunkLen(size, n, k int64) int64 {
-	off := (n*xetXorbChunks + k) * xetChunkBytes
-	return min(xetChunkBytes, size-off)
-}
-
-// writeXorb writes bytes first to last of xorb n to w: each chunk's 8-byte header of scheme 0 and its bytes, read in order from body,
-// which holds the file's bytes of xorbFileRange.
-func writeXorb(w io.Writer, body io.Reader, size, n, first, last int64) error {
-	for k := first / xetChunkSpan; k <= last/xetChunkSpan; k++ {
-		hs := k * xetChunkSpan
-		l := chunkLen(size, n, k)
-		head := xet.ChunkHeader{CompressedLen: uint32(l), Scheme: xet.SchemeNone, UncompressedLen: uint32(l)}.Append(nil) //nolint:gosec // G115: at most 65,536
-		if a, b := max(first, hs), min(last, hs+xet.ChunkHeaderSize-1); a <= b {
-			if _, err := w.Write(head[a-hs : b-hs+1]); err != nil {
-				return err
-			}
-		}
-		ds := hs + xet.ChunkHeaderSize
-		if a, b := max(first, ds), min(last, ds+l-1); a <= b {
-			if _, err := io.CopyN(w, body, b-a+1); err != nil {
-				return err
-			}
-		}
 	}
 	return nil
 }

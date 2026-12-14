@@ -62,6 +62,7 @@ func (m mk) Routes() []formats.Route {
 		r("mk.tag.put", http.MethodPut, "/t/{package}", formats.Admin, formats.ActionDeploy, "t/left-pad"),
 		r("mk.rev.delete", http.MethodDelete, "/d/{package}", formats.Delete, formats.ActionDelete, "d/left-pad"),
 		r("mk.admin.read.put", http.MethodPut, "/a/{package}", formats.Admin, formats.ActionRead, "a/left-pad"),
+		r("mk.session.get", http.MethodGet, "/u/{package}", formats.Upload, formats.ActionDeploy, "u/left-pad"),
 	}
 }
 
@@ -211,6 +212,7 @@ func newRig(t *testing.T, fs ...formats.Format) *rig {
 			"web/npm-all":   {ID: "2", Name: qr("npm-all"), Class: repository.Virtual, Format: "npm"},
 			"web/nuget-v3":  {ID: "3", Name: qr("nuget-v3"), Class: repository.Local, Format: "nuget"},
 			"data/mk-local": {ID: "4", Name: qname.Repo{Project: "data", Key: "mk-local"}, Class: repository.Local, Format: "mk"},
+			"web/hf-local":  {ID: "5", Name: qr("hf-local"), Class: repository.Local, Format: "huggingface"},
 		}},
 	})
 	if err != nil {
@@ -236,6 +238,10 @@ func newRig(t *testing.T, fs ...formats.Format) *rig {
 			case "forward-offer": // a forward that offered to take a handover per blob (R-BAS-072)
 				req = req.WithContext(bastionmain.WithRecognition(req.Context(), bastionmain.Recognition{
 					Bastion: "edge-1", Interface: iface.InterfaceVersion, Offer: iface.HandoverOffer{MaxSize: 1 << 20}, Offered: true,
+				}))
+			case "forward-source": // a forward that asks for a route's source (Q-BAS-570)
+				req = req.WithContext(bastionmain.WithRecognition(req.Context(), bastionmain.Recognition{
+					Bastion: "edge-1", Interface: iface.InterfaceVersion, Source: iface.SourceAsk{MaxSize: 1 << 20}, Sourced: true,
 				}))
 			case "route":
 				req = req.WithContext(bastionmain.WithRecognition(req.Context(), bastionmain.Recognition{Bastion: "edge-1", Interface: iface.InterfaceVersion, Route: true}))

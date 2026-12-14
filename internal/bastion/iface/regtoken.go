@@ -46,6 +46,18 @@ func RegistryTokenAnonymous(s string) bool {
 	return registryTokenClaims(s, &c) && c.Anonymous
 }
 
+// RegistryTokenXet reads the claims of a well-formed registry token without verifying them and reports whether they mark a Xet
+// token (formats/huggingface.md R-HF-029, R-BAS-052, Q-BAS-570): payload version 3 whose readable claims hold the member "x" true,
+// which the main installation's token service writes into the access token of hf_xet's CAS requests. A Bastion takes such a token
+// as the credential of a Xet read of a Hugging Face repository, and no other registry token there. Trusting the unverified claim
+// decides only whether the Bastion forwards the token: the main installation verifies its MAC, its kind and its grant on every use.
+func RegistryTokenXet(s string) bool {
+	var c struct {
+		Xet bool `json:"x"`
+	}
+	return registryTokenClaims(s, &c) && c.Xet
+}
+
 // RegistryGrantPull is the bit of pull in the actions of a registry grant entry: the distribution token protocol's pull, push
 // and delete are the bits 1, 2 and 4 of the member "a" (formats/oci.md R-OCI-006).
 const RegistryGrantPull = 1
@@ -116,7 +128,7 @@ func RegistryTokenExpiry(s string) (time.Time, bool) {
 //
 //	3:<opaque key id>:<readable claims as JSON>:<sealed claims>
 //
-// It keeps a, exp and g readable and seals every other claim under a key of the main installation, which the Bastion never holds
+// It keeps a, exp, g, s and x readable and seals every other claim under a key of the main installation, which the Bastion never holds
 // and never reads; its readable claims are one JSON object, followed by ":" and at least one byte of the sealed part. Each reader
 // decodes only the members it reads, so a member it does not read never changes its answer. The member names are the token
 // service's, held equal to its encoder by the tests.

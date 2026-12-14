@@ -53,7 +53,7 @@ func mainHosts(base string, urls ...string) []string {
 // only what the Bastion keeps (Q-BAS-233).
 func (e *engine) offerFor(q *rq, kind mainclient.Kind, bl *baseline) iface.HandoverOffer {
 	switch {
-	case e.d.Handover == nil, q.r.Method != http.MethodGet, q.passOnly, q.noOffer,
+	case e.d.Handover == nil, q.r.Method != http.MethodGet, q.passOnly, q.noOffer, q.xorb != nil,
 		kind != mainclient.KindForward && kind != mainclient.KindConditional,
 		bl != nil && bl.run != nil:
 		return iface.HandoverOffer{}

@@ -48,6 +48,7 @@ the project `web` *(examples)*:
 | APT | `https://packages.example.com/api/deb/web/apt/`, its key `signing-key.asc` through the Bastion |
 | `ansible-galaxy` | `https://packages.example.com/api/ansible/web/galaxy/` |
 | freshclam | `PrivateMirror https://packages.example.com/api/clamav/upstream/clamav` |
+| `huggingface_hub`, `hf` | `HF_ENDPOINT=https://packages.example.com/api/huggingface/web/hf-models`; a file read by Xet is served through the Bastion too |
 
 Signed content passes unchanged: APT checks the release files with the repository's key, an image client each layer and manifest by
 its digest.

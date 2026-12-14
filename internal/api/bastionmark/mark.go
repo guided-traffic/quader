@@ -158,11 +158,16 @@ type observer struct{ st *state }
 // Matched is the backstop of R-BAS-095: a Bastion refuses every write itself, so a forward of a write that reaches the main
 // installation is a defect of the Bastion, and the Bastion token makes it read_only before any decision, handler or body read.
 // The one forward of a method other than GET and HEAD that passes is a read route that takes a body, which the Bastion sends with
-// its body as the format table's readWithBody lists it.
+// its body as the format table's readWithBody lists it. A GET or HEAD of a route that writes (the kinds upload, delete and admin)
+// is refused too (Q-BAS-571): it begins a write the Bastion would refuse at its next request, as a Hugging Face client's request
+// for a Xet write token does, so the client learns at its first request that this address takes no upload.
 func (o *observer) Matched(_ http.ResponseWriter, _ *http.Request, mt bastionmain.RouteMatch) (bool, error) {
 	st := o.st
 	st.setRoute(mt)
 	if mt.Method == http.MethodGet || mt.Method == http.MethodHead {
+		if writingKind(mt.Kind) {
+			return false, st.m.readOnly(mt)
+		}
 		return false, nil
 	}
 	if !readRoute(mt) {
@@ -179,6 +184,11 @@ func readRoute(mt bastionmain.RouteMatch) bool {
 		return mt.Action == authz.Read
 	}
 	return false
+}
+
+// writingKind reports whether a route's kind writes: upload, delete or admin.
+func writingKind(kind string) bool {
+	return kind == bastionmain.KindUpload || kind == bastionmain.KindDelete || kind == bastionmain.KindAdmin
 }
 
 // readOnly is the refusal of a write in the shape of the format: 403 read_only. Its detail names no address
@@ -249,17 +259,22 @@ func (s *state) marking(status int, h http.Header) iface.Marking {
 		return mk
 	}
 	mk.Repository, mk.Read = match.Repo.String(), read
-	content := kind == bastionmain.KindDownload || kind == bastionmain.KindMetadata || kind == bastionmain.KindComputed
+	source := s.source(kind, h)
+	content := kind == bastionmain.KindDownload || kind == bastionmain.KindMetadata || kind == bastionmain.KindComputed || source
 	switch {
 	case content && (status == http.StatusOK || status == http.StatusNotModified):
-		// Serving a 200 counted a download when the core's download recording noted it (R-BAS-059); a 304 never does.
-		mk.Counted = status == http.StatusOK && s.absence.Counted()
+		// Serving a 200 counted a download when the core's download recording noted it (R-BAS-059); a 304 never does, and neither
+		// does a source, whose download the route that named it counted (Q-BAS-570).
+		mk.Counted = status == http.StatusOK && s.absence.Counted() && !source
 		// The response's package, when every rights decision of the request named the one package (R-BAS-081), and the
 		// caller's shape on it (R-BAS-082).
 		if pkg := s.absence.Package(); iface.ValidPackage(pkg) {
 			mk.Package, mk.PackageRead = pkg, s.m.packageRead(whole, decided, grant, match.Repo, pkg)
 		}
 		mk.Class = classOf(kind, mk)
+		if source {
+			mk.Class = iface.ClassArtifact
+		}
 		if status == http.StatusOK && s.handover() != "" {
 			// The serve point answered the forward with the file's 200 without its bytes and noted the handover's value
 			// (storage.md R-STOR-095 step 11): only the class handover explains the empty body (R-BAS-073).
@@ -270,6 +285,14 @@ func (s *state) marking(status int, h http.Header) iface.Marking {
 		mk.Class = iface.ClassAbsent
 	}
 	return mk
+}
+
+// source reports whether the answer is the stored file a Bastion asked for as the source of a volatile route's answer (R-BAS-021,
+// Q-BAS-570): a forward that carried the ask, a volatile route, and an answer with a validator, which the serve of a stored item
+// writes and a route's own volatile answer (a Xet xorb, a token) does not. It is marked artifact, so the Bastion keeps it and serves
+// the route's answers from it.
+func (s *state) source(kind string, h http.Header) bool {
+	return s.rec.Sourced && !s.rec.Route && kind == bastionmain.KindVolatile && h.Get("Etag") != ""
 }
 
 // handover is the encoded value of the handover the serve point noted for a forward that offered one (R-BAS-073), "" for none:

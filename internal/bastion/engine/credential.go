@@ -42,11 +42,14 @@ type credential struct {
 	// the conditional request of a kept entry at least. expires is the expiry it names.
 	grant   bool
 	expires time.Time
+	// xet is the Xet token of a reconstruction of a Hugging Face repository (formats/huggingface.md R-HF-029, Q-BAS-570), a registry
+	// token checked by its form and its expiry only (xetToken).
+	xet bool
 }
 
 // keeps reports whether the answers the main installation gives for the credential are kept (R-BAS-020): never for a signed token
-// request or a download grant, each of which stands for one request or one reader for minutes (Q-BAS-563).
-func (c credential) keeps() bool { return !c.signed && !c.grant }
+// request, a download grant or a Xet token, each of which stands for one request or one reader for minutes (Q-BAS-563, Q-BAS-570).
+func (c credential) keeps() bool { return !c.signed && !c.grant && !c.xet }
 
 // hubSpellingFormat is the format whose routes read a token in the Hub's spelling (formats.Route.HubTokenSpelling, ADR-368); the Bastion
 // links no format's code (R-BAS-001), so it is named here and held equal to the routes' declarations by

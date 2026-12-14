@@ -70,9 +70,10 @@ func (e *engine) ask(q *rq, kind mainclient.Kind, validator string, bl *baseline
 	hold := e.newHold(q.ctx())
 	q.hold = hold
 	q.offer = e.offerFor(q, kind, bl)
+	source, sourceRange := e.sourceAsk(q)
 	resp, err := e.d.Main.Do(hold.ctx, mainclient.Forward{
 		Request: e.forwardRequest(q), Class: e.budgetClass(q), Kind: kind, ClientAddress: q.clientText, IfNoneMatch: validator,
-		Offer: q.offer, ForHead: q.asGet,
+		Offer: q.offer, ForHead: q.asGet, Source: source, SourceRange: sourceRange,
 	})
 	if err != nil {
 		hold.release()
@@ -295,6 +296,11 @@ func (e *engine) putURL(q *rq, sent time.Time, allowed bool, ref *refusal) {
 // passThrough replays the main installation's response to the caller: its status, headers and body, without
 // the headers of the interface (R-BAS-021). pre holds bytes already read from the body.
 func (e *engine) passThrough(q *rq, resp *mainclient.Response, pre []byte, class, result string) {
+	if q.xorb != nil && class == metrics.ClassArtifact && resp.Status == http.StatusOK && q.r.Method == http.MethodGet {
+		// The source of a xorb the cache took no fill of: the xorb is synthesized from the body (Q-BAS-570).
+		e.passXorb(q, resp, pre)
+		return
+	}
 	if class == metrics.ClassArtifact && (resp.Status == http.StatusOK || resp.Status == http.StatusPartialContent) && !e.admitTransfer(q, false) {
 		return
 	}

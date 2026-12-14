@@ -382,6 +382,10 @@ func (e *engine) spoolEntry(q *rq, resp *mainclient.Response, sha string, size i
 // grows. fromCache is set for a caller that follows the fill of another request: its bytes are served from the
 // Bastion, and a serve of a counted answer is reported as a download (R-BAS-059).
 func (e *engine) serveFill(q *rq, r *fillRun, label string, fromCache bool) {
+	if q.xorb != nil {
+		e.serveXorbFill(q, r, label, fromCache)
+		return
+	}
 	hdr := r.hdr.Clone()
 	hdr.Set("Accept-Ranges", "bytes")
 	p := planFor(q.r, r.etag, r.lastModified, r.size)

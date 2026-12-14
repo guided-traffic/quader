@@ -175,7 +175,7 @@ built on it (the CLI `hf`, transformers, diffusers, vLLM, SGLang, mlx_lm, TGI) a
 | Settings | the member `huggingface` of the repository document: `downloadFiles` (R-HF-012) |
 | Error shape | `npm` (`{"error": "<message>"}`) with the Hub's headers (R-HF-010) |
 | Signatures | none: `formats.NoSignatures`, the clients check no signature |
-| Bastion | the error shape above, the replay headers `X-Error-Code`, `X-Error-Message`, `X-Linked-Etag`, `X-Linked-Size`, `X-Repo-Commit`, and `paths-info` as a read with a body |
+| Bastion | the error shape above, the replay headers `X-Error-Code`, `X-Error-Message`, `X-Linked-Etag`, `X-Linked-Size`, `X-Repo-Commit`, `X-Xet-Hash`, and `paths-info` as a read with a body |
 | Exposure rules, vulnerability matching | none in L1 |
 
 **Address.** The repository URL is the client's endpoint, with its path ([Q-HF-3](#q-hf-3--the-repository-url-is-the-clients-endpoint-with-a-path-and-l1-binds-no-host-root)):
@@ -1379,6 +1379,10 @@ Status: **Built** (FC-17): `xetReconstruction`, `xetNoV2`, `xetXorb` and `recons
 `TestR_HF_034_AXorbsBytesDecodeToTheFile`, `TestR_HF_034_AStoredFileIsReadByXet`, `TestR_HF_034_AnExpiredXorbLinkAnswers403`; integration
 `TestR_HF_034_ALocalFileIsReadByXet`, `TestR_HF_034_ARemotesFileIsReadByXet`; e2e (FC-20)
 `TestHuggingFace_R_HF_039_HfUploadsBranchesAndReadsByXetAndThroughAVirtual`: `hf download` of a 2 MiB file of a local repository by Xet.
+At a Bastion **built** (FC-45, [bastion.md](../bastion.md#q-bas-570--a-bastion-serves-a-xet-read-the-main-installation-answers-the-token-and-the-reconstruction-the-bastion-synthesizes-the-xorbs-from-the-file-it-keeps) Q-BAS-570): the synthesis is the leaf [xet/synth.go](../../../internal/formats/huggingface/xet/synth.go),
+which both sides call; unit `TestR_HF_034_ABastionsAskForTheSourceGetsTheStoredFile`,
+`TestR_HF_034_ABastionSynthesizesAXorbFromTheFileItKeeps`; integration
+`TestR_HF_034_AFileAboveTheThresholdIsReadByXetThroughABastion`.
 
 Below `<repo URL>/api/xet/read/{id}/{commit}`, the read token's `casUrl`
 ([Q-HF-98](#q-hf-98--the-read-tokens-casurl-names-the-commit)); every route has the kind `Volatile`
@@ -1413,6 +1417,10 @@ Below `<repo URL>/api/xet/read/{id}/{commit}`, the read token's `casUrl`
   and holding a parallel lease as a file's `GET` does.
 - **A download** is counted once, at a reconstruction whose range starts at the file's first byte
   ([Q-HF-101](#q-hf-101--a-xet-read-counts-one-download-at-the-reconstruction-of-the-files-first-byte)).
+- **Through a Bastion** the token route and the reconstructions are forwarded and render their URLs on the Bastion's host; a xorb's
+  `GET` that carries a Bastion's ask for the source (`formats.Request.SourceMaxBytes`) is answered, after the same checks, with the stored
+  file when it is at most the ask's size, and with the xorb otherwise. The Bastion keeps the file and synthesizes the xorbs itself
+  ([Q-HF-118](#q-hf-118--a-bastions-ask-for-a-xorbs-source-is-answered-with-the-stored-file), [bastion.md](../bastion.md#q-bas-570--a-bastion-serves-a-xet-read-the-main-installation-answers-the-token-and-the-reconstruction-the-bastion-synthesizes-the-xorbs-from-the-file-it-keeps) Q-BAS-570).
 - **A remote's file not stored yet:** the reconstruction answers from the listing and starts the file's background download (R-REPO-065)
   as a probe of the file; a link starts it again when none runs and answers 503 with `Retry-After: 30` until the file is stored
   ([Q-HF-99](#q-hf-99--a-remotes-file-not-stored-starts-its-background-download-at-the-reconstruction)). A remote whose
@@ -2660,7 +2668,10 @@ objects.
 | (a) The token route, both reconstructions and the xorb route have the kind `Volatile` (chosen) | Passed per request, kept by no Bastion or cache (R-BAS-013) | A token and a link with a grant are one caller's; a xorb is bytes the format writes, with no content address of a stored item (kit check 3); no Bastion keeps a token; a xorb stays a transfer of the download limits, admitted by `ItemStore.OpenRange` ([usage-and-limits.md](../usage-and-limits.md) R-LIM-007) | A Bastion fetches every xorb again |
 | (b) The token `Computed`, the reconstruction `Metadata`, the xorb `Download` | The kinds of their shapes | — | A Bastion would keep one caller's token and grants for the next; a `Download` must serve a stored item through `Items.Serve` |
 
-**Choice:** (a). **Applied in the spec:** R-HF-021, R-HF-034.
+**Choice:** (a). **Applied in the spec:** R-HF-021, R-HF-034. *Amended on 2026-12-14 by FC-45
+([Q-HF-118](#q-hf-118--a-bastions-ask-for-a-xorbs-source-is-answered-with-the-stored-file)):* the xorb route stays `Volatile`, and a
+Bastion's ask for its source is answered with the stored file, which the Bastion keeps; its "Against" no longer holds for a file within
+the Bastion's largest object.
 
 ### Q-HF-101 · A Xet read counts one download at the reconstruction of the file's first byte
 
@@ -2869,7 +2880,9 @@ HTTP is the simplest correct answer.
 | (b) The Bastion serves Xet: it reads the Xet token, forwards the read token's question, and serves the reconstruction and the xorbs from the file it keeps | R-HF-034 at the Bastion | Closes H-3626 for every size | More than a day: a credential kind of the Bastion's own, grants it mints, a new interface version (bastion.md R-BAS-019, R-BAS-052) |
 | (c) The gap stays, stated exactly, and (b) is a package of its own (chosen) | H-3626's text names what ends it | No half answer ships | A file above 50 GB is read from the main installation |
 
-**Choice:** (c), with (b) the recommendation for a package of its own. **Applied in the spec:** H-3626.
+**Choice:** (c), with (b) the recommendation for a package of its own. **Applied in the spec:** H-3626. *Option (b) built on 2026-12-14 by
+FC-45 ([bastion.md](../bastion.md#q-bas-570--a-bastion-serves-a-xet-read-the-main-installation-answers-the-token-and-the-reconstruction-the-bastion-synthesizes-the-xorbs-from-the-file-it-keeps) Q-BAS-570), without the Bastion's own credential kind and grants of the "Against": the main installation answers
+the token and the reconstruction and verifies every xorb's grant; H-3626 is closed.*
 
 ### Q-HF-115 · A model's and a commit's URL answer 302 to its page and read nothing
 
@@ -2917,6 +2930,20 @@ A local model's commit is a version (R-HF-020), but `package.published` was writ
 **Choice:** (a). **Applied in the spec:** R-HF-022; [security page](../../security/huggingface.md). A commit costs one row of the audit log
 beside its files' own events, so a busy model costs what a busy package of any other format costs.
 
+### Q-HF-118 · A Bastion's ask for a xorb's source is answered with the stored file
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-45) — selected from the options below; it stands until the owner
+objects. Its entry in the decision log: [ADR-554](../../decisions.md#adr-554--the-format-contract-gains-a-bastions-ask-for-the-stored-file-a-volatile-answer-is-computed-from).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `xetXorb` answers a request with `SourceMaxBytes` at least the file's size with the stored file through `Items.Serve`, after `Items.Check`, without the caller's `Range` (chosen) | The route whose grant the main installation verifies hands out the file | No second address; the grant decides as for the xorb | A `Volatile` route serves a stored item (kit check 7 relaxed, ADR-554) |
+| (b) The Bastion reads the file by `resolve` | A route that serves files already | No contract change | A xorb link carries a grant, no Quader token: the Bastion has no credential for `resolve` |
+| (c) Nothing kept; every xorb passed through | As before | Nothing to build | The largest files cross the connection once per reader and xorb |
+
+**Choice:** (a). `Items.Serve` asks the malware gate for a `Download` route only, so the handler calls `Items.Check` first. **Applied in the
+spec:** R-HF-034, Q-HF-100.
+
 ## What this does not cover
 
 ### H-2921 · Files over 50 GB are out of reach for `huggingface_hub`
@@ -2928,7 +2955,7 @@ default (Q-HF-68). What remains: a file above that limit, which the operator rea
 `max_size`; [H-3517](#h-3517--a-hf_xet-that-checks-hashes-on-download-refuses-quaders-synthesized-xorbs),
 [H-3522](#h-3522--a-xet-download-of-a-remotes-file-that-is-not-stored-fails-while-the-fetch-outlasts-the-clients-retries),
 [H-3625](#h-3625--a-xet-download-of-a-remotes-file-not-stored-fails-where-downloadonprobe-is-off) and
-[H-3626](#h-3626--a-file-above-the-xet-threshold-cannot-be-read-through-a-bastion).
+[H-3626](#h-3626--a-file-above-the-xet-threshold-cannot-be-read-through-a-bastion) (closed on 2026-12-14).
 
 ### H-2923 · A branch that moves between a client's `HEAD` and its `GET` serves the new commit's file
 
@@ -3014,6 +3041,12 @@ the client refuses a plain download above 50,000,000,000 bytes [V-code]
 ([Q-HF-114](#q-hf-114--a-file-above-the-xet-threshold-stays-out-of-a-bastions-reach-until-the-bastion-serves-xet)). What would end it: the
 Bastion serving Xet itself, Q-HF-114's option (b).
 
+Closed on 2026-12-14 by FC-45 ([bastion.md](../bastion.md#q-bas-570--a-bastion-serves-a-xet-read-the-main-installation-answers-the-token-and-the-reconstruction-the-bastion-synthesizes-the-xorbs-from-the-file-it-keeps) Q-BAS-570): a Bastion takes the Xet token on the Xet read paths, forwards the token route and
+the reconstructions, replays `X-Xet-Hash` (a declared header of the format), and synthesizes the xorbs from the file it keeps. What
+remains is the Bastion's: a file above its `bastion.cache.max_object_bytes` (2 GiB by default, so every file above the default threshold) is
+read from the main installation for every xorb, and a `HEAD` the Bastion answers from a file it kept by a plain `GET` carries neither signal
+([security/bastion.md](../../security/bastion.md#h-3649--a-xet-read-file-above-the-bastions-largest-object-is-read-from-the-main-installation-for-every-xorb) H-3649).
+
 ### H-3523 · A local model's gross size counts an unchanged file once per commit
 
 Stage: R-HF-020, R-STOR-029 ([Q-HF-78](#q-hf-78--a-local-commits-files-are-items-of-the-commit) (a), the owner's choice). 20 commits
@@ -3068,6 +3101,11 @@ below `/v2/` alone and reads it as an unknown prefix on every other family ([cre
 CAS requests with the Xet token are refused there. Not verified: whether a Bastion passes the write token's request and the LFS path at all.
 Live for an uploader whose `HF_ENDPOINT` names a Bastion. What makes it real: uploads through a Bastion; `HF_HUB_DISABLE_XET=1` sends the
 files by LFS.
+
+Narrowed on 2026-12-14 by FC-45 ([bastion.md](../bastion.md#q-bas-571--a-xet-upload-through-a-bastion-is-refused-at-its-first-request-the-write-tokens)
+Q-BAS-571): the first request, the write token's `GET`, is refused `403` with the read-only text, so no write token is issued through a
+Bastion and the client stops at once. A Bastion is read-only by the owner's rule (bastion.md R-BAS-095); an upload goes to the main
+installation. What stays: the refusal, by design, and the LFS path is refused at its `POST` by the Bastion as every write.
 
 ### H-3636 · A later shard of a Xet upload cannot read a xorb an earlier shard read
 

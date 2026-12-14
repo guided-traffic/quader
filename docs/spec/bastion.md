@@ -685,7 +685,10 @@ The Bastion interface has a version of its own, separate from the release number
   [H-1480](#h-1480--the-bastions-screen-shows-what-the-main-installation-can-sign-not-what-a-bastion-can-read));
   23, the catalogue's kind of a signed generic file's report of its signatures (R-BAS-103, H-2328);
   24, the reporting batch's `served`, a replica's count of its cache hits per content (R-BAS-140,
-  [Q-BAS-561](#q-bas-561--a-bastion-reports-its-cache-hits-per-content-once-a-minute-and-the-cleanup-condition-waits-for-its-reports)). The version is `iface.InterfaceVersion`; the comment beside it names the same list.
+  [Q-BAS-561](#q-bas-561--a-bastion-reports-its-cache-hits-per-content-once-a-minute-and-the-cleanup-condition-waits-for-its-reports));
+  25 and 26 are named at the requirements that raised them (R-BAS-052, R-BAS-057);
+  27, the request header `Quader-Bastion-Source` of a xorb's forward and the claim `x` the Bastion reads of a registry token (R-BAS-021,
+  R-BAS-052, [Q-BAS-570](#q-bas-570--a-bastion-serves-a-xet-read-the-main-installation-answers-the-token-and-the-reconstruction-the-bastion-synthesizes-the-xorbs-from-the-file-it-keeps), built on 2026-12-14 by FC-45). The version is `iface.InterfaceVersion`; the comment beside it names the same list.
 
 Acceptance criteria:
 
@@ -1324,7 +1327,9 @@ without sessions:
 - **Before any request to the main installation:** a token that fails R-AUTH-022's syntax and checksum answers `401
   invalid_token` with the challenge of R-AUTH-002 for the path family and counts as a failed authentication (R-BAS-036). The
   types `pat`, `sat` and `cit` are accepted; below `/v2/` also the registry token `rgt` by its own syntax, which has no checksum
-  (R-BAS-052); `bst` and an unknown prefix answer the same `401` and count. On `/v2/_token` the credential is the one the token
+  (R-BAS-052), and on a Xet read of a Hugging Face repository the Xet token, a registry token whose claim `x` is true, whose answers are
+  never kept (*amended on 2026-12-14 by FC-45,* [Q-BAS-570](#q-bas-570--a-bastion-serves-a-xet-read-the-main-installation-answers-the-token-and-the-reconstruction-the-bastion-synthesizes-the-xorbs-from-the-file-it-keeps); unit `TestR_BAS_019_AXetTokenIsTheCredentialOfAXetRead`); `bst` and an
+  unknown prefix answer the same `401` and count. On `/v2/_token` the credential is the one the token
   service reads: the Basic password of a `GET`, the form's `password` of a `POST` (R-BAS-051). Such a credential takes the anonymous
   request limit of R-BAS-035, not the authenticated one ([Q-BAS-529](#q-bas-529--a-credential-the-bastion-refuses-itself-counts-in-the-anonymous-request-class)).
 - **Anonymous.** A request without a credential is anonymous exactly when the main installation serves anonymous reads
@@ -1456,9 +1461,35 @@ and the Bastion keeps what may be kept (owner, Q-BAS-7):
 - **Errors.** An answer that carries the marking is the main installation's own, whatever its status, and is passed on
   (`pass`). A connect or TLS error, a timeout, and an unmarked `5xx` (an ingress or proxy in front of the main installation)
   answer `502 bad_gateway` or `504 gateway_timeout` from the Bastion (R-BAS-029) and keep no answer.
+- **A xorb of a Xet read** (*added on 2026-12-14 by FC-45,* [Q-BAS-570](#q-bas-570--a-bastion-serves-a-xet-read-the-main-installation-answers-the-token-and-the-reconstruction-the-bastion-synthesizes-the-xorbs-from-the-file-it-keeps)). A `GET` of a Hugging Face xorb link with its grant
+  carries `Quader-Bastion-Source: max-size=<bastion.cache.max_object_bytes>` and the caller's `Range`; the main installation answers a
+  file within the ask as the stored file, marked `artifact` with its SHA-256, and the Bastion keeps it once per file and repository and
+  synthesizes the xorb from it (`xet.WriteSynthXorb`, the format's leaf). A larger file is answered with the xorb and passed through. The
+  ask is the one spelling `max-size=<digits>` (`iface.SourceAskFrom`); the main installation reads it on a recognized forward of a `GET`
+  only and takes it off every request.
+
+```mermaid
+sequenceDiagram
+  participant C as hf_xet
+  participant B as Bastion
+  participant M as main installation
+  C->>B: GET …/xorbs/{sha}/0?grant, Range
+  B->>M: same, Quader-Bastion-Source: max-size=N
+  M-->>B: 200 the stored file, ETag sha, marked artifact
+  B-->>C: 206 xorb 0, synthesized while the fill runs
+  C->>B: GET …/xorbs/{sha}/1?grant, Range
+  B->>M: conditional GET, If-None-Match sha
+  M-->>B: 304 (grant verified)
+  B-->>C: 206 xorb 1 from the kept file
+```
 
 Acceptance criteria:
 
+- *Added on 2026-12-14 by FC-45:* unit (`internal/bastion/engine`, about 0.02 s, a file of 200 KiB):
+  `TestR_HF_034_ABastionSynthesizesAXorbFromTheFileItKeeps`, `TestR_BAS_021_AXorbIsKeptAsTheFileWhateverNamesIt`; unit
+  (`internal/bastionmain`, `internal/bastion/iface`, milliseconds, headers only): `TestR_BAS_021_OnlyARecognizedGetAsksForASource`,
+  `TestR_BAS_021_TheAskForASourceHasOneSpelling`; integration (area `bastion`, about 1 s beside the world's start, one file of 1 MiB and
+  4 KiB): `TestR_HF_034_AFileAboveTheThresholdIsReadByXetThroughABastion`.
 - A cold `npm ci` of 20 tarballs with `$FULL` sends 20 tarball requests carrying `Authorization: Bearer $FULL` and
   `Quader-Bastion-Authorization` to the main installation, and the main installation's audit shows `$FULL` as actor.
 - A tarball whose bytes the in-process main installation corrupts after the status line is aborted at the client, and a second
@@ -3717,6 +3748,11 @@ Priority: **MVP** · Covers: DIST-025
   `RegistryTokenExpiry`, `RegistryTokenGrant`) read payload version 3 alone, the one the main installation issues, whose only readable
   claims are `a`, `exp` and `g`; another version reads as outside the form. An anonymous caller of a Bastion receives the Bastion's own
   token (R-BAS-094), of the same form.
+- **The Xet token** (*added on 2026-12-14 by FC-45,* [Q-BAS-570](#q-bas-570--a-bastion-serves-a-xet-read-the-main-installation-answers-the-token-and-the-reconstruction-the-bastion-synthesizes-the-xorbs-from-the-file-it-keeps), interface version 27). On a Xet read of a Hugging Face
+  repository (`/api/huggingface/<repo>/api/xet/read/…`) a registry token whose claims hold `x` true (`iface.RegistryTokenXet`, the
+  readable claim the main installation already wrote, formats/huggingface.md Q-HF-69) is the credential, on that path only; its expiry is
+  read as below, and none of its answers is kept, because it opens one model for 900 s. Everywhere else it is a token of unknown prefix.
+  Unit `TestR_BAS_052_AXetTokenIsReadAsTheTokenServiceWritesIt` (`internal/bastion/iface`, milliseconds).
 - **Its expiry is its own.** The subject the marking and the check report for a registry token carries the registry token's expiry
   (`auth.Credential.ExpiresAt` already is that), so no answer outlives it (R-BAS-020 rule 2). A request with a registry token past its
   expiry is answered `401` with the registry's challenge and `error="invalid_token"` by the Bastion, and is not counted as a failed
@@ -3835,6 +3871,11 @@ address, committed, the last 64 KiB of every transfer withheld until then. Three
   waits for the cap is no stall.
   The defaults of `max_object_bytes` and `spool_max_bytes` (2 GiB each) stay; a layer above them is passed through on every request, and
   the manual's sizing of the cache names images.
+- **A xorb** of a Hugging Face file (R-BAS-021) is synthesized from the spool as it grows and leaves without a withheld tail; a kept entry
+  was verified when it was committed (*added on 2026-12-14 by FC-45,* [Q-BAS-572](#q-bas-572--a-xorb-leaves-the-bastion-unverified-and-without-a-withheld-tail),
+  [H-3648](../security/bastion.md#h-3648--a-xorb-served-during-its-files-fill-leaves-before-the-file-is-verified)). With the defaults a
+  Xet-read file (above 50 GB) is above `max_object_bytes`, so every xorb is passed through
+  ([H-3649](../security/bastion.md#h-3649--a-xet-read-file-above-the-bastions-largest-object-is-read-from-the-main-installation-for-every-xorb)).
 
 ```yaml
 bastion:
@@ -5885,6 +5926,10 @@ itself and names nothing of the main installation in the refusal (R-BAS-099). It
   or `HEAD` answers `403 read_only` with the detail "This address is read-only: it serves downloads and accepts no uploads.", before the
   Bastion reads a byte of its body and without a request to the main installation. It names no host, no base URL, no image prefix and no
   "publish to". A write on a path that no route serves answers `403` as well, not `404`.
+- **A `GET` of a writing route** (*added on 2026-12-14 by FC-45,* [Q-BAS-571](#q-bas-571--a-xet-upload-through-a-bastion-is-refused-at-its-first-request-the-write-tokens)). The main installation's backstop refuses a
+  forwarded `GET` or `HEAD` whose route has the kind `Upload`, `Delete` or `Admin` with the same `403 read_only` and detail, so no write
+  credential (Hugging Face's Xet write token) leaves through a Bastion. Unit `TestR_BAS_095_AGetOfAWritingRouteIsRefused`
+  (`internal/api/bastionmark`, milliseconds).
 - **Read routes that take a body** are the format's declaration: the handshake's format table lists them per format as `readWithBody`
   (method and path pattern, below the wire). Today they are npm's `POST …/-/npm/v1/security/advisories/bulk` and the registry root's
   `POST /v2/_token`. A request that matches an entry is forwarded with its body (at most `bastion.main.max_forwarded_body`, a larger body
@@ -6432,8 +6477,8 @@ the Quader token's ID, type and hash, the issue time, the catalog entry and the 
 `service` a client is told are the response base URL's, R-BAS-099 row 9). The main installation issues payload version 3 alone
 ([formats/oci.md](formats/oci.md) R-OCI-005, [Q-BAS-339](#q-bas-339--a-registry-token-reads-only-its-anonymity-its-expiry-and-its-grant)):
 
-- readable: `a`, `exp` and `g`, the three claims a Bastion reads without a key (R-BAS-052), and on a token of a system subject `s`, which
-  no forward carries ([Q-BAS-389](#q-bas-389--a-system-tokens-subject-stays-readable-and-version-1-is-read-until-its-tokens-expire));
+- readable: `a`, `exp` and `g`, the three claims a Bastion reads without a key (R-BAS-052), on a Xet token `x`, which the Bastion reads
+  since interface version 27 (Q-BAS-570), and on a token of a system subject `s`, which no forward carries ([Q-BAS-389](#q-bas-389--a-system-tokens-subject-stays-readable-and-version-1-is-read-until-its-tokens-expire));
 - the key ID: 8 bytes of an HMAC of the ring key's ID under its MAC key, in hexadecimal, which names no key of the ring;
 - sealed: every other claim, under AES-256-GCM with a key derived from the ring's key and the incarnation with the info
   `quader registry token seal v3 <incarnation>`
@@ -6456,7 +6501,7 @@ Acceptance criteria:
   (`TestR_BAS_115_ARegistryTokenReadsOnlyItsAnonymityExpiryAndGrant`). The Bastion's readers read an issued token of version 3
   (`TestR_BAS_052_*` of `internal/bastion/iface`).
 - Integration (area `bastion`, about 0 s more): every registry token in an answer of a replay is of version 3 with an opaque key ID and
-  the readable claims `a`, `exp` and `g`, or the Bastion's own anonymous token (`tokenNames` in the scan of `replica.do`; the docker and
+  the readable claims `a`, `exp`, `g` and `x`, or the Bastion's own anonymous token (`tokenNames` in the scan of `replica.do`; the docker and
   containerd pulls of `TestR_BAS_051_R_BAS_053_ADockerAndAContainerdPullThroughABastion` relay a signed-in caller's token).
 
 ## The interface version 8: the shared wire
@@ -14465,6 +14510,8 @@ underlying token's ID, type and hash, and the key ID reach every caller through 
 (R-BAS-115):* the sealed part is AES-256-GCM under a key derived from the ring, and the opaque key ID an HMAC of the ring key's ID under
 its MAC key ([Q-BAS-388](#q-bas-388--the-sealed-part-of-a-registry-token-is-encrypted-under-a-key-of-the-ring-not-a-reference)); a
 token of a system subject keeps `s` readable ([Q-BAS-389](#q-bas-389--a-system-tokens-subject-stays-readable-and-version-1-is-read-until-its-tokens-expire)).
+*Amended on 2026-12-14 by FC-45 ([Q-BAS-570](#q-bas-570--a-bastion-serves-a-xet-read-the-main-installation-answers-the-token-and-the-reconstruction-the-bastion-synthesizes-the-xorbs-from-the-file-it-keeps)):* the Bastion reads a fourth claim, `x`, which marks a Xet token and
+names nothing of the main installation; it decides only on which path the token is a credential.
 
 ### Q-BAS-340 · The Bastion's ui section holds the legal texts alone
 
@@ -18262,6 +18309,79 @@ replaces a moment later with the name: a crawler and a reader without script rea
 **Choice:** (a). The server knows no reader's zone or form of time, so a date is `2026-11-29 17:45 UTC`, the application's stamp to the
 minute with its zone named. **Applied in the spec:** R-BAS-121. Code: `versionName` and `named` of
 [seo.go](../../internal/bastion/gui/seo.go), `CommitName` of [texts.go](../../internal/bastion/gui/page/texts.go).
+
+### Q-BAS-570 · A Bastion serves a Xet read: the main installation answers the token and the reconstruction, the Bastion synthesizes the xorbs from the file it keeps
+
+Status: **Decided by the development agent** on 2026-12-14, building package FC-45 — selected from the options below; it stands until the
+owner objects. Its entry in the decision log: [ADR-554](../decisions.md#adr-554--the-format-contract-gains-a-bastions-ask-for-the-stored-file-a-volatile-answer-is-computed-from).
+It takes option (b) of [formats/huggingface.md](formats/huggingface.md) Q-HF-114 and closes H-3626 there.
+
+Context: `huggingface_hub` reads a file above `huggingface.xet_read_threshold` by Xet alone (formats/huggingface.md R-HF-033, R-HF-034).
+A Bastion read a registry token as a credential below `/v2/` only, so the Xet token of a reconstruction was a token of unknown prefix, and
+every Xet route is `Volatile` (Q-HF-100), so nothing of a Xet read was kept.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The token route and the reconstructions are forwarded; the main installation verifies, counts and renders each xorb's link on the Bastion's host with its own grant. The Bastion accepts the Xet token on the Xet read paths by its form, its claim `x` and its expiry, and keeps none of its answers. A xorb's `GET` asks for the source; the main installation answers the stored file, which the Bastion keeps as one artifact and synthesizes every xorb from (chosen) | R-BAS-019, R-BAS-021, R-BAS-052 | The Bastion mints no token and no grant and holds no key. One copy of a file serves every xorb, model, commit and reader of it. The synthesis is the format's own leaf (`internal/formats/huggingface/xet`), so both sides cut a file the same way | Interface version 27; a contract field (ADR-554). Every xorb still costs the main installation one conditional request, because a grant is one reader's |
+| (b) The Bastion mints the Xet token and the xorb grants itself | Its own credential kind | No request for a xorb kept | A Bastion holding a signing key the main installation trusts: a stolen Bastion forges reads |
+| (c) Every xorb is passed through and nothing is kept | Xet works, as any volatile read | Nothing new but the token | The largest files of the installation cross the connection once per reader and xorb |
+
+**Choice:** (a). The details:
+
+- **The Xet token.** Read on `/api/huggingface/<repo>/api/xet/read/…` alone, as `Authorization: Bearer`: a registry token of the form of
+  R-BAS-052 whose unverified claims hold `x` true (`iface.RegistryTokenXet`); its expiry is `exp` as for every registry token. It is
+  forwarded unchanged and verified by the main installation on each use; no answer of it is kept (`credential.keeps`). A registry token
+  without `x` stays a token of unknown prefix there, and the Xet token on any other path is one.
+- **The token route and the reconstructions** are forwarded as every volatile read. The main installation renders `casUrl` and every
+  xorb link on the response base URL (R-BAS-017), so the client's next requests reach the Bastion.
+- **A xorb.** A `GET` of `…/xorbs/{sha256}/{n}` with its grant is forwarded with `Quader-Bastion-Source: max-size=<bastion.cache.max_object_bytes>`
+  and the caller's `Range`. A file at most that size is answered as the stored file: `200` or `304` with its SHA-256 as the `ETag`, marked
+  artifact, no download counted (the download is counted at the reconstruction, Q-HF-101). The Bastion keeps it under a target no request's path can
+  be (the repository's address, a NUL byte, `xet/<sha256>`), one per file and repository, and answers the xorb from the kept entry, from a running fill or
+  from the body as it arrives. A larger file is answered with the main installation's own xorb, passed through.
+- **The main installation's side.** `xetXorb` serves the stored file after the checks of its download (`Items.Check`, the malware gate
+  included). The ask is read on a recognized forward of a `GET` only, and taken off every other request.
+- **No handover** is offered for a xorb: the reader gets the synthesized xorb, not the file.
+
+**Applied in the spec:** R-BAS-009, R-BAS-019, R-BAS-021, R-BAS-052, R-BAS-054; [formats/huggingface.md](formats/huggingface.md) R-HF-034,
+Q-HF-114, H-3626; [architecture.md](architecture.md) R-ARCH-007, R-ARCH-010 check 7. Code: [xet.go](../../internal/bastion/engine/xet.go),
+[source.go](../../internal/bastion/iface/source.go), `RegistryTokenXet` of [regtoken.go](../../internal/bastion/iface/regtoken.go),
+`xetXorb` of [xet_read.go](../../internal/formats/huggingface/xet_read.go), `source` of [mark.go](../../internal/api/bastionmark/mark.go),
+`SourceMaxBytes` of [recognition.go](../../internal/bastionmain/recognition.go). Interface version 27.
+
+### Q-BAS-571 · A Xet upload through a Bastion is refused at its first request, the write token's
+
+Status: **Decided by the development agent** on 2026-12-14, building package FC-45 — selected from the options below; it stands until the
+owner objects. It narrows [formats/huggingface.md](formats/huggingface.md) H-3635.
+
+Context: hf_xet asks for its write token by a `GET` of `api/models/{id}/xet-write-token/{rev}` and uploads to `api/xet/write/…`. The
+Bastion refuses a write by its method (R-BAS-095), so the `GET` reached the main installation, which issued a push token through a
+read-only address; the upload then failed at its first CAS request.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Forward the Xet upload | The Bastion passes `api/xet/write/…` | An uploader's `HF_ENDPOINT` may name a Bastion | Against R-BAS-095 and the owner's Q-BAS-336: the Bastion is read-only |
+| (b) The main installation's backstop refuses a forwarded `GET` or `HEAD` of a route whose kind writes (`Upload`, `Delete`, `Admin`) with `403 read_only` (chosen) | R-BAS-095 | No write credential leaves through a Bastion, for every format; the client stops at once with the read-only text | The refusal comes from the main installation, one request more than the Bastion's own |
+| (c) The Bastion knows the write-token path | A path list of one format in the Bastion | No request | A list to keep in step; every other format's `GET` of a writing route stays open |
+
+**Choice:** (b). Three routes are such a `GET` today: Hugging Face's write token and `api/xet/write` `GET`, and OCI's upload session
+status. The refusal's detail is `errs.ReadOnlyDetail` and names no main installation (R-BAS-099). **Applied in the spec:** R-BAS-095;
+[formats/huggingface.md](formats/huggingface.md) H-3635. Code: `writingKind` and `Matched` of [mark.go](../../internal/api/bastionmark/mark.go).
+
+### Q-BAS-572 · A xorb leaves the Bastion unverified and without a withheld tail
+
+Status: **Decided by the development agent** on 2026-12-14, building package FC-45 — selected from the options below; it stands until the
+owner objects.
+
+Context: an artifact a Bastion fills reaches a caller with the last 64 KiB of its range held back until the whole transfer is verified
+(R-BAS-021, R-BAS-054). A xorb is a part of the file with headers between its chunks; hf_xet fetches the xorbs of a file in parallel.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A xorb's bytes leave as they arrive, from a running fill and from a passed-through body; a kept entry was verified when it was committed (chosen) | As the main installation's own xorb leaves (R-HF-034) | Parallel xorbs do not wait for the whole file | A transfer cut or changed between the main installation and the Bastion reaches the client before the fill fails ([H-3648](../security/bastion.md#h-3648--a-xorb-served-during-its-files-fill-leaves-before-the-file-is-verified)) |
+| (b) Hold each xorb's last 64 KiB until the file is verified | R-BAS-054 for xorbs | No unverified byte | Every xorb of a file waits for the whole file's fill |
+
+**Choice:** (a). A fill that fails drops the entry; the next xorb is fetched again. **Applied in the spec:** R-BAS-054.
 
 ## What this does not cover
 

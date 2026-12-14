@@ -1,4 +1,4 @@
-interface version 26
+interface version 27
 const APIPrefix = "/api/"
 const APIv1Prefix = "/api/v1/"
 const BearerScheme = "Bearer"
@@ -97,6 +97,7 @@ const HeaderPrefix = "Quader-Bastion-"
 const HeaderRead = "Quader-Bastion-Read"
 const HeaderReplica = "Quader-Bastion-Replica"
 const HeaderRepository = "Quader-Bastion-Repository"
+const HeaderSource = "Quader-Bastion-Source"
 const HeaderSubject = "Quader-Bastion-Subject"
 const LinkPrefix = "/files/-/"
 const MaxCatalogueFrameHeaderBytes = 8 << 10
@@ -208,6 +209,8 @@ func (ReplicaStatus) MarshalJSON() ([]byte, error)
 func (ReplicaStatus) Validate() error
 func (ServedReport) Before(t time.Time) time.Duration
 func (ServedReport) Validate() error
+func (SourceAsk) Set(h http.Header)
+func (SourceAsk) String() string
 func (Subject) Header() string
 func (SubjectLimits) Header() string
 func (SubjectLimits) Valid() bool
@@ -240,8 +243,10 @@ func RegistryTokenAnonymous(s string) bool
 func RegistryTokenExpiry(s string) (time.Time, bool)
 func RegistryTokenGrant(s string) (RegistryGrant, bool)
 func RegistryTokenWellFormed(s string) bool
+func RegistryTokenXet(s string) bool
 func SharingStates() []Sharing
 func SignedTokenRequestWellFormed(v string) bool
+func SourceAskFrom(h http.Header) (SourceAsk, bool)
 func StripMarking(h http.Header)
 func TimeFormats() []string
 func ValidPackage(name string) bool
@@ -552,6 +557,8 @@ type Slots struct
 type Slots: field AnonymousShare float64 `json:"anonymousShare"`
 type Slots: field MaxConcurrent int `json:"maxConcurrent"`
 type Slots: field QueueTimeoutMillis int `json:"queueTimeoutMillis"`
+type SourceAsk struct
+type SourceAsk: field MaxSize int64
 type StatusBlock struct
 type StatusBlock: field Address string `json:"address"`
 type StatusBlock: field Reason string `json:"reason"`

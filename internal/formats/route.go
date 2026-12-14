@@ -391,6 +391,11 @@ type Request struct {
 	// `<key>~cache` (R-REPO-032): the remote engine then serves stored entries only
 	// and never contacts the upstream. The dispatcher sets it from the address.
 	CacheView bool
+	// SourceMaxBytes is set on a Bastion's forward that asks for the stored file a route's answer is computed from instead of
+	// the answer (bastion.md R-BAS-021, Q-BAS-570, ADR-554): a route that synthesizes its answer from one stored file of at most
+	// this many bytes may serve that file through ItemStore.Serve instead, which the Bastion keeps and synthesizes from; 0 on every
+	// other request. The dispatcher sets it.
+	SourceMaxBytes int64
 	// Host is the core as the format reaches it. It shadows the http.Request's
 	// Host string on purpose: no handler reads the Host header (R-ARCH-006).
 	Host Host

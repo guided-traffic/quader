@@ -145,6 +145,13 @@ never past that token. A xorb is served after the item's download checks (the ma
 then asks for the reconstruction again with its Xet token. Every Xet read is `Volatile`: no Bastion or cache keeps a token or a link for
 another caller (Q-HF-100).
 
+Through a Bastion ([bastion.md](../spec/bastion.md#q-bas-570--a-bastion-serves-a-xet-read-the-main-installation-answers-the-token-and-the-reconstruction-the-bastion-synthesizes-the-xorbs-from-the-file-it-keeps)
+Q-BAS-570) the main installation still issues the Xet token, answers every reconstruction and signs every grant; the Bastion reads the
+Xet token on the Xet read paths alone, keeps none of its answers, and mints nothing. A xorb's request asks for the source: after the same
+download checks, the main installation answers the stored file, which the Bastion keeps by its SHA-256 and synthesizes the xorbs from,
+each after a conditional request that verifies that xorb's grant (Q-HF-118). A `GET` of the write token through a Bastion is refused
+`403 read_only`, so no push token leaves through a read-only address (Q-BAS-571).
+
 ## What this does not cover
 
 - [H-3516](../spec/formats/huggingface.md#h-3516--a-xet-upload-leaves-a-cache-directory-per-upload-in-the-client-and-an-interrupted-one-starts-again): a Xet upload leaves a cache directory per upload in the client.
@@ -152,10 +159,11 @@ another caller (Q-HF-100).
 - [H-3521](../spec/formats/huggingface.md#h-3521--a-xet-upload-stages-a-file-twice): a Xet upload counts up to twice its size toward the staged bytes.
 - [H-3522](../spec/formats/huggingface.md#h-3522--a-xet-download-of-a-remotes-file-that-is-not-stored-fails-while-the-fetch-outlasts-the-clients-retries): a Xet download of a remote's file not yet stored can fail.
 - [H-3625](../spec/formats/huggingface.md#h-3625--a-xet-download-of-a-remotes-file-not-stored-fails-where-downloadonprobe-is-off): a Xet download of a remote's file not stored fails where `downloadOnProbe` is off.
-- [H-3626](../spec/formats/huggingface.md#h-3626--a-file-above-the-xet-threshold-cannot-be-read-through-a-bastion): a file above the Xet threshold cannot be read through a Bastion.
+- [H-3648](bastion.md#h-3648--a-xorb-served-during-its-files-fill-leaves-before-the-file-is-verified): a xorb a Bastion serves during its file's fill leaves before the file is verified.
+- [H-3649](bastion.md#h-3649--a-xet-read-file-above-the-bastions-largest-object-is-read-from-the-main-installation-for-every-xorb): a Xet-read file above a Bastion's largest object is read from the main installation for every xorb.
 - [H-3523](../spec/formats/huggingface.md#h-3523--a-local-models-gross-size-counts-an-unchanged-file-once-per-commit): the gross size counts an unchanged file once per commit.
 - [H-3524](../spec/formats/huggingface.md#h-3524--parallel-lfs-parts-are-taken-one-at-a-time): parallel LFS parts are taken one at a time.
-- [H-3635](../spec/formats/huggingface.md#h-3635--a-xet-upload-through-a-bastion-is-refused-at-its-first-cas-request): a Xet upload through a Bastion is refused.
+- [H-3635](../spec/formats/huggingface.md#h-3635--a-xet-upload-through-a-bastion-is-refused-at-its-first-cas-request): a Xet upload through a Bastion is refused, at its write token's request.
 - [H-3636](../spec/formats/huggingface.md#h-3636--a-later-shard-of-a-xet-upload-cannot-read-a-xorb-an-earlier-shard-read): a later shard cannot read a xorb an earlier one read.
 - [H-3637](../spec/formats/huggingface.md#h-3637--a-shard-whose-files-return-to-many-xorbs-in-turn-is-refused): a shard whose files return to many xorbs in turn is refused.
 - [H-3646](#h-3646--a-xet-upload-token-works-for-whoever-holds-it-until-it-expires): a Xet upload's token works for whoever holds it for up to 900 s.

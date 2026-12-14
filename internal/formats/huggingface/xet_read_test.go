@@ -222,15 +222,15 @@ func (p *pattern) Read(b []byte) (int, error) {
 func TestR_HF_034_AXorbsBytesDecodeToTheFile(t *testing.T) {
 	const chunk = 65536
 	size := int64(1000*chunk + 70000)
-	if xorbCount(size) != 2 {
-		t.Fatalf("%d xorbs", xorbCount(size))
+	if xet.SynthXorbCount(size) != 2 {
+		t.Fatalf("%d xorbs", xet.SynthXorbCount(size))
 	}
-	off, length, xorbBytes := xorbSpan(size, 1)
+	off, length, xorbBytes := xet.SynthXorbSpan(size, 1)
 	if off != 1000*chunk || length != 70000 || xorbBytes != 70016 {
 		t.Fatalf("span %d %d %d", off, length, xorbBytes)
 	}
 	var whole bytes.Buffer
-	if err := writeXorb(&whole, &pattern{off: off, end: off + length}, size, 1, 0, xorbBytes-1); err != nil {
+	if err := xet.WriteSynthXorb(&whole, &pattern{off: off, end: off + length}, size, 1, 0, xorbBytes-1); err != nil {
 		t.Fatal(err)
 	}
 	x, err := xet.ReadXorb(bytes.NewReader(whole.Bytes()))
@@ -246,9 +246,9 @@ func TestR_HF_034_AXorbsBytesDecodeToTheFile(t *testing.T) {
 		t.Fatal("the chunks do not decode to the file")
 	}
 	for _, r := range [][2]int64{{65540, 65560}, {3, 5}, {0, 70015}, {65544, 65551}} {
-		o, l := xorbFileRange(size, 1, r[0], r[1])
+		o, l := xet.SynthFileRange(size, 1, r[0], r[1])
 		var part bytes.Buffer
-		if err := writeXorb(&part, &pattern{off: o, end: o + l}, size, 1, r[0], r[1]); err != nil {
+		if err := xet.WriteSynthXorb(&part, &pattern{off: o, end: o + l}, size, 1, r[0], r[1]); err != nil {
 			t.Fatal(err)
 		}
 		if !bytes.Equal(part.Bytes(), whole.Bytes()[r[0]:r[1]+1]) {
@@ -385,4 +385,45 @@ type storedRemote struct {
 
 func (r *storedRemote) Cached(ctx context.Context, rq *formats.Request, p formats.Path) (formats.Item, bool, error) {
 	return r.h.Items().Stat(ctx, rq.RepoRef(), p)
+}
+
+// TestR_HF_034_ABastionsAskForTheSourceGetsTheStoredFile: a xorb request whose Bastion asks for the source (formats.Request.SourceMaxBytes,
+// bastion.md Q-BAS-570) gets the stored file itself, whole whatever range the caller asked of the xorb, with its content address as ETag
+// and after the checks of a download, a refusal of which answers as it answers a xorb; a file above the ask, and a request without one, get
+// the synthesized xorb. The kit's host notes no contract violation for the serve. Unit tier, milliseconds; the fixture's file of 26 bytes.
+func TestR_HF_034_ABastionsAskForTheSourceGetsTheStoredFile(t *testing.T) {
+	sum, file := weightsSHA256(keptCommit), weights(keptCommit)
+	refuse := false
+	h := xetLocalHost(t, New(), formattest.HostOptions{Check: func(context.Context, *formats.Request, formats.Item) error {
+		if refuse {
+			return errs.E(errs.Forbidden, errs.CodeMalwareFound, "refused by the download's checks")
+		}
+		return nil
+	}})
+	serve := func(ask int64) *formattest.Response {
+		t.Helper()
+		rq, err := h.NewRequest(context.Background(), http.MethodGet, xetCase(keptCommit, "xorbs/"+sum+"/0"), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rq.Header.Set("Range", "bytes=0-9")
+		rq.SourceMaxBytes = ask
+		return h.ServeRequest(rq, false)
+	}
+	resp := serve(int64(len(file)))
+	if resp.Code != http.StatusOK || !bytes.Equal(resp.Body.Bytes(), file) || resp.Header().Get("Etag") != `"`+sum+`"` {
+		t.Fatalf("the source: %d %v %q", resp.Code, resp.Header(), resp.Body.String())
+	}
+	for _, ask := range []int64{int64(len(file)) - 1, 0} {
+		if resp := serve(ask); resp.Code != http.StatusPartialContent || resp.Header().Get("Etag") != "" || resp.Body.Len() != 10 {
+			t.Errorf("an ask of %d bytes: %d %v", ask, resp.Code, resp.Header())
+		}
+	}
+	refuse = true
+	if resp := serve(int64(len(file))); resp.Code != http.StatusForbidden {
+		t.Errorf("a refused source: %d", resp.Code)
+	}
+	if v := h.Violations(); len(v) != 0 {
+		t.Fatalf("violations: %v", v)
+	}
 }

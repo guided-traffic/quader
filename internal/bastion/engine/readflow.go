@@ -187,6 +187,9 @@ func (e *engine) fromPrivateOrMiss(q *rq) (again bool) {
 // entry whose fill the main installation counted as a download is reported (R-BAS-039, R-BAS-059): what a download
 // is, is the main installation's rule for every format.
 func (e *engine) serveEntry(q *rq, ent cache.Entry, result string) bool {
+	if q.xorb != nil {
+		return e.serveXorbEntry(q, ent, result)
+	}
 	src := e.entrySource(q.ctx(), q.cacheKey, ent)
 	class := metrics.ClassShared
 	if ent.Kind == cache.EntryArtifact {

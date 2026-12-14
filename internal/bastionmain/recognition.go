@@ -46,6 +46,12 @@ type Recognition struct {
 	// Quader-Bastion-For-Head with its one value, read by the recognition stage like the offer and removed from the request. The
 	// answer is the GET's, marking included; the download recording skips it ([ForHead]).
 	ForHead bool
+	// Source is the Bastion's ask for the stored file a route's answer is computed from (R-BAS-021, Q-BAS-570): the value of
+	// Quader-Bastion-Source on a forwarded GET, read by the recognition stage like the offer and removed from the request. Sourced is
+	// false when the forward carried none or a value iface.SourceAskFrom refuses. A format reads it through formats.Request's
+	// SourceMaxBytes ([SourceMaxBytes]); the answer of the source is marked artifact and counts no download ([NoDownload]).
+	Source  iface.SourceAsk
+	Sourced bool
 	// FromEgress is true when the request came from one of the networks its registration lists as the addresses its Bastion
 	// connects from (R-BAS-017, Q-BAS-334): the address is the one stage 5 resolved with server.trusted_proxies, before anything
 	// the Bastion forwards counts. Only then do the caller's address and host a forward carries count, and the client address of a
@@ -111,6 +117,30 @@ func RecognitionFrom(ctx context.Context) (Recognition, bool) {
 func ForHead(ctx context.Context) bool {
 	rec, ok := RecognitionFrom(ctx)
 	return ok && !rec.Route && rec.ForHead && absenceFrom(ctx).documentRoute()
+}
+
+// SourceMaxBytes is the largest stored file the request's Bastion takes as the source of a route's answer (R-BAS-021, Q-BAS-570):
+// the size of the ask of a recognized forward that carried one, 0 on every other request. The dispatcher hands it to the format as
+// formats.Request.SourceMaxBytes.
+func SourceMaxBytes(ctx context.Context) int64 {
+	rec, ok := RecognitionFrom(ctx)
+	if !ok || rec.Route || !rec.Sourced {
+		return 0
+	}
+	return rec.Source.MaxSize
+}
+
+// NoDownload reports whether the answer of a request is no download although it serves the content (items.Options.NoDownload): the
+// GET a Bastion sends for a caller's HEAD of a document ([ForHead]), and the stored file a Bastion asked for as the source of a
+// volatile route's answer (Q-BAS-570), a Xet xorb, whose download the main installation counts at the reconstruction
+// (formats/huggingface.md Q-HF-101). The statement about a source holds only once the request matched a volatile route: a download
+// route's answer counts as the download it is, whatever a Bastion asked.
+func NoDownload(ctx context.Context) bool {
+	if ForHead(ctx) {
+		return true
+	}
+	rec, ok := RecognitionFrom(ctx)
+	return ok && !rec.Route && rec.Sourced && absenceFrom(ctx).volatileRoute()
 }
 
 // StatesForHead reports whether the request is a recognized forward that carried the statement of a HEAD, whatever its route: the
