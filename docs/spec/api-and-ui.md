@@ -26039,14 +26039,16 @@ of them open a page at once.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The profile's `api.rate_limits.anonymous` is 50 a second with a burst of 200, the default of `read` (chosen) | One setting of [up.sh](../../deploy/ui-dev/up.sh), beside the profile's `read` | Deterministic for any number of workers; no product default changes | The profile does not show an anonymous visitor's 429; the limiter's own tests do |
+| (a) The profile's `api.rate_limits.anonymous` is the profile's `read`, 200 a second with a burst of 800 (chosen) | One setting of [config.sh](../../deploy/ui-dev/config.sh), beside the profile's `read` | Deterministic for any number of workers; no product default changes | The profile does not show an anonymous visitor's 429; the limiter's own tests do |
 | (b) The anonymous screens in one serial project | Playwright | The profile keeps the default | One visitor's page already makes eight to ten calls; a walk of many states depends on timing |
 | (c) A forwarded address of its own per worker (`X-Forwarded-For`) | Realistic visitors | The default stays | Depends on the proxy's and the trusted proxies' handling; one heavy walk can still spend its budget |
 
 **Choice:** (a). **Rationale:** the renders show the screens, not the limiter; the profile already lifts `read` for the same
-reason. The development agent revisits (c) if the renders are to show the 429 of an anonymous visitor.
+reason. At `read`'s default (50 a second, burst 200) the 82 anonymous screens still sent up to 239 requests in 4 s at a run's start
+and 2 to 5 of them failed with 429 (measured on 2026-12-14); the profile's `read` holds that peak with room. The development agent
+revisits (c) if the renders are to show the 429 of an anonymous visitor.
 
-**Applied in the spec:** R-UI-173 (a run that ends green). Code: [up.sh](../../deploy/ui-dev/up.sh); documented in
+**Applied in the spec:** R-UI-173 (a run that ends green). Code: [config.sh](../../deploy/ui-dev/config.sh); documented in
 [web-ui.md](../developer/web-ui.md#local-ui-development).
 
 ### Q-UI-710 · An ended session at load goes to the sign-in screen with a notice, also while there is public content

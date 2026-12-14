@@ -316,11 +316,11 @@ api:
     write:
       requests_per_second: 100
       burst: 400
-    # Every anonymous request of the renders comes from 127.0.0.1, one client address for the visitors of all three workers;
-    # the default (5 a second, burst 20) answered 429 to whoami, the banner and the projects when three anonymous screens opened
-    # at once. Here an address gets the default budget of one signed-in reader (Q-UI-686).
+    # Every anonymous request of the renders comes from 127.0.0.1, one client address for the visitors of all three workers: the
+    # 82 anonymous screens sent up to 239 requests in 4 s and met the read default (50 a second, burst 200) at the run's start
+    # (2026-12-14). Here an address gets the profile's budget of one signed-in reader, as read above (Q-UI-686).
     anonymous:
-      requests_per_second: 50
-      burst: 200
+      requests_per_second: 200
+      burst: 800
 YAML
 mv "$state/quader.yaml.tmp" "$state/quader.yaml"

@@ -178,10 +178,10 @@ through the dev server works only against a Quader whose base URL is `https://lo
 - The `read` class of the API's rate limits admits 800 requests per 4 s instead of 200 (`api.rate_limits.read`): `make
   ui-renders` opens three pages of one user at a time, and a full run reached 197 reads of one user in 4 s, at the default's
   edge. One person in one browser stays far below the default.
-- The `anonymous` class admits 50 requests a second with a burst of 200 per client address instead of 5 and 20
+- The `anonymous` class admits what `read` admits here, 800 requests per 4 s per client address instead of 20
   (`api.rate_limits.anonymous`, [Q-UI-686](../spec/api-and-ui.md#q-ui-686--the-ui-development-profile-gives-an-anonymous-address-the-budget-of-a-signed-in-reader)):
-  every anonymous visitor of `make ui-renders` comes from 127.0.0.1, and three anonymous screens that opened at once got 429 for
-  `whoami`, the banner and the projects.
+  every anonymous visitor of `make ui-renders` comes from 127.0.0.1, and the anonymous screens send up to 239 requests in 4 s
+  ([build-and-test.md](build-and-test.md#the-anonymous-screens-and-the-rate-limit)).
 - The `write` class admits 100 requests a second with a burst of 400 instead of 10 and 50 (`api.rate_limits.write`): the seed
   of `make ui-renders` writes a whole instance as one administrator within seconds, and on a new database, which is every run
   of CI, it passed the default with the rules of the download limits and got 429.

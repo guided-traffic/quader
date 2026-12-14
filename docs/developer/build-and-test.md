@@ -650,7 +650,7 @@ pages at 390 px, the downloads screen, the documented 16 px), the replicas the s
 event's, a finding's, a device code's). 14 of the first differences of a screen follow a shrink; each recurs in a state of the same
 screen that follows none, or in the old code's run alone (`ci-accounts-outcome` failed at 1,440 px: 900 px before, 902 after and in the
 old code's runs). The 12 pictures fewer and three anonymous screens that failed: answers 429 at the run's start, from the anonymous
-screens' rate on a warm dev server, which the old code met as well. Four runs of the 82 anonymous screens and `ci-accounts-outcome`
+screens' rate on a warm dev server, which the old code met as well ([lifted since](#the-anonymous-screens-and-the-rate-limit)). Four runs of the 82 anonymous screens and `ci-accounts-outcome`
 alone, old, new, old, new code on one instance (1,071 pictures each): 2 to 5 screens failed with 429 in each, every recorded field but
 the size was the same, and the old code's two runs differ in 38 sizes, as many as old and new (36, the Bastion's pages at 390 px).
 
@@ -665,6 +665,25 @@ A leg of `ui-layout` renders one of six parts (`make ui-renders-parts-check`); i
 | 4 | 196 | 893 | 43.9 | 1.9 | 14.0 |
 | 5 | 196 | 807 | 39.7 | 1.8 | 12.6 |
 | 6 | 196 | 888 | 43.6 | 1.9 | 13.9 |
+
+#### The anonymous screens and the rate limit
+
+The 82 anonymous screens' visitors share one client address, 127.0.0.1, and so one bucket of `api.rate_limits.anonymous` (R-API-016).
+Two ways to keep a pass free of 429:
+
+| Option | Cost | Chosen |
+|---|---|---|
+| Keep their pace under the class: the anonymous screens on one worker, or a pause between them | A longer pass, and a pace that holds only while a screen's calls stay as many | no |
+| Lift the class on the render instance: the profile's `anonymous` as its `read`, 200 a second, burst 800 ([config.sh](../../deploy/ui-dev/config.sh), [Q-UI-686](../spec/api-and-ui.md#q-ui-686--the-ui-development-profile-gives-an-anonymous-address-the-budget-of-a-signed-in-reader)) | None: the product's default (5 a second, burst 20) is unchanged, and the limiter's own tests hold the class | yes |
+
+Measured on 2026-12-14, `deploy/ui-dev/renders.sh --project anonymous` on instance 2, three workers, from the request log:
+
+| Profile's `anonymous` | Anonymous requests | Most in 4 s | Answered 429 | Screens failed |
+|---|---:|---:|---:|---:|
+| 50 a second, burst 200 | 1,047 in 144 s | 239 | 14 | 3 of 82 |
+| 200 a second, burst 800 | 1,036 in 146 s | 225 | 0 | 0 of 82 |
+
+The peak comes at the pass's start, when three anonymous pages open at once; the mean is 7 a second.
 
 #### A new document's first call in Firefox
 
