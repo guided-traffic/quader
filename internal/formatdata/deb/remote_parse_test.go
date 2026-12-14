@@ -108,7 +108,7 @@ func TestParseDedupKeyCoalescesPerRepositoryDirectoryAndIndex(t *testing.T) {
 
 // pathUpstream answers the parse's fetches of one index body and records them. Artifact holds the path to the rules of a client's path
 // first, as the background fill does before anything else (formathost's fillPath, R-ARCH-005): a path with a "." segment is refused
-// there, which the job deb-remote-parse met as "background fill refused: not_admitted".
+// there, which the job deb-remote-parse met as a refused background fill (formats/debian.md Q-DEB-162).
 type pathUpstream struct {
 	body                 []byte
 	artifacts, documents []string
@@ -133,11 +133,11 @@ func (u *pathUpstream) Artifact(_ context.Context, p string, _ int64) ([]byte, b
 	return u.body, true, nil
 }
 
-// TestR_DEB_023_TheParseReadsADistsIndexByItsHashAndAFlatDirectorysAtItsPlainPath: below dists/ a release that says Acquire-By-Hash
-// has its index read by hash beside the file; a flat directory's index and the flat root's are read at their plain path, which the
-// release's hash verifies, never at a by-hash path that holds a "." segment or that the remote takes for a package file
-// (formats/debian.md Q-DEB-162); without Acquire-By-Hash every index is read at its plain path. Unit, microseconds, a few bytes.
-func TestR_DEB_023_TheParseReadsADistsIndexByItsHashAndAFlatDirectorysAtItsPlainPath(t *testing.T) {
+// TestR_DEB_023_TheParseReadsAnIndexByItsHashBesideTheFileWithoutADotSegment: a release that says Acquire-By-Hash has its index read by
+// hash beside the file, below dists/ and in a flat directory alike, and a file at the top of its directory (a flat directory's, the flat
+// root's) adds no "." segment, which the background fill refuses (formats/debian.md Q-DEB-162); without Acquire-By-Hash every index is
+// read at its plain path. Unit, microseconds, a few bytes.
+func TestR_DEB_023_TheParseReadsAnIndexByItsHashBesideTheFileWithoutADotSegment(t *testing.T) {
 	body := []byte("Package: hello\n")
 	sum := sha256.Sum256(body)
 	hexSum := hex.EncodeToString(sum[:])
@@ -149,8 +149,9 @@ func TestR_DEB_023_TheParseReadsADistsIndexByItsHashAndAFlatDirectorysAtItsPlain
 		{"a suite by hash", "dists/stable", "main/binary-amd64/Packages.gz", true, "dists/stable/main/binary-amd64/by-hash/SHA256/" + hexSum, ""},
 		{"a file at the top of a suite by hash", "dists/stable", "Packages.gz", true, "dists/stable/by-hash/SHA256/" + hexSum, ""},
 		{"a suite without by-hash", "dists/stable", "main/binary-amd64/Packages.gz", false, "", "dists/stable/main/binary-amd64/Packages.gz"},
-		{"a flat directory", "binary", "Packages.gz", true, "", "binary/Packages.gz"},
-		{"the flat root", "", "Packages.gz", true, "", "Packages.gz"},
+		{"a flat directory by hash", "binary", "Packages.gz", true, "binary/by-hash/SHA256/" + hexSum, ""},
+		{"the flat root by hash", "", "Packages.gz", true, "by-hash/SHA256/" + hexSum, ""},
+		{"a flat directory without by-hash", "binary", "Packages.gz", false, "", "binary/Packages.gz"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			up := &pathUpstream{body: body}

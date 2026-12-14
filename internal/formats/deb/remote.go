@@ -49,7 +49,8 @@ const (
 	// rkIndex is a file a release names: any file below dists/ that is no by-hash file and no patch, and an index name of a flat
 	// directory. A metadata document served while its SHA-256 is the one the stored release lists.
 	rkIndex
-	// rkByHash is a SHA-256 or SHA-512 by-hash file: content addressed by the digest in its path.
+	// rkByHash is a SHA-256 or SHA-512 by-hash file of a release directory below dists/ or of a flat directory: content addressed by
+	// the digest in its path.
 	rkByHash
 	// rkNoHash is a by-hash file of MD5Sum or SHA1: no upstream request, 404.
 	rkNoHash
@@ -77,15 +78,7 @@ func analyzeRemote(p string) remotePath {
 			return remotePath{}
 		}
 		if n >= 4 && segs[n-3] == DirByHash {
-			switch algo := segs[n-2]; {
-			case algo == HashSHA256 && ValidSHA256Hex(file):
-				return remotePath{kind: rkByHash, algo: algo, digest: file}
-			case algo == "SHA512" && len(file) == 128 && isHex(file):
-				return remotePath{kind: rkByHash, algo: algo, digest: file}
-			case algo == "MD5Sum" || algo == "SHA1":
-				return remotePath{kind: rkNoHash}
-			}
-			return remotePath{}
+			return byHashOf(segs[n-2], file)
 		}
 		if IsReleaseFile(file) {
 			return remotePath{kind: rkRelease, dir: strings.Join(segs[:n-1], "/"), doc: file}
@@ -94,6 +87,11 @@ func analyzeRemote(p string) remotePath {
 			return remotePath{kind: rkPatch}
 		}
 		return remotePath{kind: rkIndex}
+	}
+	if n >= 3 && segs[n-3] == DirByHash {
+		// APT asks a flat directory by hash as it asks a suite when its release says Acquire-By-Hash, <dir>/by-hash/SHA512/<hex>
+		// (formats/debian.md Q-DEB-162).
+		return byHashOf(segs[n-2], file)
 	}
 	if IsReleaseFile(file) {
 		return remotePath{kind: rkRelease, dir: strings.Join(segs[:n-1], "/"), doc: file}
@@ -108,6 +106,20 @@ func analyzeRemote(p string) remotePath {
 		return remotePath{kind: rkIndex}
 	}
 	return remotePath{kind: rkContent}
+}
+
+// byHashOf is the by-hash file of an algorithm directory and a file name: SHA-256 and SHA-512 are content addressed by their digest,
+// MD5Sum and SHA1 are not served (rkNoHash), anything else is outside the layout.
+func byHashOf(algo, file string) remotePath {
+	switch {
+	case algo == HashSHA256 && ValidSHA256Hex(file):
+		return remotePath{kind: rkByHash, algo: algo, digest: file}
+	case algo == "SHA512" && len(file) == 128 && isHex(file):
+		return remotePath{kind: rkByHash, algo: algo, digest: file}
+	case algo == "MD5Sum" || algo == "SHA1":
+		return remotePath{kind: rkNoHash}
+	}
+	return remotePath{}
 }
 
 func isHex(s string) bool {
@@ -408,8 +420,9 @@ const maxSuiteSegments = 4
 
 // dirCandidates lists the directories that can be the release directory of a path, the shortest first, as an archive's layout allows
 // them (R-DEB-021): below dists/ the suite and every directory deeper, down to a suite of maxSuiteSegments segments (a suite may hold
-// slashes, "stable/updates"); in a flat repository the directory of the file, which holds its release beside its indexes, and for the
-// Index of a *.diff directory the directory above it. Never more than maxSuiteSegments, whatever the depth of the path.
+// slashes, "stable/updates"); in a flat repository the directory of the file, which holds its release beside its indexes, for the
+// Index of a *.diff directory the directory above it, and for a by-hash file the directory that holds by-hash/. Never more than
+// maxSuiteSegments, whatever the depth of the path.
 func dirCandidates(p string) []string {
 	segs := strings.Split(p, "/")
 	if segs[0] == dirDists {
@@ -420,7 +433,10 @@ func dirCandidates(p string) []string {
 		return out
 	}
 	n := len(segs) - 1
-	if n >= 1 && strings.HasSuffix(segs[n-1], ".diff") {
+	switch {
+	case n >= 2 && segs[n-2] == DirByHash:
+		n -= 2
+	case n >= 1 && strings.HasSuffix(segs[n-1], ".diff"):
 		n--
 	}
 	return []string{strings.Join(segs[:n], "/")}

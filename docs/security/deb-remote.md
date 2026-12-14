@@ -51,7 +51,7 @@ holds. Nothing re-signs a remote's index, so no remote needs a signing key.
 | An index file a release lists | its SHA-256 is the one the stored release lists for the path, or nothing is stored (`deb_index_mismatch`) | the stored document is the listed file, or the listed file is read outside the cache and verified ([H-740](#h-740--an-index-in-the-window-between-a-refreshed-release-and-its-stored-document-costs-an-upstream-request-per-client-request)) |
 | A path the stored release does not list | not fetched | `404 deb_not_in_release`, no request to the upstream |
 | An index path of a directory without a stored release | the releases of at most four directories the layout allows: below `dists/` a suite of up to four segments, in a flat repository the file's own directory; a miss is a negative entry | two release documents per directory (and the `Release.gpg` of a found `Release`), whatever the depth of the path; a release asked for deeper than a suite answers 404 without a request |
-| A by-hash file | its SHA-256 or SHA-512 is the digest of its path, under every checksum policy (`DigestAddressed`, ADR-319) | the same |
+| A by-hash file, below `dists/` or in a flat directory (Q-DEB-162) | its SHA-256 or SHA-512 is the digest of its path, under every checksum policy (`DigestAddressed`, ADR-319) | the same |
 | A package file | the digest and size the newest parsed index lists, when one does and the policy is `verify-if-available` or `require`; the package and version its control data declares (read with the bounds of R-DEB-034) are the ones that index row lists, or nothing is stored (`upstream_package_mismatch`, R-DEB-036) | the same; without a listed digest it is stored unverified ([H-625](../spec/formats/debian.md#h-625--pool-files-no-parsed-index-names-are-stored-unverified)) or refused with `require` |
 
 **A failed verification** is counted in `quader_deb_upstream_signature_failures_total{repo, reason}` wherever it is met: by a
@@ -133,7 +133,6 @@ for is recorded `absent` (for the remote's not-found period) and settles the che
 
 - [H-623](../spec/formats/debian.md#h-623--a-pull-through-remote-without-upstream-keys-stores-what-its-upstream-sends): a pull-through remote without upstream keys stores what its upstream sends.
 - [H-625](../spec/formats/debian.md#h-625--pool-files-no-parsed-index-names-are-stored-unverified): pool files no parsed index names are stored unverified.
-- [H-3659](../spec/formats/debian.md#h-3659--a-flat-directorys-by-hash-path-is-a-package-files-path): a flat directory's by-hash path is a package file's path.
 - [H-626](../spec/formats/debian.md#h-626--a-verified-remote-fails-closed-when-its-upstream-signs-with-a-new-key): a verified remote fails closed when its upstream signs with a new key.
 - [H-628](../spec/formats/debian.md#h-628--an-offline-mirror-serves-only-clients-whose-index-targets-it-keeps): an offline mirror serves only clients whose index targets it keeps (live with the mirror, R-DEB-024).
 - [H-630](../spec/formats/debian.md#h-630--a-restore-without-remote-caches-forgets-the-newest-upstream-release-a-remote-had-seen): a restore without remote caches forgets the newest upstream release a remote had seen.

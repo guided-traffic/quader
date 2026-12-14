@@ -407,11 +407,9 @@ func (j *RemoteJobs) fetchIndex(ctx context.Context, up discover.Upstream, rel r
 }
 
 // byHashPath is the path the parse reads an index at by its hash: by-hash/SHA256/<hex> beside the file, in a release directory below
-// dists/ whose release says Acquire-By-Hash. ok is false for a flat directory (formats/debian.md Q-DEB-162): the remote serves a by-hash
-// file below dists/ only (R-DEB-021), and the same path in a flat directory is a package file's, which no digest verifies, so its
-// index is read at its plain path, which the release's hash verifies.
+// dists/ or a flat directory whose release says Acquire-By-Hash (formats/debian.md Q-DEB-162). ok is false without it.
 func byHashPath(rel rows.Release, dir string, ref rows.IndexRef) (string, bool) {
-	if !rel.ByHash || !strings.HasPrefix(dir, "dists/") {
+	if !rel.ByHash {
 		return "", false
 	}
 	if sub := path.Dir(ref.File); sub != "." { // a file at the top of the directory adds no "." segment, which no path may hold (R-ARCH-005)

@@ -49,7 +49,7 @@ name ([handlers.go](../../internal/formats/deb/handlers.go), `registerHandler` i
 | `deb.pool.get` | GET | all | Download | `pool/…` |
 | `deb.pool.delete` | DELETE | local | Delete | `pool/…` |
 | `deb.members.get` | GET | virtual | Download | `members/<memberKey>/…` |
-| `deb.flat.release`, `deb.flat.index`, `deb.flat.file` | GET | remote | Metadata, Metadata, Download | a flat repository outside `dists/`, `pool/`, `members/` and `upload/`; a leading `./` is the root |
+| `deb.flat.release`, `deb.flat.index`, `deb.flat.file` | GET | remote | Metadata, Metadata, Download | a flat repository outside `dists/`, `pool/`, `members/` and `upload/`, `deb.flat.file` its package files and `<dir>/by-hash/…`; a leading `./` is the root |
 | `deb.signing_key.get` | GET | all | Computed | `signing-key.asc` |
 | `deb.upload.put` | PUT | local | Upload | `upload/<file>` |
 
@@ -360,8 +360,8 @@ directory; a request addressed to a remote repository goes to `handleRemote` ([h
 `registerRemoteHandler` ([handlers.go](../../internal/formats/deb/handlers.go), ADR-186), so the local class's handlers are not edited.
 
 **What a path is** (`analyzeRemote`, [remote.go](../../internal/formats/deb/remote.go)): a release document (`InRelease`, `Release`, `Release.gpg`), a
-file a release names (any file below `dists/` that is no by-hash file and no pdiff patch, and an index name outside it), a by-hash file (SHA256, SHA512;
-MD5Sum and SHA1 answer 404), a patch below a `*.diff` directory, or content. The first two are metadata documents of the engine, the rest artifacts.
+file a release names (any file below `dists/` that is no by-hash file and no pdiff patch, and an index name outside it), a by-hash file below
+`dists/` or in a flat directory (SHA256, SHA512; MD5Sum and SHA1 answer 404; `byHashOf`, Q-DEB-162), a patch below a `*.diff` directory, or content. The first two are metadata documents of the engine, the rest artifacts.
 
 | Step | Where |
 |---|---|
@@ -369,7 +369,7 @@ MD5Sum and SHA1 answer 404), a patch below a `*.diff` directory, or content. The
 | A release is read, bounded to 16 MiB, parsed ([release](../../internal/formats/deb/release/release.go)) and, with keys, verified (`openpgp.VerifyClear`); a failure is 502 `deb_release_invalid` or `deb_upstream_signature_invalid` and stores nothing | `PrepareFill` |
 | The `Date` bound, the anti-rollback decision, the rows of the release and its listed files, and the enqueue of the parse of the indexes the release changes | `OnFill` → `RecordRelease` |
 | An index must be the file the stored release lists, or the fill stores nothing (`deb_index_mismatch`); a `Packages` index enqueues its parse | `OnFill` → `indexFilled` |
-| A by-hash file below `binary-<arch>` (APT's fetch when the release says `Acquire-By-Hash`) enqueues the parse of that directory's `Packages` in its commit (Q-CUR-162) | `OnCommit` → `byHashFilled` ([hooks.go](../../internal/formats/deb/hooks.go)) |
+| A by-hash file below `binary-<arch>` (APT's fetch when the release says `Acquire-By-Hash`), or of a flat directory, enqueues the parse of that directory's `Packages` in its commit (Q-CUR-162, Q-DEB-162) | `OnCommit` → `byHashFilled` ([hooks.go](../../internal/formats/deb/hooks.go)) |
 | The digest of a by-hash file (its path) and of a package file (the newest parsed index) | `BeforeArtifactWith` ([remote_gate.go](../../internal/formats/deb/remote_gate.go)) with the serve facts `deb_remote` |
 | A package file to be filled that no row lists: the parse of its component's and architecture's indexes without rows, waited for up to 10 s, one wait per replica and scope (Q-DEB-160); a scope whose parse ran to its end is not parsed again within the not-found period (Q-DEB-163, `parsedScopes`) | `parseIndexesOf` ([remote_reparse.go](../../internal/formats/deb/remote_reparse.go)) → `RemoteStore.ParseForFile`, `FileParsePending` ([remote_file_parse.go](../../internal/formatdata/deb/remote_file_parse.go)) |
 | The package and version a fetched package file declares name its version row, read while it streams; one its index row of the same digest lists otherwise answers 502 `upstream_package_mismatch` (R-DEB-036) | `InspectFill` ([remote_fill.go](../../internal/formats/deb/remote_fill.go)) → `commitFill` (`fillIdentity`) |
@@ -387,8 +387,8 @@ lock of the directory. `RecordRelease` is the single place that decides the floo
 **Jobs** ([remote_parse.go](../../internal/formatdata/deb/remote_parse.go), [housekeeping.go](../../internal/formatdata/deb/housekeeping.go),
 [refresh_remote.go](../../internal/formatdata/deb/refresh_remote.go), [jobs.go](../../internal/formatdata/deb/jobs.go)): `deb-remote-parse` (queue
 `index`, coalesced per repository, directory and index path) reads the hash the stored release names, fetches the index through
-`Host.BackgroundUpstream` (by hash when a release below `dists/` has `Acquire-By-Hash`; a flat directory's index at its plain path, Q-DEB-162:
-`byHashPath`), and replaces the rows in one transaction (bounds 1 GiB and 1,000,000
+`Host.BackgroundUpstream` (by hash when the release has `Acquire-By-Hash`, below `dists/` and in a flat directory, without a `.` segment:
+`byHashPath`, Q-DEB-162), and replaces the rows in one transaction (bounds 1 GiB and 1,000,000
 paragraphs, `too_many_entries`); an empty path fetches the release of a directory (recording an absent suite) and enqueues the parses of its scope.
 Each run is counted in `quader_deb_remote_parse_total{outcome}` through `RemoteJobs.CountParse`, which `startDebRemote`
 ([wire_deb_remote.go](../../internal/app/wire_deb_remote.go)) registers. The rows keep each paragraph's `Source:` field

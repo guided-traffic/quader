@@ -3,8 +3,10 @@ package deb
 import (
 	"bytes"
 	"context"
+	"encoding/hex"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/deb/release"
+	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/openpgp"
 )
 
@@ -222,5 +225,82 @@ func TestRemoteClassBringsTheAdapterAndTheCapabilities(t *testing.T) {
 	}
 	if k := f.ServeFactsKey(nil, formats.RepoRef{Class: formats.Remote}, formats.Path{Path: "dists/stable/InRelease"}); !k.Zero() {
 		t.Errorf("a release document reads %q", k.Kind)
+	}
+}
+
+// flatReleases is the data port of a remote that stored the release of every directory it is asked about, and records the parses a
+// fill enqueues ("<dir>|<index>").
+type flatReleases struct {
+	restStore
+	enqueued *[]string
+}
+
+func (flatReleases) Releases(_ context.Context, repoID int64, dirs []string) ([]rows.Release, error) {
+	out := make([]rows.Release, 0, len(dirs))
+	for _, d := range dirs {
+		out = append(out, rows.Release{RepoID: repoID, Dir: d, Document: rows.DocInRelease, ByHash: true})
+	}
+	return out, nil
+}
+
+func (s flatReleases) EnqueueParse(_ context.Context, _ formats.Tx, _ int64, dir, index string) error {
+	*s.enqueued = append(*s.enqueued, dir+"|"+index)
+	return nil
+}
+
+// TestR_DEB_021_AFlatDirectorysByHashPathIsAByHashFileOfTheRemote: APT 2.6.2, 2.8.4 and 3.0.4 ask a flat directory whose release says
+// Acquire-By-Hash for its index by hash, <dir>/by-hash/SHA512/<hex> and ./by-hash/SHA512/<hex> at the flat root (formats/debian.md
+// Q-DEB-162). Such a path is a by-hash file as one below dists/ is: the gate announces the digest of its path, whatever the checksum
+// policy, its release directory is the directory that holds by-hash/, and its fill enqueues the parse of that directory's Packages; a
+// by-hash path of MD5Sum or SHA1 is served by no archive, and one of another algorithm is outside the layout. Unit, microseconds, no
+// data.
+func TestR_DEB_021_AFlatDirectorysByHashPathIsAByHashFileOfTheRemote(t *testing.T) {
+	h256, h512 := strings.Repeat("ab", 32), strings.Repeat("cd", 64)
+	a := remoteAdapter{}
+	for _, c := range []struct {
+		path, dir, algo string
+		kind            remoteKind
+	}{
+		{"binary/by-hash/SHA512/" + h512, "binary", "SHA512", rkByHash},
+		{"binary/by-hash/SHA256/" + h256, "binary", HashSHA256, rkByHash},
+		{"by-hash/SHA512/" + h512, "", "SHA512", rkByHash},
+		{"a/b/by-hash/SHA256/" + h256, "a/b", HashSHA256, rkByHash},
+		{"binary/by-hash/MD5Sum/" + h256, "", "", rkNoHash},
+		{"binary/by-hash/SHA1/" + h256, "", "", rkNoHash},
+		{"binary/by-hash/SHA384/" + h256, "", "", rkNone},
+		{"binary/by-hash/SHA256/" + h256[:10], "", "", rkNone},
+	} {
+		rp := analyzeRemote(c.path)
+		if rp.kind != c.kind || rp.algo != c.algo {
+			t.Errorf("%s: kind %d algo %q, want %d %q", c.path, rp.kind, rp.algo, c.kind, c.algo)
+		}
+		if c.kind != rkByHash {
+			continue
+		}
+		if got := dirCandidates(c.path); len(got) != 1 || got[0] != c.dir {
+			t.Errorf("%s: release directories %q, want %q", c.path, got, c.dir)
+		}
+		if !a.AddressedByDigest(formats.Path{Path: c.path}) {
+			t.Errorf("%s: not addressed by its digest", c.path)
+		}
+		d, err := a.BeforeArtifact(context.Background(), nil, nil, formats.Path{Path: c.path})
+		if err != nil {
+			t.Fatalf("%s: gate: %v", c.path, err)
+		}
+		if got := hex.EncodeToString(append(d.SHA256, d.SHA512...)); got != rp.digest {
+			t.Errorf("%s: the gate announces %s", c.path, got)
+		}
+	}
+
+	var enqueued []string
+	port := flatReleases{enqueued: &enqueued}
+	for _, p := range []string{"binary/by-hash/SHA512/" + h512, "by-hash/SHA256/" + h256} {
+		c := formats.CommitEvent{Origin: formats.OriginFill, Repo: formats.RepoRef{ID: 3, Class: formats.Remote, Format: ID}, Path: formats.Path{Path: p}, Data: port}
+		if err := New().OnCommit(context.Background(), nil, c); err != nil {
+			t.Fatalf("%s: %v", p, err)
+		}
+	}
+	if want := []string{"binary|Packages", "|Packages"}; !slices.Equal(enqueued, want) {
+		t.Errorf("the fills enqueued %q, want %q", enqueued, want)
 	}
 }

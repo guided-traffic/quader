@@ -13,9 +13,10 @@ import (
 
 // TestR_STOR_045_ARemovedIndexCopyTakesTheRowsOfItsIndex: the copies of an index the cache cleanup removes ask the data port to drop
 // the rows of their index (storage.md R-STOR-045, Q-STOR-787, Q-STOR-788): a metadata entry of a Packages or English translation
-// index by the index's path without its compression, a SHA-256 by-hash file by its directory and digest. A release document, a patch
-// index, another language's translation, a SHA-512 by-hash file and a package file name no index's rows and drop nothing. Whether
-// another stored copy keeps the rows is the SQL's (test/integration/debremote). Unit tier against the twin, no data.
+// index by the index's path without its compression, a SHA-256 by-hash file by its directory and digest, a flat directory's and the
+// flat root's ("") as well (formats/debian.md Q-DEB-162). A release document, a patch index, another language's translation, a SHA-512
+// by-hash file and a package file name no index's rows and drop nothing. Whether another stored copy keeps the rows is the SQL's
+// (test/integration/debremote). Unit tier against the twin, no data.
 func TestR_STOR_045_ARemovedIndexCopyTakesTheRowsOfItsIndex(t *testing.T) {
 	ctx := context.Background()
 	repo := formats.RepoRef{ID: 3, Class: formats.Remote, Format: ID}
@@ -47,7 +48,7 @@ func TestR_STOR_045_ARemovedIndexCopyTakesTheRowsOfItsIndex(t *testing.T) {
 	items := []formats.RemovedItem{}
 	for i, p := range []string{
 		"dists/stable/main/binary-amd64/by-hash/SHA256/" + sha256Hex, "dists/stable/main/binary-amd64/by-hash/SHA512/" + sha512Hex,
-		"pool/main/h/hello/hello_1.0_amd64.deb",
+		"pool/main/h/hello/hello_1.0_amd64.deb", "binary/by-hash/SHA256/" + sha256Hex, "by-hash/SHA256/" + sha256Hex,
 	} {
 		items = append(items, formats.RemovedItem{Item: formats.ItemRef{ID: int64(i + 1), Path: p}})
 	}
@@ -58,7 +59,8 @@ func TestR_STOR_045_ARemovedIndexCopyTakesTheRowsOfItsIndex(t *testing.T) {
 	if _, err := hex.Decode(sum[:], []byte(sha256Hex)); err != nil {
 		t.Fatal(err)
 	}
-	if want := []rows.RemovedIndex{{Folder: "dists/stable/main/binary-amd64", SHA256: sum}}; !slices.Equal(twin.Dropped, want) {
+	want = []rows.RemovedIndex{{Folder: "dists/stable/main/binary-amd64", SHA256: sum}, {Folder: "binary", SHA256: sum}, {Folder: "", SHA256: sum}}
+	if !slices.Equal(twin.Dropped, want) {
 		t.Fatalf("the removed files dropped %+v, want %+v", twin.Dropped, want)
 	}
 }

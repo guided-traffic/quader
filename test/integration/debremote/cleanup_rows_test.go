@@ -4,13 +4,18 @@ package debremote
 
 import (
 	"context"
+	"encoding/hex"
+	"errors"
 	"net/http"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/remotecache"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
@@ -120,5 +125,66 @@ func TestR_DEB_022_APackageFileFetchedAfterItsIndexRowsWentIsVerified(t *testing
 	}
 	if n := e.st.Number(`SELECT count(*) FROM items WHERE repo_id = $1 AND path = $2`, id, path); n != 1 {
 		t.Errorf("%d items stored for the file, want 1", n)
+	}
+}
+
+// flatRootByHashStatements holds the two statements that find the by-hash copies of a flat repository to its root, whose by-hash files
+// lie at by-hash/SHA256/<hex> with no folder before them (formats/debian.md Q-DEB-162), on the state the flat case of R-DEB-021 leaves
+// (TestR_DEB_021_TheFlatDirectoryAndTheFlatRootAreServed): the parse read the flat root's Packages index by hash, and a client its SHA-512 copy. In one transaction that
+// is rolled back, without the release's file rows and the plain copies: the housekeeping lists the parse's SHA-256 copy as an orphan and
+// not the SHA-512 one (R-DEB-021), and the cleanup of a removed copy keeps the index's rows while that by-hash copy is stored (storage.md
+// R-STOR-045). Milliseconds, no request.
+func flatRootByHashStatements(t *testing.T, e *denv) {
+	t.Helper()
+	loaded, err := config.Load(config.Options{Environ: e.st.Environ(), Command: config.CommandAdmin})
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := postgres.Open(context.Background(), loaded.Config.Database, "debremote", meta.RoleWeb, testenv.Quiet())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	id := e.repoID(rFlatRoot)
+	digest := e.st.Text(`SELECT encode(sha256, 'hex') FROM deb_remote_indexes WHERE repo_id = $1 AND dir = '' AND path = 'Packages'`, id)
+	copyPath := "by-hash/SHA256/" + digest
+	if n := e.st.Number(`SELECT count(*) FROM items WHERE repo_id = $1 AND path = $2 AND trashed_at IS NULL`, id, copyPath); n != 1 {
+		t.Fatalf("the parse's copy %s: %d items", copyPath, n)
+	}
+	errRollback := errors.New("rolled back")
+	err = db.InTx(context.Background(), func(tx meta.Tx) error {
+		ptx, _ := postgres.Unwrap(tx)
+		ctx := context.Background()
+		for _, stmt := range []string{`DELETE FROM deb_remote_files WHERE repo_id = $1`, `DELETE FROM remote_cache_entries WHERE repo_id = $1`} {
+			if _, err := ptx.Exec(ctx, stmt, id); err != nil {
+				return err
+			}
+		}
+		orphans, err := q.New(ptx).DebRemoteOrphanByHash(ctx, q.DebRemoteOrphanByHashParams{
+			RepoID: id, After: "", Before: time.Now().Add(time.Hour).UTC().Format(time.RFC3339Nano), Batch: 10,
+		})
+		if err != nil {
+			return err
+		}
+		if !slices.Equal(orphans, []string{copyPath}) {
+			t.Errorf("the housekeeping lists %q, want the parse's copy %s alone", orphans, copyPath)
+		}
+		sum, err := hex.DecodeString(digest)
+		if err != nil {
+			return err
+		}
+		dropped, err := q.New(ptx).DebRemoteDropIndexes(ctx, q.DebRemoteDropIndexesParams{
+			RepoID: id, Bases: []string{""}, Folders: []string{""}, Sha256s: [][]byte{sum}, Suffixes: rows.IndexSuffixes(),
+		})
+		if err != nil {
+			return err
+		}
+		if dropped != 0 {
+			t.Errorf("the cleanup dropped %d indexes whose by-hash copy %s is stored", dropped, copyPath)
+		}
+		return errRollback
+	})
+	if !errors.Is(err, errRollback) {
+		t.Fatal(err)
 	}
 }

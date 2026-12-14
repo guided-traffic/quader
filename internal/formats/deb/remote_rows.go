@@ -3,7 +3,7 @@ package deb
 import (
 	"context"
 	"encoding/hex"
-	"path"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
@@ -51,7 +51,8 @@ func dropRemovedByHash(ctx context.Context, tx formats.Tx, e formats.ItemsEvent)
 		if n, err := hex.Decode(g.SHA256[:], []byte(rp.digest)); err != nil || n != len(g.SHA256) {
 			continue
 		}
-		g.Folder = path.Dir(path.Dir(path.Dir(it.Item.Path))) // <folder>/by-hash/SHA256/<digest>
+		// <folder>/by-hash/SHA256/<digest>, and by-hash/SHA256/<digest> at the root of a flat repository, whose folder is "".
+		g.Folder = strings.TrimSuffix(strings.TrimSuffix(it.Item.Path, DirByHash+"/"+HashSHA256+"/"+rp.digest), "/")
 		gone = append(gone, g)
 	}
 	return dropIndexes(ctx, tx, e.Repo.ID, e.Data, gone)

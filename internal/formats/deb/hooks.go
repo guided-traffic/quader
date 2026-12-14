@@ -47,7 +47,8 @@ func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEv
 // The SHA-512 of an index is not stored, so the file is not matched by its digest: the directory's Packages is enqueued, and the job
 // reads the index the current release names for it, by its SHA-256, and does nothing for one it parsed already or one the release does
 // not list (Q-DEB-16, Q-DEB-36). A by-hash file of an i18n directory enqueues its English translation the same way, whose long
-// descriptions the catalogue's search reads (Q-CUR-269); one of another directory (source, a Contents file's) enqueues nothing.
+// descriptions the catalogue's search reads (Q-CUR-269); one of another directory (source, a Contents file's) enqueues nothing. A flat
+// directory holds its indexes beside its release, so a by-hash file of its by-hash/ enqueues its Packages (Q-DEB-162).
 func byHashFilled(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	st, err := storeOf(c.Data)
 	if err != nil {
@@ -56,6 +57,12 @@ func byHashFilled(ctx context.Context, tx formats.Tx, c formats.CommitEvent) err
 	dir, rel, ok, err := releaseDirOf(ctx, st, c.Repo.ID, c.Path.Path)
 	if err != nil || !ok {
 		return err
+	}
+	if !strings.HasPrefix(dir, dirDists+"/") {
+		if strings.HasPrefix(rel, DirByHash+"/") {
+			return st.EnqueueParse(ctx, tx, c.Repo.ID, dir, "Packages")
+		}
+		return nil
 	}
 	indexDir, _, found := strings.Cut(rel, "/"+DirByHash+"/")
 	switch {

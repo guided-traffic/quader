@@ -3,6 +3,7 @@
 package debremote
 
 import (
+	"crypto/sha512"
 	"encoding/hex"
 	"net/http"
 	"strings"
@@ -197,10 +198,18 @@ func TestR_DEB_021_TheFlatDirectoryAndTheFlatRootAreServed(t *testing.T) {
 		if b := e.get(c.repo, c.dir+"InRelease"); b.Status != http.StatusOK || sum(b.Body) != sum(rel.Body) {
 			t.Errorf("%s: InRelease without the dot segment %d", c.repo, b.Status)
 		}
+		// APT asks a flat repository whose release says Acquire-By-Hash for its index by its SHA-512, at the flat root as
+		// ./by-hash/SHA512/<hex>: a by-hash file of the remote, verified by the digest of its path (Q-DEB-162). The unverified fills
+		// are checked below.
+		if c.repo == rFlatRoot {
+			h := sha512.Sum512(a.Body)
+			if b := e.get(c.repo, path+"by-hash/SHA512/"+hex.EncodeToString(h[:])); b.Status != http.StatusOK || sum(b.Body) != sum(a.Body) {
+				t.Errorf("%s: Packages.gz by its SHA-512 %d", c.repo, b.Status)
+			}
+		}
 	}
 	// A package file of either flat repository is content, verified against the digest the parse of its Packages index wrote: the
-	// parse reads a flat directory's index at its plain path, since a flat directory's by-hash path is no by-hash file of the remote
-	// (Q-DEB-162).
+	// parse reads a flat directory's index by its hash as below dists/ (Q-DEB-162).
 	for _, c := range []struct{ repo, prefix string }{{rFlat, "/flat/"}, {rFlatRoot, "/flatroot/"}} {
 		var deb, digest string
 		for _, f := range e.stub.Files() {
@@ -219,9 +228,10 @@ func TestR_DEB_021_TheFlatDirectoryAndTheFlatRootAreServed(t *testing.T) {
 			t.Errorf("%s: package of the flat repository = %d", c.repo, a.Status)
 		}
 		if l := grepLines(e.r.Metrics(t), "quader_deb_unverified_fills_total{"); strings.Contains(l, "/"+c.repo+`"`) {
-			t.Errorf("%s: the package file was stored unverified: %s", c.repo, l)
+			t.Errorf("%s: a by-hash or package file was stored unverified: %s", c.repo, l)
 		}
 	}
+	flatRootByHashStatements(t, e)
 	// Any other dot segment is refused.
 	if a := e.get(rFlat, "./../InRelease"); a.Status != http.StatusBadRequest {
 		t.Errorf("a second dot segment = %d", a.Status)

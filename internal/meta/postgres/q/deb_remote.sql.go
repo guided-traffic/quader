@@ -428,7 +428,8 @@ WITH x AS (
                         AND e.path = ANY (SELECT x.full_path || s FROM unnest($5::text[]) AS s))
      AND NOT EXISTS (SELECT 1 FROM items it
                       WHERE it.repo_id = $1::bigint AND it.trashed_at IS NULL
-                        AND it.path = x.folder || '/by-hash/SHA256/' || encode(x.sha256, 'hex'))
+                        AND it.path = CASE WHEN x.folder = '' THEN '' ELSE x.folder || '/' END
+                                      || 'by-hash/SHA256/' || encode(x.sha256, 'hex'))
 )
 DELETE FROM deb_remote_indexes i
  USING gone g
@@ -445,9 +446,9 @@ type DebRemoteDropIndexesParams struct {
 
 // The rows of the indexes whose removed copies the arrays name and of which no other copy is stored (storage.md R-STOR-045,
 // Q-STOR-788), in the transaction that removes the copies: a plain copy by the canonical path of the index without its compression
-// suffix (bases, folders ” and sha256s empty), a by-hash copy by the directory that holds by-hash/ and the SHA-256 the parse read the
-// index by (bases ”). Another copy is a metadata entry of the index under any of the suffixes, or the live by-hash item of the
-// SHA-256 the rows were parsed from. The entries and the descriptions of an index go with it (ON DELETE CASCADE). Few rows: a remote
+// suffix (bases, folders ” and sha256s empty), a by-hash copy by the directory that holds by-hash/ (” at the root of a flat
+// repository) and the SHA-256 the parse read the index by (bases ”). Another copy is a metadata entry of the index under any of the
+// suffixes, or the live by-hash item of the SHA-256 the rows were parsed from. The entries and the descriptions of an index go with it (ON DELETE CASCADE). Few rows: a remote
 // holds an index per suite, component and architecture.
 func (q *Queries) DebRemoteDropIndexes(ctx context.Context, arg DebRemoteDropIndexesParams) (int64, error) {
 	result, err := q.db.Exec(ctx, debRemoteDropIndexes,
@@ -981,7 +982,11 @@ func (q *Queries) DebRemoteNameLocations(ctx context.Context, arg DebRemoteNameL
 const debRemoteOrphanByHash = `-- name: DebRemoteOrphanByHash :many
 SELECT i.path
   FROM items i
- WHERE i.repo_id = $1::bigint AND i.kind = 'file' AND i.trashed_at IS NULL AND i.path LIKE 'dists/%/by-hash/SHA256/%'
+ WHERE i.repo_id = $1::bigint AND i.kind = 'file' AND i.trashed_at IS NULL
+   AND (i.path LIKE 'dists/%/by-hash/SHA256/%'
+        OR i.parent_path IN (SELECT CASE WHEN r.dir = '' THEN '' ELSE r.dir || '/' END || 'by-hash/SHA256'
+                               FROM deb_remote_releases r
+                              WHERE r.repo_id = $1::bigint AND NOT starts_with(r.dir, 'dists/')))
    AND i.path > $2::text AND i.created_at < $3::text::timestamptz
    AND NOT EXISTS (SELECT 1 FROM deb_remote_files f
                     WHERE f.repo_id = i.repo_id AND f.sha256 = decode(substring(i.path FROM '[^/]+$'), 'hex'))
@@ -996,7 +1001,9 @@ type DebRemoteOrphanByHashParams struct {
 	Batch  int32
 }
 
-// By-hash files of the repository that no release it still remembers names, older than the grace (R-DEB-021, Q-DEB-33).
+// By-hash files of the repository that no release it still remembers names, older than the grace (R-DEB-021, Q-DEB-33): below dists/,
+// and in the by-hash/SHA256 directory of each flat directory the repository holds a release of, found by its parent path
+// (formats/debian.md Q-DEB-162).
 func (q *Queries) DebRemoteOrphanByHash(ctx context.Context, arg DebRemoteOrphanByHashParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, debRemoteOrphanByHash,
 		arg.RepoID,
