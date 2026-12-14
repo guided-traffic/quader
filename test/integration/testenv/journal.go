@@ -26,8 +26,9 @@ type JournalEntry struct {
 	Shipped bool
 }
 
-// Journal returns the entries of the revocation journal with the event, in id order, wherever each stands when it is read: a row of
-// revocation_outbox, or the object the shipper wrote below <prefix>/_journal/revocations/ of the stack's connection.
+// Journal returns the entries of the revocation journal with the event, every entry for an empty event, in id order, wherever each stands
+// when it is read: a row of revocation_outbox, or the object the shipper wrote below <prefix>/_journal/revocations/ of the stack's
+// connection.
 //
 // A change writes its entry into the outbox in its own transaction; a replica of the role worker or all ships it within
 // backup.revocation_journal.ship_interval and deletes the row (R-HA-054 "Outbox and shipping", Q-HA-544). A count of the outbox alone
@@ -39,10 +40,10 @@ func (s *Stack) Journal(tb testing.TB, event string) []JournalEntry {
 	tb.Helper()
 	var out []JournalEntry
 	seen := map[string]bool{}
-	s.Query(`SELECT id::text, entry::text FROM revocation_outbox WHERE event = $1`, func(r pgx.Rows) error {
-		e := JournalEntry{Event: event}
+	s.Query(`SELECT id::text, event, entry::text FROM revocation_outbox WHERE $1 = '' OR event = $1`, func(r pgx.Rows) error {
+		var e JournalEntry
 		var raw string
-		if err := r.Scan(&e.ID, &raw); err != nil {
+		if err := r.Scan(&e.ID, &e.Event, &raw); err != nil {
 			return err
 		}
 		if err := json.Unmarshal([]byte(raw), &e.Entry); err != nil {
@@ -71,7 +72,7 @@ func (s *Stack) Journal(tb testing.TB, event string) []JournalEntry {
 		if err != nil {
 			return fmt.Errorf("%s: %w", key, err)
 		}
-		if o.Event != event {
+		if event != "" && o.Event != event {
 			return nil
 		}
 		e := JournalEntry{ID: o.ID, Event: o.Event, Raw: o.Entry, Shipped: true}

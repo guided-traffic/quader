@@ -10,7 +10,7 @@ import (
 
 // The Hugging Face purger (R-BAK-008, formats/huggingface.md R-HF-002): after a restore from a backup that left the remote caches out,
 // it empties every Hugging Face remote repository's cache through the storage delete path and drops the repository's cache entries.
-// The format keeps no side rows.
+// A remote keeps no side rows: the side tables of migration 00268 hold a local repository's commits.
 func init() {
 	RegisterPurger(CachePurger{
 		Name: "huggingface-remote",

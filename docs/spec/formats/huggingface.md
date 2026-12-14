@@ -664,9 +664,11 @@ Status: **Built** (HF-12): the purger `huggingface-remote` ([internal/backup/fix
 which empties a remote's items and cache entries; the replica's cache of listings is a registered cache (R-ARCH-018, R-ARCH-032). The
 upstream catalogue's search answers with the hint `huggingFace` (ADR-360).
 
-The format adds nothing of its own: its state is items and cache entries, so it runs on n replicas, through a drain and without Valkey
+A remote adds nothing of its own: its state is items and cache entries, so it runs on n replicas, through a drain and without Valkey
 as every remote does (R-REPO-026); a restore without the remote caches empties it through its purger (R-BAK-008); its fills write the
-populate event of R-AUTHZ-029 and count in the engine's metrics with `format="huggingface"`.
+populate event of R-AUTHZ-029 and count in the engine's metrics with `format="huggingface"`. A local repository's commits, listings and
+names are data of the backup ([tables.go](../../../internal/formatdata/huggingface/tables.go), R-BAK-004); none of its removals is
+journaled (R-HF-036).
 
 Acceptance criteria: `TestR_BAK_008_TheFormatsRegisterTheirPurgers` (unit).
 
@@ -1503,10 +1505,12 @@ commit that holds no file has no item for the trash: `delete_repo` deletes it fo
   `OnItemsRestored` (R-STOR-023). A restore of a model whose ID was created again since restores nothing and names `model_exists` for each
 of its files, the trash can's answer for a refused unit
   ([Q-HF-80](#q-hf-80--a-model-is-removed-to-the-trash-as-one-operation-a-commit-a-ref-names-is-not-removed-alone)).
+- Neither a removal nor a restore is journaled (R-HA-054 lists no event of the format): a backup's replay leaves what a restore from the
+  trash brought back, and withholds nothing a removal took ([H-3665](#h-3665--a-restore-of-a-backup-from-before-a-commits-removal-serves-the-commit-again)).
 - A remote's cache bypasses the trash (Q-STOR-745).
 
 Acceptance criteria: unit: the 409 for a commit a ref names; integration (`huggingfacelocal`, with M8-P1's trash): `delete_repo`, the model
-gone from every route, its restore, and a restore refused once the ID exists again.
+gone from every route, its restore with no entry in the revocation journal, and a restore refused once the ID exists again.
 
 ### R-HF-037 · Screens and setup of the classes local and virtual
 Priority: **P2** · Covers: PKG-HF-001, PKG-HF-005, PKG-HF-014
@@ -3123,6 +3127,14 @@ every commit that holds a file and the names on those; a model whose `main` name
 emptied by a commit) comes back without `main`, and its model info answers 404 `RevisionNotFound` until someone creates `main` from one of
 its commits (`hf repos branch create <model> main --revision <commit>`). Live since FC-12. What makes it real: a model emptied before it was
 deleted, then restored.
+
+### H-3665 · A restore of a backup from before a commit's removal serves the commit again
+
+Stage: R-HF-036 with the replay of [ha-and-helm.md](../ha-and-helm.md) R-HA-054. The format journals no removal, so a backup restored, or a
+database restored to a point, from before a commit or a model went to the trash holds it live, and the replay finds no entry that withholds
+it: every reader of the repository is served it again until someone removes it again. Helm, PyPI, Maven, Go, Terraform and generic
+repositories do the same; OCI, Ollama, npm, Debian, Ansible and NuGet journal their removals. Live since FC-11. What makes it real: a model
+removed because it was harmful (a pickle that runs code), followed by a restore from an older backup.
 
 ### H-3619 · A commit stages its regular files twice
 

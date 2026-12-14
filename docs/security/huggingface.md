@@ -169,6 +169,8 @@ each after a conditional request that verifies that xorb's grant (Q-HF-118). A `
 - [H-3646](#h-3646--a-xet-upload-token-works-for-whoever-holds-it-until-it-expires): a Xet upload's token works for whoever holds it for up to 900 s.
 - [H-3618](../spec/formats/huggingface.md#h-3618--a-models-commits-that-hold-no-file-do-not-come-back-from-the-trash): a model's empty commits do not come back from the trash.
 - [H-3619](../spec/formats/huggingface.md#h-3619--a-commit-stages-its-regular-files-twice): a commit stages its regular files twice.
+- [H-3665](../spec/formats/huggingface.md#h-3665--a-restore-of-a-backup-from-before-a-commits-removal-serves-the-commit-again): a restore of a
+  backup from before a commit's removal serves the commit again: no removal of the format is journaled.
 
 ### H-3518 · An upload URL works for whoever holds it until its session ends
 

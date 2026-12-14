@@ -26,7 +26,7 @@ func txQueries(tx meta.Tx) (*q.Queries, error) {
 
 // PurgeRemoteCaches empties the cache of every Hugging Face remote repository after a restore from a backup that left the remote caches
 // out (R-BAK-008): per repository the cached files through erase, then its cache entries, the stored model infos, refs and listings
-// among them, so that the first request reads the Hub as on an empty remote. The format keeps no side rows. A resumed restore runs it
+// among them, so that the first request reads the Hub as on an empty remote. A remote keeps no side rows. A resumed restore runs it
 // again; every step finds what is left.
 func PurgeRemoteCaches(ctx context.Context, db meta.Runner, erase EraseFunc) error {
 	type remote struct {

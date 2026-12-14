@@ -24,8 +24,9 @@ func fileLine(path, body string) string {
 // passes the card's check, commits two regular files, commits again with an LFS file the model stores and a deleted file on the head it
 // names, while a stale parentCommit answers 412 and writes nothing; preupload then names the unchanged file's oid; a tag and a branch
 // from it are created and deleted, main is kept; a reader's commit is refused; delete_repo removes the model to the trash, its restore
-// brings back main at the last commit, and a restore once the ID was created again restores nothing and names model_exists (formats/huggingface.md
-// R-HF-022, R-HF-024, R-HF-025, R-HF-026, R-HF-036). Integration; files of a few dozen bytes, about 2 s beside the stack's start.
+// brings back main at the last commit with its files and journals nothing, as the deletion did not, so a backup's replay leaves it, and a
+// restore once the ID was created again restores nothing and names model_exists (formats/huggingface.md R-HF-022, R-HF-024, R-HF-025,
+// R-HF-026, R-HF-036; storage.md R-STOR-023). Integration; files of a few dozen bytes, about 2 s beside the stack's start.
 func TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes(t *testing.T) {
 	e := newEnv(t)
 	do := func(method, path, token string, body any) (int, http.Header, string) {
@@ -133,11 +134,27 @@ func TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes(t *testing.T) {
 		a := e.st.Do(e.r, http.MethodPost, "/api/v1/trash-can/restorations", e.admin, map[string]any{"operationId": op})
 		return a.Status, string(a.Body)
 	}
+	// The create's auto claim is journaled (repository.claims_changed); what the deletion and the restore add is counted from here.
+	journaled := map[string]bool{}
+	for _, j := range e.st.Journal(t, "") {
+		journaled[j.ID] = true
+	}
 	if status, body := restore(trashed()); status != http.StatusOK {
 		t.Fatalf("restore of the model: %d %s", status, body)
 	}
 	if status, _, body = do(http.MethodGet, api, e.token, nil); status != http.StatusOK || !strings.Contains(body, `"sha":"`+c2.CommitOID+`"`) {
 		t.Errorf("model info after the restore: %d %s", status, body)
+	}
+	if status, hdr, body := do(http.MethodGet, model+"/resolve/main/copy/model.gguf", e.token, nil); status != http.StatusOK || body != weights ||
+		hdr.Get("X-Repo-Commit") != c2.CommitOID {
+		t.Errorf("a file through main after the restore: %d %s %q", status, hdr.Get("X-Repo-Commit"), body)
+	}
+	// Neither the deletion nor the restore is journaled: a backup's replay holds no entry to apply to the model and leaves the commits,
+	// listings and names the restore brought back (storage.md R-STOR-023, ha-and-helm.md R-HA-054).
+	for _, j := range e.st.Journal(t, "") {
+		if !journaled[j.ID] {
+			t.Errorf("delete_repo or its restore journaled %s %s, want no entry", j.Event, j.Raw)
+		}
 	}
 	op := trashed()
 	if status, _, body := do(http.MethodPost, "api/repos/create", e.writer, create); status != http.StatusOK {

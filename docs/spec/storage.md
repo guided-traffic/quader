@@ -3104,7 +3104,8 @@ PyPI, Helm, Go, Maven, Ansible, OCI and Ollama; every format whose deletion is j
 lifts the deletion's mark for the same bytes: OCI and Ollama ([formats/oci.md](formats/oci.md) Q-OCI-339,
 [formats/ollama.md](formats/ollama.md) Q-OLL-60), npm and Debian
 ([Q-STOR-777](#q-stor-777--npm-and-debian-journal-a-restore-from-the-trash-and-its-replay-lifts-the-mark-for-the-same-bytes)), Ansible
-(`ansible.tombstone.cleared`); NuGet's replay leaves a version that is back ([formats/nuget.md](formats/nuget.md) R-NUGET-033). Tests: unit
+(`ansible.tombstone.cleared`); NuGet's replay leaves a version that is back ([formats/nuget.md](formats/nuget.md) R-NUGET-033); Hugging Face
+journals neither, so the replay leaves its restored commits, listings and names ([formats/huggingface.md](formats/huggingface.md) R-HF-036). Tests: unit
 `TestR_STOR_023_ARestoreTakesWholeUnits`; integration `TestR_STOR_023_RestoreAndPermanentRemoval` (`files`, about 2.3 s, nine files of at most
 five bytes), `TestR_STOR_023_ARestoredNpmVersionIsListedAgain` (`npm`, about 3.5 s with the replica's start, two publishes),
 `TestR_STOR_023_ARestoredNpmVersionStaysServedAfterABackupsReplay` (`npm`, about 1 s, one publish) and
