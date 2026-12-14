@@ -15687,10 +15687,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MAL
 
-127 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
+128 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
 
 <details>
-<summary>Q-MAL: 127 questions</summary>
+<summary>Q-MAL: 128 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15821,6 +15821,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-152](spec/malware-scanning.md#q-mal-152--a-pickle-that-unpickles-another-from-its-own-bytes-is-unreadable) | A pickle that unpickles another from its own bytes is unreadable | Decided by the development agent on 2026-12-11 | (a) `unreadable` `unsupported`; a malicious import elsewhere in the file still decides | [ADR-367](#adr-367--a-model-file-is-infected-only-where-it-is-malicious) |
 | [Q-MAL-157](spec/malware-scanning.md#q-mal-157--a-tar-is-split-the-model-check-reads-its-large-entries-clamav-its-small-ones) | A tar is split: the model check reads its large entries, ClamAV its small ones | Decided by the development agent on 2026-12-11 | (a) The model check walks an uncompressed tar's entries and takes those above `max_file_size`; the scanner gets the ranges of the rest | — |
 | [Q-MAL-158](spec/malware-scanning.md#q-mal-158--a-copy-is-scanned-as-the-targets-content-and-served-by-the-targets-gate) | A copy is scanned as the target's content and served by the target's gate | Decided by the development agent on 2026-12-13 in building package M8-4 | (a) The copy hook inserts the row of each blob it linked anew in a scannable target and wakes the job | [ADR-489](#adr-489--a-copy-is-judged-by-the-target-and-the-contract-carries-what-the-target-needs-to-judge-it) |
+| [Q-MAL-159](spec/malware-scanning.md#q-mal-159--a-compressed-joblib-file-is-read-inside) | A compressed joblib file is read inside | Decided by the development agent on 2026-12-14 in building package RS-23 | (a) A container of joblib's whose decompressed first bytes begin a pickle is walked as one, bounded by `max_uncompressed_size` | — |
 
 </details>
 

@@ -3350,7 +3350,7 @@
             },
             "max_uncompressed_size": {
               "default": "32GiB",
-              "description": "Bytes the malware scanner's own unpacking of ar archives, tars and compressed streams produces from one blob; content past it is unscannable limits_exceeded (R-MAL-007).",
+              "description": "Bytes the malware scanner's own unpacking of ar archives, tars and compressed streams produces from one blob; content past it is unscannable limits_exceeded (R-MAL-007). It also bounds what the model check decompresses of one compressed joblib file (R-MAL-044).",
               "type": [
                 "string",
                 "integer"
