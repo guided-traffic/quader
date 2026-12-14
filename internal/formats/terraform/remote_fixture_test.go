@@ -283,3 +283,27 @@ func mirrorCanonical(example string) (string, bool) {
 	}
 	return "", false
 }
+
+// remoteSignatureCase is the sample of the registry kind (Q-SIG-499): the upstream's SHA256SUMS.sig of upstreamKept as a remote stores
+// it, one packet whose subject is the SHA256SUMS beside it.
+func remoteSignatureCase() formattest.SignatureCase {
+	rel := upstreamProviderAddr.Release(upstreamKept)
+	sigPath := MirrorFilePath(upstreamPkg, upstreamKept, rel.SumsSigName())
+	docs, _ := upstreamRelease(upstreamKept, true)
+	return formattest.SignatureCase{
+		Kind: kindRegistrySums, Path: sigPath, Body: docs[sigPath], MediaType: mediaSignature,
+		Want: []formats.SignatureCandidate{{
+			Object: formats.SignatureLocator{Blob: sha256.Sum256(docs[sigPath])}, Part: 0,
+			SubjectPath: MirrorFilePath(upstreamPkg, upstreamKept, rel.SumsName()), Role: formats.SignatureRoleRegistry,
+			SchemeHint: formats.SignatureSchemeOpenPGP, Source: formats.SignatureSourceRelease, Location: sigPath,
+		}},
+	}
+}
+
+// remoteGateCase is a remote's zip: an artifact its upstream's signature, of the role registry, never passes alone (Q-SIG-499).
+func remoteGateCase() formattest.GateCase {
+	return formattest.GateCase{
+		Name: "a remote's provider zip", Class: formats.Remote, Seed: cacheZip(upstreamKept), Want: formats.GateArtifact,
+		Path: MirrorFilePath(upstreamPkg, upstreamKept, upstreamProviderAddr.Release(upstreamKept).ZipName("linux", "amd64")),
+	}
+}

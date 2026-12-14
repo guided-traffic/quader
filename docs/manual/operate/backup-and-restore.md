@@ -38,7 +38,7 @@ config:
     expected_interval: 24h     # default: for Overdue and QuaderBackupStale
 ```
 
-The target needs a bucket of its own, never a connection's: the chart and the commands refuse one. Prefer another account, with Object Lock of at least `keep_last` times `expected_interval`.
+The chart and the commands refuse a connection's bucket as the target. Prefer another account, with Object Lock of at least `keep_last` times `expected_interval`.
 
 | The backup pod reaches | With |
 |---|---|
@@ -157,7 +157,8 @@ After an exit that is not retried, fix the cause, delete the Job and repeat the 
 - The first backup into the old target exits `4`: set `backup.adoptTarget: true` once, or use a new target.
 - Tokens created after the snapshot answer `401`; packages published after it are gone; everyone signs in again.
 - Read the journal replay's output ([below](#access-removed-after-the-restore-point)). Repositories' upstream, storage and format
-  settings come back as at the snapshot ([Known limitations](limitations.md#backup-and-restore)).
+  settings and signing keys come back as at the snapshot ([Known limitations](limitations.md#backup-and-restore)): repeat every
+  `*.signing_key.promoted` audited since.
 - NuGet versions deleted after the snapshot are back as `revived`; a number published after it stays reserved for its bytes.
 - OCI images and Ollama models deleted after it stay withheld, layers too, until reinstated.
 

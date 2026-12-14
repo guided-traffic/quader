@@ -165,6 +165,11 @@ sequenceDiagram
   the same zips there; the copy adds no new way to get a signature (H-2962).
 - **A client that compared the key ID** it prints (`key ID …`) with the old one sees the new ID after the promotion; Terraform and
   OpenTofu themselves install as before, and lock files keep their hashes.
+- **A restore undoes a rotation made after its restore point.** The promotion erases the old key's private half in the database, but a
+  backup taken before it holds the key sealed, as `primary`, and nothing replays the promotion (the events are not journaled), so the
+  restored repository signs with it again. The restore runbook says to repeat every rotation made since
+  ([backup-and-restore.md](../manual/operate/backup-and-restore.md#after-the-restore)); until the operator
+  does, a key retired because it leaked signs again. Opening it still needs the key ring (H-3014).
 
 ## Discovery on a bound host
 
@@ -244,6 +249,12 @@ download answer ──keys──▶ signature over SHA256SUMS ──▶ line of 
   upstream's terms bound only what the remote fetches.
 - The version's row names the fingerprint of the key that verified its `SHA256SUMS` (`tf_versions.signed_by`), none for an upstream that
   returned no keys.
+- The stored signature is also a signature of the role `registry` whose subject is the stored `SHA256SUMS`
+  ([Q-SIG-499](../spec/signatures.md#q-sig-499--terraform-a-remotes-upstream-signature-is-a-registry-signature-of-the-sha256sums-that-covers-its-zips)):
+  the signature checks verify it with the keys of the stored download answer, which make it `valid` and never trusted; an anchor that
+  holds the upstream's key makes it trusted. The panel of a remote's zip lists the `SHA256SUMS` as the document that covers it. The
+  signature gate judges the zip as an artifact, and a registry signature passes nothing (signatures.md R-SIG-062): a remote with
+  `onlyVerified` serves a provider only once a holder of the triage right released it.
 
 ## A remote's modules
 
@@ -343,13 +354,6 @@ Live with R-TF-006 (TF-4). The publish opens the primary key for one signature; 
 they stay in the replica's memory until they are collected. A reader of the process's memory (a core dump, a debugger, a swap file on a
 node without encrypted swap) can find it; such a reader already holds the key ring of that replica (H-3014).
 
-### H-3044 · A restore of a backup older than a promotion brings the retired key back as primary
-
-Live with R-TF-021 (TF-9). The promotion erases the old key's private half in the database, but a backup taken before it holds the key
-sealed, as `primary`; a restore of that backup serves and signs with it again, and a backup is no journal that would replay the
-promotion. Real for an installation that restores an older backup after a rotation made because a key leaked: the leaked key signs again
-until the rotation is repeated. The sealing still needs the key ring (H-3014).
-
 ### H-3549 · A copied provider version whose rows are lost cannot be rebuilt by the reindex
 
 Live with R-TF-011 (M8-11). A copied version's signatures are rows of `tf_signatures`, which go with its `tf_versions` row
@@ -377,26 +381,28 @@ the GitHub release-asset hosts a redirect reaches are not verified. A host the l
 (the egress rule, a failure and not an exposure); a host the list names and the registry never uses lets a download answer of that
 registry send the remote there. The zip is still held to the verified `SHA256SUMS`.
 
-### H-3041 · The upstream's signature of a remote's version is not kept as a signature of the role registry
-
-Live with R-TF-016 (TF-6). The signature verifies at the fill and the key's fingerprint is recorded, but no stored signature of the role
-`registry` (signatures.md R-SIG-002) is attached: a remote version's signature panel shows none, and the signature gate of the
-repository judges its zips as it judges every item of the format (`GateNone`). What the panel or an audit of a remote's versions says
-about their origin rests on the fingerprint in the database alone.
-
 ### H-3042 · An upstream that returns no keys is trusted on its TLS connection alone
 
 Live with R-TF-016 (TF-6), real for an upstream that signs nothing (registry.opentofu.org answers some providers without keys). The zip
 is held to the `SHA256SUMS` of the same upstream, which proves only that the two answers agree: whoever answers as the upstream on the
 remote's TLS connection (a compromised registry, an interception proxy whose CA the installation trusts through
 `proxy.outbound.tls.ca_files`) serves any provider. A client installing from that registry directly has the same exposure.
+Its panel lists the `SHA256SUMS` as the covering document without a signature.
 
 ### H-3043 · The keys a remote verifies with come from the answer they verify
 
 Live with R-TF-016 (TF-6). The keys are the download answer's own, as for a client that installs from the registry: the check proves
 that the upstream signed what it served, not who published the provider. A registry that is compromised or serves a provider under a
 publisher's name with its own key passes, and the version is stored and served to every reader of the remote. A remote pins no key of a
-publisher.
+publisher: an anchor of the upstream's key changes how the panel reads the stored signature, not what the fill accepts.
+
+### H-3583 · The covering SHA256SUMS of a remote's zip is the one stored now
+
+Live with R-TF-016 (FC-25), real only for an upstream that replaces a released version's `SHA256SUMS`. The remote stores one
+`SHA256SUMS` per version and revalidates it like every document; a later fill of another platform stores a newer one and verifies it
+again. The panel and the gate read the stored one beside a zip verified against the earlier one, and `Covering` does not check that the
+newer one still names the zip's SHA-256: the panel can then show a valid upstream signature over a `SHA256SUMS` that no longer names the
+zip it covers. No gate passes by it (a registry signature passes nothing), and the zip served is still the one verified at its fill.
 
 ### H-3083 · A provider's documentation passes no signature gate
 

@@ -200,3 +200,55 @@ export async function* ciSnippetTerraform(page: Page): AsyncGenerator<string> {
   await expect(page.locator('#ci-m-snippet pre.snippet')).toContainText('terraform init -input=false');
   yield 'terraform';
 }
+
+/** The version of a provider the walk {@link upstreamSignature} gives a remote's covering document. */
+const coveredVersion = '0.3.0';
+
+/**
+ * The tab **Signatures** of a provider version as a remote of a public registry answers it (R-TF-016, signatures.md Q-SIG-499): the
+ * registry's `SHA256SUMS` stands as the document that covers the zips, with the registry's signature by a key no anchor holds. The seed
+ * fetches nothing from a registry, so the first repository of the seeded provider's real answer gets the covering document in the
+ * browser; nothing is changed on the server.
+ */
+export async function* upstreamSignature(page: Page): AsyncGenerator<string> {
+  const report = `**/api/v1/packages/*/versions/${coveredVersion}/signatures`;
+  const sums = `terraform-provider-inventory_${coveredVersion}_SHA256SUMS`;
+  const location = `mirror/registry.terraform.io/acme/inventory/${coveredVersion}/${sums}`;
+  const received = new Date(Date.now() - 3 * 86_400_000).toISOString();
+  const signature: Schema<'SignatureEntry'> = {
+    id: 9301,
+    role: 'registry',
+    scheme: 'openpgp',
+    state: 'valid',
+    reason: null,
+    trust: { state: 'untrusted', anchors: [], block: null, computedAt: received, stale: false },
+    signer: 'Acme Release Signing <security@acme.example>',
+    fingerprint: '34365D9472D7468F3B7D2F1A1C0D3F8E5B2A7C41',
+    algorithm: 'RSA 4096',
+    hashAlgorithm: 'SHA-512',
+    keyIds: ['1C0D3F8E5B2A7C41'],
+    claimedAt: received,
+    receivedAt: received,
+    log: [],
+    timestamps: [],
+    type: 'openpgp',
+    subject: 'c4'.repeat(32),
+    repository: 'platform/terraform-registry',
+    source: 'release',
+    location: `${location}.sig`,
+    attachments: [{ repository: 'platform/terraform-registry', source: 'release', location: `${location}.sig` }],
+    mediaType: 'application/pgp-signature',
+    size: 566,
+    original: `/api/v1/signatures/objects/${'5d'.repeat(32)}`,
+  };
+  const covering: Schema<'SignatureCovering'> = { release: location, suite: sums, state: 'untrusted', signatures: [signature] };
+  await page.route(report, (route) =>
+    route.request().method() === 'GET'
+      ? amend<'SignatureVersionReport'>(route, (b) => ({ ...b, repositories: b.repositories.map((r, i) => (i === 0 ? { ...r, covering: [covering] } : r)) }))
+      : route.fallback(),
+  );
+  await page.reload();
+  await expect(page.locator('main [data-testid="signature-covering"]')).toBeVisible();
+  yield '';
+  await page.unroute(report);
+}

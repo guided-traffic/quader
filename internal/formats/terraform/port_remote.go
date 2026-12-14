@@ -20,4 +20,8 @@ type RemoteStore interface {
 	PutRemoteFile(ctx context.Context, tx formats.Tx, repoID int64, name, ver string, f rows.File) (found bool, err error)
 	// Held reads the versions of a package a remote holds: those with a row and a live file, newest first, each with its live files.
 	Held(ctx context.Context, repoID int64, name string) ([]rows.Version, error)
+	// RemoteSums reads the SHA256SUMS a remote stores at sumsPath for a provider version it checked: its blob, the subject of the
+	// upstream's signature, and the key that verified the version; found is false for a version without a row or a SHA256SUMS that is
+	// no longer stored.
+	RemoteSums(ctx context.Context, repoID int64, name, ver, sumsPath string) (rows.RemoteSums, bool, error)
 }

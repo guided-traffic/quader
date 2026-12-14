@@ -199,7 +199,7 @@ func conformance() formattest.Fixture {
 				Object: formats.SignatureLocator{Blob: publisherSigBlob()}, Part: 0, SubjectPath: pubSums, Role: formats.SignatureRolePublisher, SchemeHint: formats.SignatureSchemeOpenPGP,
 				Source: formats.SignatureSourceRelease, Location: pubSig,
 			}},
-		}},
+		}, remoteSignatureCase()},
 		GateCases: []formattest.GateCase{
 			{Name: "a module archive", Seed: seed("1.0.0"), Path: archive, Want: formats.GateArtifact, Attested: true},
 			{Name: "a provider zip without the publisher's signature", Seed: provider(false, "0.3.0"), Path: zip, Want: formats.GateArtifact, Attested: true},
@@ -209,6 +209,7 @@ func conformance() formattest.Fixture {
 			{Name: "the publisher's manifest", Seed: provider(true, "0.3.0"), Path: pubManif, Want: formats.GateNone},
 			{Name: "the publisher's documentation", Seed: publishProviderDocs("0.3.0"), Path: pubDocs, Want: formats.GateNone},
 			{Name: "Quader's SHA256SUMS", Seed: provider(true, "0.3.0"), Path: sums, Want: formats.GateNone},
+			remoteGateCase(),
 		},
 		NoRevision: map[string]string{},
 		View: &formattest.ViewFixture{

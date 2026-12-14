@@ -3,7 +3,7 @@ package audit
 // The events of the Terraform format (formats/terraform.md R-TF-008, R-TF-021): the creation of a local repository's signing key, recorded
 // in the transaction that creates the repository or the next key, and the rotation's promotion and retirement, recorded in the
 // transaction of the change. A publish records package.published (events_nuget.go). None is journaled: a restore brings the keys back as
-// the backup holds them (security/terraform.md H-3044).
+// the backup holds them, and the restore runbook says to repeat a rotation (security/terraform.md, "The signing key").
 
 // Names of the Terraform events, for the producers.
 const (

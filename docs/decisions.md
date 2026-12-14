@@ -16565,10 +16565,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-249 questions on [spec/signatures.md](spec/signatures.md).
+250 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 249 questions</summary>
+<summary>Q-SIG: 250 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16821,6 +16821,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-496](spec/signatures.md#q-sig-496--an-object-recorded-before-it-is-stored-is-a-check-that-could-not-run) | An object recorded before it is stored is a check that could not run | Decided by the development agent on 2026-12-13 in building package OC-11 | (a) The due read tells whether the object is stored (bytes of its own, or a blob row of its item blob); the job defers a signature whose object is not, as a check that could not run, before any scheme reads; a blob row whose content is gone is read and `malformed` | — |
 | [Q-SIG-497](spec/signatures.md#q-sig-497--a-record-that-names-an-objects-scheme-more-exactly-renames-it-and-checks-it-anew) | A record that names an object's scheme more exactly renames it and checks it anew | Decided by the development agent on 2026-12-13 in building package OC-13 | (a) An order of exactness: a known scheme over `unknown`, `notation-cose` over `notation-jws`, never back. A record that names more renames the object in its upsert; every signature of it is `pending` without its verdict and trust rows, due at once at the record's priority, attempts anew, an arrival counted; the rows the record names take its role; a verdict of the old scheme is not written over it | — |
 | [Q-SIG-498](spec/signatures.md#q-sig-498--a-restored-signature-files-attachment-comes-back-with-it-hiding-a-trashed-carrier-stays-open) | A restored signature file's attachment comes back with it; hiding a trashed carrier stays open | Decided by the development agent on 2026-12-14 in building package M8-P2 | (a) The restore brings the row back as it is; the readers skipping a trashed carrier is a change of its own | — |
+| [Q-SIG-499](spec/signatures.md#q-sig-499--terraform-a-remotes-upstream-signature-is-a-registry-signature-of-the-sha256sums-that-covers-its-zips) | Terraform: a remote's upstream signature is a registry signature of the SHA256SUMS that covers its zips | Decided by the development agent on 2026-12-14 in building package FC-25 | (a) The signature is one of the role `registry` with the stored `SHA256SUMS` as its subject; the zip is covered by that `SHA256SUMS` in the panel (`formats.SignatureCoverage`) and at the gate; the integrity check takes the download answer's keys | — |
 
 </details>
 

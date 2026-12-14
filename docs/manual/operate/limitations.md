@@ -45,6 +45,7 @@ This page lists what a user meets; the open gaps with their causes end each page
 | Not done | Instead |
 |---|---|
 | A journal of how a repository talks to its upstream and what it accepts (hosts that get the credential, checksum and content-type policies, offline mode, upload limits, npm and NuGet member settings) | They return as at the restore point: review them after a restore |
+| A journal of Terraform's key rotations; Debian's covers only keys the backup holds | Repeat the promotions after a restore ([Backup and restore](backup-and-restore.md#after-the-restore)) |
 | Verifying on a schedule, restoring one repository, restoring onto a prefix that holds objects, a target other than S3 | [Backup and restore](backup-and-restore.md#check-that-a-backup-restores) by hand |
 | Proving a backup authentic: whoever writes the target can forge a consistent one | Object Lock and few writers |
 | Noticing an encrypted blob damaged before its first backup | `quader backup verify --deep --key-ring <dir>` |

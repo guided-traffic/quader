@@ -25484,11 +25484,12 @@ type SignatureCertificateCI struct {
 	SourceRepositoryUri    *string `json:"sourceRepositoryUri,omitempty"`
 }
 
-// SignatureCovering A release whose signed index names a Debian package (R-SIG-030).
+// SignatureCovering A signed document that names a stored file (R-SIG-030): a release whose signed index names a Debian package, or the upstream's
+// SHA256SUMS that names a Terraform remote's provider zip (Q-SIG-499).
 type SignatureCovering struct {
 	Date *time.Time `json:"date,omitempty"`
 
-	// Release The path of the release document.
+	// Release The path of the signed document (a release document, a SHA256SUMS).
 	Release    string           `json:"release"`
 	Signatures []SignatureEntry `json:"signatures"`
 
@@ -25498,7 +25499,9 @@ type SignatureCovering struct {
 	// (only invalid signatures); without a badge `not_checked` (pending or failed), `unsupported` (a scheme Quader does not read, or
 	// an object that could not be read) and `none` (no signature).
 	State SignatureBadgeState `json:"state"`
-	Suite string              `json:"suite"`
+
+	// Suite The document's name in the format's words (a release's suite, the SHA256SUMS' file name).
+	Suite string `json:"suite"`
 }
 
 // SignatureEntry One signature as the reader sees it (R-SIG-034, R-SIG-035). Every value but `state`, `reason` and `trust` is what the
@@ -25663,7 +25666,7 @@ type SignatureEntryTimeProof string
 type SignatureFileReport struct {
 	Attestations []SignatureEntry `json:"attestations"`
 
-	// Covering As in the version's answer; empty until the format answers the coverage.
+	// Covering As in the version's answer.
 	Covering []SignatureCovering `json:"covering"`
 
 	// Gate The gate of the repository of an entry, while it is on (R-SIG-073): the accepted anchors (empty for any anchor) and what it
@@ -26118,8 +26121,8 @@ type SignatureRepositoryReport struct {
 	Attestations []SignatureEntry               `json:"attestations"`
 	Class        SignatureRepositoryReportClass `json:"class"`
 
-	// Covering Debian: the releases whose signed index names the package (R-SIG-030). Filled once the format answers the coverage
-	// through its data port; empty until then and for every other format.
+	// Covering The signed documents that name the version's files (R-SIG-030): Debian's releases whose signed index names the package, a
+	// Terraform remote's upstream SHA256SUMS that names its zips (Q-SIG-499); empty for every other format.
 	Covering []SignatureCovering `json:"covering"`
 
 	// Gate The gate of the repository of an entry, while it is on (R-SIG-073): the accepted anchors (empty for any anchor) and what it

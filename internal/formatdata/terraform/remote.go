@@ -6,6 +6,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
 )
@@ -65,6 +66,26 @@ func (s *Store) Held(ctx context.Context, repoID int64, name string) ([]rows.Ver
 		last.Files = append(last.Files, f)
 	}
 	return out, nil
+}
+
+// RemoteSums implements the remote part of the port (signatures.md R-SIG-030): the blob of the SHA256SUMS a remote stores at sumsPath for
+// a provider version it checked, and the key that verified the version; found is false for a version without a row or a SHA256SUMS that
+// is no longer stored.
+func (s *Store) RemoteSums(ctx context.Context, repoID int64, name, ver, sumsPath string) (rows.RemoteSums, bool, error) {
+	var r q.TerraformRemoteSumsRow
+	err := s.read(ctx, nil, func(qs *q.Queries) (err error) {
+		r, err = qs.TerraformRemoteSums(ctx, q.TerraformRemoteSumsParams{RepoID: repoID, Name: name, Version: ver, SumsPath: sumsPath})
+		return err
+	})
+	switch {
+	case postgres.IsNoRows(err):
+		return rows.RemoteSums{}, false, nil
+	case err != nil:
+		return rows.RemoteSums{}, false, err
+	}
+	out := rows.RemoteSums{SignedBy: r.SignedBy}
+	copy(out.SHA256[:], r.BlobSha256)
+	return out, true, nil
 }
 
 // EraseFunc empties one remote repository's cached items through the storage delete path (R-STOR-018, the trash can bypassed). It is

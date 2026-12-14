@@ -31,3 +31,13 @@ SELECT v.version, v.kind, v.sort_key, v.published_by, v.published_at, v.protocol
 -- The rows of a remote's checked versions and stored files (R-BAK-008): the purge after a restore without the remote caches empties them
 -- with the cache, so the next request checks the version again.
 DELETE FROM tf_versions WHERE repo_id = sqlc.arg(repo_id)::bigint;
+
+-- name: TerraformRemoteSums :one
+-- The SHA256SUMS a remote stores for a provider version it checked (R-TF-016, signatures.md R-SIG-030): the blob of the stored document
+-- at sums_path, the subject of the upstream's signature, with the key whose signature verified the version, '' for an upstream that
+-- returned no keys. No row: the version is not checked or its SHA256SUMS is no longer stored.
+SELECT e.blob_sha256, COALESCE(v.signed_by, '')::text AS signed_by
+  FROM tf_versions v
+  JOIN remote_cache_entries e ON e.repo_id = v.repo_id AND e.path = sqlc.arg(sums_path)::text AND e.variant = '' AND e.kind = 'metadata'
+ WHERE v.repo_id = sqlc.arg(repo_id)::bigint AND v.name = sqlc.arg(name)::text AND v.version = sqlc.arg(version)::text
+   AND v.kind = 'provider';

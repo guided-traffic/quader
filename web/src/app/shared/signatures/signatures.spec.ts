@@ -307,6 +307,21 @@ describe('The details of the signatures (R-SIG-035)', () => {
     expect(text(root.querySelector('[data-testid="signature-covering"]')!)).toContain('Verified · public');
   });
 
+  it("R-TF-016 a Terraform remote's provider lists the upstream's signed SHA256SUMS that names it", async () => {
+    const sums = 'terraform-provider-inventory_0.3.0_SHA256SUMS';
+    const root = await report(
+      repositoryReport({
+        state: 'none',
+        signatures: [],
+        covering: [{ release: 'mirror/registry.upstream.test/acme/inventory/0.3.0/' + sums, suite: sums, state: 'not_checked', signatures: [] }],
+      }),
+      'terraform',
+    );
+    expect([...root.querySelectorAll('.sig-heading')].map(text)).toContain('Checksum files signed by the upstream that name this provider');
+    expect(text(root.querySelector('[data-testid="signature-covering"]')!)).toContain(sums);
+    expect(root.querySelector('[data-testid="signature-deb"]')).toBeNull();
+  });
+
   it('R-SIG-024 an image lists its attestations and SBOMs apart, in a table', async () => {
     const sbom = sigstoreEntry({ id: 12, role: 'attestation', type: 'https://spdx.dev/Document', platform: 'linux/amd64', size: 18200 });
     const root = await report(repositoryReport({ attestations: [sbom] }));

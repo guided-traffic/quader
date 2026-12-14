@@ -837,7 +837,7 @@ Acceptance criteria:
 ### R-TF-016 · What a remote fetches and verifies for a provider
 Priority: **P2** · Covers: PKG-TF-011
 
-Status: **Partly built** (TF-6): everything but the signature of the role `registry` (R-SIG-002) of a remote's version.
+Status: **Built** (TF-6; the signature of the role `registry` FC-25).
 
 - Version list: the upstream's `GET v1/providers/<ns>/<type>/versions`, stored and refreshed like every stored document of a remote
   (R-REPO-024); versions the remote holds stay listed after the upstream dropped them (held versions).
@@ -846,7 +846,10 @@ Status: **Partly built** (TF-6): everything but the signature of the role `regis
   have; a failure stores nothing and answers `502` with the reason
   ([Q-TF-14](#q-tf-14--a-remote-verifies-the-upstreams-signature-at-the-fill-and-keeps-the-signed-files)).
 - Stored with the version: the upstream's `SHA256SUMS`, its signature and the returned keys, byte for byte; the signature is a signature
-  of the role `registry` (R-SIG-002).
+  of the role `registry` (R-SIG-002) whose subject is the `SHA256SUMS`, checked with the keys the download answer names, and the
+  `SHA256SUMS` is the document that covers each zip it names: the zip's and the version's signature panel list it with its signature, and
+  the signature gate judges the zip with it, which as a registry signature passes nothing
+  ([signatures.md Q-SIG-499](../signatures.md#q-sig-499--terraform-a-remotes-upstream-signature-is-a-registry-signature-of-the-sha256sums-that-covers-its-zips)).
 - Upstreams that return no keys (registry.opentofu.org may, for some providers): the zip is checked against `SHA256SUMS` alone, and the
   version shows that it carries no signature.
 - The format's remote declarations: probes (the download answer starts the background download, R-REPO-065), the upstream catalogue and
@@ -876,9 +879,16 @@ Acceptance criteria:
   [internal/backup/fixup/terraform.go](../../../internal/backup/fixup/terraform.go). Tested by
   `TestR_TF_016_AReleaseThatDoesNotVerifyIsRefused` and its neighbours (unit), and
   `TestR_TF_016_AVersionThatDoesNotVerifyStoresNothing` (integration area `terraformremote`: an altered zip, an altered `SHA256SUMS`, a
-  signature by an unreturned key, and an upstream without keys). **Not built:** the upstream's signature as a stored signature of the role
-  `registry` (R-SIG-002): the version names its verifying key in `signed_by`, and the signature panel of a remote's version shows none
-  (H-3041 of [security/terraform.md](../../security/terraform.md)).
+  signature by an unreturned key, and an upstream without keys).
+- **Built** (FC-25, the upstream's signature): `Detect` of [signatures.go](../../../internal/formats/terraform/signatures.go) names each
+  packet of a remote's stored `SHA256SUMS.sig` (and, from the `SHA256SUMS`' side, its first) as an `openpgp` signature of the role
+  `registry`; `Covering` and `Gate` read the stored `SHA256SUMS`'s digest and the verifying key from `tf_versions` and
+  `remote_cache_entries` (`RemoteSums`); the integrity check takes the keys of the version's stored download answer
+  ([checks.go](../../../internal/signatures/store/checks.go)). Tested by
+  `TestR_TF_016_TheUpstreamSignatureIsARegistrySignatureOfTheSHA256SUMS`, `TestR_TF_016_ARemotesZipIsCoveredByTheUpstreamsSHA256SUMS`,
+  `TestR_SIG_063_TheGateReadsARemotesZipWithTheUpstreamsSHA256SUMS` and the kit's registry case (unit), and
+  `TestR_TF_016_TheUpstreamsSignatureIsKeptAsARegistrySignature` (integration area `terraformremote`: one registry signature, `valid`
+  by the answer's key, listed as the zip's covering document).
 
 ### R-TF-017 · Remote modules
 Priority: **P2** · Covers: PKG-TF-005, PKG-TF-006, PKG-TF-011

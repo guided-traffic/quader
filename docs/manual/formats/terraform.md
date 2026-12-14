@@ -100,7 +100,7 @@ credentials "quader.example.com" {
 EOF
 ```
 
-A configuration's `required_providers` stays unchanged. Before a version's first zip is fetched, Quader verifies the signature over its `SHA256SUMS` with the keys the registry names, and the zip against its line. A version that fails answers `502 terraform_upstream_unverified` and nothing of it is stored. A zip is fetched once, and served from Quader after the registry dropped the version.
+A configuration's `required_providers` stays unchanged. Before a version's first zip is fetched, Quader verifies the signature over its `SHA256SUMS` with the keys the registry names, and the zip against its line; **Signatures** lists it as the registry's. A version that fails answers `502 terraform_upstream_unverified` and stores nothing. A zip is fetched once and kept after the registry drops the version.
 
 The remote's own token, if it has one, goes to the registry's host only, never to the hosts the zips are downloaded from.
 

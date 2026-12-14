@@ -163,3 +163,38 @@ func (q *Queries) TerraformRecordVerified(ctx context.Context, arg TerraformReco
 	)
 	return err
 }
+
+const terraformRemoteSums = `-- name: TerraformRemoteSums :one
+SELECT e.blob_sha256, COALESCE(v.signed_by, '')::text AS signed_by
+  FROM tf_versions v
+  JOIN remote_cache_entries e ON e.repo_id = v.repo_id AND e.path = $1::text AND e.variant = '' AND e.kind = 'metadata'
+ WHERE v.repo_id = $2::bigint AND v.name = $3::text AND v.version = $4::text
+   AND v.kind = 'provider'
+`
+
+type TerraformRemoteSumsParams struct {
+	SumsPath string
+	RepoID   int64
+	Name     string
+	Version  string
+}
+
+type TerraformRemoteSumsRow struct {
+	BlobSha256 []byte
+	SignedBy   string
+}
+
+// The SHA256SUMS a remote stores for a provider version it checked (R-TF-016, signatures.md R-SIG-030): the blob of the stored document
+// at sums_path, the subject of the upstream's signature, with the key whose signature verified the version, ” for an upstream that
+// returned no keys. No row: the version is not checked or its SHA256SUMS is no longer stored.
+func (q *Queries) TerraformRemoteSums(ctx context.Context, arg TerraformRemoteSumsParams) (TerraformRemoteSumsRow, error) {
+	row := q.db.QueryRow(ctx, terraformRemoteSums,
+		arg.SumsPath,
+		arg.RepoID,
+		arg.Name,
+		arg.Version,
+	)
+	var i TerraformRemoteSumsRow
+	err := row.Scan(&i.BlobSha256, &i.SignedBy)
+	return i, err
+}

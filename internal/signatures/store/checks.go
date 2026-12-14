@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -155,8 +156,9 @@ func (s *Store) RecordInvalid(ctx context.Context, tx meta.Tx, id int64) error {
 }
 
 // UpstreamKeys answers, per signature, the keys the upstreams of the repositories that attach it announce, for the integrity check
-// alone (R-SIG-006, Q-SIG-24): a Debian remote's deb.upstreamKeys, and an npm remote's stored keys document at -/npm/v1/keys converted
-// with shipped.NPMKeys. Keys that do not parse are left out; an error of the blob store is an error (the check spends an attempt).
+// alone (R-SIG-006, Q-SIG-24): a Debian remote's deb.upstreamKeys, an npm remote's stored keys document at -/npm/v1/keys converted
+// with shipped.NPMKeys, and the OpenPGP keys a Terraform remote's stored download answer of the signed version names (Q-SIG-499).
+// Keys that do not parse are left out; an error of the blob store is an error (the check spends an attempt).
 func (s *Store) UpstreamKeys(ctx context.Context, signatureIDs []int64) (map[int64]scheme.Keys, error) {
 	out := map[int64]scheme.Keys{}
 	if len(signatureIDs) == 0 {
@@ -183,13 +185,20 @@ func (s *Store) UpstreamKeys(ctx context.Context, signatureIDs []int64) (map[int
 			}
 			k.Public = append(k.Public, keys...)
 		}
+		if len(r.TerraformAnswerBlob) == 32 {
+			keys, err := s.terraformKeys(ctx, digest(r.TerraformAnswerBlob))
+			if err != nil {
+				return nil, err
+			}
+			k.OpenPGP = append(k.OpenPGP, keys...)
+		}
 		out[r.SignatureID] = k
 	}
 	return out, nil
 }
 
-// npmKeys reads a stored keys document and parses its keys; a document that is gone or does not parse names none.
-func (s *Store) npmKeys(ctx context.Context, blob [32]byte) ([]anchors.ParsedKey, error) {
+// keysDocument reads a remote's stored document that names keys; nil for a document that is gone or above the bound, which names none.
+func (s *Store) keysDocument(ctx context.Context, blob [32]byte, what string) ([]byte, error) {
 	if s.o.Blobs == nil {
 		return nil, nil
 	}
@@ -198,11 +207,51 @@ func (s *Store) npmKeys(ctx context.Context, blob [32]byte) ([]anchors.ParsedKey
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("read an npm remote's keys document: %w", err)
+		return nil, fmt.Errorf("read %s: %w", what, err)
 	}
 	doc, err := c.Bytes(maxKeysDocument)
 	if err != nil {
 		return nil, nil //nolint:nilerr // a document above the bound names no key
+	}
+	return doc, nil
+}
+
+// terraformKeys reads a Terraform remote's stored download answer and parses its keys; an answer that is gone names none.
+func (s *Store) terraformKeys(ctx context.Context, blob [32]byte) ([]anchors.OpenPGPCertificate, error) {
+	doc, err := s.keysDocument(ctx, blob, "a Terraform remote's download answer")
+	if err != nil || doc == nil {
+		return nil, err
+	}
+	return terraformAnswerKeys(doc), nil
+}
+
+// terraformAnswerKeys parses the armored keys of a download answer's signing_keys.gpg_public_keys; an answer that does not parse and a
+// key that does not parse name none.
+func terraformAnswerKeys(doc []byte) []anchors.OpenPGPCertificate {
+	var answer struct {
+		SigningKeys struct {
+			GPGPublicKeys []struct {
+				ASCIIArmor string `json:"ascii_armor"`
+			} `json:"gpg_public_keys"`
+		} `json:"signing_keys"`
+	}
+	if json.Unmarshal(doc, &answer) != nil {
+		return nil
+	}
+	var out []anchors.OpenPGPCertificate
+	for _, k := range answer.SigningKeys.GPGPublicKeys {
+		if p, err := anchors.Parse(anchors.KindOpenPGP, anchors.Material{OpenPGP: &anchors.OpenPGPMaterial{Keys: k.ASCIIArmor}}); err == nil {
+			out = append(out, p.OpenPGP...)
+		}
+	}
+	return out
+}
+
+// npmKeys reads a stored keys document and parses its keys; a document that is gone or does not parse names none.
+func (s *Store) npmKeys(ctx context.Context, blob [32]byte) ([]anchors.ParsedKey, error) {
+	doc, err := s.keysDocument(ctx, blob, "an npm remote's keys document")
+	if err != nil || doc == nil {
+		return nil, err
 	}
 	m, err := shipped.NPMKeys(doc)
 	if err != nil {

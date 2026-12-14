@@ -34,6 +34,8 @@ type memStore struct {
 	docs map[string]rows.DocSet
 	// queued are the repositories whose reindex is queued.
 	queued map[int64]bool
+	// sums are the SHA-256 of a remote's stored SHA256SUMS documents by their stored paths (RemoteSums).
+	sums map[string][32]byte
 }
 
 var _ Store = (*memStore)(nil)
@@ -41,7 +43,7 @@ var _ Store = (*memStore)(nil)
 func newMem() *memStore {
 	return &memStore{
 		versions: map[string]rows.Version{}, tombstones: map[string]rows.Tombstone{}, primary: memKeyFingerprint,
-		signatures: map[string]map[string][]byte{}, docs: map[string]rows.DocSet{}, queued: map[int64]bool{},
+		signatures: map[string]map[string][]byte{}, docs: map[string]rows.DocSet{}, queued: map[int64]bool{}, sums: map[string][32]byte{},
 	}
 }
 
@@ -458,6 +460,18 @@ func (m *memStore) Held(_ context.Context, repoID int64, name string) ([]rows.Ve
 	}
 	slices.SortFunc(out, func(a, b rows.Version) int { return bytes.Compare(b.SortKey, a.SortKey) })
 	return out, nil
+}
+
+// RemoteSums reads what the twin was told of a remote's SHA256SUMS (sums, keyed by the stored path) beside the version's row.
+func (m *memStore) RemoteSums(_ context.Context, repoID int64, name, ver, sumsPath string) (rows.RemoteSums, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	v, ok := m.versions[memKey(repoID, name, ver)]
+	d, stored := m.sums[sumsPath]
+	if !ok || !stored || v.Kind != rows.KindProvider {
+		return rows.RemoteSums{}, false, nil
+	}
+	return rows.RemoteSums{SHA256: d, SignedBy: v.SignedBy}, true, nil
 }
 
 // hostOptions is a fresh host over the twin, whose resolver finds no remote member a publish would shadow (R-REPO-048).

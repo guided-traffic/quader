@@ -23684,10 +23684,14 @@ export interface components {
              */
             state: "announced" | "current" | "previous" | "retired";
         };
-        /** @description A release whose signed index names a Debian package (R-SIG-030). */
+        /**
+         * @description A signed document that names a stored file (R-SIG-030): a release whose signed index names a Debian package, or the upstream's
+         *     SHA256SUMS that names a Terraform remote's provider zip (Q-SIG-499).
+         */
         SignatureCovering: {
-            /** @description The path of the release document. */
+            /** @description The path of the signed document (a release document, a SHA256SUMS). */
             release: string;
+            /** @description The document's name in the format's words (a release's suite, the SHA256SUMS' file name). */
             suite: string;
             /** Format: date-time */
             date?: string;
@@ -23743,8 +23747,8 @@ export interface components {
             /** @description Quader's receipt of the files is queued and follows once their checks have answered (R-SIG-053); a receipt already given stays among the attestations. */
             receiptPending: boolean;
             /**
-             * @description Debian: the releases whose signed index names the package (R-SIG-030). Filled once the format answers the coverage
-             *     through its data port; empty until then and for every other format.
+             * @description The signed documents that name the version's files (R-SIG-030): Debian's releases whose signed index names the package, a
+             *     Terraform remote's upstream SHA256SUMS that names its zips (Q-SIG-499); empty for every other format.
              */
             covering: components["schemas"]["SignatureCovering"][];
             origin: components["schemas"]["SignatureOrigin"] | null;
@@ -23766,7 +23770,7 @@ export interface components {
             attestations: components["schemas"]["SignatureEntry"][];
             /** @description Quader's receipt of the files is queued and follows once their checks have answered (R-SIG-053); a receipt already given stays among the attestations. */
             receiptPending: boolean;
-            /** @description As in the version's answer; empty until the format answers the coverage. */
+            /** @description As in the version's answer. */
             covering: components["schemas"]["SignatureCovering"][];
             origin: components["schemas"]["SignatureOrigin"] | null;
             gate?: components["schemas"]["SignatureGateView"];

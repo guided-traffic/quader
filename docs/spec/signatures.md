@@ -153,7 +153,7 @@ that. The formats declare (R-SIG-022; sources read 2026-11-21, marked where a fa
 | Ansible Galaxy | detached OpenPGP signatures of `MANIFEST.json`, which names `FILES.json`, which names every file | the collection archive | `registry` (a signing service of the server), `publisher` (an uploaded signature) | `signatures[]` of the version document | R-SIG-031 |
 | generic | a file beside the file: `<file>.asc` and `<file>.sig` (OpenPGP, or a raw signature of `cosign sign-blob`), `<file>.sigstore.json` (Sigstore bundle), `<file>.jws.sig` and `<file>.cose.sig` (Notation blob signatures) | the file of the same directory | `publisher` | the sibling file, downloaded as a file | R-SIG-032 |
 | ClamAV definitions | none in the store: a container's RSA signature in its header and its detached `<db>-<version>.cvd.sign` are ClamAV's file format; the import checks the header's signature before it stores a container, and the version shows it as its verification ([formats/clamav.md](formats/clamav.md) R-CLAMAV-003, [malware-scanning.md](malware-scanning.md) R-MAL-033) | — | none | the container and its `.cvd.sign` through the definitions' endpoint; `freshclam` and `clamd` check them | [Q-SIG-96](#q-sig-96--the-clamav-definitions-declare-no-signature-their-containers-signature-is-the-imports) |
-| Terraform | the publisher's OpenPGP signature of a provider version's `SHA256SUMS`, uploaded with the version and kept below `publisher/` of its folder; none for a module, whose protocol carries no signature and of which Terraform and OpenTofu record no hash. The `SHA256SUMS` a client gets is Quader's, signed with the repository's key, which Quader does not check ([Q-SIG-440](#q-sig-440--terraform-the-publishers-sha256sums-signature-is-detected-quaders-own-is-not)); a remote's upstream signature (role `registry`) joins with R-TF-016 | the uploaded `SHA256SUMS`, which names the SHA-256 of every zip | `publisher` | not served by the protocol; the API shows it with the version | [formats/terraform.md](formats/terraform.md) R-TF-006, R-TF-008 |
+| Terraform | the publisher's OpenPGP signature of a provider version's `SHA256SUMS`, uploaded with the version and kept below `publisher/` of its folder; none for a module, whose protocol carries no signature and of which Terraform and OpenTofu record no hash. The `SHA256SUMS` a client gets is Quader's, signed with the repository's key, which Quader does not check ([Q-SIG-440](#q-sig-440--terraform-the-publishers-sha256sums-signature-is-detected-quaders-own-is-not)); a remote keeps its upstream's OpenPGP signature of a version's `SHA256SUMS`, stored as it came beside the `SHA256SUMS` ([Q-SIG-499](#q-sig-499--terraform-a-remotes-upstream-signature-is-a-registry-signature-of-the-sha256sums-that-covers-its-zips)) | the uploaded `SHA256SUMS` or the upstream's, which names the SHA-256 of every zip | `publisher` (uploaded), `registry` (a remote's upstream) | not served by the protocol; the API shows the publisher's with the version and the upstream's as the document that covers a remote's zips | [formats/terraform.md](formats/terraform.md) R-TF-006, R-TF-008, R-TF-016 |
 | Hugging Face | none: the Hub publishes no signature of a model, and neither `huggingface_hub` nor llama.cpp checks one; a file is held to the digest its commit's listing names (formats/huggingface.md R-HF-007), which is no signature | — | none | — | [formats/huggingface.md](formats/huggingface.md) R-HF-001 |
 | Ollama | none: Ollama has no signature of a model and checks none; a manifest names its config and layers by their SHA-256, which Ollama checks of every blob it pulls, and which is no signature | — | none | — | [formats/ollama.md](formats/ollama.md) R-OLL-001 |
 | PyPI | a publisher's PEP 740 attestations (Sigstore, scheme `pep740`): PyPI's publish attestation and SLSA provenance, uploaded in the field `attestations` and kept in the provenance object beside the file, each held to its bundle's publisher statement (R-SIG-080); pip and uv check none | the wheel or source distribution the statement names by its file name and SHA-256 | `publisher` (publish attestation), `provenance` (SLSA provenance) | `<file URL>.provenance` (`application/vnd.pypi.integrity.v1+json`) of a local repository | [formats/pypi.md](formats/pypi.md) R-PYPI-026, R-PYPI-027 |
@@ -367,7 +367,7 @@ The integrity check runs in the worker with libraries in process (R-SIG-014), on
 
 - **Known keys of a keyless scheme** (`openpgp`, `npm-registry`, `public-key`): the keys of the anchors of any scope, and, for the
   integrity check alone, a key the upstream itself announces (npm's `-/npm/v1/keys` of a remote, a Galaxy signing service's key, Debian's
-  `deb.upstreamKeys`, R-SIG-030). A key that only the upstream announces makes the signature `valid` and leaves it untrusted
+  `deb.upstreamKeys`, R-SIG-030, the keys a Terraform remote's stored download answer names, Q-SIG-499). A key that only the upstream announces makes the signature `valid` and leaves it untrusted
   ([Q-SIG-24](#q-sig-24--a-signature-without-a-key-or-with-a-blocked-signer-reads-signed--signer-not-trusted)).
 - **The committed digest is kept** ([Q-SIG-23](#q-sig-23--a-keyless-scheme-keeps-the-digest-its-signature-commits-to)). For a keyless
   scheme the read computes the digest the signature commits to (for OpenPGP the hash of the content and the packet's trailer, for npm the
@@ -1289,7 +1289,7 @@ signatures along.
   | OCI | a top-level manifest (one a tag names, or one a client pulled by digest that no stored index lists) was stored by a fill or a pass | `GET referrers/<digest>`; `HEAD` of `sha256-<hex>.sig` and `sha256-<hex>.att`; `HEAD` of `sha256-<hex>` only when the referrers API answered 404; then `GET` of each signature or attestation manifest found (at most `signatures.remote.max_manifests_per_subject`, default 4, signature types first) and of its layers up to `max_object_size`; never an SBOM's layers; for a Helm chart's manifest, read from the store, the `GET` of its provenance layer of at most 64 KiB ([formats/oci.md](formats/oci.md) R-OCI-060) |
   | npm | a version's tarball was stored and the version names `dist.attestations` | one `GET` of the upstream's attestations for the version; the keys document once per metadata period |
   | PyPI | a wheel or sdist was stored and the project's stored page names a provenance for it ([formats/pypi.md](formats/pypi.md) R-PYPI-029) | one `GET` of the provenance at the address the page's entry names; none for an entry without |
-  | NuGet, Debian, Ansible | — | none: the signature comes with what is fetched anyway (the package, the release, the version document) |
+  | NuGet, Debian, Ansible, Terraform | — | none: the signature comes with what is fetched anyway (the package, the release, the version document, a Terraform version's `SHA256SUMS.sig`, which the fill reads to verify the zip, R-TF-016) |
   | generic | — | none: a signature beside a file is a file a client fetches, detected when it is stored ([formats/generic.md](formats/generic.md) Q-GENERIC-35, H-3233) |
 
 - **Refresh:** a top-level manifest's signatures are asked for again when a client's revalidation of its tag finds the tag unchanged and the
@@ -3288,7 +3288,7 @@ An item Quader generated (`items.generated`) is never asked about and passes, as
 | Ansible Galaxy | a collection archive; a role archive | — | — | — |
 | generic | every file | — | `<file>.asc`, `.sig`, `.sigstore.json`, `.jws.sig`, `.cose.sig` beside `<file>` | — |
 | `clamav` (a system format) | — | — | — | every item |
-| Terraform | a module archive; a provider zip (the publisher's `SHA256SUMS` of its version below `publisher/`); the publisher's `SHA256SUMS` itself ([Q-SIG-440](#q-sig-440--terraform-the-publishers-sha256sums-signature-is-detected-quaders-own-is-not)) | — | the publisher's `SHA256SUMS.sig` | the manifest; Quader's `SHA256SUMS` and signature are generated and never asked |
+| Terraform | a module archive; a provider zip (the publisher's `SHA256SUMS` of its version below `publisher/`); the publisher's `SHA256SUMS` itself ([Q-SIG-440](#q-sig-440--terraform-the-publishers-sha256sums-signature-is-detected-quaders-own-is-not)); a remote's zip (the upstream's `SHA256SUMS` the remote stored, whose signature has the role `registry` and passes nothing, [Q-SIG-499](#q-sig-499--terraform-a-remotes-upstream-signature-is-a-registry-signature-of-the-sha256sums-that-covers-its-zips)) | — | the publisher's `SHA256SUMS.sig` | the manifest; Quader's `SHA256SUMS` and signature are generated and never asked |
 | Hugging Face | — | — | — | every item: the format declares no signatures (`formats.NoSignatures`) |
 | Ollama | — | — | — | every item: the format declares no signatures (`formats.NoSignatures`) |
 | PyPI | a wheel; a source distribution | — | the provenance `<file>.provenance` | a wheel's `.metadata` |
@@ -8023,6 +8023,38 @@ gate, release and view queries) [V, a count of the statements naming the table].
 | (c) The trash removes the attachment and the restore writes it again | No reader changes | The restore re-runs the check, and a verdict that was valid can come back as another |
 
 **Choice:** (a). **Applied in the spec:** R-SIG-004 (the hiding half by Q-STOR-779).
+
+### Q-SIG-499 · Terraform: a remote's upstream signature is a registry signature of the SHA256SUMS that covers its zips
+
+Status: **Decided by the development agent on 2026-12-14** in building package FC-25; it stands until the owner objects.
+
+Context: a Terraform remote stores a version's download answer, its upstream's `SHA256SUMS` and that file's signature as documents, as
+they came, and holds the zip to them before it is stored (formats/terraform.md R-TF-016). Nothing of the signature was a stored signature:
+a remote version's panel showed none and the gate judged its zips `GateNone` (H-3041 of security/terraform.md). Subject: the rows of
+R-SIG-002 and R-SIG-063 for Terraform, and every Terraform remote with `onlyVerified`.
+
+```mermaid
+flowchart LR
+  F[fill of a version] --> S[SHA256SUMS document]
+  F --> G[SHA256SUMS.sig document]
+  F --> D[download answer: signing_keys]
+  G -- detected: openpgp, registry, subject --> S
+  D -- keys of the integrity check --> G
+  Z[remote's zip] -- Covering --> S
+  Z --> P[panel: the SHA256SUMS as the covering document, with its signature]
+  Z --> Q[gate: artifact; registry passes nothing]
+```
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The signature is one of the role `registry` with the stored `SHA256SUMS` as its subject; the zip is covered by that `SHA256SUMS` in the panel (`formats.SignatureCoverage`) and at the gate; the integrity check takes the download answer's keys (chosen) | Detect on `mirror/…_SHA256SUMS.sig` and `_SHA256SUMS` of a remote; `Covering` and `Gate` read the stored `SHA256SUMS`'s digest from `tf_versions` and `remote_cache_entries` | The panel shows what Terraform itself checks, by the upstream's key; Debian's coverage shows a signed index the same way (R-SIG-030); an anchor of the upstream's key reads it as trusted | `onlyVerified` refuses every remote provider unless released, since no signature of a publisher reaches a remote |
+| (b) Role `publisher` | The upstream's key reads as the publisher's | `onlyVerified` would pass a provider whose upstream key an anchor names | The registry's answer names the key, so the check proves that the upstream signed what it served, not who published (H-3043); R-SIG-062 lets no such signature pass |
+| (c) The signature with the zip as its subject | The zip's own panel lists it | No covering section | The signature signs the `SHA256SUMS`, not the zip; the check would compare it with bytes it never signed |
+
+**Choice:** (a). **Rationale:** the subject of an OpenPGP signature is the bytes it signs, and the coverage is how R-SIG-030 already shows a
+signed index that names a file by its digest. **Applied in the spec:** R-SIG-002, R-SIG-026, R-SIG-063, formats/terraform.md R-TF-016.
+Code: [signatures.go](../../internal/formats/terraform/signatures.go), the upstream keys of
+[checks.go](../../internal/signatures/store/checks.go). Closes H-3041 (2026-12-14).
 
 ## What this does not cover
 

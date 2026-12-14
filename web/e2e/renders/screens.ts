@@ -76,7 +76,7 @@ import { attestedFiles, signedFile, signedImage, signedVersions } from './signat
 import { issuedFile, issuedImage, issuedVersion, pendingReceiptFile } from './receipts';
 import { signingAnswer } from './signing';
 import { withVerify } from './verify';
-import { boundRepository, boundSetup, ciSnippetTerraform, keyRotation } from './terraform';
+import { boundRepository, boundSetup, ciSnippetTerraform, keyRotation, upstreamSignature } from './terraform';
 import { ollamaCached, ollamaKeysPage, ollamaModel, ollamaRemoteForm, ollamaRemoteKey, ollamaRepos, ollamaSetup } from './ollama';
 import { model, modelCommits } from './models';
 import { routeTooMany } from './suggestions';
@@ -5203,6 +5203,14 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-terraform-readme', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=readme`, kinds: ['plain'], de: true },
   // A Terraform provider's version: its protocols and the key ID of Quader's signature, and its platforms with both hashes (R-TF-013).
   { id: 'package-version-terraform-provider', path: `${ver(O, terraformProvider, terraformProvider.version)}?tab=details`, kinds: ['plain'], de: true },
+  // A provider version's signatures as a remote answers them (R-TF-016): the registry's SHA256SUMS as the zips' covering document.
+  {
+    id: 'package-version-terraform-provider-signatures',
+    path: `${ver(O, terraformProvider, terraformProvider.version)}?tab=signatures`,
+    kinds: ['plain'],
+    walk: upstreamSignature,
+    de: true,
+  },
   // A provider version's documentation (R-TF-023): its index by kind and subcategory, and one resource's page.
   { id: 'package-version-terraform-provider-docs', path: `${ver(O, terraformProvider, terraformProvider.version)}?tab=documentation`, kinds: ['plain'], de: true },
   {

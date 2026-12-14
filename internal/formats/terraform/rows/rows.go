@@ -41,6 +41,13 @@ type Version struct {
 	Files  []File
 }
 
+// RemoteSums is the SHA256SUMS a remote stores for a provider version it checked (R-TF-016): the SHA-256 of the stored document, the
+// subject of the upstream's signature, and SignedBy, the key that verified the version, "" for an upstream that returned no keys.
+type RemoteSums struct {
+	SHA256   [32]byte
+	SignedBy string
+}
+
 // Readme is the README of a module version (R-TF-022): the name of its file at the module's root as the archive spells it, and its
 // text, at most MaxReadmeBytes of valid UTF-8 without a NUL. A Readme without a file is none.
 type Readme struct {

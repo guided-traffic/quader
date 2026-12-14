@@ -63,7 +63,11 @@
     <p data-testid="signature-deb">{{ debSentence }}</p>
   }
   @if (r.covering.length > 0) {
-    <p class="sig-heading" role="heading" [attr.aria-level]="entryLevel()" i18n="@@sig.covering">Releases whose signed index names this package</p>
+    @if (format() === 'terraform') {
+      <p class="sig-heading" role="heading" [attr.aria-level]="entryLevel()" i18n="@@sig.covering.terraform">Checksum files signed by the upstream that name this provider</p>
+    } @else {
+      <p class="sig-heading" role="heading" [attr.aria-level]="entryLevel()" i18n="@@sig.covering">Releases whose signed index names this package</p>
+    }
     <ul class="sig-covering" data-testid="signature-covering">
       @for (c of r.covering; track c.release) {
         <li>
