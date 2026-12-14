@@ -7,8 +7,9 @@ import (
 )
 
 // ByteSize is a size in bytes. It reads "10GiB", "256MiB", "1KiB", "512" (bytes)
-// and the decimal forms "MB" and "GB"; it prints the largest binary unit that
-// divides it exactly.
+// and the decimal forms "KB", "MB", "GB" and "TB"; it prints the largest unit of
+// either kind that divides it exactly, so 50,000,000,000 bytes read "50GB" and
+// 1,073,741,824 "1GiB".
 type ByteSize int64
 
 // Byte size units.
@@ -82,7 +83,8 @@ func (b ByteSize) String() string {
 	if b == 0 {
 		return "0"
 	}
-	for _, u := range []byteUnit{{"TiB", TiB}, {"GiB", GiB}, {"MiB", MiB}, {"KiB", KiB}} {
+	// The units from the largest down: a binary unit is larger than its decimal namesake.
+	for _, u := range []byteUnit{{"TiB", TiB}, {"TB", 1e12}, {"GiB", GiB}, {"GB", 1e9}, {"MiB", MiB}, {"MB", 1e6}, {"KiB", KiB}, {"KB", 1e3}} {
 		if b%u.mult == 0 {
 			return strconv.FormatInt(int64(b/u.mult), 10) + u.suffix
 		}

@@ -516,8 +516,11 @@ func TestByteSize(t *testing.T) {
 			}
 		})
 	}
-	t.Run("R-OPS-028 String uses the largest exact binary unit", func(t *testing.T) {
-		for in, want := range map[ByteSize]string{0: "0", 1536: "1536", 2 * KiB: "2KiB", 50 * GiB: "50GiB", 3 * MiB: "3MiB"} {
+	t.Run("R-OPS-028 String uses the largest exact unit, binary or decimal", func(t *testing.T) {
+		for in, want := range map[ByteSize]string{
+			0: "0", 1536: "1536", 2 * KiB: "2KiB", 50 * GiB: "50GiB", 3 * MiB: "3MiB", 1000 * KiB: "1000KiB",
+			50_000_000_000: "50GB", 5_000_000: "5MB", 2000: "2KB", 3_000_000_000_000: "3TB", 16_000_000: "16MB",
+		} {
 			if in.String() != want {
 				t.Errorf("%d -> %q, want %q", int64(in), in.String(), want)
 			}
