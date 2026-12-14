@@ -15607,10 +15607,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HA
 
-291 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
+292 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
 
 <details>
-<summary>Q-HA: 291 questions</summary>
+<summary>Q-HA: 292 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15888,7 +15888,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-509](spec/ha-and-helm.md#q-ha-509--drain-variant-d-stays-out-of-the-set-alerts-which-runs-without-the-poolers) | Drain variant D stays out of the set alerts, which runs without the poolers | Decided by the development agent on 2026-11-30 | (c) Keep variant D out of the set | — |
 | [Q-HA-510](spec/ha-and-helm.md#q-ha-510--quader-starts-only-on-a-database-that-orders-and-classifies-text-like-c) | Quader starts only on a database that orders and classifies text like C | Decided by the owner on 2026-12-01 | (a) `LC_COLLATE` and `LC_CTYPE` `C` or `POSIX` for every provider; the provider `libc`, or `builtin` with `C` | — |
 | [Q-HA-511](spec/ha-and-helm.md#q-ha-511--case-is-folded-by-quader-nfc-and-simple-case-folding-stored-folded) | Case is folded by Quader: NFC and simple case folding, stored folded | Decided by the development agent on 2026-12-01 | (d) NFC, then simple case folding: every code point to the lower-case member of its class of `unicode.SimpleFold` | — |
-| [Q-HA-512](spec/ha-and-helm.md#q-ha-512--the-npm-ci-loops-of-the-drain-per-role-start-a-command-at-most-every-11-s) | The npm ci loops of the drain per role start a command at most every 11 s | Decided by the development agent | (a) Each loop starts its next `npm ci` at most every 11 s | — |
+| [Q-HA-512](spec/ha-and-helm.md#q-ha-512--the-npm-ci-loops-of-the-drain-per-role-start-a-command-at-most-every-11-s) | The npm ci loops of the drain per role start a command at most every 11 s | Superseded in its rate by [Q-HA-563](spec/ha-and-helm.md#q-ha-563--the-npm-load-of-the-ha-legs-is-paced-and-its-k6-tarballs-are-small) | (a) Each loop starts its next `npm ci` at most every 11 s | — |
 | [Q-HA-540](spec/ha-and-helm.md#q-ha-540--a-managed-valkey-behind-a-primary-endpoint-is-a-production-topology-beside-sentinel) | A managed Valkey behind a primary endpoint is a production topology beside Sentinel | Decided by the owner on 2026-12-06 | (a) Yes, beside Sentinel | [ADR-023](#adr-023--high-availability-and-horizontal-scale-on-ha-postgresql-ha-valkey-and-s3-inv-12), [ADR-092](#adr-092--high-availability-on-ha-postgresql-ha-valkey-with-sentinel-and-s3), [ADR-099](#adr-099--valkey-client-valkey-go-against-valkey-90-and-later-sentinel-in-production) |
 | [Q-HA-541](spec/ha-and-helm.md#q-ha-541--how-the-endpoint-mode-follows-a-failover) | How the endpoint mode follows a failover | Decided by the development agent on 2026-12-06 | (a) Rebind on `READONLY`: a new client to the same address, checked by `HELLO`'s `mode` and `role`, swapped in; the Pub/Sub connection checks `ROLE` | [ADR-099](#adr-099--valkey-client-valkey-go-against-valkey-90-and-later-sentinel-in-production) |
 | [Q-HA-542](spec/ha-and-helm.md#q-ha-542--the-documents-bound-of-the-drain-per-role-is-at-least-1-s) | The documents' bound of the drain per role is at least 1 s | Decided by the development agent on 2026-12-09 | (a) The documents' bound is twice the baseline, at least 1 s | — |
@@ -15904,6 +15904,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-560](spec/ha-and-helm.md#q-ha-560--the-recovery-sites-release-runs-no-migration-job-while-its-database-is-a-replica) | The recovery site's release runs no migration Job while its database is a replica | Decided by the development agent | (a) `migrations.mode: disabled` in the recovery site's values until the failover's post-restore upgrade, which turns it back on | — |
 | [Q-HA-561](spec/ha-and-helm.md#q-ha-561--the-recovery-sites-release-leaves-the-lost-sites-connection-out-until-that-site-is-back) | The recovery site's release leaves the lost site's connection out until that site is back | Decided by the development agent | (a) The recovery release lists its own connections alone; the lost site's comes back into the values when its site does | — |
 | [Q-HA-562](spec/ha-and-helm.md#q-ha-562--the-route-attaches-to-the-https-listeners-of-the-charts-gateway-alone) | The route attaches to the HTTPS listeners of the chart's Gateway alone | Decided by the development agent on 2026-12-14 | (a) The route attaches by `sectionName` to each `HTTPS` listener; to `HTTP` listeners too only with `gateway.create.routeHTTPListeners: true`; listeners none of which it attaches to are refused | — |
+| [Q-HA-563](spec/ha-and-helm.md#q-ha-563--the-npm-load-of-the-ha-legs-is-paced-and-its-k6-tarballs-are-small) | The npm load of the HA legs is paced and its k6 tarballs are small | Decided by the development agent on 2026-12-14 | (a) Every npm load of the HA legs starts an `npm ci` at most every 32 s per loop, the eight loops 4 s apart, and k6's tarballs are 128 to 640 KiB | — |
 | [Q-HA-564](spec/ha-and-helm.md#q-ha-564--a-pooler-that-refuses-a-login-with-bouncer-config-error-is-a-switchover-the-retry-rides-out) | A pooler that refuses a login with bouncer config error is a switchover the retry rides out | Decided by the development agent on 2026-12-14 | (a) `bouncer config error` at connect is retried like the switchover | — |
 
 </details>

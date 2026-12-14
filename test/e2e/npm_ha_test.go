@@ -156,7 +156,7 @@ func TestNPMHACrash(t *testing.T) {
 		seed := uint64(time.Now().UnixNano())
 		rng := rand.New(rand.NewPCG(seed, seed>>1))
 		var victims []string
-		r := runNPMFault(t, h, "pod-crash", npmLoadOpts{ciLoops: haCILoops, publish: true}, time.Minute, time.Minute, func() {
+		r := runNPMFault(t, h, "pod-crash", npmLoadOpts{ciLoops: haCILoops, publish: true, ciEvery: haCIEvery}, time.Minute, time.Minute, func() {
 			for i := 0; i < kills; i++ {
 				ps := livePods(t, selQuader)
 				v := ps[rng.IntN(len(ps))]

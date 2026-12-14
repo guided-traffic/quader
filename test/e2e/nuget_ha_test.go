@@ -120,7 +120,7 @@ func (r fullHAResult) installPublished(t *testing.T) {
 }
 
 // conditions are the minimum counts of R-ARCH-024's drain criterion, and the p99 of each stream on its own, reported: the
-// tarballs of 1 to 5 MiB set the p99 of the mix (Q-HA-94), so the bound of R-HA-059 holds for the mix and the NuGet requests'
+// tarballs set the p99 of the mix (Q-HA-94), so the bound of R-HA-059 holds for the mix and the NuGet requests'
 // own p99 is read next to it.
 func (r fullHAResult) conditions(t *testing.T, firstEviction, drainEnd time.Time) {
 	t.Helper()

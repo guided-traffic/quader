@@ -1,5 +1,5 @@
 // The npm part of the k6 load of R-HA-059 and R-HA-052 (WP2.8, E2.11): a constant arrival rate through the edge
-// against npm-all. Five in eight requests are package documents, three in eight are tarballs of 1 to 5 MB: the
+// against npm-all. Five in eight requests are package documents, three in eight are tarballs of 128 to 640 KiB (Q-HA-563): the
 // 50 % and 30 % rows of R-HA-059, whose 20 % of NuGet requests join with M3. A document is asked with the Accept
 // header of `npm install`, and every second round of a VU revalidates with the ETag it saw (304). A tarball is
 // compared with its length and its sha512 integrity.

@@ -10,7 +10,7 @@ package e2e
 // profile of the npm tests: three api, three packages, two worker and two vuln pods. The drain of packages replaces every
 // replica, so every replica's caches of documents (the rendition cache, the merged documents of npm-all, the remote's stored
 // documents) are cold afterwards. npm ci asks for tarballs only, so k6 asks for the document of every package the lockfile
-// locks (npmLoadOpts.allDocuments), and the documents' p99 is held on its own: the tarballs of 1 to 5 MiB set the p99 of the mix.
+// locks (npmLoadOpts.allDocuments), and the documents' p99 is held on its own: the tarballs set the p99 of the mix.
 // Both p99s of the drain window are held to twice the larger of the warm-up's and the post-drain window's (drainp99, Q-HA-497), the
 // documents' to at least 1 s (Q-HA-542), and the p99 of each role's phase is logged. A long leg: the set drain-roles of the nightly workflow, on dispatch and locally (owner,
 // 2026-11-01), not of a change.
@@ -60,9 +60,6 @@ func evict(t testing.TB, name string) {
 	})
 }
 
-// drainRolesCIEvery is how often each npm ci loop of the drain per role starts a command at most (Q-HA-512).
-const drainRolesCIEvery = 11 * time.Second
-
 func TestDrainRoles(t *testing.T) {
 	h := npmHAFx(t)
 	t.Run("R-HA-059 R-HA-011 R-NPM-046 R-ARCH-024 E6a.6 each role evicted pod by pod under load: only 200 for the ping load, no failed transfer or management call, every npm command exits 0, k6 only 2xx and 304 for npm, its p99 and its documents' p99 at most twice the larger of the warm-up's and the post-drain window's, the documents' at least 1 s, every replaced packages replica renders the documents again, every acknowledged publish installs, the pods of the other roles keep their names and restarts, no SIGKILL, nothing Pending for 60 s, the probe jobs of the worker resume from their cursor", func(t *testing.T) {
@@ -81,11 +78,9 @@ func TestDrainRoles(t *testing.T) {
 		watch := startPodWatch(t, selQuader)
 		o := haFullLoad()
 		o.allDocuments = true
-		// Q-HA-512: each npm ci loop starts a command at most every 11 s, the rate the loops ran at while the parallel-transfer
-		// limit of a technical token held them (11.0 and 12.0 s a command, nightlies of 2026-11-24 and 2026-11-26). Run as fast as
-		// they go (6.9 s since Q-LIM-294) they held every packages replica at 93 % of its one core in the warm-up, past R-HA-059
-		// rule 1, and the cold caches of a replacement had no core left: the documents' condition read the saturation.
-		o.ciEvery = drainRolesCIEvery
+		// Each npm ci loop starts a command at most every haCIEvery (haFullLoad, Q-HA-563, which follows Q-HA-512): run as fast as
+		// they go they held every packages replica at 93 % of its one core in the warm-up, past R-HA-059 rule 1, and the cold caches
+		// of a replacement had no core left, so the documents' condition read the saturation.
 		npm := startNPMLoad(t, h, "drain-roles", o)
 		drv := startDriverLoad(t, "drain-roles", 90*time.Minute)
 		k := startK6(t, "drain-roles", 90*time.Minute)

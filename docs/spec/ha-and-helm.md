@@ -1833,10 +1833,10 @@ it, which is the platform's drain, row 5 above), except where a variant says oth
 
 | Load | Rate |
 |---|---|
-| `npm ci --cache "$(mktemp -d)"` of a fixture with 400 locked dependencies through the virtual repository `npm-all` (remote and local members, cache warm) | 8 parallel loops |
+| `npm ci --cache "$(mktemp -d)"` of a fixture with 400 locked dependencies through the virtual repository `npm-all` (remote and local members, cache warm) | 8 parallel loops, each starting a command at most every 32 s, the loops 4 s apart ([Q-HA-563](#q-ha-563--the-npm-load-of-the-ha-legs-is-paced-and-its-k6-tarballs-are-small)) |
 | `dotnet restore --no-cache --force` of a fixture with 60 packages through `nuget-all` | 4 parallel loops |
 | `npm publish` of a new version to `npm-local`; `dotnet nuget push` of a new version to `nuget-local` | one each every 10 s |
-| k6 `constant-arrival-rate` against the edge: 50 % npm packument GETs, 30 % npm tarball GETs of 1–5 MB, 20 % NuGet registration and flat-container GETs | 150 requests/s |
+| k6 `constant-arrival-rate` against the edge: 50 % npm packument GETs, 30 % npm tarball GETs of 128–640 KiB ([Q-HA-563](#q-ha-563--the-npm-load-of-the-ha-legs-is-paced-and-its-k6-tarballs-are-small)), 20 % NuGet registration and flat-container GETs | 150 requests/s |
 | Long-transfer probes: `curl --limit-rate 2M -C - -o big.bin …/files/web/generic-local/1gib.bin` (about 512 s, longer than the `packages` grace period), run again by the client when it ends before the whole file is there (at most six invocations; [Q-HA-241](#q-ha-241--the-long-transfer-probes-hold-one-download-on-the-evicted-pod-and-the-uploads-are-repeated-by-the-client)) | 2 parallel loops |
 
 The drain is `kubectl drain <node> --ignore-daemonsets --delete-emptydir-data --timeout=20m` of a
@@ -1900,9 +1900,9 @@ its own:
 
 | Load | Rate |
 |---|---|
-| `npm ci --cache "$(mktemp -d)"` of a fixture with at least 400 locked dependencies through `npm-all` (remote and local members, cache warm) | 8 parallel loops, each starting a command at most every 11 s ([Q-HA-512](#q-ha-512--the-npm-ci-loops-of-the-drain-per-role-start-a-command-at-most-every-11-s)) |
+| `npm ci --cache "$(mktemp -d)"` of a fixture with at least 400 locked dependencies through `npm-all` (remote and local members, cache warm) | 8 parallel loops, each starting a command at most every 32 s, the loops 4 s apart ([Q-HA-563](#q-ha-563--the-npm-load-of-the-ha-legs-is-paced-and-its-k6-tarballs-are-small)) |
 | `npm publish` of a new version to `npm-local` | one every 10 s |
-| k6 `constant-arrival-rate` against the edge: the npm package document of every package the fixture locks, in the form `npm install` asks for, and npm tarballs of 1–5 MB, five to three | 120 requests/s |
+| k6 `constant-arrival-rate` against the edge: the npm package document of every package the fixture locks, in the form `npm install` asks for, and npm tarballs of 128–640 KiB, five to three | 120 requests/s |
 | k6 against the edge: `GET /api/v1/system/ping` and `GET /api/v1/system/replicas` | 100 requests/s |
 | k6 against the edge: an upload of a file to `generic-local`, its download and a comparison of its SHA-256 | 4 iterations/s |
 | A management API call with a token (`GET /api/v1/auth/whoami`) | one every 250 ms |
@@ -1917,7 +1917,7 @@ starts 3.5 minutes before the first eviction: its first 90 s fill the replicas' 
   connection error;
 - the p99 latency of k6's npm requests from the first eviction until 2 minutes after the last replacement is ready is at most
   twice the larger of the warm-up's p99 and the p99 of the post-drain window (from there until the load ends, about a minute), and
-  so is the p99 of k6's document requests on their own against the same windows' documents (the tarballs of 1–5 MB set the p99 of
+  so is the p99 of k6's document requests on their own against the same windows' documents (the tarballs set the p99 of
   the mix), whose bound is at least 1 s ([Q-HA-542](#q-ha-542--the-documents-bound-of-the-drain-per-role-is-at-least-1-s)); each
   window holds at least 1,000 requests, and the p99 of each role's phase is logged beside them
   ([Q-HA-497](#q-ha-497--the-drain-per-role-holds-its-p99-to-the-larger-of-the-warm-ups-and-the-post-drain-windows));
@@ -8374,7 +8374,7 @@ reaches through `kubectl exec`, which runs through the API server while a node i
 | Question | Options | Choice |
 |---|---|---|
 | The k6 rate and mix | (a) the npm rows at their own rates: 120 requests/s, documents and tarballs 5 to 3; (b) 150 requests/s of npm alone, 62.5 % documents and 37.5 % tarballs; (c) 150 requests/s with NuGet's share as `GET /api/v1/system/ping` | (a). (b) is a mix the spec does not name, with 25 % more large tarballs than its load; (c) adds requests the load table does not name, which make the warm-up's p99 smaller and the latency condition easier |
-| The fixtures | (a) built at test time: nine versions of a package with 1 to 5 MiB of random bytes in `npm-local` for k6's tarballs; a lockfile resolved through `npm-all` from corpus roots whose closure has at least 397 names plus three `npm-local` packages; (b) committed fixtures | (a): the lockfile locks 475 packages (472 through `npm-remote`, 3 from `npm-local`), and its `npm install` fills Quader's cache, so the loops start warm; nothing to keep in step with the corpus |
+| The fixtures | (a) built at test time: nine versions of a package with 1 to 5 MiB of random bytes in `npm-local` for k6's tarballs (128 to 640 KiB since [Q-HA-563](#q-ha-563--the-npm-load-of-the-ha-legs-is-paced-and-its-k6-tarballs-are-small)); a lockfile resolved through `npm-all` from corpus roots whose closure has at least 397 names plus three `npm-local` packages; (b) committed fixtures | (a): the lockfile locks 475 packages (472 through `npm-remote`, 3 from `npm-local`), and its `npm install` fills Quader's cache, so the loops start warm; nothing to keep in step with the corpus |
 | Tokens | (a) one per load source; (b) two per `npm ci` loop, alternated per command, three for k6 taken in turn, one for the publisher | (b). A loop asks for 475 tarballs every 2.5 s; on one token per loop four in ten commands met the `package_read` budget of 1,000 in 5 s (measured: `429`, then npm's retry after 10 s), so the load measured the limiter more than the drain. k6's 120 requests/s are spread over three tokens since 2026-11-01: a PostgreSQL switchover held the replicas for 19 s, the edge queued the load and handed it on at once, and one token met its burst (48 answers `429` in Actions run 41249697928). 20 tokens, all an account may hold |
 | How a command is counted | (a) a shell loop per load source detached in its client pod (`setsid`), one record per command with its exit status, the output of a failed one kept, stopped through a file; (b) one `kubectl exec` per command from the test; (c) a Go client that sends npm's requests | (a): the exit status is the client's own, and an exec that breaks during a fault is never a failed command. (b) cannot tell a broken exec stream's status from npm's; (c) is not npm, whose retries and timeouts the criterion names. A loop that writes no record fails `loopsSpan` |
 
@@ -14017,6 +14017,46 @@ balancer in front of the Gateway.
 [_edge.tpl](../../deploy/helm/quader/templates/_edge.tpl), [httproute.yaml](../../deploy/helm/quader/templates/httproute.yaml),
 [_validate.tpl](../../deploy/helm/quader/templates/_validate.tpl), `TestR_HA_053_ChartCreatedGateway`. Closes H-3634.
 
+### Q-HA-563 · The npm load of the HA legs is paced and its k6 tarballs are small
+
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects.
+
+Context: the nightly HA legs failed in the warm-up, before any fault: `503 server_busy` from the memory gate and k6 requests that
+ran into their 45 s timeout. Read from the evidence of the nightlies 48846326845 (2026-12-11), 49132243707 (2026-12-13) and
+49350391071 (2026-12-14):
+
+| | Leg alone on its host (2026-12-11) | Host shared (2026-12-13) |
+|---|---|---|
+| Host CPU | the leg's 22–23 of 32 cores | 31–32 of 32 busy, load 130–356, CPU pressure about 90 % |
+| The leg's CPU (all its kind nodes) | 22–23 cores | 2–13 cores |
+| `npm ci` per second (8 closed loops) | 1.07–1.17 | 0.06–0.26 |
+| k6 tarball p50 in the warm-up | about 228 ms | 5.9–33.5 s |
+| Failed k6 requests in a warm-up | 0 | 23 to 1,981 |
+
+The cost per request did not change (2026-12-06: 1.0 `npm ci` per second at the same profile), so this is no regression of the
+server. The eight `npm ci` loops ran as fast as the server let them, about 17 core-seconds a command, and took about 18 cores; k6's
+tarballs of 1 to 5 MiB, 45 a second (about 140 MB/s), took about 4 more. The large runner guarantees 10 cores, and since 2026-12-12
+other jobs fill the hosts; a starved edge then reads the replicas' answers slowly, their send buffers fill (socket memory up to
+118 MiB a `packages` pod), and the memory gate refuses, which is what it is for. The slow-Valkey case (R-HA-057) failed the same
+way: its p99 rose with the host's load, not with Valkey, and on the 2026-12-11 run alone on its host it was 705 ms against a bound
+of 1.493 s. The client's bound is held without a cluster by `TestR_HA_057_SlowValkeyBoundsEachRequest`.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Every npm load of the HA legs starts an `npm ci` at most every 32 s per loop, the eight loops 4 s apart, and k6's tarballs are 128 to 640 KiB (chosen) | About a quarter of the commands and an eighth of the tarball bytes; derived, not measured: 6 to 7 cores a leg | The load is the same every night, as k6's rate already is, and fits what the runner guarantees; each fault still meets `npm ci` commands, publishes and k6 at 120 requests/s | The legs no longer show how fast `npm ci` can go under a fault; a tarball of several MiB is left to `npm_perf` and the S3 prober's 1 MiB |
+| (b) Run the HA legs alone on a host | The runner's capacity | The load as the spec had it | Not in this repository; with a third of the runners gone the nightly would last hours longer |
+| (c) Raise the warm-up's tolerance and the p99 factors | — | Nothing to build | Hides a regression; a request that waits 45 s is no answer |
+| (d) As it is | — | — | The legs measure the neighbours, not the fault |
+
+**Choice:** (a). The closed loops were the larger part of the cost, and their rate followed the server's speed, as Q-HA-512 had
+found for the drain per role; 32 s is one command per loop in a fault window of one minute at least twice. The k6 versions are
+1.0.0 to 1.0.8 of the blob, 128 KiB + n × 64 KiB; a version 2.0.0 of 1 MiB serves `npm_perf` and the S3 prober and is not among
+k6's tarballs. `loopsSpan` requires every loop to run across a fault window longer than 32 s and at least one command across a
+shorter one, held over at least the 4 s between two loops' starts. **Applied in the spec:** R-HA-059 (the load tables of variant A and of "A drain per role"). Code: `haCIEvery`,
+`haFullLoad`, the blob fixture and `loopsSpan` ([npm_load_test.go](../../test/e2e/npm_load_test.go)), the pod crash of
+[npm_ha_test.go](../../test/e2e/npm_ha_test.go), [e14_drain_roles_test.go](../../test/e2e/e14_drain_roles_test.go). Not run on a
+cluster before it landed: the next nightly's evidence (`samples.csv`, the warm-ups' failures) shows the cores.
+
 ### Q-HA-564 · A pooler that refuses a login with bouncer config error is a switchover the retry rides out
 
 Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects.
@@ -14468,7 +14508,8 @@ query or a migration after 00169); `TestR_HA_013_ASearchFindsALetterOutsideASCII
 
 ### Q-HA-512 · The npm ci loops of the drain per role start a command at most every 11 s
 
-Status: **Decided by the development agent** (finding of the nightly 47479778912, 2026-12-05); it stands until the owner objects.
+Status: **Superseded in its rate by [Q-HA-563](#q-ha-563--the-npm-load-of-the-ha-legs-is-paced-and-its-k6-tarballs-are-small)**, which paces every npm load of the HA legs at 32 s; the reason
+below stands (decided by the development agent, finding of the nightly 47479778912, 2026-12-05).
 
 Context: `e2e (drain-roles)` missed the documents' condition of "A drain per role" on a night without a neighbour (no other job of
 Test and Release beside the leg): the p99 of k6's documents from the first eviction until 2 minutes after the last replacement was
@@ -14498,7 +14539,7 @@ not follow the server, and a margin per replica that leaves the renders a core. 
 the limit changed; the other npm loads (`TestNPMHA`, the drains under the full load, the pooler legs) keep their closed loops, since they
 replace one `packages` replica at a time, not each of them, and passed in the same nightly. **Applied in the spec:** R-HA-059 ("A drain
 per role", the load table). Code: `npmLoadOpts.ciEvery` and the loop script ([npm_load_test.go](../../test/e2e/npm_load_test.go)),
-`drainRolesCIEvery` ([e14_drain_roles_test.go](../../test/e2e/e14_drain_roles_test.go)). Not run on a cluster before it landed: the next
+`drainRolesCIEvery` (since Q-HA-563 `haCIEvery`; [e14_drain_roles_test.go](../../test/e2e/e14_drain_roles_test.go)). Not run on a cluster before it landed: the next
 nightly's `drain-roles` leg shows the commands (about 530) and the replicas' CPU in its evidence.
 
 ### Q-HA-553 · HAProxy Ingress checks the exchange's regex path first by its `path-type-order`

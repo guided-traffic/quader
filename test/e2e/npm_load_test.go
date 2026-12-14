@@ -45,6 +45,12 @@ const (
 	// 20 % of NuGet requests are k6/nuget.js at nugetK6Rate (nuget_load_test.go, Q-HA-100).
 	haK6Rate = 120
 	haRow    = "npm11"
+	// haCIEvery is how often each npm ci loop of the HA loads starts a command at most, the loops haCIEvery/haCILoops apart
+	// (Q-HA-563): about 0.25 commands a second, a quarter of what the loops ran as fast as the server let them, so the whole
+	// load of a leg fits in the CPU a large runner is guaranteed beside its neighbours.
+	haCIEvery = 32 * time.Second
+	// haBlob1MiBVersion is the version of the blob package whose tarball is 1 MiB (npmHAFixture.blob1MiB), outside k6's tarballs
+	haBlob1MiBVersion = "2.0.0"
 )
 
 // npmHAFixture is what every scenario's load uses: the tokens, the lockfile project and the input of k6/npm.js.
@@ -152,13 +158,17 @@ func buildNPMHAFixture(t *testing.T, fx *npmFixture) *npmHAFixture {
 		h.locals = append(h.locals, name)
 	}
 
-	// The tarballs of k6's 30 %: nine versions of one local package, 1 MiB to 5 MiB of random bytes, so the
-	// tarball is as large as its content.
+	// The tarballs of k6's 30 %: nine versions of one local package, 128 KiB to 640 KiB of random bytes, so the tarball is as
+	// large as its content and larger than a connection's send buffer (Q-HA-563). Version 2.0.0, 1 MiB, is the perf scripts'
+	// and the object-store probe's tarball and not k6's.
 	blob := fmt.Sprintf("@e2e/ha-%s-blob", fx.run)
-	for i := 0; i < 9; i++ {
-		version := fmt.Sprintf("1.0.%d", i)
+	for i := 0; i < 10; i++ {
+		version, size := fmt.Sprintf("1.0.%d", i), 128<<10+i*(64<<10)
+		if i == 9 {
+			version, size = haBlob1MiBVersion, 1<<20
+		}
 		dir := c.publishDir(blob, version, "marker:"+blob+"@"+version)
-		if r := c.sh(dir, fmt.Sprintf("head -c %d /dev/urandom > data.bin", 1<<20+i*(1<<19))); r.Code != 0 {
+		if r := c.sh(dir, fmt.Sprintf("head -c %d /dev/urandom > data.bin", size)); r.Code != 0 {
 			t.Fatalf("writing the content of %s@%s: %s", blob, version, r.Out)
 		}
 		c.must(dir, c.publishCmd(version)...)
@@ -178,13 +188,17 @@ func buildNPMHAFixture(t *testing.T, fx *npmFixture) *npmHAFixture {
 		if integrity != dist["integrity"] {
 			t.Fatalf("%s@%s: the tarball's sha512 is %s, the document says %v", blob, v, integrity, dist["integrity"])
 		}
+		if v == haBlob1MiBVersion {
+			h.blob1MiB = u.EscapedPath()
+			continue
+		}
 		tarballs = append(tarballs, haTarball{Path: u.EscapedPath(), Size: len(r.Body), Integrity: integrity})
 	}
 	sort.Slice(tarballs, func(i, j int) bool { return tarballs[i].Size < tarballs[j].Size })
-	if len(tarballs) != 9 || tarballs[0].Size < 1<<20 || tarballs[8].Size > 6<<20 {
-		t.Fatalf("the tarballs of %s: %+v", blob, tarballs)
+	if len(tarballs) != 9 || tarballs[0].Size < 128<<10 || tarballs[8].Size > 1<<20 || h.blob1MiB == "" {
+		t.Fatalf("the tarballs of %s: %+v, 1 MiB %q", blob, tarballs, h.blob1MiB)
 	}
-	h.blobPkg, h.blob1MiB = blob, tarballs[0].Path
+	h.blobPkg = blob
 	h.smallPkg = fmt.Sprintf("@e2e/ha-%s-small", fx.run)
 	sdir := c.publishDir(h.smallPkg, "1.0.0", "marker:"+h.smallPkg+"@1.0.0")
 	if r := c.sh(sdir, fmt.Sprintf("head -c %d /dev/urandom > data.bin", 50<<10)); r.Code != 0 {
@@ -296,11 +310,13 @@ func pacedSATokens(t testing.TB, adm *api, sa string, n, ttl int) []string {
 // ciLoopScript is one npm ci loop: the lockfile install with an empty client cache, again and again until the file
 // stop appears, on the loop's two tokens in turn. Each command writes `R ci <start ms> <end ms> <exit status> <n>`;
 // the output of a failed one stays. With CI_EVERY_MS set, a command starts at most that often, counted from the start of the
-// previous one (npmLoadOpts.ciEvery); without it the next starts as soon as the last ended.
+// previous one (npmLoadOpts.ciEvery), and the first after START_AFTER_MS; without it the next starts as soon as the last ended.
 const ciLoopScript = `#!/bin/sh
 mkdir -p out caches
 first="$QUADER_TOKEN"
 n=0
+begin="$(date +%s%3N)"
+while [ ! -e stop ] && [ $(( $(date +%s%3N) - begin )) -lt "${START_AFTER_MS:-0}" ]; do sleep 0.2; done
 while [ ! -e stop ]; do
   n=$((n + 1))
   if [ $((n % 2)) -eq 0 ]; then QUADER_TOKEN="$QUADER_TOKEN_ALT"; else QUADER_TOKEN="$first"; fi
@@ -348,13 +364,15 @@ type npmLoadOpts struct {
 	// allDocuments makes k6 ask for the document of every package the lockfile locks instead of the local packages and
 	// twenty corpus roots, so a replaced packages replica renders hundreds of documents again (the drain per role, Q-HA-94).
 	allDocuments bool
-	// ciEvery, when set, starts each loop's npm ci at most that often instead of as soon as the last one ended, so the loops'
-	// rate does not follow the speed of the server (the drain per role, Q-HA-512).
+	// ciEvery, when set, starts each loop's npm ci at most that often instead of as soon as the last one ended, and the loops
+	// ciEvery/ciLoops apart, so the loops' rate does not follow the speed of the server (Q-HA-563).
 	ciEvery time.Duration
 }
 
-// haFullLoad is the npm part of R-HA-059's load; the pod-crash scenario of R-HA-052 runs without k6.
-func haFullLoad() npmLoadOpts { return npmLoadOpts{ciLoops: haCILoops, publish: true, k6: true} }
+// haFullLoad is the npm part of R-HA-059's load, its loops paced (Q-HA-563); the pod-crash scenario of R-HA-052 runs it without k6.
+func haFullLoad() npmLoadOpts {
+	return npmLoadOpts{ciLoops: haCILoops, publish: true, k6: true, ciEvery: haCIEvery}
+}
 
 type npmLoop struct {
 	name string
@@ -369,19 +387,22 @@ type npmLoad struct {
 	pubPkg  string
 	k6      *k6run
 	started time.Time
+	ciEvery time.Duration // npmLoadOpts.ciEvery
+	ciLoops int           // npmLoadOpts.ciLoops
 }
 
 // startNPMLoad starts the loops in the client pods (spread over them) and k6, and returns once each has begun.
 func startNPMLoad(t *testing.T, h *npmHAFixture, name string, o npmLoadOpts) *npmLoad {
 	t.Helper()
-	l := &npmLoad{name: name, h: h, pubPkg: fmt.Sprintf("@e2e/ha-%s-%s-pub", h.fx.run, name)}
+	l := &npmLoad{name: name, h: h, pubPkg: fmt.Sprintf("@e2e/ha-%s-%s-pub", h.fx.run, name), ciEvery: o.ciEvery, ciLoops: o.ciLoops}
 	pods := npmClientCount(t)
 	for i := 0; i < o.ciLoops; i++ {
 		c := newNPMClient(t, h.fx, haRow, i%pods)
 		c.token = h.tokens[2*i]
 		c.extraEnv = []string{"QUADER_TOKEN_ALT=" + h.tokens[2*i+1]}
 		if o.ciEvery > 0 {
-			c.extraEnv = append(c.extraEnv, "CI_EVERY_MS="+strconv.FormatInt(o.ciEvery.Milliseconds(), 10))
+			c.extraEnv = append(c.extraEnv, "CI_EVERY_MS="+strconv.FormatInt(o.ciEvery.Milliseconds(), 10),
+				"START_AFTER_MS="+strconv.FormatInt(int64(i)*o.ciEvery.Milliseconds()/int64(o.ciLoops), 10))
 		}
 		c.tag = fmt.Sprintf("ha-%s-%s-ci%d", h.fx.run, name, i)
 		dir := c.dir("loop")
@@ -460,6 +481,8 @@ type npmLoadResult struct {
 	Published []string // the versions whose publish exited 0
 	PubPkg    string
 	K6        *npmK6Result
+	CIEvery   time.Duration // the loops' pace, 0 when they ran as fast as the server let them
+	CILoops   int           // the number of npm ci loops
 }
 
 var recordLine = regexp.MustCompile(`^R (ci|publish) (\d+) (\d+) (\d+) (\d+)(?: (\S+))?$`)
@@ -467,7 +490,7 @@ var recordLine = regexp.MustCompile(`^R (ci|publish) (\d+) (\d+) (\d+) (\d+)(?: 
 // stop ends k6, lets every loop finish the command it is running, and collects the records.
 func (l *npmLoad) stop(t *testing.T) npmLoadResult {
 	t.Helper()
-	res := npmLoadResult{Name: l.name, PubPkg: l.pubPkg}
+	res := npmLoadResult{Name: l.name, PubPkg: l.pubPkg, CIEvery: l.ciEvery, CILoops: l.ciLoops}
 	if l.k6 != nil {
 		k := parseNPMK6(t, l.k6)
 		res.K6 = &k
@@ -541,13 +564,21 @@ func (r npmLoadResult) count(kind string) int {
 	return n
 }
 
-// loopsSpan requires that every npm ci loop ran a command that overlapped [from, to]: the fault happened during the
-// npm ci loops, not between them. The publish loop runs one short command every 10 s, which a fault of a second
+// loopsSpan requires that the fault [from, to] met the npm ci loops, not a gap between their commands. A loop that runs as fast
+// as the server lets it is always in a command, so every loop must have met the fault. A paced loop (Q-HA-563) waits less than
+// its pace between two commands, so a fault at least that long met every loop, and a shorter one at least one command of the
+// loops, which start a pace's eighth apart: a fault shorter than that stagger is held from its start over one stagger, since a
+// command shorter than the stagger may leave a gap between two loops. The publish loop runs one short command every 10 s, which a fault of a second
 // (a Sentinel failover) may fall between; its overlap is reported.
 func (r npmLoadResult) loopsSpan(t *testing.T, from, to time.Time) {
 	t.Helper()
 	overlap := map[string]int{}
 	loops := map[string]bool{}
+	met := 0
+	metTo := to
+	if r.CIEvery > 0 && r.CILoops > 0 && to.Sub(from) < r.CIEvery/time.Duration(r.CILoops) {
+		metTo = from.Add(r.CIEvery / time.Duration(r.CILoops))
+	}
 	for _, c := range r.Commands {
 		if c.Kind == "ci" {
 			loops[c.Loop] = true
@@ -555,13 +586,23 @@ func (r npmLoadResult) loopsSpan(t *testing.T, from, to time.Time) {
 		if c.Start.Before(to) && c.End.After(from) {
 			overlap[c.Loop]++
 		}
+		if c.Kind == "ci" && c.Start.Before(metTo) && c.End.After(from) {
+			met++
+		}
 	}
 	if len(loops) == 0 {
 		t.Errorf("the npm load %s ran no npm ci command", r.Name)
 	}
-	for loop := range loops {
-		if overlap[loop] == 0 {
-			t.Errorf("the %s loop ran no command between %s and %s: the fault did not meet it", loop, from.Format("15:04:05"), to.Format("15:04:05"))
+	if r.CIEvery > 0 && to.Sub(from) < r.CIEvery {
+		if met == 0 {
+			t.Errorf("no npm ci command ran between %s and %s (the fault took %s, less than the loops' pace of %s): the fault did not meet the loops",
+				from.Format("15:04:05"), metTo.Format("15:04:05"), to.Sub(from).Round(time.Second), r.CIEvery)
+		}
+	} else {
+		for loop := range loops {
+			if overlap[loop] == 0 {
+				t.Errorf("the %s loop ran no command between %s and %s: the fault did not meet it", loop, from.Format("15:04:05"), to.Format("15:04:05"))
+			}
 		}
 	}
 	t.Logf("commands per loop that overlapped %s to %s: %v", from.Format("15:04:05"), to.Format("15:04:05"), overlap)
