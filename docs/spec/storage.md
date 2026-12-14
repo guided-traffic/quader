@@ -72,7 +72,7 @@ offer, used throughout this page:
 | `IngestOptions` | before an upload is spooled | Expected digests from the protocol (npm `integrity`, OCI digest), whether SHA-512 is needed (it is always computed, Q-STOR-2), media type. |
 | `OnCommit` | inside the commit transaction of an upload and of a remote artifact fill (`CommitEvent.Origin`) | Create or update the package and version rows, mark the lead item, write format metadata. The event carries the `PackageWriter` bound to the transaction, which increments `packages.rev_seq` on every write of generic rows (once per package per transaction), and the format's data port (R-STOR-003, architecture.md R-ARCH-009). |
 | `OnItemsRemoved`, and the optional `OnItemsRestored` | inside the removing transaction: reason `delete`, `trash` with the trash operation a cascade joins, `purge` for the removal of trashed items, and `move`. `OnItemsRestored`, an optional interface found when the format registers (`formats.ItemsRestorer`, Q-ARCH-256), runs in a restore's savepoint after the files and their version rows are live again (R-STOR-023); a refusal of kind Conflict, Unprocessable, Forbidden or Invalid skips the unit with its code | Keep format indexes consistent (an npm packument no longer lists a removed version); the event names each removed item and the version it belonged to, and carries the `PackageWriter`, which increments `packages.rev_seq`. Formats with version tombstones write them on removal and remove a restored version's tombstone (R-STOR-022, R-STOR-023). The sync delete and every batch of the `items-delete` job raise it, in the removing transaction. |
-| `VersionLiner`, `CleanupProtector` (optional) | by the cleanup rules (R-STOR-038) | Name a version's release line, and the versions of a package no rule removes (npm dist-tag targets, Debian's newest per suite). A rule removes a version through the item store and `OnItemsRemoved`, so no hook of its own removes anything ([ADR-332](../decisions.md#adr-332--cleanup-rules-one-engine-over-every-formats-versions)). |
+| `VersionLiner`, `CleanupProtector` (optional) | by the cleanup rules (R-STOR-038) | Name a version's release line, and the versions of a package no rule removes (npm dist-tag targets, Debian's newest per suite, the commits a Hugging Face remote's branches and tags name). A rule removes a version through the item store and `OnItemsRemoved`, so no hook of its own removes anything ([ADR-332](../decisions.md#adr-332--cleanup-rules-one-engine-over-every-formats-versions)). |
 
 ## Blob store layout
 
@@ -7123,7 +7123,8 @@ Priority: **P1** · Covers: RET-003, RET-004, RET-005, RET-006, RET-007, RET-008
   include and exclude patterns match the same, R-REPO-005), and the path of a file for a format without versions. An exclude is the
   rule's protection of a package or version; an empty include leaves the dimension open.
 - **Protections that hold whatever a rule says** (none is a switch): the package's latest version; the versions the format protects
-  through its optional `formats.CleanupProtector` (npm's dist-tag targets, Debian's newest per suite; package W82-B); the versions the
+  through its optional `formats.CleanupProtector` (npm's dist-tag targets, Debian's newest per suite, package W82-B; the commits a
+  Hugging Face remote's branches and tags name, [ADR-499](../decisions.md#adr-499--a-branch-or-tag-a-hugging-face-remote-stores-protects-its-commit-from-a-cleanup-rule)); the versions the
   format withholds (a restore's replay, R-HA-054, `ViewAdapter.Withheld`); the versions a person kept against the rule (R-STOR-041).
   No protection by signature, vulnerability or malware state is built: the owner named none.
 - **Removal.** A version is removed in a transaction that locks its package's row (`SELECT … FOR UPDATE`, the writers' order) and
@@ -7146,6 +7147,7 @@ What each format declares ([ADR-331](../decisions.md#adr-331--the-format-contrac
 | Maven | the leading numbers: major, minor, patch, each a dot-separated run of digits (`1.0.0.RELEASE` 1.0.0, `4.3-SNAPSHOT` 4.3.0); one line; `RELEASE`, `v1.0` have none ([formats/maven.md](formats/maven.md) R-MVN-004, R-MVN-025) | – | every file of the version, each build of a snapshot version included |
 | Generic | none: no versions (each file its own unit) | – | the file |
 | ClamAV | none: a system repository takes no rule | – | – |
+| Hugging Face | none: a version is a commit | every commit a branch, a tag or a named revision of the remote's stored documents names, `main` included ([formats/huggingface.md](formats/huggingface.md) R-HF-004; remote) | every stored file of the commit |
 
 Acceptance criteria (built, `internal/cleanup` unit tests and test/integration/cleanup):
 

@@ -30,6 +30,10 @@ type Store interface {
 	// RepoDocuments reads as Documents does, the documents of the remote repository repoID, through tx: the commit of a commit's first
 	// file reads what the remote stored before it (R-HF-014).
 	RepoDocuments(ctx context.Context, tx formats.Tx, repoID int64, prefix string, want func(path, variant string) bool) ([]rows.Document, error)
+	// RefDocuments reads, in a transaction of its own, the documents of the remote repository repoID at the paths of rq that want keeps,
+	// as Documents reads them and within its bounds, past which it fails with errs.TooLarge: what names a model's commits by a branch, a
+	// tag or a revision, for a cleanup rule's protection (R-HF-004). A port that reads no stored document fails.
+	RefDocuments(ctx context.Context, repoID int64, rq rows.RefsQuery, want func(path, variant string) bool) ([]rows.Document, error)
 	// VersionAttributes reads the attributes of the given versions (their row ids), as OnCommit recorded them; a version without a row
 	// is absent.
 	VersionAttributes(ctx context.Context, versionIDs []int64) (map[int64][]byte, error)

@@ -2445,14 +2445,15 @@ type VersionLiner interface {
 // protections (the newest release, a withheld version; ADR-331): CleanupProtected names, of one package of a repository, the protected
 // versions with why. It reads outside a transaction, before the selection and again after the removal took the package's row lock.
 // npm protects its dist-tag targets (ProtectedDistTag), Debian the newest version each suite lists per component and architecture
-// (ProtectedSuiteNewest).
+// (ProtectedSuiteNewest), Hugging Face every commit a branch, a tag or a named revision of a remote's stored documents names
+// (ProtectedRef, ADR-499).
 type CleanupProtector interface {
 	CleanupProtected(ctx context.Context, ports DataPorts, repo RepoRef, pkg string) (map[string][]Protection, error)
 }
 
 // Protection is why a CleanupProtector keeps a version: the kind and the instance a run's report names (`next`; `bookworm/main/amd64`).
 type Protection struct {
-	Kind   string // ProtectedDistTag or ProtectedSuiteNewest
+	Kind   string // ProtectedDistTag, ProtectedSuiteNewest or ProtectedRef
 	Detail string
 }
 
@@ -3166,7 +3167,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `Deprecator` | `Deprecator` | a deprecation set and cleared in a local repository through the format's protocol | R-API-085, ADR-286 |
 | `Yanker` | `Yanker` | a version yanked, its reason changed and unyanked in a local repository; the view reads `ViewData.Yanked` | R-API-085, [Q-ARCH-1178](#q-arch-1178--the-format-contract-gains-a-yank-and-artifacts-named-by-their-document) |
 | `VersionLiner` | `VersionLine` | a version's major, minor and line for the cleanup rules; a format without it answers `NoVersionLine` | R-STOR-038, [ADR-331](../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules) |
-| `CleanupProtector` | `CleanupProtector` | the versions a cleanup rule never removes, each with a `Protection` (`ProtectedDistTag`, `ProtectedSuiteNewest`) | R-STOR-038, ADR-331 |
+| `CleanupProtector` | `CleanupProtector` | the versions a cleanup rule never removes, each with a `Protection` (`ProtectedDistTag`, `ProtectedSuiteNewest`, `ProtectedRef`) | R-STOR-038, ADR-331, [ADR-499](../decisions.md#adr-499--a-branch-or-tag-a-hugging-face-remote-stores-protects-its-commit-from-a-cleanup-rule) |
 | `DependencyRanges` | `DependencyRanges` | a dependency's range read as the client does, a `RangeVerdict` (`RangeHolds`, `RangeOutside`, `RangeUnknown`), for "Used by" | R-API-086, [ADR-333](../decisions.md#adr-333--the-format-contract-gains-how-a-formats-client-reads-a-dependencys-range) |
 | `PackagePrefixer` | `PackagePrefixer` | a package name cut to the prefix a client's setup takes, for `SetupData.LocalPrefixes` (Go's `GONOSUMDB`) | R-API-030, [ADR-473](../decisions.md#adr-473--a-formats-setup-can-name-the-prefixes-of-the-packages-a-repositorys-local-members-hold) |
 

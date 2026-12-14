@@ -40,15 +40,16 @@ const NoVersionLine = "The versions of this format have no reliable major and mi
 // does not hold, and a class the format protects nothing in, is the empty answer, not an error. [CapabilitiesOf] finds it.
 //
 // npm protects every version a dist-tag names, Debian the newest version of a package that each suite, component and architecture
-// lists. An OCI rule removes the tag a version is, which is the only file linked to it: the manifest stays until the untagged
-// retention removes it, so OCI needs no protector.
+// lists, Hugging Face every commit a branch, a tag or a revision of a remote's stored documents names. An OCI rule removes the tag a
+// version is, which is the only file linked to it: the manifest stays until the untagged retention removes it, so OCI needs no
+// protector.
 type CleanupProtector interface {
 	CleanupProtected(ctx context.Context, ports DataPorts, repo RepoRef, pkg string) (map[string][]Protection, error)
 }
 
-// Protection is why a [CleanupProtector] keeps a version: Kind names the rule ([ProtectedDistTag], [ProtectedSuiteNewest]), Detail
-// the instance of it a person reads in a run's report (the dist-tag `next`; the suite, component and architecture
-// `bookworm/main/amd64`).
+// Protection is why a [CleanupProtector] keeps a version: Kind names the rule ([ProtectedDistTag], [ProtectedSuiteNewest],
+// [ProtectedRef]), Detail the instance of it a person reads in a run's report (the dist-tag `next`; the suite, component and
+// architecture `bookworm/main/amd64`; the branch `main`).
 type Protection struct {
 	Kind   string
 	Detail string
@@ -61,4 +62,8 @@ const (
 	// ProtectedSuiteNewest: the version is the newest of its package that a Debian suite lists for a component and an architecture
 	// (formats/deb.md R-DEB-009); APT installs it from there.
 	ProtectedSuiteNewest = "suite-newest"
+	// ProtectedRef: a branch, a tag or another named revision resolves to the version, a commit (formats/huggingface.md R-HF-004); a
+	// client that names the ref downloads its files. The protection follows the ref: once the format learns that it moved, it protects
+	// the commit it names then.
+	ProtectedRef = "ref"
 )

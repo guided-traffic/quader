@@ -971,6 +971,7 @@ formats.PathComputed: value = (repeated, place 2 of its group)
 formats.PathMetadata: value = (repeated, place 1 of its group)
 formats.PathVolatile: value = (repeated, place 3 of its group)
 formats.ProtectedDistTag: value = "dist-tag"
+formats.ProtectedRef: value = "ref"
 formats.ProtectedSuiteNewest: value = "suite-newest"
 formats.RangeHolds: value = (repeated, place 1 of its group)
 formats.RangeOutside: value = (repeated, place 2 of its group)

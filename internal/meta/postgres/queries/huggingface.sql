@@ -43,6 +43,23 @@ SELECT e.path::text AS path,
  ORDER BY e.path, e.variant
  LIMIT sqlc.arg(max_rows)::int;
 
+-- name: HuggingFaceRefDocuments :many
+-- The metadata documents of a model in the repository repo_id that name its commits (formats/huggingface.md R-HF-004): the model info
+-- (info), the refs (refs) and the model infos at a revision, every path in [lower, upper); never the pages of a listing. A cleanup
+-- rule's protection reads them, outside a transaction of the engine, as HuggingFaceStoredDocuments lists them, at most max_rows.
+SELECT e.path::text AS path,
+       e.variant::text AS variant,
+       e.validated_at,
+       e.blob_sha256,
+       b.size
+  FROM remote_cache_entries e
+  JOIN blobs b ON b.sha256 = e.blob_sha256
+ WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.kind = 'metadata' AND e.variant = ''
+   AND (e.path IN (sqlc.arg(info)::text, sqlc.arg(refs)::text)
+        OR (e.path >= sqlc.arg(lower)::text COLLATE "C" AND e.path < sqlc.arg(upper)::text COLLATE "C"))
+ ORDER BY e.path, e.variant
+ LIMIT sqlc.arg(max_rows)::int;
+
 -- name: HuggingFaceVersionAttributes :many
 -- The attributes of the given versions as the format recorded them: a commit's origin (R-HF-014).
 SELECT pv.id, COALESCE(pv.attributes, '{}'::jsonb)::text AS attributes

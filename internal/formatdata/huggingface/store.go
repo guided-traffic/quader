@@ -163,6 +163,34 @@ func (s *Store) RepoDocuments(ctx context.Context, tx meta.Tx, repoID int64, pre
 	return s.documents(ctx, prefix, found, want)
 }
 
+// RefDocuments implements the port: the documents of model q that name its commits in the repository repoID and that want keeps, in a
+// transaction of its own (a cleanup rule's protection, R-HF-004), within the bounds of Documents.
+func (s *Store) RefDocuments(ctx context.Context, repoID int64, rq rows.RefsQuery, want func(path, variant string) bool) ([]rows.Document, error) {
+	if s.blobs == nil {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "huggingface: the data port reads no stored document")
+	}
+	var found []q.HuggingFaceStoredDocumentsRow
+	err := s.db.InTx(ctx, func(tx meta.Tx) error {
+		qs, err := txQueries(tx)
+		if err != nil {
+			return err
+		}
+		got, err := qs.HuggingFaceRefDocuments(ctx, q.HuggingFaceRefDocumentsParams{
+			RepoID: repoID, Info: rq.Info, Refs: rq.Refs, Lower: rq.Revisions, Upper: rq.Revisions + string(utf8.MaxRune),
+			MaxRows: rows.MaxDocuments + 1,
+		})
+		found = found[:0]
+		for _, r := range got {
+			found = append(found, q.HuggingFaceStoredDocumentsRow(r))
+		}
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("huggingface: the stored refs of %q: %w", rq.Info, err)
+	}
+	return s.documents(ctx, rq.Info, found, want)
+}
+
 // VersionAttributes implements the port: the attributes of the given versions by their row id.
 func (s *Store) VersionAttributes(ctx context.Context, versionIDs []int64) (map[int64][]byte, error) {
 	out := make(map[int64][]byte, len(versionIDs))

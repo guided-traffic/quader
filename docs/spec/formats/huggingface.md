@@ -261,7 +261,9 @@ Status: **Built** (HF-12) at the unit and kit tier: the resolution, the refs fil
 is no kit case (`NoHeld`: a commit the upstream no longer names has no name to list it under); integration
 `TestR_HF_004_ABranchNamesOneCommitAtATime` and `TestR_HF_004_AModelTheUpstreamDroppedAnswersItsLastCommit` (HF-3). A request without a
 revision reads the stored model info of `main` (unit `TestR_HF_004_TheDefaultBranchNamesOneCommitWhateverTheClientAsks`, HF-3; it closes
-[H-3067](#h-3067--the-model-info-of-the-default-branch-and-that-of-main-can-name-two-commits)).
+[H-3067](#h-3067--the-model-info-of-the-default-branch-and-that-of-main-can-name-two-commits)). The cleanup protection (FC-21,
+`CleanupProtected` of [cleanup.go](../../../internal/formats/huggingface/cleanup.go)): unit
+`TestR_HF_004_ACleanupRuleKeepsEveryCommitARefNames`, integration `TestR_HF_004_ACleanupRuleKeepsTheCommitMainNames`.
 
 - A request that names a branch, a tag or no revision reads the stored model info of that revision (`…/revision/{rev}`; without a
   revision `…/revision/main`, the revision `huggingface_hub` sends when its caller names none) within its cache period of 600 s, else
@@ -278,12 +280,30 @@ revision reads the stored model info of `main` (unit `TestR_HF_004_TheDefaultBra
 - **Delivery rules** (R-CUR-003) decide per model and per commit: a refused model answers 403 `not_allowed_in_repository` on every route,
   a refused commit on every route that names it or resolves to it, in the Hub's shape (R-HF-010); the refs list only the branches and
   tags whose commits the rules deliver, as every format's documents list only delivered versions ([delivery.go](../../../internal/formats/delivery.go)).
+- **Cleanup.** A cleanup rule (R-STOR-038) never removes a commit that a branch, a tag or a named revision resolves to in the remote's
+  stored documents, `main` included: each name at the commit its newest stored document names (the refs, the model info of the default
+  branch, the model info at a revision), as the model's page shows it (Q-HF-40), with the protection `ref` and the name. The protection
+  follows what the remote stored, not the Hub
+  ([Q-HF-82](#q-hf-82--a-cleanup-rule-keeps-the-commit-each-name-resolves-to-in-the-remotes-stored-documents)); a model info at a commit,
+  the ref a commit was stored through (Q-HF-42) and a listing protect nothing. The documents are read without the package's lock
+  ([Q-HF-83](#q-hf-83--the-stored-refs-are-read-without-the-packages-lock-and-a-read-past-its-bounds-fails-the-run)), and a read past the
+  bounds of R-HF-014 fails the run instead of protecting nothing.
+
+  | Upstream | What the remote stores after it read the name again | Protected by the name |
+  |---|---|---|
+  | `main` moves from A to B | the model info of `main` names B | B; A only while another name resolves to it |
+  | the tag `v1` of C is deleted; a client had resolved `v1` | the refs without `v1`; `revision/v1` held (Held above) | C, while the remote answers `v1` with it ([H-3554](#h-3554--a-name-the-upstream-deleted-keeps-its-last-commit-from-every-cleanup-rule)) |
+  | the tag `v1` of C is deleted; only the refs listed it | the refs without `v1` | nothing: the remote no longer resolves `v1` |
+  | the model is deleted | every document held | every commit a stored name resolves to |
+  | nothing read again since the move | the old documents | the old commits: the remote still answers with them |
 
 Acceptance criteria (integration, `huggingfaceremote`, stub of R-HF-017):
 
 - `GET api/models/t/tiny` and `HEAD t/tiny/resolve/main/config.json` name the same commit; after the stub moves `main` to a second commit,
   both name the first until the period ends and the second after it, never one of each.
 - With the stub answering 404 for `t/tiny` after a file of commit C was fetched, `GET api/models/t/tiny/revision/main` answers C.
+- With commit A of `main` stored and two commits stored by their hash after the stub moved `main`, a rule `keepNewest: 1` removes the
+  commit neither the order keeps nor a name resolves to and keeps A.
 
 ### R-HF-005 · The listing of a commit: tree and paths-info
 Priority: **P2** · Covers: PKG-HF-006, PKG-HF-018
@@ -1291,7 +1311,7 @@ Status: **Not built** (package FC-11 on the trash of M8-P1; `delete_repo` FC-12)
 | What | How | The trash (R-STOR-022) |
 |---|---|---|
 | a model | `delete_repo`, or its delete on the screen | every commit, file, branch and tag in one trash operation |
-| a commit | the version's delete on the screen or the API (R-STOR-018), a cleanup rule | its files and its version row; a commit a branch or a tag names answers 409 naming them, and a cleanup rule keeps it (FC-21's protector) |
+| a commit | the version's delete on the screen or the API (R-STOR-018), a cleanup rule | its files and its version row; a commit a branch or a tag names answers 409 naming them, and a cleanup rule keeps it (the protection `ref` of R-HF-004, which reads the local's refs once FC-11 stores them) |
 | a branch, a tag | R-HF-026 | none: a name holds no content |
 | a file | `deletedFile`, `deletedFolder` in a commit | none: the new commit leaves it out, earlier commits keep it |
 
@@ -1370,9 +1390,9 @@ With 25 formats nothing changes for another format: the cases stay in the format
 
 | Tier | What | Data | Seconds [I] |
 |---|---|---|---|
-| Unit (`internal/formats/huggingface`) | grammar, routes, listing merge and filtering, `HEAD` headers, git blob digest, error mapping, probes, the card's front matter and facts | JSON fixtures of a few KB; two recorded cards of 4.9 and 17 KB | 50 package seconds |
+| Unit (`internal/formats/huggingface`) | grammar, routes, listing merge and filtering, `HEAD` headers, git blob digest, error mapping, probes, the card's front matter and facts, the cleanup protection | JSON fixtures of a few KB; two recorded cards of 4.9 and 17 KB | 50 package seconds |
 | Kit (`formattest.Run`, `FuzzMatch`) | the checks of R-ARCH-010 with the format's fixtures: routes, catalogue (check 22), held (check 24), error shape (check 19) | fixtures | 0.5 |
-| Integration (`test/integration/huggingfaceremote`, shard c) | R-HF-001, R-HF-004 to R-HF-011, R-HF-018 against the stack and `hfstub` in process | bytes to KB; one declared size of 49 GB, 128 KiB streamed | 80; 15 measured [V] |
+| Integration (`test/integration/huggingfaceremote`, shard c) | R-HF-001, R-HF-004 to R-HF-011, R-HF-018 against the stack and `hfstub` in process, a cleanup rule that keeps `main`'s commit | bytes to KB; one declared size of 49 GB, 128 KiB streamed | 80; 15 measured [V] |
 | e2e (`e2e (huggingface)`) | `hf download` (snapshot and one file, a second run from the client's cache), llama.cpp `-hf` of a GGUF, each on a private remote with the snippet's `HF_TOKEN` | four files of 1.5 KB, one GGUF of 112 bytes | the set 9 to 10 s, the step 1 to 2 minutes, the leg 3.8 to 4.7 minutes locally [V]; the leg about 9 minutes in CI and in the nightly [I] |
 | Renders | creation form, model page, version page with its card, setup | one model of three commits | 40 tests |
 
@@ -2260,6 +2280,39 @@ objects.
 
 **Choice:** (a). **Applied in the spec:** R-HF-021, R-HF-025, [Deferred](#deferred).
 
+### Q-HF-82 · A cleanup rule keeps the commit each name resolves to in the remote's stored documents
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-21) — selected from the options below; it stands until the owner
+objects.
+
+A remote stores the refs when a client listed them and the model info of each revision a client named; the Hub moves and deletes branches
+and tags. The core keeps only a model's highest commit by its text (R-STOR-038), which is no commit a client asks for by name.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The names of the stored documents, each at the commit its newest document names, as the model's page shows them (chosen) | A moved name protects the commit the remote learned last; a deleted name protects its commit while the remote answers the name with it (Held) | Exactly the commits the remote answers a name with; one reading of the documents for the page and the rule, no request upstream | A name no client asked for since it moved keeps its old commit; a deleted name held keeps its commit from every rule ([H-3554](#h-3554--a-name-the-upstream-deleted-keeps-its-last-commit-from-every-cleanup-rule)) |
+| (b) The stored refs alone | — | One document | `huggingface_hub` never reads the refs: `main` of a remote only `hf` reads is protected by nothing |
+| (c) The Hub's refs, read at the run | — | Always the Hub's names | A run that fails while the upstream does, and a held name the remote still answers loses its commit |
+
+**Choice:** (a). **Applied in the spec:** R-HF-004; [storage.md](../storage.md) R-STOR-038;
+[ADR-499](../../decisions.md#adr-499--a-branch-or-tag-a-hugging-face-remote-stores-protects-its-commit-from-a-cleanup-rule).
+
+### Q-HF-83 · The stored refs are read without the package's lock, and a read past its bounds fails the run
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-21) — selected from the options below; it stands until the owner
+objects.
+
+The engine asks a protector again after it took the package's row lock, which holds back a writer that takes it (an npm dist-tag). A remote
+writes a model info or the refs as a cache entry, without the package's lock, and before the commit's files.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Read the documents as they are committed when the engine asks; a read past R-HF-014's bounds fails the call (chosen) | A name the remote moves between that read and the removal's commit is learned by the next run ([H-3553](#h-3553--a-name-the-remote-moves-during-a-removal-can-name-a-commit-whose-files-are-gone)) | No lock on the path of every metadata fill; nothing protected is removed because a model's documents were too many to read | The window of one transaction |
+| (b) Every fill of a model info or the refs takes the package's row lock | — | No window | A lock on the hot read path of every client, waiting behind a cleanup's removal |
+| (c) Past the bounds, protect nothing | — | The run goes on | It removes `main`'s commit of a model with many documents |
+
+**Choice:** (a). **Applied in the spec:** R-HF-004.
+
 ## What this does not cover
 
 ### H-2921 · Files over 50 GB are out of reach for `huggingface_hub`
@@ -2347,3 +2400,20 @@ on a repository whose models are committed often. Q-HF-78's option (b), or a quo
 Stage: R-HF-028 ([Q-HF-71](#q-hf-71--an-lfs-part-that-arrives-early-waits-for-its-turn)). huggingface.js sends five parts at once
 [V-code]; Quader takes them in order, so the upload runs at one connection's speed while four wait. Dormant until FC-13 is built. What
 makes it real: a large upload by huggingface.js over a path where one connection is slower than the line.
+
+### H-3553 · A name the remote moves during a removal can name a commit whose files are gone
+
+Stage: R-HF-004, R-STOR-038 ([Q-HF-83](#q-hf-83--the-stored-refs-are-read-without-the-packages-lock-and-a-read-past-its-bounds-fails-the-run)).
+A cleanup rule removes a stored commit no name resolves to in the transaction that asked for the protections; when a client's request makes
+the remote read a branch again in that window, and the branch now names that commit, the branch names a commit whose files are gone. The
+remote fetches them from the upstream at the next request, as it fetches every file it does not hold. Live for a Hugging Face remote with a
+rule. What makes it real: a branch moved back to a commit the remote holds, read within the milliseconds of a removal; the files are lost
+only when the upstream no longer serves the commit either.
+
+### H-3554 · A name the upstream deleted keeps its last commit from every cleanup rule
+
+Stage: R-HF-004 ([Q-HF-82](#q-hf-82--a-cleanup-rule-keeps-the-commit-each-name-resolves-to-in-the-remotes-stored-documents)). A branch or tag
+the upstream deleted, which a client had resolved by its model info, stays answered with its last commit (Held, Q-REPO-494), so a rule never
+frees that commit. Live for a Hugging Face remote with a rule. What makes it real: a model whose branches the upstream rotates (a
+`preview` per week) read through the remote; the commits stay until a person deletes their files (R-STOR-018) or the remote's cache is
+emptied.

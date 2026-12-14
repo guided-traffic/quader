@@ -86,6 +86,74 @@ func (q *Queries) HuggingFaceLatestFacts(ctx context.Context, arg HuggingFaceLat
 	return items, nil
 }
 
+const huggingFaceRefDocuments = `-- name: HuggingFaceRefDocuments :many
+SELECT e.path::text AS path,
+       e.variant::text AS variant,
+       e.validated_at,
+       e.blob_sha256,
+       b.size
+  FROM remote_cache_entries e
+  JOIN blobs b ON b.sha256 = e.blob_sha256
+ WHERE e.repo_id = $1::bigint AND e.kind = 'metadata' AND e.variant = ''
+   AND (e.path IN ($2::text, $3::text)
+        OR (e.path >= $4::text COLLATE "C" AND e.path < $5::text COLLATE "C"))
+ ORDER BY e.path, e.variant
+ LIMIT $6::int
+`
+
+type HuggingFaceRefDocumentsParams struct {
+	RepoID  int64
+	Info    string
+	Refs    string
+	Lower   string
+	Upper   string
+	MaxRows int32
+}
+
+type HuggingFaceRefDocumentsRow struct {
+	Path        string
+	Variant     string
+	ValidatedAt pgtype.Timestamptz
+	BlobSha256  []byte
+	Size        int64
+}
+
+// The metadata documents of a model in the repository repo_id that name its commits (formats/huggingface.md R-HF-004): the model info
+// (info), the refs (refs) and the model infos at a revision, every path in [lower, upper); never the pages of a listing. A cleanup
+// rule's protection reads them, outside a transaction of the engine, as HuggingFaceStoredDocuments lists them, at most max_rows.
+func (q *Queries) HuggingFaceRefDocuments(ctx context.Context, arg HuggingFaceRefDocumentsParams) ([]HuggingFaceRefDocumentsRow, error) {
+	rows, err := q.db.Query(ctx, huggingFaceRefDocuments,
+		arg.RepoID,
+		arg.Info,
+		arg.Refs,
+		arg.Lower,
+		arg.Upper,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []HuggingFaceRefDocumentsRow{}
+	for rows.Next() {
+		var i HuggingFaceRefDocumentsRow
+		if err := rows.Scan(
+			&i.Path,
+			&i.Variant,
+			&i.ValidatedAt,
+			&i.BlobSha256,
+			&i.Size,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const huggingFaceRepoDocuments = `-- name: HuggingFaceRepoDocuments :many
 SELECT e.path::text AS path,
        e.variant::text AS variant,

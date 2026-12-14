@@ -133,7 +133,7 @@ names the versions of one package a rule never removes beyond the core's protect
 | Debian | none (the owner's answer to O3 of W-82: the upstream part is free text) | the newest version per suite, component and architecture, local only | the package file of every architecture |
 | Generic | none (no view, no versions) | none | each file its own unit |
 | ClamAV | none (a system repository takes no rules) | none | – |
-| Hugging Face | none: a version is a commit ([view.go](../../internal/formats/huggingface/view.go)) | none yet: the commits a stored branch or tag names are not protected | the commit's files, any of them the lead |
+| Hugging Face | none: a version is a commit ([view.go](../../internal/formats/huggingface/view.go)) | every commit a branch, a tag or a named revision of the remote's stored documents names, remote only ([cleanup.go](../../internal/formats/huggingface/cleanup.go)) | the commit's files, any of them the lead |
 | Ollama | none: a tag names a size and a quantisation, not a release ([view.go](../../internal/formats/ollama/view.go), Q-OLL-17) | none needed: a list's children are blobs, never versions | the tag item; its manifest and blobs go by the references (R-OLL-005) |
 | PyPI | none yet: PEP 440's line comes with `VersionLiner` (formats/pypi.md R-PYPI-004) | none | every wheel and the sdist, the first stored the lead; a wheel's `.metadata` is linked to no version and goes with its wheel (R-PYPI-008) |
 | Helm | none yet: SemVer's line comes with `VersionLiner` (formats/helm.md R-HELM-022) | none | the chart archive (lead) |

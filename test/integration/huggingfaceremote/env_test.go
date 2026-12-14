@@ -4,8 +4,9 @@
 // upstream of test/hfstub (formats/huggingface.md R-HF-001, R-HF-004 to R-HF-011): the format in the formats list, a branch that moves
 // and a model the upstream drops, a listing of three upstream pages, a file fetched by its commit through the upstream's redirects, a
 // file with one wrong byte, the Xet signals the stub sends, the remote's token and the CDN that never receives it, the Hub's refusals
-// as two clients' recorded request sequences meet them, and a file of 49 GB. The grammars, the documents' shapes, the headers of a
-// HEAD, the error table and the bounds are the unit tests' and the kit's (internal/formats/huggingface). The stub runs in the test
+// as two clients' recorded request sequences meet them, a file of 49 GB, and a cleanup rule that keeps the commit main names. The
+// grammars, the documents' shapes, the headers of a HEAD, the error table and the bounds are the unit tests' and the kit's
+// (internal/formats/huggingface). The stub runs in the test
 // process on TLS as hub.localhost and cdn.localhost; the replicas reach both through app.Options.DialOverride, and the egress rules
 // admit the loopback address the stub listens on, as an operator would.
 //

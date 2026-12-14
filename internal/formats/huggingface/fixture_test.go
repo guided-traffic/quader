@@ -168,6 +168,18 @@ func (m *memStore) RepoDocuments(ctx context.Context, _ formats.Tx, repoID int64
 	return m.Documents(ctx, repoID, prefix, want)
 }
 
+// RefDocuments reads the documents of every repository at the paths of rq, as the data port's statement selects them.
+func (m *memStore) RefDocuments(_ context.Context, _ int64, rq rows.RefsQuery, want func(path, variant string) bool) ([]rows.Document, error) {
+	var out []rows.Document
+	for _, d := range m.docs {
+		at := d.Path == rq.Info || d.Path == rq.Refs || strings.HasPrefix(d.Path, rq.Revisions)
+		if at && d.Variant == "" && want(d.Path, d.Variant) {
+			out = append(out, d)
+		}
+	}
+	return out, nil
+}
+
 func (m *memStore) VersionAttributes(_ context.Context, ids []int64) (map[int64][]byte, error) {
 	out := map[int64][]byte{}
 	for _, id := range ids {

@@ -3890,6 +3890,43 @@ repository would answer 401, where it is needed most.
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-008; [identity-and-authentication.md](spec/identity-and-authentication.md)
 R-AUTH-034, R-AUTH-035, Q-AUTH-640; [formats/npm.md](spec/formats/npm.md) R-NPM-020, R-NPM-021.
 
+### ADR-499 · A branch or tag a Hugging Face remote stores protects its commit from a cleanup rule
+
+**Status:** Decided by the development agent on 2026-12-14 while building FC-21 of the formats completion plan
+([Q-HF-82](spec/formats/huggingface.md#q-hf-82--a-cleanup-rule-keeps-the-commit-each-name-resolves-to-in-the-remotes-stored-documents),
+[Q-HF-83](spec/formats/huggingface.md#q-hf-83--the-stored-refs-are-read-without-the-packages-lock-and-a-read-past-its-bounds-fails-the-run))
+— it stands until the owner objects. Built (package FC-21).
+
+**Context.** A Hugging Face version is a commit, and the core keeps only a model's highest commit by its text (R-STOR-038): a rule could
+remove the files of the commit `main` names, which every client loads by default. ADR-331's two kinds of protection name an npm dist-tag
+and a Debian suite; neither fits a git ref.
+
+**Decision.**
+- The format contract gains the kind `formats.ProtectedRef` (`"ref"`, the detail the ref's name): a branch, a tag or another named revision
+  resolves to the version. An addition that keeps `ContractVersion`.
+- Hugging Face implements `CleanupProtector` for the class remote: every commit a name resolves to in the remote's stored documents (the
+  refs, the default branch's model info, the model info at a revision), each name at the commit its newest document names, as the model's
+  page shows it. The data port gains `RefDocuments`, one statement (`HuggingFaceRefDocuments`) over those paths without the listings' pages,
+  in a transaction of its own.
+- The documents are read without the package's lock; a read past R-HF-014's bounds fails the run.
+
+```mermaid
+flowchart LR
+  D["stored refs and<br/>model infos by name"] --> N["each name at the commit<br/>of its newest document"]
+  N --> P["those commits: ProtectedRef"]
+  P --> E["the engine skips them,<br/>before and after the lock"]
+```
+
+**Consequences.** A moved name protects the commit the remote learned last, a name the upstream deleted protects its commit while the
+remote answers with it (H-3554), and a name the remote moves within a removal's transaction is learned by the next run (H-3553). The class
+local adds its refs to the same kind when FC-11 stores them.
+
+**Alternatives considered.** The stored refs alone: `huggingface_hub` never reads them. The Hub's refs read at the run: a run that fails
+with the upstream and loses a held name's commit. A lock on every fill of a model info: the hot read path waits behind a removal.
+
+**Spec:** [formats/huggingface.md](spec/formats/huggingface.md) R-HF-004; [storage.md](spec/storage.md) R-STOR-038;
+[architecture.md](spec/architecture.md) R-ARCH-008.
+
 ### ADR-333 · The format contract gains how a format's client reads a dependency's range
 
 **Status:** Decided by the development agent on 2026-12-06 under the owner's task #111 ("Used-by marks whose range holds the version", one
@@ -14952,10 +14989,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-54 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+56 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 54 questions</summary>
+<summary>Q-HF: 56 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15013,6 +15050,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-79](spec/formats/huggingface.md#q-hf-79--a-virtual-resolves-a-model-to-one-member-writes-go-to-the-deployment-target-and-answer-with-the-virtuals-address) | A virtual resolves a model to one member, writes go to the deployment target and answer with the virtual's address | Decided by the development agent on 2026-12-13 | (a) One member per model and request | — |
 | [Q-HF-80](spec/formats/huggingface.md#q-hf-80--a-model-is-removed-to-the-trash-as-one-operation-a-commit-a-ref-names-is-not-removed-alone) | A model is removed to the trash as one operation; a commit a ref names is not removed alone | Decided by the development agent on 2026-12-13 | (a) A model's removal trashes everything in one operation; a commit a branch or tag names answers 409; a restore over a model created again answers 409 `model_exists` | — |
 | [Q-HF-81](spec/formats/huggingface.md#q-hf-81--what-l3-does-not-offer-pull-requests-git-copies-from-another-repository-the-cards-check) | What L3 does not offer: pull requests, git, copies from another repository, the card's check | Decided by the development agent on 2026-12-13 | (a) Not offered | — |
+| [Q-HF-82](spec/formats/huggingface.md#q-hf-82--a-cleanup-rule-keeps-the-commit-each-name-resolves-to-in-the-remotes-stored-documents) | A cleanup rule keeps the commit each name resolves to in the remote's stored documents | Decided by the development agent on 2026-12-14 | (a) The names of the stored documents, each at the commit its newest document names, as the model's page shows them | [ADR-499](#adr-499--a-branch-or-tag-a-hugging-face-remote-stores-protects-its-commit-from-a-cleanup-rule) |
+| [Q-HF-83](spec/formats/huggingface.md#q-hf-83--the-stored-refs-are-read-without-the-packages-lock-and-a-read-past-its-bounds-fails-the-run) | The stored refs are read without the package's lock, and a read past its bounds fails the run | Decided by the development agent on 2026-12-14 | (a) Read the documents as they are committed when the engine asks; a read past R-HF-014's bounds fails the call | [ADR-499](#adr-499--a-branch-or-tag-a-hugging-face-remote-stores-protects-its-commit-from-a-cleanup-rule) |
 
 </details>
 

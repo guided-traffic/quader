@@ -33,3 +33,10 @@ type LatestFacts struct {
 	Documents []Document
 	Newest    string
 }
+
+// RefsQuery names the paths of a model's stored documents that name its commits by a branch, a tag or a revision (formats/huggingface.md
+// R-HF-004): the model info (Info), the refs (Refs) and every model info at a revision, the paths below Revisions. A cleanup rule's
+// protection reads them; the pages of a commit's listing are not among them.
+type RefsQuery struct {
+	Info, Refs, Revisions string
+}
