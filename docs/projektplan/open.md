@@ -937,9 +937,19 @@ Acts only he can do:
   mapping that grants `deploy` on it to the release job of `build.yml` on a `v*` tag (the conditions are in
   [releasing.md](../developer/releasing.md#secrets-and-settings)). The issuer can come from his Helm values, which the lander prepares
   in his Flux checkout on his word.
-- **A Hugging Face account for one live probe** of the answers the spec marks [NV] (formats/huggingface.md): whether a gated model the
-  account has not accepted answers 401 or 403, and whether a private model answers 401 `RepoNotFound` anonymously. The test upstream
-  answers by the spec's choice (the builder of HF-3, 2026-12-11).
+- **A Hugging Face account for one live probe, from 2026-12-21** (the owner, 2026-12-14: "Account bekommst du erst ab 21.12. … Das
+  besorge ich dir dann"). Until then nothing asks for it. On that day, one probe of the answers the spec marks [NV]
+  ([formats/huggingface.md](../spec/formats/huggingface.md), the list under its research table), each written back as `[V-live <date>]`
+  and the test upstream corrected where the Hub differs:
+  - a gated model the account has not accepted: 401 or 403; a private model asked anonymously: 401 `RepoNotFound` or another answer;
+    a gated model the account accepted, read through a remote with that account and then by a Quader member without one (Q-HF-15);
+  - the Hub's page size of a tree; whether a model's default branch can be other than `main`;
+  - a one-segment legacy name (`gpt2`) and a case variant of a name: a redirect is expected (R-REPO-039);
+  - `resolve/<name>/…` where a branch and a tag share the name: which one the Hub answers;
+  - whether the Hub's first commit of a new model holds `.gitattributes`;
+  - `huggingface_hub`'s read timeouts and the statuses its download retries, against the live Hub (PKG-HF-008).
+  The account's token goes into a remote's credential on his installation or a local file the probe reads; it is never written into
+  the repository, a log or a report (the builder of HF-3, 2026-12-11; the list completed by the lander, 2026-12-14).
 - **A person on Windows** for the NuGet rows nobody ran: nuget.exe and the .NET SDK on Windows, the Visual Studio 2022 checklist
   ([R-NUGET-027](../spec/formats/nuget.md#r-nuget-027--acceptance-test-suite)), Visual Studio and WinDbg against the symbol server
   ([H-2855](../spec/formats/nuget.md#h-2855--visual-studio-and-windbg-were-not-run-against-the-symbol-server)).
