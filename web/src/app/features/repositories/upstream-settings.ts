@@ -37,6 +37,7 @@ import { UpstreamTestResultView } from './upstream-test-result';
 import { Loading } from '../../shared/ui/loading';
 import { Busy } from '../../shared/ui/busy';
 import { ClientCertificatesApi } from '../../api/client-certificates-api';
+import { certificateChoices, upstreamHost } from './certificate-choice';
 import { OutboundProxiesApi } from '../../api/outbound-proxies-api';
 import { valueOf } from '../../shared/paged-resource';
 
@@ -731,6 +732,12 @@ export function upstreamAuthLabel(mode: string): string {
                   }
                 </select>
               </div>
+              @if (unmatchedCertificate(); as u) {
+                <p class="hint warn-line">
+                  <span class="material-icons inline warn" aria-hidden="true">warning</span
+                  ><span i18n="@@upstream.client-certificate.unmatched">Presented only to {{ u.hosts }}, not to the upstream host {{ u.host }}: choose another certificate or none.</span>
+                </p>
+              }
               <p id="d-remote-clientCertificate" class="hint">
                 <ng-container i18n="@@upstream.client-certificate.hint">Presented to an upstream that asks who connects (mutual TLS).</ng-container>
                 @if (proxyRestricted()) {
@@ -1148,11 +1155,19 @@ export class UpstreamSettings {
     params: () => (this.canListProxies() ? true : undefined),
     loader: () => this.certificatesApi.list(),
   });
-  protected readonly certificateOptions = computed(() => {
-    const names = (valueOf(this.certificates) ?? []).map((c) => c.name);
-    const stored = this.upstream().clientCertificate;
-    if (stored !== '' && !names.includes(stored)) names.push(stored);
-    return [{ value: '', label: $localize`:@@upstream.client-certificate.none:None` }, ...names.sort().map((n) => ({ value: n, label: n }))];
+  /** The certificates that fit the upstream's host, each with its hosts; a stored one that fits none stays, marked (Q-UI-2117). */
+  protected readonly certificateOptions = computed(() =>
+    certificateChoices(valueOf(this.certificates) ?? [], this.upstream().clientCertificate, this.upstream().url, {
+      none: $localize`:@@upstream.client-certificate.none:None`,
+      notFor: (host) => $localize`:@@upstream.client-certificate.not-for:not for ${host}:host:`,
+    }),
+  );
+  /** The chosen certificate where the upstream's host is outside its hosts, which the save refuses (Q-REPO-593); null otherwise. */
+  protected readonly unmatchedCertificate = computed(() => {
+    const chosen = this.upstream().clientCertificate;
+    const o = this.certificateOptions().find((x) => x.value === chosen && x.unmatched);
+    const c = o && (valueOf(this.certificates) ?? []).find((x) => x.name === chosen);
+    return c ? { hosts: c.hosts.join(', '), host: upstreamHost(this.upstream().url) } : null;
   });
   protected readonly headersId = controlIdOf('/remote/headers');
   protected readonly headerNamePlaceholder = 'X-Api-Key';

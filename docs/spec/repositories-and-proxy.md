@@ -4183,7 +4183,8 @@ Acceptance criteria:
 Priority: **P1** · Covers: RMT-007
 
 Built: the table, the API, the handshake of the outbound factory, the expiry gauge and the screen **Client certificates** (package
-RS-3); a certificate's hosts, the two connection pools of a client and the alert `QuaderClientCertificateExpiring` (package RS-26). Code:
+RS-3); a certificate's hosts, the two connection pools of a client and the alert `QuaderClientCertificateExpiring` (package RS-26); the
+one host rule of `extraHosts` and a certificate's hosts and the field that offers what fits the upstream's host (package RS-23). Code:
 [internal/clientcerts](../../internal/clientcerts/), [client_certificates_api.go](../../internal/api/v1/client_certificates_api.go),
 `WithNamedClientCertificate` and `certChoice` of [internal/outbound/certificates.go](../../internal/outbound/certificates.go),
 `checkClientCertificate` of [internal/repository/outbound_proxy.go](../../internal/repository/outbound_proxy.go)
@@ -4217,8 +4218,10 @@ sequenceDiagram
   `key_mismatch`.
 - A certificate names the hosts it may be presented to, at least one, given at the create and never changed
   ([Q-REPO-593](#q-repo-593--a-client-certificate-stores-the-hosts-it-may-be-presented-to)): host patterns in the spelling of
-  `extraHosts`. A remote repository whose upstream host is outside them is refused at save and in the unsaved upstream test with
-  422 `certificate_host_refused`.
+  `extraHosts`, refused by the same rule ([internal/hostpattern](../../internal/hostpattern/hostpattern.go)). A remote repository whose
+  upstream host is outside them is refused at save and in the unsaved upstream test with 422 `certificate_host_refused`; the field of
+  the remote's settings offers only the certificates that fit its upstream's host, each with its hosts
+  ([api-and-ui.md](api-and-ui.md) Q-UI-2117).
 - A remote repository selects one by name; it is presented only on connections made for that
   repository to its upstream origin and its `extraHosts` with `sendCredentials`, and only to a host among its hosts, a redirect hop
   included. A request that must not present it goes on a connection pool of its own
@@ -4263,6 +4266,9 @@ Acceptance criteria:
 - A remote whose upstream host is outside the certificate's hosts is refused with 422 `certificate_host_refused`; a redirect to such a
   host gets no certificate; a discovery request to a host a client request reached with the certificate goes on another connection
   without it (`TestR_REPO_034_ACertificateGoesOnlyToItsHostsAndOnConnectionsOfItsOwn`).
+- Unit (microseconds): `TestR_REPO_034_AHostPatternIsCheckedByOneRule` (the one rule of a pattern of `extraHosts` and of a
+  certificate's hosts); Vitest `certificate-choice.spec.ts` and `upstream-settings.spec.ts` (the field offers what fits the upstream's
+  host with its hosts, a stored certificate that fits none stays, marked, with its warning; Q-UI-2117).
 
 ### R-REPO-035 · Trusted CA bundles
 Priority: **P1** · Covers: RMT-008

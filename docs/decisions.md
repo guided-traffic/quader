@@ -17673,10 +17673,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1048 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1049 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1048 questions</summary>
+<summary>Q-UI: 1049 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18728,6 +18728,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2113](spec/api-and-ui.md#q-ui-2113--the-storage-page-links-the-client-certificates-in-the-sentence-that-links-the-outbound-proxies) | The storage page links the client certificates in the sentence that links the outbound proxies | Decided by the development agent on 2026-12-14 (RS-26) | (a) The hint of the section **Connections** that names the outbound proxies goes on: "…, and an upstream that asks who connects gets one of the client certificates", the last words the link | — |
 | [Q-UI-2114](spec/api-and-ui.md#q-ui-2114--keep-a-copy-of-every-downloaded-artifact-is-a-check-box-in-the-section-cache) | Keep a copy of every downloaded artifact is a check box in the section Cache | Decided by the development agent on 2026-12-14 (RS-4) | (a) A check box **Keep a copy of every downloaded artifact**, checked by default, in the closed section **Cache** above **Invalidate cache**, saved on its own with the page's `ETag`; offered only where the format declares `passThrough`; its help says what stops working; a mirror, the repository's malware or signature gate and the installation's malware switch hold it checked and read-only with the reason as its tooltip | [ADR-528](#adr-528--a-remote-passes-artifacts-through-only-where-its-format-and-its-gates-allow-streaming-through-a-hash-and-storing-nothing) |
 | [Q-UI-2116](spec/api-and-ui.md#q-ui-2116--the-property-field-stands-in-the-drawer-after-the-path) | The property field stands in the drawer, after the path | Decided by the development agent on 2026-12-14 (RS-12) | (a) One text field **Property** in the drawer after **Path**, `key=value` with the example as placeholder, a parameter of the address and a chip; it searches without a name | — |
+| [Q-UI-2117](spec/api-and-ui.md#q-ui-2117--the-client-certificate-field-offers-the-certificates-that-fit-the-upstreams-host-with-their-hosts) | The client certificate field offers the certificates that fit the upstream's host, with their hosts | Decided by the development agent on 2026-12-14 (RS-23) | (a) The select offers **None** and, by name, every certificate whose hosts match the URL's host by the server's rule, its hosts in brackets after its name; while the URL names no host, every certificate; a stored choice that fits none stays selected, marked "not for <host>", with a warning under the field that names its hosts and the upstream's host | — |
 
 </details>
 

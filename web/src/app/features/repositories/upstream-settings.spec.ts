@@ -682,10 +682,12 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
     it('R-REPO-034 R-REPO-036 Upstream details holds the client certificate at None and the custom headers; a sensitive value is write-only', async () => {
       const open = (capabilities: readonly string[], upstream = initialUpstream(NPM)) =>
         renderScreen(UpstreamSettings, { inputs: { form: { ...EMPTY_FORM, upstream }, format: NPM, project: 'web' }, capabilities });
-      const admin = await open(['repositories:write-config', 'settings:read']);
+      const partner = { ...initialUpstream(NPM), url: 'https://registry.partner.example/' };
+      const admin = await open(['repositories:write-config', 'settings:read'], partner);
       const select = control(admin.root, 'f-remote-clientCertificate') as unknown as HTMLSelectElement;
       expect(admin.root.querySelector('.upstream-details #f-remote-clientCertificate')).not.toBeNull();
-      expect([...select.options].map((o) => o.text.trim())).toEqual(['None', 'partner-mtls']);
+      // A certificate is offered with its hosts where they fit the upstream's host (Q-UI-2117).
+      expect([...select.options].map((o) => o.text.trim())).toEqual(['None', 'partner-mtls (registry.partner.example, *.cdn.partner.example)']);
       expect(created(admin, NPM)).not.toHaveProperty('clientCertificate');
       expect(created(admin, NPM)).not.toHaveProperty('headers');
       select.value = 'partner-mtls';
@@ -716,6 +718,17 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
       const read = control(owner.root, 'f-remote-clientCertificate') as unknown as HTMLSelectElement;
       expect(read.disabled).toBe(true);
       expect(read.value).toBe('partner-mtls');
+
+      // The npm public registry is none of the certificate's hosts: it is not offered, and a stored choice of it stays, marked (Q-UI-2117).
+      const npmjs = await open(['repositories:write-config', 'settings:read']);
+      expect([...(control(npmjs.root, 'f-remote-clientCertificate') as unknown as HTMLSelectElement).options].map((o) => o.text.trim())).toEqual(['None']);
+      const kept = await open(['repositories:write-config', 'settings:read'], { ...initialUpstream(NPM), clientCertificate: 'partner-mtls' });
+      const marked = control(kept.root, 'f-remote-clientCertificate') as unknown as HTMLSelectElement;
+      expect(marked.value).toBe('partner-mtls');
+      expect(marked.selectedOptions[0]?.text.trim()).toBe('partner-mtls (registry.partner.example, *.cdn.partner.example) – not for registry.npmjs.org');
+      expect(text(kept.root.querySelector('.upstream-identity .warn-line > span:last-child')!)).toBe(
+        'Presented only to registry.partner.example, *.cdn.partner.example, not to the upstream host registry.npmjs.org: choose another certificate or none.',
+      );
     });
 
     it('R-UI-082 R-REPO-065 Upstream details holds the background download, checked; unchecked it is written as off, a stored off reads back', async () => {

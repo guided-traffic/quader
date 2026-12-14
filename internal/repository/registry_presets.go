@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/bidi"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/hostpattern"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
@@ -117,8 +118,8 @@ func checkPresetHosts(v *validation, at string, in []ExtraHost) []ExtraHost {
 	}
 	seen := map[string]bool{}
 	for i, h := range in {
-		h.Pattern = strings.ToLower(strings.TrimSpace(h.Pattern))
-		if why := checkHostPattern(h.Pattern); why != "" {
+		h.Pattern = hostpattern.Normalize(h.Pattern)
+		if why := hostpattern.Check(h.Pattern); why != "" {
 			v.add(at+"/"+strconv.Itoa(i)+"/pattern", codeInvalidPattern, why)
 		} else if seen[h.Pattern] {
 			v.add(at+"/"+strconv.Itoa(i)+"/pattern", codeInvalidValue, "the host is named twice")

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/netip"
 	"net/url"
-	"path"
 	"regexp"
 	"strconv"
 	"strings"
@@ -13,6 +12,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/hostpattern"
 	"github.com/guided-traffic/quader/internal/observability"
 )
 
@@ -46,7 +46,6 @@ const (
 )
 
 var (
-	hostPattern = regexp.MustCompile(`^[a-z0-9*?.\-_]{1,253}$`)
 	// proxyName is the name of an outbound proxy (R-REPO-037, the CHECK of outbound_proxies.name).
 	proxyName = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,63}$`)
 	mediaType = regexp.MustCompile(`^[a-z0-9][a-z0-9!#$&^_.+-]*/[a-z0-9][a-z0-9!#$&^_.+-]*$`)
@@ -226,24 +225,12 @@ func (r *remoteResolver) url(s *RemoteSettings, in remoteInput) {
 		r.v.add("/remote/extraHosts", codeOutOfRange, "at most "+strconv.Itoa(maxExtraHosts)+" entries")
 	}
 	for i, h := range hosts {
-		hosts[i].Pattern = strings.ToLower(strings.TrimSpace(h.Pattern))
-		if why := checkHostPattern(hosts[i].Pattern); why != "" {
+		hosts[i].Pattern = hostpattern.Normalize(h.Pattern)
+		if why := hostpattern.Check(hosts[i].Pattern); why != "" {
 			r.v.add("/remote/extraHosts/"+strconv.Itoa(i)+"/pattern", codeInvalidPattern, why)
 		}
 	}
 	s.ExtraHosts = hosts
-}
-
-// checkHostPattern validates a host pattern of extraHosts: a lower-case host name
-// with the wildcards * and ?, no port, no path.
-func checkHostPattern(p string) string {
-	if !hostPattern.MatchString(p) {
-		return "must be a host name pattern in lower case: letters, digits, '.', '-', '_', '*' and '?', without port or path"
-	}
-	if _, err := path.Match(p, ""); err != nil {
-		return "is not a valid pattern: " + err.Error()
-	}
-	return ""
 }
 
 // NormalizeUpstreamURL checks the upstream URL and returns it normalized: scheme

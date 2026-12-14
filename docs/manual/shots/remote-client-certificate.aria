@@ -1,9 +1,7 @@
 - text: Client certificate
 - combobox "Client certificate":
   - option "None"
-  - option "build-cache-mtls"
-  - option "legacy-partner"
-  - option "partner-mtls" [selected]
+  - option "partner-mtls (registry.npmjs.org, repo.maven.apache.org, *.partner-mirror.example)" [selected]
 - paragraph:
   - text: Presented to an upstream that asks who connects (mutual TLS).
   - link "Client certificates":

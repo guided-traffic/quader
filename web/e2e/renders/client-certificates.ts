@@ -87,6 +87,7 @@ export async function* certificatePage(page: Page): AsyncGenerator<string> {
  */
 export async function* remoteCertificate(page: Page): AsyncGenerator<string> {
   const base = `/api/v1/projects/${mainProject}/repositories/npmjs`;
+  let stored = partnerCertificate;
   await page.route(
     (url: URL) => url.pathname === base,
     (route: Route) =>
@@ -95,7 +96,7 @@ export async function* remoteCertificate(page: Page): AsyncGenerator<string> {
             ...body,
             remote: body.remote && {
               ...body.remote,
-              clientCertificate: partnerCertificate,
+              clientCertificate: stored,
               headers: [
                 { name: 'X-Tenant', value: 'web-frontend', sensitive: false },
                 { name: 'X-Api-Key', value: { set: true }, sensitive: true },
@@ -105,11 +106,19 @@ export async function* remoteCertificate(page: Page): AsyncGenerator<string> {
         : route.fallback(),
   );
   await answerList(page);
-  await page.reload();
-  // By its place, not its English name: the German pass renders this walk too.
-  await page.locator('main quader-upstream-settings quader-disclosure.upstream-details button.inline-toggle').click();
-  await expect(page.locator('main #f-remote-headers-1-value')).toBeVisible();
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  const opened = async (): Promise<void> => {
+    await page.reload();
+    // By its place, not its English name: the German pass renders this walk too.
+    await page.locator('main quader-upstream-settings quader-disclosure.upstream-details button.inline-toggle').click();
+    await expect(page.locator('main #f-remote-headers-1-value')).toBeVisible();
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  };
+  await opened();
   yield 'mtls';
+  // A stored certificate whose hosts the upstream's host is outside stays chosen, marked, with the warning under it (Q-UI-2117).
+  stored = 'legacy-partner';
+  await opened();
+  await expect(page.locator('main .upstream-identity .warn-line')).toBeVisible();
+  yield 'mtls-unmatched';
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 }

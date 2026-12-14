@@ -40381,6 +40381,25 @@ scanned or counted) has to stand where it is set.
 
 **Choice:** (a). **Applied in the spec:** R-UI-011's table.
 
+### Q-UI-2117 · The client certificate field offers the certificates that fit the upstream's host, with their hosts
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-23) — selected from the options below; it stands until the owner
+objects. Built: `certificateChoices` of [certificate-choice.ts](../../web/src/app/features/repositories/certificate-choice.ts) and the
+field **Client certificate** of [upstream-settings.ts](../../web/src/app/features/repositories/upstream-settings.ts).
+
+Context: since RS-26 a certificate is presented only to its hosts, and a remote whose upstream host is outside them is refused at the
+save ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-593). The field (Q-UI-2103) offered every certificate by its name:
+the chooser picked one the save then refused, and could not see to whom a certificate goes.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The select offers **None** and, by name, every certificate whose hosts match the URL's host by the server's rule, its hosts in brackets after its name; while the URL names no host, every certificate; a stored choice that fits none stays selected, marked "not for <host>", with a warning under the field that names its hosts and the upstream's host (chosen) | `partner-mtls (registry.partner.example, *.cdn.partner.example)` | Only what the save accepts is offered; whom a certificate goes to is read where it is chosen; nothing stored disappears from view | A certificate of another host is not offered until the URL changes |
+| (b) Every certificate, each with its hosts | The list as it was, with the hosts | Nothing hidden | A choice the save refuses is offered as any other |
+| (c) The hosts of the chosen certificate as a hint under the field | One line under the select | Short options | The hosts of the others are read only by choosing them |
+
+**Choice:** (a). The host rule is the server's (`outbound.HostIn`: `*` and `?`, lower case), `hostMatches` in the browser.
+**Applied in the spec:** [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-034.
+
 ## What this does not cover
 
 ### H-2690 · A file of a disabled repository offers its address in the search

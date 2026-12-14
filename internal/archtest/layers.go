@@ -99,6 +99,9 @@ func layerTable() []layerRule {
 		// The one builder of an upstream address below a remote's URL (repositories-and-proxy.md R-REPO-025): errs and the standard
 		// library only, a leaf so that the remote engine and every format's adapter encode each path segment the same way.
 		{"internal/upstreamurl", layerLeaf},
+		// The one rule of a host pattern (repositories-and-proxy.md R-REPO-024, R-REPO-034): the standard library only, a leaf so that a
+		// remote's extraHosts and a client certificate's hosts are refused alike.
+		{"internal/hostpattern", layerLeaf},
 		// The checksum files beside a stored file (storage.md R-STOR-010): errs and the standard library only, a leaf so that the
 		// generic layer, a format that declares catalog.Facts.ChecksumSidecars and the conformance kit read and check them alike.
 		{"internal/sidecar", layerLeaf},

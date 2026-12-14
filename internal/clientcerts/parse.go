@@ -16,14 +16,13 @@ import (
 	"encoding/hex"
 	"encoding/pem"
 	"errors"
-	"path"
 	"regexp"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/hostpattern"
 )
 
 // The bounds of an upload (api-and-ui.md R-API-017's key material).
@@ -39,12 +38,7 @@ const (
 // codeInvalidCertificate is the field code of a bundle that holds no readable chain and key.
 const codeInvalidCertificate = "invalid_certificate"
 
-var (
-	nameRE = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,63}$`)
-	// hostRE is a host pattern in the spelling of a remote's extraHosts (R-REPO-024): a lower-case host name or address with the
-	// wildcards * and ?, no port, no path.
-	hostRE = regexp.MustCompile(`^[a-z0-9*?.\-_]{1,253}$`)
-)
+var nameRE = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,63}$`)
 
 // Bundle is a parsed upload: the chain as PEM without the key, the key as one PEM block, and the facts of the leaf.
 type Bundle struct {
@@ -205,12 +199,10 @@ func checkHosts(in []string) ([]string, error) {
 	}
 	out := make([]string, 0, len(in))
 	for i, raw := range in {
-		p := strings.ToLower(strings.TrimSpace(raw))
-		if _, err := path.Match(p, ""); err != nil || !hostRE.MatchString(p) {
-			fields = append(fields, errs.FieldError{
-				Pointer: "/hosts/" + strconv.Itoa(i), Code: "invalid_pattern",
-				Detail: "is a host name in lower case: letters, digits, '.', '-', '_', with * and ? as wildcards (*.partner.example), without port or path",
-			})
+		// A host pattern in the spelling of a remote's extraHosts (R-REPO-024), by the same rule.
+		p := hostpattern.Normalize(raw)
+		if why := hostpattern.Check(p); why != "" {
+			fields = append(fields, errs.FieldError{Pointer: "/hosts/" + strconv.Itoa(i), Code: "invalid_pattern", Detail: why})
 			continue
 		}
 		if !slices.Contains(out, p) {
