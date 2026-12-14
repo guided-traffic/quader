@@ -565,7 +565,7 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-TF-015
 
 Status: **Built**: delete, restore and reindex of a module (TF-3); delete and restore of a provider version (TF-4); the reindex of a
-provider version (TF-9).
+provider version (TF-9); copy and move to another local repository (M8-11).
 
 - A deleted module or provider version goes to the trash with its items; its row leaves a tombstone (R-TF-003); the version lists stop
   naming it at the commit.
@@ -576,11 +576,33 @@ provider version (TF-9).
   version is rebuilt only when its files prove it: its stored `SHA256SUMS` is what the zips' digests render, and its signature verifies
   under one of the repository's keys; anything else is counted as skipped and left as it is
   ([Q-TF-57](#q-tf-57--the-reindex-rebuilds-a-provider-version-only-from-files-that-prove-it)).
+- **A copy is a publish of the same files.** A module or provider version copied or moved into another local repository
+  ([storage.md](../storage.md) R-STOR-019, R-STOR-119) keeps its address and number, since its files' names carry both
+  (`rename_not_supported`). The platform links its files to the same blobs and reads no byte; the target stores the version from the
+  source's rows, its README and documentation set included, and decides it as a publish:
+
+  | Target holds | Outcome, whatever `overwrite` says |
+  |---|---|
+  | the version with the same files | `unchanged` |
+  | the version with other files | `terraform_version_exists` |
+  | a tombstone of the number | `terraform_version_deleted` |
+  | the name, owned by another | `package_owned_by_other_owner` (R-AUTHZ-018) |
+  | nothing of the name | the first version, auto-claimed for the caller (R-REPO-023) |
+
+  A provider version's `SHA256SUMS` is signed in the target with the target's keys: the copy leaves the publish's `…_SHA256SUMS.sig` out,
+  renders `SHA256SUMS` from the copied zips' digests, checks it against the copied `SHA256SUMS` and stores each signature as a row
+  ([Q-TF-84](#q-tf-84--a-copied-provider-version-is-signed-with-the-targets-keys-every-signature-a-row)). Only a local repository's
+  provider version is copied: a remote holds the upstream's files in the mirror's layout (`copy_not_supported`). `package.published`
+  names the source (`copiedFrom`). A move removes the version from its source through the removal hooks and so writes its tombstone there:
+  a move back is refused with `terraform_version_deleted`, and the source keeps the publish's signature file, a file of no version
+  ([Q-TF-85](#q-tf-85--a-move-leaves-a-tombstone-and-the-publishs-signature-file-in-the-source)).
 
 Acceptance criteria:
 
 - Delete, restore and reindex of a module and of a provider version, each a request and a read of the documents (integration area
   `terraformlocal`, one test).
+- A provider version copied into another local repository is served there under the target's key, and its signature verifies with it
+  (integration area `terraformlocal`).
 
 - **Built** (TF-3, modules): the storage hooks of [hooks.go](../../../internal/formats/terraform/hooks.go) write the tombstone at the
   trash or the delete, delete the rows at the delete and clear the tombstone at a restore; the job `terraform-reindex`
@@ -610,6 +632,14 @@ Acceptance criteria:
   restore, the delete removes it (`ON DELETE CASCADE` from `tf_versions`), and the reindex writes a set that is missing from the stored
   archive `publisher/…_docs.tar.gz` (`providersWritten` counts it). Unit: `TestR_TF_023_TheTrashKeepsTheDocumentation`; integration:
   `TestR_TF_023_AProviderVersionShowsItsDocumentation` of `terraformlocal` (the reindex and the delete).
+- **Built** (M8-11, the copy): `VersionClosure` and `OnItemsCopied` of [copy.go](../../../internal/formats/terraform/copy.go) (the
+  closure from the version's file rows without the publish's signature; the decisions of the table; the rendered and checked
+  `SHA256SUMS` signed through `Store.Sign`); `CopyVersion` of [formatdata/terraform/copy.go](../../../internal/formatdata/terraform/copy.go)
+  copies `tf_versions`, `tf_files`, `tf_doc_sets` and `tf_doc_pages` by SQL onto the linked items. The reindex proves a copied version,
+  which has no signature file, by the stored signature of the key its row names. Unit: kit check 31 (a provider version with its
+  publisher's files and documentation), `TestR_TF_011_TheClosureOfACopiedVersion`; integration:
+  `TestR_TF_011_ACopiedProviderVersionIsSignedWithTheTargetsKey` of `terraformlocal` (the target's key in the answer and the signature,
+  the same copy again, the move onto the copy and the refused move back).
 
 ### R-TF-012 · Setup instructions and the guide
 Priority: **P2** · Covers: PKG-TF-017
@@ -1024,7 +1054,7 @@ stateDiagram-v2
 | Create the next key | `POST …/terraform/signing-keys` with `{"generate": true}` or `{"privateKey": "…", "passphrase": "…"}` | The key is generated (RSA 3072) or imported (Q-TF-58) as `next`, `201`; the job `terraform-resign` is queued in the same transaction. A second next key is `409` `terraform_key_state`. |
 | Sign the stored versions | the queued job, or `POST …/signing-keys/resign` (`202`, the job's reference) | The job signs every live provider version's `SHA256SUMS` with the next key and stores the signature in `tf_signatures` (Q-TF-55); it signs only a version whose stored `SHA256SUMS` is what its zips' digests render. Resumable; its progress counts versions on the jobs screen. |
 | Publish during the overlap | the upload of R-TF-006 | The version is signed by the primary and the next key (Q-TF-56). `signing-key.asc` serves both public keys. |
-| Promote | `POST …/signing-keys/promote` | Refused with `409` `terraform_resign_incomplete` while a live version lacks the next key's signature (Q-TF-59). Otherwise, in one transaction: the old primary becomes `retired` and its private key is erased, the next key becomes `primary`, and the stored signatures of every other key are deleted. |
+| Promote | `POST …/signing-keys/promote` | Refused with `409` `terraform_resign_incomplete` while a live version lacks the next key's signature (Q-TF-59). Otherwise, in one transaction: the old primary becomes `retired` and its private key is erased, the next key becomes `primary`, and the stored signatures of every other key are deleted but a copied version's signature by its signer (Q-TF-84). |
 | Remove the next key | `DELETE …/signing-keys/{fingerprint}` (`204`) | Only the next key; its private key and its stored signatures are erased, the key is `retired`. The primary key leaves only by a promotion. |
 
 - The download answer names the primary key when `tf_signatures` holds its signature of the version, with `shasums_signature_url` at the
@@ -1032,6 +1062,9 @@ stateDiagram-v2
   the old primary key; after the promotion it is the new one for every version the job signed. A version in the trash during the
   promotion keeps only its publish's signature; its restore queues `terraform-reindex`, which adds the primary key's, and until that
   job ran the answer names the publish's key (Q-TF-59).
+- A copied version has no signature file: every signature of it is a row, its signer is the target's primary key at the copy, and its
+  answer always names a keyed URL. The promotion keeps that key's row with the version, as the publish's file stays
+  ([Q-TF-84](#q-tf-84--a-copied-provider-version-is-signed-with-the-targets-keys-every-signature-a-row)).
 - **A client after the promotion.** Terraform and OpenTofu pin no key: they verify the signature with the key of the download answer, so
   the next `init` installs as before and prints the new key ID (`(self-signed, key ID …)`, `(signed, key ID …)`). A lock file pins only
   the zips' hashes, which a rotation does not change, so `init` with a lock file and `providers lock` pass. A script or a policy that
@@ -2146,6 +2179,43 @@ Status: **Decided by the development agent** (TF-PDOC) — selected from the opt
 | (b) The two panes of Ansible's documentation | A tree beside the page | — | The tree stays in view | The tree pane scrolls by itself |
 
 **Choice:** (a). **Applied in the spec:** R-TF-023.
+
+### Q-TF-84 · A copied provider version is signed with the target's keys, every signature a row
+
+Status: **Decided by the development agent** on 2026-12-14 (package M8-11) — selected from the options below; it stands until the owner
+objects. **Built.**
+
+Context: a publish signs the rendered `SHA256SUMS` with the repository's primary key and stores that signature as the generated item
+`…_SHA256SUMS.sig`; a later key's signature is a row of `tf_signatures` (Q-TF-55). A copy links items to the same blobs and writes no
+byte (R-STOR-019), and the source's signature verifies only under the source's key, which the target's `signing-key.asc` does not serve.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every signature of every version a row, the publish's too; `SHA256SUMS` and `.sig` ordinary items or gone | One place for signatures; the contract's `Companion.Generated` could go | The rows go with `tf_versions` (`ON DELETE CASCADE`): a version whose rows are lost loses its only proof, and the reindex that rebuilds a published version from its files today could not |
+| (b) The publish as it is; the copy leaves the `.sig` out, signs the copied `SHA256SUMS` with the target's keys and stores every signature as a row, `signed_by` the target's primary key (chosen) | No byte written; the target vouches only for bytes it checked (the copied `SHA256SUMS` must be what the copied zips' digests render); the publish and the reindex of a published version are unchanged | A copied version's proof is a row, lost with its version's rows (H-3549 on the security page); `ServedKey` and the promotion learn that a signer's signature may be a row |
+| (c) The copy writes a new `.sig` item with the target's signature | One shape for every version | A copy that writes a blob; the engine has no seam for a format's new item in a copy |
+
+**Choice:** (b). The download answer names a keyed URL for a copied version, since its signer's signature is a row; the promotion keeps
+the row of each version's signer; `Companion.Generated` stays in the contract. **Applied in the spec:** R-TF-011, R-TF-021. Code:
+`copied.store` and `VersionClosure` of [copy.go](../../../internal/formats/terraform/copy.go), the queries `TerraformServedKey`,
+`TerraformDeleteSignaturesBut` and `TerraformSignerSignature`. Tests: `TestR_TF_011_ACopiedProviderVersionIsSignedWithTheTargetsKey`
+(integration), kit check 31.
+
+### Q-TF-85 · A move leaves a tombstone and the publish's signature file in the source
+
+Status: **Decided by the development agent** on 2026-12-14 (package M8-11) — selected from the options below; it stands until the owner
+objects. **Built.**
+
+Context: a move is the copy and the source's removal with the reason `move` (ADR-480); the source's removal hook tombstones a removed
+number (R-TF-003). The copy leaves the publish's `.sig` out (Q-TF-84), so the move does not take it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The tombstone as for every removal, the `.sig` left as a file of no version (chosen) | One removal rule; clients that cached the version never see other bytes under its number | A move back is refused (`terraform_version_deleted`); the source shows one file of a removed version until it is deleted |
+| (b) The removal hook cascades the `.sig` on a move | The source's folder is empty | A cascade that only one reason runs breaks [storage.md](../storage.md) Q-STOR-744, which kit check 9 holds |
+| (c) No tombstone on a move | A move back works | A pinned number in the source could later name other bytes |
+
+**Choice:** (a), as NuGet decides it ([nuget.md](nuget.md) R-NUGET-006). **Applied in the spec:** R-TF-011.
 
 ## What this does not cover
 

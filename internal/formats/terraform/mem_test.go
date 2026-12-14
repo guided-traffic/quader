@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -123,6 +124,17 @@ func (m *memStore) ViewRows(_ context.Context, keys []rows.VersionKey, readme bo
 	return out, nil
 }
 
+func (m *memStore) VersionFiles(_ context.Context, repoID int64, name, ver string) ([]string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []string
+	for _, f := range m.versions[memKey(repoID, name, ver)].Files {
+		out = append(out, f.Name)
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
 func (m *memStore) Stored(_ context.Context, repoID int64, name string, limit int) ([]string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -214,7 +226,7 @@ func (m *memStore) Sign(_ context.Context, _ int64, data []byte) ([]rows.Signatu
 	return out, nil
 }
 
-func (m *memStore) PutSignatures(_ context.Context, _ formats.Tx, repoID int64, name, ver string, sigs []rows.Signature) error {
+func (m *memStore) PutSignatures(_ context.Context, _ formats.Tx, repoID int64, name, ver string, sigs []rows.Signature, file bool) error {
 	want := m.signers()
 	if len(want) != len(sigs) {
 		return fmt.Errorf("the keys changed during the publish")
@@ -223,7 +235,7 @@ func (m *memStore) PutSignatures(_ context.Context, _ formats.Tx, repoID int64, 
 		if sig.Fingerprint != want[i] {
 			return fmt.Errorf("the keys changed during the publish")
 		}
-		if i > 0 {
+		if i > 0 || !file {
 			m.putSignature(memKey(repoID, name, ver), sig)
 		}
 	}
@@ -241,16 +253,40 @@ func (m *memStore) putSignature(k string, sig rows.Signature) {
 
 func (m *memStore) ServedKey(_ context.Context, repoID int64, name, ver, signedBy string) (rows.ServedKey, bool, error) {
 	m.mu.Lock()
-	primary, stored := m.primary, m.signatures[memKey(repoID, name, ver)][m.primary] != nil
-	m.mu.Unlock()
+	sigs := m.signatures[memKey(repoID, name, ver)]
 	fp := signedBy
-	if stored && primary != signedBy {
-		fp = primary
-	} else {
-		stored = false
+	if sigs[m.primary] != nil {
+		fp = m.primary
 	}
+	stored := sigs[fp] != nil
+	m.mu.Unlock()
 	pub, err := memPublicOf(fp)
 	return rows.ServedKey{Fingerprint: fp, PublicKey: pub, Stored: stored}, err == nil, err
+}
+
+// CopyVersion writes the source's row of a version under the target, as the statements of the data port do: the files the copy linked
+// on their target items, the documentation set.
+func (m *memStore) CopyVersion(_ context.Context, _ formats.Tx, in rows.CopyInput) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	src, ok := m.versions[memKey(in.SourceRepoID, in.Name, in.Version)]
+	to := memKey(in.TargetRepoID, in.Name, in.Version)
+	if _, taken := m.versions[to]; !ok || taken {
+		return false, nil
+	}
+	v := src
+	v.RepoID, v.PublishedBy, v.PublishedAt, v.SignedBy, v.Files = in.TargetRepoID, in.PublishedBy, time.Now(), in.SignedBy, nil
+	for _, f := range src.Files {
+		if id, ok := in.Items[f.ItemID]; ok {
+			f.ItemID = id
+			v.Files = append(v.Files, f)
+		}
+	}
+	m.versions[to] = v
+	if d, ok := m.docs[memKey(in.SourceRepoID, in.Name, in.Version)]; ok {
+		m.docs[to] = d
+	}
+	return true, nil
 }
 
 func (m *memStore) StoredSignature(_ context.Context, repoID int64, name, ver, keyID string) ([]byte, bool, error) {
@@ -332,9 +368,9 @@ func (m *memStore) promote() {
 	defer m.mu.Unlock()
 	m.retired = append(m.retired, m.primary)
 	m.primary, m.next = m.next, ""
-	for _, sigs := range m.signatures {
+	for k, sigs := range m.signatures {
 		for fp := range sigs {
-			if fp != m.primary {
+			if fp != m.primary && fp != m.versions[k].SignedBy {
 				delete(sigs, fp)
 			}
 		}

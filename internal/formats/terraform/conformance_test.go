@@ -148,8 +148,10 @@ func conformance() formattest.Fixture {
 		Discovery: discoveryFixture(),
 		// The module beside every content case's own, for check 21 (R-BAS-086): one no case reads.
 		OtherPackage: &formattest.OtherPackage{Name: "acme/storage/aws", Seed: publishAs("acme", "storage", "aws", "3.0.0", "module.zip")},
-		OptionNames:  optionNames(),
-		Inspect:      append(formattest.InspectTarGz(archive, "main.tf"), formattest.InspectZip("modules/acme/network/aws/1.0.0/archive.zip", "main.tf")...),
+		// Check 31 copies a provider version with the publisher's files and its documentation (R-STOR-019, Q-TF-84).
+		Copy:        &formattest.CopyFixture{Package: inventory, Version: "0.3.0", Seed: publishProviderDocs("0.3.0")},
+		OptionNames: optionNames(),
+		Inspect:     append(formattest.InspectTarGz(archive, "main.tf"), formattest.InspectZip("modules/acme/network/aws/1.0.0/archive.zip", "main.tf")...),
 		Content: append([]formattest.ContentCase{
 			{Name: "discovery", Path: DiscoveryPath},
 			{Name: "versions", Path: "v1/modules/acme/network/aws/versions", Seed: seed("1.0.0", "1.1.0")},

@@ -25,6 +25,8 @@ type Store interface {
 	// ViewRows reads the rows of the versions the keys name, each with the key's generic version id and whether it has a README; with
 	// readme, the README's text as well (R-TF-022). A key without a row is absent.
 	ViewRows(ctx context.Context, keys []rows.VersionKey, readme bool) ([]rows.ViewRow, error)
+	// VersionFiles lists the names of the stored files of a version, sorted; none when the repository keeps no row of it.
+	VersionFiles(ctx context.Context, repoID int64, name, ver string) ([]string, error)
 	// Stored lists at most limit versions of a package a repository serves, newest first by the time they were published.
 	Stored(ctx context.Context, repoID int64, name string, limit int) ([]string, error)
 	// PutDocSet writes the documentation set of a provider version in tx (R-TF-023), replacing one it holds; the version's row must
@@ -35,11 +37,16 @@ type Store interface {
 	// primary key's first, then the next key's while a rotation runs. The private keys are opened for this call alone and never leave
 	// the data port.
 	Sign(ctx context.Context, repoID int64, data []byte) ([]rows.Signature, error)
-	// PutSignatures stores, in the publish's transaction, the signatures of a version beyond the first, the one the publish stores as
-	// its file (Q-TF-56). The keys that sign must still be those that made sigs; else it answers 409 and the publish is sent again.
-	PutSignatures(ctx context.Context, tx formats.Tx, repoID int64, name, ver string, sigs []rows.Signature) error
+	// PutSignatures stores the signatures of a version in tx (Q-TF-56): with file, every one beyond the first, which the publish stores
+	// as its file; without, every one, as a copy has no such file (Q-TF-84). The keys that sign must still be those that made sigs; else
+	// it answers 409 and the publish or the copy is sent again.
+	PutSignatures(ctx context.Context, tx formats.Tx, repoID int64, name, ver string, sigs []rows.Signature, file bool) error
+	// CopyVersion writes the source's rows of a version, its files' and its documentation set under the target in tx (R-STOR-019,
+	// Q-TF-85); found is false when the source keeps no row of the version or the target keeps one already.
+	CopyVersion(ctx context.Context, tx formats.Tx, in rows.CopyInput) (found bool, err error)
 	// ServedKey is the key a version's download answer names (Q-TF-55): the primary key when it has signed the version, else the key
-	// that signed the version at its publish (signedBy). found is false when neither is stored.
+	// that signed the version at its publish or its copy (signedBy), with Stored set when that key's signature is a row. found is false
+	// when neither is stored.
 	ServedKey(ctx context.Context, repoID int64, name, ver, signedBy string) (key rows.ServedKey, found bool, err error)
 	// StoredSignature is the stored signature of a version's SHA256SUMS by the key with the 64-bit ID, while the version is served.
 	StoredSignature(ctx context.Context, repoID int64, name, ver, keyID string) (sig []byte, found bool, err error)

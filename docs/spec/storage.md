@@ -2582,8 +2582,8 @@ runs them in one transaction, each in a savepoint, rolled back whole for `dryRun
   reason `move`, without an `artifact.deleted` event, and its storage hooks' cascades follow that reason (Q-STOR-744, ADR-481).
 - A copy from generic or another format into a format's repository answers `422 not_a_package`; no raw deploy is run
   ([Q-STOR-751](#q-stor-751--a-copy-into-a-formats-repository-takes-only-that-formats-items)).
-- Only npm, OCI, NuGet, Maven, PyPI and the contract's test format have `OnItemsCopied`; every other format with package names
-  declares `NoCopy` and answers `422 copy_not_supported` (M8-7 onward).
+- Only npm, OCI, NuGet, Maven, PyPI, Terraform and the contract's test format have `OnItemsCopied`; every other format with package
+  names declares `NoCopy` and answers `422 copy_not_supported` (M8-7 onward).
 
 Built (package M8-2): the shadowing check, in `shadowUnits` of [files/copy.go](../../internal/files/copy.go) through
 `FilesSeam.CopyShadowCheck` of [formathost/copy.go](../../internal/formathost/copy.go), which runs the publish's own check
@@ -2612,6 +2612,10 @@ Built (package M8-5): Maven's copier ([formats/maven.md](formats/maven.md) R-MVN
 Built (package M8-6): PyPI's closure and copier ([formats/pypi.md](formats/pypi.md) R-PYPI-012), a release's companions included
 ([decisions.md](../decisions.md) ADR-494); the plan leaves out the `not_in_a_version` message of an item a planned unit's closure takes
 (`takenDropped` of [items/copy.go](../../internal/items/copy.go)), so a folder's copy reports only what no copied version takes.
+
+Built (package M8-11): Terraform's copier ([formats/terraform.md](formats/terraform.md) R-TF-011); the target signs a copied provider
+version's `SHA256SUMS` with its own keys and leaves the source's signature out of the closure
+([Q-TF-84](formats/terraform.md#q-tf-84--a-copied-provider-version-is-signed-with-the-targets-keys-every-signature-a-row)).
 
 ```mermaid
 flowchart LR
@@ -2748,7 +2752,7 @@ Acceptance criteria:
 Priority: **P1** · Covers: quader-only
 
 Status: **Built in part**: the route on R-STOR-019's engine (package M8-P3), npm's copier (M8-2), NuGet's (M8-3), OCI's closure (M8-4,
-OC-8), Maven's copier (M8-5), PyPI's closure (M8-6) and the screen (M8-P4); the other formats' copiers (M8-7 to M8-12) are not built. The owner placed promotion in M8 on 2026-12-12. The plain path of a promotion, for every format
+OC-8), Maven's copier (M8-5), PyPI's closure (M8-6), Terraform's (M8-11) and the screen (M8-P4); the other formats' copiers (M8-7 to M8-12) are not built. The owner placed promotion in M8 on 2026-12-12. The plain path of a promotion, for every format
 ([Q-STOR-740](#q-stor-740--a-promotion-is-the-copy-of-a-version-whose-closure-the-format-names)):
 
 Built (package M8-P3): `CopyPackageVersion` of [copy_api.go](../../internal/api/v1/copy_api.go) hands the version to `Service.Copy` of
@@ -13423,8 +13427,8 @@ decision at one format holds for every format (rules.md §5).
 ### Q-STOR-741 · A copied item's format rows are written by the target's format from the source's rows, decided there as a publish
 
 Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
-in part: the interface, `NoCopy` and the engine's call (package M8-P3); npm's (M8-2), NuGet's (M8-3) and OCI's (M8-4) copiers; the other
-formats' copiers (M8-5 to M8-12 of [m8-plan.md](../projektplan/plans/m8-plan.md)) are not built.
+in part: the interface, `NoCopy` and the engine's call (package M8-P3); npm's (M8-2), NuGet's (M8-3), OCI's (M8-4) and Terraform's
+(M8-11) copiers; the other formats' copiers (M8-5 to M8-12 of [m8-plan.md](../projektplan/plans/m8-plan.md)) are not built.
 
 Context: R-STOR-019 says "format plug-in hooks run for both repositories in the same transaction", but the format contract has no hook for
 a copy: the item store's `Hooks` carry `OnCommit` and `OnItemsRemoved` [V, [items/hooks.go](../../internal/items/hooks.go)]. Every format

@@ -151,7 +151,7 @@ func (f Format) commitProvider(ctx context.Context, tx formats.Tx, st Store, c f
 	if err := st.PutVersion(ctx, tx, p.row(c, at, rows.File{Name: p.lead, ItemID: c.Item.ID, SHA256: sum32(c.Digests.SHA256), Size: c.Size, H1: p.leadH1})); err != nil {
 		return err
 	}
-	if err := st.PutSignatures(ctx, tx, c.Repo.ID, pkgName, p.version, p.sigs); err != nil {
+	if err := st.PutSignatures(ctx, tx, c.Repo.ID, pkgName, p.version, p.sigs, true); err != nil {
 		return err
 	}
 	if p.docs != nil {

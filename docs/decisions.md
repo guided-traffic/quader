@@ -7784,7 +7784,7 @@ client: the private key would leave the data port, which opens it for one signat
 ([Q-STOR-741](spec/storage.md#q-stor-741--a-copied-items-format-rows-are-written-by-the-targets-format-from-the-sources-rows-decided-there-as-a-publish),
 [Q-STOR-742](spec/storage.md#q-stor-742--a-copy-or-a-move-in-a-format-with-package-names-takes-whole-versions)) — it stands until the
 owner objects. Built in part: the two interfaces, `Descriptor.NoCopy` with every format's reason, kit check 31 and the R-ARCH-008 tables
-(package M8-P3); npm's copier (package M8-2); NuGet's copier (package M8-3); OCI's copier and closure (package M8-4, ADR-489); `Register`'s requirement (M8-P6 of [m8-plan.md](projektplan/plans/m8-plan.md)) and the other
+(package M8-P3); npm's copier (package M8-2); NuGet's copier (package M8-3); OCI's copier and closure (package M8-4, ADR-489); Terraform's copier (package M8-11); `Register`'s requirement (M8-P6 of [m8-plan.md](projektplan/plans/m8-plan.md)) and the other
 formats' copiers are not built.
 
 **Context.** R-STOR-019 promised format hooks for a copy that the contract does not have: the item store's hooks are `OnCommit` and
@@ -16894,10 +16894,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TF
 
-55 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
+57 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
 
 <details>
-<summary>Q-TF: 55 questions</summary>
+<summary>Q-TF: 57 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16956,6 +16956,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TF-81](spec/formats/terraform.md#q-tf-81--the-documentation-is-wiki-content) | The documentation is wiki content | Decided by the development agent | (a) Wiki content: the operations `x-quader-part: wiki`, `metadata.providerDocs` a wiki member, the format's fact `Wiki` | — |
 | [Q-TF-82](spec/formats/terraform.md#q-tf-82--the-search-does-not-find-a-provider-by-a-resources-name) | The search does not find a provider by a resource's name | Decided by the development agent | (a), until the core's search intersects with the wiki permission. | — |
 | [Q-TF-83](spec/formats/terraform.md#q-tf-83--one-column-the-index-or-a-page-each-with-its-address) | One column: the index or a page, each with its address | Decided by the development agent | (a) The index grows the page; a page replaces it, addressed by `doc=<kind>/<slug>` | [ADR-366](#adr-366--a-terraform-providers-documentation-is-a-stored-set-of-pages-whatever-its-source-and-wiki-content) |
+| [Q-TF-84](spec/formats/terraform.md#q-tf-84--a-copied-provider-version-is-signed-with-the-targets-keys-every-signature-a-row) | A copied provider version is signed with the target's keys, every signature a row | Decided by the development agent on 2026-12-14 (package M8-11) | (b) The publish as it is; the copy leaves the `.sig` out, signs the copied `SHA256SUMS` with the target's keys and stores every signature as a row, `signed_by` the target's primary key | — |
+| [Q-TF-85](spec/formats/terraform.md#q-tf-85--a-move-leaves-a-tombstone-and-the-publishs-signature-file-in-the-source) | A move leaves a tombstone and the publish's signature file in the source | Decided by the development agent on 2026-12-14 (package M8-11) | (a), as NuGet decides it ([nuget.md](spec/formats/nuget.md) R-NUGET-006). | [ADR-480](#adr-480--the-format-contract-gains-the-copy-of-a-version-its-closure-its-rows-in-the-target-or-a-reason) |
 
 </details>
 

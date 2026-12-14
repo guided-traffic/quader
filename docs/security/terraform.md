@@ -123,6 +123,7 @@ and needs `read` on the repository, as `signing-key.asc` does. Every change of a
 |---|---|---|---|
 | Create the first key | the creation of the repository (`repositories:write-config` or project Owner) | the hook generates the primary key in the creating transaction | `terraform.signing_key.created` |
 | Sign a version | `deploy` on the provider's paths | the version stores the signature and the signing key's fingerprint | `package.published` |
+| Sign a copied version | `deploy` on the target's paths (a copy or a move, `read` on the source) | the target's keys sign the copied `SHA256SUMS`, each signature a row | `package.published` (`copiedFrom`) |
 | Generate or import the next key | `manage` on the repository | a `next` key; the job `terraform-resign` is queued | `terraform.signing_key.created` (`origin`) |
 | Sign the stored versions | `manage` on the repository | a row of `tf_signatures` per version | none (the job's own record) |
 | Promote the next key | `manage` on the repository | the old primary key is `retired` and its private key erased; the next key is `primary` | `terraform.signing_key.promoted` |
@@ -157,6 +158,11 @@ sequenceDiagram
   version and its private key can be erased at once.
 - **A publish during the overlap** signs with both keys and checks at its commit that the keys are still those; a key change meanwhile
   answers `409`, so no version is committed with a signature of a key that is gone.
+- **A copy signs only what the source's publish sealed.** The target renders `SHA256SUMS` from the digests of the zips the copy linked
+  and signs it only when it is the copied `SHA256SUMS` byte for byte; the publish's signature by the source's key is not copied
+  ([Q-TF-84](../spec/formats/terraform.md#q-tf-84--a-copied-provider-version-is-signed-with-the-targets-keys-every-signature-a-row)). A
+  copy from a remote is refused: the target's key never vouches for an upstream's release. Whoever may deploy to the target could publish
+  the same zips there; the copy adds no new way to get a signature (H-2962).
 - **A client that compared the key ID** it prints (`key ID …`) with the old one sees the new ID after the promotion; Terraform and
   OpenTofu themselves install as before, and lock files keep their hashes.
 
@@ -331,6 +337,15 @@ Live with R-TF-021 (TF-9). The promotion erases the old key's private half in th
 sealed, as `primary`; a restore of that backup serves and signs with it again, and a backup is no journal that would replay the
 promotion. Real for an installation that restores an older backup after a rotation made because a key leaked: the leaked key signs again
 until the rotation is repeated. The sealing still needs the key ring (H-3014).
+
+### H-3549 · A copied provider version whose rows are lost cannot be rebuilt by the reindex
+
+Live with R-TF-011 (M8-11). A copied version's signatures are rows of `tf_signatures`, which go with its `tf_versions` row
+(`ON DELETE CASCADE`), and its files hold no signature. When that row is lost while its items stay (a manual `DELETE`, a damaged
+table), `terraform-reindex` finds nothing that proves the version and skips it (`providersSkipped`), and the download answer fails
+until the version is copied or published again under another number, since its number stays live in the generic rows. A backup restores
+`tf_versions` and `tf_signatures` together (R-BAK-004), so a restore does not reach it. Nothing is signed that was not checked: the gap
+costs availability, not integrity.
 
 ### H-3024 · A token the setup writes into the CLI configuration stays there
 

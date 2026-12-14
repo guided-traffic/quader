@@ -67,7 +67,7 @@ func TestR_TF_021_TheSigningKeyRotatesAndTheReindexRebuildsAProvider(t *testing.
 	if n := e.st.Number(`SELECT count(*) FROM tf_signatures WHERE fingerprint = $1`, next.Fingerprint); n != 1 {
 		t.Fatalf("%d signatures by the next key, want 1", n)
 	}
-	if id := e.download(t, old); id != old {
+	if id := e.download(t, providerBase, old); id != old {
 		t.Errorf("during the rotation the answer names %s, want the primary key", id)
 	}
 	sig := e.st.Do(e.r, http.MethodGet, providerBase+"v1/providers/"+providerName+"/0.3.0/"+providerRel+"SHA256SUMS."+next.KeyID+".sig", e.tokAdmin, nil)
@@ -92,7 +92,7 @@ func TestR_TF_021_TheSigningKeyRotatesAndTheReindexRebuildsAProvider(t *testing.
 		AND details->>'oldFingerprint' = $2`, next.Fingerprint, old); n != 1 {
 		t.Errorf("%d events of the promotion, want 1", n)
 	}
-	if id := e.download(t, next.Fingerprint); id != next.Fingerprint {
+	if id := e.download(t, providerBase, next.Fingerprint); id != next.Fingerprint {
 		t.Errorf("after the promotion the answer names %s, want the new key", id)
 	}
 	if a := e.st.Do(api, http.MethodPost, mgmt+"/terraform/signing-keys", e.tokAdmin, map[string]any{"privateKey": string(secret)}); a.Status != http.StatusConflict ||
@@ -116,16 +116,16 @@ func TestR_TF_021_TheSigningKeyRotatesAndTheReindexRebuildsAProvider(t *testing.
 	if got := rows(); got != want {
 		t.Errorf("the rows after the reindex:\n%s\nwant\n%s", got, want)
 	}
-	if id := e.download(t, next.Fingerprint); id != next.Fingerprint {
+	if id := e.download(t, providerBase, next.Fingerprint); id != next.Fingerprint {
 		t.Errorf("after the reindex the answer names %s, want the new key", id)
 	}
 }
 
-// download reads the download answer of acme/inventory 0.3.0 for linux_amd64, fetches its SHA256SUMS and signature through their grants,
+// download reads the download answer of acme/inventory 0.3.0 for linux_amd64 in the repository at base, fetches its SHA256SUMS and signature through their grants,
 // verifies the signature under the key the answer names and answers that key's fingerprint.
-func (e *env) download(t *testing.T, want string) string {
+func (e *env) download(t *testing.T, base, want string) string {
 	t.Helper()
-	d := e.st.Do(e.r, http.MethodGet, providerBase+"v1/providers/"+providerName+"/0.3.0/download/linux/amd64", e.tokAdmin, nil)
+	d := e.st.Do(e.r, http.MethodGet, base+"v1/providers/"+providerName+"/0.3.0/download/linux/amd64", e.tokAdmin, nil)
 	var doc struct {
 		ShasumsURL          string `json:"shasums_url"`
 		ShasumsSignatureURL string `json:"shasums_signature_url"`

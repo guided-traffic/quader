@@ -140,6 +140,132 @@ func (q *Queries) TerraformClearTombstone(ctx context.Context, arg TerraformClea
 	return err
 }
 
+const terraformCopyDocPages = `-- name: TerraformCopyDocPages :execrows
+INSERT INTO tf_doc_pages (repo_id, name, version, kind, slug, title, subcategory, description, body, truncated)
+SELECT $1::bigint, p.name, p.version, p.kind, p.slug, p.title, p.subcategory, p.description, p.body, p.truncated
+  FROM tf_doc_pages p
+ WHERE p.repo_id = $2::bigint AND p.name = $3::text AND p.version = $4::text
+`
+
+type TerraformCopyDocPagesParams struct {
+	TargetRepoID int64
+	SourceRepoID int64
+	Name         string
+	Version      string
+}
+
+// The pages of a copied provider version's documentation set.
+func (q *Queries) TerraformCopyDocPages(ctx context.Context, arg TerraformCopyDocPagesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, terraformCopyDocPages,
+		arg.TargetRepoID,
+		arg.SourceRepoID,
+		arg.Name,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const terraformCopyDocSet = `-- name: TerraformCopyDocSet :execrows
+INSERT INTO tf_doc_sets (repo_id, name, version, source, pages, ignored)
+SELECT $1::bigint, d.name, d.version, d.source, d.pages, d.ignored
+  FROM tf_doc_sets d
+ WHERE d.repo_id = $2::bigint AND d.name = $3::text AND d.version = $4::text
+`
+
+type TerraformCopyDocSetParams struct {
+	TargetRepoID int64
+	SourceRepoID int64
+	Name         string
+	Version      string
+}
+
+// The head of a copied provider version's documentation set (R-TF-023).
+func (q *Queries) TerraformCopyDocSet(ctx context.Context, arg TerraformCopyDocSetParams) (int64, error) {
+	result, err := q.db.Exec(ctx, terraformCopyDocSet,
+		arg.TargetRepoID,
+		arg.SourceRepoID,
+		arg.Name,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const terraformCopyFiles = `-- name: TerraformCopyFiles :execrows
+INSERT INTO tf_files (repo_id, name, version, file, item_id, sha256, size, h1)
+SELECT $1::bigint, f.name, f.version, f.file, m.target, f.sha256, f.size, f.h1
+  FROM tf_files f
+  JOIN (SELECT unnest($2::bigint[]) AS source, unnest($3::bigint[]) AS target) m ON m.source = f.item_id
+ WHERE f.repo_id = $4::bigint AND f.name = $5::text AND f.version = $6::text
+`
+
+type TerraformCopyFilesParams struct {
+	TargetRepoID int64
+	Sources      []int64
+	Targets      []int64
+	SourceRepoID int64
+	Name         string
+	Version      string
+}
+
+// The rows of the files a copy linked: each source file's row on the target item linked to its blob; a file the copy left out (the
+// publish's signature) gets none.
+func (q *Queries) TerraformCopyFiles(ctx context.Context, arg TerraformCopyFilesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, terraformCopyFiles,
+		arg.TargetRepoID,
+		arg.Sources,
+		arg.Targets,
+		arg.SourceRepoID,
+		arg.Name,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const terraformCopyVersion = `-- name: TerraformCopyVersion :execrows
+INSERT INTO tf_versions (repo_id, name, version, kind, sort_key, published_by, published_at, protocols, signed_by, readme, readme_file)
+SELECT $1::bigint, v.name, v.version, v.kind, v.sort_key, $2::text,
+       now(), v.protocols, NULLIF($3::text, ''), v.readme, v.readme_file
+  FROM tf_versions v
+ WHERE v.repo_id = $4::bigint AND v.name = $5::text AND v.version = $6::text
+ON CONFLICT (repo_id, name, version) DO NOTHING
+`
+
+type TerraformCopyVersionParams struct {
+	TargetRepoID int64
+	PublishedBy  string
+	SignedBy     string
+	SourceRepoID int64
+	Name         string
+	Version      string
+}
+
+// The row of a version a copy gives another repository (storage.md R-STOR-019, formats/terraform.md Q-TF-85): the source's row under the
+// target, published by the copy's actor at the copy's transaction time, a provider version signed by the target's key; a row the target keeps
+// already stays as it is.
+func (q *Queries) TerraformCopyVersion(ctx context.Context, arg TerraformCopyVersionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, terraformCopyVersion,
+		arg.TargetRepoID,
+		arg.PublishedBy,
+		arg.SignedBy,
+		arg.SourceRepoID,
+		arg.Name,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const terraformDeleteDocSet = `-- name: TerraformDeleteDocSet :exec
 DELETE FROM tf_doc_sets WHERE repo_id = $1::bigint AND name = $2::text AND version = $3::text
 `
@@ -175,7 +301,10 @@ func (q *Queries) TerraformDeleteKeySignatures(ctx context.Context, arg Terrafor
 }
 
 const terraformDeleteSignaturesBut = `-- name: TerraformDeleteSignaturesBut :execrows
-DELETE FROM tf_signatures WHERE repo_id = $1::bigint AND fingerprint <> $2::text
+DELETE FROM tf_signatures s
+ WHERE s.repo_id = $1::bigint AND s.fingerprint <> $2::text
+   AND NOT EXISTS (SELECT 1 FROM tf_versions v
+                    WHERE v.repo_id = s.repo_id AND v.name = s.name AND v.version = s.version AND v.signed_by = s.fingerprint)
 `
 
 type TerraformDeleteSignaturesButParams struct {
@@ -183,7 +312,8 @@ type TerraformDeleteSignaturesButParams struct {
 	Keep   string
 }
 
-// The stored signatures of every key of a repository but one: a promotion keeps those of the new primary key alone.
+// The stored signatures of every key of a repository but one: a promotion keeps those of the new primary key, and the signature of the
+// key a copied version names as its signer, which is that version's only signature while it waits in the trash (Q-TF-84).
 func (q *Queries) TerraformDeleteSignaturesBut(ctx context.Context, arg TerraformDeleteSignaturesButParams) (int64, error) {
 	result, err := q.db.Exec(ctx, terraformDeleteSignaturesBut, arg.RepoID, arg.Keep)
 	if err != nil {
@@ -936,23 +1066,26 @@ func (q *Queries) TerraformRetireKey(ctx context.Context, arg TerraformRetireKey
 }
 
 const terraformServedKey = `-- name: TerraformServedKey :many
-SELECT k.fingerprint, k.public_key, (k.fingerprint <> $1::text)::boolean AS stored
+SELECT k.fingerprint, k.public_key,
+       EXISTS (SELECT 1 FROM tf_signatures s
+                WHERE s.repo_id = k.repo_id AND s.name = $1::text AND s.version = $2::text
+                  AND s.fingerprint = k.fingerprint)::boolean AS stored
   FROM tf_signing_keys k
- WHERE k.repo_id = $2::bigint
-   AND (k.fingerprint = $1::text
+ WHERE k.repo_id = $3::bigint
+   AND (k.fingerprint = $4::text
         OR (k.state = 'primary' AND EXISTS (
             SELECT 1 FROM tf_signatures s
-             WHERE s.repo_id = k.repo_id AND s.name = $3::text AND s.version = $4::text
+             WHERE s.repo_id = k.repo_id AND s.name = $1::text AND s.version = $2::text
                AND s.fingerprint = k.fingerprint)))
- ORDER BY (k.fingerprint = $1::text) ASC
+ ORDER BY (k.fingerprint = $4::text) ASC
  LIMIT 1
 `
 
 type TerraformServedKeyParams struct {
-	SignedBy string
-	RepoID   int64
 	Name     string
 	Version  string
+	RepoID   int64
+	SignedBy string
 }
 
 type TerraformServedKeyRow struct {
@@ -962,13 +1095,14 @@ type TerraformServedKeyRow struct {
 }
 
 // The key a provider version's download answer names (R-TF-021, Q-TF-55): the primary key when tf_signatures holds its signature of the
-// version, else the key that signed the version at its publish, which a retired key's public half still names. At most one row.
+// version, else the key that signed the version at its publish or its copy, which a retired key's public half still names; stored says
+// that key's signature is a row, as every signature of a copied version is (Q-TF-84). At most one row.
 func (q *Queries) TerraformServedKey(ctx context.Context, arg TerraformServedKeyParams) ([]TerraformServedKeyRow, error) {
 	rows, err := q.db.Query(ctx, terraformServedKey,
-		arg.SignedBy,
-		arg.RepoID,
 		arg.Name,
 		arg.Version,
+		arg.RepoID,
+		arg.SignedBy,
 	)
 	if err != nil {
 		return nil, err
@@ -1011,6 +1145,41 @@ func (q *Queries) TerraformShareSigners(ctx context.Context, repoID int64) ([]st
 			return nil, err
 		}
 		items = append(items, fingerprint)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const terraformSignerSignature = `-- name: TerraformSignerSignature :many
+SELECT s.signature
+  FROM tf_versions v
+  JOIN tf_signatures s ON s.repo_id = v.repo_id AND s.name = v.name AND s.version = v.version AND s.fingerprint = v.signed_by
+ WHERE v.repo_id = $1::bigint AND v.name = $2::text AND v.version = $3::text
+`
+
+type TerraformSignerSignatureParams struct {
+	RepoID  int64
+	Name    string
+	Version string
+}
+
+// The stored signature of the key a version's row names as its signer: the proof the reindex reads of a copied version, which has no
+// signature file (formats/terraform.md R-TF-011, Q-TF-84).
+func (q *Queries) TerraformSignerSignature(ctx context.Context, arg TerraformSignerSignatureParams) ([][]byte, error) {
+	rows, err := q.db.Query(ctx, terraformSignerSignature, arg.RepoID, arg.Name, arg.Version)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := [][]byte{}
+	for rows.Next() {
+		var signature []byte
+		if err := rows.Scan(&signature); err != nil {
+			return nil, err
+		}
+		items = append(items, signature)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

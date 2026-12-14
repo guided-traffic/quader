@@ -184,8 +184,12 @@ SELECT k.fingerprint, k.public_key FROM tf_signing_keys k WHERE k.repo_id = sqlc
 
 -- name: TerraformServedKey :many
 -- The key a provider version's download answer names (R-TF-021, Q-TF-55): the primary key when tf_signatures holds its signature of the
--- version, else the key that signed the version at its publish, which a retired key's public half still names. At most one row.
-SELECT k.fingerprint, k.public_key, (k.fingerprint <> sqlc.arg(signed_by)::text)::boolean AS stored
+-- version, else the key that signed the version at its publish or its copy, which a retired key's public half still names; stored says
+-- that key's signature is a row, as every signature of a copied version is (Q-TF-84). At most one row.
+SELECT k.fingerprint, k.public_key,
+       EXISTS (SELECT 1 FROM tf_signatures s
+                WHERE s.repo_id = k.repo_id AND s.name = sqlc.arg(name)::text AND s.version = sqlc.arg(version)::text
+                  AND s.fingerprint = k.fingerprint)::boolean AS stored
   FROM tf_signing_keys k
  WHERE k.repo_id = sqlc.arg(repo_id)::bigint
    AND (k.fingerprint = sqlc.arg(signed_by)::text
@@ -211,8 +215,12 @@ VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(version)::text
 ON CONFLICT (repo_id, name, version, fingerprint) DO NOTHING;
 
 -- name: TerraformDeleteSignaturesBut :execrows
--- The stored signatures of every key of a repository but one: a promotion keeps those of the new primary key alone.
-DELETE FROM tf_signatures WHERE repo_id = sqlc.arg(repo_id)::bigint AND fingerprint <> sqlc.arg(keep)::text;
+-- The stored signatures of every key of a repository but one: a promotion keeps those of the new primary key, and the signature of the
+-- key a copied version names as its signer, which is that version's only signature while it waits in the trash (Q-TF-84).
+DELETE FROM tf_signatures s
+ WHERE s.repo_id = sqlc.arg(repo_id)::bigint AND s.fingerprint <> sqlc.arg(keep)::text
+   AND NOT EXISTS (SELECT 1 FROM tf_versions v
+                    WHERE v.repo_id = s.repo_id AND v.name = s.name AND v.version = s.version AND v.signed_by = s.fingerprint);
 
 -- name: TerraformDeleteKeySignatures :execrows
 -- The stored signatures of one key: the retirement of the next key takes them with it.
@@ -306,3 +314,45 @@ SELECT p.kind, p.slug, p.title, p.subcategory FROM tf_doc_pages p
 SELECT p.title, p.subcategory, p.description, p.body, p.truncated FROM tf_doc_pages p
  WHERE p.repo_id = sqlc.arg(repo_id)::bigint AND p.name = sqlc.arg(name)::text AND p.version = sqlc.arg(version)::text
    AND p.kind = sqlc.arg(kind)::text AND p.slug = sqlc.arg(slug)::text;
+
+-- name: TerraformCopyVersion :execrows
+-- The row of a version a copy gives another repository (storage.md R-STOR-019, formats/terraform.md Q-TF-85): the source's row under the
+-- target, published by the copy's actor at the copy's transaction time, a provider version signed by the target's key; a row the target keeps
+-- already stays as it is.
+INSERT INTO tf_versions (repo_id, name, version, kind, sort_key, published_by, published_at, protocols, signed_by, readme, readme_file)
+SELECT sqlc.arg(target_repo_id)::bigint, v.name, v.version, v.kind, v.sort_key, sqlc.arg(published_by)::text,
+       now(), v.protocols, NULLIF(sqlc.arg(signed_by)::text, ''), v.readme, v.readme_file
+  FROM tf_versions v
+ WHERE v.repo_id = sqlc.arg(source_repo_id)::bigint AND v.name = sqlc.arg(name)::text AND v.version = sqlc.arg(version)::text
+ON CONFLICT (repo_id, name, version) DO NOTHING;
+
+-- name: TerraformCopyFiles :execrows
+-- The rows of the files a copy linked: each source file's row on the target item linked to its blob; a file the copy left out (the
+-- publish's signature) gets none.
+INSERT INTO tf_files (repo_id, name, version, file, item_id, sha256, size, h1)
+SELECT sqlc.arg(target_repo_id)::bigint, f.name, f.version, f.file, m.target, f.sha256, f.size, f.h1
+  FROM tf_files f
+  JOIN (SELECT unnest(sqlc.arg(sources)::bigint[]) AS source, unnest(sqlc.arg(targets)::bigint[]) AS target) m ON m.source = f.item_id
+ WHERE f.repo_id = sqlc.arg(source_repo_id)::bigint AND f.name = sqlc.arg(name)::text AND f.version = sqlc.arg(version)::text;
+
+-- name: TerraformCopyDocSet :execrows
+-- The head of a copied provider version's documentation set (R-TF-023).
+INSERT INTO tf_doc_sets (repo_id, name, version, source, pages, ignored)
+SELECT sqlc.arg(target_repo_id)::bigint, d.name, d.version, d.source, d.pages, d.ignored
+  FROM tf_doc_sets d
+ WHERE d.repo_id = sqlc.arg(source_repo_id)::bigint AND d.name = sqlc.arg(name)::text AND d.version = sqlc.arg(version)::text;
+
+-- name: TerraformCopyDocPages :execrows
+-- The pages of a copied provider version's documentation set.
+INSERT INTO tf_doc_pages (repo_id, name, version, kind, slug, title, subcategory, description, body, truncated)
+SELECT sqlc.arg(target_repo_id)::bigint, p.name, p.version, p.kind, p.slug, p.title, p.subcategory, p.description, p.body, p.truncated
+  FROM tf_doc_pages p
+ WHERE p.repo_id = sqlc.arg(source_repo_id)::bigint AND p.name = sqlc.arg(name)::text AND p.version = sqlc.arg(version)::text;
+
+-- name: TerraformSignerSignature :many
+-- The stored signature of the key a version's row names as its signer: the proof the reindex reads of a copied version, which has no
+-- signature file (formats/terraform.md R-TF-011, Q-TF-84).
+SELECT s.signature
+  FROM tf_versions v
+  JOIN tf_signatures s ON s.repo_id = v.repo_id AND s.name = v.name AND s.version = v.version AND s.fingerprint = v.signed_by
+ WHERE v.repo_id = sqlc.arg(repo_id)::bigint AND v.name = sqlc.arg(name)::text AND v.version = sqlc.arg(version)::text;

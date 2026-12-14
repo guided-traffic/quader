@@ -226,9 +226,22 @@ type ServedKey struct {
 	Fingerprint string
 	// PublicKey is the key's armored public key.
 	PublicKey string
-	// Stored says the signature is one of the stored signatures beside the version's own file, served at the name with the key's ID
-	// (ResignedSigName); false names the file the publish stored.
+	// Stored says the key's signature is a row of tf_signatures, served at the name with the key's ID (ResignedSigName); false names
+	// the file the publish stored. A copied version has no such file: every signature of it is a row (Q-TF-84).
 	Stored bool
+}
+
+// CopyInput is a version a copy gives a target repository (R-TF-011, storage.md R-STOR-019): the source's rows of the version, its
+// files and its documentation set are written again under the target, the files on the target items the copy linked.
+type CopyInput struct {
+	SourceRepoID, TargetRepoID int64
+	Name, Version              string
+	PublishedBy                string
+	// SignedBy is the fingerprint of the target's key that signed a copied provider version; "" for a module.
+	SignedBy string
+	// Items maps each copied source item to the target item linked to its blob; a source file without an entry (the publish's signature
+	// of the source) gets no row in the target.
+	Items map[int64]int64
 }
 
 // RenderSHA256SUMS renders a provider version's SHA256SUMS from Quader's own digests (R-TF-007, storage.md Q-STOR-640): one line
@@ -267,6 +280,8 @@ type Published struct {
 	Claim              string
 	ShadowUndetermined bool
 	Shadowed           []ShadowPair
+	// CopiedFrom is the source repository ("<projectKey>/<repoKey>") of a version a copy gave the repository, "" for a publish.
+	CopiedFrom string
 }
 
 // ShadowPair names a virtual repository and the remote member of it that serves a name a publish shadows (R-REPO-048).

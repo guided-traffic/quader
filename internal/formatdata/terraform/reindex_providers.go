@@ -23,8 +23,8 @@ import (
 // The reindex of the provider versions (R-TF-011, Q-TF-57): after the modules, the job terraform-reindex walks the live files below
 // providers/ in path order, one version folder at a time, and writes the rows of tf_versions and tf_files of a version from its items:
 // the zips with their digests and h1: hashes, Quader's SHA256SUMS and its signature, and the publisher's files. It writes a version only
-// when what is stored proves it: the SHA256SUMS is what the zips' digests render, and its signature verifies under one of the
-// repository's keys, retired ones included, which becomes the version's signing key. Anything else is counted as skipped and left as it
+// when what is stored proves it: the SHA256SUMS is what the zips' digests render, and its signature (a copied version's is a row,
+// Q-TF-84) verifies under one of the repository's keys, retired ones included, which becomes the version's signing key. Anything else is counted as skipped and left as it
 // is; the job never rewrites a stored file. A proven version that lacks the signature of a key that signs now (the primary key after a
 // promotion, the next key during a rotation) gets it, as the job terraform-resign would give it (R-TF-021): the rows of a version
 // carry its stored signatures, so a rebuild of lost rows would otherwise leave the download answer naming a retired key.
@@ -176,7 +176,7 @@ func (s *Store) rebuildProvider(ctx context.Context, qs *q.Queries, repoID int64
 	if err != nil || dead {
 		return skipped, err // a deleted number stays withheld (R-TF-003)
 	}
-	v, rendered, ok, err := s.provenProvider(ctx, repoID, g, keys.certs)
+	v, rendered, ok, err := s.provenProvider(ctx, qs, repoID, g, keys.certs)
 	if err != nil || !ok {
 		return skipped, err
 	}
@@ -226,8 +226,8 @@ func (s *Store) rebuildDocs(ctx context.Context, qs *q.Queries, repoID int64, g 
 	return true, putDocSet(ctx, qs, repoID, g.name, g.ver, set)
 }
 
-// cosign stores the signatures of the keys that sign now that a proven version lacks; the key of its publish has its own file. It
-// reports whether it stored any. Without the key ring it signs nothing.
+// cosign stores the signatures of the keys that sign now that a proven version lacks; the key of its publish has its own file, the key
+// of its copy its row. It reports whether it stored any. Without the key ring it signs nothing.
 func (s *Store) cosign(ctx context.Context, qs *q.Queries, v rows.Version, rendered []byte, signers []q.TerraformSigningKeySecretsRow) (bool, error) {
 	if s.o.Ring == nil {
 		return false, nil
@@ -260,9 +260,10 @@ func (s *Store) cosign(ctx context.Context, qs *q.Queries, v rows.Version, rende
 }
 
 // provenProvider builds the rows of a version from its files when they prove it: zips, a SHA256SUMS that is what their digests render,
-// and a signature of it that verifies under one of the repository's keys. It answers the rendered SHA256SUMS with the rows; ok is false
+// and a signature of it that verifies under one of the repository's keys: the publish's signature file, or for a copied version, which
+// has none, the stored signature of the key its row names (Q-TF-84). It answers the rendered SHA256SUMS with the rows; ok is false
 // when the files do not prove the version.
-func (s *Store) provenProvider(ctx context.Context, repoID int64, g providerGroup, certs []openpgp.Certificate) (rows.Version, []byte, bool, error) {
+func (s *Store) provenProvider(ctx context.Context, qs *q.Queries, repoID int64, g providerGroup, certs []openpgp.Certificate) (rows.Version, []byte, bool, error) {
 	if s.o.Blobs == nil {
 		return rows.Version{}, nil, false, errNotBuilt("the reindex of the providers without the blob store")
 	}
@@ -283,15 +284,15 @@ func (s *Store) provenProvider(ctx context.Context, repoID int64, g providerGrou
 			sig = it
 		}
 	}
-	if len(zips) == 0 || sums == nil || sig == nil {
+	if len(zips) == 0 || sums == nil {
 		return rows.Version{}, nil, false, nil
 	}
 	rendered := rows.RenderSHA256SUMS(zips)
 	if d := sha256.Sum256(rendered); !bytes.Equal(d[:], sums.Sha256) {
 		return rows.Version{}, nil, false, nil
 	}
-	sigBytes, err := s.readSmall(ctx, sig)
-	if err != nil {
+	sigBytes, err := s.signatureOf(ctx, qs, repoID, g, sig)
+	if err != nil || sigBytes == nil {
 		return rows.Version{}, nil, false, err
 	}
 	signer, err := openpgp.VerifyDetached(rendered, sigBytes, certs, time.Now(), openpgp.Limits{})
@@ -330,6 +331,19 @@ func (s *Store) provenProvider(ctx context.Context, repoID int64, g providerGrou
 		v.Files = append(v.Files, f)
 	}
 	return v, rendered, true, nil
+}
+
+// signatureOf reads the signature a version is proven by: its signature file, or without one the stored signature of the key the
+// version's row names, which only a copied version's row carries alone; nil when the version has neither.
+func (s *Store) signatureOf(ctx context.Context, qs *q.Queries, repoID int64, g providerGroup, sig *providerItem) ([]byte, error) {
+	if sig != nil {
+		return s.readSmall(ctx, sig)
+	}
+	list, err := qs.TerraformSignerSignature(ctx, q.TerraformSignerSignatureParams{RepoID: repoID, Name: g.name, Version: g.ver})
+	if err != nil || len(list) == 0 {
+		return nil, err
+	}
+	return list[0], nil
 }
 
 // readSmall reads a stored signature or manifest whole; the blob store verifies it against its digest.
