@@ -276,6 +276,7 @@ func (s *Service) markDeprecated(ctx context.Context, topo Topology, out []Sugge
 
 // markLatestDeprecated marks each suggestion by its package's latest version among the candidates rows: the latest by latestOf, or the
 // version its format names (namedLatest), as the list and the package's page choose it, and the formats' summaries of those versions.
+// Each version goes to its format with its repository's id, name and class, as the list passes it (Topology.Version, R-HF-014).
 func markLatestDeprecated(ctx context.Context, adapters Adapters, topo Topology, out []Suggestion, rows []q.PackageViewLatestRow, read rowsReader) error {
 	byPkg := map[string][]q.PackageViewVersionsRow{}
 	pkgOf := map[int64]int64{}
@@ -305,7 +306,7 @@ func markLatestDeprecated(ctx context.Context, adapters Adapters, topo Topology,
 	for j, i := range picked {
 		l := picks[j].row
 		latest[i] = l.VersionID
-		byFormat[l.Format] = append(byFormat[l.Format], Version{ID: l.VersionID, Format: l.Format, Repo: out[i].Repo.String(), Package: l.Name, Version: l.Version})
+		byFormat[l.Format] = append(byFormat[l.Format], topo.Version(l.VersionID, l.Format, l.RepoID, l.Name, l.Version))
 	}
 	deprecated := map[int64]bool{}
 	for format, vs := range byFormat {

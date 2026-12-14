@@ -167,26 +167,35 @@ func (d deprecatingAdapter) Describe(_ context.Context, vs []Version, _ Fields, 
 type namingDeprecatingAdapter struct {
 	namingAdapter
 	deprecated deprecations
+	// described, when set, keeps the versions its summary was asked.
+	described *[]Version
 }
 
 func (d namingDeprecatingAdapter) Describe(_ context.Context, vs []Version, _ Fields, _ func(string) bool) (map[int64]Data, error) {
+	if d.described != nil {
+		*d.described = append(*d.described, vs...)
+	}
 	return d.deprecated.describe(vs), nil
 }
 
 // TestR_API_085_ASuggestionIsMarkedByTheLatestVersionItsFormatNames: a package suggestion is marked deprecated by the latest version the
 // list and the package's page show, which a format with the hook names itself (namedLatest, ADR-370): a named version that is deprecated
 // marks the suggestion although the order's latest is not, and an order's latest that is deprecated marks nothing when the format names a
-// version that is not; a format without the hook keeps the order's latest. Unit tier, in memory, microseconds.
+// version that is not; a format without the hook keeps the order's latest. The format is asked for the latest and for the summary with
+// each version's repository id, name and class, as the list asks it, which a local model's latest commit is read by (R-HF-014). Unit
+// tier, in memory, microseconds.
 func TestR_API_085_ASuggestionIsMarkedByTheLatestVersionItsFormatNames(t *testing.T) {
-	remote := repository.Repository{ID: "3", Name: qr("hf-remote"), Class: repository.Remote, Format: "huggingface"}
-	topo := NewTopology([]repository.Repository{remote})
-	repo := topo.ID(remote.Name)
+	local := repository.Repository{ID: "3", Name: qr("hf-local"), Class: repository.Local, Format: "huggingface"}
+	topo := NewTopology([]repository.Repository{local})
+	repo := topo.ID(local.Name)
 	asked := 0
+	var seen, described []Version
 	adapters := adapterSet{
 		"npm": deprecatingAdapter{deprecated: map[string]bool{"1.2.0": true}},
 		"huggingface": namingDeprecatingAdapter{
-			namingAdapter: namingAdapter{asked: &asked, named: map[string][]string{"acme/named-deprecated": {"main-a"}, "acme/order-deprecated": {"main-b"}}},
+			namingAdapter: namingAdapter{asked: &asked, seen: &seen, named: map[string][]string{"acme/named-deprecated": {"main-a"}, "acme/order-deprecated": {"main-b"}}},
 			deprecated:    map[string]bool{"main-a": true, "zzz-b": true},
+			described:     &described,
 		},
 	}
 	// The candidates PackageViewLatest reads: the order's latest of each package row.
@@ -208,9 +217,9 @@ func TestR_API_085_ASuggestionIsMarkedByTheLatestVersionItsFormatNames(t *testin
 		return out, nil
 	}
 	out := []Suggestion{
-		{Format: "huggingface", Key: "acme/named-deprecated", Repo: remote.Name},
-		{Format: "huggingface", Key: "acme/order-deprecated", Repo: remote.Name},
-		{Format: "npm", Key: "left-pad", Repo: remote.Name},
+		{Format: "huggingface", Key: "acme/named-deprecated", Repo: local.Name},
+		{Format: "huggingface", Key: "acme/order-deprecated", Repo: local.Name},
+		{Format: "npm", Key: "left-pad", Repo: local.Name},
 	}
 	if err := markLatestDeprecated(context.Background(), adapters, topo, out, rows, read); err != nil {
 		t.Fatal(err)
@@ -223,5 +232,13 @@ func TestR_API_085_ASuggestionIsMarkedByTheLatestVersionItsFormatNames(t *testin
 	}
 	if asked != 1 {
 		t.Errorf("the format was asked %d times, want once for the answer", asked)
+	}
+	if len(seen) != 2 || len(described) != 2 {
+		t.Errorf("asked the latest of %d versions and the summary of %d, want 2 each", len(seen), len(described))
+	}
+	for _, v := range append(seen, described...) {
+		if v.RepoID != repo || v.Class != repository.Local || v.Repo != local.Name.String() {
+			t.Errorf("%s %s was asked with repository %d %q %q, want %d %q %q", v.Package, v.Version, v.RepoID, v.Class, v.Repo, repo, repository.Local, local.Name)
+		}
 	}
 }
