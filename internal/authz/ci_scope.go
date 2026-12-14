@@ -36,6 +36,8 @@ type CIScope struct {
 	e   *Engine
 	idx *Index
 	g   CIGrantSet
+	// sub is the bundle as a subject without a scope, which DeploysPackage decides as a request of the token would be.
+	sub Subject
 }
 
 // CIScopeOf resolves a bundle against the installed index; accounts maps the active service accounts of the bundle to their
@@ -54,7 +56,29 @@ func (e *Engine) CIScopeOf(f *claims.Frozen, accounts map[string][]string) CISco
 		}
 		sub.CIPrincipals = append(sub.CIPrincipals, p)
 	}
-	return CIScope{e: e, idx: idx, g: idx.CIGrants(sub)}
+	return CIScope{e: e, idx: idx, g: idx.CIGrants(sub), sub: sub}
+}
+
+// DeploysPackage reports whether the token's grants allow deploy of the package in at least one local repository of the format,
+// decided as a publish of the token would be decided on that repository (its grants with their package and path patterns, the
+// caps and bounds of its contributions, the ownership of the package), with no scope: the question of npm's trusted publishing
+// before it binds the token to the package (formats/npm.md R-NPM-022). Nothing is audited or counted.
+func (s CIScope) DeploysPackage(format, name string) bool {
+	if s.idx == nil || format == "" || name == "" {
+		return false
+	}
+	for _, r := range s.idx.repos {
+		if r.Class != repository.Local || r.Format != format {
+			continue
+		}
+		c := s.e.atPackage(s.idx, Coordinate{
+			Repository: r.Name, Class: repository.Local, Format: format, Kind: KindWrite, Package: name, Actions: []Action{Deploy},
+		})
+		if s.e.evaluate(s.idx, s.sub, c).Outcome == Allow {
+			return true
+		}
+	}
+	return false
 }
 
 // Held reports whether the token's grants hold the action on at least one repository the selector covers: the

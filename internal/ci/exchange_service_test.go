@@ -168,8 +168,9 @@ func (f *fakeQueries) CiExchangeServiceAccounts(_ context.Context, ids []string)
 
 type noIndex struct{}
 
-func (noIndex) Held(claims.Action, string) bool { return false }
-func (noIndex) PolicyItems() []string           { return nil }
+func (noIndex) Held(claims.Action, string) bool    { return false }
+func (noIndex) PolicyItems() []string              { return nil }
+func (noIndex) DeploysPackage(string, string) bool { return false }
 
 // recorder keeps the events.
 type recorder struct {

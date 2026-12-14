@@ -403,7 +403,7 @@ An endpoint serves only the route families of its `surface`:
 |---|---|---|---|
 | `ui` | `/ui/…`, `/docs/…` (the documentation site, R-API-054), `GET /{$}`, `/auth/…` (browser sign-in, session, logout, and the connect of an account at a CI provider, `/auth/connect/{provider}/start` and `/callback`, [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-047) | on | not allowed (Q-EP-13) |
 | `api` | `/api/v1/…` except the CI exchange | on | off by default |
-| `ci_exchange` | `POST /api/v1/auth/oidc/token`; from P1 the npm trusted-publishing exchange at the host root and below every registry URL ([formats/npm.md](formats/npm.md) R-NPM-022) | on | off by default |
+| `ci_exchange` | `POST /api/v1/auth/oidc/token`; the npm trusted-publishing exchange at the host root and below every registry URL ([formats/npm.md](formats/npm.md) R-NPM-022) | on | off by default |
 | `packages` | `/api/<format>/<projectKey>/<repoKey>/…` other than the exchange routes, the format host-root routes other than the exchange (`/v2/`, the registry root of the OCI format), and host-root bindings (R-EP-006) | on | on by default |
 | `files` | `/files/…` | on | off by default |
 

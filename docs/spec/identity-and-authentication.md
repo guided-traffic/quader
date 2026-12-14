@@ -210,7 +210,7 @@ Acceptance criteria:
   in an integration test through a query counter).
 - Send an expired PAT on a repository that anonymous may read. The request gets 401, not the
   anonymous response.
-- (P1, with R-NPM-022.) A GitLab ID token whose mapping grants `deploy` on `@acme/ui`, sent as
+- A GitLab ID token whose mapping grants `deploy` on `@acme/ui`, sent as
   `Bearer` to `POST /-/npm/v1/oidc/token/exchange/package/@acme%2Fui` and to
   `POST /api/npm/web/npm-all/-/npm/v1/oidc/token/exchange/package/@acme%2Fui`, gets 201 with a
   `qdr_cit_` token on both routes. The same ID token as `Bearer` on `GET /api/npm/web/npm-all/@acme%2Fui`

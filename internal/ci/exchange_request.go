@@ -66,6 +66,9 @@ func (s *ExchangeService) checkRequest(req ExchangeRequest) (params, *ExchangeEr
 		}
 		p.ttl = &d
 	}
+	if b := req.Package; b != nil && (b.Format == "" || b.Name == "" || req.Scope != "") {
+		return params{}, refuse(reason.MalformedRequest, "a package-bound exchange names its format and package and no scope")
+	}
 	items, admin, err := claims.ParseRequestScope(req.Scope)
 	if err != nil {
 		return params{}, fromClaims(err)

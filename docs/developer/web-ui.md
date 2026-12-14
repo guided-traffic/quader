@@ -2854,7 +2854,7 @@ lives in [features/settings/storage/](../../web/src/app/features/settings/storag
 - npm 11 prints `allow-scripts` warnings for the install scripts of `esbuild`, `lmdb`,
   `msgpackr-extract` and `@parcel/watcher`. Build, test and lint pass without running them; if a
   later npm turns the warning into an error, approve the scripts in the workspace configuration.
-- Packages and client setup: the Owners and Builds tabs of the package page (P1), the native-exchange GitLab variant (R-NPM-022, P1) and the Playwright journey with a real `npm install` (R-UI-016) are not built. The version combobox is a native input with a `datalist`, not an ARIA combobox.
+- Packages and client setup: the Owners and Builds tabs of the package page (P1), the native-exchange GitLab variant (R-NPM-022 is built, its variant in the dialog is not) and the Playwright journey with a real `npm install` (R-UI-016) are not built. The version combobox is a native input with a `datalist`, not an ARIA combobox.
 
 ## NuGet in the UI
 

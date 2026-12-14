@@ -338,12 +338,19 @@ func (s *ExchangeService) mint(ctx context.Context, tx meta.Tx, qs exchangeQueri
 	if err != nil {
 		return issued{}, err
 	}
-	sc, ee := narrow(f, p.items, s.o.Grants.CIScope(&f, accounts))
+	idx := s.o.Grants.CIScope(&f, accounts)
+	sc, ee := narrow(f, p.items, idx)
 	if ee != nil {
 		return issued{}, ee
 	}
 	if ee := admitAdmin(&sc, p.admin); ee != nil {
 		return issued{}, ee
+	}
+	if req.Package != nil {
+		// The second entry into the exchange, npm's trusted publishing (formats/npm.md R-NPM-022): the token is bound to the package.
+		if ee := bindPackage(&sc, *req.Package, idx); ee != nil {
+			return issued{}, ee
+		}
 	}
 	var issuerMax *time.Duration
 	if row.MaxTTLSeconds != nil {
@@ -431,6 +438,10 @@ func (s *ExchangeService) record(ctx context.Context, tx meta.Tx, qs exchangeQue
 		"ttlSeconds": int64(ttl / time.Second),
 	}
 	derivedDetails(sc.bundle, ignoredCount, d)
+	if b := req.Package; b != nil {
+		// The package a trusted-publishing exchange bound its token to (formats/npm.md R-NPM-022).
+		d["package"] = map[string]string{"format": b.Format, "name": b.Name}
+	}
 	if req.Scope != "" {
 		d["requestedScope"] = req.Scope
 	}
@@ -441,7 +452,29 @@ func (s *ExchangeService) record(ctx context.Context, tx meta.Tx, qs exchangeQue
 	if err != nil {
 		return err
 	}
-	return s.o.Recorder.RecordTx(ctx, tx, auditSucceeded(req, owner, tok, b))
+	if err := s.o.Recorder.RecordTx(ctx, tx, auditSucceeded(req, owner, tok, b)); err != nil {
+		return err
+	}
+	if p := req.Package; p != nil && p.Event != "" {
+		ev, err := auditPackageExchange(req, owner, row.Name, tok)
+		if err != nil {
+			return err
+		}
+		return s.o.Recorder.RecordTx(ctx, tx, ev)
+	}
+	return nil
+}
+
+// auditPackageExchange is the format's event of a trusted-publishing exchange (formats/npm.md R-NPM-044): the actor and the subject
+// of ci.exchange.succeeded, the package, the matched mapping and the CI issuer.
+func auditPackageExchange(req ExchangeRequest, owner Mapping, issuer string, tok token.CITIssued) (audit.Event, error) {
+	details, err := json.Marshal(map[string]string{"package": req.Package.Name, "mapping": owner.Ref, "issuer": issuer})
+	if err != nil {
+		return audit.Event{}, err
+	}
+	ev := auditSucceeded(req, owner, tok, details)
+	ev.Type = req.Package.Event
+	return ev, nil
 }
 
 // boundedAgent cuts a user agent to 1024 bytes on a rune boundary; the column is text, the header is the caller's.

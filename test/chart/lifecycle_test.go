@@ -110,8 +110,8 @@ func TestR_HA_040_PublicBaseURLInTheChart(t *testing.T) {
 		t.Parallel()
 		_, docs := render(t, []string{gatewaySet()}, "ingress.enabled=true", "ingress.backendTLS.caSecret=quader-tls",
 			"config.server.base_url=https://packages.example.org")
-		ing := ofKind(docs, "Ingress")
-		if len(ing) != 1 || str(ing[0], "spec", "rules", "0", "host") != "packages.example.org" {
+		ing := find(docs, "Ingress", "quader")
+		if str(ing, "spec", "rules", "0", "host") != "packages.example.org" {
 			t.Errorf("Ingress = %v", ing)
 		}
 		route := find(docs, "HTTPRoute", "quader")

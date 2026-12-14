@@ -50,10 +50,28 @@ type ExchangeRequest struct {
 	CIIssuer                   string
 	// TTLSeconds is the quader extension `ttl`; nil when the request sent none.
 	TTLSeconds *int64
+	// Package binds the token to one package: the second entry into the exchange, npm's trusted publishing (formats/npm.md
+	// R-NPM-022). nil for the exchange of POST /api/v1/auth/oidc/token. A bound request carries no scope.
+	Package *PackageBinding
 
 	// Source is the client address (trusted-proxy handling, R-ARCH-006), the user agent and the
 	// X-Request-Id, which the error body repeats as requestId (R-CI-008).
 	Source audit.Source
+}
+
+// PackageBinding is the package an exchange of a client's native trusted publishing binds its token to (formats/npm.md
+// R-NPM-022). The token's scope holds one grant: the actions read and deploy on every repository of the format, for the one
+// package, its name escaped into a literal pattern (claims.EscapeGlob, R-CI-014), so the token publishes and tags that package
+// and nothing else. The exchange issues it only when the job's grants allow deploy of the package in a local repository of the
+// format, else it answers scope_not_granted.
+type PackageBinding struct {
+	// Format is the format ID ("npm").
+	Format string
+	// Name is the package name as the format normalizes it; the format validated it as a name to publish.
+	Name string
+	// Event is the format's audit event of the exchange (npm.trusted_publishing.exchange, R-NPM-044), written beside
+	// ci.exchange.succeeded in its transaction with the package, the matched mapping and the CI issuer; "" for none.
+	Event string
 }
 
 // LogValue is the request as a log line may show it: the parameter names that are set, never a token.
@@ -61,7 +79,7 @@ func (r ExchangeRequest) LogValue() slog.Value {
 	return slog.GroupValue(
 		slog.String("grant_type", r.GrantType), slog.Bool("subject_token", r.SubjectToken != ""),
 		slog.String("subject_token_type", r.SubjectTokenType), slog.String("scope", r.Scope),
-		slog.Bool("actor_token", r.ActorToken != ""), slog.String("ci_issuer", r.CIIssuer),
+		slog.Bool("actor_token", r.ActorToken != ""), slog.String("ci_issuer", r.CIIssuer), slog.Bool("package", r.Package != nil),
 	)
 }
 

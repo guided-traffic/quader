@@ -14193,10 +14193,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CI
 
-113 questions on [spec/ci-federation.md](spec/ci-federation.md).
+114 questions on [spec/ci-federation.md](spec/ci-federation.md).
 
 <details>
-<summary>Q-CI: 113 questions</summary>
+<summary>Q-CI: 114 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14313,6 +14313,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CI-141](spec/ci-federation.md#q-ci-141--a-projects-choice-acts-with-its-writers-owner-role-checked-at-every-request) | A project's choice acts with its writer's Owner role, checked at every request | Decided by the development agent on 2026-12-14 | (a) Checked at every request and at the exchange | — |
 | [Q-CI-142](spec/ci-federation.md#q-ci-142--a-projects-choices-are-first-match-among-themselves-and-step-back-before-the-installations) | A project's choices are first-match among themselves and step back before the installation's | Decided by the development agent on 2026-12-14 | (a), and the installation's choice first. | — |
 | [Q-CI-143](spec/ci-federation.md#q-ci-143--a-projects-choice-administers-its-project-with-the-owners-role-on-the-declared-operations) | A project's choice administers its project with the Owner's role on the declared operations | Decided by the development agent on 2026-12-14 | (a) The role Owner in its project, on the operations declared for provisioning | — |
+| [Q-CI-144](spec/ci-federation.md#q-ci-144--a-package-bound-exchange-stores-one-grant-for-the-package-and-checks-deploy-at-issue) | A package-bound exchange stores one grant for the package and checks deploy at issue | Decided by the development agent on 2026-12-14 | (a). | — |
 
 </details>
 
@@ -14823,10 +14824,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HA
 
-282 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
+283 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
 
 <details>
-<summary>Q-HA: 282 questions</summary>
+<summary>Q-HA: 283 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15112,6 +15113,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-550](spec/ha-and-helm.md#q-ha-550--the-sizes-of-a-pod-of-grype-are-the-measurements) | The sizes of a pod of Grype are the measurements | Decided by the development agent | (a) `grype-db` 10 Gi, refused below 8 Gi; the loader's limit 1,536 Mi; the scanner 1 Gi requested, 2 Gi limit, 4 Gi of ephemeral storage, a spool of 16 Gi | [ADR-371](#adr-371--grypes-detector-keeps-its-database-open-and-answers-one-detection-per-line) |
 | [Q-HA-551](spec/ha-and-helm.md#q-ha-551--the-unit-carries-the-tool-and-the-database-volume-is-mounted-at-a-path-of-no-tool) | The unit carries the tool, and the database volume is mounted at a path of no tool | Decided by the development agent | (a) One template for both tools, the unit `vuln-scanner-<tool>`, the volume `<tool>-db` at `/var/lib/quader/scanner-db` | — |
 | [Q-HA-552](spec/ha-and-helm.md#q-ha-552--syft-and-grype-are-pinned-in-the-programs-module-one-renovate-group-a-new-version-reviewed) | Syft and Grype are pinned in the program's module, one Renovate group, a new version reviewed | Decided by the development agent | (a) `cmd/quader-grype/go.mod` pins both; `SYFT_VERSION` in `tools/versions.env` is held to it by `make versions-check`; Renovate groups them and a new version needs a review | — |
+| [Q-HA-553](spec/ha-and-helm.md#q-ha-553--haproxy-ingress-checks-the-exchanges-regex-path-first-by-its-path-type-order) | HAProxy Ingress checks the exchange's regex path first by its `path-type-order` | Decided by the development agent on 2026-12-14 | (a), until the owner decides between (a) and (b). | [ADR-155](#adr-155--three-roles-api-packages-and-worker-variants-are-pools) |
 
 </details>
 
@@ -15548,10 +15550,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NPM
 
-100 questions on [spec/formats/npm.md](spec/formats/npm.md).
+102 questions on [spec/formats/npm.md](spec/formats/npm.md).
 
 <details>
-<summary>Q-NPM: 100 questions</summary>
+<summary>Q-NPM: 102 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15655,6 +15657,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NPM-104](spec/formats/npm.md#q-npm-104--the-build-tools-lookup-answers-from-what-the-repositories-store) | The build tool's lookup answers from what the repositories store | Decided by the development agent on 2026-12-14 | (a). | — |
 | [Q-NPM-106](spec/formats/npm.md#q-npm-106--a-reindex-saves-its-checkpoint-right-after-a-step-commits) | A reindex saves its checkpoint right after a step commits | Decided by the development agent on 2026-12-14 | (b). | — |
 | [Q-NPM-107](spec/formats/npm.md#q-npm-107--a-reindex-writes-the-tarballs-facts-into-the-columns-and-the-stored-manifest-and-leaves-an-unreadable-version-as-stored) | A reindex writes the tarball's facts into the columns and the stored manifest, and leaves an unreadable version as stored | Decided by the development agent on 2026-12-14 | (b). | — |
+| [Q-NPM-108](spec/formats/npm.md#q-npm-108--the-exchange-routes-are-the-composition-roots-and-look-up-no-repository) | The exchange routes are the composition root's and look up no repository | Decided by the development agent on 2026-12-14 | (c). | — |
+| [Q-NPM-109](spec/formats/npm.md#q-npm-109--switched-off-each-route-answers-as-a-path-without-it) | Switched off, each route answers as a path without it | Decided by the development agent on 2026-12-14 | (b). | — |
 
 </details>
 

@@ -60,3 +60,9 @@ controller:
     # (fetch-retry-maxtimeout), and with the controller's 1 m a retry that sent its request in the instant the edge
     # closed the idle connection met a reset instead of the registry's answer (F-70).
     timeout-keep-alive: 90s
+    # Regular-expression paths before the others: the chart's rule for npm's trusted-publishing exchange below a registry URL
+    # (templates/edge-npm-exchange.yaml, formats/npm.md R-NPM-022, ha-and-helm.md Q-HA-72) is a regex path inside the /api prefix
+    # of packages, and with the controller's default order (exact,prefix,begin,regex) the prefix wins and the exchange never
+    # reaches api. The order also ranks the wildcard hosts (*.packages.quader.localhost) before the exact ones; no exact host of
+    # the dev profile lies below a wildcard host.
+    path-type-order: regex,exact,prefix,begin

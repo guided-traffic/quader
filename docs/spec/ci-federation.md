@@ -980,6 +980,13 @@ ci:
   `allowed_audiences`. The next exchange on B of a token whose `aud` is
   `https://vault.example.com` answers 400 `audience_invalid` and issues no token.
 
+**The second entry: npm's trusted publishing** ([formats/npm.md](formats/npm.md) R-NPM-022, built on 2026-12-14). npm's two exchange
+routes run this exchange with a request the handler builds: the ID token as `subject_token` of type `id_token`, no `scope`, `ttl` from
+`npm.trusted_publishing.token_ttl`, and a package binding (`ci.PackageBinding`: format, name, the format's audit event). The order,
+the limiters, the validation, the mappings, the transaction and the audit are this requirement's; a binding replaces the scope's
+narrowing by the scope of [Q-CI-144](#q-ci-144--a-package-bound-exchange-stores-one-grant-for-the-package-and-checks-deploy-at-issue).
+The errors come in npm's shape, not as OAuth answers (R-NPM-022).
+
 ### R-CI-008 · Exchange errors and diagnostics
 Priority: **MVP** · Covers: CIOIDC-018
 
@@ -6847,6 +6854,26 @@ repository action, R-AUTHZ-014).
 pipeline may call.
 
 **Applied in the spec:** R-CI-041; [authz/project.go](../../internal/authz/project.go) `RoleOn`, `MembershipsOn`.
+
+### Q-CI-144 · A package-bound exchange stores one grant for the package and checks deploy at issue
+
+Status: **Decided by the development agent on 2026-12-14** (FC-5) — selected from the options below; it stands until the owner objects.
+
+Context: R-NPM-022 asks for a token whose scope carries one grant, the package include pattern equal to the name and the actions `read`
+and `deploy`, and for a 403 when the mapping's grants allow `deploy` of the package in no npm local repository. The scope grammar
+(R-CI-007) names repositories by selector; a scope string cannot carry a package pattern.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| **(a) The stored scope is one grant on `@any:<format>` with the name escaped into a literal pattern (`claims.EscapeGlob`, R-CI-014), actions `read` and `deploy`; before it is stored, the job's grant index is asked whether any local repository of the format allows `deploy` of the package (`CIScope.DeploysPackage`), else `scope_not_granted`; `granted_scope` records `read:@any:npm deploy:@any:npm` (chosen)** | The frozen grants stay the mapping's; the scope is a ceiling at every use (R-AUTHZ-013), so the token reaches exactly where both allow; the issue-time check makes the 403 of R-NPM-022 | `granted_scope` cannot show the pattern; the issuance record's `grants` and the audit details (`package`) do |
+| (b) Narrow the frozen grants themselves to the package | The record shows it once | A second narrowing path beside the scope's; the frozen grants would no longer be the mapping's (R-CI-031) |
+| (c) A scope string with a package suffix | Visible in the answer | A grammar change for one client of the exchange; R-CI-007's grammar shows no package or path pattern on purpose |
+
+**Choice:** (a). **Rationale:** the scope already is the per-token ceiling, and a literal pattern is how claim values reach a pattern
+safely; the issue-time question keeps a mapping without the package from minting a token that can do nothing.
+**Applied in the spec:** R-CI-007 (the second entry), [formats/npm.md](formats/npm.md) R-NPM-022. Code: `bindPackage` in
+[exchange_scope.go](../../internal/ci/exchange_scope.go), `EscapeGlob` in [claims/template.go](../../internal/ci/claims/template.go),
+`DeploysPackage` in [authz/ci_scope.go](../../internal/authz/ci_scope.go).
 
 ## What this does not cover
 

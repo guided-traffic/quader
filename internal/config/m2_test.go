@@ -129,6 +129,11 @@ func TestNPMDefaults(t *testing.T) {
 			t.Errorf("document_max_age = %s", n.DocumentMaxAge)
 		}
 	})
+	t.Run("R-NPM-022 npm.trusted_publishing defaults", func(t *testing.T) {
+		if !n.TrustedPublishing.Enabled || n.TrustedPublishing.TokenTTL != 15*time.Minute {
+			t.Errorf("trusted_publishing = %+v", n.TrustedPublishing)
+		}
+	})
 }
 
 func TestNPMRanges(t *testing.T) {
@@ -148,6 +153,9 @@ func TestNPMRanges(t *testing.T) {
 		{"R-NPM-013", "document max age of 5 minutes", "npm:\n  document_max_age: 5m\n", "npm.document_max_age", false},
 		{"R-NPM-013", "document max age above 24 h", "npm:\n  document_max_age: 48h\n", "npm.document_max_age", true},
 		{"R-NPM-011", "abbreviated time off", "npm:\n  abbreviated_time: false\n", "npm.abbreviated_time", false},
+		{"R-NPM-022", "trusted publishing off", "npm:\n  trusted_publishing:\n    enabled: false\n", "npm.trusted_publishing.enabled", false},
+		{"R-NPM-022", "token lifetime below ci.token.min_ttl", "npm:\n  trusted_publishing:\n    token_ttl: 10s\n", "npm.trusted_publishing.token_ttl", true},
+		{"R-NPM-022", "token lifetime above 6 h", "npm:\n  trusted_publishing:\n    token_ttl: 7h\n", "npm.trusted_publishing.token_ttl", true},
 	}
 	for _, c := range cases {
 		t.Run(c.req+" "+c.name, func(t *testing.T) {

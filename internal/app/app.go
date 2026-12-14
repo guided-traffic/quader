@@ -691,6 +691,9 @@ func (a *App) startClient() error {
 			a.registerFiles(router)
 			// The package protocols under /api/<format>/ (wire_formats.go).
 			formatsErr = a.registerFormats(router)
+			// npm's trusted-publishing exchange, family ci_exchange, at the host root and below every registry URL
+			// (wire_trusted_publishing.go).
+			a.registerTrustedPublishing(router)
 		})
 		if formatsErr != nil {
 			return formatsErr

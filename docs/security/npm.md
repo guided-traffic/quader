@@ -2,9 +2,9 @@
 
 Status: built (M2): the publish, the unpublish and the dist-tags of a local npm repository with the immutability of a version number and
 its tombstones, the remote class with its document checks, takedown marks and tarball digests, the merge of a virtual repository, the
-audit forward of R-NPM-038, the search of R-NPM-037, the build tool's lookup of R-NPM-039, the reindex of R-NPM-035, and the journal entry a restore replays. The local audit (mode `local`, M4b) is on
+audit forward of R-NPM-038, the search of R-NPM-037, the build tool's lookup of R-NPM-039, the reindex of R-NPM-035, the trusted-publishing exchange of R-NPM-022, and the journal entry a restore replays. The local audit (mode `local`, M4b) is on
 [vulnerability-scanning.md](vulnerability-scanning.md#client-audits), the mirror passes of a remote (phase 6b) on [mirror.md](mirror.md).
-Not built: the trusted-publishing exchange of R-NPM-022. A deprecation is set by `npm deprecate` (R-NPM-018) or the management operation of
+A deprecation is set by `npm deprecate` (R-NPM-018) or the management operation of
 R-API-085 ([below](#deprecation)). The registry signatures, the keys and the
 attestations of an npm repository are built ([below](#provenance-and-registry-signatures)).
 
@@ -171,31 +171,45 @@ public version of an internal name cannot become its `latest`.
 ## Trusted publishing
 
 The exchange of a GitLab ID token for a package-bound publish token
-([R-NPM-022](../spec/formats/npm.md#r-npm-022--trusted-publishing-through-ci-oidc-exchange), P1) is not built. What a request to its paths
-does today:
+([R-NPM-022](../spec/formats/npm.md#r-npm-022--trusted-publishing-through-ci-oidc-exchange)) is a second entry into the CI exchange of
+[ci-federation.md](ci-federation.md#the-exchange-an-anonymous-endpoint), not a second trust path: the same limiters, issuer
+validation, audience check, replay rules, identity mappings, token service and audit
+([wire_trusted_publishing.go](../../internal/app/wire_trusted_publishing.go)).
 
-- Below a registry URL (`/api/npm/<projectKey>/<repoKey>/-/npm/v1/oidc/…`) and at the host root the path belongs to the family
-  `ci_exchange` ([surface.go](../../internal/httpserver/surface.go), `familyOfPath`). What answers depends on the role of the process:
-  - **`web` and `all`**, which serve `ci_exchange` and `packages`: the authentication stage does not read the
-    `Authorization` header of the `POST` as a credential, so the caller is anonymous and the ID token is not evaluated
-    ([stage.go](../../internal/auth/stage.go) `isExchangeRoute`); below a registry URL the request is decided as an anonymous read of the
-    repository and, where that is allowed, answered 501 `npm_not_implemented` by the npm route of unimplemented endpoints (R-NPM-043).
-    On an endpoint whose surface does not hold `ci_exchange` the path is no exchange route either, so the request is decided as on
-    `packages` below: an ID token in `Authorization` is refused with 401, and without a credential the dispatcher answers 404
-    ([dispatcher.go](../../internal/api/dispatch/dispatcher.go)).
-  - **`packages`**, which does not serve `ci_exchange`: the path is no exchange route there, so an `Authorization` header is a credential
-    like on any other path (Q-ARCH-302) and an ID token in it is refused with 401; without a credential the dispatcher answers 404. Both
-    come as `problem+json`, as on a path without a route ([architecture.md](../spec/architecture.md) R-ARCH-005).
-  - **`api`**, which serves `ci_exchange` but not `packages`: the caller is anonymous as on `web` and `all`, but no format prefix is
-    registered there, so the router's catch-all answers 404 `problem+json` like an unknown path
-    ([router.go](../../internal/httpserver/router.go) `fallback`).
-- No route is registered at the host root, so a `POST` there ends in the router's 404 on every role (on `packages`, an `Authorization`
-  header is evaluated first, as below a registry URL). No token is issued on any path, and the
-  event type `npm.trusted_publishing.exchange` is registered without a producer.
+```
+ GitLab job (NPM_ID_TOKEN)                         role api, family ci_exchange
+ ─────────────────────────   POST …/oidc/token/   ───────────────────────────────────────────────
+ npm  ── host root ─────────▶ exchange/package/  ─▶ address limiter → name is a new name (400)
+ pnpm ┐                      {name}               → Bearer present (401) → CI exchange: issuer,
+ Yarn ┴ below registry URL ─▶ (edge rule, Q-HA-72)  signature, audience, claims, mappings (401/403)
+                                                  → deploy of {name} in an npm local repository? (403)
+                                                  → qdr_cit_: read+deploy of {name} on @any:npm
+```
 
-npm, pnpm and Yarn treat a failed exchange as silent and go on with the configured credential. A CI job publishes through the generic
-exchange of [ci-federation.md](ci-federation.md#the-exchange-an-anonymous-endpoint) as a pipeline step instead, and what its token may
-publish is decided by the identity mappings.
+- **Who may call it.** Anyone: the routes are anonymous, the ID token is their input, not a credential of the authentication stage
+  ([stage.go](../../internal/auth/stage.go) `isExchangeRoute`). The limiter per client address of the CI exchange runs before
+  anything of the request is read; the body is never read.
+- **What the token can do.** Its scope holds one grant, `read` and `deploy` on `@any:npm` for one package pattern, the name escaped as
+  claim values are (`claims.EscapeGlob`), so `@acme%2F*` names no scope: the path is refused with 400 as a name no publish could
+  create before the exchange is asked. The scope is a ceiling at use time, under the mapping's frozen grants: the token publishes and
+  tags that package where the mapping grants it and nowhere else. No token is issued when the mapping's grants allow `deploy` of the
+  package in no npm local repository (403, `scope_not_granted`), checked against the job's grants of the moment
+  (`CIScope.DeploysPackage` in [ci_scope.go](../../internal/authz/ci_scope.go)).
+- **What it tells an anonymous caller.** The route below a registry URL looks up no repository and answers the same below any two keys,
+  so it tells nothing about which repositories exist ([Q-NPM-108](../spec/formats/npm.md#q-npm-108--the-exchange-routes-are-the-composition-roots-and-look-up-no-repository)).
+  The message of a refusal names the exchange's reason unless `ci.exchange.expose_reason` is false, as on the generic route
+  ([H-420](ci-federation.md#h-420--the-reason-of-a-refusal-tells-an-anonymous-caller-which-issuers-quader-trusts)).
+- **Where the ID token can go.** Quader owns the host root of its base URL (R-OPS-005), so the exchange URL npm derives from a registry
+  URL on that host reaches Quader and no other service. On an endpoint that does not serve `ci_exchange` the paths are no exchange
+  routes, and an ID token in `Authorization` is evaluated and refused like any other unknown credential.
+- **What is recorded.** `ci.exchange.succeeded` with the bound package and `npm.trusted_publishing.exchange` (package, mapping, issuer),
+  in the transaction of the token row; refusals as the CI exchange records them. Neither an answer nor a log line holds the ID token;
+  only the 201 holds the issued token, with `Cache-Control: no-store`.
+- **Switching it off.** `npm.trusted_publishing.enabled: false` removes both routes' answers (404 at the host root, 501 below a
+  registry URL); `ci.exchange.enabled: false` answers 404 on both.
+
+npm, pnpm and Yarn treat a failed exchange as silent and go on with the configured credential; a client without the native exchange
+publishes through the generic exchange as a pipeline step.
 
 ## Provenance and registry signatures
 
@@ -378,7 +392,7 @@ is on [backup-and-restore.md](backup-and-restore.md#the-revocation-journal).
 
 ## What this does not cover
 
-- [H-31](../spec/formats/npm.md#h-31--trusted-publishing-widens-the-set-of-credentials-that-can-publish): trusted publishing widens the set of credentials that can publish; dormant while the exchange of R-NPM-022 is not built.
+- [H-31](../spec/formats/npm.md#h-31--trusted-publishing-widens-the-set-of-credentials-that-can-publish): trusted publishing widens the set of credentials that can publish; live, the exchange is on by default.
 - [H-32](../spec/formats/npm.md#h-32--locally-published-npm-packages-carry-no-registry-signature): locally published packages carry no registry signature in an installation without a signing identity; with one, only in the moments before the job signs a version ([signatures.md](../spec/signatures.md) H-1183).
 - [H-33](../spec/formats/npm.md#h-33--takedown-delay-and-earlier-downloads): with the default, an upstream's takedown never reaches the cache and a malicious version none of the gates knows stays served; with `serveRemovedVersions` false a takedown takes effect after the metadata period; earlier downloads stay.
 - [H-34](../spec/formats/npm.md#h-34--audit-forwarding-discloses-the-dependency-set): audit forwarding discloses the dependency set.

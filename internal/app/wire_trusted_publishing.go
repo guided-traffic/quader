@@ -1,0 +1,135 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/ci"
+	"github.com/guided-traffic/quader/internal/ci/reason"
+	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	npmformat "github.com/guided-traffic/quader/internal/formats/npm"
+	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
+)
+
+// registerTrustedPublishing mounts npm's two trusted-publishing routes (formats/npm.md R-NPM-022) on an endpoint that serves the
+// family ci_exchange: the host root and the path below every registry URL. They are the composition root's, not the dispatcher's,
+// because the role api serves ci_exchange without the format host; on web and all, where the dispatcher serves /api/npm/ too, the
+// method and the longer path make the registry-relative pattern the more specific one. The router drops both where the endpoint's
+// surface leaves ci_exchange out, and there the dispatcher refuses the registry-relative path as a path of a family the endpoint
+// does not serve.
+func (a *App) registerTrustedPublishing(r *httpserver.Router) {
+	f, ok := formats.Lookup(string(npmformat.ID))
+	if !ok {
+		return
+	}
+	npm, ok := f.(*npmformat.Format)
+	if !ok {
+		return
+	}
+	tp := trustedPublishing{cfg: a.cfg.CI.Exchange}
+	if x := part[ciExchangeArea](a.parts).exchanger; x != nil {
+		tp.x = x
+	}
+	h := npm.ExchangeHandler(tp, a.cfg.NPM.TrustedPublishing)
+	r.Handle(npmformat.HostRootExchangePattern, h)
+	r.Handle(npmformat.RegistryExchangePattern, h)
+}
+
+// trustedPublishingRoutes are the patterns of registerTrustedPublishing: routes outside every door of the read-only mode that take
+// a POST, exempt like POST /api/v1/auth/oidc/token (x-quader-maintenance: allowed), because an exchange writes only the CI token and
+// its issuance record, which a CI job needs in the read-only mode to read (R-OPS-024).
+func trustedPublishingRoutes() []string {
+	return []string{npmformat.HostRootExchangePattern, npmformat.RegistryExchangePattern}
+}
+
+// trustedPublishing is the npmformat.TrustedPublishing of npm's exchange routes over the CI exchange (ci-federation.md R-CI-007): the
+// same limiters, validation, identity mappings, token service and audit as POST /api/v1/auth/oidc/token, with the token bound to
+// the package (ci.PackageBinding). x is nil on a replica without the exchange.
+type trustedPublishing struct {
+	x   ci.Exchanger
+	cfg config.CIExchange
+}
+
+// Admit implements npmformat.TrustedPublishing: the limiter ci_exchange_address. With the exchange switched off or absent it admits,
+// and Exchange answers.
+func (t trustedPublishing) Admit(ctx context.Context, _ *http.Request) error {
+	if !t.cfg.Enabled || t.x == nil {
+		return nil
+	}
+	if err := t.x.CheckAddress(ctx, httpcaller.SourceFrom(ctx)); err != nil {
+		return t.refusal(err)
+	}
+	return nil
+}
+
+// Exchange implements npmformat.TrustedPublishing.
+func (t trustedPublishing) Exchange(ctx context.Context, _ *http.Request, p npmformat.Exchange) (string, error) {
+	if !t.cfg.Enabled {
+		return "", errs.E(errs.NotFound, errs.CodeNotFound, "The CI token exchange is switched off on this installation (ci.exchange.enabled).")
+	}
+	if t.x == nil {
+		return "", errs.E(errs.Unavailable, errs.CodeUnavailable, "The exchange is not available on this replica.", errs.WithRetryAfter(5*time.Second))
+	}
+	ttl := int64(p.TTL / time.Second)
+	res, err := t.x.Exchange(ctx, ci.ExchangeRequest{
+		GrantType: ci.GrantTypeTokenExchange, SubjectToken: p.IDToken, SubjectTokenType: ci.TokenTypeIDToken, TTLSeconds: &ttl,
+		Package: &ci.PackageBinding{Format: string(npmformat.ID), Name: p.Package, Event: audit.EventNPMTrustedExchange},
+		Source:  httpcaller.SourceFrom(ctx),
+	})
+	if err != nil {
+		return "", t.refusal(err)
+	}
+	return res.AccessToken, nil
+}
+
+// refusal turns a refusal of the CI exchange into the answer of R-NPM-022: 401 for an ID token the exchange does not accept, 403
+// when no mapping grants the package, 400 for a request that cannot succeed, the exchange's 429 and 503 with their Retry-After. The
+// message is the exchange's description with its reason, which ci.exchange.expose_reason false leaves out as on the generic route
+// (R-CI-008); the audit trail and the log keep it either way.
+func (t trustedPublishing) refusal(err error) error {
+	var ee *ci.ExchangeError
+	if !errors.As(err, &ee) {
+		return errs.E(errs.Internal, errs.CodeInternal, "The exchange failed; the request ID names it in the log.", errs.WithCause(err))
+	}
+	kind, code := refusalKind(ee.Reason)
+	msg := "The exchange was refused; the request ID names the reason in the audit trail."
+	if t.cfg.ExposeReason || kind == errs.RateLimited || kind == errs.Unavailable {
+		msg = ee.Description + " (reason: " + string(ee.Reason) + ")"
+	}
+	var opts []errs.Option
+	if ee.RetryAfter > 0 && (kind == errs.RateLimited || kind == errs.Unavailable) {
+		opts = append(opts, errs.WithRetryAfter(ee.RetryAfter))
+	}
+	if ee.Err != nil {
+		opts = append(opts, errs.WithCause(ee.Err))
+	}
+	return errs.E(kind, code, msg, opts...)
+}
+
+// refusalKind is the status class of a reason of the exchange in the answer of an npm client.
+func refusalKind(r reason.Reason) (errs.Kind, string) {
+	switch r {
+	case reason.SubjectTokenMalformed, reason.WrongSubjectTokenType, reason.AlgorithmNotAllowed, reason.TokenTypeNotAllowed,
+		reason.UnknownIssuer, reason.IssuerDisabled, reason.IssuerMismatch, reason.SignatureInvalid, reason.UnknownSigningKey,
+		reason.AudienceInvalid, reason.AudienceNotExclusive, reason.TokenExpired, reason.TokenNotYetValid, reason.IssuedInFuture,
+		reason.RequiredClaimMissing, reason.SubjectTokenReplayed, reason.SubjectTokenPredatesRestore, reason.SubjectTokenExpiresTooSoon:
+		return errs.Unauthenticated, errs.CodeUnauthenticated
+	case reason.NoMatchingMapping, reason.ScopeNotGranted, reason.ForkPipelineRefused, reason.GrantRenderFailed:
+		return errs.Forbidden, errs.CodeForbidden
+	}
+	switch status, _ := r.OAuth(); status {
+	case http.StatusBadRequest:
+		return errs.Invalid, errs.CodeInvalid
+	case http.StatusTooManyRequests:
+		return errs.RateLimited, errs.CodeRateLimited
+	case http.StatusServiceUnavailable:
+		return errs.Unavailable, errs.CodeUnavailable
+	}
+	return errs.Internal, errs.CodeInternal
+}

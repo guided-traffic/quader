@@ -356,7 +356,7 @@ func TestTLS(t *testing.T) {
 		t.Run("HAProxy Ingress is the default: secure-backends on the Ingress, the kind's name and CA on each Service", func(t *testing.T) {
 			t.Parallel()
 			_, docs := render(t, haIngress())
-			ann := at(ofKind(docs, "Ingress")[0], "metadata", "annotations")
+			ann := at(find(docs, "Ingress", "quader"), "metadata", "annotations")
 			for k, v := range map[string]string{"haproxy-ingress.github.io/secure-backends": "true", "haproxy-ingress.github.io/secure-crt-secret": "quader-edge-client"} {
 				if got := str(ann, k); got != v {
 					t.Errorf("Ingress annotation %s = %q, want %q", k, got, v)
@@ -388,7 +388,7 @@ func TestTLS(t *testing.T) {
 		t.Run("verify=false renders an encrypted but unverified connection", func(t *testing.T) {
 			t.Parallel()
 			_, docs := render(t, required(), "ingress.enabled=true", "ingress.backendTLS.verify=false")
-			ann := at(ofKind(docs, "Ingress")[0], "metadata", "annotations")
+			ann := at(find(docs, "Ingress", "quader"), "metadata", "annotations")
 			if str(ann, "haproxy-ingress.github.io/secure-backends") != "true" {
 				t.Errorf("annotations = %v", ann)
 			}
@@ -399,7 +399,7 @@ func TestTLS(t *testing.T) {
 		t.Run("tls.enabled=false needs no controller", func(t *testing.T) {
 			t.Parallel()
 			_, docs := render(t, required(), "tls.enabled=false", noIssuer, "ingress.enabled=true")
-			ing := ofKind(docs, "Ingress")[0]
+			ing := find(docs, "Ingress", "quader")
 			if at(ing, "metadata", "annotations") != nil {
 				t.Errorf("annotations = %v", at(ing, "metadata", "annotations"))
 			}

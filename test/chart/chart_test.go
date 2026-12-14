@@ -1335,10 +1335,15 @@ func TestChart(t *testing.T) {
 				}
 			}
 			for _, ing := range ofKind(docs, "Ingress") {
+				// The npm exchange's Ingress is the one regular expression of the edge (formats/npm.md R-NPM-022, Q-HA-553).
+				want := "Prefix"
+				if strings.HasSuffix(str(ing, "metadata", "name"), "-npm-exchange") {
+					want = "ImplementationSpecific"
+				}
 				for _, r := range list(ing, "spec", "rules") {
 					for _, p := range list(r, "http", "paths") {
-						if str(p, "pathType") != "Prefix" {
-							t.Errorf("ingress rule %v is not pathType Prefix", p)
+						if str(p, "pathType") != want {
+							t.Errorf("ingress rule %v is not pathType %s", p, want)
 						}
 						if at(p, "backend", "service", "port", "number") == 8081 || str(p, "backend", "service", "port", "name") == "ops" {
 							t.Errorf("ingress rule %v routes the operations port", p)
@@ -1357,14 +1362,14 @@ func TestChart(t *testing.T) {
 		t.Parallel()
 		renderFails(t, required(), []string{"ingress.enabled=true", "ingress.path=/quader"}, "path")
 		_, docs := render(t, required(), "ingress.enabled=true", "ingress.className=traefik", "ingress.backendTLS.caSecret=quader-tls")
-		ing := ofKind(docs, "Ingress")
-		if len(ing) != 1 {
-			t.Fatalf("%d Ingress objects, want 1", len(ing))
+		ing := find(docs, "Ingress", "quader")
+		if ing == nil {
+			t.Fatalf("no Ingress quader")
 		}
-		if got := str(ing[0], "spec", "rules", "0", "host"); got != "quader.example.com" {
+		if got := str(ing, "spec", "rules", "0", "host"); got != "quader.example.com" {
 			t.Errorf("ingress host = %q, want the host of config.server.base_url", got)
 		}
-		if got := str(ing[0], "spec", "ingressClassName"); got != "traefik" {
+		if got := str(ing, "spec", "ingressClassName"); got != "traefik" {
 			t.Errorf("ingressClassName = %q", got)
 		}
 		_, docs = render(t, required())

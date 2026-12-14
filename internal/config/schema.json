@@ -3592,6 +3592,28 @@
             }
           },
           "type": "object"
+        },
+        "trusted_publishing": {
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "default": true,
+              "description": "Serve the trusted-publishing exchange at the host root and below every npm registry URL; false answers it as an endpoint quader does not implement.",
+              "type": "boolean",
+              "x-quader-env": "QUADER_NPM_TRUSTED_PUBLISHING_ENABLED"
+            },
+            "token_ttl": {
+              "default": "15m",
+              "description": "Requested lifetime of the package-bound CI token; the bounds of the CI token lifetime (R-CI-016) still cut it, and it must not be below ci.token.min_ttl.",
+              "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
+              "type": "string",
+              "x-quader-env": "QUADER_NPM_TRUSTED_PUBLISHING_TOKEN_TTL",
+              "x-quader-maximum": "6h",
+              "x-quader-minimum": "1s",
+              "x-quader-type": "duration"
+            }
+          },
+          "type": "object"
         }
       },
       "type": "object"

@@ -5536,8 +5536,8 @@ it serves, so the user picks by the client in the job image:
 The dialog offers both variants for every installation and never chooses between them by the base
 URL's path: `server.base_url` is an origin without a path (R-OPS-005 in
 [operations-and-observability.md](operations-and-observability.md)), so Quader owns the host root
-that npm's native exchange posts to ([formats/npm.md](formats/npm.md) Q-NPM-1). Until R-NPM-022
-ships, the native variant is not shown.
+that npm's native exchange posts to ([formats/npm.md](formats/npm.md) Q-NPM-1). R-NPM-022 is built
+(2026-12-14); the dialog does not show the native variant yet, and the npm guide's section on CI describes it.
 
 Acceptance criteria (CI end-to-end, `node:24` container, real token in `QUADER_TOKEN`):
 

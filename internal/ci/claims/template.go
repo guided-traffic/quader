@@ -595,6 +595,13 @@ func substitute(v string, ctx Context, label string) (string, error) {
 			return "", renderFailed("the value substituted for " + label + " starts with \"/\", holds \"..\" or an empty segment, which a paths template does not accept")
 		}
 	}
+	return EscapeGlob(v), nil
+}
+
+// EscapeGlob backslash-escapes the glob metacharacters of a value (\ * ? [ ] { }), so that the value becomes a package or path
+// pattern that matches only itself (R-CI-014). npm's trusted publishing writes the package name of its exchange into the token's
+// scope with it (formats/npm.md R-NPM-022), so a name can never widen the token to more than the one package.
+func EscapeGlob(v string) string {
 	var b strings.Builder
 	for _, r := range v {
 		if strings.ContainsRune(globMeta, r) {
@@ -602,5 +609,5 @@ func substitute(v string, ctx Context, label string) (string, error) {
 		}
 		b.WriteRune(r)
 	}
-	return b.String(), nil
+	return b.String()
 }

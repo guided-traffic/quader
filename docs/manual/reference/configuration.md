@@ -618,7 +618,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `npm`
 
 <details>
-<summary>7 keys</summary>
+<summary>9 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
@@ -629,6 +629,8 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `npm.publish.max_tarball_size` `QUADER_NPM_PUBLISH_MAX_TARBALL_SIZE` | size, at least 1KiB; default `256MiB` | Largest tarball of a publish; at most storage.upload.max\_size. |
 | `npm.publish.max_unpacked_size` `QUADER_NPM_PUBLISH_MAX_UNPACKED_SIZE` | size, at least 1KiB; default `2GiB` | Largest sum of the unpacked entry sizes of a tarball. |
 | `npm.publish.retry_window` `QUADER_NPM_PUBLISH_RETRY_WINDOW` | duration, 0s to 24h; default `10m` | How long a repeated publish of identical bytes is acknowledged as the first one; 0s turns the acknowledgement off. |
+| `npm.trusted_publishing.enabled` `QUADER_NPM_TRUSTED_PUBLISHING_ENABLED` | boolean; default `true` | Serve the trusted-publishing exchange at the host root and below every npm registry URL; false answers it as an endpoint quader does not implement. |
+| `npm.trusted_publishing.token_ttl` `QUADER_NPM_TRUSTED_PUBLISHING_TOKEN_TTL` | duration, 1s to 6h; default `15m` | Requested lifetime of the package-bound CI token; the bounds of the CI token lifetime still cut it, and it must not be below ci.token.min\_ttl. |
 
 </details>
 

@@ -168,7 +168,7 @@ routes read them. The areas of the client listener are split by route family:
 | `endpoints` | the rate-limit classes of the endpoints (R-EP-015) | yes | yes | no | yes |
 | `api` | stage 7 of the chain: CORS and the request limits of R-API-016, applied on every endpoint chain despite the name | yes | yes | no | yes |
 | `ui-assets` | the shared asset store of the UI ([ha-and-helm.md](ha-and-helm.md) R-HA-020, Q-HA-120): the build's hashed files published before the replica turns ready and renewed hourly, the files of the other release read from it | yes | **no** | no | yes |
-| `ci_exchange` | the CI token exchange (`POST /api/v1/auth/oidc/token`, the npm exchange of R-NPM-022 at P1) | yes | **no** | no | yes |
+| `ci_exchange` | the CI token exchange (`POST /api/v1/auth/oidc/token`, the npm exchange of R-NPM-022) | yes | **no** | no | yes |
 | `mirror` | the counters and the gauge source of R-REPO-057 (every role), the engine built at the first job of a process that claims one (R-REPO-053, Q-ARCH-312) | yes | yes | yes | yes |
 | `bastion-catalogue` | the builder of the Bastions' public catalogues and its trigger ([bastion.md](bastion.md) R-BAS-105): the job `bastion-catalogue` reads the management API in process through a router of its own (Q-BAS-355) | no | **no** | yes | `all` only |
 | `mirror-engine` | the remote engine and the format host behind `mirror.Host` and the upstream catalogue's lent upstream: in `web` and `all` the engine and host of the client path, in `worker` and `api` an engine of its own for background requests, built at its first use (Q-ARCH-316, Q-ARCH-317, [remote-curation.md](remote-curation.md) Q-CUR-60) | yes | **no** | yes | yes |
@@ -985,7 +985,7 @@ authorization declarations are looked up by the matched `http.Request.Pattern`
 | `/files/{projectKey}/{repoKey}/{path...}` | Raw file access ([storage.md](storage.md)); `/files/<projectKey>` alone answers the `404` problem |
 | `/auth/` | Browser login flow ([identity-and-authentication.md](identity-and-authentication.md)) |
 | `/ui/` | Embedded UI (R-ARCH-004) |
-| `POST /-/npm/v1/oidc/token/exchange/package/{name...}` | npm plug-in: trusted-publishing token exchange at the host root ([formats/npm.md](formats/npm.md) R-NPM-022, P1; Q-NPM-1) |
+| `POST /-/npm/v1/oidc/token/exchange/package/{name...}` and `POST /api/npm/{projectKey}/{repoKey}/-/npm/v1/oidc/token/exchange/package/{name...}`, only on an endpoint whose surface holds `ci_exchange` | npm plug-in: trusted-publishing token exchange at the host root and below every registry URL ([formats/npm.md](formats/npm.md) R-NPM-022, Q-NPM-1), registered by the composition root with npm's handler, not by the dispatcher (Q-NPM-108); on `web` and `all` the second pattern is more specific than the dispatcher's |
 | `/v2/{rest...}` (every method), registered once, only on an endpoint whose surface holds `packages` | The OCI registry root ([formats/oci.md](formats/oci.md) R-OCI-001, R-OCI-003, Q-OCI-100; [ha-and-helm.md](ha-and-helm.md) R-HA-041, Q-HA-4): the format dispatcher's handler for everything below `/v2/`, mounted through the enforcement point of the registry tokens' grants (`internal/api/registry`, `registry.Register`). It matches the request itself and serves the version check, the catalog, the token service or a repository route of the format, so a path reaches the route its match names and no other. No other pattern may start with `/v2/` (route-table test below). |
 | `/.well-known/` | Reserved for discovery documents at the host root, the first being Terraform's on a host bound to one repository (P1; [endpoints.md](endpoints.md) R-EP-006). `404` until a format registers one; no other pattern may start with `/.well-known/` (route-table test below). |
 | `GET /{$}` | `302` to `/ui/`; only on an endpoint whose surface holds `ui` ([endpoints.md](endpoints.md) R-EP-005) |
@@ -1243,7 +1243,7 @@ Acceptance criteria:
   needs authentication, gets `401` and no `100 Continue`.
 - `curl -g -s http://[::1]:8080/ui/` answers.
 - `GET /-/npm/v1/attestations/left-pad@1.3.0` and `GET /-/whoami` at the host root answer `404`
-  with a problem body. From P1, `POST /-/npm/v1/oidc/token/exchange/package/@acme%2Fui` with a
+  with a problem body. `POST /-/npm/v1/oidc/token/exchange/package/@acme%2Fui` with a
   GitLab ID token as `Bearer` reaches the npm exchange handler instead of being rejected with `401`
   by the authentication step.
 - `GET /v2/` and `GET /v2/web/docker-all/manifests/latest` are served by the registry root below the single pattern

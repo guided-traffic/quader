@@ -25,6 +25,9 @@ type GrantIndex interface {
 	// PolicyItems lists the `<action>:<selector>` items of the bundle's policy and group grants, those of its service
 	// accounts and claim groups among them.
 	PolicyItems() []string
+	// DeploysPackage reports whether the bundle's grants allow deploy of the package in at least one local repository of the
+	// format, with their package and path patterns: the check of a package-bound exchange (formats/npm.md R-NPM-022).
+	DeploysPackage(format, name string) bool
 }
 
 // GrantIndexes resolves a bundle against the index. accounts maps each active service account of the bundle to the principal
@@ -106,5 +109,23 @@ func admitAdmin(sc *scoped, admin bool) *ExchangeError {
 	}
 	sc.stored.Admin = true
 	sc.granted = strings.TrimSpace(claims.ScopeAdmin + " " + sc.granted)
+	return nil
+}
+
+// bindPackage turns the scope of a package-bound exchange into the token's one grant (formats/npm.md R-NPM-022): read and deploy
+// on every repository of the format, for the package alone, its name a literal pattern (R-CI-014's escaping), so neither a glob in
+// the name nor a scope selector can widen the token. A bundle whose grants allow deploy of the package in no local repository of the
+// format is scope_not_granted, and no token is issued. The answer's scope names the two items without the package, as the request
+// grammar shows no package pattern (R-CI-007); the issuance record and the event name the package.
+func bindPackage(sc *scoped, b PackageBinding, idx GrantIndex) *ExchangeError {
+	if !idx.DeploysPackage(b.Format, b.Name) {
+		return refuse(reason.ScopeNotGranted, "the matched grants do not allow deploy of the package in any local repository of its format")
+	}
+	sel := "@any:" + b.Format
+	sc.stored = scope.Scope{Repositories: []scope.Grant{{
+		Repositories: []string{sel}, Packages: scope.Patterns{Include: []string{claims.EscapeGlob(b.Name)}},
+		Actions: []string{string(claims.Read), string(claims.Deploy)},
+	}}}
+	sc.granted = string(claims.Read) + ":" + sel + " " + string(claims.Deploy) + ":" + sel
 	return nil
 }

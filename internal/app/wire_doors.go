@@ -39,7 +39,7 @@ func (a *App) doors(owned, extra []string) httpserver.Doors {
 			webui.MountPath, docserver.MountPath,
 			// A scanner replica's report of itself and its sign-off are the replica's own row, kept in the read-only mode.
 			scanlisten.ReplicaReportPattern, scanlisten.ReplicaSignOffPattern,
-		}, extra...),
+		}, append(trustedPublishingRoutes(), extra...)...),
 	}
 	if disp := part[formatHostArea](a.parts).disp; disp != nil {
 		for _, id := range disp.Prefixes() {

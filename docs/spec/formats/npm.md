@@ -1,7 +1,6 @@
 # npm registry
 
-Status: built, except R-NPM-022 (trusted
-publishing) and R-NPM-034 (the external dependency rewrite); R-NPM-035 (the recalculation of npm metadata, built on 2026-12-14),
+Status: built, except R-NPM-034 (the external dependency rewrite); R-NPM-022 (trusted publishing, built on 2026-12-14), R-NPM-035 (the recalculation of npm metadata, built on 2026-12-14),
 R-NPM-039 (the build-tool lookup, built on 2026-12-14), R-NPM-037 (search, built on 2026-12-13), R-NPM-049 (the upstream catalogue and the delivery rules of a remote,
 [remote-curation.md](../remote-curation.md)) and R-NPM-036 (a deploy of a tarball without the npm client, through `/files/` and the
 screen's **Upload package**) are built
@@ -131,8 +130,8 @@ before any lookup ([repositories-and-proxy.md](../repositories-and-proxy.md) R-R
 | POST | `-/npm/v1/security/advisories/bulk` | R-NPM-038 | 501 | yes | via member |
 | POST | `-/npm/v1/security/audits/quick`, `-/npm/v1/security/audits` | R-NPM-038 | 501 | 501 | 501 |
 | GET | `-/external/{remoteKey}/{path}` | R-NPM-034 (P1) | 404 | 404 | yes |
-| POST | `/-/npm/v1/oidc/token/exchange/package/{name}` (**host root**) | R-NPM-022 (P1) | — | — | — |
-| POST | `-/npm/v1/oidc/token/exchange/package/{name}` | R-NPM-022 (P1) | yes | yes | yes |
+| POST | `/-/npm/v1/oidc/token/exchange/package/{name}` (**host root**) | R-NPM-022 (built, [Q-NPM-108](#q-npm-108--the-exchange-routes-are-the-composition-roots-and-look-up-no-repository)) | — | — | — |
+| POST | `-/npm/v1/oidc/token/exchange/package/{name}` | R-NPM-022 (built; below any two keys, [Q-NPM-108](#q-npm-108--the-exchange-routes-are-the-composition-roots-and-look-up-no-repository)) | yes | yes | yes |
 | GET | `-/npm/v1/keys`, `-/npm/v1/attestations/{name}@{version}` | [signatures.md](../signatures.md) R-SIG-028 (built; routes `npm.keys.get`, `npm.attestations.get`) | `{"keys": []}`; the stored provenance bundle when it verified against the public Sigstore, also one held to another repository (R-SIG-084), else 404 | the upstream's, stored for the metadata period | the union of the members' keys; the attestations of the first member that has them, in resolution order |
 | GET | `-/npm/v1/tokens…`, `-/npm/v1/user`, `-/org/…`, `-/team/…`, `-/package/{name}/access`, `-/package/{name}/visibility`, `-/package/{name}/collaborators`, `-/all` | Deferred | 404 | 404 | 404 |
 | POST | `-/stage/package/{name}` | Deferred | 501 | 501 | 501 |
@@ -1281,6 +1280,30 @@ Acceptance criteria:
 ### R-NPM-022 · Trusted publishing through CI OIDC exchange
 Priority: **P1** · Covers: PKG-NPM-013, CIOIDC-018, CIOIDC-030
 
+Built on 2026-12-14: [trusted_publishing.go](../../../internal/formats/npm/trusted_publishing.go) (the two patterns and the one
+handler), [wire_trusted_publishing.go](../../../internal/app/wire_trusted_publishing.go) (the registration and the exchange over
+`internal/ci`), the package binding of the CI exchange (`ci.PackageBinding`, `bindPackage` in
+[exchange_scope.go](../../../internal/ci/exchange_scope.go), `CIScope.DeploysPackage` in
+[ci_scope.go](../../../internal/authz/ci_scope.go)), the edge rule of
+[edge-npm-exchange.yaml](../../../deploy/helm/quader/templates/edge-npm-exchange.yaml) and `npm.trusted_publishing` in
+[npm.go](../../../internal/config/npm.go); where they are served is
+[Q-NPM-108](#q-npm-108--the-exchange-routes-are-the-composition-roots-and-look-up-no-repository), the answers while it is switched
+off [Q-NPM-109](#q-npm-109--switched-off-each-route-answers-as-a-path-without-it).
+
+```mermaid
+sequenceDiagram
+    participant C as npm / pnpm / Yarn 4 in a GitLab job
+    participant E as edge
+    participant A as api (ci_exchange)
+    participant P as packages
+    C->>E: POST …/-/npm/v1/oidc/token/exchange/package/@acme%2fui<br/>Authorization: Bearer <NPM_ID_TOKEN>
+    E->>A: host root through "/", below a registry URL through the rule of Q-HA-72
+    A->>A: name rules of a new name, CI exchange (issuer, audience, mappings),<br/>deploy of @acme/ui in an npm local repository?
+    A-->>C: 201 {"token": "qdr_cit_…"} (scope: read, deploy of @acme/ui on @any:npm)
+    C->>E: PUT /api/npm/web/npm-all/@acme%2fui, Bearer qdr_cit_…
+    E->>P: /api
+```
+
 npm, pnpm and Yarn 4, run inside GitLab CI with a GitLab ID token in `NPM_ID_TOKEN`, post that
 token to an exchange endpoint and use the returned token for the rest of the command. Every failure
 is silent: the command goes on with whatever credential is configured. Verified on 2026-10-28 in
@@ -1292,6 +1315,19 @@ the published packages:
 | pnpm 10 | none of its own; it packs and runs `npm publish <tarball>`, so npm's row applies | as npm | as npm |
 | pnpm 11 and 12 | `pnpm publish`; `pnpm dist-tag` from 12.12.1 | below the registry URL from 11.28.7 and 12.15.0 (`new URL('-/npm/v1/oidc/token/exchange/package/<escaped name>', registry)`), the host root before | `aud` must equal or contain `npm:<registry host name>`, from 11.28.6 and 12.12.1 |
 | Yarn 4 (4.18.1 checked) | `yarn npm publish`, only when neither `npmAuthToken` nor `npmAuthIdent` is configured | below the registry URL: `<registry>/-/npm/v1/oidc/token/exchange/package/<escaped name>`, scope separator as `%2f` | none |
+
+Read again on 2026-12-14 in the published packages npm 11.21.3 (`lib/utils/oidc.js`), pnpm 11.29.1 and `@yarnpkg/cli-dist` 4.19.0
+[V-code], for what the routes receive:
+
+- **npm** exchanges only where `ci-info` names GitHub Actions, GitLab CI (`GITLAB_CI`) or CircleCI, and in GitLab CI reads
+  `NPM_ID_TOKEN`. It posts no body, with the ID token as the registry's credential (`Authorization: Bearer`), and reads `token` of
+  the answer; a failure is logged at the level verbose only. It adds provenance by itself only for a public GitLab project with
+  `SIGSTORE_ID_TOKEN` set.
+- **pnpm** posts an empty body (`Content-Length: 0`) with `Accept: application/json` and `Authorization: Bearer`, expects
+  `{"token": "<string>"}` and skips the exchange with a warning on any failure; it checks the audience of an `NPM_ID_TOKEN` it is
+  given and asks nothing of the CI system.
+- **Yarn 4** reads `NPM_ID_TOKEN` only with `GITLAB_CI` (or CircleCI's variable) set, posts no body with `Authorization: Bearer`,
+  reads `token` of the JSON answer and swallows every failure.
 
 - Quader MUST serve `POST /-/npm/v1/oidc/token/exchange/package/{name}` at the host root of the
   public base URL and `POST -/npm/v1/oidc/token/exchange/package/{name}` below the registry URL of
@@ -1306,7 +1342,11 @@ the published packages:
 - Both routes belong to the family `ci_exchange`, which the role `api` serves after the cut into roles (phase 6a,
   [ha-and-helm.md](../ha-and-helm.md) R-HA-037). The host-root route reaches `api` through the edge's catch-all; the route
   below a registry URL lies inside the `/api` prefix of `packages`, so the chart renders a rule of its own for it with this
-  requirement ([ha-and-helm.md](../ha-and-helm.md) Q-HA-72), and the acceptance criteria below run through the chart's edge.
+  requirement ([ha-and-helm.md](../ha-and-helm.md) Q-HA-72): HAProxy Ingress and the Gateway API get it, HAProxy Ingress only ranks
+  it above `/api` with regular-expression paths first in its `path-type-order` ([Q-HA-553](../ha-and-helm.md#q-ha-553--haproxy-ingress-checks-the-exchanges-regex-path-first-by-its-path-type-order)),
+  and the acceptance criteria below run through the chart's edge. The composition root registers both routes on every endpoint
+  whose surface holds `ci_exchange`, not the format dispatcher, which `api` does not build
+  ([Q-NPM-108](#q-npm-108--the-exchange-routes-are-the-composition-roots-and-look-up-no-repository)).
 - Quader owns the host root of `server.base_url`, which is an origin without a path
   ([operations-and-observability.md](../operations-and-observability.md) R-OPS-005, INV-6). The
   exchange URL npm derives from a registry URL on that host therefore always reaches Quader. npm
@@ -1328,9 +1368,15 @@ the published packages:
   [ci-federation.md](../ci-federation.md) R-CI-014 escapes claim values, so a path such as
   `@acme%2F*` cannot widen the token to a whole scope. If the mapping's grants do not allow
   `deploy` on `{name}` in any npm local repository, the answer is 403 and no token is issued.
-- Response 201 `{"token": "qdr_cit_…"}`; errors 400 malformed, 401 invalid ID token, 403 no
-  matching grant. Lifetime: `npm.trusted_publishing.token_ttl`, bounded by every term of R-CI-016
-  (mapping, CI issuer, global ceiling, remaining ID-token lifetime).
+- Response 201 `{"token": "qdr_cit_…"}`, `Cache-Control: no-store` on every answer; errors in npm's shape: 400 for a path that is
+  no new name (`npm_invalid_name`), 401 without a Bearer credential or for an ID token the exchange refuses (format, issuer,
+  signature, audience, lifetime, required claims, replay), 403 when no mapping matches or none grants `deploy` of the package, and
+  the exchange's 429 and 503 with `Retry-After`. The exchange's limiter per client address runs first; the message names the
+  exchange's reason unless `ci.exchange.expose_reason` is false, as on the generic route (R-CI-008). The body is not read. Lifetime:
+  `npm.trusted_publishing.token_ttl`, bounded by every term of R-CI-016 (mapping, CI issuer, global ceiling, remaining ID-token
+  lifetime); the configuration refuses a `token_ttl` below `ci.token.min_ttl`, which would refuse every exchange.
+- The exchange writes `ci.exchange.succeeded`, whose details carry `package` (format and name), and `npm.trusted_publishing.exchange`
+  (R-NPM-044: package, mapping, CI issuer) in the transaction of the token row.
 - Quader MUST NOT set `_npmUser.trustedPublisher` on such publishes: pnpm's trust policy treats that field together with
   provenance as the strongest trust level, and the field would be Quader's claim about the publisher, which stage 1 of
   [signatures.md](../signatures.md) does not make (Q-SIG-12); the provenance itself is served at the attestations endpoint, and named in
@@ -1343,8 +1389,8 @@ Configuration (`quader.yaml`):
 ```yaml
 npm:
   trusted_publishing:
-    enabled: true     # default (proposed)
-    token_ttl: 15m    # default (proposed)
+    enabled: true     # default; false: the host root answers 404, the registry URL 501 (Q-NPM-109)
+    token_ttl: 15m    # default; 1s to 6h, not below ci.token.min_ttl
 ```
 
 Acceptance criteria:
@@ -2404,7 +2450,7 @@ Publishing target in `package.json`:
 { "publishConfig": { "registry": "https://quader.example.com/api/npm/web/npm-all/" } }
 ```
 
-GitLab CI with trusted publishing (R-NPM-022, P1), for npm 11.5.1 and later (the `node:lts` image
+GitLab CI with trusted publishing (R-NPM-022), for npm 11.5.1 and later (the `node:lts` image
 bundles npm 11), pnpm 11 and 12, and Yarn 4. The audience `npm:<host>` is the one pnpm requires;
 npm and Yarn accept any:
 
@@ -2479,8 +2525,8 @@ API with the client ids `npm`, `pnpm`, `yarn` and `yarn-classic` (Q-UI-77).
 Q-NPM-66). npm's `Guide()` ([guide.go](../../../internal/formats/npm/guide.go), the texts in
 [guide/](../../../internal/formats/npm/guide/)) covers local, remote and virtual repositories for npm, pnpm, Yarn Berry
 and Yarn Classic. Every statement describes the behaviour this page specifies and the code builds; what is not built is
-named as not available where a user would try it (`npm login`, trusted publishing as "coming"), never
-described.
+named as not available where a user would try it, never described; trusted publishing is in the section on CI of
+`authenticate.md` for npm, pnpm and Yarn 4.
 
 <details>
 <summary>Sections per class and client</summary>
@@ -5744,6 +5790,47 @@ refused by today's reader and limits.
 **Rationale:** the four members are the server's (R-NPM-007), the rest is the publisher's; a version the reindex cannot read keeps
 serving what it served. **Applied in the spec:** R-NPM-035. Code: `rewriteOf` and `rereadVersion` in `internal/formatdata/npm/reindex.go`.
 
+### Q-NPM-108 · The exchange routes are the composition root's and look up no repository
+
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects.
+
+Context: both exchange routes belong to `ci_exchange`, which the role `api` serves (R-HA-037). `api` builds no format host and no
+dispatcher (those run where packages are served), and the dispatcher serves a path below `/api/npm/` only where the endpoint serves
+`packages` and the path's family. A route of npm's table would therefore exist on `web` and `all` and on no split role.
+
+| Option | For | Against |
+|---|---|---|
+| (a) An identity route of npm's table, dispatched like the login routes | One place for npm's paths | Served on no split role; the dispatcher resolves the repository before the handler, so the answer differs for an unknown key, and an anonymous caller learns which repositories exist |
+| (b) Build the format host and the dispatcher on `api` for this route | The route table stays the only source | `api` would build the remote engine's and the format host's areas for one path |
+| **(c) The composition root registers `POST /-/npm/v1/oidc/token/exchange/package/{name...}` and `POST /api/npm/{projectKey}/{repoKey}/-/npm/v1/oidc/token/exchange/package/{name...}` with npm's handler on every endpoint that serves `ci_exchange`; the handler looks up no repository (chosen)** | Served by `api`, `web` and `all` alike; the answer is the same below any two keys, so it tells nothing about which repositories exist; the token is bound to the package, which R-NPM-022 already said ("uses neither the repository's class nor its permissions") | Two patterns outside npm's route table; below a key that names no npm repository the exchange answers too |
+
+**Choice:** (c). On `web` and `all` the registry-relative pattern, with its method and longer path, is more specific than the
+dispatcher's `/api/npm/{projectKey}/{repoKey}/{rest...}`; on an endpoint without `ci_exchange` the router drops both and the
+dispatcher refuses the path as a family it does not serve (H-521). The read-only mode's doors exempt both patterns, as
+`POST /api/v1/auth/oidc/token` is allowed there, and they count among the dispatcher's own under `/api/npm/` (R-BAS-013).
+**Rationale:** the exchange is an identity operation bound to a package, not to a repository; (a) does not reach the role the
+owner put it in, and (b) costs `api` areas it otherwise never needs. **Applied in the spec:** R-NPM-022, the endpoint map.
+Code: `registerTrustedPublishing` in `internal/app/wire_trusted_publishing.go`, `ExchangeHandler` and the interface
+`TrustedPublishing` it calls in `internal/formats/npm/trusted_publishing.go`; the interface is npm's, so the frozen format contract
+(R-ARCH-025) does not change.
+
+### Q-NPM-109 · Switched off, each route answers as a path without it
+
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects.
+
+Context: `npm.trusted_publishing.enabled: false` turns the exchange off. Every client treats any failure of the exchange as "no
+exchange" and goes on with its configured credential (R-NPM-022's table).
+
+| Option | For | Against |
+|---|---|---|
+| (a) 404 on both routes | One answer | Below a registry URL a 404 reads as a package that does not exist in npm's shape |
+| **(b) The host root answers the 404 of every host-root path without a route (R-ARCH-005), the registry URL the 501 of an npm endpoint Quader does not implement (R-NPM-043) (chosen)** | Each route answers as its place does without it; the switched-off route below a registry URL answers as it did before R-NPM-022 was built | Two answers |
+| (c) 403 | Says that something refused | Reads as a refused job identity in the client's log, which it is not |
+
+**Choice:** (b). `ci.exchange.enabled: false` answers 404 on both routes, as the generic exchange does. **Rationale:** a switch that
+removes a route leaves the answer the place has without it. **Applied in the spec:** R-NPM-022's configuration block. Code:
+`(*Format).exchange` in `internal/formats/npm/trusted_publishing.go`.
+
 ## What this does not cover
 
 ### H-31 · Trusted publishing widens the set of credentials that can publish
@@ -5752,9 +5839,9 @@ The npm exchange routes (R-NPM-022) let every GitLab job whose identity mapping 
 a package publish it without a stored token. The token is package-bound and short-lived, but the
 decision rests entirely on the identity mappings of [ci-federation.md](../ci-federation.md); a
 mapping that matches too many projects or unprotected refs lets those jobs publish. Quader does
-not add a second check (such as protected-ref-only publishing) on top of the mapping. Dormant:
-R-NPM-022 is P1 and not built, so its paths issue no token
-([security/npm.md](../../security/npm.md#trusted-publishing)); it becomes live with the exchange.
+not add a second check (such as protected-ref-only publishing) on top of the mapping. Live since
+2026-12-14, on by default (`npm.trusted_publishing.enabled`)
+([security/npm.md](../../security/npm.md#trusted-publishing)).
 
 ### H-32 · Locally published npm packages carry no registry signature
 
