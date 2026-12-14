@@ -119,12 +119,17 @@ func (f *Format) buildRoutes() []formats.Route {
 		// The search (R-NPM-037): an answer per caller, never cached, of every class.
 		route("search", http.MethodGet, "/-/v1/search", formats.Volatile, read, matchOp("v1", "search"), []string{"-/v1/search"}, f.handleSearch),
 
+		// The external dependencies of a virtual repository (R-NPM-034): a file a generic remote of its project serves, handed to that
+		// remote's route at /files/ and decided for the caller there (ADR-525); 404 on a local or remote repository.
+		route("external.get", http.MethodGet, "/-/external/{remote}/{path...}", formats.Download, read, matchExternal,
+			[]string{"-/external/ext-tarballs/widget-1.0.0.tgz", "-/external/ext-tarballs/releases/v1/widget.tgz"}, f.handleExternal),
+
 		// What npm defines and quader does not implement (R-NPM-043): 404 for a GET, PUT
 		// and DELETE, 501 for a POST, so that npm's fetch layer, which retries a GET
 		// and a PUT on a 5xx but never a POST, fails at once. The four routes share one
 		// matcher, less the paths of the login routes of their method; their names carry the method.
-		route("deferred.get", http.MethodGet, "/-/{deferred...}", formats.Computed, read, deferredBut(matchLegacyLogin, matchOp("v1", "search")),
-			deferredExamples("-/user/org.couchdb.user:alice", "-/v1/search"), f.handleDeferred),
+		route("deferred.get", http.MethodGet, "/-/{deferred...}", formats.Computed, read, deferredBut(matchLegacyLogin, matchOp("v1", "search"), matchExternal),
+			deferredExamples("-/user/org.couchdb.user:alice", "-/v1/search", "-/external/npm-remote/lodash"), f.handleDeferred),
 		route("deferred.put", http.MethodPut, "/-/{deferred...}", formats.Admin, read, deferredBut(matchLegacyLogin),
 			deferredExamples("-/user/org.couchdb.user:alice"), f.handleDeferred),
 		route("deferred.delete", http.MethodDelete, "/-/{deferred...}", formats.Admin, read, deferredBut(matchLogout),
@@ -153,7 +158,7 @@ func deferredBut(served ...func(string) (formats.Params, bool)) func(string) (fo
 }
 
 // deferredExamples are paths of the endpoints of R-NPM-043: the login, user and token paths of the methods the login routes do not
-// serve, the search endpoint for the methods but GET, the OIDC endpoints, the organization, team and package-access endpoints, the external-dependency path,
+// serve, the search endpoint for the methods but GET, the OIDC endpoints, the organization, team and package-access endpoints, the external-dependency path (but for GET),
 // staged publishing and the listing of all packages. served are the paths another route of the method answers instead.
 func deferredExamples(served ...string) []string {
 	all := []string{

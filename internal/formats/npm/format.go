@@ -197,6 +197,9 @@ func (f *Format) Classify(p formats.Path) formats.PathInfo {
 			return formats.PathInfo{Kind: formats.PathVolatile}
 		}
 		// The keys and a version's attestations are documents a remote stores (R-SIG-028); the attestations belong to their version.
+		if _, external := matchExternal(p.Path); external { // a file a generic remote serves (R-NPM-034)
+			return formats.PathInfo{Kind: formats.Content}
+		}
 		if n, version, keys, ok := signaturePath(p.Path); ok {
 			if keys {
 				return formats.PathInfo{Kind: formats.PathMetadata}

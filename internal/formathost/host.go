@@ -128,6 +128,10 @@ type Options struct {
 	// Grants mints the download grants behind Host.DownloadGrants (endpoints.md R-EP-021, ADR-340); the composition root builds it over
 	// internal/auth/downloadgrant. nil answers formats.NoDownloadGrants, a replica that has not wired it.
 	Grants GrantMinter
+	// Files is the hand-over of a request to another repository's routes at /files/ behind Host.Files (formats/npm.md R-NPM-034,
+	// ADR-525): a function, because the dispatcher that implements it is built after the host, on the host. nil, or a nil answer, is
+	// formats.NoFileHandover, a replica that has not wired it.
+	Files func() formats.FileHandover
 	// Verdicts answers what a format asks of the verdicts of signatures before it serves one (signatures.md R-SIG-028); the trust step
 	// of internal/signatures implements it. nil vouches for nothing.
 	Verdicts ProvenanceVerdicts

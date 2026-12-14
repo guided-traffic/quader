@@ -9,7 +9,8 @@ rules (R-NPM-048), the format's settings as the `npm` member of the repository d
 from Quader's own advisory data and in mode `forward` through remote and virtual repositories (R-NPM-038, R-VULN-017), the keys and
 attestations endpoints with Quader's registry signatures of local versions ([Signatures](#signatures-signaturesmd-r-sig-028)), the
 record of a remote fill's version ([Remote fills record the version](#remote-fills-record-the-version)), and the guide of every npm
-variant (R-NPM-041, R-UI-049), `npm deprecate` (R-NPM-018, the metadata `PUT`) and the search `-/v1/search` ([Search](#search), R-NPM-037).
+variant (R-NPM-041, R-UI-049), `npm deprecate` (R-NPM-018, the metadata `PUT`) the search `-/v1/search` ([Search](#search), R-NPM-037) and the external dependency rewrite of a virtual repository
+([External dependencies](#external-dependencies), R-NPM-034).
 Not built: the endpoints R-NPM-043 defers, which answer 404 to a `GET`, `PUT` or `DELETE` and 501 to a `POST` (`handleDeferred` in
 [routes.go](../../internal/formats/npm/routes.go)).
 
@@ -39,6 +40,7 @@ internal/formats/npm/
 ├── search.go        the search (R-NPM-037): the qualifiers and bounds, the members, the decision of each name, the answer
 ├── lookup.go        LookupVersion, the build tool's lookup the management API hands over (R-NPM-039): the members, the caller's read
 ├── reindex.go       StoredTarballs, the reader of the reindex: a publish's pass with the replica's publish limits (R-NPM-035)
+├── external.go      the external dependency rewrite (R-NPM-034): npm.externalDependencies, the rewrite, the route -/external/ handed to a generic remote
 ├── tags.go          the dist-tag rules of R-NPM-016 on the SemVer order
 ├── exposure.go      the exposure adapter (ranges, dimensions) and the filter of rows and documents (R-NPM-048)
 ├── versions.go      filterOf: the endpoint's filter of a local document's rows (R-NPM-048)
@@ -94,10 +96,11 @@ with `tarball.ReadFile`), which it may not do with any other package of the form
 | `audit.bulk` | POST `-/npm/v1/security/advisories/bulk` | volatile, read | `handleAudit` | built ([Security audit](#security-audit)) |
 | `audit.legacy` | POST `-/npm/v1/security/audits`, `…/audits/quick` | volatile, read | `handleAuditLegacy` | built (501) |
 | `search` | GET `-/v1/search` | volatile, read (the hits are the caller's) | `handleSearch` | built ([Search](#search)) |
+| `external.get` | GET `-/external/{remote}/{path}` | download, read | `handleExternal` | built ([External dependencies](#external-dependencies)) |
 | `deferred.get`, `.put`, `.delete`, `.post` | every path of the families npm defines and Quader does not implement | computed or admin, read | `handleDeferred` | built (404; 501 for POST) |
 
 The deferred families (R-NPM-043) are one matcher (`matchDeferred`): `-/user`, `-/v1`, `-/npm`, `-/org`, `-/team`, `-/all`, `-/external`, `-/stage` and `-/package/{name}/access|visibility|collaborators`,
-without the audit paths and `GET -/v1/search`, which have routes of their own (`isAudit`, `matchOp("v1", "search")`); a `GET` of an audit path is 405 with `Allow: POST`.
+without the audit paths, `GET -/v1/search` and `GET -/external/…`, which have routes of their own (`isAudit`, `matchOp("v1", "search")`, `matchExternal`); a `GET` of an audit path is 405 with `Allow: POST`.
 Each family answers GET, PUT and DELETE with 404 and POST with 501, because npm's fetch layer retries a GET and a PUT on a 5xx and never a POST.
 
 The reads serve every class of the format (local, remote, virtual). Every route whose action is not `read` has `Classes: local` (`buildRoutes`): a remote
@@ -806,3 +809,19 @@ canonical version it ensures the package row, writes the version row (or links t
 evicts and fetches again writes a new row and a finding of the version re-detects (R-VULN-011, R-VULN-012, Q-VULN-37). The fill and the removal are
 the only writers of a cached tarball's version, so every cached tarball has one (Q-VULN-67). Tested by
 [remote_vuln_test.go](../../test/integration/npm/remote_vuln_test.go).
+
+## External dependencies
+
+A virtual repository rewrites the tarball URL dependencies its listed generic remotes fetch exactly as written
+([R-NPM-034](../spec/formats/npm.md#r-npm-034--external-dependency-rewrite), [external.go](../../internal/formats/npm/external.go)).
+
+| Step | Where |
+|---|---|
+| The list's keys, read against the snapshot: generic remotes of the project that serve today | `externalRemotes`, `Host.Files().Remote` |
+| Their keys and upstream URLs join the merged document's content, so its ETag and rendition follow them | `virtualSource` ([handlers_virtual.go](../../internal/formats/npm/handlers_virtual.go)), `externalFingerprint` |
+| The rewrite of `dependencies`, `optionalDependencies`, `peerDependencies` of every version, after the merged-metadata cache | `rewriteExternal` in `serveFull` ([handlers_remote.go](../../internal/formats/npm/handlers_remote.go)) |
+| `GET -/external/{remote}/{path}` handed to the remote's route at `/files/`, decided for the caller there | `handleExternal`, `Host.Files().ServeFile` ([dispatch/handover.go](../../internal/api/dispatch/handover.go), ADR-525) |
+
+Tests: the rule, the list and the route in [external_test.go](../../internal/formats/npm/external_test.go) (unit), the hand-over in
+[dispatch/handover_test.go](../../internal/api/dispatch/handover_test.go) (unit), the install through a virtual repository in
+[test/integration/npm/external_test.go](../../test/integration/npm/external_test.go).

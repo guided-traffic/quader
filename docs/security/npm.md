@@ -2,7 +2,7 @@
 
 Status: built (M2): the publish, the unpublish and the dist-tags of a local npm repository with the immutability of a version number and
 its tombstones, the remote class with its document checks, takedown marks and tarball digests, the merge of a virtual repository, the
-audit forward of R-NPM-038, the search of R-NPM-037, the build tool's lookup of R-NPM-039, the reindex of R-NPM-035, the trusted-publishing exchange of R-NPM-022, and the journal entry a restore replays. The local audit (mode `local`, M4b) is on
+audit forward of R-NPM-038, the search of R-NPM-037, the build tool's lookup of R-NPM-039, the reindex of R-NPM-035, the trusted-publishing exchange of R-NPM-022, the external dependency rewrite of R-NPM-034, and the journal entry a restore replays. The local audit (mode `local`, M4b) is on
 [vulnerability-scanning.md](vulnerability-scanning.md#client-audits), the mirror passes of a remote (phase 6b) on [mirror.md](mirror.md).
 A deprecation is set by `npm deprecate` (R-NPM-018) or the management operation of
 R-API-085 ([below](#deprecation)). The registry signatures, the keys and the
@@ -368,6 +368,23 @@ an `integrity` or stored bytes; a tarball whose bytes lack their integrity, or t
 On a virtual repository it only drops the merged documents on every replica. One reindex per repository waits or runs at a time
 (409 `reindex_running`), so a holder of `manage` cannot queue more than one pass of reads.
 
+## External dependencies
+
+A virtual repository whose `npm.externalDependencies` names generic remotes of its project rewrites the tarball URL dependencies those
+remotes fetch exactly as written to its own `-/external/<key>/…` route
+([R-NPM-034](../spec/formats/npm.md#r-npm-034--external-dependency-rewrite), [external.go](../../internal/formats/npm/external.go)).
+
+| Step | What is decided | By whom | Answer |
+|---|---|---|---|
+| 1 | `read` on the virtual repository | the dispatcher's coarse check of `npm.external.get` | 404 or 403 |
+| 2 | The key is in the list and names a generic remote of the project that serves today | `handleExternal` | npm's 404 |
+| 3 | `read` on the remote, for the caller, with the endpoint's exposure; the Bastion marks the answer as `files.get` of the remote | `Host.Files().ServeFile` → `Dispatcher.ServeFiles` ([handover.go](../../internal/api/dispatch/handover.go), ADR-525) | the remote's 404 or 403, a problem body |
+| 4 | The fetch, the cache, the egress rules, the gates and the download limits of the remote | the generic format's route | as for `/files/` |
+
+The virtual repository's own grants never stand in for the remote's: a reader of the virtual repository who may not read the remote gets
+the rewritten URL in the document and a refusal on it. Only URLs below an upstream an administrator gave a remote are rewritten, and the
+remote sends no query or user information (Q-NPM-113), so the rewrite reaches no host the remote's own configuration does not.
+
 ## What the audit trail and the journal record
 
 The state changes are written in the transaction of the change ([R-NPM-044](../spec/formats/npm.md#r-npm-044--npm-audit-events-and-metrics),
@@ -400,6 +417,8 @@ is on [backup-and-restore.md](backup-and-restore.md#the-revocation-journal).
 - [H-3530](../spec/formats/npm.md#h-3530--a-package-whose-latest-a-view-hides-is-not-found-by-the-search): a package whose `latest` a view hides is not found by the search; nothing hidden is shown.
 - [H-3531](../spec/formats/npm.md#h-3531--a-search-whose-hits-are-decided-name-by-name-reads-at-most-50000-matches): a search whose hits are decided name by name reads at most 50,000 matches.
 - [H-3571](../spec/formats/npm.md#h-3571--a-tarball-whose-bytes-lack-their-integrity-is-reported-only-in-the-reindexs-result): a tarball whose bytes lack their integrity is reported only in the reindex's result.
+- [H-3603](../spec/formats/npm.md#h-3603--yarn-4-fetches-a-rewritten-external-dependency-without-a-credential): Yarn 4 fetches a rewritten external dependency without a credential.
+- [H-3604](../spec/formats/npm.md#h-3604--a-rewritten-dependency-names-the-remote-to-every-reader-of-the-virtual-repository): a rewritten dependency names the remote to every reader of the virtual repository.
 - [H-300](data-and-secret-flow.md#h-300--the-advisory-providers-answer-is-trusted-as-it-is): the advisory provider's answer is trusted as it is.
 - [H-301](data-and-secret-flow.md#h-301--a-replica-holds-up-to-four-audit-bodies-in-memory): a replica holds up to four audit bodies in memory.
 - [H-302](data-and-secret-flow.md#h-302--pnpm-and-yarn-do-not-show-that-an-audit-was-partial): pnpm and Yarn do not show that an audit was partial.

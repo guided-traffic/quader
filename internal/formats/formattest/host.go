@@ -70,6 +70,8 @@ type HostOptions struct {
 	// Grants answers Host.DownloadGrants, the download grant of a route that declares Route.DownloadGrant (ADR-340); nil is
 	// formats.NoDownloadGrants, every URL unchanged.
 	Grants formats.DownloadGrants
+	// Files answers Host.Files, the hand-over to another repository's routes at /files/ (ADR-525); nil is formats.NoFileHandover.
+	Files formats.FileHandover
 	// Allow decides Authorize; nil allows every target.
 	Allow func(formats.Target) error
 	// Admit is the admission of the download limits that Host.Serve runs for a GET of a Download route before the status line
@@ -847,6 +849,15 @@ func (h *Host) DownloadGrants() formats.DownloadGrants {
 		return h.opts.Grants
 	}
 	return formats.NoDownloadGrants()
+}
+
+// Files implements formats.Host: HostOptions.Files, or formats.NoFileHandover as the production Host answers before the composition
+// root wires the hand-over (ADR-525).
+func (h *Host) Files() formats.FileHandover {
+	if h.opts.Files != nil {
+		return h.opts.Files
+	}
+	return formats.NoFileHandover()
 }
 
 // Markup implements formats.Host.

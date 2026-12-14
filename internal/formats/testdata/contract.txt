@@ -234,6 +234,8 @@ formats.ExposureDimensions: field Versions bool
 formats.ExposureView: method Package(string) bool
 formats.ExposureView: method Version(string, string) bool
 formats.FactsGate: method BeforeArtifactWith(context.Context, Host, *Request, Path, ServeFacts) (Digests, ServeFacts, error)
+formats.FileHandover: method Remote(context.Context, *Request, string) (*url.URL, error)
+formats.FileHandover: method ServeFile(http.ResponseWriter, *Request, string, string) error
 formats.FillDecision: type uint8
 formats.FillEvent: field Data any
 formats.FillEvent: field Digest [32]byte
@@ -294,6 +296,7 @@ formats.Host: method Authorize(context.Context, *Request, Target) error
 formats.Host: method Begin(*Request) func()
 formats.Host: method CheckOwnership(context.Context, *Request, Target, OwnershipWrite) error
 formats.Host: method DownloadGrants() DownloadGrants
+formats.Host: method Files() FileHandover
 formats.Host: method FormatData(ID) any
 formats.Host: method Ingest() Ingestor
 formats.Host: method Items() ItemStore
@@ -857,6 +860,7 @@ formats.AttestNoneFor: func([]AttestationItem) []AttestationSubject
 formats.CapabilitiesFor: func(ID) Capabilities
 formats.CapabilitiesOf: func(Format) Capabilities
 formats.CatalogEntry: func(Format) catalog.Entry
+formats.CleanPath: func(string) (Path, error)
 formats.DefaultSignatureFetchLimits: func() SignatureFetchLimits
 formats.Delivery: func(*Request) *rules.Set
 formats.DeliveryView: func(*Request) ExposureView
@@ -878,6 +882,7 @@ formats.MemberDelivery: func(*Request, RepoRef) *MemberRules
 formats.NameShapeError: func(string) error
 formats.NoCommandLineLogins: func() CommandLineLogins
 formats.NoDownloadGrants: func() DownloadGrants
+formats.NoFileHandover: func() FileHandover
 formats.NoMarkup: func() Markup
 formats.NoSignatures: func(string, string) SignatureAdapter
 formats.NoVulnerabilityData: func() VulnerabilityData

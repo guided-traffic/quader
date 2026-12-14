@@ -143,6 +143,10 @@ export function settingTexts(): Readonly<Record<string, SettingTexts>> {
         'newest-published': $localize`:@@format-setting.npm.distTagStrategy.value.newest-published:Most recently published`,
       },
     },
+    '/npm/externalDependencies': {
+      title: $localize`:@@format-setting.npm.externalDependencies.title:Remotes for external dependencies`,
+      description: $localize`:@@format-setting.npm.externalDependencies.description:The keys of generic remote repositories of this project. A dependency on a tarball URL that one of them fetches is installed through it, so clients fetch it through Quader; any other URL stays as it is.`,
+    },
     '/npm/latestGuard': {
       title: $localize`:@@format-setting.npm.latestGuard.title:Guard the latest tag`,
       description: $localize`:@@format-setting.npm.latestGuard.description:A publish of a version below latest, or of a pre-release while latest is a release, is stored without moving latest. Turn it off if every publish under latest should move it.`,

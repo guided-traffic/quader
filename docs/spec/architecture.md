@@ -2593,6 +2593,23 @@ type DownloadGrants interface {
 // NoDownloadGrants returns the grants of a host that has not wired them: every URL unchanged.
 func NoDownloadGrants() DownloadGrants
 
+// FileHandover hands a request to another repository of the request's project whose format serves its reads at /files/ (generic):
+// npm's external dependencies are served by a generic remote (formats/npm.md R-NPM-034, ADR-525). Remote is the upstream URL of the
+// remote of rq's project with that key when ServeFile can hand a request to it today, and decides nothing; ServeFile answers rq (GET or HEAD) as the same request at /files/<project>/<key>/<rest>, decided
+// for rq's caller on that repository and served by its format's route, every refusal in that format's shape. What no such route serves
+// answers errs.NotFound unwritten.
+type FileHandover interface {
+	Remote(ctx context.Context, rq *Request, key string) (*url.URL, error)
+	ServeFile(w http.ResponseWriter, rq *Request, key, rest string) error
+}
+
+// NoFileHandover returns the hand-over of a host that has not wired it: every repository is not found.
+func NoFileHandover() FileHandover
+
+// CleanPath canonicalises an escaped repository path with the rules of a request's own path (R-ARCH-005): a format that builds a
+// path for another repository's route checks it as that route will.
+func CleanPath(escaped string) (Path, error)
+
 // CapabilitiesOf reads the capabilities off a format: the one place that asserts to an interface of this package.
 func CapabilitiesOf(f Format) Capabilities
 
@@ -3341,6 +3358,7 @@ type Host interface {
 	RecordRefusal(ctx context.Context, rq *Request, rf *rules.Refusal)
 	Logins() CommandLineLogins // the command-line login an identity route answers through (R-AUTH-034, R-AUTH-035, ADR-334); NoCommandLineLogins until wired
 	DownloadGrants() DownloadGrants // the download grant of the request's token on a URL of a route that declares it (endpoints.md R-EP-021, ADR-340); NoDownloadGrants until wired
+	Files() FileHandover // a request handed to another repository's routes at /files/, decided for the caller there (formats/npm.md R-NPM-034, ADR-525); NoFileHandover until wired
 }
 
 // MemberRules is the delivery rule set of a remote member of the request's virtual repository, which a format's merge filters that

@@ -53,6 +53,7 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"npm.disttag.delete":    formats.Admin,
 			"npm.disttag.put":       formats.Admin,
 			"npm.disttags.get":      formats.Metadata,
+			"npm.external.get":      formats.Download, // a generic remote's file (R-NPM-034), admitted once, by the route it is handed to
 			"npm.keys.get":          formats.Metadata, // a document of the signatures (R-SIG-028)
 			"npm.login.legacy":      formats.Volatile, // an identity route: npm login, no coarse check (ADR-334)
 			"npm.login.web":         formats.Volatile, // an identity route: npm login, no coarse check (ADR-334)

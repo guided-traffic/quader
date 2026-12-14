@@ -611,6 +611,9 @@ flowchart LR
   `/files/`.
 - **Another format's remote** through `/files/` stays the raw view of its cache that answers from what is stored (storage.md R-STOR-012):
   only a format whose protocol is `/files/` fills through `/files/`.
+- **Another format's request.** A format hands a request to the same route through `Host.Files().ServeFile`, decided and marked as this
+  `GET` at `/files/` would be: npm's external dependencies are served by a generic remote this way ([npm.md](npm.md) R-NPM-034,
+  [ADR-525](../../decisions.md#adr-525--a-format-hands-a-request-to-another-repositorys-routes-at-files-for-the-caller)).
 - **A Bastion** sees the request as today: the raw handler marks it `files.get` of the family `/files/` before it hands it over, so the
   class is `artifact` and the Bastion's family table is unchanged ([bastion.md](../bastion.md) R-BAS-013); the dispatcher does not mark it
   again and tells the marking its allowed decision as it does for a format's route. A write to `/files/` stays refused by the observer.

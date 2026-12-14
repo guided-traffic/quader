@@ -1,6 +1,6 @@
 # npm registry
 
-Status: built, except R-NPM-034 (the external dependency rewrite); R-NPM-022 (trusted publishing, built on 2026-12-14), R-NPM-035 (the recalculation of npm metadata, built on 2026-12-14),
+Status: built; R-NPM-034 (the external dependency rewrite, built on 2026-12-14), R-NPM-022 (trusted publishing, built on 2026-12-14), R-NPM-035 (the recalculation of npm metadata, built on 2026-12-14),
 R-NPM-039 (the build-tool lookup, built on 2026-12-14), R-NPM-037 (search, built on 2026-12-13), R-NPM-049 (the upstream catalogue and the delivery rules of a remote,
 [remote-curation.md](../remote-curation.md)) and R-NPM-036 (a deploy of a tarball without the npm client, through `/files/` and the
 screen's **Upload package**) are built
@@ -207,7 +207,8 @@ table is the normative answer to "which npm paths are metadata":
 | publish, metadata `PUT`, `-rev` writes, dist-tag `PUT`/`DELETE`, tarball `DELETE` | `<name>` or the tarball path | `write` | — | name, version where present |
 | `GET -/v1/search` | — | `search` | — | — |
 | `POST -/npm/v1/security/advisories/bulk`, npm 6's `…/security/audits[/quick]` | — | `search`: forwarded, never cached (Q-NPM-62) | — | — |
-| `-/ping`, `-/whoami`, login, logout, external | — | `other` | — | — |
+| `GET -/external/{key}/{path}` | `-/external/<key>/<path>` | `artifact` of the generic remote it is handed to, which decides and serves it (R-NPM-034) | — | — |
+| `-/ping`, `-/whoami`, login, logout | — | `other` | — | — |
 
 Consequences:
 
@@ -975,8 +976,8 @@ Priority: **MVP** · Covers: PKG-NPM-032
     (local: `packages.rev_seq`, 0 when absent; remote: the stored document digest), for each
     remote member the versions whose tarballs are cached (the engine's `Merged.MergeFingerprint`
     covers these three), the `config_version` of the virtual repository and of each member (covering
-    `latestStrategy`, `distTagStrategy`, `externalDependencies` and `serveRemovedVersions`), the
-    public base URL and `npmRenderVersion`;
+    `latestStrategy`, `distTagStrategy`, `externalDependencies` and `serveRemovedVersions`), the key and
+    upstream URL of every remote `externalDependencies` uses (R-NPM-034), the public base URL and `npmRenderVersion`;
   - after a restore, `rev_seq` and `config_version` have grown by 2^32 (R-BAK-022, R-NPM-047), so
     no ETag of the old installation matches a restored document.
 - Package documents MUST carry `Vary: Accept, Accept-Encoding` and `Cache-Control: private,
@@ -2018,38 +2019,71 @@ Acceptance criteria:
 ### R-NPM-034 · External dependency rewrite
 Priority: **P1** · Covers: PKG-NPM-046, REPO-040
 
-Dependencies that are not registry packages make clients fetch from the internet directly. A
-virtual npm repository can rewrite some of them so the client fetches through Quader.
+Built on 2026-12-14: [external.go](../../../internal/formats/npm/external.go) (the list, the rewrite, the route `npm.external.get`), its
+step in `serveFull` of [handlers_remote.go](../../../internal/formats/npm/handlers_remote.go), and the host's hand-over `Host.Files`
+([handover.go](../../../internal/api/dispatch/handover.go),
+[ADR-525](../../decisions.md#adr-525--a-format-hands-a-request-to-another-repositorys-routes-at-files-for-the-caller)). The setting is
+[Q-NPM-111](#q-npm-111--the-setting-is-a-list-of-generic-remotes-empty-rewrites-nothing), how its keys are read
+[Q-NPM-112](#q-npm-112--a-key-is-read-against-the-repositories-as-they-are-when-a-document-is-served), which URL is rewritten
+[Q-NPM-113](#q-npm-113--a-url-is-rewritten-only-when-the-remote-fetches-it-exactly-as-written).
 
-- The setting names generic remote repositories of the virtual repository's project, by bare key (one upstream
-  each, INV-5), that may serve external dependencies; the allow list is exactly their upstream URLs. A dependency is rewritten only if
-  its URL starts with one of them.
-- Rewritten forms in P1: `http`/`https` tarball URLs in `dependencies`, `optionalDependencies` and
-  `peerDependencies` of served manifests (all variants). The value becomes
-  `<virtual registry URL>-/external/<remoteKey>/<rest of the URL after the remote's upstream URL>`,
-  which lies under the registry URL, so credentials are sent and npm's same-host exception for URL
-  dependencies applies.
-- Git dependencies stay unchanged in P1 (Q-NPM-7): Quader cannot reproduce a git install without
-  running the dependency's `prepare` script, and branch references are mutable.
-- `GET -/external/{remoteKey}/{path}` serves the file through that generic remote with its normal
-  caching, permissions and egress rules; a remote not named in the setting answers 404.
-- The rewrite is part of the merged document and its fingerprint.
+A dependency on a tarball URL makes a client fetch from the internet directly. A virtual repository rewrites such a dependency so the
+client fetches it through a generic remote of its project.
+
+- `npm.externalDependencies` of a virtual repository lists generic remote repositories of its project by key. A key that names no generic
+  remote that serves today (missing, another format or class, disabled, being deleted) is skipped.
+- An `http` or `https` URL in `dependencies`, `optionalDependencies` and `peerDependencies` of every version of a served document (full,
+  abbreviated, single version) becomes `<virtual registry URL>-/external/<key>/<rest>` when a listed remote fetches it exactly as written;
+  of several, the longest upstream path wins. Anything else stays: another host, a query, a fragment, user information, a git URL (Q-NPM-7).
+- Not rewritten: `devDependencies`, the document of `?write=true` (a read-modify-write client must not send rewritten specs back), the
+  documents of a local or remote repository, the `package.json` inside a tarball.
+- The rewrite runs after the merged-metadata cache, onto the serving registry URL. The key and upstream URL of every usable remote are part
+  of the document's content, so its ETag and rendition change with the list and with a remote's URL (R-NPM-013).
+- `GET` and `HEAD -/external/{key}/{path}` of the virtual repository are handed to that remote's route at `/files/`: the caller's `read`
+  of the virtual repository admits the request (the coarse check), the caller's `read` of the remote decides the file (404 or 403,
+  R-AUTHZ-016), and the remote fetches, caches and serves it with its egress rules and gates. A key the list does not name or skips, and
+  the route on a local or remote repository, answer 404.
+
+```mermaid
+sequenceDiagram
+  participant C as client
+  participant V as npm-all (virtual)
+  participant G as ext-tarballs (generic remote)
+  participant U as downloads.example.org
+  C->>V: GET app
+  V-->>C: "widget": "…/npm-all/-/external/ext-tarballs/widget-1.0.0.tgz"
+  C->>V: GET -/external/ext-tarballs/widget-1.0.0.tgz
+  V->>G: Host.Files: decided for the caller on ext-tarballs
+  G->>U: first request only
+  G-->>C: the file, cached
+```
+
+What the clients do with a tarball URL dependency, read in their sources on 2026-12-14 [V-code]:
+
+| Client | Resolving | Credential on the rewritten URL | Lockfile |
+|---|---|---|---|
+| npm 11.21 (`pacote` `RemoteFetcher`, `@npmcli/arborist` `shrinkwrap.js`) | fetches the URL and reads the `package.json` of the tarball | yes: `npm-registry-fetch` `getAuth` walks the URL's path up to the registry's `//host/path/:_authToken` | the entry's `version` is the URL, no `resolved`, plus `integrity`; `replace-registry-host` (default `npmjs`) leaves it |
+| pnpm 11.29 (`resolving/tarball-resolver`) | a `HEAD`, a `GET` on 405, then the fetch | yes over https: `getAuthHeaderByURI`, the longest registry prefix | `resolution.tarball`: the URL, or the address after redirects when a 2xx answer says `Cache-Control: immutable` |
+| Yarn 4 (`plugin-http` `TarballHttpFetcher`) | fetches through `httpUtils.get` | **no**: only `networkSettings` (proxy, CA, client certificate) | the locator `name@<URL>` and its checksum |
+
+A lockfile written before the rewrite keeps the upstream URL and fetches it directly until the dependency is resolved again. Yarn 4
+installs a rewritten dependency only where an anonymous caller may read the virtual repository and the remote
+([H-3603](#h-3603--yarn-4-fetches-a-rewritten-external-dependency-without-a-credential)).
 
 Configuration (`npm` section of a virtual repository):
 
 ```yaml
 npm:
-  externalDependencies:
-    enabled: false               # default (proposed)
-    remotes: [ext-tarballs]      # example; generic remote repositories of the same project, bare keys
+  externalDependencies: []   # default; [ext-tarballs] is an example: generic remotes of the same project, bare keys
 ```
 
 Acceptance criteria:
 
-- A package depending on `"widget": "https://downloads.example.org/widget-1.0.0.tgz"`, with
-  generic remote `ext-tarballs` → `https://downloads.example.org/`, installs through `npm-all`;
-  the lockfile records the Quader URL; the second install is served from cache.
-- A dependency on another host stays unchanged.
+- A package depending on `"widget": "https://downloads.example.org/widget-1.0.0.tgz"`, with generic remote `ext-tarballs` →
+  `https://downloads.example.org/`, installs through `npm-all`; the lockfile records the Quader URL; the second install is served from
+  cache.
+- A dependency on another host stays unchanged; a remote the setting does not name answers 404; a caller without `read` on the remote
+  is refused.
 
 ## Search, audit and maintenance
 
@@ -5831,6 +5865,57 @@ exchange" and goes on with its configured credential (R-NPM-022's table).
 removes a route leaves the answer the place has without it. **Applied in the spec:** R-NPM-022's configuration block. Code:
 `(*Format).exchange` in `internal/formats/npm/trusted_publishing.go`.
 
+### Q-NPM-111 · The setting is a list of generic remotes; empty rewrites nothing
+
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects.
+
+Context: R-NPM-034's draft proposed `externalDependencies: {enabled, remotes}`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `{enabled, remotes}` as drafted | Switching off keeps the list | A switch whose only meaning is "the list is not empty"; two fields to read where one decides |
+| **(b) `externalDependencies: [<key>, …]`, `[]` by default (chosen)** | One field, rendered by the settings form as a list behind the advanced settings | Switching off empties the list |
+| (c) Every generic remote of the project, without a setting | Nothing to configure | A new remote changes every virtual repository's documents without anyone choosing it |
+
+**Choice:** (b), a virtual repository's setting of at most 32 keys. **Rationale:** the plain path has nothing to set (CLAUDE.md "simple by
+default"); an administrator who routes external tarballs through Quader names the remotes that may serve them, and only those.
+**Applied in the spec:** R-NPM-034. Code: `settings.go`, `settings.schema.json`, `NpmSettings` of the API.
+
+### Q-NPM-112 · A key is read against the repositories as they are when a document is served
+
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects.
+
+Context: the keys name other repositories, which may be created, disabled, deleted or changed after the virtual repository's setting
+was written. [Q-NPM-59](#q-npm-59--npms-settings-are-the-npm-member-of-the-repository-document-with-a-schema-and-four-settings) named this
+setting as the reason to revisit a validation against another repository.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) At serve time from the snapshot: a key that names no generic remote that serves today is skipped (chosen)** | Follows every later change of the remote without a write to the virtual repository; no hook into the repository service | A mistyped key is silent: nothing is rewritten for it |
+| (b) A `422` when the setting is written, through a format hook that reads other repositories | The typo is refused | Needs a validation hook the repository service does not have; a remote deleted later still has to be handled at serve time |
+| (c) Both | Both benefits | Both costs, for one setting |
+
+**Choice:** (a). The skipped key also answers 404 on the external route. **Rationale:** serve time has to read the remotes in any case;
+(b) adds a mechanism for a mistake the documents show at once (the URL stays the upstream's). **Applied in the spec:** R-NPM-034. Code:
+`externalRemotes` in `external.go`, `Host.Files().Remote` (ADR-525).
+
+### Q-NPM-113 · A URL is rewritten only when the remote fetches it exactly as written
+
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects.
+
+Context: the draft said a dependency is rewritten when "its URL starts with" a remote's upstream URL. A client compares the tarball it
+gets with the `integrity` its lockfile holds, so the remote must fetch the same address.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A string prefix, as drafted | Simple | `https://h/releases` matches `https://h/releasesX/…`; an escape the remote re-encodes (`%2F`, `%2B`) or a query it never sends (Q-GENERIC-21) fetches another address |
+| **(b) The parsed URL: the same scheme and host (case and default port aside), a path below the upstream's folder, no user information, query or fragment, and the remote's join of the canonical path gives the same path (chosen)** | The client gets the bytes it would have fetched itself | A URL the remote could serve under another spelling stays the upstream's |
+| (c) The host alone | Covers more URLs | Fetches below a folder the administrator did not name |
+
+**Choice:** (b); of several remotes the longest upstream path serves, the first listed on a tie. **Rationale:** an install that fails its
+integrity check, or a credential in a URL sent to another place, costs more than a URL that keeps going to the internet. **Applied in the
+spec:** R-NPM-034. Code: `externalURL`, `externalRest` in `external.go`; test: `TestR_NPM_034_TheRewriteTakesOnlyTheFilesANamedRemoteFetchesAsWritten`.
+
 ## What this does not cover
 
 ### H-31 · Trusted publishing widens the set of credentials that can publish
@@ -5947,3 +6032,18 @@ Component: the npm reindex (R-NPM-035). Subject: an operator who relies on it to
 bytes do not have their `integrity`, or whose blob has no readable copy, is counted as `damaged` and named (up to 20) in the job's result
 and on the repository page, with no audit event, metric or alert, and it keeps being served as it is. Finding and marking a damaged copy
 is the blob store's ([storage.md](../storage.md) integrity checks); the reindex only reports what it met.
+
+### H-3603 · Yarn 4 fetches a rewritten external dependency without a credential
+
+Component: the external dependency rewrite (R-NPM-034). Subject: Yarn 4 users of a virtual repository whose `externalDependencies` names a
+remote. Live while the list is set: Yarn 4's `plugin-http` fetches a tarball URL with no npm credential (npm and pnpm send the registry's),
+so an install of a package with a rewritten dependency gets 404 or 401 unless an anonymous caller may read the virtual repository and the
+remote, where without the rewrite Yarn would fetch the upstream directly. Leave the list empty for repositories Yarn 4 installs from
+([security/npm.md](../../security/npm.md#external-dependencies)).
+
+### H-3604 · A rewritten dependency names the remote to every reader of the virtual repository
+
+Component: the external dependency rewrite (R-NPM-034). Subject: a caller who may read the virtual repository and not the remote. Live
+while the list is set: the rewritten URL carries the remote's key, which R-AUTHZ-016 otherwise hides from a caller without `read` on it,
+and the route's refusal is the remote's (a problem body) where a key the list does not name gets npm's 404. The key, not the remote's files
+or upstream URL, is what is shown, and only of a remote an administrator listed for that purpose.

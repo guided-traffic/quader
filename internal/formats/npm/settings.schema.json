@@ -38,6 +38,16 @@
       "default": "member-order",
       "x-quader-classes": ["virtual"]
     },
+    "externalDependencies": {
+      "title": "Remotes for external dependencies",
+      "description": "The keys of generic remote repositories of this project. A dependency on a tarball URL that one of them fetches is installed through it, so clients fetch it through Quader; any other URL stays as it is.",
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$", "minLength": 2, "maxLength": 64 },
+      "uniqueItems": true,
+      "maxItems": 32,
+      "default": [],
+      "x-quader-classes": ["virtual"]
+    },
     "audit": {
       "title": "Security audit",
       "description": "How npm audit, pnpm audit and yarn npm audit are answered for this repository.",

@@ -57,7 +57,8 @@ func TestR_NPM_001_RouteTable(t *testing.T) {
 		{"GET", "-/package/@acme/ui/access", "npm.deferred.get", ""},
 		{"GET", "-/org/acme/user", "npm.deferred.get", ""},
 		{"POST", "-/stage/package/lodash", "npm.deferred.post", ""},
-		{"GET", "-/external/npm-remote/lodash", "npm.deferred.get", ""},
+		{"GET", "-/external/npm-remote/lodash", "npm.external.get", ""},
+		{"PUT", "-/external/npm-remote/lodash", "npm.deferred.put", ""},
 	}
 	for _, c := range cases {
 		t.Run("R-NPM-001 "+c.method+" "+c.path, func(t *testing.T) {

@@ -165,6 +165,7 @@ func conformance(t *testing.T) formattest.Fixture {
 			{Name: "ping", Path: "-/ping", Status: 200},
 			{Name: "whoami", Path: "-/whoami", Status: 200},
 			{Name: "an endpoint npm defines and quader does not implement", Path: "-/all", Status: 404},
+			{Name: "the external route of a local repository (R-NPM-034)", Path: "-/external/ext-tarballs/widget-1.0.0.tgz", Status: 404},
 			{Name: "the search (R-NPM-037)", Path: "-/v1/search", Status: 200, Seed: publish("lodash", "4.17.21")},
 			{Name: "the keys of a local repository (R-SIG-028)", Path: KeysPath, Status: 200},
 			{
@@ -254,6 +255,7 @@ func conformance(t *testing.T) formattest.Fixture {
 			"npm.audit.bulk":   "the kit's repository is local, which answers 501 (R-NPM-038); the forwarded answer of a remote or virtual repository is tested in handlers_audit_test.go",
 			"npm.audit.legacy": "npm 6's audit endpoints answer 501 by design, so npm 6 reports that the registry has no audit (R-NPM-038)",
 			"npm.deferred.get": "an endpoint npm defines and quader does not implement answers 404 by design (R-NPM-043)",
+			"npm.external.get": "the kit's repository is local, which has no external route and answers 404; a virtual repository's hand-over to a generic remote is tested in test/integration/npm (R-NPM-034)",
 		},
 		NoRevision: map[string]string{
 			"npm.unpublish.tarball": "the PUT of the unpublish removed the version with its files; this request changes nothing and answers 200 for a version that is gone",

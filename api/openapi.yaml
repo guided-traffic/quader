@@ -41652,6 +41652,21 @@ components:
           enum: [member-order, highest-semver, newest-published]
           default: member-order
           description: Virtual repositories (R-NPM-031). How the other dist-tags are merged.
+        externalDependencies:
+          type: array
+          maxItems: 32
+          uniqueItems: true
+          default: []
+          description: |
+            Virtual repositories (R-NPM-034, Q-NPM-111). The keys of generic remote repositories of the same project. An `http` or
+            `https` tarball URL in `dependencies`, `optionalDependencies` or `peerDependencies` of a served version that one of them
+            fetches exactly as written becomes `<registry URL>-/external/<key>/<rest>`, served by that remote for the caller; every
+            other spec stays. A key that names no generic remote serving today is skipped (Q-NPM-112).
+          items:
+            type: string
+            pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
+            minLength: 2
+            maxLength: 64
         audit:
           type: object
           additionalProperties: false

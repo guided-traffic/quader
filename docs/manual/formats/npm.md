@@ -111,6 +111,7 @@ A remote starts at **npm public registry** (`https://registry.npmjs.org/`), with
 | Remote | **Serve removed versions** | on | Keeps serving and listing cached versions and packages the upstream removed; off answers `404` for them, also to a lockfile |
 | Virtual | **Latest tag strategy** | **Highest version** | Which `latest` members that differ give: the highest version or the newest published |
 | Virtual | **Dist-tag strategy** | **First member in order** | Which value the other dist-tags take: the first member's, the highest version or the newest published |
+| Virtual | **Remotes for external dependencies** | empty | Generic remotes of the project, one key per line: a dependency on a tarball URL one of them fetches is installed through it, so it comes through Quader; Yarn 4 sends no credential for it, so leave it empty where Yarn 4 installs from a repository that is not public |
 | Every class | **Security audit** › **Mode** | **Automatic** | **From Quader's advisory data** sends nothing out; **Forward to an advisory service** passes the names of public packages to the upstream or **Provider URL** (remote and virtual); **Off** answers `501` |
 | Every class | **Timeout**, **Largest audit request** | `30s`, `1MiB` | The wait for a forwarding provider, and the size of one request |
 

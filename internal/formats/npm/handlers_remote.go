@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/qname"
@@ -62,6 +63,9 @@ type fullSource struct {
 	// README ("" for a document that is not merged) may be read. A source without wikiOf leaves the README out.
 	wikiFp string
 	wikiOf func(supplier string) bool
+	// external are the generic remotes that serve the tarball URL dependencies of a virtual repository's document (R-NPM-034); their
+	// fingerprint is part of content.
+	external []externalRemote
 }
 
 // serveFull answers a request for a form of the document of a package from its full
@@ -135,6 +139,7 @@ func (f *Format) serveFull(ctx context.Context, rq *formats.Request, w http.Resp
 		if err != nil {
 			return err
 		}
+		rewriteExternal(p, strings.TrimSuffix(links.Registry(src.servingKey), "/")+"/", src.external)
 		supplier := takeReadmeMember(p)
 		if src.wikiOf == nil || !src.wikiOf(supplier) {
 			dropReadme(p)

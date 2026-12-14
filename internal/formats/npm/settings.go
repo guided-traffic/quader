@@ -12,7 +12,7 @@ import (
 )
 
 // settingsSchema is the JSON Schema 2020-12 of the npm member of a repository document
-// (R-ARCH-008, R-NPM-016, R-NPM-026, R-NPM-031, R-NPM-038). The repository service validates
+// (R-ARCH-008, R-NPM-016, R-NPM-026, R-NPM-031, R-NPM-034, R-NPM-038). The repository service validates
 // the member against it when a document is written, and GET /api/v1/formats serves it to the
 // create form.
 //
@@ -34,6 +34,9 @@ type settings struct {
 	LatestStrategy, DistTagStrategy string
 	// Audit is npm.audit, a member of every class.
 	Audit auditSettings
+	// ExternalDependencies is npm.externalDependencies of a virtual repository: the keys of the generic remote repositories of its
+	// project that serve the tarball URL dependencies of its documents (R-NPM-034, Q-NPM-111); empty rewrites nothing.
+	ExternalDependencies []string
 }
 
 // auditSettings are npm.audit (R-NPM-038, R-VULN-017, Q-NPM-64).
@@ -68,10 +71,11 @@ func settingsOf(config []byte) settings {
 	out := defaultSettings()
 	var doc struct {
 		NPM struct {
-			LatestGuard          *bool  `json:"latestGuard"`
-			ServeRemovedVersions *bool  `json:"serveRemovedVersions"`
-			LatestStrategy       string `json:"latestStrategy"`
-			DistTagStrategy      string `json:"distTagStrategy"`
+			LatestGuard          *bool    `json:"latestGuard"`
+			ServeRemovedVersions *bool    `json:"serveRemovedVersions"`
+			LatestStrategy       string   `json:"latestStrategy"`
+			DistTagStrategy      string   `json:"distTagStrategy"`
+			ExternalDependencies []string `json:"externalDependencies"`
 			Audit                struct {
 				Mode        string  `json:"mode"`
 				ProviderURL *string `json:"providerURL"`
@@ -97,6 +101,7 @@ func settingsOf(config []byte) settings {
 	case merge.MemberOrder, merge.HighestSemver, merge.NewestPublished:
 		out.DistTagStrategy = doc.NPM.DistTagStrategy
 	}
+	out.ExternalDependencies = doc.NPM.ExternalDependencies
 	a := doc.NPM.Audit
 	switch a.Mode {
 	case auditLocal, auditForward, auditDisabled:

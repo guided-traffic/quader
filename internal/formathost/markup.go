@@ -23,3 +23,14 @@ func (h *Host) Logins() formats.CommandLineLogins {
 	}
 	return h.o.Logins
 }
+
+// Files implements [formats.Host]: the hand-over the composition root wired (Options.Files), or [formats.NoFileHandover] for a replica
+// that has not wired it (ADR-525).
+func (h *Host) Files() formats.FileHandover {
+	if h.o.Files != nil {
+		if f := h.o.Files(); f != nil {
+			return f
+		}
+	}
+	return formats.NoFileHandover()
+}

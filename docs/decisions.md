@@ -7674,6 +7674,42 @@ would wait for the next `config_version`, and a missing one would fail the build
 [api-and-ui.md](spec/api-and-ui.md) [Q-API-555](spec/api-and-ui.md#q-api-555--a-ci-provisioning-token-reads-the-client-certificates-and-does-not-write-them),
 [Q-UI-2102](spec/api-and-ui.md#q-ui-2102--the-client-certificates-are-a-page-of-settings-beside-the-outbound-proxies-listed-by-name-and-expiry).
 
+### ADR-525 · A format hands a request to another repository's routes at /files/ for the caller
+
+**Status:** Decided by the development agent on 2026-12-14 while building R-NPM-034 (package FC-4) — it stands until the owner objects.
+An addition to the frozen format contract: `ContractVersion` stays 24. Built: [internal/formats/handover.go](../internal/formats/handover.go),
+[internal/api/dispatch/handover.go](../internal/api/dispatch/handover.go), `Files` of the composition root's format host.
+
+**Context.** npm's external dependency rewrite serves a file through a generic remote of the virtual repository's project
+(formats/npm.md R-NPM-034). The generic format's remote is served by its route, which the raw handler hands to `Dispatcher.ServeFiles`
+([ADR-410](#adr-410--a-format-whose-protocol-is-files-serves-its-remote-and-virtual-class-through-routes-the-raw-handler-hands-over)).
+A format reaches the core only through `formats.Host`, which neither looks up another repository by key nor serves another repository's
+route; the remote's caching, gates and egress, and the caller's read of it, must be those of `/files/`.
+
+**Decision.**
+
+- `formats.FileHandover` is a service of the Host, `Host.Files()`, with `NoFileHandover` for a host that has not wired it. `Remote`
+  is the upstream URL of the remote of the request's project with a key, read from the snapshot, when `ServeFile` can hand a request to
+  it today (a format served at `/files/`, not disabled, not being deleted, not a system repository, an http or https upstream), and
+  decides nothing; `ServeFile` answers the request as the same `GET` or `HEAD` at `/files/<project>/<key>/<rest>`. A format never sees
+  the other repository's record: which repository qualifies is the dispatcher's knowledge, and a format checks a path it builds for that
+  route with `formats.CleanPath`, the rules the route applies.
+- The dispatcher implements it over `ServeFiles`: the coarse check on the target with the request's subject and index, the endpoint's
+  exposure, the Bastion's marking as `files.get` of the target (so the read shape is the caller's on the repository that serves the bytes),
+  the target format's route and its refusals in that format's shape. What `ServeFiles` does not serve answers `errs.NotFound` unwritten.
+- The format host takes it as a function (`Options.Files`), because the dispatcher is built on the host.
+
+**Consequences.** A request handed over is decided twice: the addressed repository's coarse check admits it, the target's decides the
+file, and the grants of the one never stand in for the other's. The request log and the label name the target's route, the format's
+metrics its own. Only formats whose protocol is `/files/` can be targets.
+
+**Alternatives considered.** npm fetching the upstream itself through `Host.Remote()` on the generic remote: a second remote path beside
+the generic format's, with its own names, redirects and probes, and npm would decide the remote's read itself. A redirect to
+`/files/<project>/<key>/…`: npm, pnpm and Yarn attach credentials only below the registry URL they were configured with, so the client
+would arrive without one (formats/npm.md R-NPM-004).
+
+**Spec:** [formats/npm.md](spec/formats/npm.md) R-NPM-034; [architecture.md](spec/architecture.md) R-ARCH-008's contract block.
+
 ## Storage
 
 ### ADR-041 · The database row decides whether a blob exists
@@ -15596,10 +15632,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NPM
 
-102 questions on [spec/formats/npm.md](spec/formats/npm.md).
+105 questions on [spec/formats/npm.md](spec/formats/npm.md).
 
 <details>
-<summary>Q-NPM: 102 questions</summary>
+<summary>Q-NPM: 105 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15705,6 +15741,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NPM-107](spec/formats/npm.md#q-npm-107--a-reindex-writes-the-tarballs-facts-into-the-columns-and-the-stored-manifest-and-leaves-an-unreadable-version-as-stored) | A reindex writes the tarball's facts into the columns and the stored manifest, and leaves an unreadable version as stored | Decided by the development agent on 2026-12-14 | (b). | — |
 | [Q-NPM-108](spec/formats/npm.md#q-npm-108--the-exchange-routes-are-the-composition-roots-and-look-up-no-repository) | The exchange routes are the composition root's and look up no repository | Decided by the development agent on 2026-12-14 | (c). | — |
 | [Q-NPM-109](spec/formats/npm.md#q-npm-109--switched-off-each-route-answers-as-a-path-without-it) | Switched off, each route answers as a path without it | Decided by the development agent on 2026-12-14 | (b). | — |
+| [Q-NPM-111](spec/formats/npm.md#q-npm-111--the-setting-is-a-list-of-generic-remotes-empty-rewrites-nothing) | The setting is a list of generic remotes; empty rewrites nothing | Decided by the development agent on 2026-12-14 | (b), a virtual repository's setting of at most 32 keys. | — |
+| [Q-NPM-112](spec/formats/npm.md#q-npm-112--a-key-is-read-against-the-repositories-as-they-are-when-a-document-is-served) | A key is read against the repositories as they are when a document is served | Decided by the development agent on 2026-12-14 | (a). | [ADR-525](#adr-525--a-format-hands-a-request-to-another-repositorys-routes-at-files-for-the-caller) |
+| [Q-NPM-113](spec/formats/npm.md#q-npm-113--a-url-is-rewritten-only-when-the-remote-fetches-it-exactly-as-written) | A URL is rewritten only when the remote fetches it exactly as written | Decided by the development agent on 2026-12-14 | (b); of several remotes the longest upstream path serves, the first listed on a tie. | — |
 
 </details>
 

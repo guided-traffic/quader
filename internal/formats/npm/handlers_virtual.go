@@ -29,11 +29,17 @@ func (f *Format) virtualSource(ctx context.Context, rq *formats.Request, n name.
 		return fullSource{}, err
 	}
 	bytes := m.Bytes
+	// The rewrite of the external dependencies is applied to every response after the merged-metadata cache, onto the serving
+	// registry URL; what it reads of the named remotes is part of the content (R-NPM-034).
+	external, err := externalRemotes(ctx, rq)
+	if err != nil {
+		return fullSource{}, err
+	}
 	wikiFp, wikiOf := membersWiki(ctx, rq, n)
 	return fullSource{
-		wikiFp: wikiFp, wikiOf: wikiOf,
+		wikiFp: wikiFp, wikiOf: wikiOf, external: external,
 		form: fm, ref: ref, kind: "virtual", servingKey: rq.Repo.Name, repoID: rq.RepoRef().ID,
-		content: hex.EncodeToString(m.MergeFingerprint[:]), status: m.CacheStatus,
+		content: hex.EncodeToString(m.MergeFingerprint[:]) + externalFingerprint(external), status: m.CacheStatus,
 		bytes: func(context.Context) ([]byte, error) { return bytes, nil },
 		rev:   "1-" + hex.EncodeToString(m.MergeFingerprint[:16]),
 	}, nil

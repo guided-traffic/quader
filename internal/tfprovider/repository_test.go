@@ -56,7 +56,7 @@ func TestR_TFP_007_TheProviderSchemaIsValid(t *testing.T) {
 // row here and nothing else (R-TFP-007, Q-TFP-5); the empty name is the top level's members outside a block.
 func blockRows() map[string]string {
 	return map[string]string{
-		"npm": `{"latestGuard": false, "serveRemovedVersions": false, "latestStrategy": "newest-published", "distTagStrategy": "highest-semver",
+		"npm": `{"latestGuard": false, "serveRemovedVersions": false, "latestStrategy": "newest-published", "distTagStrategy": "highest-semver", "externalDependencies": ["ext-tarballs"],
 			"audit": {"mode": "forward", "providerURL": "https://audit.example.com/", "timeout": "10s", "maxBodySize": "2MiB"}}`,
 		"nuget": `{"deleteMode": "delete", "forwardSearch": false, "symbolServerUrl": "https://symbols.nuget.org/download/symbols",
 			"vulnerabilityInfo": "off"}`,

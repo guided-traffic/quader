@@ -438,6 +438,20 @@ func repositoryFields() []field {
 					enum:        []string{"member-order", "highest-semver", "newest-published"},
 				},
 				{
+					name:        "external_dependencies",
+					json:        "externalDependencies",
+					kind:        kindStrings,
+					description: "Virtual repositories (R-NPM-034, Q-NPM-111). The keys of generic remote repositories of the same project. An `http` or `https` tarball URL in `dependencies`, `optionalDependencies` or `peerDependencies` of a served version that one of them fetches exactly as written becomes `<registry URL>-/external/<key>/<rest>`, served by that remote for the caller; every other spec stays. A key that names no generic remote serving today is skipped (Q-NPM-112).",
+					maxItems:    32,
+					unique:      true,
+					item: &field{
+						kind:      kindString,
+						pattern:   "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$",
+						minLength: 2,
+						maxLength: 64,
+					},
+				},
+				{
 					name:        "latest_guard",
 					json:        "latestGuard",
 					kind:        kindBool,

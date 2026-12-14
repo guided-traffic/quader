@@ -19111,6 +19111,14 @@ export interface components {
              */
             distTagStrategy: "member-order" | "highest-semver" | "newest-published";
             /**
+             * @description Virtual repositories (R-NPM-034, Q-NPM-111). The keys of generic remote repositories of the same project. An `http` or
+             *     `https` tarball URL in `dependencies`, `optionalDependencies` or `peerDependencies` of a served version that one of them
+             *     fetches exactly as written becomes `<registry URL>-/external/<key>/<rest>`, served by that remote for the caller; every
+             *     other spec stays. A key that names no generic remote serving today is skipped (Q-NPM-112).
+             * @default []
+             */
+            externalDependencies: string[];
+            /**
              * @description Every class (R-NPM-038, R-VULN-017). The security audit endpoint: answer from Quader's own advisory data, or
              *     forward the names this remote has fetched, and that nothing marks internal, to an advisory provider.
              */

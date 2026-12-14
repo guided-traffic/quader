@@ -101,6 +101,10 @@ type Host interface {
 	// DownloadGrants puts the download grant of the request's token on a URL of a route that declares Route.DownloadGrant
 	// (endpoints.md R-EP-021, ADR-340). A host that has not wired it answers [NoDownloadGrants], so a format never meets nil.
 	DownloadGrants() DownloadGrants
+	// Files hands a request to another repository of the request's project whose format serves its reads at /files/, decided for the
+	// request's caller (formats/npm.md R-NPM-034, ADR-525). A host that has not wired it answers [NoFileHandover], so a format never
+	// meets nil.
+	Files() FileHandover
 }
 
 // Ingestor is the upload pipeline of R-ARCH-014.

@@ -9,6 +9,10 @@
   - option "Highest version"
   - option "Most recently published"
 - paragraph: Which value the other dist-tags, such as next or beta, take when the values of the members differ.
+- text: Remotes for external dependencies
+- textbox "Remotes for external dependencies"
+- paragraph: One entry per line.
+- paragraph: The keys of generic remote repositories of this project. A dependency on a tarball URL that one of them fetches is installed through it, so clients fetch it through Quader; any other URL stays as it is.
 - group "Security audit":
   - heading "Security audit" [level=3]
   - paragraph: How npm audit, pnpm audit and yarn npm audit are answered for this repository.

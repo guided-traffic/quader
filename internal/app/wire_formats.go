@@ -639,13 +639,22 @@ func (a *App) wireFormatHost(_ context.Context, in infra, fm formatsArea, repo r
 	if sg.upload != nil {
 		hostOpts.Attestations = sg.upload
 	}
+	// The hand-over of a request to another repository's routes at /files/ (npm's external dependencies, R-NPM-034, ADR-525) is the
+	// dispatcher's, which is built on the host below.
+	var disp *dispatch.Dispatcher
+	hostOpts.Files = func() formats.FileHandover {
+		if disp == nil {
+			return nil
+		}
+		return disp
+	}
 	host, err := formathost.New(hostOpts)
 	if err != nil {
 		return formatHostArea{}, err
 	}
 	// The gate asks the item's format what it judges of an item (R-SIG-063), through this host.
 	sg.gate.SetClassifier(host.GateClassify)
-	disp, err := dispatch.New(dispatch.Options{
+	disp, err = dispatch.New(dispatch.Options{
 		Host: host, Decider: fa.decider, Repos: repo.reader, Ceiling: ex.ceiling,
 		Label:  func(ctx context.Context, name string) { observability.RequestInfoFrom(ctx).SetHandler(name) },
 		Writes: in.sys,
