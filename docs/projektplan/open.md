@@ -670,7 +670,22 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    is the sweep's first: a namespace block that still told the upstream the namespace, and the effective read's explanation of an
    external-marking group). **How a slot is filled:** the sweep's packages in its table's order, each once the package its row names
    has landed; two packages that own the same files never at once. SW-1, SW-2, SW-3, SW-12, SW-14, SW-22 and SW-23 landed on
-   2026-12-14; then the table's order. SW-1: a restore onto existing object stores writes a new
+   2026-12-14, SW-4, SW-5, SW-6a, SW-6b, SW-8, SW-9, SW-10, SW-11 and SW-13 on 2026-12-15; in work: SW-7, SW-17, SW-18, SW-20; then
+   the table's order, SW-24 to SW-30 (what the landed packages left) after SW-21. SW-4: a chart's README and values are read once per
+   archive digest for OCI and Helm (a shared cache of 1,024 entries and 16 MiB; H-2462 closed), and an Ansible remote's
+   `docs-blob/` answers a revalidation from the stored document's digest. SW-5: a Bastion carries its release's format table, so a
+   fresh replica answers each format in its own way before its first handshake (H-2359 closed); an answer the main installation did
+   not store is not marked counted; a broken TLS handshake logs at `DEBUG` without the address. SW-6a: a Bastion token's lifetime
+   and a new CI issuer's audiences start with their defaults; a Maintainer is offered **Reserved for** only where package ownership
+   is on (H-2660 closed). SW-6b: a file search hit of a disabled repository offers no address or command (H-2690 closed);
+   `GET …/items` names a file's package and the file page links its version (H-2611 closed); the login approval compares the
+   networks npm's poll is bound to (H-2760 narrowed); an image's rows read Pushed, Copied or Fetched (H-2172 closed). SW-8: a Hugging Face ID takes 96 characters a segment as huggingface_hub 2.7.0 does (migration 00276), and
+   a file above the Xet threshold downloads with `downloadOnProbe` off (H-3625 closed). SW-9: a copy out of a PyPI remote keeps the
+   upstream's yank and brings its wheels' core metadata (H-3543, H-3544 closed). SW-10: a tag an Ollama remote stores keeps a
+   writer's first push of the name out of a virtual repository (H-3226 closed); an Ansible remote's address check is the fetch's
+   rule (H-2471 closed). SW-11: a NuGet icon or licence outside its limits is not linked (H-1681 closed). SW-13: the HA legs'
+   warm-ups failed on the shared host's CPU, not on the product: the npm load is paced and k6's tarballs are small (Q-HA-563), and
+   PgBouncer's `bouncer config error` at connect is retried (Q-HA-564). SW-1: a restore onto existing object stores writes a new
    incarnation into each connection marker; the installation it replaced stops deleting, its next start is refused, and **Resume
    deletions** waits while its sign of life is fresh (Q-BAK-133 to Q-BAK-135; H-2750, H-2800 closed). SW-3: every format's removal
    and restore from the trash is journaled, the six with a journal of their own keep it (`Descriptor.RemovalJournal`), and a
@@ -692,7 +707,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **What RS-15, RS-5, RS-23, FC-16 and FC-17 left** (their builders, 2026-12-14):
   - The file links' list and get stay uncompressed (they share the schema that carries the secret); accepted. Not run: a real gzip
     client.
-  - H-3625: a remote's file not stored yet is not read by Xet while `downloadOnProbe` is off.
 - **What FC-18, RS-6 and FC-15 left** (their builders, 2026-12-14):
   - The Bastion lists the readable claims of a registry token without the Xet kind's `x` (Q-BAS-339): H-3626 and H-3635 (Xet
     through a Bastion) are FC-45's.
@@ -743,6 +757,26 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **A file that starts like a pickle is walked as one** (`0x80` and a protocol 0 to 5): no model file and clean for ClamAV, it ends
   `unscannable` `model_unreadable` and is refused under the switch; how often that happens is to be measured on a real artifact corpus
   before the recognition is tightened (the builder of HF-6, 2026-12-11).
+- **What SW-4, SW-5, SW-6a, SW-6b, SW-8, SW-9, SW-10, SW-11 and SW-13 left** (their builders, 2026-12-15); the follow-ups are SW-24 to
+  SW-30 of [sweep-plan.md](plans/sweep-plan.md):
+  - For the owner to know, decided by the development agent: SW-13 lowered R-HA-059's load (8 `npm ci` loops at most every 32 s,
+    tarballs of 128 to 640 KiB instead of 1 to 5 MB) under his rule "Tests stay runnable"; the next nightly shows whether the legs
+    fit the 10 cores a runner guarantees. SW-9's copy out of a PyPI remote may ask the upstream for up to 30 s inside the API call,
+    a dry run included (ADR-580).
+  - H-3677: more charts than the cache holds, viewed in turn, cost one inflation a view; concurrent first views each inflate
+    (no single-flight). Accepted.
+  - H-1290's rest: a miss streamed before its commit failed has sent the counted mark already; Q-BAS-576 names the options (SW-25).
+    H-3678: a fresh replica before a main installation of another release knows its own release's formats until the handshake.
+  - H-3226's rest: a model without `latest` the remote never fetched is seen by the pushed tag only (no upstream lists tags,
+    H-3114). H-3683: a copy while the PyPI upstream does not answer in 30 s takes the last stored page's yank. Both accepted.
+  - H-3680: a copy between two local repositories still reads Pushed (the arrival stored on the version row the next time a
+    migration touches it, Q-STOR-797's option (b)). H-2760's rest: an egress pool wider than the prefix and not configured as an
+    equivalent range is warned about its own login; an IPv4 start approved over IPv6 from another machine is not.
+  - A NuGet version stored before SW-11 links neither file until a reindex; a remote's cached versions only after a new fetch
+    (H-2891).
+  - SW-13: PostgreSQL spends 8 to 13 ms of CPU a tarball request (SW-29); the runner pod of `npm-ha` reached its 28 GiB in the
+    Valkey outage of 12-14 (k6's virtual users suspected; the next nightly's `pod-memory.csv` shows it).
+
 - **What SW-1, SW-3, SW-12, SW-14 and SW-22 left** (their builders, 2026-12-14):
   - H-3671: a fenced replica still uploads and ships journal entries below `_journal/`. The uploads become orphans the sweep removes
     after the resume; the journal entries stay, and a later restore replays them (removals only). Fencing the journal writes is the
@@ -756,7 +790,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
     nightly shows whether it holds. Issues #58 and #59 are closed with the first green `vuln-perf` run's link. The seed's package rows
     lack the fold columns (the measurement reads none).
   - SW-14: the owner's installation pulled moving tags and runs Valkey 9.2.0 and an older build of PostgreSQL 18.7; its manifests
-    under `apps/quader` of his Flux repository are pinned to the same digests after chain 23. The Valkey operator runs 1.15.11 on his
+    under `apps/quader` of his Flux repository are pinned to the same digests once `k8s-main-delta` is back (its Valkey, Sentinel
+    and PostgreSQL pods hang there terminating, and a rolling update could wait on them; NotReady since 2026-12-12). The Valkey operator runs 1.15.11 on his
     cluster while the dev profile pins 1.14.12: one version, a package of its own. `SEAWEEDFS_IMAGE` and `DEV_SEAWEEDFS_IMAGE` are
     equal but no check holds them. Not run by the builder: the dev profile and the kind legs on the minimal PostgreSQL image and
     Valkey 9.2 (the push's e2e legs show it).
