@@ -1208,7 +1208,9 @@ Priority: **MVP** · Covers: OPS-033
   `LOCK TABLE`, which also locks every partition, never meets a partition the role cannot read.
   `SELECT` on the partitioned parent suffices for reading `audit_event`; `LOCK TABLE … IN ACCESS
   SHARE MODE` needs only `SELECT` (R-BAK-005). `create` checks these grants at start
-  (`has_table_privilege`) and exits `2` naming a missing one. In single-role mode, or when no
+  (`has_table_privilege`) and exits `2` naming a missing one; `quader migrate` runs the same check on `database.backup_role` after
+  its grants and stops naming what did not take effect ([Q-BAK-132](#q-bak-132--one-check-holds-the-backup-role-to-its-grants-at-both-places),
+  R-HA-014). In single-role mode, or when no
   backup credential is configured, the run uses the runtime credential and logs a warning.
   Restore uses the owner credential, because it runs migrations and disables triggers
   (R-BAK-021).
@@ -3717,6 +3719,25 @@ Job's log; neither is where Settings › Storage reads.
 the restore; objects uploaded later by a still running old installation are not in it (H-2800). **Applied in the spec:** R-BAK-025,
 Q-BAK-130. Code: `setPause` in [reuse.go](../../internal/backup/restore/reuse.go), `SetRestore` in
 [deletions.go](../../internal/maintenance/deletions.go), [maintenance.sql](../../internal/meta/postgres/queries/maintenance.sql).
+
+### Q-BAK-132 · One check holds the backup role to its grants at both places
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: `quader backup create` checked its own login's grants at start; R-HA-014 wants the migration to check `database.backup_role`
+after granting. A `GRANT` gives only what the granting role owns or holds with grant option and warns for the rest, so a table another
+role owns stays unreadable to the backup role while the migration succeeds.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) One function, `BackupRoleMissing(schema, role)`, its queries taking the role (empty: the current login); `create` calls it for itself, the migration for the configured role after its grants (chosen) | The list of grants lives once | The two checks cannot drift; the release fails at the upgrade, not the first backup at night | The queries name a role argument |
+| (b) The migration counts the warnings of its `GRANT` | — | No second read | A warning is no interface; a grant missing for another reason goes unseen |
+| (c) Every replica checks at its start | — | Finds a later `REVOKE` | A backup grant would stop serving; the backup's own start finds that case |
+
+**Choice:** (a). **Applied in the spec:** R-BAK-015, [ha-and-helm.md](ha-and-helm.md) R-HA-014. Code: `BackupRoleMissing` and
+`grantBackupRole` in [backup_grants.go](../../internal/meta/postgres/backup_grants.go), `CheckGrants` in
+[pgfacts.go](../../internal/backup/pgfacts.go), [backup_snapshot.sql](../../internal/meta/postgres/queries/backup_snapshot.sql);
+`TestR_HA_014_TheMigrationRefusesABackupRoleWithoutItsGrants`.
 
 ## What this does not cover
 

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -63,8 +64,69 @@ func grantBackupRole(ctx context.Context, conn *pgx.Conn, schema, role string, l
 	if err := recordBackupRole(ctx, qs, role); err != nil {
 		return err
 	}
+	// A GRANT gives only what the granting role owns or holds with grant option, and for the rest it warns instead of failing: an
+	// object of the schema that another role owns is left out silently. The check of the backup's own start reads what took effect
+	// (R-HA-014), so the release stops here and not the first backup at night.
+	missing, err := BackupRoleMissing(ctx, conn, schema, role)
+	if err != nil {
+		return err
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("database.backup_role %q lacks privileges the backup needs after this run's grants (%s): the migration role "+
+			"could not give them, because another role owns those objects; make the migration role their owner, or grant them as their "+
+			"owner, and run the migration again (R-HA-014, R-BAK-015)", role, strings.Join(missing, ", "))
+	}
 	log.Info("backup role privileges granted", "role", role)
 	return nil
+}
+
+// backupWrites returns the privileges a backup needs besides SELECT (R-BAK-015): its own record, its pins and the marks of damaged
+// pool objects (R-BAK-032 item 8).
+func backupWrites() []string {
+	return []string{
+		"backup_run:INSERT", "backup_run:UPDATE", "backup_run:DELETE",
+		"backup_blob_pin:INSERT", "backup_blob_pin:UPDATE", "backup_blob_pin:DELETE",
+		"backup_pool_damage:INSERT", "backup_pool_damage:UPDATE", "backup_pool_damage:DELETE",
+	}
+}
+
+// BackupRoleMissing lists the privileges of R-BAK-015 the role lacks, each as "<privilege> on <object>": SELECT on every table,
+// partition and sequence of the schema, the writes of backupWrites, EXECUTE on backup_record_event(). An empty role is the current
+// login. It is the one check of both places that hold a role to these grants: quader backup create at its start, for its own login,
+// and quader migrate after it granted them to database.backup_role (R-HA-014).
+func BackupRoleMissing(ctx context.Context, db q.DBTX, schema, role string) ([]string, error) {
+	qs := q.New(db)
+	var missing []string
+	tbls, err := qs.BackupTablesWithoutSelect(ctx, q.BackupTablesWithoutSelectParams{Schema: schema, Role: role})
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range tbls {
+		missing = append(missing, "SELECT on "+t)
+	}
+	seqs, err := qs.BackupSequencesWithoutSelect(ctx, q.BackupSequencesWithoutSelectParams{Schema: schema, Role: role})
+	if err != nil {
+		return nil, err
+	}
+	for _, s := range seqs {
+		missing = append(missing, "SELECT on sequence "+s)
+	}
+	writes, err := qs.BackupMissingPrivileges(ctx, q.BackupMissingPrivilegesParams{Pairs: backupWrites(), Role: role, Schema: schema})
+	if err != nil {
+		return nil, err
+	}
+	for _, w := range writes {
+		tbl, priv, _ := strings.Cut(w, ":")
+		missing = append(missing, priv+" on "+tbl)
+	}
+	ok, err := qs.BackupCanRecordEvents(ctx, q.BackupCanRecordEventsParams{Role: role, Schema: schema})
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		missing = append(missing, "EXECUTE on backup_record_event()")
+	}
+	return missing, nil
 }
 
 // revokeBackupRole takes back what grantBackupRole gave a role that is no longer the backup role. A role that was dropped

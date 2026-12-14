@@ -42,11 +42,18 @@ func (q *Queries) BackupBlobRow(ctx context.Context, sha256 []byte) ([]BackupBlo
 }
 
 const backupCanRecordEvents = `-- name: BackupCanRecordEvents :one
-SELECT coalesce(pg_catalog.has_function_privilege(pg_catalog.to_regprocedure('backup_record_event(text,text,text,text,jsonb)'), 'EXECUTE'), false)::boolean AS ok
+SELECT coalesce(pg_catalog.has_function_privilege(coalesce(nullif($1::text, ''), current_user)::name,
+       pg_catalog.to_regprocedure(quote_ident($2::text) || '.backup_record_event(text,text,text,text,jsonb)'), 'EXECUTE'), false)::boolean AS ok
 `
 
-func (q *Queries) BackupCanRecordEvents(ctx context.Context) (bool, error) {
-	row := q.db.QueryRow(ctx, backupCanRecordEvents)
+type BackupCanRecordEventsParams struct {
+	Role   string
+	Schema string
+}
+
+// Whether the role may call the function that writes the backup's audit events (Q-BAK-50). An empty role is the current one.
+func (q *Queries) BackupCanRecordEvents(ctx context.Context, arg BackupCanRecordEventsParams) (bool, error) {
+	row := q.db.QueryRow(ctx, backupCanRecordEvents, arg.Role, arg.Schema)
 	var ok bool
 	err := row.Scan(&ok)
 	return ok, err
@@ -116,13 +123,20 @@ func (q *Queries) BackupExportSnapshot(ctx context.Context) (BackupExportSnapsho
 const backupMissingPrivileges = `-- name: BackupMissingPrivileges :many
 SELECT p::text AS missing
   FROM unnest($1::text[]) AS p
- WHERE NOT coalesce(pg_catalog.has_table_privilege(pg_catalog.to_regclass(split_part(p, ':', 1)), split_part(p, ':', 2)), false)
+ WHERE NOT coalesce(pg_catalog.has_table_privilege(coalesce(nullif($2::text, ''), current_user)::name,
+       pg_catalog.to_regclass(quote_ident($3::text) || '.' || quote_ident(split_part(p, ':', 1))), split_part(p, ':', 2)), false)
 `
 
-// For each "table:privilege" pair the current role lacks: the writes of the run record and the audit insert (R-BAK-015).
-// A table that does not exist counts as missing.
-func (q *Queries) BackupMissingPrivileges(ctx context.Context, pairs []string) ([]string, error) {
-	rows, err := q.db.Query(ctx, backupMissingPrivileges, pairs)
+type BackupMissingPrivilegesParams struct {
+	Pairs  []string
+	Role   string
+	Schema string
+}
+
+// For each "table:privilege" pair of the schema the role lacks: the writes of the run record (R-BAK-015). A table that does not
+// exist counts as missing. An empty role is the current one.
+func (q *Queries) BackupMissingPrivileges(ctx context.Context, arg BackupMissingPrivilegesParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, backupMissingPrivileges, arg.Pairs, arg.Role, arg.Schema)
 	if err != nil {
 		return nil, err
 	}
@@ -238,14 +252,20 @@ const backupSequencesWithoutSelect = `-- name: BackupSequencesWithoutSelect :man
 SELECT s.sequencename::text AS name
   FROM pg_catalog.pg_sequences s
  WHERE s.schemaname = $1::text
-   AND NOT pg_catalog.has_sequence_privilege((quote_ident(s.schemaname) || '.' || quote_ident(s.sequencename))::text, 'SELECT')
+   AND NOT pg_catalog.has_sequence_privilege(coalesce(nullif($2::text, ''), current_user)::name,
+       (quote_ident(s.schemaname) || '.' || quote_ident(s.sequencename))::text, 'SELECT')
  ORDER BY s.sequencename
 `
 
+type BackupSequencesWithoutSelectParams struct {
+	Schema string
+	Role   string
+}
+
 // Read through pg_sequences, not pg_class: the planner may test the privilege before the relkind filter, and
-// has_sequence_privilege fails on a table.
-func (q *Queries) BackupSequencesWithoutSelect(ctx context.Context, schema string) ([]string, error) {
-	rows, err := q.db.Query(ctx, backupSequencesWithoutSelect, schema)
+// has_sequence_privilege fails on a table. An empty role is the current one.
+func (q *Queries) BackupSequencesWithoutSelect(ctx context.Context, arg BackupSequencesWithoutSelectParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, backupSequencesWithoutSelect, arg.Schema, arg.Role)
 	if err != nil {
 		return nil, err
 	}
@@ -337,13 +357,19 @@ SELECT c.relname::text AS name
   FROM pg_catalog.pg_class c
   JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
  WHERE n.nspname = $1::text AND c.relkind IN ('r', 'p')
-   AND NOT pg_catalog.has_table_privilege(c.oid, 'SELECT')
+   AND NOT pg_catalog.has_table_privilege(coalesce(nullif($2::text, ''), current_user)::name, c.oid, 'SELECT')
  ORDER BY c.relname
 `
 
-// The tables and partitions of the schema the current role cannot read (R-BAK-015): the export locks and reads every one.
-func (q *Queries) BackupTablesWithoutSelect(ctx context.Context, schema string) ([]string, error) {
-	rows, err := q.db.Query(ctx, backupTablesWithoutSelect, schema)
+type BackupTablesWithoutSelectParams struct {
+	Schema string
+	Role   string
+}
+
+// The tables and partitions of the schema the role cannot read (R-BAK-015): the export locks and reads every one. An empty role is
+// the current one (quader backup create checks its own login, quader migrate the role database.backup_role names, R-HA-014).
+func (q *Queries) BackupTablesWithoutSelect(ctx context.Context, arg BackupTablesWithoutSelectParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, backupTablesWithoutSelect, arg.Schema, arg.Role)
 	if err != nil {
 		return nil, err
 	}

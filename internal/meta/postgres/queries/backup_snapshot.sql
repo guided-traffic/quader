@@ -66,29 +66,32 @@ SELECT sha256, connection_id, object_key, stored_size, (verified_at IS NOT NULL)
  ORDER BY sha256, connection_id;
 
 -- name: BackupTablesWithoutSelect :many
--- The tables and partitions of the schema the current role cannot read (R-BAK-015): the export locks and reads every one.
+-- The tables and partitions of the schema the role cannot read (R-BAK-015): the export locks and reads every one. An empty role is
+-- the current one (quader backup create checks its own login, quader migrate the role database.backup_role names, R-HA-014).
 SELECT c.relname::text AS name
   FROM pg_catalog.pg_class c
   JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
  WHERE n.nspname = sqlc.arg(schema)::text AND c.relkind IN ('r', 'p')
-   AND NOT pg_catalog.has_table_privilege(c.oid, 'SELECT')
+   AND NOT pg_catalog.has_table_privilege(coalesce(nullif(sqlc.arg(role)::text, ''), current_user)::name, c.oid, 'SELECT')
  ORDER BY c.relname;
 
 -- name: BackupSequencesWithoutSelect :many
 -- Read through pg_sequences, not pg_class: the planner may test the privilege before the relkind filter, and
--- has_sequence_privilege fails on a table.
+-- has_sequence_privilege fails on a table. An empty role is the current one.
 SELECT s.sequencename::text AS name
   FROM pg_catalog.pg_sequences s
  WHERE s.schemaname = sqlc.arg(schema)::text
-   AND NOT pg_catalog.has_sequence_privilege((quote_ident(s.schemaname) || '.' || quote_ident(s.sequencename))::text, 'SELECT')
+   AND NOT pg_catalog.has_sequence_privilege(coalesce(nullif(sqlc.arg(role)::text, ''), current_user)::name,
+       (quote_ident(s.schemaname) || '.' || quote_ident(s.sequencename))::text, 'SELECT')
  ORDER BY s.sequencename;
 
 -- name: BackupMissingPrivileges :many
--- For each "table:privilege" pair the current role lacks: the writes of the run record and the audit insert (R-BAK-015).
--- A table that does not exist counts as missing.
+-- For each "table:privilege" pair of the schema the role lacks: the writes of the run record (R-BAK-015). A table that does not
+-- exist counts as missing. An empty role is the current one.
 SELECT p::text AS missing
   FROM unnest(sqlc.arg(pairs)::text[]) AS p
- WHERE NOT coalesce(pg_catalog.has_table_privilege(pg_catalog.to_regclass(split_part(p, ':', 1)), split_part(p, ':', 2)), false);
+ WHERE NOT coalesce(pg_catalog.has_table_privilege(coalesce(nullif(sqlc.arg(role)::text, ''), current_user)::name,
+       pg_catalog.to_regclass(quote_ident(sqlc.arg(schema)::text) || '.' || quote_ident(split_part(p, ':', 1))), split_part(p, ':', 2)), false);
 
 -- name: RecordBackupEvent :exec
 -- The audit event of the backup lane (R-BAK-014) through the function that writes the four backup events and nothing else
@@ -96,7 +99,9 @@ SELECT p::text AS missing
 SELECT backup_record_event(sqlc.arg(action)::text, sqlc.arg(outcome)::text, sqlc.arg(replica)::text, sqlc.arg(reason)::text, sqlc.arg(details)::text::jsonb);
 
 -- name: BackupCanRecordEvents :one
-SELECT coalesce(pg_catalog.has_function_privilege(pg_catalog.to_regprocedure('backup_record_event(text,text,text,text,jsonb)'), 'EXECUTE'), false)::boolean AS ok;
+-- Whether the role may call the function that writes the backup's audit events (Q-BAK-50). An empty role is the current one.
+SELECT coalesce(pg_catalog.has_function_privilege(coalesce(nullif(sqlc.arg(role)::text, ''), current_user)::name,
+       pg_catalog.to_regprocedure(quote_ident(sqlc.arg(schema)::text) || '.backup_record_event(text,text,text,text,jsonb)'), 'EXECUTE'), false)::boolean AS ok;
 
 -- name: BackupSchemaApplied :one
 SELECT applied FROM schema_state;

@@ -150,52 +150,15 @@ func (f *PGFacts) Pins(ctx context.Context, runID string, after format.Digest, l
 	return out, err
 }
 
-// requiredWrites are the privileges the run needs besides SELECT (R-BAK-015): its own record, the marks of damaged pool objects
-// (R-BAK-032 item 8), and the audit trail.
-func requiredWrites() []string {
-	return []string{
-		"backup_run:INSERT", "backup_run:UPDATE", "backup_run:DELETE",
-		"backup_blob_pin:INSERT", "backup_blob_pin:UPDATE", "backup_blob_pin:DELETE",
-		"backup_pool_damage:INSERT", "backup_pool_damage:UPDATE", "backup_pool_damage:DELETE",
-	}
-}
-
-// CheckGrants is the check of R-BAK-015 at the start of a create: SELECT on every table and sequence of the schema, the writes
-// of the run record, EXECUTE on the function that writes the backup events. The error names every privilege that is missing and is a usage error (exit 2).
+// CheckGrants is the check of R-BAK-015 at the start of a create, on the backup's own login: postgres.BackupRoleMissing, the check
+// quader migrate runs on database.backup_role after its grants (R-HA-014). The error names every privilege that is missing and is a
+// usage error (exit 2).
 func (f *PGFacts) CheckGrants(ctx context.Context) error {
 	var missing []string
-	err := f.read(ctx, func(qs *q.Queries) error {
-		missing = missing[:0]
-		tbls, err := qs.BackupTablesWithoutSelect(ctx, f.schema)
-		if err != nil {
-			return err
-		}
-		for _, t := range tbls {
-			missing = append(missing, "SELECT on "+t)
-		}
-		seqs, err := qs.BackupSequencesWithoutSelect(ctx, f.schema)
-		if err != nil {
-			return err
-		}
-		for _, s := range seqs {
-			missing = append(missing, "SELECT on sequence "+s)
-		}
-		writes, err := qs.BackupMissingPrivileges(ctx, requiredWrites())
-		if err != nil {
-			return err
-		}
-		for _, w := range writes {
-			tbl, priv, _ := strings.Cut(w, ":")
-			missing = append(missing, priv+" on "+tbl)
-		}
-		ok, err := qs.BackupCanRecordEvents(ctx)
-		if err != nil {
-			return err
-		}
-		if !ok {
-			missing = append(missing, "EXECUTE on backup_record_event()")
-		}
-		return nil
+	err := f.db.Read(ctx, func(c q.DBTX) error {
+		var err error
+		missing, err = postgres.BackupRoleMissing(ctx, c, f.schema, "")
+		return err
 	})
 	if err != nil {
 		return err
