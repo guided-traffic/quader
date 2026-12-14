@@ -390,6 +390,23 @@ test.describe('a text cut with room beside it (R-UI-173)', () => {
     const narrow = await check(page, tag(400, 'max-inline-size: 80px; box-sizing: border-box'));
     expect(only(narrow, 'clipped'), describe(narrow)).toHaveLength(1);
   });
+
+  // A squeezed filter chip at 390 px: its text cut by 10 px beside the 40 px gap before its remove button; with 50 px more in the row
+  // than the gap, the room beside it is real.
+  const chip = (extra: number): string =>
+    `<div style="inline-size: ${170 + extra}px"><span style="display: flex; gap: 40px; justify-content: space-between">` +
+    '<span style="flex: none; inline-size: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">' +
+    '<span style="display: inline-block; inline-size: 100px">Format: npm</span></span>' +
+    '<button type="button" style="flex: none; inline-size: 40px" aria-label="Remove">x</button></span></div>';
+
+  test('R-UI-173 a text cut beside the gap before its button passes: the gap is no room beside it; free room past the gap is found', async ({
+    page,
+  }) => {
+    const gap = await check(page, chip(0));
+    expect(only(gap, 'clipped'), describe(gap)).toEqual([]);
+    const free = await check(page, chip(50));
+    expect(only(free, 'clipped'), describe(free)).toHaveLength(1);
+  });
 });
 
 test.describe("a technical token's name fits its column (R-UI-171)", () => {

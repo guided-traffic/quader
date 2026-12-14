@@ -1140,12 +1140,16 @@ export function layoutFindings(): LayoutFinding[] {
       box.getBoundingClientRect().right -
       parseFloat(s.paddingRight) -
       parseFloat(s.borderRightWidth);
-    // A control after it on its line (a copy button beside a cut digest) holds its room: the room ends where it starts.
+    // A control after it on its line (a copy button beside a cut digest) holds its room: the room ends where it starts, and the gap
+    // of the flex or grid row they share is spacing, not room (a squeezed filter chip's text cut by the 4 px of the gap before its
+    // remove button, chain 18's run on Linux, 2026-12-14).
     const own = el.getBoundingClientRect();
+    const row = el.parentElement ? getComputedStyle(el.parentElement) : null;
+    const gap = row && /flex|grid/.test(row.display) ? parseFloat(row.columnGap) || 0 : 0;
     for (let next = el.nextElementSibling; next; next = next.nextElementSibling) {
       const r = next.getBoundingClientRect();
       if (r.width > 0 && r.top < own.bottom && r.bottom > own.top && r.left >= own.right - 1) {
-        right = Math.min(right, r.left);
+        right = Math.min(right, r.left - gap);
         break;
       }
     }
