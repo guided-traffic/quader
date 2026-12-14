@@ -96,8 +96,9 @@ func (s *Service) Defaults(ctx context.Context, c Caller, project, format string
 // suggestionBase is the first suggested key of a format and a class, <format>-<class> (R-REPO-063).
 func suggestionBase(format string, class Class) string { return format + "-" + string(class) }
 
-// freeKey returns the first of base and base-2 to base-9 that no repository of the project holds, nil when all are taken.
-func freeKey(ctx context.Context, qs *q.Queries, project, base string) (*string, error) {
+// freeKey returns the first of base and base-2 to base-9 that no repository of the project holds and that is not one of reserved,
+// nil when all are taken.
+func freeKey(ctx context.Context, qs *q.Queries, project, base string, reserved ...string) (*string, error) {
 	candidates := []string{base}
 	for n := 2; n <= maxSuggestion; n++ {
 		candidates = append(candidates, base+"-"+strconv.Itoa(n))
@@ -107,7 +108,7 @@ func freeKey(ctx context.Context, qs *q.Queries, project, base string) (*string,
 		return nil, err
 	}
 	for _, k := range candidates {
-		if !slices.Contains(taken, k) {
+		if !slices.Contains(taken, k) && !slices.Contains(reserved, k) {
 			return &k, nil
 		}
 	}

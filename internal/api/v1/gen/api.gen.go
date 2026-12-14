@@ -24574,6 +24574,27 @@ type RepositoryPropertySetsInput struct {
 	Sets []string `json:"sets"`
 }
 
+// RepositoryQuickSetup The request of a quick setup (R-REPO-015, Q-REPO-580).
+type RepositoryQuickSetup struct {
+	// Format The format of every repository of the set; one with local, remote and virtual repositories.
+	Format string `json:"format"`
+
+	// Local One repository of a set: the members of a create's body (`Repository`), every one optional. `class` and `format`, where
+	// named, are the part's and the set's; the virtual part names no `virtual.members` and no `virtual.deployTarget`. Absent is
+	// the empty document: every member at its default and the suggested key.
+	Local *RepositorySetPart `json:"local,omitempty"`
+
+	// Remote One repository of a set: the members of a create's body (`Repository`), every one optional. `class` and `format`, where
+	// named, are the part's and the set's; the virtual part names no `virtual.members` and no `virtual.deployTarget`. Absent is
+	// the empty document: every member at its default and the suggested key.
+	Remote *RepositorySetPart `json:"remote,omitempty"`
+
+	// Virtual One repository of a set: the members of a create's body (`Repository`), every one optional. `class` and `format`, where
+	// named, are the part's and the set's; the virtual part names no `virtual.members` and no `virtual.deployTarget`. Absent is
+	// the empty document: every member at its default and the suggested key.
+	Virtual *RepositorySetPart `json:"virtual,omitempty"`
+}
+
 // RepositoryRead The answer of a read, by the caller's view.
 type RepositoryRead struct {
 	union json.RawMessage
@@ -24653,6 +24674,35 @@ type RepositoryServiceAccountPatch struct {
 
 // RepositoryServiceAccountPatchActions defines model for RepositoryServiceAccountPatch.Actions.
 type RepositoryServiceAccountPatchActions string
+
+// RepositorySet The repositories a quick setup created, each with the `warnings` of its create (R-REPO-015).
+type RepositorySet struct {
+	// Local The configuration document of a repository (R-REPO-004): the body of a create, the answer of a
+	// read and the base of a patch. A member that does not apply to the class or the format is absent.
+	// Secret fields are never returned. `layout`, `lifecycle`, `createdAt`, `updatedAt`,
+	// `lastActivityAt`, `warnings` and `credentialCheck` are read-only: a body obtained by `GET` can be sent back, and
+	// they are ignored.
+	Local Repository `json:"local"`
+
+	// Remote The configuration document of a repository (R-REPO-004): the body of a create, the answer of a
+	// read and the base of a patch. A member that does not apply to the class or the format is absent.
+	// Secret fields are never returned. `layout`, `lifecycle`, `createdAt`, `updatedAt`,
+	// `lastActivityAt`, `warnings` and `credentialCheck` are read-only: a body obtained by `GET` can be sent back, and
+	// they are ignored.
+	Remote Repository `json:"remote"`
+
+	// Virtual The configuration document of a repository (R-REPO-004): the body of a create, the answer of a
+	// read and the base of a patch. A member that does not apply to the class or the format is absent.
+	// Secret fields are never returned. `layout`, `lifecycle`, `createdAt`, `updatedAt`,
+	// `lastActivityAt`, `warnings` and `credentialCheck` are read-only: a body obtained by `GET` can be sent back, and
+	// they are ignored.
+	Virtual Repository `json:"virtual"`
+}
+
+// RepositorySetPart One repository of a set: the members of a create's body (`Repository`), every one optional. `class` and `format`, where
+// named, are the part's and the set's; the virtual part names no `virtual.members` and no `virtual.deployTarget`. Absent is
+// the empty document: every member at its default and the suggested key.
+type RepositorySetPart map[string]interface{}
 
 // RepositorySignatureSettings The member `signatures` of a repository document (R-SIG-040, R-SIG-061, R-REPO-004). `fetch`, on a remote repository, lets the
 // background fetch ask the upstream for the signatures of what the remote stored (R-SIG-026): `false` for an upstream whose rate
@@ -31971,6 +32021,12 @@ type BatchUpdateRepositoriesParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// QuickSetupRepositoriesParams defines parameters for QuickSetupRepositories.
+type QuickSetupRepositoriesParams struct {
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // DeleteRepositoryParams defines parameters for DeleteRepository.
 type DeleteRepositoryParams struct {
 	Detach *bool `form:"detach,omitempty" json:"detach,omitempty"`
@@ -34277,6 +34333,9 @@ type BatchGetRepositoriesJSONRequestBody = RepositoryKeys
 // BatchUpdateRepositoriesJSONRequestBody defines body for BatchUpdateRepositories for application/json ContentType.
 type BatchUpdateRepositoriesJSONRequestBody = RepositoryBatchUpdate
 
+// QuickSetupRepositoriesJSONRequestBody defines body for QuickSetupRepositories for application/json ContentType.
+type QuickSetupRepositoriesJSONRequestBody = RepositoryQuickSetup
+
 // UpdateRepositoryApplicationMergePatchPlusJSONRequestBody defines body for UpdateRepository for application/merge-patch+json ContentType.
 type UpdateRepositoryApplicationMergePatchPlusJSONRequestBody UpdateRepositoryApplicationMergePatchPlusJSONBody
 
@@ -36386,6 +36445,9 @@ type ServerInterface interface {
 	// BatchUpdateRepositories Change several repositories at once
 	// (POST /api/v1/projects/{projectKey}/repositories/batch-update)
 	BatchUpdateRepositories(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, params BatchUpdateRepositoriesParams)
+	// QuickSetupRepositories Create a repository set
+	// (POST /api/v1/projects/{projectKey}/repositories/quick-setup)
+	QuickSetupRepositories(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, params QuickSetupRepositoriesParams)
 	// DeleteRepository Delete a repository
 	// (DELETE /api/v1/projects/{projectKey}/repositories/{repoKey})
 	DeleteRepository(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey, params DeleteRepositoryParams)
@@ -48700,6 +48762,56 @@ func (siw *ServerInterfaceWrapper) BatchUpdateRepositories(w http.ResponseWriter
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.BatchUpdateRepositories(w, r, projectKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// QuickSetupRepositories operation middleware
+func (siw *ServerInterfaceWrapper) QuickSetupRepositories(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params QuickSetupRepositoriesParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.QuickSetupRepositories(w, r, projectKey, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -66557,6 +66669,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/batch-update", wrapper.BatchUpdateRepositories)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/batch-get", wrapper.BatchGetRepositories)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/batch-delete", wrapper.BatchDeleteRepositories)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/quick-setup", wrapper.QuickSetupRepositories)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}", wrapper.DeleteRepository)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}", wrapper.GetRepository)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}", wrapper.UpdateRepository)

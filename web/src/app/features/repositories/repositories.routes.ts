@@ -2,18 +2,25 @@ import { Routes } from '@angular/router';
 import { unsavedChangesGuard } from '../../shared/unsaved-guard';
 import { filesMatcher, filesTitle } from './files-matchers';
 import { newRepositoryTitle } from './repository-create';
+import { newSetTitle } from './repository-set-model';
 
 const loadContent = (): Promise<typeof import('./content/repository-content').RepositoryContent> =>
   import('./content/repository-content').then((m) => m.RepositoryContent);
 
 /**
- * The format chooser and the creation form of a format below `new` (R-UI-080): the trail reads "New repository" and then the
- * form's own title, "New OCI (Docker) repository".
+ * The format chooser, the form of a repository set and the creation form of a format below `new` (R-UI-080, R-UI-023): the trail
+ * reads "New repository" and then the form's own title, "New npm repository set" or "New OCI (Docker) repository".
  */
 const NEW_REPOSITORY_ROUTES: Routes = [
   {
     path: '',
     loadComponent: () => import('./repository-format-chooser').then((m) => m.RepositoryFormatChooser),
+  },
+  {
+    path: ':format/set',
+    title: newSetTitle,
+    loadComponent: () => import('./repository-set-create').then((m) => m.RepositorySetCreate),
+    canDeactivate: [unsavedChangesGuard],
   },
   {
     path: ':format',

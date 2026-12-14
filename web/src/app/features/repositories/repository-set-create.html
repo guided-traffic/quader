@@ -1,0 +1,110 @@
+@if (unknownFormat(); as name) {
+  <quader-repository-format-chooser [project]="project()" [unknownFormat]="name" />
+} @else if (loadFailure(); as f) {
+  <quader-page-header i18n-heading="@@repo.new.heading" heading="New repository" />
+  <quader-error-notice [error]="f" (retry)="loadFailure.retry()" />
+} @else if (noSet(); as fmt) {
+  <!-- A format without remote or virtual repositories forms no set: one sentence and the way to one repository of it. -->
+  <quader-page-header i18n-heading="@@repo.new.heading" heading="New repository" />
+  <p class="banner-warning" role="note">
+    <span i18n="@@repo.set.none"
+      ><span translate="no">{{ formatLabel() }}</span> has no repository set. <a [routerLink]="singleLink()">Create one
+      <span translate="no">{{ formatLabel() }}</span> repository</a>.</span
+    >
+  </p>
+} @else if (setFormat(); as fmt) {
+  <quader-page-header [heading]="heading()" [description]="projectLine()">
+    <a actions class="btn btn-default" [routerLink]="chooserLink()" i18n="@@repo.create.change-format">Change format</a>
+  </quader-page-header>
+
+  <form class="create" (submit)="create($event)" novalidate>
+    <quader-error-summary [items]="summary()" [error]="failure()" (reveal)="reveal($event)" />
+    @if (failure(); as f) {
+      @if (f.fieldErrors.size === 0) {
+        <quader-error-notice [error]="f" />
+      }
+    }
+
+    <p class="intro" i18n="@@repo.set.intro">
+      A local repository for your own packages, a remote repository of the registry below, and a virtual repository over both. Your
+      clients install from the virtual repository's address and publish to it.
+    </p>
+    <p class="hint single" i18n="@@repo.set.single">
+      Only one repository? <a [routerLink]="singleLink()">Create one <span translate="no">{{ formatLabel() }}</span> repository</a>.
+    </p>
+
+    <div class="group">
+      <quader-upstream-settings
+        [(form)]="form"
+        [format]="fmt"
+        [project]="chosenProject()"
+        [fieldErrors]="remoteErrors()"
+        [defaults]="remoteDefaults()"
+        [submitted]="submitted()"
+        [own]="ownPresets()"
+      />
+    </div>
+
+    @if (artifacts(); as level) {
+      <div id="f-set-visibility" tabindex="-1">
+        <quader-visibility-level
+          i18n-label="@@repo.create.visibility"
+          label="Visibility"
+          subject="artifacts"
+          [value]="level"
+          (valueChange)="setArtifacts($event)"
+          [reasons]="levelReasons()"
+          [notes]="levelNotes()"
+          [error]="visibilityError()"
+        />
+      </div>
+      <p class="hint" i18n="@@repo.set.visibility-hint">The three repositories start at this level.</p>
+    }
+
+    <quader-disclosure
+      class="advanced-settings"
+      i18n-heading="@@repo.create.advanced"
+      heading="Advanced settings"
+      i18n-hint="@@repo.set.advanced-hint"
+      hint="The keys of the three repositories. The suggested ones suit most sets."
+      [(expanded)]="advancedOpen"
+    >
+      @for (part of parts; track part) {
+        <div class="field">
+          <label class="field-label" [for]="keyId(part)">{{ keyText(part) }}</label>
+          <input
+            class="text-input field-w-name"
+            autocomplete="off"
+            spellcheck="false"
+            translate="no"
+            [id]="keyId(part)"
+            [value]="keys()[part]"
+            [attr.aria-invalid]="keyError(part) ? 'true' : null"
+            [attr.aria-describedby]="keyError(part) ? 'd-set-key ' + keyId(part) + '-error' : 'd-set-key'"
+            (input)="setKey(part, $any($event.target).value)"
+          />
+          @if (keyError(part); as text) {
+            <p class="field-error" [id]="keyId(part) + '-error'">{{ text }}</p>
+          }
+        </div>
+      }
+      <p id="d-set-key" class="hint" i18n="@@repo.set.key-hint">Part of each repository's address. They cannot be changed later.</p>
+    </quader-disclosure>
+
+    <quader-disclosure class="api-request" i18n-heading="@@repo.review.api" heading="Show as API request">
+      <h3 i18n="@@repo.review.api.json">Request body</h3>
+      <quader-document-block [document]="requestBody()" [copyLabel]="copyBody" />
+      <h3 i18n="@@repo.review.api.curl">The same request with curl</h3>
+      <quader-document-block [document]="requestBody()" [text]="curl()" [copyLabel]="copyRequest" />
+    </quader-disclosure>
+
+    <div class="actions">
+      <button class="btn btn-confirm" type="submit" [disabled]="creating()" [quaderBusy]="creating()" i18n="@@repo.set.create"
+        >Create repository set</button
+      >
+      <a class="btn btn-tertiary" [routerLink]="cancelLink()" i18n="@@repo.wizard.cancel">Cancel</a>
+    </div>
+  </form>
+} @else {
+  <quader-loading size="page" i18n="@@repo.create.loading">Loading the format's settings.</quader-loading>
+}

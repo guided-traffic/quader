@@ -456,6 +456,7 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `POST /api/v1/projects/{projectKey}/repositories/batch-update` | `batchUpdateRepositories` | `repositories:write-config` or Owner of the project |
 | `POST /api/v1/projects/{projectKey}/repositories/batch-get` | `batchGetRepositories` | public; each key as `getRepository` answers it, a key the caller may not see under `missing` |
 | `POST /api/v1/projects/{projectKey}/repositories/batch-delete` | `batchDeleteRepositories` | `repositories:write-config` or Owner of the project · recent sign-in |
+| `POST /api/v1/projects/{projectKey}/repositories/quick-setup` | `quickSetupRepositories` | `repositories:write-config` or Owner of the project |
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}` | `getRepository` | public; the full document for `repositories:read-config` or an Owner of the project, otherwise the consumer view |
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/storage-quota` | `getRepositoryStorageQuota` | public; whoever reads the repository: its storage quota, gross size and scheduled bytes, the project's figures for a member or `projects:read` (R-STOR-029) |
 | `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}` | `replaceRepository` | `repositories:write-config` or Owner of the project |

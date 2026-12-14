@@ -32,6 +32,8 @@ test('R-UI-080 R-UI-081 R-UI-082 R-UI-086 R-UI-087 a repository is set up on one
 
   await test.step('the chooser opens the form of OCI, titled after the format, with the key suggested and nothing red', async () => {
     await page.goto(`/ui/en/projects/${e2eProject}/repositories/new`);
+    // A repository set is offered first (R-UI-023); this journey creates one repository at a time.
+    await page.getByRole('radio', { name: /^One repository/ }).check();
     await page.getByRole('searchbox', { name: 'Search by package type' }).fill('docker');
     await page.getByRole('link', { name: 'OCI (Docker)' }).click();
     await expect(page.getByRole('heading', { name: 'New OCI (Docker) repository', level: 1 })).toBeVisible();

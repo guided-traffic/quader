@@ -53,6 +53,7 @@ import {
   apiAddress,
   createBodyOf,
   curlOf,
+  keyShapeText,
   keyShapeValid,
   maskSecrets,
   mirrorDefaultsOf,
@@ -184,6 +185,7 @@ export class RepositoryCreate implements HasUnsavedChanges {
   );
   /** The format chooser of the project. */
   protected readonly chooserLink = computed(() => ['/projects', this.chosenProject(), 'repositories', 'new']);
+  protected readonly oneRepository: Readonly<Record<string, string>> = { kind: 'one' };
   protected readonly cancelLink = computed(() => ['/projects', this.chosenProject(), 'repositories']);
   /** New OCI repository in the same project, where Helm's charts at an oci:// address belong (Q-UI-2031). */
   protected readonly ociLink = computed(() => ['/projects', this.chosenProject(), 'repositories', 'new', 'oci']);
@@ -707,11 +709,6 @@ export class RepositoryCreate implements HasUnsavedChanges {
     this.deployTarget.set(draft.deployTarget);
     this.targetChosen.set(draft.targetChosen);
   }
-}
-
-/** What to type into the key, in words (R-UI-086). */
-export function keyShapeText(): string {
-  return $localize`:@@repo.key.shape:Use 2 to 64\u00a0lower-case letters and digits, with ., _, __ or - between them.`;
 }
 
 /** What a missing upstream URL asks for, the words of the upstream section's own error (R-UI-082, R-UI-086). */

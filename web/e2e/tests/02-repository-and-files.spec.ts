@@ -25,6 +25,8 @@ test('R-UI-010 R-UI-011 R-UI-012 R-UI-080 create, upload on the repository page,
     await expect(page.getByRole('heading', { name: 'New repository', level: 1 })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Next' })).toHaveCount(0);
     await expectAccessible(page, 'format chooser');
+    // A repository set is offered first (R-UI-023); this journey creates one repository.
+    await page.getByRole('radio', { name: /^One repository/ }).check();
     await page.getByRole('searchbox', { name: 'Search by package type' }).fill('gener');
     await expect(page.locator('main a.tile')).toHaveCount(1);
     await page.getByRole('searchbox', { name: 'Search by package type' }).press('Enter');

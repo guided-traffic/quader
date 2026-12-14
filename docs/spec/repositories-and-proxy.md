@@ -1,6 +1,6 @@
 # Repositories and pull-through proxy
 
-Status: built, except R-REPO-015 (quick setup), R-REPO-018 (nested virtual
+Status: built, except R-REPO-018 (nested virtual
 repositories), R-REPO-034 (client certificates for upstreams), R-REPO-044 (pass-through mode), R-REPO-046's removal of unused metadata
 entries (H-2583; its cached files go), the rebuild of npm's and NuGet's derived rows of R-REPO-016
 and R-REPO-036 (custom upstream headers), all P1.
@@ -1055,29 +1055,43 @@ Acceptance criteria:
 ### R-REPO-015 · Quick setup of a repository set
 Priority: **P1** · Covers: REPO-008
 
+Built (package RS-8). Code: [internal/repository/quicksetup.go](../../internal/repository/quicksetup.go),
+[repositories_quick_setup_api.go](../../internal/api/v1/repositories_quick_setup_api.go).
+
 | | |
 |---|---|
-| Request | `POST /api/v1/projects/{projectKey}/repositories/quick-setup` `{"prefix": "billing", "formats": ["npm", "nuget"]}` |
-| Success | 201 with the created documents |
-| Errors | 409 when any generated key exists in the project (nothing created); 409 `managed_by_product` in the project `upstream`; 422 invalid prefix or format |
+| Request | `POST /api/v1/projects/{projectKey}/repositories/quick-setup` `{"format": "npm", "local": {…}, "remote": {…}, "virtual": {…}}` |
+| Success | 201 `{"local": doc, "remote": doc, "virtual": doc}` |
+| Errors | 422 at `/format` for a format without local, remote or virtual repositories; a refused part as a create refuses it, pointing into the part; 409 `managed_by_product` in the project `upstream` |
 | Permission | as create |
 
-- Per format, one transaction creates, in the path's project, `<prefix>-<format>-local` and the virtual `<prefix>-<format>`
-  with the members `<prefix>-<format>-local` and `upstream/<id of the format's default preset>` (R-REPO-062, R-REPO-071), the local
-  repository as deploy target, and `autoClaim` on for the local repository (R-REPO-023). No remote repository of the project is
-  created: the project uses the central one
-  ([Q-REPO-385](#q-repo-385--quick-setup-lists-the-formats-default-well-known-repository-instead-of-creating-a-remote)). A format
-  without presets gets the local and the virtual repository with the local one as its only member.
-- The answer carries the warning `member_inactive` when the well-known member is not switched on (R-REPO-071): the virtual
-  repository then serves the local repository's packages only, and its 404s say why (R-REPO-072).
-- The prefix MUST be a valid key fragment of at most 20 characters.
+```mermaid
+flowchart LR
+  Q[quick setup] --> L[local: savepoint, create]
+  L --> R[remote: savepoint, create]
+  R --> V["virtual over local and remote, deploys to local"]
+  V -->|any part refused| X[nothing created]
+  V --> S[201 with the set]
+```
+
+- One transaction creates, in the path's project, a local, a remote and a virtual repository of one format
+  ([Q-REPO-579](#q-repo-579--quick-setup-creates-a-remote-repository-in-the-project)). Each part is the body of a create without its
+  class and format, every member optional, and runs as that create in a savepoint, as an entry of batch-create does (R-REPO-014,
+  Q-REPO-574): the same checks, audit event and change-log row. A refused part fails the set with the status and code of the first
+  refused part and `errors` pointing into each (`/remote/remote/url`; a taken key `409 already_exists` at `/local/key`,
+  [api-and-ui.md](api-and-ui.md) Q-API-552).
+- A part without a key takes the key a create of its class is offered (R-REPO-063): `<format>-local`, `<format>-remote`,
+  `<format>-virtual`, or the first free of `-2` to `-9` that no other part names
+  ([Q-REPO-580](#q-repo-580--a-quick-setup-is-one-format-with-the-three-keys-suggested)). A remote without `remote.url` fetches from
+  the format's default well-known registry (R-REPO-062).
+- The set decides the virtual repository's `members` (the local, then the remote repository) and its `deployTarget` (the local
+  one); a part that names them, or another class or format, is 422.
 
 Acceptance criteria:
 
-- With `upstream/npmjs` switched on and `internal`, quick setup in project `web` with prefix `billing` and format `npm` creates
-  `billing-npm-local` and `billing-npm` over `billing-npm-local` and `upstream/npmjs`; `npm install lodash --registry
-  https://quader.example.com/api/npm/web/billing-npm/` succeeds, and `npm publish` to the same registry
-  lands in `billing-npm-local`. With `upstream/npmjs` off, the answer carries `member_inactive`.
+- Quick setup in project `web` with `{"format": "npm"}` creates `npm-local`, `npm-remote` from npmjs.org and `npm-virtual` over both;
+  `npm install lodash` through `npm-virtual` succeeds, and `npm publish` to it lands in `npm-local`. The same request with a `virtual`
+  key that is not a valid key creates nothing and answers 422 at `/virtual/key`.
 
 ### R-REPO-016 · Recalculate a repository's index
 Priority: **P1** · Covers: REPO-009
@@ -2253,8 +2267,7 @@ on and off, sets its level, may set its address and an account (owner), and may 
   ([Q-REPO-386](#q-repo-386--the-repository-routes-refuse-what-the-product-manages-with-managed_by_product)).
 - **Refused with 409 `managed_by_product`**: a create in the project `upstream` (R-REPO-009), an entry of `batch-create` that names
   it and an entry of `batch-update` or `batch-delete` that names one of its repositories (each failing its batch as an invalid entry
-  does, R-REPO-014), `DELETE` (R-REPO-013), `POST …/move` from or to it (R-REPO-060), a quick setup in it (R-REPO-015). The batch
-  operations and quick setup are not built; their refusal of the project `upstream` is part of them when they are.
+  does, R-REPO-014), `DELETE` (R-REPO-013), `POST …/move` from or to it (R-REPO-060), a quick setup in it (R-REPO-015).
 - **As for every remote**: the reads, `upstream-test` (R-REPO-024), the cache view and the items API (a holder of `delete` on the
   repository, `content:bypass` among them, removes cached items), cache invalidation (R-REPO-045), the limits' places and ceilings
   ([usage-and-limits.md](usage-and-limits.md) R-LIM-015, Q-LIM-62).
@@ -10847,7 +10860,8 @@ not reset what an administrator decided. The development agent would revisit thi
 
 ### Q-REPO-385 · Quick setup lists the format's default well-known repository instead of creating a remote
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Superseded** by [Q-REPO-579](#q-repo-579--quick-setup-creates-a-remote-repository-in-the-project) on 2026-12-14: the set
+creates its own remote. Was: decided by the development agent.
 
 Context: quick setup (R-REPO-015, R-UI-023, P1, not built) created a local, a remote of the default preset and a virtual repository
 per format in the project.
@@ -12450,6 +12464,42 @@ again on the restored installation ([backup-and-restore.md](backup-and-restore.m
 
 **Choice:** (a). The Bastion classifies the event as no feed entry (it never contacts an upstream). **Applied in the spec:**
 R-REPO-031.
+
+### Q-REPO-579 · Quick setup creates a remote repository in the project
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-8) — selected from the options below; it stands until the owner
+objects. Built: `QuickSetupTx` of [quicksetup.go](../../internal/repository/quicksetup.go). Supersedes
+[Q-REPO-385](#q-repo-385--quick-setup-lists-the-formats-default-well-known-repository-instead-of-creating-a-remote).
+
+Context: the well-known repositories of the project `upstream` are off until an administrator switches them on (R-REPO-068), and a
+project's Owner cannot. The owner's rule for the plain path: a plain user picks a format and an upstream and gets a working set; the
+remote's connection is tested where the upstream is entered.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The virtual repository lists `upstream/<default preset>`, no remote (Q-REPO-385) | One central cache | On an installation where no administrator switched the registry on, the set serves only its own packages; no upstream to choose or to test |
+| (b) A local, a remote of the chosen upstream and a virtual over both, all in the project (chosen) | Works at once for an Owner; any well-known registry or address, with its account and **Test connection**; what the remote form already offers | A second cache of a registry the project `upstream` may also hold |
+| (c) The central repository when it is switched on, else a remote | Reuses the central cache where it exists | The set's shape depends on a switch the creator neither sees nor controls; switching it off later leaves the set without an upstream |
+
+**Choice:** (b). The remote form's line on a registry offered to every project (R-UI-191) stays the way to the central one.
+**Applied in the spec:** R-REPO-015; [api-and-ui.md](api-and-ui.md) R-API-023, R-UI-023.
+
+### Q-REPO-580 · A quick setup is one format with the three keys suggested
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-8) — selected from the options below; it stands until the owner
+objects. Built: `setPart` and `suggestKeys` of [quicksetup.go](../../internal/repository/quicksetup.go).
+
+Context: R-REPO-015 took a prefix and a list of formats and derived `<prefix>-<format>-local` and `<prefix>-<format>`. The creation
+flow creates one format's set and keeps the three keys under **Advanced settings**, each a value in its field (R-UI-023).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A prefix and several formats | Several sets in one call | Keys a person does not choose; a remote's upstream and account per format do not fit one flat body |
+| (b) One format; per part the body of a create, every member optional, the keys of R-REPO-063 for a part without one (chosen) | The screen's request; any setting of a create reaches its part; the same keys the form of one repository offers | Several formats are several calls |
+| (c) One format, only the three keys | Smallest body | No upstream account, no visibility, no description |
+
+**Choice:** (b). The set decides the class and format of each part and the virtual repository's members and deployment target.
+**Applied in the spec:** R-REPO-015.
 
 ## What this does not cover
 

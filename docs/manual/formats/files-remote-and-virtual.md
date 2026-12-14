@@ -11,7 +11,7 @@ it from then on without asking the server again.
 
 ![A new generic remote: GitHub releases pressed, the test of the folder refused with 404 and the field to try a file below it](../shots/new-generic-remote.light.png)
 
-1. **New repository** › **Generic** › **Remote**. **GitHub releases** (`https://github.com/`) is in the field; type another server's
+1. **New repository** › **One repository** › **Generic** › **Remote**. **GitHub releases** (`https://github.com/`) is in the field; type another server's
    folder, such as `https://downloads.example.com/tools/` *(example)*.
 2. Set **Authentication** if the server asks for a login, then **Test connection**. Many servers refuse a folder's address with `403` or
    `404`: name a file below it under **File below the address** and select **Try a file**.
@@ -51,7 +51,7 @@ it from then on without asking the server again.
 
 A generic virtual repository puts local and remote repositories of **any** format behind one `/files/` address.
 
-1. **New repository** › **Generic** › **Virtual**. **Members** lists the project's repositories of every format, each with its format;
+1. **New repository** › **One repository** › **Generic** › **Virtual**. **Members** lists the project's repositories of every format, each with its format;
    the search field narrows the list. Add them and put them in order.
 2. **Deployment target** starts at **None**, which makes the repository read-only. Choose a local generic member to take uploads.
 

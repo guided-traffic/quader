@@ -15,11 +15,14 @@ Classes, keys and addresses: [Repositories](../use/repositories.md). A remote's 
 
 **Who:** the project's Owner, and in every project holders of `repositories:write-config` (admin, repository-admin)
 
-1. In the project's **Repositories**, select **New repository** and pick the format's tile; **Search by package type** narrows them.
-2. Choose the **Class**: **Local**, **Remote** or **Virtual**. A class the format lacks is shown unavailable, with the reason.
-3. Keep or change the suggested **Key**. It is part of every address and never changes, and neither do the class and the format.
+1. In the project's **Repositories**, select **New repository**, choose **One repository** and pick the format's tile.
+2. Choose the **Class**: **Local**, **Remote** or **Virtual**. A class the format lacks is unavailable, with its reason.
+3. Keep or change the suggested **Key**, part of every address. Key, class and format never change.
 4. A remote repository adds its **Upstream**, a virtual one its **Members** and **Deployment target**.
-5. Select **Create repository**, or **Show as API request** for the same request as JSON and curl.
+5. Select **Create repository**, or **Show as API request** for it as JSON and curl.
+
+**Repository set**, the first choice, adds a remote and a virtual repository over the local one (`<format>-local`, `-remote`,
+`-virtual`).
 
 Everything else waits in the closed **Advanced settings**, each field showing its default. A key is unique in its project and stays
 taken until a deleted repository is gone; `batch-create`, `batch-update`, `batch-get`, `batch-delete` and `quick-setup`
@@ -50,7 +53,7 @@ For npm, NuGet and Ansible Galaxy, **Wiki visibility** gives the README and docu
 
 ### Format settings
 
-Each format's own settings are on its page: [npm](../formats/npm.md#settings), [NuGet](../formats/nuget.md#settings),
+Each format's settings: [npm](../formats/npm.md#settings), [NuGet](../formats/nuget.md#settings),
 [OCI](../formats/container-images.md#settings), [Debian](../formats/apt-packages.md#settings),
 [Ansible](../formats/ansible-collections.md#settings). Generic has none.
 

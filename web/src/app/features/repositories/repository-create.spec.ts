@@ -81,7 +81,7 @@ describe('The creation form of a repository', () => {
     expect(r.root.querySelector('nav ol, [aria-current="step"]')).toBeNull();
     expect([...r.root.querySelectorAll('button')].some((b) => /^\s*Next\s*$/.test(b.textContent ?? ''))).toBe(false);
     const change = [...r.root.querySelectorAll('a')].find((a) => text(a) === 'Change format')!;
-    expect(change.getAttribute('href')).toBe('/projects/web/repositories/new');
+    expect(change.getAttribute('href')).toBe('/projects/web/repositories/new?kind=one');
     const oci = await openForm('oci');
     expect(text($(oci, 'h1'))).toBe('New OCI (Docker) repository');
     for (const h of oci.root.querySelectorAll('h1, h2, h3')) expect(text(h), text(h)).not.toMatch(/ and /);
@@ -140,9 +140,10 @@ describe('The creation form of a repository', () => {
     );
     expect($<HTMLAnchorElement>(r, '[role="note"] a').getAttribute('href')).toBe('/projects/upstream/repositories/clamav');
     expect(r.root.querySelector('form, input[name="class"], #f-key')).toBeNull();
+    // The chooser asks first, the set chosen (R-UI-023).
     expect([...r.root.querySelectorAll('a.tile')].map((t) => t.getAttribute('href'))).toEqual([
-      '/projects/web/repositories/new/generic',
-      '/projects/web/repositories/new/nuget',
+      '/projects/web/repositories/new/generic/set',
+      '/projects/web/repositories/new/nuget/set',
     ]);
     expect(r.fake.listFilters.at(-1)?.format).toBe('clamav');
     await expectAccessible(r.root);

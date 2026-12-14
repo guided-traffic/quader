@@ -2714,8 +2714,28 @@ async function* debClassHints(page: Page): AsyncGenerator<string> {
   yield 'virtual-hint';
 }
 
+/**
+ * The form of a repository set (R-UI-023): as it opens, the upstream at the format's default registry; Advanced settings open with
+ * the three suggested keys; a wrong key refused before the request. Nothing is created.
+ */
+async function* setForm(page: Page): AsyncGenerator<string> {
+  await expect(page.locator('main h1')).toBeVisible();
+  await expect(page.locator('main [aria-pressed="true"]')).toHaveCount(1);
+  yield 'opened';
+  await page.getByRole('button', { name: ui('repo.create.advanced', locale) }).click();
+  await expect(page.locator('.advanced-settings .collapse-region.open')).toHaveCount(1);
+  await expect(page.locator('#f-set-virtual-key')).not.toHaveValue('');
+  yield 'advanced';
+  await page.locator('#f-set-remote-key').fill('A');
+  await page.getByRole('button', { name: ui('repo.set.create', locale) }).click();
+  await expect(page.locator('#f-set-remote-key-error')).toBeVisible();
+  yield 'key-error';
+}
+
 /** The states of the creation form the class walks do not reach (R-UI-086, R-UI-081). */
 const createStates: Screen[] = [
+  { id: 'new-npm-set', path: `/ui/projects/${mainProject}/repositories/new/npm/set`, kinds: ['power'], walk: setForm, de: true },
+  { id: 'new-oci-set', path: `/ui/projects/${mainProject}/repositories/new/oci/set`, kinds: ['power'], walk: setForm },
   { id: 'new-deb-class-hints', path: `/ui/projects/${mainProject}/repositories/new/deb`, kinds: ['power'], walk: debClassHints, de: true },
   { id: 'new-npm-errors', path: `/ui/projects/${mainProject}/repositories/new/npm`, kinds: ['power'], de: true, walk: createErrors, expected: refused },
   { id: 'new-npm-eight-members', path: `/ui/projects/${mainProject}/repositories/new/npm`, kinds: ['power'], de: true, walk: eightMembers },

@@ -1,13 +1,11 @@
 # API and UI
 
-Status: built, except R-API-017 (response compression, the 30 s bound of a synchronous handler), R-API-023 (quick setup; its key is
-reserved), R-API-024 (the reindex of npm and NuGet), R-API-026 (deploy by checksum; the item properties are built),
+Status: built, except R-API-017 (response compression, the 30 s bound of a synchronous handler), R-API-024 (the reindex of npm and NuGet), R-API-026 (deploy by checksum; the item properties are built),
 R-API-027 (copy, move, trash can), R-API-028 (`property`; the search itself is built), R-API-029 (the README cache table), R-API-036
 (format helper operations), R-API-041 (webhooks), R-API-042 (build information), R-API-043 (the cleanup rules of build records; the
 cleanup rules' operations are built), R-API-044 (configuration as code), R-API-045 (the support bundles of the diagnostics),
 R-API-048 (the owners on the package page; the operations are built), R-UI-002 (the session expiry warning), R-UI-008 (images
-embedded in a README), R-UI-011 (the control that invalidates a cache), R-UI-013 (copy and move dialog), R-UI-023
-(quick setup), R-UI-028 (the explainer's entry points in a file's Details, the no-access state and the claim tester), R-UI-032 (the page
+embedded in a README), R-UI-011 (the control that invalidates a cache), R-UI-013 (copy and move dialog), R-UI-028 (the explainer's entry points in a file's Details, the no-access state and the claim tester), R-UI-032 (the page
 `/admin/settings/sign-in`), R-UI-034 (the UI-only limits shown read-only, the link to client certificates), R-UI-039 (webhooks) and R-UI-040 (builds); the
 decision blocks record the state at the time of their decision.
 
@@ -1480,8 +1478,8 @@ Acceptance criteria:
 ### R-API-023 · Repository batch operations and quick setup
 Priority: **P1** · Covers: API-053, API-055, API-064
 
-Built: the four batch operations (package RS-7, [repositories_batch_api.go](../../internal/api/v1/repositories_batch_api.go));
-quick setup is not built (package RS-8).
+Built: the four batch operations (package RS-7, [repositories_batch_api.go](../../internal/api/v1/repositories_batch_api.go)) and
+quick setup (package RS-8, [repositories_quick_setup_api.go](../../internal/api/v1/repositories_quick_setup_api.go)).
 
 Owned by [repositories-and-proxy.md](repositories-and-proxy.md):
 
@@ -1491,12 +1489,13 @@ Owned by [repositories-and-proxy.md](repositories-and-proxy.md):
 | POST | `/api/v1/projects/{projectKey}/repositories/batch-update` | Merge-patch several repositories of the project with per-entry `ifMatch` (required per entry, R-API-012), all or nothing | as update |
 | POST | `/api/v1/projects/{projectKey}/repositories/batch-get` | Read several configurations of the project | as read, per key |
 | POST | `/api/v1/projects/{projectKey}/repositories/batch-delete` | Delete several repositories of the project, best effort; 202 with per-key job references | as delete |
-| POST | `/api/v1/projects/{projectKey}/repositories/quick-setup` | Create a local and a virtual repository of the project per format from a prefix, the virtual one over the local one and the format's default well-known repository of `upstream` ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-015, R-UI-023) | as create |
+| POST | `/api/v1/projects/{projectKey}/repositories/quick-setup` | Create a local, a remote and a virtual repository over both of one format, all or nothing ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-015, R-UI-023) | as create |
 
 The sub-path verbs follow R-API-004 (Q-API-7); `batch-create`, `batch-update`, `batch-get`,
 `batch-delete` and `quick-setup` are therefore reserved repository keys in every project. All of them but batch-get, a read, accept
 `Idempotency-Key` (R-API-014). A refused entry of an all-or-nothing batch is answered as
-[Q-API-542](#q-api-542--a-refused-batch-points-into-every-refused-entry) says; batch-update's `ifMatch` is read as
+[Q-API-542](#q-api-542--a-refused-batch-points-into-every-refused-entry) says, a refused part of a quick setup as
+[Q-API-552](#q-api-552--a-refused-part-of-a-quick-setup-is-named-by-its-part) says; batch-update's `ifMatch` is read as
 [Q-API-543](#q-api-543--ifmatch-of-a-batch-entry-is-the-config_version-or-the-etag-of-a-read) says.
 
 Acceptance criteria:
@@ -4454,6 +4453,7 @@ selected tab live in query parameters; a version of a package is an object with 
 | `/namespaces/{format}/{name…}` | The page of a name in every project | R-UI-220 |
 | `/projects/{project}/vulnerabilities` (`?repository=&severity=&status=&…`), `/projects/{project}/vulnerabilities/findings/{id}`, `/projects/{project}/vulnerabilities/advisories/{ecosystem}/{id}` | Vulnerability report of the project, finding, advisory (from M4b) | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-022 |
 | `/projects/{project}/repositories`, `/projects/{project}/repositories/new`, `/projects/{project}/repositories/new/{format}` | Repositories of the project; a new repository: the format first, then the form of that format | R-UI-020, R-UI-021, R-UI-080 |
+| `/projects/{project}/repositories/new/{format}/set` | A new repository set of the format: a local, a remote and a virtual over both | R-UI-023 |
 | `/projects/{project}/repositories/{key}` (`?q=&sort=`) | Content of the repository; for a generic repository the root of its files | R-UI-052 |
 | `/projects/{project}/repositories/{key}/upstream` (`?q=&name=&level=&namesOnly=`) | The tab Upstream of a remote repository: the search, the levels and the packages of its upstream, the requests, the rules; a local or virtual repository's address leads to its content | [remote-curation.md](remote-curation.md) R-CUR-018 |
 | `/projects/{project}/repositories/{key}/downloads` (`?state=&failure=&bulk=`) | The tab Downloads of a remote repository: its download queue; a local or virtual repository's address leads to its content | [remote-curation.md](remote-curation.md) R-CUR-018 |
@@ -4471,7 +4471,6 @@ selected tab live in query parameters; a version of a package is an object with 
 | `/projects/{project}/usage`, `/projects/{project}/usage/{kind}/{id}` | The usage of the project and one caller's usage in it, for its Owner and the holder of `usage:read` | R-UI-183, R-UI-184 |
 | `/projects/{project}/ci`, `/projects/{project}/ci/test`, `/projects/{project}/ci/mappings/new`, `/projects/{project}/ci/mappings/{mapping}` | CI identity of the project | R-UI-035, R-UI-036 |
 | `/repositories` (`?q=&project=&format=&class=&state=`) | The repositories the caller can see in every project, each row naming its project; an administrator sees every one (Q-UI-1040) | R-UI-020 |
-| `/repositories/quick-setup` | Quick setup (P1, specified, not built) | R-UI-023 |
 | `/search` (`?q=&kind=`) | Search results of the main area: repositories, packages, projects and the documentation of collections | R-UI-098, R-ANS-058 |
 | `/security` (`?q=&advisory=&project=&severity=&…`), `/security/findings/{id}`, `/security/advisories/{ecosystem}/{id}` | The security dashboard over every project, its finding and advisory; for the holder of `content:metadata-read`, else not found | R-UI-158, R-UI-159, [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-022 |
 | `/security/malware` | **Malware** under Security audit: the blobs the malware scanning refuses, their repositories, the release ([malware-scanning.md](malware-scanning.md) R-MAL-025, [Q-UI-1005](#q-ui-1005--malware-and-signatures-are-entries-of-their-own-under-security-audit)) | R-MAL-025 |
@@ -5987,17 +5986,46 @@ Built as [Q-UI-210](#q-ui-210--the-member-editor-is-a-tab-with-its-own-save-offe
 ### R-UI-023 · Quick repository setup
 Priority: **P1** · Covers: UI-033, REPO-008
 
-Administrators and the project's Owners pick a project, formats and a prefix; the preview shows the keys that
-`POST /api/v1/projects/{projectKey}/repositories/quick-setup` ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-015)
-will create in the project (local, and virtual over the local one and the format's default well-known repository `upstream/<id>`,
-with its state where it is not switched on), then creates them in one request and offers client setup for the virtual repository
-([Q-REPO-385](repositories-and-proxy.md#q-repo-385--quick-setup-lists-the-formats-default-well-known-repository-instead-of-creating-a-remote)).
+Built: [repository-set-create.ts](../../web/src/app/features/repositories/repository-set-create.ts), the route `new/:format/set` of
+[repositories.routes.ts](../../web/src/app/features/repositories/repositories.routes.ts) and the choice of
+[repository-format-chooser.ts](../../web/src/app/features/repositories/repository-format-chooser.ts).
+
+```mermaid
+flowchart LR
+  C["New repository<br/>What to create: Repository set"] -->|tile npm| F["New npm repository set<br/>/new/npm/set"]
+  C -->|One repository| O["New npm repository<br/>/new/npm"]
+  F -->|Create repository set| Q["POST …/repositories/quick-setup"]
+  Q -->|201| S["setup page of npm-virtual"]
+```
+
+The set is the plain path: the chooser asks **What to create** first, **Repository set** chosen
+([Q-UI-2095](#q-ui-2095--the-chooser-offers-the-repository-set-first-and-the-set-has-its-own-form)).
+
+| Part of the form | What it holds |
+|---|---|
+| Title | **New <display name> repository set** ("New npm repository set", "New OCI (Docker) repository set"), the project in the line under it, **Change format** back to the chooser with **Repository set** chosen |
+| Sentence | What the three repositories are, and the link **Create one <format> repository** to the single form |
+| Upstream | The remote's upstream as on the single form (R-UI-083): the format's well-known registries as one-click choices, the first one filled in, **Test connection** beside the address |
+| Visibility | One level for the three repositories, preset from the defaults of the class (R-REPO-063) |
+| **Advanced settings** (closed) | The keys of the local, the remote and the virtual repository, each filled in with its suggested key (`npm-local`, `npm-remote`, `npm-virtual`, R-REPO-063) and editable |
+| **Show as API request** (closed) | The body of `POST /api/v1/projects/{projectKey}/repositories/quick-setup` and the same request with curl |
+| **Create repository set** | Sends the one request with the `Idempotency-Key` made when the form opened, busy while it waits (R-UI-217) |
+
+- A refusal lands on its field: a key's error opens **Advanced settings** at that key, an upstream's error stands under the
+  address; the error summary lists them; nothing was created (R-REPO-015).
+- After the set is created, the virtual repository's **Set up client** page opens, since the clients use its address
+  ([Q-UI-2096](#q-ui-2096--a-created-set-opens-the-setup-page-of-its-virtual-repository)).
+- A format whose classes lack remote or virtual forms no set: its tile leads to the single form, and the set's address says
+  "<format> has no repository set." with the link to the single form.
 
 Acceptance criteria:
 
-- With `upstream/npmjs` switched on, quick setup for npm with prefix `team-a` creates `team-a-npm-local` and `team-a-npm`, and
-  `npm install` through the virtual one fetches a public package; with it off, the preview says "upstream/npmjs is not switched on
-  yet: the virtual repository serves your own packages until an administrator switches it on."
+- The chooser has **Repository set** chosen; the npm tile opens `/projects/{project}/repositories/new/npm/set`, headed "New npm
+  repository set", with the npmjs preset filled in, **Test connection** beside it and the three suggested keys under the closed
+  **Advanced settings**; **Create repository set** sends one request and opens `npm-virtual`'s setup page (Vitest,
+  `repository-set-create.spec.ts`, `repository-format-chooser.spec.ts`, milliseconds; rendered: `new-npm-set`, `new-oci-set`,
+  `repository-new`).
+- A refused virtual key opens **Advanced settings** and the error summary names it; a key of the wrong shape sends no request.
 
 ### R-UI-024 · Users and system roles
 Priority: **MVP** · Covers: UI-035, UI-036
@@ -8014,12 +8042,13 @@ Acceptance criteria:
 Priority: **MVP** · Covers: UI-031
 
 - **The format chooser.** `/projects/{project}/repositories/new` is a page titled **New
-  repository**, with the sentence "Choose the package format. It decides what the repository can do." and the tiles of the
+  repository**, with the sentence "Choose the package format. It decides what the repository can do.", the choice **What to
+  create** (**Repository set**, chosen, or **One repository**, `?kind=one`, R-UI-023) and the tiles of the
   installed formats from `GET /api/v1/formats` (the format's icon, Q-UI-225, and its display name) under the field **Search by
   package type** (Q-UI-115). A format that is system only (`systemOnly`, [formats/clamav.md](formats/clamav.md) R-CLAMAV-001) is no
   tile, no part of the count "N of N formats" and found by no search: the installation creates its one repository itself
-  ([Q-UI-1200](#q-ui-1200--a-system-only-format-is-left-out-of-every-choice-for-something-new-and-kept-wherever-something-is-found-or-shown)). A tile is a link to the form of its format; Enter in the search field opens the one format that is
-  left. There is no Next button ([Q-UI-340](#q-ui-340--a-new-repository-is-a-format-chooser-and-one-form-as-the-references-new-project)).
+  ([Q-UI-1200](#q-ui-1200--a-system-only-format-is-left-out-of-every-choice-for-something-new-and-kept-wherever-something-is-found-or-shown)). A tile is a link to the form of its format, to the set's form (`…/new/{format}/set`) while **Repository set** is
+  chosen and the format forms one; Enter in the search field opens the one format that is left. There is no Next button ([Q-UI-340](#q-ui-340--a-new-repository-is-a-format-chooser-and-one-form-as-the-references-new-project)).
 - **The form.** `/projects/{project}/repositories/new/{format}` is one page titled
   **New <display name> repository** ("New OCI (Docker) repository", "New npm repository", Q-UI-353) with a link **Change format**
   back to the chooser. In this order (the project is given by the address and named in the line under the title, Q-UI-1040): **Class**,
@@ -8030,7 +8059,7 @@ Priority: **MVP** · Covers: UI-031
 - **Class** is a radio group of the three classes, each with its sentence; a class the format does not implement is disabled with
   its reason (Q-UI-113). Preset: local. Another class keeps the project, an edited key, the description and the visibility, and
   starts its own group and the Advanced settings from the defaults of that class (R-REPO-063, [Q-UI-341](#q-ui-341--the-class-is-a-radio-group-of-the-form-preset-to-local)).
-- **Change format** returns to the chooser; what was typed is not carried over, and the unsaved guard asks first when something was.
+- **Change format** returns to the chooser with **One repository** chosen; what was typed is not carried over, and the unsaved guard asks first when something was.
 - An unknown format in the address shows the chooser with the notice "This installation has no format <name>.", the name as a value of
   running text (Q-UI-1213), and the chooser's trail, which ends at one step **New repository**
   ([Q-UI-1215](#q-ui-1215--a-resolved-title-that-repeats-the-step-before-it-adds-no-step)).
@@ -23165,6 +23194,24 @@ the capacity's levels and states.
 **Choice:** (a). The answer is the same for every caller and names nothing of the caller's account (`owner_rights_test.go`); an anonymous
 caller gets `401`, since an anonymous reader deletes nothing. **Applied in the spec:** R-API-027 (the table), R-UI-014;
 [storage.md](storage.md) R-STOR-023 (the table).
+
+### Q-API-552 · A refused part of a quick setup is named by its part
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-8) — selected from the options below; it stands until the owner
+objects. Built: `quickParts` of [quicksetup.go](../../internal/repository/quicksetup.go), `batchFailure.bases` of
+[batch.go](../../internal/repository/batch.go).
+
+Context: a quick setup creates three repositories in one call (R-REPO-015) and is refused as a whole. Its body has the parts
+`local`, `remote` and `virtual`, not an array; a refused batch names its entries by index (Q-API-542).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The pointer of a part's field below the part (`/remote/remote/url`, `/virtual/key`); a taken key is `409 already_exists` with `/<part>/key`; the detail names the refused parts (chosen) | The pointer points into the body that was sent; a form lands the error on its field | A second way to name a refused entry beside the index |
+| (b) Indexes as in a batch (`/repositories/1/…`) | One form for every batch | Points into an array the body does not have |
+| (c) The first refusal only | Simple | A client corrects one field per round |
+
+**Choice:** (a). The status and code are those of the first refused part, as in Q-API-542. **Applied in the spec:** R-API-023;
+[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-015.
 
 ### Q-API-540 · An image's deletion is named by its tag
 
@@ -39820,6 +39867,40 @@ and the reason. A `412` or `409` on save shows the failure and reads the state a
 
 **Choice:** (a). **Rationale:** the switch is an incident lever: what it stops and why must be readable at once, and the one
 dangerous direction asks first.
+
+### Q-UI-2095 · The chooser offers the repository set first, and the set has its own form
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-8) — selected from the options below; it stands until the owner
+objects. Built: `kind` and `linkOf` of [repository-format-chooser.ts](../../web/src/app/features/repositories/repository-format-chooser.ts),
+[repository-set-create.ts](../../web/src/app/features/repositories/repository-set-create.ts).
+
+Context: R-UI-023 asks that the creation flow offer quick setup first. The chooser leads to one form per format (R-UI-080), whose
+title names one repository (Q-UI-353).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The chooser asks **What to create** first, **Repository set** chosen; a tile leads to `…/new/{format}/set`, a page titled "New <format> repository set"; **One repository** (`?kind=one`) leads to the single form (chosen) | The set is the plain path; the title and the trail name what is created; the address can be shared | One route and one page more |
+| (b) A class **Set** beside Local, Remote and Virtual on the single form | No new page | The form's title names one repository; a class that is three classes |
+| (c) A button on the repository list | One click | The chooser would not offer it first; the format still has to be chosen |
+
+**Choice:** (a). A format whose classes lack remote or virtual forms no set; its tile leads to the single form. **Applied in the
+spec:** R-UI-023, R-UI-080.
+
+### Q-UI-2096 · A created set opens the setup page of its virtual repository
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-8) — selected from the options below; it stands until the owner
+objects. Built: `create` of [repository-set-create.ts](../../web/src/app/features/repositories/repository-set-create.ts).
+
+Context: the single form opens the new repository's content page (R-UI-080). A set has three repositories, and its clients use the
+virtual one's address.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The virtual repository's **Set up client** page, with a message naming the three keys (chosen) | The next step is to point a client at the set; the page shows the address and the snippets | The content page of the set is one click further |
+| (b) The virtual repository's content page | As the single form | Empty; the address is one click further |
+| (c) The repository list | Shows the three | No next step |
+
+**Choice:** (a). **Applied in the spec:** R-UI-023.
 
 ## What this does not cover
 

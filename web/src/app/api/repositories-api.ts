@@ -23,6 +23,10 @@ export type RepositoryResolution = Schema<'RepositoryResolution'>;
 export type RepositoryWarning = Schema<'RepositoryWarning'>;
 /** A well-known public registry of a format, one of its `upstreamPresets` (R-REPO-062). */
 export type UpstreamPreset = Schema<'UpstreamPreset'>;
+/** The body of a quick setup (R-REPO-015): the format and, per part, the body of a create without its class and format. */
+export type RepositoryQuickSetup = Schema<'RepositoryQuickSetup'>;
+/** The repositories a quick setup created (R-REPO-015). */
+export type RepositorySet = Schema<'RepositorySet'>;
 
 /**
  * The answer of `GET /api/v1/projects/{project}/repository-defaults` (R-REPO-063): a key that is free in the project, or null
@@ -155,6 +159,11 @@ export abstract class RepositoriesApi {
    * free key (R-REPO-063).
    */
   abstract defaults(project: string, format: string, cls: RepositoryClass): Promise<RepositoryDefaults>;
+  /**
+   * `POST /api/v1/projects/{project}/repositories/quick-setup`: a local, a remote and a virtual repository over both in one
+   * transaction (R-REPO-015); a refusal points into its part (`/remote/remote/url`, Q-API-552).
+   */
+  abstract quickSetup(project: string, body: RepositoryQuickSetup, idempotencyKey: string): Promise<RepositorySet>;
 }
 
 @Injectable()
@@ -265,5 +274,9 @@ export class HttpRepositoriesApi extends RepositoriesApi {
         { params: { format, class: cls } },
       )
     ).body;
+  }
+
+  async quickSetup(project: string, body: RepositoryQuickSetup, idempotencyKey: string): Promise<RepositorySet> {
+    return (await this.client.post<RepositorySet>(`/api/v1/projects/${seg(project)}/repositories/quick-setup`, body, { idempotencyKey })).body;
   }
 }

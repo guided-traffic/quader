@@ -283,7 +283,18 @@ type batchFailure struct {
 	member string // the request's member that holds the entries: repositories, updates
 	total  int
 	verb   string // what nothing was: created, changed
-	byIdx  map[int]*errs.Error
+	// bases are the pointers of the entries where they are not /<member>/<index>: the parts of a quick setup (/local, /remote,
+	// /virtual).
+	bases []string
+	byIdx map[int]*errs.Error
+}
+
+// base is the pointer of entry i.
+func (f *batchFailure) base(i int) string {
+	if f.bases != nil {
+		return f.bases[i]
+	}
+	return "/" + f.member + "/" + strconv.Itoa(i)
 }
 
 // add records err as the refusal of entry i. It returns err itself when err is no refusal of an entry ([entryRefusal]), and the
@@ -318,7 +329,7 @@ func (f *batchFailure) at(i int, e *errs.Error) *errs.Error {
 
 // fields are the field errors of entry i's refusal e, their pointers prefixed with the entry's.
 func (f *batchFailure) fields(i int, e *errs.Error) []errs.FieldError {
-	base := "/" + f.member + "/" + strconv.Itoa(i)
+	base := f.base(i)
 	if len(e.Fields) == 0 {
 		return []errs.FieldError{{Pointer: base, Code: e.Code, Detail: e.Detail}}
 	}
@@ -350,6 +361,13 @@ func (f *batchFailure) err() error {
 	}
 	detail := fmt.Sprintf("Nothing was %s: %d of the %d entries were refused (%s %s). %s", f.verb, len(idx), f.total,
 		plural(len(idx), "entry", "entries"), strings.Join(names, ", "), first.Detail)
+	if f.bases != nil {
+		for j, i := range idx {
+			names[j] = strings.TrimPrefix(f.bases[i], "/")
+		}
+		detail = fmt.Sprintf("Nothing was %s: the %s %s refused. %s", f.verb, strings.Join(names, " and the "),
+			plural(len(idx), "repository was", "repository were"), first.Detail)
+	}
 	opts := []errs.Option{errs.WithFields(fields...)}
 	if first.Status() == 400 {
 		opts = append(opts, errs.WithBadRequest())

@@ -25,7 +25,9 @@ import {
   RepositoryConsumerView,
   RepositoryDefaults,
   RepositoryFilters,
+  RepositoryQuickSetup,
   RepositoryResolution,
+  RepositorySet,
   RepositorySummary,
   UpstreamPreset,
   UpstreamTestBody,
@@ -1045,6 +1047,38 @@ export class FakeRepositoriesApi extends RepositoriesApi {
     }
     const taken = this.repositories.filter((r) => r.project === project).map((r) => r.key);
     return sampleRepositoryDefaults(descriptor, cls, taken);
+  }
+
+  /** The bodies of each quick setup, in order. */
+  quickSetups: { project: string; body: RepositoryQuickSetup; idempotencyKey: string }[] = [];
+  /** Set to make the next quick setup fail with it. */
+  quickSetupError: ApiError | null = null;
+
+  /**
+   * A quick setup as the server answers it (R-REPO-015): the three creates of `create`, the keys of the parts or the suggestions,
+   * the virtual repository over the local and the remote one; nothing is kept when a part is refused.
+   */
+  override async quickSetup(project: string, body: RepositoryQuickSetup, idempotencyKey: string): Promise<RepositorySet> {
+    this.quickSetups.push({ project, body: structuredClone(body), idempotencyKey });
+    if (this.quickSetupError) throw this.quickSetupError;
+    const before = [...this.repositories];
+    const keyOf = (part: Readonly<Record<string, unknown>> | undefined, cls: string): string =>
+      typeof part?.['key'] === 'string' ? part['key'] : `${body.format}-${cls}`;
+    const local = keyOf(body.local, 'local');
+    const remote = keyOf(body.remote, 'remote');
+    const doc = (part: Readonly<Record<string, unknown>> | undefined, cls: RepositoryClass, extra: object = {}): Repository =>
+      ({ ...(part ?? {}), key: keyOf(part, cls), class: cls, format: body.format, ...extra }) as unknown as Repository;
+    try {
+      const out: RepositorySet = {
+        local: (await this.create(project, doc(body.local, 'local'), idempotencyKey)).value,
+        remote: (await this.create(project, doc(body.remote, 'remote'), idempotencyKey)).value,
+        virtual: (await this.create(project, doc(body.virtual, 'virtual', { virtual: { members: [local, remote], deployTarget: local } }), idempotencyKey)).value,
+      };
+      return out;
+    } catch (e) {
+      this.repositories = before;
+      throw e;
+    }
   }
 }
 

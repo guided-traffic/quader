@@ -75,7 +75,8 @@ in-process copy of PostgreSQL rows, rebuilt in full when a change of the area `r
 
 ## Batch operations
 
-The batch operations of R-REPO-014 ([batch.go](../../internal/repository/batch.go)) add no path of their own past a check:
+The batch operations of R-REPO-014 ([batch.go](../../internal/repository/batch.go)) and quick setup of R-REPO-015
+([quicksetup.go](../../internal/repository/quicksetup.go)) add no path of their own past a check:
 
 | What | How |
 |---|---|
@@ -83,6 +84,7 @@ The batch operations of R-REPO-014 ([batch.go](../../internal/repository/batch.g
 | Checks and audit | Each entry is the single call's `…Tx` write, with its validation, its audit event and its change-log row; a refused entry is rolled back to its savepoint with what it recorded |
 | Reads | batch-get filters the keys as the list does (`Readable`, or the endpoint's exposure for a configuration reader); a key the caller may not see is under `missing` beside a key that does not exist (R-AUTHZ-016) |
 | Size | `repositories.batch_limit` entries (100 by default, at most 1000) and `api.max_configuration_body_bytes` for the whole body |
+| Quick setup | Its three parts run as entries of a batch, each the single create with its permission, checks and events; the set fixes each part's class and format and the virtual repository's members, so a part cannot name a repository outside the set; a remote part's settings pass the single create's validation |
 
 ## Virtual repositories: members, claims and pin rules
 

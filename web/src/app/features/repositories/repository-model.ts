@@ -12,6 +12,11 @@ export function keyShapeValid(key: string): boolean {
   return KEY_PATTERN.test(key) && !key.includes('..') && !key.endsWith('.');
 }
 
+/** What to type into the key, in words (R-UI-086). */
+export function keyShapeText(): string {
+  return $localize`:@@repo.key.shape:Use 2 to 64\u00a0lower-case letters and digits, with ., _, __ or - between them.`;
+}
+
 export type HideExistence = 'inherit' | 'true' | 'false';
 
 /** `remote.mode` (R-REPO-050). */

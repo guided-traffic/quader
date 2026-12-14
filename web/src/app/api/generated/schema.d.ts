@@ -4113,6 +4113,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectKey}/repositories/quick-setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a repository set
+         * @description Creates a repository set of one format in the project of the path, in one transaction: a local repository, a remote
+         *     repository and a virtual repository over both, the local one first among its members and its deployment target (R-REPO-015,
+         *     Q-REPO-579). Each part is the body of a create without its class and format, every member optional; a part without a key
+         *     takes the key a create of its class is offered (`<format>-local`, `<format>-remote`, `<format>-virtual`, or the first free
+         *     of `-2` to `-9`, R-REPO-063); a remote without `remote.url` fetches from the format's default well-known registry. The set
+         *     decides the virtual repository's `members` and `deployTarget`; a part that names them, or another class or format, is `422`.
+         *     Each part passes the checks, the audit event and the change-log row of a create (R-REPO-009). A refused part creates nothing:
+         *     the answer has the status and code of the first refused part, and `errors` points into each refused part (`/remote/remote/url`,
+         *     `/virtual/key`; a taken key is `409 already_exists` at the part's key, Q-API-552). A format without local, remote or virtual
+         *     repositories is `422` at `/format`; the project `upstream` answers `409 managed_by_product`.
+         */
+        post: operations["quickSetupRepositories"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{projectKey}/repositories/{repoKey}": {
         parameters: {
             query?: never;
@@ -19128,6 +19160,28 @@ export interface components {
         /** @description The documents a batch-create or batch-update stored, in request order, each with the `warnings` of its write. */
         RepositoryBatchStored: {
             repositories: components["schemas"]["Repository"][];
+        };
+        /** @description The request of a quick setup (R-REPO-015, Q-REPO-580). */
+        RepositoryQuickSetup: {
+            /** @description The format of every repository of the set; one with local, remote and virtual repositories. */
+            format: string;
+            local?: components["schemas"]["RepositorySetPart"];
+            remote?: components["schemas"]["RepositorySetPart"];
+            virtual?: components["schemas"]["RepositorySetPart"];
+        };
+        /**
+         * @description One repository of a set: the members of a create's body (`Repository`), every one optional. `class` and `format`, where
+         *     named, are the part's and the set's; the virtual part names no `virtual.members` and no `virtual.deployTarget`. Absent is
+         *     the empty document: every member at its default and the suggested key.
+         */
+        RepositorySetPart: {
+            [key: string]: unknown;
+        };
+        /** @description The repositories a quick setup created, each with the `warnings` of its create (R-REPO-015). */
+        RepositorySet: {
+            local: components["schemas"]["Repository"];
+            remote: components["schemas"]["Repository"];
+            virtual: components["schemas"]["Repository"];
         };
         /** @description The keys of a batch-get (R-REPO-014). */
         RepositoryKeys: {
@@ -37310,6 +37364,61 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    quickSetupRepositories: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "format": "npm",
+                 *       "remote": {
+                 *         "remote": {
+                 *           "url": "https://registry.npmjs.org/"
+                 *         }
+                 *       },
+                 *       "virtual": {
+                 *         "key": "npm"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["RepositoryQuickSetup"];
+            };
+        };
+        responses: {
+            /** @description The set was created. */
+            201: {
+                headers: {
+                    "Idempotency-Replayed": components["headers"]["IdempotencyReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositorySet"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["Unprocessable"];

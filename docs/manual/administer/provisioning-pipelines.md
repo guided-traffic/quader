@@ -93,7 +93,7 @@ stays disabled through the next apply.
 
 ## Several repositories in one request
 
-Four operations of the [Management API](../reference/api.md#repositories) act on many repositories of one project, each entry as
+Five operations of the [Management API](../reference/api.md#repositories) act on many repositories of one project, each entry as
 its single call with the same permission and audit event. At most `repositories.batch_limit` entries (100 by default).
 
 | Operation | Outcome |
@@ -102,6 +102,7 @@ its single call with the same permission and audit event. At most `repositories.
 | `POST …/repositories/batch-update` | All or nothing; each entry carries `ifMatch`: the `config_version` you read, or `*` |
 | `POST …/repositories/batch-get` | Each repository you may see, its `config_version`, and the rest under `missing` |
 | `POST …/repositories/batch-delete` | Each key on its own: a deletion job, gone at once (virtual), or the reason it was refused. Final, as a single delete |
+| `POST …/repositories/quick-setup` | A local, a remote and a virtual repository over both, of one format, all or nothing. Every part is optional: `{"format":"npm"}` creates `npm-local`, `npm-remote` of npmjs.com and `npm-virtual`. A refusal points into its part (`/remote/remote/url`) |
 
 ## What the token may do
 

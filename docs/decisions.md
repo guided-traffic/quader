@@ -7603,6 +7603,35 @@ already carries to every replica. Journaling both directions: the replay of a sw
 [api-and-ui.md](spec/api-and-ui.md) R-UI-034,
 [Q-API-551](spec/api-and-ui.md#q-api-551--the-offline-switch-answers-its-own-state-and-the-configurations-apart).
 
+### ADR-512 · A quick setup runs the three creates as the parts of one batch
+
+**Status:** Decided by the development agent on 2026-12-14 while building R-REPO-015 (package RS-8) — it stands until the owner
+objects. Built: [internal/repository/quicksetup.go](../internal/repository/quicksetup.go),
+[repositories_quick_setup_api.go](../internal/api/v1/repositories_quick_setup_api.go),
+[repository-set-create.ts](../web/src/app/features/repositories/repository-set-create.ts).
+
+**Context.** Quick setup creates a local, a remote and a virtual repository over both, all or nothing (R-REPO-015). Each must get the
+checks, the audit event and the change-log row of its single create, and a refused part must leave nothing behind. RS-7 built the same
+for batch-create (ADR-500).
+
+**Decision.** `QuickSetupTx` decides the class and format of each part, suggests the keys a part does not name (R-REPO-063, skipping
+the keys the other parts name), sets the virtual repository's members to the local and the remote and its deployment target to the
+local, and runs each part's `createTx` in a savepoint (`inEntry`). Refusals are collected by `batchFailure` with the parts as bases
+(`/local`, `/remote`, `/virtual`, [Q-API-552](spec/api-and-ui.md#q-api-552--a-refused-part-of-a-quick-setup-is-named-by-its-part));
+the virtual is not tried when a part it names was refused. The handler runs it inside the idempotency row's transaction and the
+shadowing reruns, as batch-create. The UI sends one request from one form.
+
+**Consequences.** No second path for a create: a change to the single create's checks reaches the set. A refused key rolls back all
+three, with their events. The set's remote is a cache of its own beside a central one the project `upstream` may hold
+([Q-REPO-579](spec/repositories-and-proxy.md#q-repo-579--quick-setup-creates-a-remote-repository-in-the-project)).
+
+**Alternatives considered.** The UI sending batch-create with three entries: the virtual's members and the suggested keys would be
+the client's to work out, and a refused key would be named by index. Three single creates from the UI: not all or nothing.
+
+**Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-015,
+[Q-REPO-580](spec/repositories-and-proxy.md#q-repo-580--a-quick-setup-is-one-format-with-the-three-keys-suggested);
+[api-and-ui.md](spec/api-and-ui.md) R-API-023, R-UI-023.
+
 ## Storage
 
 ### ADR-041 · The database row decides whether a blob exists
@@ -12676,10 +12705,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-210 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+211 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 210 questions</summary>
+<summary>Q-API: 211 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12893,6 +12922,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-549](spec/api-and-ui.md#q-api-549--anywhere-in-this-repository-is-the-check-without-package-and-path) | "Anywhere in this repository" is the check without package and path | Decided by the development agent on 2026-12-14 (M8-L2) | (a) The existing check without package and path, written into R-AUTHZ-023 | — |
 | [Q-API-550](spec/api-and-ui.md#q-api-550--the-repository-list-names-a-virtuals-deployment-target-to-who-may-deploy-through-it) | The repository list names a virtual's deployment target to who may deploy through it | Decided by the development agent on 2026-12-14 (M8-L2) | (a) `deployTarget` on the summary, for the virtuals of a page whose target the caller may deploy to, one batched check per page | — |
 | [Q-API-551](spec/api-and-ui.md#q-api-551--the-offline-switch-answers-its-own-state-and-the-configurations-apart) | The offline switch answers its own state and the configuration's apart | Decided by the development agent on 2026-12-14 (RS-2) | (a) `enabled` is the row, `fromConfiguration` the answering replica's key; `enabled: true` is accepted while configured, `enabled: false` is `409 offline_by_configuration` | [ADR-509](#adr-509--the-global-offline-switch-is-a-row-every-replica-holds-in-memory) |
+| [Q-API-552](spec/api-and-ui.md#q-api-552--a-refused-part-of-a-quick-setup-is-named-by-its-part) | A refused part of a quick setup is named by its part | Decided by the development agent on 2026-12-14 (RS-8) | (a) The pointer of a part's field below the part (`/remote/remote/url`, `/virtual/key`); a taken key is `409 already_exists` with `/<part>/key`; the detail names the refused parts | [ADR-512](#adr-512--a-quick-setup-runs-the-three-creates-as-the-parts-of-one-batch) |
 
 </details>
 
@@ -16214,10 +16244,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-283 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+285 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 283 questions</summary>
+<summary>Q-REPO: 285 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16433,7 +16463,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-382](spec/repositories-and-proxy.md#q-repo-382--a-placeholder-says-its-state-in-the-settings-and-in-the-404-of-a-name-only-it-would-have-been-asked-for) | A placeholder says its state in the settings and in the 404 of a name only it would have been asked for | Decided by the development agent | (a) The sentence on a 404 when a placeholder would have been consulted for the request | [ADR-209](#adr-209--the-built-in-project-upstream-holds-the-products-well-known-repositories-and-a-virtual-repository-may-list-them) |
 | [Q-REPO-383](spec/repositories-and-proxy.md#q-repo-383--switching-off-writes-repositorydisabled-with-the-virtual-repositories-that-list-it-and-no-virtual-repository-records-a-narrowing) | Switching off writes `repository.disabled` with the virtual repositories that list it, and no virtual repository records a narrowing | Decided by the development agent | (a) One `repository.disabled` on the well-known repository, with `listedBy`; the virtual repositories record nothing | — |
 | [Q-REPO-384](spec/repositories-and-proxy.md#q-repo-384--switch-all-on-switches-on-what-is-off-and-makes-those-internal) | Switch all on switches on what is off and makes those internal | Decided by the development agent | (a) Switch on what is off and not retired, set those to `internal`; leave the active ones as they are | — |
-| [Q-REPO-385](spec/repositories-and-proxy.md#q-repo-385--quick-setup-lists-the-formats-default-well-known-repository-instead-of-creating-a-remote) | Quick setup lists the format's default well-known repository instead of creating a remote | Decided by the development agent | (a), with the warning `member_inactive` when the member is off. | [ADR-209](#adr-209--the-built-in-project-upstream-holds-the-products-well-known-repositories-and-a-virtual-repository-may-list-them) |
+| [Q-REPO-385](spec/repositories-and-proxy.md#q-repo-385--quick-setup-lists-the-formats-default-well-known-repository-instead-of-creating-a-remote) | Quick setup lists the format's default well-known repository instead of creating a remote | Superseded by [Q-REPO-579](spec/repositories-and-proxy.md#q-repo-579--quick-setup-creates-a-remote-repository-in-the-project) on 2026-12-14 | (a), with the warning `member_inactive` when the member is off. | [ADR-209](#adr-209--the-built-in-project-upstream-holds-the-products-well-known-repositories-and-a-virtual-repository-may-list-them) |
 | [Q-REPO-386](spec/repositories-and-proxy.md#q-repo-386--the-repository-routes-refuse-what-the-product-manages-with-managed_by_product) | The repository routes refuse what the product manages with `managed_by_product` | Decided by the development agent | (a) 409 `managed_by_product` for an operation on the whole repository (create, delete, move, `PUT`, batches); 422 `validation_failed` with `managed_by_product` at each managed member of a merge patch | — |
 | [Q-REPO-387](spec/repositories-and-proxy.md#q-repo-387--a-presets-id-is-unique-across-the-formats-and-a-valid-repository-key) | A preset's id is unique across the formats and a valid repository key | Decided by the development agent | (a) The registry refuses an id another format has, one that is no repository key, and the reserved keys; a retired id stays taken | [ADR-209](#adr-209--the-built-in-project-upstream-holds-the-products-well-known-repositories-and-a-virtual-repository-may-list-them) |
 | [Q-REPO-388](spec/repositories-and-proxy.md#q-repo-388--a-well-known-repository-starts-switched-off-and-internal) | A well-known repository starts switched off and internal | Decided by the owner on 2026-11-20 | (c), the owner's: "upstream projekte sollen vom Standard aber nicht aus und privat sein, sondern aus und internal." | — |
@@ -16504,6 +16534,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-576](spec/repositories-and-proxy.md#q-repo-576--a-batch-delete-answers-one-result-per-key) | A batch-delete answers one result per key | Decided by the development agent on 2026-12-14 (RS-7) | (a) One transaction, each key in a savepoint; 202 with `{"key", "status", "job"}`, `{"key", "status": 204}` or `{"key", "status", "problem"}` per key, also when every key was refused | — |
 | [Q-REPO-577](spec/repositories-and-proxy.md#q-repo-577--every-replica-holds-the-switch-in-memory-and-follows-upstream_state) | Every replica holds the switch in memory and follows `upstream_state` | Decided by the development agent on 2026-12-14 (RS-2) | (a) An atomic copy per replica, read at start (a failed first read fails the start), reloaded on a note `{"offline": …}` of `upstream_state`, on a cache flush and every minute | [ADR-509](#adr-509--the-global-offline-switch-is-a-row-every-replica-holds-in-memory) |
 | [Q-REPO-578](spec/repositories-and-proxy.md#q-repo-578--switching-on-is-journaled-switching-off-is-not) | Switching on is journaled, switching off is not | Decided by the development agent on 2026-12-14 (RS-2) | (a) The change that turns it on writes a journal entry; the replay turns it on again with the entry's reason, nothing if it is already on | [ADR-509](#adr-509--the-global-offline-switch-is-a-row-every-replica-holds-in-memory) |
+| [Q-REPO-579](spec/repositories-and-proxy.md#q-repo-579--quick-setup-creates-a-remote-repository-in-the-project) | Quick setup creates a remote repository in the project | Decided by the development agent on 2026-12-14 (RS-8) | (b) A local, a remote of the chosen upstream and a virtual over both, all in the project | [ADR-512](#adr-512--a-quick-setup-runs-the-three-creates-as-the-parts-of-one-batch) |
+| [Q-REPO-580](spec/repositories-and-proxy.md#q-repo-580--a-quick-setup-is-one-format-with-the-three-keys-suggested) | A quick setup is one format with the three keys suggested | Decided by the development agent on 2026-12-14 (RS-8) | (b) One format; per part the body of a create, every member optional, the keys of R-REPO-063 for a part without one | [ADR-512](#adr-512--a-quick-setup-runs-the-three-creates-as-the-parts-of-one-batch) |
 
 </details>
 
@@ -17260,10 +17292,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1033 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1035 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1033 questions</summary>
+<summary>Q-UI: 1035 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18300,6 +18332,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2090](spec/api-and-ui.md#q-ui-2090--every-refusal-code-of-a-copy-has-its-own-sentence-held-to-the-apis-list) | Every refusal code of a copy has its own sentence, held to the API's list | Decided by the development agent on 2026-12-14 (M8-L2) | (a) A closed enum `CopyCode` on the copy report's codes; the dialog's map typed `Record<CopyCode, string>`; a Go test that every code a copier or the copy service refuses with is listed | — |
 | [Q-UI-2091](spec/api-and-ui.md#q-ui-2091--a-deletions-files-after-the-eighth-are-a-page-of-the-trash-can) | A deletion's files after the eighth are a page of the trash can | Decided by the development agent on 2026-12-14 (M8-L2) | (a) A page of the repository's trash can, `…/trash/{id}`, headed by the deletion's name, every file with **Load more**; the count links there; the deletion read by `operationId` on the list of deletions | — |
 | [Q-UI-2094](spec/api-and-ui.md#q-ui-2094--the-section-offline-is-a-check-box-and-a-reason-confirmed-only-when-it-stops-the-remotes) | The section Offline is a check box and a reason, confirmed only when it stops the remotes | Decided by the development agent on 2026-12-14 (RS-2) | (a) A status line (**Off** neutral, **On** and **On, by the Helm configuration** as warnings), when and by whom it was switched on, a check box and an optional reason for the holder of `settings:write`, **Save changes**; a confirmation only when the save stops the remotes; read again every slow live interval | — |
+| [Q-UI-2095](spec/api-and-ui.md#q-ui-2095--the-chooser-offers-the-repository-set-first-and-the-set-has-its-own-form) | The chooser offers the repository set first, and the set has its own form | Decided by the development agent on 2026-12-14 (RS-8) | (a) The chooser asks **What to create** first, **Repository set** chosen; a tile leads to `…/new/{format}/set`, a page titled "New <format> repository set"; **One repository** (`?kind=one`) leads to the single form | — |
+| [Q-UI-2096](spec/api-and-ui.md#q-ui-2096--a-created-set-opens-the-setup-page-of-its-virtual-repository) | A created set opens the setup page of its virtual repository | Decided by the development agent on 2026-12-14 (RS-8) | (a) The virtual repository's **Set up client** page, with a message naming the three keys | — |
 
 </details>
 

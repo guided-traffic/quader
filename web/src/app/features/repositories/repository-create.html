@@ -13,7 +13,8 @@
         >For charts at an oci:// address, <a [routerLink]="ociLink()">create an OCI repository</a>.</p
       >
     }
-    <a actions class="btn btn-default" [routerLink]="chooserLink()" i18n="@@repo.create.change-format"
+    <!-- Back to the formats with One repository chosen, the way this form was reached (Q-UI-2095). -->
+    <a actions class="btn btn-default" [routerLink]="chooserLink()" [queryParams]="oneRepository" i18n="@@repo.create.change-format"
       >Change format</a
     >
   </quader-page-header>
