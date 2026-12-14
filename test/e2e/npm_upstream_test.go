@@ -255,13 +255,23 @@ func TestNPMCollapse(t *testing.T) {
 		advisory := func() string {
 			return strings.TrimSpace(sql(t, `SELECT count(*) FILTER (WHERE state LIKE 'idle in transaction%' AND now() - state_change > interval '700 ms') || ' ' || (SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND database = (SELECT oid FROM pg_database WHERE datname = current_database())) FROM pg_stat_activity WHERE datname = current_database()`))
 		}
+		// counts reads "<idle in transaction> <advisory locks>".
+		counts := func(out string) (idle, locks int) {
+			if _, err := fmt.Sscanf(out, "%d %d", &idle, &locks); err != nil {
+				t.Fatalf("pg_stat_activity/pg_locks answered %q: %v", out, err)
+			}
+			return idle, locks
+		}
 		baseline := advisory()
-		if !strings.HasPrefix(baseline, "0 ") {
+		baseIdle, baseLocks := counts(baseline)
+		if baseIdle != 0 {
 			t.Fatalf("a session was idle in transaction before the test: %s", baseline)
 		}
 		var bad []string
 		for deadline := time.Now().Add(1200 * time.Millisecond); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
-			if out := advisory(); out != baseline {
+			// A lease the installation gives up while the flight runs lowers the count; only a lock the flight adds, or a
+			// transaction held across the upstream wait, is a finding.
+			if out := advisory(); func() bool { idle, locks := counts(out); return idle > 0 || locks > baseLocks }() {
 				// name the session, so that a finding is about a connection and not about a count
 				who := sql(t, `SELECT coalesce(string_agg(format('%s/%s since %s: %s', usename, application_name, now() - state_change, left(query, 120)), '; '), 'none') FROM pg_stat_activity WHERE datname = current_database() AND state LIKE 'idle in transaction%' AND now() - state_change > interval '700 ms'`)
 				bad = append(bad, out+" ("+who+")")
