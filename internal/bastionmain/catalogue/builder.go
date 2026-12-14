@@ -36,7 +36,7 @@ const CodeAnonymousRefused = "anonymous_requests_refused"
 
 // revision is the builder's own part of every fingerprint: a change of what the builder makes of an answer (the strip, the paths)
 // raises it, and every registration's catalogue is rendered again at its next run.
-const revision = "catalogue/4"
+const revision = "catalogue/5"
 
 // indexPage is the number of packages of one page of the index (index/<n>).
 const indexPage = 100
@@ -808,9 +808,11 @@ func (r *run) pkg(ctx context.Context, e entry, repos []repo) ([]rendered, error
 }
 
 // versions renders a package's list of versions, every row with its check's time and set (PrepareList), and answers it with the rows
-// as read; nil when the main installation answers none.
+// as read; nil when the main installation answers none. The list carries what the main installation's own lists ask for: a model's
+// commits their refs, their date and their declared size (formats/huggingface.md R-HF-014, Q-HF-91), which a format without them answers
+// as none.
 func (r *run) versions(ctx context.Context, e entry) (*rendered, []json.RawMessage, error) {
-	items, ok, err := r.rd.list(ctx, "/api/v1/packages/"+esc(e.ID)+"/versions?include=digest&include=kind&include=state", listPage)
+	items, ok, err := r.rd.list(ctx, "/api/v1/packages/"+esc(e.ID)+"/versions?include=digest&include=kind&include=state&include=refs&include=declaredSize", listPage)
 	if err != nil || !ok {
 		return nil, nil, err
 	}

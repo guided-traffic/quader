@@ -13871,10 +13871,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-470 questions on [spec/bastion.md](spec/bastion.md).
+471 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 470 questions</summary>
+<summary>Q-BAS: 471 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14348,6 +14348,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-563](spec/bastion.md#q-bas-563--a-bastion-serves-a-bound-host-of-every-format-and-reads-a-signed-token-request-and-a-download-grant-as-credentials-it-passes-on) | A Bastion serves a bound host of every format and reads a signed token request and a download grant as credentials it passes on | Decided by the development agent on 2026-12-14, building package RS-21 of the rest plan | (a) The handshake names `boundFormat` beside `boundRepository` for a binding of any format with bound prefixes, and the Bastion serves that format's prefixes as the repository. The signed token request is a credential of the token service, checked by its form and forwarded. A download grant in the query of a request without `Authorization` is a credential of its own, checked by its form and expiry and forwarded, with no answer kept for it. The main installation verifies the signature over the realm's host, and its backstop admits a declared bound path | [ADR-524](#adr-524--a-bastion-serves-a-bound-host-of-every-format-and-passes-a-signed-token-request-and-a-download-grant-to-the-main-installation) |
 | [Q-BAS-564](spec/bastion.md#q-bas-564--the-bastions-own-registry-challenge-names-the-scope-of-the-paths-name) | The Bastion's own registry challenge names the scope of the path's name | Decided by the development agent on 2026-12-14, building package RS-21 of the rest plan | (a) The scope read from the path: the name between `/v2/` and the last `/manifests/`, `/blobs/` or `/referrers/`, or before `/tags/list`, of the distribution's characters (`[a-z0-9._/~-]`, no slash at either end); none on a core route or another path | [ADR-524](#adr-524--a-bastion-serves-a-bound-host-of-every-format-and-passes-a-signed-token-request-and-a-download-grant-to-the-main-installation) |
 | [Q-BAS-565](spec/bastion.md#q-bas-565--a-bastion-answers-the-anonymous-catalog-from-its-public-catalogue-and-an-empty-list-while-its-web-interface-is-off) | A Bastion answers the anonymous catalog from its public catalogue, and an empty list while its web interface is off | Decided by the development agent on 2026-12-14, building package RS-22 of the rest plan | (a) Always from the catalogue: off is `200` with an empty list, no state yet `503 not_ready` with `Retry-After` | [ADR-524](#adr-524--a-bastion-serves-a-bound-host-of-every-format-and-passes-a-signed-token-request-and-a-download-grant-to-the-main-installation) |
+| [Q-BAS-566](spec/bastion.md#q-bas-566--a-hugging-face-models-stored-documents-that-name-its-commits-are-part-of-its-fingerprint) | A Hugging Face model's stored documents that name its commits are part of its fingerprint | Decided by the development agent on 2026-12-14, building package FC-23 of the formats completion plan | (a) The fingerprint's statement reads the model's stored documents of the format's layout (`api/models/<id>`, `…/refs`, `…/revision/<rev>`, `…/tree/<commit>`) by path, variant and blob | — |
 
 </details>
 
@@ -15331,10 +15332,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-57 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+58 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 57 questions</summary>
+<summary>Q-HF: 58 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15395,6 +15396,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-82](spec/formats/huggingface.md#q-hf-82--a-cleanup-rule-keeps-the-commit-each-name-resolves-to-in-the-remotes-stored-documents) | A cleanup rule keeps the commit each name resolves to in the remote's stored documents | Decided by the development agent on 2026-12-14 | (a) The names of the stored documents, each at the commit its newest document names, as the model's page shows them | [ADR-499](#adr-499--a-branch-or-tag-a-hugging-face-remote-stores-protects-its-commit-from-a-cleanup-rule) |
 | [Q-HF-83](spec/formats/huggingface.md#q-hf-83--the-stored-refs-are-read-without-the-packages-lock-and-a-read-past-its-bounds-fails-the-run) | The stored refs are read without the package's lock, and a read past its bounds fails the run | Decided by the development agent on 2026-12-14 | (a) Read the documents as they are committed when the engine asks; a read past R-HF-014's bounds fails the call | [ADR-499](#adr-499--a-branch-or-tag-a-hugging-face-remote-stores-protects-its-commit-from-a-cleanup-rule) |
 | [Q-HF-84](spec/formats/huggingface.md#q-hf-84--the-lz4-frame-of-a-xet-chunk-is-decoded-by-pierreclz4v4) | The LZ4 frame of a Xet chunk is decoded by pierrec/lz4/v4 | Decided by the development agent on 2026-12-14 | (a) `github.com/pierrec/lz4/v4` v4.1.35 | — |
+| [Q-HF-91](spec/formats/huggingface.md#q-hf-91--the-bastions-list-of-a-models-commits-carries-their-refs-dates-and-declared-sizes) | The Bastion's list of a model's commits carries their refs, dates and declared sizes | Decided by the development agent on 2026-12-14 | (a) The builder reads every package's list with `include=refs` and `include=declaredSize`, as the main installation's model page asks | — |
 
 </details>
 

@@ -501,7 +501,7 @@ describe("A Hugging Face model's page (formats/huggingface.md R-HF-014)", () => 
     await expectAccessible(r.root);
   });
 
-  it('R-HF-014 commits that carry no date (the Bastion\'s) have no column Committed and stand newest first by when they were stored', async () => {
+  it('R-HF-014 commits whose remote recorded no date have no column Committed and stand newest first by when they were stored', async () => {
     const r = await renderScreen(
       PackageDetail,
       inProject({

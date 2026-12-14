@@ -1610,7 +1610,8 @@ The statements are [bastion_catalogue.sql](../../internal/meta/postgres/queries/
 the numbers of a transaction on the state row in that transaction, which orders the commits of one registration by their numbers.
 `BastionCataloguePackageFacts` is the fingerprint of every package in one statement over the core tables (`packages`,
 `package_versions`, `items`) and the findings, verdicts, releases, Debian contents, signatures and trust, Ansible documentation and image
-scans that hang off them, without a time of a check. Tested by the area `bastion` ([catalogue_test.go](../../test/integration/bastion/catalogue_test.go)).
+scans that hang off them, and a Hugging Face model's stored documents in `remote_cache_entries` (path, variant, blob; Q-BAS-566), without
+a time of a check. Tested by the area `bastion` ([catalogue_test.go](../../test/integration/bastion/catalogue_test.go)).
 
 ## Projects tables (00019 to 00025)
 

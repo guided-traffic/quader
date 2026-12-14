@@ -6953,7 +6953,9 @@ The priority is the one of R-BAS-101 to R-BAS-103.
 - **What it builds, per format** (W-35's section C; W-40's section 2): the index of public packages (`index/<n>`, pages of 100 in the
   list's order, name), the index of every project and, while the repositories are shown, of every repository of the public set, each
   the main installation's answer with the scope (R-BAS-130),
-  per package its summary, its versions and its open findings per version (R-BAS-128), per version the version, its README (`docs` on and a public wiki, R-BAS-124), its open findings, its signatures, the
+  per package its summary, its versions (a Hugging Face model's commits with their refs, dates and declared sizes, as the main
+  installation's own list asks for them, [Q-HF-91](formats/huggingface.md#q-hf-91--the-bastions-list-of-a-models-commits-carries-their-refs-dates-and-declared-sizes))
+  and its open findings per version (R-BAS-128), per version the version, its README (`docs` on and a public wiki, R-BAS-124), its open findings, its signatures, the
   Debian contents (the changelog and the copyright only with `docs` on), the Ansible documentation tree with every entry that has
   documentation and every file (`docs` on), the set-up of every client of the format for the version in every public repository that
   holds it ([Q-BAS-502](#q-bas-502--a-versions-set-up-is-built-in-every-public-repository-that-holds-it)), and its state; per image its
@@ -7037,9 +7039,10 @@ Priority: **P1** · Covers: quader-only
   is rendered again only when its fingerprint differs from the one it was rendered at. The fingerprint is read from the database in one
   statement per run, not rendered: the package's revision and versions, its findings (status, severity, what the page shows of them), its
   files' verdicts and releases, the Debian contents' state, its signatures with their trust, the Ansible documentation built for it, its
-  image scans' outcome, and the runtimes its versions declare with the digest of the lines of the end-of-life data that have ended
+  image scans' outcome, the runtimes its versions declare with the digest of the lines of the end-of-life data that have ended
   ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-056: a line's end renders the packages that declare a runtime again on its
-  day, with no other write), never a time of a check; a generic repository's: its files with their blobs, verdicts and releases and the
+  day, with no other write), and a Hugging Face model's stored documents that name its commits and declare their sizes
+  ([Q-BAS-566](#q-bas-566--a-hugging-face-models-stored-documents-that-name-its-commits-are-part-of-its-fingerprint)), never a time of a check; a generic repository's: its files with their blobs, verdicts and releases and the
   signatures of each with their trust (H-2328); with the package's index entry and a salt of what changes every document at once (the
   public set, `docs`, the base URL, the README renderer's policy, the builder's revision). Apart from it the same statement reads the
   unit's malware checks (each file's `scanned_at`, set and set's date). A change of them alone, a rescan, renders what carries them and
@@ -7074,7 +7077,8 @@ debounce (R-BAS-112, [Q-BAS-378](#q-bas-378--no-feed-entry-of-the-kind-catalogue
 checks beside the fingerprint (`Facts.Checks`, the column `checks` of both statements); a unit's kept fingerprint is the two digests in
 a row, and the job's result counts the units of which only what carries a check was rendered (`listed`). *Built on 2026-11-29 (later):*
 a rescan also writes the versions' states and the moved files' descriptions (`versionStates`, `movedFiles` of builder.go; revision
-`catalogue/4`).
+`catalogue/4`). *Built on 2026-12-14 (FC-23):* a model's stored documents in the fingerprint (Q-BAS-566), its list of commits with
+`include=refs` and `include=declaredSize` (`versions` of builder.go; revision `catalogue/5`).
 
 Acceptance criteria:
 
@@ -7089,6 +7093,10 @@ Acceptance criteria:
   interface is on starts a run), `TestR_BAS_105_AContactWithANewBaseURLStartsTheBuilder` (the signal `bastion_base_url` starts a run,
   0.01 s, no data), `TestR_BAS_105_AFindingChangeStartsTheBuilder` (the signal `vuln_findings` starts a run, 0.01 s, no data), and
   `Drift` in `TestR_BAS_104_NothingIsBuiltWhileTheDefaultEndpointRefusesAnonymousRequests`, milliseconds.
+- Integration (area `bastion`, [models_test.go](../../test/integration/bastion/models_test.go), a public Hugging Face remote over the
+  stub of the Hub, two files of a few hundred bytes and three metadata documents, about 6 s beside the world's start with two runs of the
+  builder): `TestR_HF_014_R_BAS_105_TheBastionsListOfAModelNamesAndDatesEachCommit` (two commits named main and "formerly main", each
+  dated; the refs read afterwards, no version new, rename the first by its tag v1.0 at the next run).
 - Integration (`bastioniface`): `TestR_BAS_105_AContactThatBringsANewBaseURLRaisesTheBuildersSignal`
   ([contact_signal_test.go](../../test/integration/bastioniface/contact_signal_test.go): the first contact and a move raise
   `bastion_base_url`; a new replica with the registration's base URL, a contact without one and a repeat within the minute do not), about
@@ -18181,6 +18189,30 @@ here). A list with a credential is still the main installation's, forwarded per 
 
 **Applied in the spec:** R-BAS-051, R-BAS-094, R-BAS-099 row 14. Code: `answerAnonymousCatalog` in
 [registry.go](../../internal/bastion/engine/registry.go), `RegistryNames` in [reader.go](../../internal/bastion/catalogue/reader.go).
+
+### Q-BAS-566 · A Hugging Face model's stored documents that name its commits are part of its fingerprint
+
+Status: **Decided by the development agent** on 2026-12-14, building package FC-23 of the formats completion plan — selected from the
+options below; it stands until the owner objects.
+
+Context: a model's list of commits names each commit by its branches and tags ([formats/huggingface.md](formats/huggingface.md) R-HF-014,
+[Q-HF-91](formats/huggingface.md#q-hf-91--the-bastions-list-of-a-models-commits-carries-their-refs-dates-and-declared-sizes)). The
+refs are read from the remote's stored model infos and refs, which a client's read replaces without writing a version, a file or the
+package: a tag that names a commit the remote holds already moves nothing of R-BAS-105's fingerprint, and the catalogue would keep the old
+names until the model changed otherwise.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The fingerprint's statement reads the model's stored documents of the format's layout (`api/models/<id>`, `…/refs`, `…/revision/<rev>`, `…/tree/<commit>`) by path, variant and blob (chosen) | A document the remote replaced with other bytes renders the model again at the next run | One statement per run as before, a range read on the table's key per model; the listings keep the declared sizes right too | A replaced model info whose counters alone changed renders the model once more; the statement names one format's layout, as it names OCI's and Ansible's tables |
+| (b) The builder reads every model's list of commits at every run and compares its refs | Exact | Nothing the database does not know | One read of the management API per model and run, the reconciliation's cost growing with the models |
+| (c) Nothing: the names follow the model's next change, at the latest a new commit | — | No change | A list that says "formerly main" for a commit a tag names, for as long as the model takes no new commit |
+
+**Choice:** (a). **Rationale:** the stored documents are what the main installation reads the names from (Q-HF-40), so their bytes are the
+fact that changes the list; a validation that keeps the same bytes changes nothing. Of two documents that disagree about a name, the one
+validated later decides (R-HF-014); a validation alone that turns that order renders nothing until a document's bytes change.
+
+**Applied in the spec:** R-BAS-105. Code: the statement `BastionCataloguePackageFacts` of
+[bastion_catalogue.sql](../../internal/meta/postgres/queries/bastion_catalogue.sql).
 
 ## What this does not cover
 

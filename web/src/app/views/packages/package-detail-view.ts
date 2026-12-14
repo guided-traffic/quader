@@ -257,7 +257,7 @@ export class PackageDetailView {
   );
   /**
    * The rows are a model's commits of which one carries the upstream's date (formats/huggingface.md Q-HF-55): the column Committed. A list
-   * without one (the Bastion's, whose commits carry no date) has none and its date sort is the store's.
+   * without one (commits whose remote recorded no date) has none and its date sort is the store's.
    */
   protected readonly dated = computed(() => this.model() && this.rows().some((r) => r.committedAt !== null));
   /** The sort of the address; a model's commits by their date, never by their hash (formats/huggingface.md Q-HF-55). */

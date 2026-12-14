@@ -272,8 +272,18 @@ export const repositories: readonly RepoSeed[] = [
   // A remote of the Terraform Registry (formats/terraform.md R-TF-015): its setup writes the network mirror, not a host's address.
   { project: otherProject, key: 'terraform-registry', format: 'terraform', class: 'remote', description: 'Providers of the Terraform Registry, cached.' },
   // A remote of a stub of the Hugging Face Hub on this machine (models.ts, formats/huggingface.md R-HF-014): its model's commits are what
-  // the seed fetched, and it starts no background download, since the stub answers only while the seed runs.
-  { project: otherProject, key: model.key, format: 'huggingface', class: 'remote', description: 'Models of the Hugging Face Hub, cached.', url: hubUrl, downloadOnProbe: false },
+  // the seed fetched, and it starts no background download, since the stub answers only while the seed runs. Public, so the profile's
+  // Bastion lists the model's commits too (bastion-gui.ts).
+  {
+    project: otherProject,
+    key: model.key,
+    format: 'huggingface',
+    class: 'remote',
+    description: 'Models of the Hugging Face Hub, cached.',
+    url: hubUrl,
+    downloadOnProbe: false,
+    visibility: { artifacts: 'public', wiki: 'public' },
+  },
   // The models of the platform team (formats/ollama.md R-OLL-018, ollama.ts): the profile binds no host to it, so its setup says how
   // one is bound (setup-ollama shows the snippets of a bound one too).
   { project: otherProject, key: ollamaRepos.local, format: 'ollama', class: 'local', description: 'Language models of the platform team.' },

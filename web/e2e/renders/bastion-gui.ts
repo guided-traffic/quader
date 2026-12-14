@@ -13,6 +13,7 @@ import { descriptionOpened, repositoryItems } from './descriptions';
 import { expandHoldsColumns } from './expand-holds';
 import { badgeHead, rowCommandFromList } from './version-heads';
 import { Api, ansiblePackage, expectStatus, nugetPackage, otherProject, publicDownloads, remoteImage, remoteSource } from './seed';
+import { model } from './models';
 import type { Screen } from './screens';
 
 /**
@@ -30,6 +31,9 @@ const collection = { format: 'ansible', name: `${ansiblePackage.namespace}.${ans
 const image = { format: 'oci', name: `${remoteSource.prefix}/${remoteImage.name}` } as const;
 /** The platform team's public generic repository (seed.ts publicDownloads): its root, a nested folder and a file. */
 const downloads = `${P}/repositories/${publicDownloads.repo}`;
+
+/** The Hugging Face model of the public remote hf-models (models.ts): five commits, three of them named by a branch or a tag. */
+const hfModel = { format: 'huggingface', name: model.id } as const;
 
 /** A Debian package of the platform team's public repository, with its contents, changelog and copyright (docs on). */
 const debian = { format: 'deb', name: 'acme-agent', version: '1.3.0-1' } as const;
@@ -112,6 +116,11 @@ async function* setupSteps(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main quader-setup-steps quader-code-window').first()).toBeVisible();
   yield '';
 }
+
+/** A model card's image of its commit (formats/huggingface.md R-HF-018): the content route of the main installation, none at a Bastion. */
+const cardImage = [
+  { match: /^GET \/ui\/data\/v1\/projects\/[^/]+\/repositories\/[^/]+\/content\/models\/\S+ answered 404$/, why: "a Bastion serves no content route; a card's image of its commit is not shown there" },
+];
 
 const notReadyAnswer = [{ match: /^GET \/ui\/data\/v1\/state answered 503$/, why: 'the walk answers the state as a replica without a catalogue does' }];
 
@@ -327,6 +336,17 @@ export const bastionScreens: readonly Screen[] = [
   // findings, one clean), Set up client of an npm, an OCI and a generic repository (whose configure step defines the function a file's
   // command calls), and the installation's form of a time.
   { id: 'bastion-versions-graded', path: `${pkg(publicGradedPackage)}/-/versions`, kinds: ['anonymous'], de: true },
+  // A model's commits (formats/huggingface.md R-HF-014): each named by its branches and tags and dated, newest first by its date, the
+  // hash in the commit's details only (R-UI-283), as the main installation's package-huggingface-versions.
+  // Its card's image of the commit reads the main installation's content route, which no Bastion serves (cardImage).
+  {
+    id: 'bastion-model-versions',
+    path: pkg(hfModel),
+    kinds: ['anonymous'],
+    expected: cardImage,
+    de: true,
+    tables: 'quader-data-table.versions-table',
+  },
   // A public package whose Node.js has ended (R-VULN-038): its D stands, and its card names the runtime's end of life, at a Bastion too.
   { id: 'bastion-version-runtime', path: `${ver(runtimePublicPackage, runtimePublicPackage.version)}?tab=vulnerabilities`, kinds: ['anonymous'], expected: lookups, de: true },
   { id: 'bastion-setup-npm', path: `${P}/repositories/npm-open-source/setup?client=npm`, kinds: ['anonymous'], walk: setupSteps, de: true },
@@ -375,6 +395,7 @@ const shown: readonly { readonly format: string; readonly name: string }[] = [
   image,
   collection,
   { format: publicMalwarePackage.format, name: publicMalwarePackage.name },
+  hfModel,
 ];
 
 /**

@@ -576,7 +576,10 @@ names of [commit-name.ts](../../../web/src/app/views/packages/commit-name.ts) an
 [view.go](../../../internal/formats/huggingface/view.go) over the port's `LatestFacts`, one statement for a page's models, and the
 replica's cache of stored documents (Q-HF-54); integration `TestR_HF_014_AModelsLatestIsTheCommitItsDefaultBranchNames`. The order of
 the commits (HF-SORT, Q-HF-55): the column **Committed** and its key in [package-versions-model.ts](../../../web/src/app/views/packages/package-versions-model.ts),
-`newestCommitsFirst` of [commit-name.ts](../../../web/src/app/views/packages/commit-name.ts) for an opened model. Unit `TestR_HF_014_*`; the web unit tests of
+`newestCommitsFirst` of [commit-name.ts](../../../web/src/app/views/packages/commit-name.ts) for an opened model. The Bastion's list
+(FC-23, Q-HF-91): the builder's `versions` of [builder.go](../../../internal/bastionmain/catalogue/builder.go) and the model's documents
+in its fingerprint ([bastion.md](../bastion.md) Q-BAS-566); integration
+`TestR_HF_014_R_BAS_105_TheBastionsListOfAModelNamesAndDatesEachCommit`, the render `bastion-model-versions`. Unit `TestR_HF_014_*`; the web unit tests of
 `package-detail.spec.ts`, `package-version.spec.ts`, `upstream-settings.spec.ts`, `package-versions-model.spec.ts`, `model-files.spec.ts`
 and `commit-name.spec.ts`; the renders `new-huggingface-remote`, `setup-huggingface`, `repository-huggingface`, `package-huggingface-versions`,
 `package-version-huggingface-files`, `package-version-huggingface-held`, `package-version-huggingface-details`,
@@ -622,8 +625,9 @@ By the owner's product rules ("simple by default, details on demand", 2026-11-12
   its name (R-HF-018, [Q-HF-56](#q-hf-56--a-models-page-reads-its-card-from-the-packages-latest-commit)); the setup dialog.
 - **The order of the commits** ([Q-HF-55](#q-hf-55--a-models-commits-are-listed-newest-first-by-their-date-never-by-their-hash)): the
   model page and a model opened in a repository's content list the commits newest first by the upstream's date (`committedAt`), shown in
-  the column **Committed**; the column **Commit** sorts nothing, since the server's order of the versions is the hashes'. A list whose
-  commits carry no date (the Bastion's) has no column **Committed** and opens on **Fetched**, newest first.
+  the column **Committed**; the column **Commit** sorts nothing, since the server's order of the versions is the hashes'. A Bastion's
+  model page lists the same names, dates and sizes ([Q-HF-91](#q-hf-91--the-bastions-list-of-a-models-commits-carries-their-refs-dates-and-declared-sizes)).
+  A list whose commits carry no date has no column **Committed** and opens on **Fetched**, newest first.
 
   | Column | Holds | Sorts |
   |---|---|---|
@@ -2342,6 +2346,26 @@ with `CGO_ENABLED=0`.
 
 **Choice:** (a). The reader copies the decoder's output into a buffer of the declared length and stops at the first byte past it.
 **Applied in the spec:** R-HF-032.
+
+### Q-HF-91 · The Bastion's list of a model's commits carries their refs, dates and declared sizes
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-23) — selected from the options below; it stands until the owner
+objects.
+
+A Bastion's model page is the main installation's view (R-UI-228) over the catalogue's list of the package's versions, which the builder
+read without `include=refs`: every commit was named "Commit stored …", undated, and the list opened on **Fetched** (Q-HF-55). The page of a
+version and the package's **Latest** carried the names already, from the version's metadata and `latestRefs`.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The builder reads every package's list with `include=refs` and `include=declaredSize`, as the main installation's model page asks (chosen) | The catalogue's list is the main installation's answer, with the members it already has | No interface change: the document's members are the API's (`PackageVersionSummary`), which the shared view reads; one query for every format, whose adapters answer the members as none | Every list's read describes the details, which `include=digest` makes it do already |
+| (b) The same, for a model's list alone | — | A format other than Hugging Face asks for nothing new | A format test in the builder for members every other format answers as none |
+| (c) The Bastion's application reads the names from each version's document | No builder change | — | One document per commit for a list where [bastion.md](../bastion.md) R-BAS-118 reads one |
+
+**Choice:** (a). The interface version stays 26: no route, type or member of the interface changes; a list's rows are the management
+API's shape, which a Bastion serves as the builder wrote them (R-BAS-103) and whose `refs` and `committedAt` its application already reads. A ref that moves reaches the Bastion's list at the builder's next run after the remote
+stored the document that moved it ([bastion.md](../bastion.md) Q-BAS-566). **Applied in the spec:** R-HF-014; [bastion.md](../bastion.md)
+R-BAS-104.
 
 ## What this does not cover
 

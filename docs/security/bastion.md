@@ -1287,7 +1287,9 @@ the catalogue only shows.
 Stage: the fingerprint (R-BAS-105, Q-BAS-360). Subject: a change of a document that none of the fingerprint's facts records: a rebuild of
 an Ansible version's documentation that keeps its generator, its number of entries and its bytes (`BastionCataloguePackageFacts`), a
 release of the signature gate, a change of a repository's settings that
-shows in a set-up of a version (the set-ups per repository are rendered every run). Live but narrow; the documents follow at the package's
+shows in a set-up of a version (the set-ups per repository are rendered every run), a validation of a Hugging Face model's stored document
+that turns which document names a branch or a tag without changing a document's bytes
+([Q-BAS-566](../spec/bastion.md#q-bas-566--a-hugging-face-models-stored-documents-that-name-its-commits-are-part-of-its-fingerprint)). Live but narrow; the documents follow at the package's
 next change, or at a full render when the salt changes (the public set, `docs`, the base URL, the README policy). What holds: none of these
 widens what a visitor reads beyond what the anonymous caller reads; a narrowing of access is a change of the public set or of the facts.
 

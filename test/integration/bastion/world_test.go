@@ -110,6 +110,10 @@ type worldOptions struct {
 	Switches func(name string) iface.Switches
 	// SignIn lists a login provider, so the administrator acts in a browser session where only a session may (browser).
 	SignIn bool
+	// CAFiles are further certificate files the main replica trusts for its upstreams, DialOverride the addresses it connects to in
+	// place of an upstream's host (app.Options.DialOverride): a test upstream of its own, as hubWorld's.
+	CAFiles      []string
+	DialOverride map[string]string
 }
 
 func newWorld(t *testing.T, o worldOptions) *world {
@@ -151,8 +155,12 @@ func newWorld(t *testing.T, o worldOptions) *world {
 		}
 	}
 
+	cas := []string{strconv.Quote(nca), strconv.Quote(gca)}
+	for _, f := range o.CAFiles {
+		cas = append(cas, strconv.Quote(f))
+	}
 	env := []string{
-		"QUADER_PROXY_OUTBOUND_TLS_CA_FILES=[" + strconv.Quote(nca) + "," + strconv.Quote(gca) + "]",
+		"QUADER_PROXY_OUTBOUND_TLS_CA_FILES=[" + strings.Join(cas, ",") + "]",
 		`QUADER_PROXY_OUTBOUND_ADDRESS_POLICY_ALLOW_CIDRS=["127.0.0.1/32","::1/128"]`,
 		"QUADER_PROXY_LOCK_POLL_INTERVAL_MS=50",
 		// The Bastion's egress address and its host (R-BAS-017).
@@ -199,7 +207,9 @@ func newWorld(t *testing.T, o worldOptions) *world {
 		mainEnv = o.MainEnv(w)
 	}
 
-	w.main = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Endpoints: o.Endpoints, Role: o.Role, Env: mainEnv, BastionSwitches: o.Switches})
+	w.main = st.Start(t, testenv.ReplicaOptions{
+		Name: "web-1", Endpoints: o.Endpoints, Role: o.Role, Env: mainEnv, BastionSwitches: o.Switches, DialOverride: o.DialOverride,
+	})
 	w.front = newFront(t, dir, w.main.Addr("default"))
 
 	egress := o.Egress

@@ -119,7 +119,9 @@ SELECT c.path, c.sha256, d.size, d.gzip
 -- their trust, the Ansible documentation built for the versions (its generator, its entries and its bytes, so a rebuild that changes
 -- the search words changes it too) and the state of a role's documentation, the image scans' outcome, the runtimes the versions declare
 -- with the lines of the end-of-life data that have ended (R-VULN-056), and those lines for an OCI package with a chart that declares a
--- kubeVersion (Q-VULN-340).
+-- kubeVersion (Q-VULN-340); for a Hugging Face model the stored metadata documents that name its commits and declare their sizes (the model
+-- info, the refs, the model infos at a revision and the listings, Q-BAS-566), so that a branch or a tag that moves to a commit the remote
+-- holds already renders the model's list of commits again.
 -- No time of a check (scanned_at, checked_at, synced_at, computed_at) enters it: a rescan that finds the same renders no package whole.
 -- checks is apart from it: the malware checks of the package's files (when, under which set and its date), which the lists of versions
 -- and the versions' states carry (malware-scanning.md Q-MAL-133): a change of checks alone renders those again, nothing else.
@@ -158,7 +160,16 @@ SELECT r.format, p.name,
          COALESCE((SELECT encode(es.ended_digest, 'hex') FROM vuln_source_state es
                     WHERE es.source = 'eol' AND es.ecosystem = '' AND r.format = 'oci'
                       AND EXISTS (SELECT 1 FROM oci_manifests m
-                                   WHERE m.repo_id = p.repo_id AND m.name = p.name AND m.config_facts -> 'chart' ->> 'kubeVersion' <> '')), ''),
+                                   WHERE m.repo_id = p.repo_id AND m.name = p.name AND m.config_facts -> 'chart' ->> 'kubeVersion' <> '')), '')
+         -- A model's stored documents by path, variant and blob (formats/huggingface.md R-HF-014): the paths of the format's layout,
+         -- api/models/<id>, …/refs, …/revision/<rev> and …/tree/<commit>, each range read on the table's key ("0" follows "/").
+         || '/' ||
+         COALESCE((SELECT string_agg(e.path || ' ' || e.variant || ' ' || encode(e.blob_sha256, 'hex'), ',' ORDER BY e.path, e.variant)
+                     FROM remote_cache_entries e
+                    WHERE r.format = 'huggingface' AND e.repo_id = p.repo_id AND e.kind = 'metadata'
+                      AND (e.path IN ('api/models/' || p.name, 'api/models/' || p.name || '/refs')
+                           OR (e.path >= ('api/models/' || p.name || '/revision/') COLLATE "C" AND e.path < ('api/models/' || p.name || '/revision0') COLLATE "C")
+                           OR (e.path >= ('api/models/' || p.name || '/tree/') COLLATE "C" AND e.path < ('api/models/' || p.name || '/tree0') COLLATE "C"))), ''),
          '|' ORDER BY p.id)) AS fingerprint,
        md5(string_agg(COALESCE(fl.checks, ''), '|' ORDER BY p.id)) AS checks
   FROM packages p JOIN repositories r ON r.id = p.repo_id
