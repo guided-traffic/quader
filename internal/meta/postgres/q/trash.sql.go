@@ -47,6 +47,24 @@ func (q *Queries) AddToTrashOperation(ctx context.Context, arg AddToTrashOperati
 	return err
 }
 
+const adoptTrashOperation = `-- name: AdoptTrashOperation :exec
+UPDATE trash_operations SET replay_of = id
+ WHERE id = $1::text::uuid AND repo_id = $2::bigint AND replay_of IS NULL
+`
+
+type AdoptTrashOperationParams struct {
+	ID     string
+	RepoID int64
+}
+
+// The operation of the restored database that holds the files of a journaled deletion because it is that deletion (a backup taken after
+// the trash took them): it stands for the deletion from now on, so the restore's entry lifts it (Q-STOR-792). trash: writes a trash
+// operation.
+func (q *Queries) AdoptTrashOperation(ctx context.Context, arg AdoptTrashOperationParams) error {
+	_, err := q.db.Exec(ctx, adoptTrashOperation, arg.ID, arg.RepoID)
+	return err
+}
+
 const copyPropertiesToTrashedCopy = `-- name: CopyPropertiesToTrashedCopy :exec
 INSERT INTO item_properties (item_id, key, value)
 SELECT $1::bigint, p.key, p.value FROM item_properties p WHERE p.item_id = $2::bigint
@@ -169,22 +187,24 @@ func (q *Queries) ExpiredTrashOperations(ctx context.Context, arg ExpiredTrashOp
 }
 
 const insertTrashOperation = `-- name: InsertTrashOperation :exec
-INSERT INTO trash_operations (id, repo_id, path, cause, trashed_by)
-VALUES ($1::text::uuid, $2::bigint, $3::text, $4::text, NULLIF($5::text, '')::uuid)
+INSERT INTO trash_operations (id, repo_id, path, cause, trashed_by, replay_of)
+VALUES ($1::text::uuid, $2::bigint, $3::text, $4::text, NULLIF($5::text, '')::uuid,
+        NULLIF($6::text, '')::uuid)
 ON CONFLICT (id) DO NOTHING
 `
 
 type InsertTrashOperationParams struct {
-	ID     string
-	RepoID int64
-	Path   string
-	Cause  string
-	Actor  string
+	ID       string
+	RepoID   int64
+	Path     string
+	Cause    string
+	Actor    string
+	ReplayOf string
 }
 
 // A deletion of the trash can (Q-STOR-748): its repository, the path the person named, its cause and who; items and bytes grow with
 // every statement that trashes files in it (AddToTrashOperation). Every batch of the delete job names its operation again: the first
-// writes the row.
+// writes the row. replay_of is the journaled deletion a backup's replay withholds the files for (Q-STOR-792), ” for none.
 func (q *Queries) InsertTrashOperation(ctx context.Context, arg InsertTrashOperationParams) error {
 	_, err := q.db.Exec(ctx, insertTrashOperation,
 		arg.ID,
@@ -192,6 +212,7 @@ func (q *Queries) InsertTrashOperation(ctx context.Context, arg InsertTrashOpera
 		arg.Path,
 		arg.Cause,
 		arg.Actor,
+		arg.ReplayOf,
 	)
 	return err
 }
@@ -286,6 +307,143 @@ func (q *Queries) PurgeTrashedItems(ctx context.Context, arg PurgeTrashedItemsPa
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const replayFilesAt = `-- name: ReplayFilesAt :many
+SELECT i.id, (i.path COLLATE "C")::text AS path, i.blob_sha256, COALESCE(i.size, 0)::bigint AS size, COALESCE(i.version_id, 0)::bigint AS version_id,
+       i.generated, (i.trashed_at IS NOT NULL)::boolean AS trashed, COALESCE(i.trash_operation::text, '')::text AS operation,
+       COALESCE(o.replay_of::text, '')::text AS replay_of
+  FROM items i
+  LEFT JOIN trash_operations o ON o.id = i.trash_operation
+ WHERE i.repo_id = $1::bigint AND i.path = ANY($2::text[]) AND i.kind = 'file'
+ ORDER BY i.path COLLATE "C", i.id
+`
+
+type ReplayFilesAtParams struct {
+	RepoID int64
+	Paths  []string
+}
+
+type ReplayFilesAtRow struct {
+	ID         int64
+	Path       string
+	BlobSha256 []byte
+	Size       int64
+	VersionID  int64
+	Generated  bool
+	Trashed    bool
+	Operation  string
+	ReplayOf   string
+}
+
+// The files of a repository at the paths a journal entry names, live and trashed, with the operation of a trashed one and the deletion
+// that operation stands for (Q-STOR-792): the replay acts only on a file whose digest is the entry's. trash: reads the trashed rows on
+// purpose.
+func (q *Queries) ReplayFilesAt(ctx context.Context, arg ReplayFilesAtParams) ([]ReplayFilesAtRow, error) {
+	rows, err := q.db.Query(ctx, replayFilesAt, arg.RepoID, arg.Paths)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReplayFilesAtRow{}
+	for rows.Next() {
+		var i ReplayFilesAtRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Path,
+			&i.BlobSha256,
+			&i.Size,
+			&i.VersionID,
+			&i.Generated,
+			&i.Trashed,
+			&i.Operation,
+			&i.ReplayOf,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const replayRepository = `-- name: ReplayRepository :many
+SELECT r.id, pr.key::text AS project_key, r.key::text AS repo_key, r.class::text AS class, r.format::text AS format
+  FROM repositories r
+  JOIN project pr ON pr.id = r.project_id
+ WHERE r.id = $1::bigint AND r.lifecycle <> 'deleting'
+`
+
+type ReplayRepositoryRow struct {
+	ID         int64
+	ProjectKey string
+	RepoKey    string
+	Class      string
+	Format     string
+}
+
+// The repository a journal entry of the platform names by its id (Q-STOR-792), with what the item store and the storage hooks dispatch
+// on; no row for an unknown id or a repository being deleted. trash: reads no item.
+func (q *Queries) ReplayRepository(ctx context.Context, repoID int64) ([]ReplayRepositoryRow, error) {
+	rows, err := q.db.Query(ctx, replayRepository, repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReplayRepositoryRow{}
+	for rows.Next() {
+		var i ReplayRepositoryRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProjectKey,
+			&i.RepoKey,
+			&i.Class,
+			&i.Format,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const replayTrashOperation = `-- name: ReplayTrashOperation :many
+SELECT id::text AS id FROM trash_operations
+ WHERE repo_id = $1::bigint AND replay_of = $2::text::uuid
+ ORDER BY trashed_at, id
+ LIMIT 1
+`
+
+type ReplayTrashOperationParams struct {
+	RepoID   int64
+	ReplayOf string
+}
+
+// The trash operation a backup's replay withholds files in for one journaled deletion (Q-STOR-792): every entry of the deletion joins
+// it, as every batch of a delete job joins the deletion's. trash: reads the trash operations.
+func (q *Queries) ReplayTrashOperation(ctx context.Context, arg ReplayTrashOperationParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, replayTrashOperation, arg.RepoID, arg.ReplayOf)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

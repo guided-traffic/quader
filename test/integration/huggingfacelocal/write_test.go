@@ -10,6 +10,9 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/journal"
 )
 
 // ndjson is a commit's body as huggingface_hub writes it: one JSON object of a key and a value per line.
@@ -24,9 +27,11 @@ func fileLine(path, body string) string {
 // passes the card's check, commits two regular files, commits again with an LFS file the model stores and a deleted file on the head it
 // names, while a stale parentCommit answers 412 and writes nothing; preupload then names the unchanged file's oid; a tag and a branch
 // from it are created and deleted, main is kept; a reader's commit is refused; delete_repo removes the model to the trash, its restore
-// brings back main at the last commit with its files and journals nothing, as the deletion did not, so a backup's replay leaves it, and a
-// restore once the ID was created again restores nothing and names model_exists (formats/huggingface.md R-HF-022, R-HF-024, R-HF-025,
-// R-HF-026, R-HF-036; storage.md R-STOR-023). Integration; files of a few dozen bytes, about 2 s beside the stack's start.
+// brings back main at the last commit with its files; the platform journals both, so a backup from before the deletion replays the
+// deletion's entries, which withhold the model, and the restore's, which serve it again, a second replay of which is already in effect;
+// and a restore once the ID was created again restores nothing and names model_exists (formats/huggingface.md R-HF-022, R-HF-024,
+// R-HF-025, R-HF-026, R-HF-036; storage.md R-STOR-023, Q-STOR-792). Integration; files of a few dozen bytes, about 2.5 s beside the
+// stack's start.
 func TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes(t *testing.T) {
 	e := newEnv(t)
 	do := func(method, path, token string, body any) (int, http.Header, string) {
@@ -149,12 +154,40 @@ func TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes(t *testing.T) {
 		hdr.Get("X-Repo-Commit") != c2.CommitOID {
 		t.Errorf("a file through main after the restore: %d %s %q", status, hdr.Get("X-Repo-Commit"), body)
 	}
-	// Neither the deletion nor the restore is journaled: a backup's replay holds no entry to apply to the model and leaves the commits,
-	// listings and names the restore brought back (storage.md R-STOR-023, ha-and-helm.md R-HA-054).
-	for _, j := range e.st.Journal(t, "") {
-		if !journaled[j.ID] {
-			t.Errorf("delete_repo or its restore journaled %s %s, want no entry", j.Event, j.Raw)
+	// The platform journals the deletion and the restore (storage.md Q-STOR-792). A backup from before the deletion holds the model as it
+	// is live now: its replay withholds the model with every commit, listing and name, and the replay of the restore serves it again.
+	entries := func(event string) []string {
+		t.Helper()
+		var out []string
+		for _, j := range e.st.Journal(t, event) {
+			if !journaled[j.ID] {
+				out = append(out, string(j.Raw))
+			}
 		}
+		if len(out) == 0 {
+			t.Fatalf("delete_repo and its restore journaled no %s", event)
+		}
+		return out
+	}
+	removed, restored := entries(audit.EventArtifactDeleted), entries(audit.EventArtifactRestored)
+	for _, step := range []struct {
+		event   string
+		entries []string
+		info    int
+	}{{audit.EventArtifactDeleted, removed, http.StatusNotFound}, {audit.EventArtifactRestored, restored, http.StatusOK}} {
+		for _, entry := range step.entries {
+			if res := e.st.Replay(step.event, entry); res.Outcome != journal.Applied {
+				t.Fatalf("the replay of %s: %q %s", step.event, res.Outcome, res.Detail)
+			}
+		}
+		status, _, _ := do(http.MethodGet, api, e.token, nil)
+		file, _, _ := do(http.MethodGet, model+"/resolve/main/copy/model.gguf", e.token, nil)
+		if status != step.info || file != step.info {
+			t.Errorf("after the replay of %s: model info %d, a file through main %d, want %d", step.event, status, file, step.info)
+		}
+	}
+	if res := e.st.Replay(audit.EventArtifactRestored, restored[0]); res.Outcome != journal.AlreadyInEffect {
+		t.Errorf("a second replay of the restore: %q %s", res.Outcome, res.Detail)
 	}
 	op := trashed()
 	if status, _, body := do(http.MethodPost, "api/repos/create", e.writer, create); status != http.StatusOK {

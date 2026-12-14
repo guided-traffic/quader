@@ -2779,6 +2779,7 @@ type TrashOperation struct {
 	Bytes     int64
 	TrashedAt pgtype.Timestamptz
 	TrashedBy pgtype.UUID
+	ReplayOf  pgtype.UUID
 }
 
 type UiAsset struct {

@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/formattest/crafted"
@@ -650,6 +651,42 @@ func TestR_ARCH_010_EveryStorageHookIsDrivenByAChange(t *testing.T) {
 	fx.NoRevision = map[string]string{"OnItemsRestored": "the trash can's restore is not built"}
 	if got := check9(); got != "" {
 		t.Fatalf("a reasoned NoRevision entry for the hook is refused: %q", got)
+	}
+}
+
+// refusingRestore is the test format whose restore hook refuses every restore; journal is its Descriptor.RemovalJournal.
+type refusingRestore struct {
+	testformat.Format
+	journal string
+}
+
+func (f refusingRestore) Descriptor() formats.Descriptor {
+	d := f.Format.Descriptor()
+	d.RemovalJournal = f.journal
+	return d
+}
+
+func (refusingRestore) OnItemsRestored(context.Context, formats.Tx, formats.ItemsEvent) error {
+	return errs.E(errs.Conflict, errs.CodeConflict, "refused")
+}
+
+// TestR_STOR_022_Check9ReplaysThePlatformsJournalOfARemoval: a format that states no journal of its own has its removals replayed from
+// the platform's journal on a Host that stands for a backup from before the change, and their restore after (storage.md Q-STOR-792); a
+// restore hook that refuses fails that rule beside the restore of the trash, and a format that states its own journal is not replayed
+// there. Unit, the test format's change cases, milliseconds.
+func TestR_STOR_022_Check9ReplaysThePlatformsJournalOfARemoval(t *testing.T) {
+	fx := sharedFixture()
+	const rule = "replayed from the journal after a restore of a backup from before it, its restore replayed"
+	if got := checkMessages(testformat.New(), fx, formattest.CheckRevision); got != "" {
+		t.Fatalf("the test format fails check 9: %q", got)
+	}
+	got := checkMessages(refusingRestore{Format: testformat.New()}, fx, formattest.CheckRevision)
+	if !strings.Contains(got, rule) || !strings.Contains(got, "replayed for each reason") {
+		t.Fatalf("a refused restore passes the journal's replay: %q", got)
+	}
+	own := checkMessages(refusingRestore{Format: testformat.New(), journal: "events of its own"}, fx, formattest.CheckRevision)
+	if strings.Contains(own, rule) || !strings.Contains(own, "replayed for each reason") {
+		t.Fatalf("a format with a journal of its own is replayed from the platform's: %q", own)
 	}
 }
 

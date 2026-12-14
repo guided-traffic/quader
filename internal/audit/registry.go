@@ -111,6 +111,9 @@ var sharedTypes = map[string]bool{
 	"proxy.global_offline_changed": true,
 	// A Bastion registration's change is journaled when it removed networks its Bastion connects from, and no other (R-BAS-017).
 	"bastion.updated": true,
+	// A removed file and a file restored from the trash are journaled by the item store for a person's removal, or a person's rule's,
+	// in a local repository of a format that keeps no journal of its own, and by no other producer (storage.md Q-STOR-792).
+	"artifact.deleted": true, "artifact.restored": true,
 }
 
 var namePattern = regexp.MustCompile(`^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){1,2}$`)

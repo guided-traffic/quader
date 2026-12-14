@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/app"
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/backup"
@@ -128,8 +129,13 @@ func (r postRestoreRunner) PostRestore(ctx context.Context, opts backup.PostRest
 			if err != nil {
 				return nil, err
 			}
+			// The platform's entries of a removal and a restore act through the item store with every format's storage hooks (Q-STOR-792).
+			content, err := app.ReplayContent(cfg, r.env.log)(ctx, db, rec)
+			if err != nil {
+				return nil, err
+			}
 			return replay.New(replay.Options{
-				DB: db, Reader: reader, Recorder: rec, Notifier: changes, StorageConnections: storageConnectionIDs(cfg),
+				DB: db, Reader: reader, Recorder: rec, Notifier: changes, StorageConnections: storageConnectionIDs(cfg), Content: content,
 				AdminBinding: authz.HasAdminBinding, Log: r.env.log,
 			}), nil
 		},

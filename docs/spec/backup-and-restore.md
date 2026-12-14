@@ -1717,6 +1717,23 @@ be weaker than a PITR restore.
   report a version as `revived` ([formats/nuget.md](formats/nuget.md) R-NUGET-033), and npm's
   unpublishes withhold the restored version ([formats/npm.md](formats/npm.md) R-NPM-047). Replay of
   version entries only restricts; it deletes nothing.
+- **Removals and restores of every format.** A person's removal in a local repository made after the snapshot is withheld whatever
+  the format: the item store journals the files it took, and the replay moves the files the backup brought back with those digests
+  into the trash can through the format's storage hooks, so they are not served, not listed and not counted; a restore from the trash
+  can made after the snapshot brings them back. A format with a journal of its own replays that instead
+  ([storage.md](storage.md) R-STOR-023, [Q-STOR-792](storage.md#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can)).
+
+  ```mermaid
+  sequenceDiagram
+    participant R as restore
+    participant J as journal
+    participant I as item store
+    R->>J: artifact.deleted entry newer than snapshotAt
+    R->>I: Withhold(repository, files with digests)
+    I->>I: live files with the digests to the trash,<br/>the format's hooks take versions and rows
+    R->>J: artifact.restored entry of the same deletion
+    R->>I: Lift: the replay's operation back through OnItemsRestored
+  ```
 - **Repository entries.** The narrowings of a repository's content and its claims made after the snapshot
   ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-061) are re-applied to the restored repositories; where a
   part could widen, the repository is disabled and listed `suspended`. A `vuln-rescan` that such an entry enqueues runs when
@@ -1746,6 +1763,9 @@ Acceptance criteria:
   and, on the second pass, as `already in effect`; the token stays revoked.
 - A pending identity link removed, an exclude pattern added and a claim created after the snapshot are in effect after the
   restore, and a second replay reports each `already in effect`.
+- A Hugging Face model whose commit was removed after the snapshot answers `404` after the replay of its `artifact.deleted` entries,
+  and `200` again after the replay of the restore's `artifact.restored` entry; a second replay reports it `already in effect`
+  (`TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes`, `huggingfacelocal`).
 
 ### R-BAK-025 · Restore onto an existing blob store
 Priority: **P1** · Covers: OPS-039

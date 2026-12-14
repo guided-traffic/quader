@@ -1655,6 +1655,10 @@ type Descriptor struct {
 	// a Helm index's entries, a Debian index's rows), which the task remote-cache-cleanup takes with the document's cache entry
 	// (storage.md R-STOR-045, Q-STOR-787). Kit check 34 holds the statement and a DocumentRowsDropper on the remote adapter to each other.
 	DocumentRows bool
+	// RemovalJournal is why the format journals its local repositories' removals and restores with events and a replay of its own
+	// (ha-and-helm.md R-HA-054); empty, the platform journals them and its replay withholds through the removal path (storage.md
+	// Q-STOR-792, ADR-569). Kit check 9 replays the platform's journal of a format that states none.
+	RemovalJournal string
 }
 
 // DownloadUnit is what a format declares one download from an upstream to be (R-OPS-049, R-OPS-053, ADR-295). A queue row's run, a
@@ -3825,7 +3829,10 @@ own tests:
    `NoLocalDocument` with the reason, and its `LocalDocument` renders no document. Every removal of items a change
    case's route began is replayed on a fresh Host after the seed without a request, as a cleanup rule or a retention run
    removes: it runs `OnItemsRemoved`, raises `rev_seq`, takes the versions away the route's removal took and leaves
-   `LocalDocument` at the new revision (R-STOR-018, Q-ARCH-1090).
+   `LocalDocument` at the new revision (R-STOR-018, Q-ARCH-1090). For a format without `RemovalJournal`, the same removal is replayed
+   again as a backup's replay of the platform's journal does, into the trash, and the restore from the trash after it: the versions the
+   route's removal took are gone, and the restore brings them back without a refusal
+   ([storage.md](storage.md) Q-STOR-792, [ADR-569](../decisions.md#adr-569--a-format-states-in-its-descriptor-that-it-journals-its-removals-itself)).
 10. For every sample package name the kit ships, `PackageDocumentPath` returns a path that `Match`
     resolves to a `GET` route, and two spellings of the same normalized name yield the same path. A format that says its packages
     have no document (`Facts.NoPackageDocument`, with the reason) returns no path for any of them instead, and the writers of grants
@@ -4068,6 +4075,8 @@ Acceptance criteria:
   claims the package, which a removal without a request cannot (`TestR_ARCH_010_Defects`); so does one whose yank raises no revision
   (`testformat.YankWithoutRevision`, `TestR_API_085_KitCheck9HoldsTheYank`). A fixture that exempts a
   `LocalDocument` that renders a document fails it (`TestR_ARCH_015_Check9HoldsTheExemptionFromLocalDocument`).
+  A test format without `RemovalJournal` whose restore hook refuses what the replay of the journal withheld fails check 9, and the same
+  format that states a journal of its own passes (`TestR_STOR_022_Check9ReplaysThePlatformsJournalOfARemoval`).
 - A unit test compares each per-class format enum in `api/openapi.yaml` with the registry and fails
   on any difference.
 - A test format whose guide has no section for one of its classes, or whose guide has a credential

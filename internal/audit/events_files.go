@@ -2,10 +2,16 @@ package audit
 
 // The artifact events of the files transfer (R-OPS-016, R-STOR-005, R-STOR-018, R-STOR-022, R-STOR-023).
 // artifact.deployed and artifact.deleted are transactional: the producer records
-// them in the transaction of the change, one per file. Neither carries the
-// revocation flag (R-OPS-014 lists none for them). artifact.downloaded is
-// asynchronous and exists only with audit.record_downloads (R-OPS-015); the
-// request log holds every download regardless.
+// them in the transaction of the change, one per file. artifact.deleted and
+// artifact.restored carry the revocation flag with an optional entry
+// (storage.md Q-STOR-792): the item store journals a person's removal, or a
+// person's rule's, of a local repository's files and their restore from the
+// trash, the files of a batch riding as the entry of its last event, so a
+// backup's replay withholds what was removed after its snapshot and lifts that
+// again for what was restored; every other producer writes them without one.
+// artifact.downloaded is asynchronous and exists only with
+// audit.record_downloads (R-OPS-015); the request log holds every download
+// regardless.
 //
 // The repository the event concerns is Event.Repository and its path is
 // Event.Path (the columns of the same names); the data below repeats the path,
@@ -37,7 +43,7 @@ func init() {
 			`"required":["path","sha256","size","overwritten"],"additionalProperties":false}`,
 	})
 	Register(EventType{
-		Name: EventArtifactDeleted, Category: CategoryContent, Mode: Transactional, Webhook: true,
+		Name: EventArtifactDeleted, Category: CategoryContent, Mode: Transactional, Webhook: true, Journal: JournalRevocation, Entry: EntryOptional,
 		Schema: `{"type":"object","properties":{` +
 			`"path":{"type":"string"},"sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},` +
 			`"size":{"type":"integer","minimum":0},` +
@@ -48,7 +54,7 @@ func init() {
 			`"required":["path","sha256","size"],"additionalProperties":false}`,
 	})
 	for _, name := range []string{EventArtifactRestored, EventArtifactPurged} {
-		Register(EventType{
+		t := EventType{
 			Name: name, Category: CategoryContent, Mode: Transactional, Webhook: true,
 			Schema: `{"type":"object","properties":{` +
 				`"path":{"type":"string"},"sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},` +
@@ -56,7 +62,11 @@ func init() {
 				`"package":{"type":"string"},"version":{"type":"string"},"unit":{"type":"string","maxLength":512},"job":{"type":"string","maxLength":64},` +
 				`"operation":{"type":"string","maxLength":64}},` +
 				`"required":["path","sha256","size","operation"],"additionalProperties":false}`,
-		})
+		}
+		if name == EventArtifactRestored {
+			t.Journal, t.Entry = JournalRevocation, EntryOptional
+		}
+		Register(t)
 	}
 	Register(EventType{
 		Name: EventArtifactDeleteStopped, Category: CategoryContent, Mode: Async,

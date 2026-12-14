@@ -41,6 +41,7 @@ R-STOR-018](../spec/storage.md), [R-ARCH-009, R-ARCH-014, R-ARCH-019](../spec/ar
 | [children.go](../../internal/items/children.go) | `Children`: keyset batches, the cursor, the scan limit; visibility is a callback |
 | [delete.go](../../internal/items/delete.go) | `Delete` (at once or by the job), `RunDeleteJob`, `DeleteJobKind` / `DeleteJobSpec`, `DeleteArgs` |
 | [trash.go](../../internal/items/trash.go) | the trash can: `trashFor` (the decision), `trashOp` (one `trash_operations` row), `unitOf` (the package and the version an operation names: one package, a file of no version taking its neighbours', Q-API-540), `trashRows`, `trashReplaced` (the overwrite's entry), `PurgeExpiredTrash`, the storage settings' row (`StorageSettings`, `SetStorageSettings`, `ValidateTrash`) |
+| [journal.go](../../internal/items/journal.go) | the platform's journal of a removal and a restore (Q-STOR-792): `FilesEntry`, `cutEntries` (an entry on the last file of each slice), the replay handlers of `artifact.deleted` and `artifact.restored`, `Withhold` and `Lift` (the `journal.Content` a restore hands the replayer) |
 | [restore.go](../../internal/items/restore.go) | the restore and the permanent removal (R-STOR-023): `PlanTrash` and `cutUnits` (Q-STOR-767), `Restore` (a savepoint per unit, `withoutRepublished`, `clearPath`, `untrashVersions`, the `Restorer` hook, `artifact.restored`), `PurgeTrash` (`artifact.purged`), `EmptyTrash` and `RunTrashPurgeJob`, the listings `TrashOperations` and `TrashEntries`, `LivePackages` |
 | [stats.go](../../internal/items/stats.go) | `Stats` (the in-memory download counter and its flush), `Served` |
 | [item.go](../../internal/items/item.go) | `Item`, `Root`, `ETag`, the kinds |
@@ -223,6 +224,12 @@ the paths and never a live item (Q-STOR-760). Every
 statement over `items` names `trashed_at` or says with `-- trash:` why it reads trashed rows, held by the rule R-STOR-022 of
 [sqlrules.go](../../internal/archtest/sqlrules.go).
 
+A person's removal and a restore from the trash in a local repository are journaled whatever the trash setting (`journals`): each removal
+batch writes its files, path and digest, as the entry of the last `artifact.deleted` of each slice of at most 1,000 files, and a restore
+the same on `artifact.restored`; a format that states `Descriptor.RemovalJournal` gets none (`Options.OwnJournal`). The replay
+(`Withhold`) moves the live files with the digests through `removeRows` into an operation whose `replay_of` is the deletion's, and `Lift`
+restores only what such an operation holds, with `RestoreSpec.replay` so it journals nothing again (Q-STOR-792).
+
 ## Tests
 
 | Tier | Where | Proves |
@@ -230,6 +237,7 @@ statement over `items` names `trashed_at` or says with `-- trash:` why it reads 
 | unit | [items_test.go](../../internal/items/items_test.go), [buffers_test.go](../../internal/items/buffers_test.go) | path helpers and subtree bounds, `RepoOf`, the origin names, no credentials in the upstream URL, the statistics buffer keeps what it could not write |
 | architecture | [archtest_test.go](../../internal/archtest/archtest_test.go) `TestModuleBans` | `items` imports no `authz`; `files` imports no `blob` and no `meta/postgres`; `rawfiles` and `edge` import no `api/v1` |
 | integration | [itempublish](../../test/integration/itempublish/publish_test.go) | the publication port: generated items, one transaction with the caller's rows, an identical file changes only `modified_at`, removals and swept folders, `ErrSuperseded` and an injected failure after the items were written roll back everything (the previous generation stays whole, the caller's row is gone), a body that fails while read publishes nothing, refusals, concurrent overlapping publications, 409 `generated_item` for a client's write and delete |
+| unit | [journal_test.go](../../internal/items/journal_test.go) | the entries' slices and bounds, a malformed entry skipped before a statement, a replay without an item store skipping the entries |
 | unit | [trash_test.go](../../internal/items/trash_test.go) | the trash decision, the retention's bounds, an operation written once with its first file, the version an operation names, the purge's grouping by repository |
 | integration | [trash_test.go](../../test/integration/files/trash_test.go) | `TestR_STOR_022_ADeletionGoesToTheTrash`: a delete, a folder's delete and an overwrite go to the trash in one operation each, no read finds them, the settings under `If-Match` (428, 412, 422), the trash off, the purge (about 2 s, files of bytes) |
 | integration | [commit_test.go](../../test/integration/files/commit_test.go) | `TestR_ARCH_009_ItemStoreRunsTheStorageHooksInItsTransaction` (both origins, the order `Extra` → hook → audit, `Extra` sees the new item id, rollback leaves no item, no folder, no `Extra` row, no event; identical commit; overwrite gate; create-only), `TestR_ARCH_008_DeleteRunsOnItemsRemoved` (the hook is told in the synchronous delete and in every batch of the job; a failing hook leaves the files); [sweep_test.go](../../test/integration/files/sweep_test.go) `TestR_STOR_018_ARemovalDoesNotWaitForAFolderAnotherTransactionHolds` (the removal commits under a held folder, the sweep takes it after the holder) |

@@ -54,6 +54,8 @@ type DeleteArgs struct {
 	// Trash is the trash operation the job trashes its files in, decided when the request queued it (Q-STOR-745); "" removes them for
 	// good. The first batch writes the operation's row.
 	Trash string `json:"trash,omitempty"`
+	// Journal writes the revocation journal's entries of the files each batch takes (Q-STOR-792), decided when the request queued it.
+	Journal bool `json:"journal,omitempty"`
 	// all removes every item of the subtree whatever its id, with no guard: EraseCache only, which no request asks for. A job's
 	// arguments never carry it.
 	all bool
@@ -152,7 +154,7 @@ func (s *Store) Delete(ctx context.Context, spec DeleteSpec) (DeleteResult, erro
 				return err
 			}
 		}
-		w := who{actor: spec.Actor, source: spec.Source, endpoint: spec.Endpoint, root: spec.Path}
+		w := who{actor: spec.Actor, source: spec.Source, endpoint: spec.Endpoint, root: spec.Path, journal: s.journals(repo, spec.Trash)}
 		if trash, err := trashFor(ctx, qs, repo, spec.Trash); err != nil {
 			return err
 		} else if trash {
@@ -182,6 +184,10 @@ type who struct {
 	trash *trashOp
 	// reason is the reason of a permanent removal's events, "" for "delete" (a cascade's follows its removal, Q-STOR-744).
 	reason string
+	// journal writes the revocation journal's entry of the files the removal takes (Q-STOR-792): a person's removal or a person's rule's
+	// in a local repository of a format that journals no removal of its own. A cascade, a removal of the system and the replay's own
+	// withholding write none.
+	journal bool
 }
 
 type subtreeRow struct {
@@ -338,11 +344,15 @@ func (s *Store) removeRows(ctx context.Context, tx meta.Tx, qs *q.Queries, w who
 				return err
 			}
 		}
-		for _, r := range removed {
+		entries, err := s.removalEntries(w, repo, removed)
+		if err != nil {
+			return err
+		}
+		for j, r := range removed {
 			if w.reason == reasonMove {
 				continue // the copy's half recorded artifact.moved for the file (R-STOR-019)
 			}
-			if err := s.recordDeleted(ctx, tx, w, repo, r.Path, r.BlobSha256, r.Size.Int64); err != nil {
+			if err := s.recordDeleted(ctx, tx, w, repo, r.Path, r.BlobSha256, r.Size.Int64, entries[j]); err != nil {
 				return err
 			}
 		}
@@ -376,7 +386,9 @@ func (s *Store) takeFiles(ctx context.Context, qs *q.Queries, w who, repo RepoRe
 	return removed, ev, err
 }
 
-func (s *Store) recordDeleted(ctx context.Context, tx meta.Tx, w who, repo RepoRef, path string, digest []byte, size int64) error {
+// recordDeleted writes artifact.deleted for one removed file; entry is the revocation journal's entry the event carries, nil for none
+// (Q-STOR-792).
+func (s *Store) recordDeleted(ctx context.Context, tx meta.Tx, w who, repo RepoRef, path string, digest []byte, size int64, entry json.RawMessage) error {
 	repoKey := repo.Name
 	details := map[string]any{"path": path, "sha256": hex.EncodeToString(digest), "size": size}
 	if w.trash.on() {
@@ -390,6 +402,7 @@ func (s *Store) recordDeleted(ctx context.Context, tx meta.Tx, w who, repo RepoR
 	return s.rec.RecordTx(ctx, tx, audit.Event{
 		Type: audit.EventArtifactDeleted, Actor: w.actor, Outcome: audit.Success, Source: w.source, Endpoint: w.endpoint,
 		Subject: audit.Subject{Kind: "repository", Name: repoKey.String()}, Repository: repoKey.String(), Project: repoKey.Project, Path: path, Details: raw,
+		Journal: entry,
 	})
 }
 
@@ -475,7 +488,10 @@ func (s *Store) enqueueDelete(ctx context.Context, repo RepoRef, spec DeleteSpec
 		if err != nil {
 			return err
 		}
-		args := DeleteArgs{RepoID: repo.ID, Key: repo.Name, Class: repo.Class, Format: repo.Format, Path: spec.Path, Actor: spec.Actor, MaxID: maxID, Subject: spec.Subject}
+		args := DeleteArgs{
+			RepoID: repo.ID, Key: repo.Name, Class: repo.Class, Format: repo.Format, Path: spec.Path, Actor: spec.Actor, MaxID: maxID, Subject: spec.Subject,
+			Journal: s.journals(repo, spec.Trash),
+		}
 		if trash, err := trashFor(ctx, qs, repo, spec.Trash); err != nil {
 			return err
 		} else if trash {
@@ -639,7 +655,7 @@ func (s *Store) deleteFileBatch(ctx context.Context, a DeleteArgs, st *deleteRun
 			}
 			ctx = WithCascadeGuard(ctx, func(ctx context.Context, paths []string) error { return refusal(guard.Check(ctx, paths)) })
 		}
-		w := who{actor: a.Actor, root: a.Path}
+		w := who{actor: a.Actor, root: a.Path, journal: a.Journal}
 		if a.Trash != "" {
 			w.trash = &trashOp{id: a.Trash, pending: &q.InsertTrashOperationParams{
 				ID: a.Trash, RepoID: a.RepoID, Path: a.Path, Cause: CauseDelete, Actor: actorID(a.Actor),
@@ -812,7 +828,7 @@ func (s *Store) RemoveIn(ctx context.Context, tx meta.Tx, spec RemoveSpec) error
 			return err
 		}
 	}
-	w := who{actor: spec.Actor, source: spec.Source, endpoint: spec.Endpoint, reason: spec.Reason}
+	w := who{actor: spec.Actor, source: spec.Source, endpoint: spec.Endpoint, reason: spec.Reason, journal: spec.Operation == "" && s.journals(spec.Repo, spec.Trash)}
 	switch trash, err := trashFor(ctx, qs, spec.Repo, spec.Trash); {
 	case spec.Operation != "":
 		w.trash = joinTrashOp(spec.Operation)

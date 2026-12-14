@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/jobs"
+	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
@@ -26,20 +27,39 @@ import (
 // so nothing is evaluated (R-VULN-026).
 func RestoreItems(cfg *config.Config, log *slog.Logger) func(ctx context.Context, db meta.Runner, rec audit.Recorder) (fixup.CacheEraser, error) {
 	return func(_ context.Context, db meta.Runner, rec audit.Recorder) (fixup.CacheEraser, error) {
-		ports, err := formatPorts(db, rec, nil, refusedJobs{}, nil, config.Deb{}, config.OCI{}, signaturePorts{}, log, nil, nil)
-		if err != nil {
-			return nil, err
-		}
-		bindings, err := bindFormatPorts(formats.List(), ports)
-		if err != nil {
-			return nil, err
-		}
-		hooks := formathost.NewHooks(formathost.Deps{Bindings: bindings, Signals: silentSignals{}, Log: log.With("component", "restore-items")})
-		return items.New(items.Options{
-			Runner: db, Blobs: refusedBlobs{}, Recorder: rec, Hooks: hooks, Storage: cfg.Storage, Log: log.With("component", "restore-items"),
-			Units: changeUnits,
-		})
+		return restoreItemStore(cfg, db, rec, log)
 	}
+}
+
+// ReplayContent is the item store the replay of the revocation journal withholds and lifts files through, for the restore and `quader
+// admin post-restore` (storage.md Q-STOR-792, journal.Env.Content): the restore's item store, whose storage hooks cascade through it.
+func ReplayContent(cfg *config.Config, log *slog.Logger) func(ctx context.Context, db meta.Runner, rec audit.Recorder) (journal.Content, error) {
+	return func(_ context.Context, db meta.Runner, rec audit.Recorder) (journal.Content, error) {
+		return restoreItemStore(cfg, db, rec, log)
+	}
+}
+
+// restoreItemStore builds the item store of RestoreItems and ReplayContent. A storage hook's cascade (a Helm chart's provenance file)
+// removes through the store itself, in the removing transaction.
+func restoreItemStore(cfg *config.Config, db meta.Runner, rec audit.Recorder, log *slog.Logger) (*items.Store, error) {
+	ports, err := formatPorts(db, rec, nil, refusedJobs{}, nil, config.Deb{}, config.OCI{}, signaturePorts{}, log, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	bindings, err := bindFormatPorts(formats.List(), ports)
+	if err != nil {
+		return nil, err
+	}
+	var store *items.Store
+	hooks := formathost.NewHooks(formathost.Deps{
+		Bindings: bindings, Signals: silentSignals{}, Log: log.With("component", "restore-items"),
+		Remover: func() formathost.ItemRemover { return store },
+	})
+	store, err = items.New(items.Options{
+		Runner: db, Blobs: refusedBlobs{}, Recorder: rec, Hooks: hooks, Storage: cfg.Storage, Log: log.With("component", "restore-items"),
+		Units: changeUnits, OwnJournal: ownRemovalJournal,
+	})
+	return store, err
 }
 
 var errRestoreOnly = errors.New("the restore's item store only removes cached files")

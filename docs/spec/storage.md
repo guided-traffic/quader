@@ -3052,6 +3052,11 @@ flowchart LR
 - A cascade of a storage hook follows the reason: what a trashed item takes along goes to the trash in the same operation, and a format's
   own retention counts a trashed item's references as live
   ([Q-STOR-744](#q-stor-744--a-cascade-follows-the-reason-of-its-removal)).
+- A person's removal and a person's rule's in a local repository is journaled, with the trash can on or off: the item store writes the files
+  it took, path and digest, as the entry of `artifact.deleted`, and a restore from the trash can those it brought back as the entry of
+  `artifact.restored` ([ha-and-helm.md](ha-and-helm.md) R-HA-054). A backup's or a database's restore replays them, so a removal after the
+  restore point stays withheld and a restore after it stays served, for every format ([Q-STOR-792](#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can)). A format that journals its removals with
+  events of its own says so (`RemovalJournal` of the format's descriptor) and the item store writes nothing for it.
 - Trashed items are invisible to every protocol endpoint, `/files`, listings and package
   metadata; they remain blob references, count toward physical storage, and do not count
   toward the storage quotas (R-STOR-029). Every statement over `items` names `trashed_at` or says why not, held by a rule of the
@@ -3106,9 +3111,11 @@ PyPI, Helm, Go, Maven, Ansible, OCI and Ollama; every format whose deletion is j
 lifts the deletion's mark for the same bytes: OCI and Ollama ([formats/oci.md](formats/oci.md) Q-OCI-339,
 [formats/ollama.md](formats/ollama.md) Q-OLL-60), npm and Debian
 ([Q-STOR-777](#q-stor-777--npm-and-debian-journal-a-restore-from-the-trash-and-its-replay-lifts-the-mark-for-the-same-bytes)), Ansible
-(`ansible.tombstone.cleared`); NuGet's replay leaves a version that is back ([formats/nuget.md](formats/nuget.md) R-NUGET-033); Hugging Face
-journals neither, so the replay leaves its restored commits, listings and names ([formats/huggingface.md](formats/huggingface.md) R-HF-036). Tests: unit
-`TestR_STOR_023_ARestoreTakesWholeUnits`; integration `TestR_STOR_023_RestoreAndPermanentRemoval` (`files`, about 2.3 s, nine files of at most
+(`ansible.tombstone.cleared`); NuGet's replay leaves a version that is back ([formats/nuget.md](formats/nuget.md) R-NUGET-033); every other
+format's removal and restore the item store journals, and their replay withholds and lifts through the trash can ([Q-STOR-792](#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can),
+[journal.go](../../internal/items/journal.go)). Tests: unit
+`TestR_STOR_023_ARestoreTakesWholeUnits`, `TestR_STOR_023_ARemovalsFilesAreCutIntoEntriesOnTheLastFileOfEachSlice`; the format contract's
+kit, check 9, replays a removal's entry and its restore for every format (milliseconds a format, no client); integration `TestR_STOR_023_RestoreAndPermanentRemoval` (`files`, about 2.3 s, nine files of at most
 five bytes), `TestR_STOR_023_ARestoredNpmVersionIsListedAgain` (`npm`, about 3.5 s with the replica's start, two publishes),
 `TestR_STOR_023_ARestoredNpmVersionStaysServedAfterABackupsReplay` (`npm`, about 1 s, one publish) and
 `TestR_STOR_023_ARestoredPackageFileStaysServedAfterABackupsReplay` (`deblocal`, about 2.5 s, one package).
@@ -14601,6 +14608,53 @@ member answers `Quader-Resolved-From` except on an endpoint with exposure rules 
 repository's `malware.onlyChecked` is on (Q-MAL-32); the virtual repository's signature gate reads the members the caller may read
 (R-SIG-065). **Applied in the spec:** R-STOR-012, Q-STOR-626.
 
+### Q-STOR-792 · The platform journals every format's removal and restore, and its replay goes through the trash can
+
+Status: **Decided by the development agent** on 2026-12-14 (package SW-3) — selected from the options below; it stands until the owner
+objects. Closes [H-3665](formats/huggingface.md#r-hf-036--removal-and-the-trash) by the decision that every format journals its
+removals and restores. **Built**: [journal.go](../../internal/items/journal.go) (the entries, `Withhold`, `Lift`), the column
+`trash_operations.replay_of` ([00275_trash_replay.sql](../../internal/meta/postgres/migrations/00275_trash_replay.sql)), `RemovalJournal`
+of the format's descriptor ([architecture.md](architecture.md) R-ARCH-008,
+[ADR-569](../decisions.md#adr-569--a-format-states-in-its-descriptor-that-it-journals-its-removals-itself)), the replay's item store
+(`ReplayContent` of [wire_restore_items.go](../../internal/app/wire_restore_items.go)) and check 9 of the format contract's kit.
+
+Context: OCI, Ollama, npm, Debian, Ansible and NuGet journal a removal with events of their own; Hugging Face, Helm, PyPI, Maven, Go,
+Terraform and generic journaled none, so a restore from before a removal served the removed content again. A format's removal leaves rows of
+its own beside the items (Helm's `helm_versions.state`, a model's commits), which only its storage hooks change.
+
+```mermaid
+sequenceDiagram
+  participant P as Person
+  participant I as Item store
+  participant J as Journal
+  P->>I: delete (trash on or off)
+  I->>J: artifact.deleted {repository, operation, files}
+  P->>I: restore from the trash can
+  I->>J: artifact.restored {repository, operation, files}
+  Note over I: a backup from before the removal is restored
+  J->>I: Withhold: live files with the digests to the trash,<br/>an operation that stands for the deletion, with the hooks
+  J->>I: Lift: that operation's units back, with OnItemsRestored
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) The item store journals the files of a person's removal and restore on `artifact.deleted` and `artifact.restored`, the replay moves the live files with the digests into the trash through the format's hooks and lifts only what such an operation holds (chosen) | One mechanism for every format, now and for each one added; the hooks keep a format's rows in step; the replay deletes nothing and an administrator restores what it withheld from the trash can; a forged entry withholds only bytes it names and lifts only what a replay withheld | The six formats with a journal of their own keep it beside this one |
+| (b) Each format journals its removals with events of its own, as the six do | A format's own outcome words | Seven formats more to build, each new format again; a format that forgets serves removed content after a restore |
+| (c) The replay sets `trashed_at` by SQL alone | No hooks at replay | Leaves a format's own rows live: a Helm version stays in `index.yaml`, a model's commit stays listed |
+
+**Choice:** (a). An entry is written on the last file of each slice of a removal's batch, at most 1,000 files and about 256 KiB of paths,
+so a removal of many files writes few entries. Journaled is a removal that asked for the trash can (a person's, a format's protocol
+delete, a person's rule's) in a local repository, also with the trash can off: the replay withholds a removal for good into the trash too.
+Not journaled: a cascade, a system removal, a remote's cache and the replay's own removal. The replay's operation has the cause `delete`,
+the deletion's principal and the replay's time, and the retention ends it as any deletion; its `replay_of` is the deletion's operation, or
+the entry's id for a removal for good. An operation the restored database holds for the deletion itself is marked as standing for it, so a
+removal inside the replay margin is lifted by its restore too. A hook's refusal leaves the files and is reported `skipped` with its code.
+A restore's replay lifts nothing the person had trashed before the restore point (as Q-STOR-777 lifts only its own marks). A format with a
+journal of its own states it in `RemovalJournal`, and the item store writes nothing for it, so two replays never act on one removal.
+**Applied in the spec:** R-STOR-022, R-STOR-023; [ha-and-helm.md](ha-and-helm.md) R-HA-054;
+[backup-and-restore.md](backup-and-restore.md) R-BAK-024; [operations-and-observability.md](operations-and-observability.md) R-OPS-014;
+[formats/huggingface.md](formats/huggingface.md) R-HF-036; [architecture.md](architecture.md) R-ARCH-008, R-ARCH-010.
+
 ## What this does not cover
 
 ### H-11 · Object-store principals bypass Quader's authorization and integrity checks
@@ -14847,3 +14901,12 @@ between the shadowing check and the commit, or a version of the name the check f
 answers `503 shadow_check_unavailable` with `Retry-After` for the whole transaction, every unit of the request included, not only the
 version whose name moved. It fails closed: nothing is stored, and the retried copy is checked on the new configuration. What makes it
 worse: a large synchronous copy into a repository whose virtual repositories change often.
+
+### H-3672 · An overwrite, and a removal a replay could not take, come back with a restore
+
+Stage: R-STOR-022, R-HA-054 ([Q-STOR-792](#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can)).
+The item store journals a person's removal, not a person's overwrite: a restore from before the overwrite serves the replaced content at the
+path again until someone overwrites it again. A removal whose entry the replay cannot take stays served too, reported `skipped` with the
+hook's code: a Hugging Face commit whose files a removal job cut into two batches, or one entry into two, is refused by the hook that
+takes a commit's files together. Live since SW-3. What makes it real: content replaced because it was harmful, or a model of more than
+`storage.delete.batch_size` files removed in one request, followed by a restore from an older backup.

@@ -172,7 +172,8 @@ func restoreConnections(ctx context.Context, cfg *config.Config, out *outbound.F
 
 // restoreJournal builds the revocation journal of a source for the restore (R-BAK-020 check 8, R-BAK-024): the reader of the
 // journal on every connection of the source (R-BAK-030), each with the blob-store credentials or with its element of
-// --journal-credentials-file, and the replayer over the restore's session.
+// --journal-credentials-file, and the replayer over the restore's session, with the item store it withholds and lifts files through
+// (storage.md Q-STOR-792).
 func restoreJournal(cfg *config.Config, out *outbound.Factory, log *slog.Logger) func(context.Context, restore.JournalEnv) (restore.Journal, error) {
 	return func(ctx context.Context, e restore.JournalEnv) (restore.Journal, error) {
 		locs, err := sourceLocations(cfg, e.Sources)
@@ -183,7 +184,14 @@ func restoreJournal(cfg *config.Config, out *outbound.Factory, log *slog.Logger)
 		if err != nil {
 			return nil, err
 		}
-		return journalSource{reader: reader, Replayer: replay.New(replay.Options{DB: e.Runner, Reader: reader, Recorder: e.Recorder, StorageConnections: storageConnectionIDs(cfg), AdminBinding: authz.HasAdminBinding, Log: log})}, nil
+		content, err := app.ReplayContent(cfg, log)(ctx, e.Runner, e.Recorder)
+		if err != nil {
+			return nil, err
+		}
+		return journalSource{reader: reader, Replayer: replay.New(replay.Options{
+			DB: e.Runner, Reader: reader, Recorder: e.Recorder, StorageConnections: storageConnectionIDs(cfg), Content: content,
+			AdminBinding: authz.HasAdminBinding, Log: log,
+		})}, nil
 	}
 }
 

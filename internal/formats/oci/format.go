@@ -144,8 +144,9 @@ func (f *Format) Descriptor() formats.Descriptor {
 		// Every digest is the SHA-256 of the bytes it names, so a fill verifies whatever the checksum policy says (R-REPO-041).
 		VerifyAnnouncedDigests: true,
 		// A manifest is read within 4 MiB, 32 levels of nesting and 100,000 JSON values (R-OCI-020).
-		Limits:   untrusted.Limits{JSONDepth: 32, JSONMembers: 100_000},
-		DataPort: reflect.TypeFor[Store](),
+		Limits:         untrusted.Limits{JSONDepth: 32, JSONMembers: 100_000},
+		DataPort:       reflect.TypeFor[Store](),
+		RemovalJournal: "a manifest's deletion is journaled as oci.manifest.deleted and its restore as oci.manifest.restored; the replay marks the manifest in oci_tombstones, which every route of the image name refuses, and keeps its items (R-OCI-033)",
 	}
 }
 

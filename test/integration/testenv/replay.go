@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/app"
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -39,10 +41,20 @@ func ReplayEntry(db config.Database, event, entry string) (journal.Result, error
 	h32 := RandHex(16)
 	id := h32[:8] + "-" + h32[8:12] + "-4" + h32[13:16] + "-8" + h32[17:20] + "-" + h32[20:]
 	o := journal.Object{V: journal.Version, ID: id, At: time.Now().UTC(), Event: event, Entry: []byte(entry)}
+	// The platform's entries of a removal and a restore act through the restore's item store with every format's storage hooks
+	// (storage.md Q-STOR-792), whose events the replay records as the restore does.
+	rec, err := audit.New(audit.Options{DB: pg, Replica: "it-replay"})
+	if err != nil {
+		return journal.Result{}, err
+	}
+	content, err := app.ReplayContent(&config.Config{Database: db}, Quiet())(ctx, pg, rec)
+	if err != nil {
+		return journal.Result{}, err
+	}
 	var res journal.Result
 	err = pg.InTx(ctx, func(tx meta.Tx) error {
 		var err error
-		res, err = h.Apply(ctx, tx, journal.Env{Now: time.Now()}, o)
+		res, err = h.Apply(ctx, tx, journal.Env{Now: time.Now(), Content: content}, o)
 		return err
 	})
 	return res, err

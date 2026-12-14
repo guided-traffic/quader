@@ -70,6 +70,19 @@ type Env struct {
 	// StorageConnections are the ids of storage.connections of the configuration the restore or post-restore runs with. The replay
 	// of a destruction of storage keys destroys nothing of a connection it names, and nothing at all when it is empty (Q-HA-417).
 	StorageConnections []string
+	// Content is the item store, composed with the storage hooks of every format, that the platform's handlers of artifact.deleted and
+	// artifact.restored withhold files through and lift their withholding again (storage.md Q-STOR-792). The restore and `quader admin
+	// post-restore` set it; a replay without it reports those entries skipped.
+	Content Content
+}
+
+// Content is what the platform's replay of a removal and a restore asks of the item store (storage.md R-STOR-022, Q-STOR-792): in the
+// entry's transaction, Withhold moves the files a removal's entry names back into the trash, where the restored database holds them live
+// with the entry's digests, through the removal path of the running system, so that each format's storage hook takes its versions and
+// rows with them; Lift brings back from the trash what the withholding of the restore's deletion holds. Both are idempotent.
+type Content interface {
+	Withhold(ctx context.Context, tx meta.Tx, env Env, o Object) (Result, error)
+	Lift(ctx context.Context, tx meta.Tx, env Env, o Object) (Result, error)
 }
 
 // Notify forwards to the notifier; without one it does nothing. Env itself therefore satisfies the Notifier interfaces

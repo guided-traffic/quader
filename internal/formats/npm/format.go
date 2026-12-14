@@ -127,8 +127,9 @@ func (f *Format) Descriptor() formats.Descriptor {
 		// 64, compression ratio 100:1. The entry count and the unpacked size of a
 		// publish are npm.publish.max_tar_entries and max_unpacked_size, which are above
 		// the defaults of an inspection, so they are not tightened here.
-		Limits:   untrusted.Limits{ManifestEntryBytes: 1 << 20, JSONDepth: 64, Ratio: 100},
-		DataPort: reflect.TypeFor[Store](),
+		Limits:         untrusted.Limits{ManifestEntryBytes: 1 << 20, JSONDepth: 64, Ratio: 100},
+		DataPort:       reflect.TypeFor[Store](),
+		RemovalJournal: "an unpublish is journaled as npm.unpublish and a restore as npm.version.restored; the replay tombstones the version, which keeps its number reserved and applies the dist-tag rule (R-NPM-047)",
 		// A remote fill replaces a stored document without raising a package row, so it
 		// signals the early eviction of merged documents itself (R-REPO-020); every other
 		// change of a package is signalled by the writer (Q-ARCH-259).

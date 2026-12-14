@@ -283,6 +283,13 @@ type Descriptor struct {
 	// entry (storage.md R-STOR-045, Q-STOR-787). Kit check 34 holds a format that states it to a [DocumentRowsDropper] on its remote
 	// adapter, and a format with the hook to the statement.
 	DocumentRows bool
+	// RemovalJournal is the reason a format journals the removals and restores of its local repositories with events and a replay of
+	// its own (ha-and-helm.md R-HA-054): its mark withholds what the trash cannot, a version number a removal leaves reserved among
+	// them. Empty, the default: the platform journals a person's removal and a restore from the trash (artifact.deleted,
+	// artifact.restored), and a backup's replay withholds the files through the removal path, the format's storage hook taking its
+	// versions and rows with them (storage.md Q-STOR-792). Kit check 9 replays the journal's removal and restore of a format that
+	// states none.
+	RemovalJournal string
 }
 
 // DownloadUnit is what a format declares one download from an upstream to be (R-OPS-049, R-OPS-053). A queue row's run, a mirror pass's

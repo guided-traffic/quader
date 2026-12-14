@@ -13256,6 +13256,31 @@ and every commit that names it.
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-007, R-ARCH-008, R-ARCH-010 check 7;
 [bastion.md](spec/bastion.md) Q-BAS-570; [formats/huggingface.md](spec/formats/huggingface.md) R-HF-034, Q-HF-118.
 
+### ADR-569 · A format states in its descriptor that it journals its removals itself
+
+**Status:** Decided by the development agent on 2026-12-14, building package SW-3. An addition: `ContractVersion` stays 24.
+
+**Context.** The platform journals a person's removal and a restore from the trash can for every format, and a backup's replay withholds
+the files through the trash can ([storage.md](spec/storage.md) Q-STOR-792). OCI, Ollama, npm, Debian, Ansible and NuGet already journal
+with events of their own, whose replay writes a mark the trash cannot (a tombstone, a reserved version number). Two journals of one
+removal would replay twice, in an order the writers choose.
+
+**Decision.** `formats.Descriptor.RemovalJournal` is a string: the reason a format journals its removals and restores itself, empty by
+default. The item store reads it through the composition root (`items.Options.OwnJournal`) and writes no entry of `artifact.deleted` and
+`artifact.restored` for a format that states one. Kit check 9 replays the platform's entry of a removal and of its restore for every
+format that states none, on the fixture's change cases, and checks that the removed versions are gone and the restore brings them back.
+
+**Consequences.** A new format is covered by the platform's journal without a line of its own, and the kit shows that its hooks let the
+replay withhold and lift. A format that keeps its own journal names it, so the choice is read in the descriptor and in
+`internal/formats/testdata/contract.txt`.
+
+**Alternatives considered.** A boolean: it would not say why, and the reason is what a reviewer checks. Both journals for the six formats:
+two replays of one removal, a trash operation beside a tombstone. An optional interface on the format: a descriptor field is declarative
+and read without an instance.
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH-010 check 9; [storage.md](spec/storage.md) R-STOR-022, R-STOR-023,
+Q-STOR-792; [ha-and-helm.md](spec/ha-and-helm.md) R-HA-054.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -17657,10 +17682,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-350 questions on [spec/storage.md](spec/storage.md).
+351 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 350 questions</summary>
+<summary>Q-STOR: 351 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18013,6 +18038,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-788](spec/storage.md#q-stor-788--what-a-format-keeps-of-a-removed-documents-rows) | What a format keeps of a removed document's rows | Decided by the development agent on 2026-12-14 (RS-28) | (a) for each. | [ADR-551](#adr-551--the-format-contract-gains-the-hook-that-drops-the-rows-of-a-removed-document) |
 | [Q-STOR-790](spec/storage.md#q-stor-790--a-run-names-every-version-its-rule-matched-and-a-protection-kept-with-each-protection) | A run names every version its rule matched and a protection kept, with each protection | Decided by the development agent on 2026-12-14 (RS-40) | (a) A version is *matched* when every condition and pattern selects it (the newest N of `keepNewest` are not); a matched version a protection holds is a row `kept` with every reason, in every kind of run; a mark whose version is kept goes, as `kept` instead of `unmatched` or `unmarked` | [ADR-331](#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules), [ADR-499](#adr-499--a-branch-or-tag-a-hugging-face-remote-stores-protects-its-commit-from-a-cleanup-rule) |
 | [Q-STOR-791](spec/storage.md#q-stor-791--a-withheld-version-is-matched-in-the-order-of-every-version-of-its-package) | A withheld version is matched in the order of every version of its package | Decided by the development agent on 2026-12-14 (RS-40) | (a) Match it in the order of every version, the withheld included; the live versions' selection stays the order of the live ones alone | — |
+| [Q-STOR-792](spec/storage.md#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can) | The platform journals every format's removal and restore, and its replay goes through the trash can | Decided by the development agent on 2026-12-14 (package SW-3) | (a) The item store journals the files of a person's removal and restore on `artifact.deleted` and `artifact.restored`, the replay moves the live files with the digests into the trash through the format's hooks and lifts only what such an operation holds | [ADR-569](#adr-569--a-format-states-in-its-descriptor-that-it-journals-its-removals-itself) |
 | [Q-STOR-795](spec/storage.md#q-stor-795--a-files-read-of-a-virtual-repository-serves-the-file-a-member-stores) | A `/files/` read of a virtual repository serves the file a member stores | Decided by the development agent on 2026-12-14 (SW-2) | (a) The members' stored files, walked as `servingMember` walks them: a generated item of the virtual repository's own first, then the routing's members that take part, local before remote, the first whose file the caller may read as a read through the virtual repository (the coordinate's `Addressed`: the member's grants, nested gates, a token scope that names the virtual repository, the endpoint's exposure of it); the holder's checks decide, a refusal ends the walk | — |
 
 </details>

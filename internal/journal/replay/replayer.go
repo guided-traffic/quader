@@ -32,6 +32,8 @@ type Options struct {
 	// StorageConnections are the ids of the restoring configuration's storage.connections (journal.Env.StorageConnections): the
 	// replay of a destruction of storage keys skips a connection they name, and every such entry when they are empty (Q-HA-417).
 	StorageConnections []string
+	// Content is the item store the platform's handlers of a removal and a restore act through (journal.Env.Content, Q-STOR-792).
+	Content journal.Content
 	// AdminBinding fills Summary.NoAdminBinding; nil leaves it false.
 	AdminBinding AdminBindingCheck
 	// Newest returns the time of the newest audit event of the restored database; ok is false when there is none or the
@@ -91,7 +93,9 @@ func (r *Replayer) Replay(ctx context.Context, opts journal.ReplayOptions) (*jou
 		sum.Counts[journal.Skipped]++
 		line(opts, fmt.Sprintf("unreadable %q skipped: %s", u.Key, u.Reason))
 	}
-	env := journal.Env{Now: r.o.Now(), RestoredTo: opts.RestoredTo, Notifier: r.o.Notifier, StorageConnections: r.o.StorageConnections}
+	env := journal.Env{
+		Now: r.o.Now(), RestoredTo: opts.RestoredTo, Notifier: r.o.Notifier, StorageConnections: r.o.StorageConnections, Content: r.o.Content,
+	}
 	for _, o := range entries {
 		if o.Warning != "" {
 			sum.Warnings = append(sum.Warnings, o.ID+": "+o.Warning)

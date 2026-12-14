@@ -22,9 +22,10 @@ RETURNING version;
 -- name: InsertTrashOperation :exec
 -- A deletion of the trash can (Q-STOR-748): its repository, the path the person named, its cause and who; items and bytes grow with
 -- every statement that trashes files in it (AddToTrashOperation). Every batch of the delete job names its operation again: the first
--- writes the row.
-INSERT INTO trash_operations (id, repo_id, path, cause, trashed_by)
-VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(repo_id)::bigint, sqlc.arg(path)::text, sqlc.arg(cause)::text, NULLIF(sqlc.arg(actor)::text, '')::uuid)
+-- writes the row. replay_of is the journaled deletion a backup's replay withholds the files for (Q-STOR-792), '' for none.
+INSERT INTO trash_operations (id, repo_id, path, cause, trashed_by, replay_of)
+VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(repo_id)::bigint, sqlc.arg(path)::text, sqlc.arg(cause)::text, NULLIF(sqlc.arg(actor)::text, '')::uuid,
+        NULLIF(sqlc.arg(replay_of)::text, '')::uuid)
 ON CONFLICT (id) DO NOTHING;
 
 -- name: AddToTrashOperation :exec
@@ -139,3 +140,38 @@ RETURNING id, path, kind, blob_sha256, size, COALESCE(version_id, 0)::bigint AS 
 DELETE FROM trash_operations o
  WHERE o.id = ANY(sqlc.arg(ids)::text[]::uuid[])
    AND NOT EXISTS (SELECT 1 FROM items i WHERE i.trash_operation = o.id);
+
+-- name: ReplayRepository :many
+-- The repository a journal entry of the platform names by its id (Q-STOR-792), with what the item store and the storage hooks dispatch
+-- on; no row for an unknown id or a repository being deleted. trash: reads no item.
+SELECT r.id, pr.key::text AS project_key, r.key::text AS repo_key, r.class::text AS class, r.format::text AS format
+  FROM repositories r
+  JOIN project pr ON pr.id = r.project_id
+ WHERE r.id = sqlc.arg(repo_id)::bigint AND r.lifecycle <> 'deleting';
+
+-- name: ReplayFilesAt :many
+-- The files of a repository at the paths a journal entry names, live and trashed, with the operation of a trashed one and the deletion
+-- that operation stands for (Q-STOR-792): the replay acts only on a file whose digest is the entry's. trash: reads the trashed rows on
+-- purpose.
+SELECT i.id, (i.path COLLATE "C")::text AS path, i.blob_sha256, COALESCE(i.size, 0)::bigint AS size, COALESCE(i.version_id, 0)::bigint AS version_id,
+       i.generated, (i.trashed_at IS NOT NULL)::boolean AS trashed, COALESCE(i.trash_operation::text, '')::text AS operation,
+       COALESCE(o.replay_of::text, '')::text AS replay_of
+  FROM items i
+  LEFT JOIN trash_operations o ON o.id = i.trash_operation
+ WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.path = ANY(sqlc.arg(paths)::text[]) AND i.kind = 'file'
+ ORDER BY i.path COLLATE "C", i.id;
+
+-- name: ReplayTrashOperation :many
+-- The trash operation a backup's replay withholds files in for one journaled deletion (Q-STOR-792): every entry of the deletion joins
+-- it, as every batch of a delete job joins the deletion's. trash: reads the trash operations.
+SELECT id::text AS id FROM trash_operations
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND replay_of = sqlc.arg(replay_of)::text::uuid
+ ORDER BY trashed_at, id
+ LIMIT 1;
+
+-- name: AdoptTrashOperation :exec
+-- The operation of the restored database that holds the files of a journaled deletion because it is that deletion (a backup taken after
+-- the trash took them): it stands for the deletion from now on, so the restore's entry lifts it (Q-STOR-792). trash: writes a trash
+-- operation.
+UPDATE trash_operations SET replay_of = id
+ WHERE id = sqlc.arg(id)::text::uuid AND repo_id = sqlc.arg(repo_id)::bigint AND replay_of IS NULL;

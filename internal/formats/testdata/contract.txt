@@ -206,6 +206,7 @@ formats.Descriptor: field NoProbe string
 formats.Descriptor: field NotifyAreas []string
 formats.Descriptor: field Probes []ProbeRoute
 formats.Descriptor: field PropertyPrefix string
+formats.Descriptor: field RemovalJournal string
 formats.Descriptor: field VerifyAnnouncedDigests bool
 formats.Descriptor: field VersionCanon catalog.VersionCanon
 formats.Descriptor: field VersionFetch VersionFetch

@@ -205,6 +205,15 @@ a missing member, an oversized value or a digest that is not the expected shape 
   A refused number does not come back
   ([H-585](nuget-publish.md#h-585--a-forged-nuget-journal-entry-takes-a-version-number-out-of-use-for-good)). The
   system principal of the restore (the nil UUID) is the actor of what the replay writes.
+- **The item store withholds into the trash can** ([journal.go](../../internal/items/journal.go),
+  [Q-STOR-792](../spec/storage.md#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can)).
+  An `artifact.deleted` entry acts only on a local repository of a format without a journal of its own, and only on live files at the
+  paths it names that hold exactly the digests it names; an entry of more than 1,000 files, a path beyond 1,024 bytes, an id that is no UUID
+  or a digest that is no SHA-256 is skipped before a statement runs. A forged entry can move such files into the trash can, through the
+  format's hooks; the replay's output lists each one and an administrator restores them from the trash can, but once the trash can's
+  retention (14 days by default) has passed they go for good, as any deletion does. It adds nothing to what the same credential does to the blobs directly
+  ([H-11](../spec/storage.md#h-11--object-store-principals-bypass-quaders-authorization-and-integrity-checks)). An `artifact.restored` entry
+  lifts only what an operation of a replayed deletion holds, never what a person trashed, and never other bytes.
 - **Remote-cache purgers** ([fixup](../../internal/backup/fixup/npm.go)) delete the cached items of the remote repositories of their format
   through the storage delete path and the cache entries and index rows of those repositories; they read the remote repositories of the
   format and nothing else, so a local repository, its tombstones and its reservations survive a purge.
@@ -456,7 +465,7 @@ The mechanisms of this page add:
 - [H-37](../spec/ha-and-helm.md#h-37--a-database-restore-revives-revoked-credentials-and-removed-grants): a database restore revives revoked credentials and removed grants where the journal does not reach.
 - [H-50](../spec/formats/nuget.md#h-50--a-restore-revives-nuget-versions-deleted-after-the-backups-snapshot-and-can-free-lost-version-numbers): a restore revives NuGet versions deleted after the backup's snapshot and can free lost version numbers.
 - [H-51](../spec/formats/npm.md#h-51--a-restore-reverts-npm-metadata-changes-made-after-the-backups-snapshot): a restore reverts npm metadata changes made after the backup's snapshot.
-- [H-3665](../spec/formats/huggingface.md#h-3665--a-restore-of-a-backup-from-before-a-commits-removal-serves-the-commit-again): a restore revives Hugging Face commits removed after the backup's snapshot.
+- [H-3672](../spec/storage.md#h-3672--an-overwrite-and-a-removal-a-replay-could-not-take-come-back-with-a-restore): a restore serves again what an overwrite after the backup's snapshot replaced, and a removal whose entry the replay's hooks refuse.
 - [H-585](nuget-publish.md#h-585--a-forged-nuget-journal-entry-takes-a-version-number-out-of-use-for-good): a forged NuGet journal entry takes a version number out of use for good.
 - [H-553](../spec/backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential): a journal object can be overwritten with the runtime credential.
 - [H-554](../spec/backup-and-restore.md#h-554--a-compromised-backup-pod-can-hold-garbage-collection): a compromised backup pod can hold garbage collection.

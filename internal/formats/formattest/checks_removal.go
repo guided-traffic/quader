@@ -24,7 +24,12 @@ import (
 //     ("delete", "trash", "move", and "purge" of what the trash took): each takes the same files and the same versions, so what hangs
 //     on a removed file (a
 //     provenance file, a .mod, a signature, the tags of a manifest) follows it into the same removal whatever its reason (storage.md
-//     Q-STOR-744); and the restore of the trash brings every file and version back (R-STOR-023).
+//     Q-STOR-744); and the restore of the trash brings every file and version back (R-STOR-023);
+//   - of a format whose removals the platform journals (Descriptor.RemovalJournal empty, storage.md Q-STOR-792), the journal's replay:
+//     each removal's entry names the files its first event took with their digests, and on a fresh Host after the seed, which stands
+//     for a backup from before the change, the replay takes without a request into the trash the files it holds live with those digests
+//     and takes the same versions away as the change's removals took; the replay of the restore's entry brings every file and version
+//     back. A format that journals with events of its own states why in RemovalJournal, and its kit replays nothing here.
 
 // localRevision is the first rule for the package after a change.
 func (r *run) localRevision(what string, h *Host, name string) {
@@ -234,4 +239,90 @@ func goneFiles(before, after map[string]bool) []string {
 		}
 	}
 	return out
+}
+
+// journaled is one removal's journal entry as the item store writes it (Q-STOR-792): each file its first event took, with its digest.
+type journaled struct {
+	paths   []string
+	digests map[string][]byte
+}
+
+// journalOf returns the entries of the removals the change made on h, in order.
+func journalOf(h *Host) []journaled {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	var out []journaled
+	for _, rm := range h.removals {
+		if len(rm.paths) == 0 {
+			continue
+		}
+		j := journaled{digests: map[string][]byte{}}
+		for _, p := range rm.paths {
+			if rec, ok := h.items[p]; ok {
+				j.paths = append(j.paths, p)
+				j.digests[p] = slices.Clone(rec.digests.SHA256)
+			}
+		}
+		out = append(out, j)
+	}
+	return out
+}
+
+// withDigest returns the paths of j that h holds live with the entry's digests: what the replay of j takes (Q-STOR-792).
+func withDigest(h *Host, j journaled) []string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	var out []string
+	for _, p := range j.paths {
+		if rec, ok := h.items[p]; ok && !rec.removed && slices.Equal(rec.digests.SHA256, j.digests[p]) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// replayJournal is the fourth rule for a change case that ran on done; seeded holds the package's live versions after the seed.
+func (r *run) replayJournal(c ChangeCase, done *Host, seeded []string) {
+	if r.d.RemovalJournal != "" {
+		return
+	}
+	entries := journalOf(done)
+	if len(entries) == 0 {
+		return
+	}
+	what := fmt.Sprintf("change %q replayed from the journal after a restore of a backup from before it", c.Name)
+	h := r.host("")
+	if c.Seed != nil {
+		if err := c.Seed(h); err != nil {
+			return // the first run reported a failing seed
+		}
+	}
+	paths, versions := h.livePaths(), h.liveVersions(c.Package)
+	var taken []string
+	for _, j := range entries {
+		files := withDigest(h, j)
+		if len(files) == 0 {
+			continue // what the backup does not hold with the entry's bytes: the replay leaves it
+		}
+		if err := h.Remove(context.Background(), nil, "trash", files...); err != nil {
+			r.failf("%s: the replay of the removal of %v is refused: %v; the storage hook takes a journaled removal without its request (storage.md Q-STOR-792)",
+				what, files, err)
+			return
+		}
+		taken = append(taken, files...)
+	}
+	live := h.livePaths()
+	for _, p := range taken {
+		if live[p] {
+			r.failf("%s: %s is still served after the replay of its removal (storage.md Q-STOR-792)", what, p)
+		}
+	}
+	if got, want := gone(versions, h.liveVersions(c.Package)), gone(seeded, done.liveVersions(c.Package)); !slices.Equal(got, want) {
+		r.failf("%s: the replay takes the versions %v of %q away and the change took %v: a backup's replay withholds what the removal took (storage.md Q-STOR-792)",
+			what, got, c.Package, want)
+	}
+	if len(taken) == 0 {
+		return
+	}
+	r.restoreTrash(what+", its restore replayed", h, c.Package, [][]string{taken}, paths, versions)
 }

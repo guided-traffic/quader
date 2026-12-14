@@ -231,6 +231,9 @@ type RestoreSpec struct {
 	Job string
 	// Extra runs first in the transaction: a job holds its subject's credential with it.
 	Extra func(ctx context.Context, tx meta.Tx) error
+	// replay is the lift of a backup's replay (Q-STOR-792): it writes no entry of the revocation journal, since the entry it replays
+	// stands in the journal already.
+	replay bool
 }
 
 // RestoreResult counts what a restore did: the files back where they were, the files of skipped units, and a message per skipped file.
@@ -373,8 +376,12 @@ func (s *Store) restoreUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec
 	if err := s.leaveOperation(ctx, qs, u.Operation, len(back), bytes); err != nil {
 		return 0, nil, err
 	}
-	for _, r := range back {
-		if err := s.recordTrashEvent(ctx, tx, audit.EventArtifactRestored, spec.Actor, spec.Source, spec.Endpoint, spec.Job, u, r.Path, r.BlobSha256, r.Size); err != nil {
+	entries, err := s.restoreEntries(spec, u, back)
+	if err != nil {
+		return 0, nil, err
+	}
+	for j, r := range back {
+		if err := s.recordTrashEvent(ctx, tx, audit.EventArtifactRestored, spec.Actor, spec.Source, spec.Endpoint, spec.Job, u, r.Path, r.BlobSha256, r.Size, entries[j]); err != nil {
 			return 0, nil, err
 		}
 	}
@@ -494,9 +501,10 @@ func (s *Store) leaveOperation(ctx context.Context, qs *q.Queries, op string, n 
 	return err
 }
 
-// recordTrashEvent writes artifact.restored or artifact.purged for one file (Q-STOR-748).
+// recordTrashEvent writes artifact.restored or artifact.purged for one file (Q-STOR-748), with the revocation journal's entry the event
+// carries, nil for none (Q-STOR-792).
 func (s *Store) recordTrashEvent(ctx context.Context, tx meta.Tx, typ string, actor audit.Actor, src audit.Source, endpoint, job string,
-	u TrashUnit, path string, digest []byte, size int64,
+	u TrashUnit, path string, digest []byte, size int64, entry json.RawMessage,
 ) error {
 	details := map[string]any{"path": path, "sha256": hex.EncodeToString(digest), "size": size, "operation": u.Operation}
 	if job != "" {
@@ -511,6 +519,7 @@ func (s *Store) recordTrashEvent(ctx context.Context, tx meta.Tx, typ string, ac
 	return s.rec.RecordTx(ctx, tx, audit.Event{
 		Type: typ, Actor: actor, Outcome: audit.Success, Source: src, Endpoint: endpoint,
 		Subject: audit.Subject{Kind: "repository", Name: name.String()}, Repository: name.String(), Project: name.Project, Path: path, Details: raw,
+		Journal: entry,
 	})
 }
 
@@ -581,7 +590,7 @@ func (s *Store) purgeUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec P
 	}
 	for _, f := range u.Files {
 		bytes += f.Size
-		if err := s.recordTrashEvent(ctx, tx, audit.EventArtifactPurged, spec.Actor, spec.Source, spec.Endpoint, "", u, f.Path, f.SHA256, f.Size); err != nil {
+		if err := s.recordTrashEvent(ctx, tx, audit.EventArtifactPurged, spec.Actor, spec.Source, spec.Endpoint, "", u, f.Path, f.SHA256, f.Size, nil); err != nil {
 			return 0, err
 		}
 	}

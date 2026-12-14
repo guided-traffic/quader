@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/app"
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/auth/scope"
@@ -40,7 +41,11 @@ func realJournal(cfg *config.Config) func(context.Context, restore.JournalEnv) (
 		if err != nil {
 			return nil, err
 		}
-		return realJournalSource{reader: reader, Replayer: replay.New(replay.Options{DB: e.Runner, Reader: reader, Recorder: e.Recorder, AdminBinding: authz.HasAdminBinding})}, nil
+		content, err := app.ReplayContent(cfg, testenv.Quiet())(ctx, e.Runner, e.Recorder)
+		if err != nil {
+			return nil, err
+		}
+		return realJournalSource{reader: reader, Replayer: replay.New(replay.Options{DB: e.Runner, Reader: reader, Recorder: e.Recorder, Content: content, AdminBinding: authz.HasAdminBinding})}, nil
 	}
 }
 
