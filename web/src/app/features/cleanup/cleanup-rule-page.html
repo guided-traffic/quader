@@ -107,7 +107,7 @@
 
   @if (preview(); as p) {
     <section class="cleanup-section" aria-labelledby="cleanup-preview-heading" data-testid="cleanup-preview-result">
-      <h2 id="cleanup-preview-heading" i18n="@@cleanup.preview.heading">Preview</h2>
+      <h2 id="cleanup-preview-heading" tabindex="-1">{{ kind(p) }}</h2>
       @if (open(p)) {
         <quader-loading i18n="@@cleanup.preview.running">Running the preview: nothing is changed.</quader-loading>
       } @else {
@@ -118,22 +118,22 @@
         @if (itemsFailure(); as f) {
           <quader-error-notice [error]="f" (retry)="itemsFailure.retry()" />
         } @else if (sample(); as s) {
-          @for (r of skipped(s.items); track r) {
-          <p class="banner-warning" role="note" data-testid="cleanup-skipped">
-            <span class="material-icons inline warn" aria-hidden="true">warning</span>
-            <span>{{ skippedText(r) }}</span>
-          </p>
-        }
-          @if (selected(s.items).length > 0) {
-            <quader-data-table group="cleanup-sample" [caption]="sampleCaption" [columns]="sampleColumns()">
-              @for (i of selected(s.items); track i.seq) {
+          @for (r of skipped(s.skipped); track r) {
+            <p class="banner-warning" role="note" data-testid="cleanup-skipped">
+              <span class="material-icons inline warn" aria-hidden="true">warning</span>
+              <span>{{ skippedText(r) }}</span>
+            </p>
+          }
+          @if (s.items.length > 0) {
+            <quader-data-table group="cleanup-sample" [caption]="sampleCaption()" [columns]="sampleColumns()">
+              @for (i of s.items; track i.seq) {
                 <tr>
                   @if (scope().kind === 'instance') {
                     <td translate="no">{{ i.repository }}</td>
                   }
                   <th scope="row" translate="no" class="wrap"><span class="name-cell">{{ itemName(i) }}</span></th>
                   @if (unit() !== 'file') {
-                    <td translate="no">{{ i.version }}</td>
+                    <td translate="no">{{ itemVersion(i) }}</td>
                   }
                   <td class="numeric">{{ size(i.sizeBytes) }}</td>
                   <td><time [attr.datetime]="i.createdAt">{{ i.createdAt | time: 'stamp' }}</time></td>
@@ -147,15 +147,24 @@
                 </tr>
               }
             </quader-data-table>
-            <p class="row-actions">
-              @if (s.more) {
-                <span class="hint" i18n="@@cleanup.preview.first">The first {{ s.items.length }} of the selection; the report lists every one.</span>
-              }
-              <a class="btn btn-default btn-sm" [href]="report(p)" download i18n="@@cleanup.run.report">Report (CSV)</a>
-            </p>
+            @if (s.more) {
+              <p class="hint" i18n="@@cleanup.preview.first">The first {{ s.items.length }} of the selection; the report lists every one.</p>
+            }
           }
+          @if (s.kept.length > 0) {
+            <!-- Details on demand: the count stands in the outcome, why each was kept behind the fold (Q-UI-2136). -->
+            <quader-disclosure class="kept-fold" data-testid="cleanup-kept" [level]="3" [heading]="keptHeading(p)" [hint]="keptHint">
+              <quader-cleanup-kept [items]="s.kept" [unit]="unit()" [showRepository]="scope().kind === 'instance'" />
+              @if (p.kept > s.kept.length) {
+                <p class="hint" i18n="@@cleanup.kept.first">The first {{ s.kept.length }} of them; the report lists every one with why.</p>
+              }
+            </quader-disclosure>
+          }
+          <p class="row-actions">
+            <a class="btn btn-default btn-sm" [href]="report(p)" download i18n="@@cleanup.run.report">Report (CSV)</a>
+          </p>
         } @else {
-          <quader-loading i18n="@@cleanup.preview.loading">Loading what the preview selected.</quader-loading>
+          <quader-loading i18n="@@cleanup.run.loading">Loading what the run did and what it kept.</quader-loading>
         }
       }
     </section>
@@ -187,7 +196,16 @@
 
   <section class="cleanup-section" aria-labelledby="cleanup-runs-heading">
     <h2 id="cleanup-runs-heading" i18n="@@cleanup.runs.heading">Runs</h2>
-    <quader-cleanup-runs [runs]="d.runs" [unit]="unit()" [canStop]="canWrite()" [stopping]="stopping()" (stop)="stop($event)" />
+    <quader-cleanup-runs
+      [runs]="d.runs"
+      [unit]="unit()"
+      [canStop]="canWrite()"
+      [stopping]="stopping()"
+      (stop)="stop($event)"
+      [canShow]="true"
+      [shown]="shownId()"
+      (show)="showRun($event)"
+    />
   </section>
 
   @if (d.exceptions.length > 0) {

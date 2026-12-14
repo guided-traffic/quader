@@ -1,13 +1,25 @@
 import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { CleanupException, CleanupMark, CleanupRule, CleanupRun, cleanupReportUrl } from '../../api/cleanup-api';
+import { CleanupException, CleanupMark, CleanupRule, CleanupRun, CleanupRunItem, cleanupReportUrl } from '../../api/cleanup-api';
 import { SessionStore } from '../../core/session-store';
 import { TimePipe } from '../../shared/time-pipe';
 import { Busy } from '../../shared/ui/busy';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { NoValue } from '../../shared/ui/no-value';
-import { CleanupUnit, runKindText, runOpen, runOutcome, runStatusBadge, ruleSentence, stoppedByPause, unitOf, whenText } from './cleanup-model';
+import {
+  CleanupUnit,
+  itemVersion,
+  keptReasonText,
+  runKindText,
+  runOpen,
+  runOutcome,
+  runStatusBadge,
+  ruleSentence,
+  stoppedByPause,
+  unitOf,
+  whenText,
+} from './cleanup-model';
 
 /**
  * The rules of a scope (storage.md R-STOR-037): each by its key, a link to its page, with what it does in one sentence, when it runs,
@@ -109,7 +121,7 @@ export class CleanupRules {
 
 /**
  * The runs of a rule, or of every rule (storage.md R-STOR-042): when each started, what it was, its status, its counts and bytes, and
- * at its end its report as CSV; an open run offers **Stop** instead. A row of a preview opens its result where the page shows one.
+ * at its end its report as CSV, or **Details** where the page shows a run's details with its report; an open run offers **Stop** instead.
  */
 @Component({
   selector: 'quader-cleanup-runs',
@@ -149,6 +161,11 @@ export class CleanupRules {
                   <ng-container i18n="@@cleanup.run.stop">Stop</ng-container>
                 </button>
               }
+            } @else if (canShow()) {
+              <!-- One word per row (R-UI-163): the details hold the report too. -->
+              <button class="btn btn-default" type="button" [attr.aria-pressed]="shown() === r.id" (click)="show.emit(r)">
+                <ng-container i18n="@@cleanup.run.details">Details</ng-container>
+              </button>
             } @else {
               <a class="btn btn-default" [href]="report(r)" download i18n="@@cleanup.run.report">Report (CSV)</a>
             }
@@ -177,6 +194,11 @@ export class CleanupRuns {
   /** The run whose stop is being sent. */
   readonly stopping = input<string | null>(null);
   readonly stop = output<CleanupRun>();
+  /** A finished run offers **Details**, which the page shows above (the rule's page). */
+  readonly canShow = input(false);
+  /** The run whose details the page shows. */
+  readonly shown = input<string | null>(null);
+  readonly show = output<CleanupRun>();
 
   protected readonly caption = $localize`:@@cleanup.runs.caption:Runs, newest first`;
   protected readonly emptyText = $localize`:@@cleanup.runs.empty:No run yet.`;
@@ -320,4 +342,77 @@ export class CleanupExceptions {
     { id: 'kept', label: $localize`:@@cleanup.col.kept:Kept on` },
     ...(this.canRemove() ? [{ id: 'actions', label: $localize`:@@cleanup.col.actions:Actions`, hideLabel: true }] : []),
   ]);
+}
+
+/**
+ * The units a run matched and kept, one row per unit, named by its version (R-UI-283), with every reason that kept it in a sentence
+ * (storage.md R-STOR-042, Q-STOR-790): its package's latest, a person's exception, withheld since a restore, an npm tag, the newest of a
+ * Debian suite, a Hugging Face ref. A unit whose scheduled deletion the run removed says so.
+ */
+@Component({
+  selector: 'quader-cleanup-kept',
+  imports: [DataTable],
+  template: `
+    <quader-data-table group="cleanup-kept" [caption]="caption" [columns]="columns()">
+      @for (i of items(); track i.seq) {
+        <tr>
+          @if (showRepository()) {
+            <td translate="no">{{ i.repository }}</td>
+          }
+          <th scope="row" translate="no" class="wrap"><span class="name-cell">{{ i.package || i.path }}</span></th>
+          @if (unit() !== 'file') {
+            <td translate="no">{{ version(i) }}</td>
+          }
+          <td class="wrap">
+            <ul class="reasons">
+              @for (r of reasons(i); track $index) {
+                <li>{{ r }}</li>
+              }
+            </ul>
+            @if (i.message) {
+              <span class="secondary block" i18n="@@cleanup.kept.unmarked">Its scheduled deletion was removed.</span>
+            }
+          </td>
+        </tr>
+      }
+    </quader-data-table>
+  `,
+  styles: `
+    .reasons {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .block {
+      display: block;
+    }
+    /* A long package name breaks anywhere once the list stands as blocks, as the page's sample does (cleanup.scss). */
+    .quader-data-table.stacked .name-cell {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  `,
+})
+export class CleanupKept {
+  readonly items = input.required<readonly CleanupRunItem[]>();
+  readonly unit = input<CleanupUnit>('version');
+  /** An instance-wide rule's run names each unit's repository. */
+  readonly showRepository = input(false);
+
+  protected readonly caption = $localize`:@@cleanup.kept.caption:What the rule matched but kept, and why`;
+  protected readonly columns = computed<readonly TableColumn[]>(() => [
+    ...(this.showRepository() ? [{ id: 'repository', label: $localize`:@@cleanup.col.repository:Repository` }] : []),
+    this.unit() === 'file'
+      ? { id: 'package', label: $localize`:@@cleanup.col.file:File`, wrap: true }
+      : { id: 'package', label: this.unit() === 'tag' ? $localize`:@@cleanup.col.image:Image` : $localize`:@@cleanup.col.package:Package`, wrap: true },
+    ...(this.unit() === 'file' ? [] : [{ id: 'version', label: this.unit() === 'tag' ? $localize`:@@cleanup.col.tag:Tag` : $localize`:@@cleanup.col.version:Version` }]),
+    { id: 'why', label: $localize`:@@cleanup.col.why:Why it was kept`, wrap: true },
+  ]);
+
+  protected version(i: CleanupRunItem): string {
+    return itemVersion(i);
+  }
+  protected reasons(i: CleanupRunItem): string[] {
+    return i.reasons.map((r) => keptReasonText(r, this.unit()));
+  }
 }

@@ -2726,13 +2726,14 @@ The cleanup rules of [cleanup.md](cleanup.md) (api-and-ui.md R-UI-282) in [featu
 
 | File | Responsibility |
 |---|---|
-| `cleanup-model.ts` | Pure: the conditions a format offers (`capsOf`), a rule and a run in words, the editor's draft and the input it sends, the draft's own problems |
+| `cleanup-model.ts` | Pure: the conditions a format offers (`capsOf`), a rule and a run in words, why a run kept a version (`keptReasonText`) and a model's commit by its refs (`itemVersion`), the editor's draft and the input it sends, the draft's own problems |
 | `repository-cleanup.ts` | The tab **Cleanup** of a repository (`…/cleanup`, a tab of [repository-content](../../web/src/app/features/repositories/content/repository-content.ts)) |
-| `cleanup-rule-page.ts` / `.html` | A rule's page, of a repository and of the instance: preview, run, the scheduled versions, runs, kept versions |
+| `cleanup-rule-page.ts` / `.html` | A rule's page, of a repository and of the instance: preview, run, a run's details with what it kept (`readDetail`, Q-UI-2136), the scheduled versions, runs, a person's exceptions |
 | `cleanup-rule-editor.ts` / `.html` | The editor; **Preview** asks the engine's preview of an unsaved rule, nothing stored (Q-UI-1703, Q-STOR-554) |
 | `cleanup-admin.ts` | **Admin area › Settings › Cleanup rules** (`/admin/cleanup`, the role `admin`, the nav entry's `role`) |
-| `cleanup-tables.ts` | The tables of rules, runs, scheduled versions and kept versions every page shares |
+| `cleanup-tables.ts` | The tables of rules, runs (with **Details**), scheduled versions and exceptions every page shares, and a run's kept versions with why (`CleanupKept`) |
 | `cleanup-acts.ts` | The questions with numbers before a deletion, and a preview an act waits for |
+| `cleanup.states.spec.ts` | The state `cleanup-run-kept`: a preview's kept versions, one of every reason kind |
 
 The badge **Deletion scheduled** is a view ([views/packages/cleanup-badge.ts](../../web/src/app/views/packages/cleanup-badge.ts)); its **Keep** is
 the place `CLEANUP_KEEP_ACT` of `views/acts.ts`, which the package pages and a repository's page provide. The API is

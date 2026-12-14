@@ -16,15 +16,15 @@
           - text: Scheduled
           - button "About the column Scheduled"
     - rowgroup:
-      - 'row "prerelease-sweep Deletes: pre-releases only Once, at <time> Completed 1 version selected · 2.0 KiB, 2.0 KiB freed 0"':
+      - 'row "prerelease-sweep Deletes: pre-releases only Once, at <time> Completed 1 version selected · 2.0 KiB, 2.0 KiB freed · 1 version kept 0"':
         - rowheader "prerelease-sweep":
           - link "prerelease-sweep":
             - /url: /ui/projects/web-frontend/repositories/npm-internal/cleanup/prerelease-sweep
         - 'cell "Deletes: pre-releases only"'
         - cell "Once, at <time>"
-        - cell "Completed 1 version selected · 2.0 KiB, 2.0 KiB freed"
+        - cell "Completed 1 version selected · 2.0 KiB, 2.0 KiB freed · 1 version kept"
         - cell "0"
-      - 'row "stale-versions Old builds of the helpers, deleted two weeks after they are scheduled. Schedules for deletion: all but the newest version of each package Every day at <time> UTC Next <time> Completed 2 versions scheduled for deletion 2"':
+      - 'row "stale-versions Old builds of the helpers, deleted two weeks after they are scheduled. Schedules for deletion: all but the newest version of each package Every day at <time> UTC Next <time> Completed 2 versions scheduled for deletion · 1 version kept 2"':
         - rowheader "stale-versions Old builds of the helpers, deleted two weeks after they are scheduled.":
           - link "stale-versions":
             - /url: /ui/projects/web-frontend/repositories/npm-internal/cleanup/stale-versions
@@ -33,7 +33,7 @@
         - cell "Every day at <time> UTC Next <time>":
           - text: Every day at <time> UTC Next
           - time: <time>
-        - cell "Completed 2 versions scheduled for deletion"
+        - cell "Completed 2 versions scheduled for deletion · 1 version kept"
         - cell "2"
 - region "Scheduled for deletion":
   - heading "Scheduled for deletion" [level=2]
@@ -87,7 +87,7 @@
         - columnheader "Outcome"
         - columnheader "Actions"
     - rowgroup:
-      - row "<time> prerelease-sweep Preview Completed 1 version selected · 2.0 KiB, 2.0 KiB freed Report (CSV)":
+      - row "<time> prerelease-sweep Preview Completed 1 version selected · 2.0 KiB, 2.0 KiB freed · 1 version kept Report (CSV)":
         - rowheader "<time>":
           - time: <time>
         - cell "prerelease-sweep":
@@ -95,11 +95,11 @@
             - /url: /ui/projects/web-frontend/repositories/npm-internal/cleanup/prerelease-sweep
         - cell "Preview"
         - cell "Completed"
-        - cell "1 version selected · 2.0 KiB, 2.0 KiB freed"
+        - cell "1 version selected · 2.0 KiB, 2.0 KiB freed · 1 version kept"
         - cell "Report (CSV)":
           - link "Report (CSV)":
             - /url: /api/v1/cleanup-runs/<id>/report
-      - row "<time> stale-versions Scheduling Completed 2 versions scheduled for deletion Report (CSV)":
+      - row "<time> stale-versions Scheduling Completed 2 versions scheduled for deletion · 1 version kept Report (CSV)":
         - rowheader "<time>":
           - time: <time>
         - cell "stale-versions":
@@ -107,7 +107,7 @@
             - /url: /ui/projects/web-frontend/repositories/npm-internal/cleanup/stale-versions
         - cell "Scheduling"
         - cell "Completed"
-        - cell "2 versions scheduled for deletion"
+        - cell "2 versions scheduled for deletion · 1 version kept"
         - cell "Report (CSV)":
           - link "Report (CSV)":
             - /url: /api/v1/cleanup-runs/<id>/report

@@ -20,6 +20,7 @@ import { Loading } from '../../shared/ui/loading';
 import { PageHeader } from '../../shared/ui/page-header';
 import { formatSize } from '../packages/format-size';
 import { CleanupActs } from './cleanup-acts';
+import { CleanupKept } from './cleanup-tables';
 import {
   CleanupDraft,
   ConditionCaps,
@@ -31,6 +32,8 @@ import {
   fieldOfPointer,
   inputOf,
   newDraft,
+  itemVersion,
+  keptText,
   previewOutcome,
   runStatusBadge,
   skippedRepositories,
@@ -58,7 +61,7 @@ function comparable(input: CleanupRuleInput): string {
  */
 @Component({
   selector: 'quader-cleanup-rule-editor',
-  imports: [PageHeader, RouterLink, TextField, ErrorNotice, ErrorSummary, Disclosure, Help, Busy, Loading, DataTable, TimePipe],
+  imports: [PageHeader, RouterLink, TextField, ErrorNotice, ErrorSummary, Disclosure, Help, Busy, Loading, DataTable, TimePipe, CleanupKept],
   templateUrl: './cleanup-rule-editor.html',
   styleUrl: './cleanup-rule-editor.scss',
 })
@@ -399,6 +402,13 @@ export class CleanupRuleEditor implements HasUnsavedChanges {
   protected outcome(p: CleanupDraftPreview): string {
     return previewOutcome(p, this.unit());
   }
+  protected keptHeading(p: CleanupDraftPreview): string {
+    return keptText(p.kept, this.unit());
+  }
+  protected itemVersion(i: CleanupDraftPreview['items'][number]): string {
+    return itemVersion(i);
+  }
+  protected readonly keptHint = $localize`:@@cleanup.kept.hint:The rule matched them, but a protection keeps them: the latest version, a person's exception or what the format protects.`;
   protected size(n: number): string {
     return formatSize(n);
   }

@@ -8,6 +8,7 @@ import {
   CleanupRule,
   CleanupRun,
   CleanupRunItem,
+  CleanupRunItemStatus,
   CleanupScope,
   cleanupReportUrl,
 } from '../../api/cleanup-api';
@@ -18,6 +19,7 @@ import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
 import { Confirm } from '../../shared/confirm-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
+import { Disclosure } from '../../shared/ui/disclosure';
 import { failureOf, valueOf } from '../../shared/paged-resource';
 import { TimePipe } from '../../shared/time-pipe';
 import { Busy } from '../../shared/ui/busy';
@@ -31,6 +33,9 @@ import {
   actionText,
   conditionTexts,
   executeText,
+  itemVersion,
+  keptText,
+  runKindText,
   runOpen,
   runOutcome,
   runStatusBadge,
@@ -40,10 +45,35 @@ import {
   units,
   whenText,
 } from './cleanup-model';
-import { CleanupExceptions, CleanupMarks, CleanupRuns } from './cleanup-tables';
+import { CleanupExceptions, CleanupKept, CleanupMarks, CleanupRuns } from './cleanup-tables';
 
-/** The items of a preview the page shows; the report holds all. */
+/** The items of a run the page shows of each kind (what it did, what it kept); the report holds all. */
 export const PREVIEW_SAMPLE = 20;
+
+/** What a run did to the units it names first: a preview selected, a marking run marked, a deleting run and an execution removed. */
+export function doneStatus(run: Pick<CleanupRun, 'kind' | 'rule'>): CleanupRunItemStatus {
+  if (run.kind === 'preview') return 'selected';
+  if (run.kind === 'apply' && (run.rule as { action?: string } | null)?.action !== 'delete') return 'marked';
+  return 'removed';
+}
+
+/** A finished run's detail: the first units of what it did, the first it kept with why, and the repositories it did not judge. */
+interface RunDetail {
+  readonly items: readonly CleanupRunItem[];
+  readonly more: boolean;
+  readonly kept: readonly CleanupRunItem[];
+  readonly skipped: readonly CleanupRunItem[];
+}
+
+async function readDetail(api: CleanupApi, run: CleanupRun): Promise<RunDetail> {
+  const none = { items: [], more: false };
+  const [done, kept, skipped] = await Promise.all([
+    api.runItems(run.id, PREVIEW_SAMPLE, doneStatus(run)),
+    run.kept > 0 ? api.runItems(run.id, PREVIEW_SAMPLE, 'kept') : none,
+    api.runItems(run.id, PREVIEW_SAMPLE, 'skipped'),
+  ]);
+  return { items: done.items, more: done.more, kept: kept.items, skipped: skipped.items };
+}
 
 /** What the page reads of a rule: the rule with its `ETag`, its runs, its scheduled versions and its kept ones. */
 interface RuleData {
@@ -88,6 +118,8 @@ async function readRule(api: CleanupApi, scope: CleanupScope, key: string): Prom
     CleanupRuns,
     CleanupMarks,
     CleanupExceptions,
+    CleanupKept,
+    Disclosure,
   ],
   templateUrl: './cleanup-rule-page.html',
   styleUrl: './cleanup.scss',
@@ -180,20 +212,25 @@ export class CleanupRulePage {
   protected readonly remoteWarning = computed(() => (this.r()?.warnings ?? []).some((w) => w.code === 'remote_cache'));
   protected readonly openRun = computed(() => (this.data()?.runs ?? []).find(runOpen) ?? null);
 
-  /** The newest preview: its result stands under the rule while it is the newest run, or the person asked for it. */
+  /**
+   * The run whose detail stands under the rule: the run a person opened with **Details** (or asked for with **Preview**), else the newest
+   * preview while it is the newest run.
+   */
   protected readonly preview = computed(() => {
     const runs = this.data()?.runs ?? [];
+    const asked = runs.find((x) => x.id === this.asked());
+    if (asked) return asked;
     const p = runs.find((x) => x.kind === 'preview');
-    if (!p) return null;
-    return runs[0]?.id === p.id || this.asked() === p.id ? p : null;
+    return p && runs[0]?.id === p.id ? p : null;
   });
   private readonly asked = signal<string | null>(null);
+  protected readonly shownId = computed(() => this.preview()?.id ?? null);
   protected readonly previewItems = resource({
     params: () => {
       const p = this.preview();
-      return p && !runOpen(p) ? p.id : null;
+      return p && !runOpen(p) ? p : null;
     },
-    loader: async ({ params }) => (params ? this.api.runItems(params, PREVIEW_SAMPLE) : null),
+    loader: async ({ params }) => (params ? readDetail(this.api, params) : null),
   });
   protected readonly itemsFailure = failureOf(this.previewItems);
   protected readonly sample = computed(() => valueOf(this.previewItems) ?? null);
@@ -221,7 +258,17 @@ export class CleanupRulePage {
     { id: 'created', label: $localize`:@@cleanup.col.created:Stored` },
     { id: 'downloaded', label: $localize`:@@cleanup.col.downloaded:Last download` },
   ]);
-  protected readonly sampleCaption = $localize`:@@cleanup.preview.caption:What the preview selected`;
+  protected readonly sampleCaption = computed(() => {
+    const p = this.preview();
+    switch (p ? doneStatus(p) : 'selected') {
+      case 'marked':
+        return $localize`:@@cleanup.run.caption-marked:What the run scheduled for deletion`;
+      case 'removed':
+        return $localize`:@@cleanup.run.caption-removed:What the run deleted`;
+      default:
+        return $localize`:@@cleanup.preview.caption:What the preview selected`;
+    }
+  });
 
   private readonly live = live({
     reload: () => refreshResource(this.read, () => readRule(this.api, this.scope(), this.rule())),
@@ -246,11 +293,24 @@ export class CleanupRulePage {
   protected itemName(i: CleanupRunItem): string {
     return i.package || i.path;
   }
+  protected itemVersion(i: CleanupRunItem): string {
+    return itemVersion(i);
+  }
+  protected kind(run: CleanupRun): string {
+    return runKindText(run);
+  }
+  protected keptHeading(run: CleanupRun): string {
+    return keptText(run.kept, this.unit());
+  }
+  protected readonly keptHint = $localize`:@@cleanup.kept.hint:The rule matched them, but a protection keeps them: the latest version, a person's exception or what the format protects.`;
+
+  /** **Details** of a run: its detail stands under the rule, where the page scrolls to. */
+  protected showRun(run: CleanupRun): void {
+    this.asked.set(run.id);
+    queueMicrotask(() => document.getElementById('cleanup-preview-heading')?.scrollIntoView({ block: 'start' }));
+  }
   protected readonly skipped = skippedRepositories;
   protected readonly skippedText = skippedText;
-  protected selected<T extends { readonly status: string }>(items: readonly T[]): T[] {
-    return items.filter((i) => i.status !== 'skipped');
-  }
   protected marksHeading(n: number): string {
     return units(n, this.unit());
   }

@@ -8,6 +8,8 @@ import {
   draftOf,
   draftProblems,
   inputOf,
+  itemVersion,
+  keptReasonText,
   newDraft,
   ruleSentence,
   runOutcome,
@@ -138,6 +140,28 @@ describe('The cleanup rules in words and as a form (R-STOR-037, R-STOR-038)', ()
     expect(runOutcome(cleanupRun({ kind: 'execute', removed: 4, unmatched: 1, bytesFreed: 1024 }), 'version')).toBe(
       '4\u00a0versions deleted · 1.0\u00a0KiB freed · 1\u00a0version no longer matching',
     );
+  });
+
+  it('R-STOR-042 counts what a run kept beside what it did, and says why per reason, the detail of the format\'s in its words', () => {
+    expect(runOutcome(cleanupRun({ kind: 'preview', selected: 0, kept: 2 }), 'version')).toBe('0\u00a0versions selected · 2\u00a0versions kept');
+    expect(runOutcome(cleanupRun({ kind: 'apply', marked: 1, kept: 1 }), 'tag')).toBe('1\u00a0tag scheduled for deletion · 1\u00a0tag kept');
+    expect(runOutcome(cleanupRun({ kind: 'execute', removed: 0, kept: 0 }), 'version')).toBe('0\u00a0versions deleted');
+    const reasons: [Parameters<typeof keptReasonText>[0], string][] = [
+      [{ kind: 'latest', detail: '' }, 'The latest version of its package'],
+      [{ kind: 'exception', detail: '' }, 'Kept against this rule by a person'],
+      [{ kind: 'withheld', detail: '' }, 'Withheld since a restore, for an administrator to decide'],
+      [{ kind: 'dist-tag', detail: 'next' }, 'Named by the npm tag next'],
+      [{ kind: 'suite-newest', detail: 'bookworm/main/amd64' }, 'The newest version in bookworm/main/amd64'],
+      [{ kind: 'ref', detail: 'main' }, 'Named by the branch or tag main'],
+    ];
+    for (const [r, want] of reasons) expect(keptReasonText(r, 'version')).toBe(want);
+    expect(keptReasonText({ kind: 'latest', detail: '' }, 'tag')).toBe('The newest tag of its image');
+    expect(keptReasonText({ kind: 'latest', detail: '' }, 'file')).toBe('The latest version of its module');
+    // R-UI-283: a commit is named by the refs that keep it, else by when it was stored; any other version as it is.
+    const hash = '0123456789abcdef0123456789abcdef01234567';
+    expect(itemVersion({ version: hash, createdAt: null, reasons: [{ kind: 'ref', detail: 'main' }, { kind: 'ref', detail: 'v1.0' }] })).toBe('main, v1.0');
+    expect(itemVersion({ version: hash, createdAt: null, reasons: [] })).toBe('Commit');
+    expect(itemVersion({ version: '1.2.3', createdAt: null })).toBe('1.2.3');
   });
 
   it('R-STOR-038 names the repositories a preview did not judge while a Bastion has not reported its downloads (R-BAS-140)', () => {

@@ -95,6 +95,28 @@ describe('The cleanup rule editor (R-STOR-037, R-STOR-038)', () => {
     expect(result).toContain('1.1.0');
   });
 
+  it('R-STOR-042 the unsaved rule\'s preview counts what it kept and names why behind the fold', async () => {
+    const { root, fixture } = await renderScreen(CleanupRuleEditor, {
+      inputs: { project: 'web', key: 'debian' },
+      setup: (g) => {
+        withRepository(g, 'debian', 'deb', 'local');
+        cleanup(g).items = [
+          cleanupRunItem({ package: 'agent', version: '1.0-1' }),
+          cleanupRunItem({ seq: 2, package: 'agent', version: '1.2-1', status: 'kept', reasons: [{ kind: 'suite-newest', detail: 'bookworm/main/amd64' }] }),
+        ];
+      },
+    });
+    const name = root.querySelector<HTMLInputElement>('input[name="key"]')!;
+    name.value = 'old-agents';
+    name.dispatchEvent(new Event('input'));
+    await answerOf(fixture, () => root.querySelector<HTMLButtonElement>('[data-testid="cleanup-editor-preview"]')!.click());
+    const result = root.querySelector('[data-testid="cleanup-preview-result"]')!;
+    expect(text(result.querySelector('.preview-line')!)).toContain('1 version kept');
+    const fold = result.querySelector('[data-testid="cleanup-kept"]')!;
+    await answerOf(fixture, () => fold.querySelector<HTMLButtonElement>('button')!.click());
+    expect(text(fold.querySelector('tbody tr')!)).toBe('agent1.2-1The newest version in bookworm/main/amd64');
+  });
+
   it('R-STOR-041 asks with the preview\'s numbers before it saves a rule that deletes, and saves nothing when cancelled', async () => {
     const confirm = confirmations(null);
     const { root, fixture, get } = await renderScreen(CleanupRuleEditor, {
@@ -127,13 +149,17 @@ describe('A cleanup rule\'s page (R-STOR-041, R-STOR-042)', () => {
     return api;
   }
 
-  it('R-STOR-041 lists the scheduled versions with Keep, the runs with their reports, and the rule in sentences', async () => {
-    const { root } = await renderScreen(CleanupRulePage, { inputs: { project: 'web', key: 'npm-internal', rule: 'stale-versions' }, setup: seeded });
+  it('R-STOR-041 lists the scheduled versions with Keep, the runs with their reports in their details, and the rule in sentences', async () => {
+    const { root, fixture } = await renderScreen(CleanupRulePage, { inputs: { project: 'web', key: 'npm-internal', rule: 'stale-versions' }, setup: seeded });
     expect(text(root)).toContain('Schedules for deletion');
     expect(text(root)).toContain('not downloaded for 180 days');
     expect(text(root)).toContain('Every day at 02:30 UTC');
     expect(text(root.querySelector('quader-cleanup-marks')!)).toContain('On the button');
-    expect(root.querySelector('quader-cleanup-runs a[download]')!.getAttribute('href')).toBe('/api/v1/cleanup-runs/0193f000-0000-7000-8000-0000000000a1/report');
+    // One word per run (R-UI-163): Details, which holds the report.
+    expect(root.querySelector('quader-cleanup-runs a[download]')).toBeNull();
+    await answerOf(fixture, () => button(root.querySelector('quader-cleanup-runs')!, 'Details').click());
+    const report = root.querySelector('[data-testid="cleanup-preview-result"] a[download]')!;
+    expect(report.getAttribute('href')).toBe('/api/v1/cleanup-runs/0193f000-0000-7000-8000-0000000000a1/report');
   });
 
   it('R-STOR-040 R-HA-025 a run the deletion pause stopped says Deletions paused and leads to the pause on Settings › Storage', async () => {
@@ -166,6 +192,56 @@ describe('A cleanup rule\'s page (R-STOR-041, R-STOR-042)', () => {
     await answerOf(fixture, () => root.querySelector<HTMLButtonElement>('[data-testid="cleanup-execute"]')!.click());
     expect(confirm.asked[0]!.title).toBe('Delete 2\u00a0versions now?');
     expect(cleanup(get).calls.map((c) => c.op)).toEqual(['execute']);
+  });
+
+  it('R-STOR-042 a run names how many versions it kept, and its Details say why for each, one row per version', async () => {
+    const run = cleanupRun({ kept: 3 });
+    const kept = [
+      cleanupRunItem({ seq: 4, version: '2.0.0', status: 'kept', reasons: [{ kind: 'latest', detail: '' }, { kind: 'dist-tag', detail: 'latest' }] }),
+      cleanupRunItem({ seq: 5, version: '2.1.0-rc.1', status: 'kept', reasons: [{ kind: 'dist-tag', detail: 'next' }] }),
+      cleanupRunItem({ seq: 6, version: '1.0.0', status: 'kept', message: 'Its scheduled deletion was removed.', reasons: [{ kind: 'exception', detail: '' }] }),
+    ];
+    const { root, fixture } = await renderScreen(CleanupRulePage, {
+      inputs: { project: 'web', key: 'npm-internal', rule: 'stale-versions' },
+      setup: (g) => {
+        const api = seeded(g);
+        api.runList = [run];
+        api.items = [cleanupRunItem({ status: 'marked' }), ...kept];
+      },
+    });
+    // The plain screen: the count in the run's outcome, no reason.
+    expect(text(root.querySelector('quader-cleanup-runs tbody tr')!)).toContain('3 versions kept');
+    expect(root.querySelector('[data-testid="cleanup-kept"]')).toBeNull();
+    await answerOf(fixture, () => button(root.querySelector('quader-cleanup-runs')!, 'Details').click());
+    const detail = root.querySelector('[data-testid="cleanup-preview-result"]')!;
+    expect(text(detail.querySelector('h2')!)).toBe('Scheduling');
+    expect(text(detail.querySelector('quader-data-table[group="cleanup-sample"]')!)).toContain('What the run scheduled for deletion');
+    // Details on demand: why stands behind the fold, which opens on the count.
+    const fold = detail.querySelector('[data-testid="cleanup-kept"]')!;
+    expect(text(fold.querySelector('button')!)).toContain('3 versions kept');
+    await answerOf(fixture, () => fold.querySelector<HTMLButtonElement>('button')!.click());
+    const rows = [...fold.querySelectorAll('quader-cleanup-kept tbody tr')].map((r) => text(r));
+    expect(rows).toEqual([
+      '@acme/build-helpers2.0.0The latest version of its packageNamed by the npm tag latest',
+      '@acme/build-helpers2.1.0-rc.1Named by the npm tag next',
+      '@acme/build-helpers1.0.0Kept against this rule by a personIts scheduled deletion was removed.',
+    ]);
+  });
+
+  it('R-STOR-042 R-UI-283 a kept Hugging Face commit is named by the ref that keeps it, never by its hash', async () => {
+    const hash = 'a'.repeat(40);
+    const { root, fixture } = await renderScreen(CleanupRulePage, {
+      inputs: { project: 'web', key: 'npm-internal', rule: 'stale-versions' },
+      setup: (g) => {
+        const api = seeded(g);
+        api.runList = [cleanupRun({ kind: 'preview', kept: 1 })];
+        api.items = [cleanupRunItem({ package: 'acme/bert', version: hash, status: 'kept', reasons: [{ kind: 'ref', detail: 'main' }] })];
+      },
+    });
+    const fold = root.querySelector('[data-testid="cleanup-kept"]')!;
+    await answerOf(fixture, () => fold.querySelector<HTMLButtonElement>('button')!.click());
+    expect(text(fold.querySelector('tbody tr')!)).toBe('acme/bertmainNamed by the branch or tag main');
+    expect(text(root)).not.toContain(hash);
   });
 
   it('R-STOR-041 keeps a scheduled version: the mark goes and the list is read again', async () => {

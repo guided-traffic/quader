@@ -1,5 +1,6 @@
 import {
   CleanupConditions,
+  CleanupKeptReason,
   CleanupPatterns,
   CleanupRule,
   CleanupRuleInput,
@@ -10,6 +11,7 @@ import {
 import { FormatName, perFormat } from '../../shared/per-format';
 import { formatTime } from '../../shared/time-format';
 import { formatSize } from '../packages/format-size';
+import { commitName } from '../../views/packages/commit-name';
 
 /*
  * The words and the form of the cleanup rules (storage.md R-STOR-037 to R-STOR-042): which conditions a format offers, a rule as
@@ -278,14 +280,65 @@ export function skippedText(repository: string): string {
   return $localize`:@@cleanup.skipped:${repository}:repository: was not judged: a Bastion that distributes it has not reported the downloads it served lately, so "not downloaded for" cannot tell yet.`;
 }
 
-/** What a preview selected, a stored rule's or an unsaved one's (Q-STOR-554): the count, and the bytes and the bytes it frees. */
-export function previewOutcome(p: { readonly selected: number; readonly bytes: number; readonly bytesFreed: number }, unit: CleanupUnit): string {
+/** What a preview selected, a stored rule's or an unsaved one's (Q-STOR-554): the count, and the bytes and the bytes it frees, and how many it kept. */
+export function previewOutcome(
+  p: { readonly selected: number; readonly bytes: number; readonly bytesFreed: number; readonly kept: number },
+  unit: CleanupUnit,
+): string {
   const n = units(p.selected, unit);
-  const out = $localize`:@@cleanup.outcome.selected:${n}:units: selected`;
-  if (p.selected === 0) return out;
-  const bytes = formatSize(p.bytes);
-  const freed = formatSize(p.bytesFreed);
-  return `${out} · ${$localize`:@@cleanup.outcome.bytes-freed:${bytes}:size:, ${freed}:freed: freed`}`;
+  const parts = [$localize`:@@cleanup.outcome.selected:${n}:units: selected`];
+  if (p.selected > 0) {
+    const bytes = formatSize(p.bytes);
+    const freed = formatSize(p.bytesFreed);
+    parts.push($localize`:@@cleanup.outcome.bytes-freed:${bytes}:size:, ${freed}:freed: freed`);
+  }
+  if (p.kept > 0) parts.push(keptText(p.kept, unit));
+  return parts.join(' · ');
+}
+
+/** "3 versions kept": the units a run matched and a protection kept (Q-STOR-790); why stands in the run's detail. */
+export function keptText(n: number, unit: CleanupUnit): string {
+  const u = units(n, unit);
+  return $localize`:@@cleanup.outcome.kept:${u}:units: kept`;
+}
+
+/**
+ * Why a run kept a unit its rule matched (storage.md R-STOR-042, Q-STOR-790), one sentence per reason: the core's (its package's latest, a
+ * person's exception, withheld since a restore) and the format's with its detail (an npm tag, a Debian suite, a Hugging Face ref).
+ */
+export function keptReasonText(r: CleanupKeptReason, unit: CleanupUnit): string {
+  const detail = r.detail;
+  switch (r.kind) {
+    case 'latest':
+      if (unit === 'tag') return $localize`:@@cleanup.reason.latest-tag:The newest tag of its image`;
+      if (unit === 'file') return $localize`:@@cleanup.reason.latest-module:The latest version of its module`;
+      return $localize`:@@cleanup.reason.latest:The latest version of its package`;
+    case 'exception':
+      return $localize`:@@cleanup.reason.exception:Kept against this rule by a person`;
+    case 'withheld':
+      return $localize`:@@cleanup.reason.withheld:Withheld since a restore, for an administrator to decide`;
+    case 'dist-tag':
+      return $localize`:@@cleanup.reason.dist-tag:Named by the npm tag ${detail}:tag:`;
+    case 'suite-newest':
+      return $localize`:@@cleanup.reason.suite-newest:The newest version in ${detail}:suite:`;
+    case 'ref':
+      return $localize`:@@cleanup.reason.ref:Named by the branch or tag ${detail}:ref:`;
+    default:
+      return detail ? `${r.kind as string} ${detail}` : (r.kind as string);
+  }
+}
+
+/** A Hugging Face version: a commit's hash, which names nothing on a screen (R-UI-283). */
+const COMMIT = /^[0-9a-f]{40}$/;
+
+/**
+ * The name of a run's unit as a person knows it (R-UI-283): its version, and a Hugging Face commit by the refs that keep it, else by when
+ * it was stored; the hash stays in the report.
+ */
+export function itemVersion(i: { readonly version: string; readonly createdAt: string | null; readonly reasons?: readonly CleanupKeptReason[] }): string {
+  if (!COMMIT.test(i.version)) return i.version;
+  const refs = (i.reasons ?? []).filter((r) => r.kind === 'ref').map((r) => ({ kind: 'branch' as const, name: r.detail }));
+  return commitName(refs, null, i.createdAt);
 }
 
 /** A run's outcome in one line of counts: what it selected, marked, deleted, found no longer matching, failed on, and the bytes. */
@@ -314,6 +367,7 @@ export function runOutcome(run: CleanupRun, unit: CleanupUnit): string {
     const u = units(run.failed, unit);
     parts.push($localize`:@@cleanup.outcome.failed:${u}:units: failed`);
   }
+  if (run.kind !== 'preview' && run.kept > 0) parts.push(keptText(run.kept, unit));
   return parts.join(' · ');
 }
 

@@ -365,7 +365,7 @@
                 }
                 <th scope="row" translate="no" class="wrap"><span class="name-cell">{{ i.package || i.path }}</span></th>
                 @if (unit() !== 'file') {
-                  <td translate="no">{{ i.version }}</td>
+                  <td translate="no">{{ itemVersion(i) }}</td>
                 }
                 <td class="numeric">{{ size(i.sizeBytes) }}</td>
                 <td>
@@ -381,6 +381,14 @@
           @if (p.more) {
             <p class="hint" i18n="@@cleanup.preview.first-editor">The first {{ p.items.length }} of the selection; the rule's page offers the whole report of a preview once it is saved.</p>
           }
+        }
+        @if (p.keptItems.length > 0) {
+          <quader-disclosure data-testid="cleanup-kept" [level]="3" [heading]="keptHeading(p)" [hint]="keptHint">
+            <quader-cleanup-kept [items]="p.keptItems" [unit]="unit()" [showRepository]="scope().kind === 'instance'" />
+            @if (p.kept > p.keptItems.length) {
+              <p class="hint" i18n="@@cleanup.kept.first-editor">The first {{ p.keptItems.length }} of them; the rule's page offers the whole report of a preview once it is saved.</p>
+            }
+          </quader-disclosure>
         }
       </section>
     }
