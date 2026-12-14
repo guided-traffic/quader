@@ -370,17 +370,20 @@ func (ec *ExposureCeiling) explainAt(x *Index, endpoint string, c Coordinate, a 
 
 // fingerprint is the exposure fingerprint of R-EP-018: SHA-256 over the mode and
 // the ID, revision and enabled flag of every rule of the endpoint for the
-// addressed repository, in ID order; a constant for mode all.
+// addressed repository, in ID order; "" for an endpoint that does not restrict
+// (mode all), so every such endpoint keys one rendition, as formats.EndpointFacts
+// says.
 func fingerprint(mode string, rules []*compiledRule) string {
+	if mode != ExposureModeRules {
+		return ""
+	}
 	h := sha256.New()
 	h.Write([]byte(mode))
-	if mode == ExposureModeRules {
-		ids := make([]*compiledRule, len(rules))
-		copy(ids, rules)
-		sort.Slice(ids, func(i, j int) bool { return ids[i].id < ids[j].id })
-		for _, r := range ids {
-			h.Write([]byte("\n" + r.id + ":" + strconv.FormatInt(r.revision, 10) + ":" + strconv.FormatBool(r.enabled)))
-		}
+	ids := make([]*compiledRule, len(rules))
+	copy(ids, rules)
+	sort.Slice(ids, func(i, j int) bool { return ids[i].id < ids[j].id })
+	for _, r := range ids {
+		h.Write([]byte("\n" + r.id + ":" + strconv.FormatInt(r.revision, 10) + ":" + strconv.FormatBool(r.enabled)))
 	}
 	return "sha256:" + hex.EncodeToString(h.Sum(nil))
 }
@@ -469,11 +472,11 @@ func (e *ExposureCeiling) Admits(x *Index, endpoint string, c Coordinate, a Acti
 }
 
 // ExposureFingerprint returns the exposure fingerprint of an endpoint and an
-// addressed repository from the index, without a query (R-EP-018).
+// addressed repository from the index, without a query (R-EP-018): "" in mode all.
 func (e *ExposureCeiling) ExposureFingerprint(x *Index, endpoint string, repoKey qname.Repo) string {
 	mode := e.Mode(endpoint)
 	if mode == ExposureModeAll {
-		return fingerprint(mode, nil)
+		return ""
 	}
 	var rules []*compiledRule
 	if r := x.repo(repoKey); r != nil {

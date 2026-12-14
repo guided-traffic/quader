@@ -89,7 +89,7 @@ pass `--resolve`.
 | Exposure mode | `all`: no ceiling. `rules`: deny by default; only what an exposure rule admits is retrievable (R-EP-012). |
 | Exposure rule | A row that admits content of one repository on one endpoint, narrowed by package, path, version and tag patterns (R-EP-012). |
 | Addressed repository | The repository a client names in its request URL, or the one a host-root binding names, whatever members resolution consults afterwards. |
-| Exposure fingerprint | SHA-256 over the endpoint's mode and the ID, revision and `enabled` flag of every rule of that endpoint for the addressed repository; a constant for mode `all` (R-EP-018). |
+| Exposure fingerprint | SHA-256 over the endpoint's mode and the ID, revision and `enabled` flag of every rule of that endpoint for the addressed repository; empty where the listener's endpoint does not restrict (mode `all`, the built-in `scan`), so every such endpoint shares one rendition (R-EP-018). |
 | Host-root binding | A host of an endpoint whose root belongs to one repository (R-EP-006). |
 | Host label | The label a wildcard host matched (`docker-all` in `docker-all.registry.example.com`). It names no repository ([Q-EP-76](#q-ep-76--a-host-root-binds-a-repository-by-project-and-key-and-the-label-binding-goes)). |
 

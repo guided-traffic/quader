@@ -587,14 +587,15 @@ func (d *Dispatcher) endpointFacts(r *http.Request, acc *edge.Access, key, bound
 		facts.CacheFill = ep.CacheFill()
 		facts.HostRoot = ep.HostRoot
 	}
-	if d.o.Ceiling != nil && facts.Name != "" {
+	// The view and the fingerprint come from one index: a filtered document and its
+	// validator name the same rules. A nil view stays a nil interface. The listener's
+	// endpoint decides whether there is either: one in mode all hands no view and the
+	// fingerprint "", one rendition for every endpoint that does not restrict, also
+	// the scan listener's built-in endpoint, which the ceiling does not know and
+	// would answer with a view that exposes nothing (R-EP-002).
+	if d.o.Ceiling != nil && facts.Name != "" && (ep == nil || facts.Rules) {
 		facts.ExposureFingerprint = d.o.Ceiling.ExposureFingerprint(acc.Index(), facts.Name, key)
-		// The view and the fingerprint come from one index: a filtered document and
-		// its validator name the same rules. A nil view stays a nil interface. The
-		// listener's endpoint decides whether there is a view: one in mode all hands
-		// none, also the scan listener's built-in endpoint, which the ceiling does not
-		// know and would answer with a view that exposes nothing (R-EP-002).
-		if v := d.o.Ceiling.View(acc.Index(), facts.Name, key); v != nil && (ep == nil || facts.Rules) {
+		if v := d.o.Ceiling.View(acc.Index(), facts.Name, key); v != nil {
 			facts.Exposure = v
 		}
 	}

@@ -461,8 +461,8 @@ type EndpointFacts struct {
 	// (R-EP-019). The core folds it into every populate decision; a format only
 	// reads it.
 	CacheFill bool
-	// ExposureFingerprint is "" in mode all; rendition keys and ETags include it
-	// (R-EP-018).
+	// ExposureFingerprint is "" where the listener's endpoint does not restrict
+	// (mode all, the scan listener); rendition keys and ETags include it (R-EP-018).
 	ExposureFingerprint string
 	// Exposure is what the endpoint exposes of the addressed repository, the view a
 	// format's own document filter reads; nil exactly when the endpoint does not restrict (mode

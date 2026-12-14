@@ -253,7 +253,7 @@ func TestR_EP_016_ExplainReasons(t *testing.T) {
 	if _, _, reason := explainItem(nil, exposureItem{path: "x"}, nil); reason != ExposureNoRule {
 		t.Errorf("no rule: %q", reason)
 	}
-	t.Run("R-EP-018 the fingerprint follows the ID, revision and enabled flag of every rule, and is constant for mode all", func(t *testing.T) {
+	t.Run("R-EP-018 the fingerprint follows the ID, revision and enabled flag of every rule, and is empty for mode all", func(t *testing.T) {
 		a := fingerprint(ExposureModeRules, []*compiledRule{rel, off})
 		if a != fingerprint(ExposureModeRules, []*compiledRule{off, rel}) {
 			t.Fatal("the fingerprint depends on the order of the rules")
@@ -265,8 +265,11 @@ func TestR_EP_016_ExplainReasons(t *testing.T) {
 		if a == fingerprint(ExposureModeRules, []*compiledRule{&bumped, off}) || a == fingerprint(ExposureModeRules, []*compiledRule{&disabled, off}) {
 			t.Fatal("a revision or an enabled change keeps the fingerprint")
 		}
-		if fingerprint(ExposureModeAll, nil) != fingerprint(ExposureModeAll, []*compiledRule{rel}) || !strings.HasPrefix(a, "sha256:") {
-			t.Fatal("mode all is not a constant")
+		if fingerprint(ExposureModeAll, nil) != "" || fingerprint(ExposureModeAll, []*compiledRule{rel}) != "" || !strings.HasPrefix(a, "sha256:") {
+			t.Fatal("mode all has a fingerprint, or mode rules none")
+		}
+		if fingerprint(ExposureModeRules, nil) == "" {
+			t.Fatal("mode rules without a rule has no fingerprint")
 		}
 	})
 }
@@ -403,7 +406,7 @@ func TestR_EP_013_ExposureCeiling(t *testing.T) {
 		cl := exposureCeiling()
 		x := e.Index()
 		a := cl.ExposureFingerprint(x, "customers", qr("generic-local"))
-		if a == cl.ExposureFingerprint(x, "customers", qr("generic-other")) || cl.ExposureFingerprint(x, "default", qr("generic-local")) != fingerprint(ExposureModeAll, nil) {
+		if a == "" || a == cl.ExposureFingerprint(x, "customers", qr("generic-other")) || cl.ExposureFingerprint(x, "default", qr("generic-local")) != "" {
 			t.Fatal("fingerprints do not follow the rules")
 		}
 	})

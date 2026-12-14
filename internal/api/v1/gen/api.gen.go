@@ -18757,7 +18757,7 @@ type ExposureCheck struct {
 	DistTags []ExposureCheckTag `json:"distTags"`
 	Endpoint string             `json:"endpoint"`
 
-	// ExposureFingerprint SHA-256 over the mode and the ID, revision and state of every stored rule of the endpoint for the repository (R-EP-018).
+	// ExposureFingerprint SHA-256 over the mode and the ID, revision and state of every stored rule of the endpoint for the repository; empty for an endpoint in mode `all` (R-EP-018).
 	ExposureFingerprint string            `json:"exposureFingerprint"`
 	Mode                ExposureCheckMode `json:"mode"`
 	Package             *string           `json:"package"`

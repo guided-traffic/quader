@@ -483,9 +483,29 @@ func (fakeCeiling) ExposureFingerprint(_ *authz.Index, endpoint string, repoKey 
 
 func (c fakeCeiling) View(*authz.Index, string, qname.Repo) *authz.ExposureView { return c.view }
 
+// factsOn is the endpoint facts the dispatcher derives for a request on a listener whose endpoint has the given name and exposure mode.
+func factsOn(t *testing.T, d *Dispatcher, name, exposure string) formats.EndpointFacts {
+	t.Helper()
+	ep, err := httpserver.NewEndpoint(config.ResolvedEndpoint{Name: name, Surface: []string{config.SurfacePackages}, Exposure: exposure}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var facts formats.EndpointFacts
+	httpserver.Chain{Router: httpserver.NewEndpointRouter(ep), Endpoint: ep, Authenticate: caller.Stage(func(r *http.Request) (caller.Principal, error) {
+		a, err := edge.Resolve(r.Context(), &fakeDecider{}, authz.Subject{Name: "bot", Endpoint: name}, qr("local"))
+		if err != nil {
+			return caller.Principal{}, err
+		}
+		facts = d.endpointFacts(r, a, qr("local"), qname.Repo{})
+		return caller.AnonymousPrincipal(), nil
+	})}.Handler().ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/v2/it/local/app/manifests/latest", nil))
+	return facts
+}
+
 // TestR_EP_018_TheEndpointFactsCarryTheView: the view and the fingerprint a format
-// receives come from the same ceiling and the same index; an endpoint that does not
-// restrict hands no view, never a nil pointer in a non-nil interface.
+// receives come from the same ceiling and the same index; a listener's endpoint that
+// does not restrict hands no view, never a nil pointer in a non-nil interface, and the
+// fingerprint "", one rendition for every such endpoint. Unit tier, in memory.
 func TestR_EP_018_TheEndpointFactsCarryTheView(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/api/probe/it/local/x", nil)
 	access := func(t *testing.T, endpoint string) *edge.Access {
@@ -504,29 +524,25 @@ func TestR_EP_018_TheEndpointFactsCarryTheView(t *testing.T) {
 			t.Fatalf("facts %+v", facts)
 		}
 	})
-	t.Run("R-EP-018 mode all: no view", func(t *testing.T) {
-		d := &Dispatcher{o: Options{Ceiling: fakeCeiling{}}}
-		if facts := d.endpointFacts(req, access(t, "default"), qr("local"), qname.Repo{}); facts.Exposure != nil {
-			t.Fatalf("a view in mode all: %#v", facts.Exposure)
+	t.Run("R-EP-018 a listener's endpoint in mode all: no view and no fingerprint", func(t *testing.T) {
+		d := &Dispatcher{o: Options{Ceiling: fakeCeiling{view: &authz.ExposureView{}}}}
+		if facts := factsOn(t, d, "default", config.ExposureAll); facts.Rules || facts.Exposure != nil || facts.ExposureFingerprint != "" {
+			t.Fatalf("facts %+v", facts)
+		}
+	})
+	t.Run("R-EP-018 a listener's endpoint in mode rules: the view and the fingerprint", func(t *testing.T) {
+		v := &authz.ExposureView{}
+		d := &Dispatcher{o: Options{Ceiling: fakeCeiling{view: v}}}
+		if facts := factsOn(t, d, "customers", config.ExposureRules); !facts.Rules || facts.Exposure != formats.ExposureView(v) || facts.ExposureFingerprint != "sha256:customers/local" {
+			t.Fatalf("facts %+v", facts)
 		}
 	})
 	// R-EP-002: the scan listener's endpoint is built in, never configured, and has no exposure rules. The ceiling knows the configured
 	// endpoints only and answers a name it does not know with a view that exposes nothing; the listener's endpoint decides, so a format
 	// does not hide a digest from the scanner's pull (R-OCI-057).
-	t.Run("R-EP-002 R-EP-018 a listener's endpoint in mode all that the ceiling does not know: no view", func(t *testing.T) {
+	t.Run("R-EP-002 R-EP-018 a listener's endpoint in mode all that the ceiling does not know: no view and no fingerprint", func(t *testing.T) {
 		d := &Dispatcher{o: Options{Ceiling: fakeCeiling{view: &authz.ExposureView{}}}}
-		ep, err := httpserver.NewEndpoint(config.ResolvedEndpoint{
-			Name: config.ScanEndpoint, Surface: []string{config.SurfacePackages}, Exposure: config.ExposureAll,
-		}, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var facts formats.EndpointFacts
-		httpserver.Chain{Router: httpserver.NewEndpointRouter(ep), Endpoint: ep, Authenticate: caller.Stage(func(r *http.Request) (caller.Principal, error) {
-			facts = d.endpointFacts(r, access(t, config.ScanEndpoint), qr("local"), qname.Repo{})
-			return caller.AnonymousPrincipal(), nil
-		})}.Handler().ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/v2/it/local/app/manifests/latest", nil))
-		if facts.Name != config.ScanEndpoint || facts.Rules || facts.Exposure != nil {
+		if facts := factsOn(t, d, config.ScanEndpoint, config.ExposureAll); facts.Name != config.ScanEndpoint || facts.Rules || facts.Exposure != nil || facts.ExposureFingerprint != "" {
 			t.Fatalf("facts %+v", facts)
 		}
 	})
