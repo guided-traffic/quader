@@ -175,6 +175,8 @@ export function copyRefusals(): Record<CopyCode, string> {
     generated_item: $localize`:@@copy.refusal.generated:The target builds this file itself; a copy never replaces it.`,
     not_in_a_version: $localize`:@@copy.refusal.not-in-a-version:It belongs to no version, so a repository of this format does not take it.`,
     kept_in_source: $localize`:@@copy.refusal.kept-in-source:Another version in the source still uses it, so the move copied it and left it there too.`,
+    package_owned_by_other_owner: $localize`:@@copy.refusal.package-owned:The target's package of this name has other owners; one of them or a holder of manage adds you first.`,
+    name_reserved: $localize`:@@copy.refusal.name-reserved:The name lies under a reservation of the target; an owner of the reservation or a holder of manage takes it there.`,
     conflict: $localize`:@@copy.refusal.conflict:It conflicts with what the source or the target holds.`,
     not_found: $localize`:@@copy.refusal.not-found:A file it needs is missing in the source.`,
     rename_not_supported: $localize`:@@copy.refusal.rename:This format cannot take it under another name or version.`,

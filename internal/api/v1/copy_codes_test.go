@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/guided-traffic/quader/internal/errs"
 )
 
 // TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList holds the API's list of a copy's per-item codes (CopyCode, Q-UI-2090) to
@@ -48,6 +50,10 @@ func TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList(t *testing.T) {
 	}
 	for _, v := range itemsCopyCodes(t) {
 		add(v, "internal/items/copy.go")
+	}
+	// The ownership check a copied version runs through, as a publish does (R-AUTHZ-018): its two refusals of a version's package.
+	for _, v := range []string{errs.CodePackageOwnedByOtherOwner, errs.CodeNameReserved} {
+		add(v, "internal/authz (a copied version's ownership check)")
 	}
 	if len(want) < 20 {
 		t.Fatalf("only %d codes found: the scan reads nothing", len(want))

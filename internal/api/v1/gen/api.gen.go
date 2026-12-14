@@ -2188,6 +2188,7 @@ const (
 	CopyCodeInvalidVersion           CopyCode = "invalid_version"
 	CopyCodeKeptInSource             CopyCode = "kept_in_source"
 	CopyCodeMavenFileExists          CopyCode = "maven_file_exists"
+	CopyCodeNameReserved             CopyCode = "name_reserved"
 	CopyCodeNotAdmitted              CopyCode = "not_admitted"
 	CopyCodeNotFound                 CopyCode = "not_found"
 	CopyCodeNotInAVersion            CopyCode = "not_in_a_version"
@@ -2207,6 +2208,7 @@ const (
 	CopyCodeOllamaManifestUnknown    CopyCode = "ollama_manifest_unknown"
 	CopyCodeOllamaNotCached          CopyCode = "ollama_not_cached"
 	CopyCodeOllamaReferenced         CopyCode = "ollama_referenced"
+	CopyCodePackageOwnedByOtherOwner CopyCode = "package_owned_by_other_owner"
 	CopyCodePypiFileExists           CopyCode = "pypi_file_exists"
 	CopyCodeQuotaExceeded            CopyCode = "quota_exceeded"
 	CopyCodeRenameNotSupported       CopyCode = "rename_not_supported"
@@ -2265,6 +2267,8 @@ func (e CopyCode) Valid() bool {
 		return true
 	case CopyCodeMavenFileExists:
 		return true
+	case CopyCodeNameReserved:
+		return true
 	case CopyCodeNotAdmitted:
 		return true
 	case CopyCodeNotFound:
@@ -2302,6 +2306,8 @@ func (e CopyCode) Valid() bool {
 	case CopyCodeOllamaNotCached:
 		return true
 	case CopyCodeOllamaReferenced:
+		return true
+	case CopyCodePackageOwnedByOtherOwner:
 		return true
 	case CopyCodePypiFileExists:
 		return true

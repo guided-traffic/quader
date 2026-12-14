@@ -34570,6 +34570,8 @@ components:
             - generated_item
             - not_in_a_version
             - kept_in_source
+            - package_owned_by_other_owner
+            - name_reserved
             - conflict
             - not_found
             - rename_not_supported
