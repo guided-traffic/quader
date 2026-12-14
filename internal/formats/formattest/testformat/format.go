@@ -329,6 +329,10 @@ const (
 	// stores, as the test format's remote class does without PassesThrough: a file the engine passed through without storing it answers
 	// 404. Check 32 (repositories-and-proxy.md R-REPO-044).
 	ReadsStoredCopy Defect = "reads-stored-copy"
+	// FileKeyOutsideNamespace declares "os", a key outside the test format's property namespace "tf.", as a key that describes one file
+	// of a version (Descriptor.FileProperties): the writer of package rows would refuse it. Check 33 (storage.md R-STOR-020); check 1 fails
+	// with it, as Register refuses such a declaration.
+	FileKeyOutsideNamespace Defect = "file-key-outside-namespace"
 )
 
 // UndeclaredHeader is the protocol header the defect UndeclaredReplayHeader puts on the package document.
@@ -388,6 +392,10 @@ const NamesFilesByIndex Option = "names-files-by-index"
 // that the repository does not store from the remote engine's answer, which a remote with cache.storeArtifacts false never stores, so the
 // variant passes check 32. The test format's remote class otherwise serves its files from the rows its seed stored.
 const PassesThrough Option = "passes-through"
+
+// DeclaresFileKey declares "tf.os", a key below the test format's property namespace, as a key that describes one file of a version
+// (Descriptor.FileProperties, storage.md R-STOR-020), so the variant passes check 33 instead of skipping it.
+const DeclaresFileKey Option = "declares-file-key"
 
 // ReadmeSample is the README text the format of WithWiki puts into the package document; its fixture lists it as a wiki sample.
 const ReadmeSample = "tf wiki sample: the README of this package"
@@ -603,6 +611,13 @@ func (f Format) Descriptor() formats.Descriptor {
 	if f.has(string(DeclaresAnotherErrorShape)) {
 		bastion.ErrorShape = catalog.ShapeNPM
 	}
+	var fileKeys []string
+	switch {
+	case f.has(string(FileKeyOutsideNamespace)):
+		fileKeys = []string{"os"}
+	case f.has(string(DeclaresFileKey)):
+		fileKeys = []string{"tf.os"}
+	}
 	noDocument := ""
 	if f.has(string(ClaimsNoDocument)) {
 		noDocument = "the test format claims its packages have no document"
@@ -629,6 +644,7 @@ func (f Format) Descriptor() formats.Descriptor {
 		Names:            names{caseSensitive: f.has(string(NamesCaseSensitive))},
 		Clients:          []formats.Client{{ID: "tf", DisplayName: "tf", Versions: []string{"1"}}},
 		PropertyPrefix:   "tf.",
+		FileProperties:   fileKeys,
 		MaxDocumentBytes: 4 << 20,
 		DataPort:         reflect.TypeFor[Store](),
 		NotifyAreas:      []string{catalog.MetadataChangedArea},

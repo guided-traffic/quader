@@ -3882,6 +3882,13 @@ Check 32 is specified with the pass-through mode ([repositories-and-proxy.md](re
     copy after the engine answered and leaves no item. A format that does not declare it skips with that reason; the catalog refuses the
     facet on a format without the class remote. In process, bytes, milliseconds.
 
+Check 33 is specified with the keys that describe one file of a version ([storage.md](storage.md) R-STOR-020,
+[api-and-ui.md](api-and-ui.md) Q-UI-2065, built in `checks_properties.go`):
+
+33. File properties, for a format that declares `Descriptor.FileProperties`: each is a key below the format's `PropertyPrefix`, none is
+    declared twice, and the catalog entry the properties read names its `fileKeys` from carries them as declared. A format that declares
+    none skips with that reason. In process, no data, microseconds.
+
 A check that cannot apply to a format is skipped in the format's test with a stated reason (generic
 has no routes, no clients and no package names); a skip without a reason fails the check, so a
 later class cannot pass a check vacuously. The kit also refuses a skip that the format contradicts:
@@ -3965,6 +3972,8 @@ Acceptance criteria:
   fixture none of whose reads answers `404` (`TestR_AUTHZ_016_KitCheck30`).
 - A test format that declares pass-through and reads the stored copy after the engine answered (`ReadsStoredCopy`) fails kit check 32
   and no other check; one that streams the engine's answer (`PassesThrough`) passes it (`TestR_REPO_044_KitCheck32`).
+- A test format that declares a file property outside its namespace (`FileKeyOutsideNamespace`) fails kit check 33 and check 1, whose
+  `Validate` is Register's; one that declares `tf.os` (`DeclaresFileKey`) passes it (`TestR_STOR_020_KitCheck33`).
 
 ## Request paths
 

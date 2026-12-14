@@ -52,7 +52,7 @@ var kitChecks = [...]Check{
 	CheckAmbiguity, CheckTraversal, CheckClassify, CheckRewrite, CheckMerge, CheckInspect, CheckHeaders, CheckSetup,
 	CheckRevision, CheckNames, CheckView, CheckShared, CheckAuthzPaths, CheckWiki, CheckAdmission, CheckMalware, CheckSignatures,
 	CheckBastion, CheckLinks, CheckPackageShape, CheckCatalogue, CheckDelivery, CheckUpstreamDeleted, CheckAbsent, CheckSidecars,
-	CheckWriteRefusals, CheckVersionPlan, CheckExposure, CheckHidden, CheckCopy, CheckPassThrough,
+	CheckWriteRefusals, CheckVersionPlan, CheckExposure, CheckHidden, CheckCopy, CheckPassThrough, CheckFileProperties,
 }
 
 // name is the short name of the check.
@@ -120,6 +120,8 @@ func (c Check) name() string {
 		return "copy"
 	case CheckPassThrough:
 		return "pass-through"
+	case CheckFileProperties:
+		return "file properties"
 	}
 	return "unknown"
 }
@@ -612,6 +614,7 @@ func checkRun(c Check) func(*run) {
 		CheckHidden:          (*run).hiddenAnswers,
 		CheckCopy:            (*run).copyCheck,
 		CheckPassThrough:     (*run).passThrough,
+		CheckFileProperties:  (*run).fileProperties,
 	}[c]
 }
 

@@ -39782,7 +39782,7 @@ Status: **Decided by the development agent** on 2026-12-13 (FU-6) — selected f
 Built: `Descriptor.FileProperties` of [formats.go](../../internal/formats/formats.go) (Terraform's `terraform.os`, `terraform.arch`,
 `terraform.h1`), `fileKeys` of `GET …/properties`, the input `version` of
 [item-properties.ts](../../web/src/app/features/properties/item-properties.ts); Go unit
-`TestR_STOR_020_AFormatsFileKeysLieBelowItsNamespace`, web unit `R-STOR-020 a version's block leaves out the keys …`, the integration
+`TestR_STOR_020_AFormatsFileKeysLieBelowItsNamespace`, kit check 33 (`TestR_STOR_020_KitCheck33`, architecture.md R-ARCH-010), web unit `R-STOR-020 a version's block leaves out the keys …`, the integration
 case `R-STOR-020 R-API-026 a merge patch sets …` of `test/integration/files`.
 
 Context: a version's properties are its lead file's (Q-STOR-621, Q-UI-1840). The lead of a Terraform provider version of two platforms is
