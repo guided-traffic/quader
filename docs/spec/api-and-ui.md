@@ -1721,6 +1721,22 @@ stored copy, in the repository that holds it. A remote repository's files are fo
   row the caller may not read carries the row's id sealed (HMAC), never its name (as a folder's listing, R-STOR-017). Data model and
   indexes: migration `00214_file_search.sql` ([storage.md](storage.md#r-stor-003--postgresql-schema-for-repositories-items-packages-blobs-references-and-properties)).
 
+Measured (2026-12-14, RS-29, `EXPLAIN (ANALYZE, BUFFERS)` of the name order's statement for `property` alone, a page of 51, on the
+integration stack under the load of other builds; two generic repositories of tiny files, the search in one; each file with
+`build.number`, `targets=linux` and `qa.status`, `passed` on one file in 50). The pairs are read by `item_properties_lookup`; the files
+they name by `items_pkey`, as an array ([file_search.sql](../../internal/meta/postgres/queries/file_search.sql)). With `IN`, the plan
+walked `items_name_fold` over every item of the instance until the page was full, so a pair no file holds read them all:
+
+| Pair | Files carrying it | 10,000 files: `IN` | 10,000: array | 100,000 files: `IN` | 100,000: array |
+|---|---|---|---|---|---|
+| `qa.status=failed` | none | 1.6 ms, 10,052 buffers | 0.05 ms, 2 | 21.7 ms, every item walked | 0.12 ms, 3 |
+| `qa.status=passed` | 1 in 50 | 1.4 ms | 0.7 ms | 3.8 ms | 5.7 ms |
+| `qa.status=passed` and `targets=linux` | 1 in 50 | 6.2 ms | 5.6 ms | 48.8 ms | 76.1 ms |
+| `targets=linux` | every file | 6.3 ms | 8.6 ms | 61.8 ms | 99.6 ms |
+
+Both forms read every row of the pairs; the array adds a read of each file it names, `IN` a walk of up to every item of the instance.
+No index is added: the pairs' index is read, and what grows is the count of files that carry a pair.
+
 Acceptance criteria (integration area `search`, `TestR_API_028_TheFileSearch`):
 
 - `GET /api/v1/search/items?checksum=<sha256 of app.tgz>` returns every readable copy of the file; the same for `sha256:<HEX>`, the

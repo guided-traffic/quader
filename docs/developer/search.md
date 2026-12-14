@@ -50,9 +50,10 @@ GET /api/v1/search/items?name=setup
   later word that holds an earlier one is dropped in Go (`Hit.dup`), since a filter for it would make a walk read every name. `name` and `modifiedAt` read one statement with every rung (tier 9). Each statement
   is planned for its values (`plan_cache_mode = force_custom_plan`): the `CASE` on the tier and every empty filter fold to constants,
   and the planner chooses between a walk of `items_name_fold` that stops at the page (a common text) and the trigram index (a rare one).
-- **Property.** Each statement keeps the files in a semi-join on `item_properties` (`prop_keys`, `prop_values`, one row per pair, grouped
-  by item, every pair required), written for `item_properties_lookup` (the plan is not measured); with no pair the condition folds away. A search by property alone reads
-  one statement without a tier (0), in the order of the name (Q-API-559).
+- **Property.** Each statement keeps the files whose id is in an array of the pairs' rows (`prop_keys`, `prop_values`, one row per
+  pair, grouped by item, every pair required) read by `item_properties_lookup`; the files are read by `items_pkey`, so a rare or absent
+  pair costs its rows, not a walk of every item ([measured](../spec/api-and-ui.md#r-api-028--artifact-search)); with no pair the
+  condition folds away. A search by property alone reads one statement without a tier (0), in the order of the name (Q-API-559).
 - **Cursor.** `["v", step, score, name_fold, id, modified_at, word]` after a row the caller sees (the similar word for the last rung); `["h", step, seal]` after a row it may not
   list (the id sealed by the ring's cursor key, read back with `SearchFilePosition`); `["s", step]` at the start of a step. A page reads
   at most 10,000 rows while it skips hidden ones, in chunks that double from `limit + 1` to 5,000.
