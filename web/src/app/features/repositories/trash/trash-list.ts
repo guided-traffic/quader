@@ -25,6 +25,7 @@ import {
   causeText,
   daysLeft,
   deletionName,
+  entryName,
   keptText,
   namedByPath,
   restoreOutcome,
@@ -266,7 +267,12 @@ interface RowFiles {
                         }
                       </ul>
                       @if (op.items > detailFiles) {
-                        <p class="hint">{{ moreText(op.items - detailFiles) }}</p>
+                        <!-- The rest is a count that leads to the page of every file of the deletion (Q-UI-2091, R-UI-215). -->
+                        <p class="hint">
+                          <a [routerLink]="deletionLink(op)" data-testid="trash-all-files">{{
+                            moreText(op.items - detailFiles)
+                          }}</a>
+                        </p>
                       }
                     } @else {
                       <quader-loading i18n="@@trash.details.loading"
@@ -387,6 +393,7 @@ export class TrashList {
   protected readonly name = deletionName;
   protected readonly byPath = namedByPath;
   protected readonly fileName = fileWords;
+  protected readonly entryName = entryName;
   protected readonly refusal = restoreRefusalText;
   protected readonly restoreJobLabel = $localize`:@@trash.restore.job:Restore`;
 
@@ -559,6 +566,11 @@ export class TrashList {
     ];
   }
 
+  /** The page of every file of a deletion (Q-UI-2091), in its repository's trash can. */
+  protected deletionLink(op: TrashOperation): string[] {
+    return [...this.trashLink(op.repository), op.id];
+  }
+
   protected cause(op: TrashOperation): string {
     return causeText(op, personName);
   }
@@ -598,18 +610,6 @@ export class TrashList {
 
   protected filesLabel(op: TrashOperation): string {
     return $localize`:@@trash.details.files:Files of ${deletionName(op)}:name:`;
-  }
-
-  /**
-   * A file of a deletion as its details name it: by its path below the deleted folder, by its name where the deletion was the file, and a
-   * file named by its digest by the image it belongs to (R-UI-283), and an image's tag (`<image>/_tags/<tag>`) by its tag and image.
-   */
-  protected entryName(op: TrashOperation, path: string): string {
-    const tag = /^(.+)\/_tags\/([^/]+)$/.exec(path);
-    if (tag) return $localize`:@@trash.details.tag:Tag ${tag[2]}:tag: of image ${tag[1]}:image:`;
-    const words = fileWords(path);
-    if (path === op.path || !path.endsWith(words)) return words;
-    return path.startsWith(`${op.path}/`) ? path.slice(op.path.length + 1) : path;
   }
 
   protected checksumsLabel(path: string): string {

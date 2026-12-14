@@ -105,7 +105,7 @@ func (s *Service) listedMembers(ctx context.Context, c Caller, v repository.Repo
 // memberPage reads one member's page after the path, its entries decided on the virtual repository and on the member.
 func (s *Service) memberPage(ctx context.Context, c Caller, v, m repository.Repository, cq ChildrenQuery, after string) (items.ChildrenPage, error) {
 	return s.items.Children(ctx, items.RepoOf(m), items.ChildrenQuery{
-		Path: cq.Path, Recursive: cq.Recursive, MaxDepth: cq.MaxDepth, Folders: cq.Folders, After: after, Limit: cq.Limit,
+		Path: cq.Path, Recursive: cq.Recursive, MaxDepth: cq.MaxDepth, Folders: cq.Folders, FoldersOnly: cq.FoldersOnly, After: after, Limit: cq.Limit,
 	}, func(ctx context.Context, rows []items.Child) ([]bool, error) {
 		through, err := s.visibleRows(ctx, c, v, v.Name, true, rows)
 		if err != nil {

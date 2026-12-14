@@ -54,9 +54,6 @@ export interface CopyDialogResult {
 /** The browse shows at most this many folders of one level; the path field reaches the others (R-UI-215: nothing scrolls in it). */
 export const BROWSE_FOLDERS = 8;
 
-/** One page of a folder's children is read for its folders; a level with more entries is reached by typing. */
-const BROWSE_PAGE = 1000;
-
 /**
  * The copy and move dialog (R-UI-013, Q-UI-515, Q-UI-2077, R-STOR-119). The plain path is the target repository, a **Dry run** and
  * **Copy** (or **Move**): the select lists the repositories the caller may deploy to, the source's own first, the others grouped by
@@ -146,7 +143,7 @@ const BROWSE_PAGE = 1000;
                 } @else if (b.folders.length === 0 && !b.more) {
                   <p class="hint" i18n="@@copy.browse.empty">No folders here.</p>
                 } @else {
-                  <!-- A first page of files alone shows no folder and the hint: the byte order of the paths mixes files and folders. -->
+                  <!-- A level whose folders the caller may not read shows no folder and the hint (the listing skips what it hides). -->
                   @if (b.folders.length > 0) {
                     <ul class="browse-list">
                       @for (f of b.folders; track f) {
@@ -437,7 +434,8 @@ export class CopyDialog {
   private readonly formats = resource({ loader: () => this.repositories.formats() });
   /**
    * The repositories the copy may go to (Q-UI-515): the candidates of copy-model.ts that the caller may deploy to, by one batched check
-   * (R-UI-005) at the path the copy would take there (the version's package for a version); the server decides each item again.
+   * (R-UI-005). A target of files is asked `deploy` anywhere in it (the check without a path, Q-API-549), since the folder is chosen
+   * later; a target of whole versions at the path or the package the copy takes there. The server decides each item again.
    */
   protected readonly targets = resource({
     loader: async (): Promise<CopyTarget[]> => {
@@ -446,7 +444,11 @@ export class CopyDialog {
       const s = this.source;
       const allowed = await this.session.check(
         candidates.map((t) =>
-          s.kind === 'version' ? { repository: t.ref, action: 'deploy', package: s.name } : { repository: t.ref, action: 'deploy', path: s.path },
+          t.files
+            ? { repository: t.ref, action: 'deploy' }
+            : s.kind === 'version'
+              ? { repository: t.ref, action: 'deploy', package: s.name }
+              : { repository: t.ref, action: 'deploy', path: s.path },
         ),
       );
       return candidates.filter((_, i) => allowed[i]);
@@ -458,15 +460,19 @@ export class CopyDialog {
   );
   /**
    * The chosen target (a default is a value in the field, Q-UI-2083): until the caller chooses, the first local repository of the select
-   * that is not the source's own, where the default folder would land the copy on itself, and not a virtual one, whose deployment target
-   * may be the source (H-3536); else the first that is not the source's own; the source's own where it is the only one.
+   * that does not write into the source, where the default folder would land the copy on itself; else the first that does not write into
+   * it, a virtual one whose deployment target is another; the source's own where it is the only one.
    */
   protected readonly target = signal('');
   protected readonly chosen = computed<CopyTarget | null>(() => {
     const all = this.groups().flatMap((g) => g.targets);
     const own = this.source.kind === 'path' ? this.source.repository : '';
     return (
-      all.find((t) => t.ref === this.target()) ?? all.find((t) => t.ref !== own && t.local) ?? all.find((t) => t.ref !== own) ?? all[0] ?? null
+      all.find((t) => t.ref === this.target()) ??
+      all.find((t) => t.writesTo !== own && t.local) ??
+      all.find((t) => t.writesTo !== own) ??
+      all[0] ??
+      null
     );
   });
 
@@ -488,9 +494,9 @@ export class CopyDialog {
     },
     loader: async ({ params }): Promise<{ folders: string[]; more: boolean; missing: boolean }> => {
       try {
-        const page = await this.files.children(params.repository, params.folder, BROWSE_PAGE)(null, BROWSE_PAGE);
-        const folders = page.items.filter((c) => c.kind === 'folder').map((c) => c.path);
-        return { folders: folders.slice(0, BROWSE_FOLDERS), more: folders.length > BROWSE_FOLDERS || page.nextCursor !== null, missing: false };
+        // The level's folders alone, never its files (`files=false`, Q-STOR-780): eight and whether more follow.
+        const { folders, more } = await this.files.childFolders(params.repository, params.folder, BROWSE_FOLDERS);
+        return { folders, more, missing: false };
       } catch (e) {
         if (asApiError(e).status === 404 && params.folder !== '') return { folders: [], more: false, missing: true };
         throw e;
@@ -533,10 +539,13 @@ export class CopyDialog {
   /** The real run took something: a file, a folder or a version. */
   private readonly took = signal(false);
   protected readonly running = computed(() => !!this.busy() || !!this.job() || this.ended());
-  /** A path copied into its own repository at itself or below itself: the server refuses it, so the dialog asks for another folder. */
+  /**
+   * A path copied into its own repository, directly or through a virtual one that writes there, at itself or below itself: the server
+   * refuses it, so the dialog asks for another folder.
+   */
   protected readonly ontoItself = computed(() => {
     const s = this.source;
-    if (s.kind !== 'path' || this.chosen()?.ref !== s.repository) return false;
+    if (s.kind !== 'path' || this.chosen()?.writesTo !== s.repository) return false;
     const p = this.targetPath();
     return p === s.path || p.startsWith(`${s.path}/`);
   });

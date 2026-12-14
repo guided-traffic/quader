@@ -4462,6 +4462,7 @@ selected tab live in query parameters; a version of a package is an object with 
 | `/projects/{project}/repositories/{key}/setup` (`?client=&bastion=`) | Set up client: the snippets and the guide of the repository | R-UI-120 |
 | `/projects/{project}/repositories/{key}/files/{path…}` | A folder or a file of the repository; `…/files` alone is the root | R-UI-010 |
 | `/projects/{project}/repositories/{key}/trash` | Trash can of the repository | R-UI-014 |
+| `/projects/{project}/repositories/{key}/trash/{operation}` | Every file of one deletion of the trash can (Q-UI-2091) | R-UI-014 |
 | `/projects/{project}/repositories/{key}/settings` | Settings of the repository | R-UI-020 |
 | `/projects/{project}/repositories/{key}/service-accounts/{name}` | A service account of the repository: the page of every service account, with the repository ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-046) | R-UI-181 |
 | `/projects/{project}/members`, `/projects/{project}/settings` | Members and roles, settings of the project | R-UI-041 |
@@ -5272,11 +5273,17 @@ menu ([package-version.ts](../../web/src/app/features/packages/package-version.t
   ([Q-UI-2082](#q-ui-2082--copy-to-is-offered-to-every-signed-in-reader-and-the-dialog-finds-the-targets)).
 - Target repository: a select of the repositories the caller may deploy to (same format with a copier, or generic; local, or virtual
   with a default deployment target, R-STOR-019), the source's own repository first, the others grouped by project; the field holds the
-  first local target that is not the source's own repository
-  ([Q-UI-2083](#q-ui-2083--the-target-is-another-repository-until-the-caller-chooses-and-the-browse-shows-eight-folders)). Whether the
-  caller holds `deploy` is the batched check of R-UI-005 at the source's path or package name; the dry run decides finally.
+  first local target that does not write into the source
+  ([Q-UI-2083](#q-ui-2083--the-target-is-another-repository-until-the-caller-chooses-and-the-browse-shows-eight-folders)). A virtual
+  target writes into the deployment target the list names to who may deploy through it
+  ([Q-API-550](#q-api-550--the-repository-list-names-a-virtuals-deployment-target-to-who-may-deploy-through-it)): a version's targets leave
+  out one that writes into the version's repository, and a file's target that would land on itself is refused before the dry run. Whether
+  the caller holds `deploy` is the batched check of R-UI-005: anywhere in the target for files, whose folder is chosen later
+  ([Q-API-549](#q-api-549--anywhere-in-this-repository-is-the-check-without-package-and-path)), on the package name for a version; the
+  dry run decides finally.
 - Target folder: the folders of the chosen repository, browsed in the dialog one level at a time from its root (the children of
-  R-API-025, folders only, the first eight of a page, **Up one folder**), and a path field that takes a typed path too; default: the
+  R-API-025 with `files=false`, [storage.md](storage.md#q-stor-780--a-listing-of-folders-alone-is-a-filter-of-the-children-listing)
+  Q-STOR-780, the first eight, **Up one folder**), and a path field that takes a typed path too; default: the
   source's folder. A folder that does not exist yet is said to be created. A live preview names the resulting full path
   (`<project>/<repo>/<path>`); the source's own place, or a place below a folder that is moved into itself, is refused before the
   server is asked.
@@ -5288,7 +5295,9 @@ menu ([package-version.ts](../../web/src/app/features/packages/package-version.t
   `Descriptor.CopyRenames`, [storage.md](storage.md#q-stor-771--a-format-states-whether-its-version-copy-renames) Q-STOR-771), and the
   overwrite only for a holder of `overwrite`. **Dry run** shows the report of `/api/v1/content/copy` or `/move`: one line per version
   in a format with package names ([storage.md](storage.md) Q-STOR-766), otherwise the counts and the refused files grouped by reason,
-  each list bounded to five with the rest counted; a refusal's code is said in the reader's words and the server's text stands under
+  each list bounded to five with the rest counted; a refusal's code is said in the reader's words, one sentence for each code of the
+  API's closed list `CopyCode`
+  ([Q-UI-2090](#q-ui-2090--every-refusal-code-of-a-copy-has-its-own-sentence-held-to-the-apis-list)), and the server's text stands under
   **Technical details** (R-UI-214); then **Copy** or **Move**. A real run without a refusal closes the dialog and names
   where the content went; one with refusals shows what was done. Above `storage.delete.max_sync_items` items the operation runs as a job,
   whose progress the dialog follows by itself (R-UI-042, R-UI-213) and whose report it shows when it ends.
@@ -5297,8 +5306,11 @@ Acceptance criteria:
 
 - The preview shows `web/npm-release/@team-a/ui/-/ui-1.4.0.tgz` before execution, and that is where the file ends up.
 
-Tests: web unit `copy-dialog.spec.ts` (the targets, the folder's preview and its own place refused, the dry run by file, a path's whole versions,
-a version's rename only where its format renames, the job, a refusal of the whole request), `repository-files.spec.ts` (the folder's menu by permission) and `package-version.spec.ts`
+Tests: web unit `copy-dialog.spec.ts` (the targets, the folder's preview and its own place refused, also through a virtual target, the
+browse's folders read alone, the dry run by file, a path's whole versions, a version's rename only where its format renames and its
+targets without one writing into the source, the job, a refusal of the whole request), `copy-model.spec.ts` (every `CopyCode` its own
+sentence; a key missing from the map fails the build's type check), Go unit `TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList`
+(`internal/api/v1`: every code a format's copier or `internal/items/copy.go` refuses with is in `CopyCode`), `repository-files.spec.ts` (the folder's menu by permission) and `package-version.spec.ts`
 (**Copy to…** by format and sign-in); the dialog states `copy-dialog-file-report`, `copy-dialog-version-report` and `copy-dialog-refused`
 of `copy.states.spec.ts`; Go unit `TestR_UI_013_ACopyReportsEachVersionItTook` (`internal/items`) and
 `TestR_UI_013_TheFormatListSaysWhichFormatsCopyAndRename` (`internal/api/v1`); the integration `TestR_STOR_119_*` of the area `npm` reads
@@ -5316,12 +5328,13 @@ Built (package M8-P5) in [trash-list.ts](../../web/src/app/features/repositories
 [trash-section.ts](../../web/src/app/features/settings/storage/trash-section.ts)
 ([Q-UI-516](#q-ui-516--the-trash-can-of-a-repository-is-a-page-of-the-repository-the-installations-is-the-administrators),
 [Q-UI-2076](#q-ui-2076--the-trash-can-lists-one-row-per-deletion-named-by-what-was-deleted),
-[Q-UI-2085](#q-ui-2085--trash-can-in-a-repositorys-menu-is-decided-on-the-repositorys-root),
-[Q-UI-2086](#q-ui-2086--a-deletions-details-show-its-first-eight-files-and-count-the-rest)).
+[Q-UI-2085](#q-ui-2085--trash-can-in-a-repositorys-menu-is-decided-anywhere-in-the-repository),
+[Q-UI-2086](#q-ui-2086--a-deletions-details-show-its-first-eight-files-and-count-the-rest),
+[Q-UI-2091](#q-ui-2091--a-deletions-files-after-the-eighth-are-a-page-of-the-trash-can)).
 
 ```mermaid
 flowchart LR
-  M["Trash can in the header's menu<br/>(deploy or manage at the root)"] --> P["…/repositories/{key}/trash"]
+  M["Trash can in the header's menu<br/>(deploy or manage anywhere in it)"] --> P["…/repositories/{key}/trash"]
   A["admin area: Trash can"] --> AP["/admin/trash<br/>Empty trash can (type empty)"]
   P --> L["one row per deletion"]
   AP --> L
@@ -5329,11 +5342,12 @@ flowchart LR
   R -- yes --> G["row goes; status"]
   R -- "a path another file holds" --> RR["reason in the row;<br/>Restore and replace"]
   L -- "Delete permanently (asks)" --> X["removed for good"]
+  L -- "and N more files" --> F["…/trash/{deletion}<br/>every file, Load more"]
 ```
 
 - Each local repository has its trash can as a page of the repository, `/projects/{project}/repositories/{key}/trash`, titled
   **Trash can**, reached from **Trash can** in the header's menu. The menu item stands for a signed-in caller who holds `deploy` or
-  `manage` at the repository's root (Q-UI-2085); a plain reader, a remote, a virtual and a system repository never show it. The page's
+  `manage` anywhere in the repository (Q-UI-2085); a plain reader, a remote, a virtual and a system repository never show it. The page's
   description says what the trash does there: kept for N days, until the next cleanup (`retentionDays` 0), or switched off.
 - Table (R-UI-215: the list grows the page; R-UI-217: its load shows the spinner): one row per deletion, named by what was deleted (the
   version, "lib 4.3", or for an image its tag, "app latest", [Q-API-540](#q-api-540--an-images-deletion-is-named-by-its-tag); else the
@@ -5342,12 +5356,15 @@ flowchart LR
   The admin page adds the column **Repository**.
 - A row's details (the chevron): the path the deletion named where the name is a version's, the time it is kept until, and its first
   eight files with their sizes; each file's SHA-256 stands behind **Checksums**, with a copy action (R-UI-283), never as a name
-  (Q-UI-2086).
+  (Q-UI-2086). The count of the rest, "and N more files", links to the deletion's page `…/trash/{id}`, headed by the deletion's name,
+  which lists every file with its size and checksums a page at a time with **Load more**, reads itself again while it is seen and says
+  when the deletion is gone; the trail names it by the deletion (Q-UI-2091).
 - **Restore** brings the deletion back where it was ([storage.md](storage.md) Q-STOR-747). A whole restore removes the row and says so; a
   restore that left files behind says how many and why in the row, one sentence per reason; for a path another file holds, the row offers
   **Restore and replace** (`overwrite: true`), which sends the occupant to the trash can. A restore above the synchronous bound shows its
   job in the row (R-UI-042), and the list reads itself again fast while it runs (R-UI-213). **Restore** is offered to a caller holding
-  `deploy` and `delete` at the root, **Delete permanently** to one holding `delete` or `manage`; the server decides per path (Q-STOR-768).
+  `deploy` and `delete` anywhere in the repository, **Delete permanently** to one holding `delete` or `manage`; the server decides per
+  path (Q-STOR-768).
 - **Delete permanently**, in the row's menu (R-UI-163: one word act per row), asks, naming the deletion and its files' count, and
   removes it for good.
 - The delete dialog (R-UI-011) says "goes to the trash can and can be restored for N days", "goes to the trash can until the next
@@ -5358,8 +5375,10 @@ flowchart LR
 - Settings › Storage has the section **Trash**: **Keep deletions in the trash can** (on by default) and **Keep for (days)** with 14 as
   the value in the field, 0 to 365, saved with the capacity's levels as read and the document's `If-Match` (R-STOR-022).
 
-Tests: web unit `trash.spec.ts` (10 cases: the list, the details, an image named by its tag, a restore, a taken path and **Restore and replace**, a restore's job,
-**Delete permanently**, a caller without delete, the trash switched off, the admin page with **Empty trash can**), `trash-model.spec.ts`
+Tests: web unit `trash.spec.ts` (13 cases: the list, the details, an image named by its tag, the count of a ninth file linking to the
+deletion's page, that page with sixty entries and **Load more**, that page of a deletion that is gone, a restore, a taken path and
+**Restore and replace**, a restore's job, **Delete permanently**, a caller without delete, the trash switched off, the admin page with
+**Empty trash can**), `trash-model.spec.ts`
 (5 cases: the name, the days, the cause, the restore's outcome, the delete dialog's sentence), `trash-section.spec.ts` (2 cases) and
 the delete dialog's sentences in `repository-files.spec.ts`, together about 1.5 s with in-memory fakes of a few kilobytes; the renders
 `trash-repository` (with the states `details` and `restore-taken`), `trash-image` and `trash-admin` (`empty`) over a seed of three
@@ -23180,6 +23199,52 @@ Context: R-OPS-012 names the writer "system administrator", as R-OPS-024 does fo
 
 **Choice:** (a). **Applied in the spec:** R-OPS-012 (the permission column), [authorization.md](authorization.md) Q-AUTHZ-448's list.
 
+### Q-API-549 · "Anywhere in this repository" is the check without package and path
+
+Status: **Decided by the development agent** on 2026-12-14 (M8-L2) — selected from the options below; it stands until the owner
+objects. Built: the targets' check of [copy-dialog.ts](../../web/src/app/features/repositories/content/copy-dialog.ts) for a copy of
+files; `seesTrash` of [repository-content.ts](../../web/src/app/features/repositories/content/repository-content.ts) and `allowed` of
+[repository-trash.ts](../../web/src/app/features/repositories/trash/repository-trash.ts) asked it already.
+
+Context: the copy dialog asks `deploy` on a target before the folder is chosen, and the trash can's menu item asks before any
+deletion is read. Both need "may the caller do this anywhere in the repository". `POST /api/v1/authz/check` without a package and
+a path is a repository-level coordinate, which matches every grant whose selectors cover the repository whatever its path patterns
+(R-AUTHZ-005); a probe of 2026-12-14 showed a grant on `drops/**` answering `true` there.
+
+```mermaid
+flowchart LR
+  A[check: repository, action] -->|no package, no path| B[repository-level coordinate]
+  B --> C{a grant covers the repository<br/>and gives the action?}
+  C -->|yes, whatever its paths| D[allowed]
+  C -->|no| E[refused]
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) The existing check without package and path, written into R-AUTHZ-023 (chosen) | No new endpoint or field; one batched call as today; the trash can's screens already ask it | The answer is "somewhere", so a copy into a folder outside the grant is still refused per file by the dry run, which decides |
+| (b) A field `anywhere: true` on a check | Says what it asks | Two spellings of the same question |
+| (c) A new endpoint listing the caller's writable repositories | One call for every target | A second evaluator beside R-AUTHZ-023 to keep equal |
+
+**Choice:** (a). **Rationale:** the question exists and is answered by the rule every listing uses; what it lacked was the sentence that
+says so. **Applied in the spec:** [authorization.md](authorization.md) R-AUTHZ-023; Q-UI-2085's wording.
+
+### Q-API-550 · The repository list names a virtual's deployment target to who may deploy through it
+
+Status: **Decided by the development agent** on 2026-12-14 (M8-L2) — selected from the options below; it stands until the owner
+objects. Built: `deployTargets` of [repositories_api.go](../../internal/api/v1/repositories_api.go), `deployTarget` of
+`RepositorySummary`; `writesTo` of [copy-model.ts](../../web/src/app/features/repositories/content/copy-model.ts).
+
+Context: a virtual repository is offered as a copy target where the caller may deploy through it, and writes into its deployment target,
+which may be the source. The summary did not name that target, and the configuration view leaves it out for a caller who may not manage the virtual.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `deployTarget` on the summary, for the virtuals of a page whose target the caller may deploy to, one batched check per page (chosen) | The dialog knows before the dry run; the caller learns a name it may write to anyway; a reader without `deploy` learns nothing new | One check per page of the list that holds a virtual with a target |
+| (b) The name for every reader of the virtual | No check | A reader learns the name of a repository it may not see |
+| (c) The dialog reads each virtual's configuration | No list change | Refused for a caller without `repositories:read-config`, who is the one copying |
+
+**Choice:** (a). **Applied in the spec:** [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-012.
+
 ### Q-API-275 · A package in a repository read in part is decided on its document
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
@@ -39565,7 +39630,7 @@ has (R-UI-215).
 
 | Option | For | Against |
 |---|---|---|
-| (a) The field holds the first local target that is not the source's own repository, not a virtual one whose deployment target may be the source (H-3536); the source's stays first in the list for a copy within it; the browse shows the first eight folders of a page and says when more are there, the path field reaching the others; the source's own place is refused before the server is asked (chosen) | The dialog opens on a copy that can run; the report and the buttons stay in sight at 390 px | A copy within the repository needs one choice |
+| (a) The field holds the first local target that does not write into the source, never a virtual one whose deployment target is the source ([Q-API-550](#q-api-550--the-repository-list-names-a-virtuals-deployment-target-to-who-may-deploy-through-it)); the source's stays first in the list for a copy within it; the browse shows a level's first eight folders, read alone ([storage.md](storage.md) Q-STOR-780), and says when more are there, the path field reaching the others; the source's own place, also through a virtual target, is refused before the server is asked (chosen) | The dialog opens on a copy that can run; the report and the buttons stay in sight at 390 px | A copy within the repository needs one choice |
 | (b) The source's own repository, with an empty folder | The order of the list | Opens on the root of the same repository, rarely the place meant |
 | (c) Every folder of the page in the dialog | Nothing to type | A list of hundreds pushes the report and the buttons out of the dialog's view (the states' first pictures, 2026-12-13) |
 
@@ -39587,7 +39652,7 @@ from the main installation's page through its menu.
 
 **Choice:** (a). **Rationale:** the menu is where the version's acts are; the plain reader's head stays as it was.
 
-### Q-UI-2085 · Trash can in a repository's menu is decided on the repository's root
+### Q-UI-2085 · Trash can in a repository's menu is decided anywhere in the repository
 
 Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built
 (package M8-P5, R-UI-014): `seesTrash` of [repository-content.ts](../../web/src/app/features/repositories/content/repository-content.ts),
@@ -39598,12 +39663,13 @@ the path a deletion named. Whether a caller sees any entry is known only after t
 
 | Option | For | Against |
 |---|---|---|
-| (a) `deploy` or `manage` at the repository's root, one batched check (R-UI-005); the page's **Restore** for `deploy` and `delete` there, **Delete permanently** for `delete` or `manage` (chosen) | One check the header makes already; a plain reader never sees the item; the server still decides each path (Q-STOR-768) | A holder of `deploy` on a folder alone has no menu item and reaches the page by its address ([H-3551](#h-3551--a-holder-of-deploy-on-a-folder-alone-has-no-trash-can-in-the-menu)) |
+| (a) `deploy` or `manage` anywhere in the repository, one batched check without a path (R-UI-005, [Q-API-549](#q-api-549--anywhere-in-this-repository-is-the-check-without-package-and-path)); the page's **Restore** for `deploy` and `delete` there, **Delete permanently** for `delete` or `manage` (chosen) | One check the header makes already; a plain reader never sees the item; a holder of `deploy` on one folder sees the item and **Restore**; the server still decides each path (Q-STOR-768) | A holder of `deploy` on one folder sees **Restore** on a row of another folder it may see through `manage` elsewhere, and is refused there by the server |
 | (b) Read the trash can's first page when the header loads, show the item when it has a row | Exact | A request on every repository page for an item most callers never use; an empty trash hides the page that says the trash is on |
 | (c) Every signed-in caller | No check | A reader sees an item that leads to an empty page |
 
-**Choice:** (a). **Rationale:** the root's permissions are the ones the header reads already, and a person who may publish into the
-whole repository is the one who restores there.
+**Choice:** (a). **Rationale:** the check without a path is the one the header reads already, and it answers "anywhere in the
+repository" (R-AUTHZ-023), so a person who may publish into one folder finds the deletions there. A first reading of this decision
+took that check for one at the repository's root; the probe of Q-API-549 showed it is not.
 
 ### Q-UI-2086 · A deletion's details show its first eight files and count the rest
 
@@ -39615,7 +39681,7 @@ deletion holds hundreds of files, an image's a manifest and its blobs. R-UI-215 
 
 | Option | For | Against |
 |---|---|---|
-| (a) The first eight files with their sizes and checksums, then "and N more files" (chosen) | One request of eight entries; the row stays short; the hashes stay details (R-UI-283) | File nine and after are not shown in the browser ([H-3552](#h-3552--a-deletions-files-after-the-eighth-are-only-counted)) |
+| (a) The first eight files with their sizes and checksums, then "and N more files" (chosen) | One request of eight entries; the row stays short; the hashes stay details (R-UI-283) | File nine and after are a page of their own, linked from the count ([Q-UI-2091](#q-ui-2091--a-deletions-files-after-the-eighth-are-a-page-of-the-trash-can)) |
 | (b) Every file | Complete | A row of hundreds of lines; a read of every page when the chevron opens |
 | (c) A pager in the row | Complete | A list with its own pages inside a list with its own pages |
 
@@ -39657,6 +39723,54 @@ project's choice administers that project and no other (R-CI-041, the server ref
 
 **Choice:** (a). **Rationale:** a field with one possible value is a sentence; the line also says that the choice lasts only while its
 writer is the Owner.
+
+### Q-UI-2090 · Every refusal code of a copy has its own sentence, held to the API's list
+
+Status: **Decided by the development agent** on 2026-12-14 (M8-L2) — selected from the options below; it stands until the owner
+objects. Built: the schema `CopyCode` of [openapi.yaml](../../api/openapi.yaml), `copyRefusals` of
+[copy-model.ts](../../web/src/app/features/repositories/content/copy-model.ts) (`Record<CopyCode, string>`),
+`TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList` of
+[copy_codes_test.go](../../internal/api/v1/copy_codes_test.go).
+
+Context: a copy's report names a refusal by a code (R-STOR-019), and the dialog said most of the format codes in one general sentence.
+The codes were a free string, so a new code reached the dialog without a sentence and nobody noticed.
+
+```mermaid
+flowchart LR
+  C["copier's errs.Code… and items/copy.go"] -->|Go test| E["CopyCode enum<br/>(openapi.yaml)"]
+  E -->|generated types| M["Record&lt;CopyCode, string&gt;<br/>copy-model.ts"]
+  E -->|apitest validates answers| A["api and integration tests"]
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) A closed enum `CopyCode` on the copy report's codes; the dialog's map typed `Record<CopyCode, string>`; a Go test that every code a copier or the copy service refuses with is listed (chosen) | A new code fails the Go test until listed, and the web build until it has a sentence; answers are validated against the list in every api and integration test | A code a hook builds at run time outside the copier's reach is listed by hand (`npm_invalid_name`, `npm_version_unpublished`) |
+| (b) A web test of the map against a list copied into the test | No API change | The copy is a second list nobody keeps |
+| (c) A general sentence for every unknown code | Nothing to keep | The reader learns nothing; the brief's request |
+
+**Choice:** (a). The dialog keeps a general sentence for a code that is not a key, which only an older page meets. A move's
+`kept_in_source`, `oci_referenced` and `ollama_referenced` ([storage.md](storage.md) R-STOR-019, a move that leaves in the source what
+another tag uses) are listed and said with the rest. **Applied in the spec:** R-UI-013.
+
+### Q-UI-2091 · A deletion's files after the eighth are a page of the trash can
+
+Status: **Decided by the development agent** on 2026-12-14 (M8-L2) — selected from the options below; it stands until the owner
+objects. Built: [trash-deletion.ts](../../web/src/app/features/repositories/trash/trash-deletion.ts), the route `trash/:operation` of
+[repositories.routes.ts](../../web/src/app/features/repositories/repositories.routes.ts), `deletionLink` of
+[trash-list.ts](../../web/src/app/features/repositories/trash/trash-list.ts), `operationId` of `GET /api/v1/trash-can/operations`
+([trash_api.go](../../internal/api/v1/trash_api.go)).
+
+Context: a row's details show a deletion's first eight files and count the rest (Q-UI-2086). R-UI-215 bounds a list opened in a row
+and asks that it link to the whole. The page needs the deletion's name, which only the list of deletions carries.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A page of the repository's trash can, `…/trash/{id}`, headed by the deletion's name, every file with **Load more**; the count links there; the deletion read by `operationId` on the list of deletions (chosen) | One list per page; the trail reads Trash can, then the deletion; the same visibility rule as the list | One filter more on the list of deletions |
+| (b) A dialog over the trash can | No route | A list of hundreds in a dialog's one scroll; no address to share |
+| (c) Load more inside the row | No new page | A list that grows inside a list that grows, which Q-UI-2086 refused |
+
+**Choice:** (a). The admin area's rows link to the page of the deletion's repository, as their repository column does. **Applied in
+the spec:** R-UI-014; [storage.md](storage.md) R-STOR-023's list of deletions.
 
 ## What this does not cover
 
@@ -40206,44 +40320,3 @@ with a text area sized by style or grown to 1,170 lines, closed from the start o
 fails holds the check to a closed region that neither clips nor contains its content, not to the containment alone. Live on no screen
 today: a Debian remote's keys are a list (Q-UI-2064), and the render of every screen measures the page as Chromium lays it out, so the
 effect is found there if it returns. What makes it real: a Chromium condition of the shell or the form that the fixture does not have.
-
-
-### H-3536 · A virtual target whose deployment target is the source is refused only by the dry run
-
-Stage: R-UI-013, the targets of [copy-model.ts](../../web/src/app/features/repositories/content/copy-model.ts). A virtual repository is
-offered as a target where the caller may deploy through it, and it writes into its deployment target. The repository list's summary does
-not name that target, and the consumer's view of a repository leaves it out for a caller who may not manage it, so the dialog cannot tell
-that `web/npm`, whose target is `web/npm-internal`, would copy a version of `npm-internal` onto itself. The server refuses it
-(`400 invalid_path`: "A version is copied into another repository; the source holds it already."; for a path, "The target path is the
-source path or lies below it."), and the dialog shows that refusal on the dry run. The default target is never such a repository: it is
-the first local one (Q-UI-2083). Live today wherever a virtual repository's deployment target holds what is copied (the renders' seed:
-`web-frontend/npm` and `web-frontend/files`). What makes it closed: the summary naming a virtual's deployment target to whoever may deploy
-through it.
-
-### H-3537 · The targets are checked for deploy at the source's path, not at the path the copy lands at
-
-Stage: R-UI-013, the targets' resource of [copy-dialog.ts](../../web/src/app/features/repositories/content/copy-dialog.ts). The batched
-check of R-UI-005 asks `deploy` on each candidate at the source's path (a version's package name), the one place the dialog knows before a
-folder is chosen. A caller whose `deploy` on a generic repository covers only a folder below another path (a grant on `drops/**` there,
-the source at `releases/1.0`) is not offered that repository, although a copy into `drops/` would be allowed. A caller with the grant on
-the source's path and not on the folder chosen later sees the target and is refused per file by the dry run, which decides. Live for path
-grants on generic targets only; a target of the source's format takes the source's path, so the check is exact there. What makes it
-closed: a check of `deploy` anywhere in a repository, which R-UI-005 has not.
-
-### H-3551 · A holder of deploy on a folder alone has no Trash can in the menu
-
-Stage: R-UI-014, `seesTrash` of [repository-content.ts](../../web/src/app/features/repositories/content/repository-content.ts)
-([Q-UI-2085](#q-ui-2085--trash-can-in-a-repositorys-menu-is-decided-on-the-repositorys-root)). The header asks `deploy` and `manage` at
-the repository's root. A caller whose `deploy` covers only a folder (a grant on `drops/**`) sees the deletions there through the API
-(R-STOR-022's per-path visibility) and on `…/trash` when the address is typed, but has no menu item that leads there; the page then
-offers no **Restore**, because the root's check answers no, while the server would restore what that folder held. Live for path grants
-in generic and Maven repositories; a grant on the whole repository is exact. What makes it closed: a check of `deploy` anywhere in a
-repository, which R-UI-005 has not (the same gap as H-3537).
-
-### H-3552 · A deletion's files after the eighth are only counted
-
-Stage: R-UI-014, the row's details of [trash-list.ts](../../web/src/app/features/repositories/trash/trash-list.ts)
-([Q-UI-2086](#q-ui-2086--a-deletions-details-show-its-first-eight-files-and-count-the-rest)). The details read the deletion's first eight
-entries and say "and N more files". The ninth and later files, with their checksums, are listed only by
-`GET /api/v1/trash-can/items?operationId=…`. Live for every deletion of more than eight files (a folder, an image with its blobs). What
-makes it closed: a page of one deletion's files, linked from the count.

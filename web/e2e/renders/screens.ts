@@ -110,7 +110,7 @@ import { badgeHead, formsHead, headLoading, longReadmeHead, manyVersionsHead, ro
 import { deprecatedCollection, deprecationActs } from './deprecations';
 import { yankActs, yankRefused, yankedNpm, yankedVersions } from './yanks';
 import { fileMove, folderCopy, imageCopy, versionCopy } from './copies';
-import { adminTrash, imageTrash, repositoryTrash } from './trash';
+import { adminTrash, deletionFiles, imageTrash, repositoryTrash } from './trash';
 import { pypiProject, pypiRepos } from './pypi';
 import { helmChart, helmRepos, helmSigned } from './helm';
 import { goDeprecated, goModule, goRepos, moduleZip } from './go';
@@ -5025,6 +5025,7 @@ export const screens: readonly Screen[] = [
   // The trash can (R-UI-014, Q-UI-2076, trash.ts): a repository's with a folder and a taken path, a row's details and the restore that
   // meets the taken path; the images' with an image named by its tag and its checksums; the admin area's with Empty trash can.
   { id: 'trash-repository', path: `${P}/repositories/assets/trash`, kinds: ['power'], walk: repositoryTrash, de: true, tables: 'quader-trash-list' },
+  { id: 'trash-deletion', path: `${P}/repositories/assets/trash`, kinds: ['power'], walk: deletionFiles, de: true, tables: 'quader-trash-deletion' },
   { id: 'trash-image', path: `${P}/repositories/images/trash`, kinds: ['power'], walk: imageTrash, de: true, tables: 'quader-trash-list' },
   { id: 'trash-admin', path: '/ui/admin/trash', kinds: ['admin'], walk: adminTrash, de: true, tables: 'quader-trash-list', states: { empty: { widths: narrowAndWide, dark: [1440] } } },
   { id: 'package-deb', path: pkg(O, debPackage), kinds: all, de: ['plain'], tables: versionList },

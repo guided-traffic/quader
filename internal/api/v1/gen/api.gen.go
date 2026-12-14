@@ -2164,6 +2164,162 @@ func (e ConnectedAccountKind) Valid() bool {
 	}
 }
 
+// Defines values for CopyCode.
+const (
+	CopyCodeAnsibleInvalidVersion    CopyCode = "ansible_invalid_version"
+	CopyCodeAnsibleVersionExists     CopyCode = "ansible_version_exists"
+	CopyCodeAnsibleVersionTombstoned CopyCode = "ansible_version_tombstoned"
+	CopyCodeConflict                 CopyCode = "conflict"
+	CopyCodeCopyNotSupported         CopyCode = "copy_not_supported"
+	CopyCodeDebDistributionRequired  CopyCode = "deb_distribution_required"
+	CopyCodeDebFilenameConflict      CopyCode = "deb_filename_conflict"
+	CopyCodeDebVersionExists         CopyCode = "deb_version_exists"
+	CopyCodeDebWithheld              CopyCode = "deb_withheld"
+	CopyCodeExists                   CopyCode = "exists"
+	CopyCodeForbidden                CopyCode = "forbidden"
+	CopyCodeGeneratedItem            CopyCode = "generated_item"
+	CopyCodeGoNotCached              CopyCode = "go_not_cached"
+	CopyCodeGoPathConfused           CopyCode = "go_path_confused"
+	CopyCodeGoVersionExists          CopyCode = "go_version_exists"
+	CopyCodeHelmNameConfused         CopyCode = "helm_name_confused"
+	CopyCodeHelmProvenanceExists     CopyCode = "helm_provenance_exists"
+	CopyCodeHelmVersionExists        CopyCode = "helm_version_exists"
+	CopyCodeInvalidName              CopyCode = "invalid_name"
+	CopyCodeInvalidVersion           CopyCode = "invalid_version"
+	CopyCodeKeptInSource             CopyCode = "kept_in_source"
+	CopyCodeMavenFileExists          CopyCode = "maven_file_exists"
+	CopyCodeNotAdmitted              CopyCode = "not_admitted"
+	CopyCodeNotFound                 CopyCode = "not_found"
+	CopyCodeNotInAVersion            CopyCode = "not_in_a_version"
+	CopyCodeNpmInvalidName           CopyCode = "npm_invalid_name"
+	CopyCodeNpmVersionExists         CopyCode = "npm_version_exists"
+	CopyCodeNpmVersionUnpublished    CopyCode = "npm_version_unpublished"
+	CopyCodeNugetSymbolPackageExists CopyCode = "nuget_symbol_package_exists"
+	CopyCodeNugetVersionDeleted      CopyCode = "nuget_version_deleted"
+	CopyCodeNugetVersionExists       CopyCode = "nuget_version_exists"
+	CopyCodeNugetVersionReserved     CopyCode = "nuget_version_reserved"
+	CopyCodeOciManifestUnknown       CopyCode = "oci_manifest_unknown"
+	CopyCodeOciNameInvalid           CopyCode = "oci_name_invalid"
+	CopyCodeOciNotCached             CopyCode = "oci_not_cached"
+	CopyCodeOciReferenced            CopyCode = "oci_referenced"
+	CopyCodeOciTagInvalid            CopyCode = "oci_tag_invalid"
+	CopyCodeOciUnsupported           CopyCode = "oci_unsupported"
+	CopyCodeOllamaManifestUnknown    CopyCode = "ollama_manifest_unknown"
+	CopyCodeOllamaNotCached          CopyCode = "ollama_not_cached"
+	CopyCodeOllamaReferenced         CopyCode = "ollama_referenced"
+	CopyCodePypiFileExists           CopyCode = "pypi_file_exists"
+	CopyCodeQuotaExceeded            CopyCode = "quota_exceeded"
+	CopyCodeRenameNotSupported       CopyCode = "rename_not_supported"
+	CopyCodeShadowCheckUnavailable   CopyCode = "shadow_check_unavailable"
+	CopyCodeShadowsRemotePackage     CopyCode = "shadows_remote_package"
+	CopyCodeSourceGone               CopyCode = "source_gone"
+	CopyCodeTypeConflict             CopyCode = "type_conflict"
+)
+
+// Valid indicates whether the value is a known member of the CopyCode enum.
+func (e CopyCode) Valid() bool {
+	switch e {
+	case CopyCodeAnsibleInvalidVersion:
+		return true
+	case CopyCodeAnsibleVersionExists:
+		return true
+	case CopyCodeAnsibleVersionTombstoned:
+		return true
+	case CopyCodeConflict:
+		return true
+	case CopyCodeCopyNotSupported:
+		return true
+	case CopyCodeDebDistributionRequired:
+		return true
+	case CopyCodeDebFilenameConflict:
+		return true
+	case CopyCodeDebVersionExists:
+		return true
+	case CopyCodeDebWithheld:
+		return true
+	case CopyCodeExists:
+		return true
+	case CopyCodeForbidden:
+		return true
+	case CopyCodeGeneratedItem:
+		return true
+	case CopyCodeGoNotCached:
+		return true
+	case CopyCodeGoPathConfused:
+		return true
+	case CopyCodeGoVersionExists:
+		return true
+	case CopyCodeHelmNameConfused:
+		return true
+	case CopyCodeHelmProvenanceExists:
+		return true
+	case CopyCodeHelmVersionExists:
+		return true
+	case CopyCodeInvalidName:
+		return true
+	case CopyCodeInvalidVersion:
+		return true
+	case CopyCodeKeptInSource:
+		return true
+	case CopyCodeMavenFileExists:
+		return true
+	case CopyCodeNotAdmitted:
+		return true
+	case CopyCodeNotFound:
+		return true
+	case CopyCodeNotInAVersion:
+		return true
+	case CopyCodeNpmInvalidName:
+		return true
+	case CopyCodeNpmVersionExists:
+		return true
+	case CopyCodeNpmVersionUnpublished:
+		return true
+	case CopyCodeNugetSymbolPackageExists:
+		return true
+	case CopyCodeNugetVersionDeleted:
+		return true
+	case CopyCodeNugetVersionExists:
+		return true
+	case CopyCodeNugetVersionReserved:
+		return true
+	case CopyCodeOciManifestUnknown:
+		return true
+	case CopyCodeOciNameInvalid:
+		return true
+	case CopyCodeOciNotCached:
+		return true
+	case CopyCodeOciReferenced:
+		return true
+	case CopyCodeOciTagInvalid:
+		return true
+	case CopyCodeOciUnsupported:
+		return true
+	case CopyCodeOllamaManifestUnknown:
+		return true
+	case CopyCodeOllamaNotCached:
+		return true
+	case CopyCodeOllamaReferenced:
+		return true
+	case CopyCodePypiFileExists:
+		return true
+	case CopyCodeQuotaExceeded:
+		return true
+	case CopyCodeRenameNotSupported:
+		return true
+	case CopyCodeShadowCheckUnavailable:
+		return true
+	case CopyCodeShadowsRemotePackage:
+		return true
+	case CopyCodeSourceGone:
+		return true
+	case CopyCodeTypeConflict:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CopyMessageLevel.
 const (
 	CopyMessageLevelError CopyMessageLevel = "error"
@@ -7147,6 +7303,24 @@ func (e RepositoryWarningCode) Valid() bool {
 	case SourceNetworkSingleAddress:
 		return true
 	case UnusedCacheRemoved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RestoreMessageLevel.
+const (
+	RestoreMessageLevelError RestoreMessageLevel = "error"
+	RestoreMessageLevelInfo  RestoreMessageLevel = "info"
+)
+
+// Valid indicates whether the value is a known member of the RestoreMessageLevel enum.
+func (e RestoreMessageLevel) Valid() bool {
+	switch e {
+	case RestoreMessageLevelError:
+		return true
+	case RestoreMessageLevelInfo:
 		return true
 	default:
 		return false
@@ -16905,17 +17079,25 @@ type ContentLocation struct {
 	Repository string `json:"repository"`
 }
 
+// CopyCode Why an item of a copy or a move was refused or left out (R-STOR-019, Q-UI-2090): the platform's codes (`exists` to
+// `kept_in_source`), the generic codes a target format's copier refuses a unit with, and each format's own. The list is closed:
+// `TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList` holds every code a copier names to it, and the copy dialog has a
+// sentence for each (`copyRefusals` of copy-model.ts), so a new code fails the build until it is listed and said.
+type CopyCode string
+
 // CopyMessage The outcome of one item of a copy or a move that did not simply succeed.
 type CopyMessage struct {
-	// Code `exists`, `type_conflict`, `not_admitted`, `forbidden`, `quota_exceeded`, `generated_item`, `source_gone`, a target
-	// format's own code, and for a move the source format's refusal of a removal (`oci_referenced`, `ollama_referenced`); at
-	// level `info` `not_in_a_version` or `generated_item` for an item no unit takes, and `kept_in_source` for an item a move
-	// copied and left in the source because a version there still names it (Q-STOR-778).
-	Code  string           `json:"code"`
+	// Code Why an item of a copy or a move was refused or left out (R-STOR-019, Q-UI-2090): the platform's codes (`exists` to
+	// `kept_in_source`), the generic codes a target format's copier refuses a unit with, and each format's own. The list is closed:
+	// `TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList` holds every code a copier names to it, and the copy dialog has a
+	// sentence for each (`copyRefusals` of copy-model.ts), so a new code fails the build until it is listed and said.
+	Code  CopyCode         `json:"code"`
 	Level CopyMessageLevel `json:"level"`
 
 	// Path The source path of the item.
 	Path string `json:"path"`
+
+	// Text The server's sentence, in English; at level `info` the code is `not_in_a_version` or `generated_item`, an item no unit takes, or `kept_in_source`, an item a move copied and left in the source because a version there still names it (Q-STOR-778).
 	Text string `json:"text"`
 }
 
@@ -16945,7 +17127,7 @@ type CopyResult struct {
 // CopyVersionResult The outcome of one version of a copy or a move (R-STOR-019, R-STOR-119).
 type CopyVersionResult struct {
 	// Code The code of the refusal, as its messages carry it; absent unless `refused`.
-	Code *string `json:"code,omitempty"`
+	Code *CopyCode `json:"code,omitempty"`
 
 	// Files The number of the version's files, its closure's where the format names one.
 	Files int `json:"files"`
@@ -24525,13 +24707,18 @@ type RepositorySummary struct {
 	// validation_failed` with `bastion_not_allowed` at `/bastions/<i>`. A Bastion added records `repository.bastion.added`, one
 	// taken off `repository.bastion.removed`, journaled (Q-BAS-521). A move to another project, and an administrator taking the
 	// project off the Bastion's list, delete the choices.
-	Bastions       RepositoryBastions     `json:"bastions"`
-	Class          RepositorySummaryClass `json:"class"`
-	Description    string                 `json:"description"`
-	Disabled       bool                   `json:"disabled"`
-	Format         string                 `json:"format"`
-	Key            string                 `json:"key"`
-	LastActivityAt *time.Time             `json:"lastActivityAt"`
+	Bastions RepositoryBastions     `json:"bastions"`
+	Class    RepositorySummaryClass `json:"class"`
+
+	// DeployTarget A virtual repository's deployment target, `<projectKey>/<repoKey>`, for a caller who may deploy through it (`deploy`
+	// anywhere in the repository, Q-API-549, Q-API-550); absent for any other caller and repository. The copy dialog leaves out a
+	// target that would write into the source.
+	DeployTarget   *string    `json:"deployTarget,omitempty"`
+	Description    string     `json:"description"`
+	Disabled       bool       `json:"disabled"`
+	Format         string     `json:"format"`
+	Key            string     `json:"key"`
+	LastActivityAt *time.Time `json:"lastActivityAt"`
 
 	// Lifecycle Only a holder of `repositories:read-config` sees a repository being deleted.
 	Lifecycle *RepositorySummaryLifecycle `json:"lifecycle,omitempty"`
@@ -24589,6 +24776,21 @@ type RepositoryWarning struct {
 
 // RepositoryWarningCode defines model for RepositoryWarning.Code.
 type RepositoryWarningCode string
+
+// RestoreMessage The outcome of one unit of a restore that was skipped (R-STOR-023).
+type RestoreMessage struct {
+	// Code `exists`, `type_conflict`, `version_republished`, `not_in_trash`, `not_admitted`, `quota_exceeded`,
+	// `shadows_remote_package`, `shadow_check_unavailable`, or a format's own code.
+	Code  string              `json:"code"`
+	Level RestoreMessageLevel `json:"level"`
+
+	// Path The path of the item.
+	Path string `json:"path"`
+	Text string `json:"text"`
+}
+
+// RestoreMessageLevel defines model for RestoreMessage.Level.
+type RestoreMessageLevel string
 
 // RevokeByValueRequest defines model for RevokeByValueRequest.
 type RevokeByValueRequest struct {
@@ -27559,7 +27761,7 @@ type TrashRestoreInput struct {
 
 // TrashRestoreResult What a restore did (R-STOR-023).
 type TrashRestoreResult struct {
-	Messages []CopyMessage `json:"messages"`
+	Messages []RestoreMessage `json:"messages"`
 
 	// Restored The files back where they were.
 	Restored int `json:"restored"`
@@ -31869,6 +32071,10 @@ type ListChildrenParams struct {
 	// Folders Include folder entries.
 	Folders *bool `form:"folders,omitempty" json:"folders,omitempty"`
 
+	// Files Include file entries; `files=false` lists the folders alone, read without walking the files of the level (Q-STOR-780),
+	// as the copy dialog's browse reads a level. `files=false` with `folders=false` is a 400.
+	Files *bool `form:"files,omitempty" json:"files,omitempty"`
+
 	// Limit Page size, 1 to 10,000 (default 1,000).
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 
@@ -33315,6 +33521,9 @@ type ListTrashItemsParams struct {
 
 // ListTrashOperationsParams defines parameters for ListTrashOperations.
 type ListTrashOperationsParams struct {
+	// OperationId The id of one deletion; only that deletion.
+	OperationId *openapi_types.UUID `form:"operationId,omitempty" json:"operationId,omitempty"`
+
 	// Repository A qualified repository name `<projectKey>/<repoKey>`; only that repository's deletions.
 	Repository *string `form:"repository,omitempty" json:"repository,omitempty"`
 
@@ -49561,6 +49770,19 @@ func (siw *ServerInterfaceWrapper) ListChildren(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	// ------------- Optional query parameter "files" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "files", r.URL.Query(), &params.Files, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "files"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "files", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "limit" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
@@ -62831,6 +63053,19 @@ func (siw *ServerInterfaceWrapper) ListTrashOperations(w http.ResponseWriter, r 
 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params ListTrashOperationsParams
+
+	// ------------- Optional query parameter "operationId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "operationId", r.URL.Query(), &params.OperationId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "operationId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "operationId", Err: err})
+		}
+		return
+	}
 
 	// ------------- Optional query parameter "repository" -------------
 

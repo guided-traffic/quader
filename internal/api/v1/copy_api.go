@@ -111,18 +111,27 @@ func (s *Server) filesCallerFor(r *http.Request, keys ...qname.Repo) (files.Call
 	return files.Caller{Access: acc, Subject: acc.Subject, Actor: edge.ActorFrom(httpcaller.PrincipalFrom(ctx)), Source: auditSource(r)}, nil
 }
 
+// optCopyCode is a version's refusal code, absent for a version that was not refused.
+func optCopyCode(code string) *gen.CopyCode {
+	if code == "" {
+		return nil
+	}
+	c := gen.CopyCode(code)
+	return &c
+}
+
 func copyResultRep(res items.CopyResult) gen.CopyResult {
 	out := gen.CopyResult{
 		Files: res.Files, Folders: res.Folders, Unchanged: res.Unchanged, Bytes: res.Bytes, Messages: []gen.CopyMessage{},
 		Versions: []gen.CopyVersionResult{},
 	}
 	for _, m := range res.Messages {
-		out.Messages = append(out.Messages, gen.CopyMessage{Level: gen.CopyMessageLevel(m.Level), Path: m.Path, Code: m.Code, Text: m.Text})
+		out.Messages = append(out.Messages, gen.CopyMessage{Level: gen.CopyMessageLevel(m.Level), Path: m.Path, Code: gen.CopyCode(m.Code), Text: m.Text})
 	}
 	for _, v := range res.Versions {
 		out.Versions = append(out.Versions, gen.CopyVersionResult{
 			Package: v.Package, Version: v.Version, TargetPackage: v.TargetPackage, TargetVersion: v.TargetVersion,
-			Outcome: gen.CopyVersionResultOutcome(v.Outcome), Code: optString(v.Code), Text: optString(v.Text), Files: v.Files,
+			Outcome: gen.CopyVersionResultOutcome(v.Outcome), Code: optCopyCode(v.Code), Text: optString(v.Text), Files: v.Files,
 		})
 	}
 	return out

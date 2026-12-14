@@ -2525,7 +2525,11 @@ other principals.
   the package as a whole and is decided on the path of its package document, as a listing row is (R-AUTHZ-005,
   Q-AUTHZ-250). A check that names a path is decided on the coordinate `/files/` decides the path on: the package and the
   version the repository's format gives it (R-EP-014). It answers `allowed: false` whatever the grants say when the path
-  is not canonical, or when it also names a package that is not the package of its path (Q-AUTHZ-252). Checks of
+  is not canonical, or when it also names a package that is not the package of its path (Q-AUTHZ-252). A check that names
+  neither a package nor a path asks whether the caller may do it **anywhere in the repository**: a repository-level coordinate,
+  which matches every grant whose selectors cover the repository whatever its path patterns (R-AUTHZ-005). The UI asks it where no
+  path is chosen yet, a copy's target and the trash can's menu item and acts
+  ([Q-API-549](api-and-ui.md#q-api-549--anywhere-in-this-repository-is-the-check-without-package-and-path)). Checks of
   package-mutating actions include the ownership rule; the ownership rows of
   all checks of one call are read with one query, so a call costs at most one database round trip
   however many checks it holds.
@@ -2533,7 +2537,9 @@ other principals.
 - The UI hides controls whose check fails; the server enforces every operation regardless.
 
 Acceptance criteria: for Alice the example returns `[true, false, true]`; for Carol it returns
-`[false, false, false]`, also when `web/npm-internal` is replaced by a name whose key or project does not exist.
+`[false, false, false]`, also when `web/npm-internal` is replaced by a name whose key or project does not exist. A caller whose
+`deploy` covers `drops/**` of a generic repository alone is allowed `deploy` without a path and at `drops/a`, and refused at
+`releases/1.0` (`TestR_AUTHZ_023_ChecksOverHTTP`).
 
 ### R-AUTHZ-024 · Effective permissions and decision explanation
 Priority: **P1** · Covers: IAM-030, ART-031

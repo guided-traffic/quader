@@ -26,6 +26,8 @@ type ChildrenQuery struct {
 	MaxDepth int
 	// Folders includes folder entries.
 	Folders bool
+	// FoldersOnly leaves file entries out: the folders of a level alone, read by the partial index items_child_folders (Q-STOR-780).
+	FoldersOnly bool
 	// After is the cursor: the path of the last entry the previous page scanned.
 	After string
 	// Limit is the page size.
@@ -202,6 +204,13 @@ func (s *Store) childRows(ctx context.Context, rid int64, cq ChildrenQuery, afte
 	var out []Child
 	err := s.read(ctx, func(qs *q.Queries) error {
 		out = out[:0]
+		if !cq.Recursive && cq.FoldersOnly {
+			rows, err := qs.ListChildFoldersDirect(ctx, q.ListChildFoldersDirectParams{RepoID: rid, Path: cq.Path, After: after, RowLimit: limit})
+			for _, r := range rows {
+				out = append(out, childOf(r.ID, r.Path, r.Kind, r.Size.Int64, r.Size.Valid, r.ModifiedAt.Time, r.BlobSha256, r.BlobSha1))
+			}
+			return err
+		}
 		if !cq.Recursive {
 			rows, err := qs.ListChildrenDirect(ctx, q.ListChildrenDirectParams{
 				RepoID: rid, Path: cq.Path, After: after, Folders: cq.Folders, RowLimit: limit,
@@ -225,7 +234,7 @@ func (s *Store) childRows(ctx context.Context, rid int64, cq ChildrenQuery, afte
 			}
 		}
 		rows, err := qs.ListChildrenRecursive(ctx, q.ListChildrenRecursiveParams{
-			RepoID: rid, Lo: lo, Hi: hi, After: after, Folders: cq.Folders, MaxSlashes: slashes, RowLimit: limit,
+			RepoID: rid, Lo: lo, Hi: hi, After: after, Folders: cq.Folders, FoldersOnly: cq.FoldersOnly, MaxSlashes: slashes, RowLimit: limit,
 		})
 		for _, r := range rows {
 			c := childOf(r.ID, r.Path, r.Kind, r.Size.Int64, r.Size.Valid, r.ModifiedAt.Time, r.BlobSha256, r.BlobSha1)

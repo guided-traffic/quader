@@ -27,14 +27,14 @@
         - button "More actions for guides/brand-guide.pdf"
     - row:
       - cell
-    - row "Details of archive/2.3 archive/2.3 2 files <time> Deleted by priya 82 B <days> more days Restore archive/2.3 More actions for archive/2.3":
-      - rowheader "Details of archive/2.3 archive/2.3 2 files":
+    - row "Details of archive/2.3 archive/2.3 10 files <time> Deleted by priya 439 B <days> more days Restore archive/2.3 More actions for archive/2.3":
+      - rowheader "Details of archive/2.3 archive/2.3 10 files":
         - button "Details of archive/2.3"
-        - text: archive/2.3 2 files
+        - text: archive/2.3 10 files
       - cell "<time> Deleted by priya":
         - time: <time>
         - text: Deleted by priya
-      - cell "82 B"
+      - cell "439 B"
       - cell "<days> more days":
         - time: <days> more days
       - cell "Restore archive/2.3 More actions for archive/2.3":

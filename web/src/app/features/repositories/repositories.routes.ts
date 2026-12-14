@@ -118,10 +118,21 @@ export const PROJECT_REPOSITORIES_ROUTES: Routes = [
       },
       {
         // The trash can of the repository (R-UI-014, Q-UI-516): its deletions, restored or deleted permanently; the path filter is a
-        // query parameter.
+        // query parameter. Below it the files of one deletion (Q-UI-2091), named in the trail by the deletion, not by its id.
         path: 'trash',
         title: $localize`:@@route.repositories.trash.title:Trash can`,
-        loadComponent: () => import('./trash/repository-trash').then((m) => m.RepositoryTrash),
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            loadComponent: () => import('./trash/repository-trash').then((m) => m.RepositoryTrash),
+          },
+          {
+            path: ':operation',
+            title: $localize`:@@route.repositories.trash.deletion.title:Deleted files`,
+            loadComponent: () => import('./trash/trash-deletion').then((m) => m.TrashDeletion),
+          },
+        ],
       },
       {
         path: 'settings',

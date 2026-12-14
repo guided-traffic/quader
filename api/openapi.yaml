@@ -15324,6 +15324,14 @@ paths:
           schema:
             type: boolean
             default: true
+        - name: files
+          in: query
+          description: |
+            Include file entries; `files=false` lists the folders alone, read without walking the files of the level (Q-STOR-780),
+            as the copy dialog's browse reads a level. `files=false` with `folders=false` is a 400.
+          schema:
+            type: boolean
+            default: true
         - name: limit
           in: query
           description: Page size, 1 to 10,000 (default 1,000).
@@ -16053,10 +16061,17 @@ paths:
         R-STOR-023, Q-STOR-748): its path, the package and version where its files are one version's, how many files and bytes it
         still holds and when it expires under the retention in force. A deletion is listed where the caller holds `deploy` or
         `manage` on the path it named, decided as for a live item (R-STOR-022, Q-STOR-768). A page reads a bounded number of rows;
-        where the caller sees few of them, a page holds fewer rows than `limit` and still carries a `nextCursor`.
+        where the caller sees few of them, a page holds fewer rows than `limit` and still carries a `nextCursor`. `operationId`
+        reads the one deletion the page of its files names (Q-UI-2091): an empty list where it is gone or not the caller's to see.
       x-quader-permission:
         authenticated: true
       parameters:
+        - name: operationId
+          in: query
+          description: The id of one deletion; only that deletion.
+          schema:
+            type: string
+            format: uuid
         - name: repository
           in: query
           description: A qualified repository name `<projectKey>/<repoKey>`; only that repository's deletions.
@@ -34265,6 +34280,62 @@ components:
         copyProperties:
           type: boolean
           default: true
+    CopyCode:
+      type: string
+      description: |
+        Why an item of a copy or a move was refused or left out (R-STOR-019, Q-UI-2090): the platform's codes (`exists` to
+        `kept_in_source`), the generic codes a target format's copier refuses a unit with, and each format's own. The list is closed:
+        `TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList` holds every code a copier names to it, and the copy dialog has a
+        sentence for each (`copyRefusals` of copy-model.ts), so a new code fails the build until it is listed and said.
+      enum:
+            - exists
+            - type_conflict
+            - not_admitted
+            - forbidden
+            - quota_exceeded
+            - source_gone
+            - shadows_remote_package
+            - shadow_check_unavailable
+            - generated_item
+            - not_in_a_version
+            - kept_in_source
+            - conflict
+            - not_found
+            - rename_not_supported
+            - copy_not_supported
+            - invalid_name
+            - invalid_version
+            - ansible_invalid_version
+            - ansible_version_exists
+            - ansible_version_tombstoned
+            - deb_distribution_required
+            - deb_filename_conflict
+            - deb_version_exists
+            - deb_withheld
+            - go_not_cached
+            - go_path_confused
+            - go_version_exists
+            - helm_name_confused
+            - helm_provenance_exists
+            - helm_version_exists
+            - maven_file_exists
+            - npm_invalid_name
+            - npm_version_exists
+            - npm_version_unpublished
+            - nuget_symbol_package_exists
+            - nuget_version_deleted
+            - nuget_version_exists
+            - nuget_version_reserved
+            - oci_manifest_unknown
+            - oci_name_invalid
+            - oci_not_cached
+            - oci_referenced
+            - oci_tag_invalid
+            - oci_unsupported
+            - ollama_manifest_unknown
+            - ollama_not_cached
+            - ollama_referenced
+            - pypi_file_exists
     CopyMessage:
       type: object
       description: The outcome of one item of a copy or a move that did not simply succeed.
@@ -34277,12 +34348,26 @@ components:
           type: string
           description: The source path of the item.
         code:
+          $ref: "#/components/schemas/CopyCode"
+        text:
+          type: string
+          description: The server's sentence, in English; at level `info` the code is `not_in_a_version` or `generated_item`, an item no unit takes, or `kept_in_source`, an item a move copied and left in the source because a version there still names it (Q-STOR-778).
+    RestoreMessage:
+      type: object
+      description: The outcome of one unit of a restore that was skipped (R-STOR-023).
+      required: [level, path, code, text]
+      properties:
+        level:
+          type: string
+          enum: [error, info]
+        path:
+          type: string
+          description: The path of the item.
+        code:
           type: string
           description: |
-            `exists`, `type_conflict`, `not_admitted`, `forbidden`, `quota_exceeded`, `generated_item`, `source_gone`, a target
-            format's own code, and for a move the source format's refusal of a removal (`oci_referenced`, `ollama_referenced`); at
-            level `info` `not_in_a_version` or `generated_item` for an item no unit takes, and `kept_in_source` for an item a move
-            copied and left in the source because a version there still names it (Q-STOR-778).
+            `exists`, `type_conflict`, `version_republished`, `not_in_trash`, `not_admitted`, `quota_exceeded`,
+            `shadows_remote_package`, `shadow_check_unavailable`, or a format's own code.
         text:
           type: string
     CopyResult:
@@ -34336,7 +34421,7 @@ components:
             `done`: copied (or moved); `unchanged`: a copy whose target held every file with the same bytes already; `refused`: nothing of
             the version was taken, `code` and `text` say why (the per-item messages name its files).
         code:
-          type: string
+          $ref: "#/components/schemas/CopyCode"
           description: The code of the refusal, as its messages carry it; absent unless `refused`.
         text:
           type: string
@@ -34485,7 +34570,7 @@ components:
         messages:
           type: array
           items:
-            $ref: "#/components/schemas/CopyMessage"
+            $ref: "#/components/schemas/RestoreMessage"
     # <<< M8-P2 trash can
     JobReferenceEnvelope:
       type: object
@@ -41512,6 +41597,12 @@ components:
           type: integer
           format: int64
           description: The repository's own storage quota in bytes (`storage.quota` of its document, R-STOR-029); absent while it has none.
+        deployTarget:
+          type: string
+          description: |
+            A virtual repository's deployment target, `<projectKey>/<repoKey>`, for a caller who may deploy through it (`deploy`
+            anywhere in the repository, Q-API-549, Q-API-550); absent for any other caller and repository. The copy dialog leaves out a
+            target that would write into the source.
     RepositoryList:
       type: object
       required: [items, nextCursor]

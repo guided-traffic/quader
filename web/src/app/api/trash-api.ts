@@ -34,8 +34,12 @@ export interface TrashFilter {
 export abstract class TrashApi {
   /** `GET /api/v1/trash-can/operations`: the deletions, newest first. */
   abstract operations(filter: TrashFilter): PageFetcher<TrashOperation>;
+  /** `GET /api/v1/trash-can/operations?repository=…&operationId=…`: one deletion of a repository, null where it is gone or not seen. */
+  abstract deletion(repository: string, operationId: string): Promise<TrashOperation | null>;
   /** `GET /api/v1/trash-can/items?operationId=…`: one page of a deletion's files. */
   abstract items(operationId: string, limit: number): Promise<Page<TrashEntry>>;
+  /** `GET /api/v1/trash-can/items?operationId=…`: every page of a deletion's files, for the page that lists them all (Q-UI-2091). */
+  abstract files(operationId: string): PageFetcher<TrashEntry>;
   /** `POST /api/v1/trash-can/restorations`: a deletion back where it was; with `overwrite` a live file at its path goes to the trash. */
   abstract restore(operationId: string, overwrite: boolean): Promise<TrashRestoreOutcome>;
   /** `DELETE /api/v1/trash-can/items?operationId=…`: a deletion removed for good. */
@@ -55,6 +59,18 @@ export class HttpTrashApi extends TrashApi {
       repository: filter.repository,
       path: filter.path || undefined,
     });
+  }
+
+  async deletion(repository: string, operationId: string): Promise<TrashOperation | null> {
+    const page = await this.client.page<TrashOperation>('/api/v1/trash-can/operations', {
+      repository,
+      operationId,
+    })(null, 1);
+    return page.items[0] ?? null;
+  }
+
+  files(operationId: string): PageFetcher<TrashEntry> {
+    return this.client.page<TrashEntry>('/api/v1/trash-can/items', { operationId });
   }
 
   async items(operationId: string, limit: number): Promise<Page<TrashEntry>> {

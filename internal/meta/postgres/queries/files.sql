@@ -385,9 +385,23 @@ SELECT i.id, i.path, i.kind, i.size, i.modified_at, i.blob_sha256, b.sha1 AS blo
  ORDER BY i.path
  LIMIT sqlc.arg(row_limit)::int;
 
+-- name: ListChildFoldersDirect :many
+-- The live folders of a folder alone in path order, after a cursor (storage.md R-STOR-017, files=false, Q-STOR-780). Its own statement
+-- with the kind written out, so that a prepared statement's generic plan still matches the partial index items_child_folders: a
+-- parameter that switched the filter on would leave the planner of a generic plan items_children and every file of the level.
+SELECT i.id, i.path, i.kind, i.size, i.modified_at, i.blob_sha256, b.sha1 AS blob_sha1, i.generated
+  FROM items i
+  LEFT JOIN blobs b ON b.sha256 = i.blob_sha256
+ WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.parent_path = sqlc.arg(path)::text AND i.trashed_at IS NULL
+   AND i.kind = 'folder'
+   AND i.path > sqlc.arg(after)::text
+ ORDER BY i.path
+ LIMIT sqlc.arg(row_limit)::int;
+
 -- name: ListChildrenRecursive :many
 -- The live items below a folder to a depth (max_depth is the most slashes the
 -- path may hold below the folder; a negative value is no bound), in path order.
+-- folders_only leaves the files out (files=false, Q-STOR-780), a filter of the range scan.
 SELECT i.id, i.path, i.kind, i.size, i.modified_at, i.blob_sha256, b.sha1 AS blob_sha1, i.generated
   FROM items i
   LEFT JOIN blobs b ON b.sha256 = i.blob_sha256
@@ -395,6 +409,7 @@ SELECT i.id, i.path, i.kind, i.size, i.modified_at, i.blob_sha256, b.sha1 AS blo
    AND i.path >= sqlc.arg(lo)::text AND (sqlc.arg(hi)::text = '' OR i.path < sqlc.arg(hi)::text)
    AND i.path > sqlc.arg(after)::text
    AND (sqlc.arg(folders)::bool OR i.kind = 'file')
+   AND (NOT sqlc.arg(folders_only)::bool OR i.kind = 'folder')
    AND (sqlc.arg(max_slashes)::int < 0 OR cardinality(string_to_array(i.path, '/')) - 1 <= sqlc.arg(max_slashes)::int)
  ORDER BY i.path
  LIMIT sqlc.arg(row_limit)::int;

@@ -38541,7 +38541,7 @@
     </unit>
     <unit id="copy.title.version">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:76,77</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:73,74</note>
       </notes>
       <segment>
         <source>Copy <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ source.name }}"/> <ph id="2" equiv="INTERPOLATION_1" disp="{{ source.version }}"/></pc></source>
@@ -38550,7 +38550,7 @@
     </unit>
     <unit id="copy.title.move">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:78,79</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:75,76</note>
       </notes>
       <segment>
         <source>Move <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ name }}"/></pc></source>
@@ -38559,7 +38559,7 @@
     </unit>
     <unit id="copy.title.copy">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:80,81</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:77,78</note>
       </notes>
       <segment>
         <source>Copy <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ name }}"/></pc></source>
@@ -38568,7 +38568,7 @@
     </unit>
     <unit id="copy.from">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:86,87</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:83,84</note>
       </notes>
       <segment>
         <source>From</source>
@@ -38577,7 +38577,7 @@
     </unit>
     <unit id="copy.target">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:95,96</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:92,93</note>
       </notes>
       <segment>
         <source>Target repository</source>
@@ -38586,7 +38586,7 @@
     </unit>
     <unit id="copy.targets.loading">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:99,100</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:96,97</note>
       </notes>
       <segment>
         <source>Loading the repositories you may copy to.</source>
@@ -38595,7 +38595,7 @@
     </unit>
     <unit id="copy.folder">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:118,119</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:115,116</note>
       </notes>
       <segment>
         <source>Target folder</source>
@@ -38604,7 +38604,7 @@
     </unit>
     <unit id="copy.browse.up">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:136,137</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:133,134</note>
       </notes>
       <segment>
         <source>Up one folder</source>
@@ -38613,7 +38613,7 @@
     </unit>
     <unit id="copy.browse.loading">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:142,143</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:139,140</note>
       </notes>
       <segment>
         <source>Loading the folders.</source>
@@ -38622,7 +38622,7 @@
     </unit>
     <unit id="copy.browse.missing">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:145,146</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:142,143</note>
       </notes>
       <segment>
         <source>This folder does not exist yet; the copy creates it.</source>
@@ -38631,7 +38631,7 @@
     </unit>
     <unit id="copy.browse.empty">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:147,149</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:144,146</note>
       </notes>
       <segment>
         <source>No folders here.</source>
@@ -38640,7 +38640,7 @@
     </unit>
     <unit id="copy.browse.more">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:162,164</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:159,161</note>
       </notes>
       <segment>
         <source>This folder holds more than is shown; type a path to reach the rest.</source>
@@ -38649,7 +38649,7 @@
     </unit>
     <unit id="copy.versions-lead">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:169,171</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:166,168</note>
       </notes>
       <segment>
         <source>In a repository of this format a version keeps its paths: the versions under this path are taken whole, each with every file it needs.</source>
@@ -38658,7 +38658,7 @@
     </unit>
     <unit id="copy.version-lead">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:171,173</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:168,170</note>
       </notes>
       <segment>
         <source>The version is copied whole, with every file it needs.</source>
@@ -38667,7 +38667,7 @@
     </unit>
     <unit id="copy.preview">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:175,176</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:172,173</note>
       </notes>
       <segment>
         <source>Lands at</source>
@@ -38676,7 +38676,7 @@
     </unit>
     <unit id="copy.onto-itself">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:179,182</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:176,179</note>
       </notes>
       <segment>
         <source>This is where it is now: choose another folder.</source>
@@ -38685,7 +38685,7 @@
     </unit>
     <unit id="copy.advanced">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:183,184</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:180,181</note>
       </notes>
       <segment>
         <source>Advanced</source>
@@ -38694,7 +38694,7 @@
     </unit>
     <unit id="copy.package">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:186,187</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:183,184</note>
       </notes>
       <segment>
         <source>Name in the target</source>
@@ -38703,7 +38703,7 @@
     </unit>
     <unit id="copy.version">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:191,192</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:188,189</note>
       </notes>
       <segment>
         <source>Version in the target</source>
@@ -38712,7 +38712,7 @@
     </unit>
     <unit id="copy.overwrite">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:199,200</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:196,197</note>
       </notes>
       <segment>
         <source>Replace what the target holds with other content</source>
@@ -38721,7 +38721,7 @@
     </unit>
     <unit id="copy.report.as">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:224</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:221</note>
       </notes>
       <segment>
         <source>as</source>
@@ -38730,7 +38730,7 @@
     </unit>
     <unit id="copy.report.unchanged">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:246,247</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:243,244</note>
       </notes>
       <segment>
         <source>There already</source>
@@ -38739,7 +38739,7 @@
     </unit>
     <unit id="copy.report.folders">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:252,253</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:249,250</note>
       </notes>
       <segment>
         <source>New folders</source>
@@ -38748,7 +38748,7 @@
     </unit>
     <unit id="copy.report.refused">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:258,259</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:255,256</note>
       </notes>
       <segment>
         <source>Refused</source>
@@ -38757,7 +38757,7 @@
     </unit>
     <unit id="copy.close">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:294,295</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:291,292</note>
       </notes>
       <segment>
         <source>Close</source>
@@ -38766,7 +38766,7 @@
     </unit>
     <unit id="copy.cancel">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:296,297</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:293,294</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -38775,7 +38775,7 @@
     </unit>
     <unit id="copy.dry-run">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:298,299</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:295,296</note>
       </notes>
       <segment>
         <source> Dry run </source>
@@ -38784,7 +38784,7 @@
     </unit>
     <unit id="copy.advanced-hint-rename">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:522</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:528</note>
       </notes>
       <segment>
         <source>Another name or version in the target, and what happens to content it holds already.</source>
@@ -38793,7 +38793,7 @@
     </unit>
     <unit id="copy.advanced-hint">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:523</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:529</note>
       </notes>
       <segment>
         <source>What happens to content the target holds already.</source>
@@ -38802,7 +38802,7 @@
     </unit>
     <unit id="copy.no-target-move">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:562</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:571</note>
       </notes>
       <segment>
         <source>There is no repository you may move this to.</source>
@@ -38811,7 +38811,7 @@
     </unit>
     <unit id="copy.no-target">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:563</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:572</note>
       </notes>
       <segment>
         <source>There is no repository you may copy this to.</source>
@@ -38820,7 +38820,7 @@
     </unit>
     <unit id="copy.run">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:564</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:573</note>
       </notes>
       <segment>
         <source>Copy</source>
@@ -38829,7 +38829,7 @@
     </unit>
     <unit id="copy.run-move">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:565</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:574</note>
       </notes>
       <segment>
         <source>Move</source>
@@ -38838,7 +38838,7 @@
     </unit>
     <unit id="copy.report.dry">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:566</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:575</note>
       </notes>
       <segment>
         <source>What the dry run found</source>
@@ -38847,7 +38847,7 @@
     </unit>
     <unit id="copy.report.done">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:567</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:576</note>
       </notes>
       <segment>
         <source>What was done</source>
@@ -38856,7 +38856,7 @@
     </unit>
     <unit id="copy.report.to-copy">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:568</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:577</note>
       </notes>
       <segment>
         <source>To copy</source>
@@ -38865,7 +38865,7 @@
     </unit>
     <unit id="copy.report.to-move">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:569</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:578</note>
       </notes>
       <segment>
         <source>To move</source>
@@ -38874,7 +38874,7 @@
     </unit>
     <unit id="copy.report.copied">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:570</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:579</note>
       </notes>
       <segment>
         <source>Copied</source>
@@ -38883,7 +38883,7 @@
     </unit>
     <unit id="copy.report.moved">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:571</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:580</note>
       </notes>
       <segment>
         <source>Moved</source>
@@ -38892,7 +38892,7 @@
     </unit>
     <unit id="copy.job.move">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:572</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:581</note>
       </notes>
       <segment>
         <source>Moving items</source>
@@ -38901,7 +38901,7 @@
     </unit>
     <unit id="copy.job.copy">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:572</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:581</note>
       </notes>
       <segment>
         <source>Copying items</source>
@@ -38910,7 +38910,7 @@
     </unit>
     <unit id="copy.job.failed-detail">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:661</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:670</note>
       </notes>
       <segment>
         <source>The operation did not end: <ph id="0" equiv="detail" disp="job.error.detail"/></source>
@@ -38919,7 +38919,7 @@
     </unit>
     <unit id="copy.job.failed">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:662</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:671</note>
       </notes>
       <segment>
         <source>The operation did not end.</source>
@@ -38928,7 +38928,7 @@
     </unit>
     <unit id="copy.outcome.refused">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:669</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:678</note>
       </notes>
       <segment>
         <source>refused</source>
@@ -38937,7 +38937,7 @@
     </unit>
     <unit id="copy.outcome.unchanged-dry">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:671</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:680</note>
       </notes>
       <segment>
         <source>is there already</source>
@@ -38946,7 +38946,7 @@
     </unit>
     <unit id="copy.outcome.unchanged">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:671</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:680</note>
       </notes>
       <segment>
         <source>was there already</source>
@@ -38955,7 +38955,7 @@
     </unit>
     <unit id="copy.outcome.move-dry">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:673</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:682</note>
       </notes>
       <segment>
         <source>will be moved</source>
@@ -38964,7 +38964,7 @@
     </unit>
     <unit id="copy.outcome.moved">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:673</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:682</note>
       </notes>
       <segment>
         <source>moved</source>
@@ -38973,7 +38973,7 @@
     </unit>
     <unit id="copy.outcome.copy-dry">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:674</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:683</note>
       </notes>
       <segment>
         <source>will be copied</source>
@@ -38982,7 +38982,7 @@
     </unit>
     <unit id="copy.outcome.copied">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:674</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:683</note>
       </notes>
       <segment>
         <source>copied</source>
@@ -38991,7 +38991,7 @@
     </unit>
     <unit id="copy.files-one">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:679</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:688</note>
       </notes>
       <segment>
         <source>1 file</source>
@@ -39000,7 +39000,7 @@
     </unit>
     <unit id="copy.files">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:679</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:688</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="this.count(n)"/> files</source>
@@ -39009,7 +39009,7 @@
     </unit>
     <unit id="copy.report.more">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:688</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:697</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="this.count(n)"/> more</source>
@@ -39018,7 +39018,7 @@
     </unit>
     <unit id="copy.report.more-version">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:693</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:702</note>
       </notes>
       <segment>
         <source>And 1 more version.</source>
@@ -39027,7 +39027,7 @@
     </unit>
     <unit id="copy.report.more-versions">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:694</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:703</note>
       </notes>
       <segment>
         <source>And <ph id="0" equiv="count" disp="this.count(n)"/> more versions.</source>
@@ -39036,7 +39036,7 @@
     </unit>
     <unit id="copy.report.more-reason">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:699</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:708</note>
       </notes>
       <segment>
         <source>And 1 more reason.</source>
@@ -39045,7 +39045,7 @@
     </unit>
     <unit id="copy.report.more-reasons">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:700</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:709</note>
       </notes>
       <segment>
         <source>And <ph id="0" equiv="count" disp="this.count(n)"/> more reasons.</source>
@@ -39054,7 +39054,7 @@
     </unit>
     <unit id="copy.report.left-out-one">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:705</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:714</note>
       </notes>
       <segment>
         <source>1 file is left out: it belongs to no version, or the target builds it itself.</source>
@@ -39063,7 +39063,7 @@
     </unit>
     <unit id="copy.report.left-out">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-dialog.ts:706</note>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:715</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="this.count(n)"/> files are left out: they belong to no version, or the target builds them itself.</source>
@@ -39072,7 +39072,7 @@
     </unit>
     <unit id="copy.refusal.exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:162</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:167</note>
       </notes>
       <segment>
         <source>The target holds other content here.</source>
@@ -39081,7 +39081,7 @@
     </unit>
     <unit id="copy.refusal.type-conflict">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:164</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:168</note>
       </notes>
       <segment>
         <source>The target has a file where a folder would go, or a folder where a file would go.</source>
@@ -39090,7 +39090,7 @@
     </unit>
     <unit id="copy.refusal.not-admitted">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:166</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:169</note>
       </notes>
       <segment>
         <source>The target&apos;s include and exclude patterns do not admit this path.</source>
@@ -39099,34 +39099,16 @@
     </unit>
     <unit id="copy.refusal.forbidden">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:168</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:170</note>
       </notes>
       <segment>
         <source>You do not have the permission this needs.</source>
         <target>Ihnen fehlt die Berechtigung, die dafür nötig ist.</target>
       </segment>
     </unit>
-    <unit id="copy.refusal.shadows">
-      <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:170</note>
-      </notes>
-      <segment>
-        <source>A remote repository beside the target serves this package name.</source>
-        <target>Ein Remote-Repository neben dem Ziel liefert diesen Paketnamen.</target>
-      </segment>
-    </unit>
-    <unit id="copy.refusal.shadow-check">
-      <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:172</note>
-      </notes>
-      <segment>
-        <source>Whether a remote repository serves this package name could not be checked; try again later.</source>
-        <target>Ob ein Remote-Repository diesen Paketnamen liefert, konnte nicht geprüft werden; versuchen Sie es später erneut.</target>
-      </segment>
-    </unit>
     <unit id="copy.refusal.quota">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:174</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:171</note>
       </notes>
       <segment>
         <source>The target&apos;s storage quota would be exceeded.</source>
@@ -39135,34 +39117,394 @@
     </unit>
     <unit id="copy.refusal.source-gone">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:176</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:172</note>
       </notes>
       <segment>
         <source>The source changed while the copy ran.</source>
         <target>Die Quelle hat sich während des Kopierens geändert.</target>
       </segment>
     </unit>
-    <unit id="copy.refusal.not-cached">
+    <unit id="copy.refusal.shadows">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:173</note>
+      </notes>
+      <segment>
+        <source>A remote repository beside the target serves this package name.</source>
+        <target>Ein Remote-Repository neben dem Ziel liefert diesen Paketnamen.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.shadow-check">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:174</note>
+      </notes>
+      <segment>
+        <source>Whether a remote repository serves this package name could not be checked; try again later.</source>
+        <target>Ob ein Remote-Repository diesen Paketnamen liefert, konnte nicht geprüft werden; versuchen Sie es später erneut.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.generated">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:175</note>
+      </notes>
+      <segment>
+        <source>The target builds this file itself; a copy never replaces it.</source>
+        <target>Das Ziel erzeugt diese Datei selbst; eine Kopie ersetzt sie nie.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.not-in-a-version">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:176</note>
+      </notes>
+      <segment>
+        <source>It belongs to no version, so a repository of this format does not take it.</source>
+        <target>Sie gehört zu keiner Version, daher nimmt ein Repository dieses Formats sie nicht an.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.kept-in-source">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:177</note>
+      </notes>
+      <segment>
+        <source>Another version in the source still uses it, so the move copied it and left it there too.</source>
+        <target>Eine andere Version in der Quelle verwendet es noch, daher hat das Verschieben es kopiert und dort ebenfalls gelassen.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.conflict">
       <notes>
         <note category="location">src/app/features/repositories/content/copy-model.ts:178</note>
+      </notes>
+      <segment>
+        <source>It conflicts with what the source or the target holds.</source>
+        <target>Sie steht im Konflikt mit dem, was die Quelle oder das Ziel enthält.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.not-found">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:179</note>
+      </notes>
+      <segment>
+        <source>A file it needs is missing in the source.</source>
+        <target>Eine Datei, die sie braucht, fehlt in der Quelle.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.rename">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:180</note>
+      </notes>
+      <segment>
+        <source>This format cannot take it under another name or version.</source>
+        <target>Dieses Format kann sie nicht unter einem anderen Namen oder einer anderen Version annehmen.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.copy-not-supported">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:181</note>
+      </notes>
+      <segment>
+        <source>Its format does not copy it between these two repositories.</source>
+        <target>Ihr Format kopiert sie nicht zwischen diesen beiden Repositories.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.invalid-name">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:182</note>
+      </notes>
+      <segment>
+        <source>The name is not one the target&apos;s format takes.</source>
+        <target>Diesen Namen nimmt das Format des Ziels nicht an.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.invalid-version">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:183</note>
+      </notes>
+      <segment>
+        <source>The version is not one the target&apos;s format takes.</source>
+        <target>Diese Version nimmt das Format des Ziels nicht an.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.ansible-invalid-version">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:184</note>
+      </notes>
+      <segment>
+        <source>A collection&apos;s version must be a semantic version.</source>
+        <target>Die Version einer Collection muss eine semantische Version sein.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.ansible-version-exists">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:185</note>
+      </notes>
+      <segment>
+        <source>The target holds this version of the collection with other content.</source>
+        <target>Das Ziel enthält diese Version der Collection mit anderem Inhalt.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.ansible-version-tombstoned">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:186</note>
+      </notes>
+      <segment>
+        <source>This version was deleted in the target; its number is not taken again until an administrator allows it.</source>
+        <target>Diese Version wurde im Ziel gelöscht; ihre Nummer wird erst wieder vergeben, wenn ein Administrator es erlaubt.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.deb-distribution">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:187</note>
+      </notes>
+      <segment>
+        <source>The target needs a distribution to put the package in.</source>
+        <target>Das Ziel braucht eine Distribution, in die das Paket kommt.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.deb-filename">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:188</note>
+      </notes>
+      <segment>
+        <source>The target holds another version of the package under the same file name.</source>
+        <target>Das Ziel enthält eine andere Version des Pakets unter demselben Dateinamen.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.deb-version-exists">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:189</note>
+      </notes>
+      <segment>
+        <source>The target holds this package version with other content.</source>
+        <target>Das Ziel enthält diese Paketversion mit anderem Inhalt.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.deb-withheld">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:190</note>
+      </notes>
+      <segment>
+        <source>The target withholds these bytes since their deletion; an administrator reinstates them first.</source>
+        <target>Das Ziel hält diese Bytes seit ihrer Löschung zurück; ein Administrator muss sie zuerst wieder zulassen.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.go-not-cached">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:191</note>
+      </notes>
+      <segment>
+        <source>The source&apos;s cache holds only part of this module version; download it through the remote first.</source>
+        <target>Der Cache der Quelle enthält nur einen Teil dieser Modulversion; laden Sie sie zuerst über das Remote-Repository herunter.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.go-path-confused">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:192</note>
+      </notes>
+      <segment>
+        <source>The target holds a module whose path differs from this one only by case.</source>
+        <target>Das Ziel enthält ein Modul, dessen Pfad sich von diesem nur in der Groß- und Kleinschreibung unterscheidet.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.go-version-exists">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:193</note>
+      </notes>
+      <segment>
+        <source>The target holds this module version with other files, or held it.</source>
+        <target>Das Ziel enthält diese Modulversion mit anderen Dateien, oder es enthielt sie.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.helm-name-confused">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:194</note>
+      </notes>
+      <segment>
+        <source>The target holds a chart whose name differs from this one only by case.</source>
+        <target>Das Ziel enthält ein Chart, dessen Name sich von diesem nur in der Groß- und Kleinschreibung unterscheidet.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.helm-provenance">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:195</note>
+      </notes>
+      <segment>
+        <source>The target holds a provenance file for this chart version already.</source>
+        <target>Das Ziel enthält für diese Chart-Version bereits eine Provenance-Datei.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.helm-version-exists">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:196</note>
+      </notes>
+      <segment>
+        <source>The target holds this chart version, or held it with other content.</source>
+        <target>Das Ziel enthält diese Chart-Version, oder es enthielt sie mit anderem Inhalt.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.maven-file-exists">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:197</note>
+      </notes>
+      <segment>
+        <source>The target holds this file with other content, or held it.</source>
+        <target>Das Ziel enthält diese Datei mit anderem Inhalt, oder es enthielt sie.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.npm-invalid-name">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:198</note>
+      </notes>
+      <segment>
+        <source>The target takes no new package of this name.</source>
+        <target>Das Ziel nimmt kein neues Paket dieses Namens an.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.npm-version-exists">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:199</note>
+      </notes>
+      <segment>
+        <source>The target holds this version with another tarball.</source>
+        <target>Das Ziel enthält diese Version mit einem anderen Tarball.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.npm-version-unpublished">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:200</note>
+      </notes>
+      <segment>
+        <source>This version was unpublished in the target; its number is never taken again.</source>
+        <target>Diese Version wurde im Ziel zurückgezogen; ihre Nummer wird nie wieder vergeben.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.nuget-symbols">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:201</note>
+      </notes>
+      <segment>
+        <source>The target holds other symbols for this version.</source>
+        <target>Das Ziel enthält andere Symbole für diese Version.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.nuget-version-deleted">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:202</note>
+      </notes>
+      <segment>
+        <source>This version was deleted in the target; its number is never taken again.</source>
+        <target>Diese Version wurde im Ziel gelöscht; ihre Nummer wird nie wieder vergeben.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.nuget-version-exists">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:203</note>
+      </notes>
+      <segment>
+        <source>The target holds this version already.</source>
+        <target>Das Ziel enthält diese Version bereits.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.nuget-version-reserved">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:204</note>
+      </notes>
+      <segment>
+        <source>The target keeps this version&apos;s number for the package a backup restored.</source>
+        <target>Das Ziel hält die Nummer dieser Version für das Paket frei, das ein Backup wiederhergestellt hat.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.oci-manifest-unknown">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:205</note>
+      </notes>
+      <segment>
+        <source>A manifest the image needs is missing in the source.</source>
+        <target>Ein Manifest, das das Image braucht, fehlt in der Quelle.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.oci-name-invalid">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:206</note>
+      </notes>
+      <segment>
+        <source>The image name is not valid in the target.</source>
+        <target>Der Image-Name ist im Ziel nicht gültig.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.not-cached">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:207</note>
       </notes>
       <segment>
         <source>The source&apos;s cache does not hold every part of the image.</source>
         <target>Der Cache der Quelle enthält nicht alle Teile des Images.</target>
       </segment>
     </unit>
-    <unit id="copy.refusal.version-taken">
+    <unit id="copy.refusal.oci-referenced">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:181</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:208</note>
       </notes>
       <segment>
-        <source>The target holds this version already, or held it and deleted it.</source>
-        <target>Das Ziel enthält diese Version bereits oder hat sie enthalten und gelöscht.</target>
+        <source>Another image in the source still uses it, so the move cannot take it out of the source.</source>
+        <target>Ein anderes Image in der Quelle verwendet es noch, daher kann das Verschieben es nicht aus der Quelle entfernen.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.oci-tag-invalid">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:209</note>
+      </notes>
+      <segment>
+        <source>The tag is not valid in the target.</source>
+        <target>Der Tag ist im Ziel nicht gültig.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.oci-unsupported">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:210</note>
+      </notes>
+      <segment>
+        <source>The target does not take this kind of image content.</source>
+        <target>Das Ziel nimmt diese Art von Image-Inhalt nicht an.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.ollama-manifest-unknown">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:211</note>
+      </notes>
+      <segment>
+        <source>A manifest the model needs is missing in the source.</source>
+        <target>Ein Manifest, das das Modell braucht, fehlt in der Quelle.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.ollama-not-cached">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:212</note>
+      </notes>
+      <segment>
+        <source>The source&apos;s cache does not hold every part of the model; pull it through the remote first.</source>
+        <target>Der Cache der Quelle enthält nicht alle Teile des Modells; laden Sie es zuerst über das Remote-Repository.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.ollama-referenced">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:213</note>
+      </notes>
+      <segment>
+        <source>Another model in the source still uses it, so the move cannot take it out of the source.</source>
+        <target>Ein anderes Modell in der Quelle verwendet es noch, daher kann das Verschieben es nicht aus der Quelle entfernen.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.pypi-file-exists">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:214</note>
+      </notes>
+      <segment>
+        <source>The target holds a file of this name with other content, or held it.</source>
+        <target>Das Ziel enthält eine Datei dieses Namens mit anderem Inhalt, oder es enthielt sie.</target>
       </segment>
     </unit>
     <unit id="copy.refusal.other">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:183</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:221</note>
       </notes>
       <segment>
         <source>The target refused it.</source>
@@ -46445,9 +46787,18 @@
         <target>Papierkorb</target>
       </segment>
     </unit>
+    <unit id="route.repositories.trash.deletion.title">
+      <notes>
+        <note category="location">src/app/features/repositories/repositories.routes.ts:132</note>
+      </notes>
+      <segment>
+        <source>Deleted files</source>
+        <target>Gelöschte Dateien</target>
+      </segment>
+    </unit>
     <unit id="route.repositories.settings.title">
       <notes>
-        <note category="location">src/app/features/repositories/repositories.routes.ts:128</note>
+        <note category="location">src/app/features/repositories/repositories.routes.ts:139</note>
       </notes>
       <segment>
         <source>Settings</source>
@@ -46456,7 +46807,7 @@
     </unit>
     <unit id="route.service-accounts.detail.title">
       <notes>
-        <note category="location">src/app/features/repositories/repositories.routes.ts:135</note>
+        <note category="location">src/app/features/repositories/repositories.routes.ts:146</note>
         <note category="location">src/app/features/service-accounts/service-accounts.routes.ts:12</note>
         <note category="location">src/app/features/service-accounts/service-accounts.routes.ts:29</note>
       </notes>
@@ -51361,342 +51712,120 @@
         <target>Was in <ph id="0" equiv="key" disp="key"/> gelöscht wurde, <ph id="1" equiv="days" disp="s.retentionDays"/> Tage aufbewahrt, bevor es endgültig entfernt wird.</target>
       </segment>
     </unit>
-    <unit id="trash.loading">
+    <unit id="trash.deletion.loading">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:82,83</note>
+        <note category="location">src/app/features/repositories/trash/trash-deletion.ts:32,33</note>
       </notes>
       <segment>
-        <source>Loading the trash can.</source>
-        <target>Der Papierkorb wird geladen.</target>
+        <source>Loading the deletion.</source>
+        <target>Die Löschung wird geladen.</target>
       </segment>
     </unit>
-    <unit id="trash.restore">
+    <unit id="trash.deletion.gone.heading">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:140,141</note>
+        <note category="location">src/app/features/repositories/trash/trash-deletion.ts:34,35</note>
       </notes>
       <segment>
-        <source>Restore</source>
-        <target>Wiederherstellen</target>
+        <source>Not in the trash can</source>
+        <target>Nicht im Papierkorb</target>
       </segment>
     </unit>
-    <unit id="trash.remove">
+    <unit id="trash.deletion.gone">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:168,169</note>
+        <note category="location">src/app/features/repositories/trash/trash-deletion.ts:37,39</note>
       </notes>
       <segment>
-        <source> Delete permanently </source>
-        <target> Endgültig löschen </target>
+        <source>This deletion is no longer in the trash can: it was restored or deleted permanently.</source>
+        <target>Diese Löschung ist nicht mehr im Papierkorb: Sie wurde wiederhergestellt oder endgültig gelöscht.</target>
       </segment>
     </unit>
-    <unit id="trash.replace">
+    <unit id="trash.deletion.back">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:221,222</note>
+        <note category="location">src/app/features/repositories/trash/trash-deletion.ts:39,42</note>
       </notes>
       <segment>
-        <source> Restore and replace </source>
-        <target> Wiederherstellen und ersetzen </target>
-      </segment>
-    </unit>
-    <unit id="trash.replace.hint">
-      <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:224,226</note>
-      </notes>
-      <segment>
-        <source>The files at those paths now go to the trash can in their place.</source>
-        <target>Die Dateien unter diesen Pfaden kommen an ihrer Stelle in den Papierkorb.</target>
-      </segment>
-    </unit>
-    <unit id="trash.details.path">
-      <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:244,245</note>
-      </notes>
-      <segment>
-        <source>Deleted path</source>
-        <target>Gelöschter Pfad</target>
-      </segment>
-    </unit>
-    <unit id="trash.details.until">
-      <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:249,250</note>
-      </notes>
-      <segment>
-        <source>Kept until</source>
-        <target>Aufbewahrt bis</target>
+        <source>Back to the trash can</source>
+        <target>Zurück zum Papierkorb</target>
       </segment>
     </unit>
     <unit id="trash.details.loading">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:273,274</note>
+        <note category="location">src/app/features/repositories/trash/trash-deletion.ts:48,49</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:279,280</note>
       </notes>
       <segment>
         <source>Loading the files.</source>
         <target>Die Dateien werden geladen.</target>
       </segment>
     </unit>
-    <unit id="trash.restore.job">
+    <unit id="trash.deletion.empty">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:391</note>
+        <note category="location">src/app/features/repositories/trash/trash-deletion.ts:52,53</note>
       </notes>
       <segment>
-        <source>Restore</source>
-        <target>Wiederherstellen</target>
+        <source>This deletion holds no file any more.</source>
+        <target>Diese Löschung enthält keine Datei mehr.</target>
       </segment>
     </unit>
-    <unit id="trash.caption.all">
+    <unit id="trash.deletion.col.file">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:402</note>
+        <note category="location">src/app/features/repositories/trash/trash-deletion.ts:101</note>
       </notes>
       <segment>
-        <source>Deletions of every repository</source>
-        <target>Löschungen aller Repositorys</target>
-      </segment>
-    </unit>
-    <unit id="trash.caption.repository">
-      <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:403</note>
-      </notes>
-      <segment>
-        <source>Deletions of this repository</source>
-        <target>Löschungen dieses Repositorys</target>
-      </segment>
-    </unit>
-    <unit id="trash.empty.path">
-      <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:407</note>
-      </notes>
-      <segment>
-        <source>Nothing deleted at this path is in the trash can.</source>
-        <target>Nichts, was unter diesem Pfad gelöscht wurde, liegt im Papierkorb.</target>
-      </segment>
-    </unit>
-    <unit id="trash.empty">
-      <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:408</note>
-      </notes>
-      <segment>
-        <source>The trash can is empty.</source>
-        <target>Der Papierkorb ist leer.</target>
-      </segment>
-    </unit>
-    <unit id="trash.col.name">
-      <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:411</note>
-      </notes>
-      <segment>
-        <source>Deleted item</source>
-        <target>Gelöschtes Element</target>
-      </segment>
-    </unit>
-    <unit id="trash.col.repository">
-      <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:413</note>
-      </notes>
-      <segment>
-        <source>Repository</source>
-        <target>Repository</target>
-      </segment>
-    </unit>
-    <unit id="trash.col.deleted">
-      <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:415</note>
-      </notes>
-      <segment>
-        <source>Deleted</source>
-        <target>Gelöscht</target>
+        <source>File</source>
+        <target>Datei</target>
       </segment>
     </unit>
     <unit id="trash.col.size">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:416</note>
+        <note category="location">src/app/features/repositories/trash/trash-deletion.ts:102</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:423</note>
       </notes>
       <segment>
         <source>Size</source>
         <target>Größe</target>
       </segment>
     </unit>
-    <unit id="trash.col.kept">
+    <unit id="trash.deletion.col.checksums">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:417</note>
+        <note category="location">src/app/features/repositories/trash/trash-deletion.ts:103</note>
       </notes>
       <segment>
-        <source>Kept for</source>
-        <target>Aufbewahrt für</target>
-      </segment>
-    </unit>
-    <unit id="trash.col.actions">
-      <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:418</note>
-      </notes>
-      <segment>
-        <source>Actions</source>
-        <target>Aktionen</target>
-      </segment>
-    </unit>
-    <unit id="trash.restored">
-      <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:500</note>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:516</note>
-      </notes>
-      <segment>
-        <source><ph id="0" equiv="name" disp="deletionName(op)"/> is restored.</source>
-        <target><ph id="0" equiv="name" disp="deletionName(op)"/> ist wiederhergestellt.</target>
-      </segment>
-    </unit>
-    <unit id="trash.restore.failed">
-      <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:520</note>
-      </notes>
-      <segment>
-        <source>The restore of <ph id="0" equiv="name" disp="deletionName(op)"/> did not finish. What it restored stays restored.</source>
-        <target>Die Wiederherstellung von <ph id="0" equiv="name" disp="deletionName(op)"/> wurde nicht abgeschlossen. Was sie wiederhergestellt hat, bleibt wiederhergestellt.</target>
-      </segment>
-    </unit>
-    <unit id="trash.remove.title">
-      <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:531</note>
-      </notes>
-      <segment>
-        <source>Delete <ph id="0" equiv="name" disp="name"/> permanently?</source>
-        <target><ph id="0" equiv="name" disp="name"/> endgültig löschen?</target>
-      </segment>
-    </unit>
-    <unit id="trash.remove.line-one">
-      <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:534</note>
-      </notes>
-      <segment>
-        <source>Its file is removed for good and cannot be restored.</source>
-        <target>Die Datei wird endgültig entfernt und kann nicht wiederhergestellt werden.</target>
-      </segment>
-    </unit>
-    <unit id="trash.remove.line">
-      <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:535</note>
-      </notes>
-      <segment>
-        <source>Its <ph id="0" equiv="count" disp="op.items"/> files are removed for good and cannot be restored.</source>
-        <target>Die <ph id="0" equiv="count" disp="op.items"/> Dateien werden endgültig entfernt und können nicht wiederhergestellt werden.</target>
-      </segment>
-    </unit>
-    <unit id="trash.remove.confirm">
-      <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:537</note>
-      </notes>
-      <segment>
-        <source>Delete permanently</source>
-        <target>Endgültig löschen</target>
-      </segment>
-    </unit>
-    <unit id="trash.removed">
-      <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:544</note>
-      </notes>
-      <segment>
-        <source><ph id="0" equiv="name" disp="name"/> is deleted permanently.</source>
-        <target><ph id="0" equiv="name" disp="name"/> ist endgültig gelöscht.</target>
-      </segment>
-    </unit>
-    <unit id="trash.files-one">
-      <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:572</note>
-      </notes>
-      <segment>
-        <source>1 file</source>
-        <target>1 Datei</target>
-      </segment>
-    </unit>
-    <unit id="trash.files">
-      <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:573</note>
-      </notes>
-      <segment>
-        <source><ph id="0" equiv="count" disp="n"/> files</source>
-        <target><ph id="0" equiv="count" disp="n"/> Dateien</target>
-      </segment>
-    </unit>
-    <unit id="trash.more-one">
-      <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:578</note>
-      </notes>
-      <segment>
-        <source>and 1 more file</source>
-        <target>und 1 weitere Datei</target>
-      </segment>
-    </unit>
-    <unit id="trash.more">
-      <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:579</note>
-      </notes>
-      <segment>
-        <source>and <ph id="0" equiv="count" disp="n"/> more files</source>
-        <target>und <ph id="0" equiv="count" disp="n"/> weitere Dateien</target>
-      </segment>
-    </unit>
-    <unit id="trash.outcome.none-one">
-      <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:585</note>
-      </notes>
-      <segment>
-        <source>Not restored: its file stays in the trash can.</source>
-        <target>Nicht wiederhergestellt: Die Datei bleibt im Papierkorb.</target>
-      </segment>
-    </unit>
-    <unit id="trash.outcome.none">
-      <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:586</note>
-      </notes>
-      <segment>
-        <source>Not restored: its <ph id="0" equiv="count" disp="o.skipped"/> files stay in the trash can.</source>
-        <target>Nicht wiederhergestellt: Die <ph id="0" equiv="count" disp="o.skipped"/> Dateien bleiben im Papierkorb.</target>
-      </segment>
-    </unit>
-    <unit id="trash.outcome.part">
-      <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:588</note>
-      </notes>
-      <segment>
-        <source><ph id="0" equiv="restored" disp="o.restored"/> restored, <ph id="1" equiv="skipped" disp="o.skipped"/> left in the trash can.</source>
-        <target><ph id="0" equiv="restored" disp="o.restored"/> wiederhergestellt, <ph id="1" equiv="skipped" disp="o.skipped"/> im Papierkorb geblieben.</target>
-      </segment>
-    </unit>
-    <unit id="trash.acts">
-      <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:592</note>
-      </notes>
-      <segment>
-        <source>More actions for <ph id="0" equiv="name" disp="this.name(op)"/></source>
-        <target>Weitere Aktionen für <ph id="0" equiv="name" disp="this.name(op)"/></target>
-      </segment>
-    </unit>
-    <unit id="trash.details.label">
-      <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:596</note>
-      </notes>
-      <segment>
-        <source>Details of <ph id="0" equiv="name" disp="deletionName(op)"/></source>
-        <target>Details zu <ph id="0" equiv="name" disp="deletionName(op)"/></target>
+        <source>Checksums</source>
+        <target>Prüfsummen</target>
       </segment>
     </unit>
     <unit id="trash.details.files">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:600</note>
+        <note category="location">src/app/features/repositories/trash/trash-deletion.ts:108</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:612</note>
       </notes>
       <segment>
         <source>Files of <ph id="0" equiv="name" disp="deletionName(op)"/></source>
         <target>Dateien von <ph id="0" equiv="name" disp="deletionName(op)"/></target>
       </segment>
     </unit>
-    <unit id="trash.details.tag">
+    <unit id="trash.deletion.description-one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:609</note>
+        <note category="location">src/app/features/repositories/trash/trash-deletion.ts:116</note>
       </notes>
       <segment>
-        <source>Tag <ph id="0" equiv="tag" disp="tag[2]"/> of image <ph id="1" equiv="image" disp="tag[1]"/></source>
-        <target>Tag <ph id="0" equiv="tag" disp="tag[2]"/> des Images <ph id="1" equiv="image" disp="tag[1]"/></target>
+        <source>The file this deletion holds in the trash can of <ph id="0" equiv="key" disp="key"/>.</source>
+        <target>Die Datei, die diese Löschung im Papierkorb von <ph id="0" equiv="key" disp="key"/> enthält.</target>
+      </segment>
+    </unit>
+    <unit id="trash.deletion.description">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-deletion.ts:117</note>
+      </notes>
+      <segment>
+        <source>The <ph id="0" equiv="count" disp="op.items"/> files this deletion holds in the trash can of <ph id="1" equiv="key" disp="key"/>.</source>
+        <target>Die <ph id="0" equiv="count" disp="op.items"/>&#xA0;Dateien, die diese Löschung im Papierkorb von <ph id="1" equiv="key" disp="key"/> enthält.</target>
       </segment>
     </unit>
     <unit id="trash.details.checksums">
       <notes>
+        <note category="location">src/app/features/repositories/trash/trash-deletion.ts:140</note>
         <note category="location">src/app/features/repositories/trash/trash-list.ts:616</note>
       </notes>
       <segment>
@@ -51706,6 +51835,7 @@
     </unit>
     <unit id="trash.details.copy-sha256">
       <notes>
+        <note category="location">src/app/features/repositories/trash/trash-deletion.ts:148</note>
         <note category="location">src/app/features/repositories/trash/trash-list.ts:624</note>
       </notes>
       <segment>
@@ -51713,9 +51843,316 @@
         <target>SHA-256 kopieren</target>
       </segment>
     </unit>
+    <unit id="trash.loading">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:83,84</note>
+      </notes>
+      <segment>
+        <source>Loading the trash can.</source>
+        <target>Der Papierkorb wird geladen.</target>
+      </segment>
+    </unit>
+    <unit id="trash.restore">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:141,142</note>
+      </notes>
+      <segment>
+        <source>Restore</source>
+        <target>Wiederherstellen</target>
+      </segment>
+    </unit>
+    <unit id="trash.remove">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:169,170</note>
+      </notes>
+      <segment>
+        <source> Delete permanently </source>
+        <target> Endgültig löschen </target>
+      </segment>
+    </unit>
+    <unit id="trash.replace">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:222,223</note>
+      </notes>
+      <segment>
+        <source> Restore and replace </source>
+        <target> Wiederherstellen und ersetzen </target>
+      </segment>
+    </unit>
+    <unit id="trash.replace.hint">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:225,227</note>
+      </notes>
+      <segment>
+        <source>The files at those paths now go to the trash can in their place.</source>
+        <target>Die Dateien unter diesen Pfaden kommen an ihrer Stelle in den Papierkorb.</target>
+      </segment>
+    </unit>
+    <unit id="trash.details.path">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:245,246</note>
+      </notes>
+      <segment>
+        <source>Deleted path</source>
+        <target>Gelöschter Pfad</target>
+      </segment>
+    </unit>
+    <unit id="trash.details.until">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:250,251</note>
+      </notes>
+      <segment>
+        <source>Kept until</source>
+        <target>Aufbewahrt bis</target>
+      </segment>
+    </unit>
+    <unit id="trash.restore.job">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:398</note>
+      </notes>
+      <segment>
+        <source>Restore</source>
+        <target>Wiederherstellen</target>
+      </segment>
+    </unit>
+    <unit id="trash.caption.all">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:409</note>
+      </notes>
+      <segment>
+        <source>Deletions of every repository</source>
+        <target>Löschungen aller Repositorys</target>
+      </segment>
+    </unit>
+    <unit id="trash.caption.repository">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:410</note>
+      </notes>
+      <segment>
+        <source>Deletions of this repository</source>
+        <target>Löschungen dieses Repositorys</target>
+      </segment>
+    </unit>
+    <unit id="trash.empty.path">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:414</note>
+      </notes>
+      <segment>
+        <source>Nothing deleted at this path is in the trash can.</source>
+        <target>Nichts, was unter diesem Pfad gelöscht wurde, liegt im Papierkorb.</target>
+      </segment>
+    </unit>
+    <unit id="trash.empty">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:415</note>
+      </notes>
+      <segment>
+        <source>The trash can is empty.</source>
+        <target>Der Papierkorb ist leer.</target>
+      </segment>
+    </unit>
+    <unit id="trash.col.name">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:418</note>
+      </notes>
+      <segment>
+        <source>Deleted item</source>
+        <target>Gelöschtes Element</target>
+      </segment>
+    </unit>
+    <unit id="trash.col.repository">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:420</note>
+      </notes>
+      <segment>
+        <source>Repository</source>
+        <target>Repository</target>
+      </segment>
+    </unit>
+    <unit id="trash.col.deleted">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:422</note>
+      </notes>
+      <segment>
+        <source>Deleted</source>
+        <target>Gelöscht</target>
+      </segment>
+    </unit>
+    <unit id="trash.col.kept">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:424</note>
+      </notes>
+      <segment>
+        <source>Kept for</source>
+        <target>Aufbewahrt für</target>
+      </segment>
+    </unit>
+    <unit id="trash.col.actions">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:425</note>
+      </notes>
+      <segment>
+        <source>Actions</source>
+        <target>Aktionen</target>
+      </segment>
+    </unit>
+    <unit id="trash.restored">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:507</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:523</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="name" disp="deletionName(op)"/> is restored.</source>
+        <target><ph id="0" equiv="name" disp="deletionName(op)"/> ist wiederhergestellt.</target>
+      </segment>
+    </unit>
+    <unit id="trash.restore.failed">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:527</note>
+      </notes>
+      <segment>
+        <source>The restore of <ph id="0" equiv="name" disp="deletionName(op)"/> did not finish. What it restored stays restored.</source>
+        <target>Die Wiederherstellung von <ph id="0" equiv="name" disp="deletionName(op)"/> wurde nicht abgeschlossen. Was sie wiederhergestellt hat, bleibt wiederhergestellt.</target>
+      </segment>
+    </unit>
+    <unit id="trash.remove.title">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:538</note>
+      </notes>
+      <segment>
+        <source>Delete <ph id="0" equiv="name" disp="name"/> permanently?</source>
+        <target><ph id="0" equiv="name" disp="name"/> endgültig löschen?</target>
+      </segment>
+    </unit>
+    <unit id="trash.remove.line-one">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:541</note>
+      </notes>
+      <segment>
+        <source>Its file is removed for good and cannot be restored.</source>
+        <target>Die Datei wird endgültig entfernt und kann nicht wiederhergestellt werden.</target>
+      </segment>
+    </unit>
+    <unit id="trash.remove.line">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:542</note>
+      </notes>
+      <segment>
+        <source>Its <ph id="0" equiv="count" disp="op.items"/> files are removed for good and cannot be restored.</source>
+        <target>Die <ph id="0" equiv="count" disp="op.items"/> Dateien werden endgültig entfernt und können nicht wiederhergestellt werden.</target>
+      </segment>
+    </unit>
+    <unit id="trash.remove.confirm">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:544</note>
+      </notes>
+      <segment>
+        <source>Delete permanently</source>
+        <target>Endgültig löschen</target>
+      </segment>
+    </unit>
+    <unit id="trash.removed">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:551</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="name" disp="name"/> is deleted permanently.</source>
+        <target><ph id="0" equiv="name" disp="name"/> ist endgültig gelöscht.</target>
+      </segment>
+    </unit>
+    <unit id="trash.files-one">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:584</note>
+      </notes>
+      <segment>
+        <source>1 file</source>
+        <target>1 Datei</target>
+      </segment>
+    </unit>
+    <unit id="trash.files">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:585</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="n"/> files</source>
+        <target><ph id="0" equiv="count" disp="n"/> Dateien</target>
+      </segment>
+    </unit>
+    <unit id="trash.more-one">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:590</note>
+      </notes>
+      <segment>
+        <source>and 1 more file</source>
+        <target>und 1 weitere Datei</target>
+      </segment>
+    </unit>
+    <unit id="trash.more">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:591</note>
+      </notes>
+      <segment>
+        <source>and <ph id="0" equiv="count" disp="n"/> more files</source>
+        <target>und <ph id="0" equiv="count" disp="n"/> weitere Dateien</target>
+      </segment>
+    </unit>
+    <unit id="trash.outcome.none-one">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:597</note>
+      </notes>
+      <segment>
+        <source>Not restored: its file stays in the trash can.</source>
+        <target>Nicht wiederhergestellt: Die Datei bleibt im Papierkorb.</target>
+      </segment>
+    </unit>
+    <unit id="trash.outcome.none">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:598</note>
+      </notes>
+      <segment>
+        <source>Not restored: its <ph id="0" equiv="count" disp="o.skipped"/> files stay in the trash can.</source>
+        <target>Nicht wiederhergestellt: Die <ph id="0" equiv="count" disp="o.skipped"/> Dateien bleiben im Papierkorb.</target>
+      </segment>
+    </unit>
+    <unit id="trash.outcome.part">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:600</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="restored" disp="o.restored"/> restored, <ph id="1" equiv="skipped" disp="o.skipped"/> left in the trash can.</source>
+        <target><ph id="0" equiv="restored" disp="o.restored"/> wiederhergestellt, <ph id="1" equiv="skipped" disp="o.skipped"/> im Papierkorb geblieben.</target>
+      </segment>
+    </unit>
+    <unit id="trash.acts">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:604</note>
+      </notes>
+      <segment>
+        <source>More actions for <ph id="0" equiv="name" disp="this.name(op)"/></source>
+        <target>Weitere Aktionen für <ph id="0" equiv="name" disp="this.name(op)"/></target>
+      </segment>
+    </unit>
+    <unit id="trash.details.label">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:608</note>
+      </notes>
+      <segment>
+        <source>Details of <ph id="0" equiv="name" disp="deletionName(op)"/></source>
+        <target>Details zu <ph id="0" equiv="name" disp="deletionName(op)"/></target>
+      </segment>
+    </unit>
+    <unit id="trash.details.tag">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:28</note>
+      </notes>
+      <segment>
+        <source>Tag <ph id="0" equiv="tag" disp="tag[2]"/> of image <ph id="1" equiv="image" disp="tag[1]"/></source>
+        <target>Tag <ph id="0" equiv="tag" disp="tag[2]"/> des Images <ph id="1" equiv="image" disp="tag[1]"/></target>
+      </segment>
+    </unit>
     <unit id="trash.kept.next-run">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:44</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:55</note>
       </notes>
       <segment>
         <source>Until the next cleanup</source>
@@ -51724,7 +52161,7 @@
     </unit>
     <unit id="trash.kept.one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:46</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:57</note>
       </notes>
       <segment>
         <source>1 more day</source>
@@ -51733,7 +52170,7 @@
     </unit>
     <unit id="trash.kept.days">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:47</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:58</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="days" disp="days"/> more days</source>
@@ -51742,7 +52179,7 @@
     </unit>
     <unit id="trash.cause.overwrite">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:57</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:68</note>
       </notes>
       <segment>
         <source>Replaced by <ph id="0" equiv="person" disp="person(op.trashedBy)"/></source>
@@ -51751,7 +52188,7 @@
     </unit>
     <unit id="trash.cause.cleanup">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:59</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:70</note>
       </notes>
       <segment>
         <source>Removed by a cleanup rule</source>
@@ -51760,7 +52197,7 @@
     </unit>
     <unit id="trash.cause.delete">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:61</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:72</note>
       </notes>
       <segment>
         <source>Deleted by <ph id="0" equiv="person" disp="person(op.trashedBy)"/></source>
@@ -51769,7 +52206,7 @@
     </unit>
     <unit id="trash.refusal.exists">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:107</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:118</note>
       </notes>
       <segment>
         <source>Another file is at this path now.</source>
@@ -51778,7 +52215,7 @@
     </unit>
     <unit id="trash.refusal.type-conflict">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:109</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:120</note>
       </notes>
       <segment>
         <source>A folder is at this path now.</source>
@@ -51787,7 +52224,7 @@
     </unit>
     <unit id="trash.refusal.republished">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:111</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:122</note>
       </notes>
       <segment>
         <source>This version was published again after it was deleted.</source>
@@ -51796,7 +52233,7 @@
     </unit>
     <unit id="trash.refusal.gone">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:113</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:124</note>
       </notes>
       <segment>
         <source>It left the trash can meanwhile.</source>
@@ -51805,7 +52242,7 @@
     </unit>
     <unit id="trash.refusal.not-admitted">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:115</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:126</note>
       </notes>
       <segment>
         <source>The repository&apos;s include and exclude patterns no longer admit this path.</source>
@@ -51814,7 +52251,7 @@
     </unit>
     <unit id="trash.refusal.quota">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:117</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:128</note>
       </notes>
       <segment>
         <source>The repository&apos;s storage quota would be exceeded.</source>
@@ -51823,7 +52260,7 @@
     </unit>
     <unit id="trash.refusal.shadows">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:119</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:130</note>
       </notes>
       <segment>
         <source>A remote repository beside it serves this package name now.</source>
@@ -51832,7 +52269,7 @@
     </unit>
     <unit id="trash.refusal.shadow-check">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:121</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:132</note>
       </notes>
       <segment>
         <source>Whether a remote repository serves this package name could not be checked; try again later.</source>
@@ -51841,7 +52278,7 @@
     </unit>
     <unit id="trash.refusal.other">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:123</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:134</note>
       </notes>
       <segment>
         <source>The repository refused it.</source>
@@ -51850,7 +52287,7 @@
     </unit>
     <unit id="files.delete.fate.file-gone">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:146</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:157</note>
       </notes>
       <segment>
         <source>The file is deleted for good.</source>
@@ -51859,7 +52296,7 @@
     </unit>
     <unit id="files.delete.fate.item-gone">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:148</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:159</note>
       </notes>
       <segment>
         <source>It is deleted for good.</source>
@@ -51868,7 +52305,7 @@
     </unit>
     <unit id="files.delete.fate.items-gone">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:150</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:161</note>
       </notes>
       <segment>
         <source>They are deleted for good.</source>
@@ -51877,7 +52314,7 @@
     </unit>
     <unit id="files.delete.fate.file-next-run">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:156</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:167</note>
       </notes>
       <segment>
         <source>The file goes to the trash can until the next cleanup.</source>
@@ -51886,7 +52323,7 @@
     </unit>
     <unit id="files.delete.fate.file-one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:158</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:169</note>
       </notes>
       <segment>
         <source>The file goes to the trash can and can be restored for 1 day.</source>
@@ -51895,7 +52332,7 @@
     </unit>
     <unit id="files.delete.fate.file-days">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:159</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:170</note>
       </notes>
       <segment>
         <source>The file goes to the trash can and can be restored for <ph id="0" equiv="days" disp="days"/> days.</source>
@@ -51904,7 +52341,7 @@
     </unit>
     <unit id="files.delete.fate.item-next-run">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:161</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:172</note>
       </notes>
       <segment>
         <source>It goes to the trash can until the next cleanup.</source>
@@ -51913,7 +52350,7 @@
     </unit>
     <unit id="files.delete.fate.item-one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:163</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:174</note>
       </notes>
       <segment>
         <source>It goes to the trash can and can be restored for 1 day.</source>
@@ -51922,7 +52359,7 @@
     </unit>
     <unit id="files.delete.fate.item-days">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:164</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:175</note>
       </notes>
       <segment>
         <source>It goes to the trash can and can be restored for <ph id="0" equiv="days" disp="days"/> days.</source>
@@ -51931,7 +52368,7 @@
     </unit>
     <unit id="files.delete.fate.items-next-run">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:166</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:177</note>
       </notes>
       <segment>
         <source>They go to the trash can until the next cleanup.</source>
@@ -51940,7 +52377,7 @@
     </unit>
     <unit id="files.delete.fate.items-one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:168</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:179</note>
       </notes>
       <segment>
         <source>They go to the trash can and can be restored for 1 day.</source>
@@ -51949,7 +52386,7 @@
     </unit>
     <unit id="files.delete.fate.items-days">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:169</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:180</note>
       </notes>
       <segment>
         <source>They go to the trash can and can be restored for <ph id="0" equiv="days" disp="days"/> days.</source>
@@ -62431,7 +62868,7 @@
     </unit>
     <unit id="route.settings.property-sets.title">
       <notes>
-        <note category="location">src/app/features/settings/settings.routes.ts:75</note>
+        <note category="location">src/app/features/settings/settings.routes.ts:76</note>
       </notes>
       <segment>
         <source>Property sets</source>
@@ -62440,7 +62877,7 @@
     </unit>
     <unit id="route.settings.property-sets.new.title">
       <notes>
-        <note category="location">src/app/features/settings/settings.routes.ts:80</note>
+        <note category="location">src/app/features/settings/settings.routes.ts:85</note>
       </notes>
       <segment>
         <source>New property set</source>
@@ -64487,7 +64924,7 @@
     </unit>
     <unit id="storage.capacity.saved">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:197</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:200</note>
       </notes>
       <segment>
         <source>The levels of the capacity are saved.</source>
@@ -64496,7 +64933,7 @@
     </unit>
     <unit id="storage.capacity.range">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:214</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:217</note>
       </notes>
       <segment>
         <source>Enter a whole number of percent from 1 to 100.</source>

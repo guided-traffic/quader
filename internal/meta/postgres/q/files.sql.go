@@ -866,6 +866,72 @@ func (q *Queries) LeadItemsOfVersions(ctx context.Context, ids []int64) ([]LeadI
 	return items, nil
 }
 
+const listChildFoldersDirect = `-- name: ListChildFoldersDirect :many
+SELECT i.id, i.path, i.kind, i.size, i.modified_at, i.blob_sha256, b.sha1 AS blob_sha1, i.generated
+  FROM items i
+  LEFT JOIN blobs b ON b.sha256 = i.blob_sha256
+ WHERE i.repo_id = $1::bigint AND i.parent_path = $2::text AND i.trashed_at IS NULL
+   AND i.kind = 'folder'
+   AND i.path > $3::text
+ ORDER BY i.path
+ LIMIT $4::int
+`
+
+type ListChildFoldersDirectParams struct {
+	RepoID   int64
+	Path     string
+	After    string
+	RowLimit int32
+}
+
+type ListChildFoldersDirectRow struct {
+	ID         int64
+	Path       string
+	Kind       string
+	Size       pgtype.Int8
+	ModifiedAt pgtype.Timestamptz
+	BlobSha256 []byte
+	BlobSha1   []byte
+	Generated  bool
+}
+
+// The live folders of a folder alone in path order, after a cursor (storage.md R-STOR-017, files=false, Q-STOR-780). Its own statement
+// with the kind written out, so that a prepared statement's generic plan still matches the partial index items_child_folders: a
+// parameter that switched the filter on would leave the planner of a generic plan items_children and every file of the level.
+func (q *Queries) ListChildFoldersDirect(ctx context.Context, arg ListChildFoldersDirectParams) ([]ListChildFoldersDirectRow, error) {
+	rows, err := q.db.Query(ctx, listChildFoldersDirect,
+		arg.RepoID,
+		arg.Path,
+		arg.After,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListChildFoldersDirectRow{}
+	for rows.Next() {
+		var i ListChildFoldersDirectRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Path,
+			&i.Kind,
+			&i.Size,
+			&i.ModifiedAt,
+			&i.BlobSha256,
+			&i.BlobSha1,
+			&i.Generated,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listChildrenDirect = `-- name: ListChildrenDirect :many
 SELECT i.id, i.path, i.kind, i.size, i.modified_at, i.blob_sha256, b.sha1 AS blob_sha1, i.generated
   FROM items i
@@ -942,19 +1008,21 @@ SELECT i.id, i.path, i.kind, i.size, i.modified_at, i.blob_sha256, b.sha1 AS blo
    AND i.path >= $2::text AND ($3::text = '' OR i.path < $3::text)
    AND i.path > $4::text
    AND ($5::bool OR i.kind = 'file')
-   AND ($6::int < 0 OR cardinality(string_to_array(i.path, '/')) - 1 <= $6::int)
+   AND (NOT $6::bool OR i.kind = 'folder')
+   AND ($7::int < 0 OR cardinality(string_to_array(i.path, '/')) - 1 <= $7::int)
  ORDER BY i.path
- LIMIT $7::int
+ LIMIT $8::int
 `
 
 type ListChildrenRecursiveParams struct {
-	RepoID     int64
-	Lo         string
-	Hi         string
-	After      string
-	Folders    bool
-	MaxSlashes int32
-	RowLimit   int32
+	RepoID      int64
+	Lo          string
+	Hi          string
+	After       string
+	Folders     bool
+	FoldersOnly bool
+	MaxSlashes  int32
+	RowLimit    int32
 }
 
 type ListChildrenRecursiveRow struct {
@@ -970,6 +1038,7 @@ type ListChildrenRecursiveRow struct {
 
 // The live items below a folder to a depth (max_depth is the most slashes the
 // path may hold below the folder; a negative value is no bound), in path order.
+// folders_only leaves the files out (files=false, Q-STOR-780), a filter of the range scan.
 func (q *Queries) ListChildrenRecursive(ctx context.Context, arg ListChildrenRecursiveParams) ([]ListChildrenRecursiveRow, error) {
 	rows, err := q.db.Query(ctx, listChildrenRecursive,
 		arg.RepoID,
@@ -977,6 +1046,7 @@ func (q *Queries) ListChildrenRecursive(ctx context.Context, arg ListChildrenRec
 		arg.Hi,
 		arg.After,
 		arg.Folders,
+		arg.FoldersOnly,
 		arg.MaxSlashes,
 		arg.RowLimit,
 	)

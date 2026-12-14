@@ -642,13 +642,15 @@ type TrashOperation struct {
 	ExpiresAt time.Time
 }
 
-// TrashOperationsQuery is one page of the deletions: of a repository (RepoID 0 for every one), at a path prefix, after a cursor.
+// TrashOperationsQuery is one page of the deletions: of a repository (RepoID 0 for every one), at a path prefix, the one deletion
+// Operation names (empty for any), after a cursor.
 type TrashOperationsQuery struct {
-	RepoID  int64
-	Path    string
-	AfterAt time.Time
-	AfterID string
-	Limit   int
+	RepoID    int64
+	Path      string
+	Operation string
+	AfterAt   time.Time
+	AfterID   string
+	Limit     int
 }
 
 // TrashOperations reads one page of the deletions, newest first; the generic layer filters them by visibility.
@@ -660,7 +662,7 @@ func (s *Store) TrashOperations(ctx context.Context, in TrashOperationsQuery) ([
 	var out []TrashOperation
 	err = s.read(ctx, func(qs *q.Queries) error {
 		p := q.ListTrashOperationsParams{
-			Days: int32(st.Trash.RetentionDays), RepoID: in.RepoID, Path: in.Path, RowLimit: int32(max(in.Limit, 1)), //nolint:gosec // bounded
+			Days: int32(st.Trash.RetentionDays), RepoID: in.RepoID, Path: in.Path, Operation: in.Operation, RowLimit: int32(max(in.Limit, 1)), //nolint:gosec // bounded
 			AfterID: "00000000-0000-0000-0000-000000000000",
 		}
 		if in.AfterID != "" {

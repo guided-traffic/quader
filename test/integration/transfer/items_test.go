@@ -231,6 +231,20 @@ func TestR_STOR_017_ListingsFilterWhatTheCallerMayRead(t *testing.T) {
 			t.Fatalf("walk = %v", walked)
 		}
 	})
+	t.Run("R-STOR-017 files=false lists a level's folders alone, also recursively and filtered by read, and refuses folders=false beside it", func(t *testing.T) {
+		if got := paths("maint", "files=false"); fmt.Sprint(got) != "[releases tmp]" {
+			t.Errorf("root folders = %v", got)
+		}
+		if got := paths("maint", "files=false&recursive=true"); fmt.Sprint(got) != "[releases releases/1.0 releases/secret tmp]" {
+			t.Errorf("recursive folders = %v", got)
+		}
+		if got := paths("scoped", "path=releases&files=false"); fmt.Sprint(got) != "[1.0]" {
+			t.Errorf("scoped folders of releases = %v", got)
+		}
+		if res := a.get("maint", "/api/v1/projects/it/repositories/generic-local/children?files=false&folders=false"); res.status != 400 {
+			t.Errorf("files=false&folders=false: %d %s", res.status, res.body)
+		}
+	})
 	t.Run("R-STOR-017 a filtered listing pages through the entries the caller cannot read without ending early", func(t *testing.T) {
 		var walked []string
 		url := "recursive=true&folders=false&limit=1"

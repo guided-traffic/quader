@@ -41,6 +41,14 @@ describe('Breadcrumbs', () => {
     ]);
   });
 
+  it('R-UI-002 the files of one deletion read the trash can, then the deletion: the trash can is a step of its trail', async () => {
+    const trail = await trailAt('/projects/web/repositories/my-repo/trash/op-msi');
+    expect(trail.slice(-2)).toEqual([
+      { label: 'Trash can', link: '//projects/web/repositories/my-repo/trash', literal: false },
+      { label: 'op-msi', link: '//projects/web/repositories/my-repo/trash/op-msi', literal: true },
+    ]);
+  });
+
   it('R-UI-002 the repositories of every project are a page of the main area: a trail of one step, which is not shown', async () => {
     expect(await trailAt('/repositories?format=npm')).toEqual([]);
   });

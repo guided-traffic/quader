@@ -2448,6 +2448,10 @@ Priority: **P1** · Covers: ART-028, ART-042
   lists the untrashed children of a folder in byte order of their path, with cursor pagination
   (`limit` default 1,000, maximum 10,000). `recursive=true` walks the subtree, optionally bounded
   by `maxDepth`: 0 (the default) is no bound, at most 2,048, the depth no path of 4,096 bytes exceeds; a larger value is a 400.
+- `files=false` lists the folders alone, also recursively; a level's folders are read by the partial index `items_child_folders`, never
+  by skipping a page of files; `folders=false` lists the files alone; both false is a 400
+  ([Q-STOR-780](#q-stor-780--a-listing-of-folders-alone-is-a-filter-of-the-children-listing); built: `FoldersOnly` of
+  [children.go](../../internal/files/children.go)).
 - Entry: `{"path": "<relative>", "kind": "file", "size": 48213, "modifiedAt": "…", "sha256": "…", "sha1": "…"}`;
   folders carry no size or digests.
 - `GET /files/{projectKey}/{repoKey}/{folder}/` answers with a directory index: HTML for `Accept: text/html`
@@ -2480,6 +2484,8 @@ Acceptance criteria:
   `./javascript%3Aalert(1)`.
 - Listing a folder with 25,000 children with `limit=10000` takes three pages and returns every
   child exactly once.
+- A folder of a thousand files and nine folders listed with `files=false&limit=8` answers eight folders and a cursor
+  (`TestR_STOR_017_FilesFalseListsTheFoldersAlone`, `TestR_STOR_017_ListingsFilterWhatTheCallerMayRead`).
 
 ### R-STOR-018 · Delete items
 Priority: **MVP** · Covers: ART-034, STOR-002
@@ -3061,7 +3067,7 @@ flowchart LR
 
 | Method | Path | Body / parameters | Result | Permission |
 |---|---|---|---|---|
-| `GET` | `/api/v1/trash-can/operations` | `repository`, `path` (prefix), `cursor`, `limit` | deletions `{id, repository, path, cause, package, version, items, bytes, trashedAt, trashedBy, expiresAt}`; `package` where the items are one package's, `version` where they are one version's, a file that names no version (an image's manifest) taking its neighbours' ([api-and-ui.md](api-and-ui.md) Q-API-540) | visibility rule of R-STOR-022, on the path the deletion named (Q-STOR-768) |
+| `GET` | `/api/v1/trash-can/operations` | `repository`, `path` (prefix), `operationId` (one deletion, the page of its files, [api-and-ui.md](api-and-ui.md) Q-UI-2091), `cursor`, `limit` | deletions `{id, repository, path, cause, package, version, items, bytes, trashedAt, trashedBy, expiresAt}`; `package` where the items are one package's, `version` where they are one version's, a file that names no version (an image's manifest) taking its neighbours' ([api-and-ui.md](api-and-ui.md) Q-API-540) | visibility rule of R-STOR-022, on the path the deletion named (Q-STOR-768) |
 | `GET` | `/api/v1/trash-can/items` | `operationId` or `repository` + `path` (prefix), `cursor`, `limit` | entries `{id, repository, path, kind, size, sha256, trashedAt, trashedBy, operationId, expiresAt}` | visibility rule of R-STOR-022 |
 | `POST` | `/api/v1/trash-can/restorations` | `{"operationId": "…"}` or `{"ids": [..]}` or `{"source": {"repository": "web/generic-local", "path": "…"}}`; `"overwrite": false` | `200 {"restored": n, "skipped": n, "messages": [..]}`; `202` with job URL above `storage.delete.max_sync_items` | `deploy` and `delete` on each item's original path |
 | `DELETE` | `/api/v1/trash-can/items` | `operationId`, `ids` or `repository` + `path` | `204` | `delete` or `manage` on the original path |
@@ -14213,6 +14219,25 @@ flowchart LR
 live), the sweep of orphaned signatures (a trashed carrier keeps its signature for the restore), the trust's forgetting and its reaching
 projects (a restore needs no new computation), the issuing job's rows (`issued`, whose carrier is a live version's lead item) and the
 release list of a block ([signatures.md](signatures.md) Q-SIG-424: a trashed release can come back). **Applied in the spec:** [signatures.md](signatures.md) R-SIG-004.
+
+### Q-STOR-780 · A listing of folders alone is a filter of the children listing
+
+Status: **Decided by the development agent** on 2026-12-14 (M8-L2) — selected from the options below; it stands until the owner
+objects. Built: `FoldersOnly` of [children.go](../../internal/files/children.go), the query `ListChildFoldersDirect` and the filter of
+`ListChildrenRecursive` in [files.sql](../../internal/meta/postgres/queries/files.sql), the index `items_child_folders` of migration
+[00264](../../internal/meta/postgres/migrations/00264_items_child_folders.sql); used by the browse of the copy dialog (R-UI-013).
+
+Context: the copy dialog's browse shows a level's folders. The children listing returns a level in byte order of the path with its
+files, so a level of a thousand files before its first folder answered a page without a folder, and the dialog could only say that more
+was there.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `files=false` on `GET …/children`, beside `folders=false`, a level read by a partial index of untrashed folders in a statement of its own, so that a prepared statement's generic plan still uses it (chosen) | One parameter on the listing every client knows; the same paging, read filter and merged view of a virtual; a page of eight folders reads eight rows | One more index on `items`; a recursive listing filters its range scan |
+| (b) A new endpoint `…/folders` | A name that says what it lists | A second listing with its own paging, filter and merged view to keep equal to the first |
+| (c) The dialog reads pages until it has eight folders | No server change | A thousand rows read to show none; an unbounded number of requests in the worst case |
+
+**Choice:** (a). **Rationale:** the filter is the listing's own, and the index makes it cost the folders it answers.
 
 ## What this does not cover
 

@@ -3,7 +3,7 @@
 
 -- name: ListTrashOperations :many
 -- One page of the deletions of the trash can, newest first (Q-STOR-748): of one repository (repo_id 0: of every repository), whose
--- named path is the prefix or lies below it ('' for any), after the cursor (the last row's time and id). expires_at is the deletion's
+-- named path is the prefix or lies below it ('' for any), the one deletion an id names ('' for any, Q-UI-2091), after the cursor (the last row's time and id). expires_at is the deletion's
 -- time plus the retention in force (R-STOR-022). A repository being deleted is left out. trash: lists the trash operations.
 SELECT o.id::text AS id, o.repo_id, pr.key::text AS project_key, r.key::text AS repo_key, r.class::text AS class, r.format::text AS format,
        o.path::text AS path, o.cause, o.package, o.version, o.items, o.bytes, o.trashed_at,
@@ -15,6 +15,7 @@ SELECT o.id::text AS id, o.repo_id, pr.key::text AS project_key, r.key::text AS 
   LEFT JOIN principal tb ON tb.id = o.trashed_by
  WHERE (sqlc.arg(repo_id)::bigint = 0 OR o.repo_id = sqlc.arg(repo_id)::bigint)
    AND (sqlc.arg(path)::text = '' OR o.path = sqlc.arg(path)::text OR starts_with(o.path, sqlc.arg(path)::text || '/'))
+   AND (sqlc.arg(operation)::text = '' OR o.id = NULLIF(sqlc.arg(operation)::text, '')::uuid)
    AND r.lifecycle <> 'deleting'
    AND (NOT sqlc.arg(after)::boolean OR (o.trashed_at, o.id) < (sqlc.arg(after_at)::timestamptz, sqlc.arg(after_id)::text::uuid))
  ORDER BY o.trashed_at DESC, o.id DESC

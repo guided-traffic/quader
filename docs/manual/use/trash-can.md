@@ -18,7 +18,7 @@ repository have none. Deleting asks first and says which of the two happens.
 |---|---|
 | A row | One deletion, named by what was deleted (`lib 4.3`, an image's `app latest`, or the path), who deleted it, when, its size and how many more days it is kept |
 | **Folder or path** | Shows the deletions under a path |
-| The arrow before the name | The deleted path, the day it is removed, and its first eight files with their sizes; the fingerprint shows a file's SHA-256 |
+| The arrow before the name | The deleted path, the day it is removed, and its first eight files with their sizes; the fingerprint shows a file's SHA-256. **and N more files** opens a page with every file of the deletion |
 | **Restore** | Brings the whole deletion back where it was |
 | **Restore and replace** | Offered when another file holds the path now; restores the deletion and sends that file to the trash can |
 | **Delete permanently** | In the row's menu; asks, then removes the deletion for good |

@@ -822,6 +822,8 @@ export class FakeRepositoriesApi extends RepositoriesApi {
         project: r.project ?? '',
         logicalBytes: this.sizes.get(refOf(r)) ?? 0,
         ...(this.quotas.has(refOf(r)) ? { quotaBytes: this.quotas.get(refOf(r)) } : {}),
+        // The server names a virtual repository's deployment target to whoever may deploy through it (Q-API-550); the fake to everyone.
+        ...(r.class === 'virtual' && r.virtual?.deployTarget ? { deployTarget: `${r.project}/${r.virtual.deployTarget}` } : {}),
       }));
   }
 
@@ -1186,6 +1188,8 @@ export class FakeFilesApi extends FilesApi {
   childCalls: { path: string; cursor: string | null; limit: number }[] = [];
   /** While set, every children read waits for it: a load that stays in flight. */
   childGate: Promise<void> | null = null;
+  /** The calls of childFolders(), the copy dialog's browse (`files=false`). */
+  folderCalls: { repository: string; path: string; limit: number }[] = [];
   /** The repositories whose listings answer 404, as an unlisted repository does to a reader by its level (R-GENERIC-018). */
   childrenRefused = new Set<string>();
 
@@ -1261,6 +1265,18 @@ export class FakeFilesApi extends FilesApi {
       await this.childGate;
       return inner(cursor, limit);
     };
+  }
+
+  override async childFolders(repository: string, path: string, limit: number): Promise<{ folders: string[]; more: boolean }> {
+    this.folderCalls.push({ repository, path, limit });
+    if (this.childrenRefused.has(repository)) throw notFound();
+    const prefix = path === '' ? '' : `${path}/`;
+    if (path !== '' && !this.nodes(repository).some((n) => n.path === path && n.kind === 'folder')) throw notFound();
+    const all = this.nodes(repository)
+      .filter((n) => n.kind === 'folder' && n.path.startsWith(prefix) && n.path !== path && !n.path.slice(prefix.length).includes('/'))
+      .map((n) => n.path.slice(prefix.length))
+      .sort();
+    return { folders: all.slice(0, limit), more: all.length > limit };
   }
 
   override async stats(repository: string, path: string): Promise<ItemStats> {

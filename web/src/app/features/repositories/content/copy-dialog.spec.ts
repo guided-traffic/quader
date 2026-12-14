@@ -37,12 +37,13 @@ async function open(data: CopyDialogData, setup: (f: { repos: FakeRepositoriesAp
   repos.formatsResult = [GENERIC_FORMAT, PACKAGE_FORMAT, OCI_FORMAT];
   repos.repositories.push(
     { key: 'generic-release', project: 'web', class: 'local', format: 'generic' },
-    { key: 'generic-all', project: 'web', class: 'virtual', format: 'generic' },
+    // A virtual repository writes into its deployment target, which the list names to whoever may deploy through it (Q-API-550).
+    { key: 'generic-all', project: 'web', class: 'virtual', format: 'generic', virtual: { members: ['generic-local'], deployTarget: 'generic-local' } },
     { key: 'archive', project: 'ops', class: 'local', format: 'generic' },
     { key: 'generic-remote', project: 'web', class: 'remote', format: 'generic' },
     { key: 'npm-local', project: 'web', class: 'local', format: 'npm' },
     { key: 'npm-release', project: 'web', class: 'local', format: 'npm' },
-    { key: 'npm-all', project: 'web', class: 'virtual', format: 'npm' },
+    { key: 'npm-all', project: 'web', class: 'virtual', format: 'npm', virtual: { members: ['npm-local', 'npm-release'], deployTarget: 'npm-local' } },
   );
   const fakes = {
     repos,
@@ -89,13 +90,19 @@ describe('The copy and move dialog (R-UI-013)', () => {
     ]);
     // A default is a value in the field: the source's own folder, and the preview of the full path.
     expect(d.root.querySelector<HTMLInputElement>('#copy-folder')!.value).toBe('releases/1.0');
-    // The default target is the first local one that is not the source's own repository, where the default folder would land it on
-    // itself: not the virtual one before it, whose deployment target may be the source (H-3536).
+    // The default target is the first local one that does not write into the source, where the default folder would land it on itself:
+    // not the virtual one before it, whose deployment target is the source (Q-API-550).
     expect(d.root.querySelector<HTMLSelectElement>('#copy-target')!.value).toBe('web/generic-release');
     expect(text(d.button('copy-preview'))).toContain('web/generic-release/releases/1.0/app.zip');
     await d.choose('#copy-target', 'web/generic-local');
     expect(text(d.button('copy-onto-itself'))).toBe('This is where it is now: choose another folder.');
     expect(d.button('copy-run').disabled).toBe(true);
+    // Through the virtual repository the file would land on itself as well, before any dry run.
+    await d.choose('#copy-target', 'web/generic-all');
+    expect(text(d.button('copy-onto-itself'))).toBe('This is where it is now: choose another folder.');
+    expect(d.button('copy-dry-run').disabled).toBe(true);
+    // A target of files is asked deploy anywhere in it (Q-API-549): the folder is chosen later.
+    expect(d.session.checkCalls.flat().filter((c) => c.action === 'deploy' && c.repository === 'ops/archive')).toEqual([{ repository: 'ops/archive', action: 'deploy' }]);
     await d.choose('#copy-target', 'web/generic-release');
     // The browse reads the chosen repository's folder; a folder it does not hold yet is created by the copy.
     expect(text(d.button('copy-browse'))).toContain('This folder does not exist yet');
@@ -112,6 +119,9 @@ describe('The copy and move dialog (R-UI-013)', () => {
     await settle(d.fixture);
     const folders = () => [...d.root.querySelectorAll<HTMLButtonElement>('.browse-folder')];
     expect(folders().map(text)).toEqual(['foldertools']);
+    // The browse reads a level's folders alone (files=false, Q-STOR-780): eight at most, never a page of files.
+    expect(d.files.folderCalls.at(-1)).toEqual({ repository: 'web/generic-release', path: '', limit: 8 });
+    expect(d.files.childCalls).toEqual([]);
     folders()[0]!.click();
     await settle(d.fixture);
     await settle(d.fixture);
@@ -218,7 +228,10 @@ describe('The copy and move dialog (R-UI-013)', () => {
     const version: CopyDialogData = {
       source: { kind: 'version', repositories: ['web/npm-local'], format: 'npm', name: '@team-a/ui', version: '1.4.0' },
     };
-    const d = await open(version);
+    // The caller may deploy through the virtual repository too, which writes into the version's source: it is left out (Q-API-550).
+    const d = await open(version, (f) => {
+      f.session.allow = (c) => c.action === 'deploy';
+    });
     expect(text(d.root.querySelector('h2')!)).toBe('Copy @team-a/ui 1.4.0');
     expect([...d.root.querySelectorAll<HTMLOptionElement>('#copy-target option')].map((o) => o.value)).toEqual(['web/npm-release']);
     expect(d.root.querySelector('quader-disclosure')).toBeNull();
@@ -294,11 +307,12 @@ describe('The copy and move dialog (R-UI-013)', () => {
     expect(none.button('copy-run').disabled).toBe(true);
   });
 
-  it('R-UI-013 a folder whose first page holds files alone says more is there, not that it holds no folder', async () => {
+  it('R-UI-013 a level of many files shows its folders, eight of nine with the hint that more are there', async () => {
     const d = await open(SOURCE_FILE, (f) => {
-      // One page of the browse and one entry more, the folder last in the byte order of the paths: bytes of rows, no content.
+      // Many files before the folders in the byte order of the paths: the browse asks the folders alone, nine tiny rows.
       const files = Array.from({ length: 1000 }, (_, i) => ({ path: `a-${String(i).padStart(4, '0')}.txt`, kind: 'file' as const, size: 1 }));
-      f.files.tree.set('web/generic-release', [...files, { path: 'z-folder', kind: 'folder' }]);
+      const folders = Array.from({ length: 9 }, (_, i) => ({ path: `z-folder-${i}`, kind: 'folder' as const }));
+      f.files.tree.set('web/generic-release', [...files, ...folders]);
     });
     const up = () => d.root.querySelector<HTMLButtonElement>('.browse-up')!;
     up().click();
@@ -306,8 +320,8 @@ describe('The copy and move dialog (R-UI-013)', () => {
     up().click();
     await settle(d.fixture);
     await settle(d.fixture);
-    expect(d.root.querySelectorAll('.browse-folder').length).toBe(0);
-    expect(text(d.button('copy-browse'))).toBe('This folder holds more than is shown; type a path to reach the rest.');
+    expect([...d.root.querySelectorAll('.browse-folder')].map(text)).toEqual(Array.from({ length: 8 }, (_, i) => `folderz-folder-${i}`));
+    expect(text(d.button('copy-browse'))).toContain('This folder holds more than is shown; type a path to reach the rest.');
   });
 });
 

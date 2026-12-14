@@ -67,6 +67,8 @@ type ChildrenQuery struct {
 	MaxDepth int
 	// Folders includes folder entries.
 	Folders bool
+	// FoldersOnly leaves file entries out (`files=false`, Q-STOR-780).
+	FoldersOnly bool
 	// After is the cursor: the path of the last entry the previous page scanned.
 	After string
 	// Limit is the page size.
@@ -107,7 +109,7 @@ func (s *Service) Children(ctx context.Context, c Caller, repoKey qname.Repo, cq
 		}
 	}
 	return s.items.Children(ctx, ref, items.ChildrenQuery{
-		Path: cq.Path, Recursive: cq.Recursive, MaxDepth: cq.MaxDepth, Folders: cq.Folders, After: cq.After, Limit: cq.Limit,
+		Path: cq.Path, Recursive: cq.Recursive, MaxDepth: cq.MaxDepth, Folders: cq.Folders, FoldersOnly: cq.FoldersOnly, After: cq.After, Limit: cq.Limit,
 	}, func(ctx context.Context, rows []items.Child) ([]bool, error) {
 		return s.visibleRows(ctx, c, repo, repoKey, cq.Strict, rows)
 	})

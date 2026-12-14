@@ -1,4 +1,3 @@
-import { CopyMessage } from '../../../api/copy-api';
 import { TrashOperation, TrashRestoreResult, TrashSettings } from '../../../api/trash-api';
 import { fileWords } from '../../../shared/blob-name';
 
@@ -18,6 +17,18 @@ export function deletionName(op: Pick<TrashOperation, 'package' | 'version' | 'p
   if (op.package && op.version) return `${op.package} ${op.version}`;
   if (op.package) return op.package;
   return fileWords(op.path) === lastSegment(op.path) ? op.path : fileWords(op.path);
+}
+
+/**
+ * A file of a deletion as its details name it: by its path below the deleted folder, by its name where the deletion was the file, and a
+ * file named by its digest by the image it belongs to (R-UI-283), and an image's tag (`<image>/_tags/<tag>`) by its tag and image.
+ */
+export function entryName(op: Pick<TrashOperation, 'path'>, path: string): string {
+  const tag = /^(.+)\/_tags\/([^/]+)$/.exec(path);
+  if (tag) return $localize`:@@trash.details.tag:Tag ${tag[2]}:tag: of image ${tag[1]}:image:`;
+  const words = fileWords(path);
+  if (path === op.path || !path.endsWith(words)) return words;
+  return path.startsWith(`${op.path}/`) ? path.slice(op.path.length + 1) : path;
 }
 
 /** Whether the row's name is the path itself: then the details need not repeat it. */
@@ -82,7 +93,7 @@ export interface RestoreReason {
 /** The outcome of a restore's result: the skipped files grouped by code. */
 export function restoreOutcome(result: TrashRestoreResult): RestoreOutcome {
   const groups = new Map<string, { text: string; paths: string[] }>();
-  for (const m of result.messages as readonly CopyMessage[]) {
+  for (const m of result.messages) {
     if (m.level !== 'error') continue;
     const g = groups.get(m.code) ?? { text: m.text, paths: [] };
     g.paths.push(m.path);

@@ -248,6 +248,9 @@ type summaryRep struct {
 	LogicalBytes int64 `json:"logicalBytes"`
 	// QuotaBytes is the repository's own storage quota (storage.quota, R-STOR-029); absent while it has none.
 	QuotaBytes *int64 `json:"quotaBytes,omitempty"`
+	// DeployTarget is a virtual repository's deployment target, `<project>/<key>`, for a caller who may deploy through it (Q-API-550:
+	// the copy dialog leaves out a target that writes into the source); absent otherwise (deployTargets).
+	DeployTarget *string `json:"deployTarget,omitempty"`
 }
 
 func toSummary(base string, st repository.Stored, showLifecycle bool) summaryRep {
@@ -739,11 +742,55 @@ func (s *Server) listRepositories(w http.ResponseWriter, r *http.Request, projec
 		httpserver.Problem(w, r, err)
 		return
 	}
+	targets, err := deployTargets(acc, page.Items)
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
 	WritePage(w, r, MapPage(page, func(st repository.Stored) any {
 		out := toSummary(base, s.listedBastions(st), own.sees(st.Repository.Name.Project))
 		out.LogicalBytes = sizes[st.Repository.ID]
+		if t, ok := targets[st.Repository.Name]; ok {
+			out.DeployTarget = &t
+		}
 		return out
 	}))
+}
+
+// deployTargets are the deployment targets of the page's virtual repositories that the caller may deploy through (R-REPO-012,
+// Q-API-550): the check of R-AUTHZ-023 that names neither package nor path, `deploy` anywhere in the repository, which a write through
+// a virtual repository is decided on its target. One decision per virtual row on the request's index, in chunks of authz.MaxChecks; no
+// database read. A caller who may not deploy through one learns nothing of its configuration.
+func deployTargets(acc *edge.Access, rows []repository.Stored) (map[qname.Repo]string, error) {
+	out := map[qname.Repo]string{}
+	if acc == nil || acc.Subject.Anonymous {
+		return out, nil // an anonymous caller deploys nowhere, and the check refuses it
+	}
+	var names []qname.Repo
+	var checks []authz.CheckItem
+	targets := map[qname.Repo]string{}
+	for _, st := range rows {
+		v := st.Document.Virtual
+		if st.Document.Class != repository.Virtual || v == nil || v.DeployTarget == nil || *v.DeployTarget == "" {
+			continue
+		}
+		names = append(names, st.Repository.Name)
+		checks = append(checks, authz.CheckItem{Repository: st.Repository.Name, Action: authz.Deploy})
+		targets[st.Repository.Name] = qname.Repo{Project: st.Repository.Name.Project, Key: *v.DeployTarget}.String()
+	}
+	for lo := 0; lo < len(checks); lo += authz.MaxChecks {
+		hi := min(lo+authz.MaxChecks, len(checks))
+		got, err := acc.Check(checks[lo:hi])
+		if err != nil {
+			return nil, err
+		}
+		for i, ok := range got {
+			if ok {
+				out[names[lo+i]] = targets[names[lo+i]]
+			}
+		}
+	}
+	return out, nil
 }
 
 // projectSeen decides the empty list of a project's repositories (R-REPO-012) as hideProject decides a refusal

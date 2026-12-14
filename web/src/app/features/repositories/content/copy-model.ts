@@ -1,4 +1,4 @@
-import { CopyMessage, CopyResult, CopyVersionResult } from '../../../api/copy-api';
+import { CopyCode, CopyMessage, CopyResult, CopyVersionResult } from '../../../api/copy-api';
 import { isFilesAddress } from '../../../api/refs';
 import { FormatDescriptor, RepositorySummary, refOf } from '../../../api/repositories-api';
 import { isSystemRepositoryName } from '../../../core/upstream-project';
@@ -22,11 +22,13 @@ export interface CopyTarget {
   readonly project: string;
   readonly key: string;
   readonly files: boolean;
-  /**
-   * A local repository; a virtual one writes into its deployment target, which may be the source itself and which the summary of the list
-   * does not name (H-3536).
-   */
+  /** A local repository; a virtual one writes into its deployment target. */
   readonly local: boolean;
+  /**
+   * The repository the copy writes into: the target itself, or a virtual one's deployment target, which the list names to whoever may
+   * deploy through it (`deployTarget`, Q-API-550).
+   */
+  readonly writesTo: string;
 }
 
 /** A group of the target select: the source's own repository first, then one group per project (Q-UI-515). */
@@ -38,9 +40,10 @@ export interface TargetGroup {
 /**
  * The repositories a copy may go to, before the permission check (R-STOR-019): a local or virtual repository (a virtual one takes it
  * through its deployment target, which the server's `deploy` decision requires), enabled, not being deleted, not a system repository;
- * of a format served at the files address for a path, or of the source's format where that format has a copier, never the version's own source.
- * `sources` are the repositories the copy reads from; a version keeps out every one of them, a path only its own where it is no target of
- * files.
+ * of a format served at the files address for a path, or of the source's format where that format has a copier. `sources` are the
+ * repositories the copy reads from: a target of whole versions that writes into one of them is left out, the virtual one whose
+ * deployment target is the source included (Q-API-550: the list names it), since the server refuses a version copied onto itself; a
+ * target of files that writes into the source stays, for a copy to another folder.
  */
 export function targetCandidates(
   all: readonly RepositorySummary[],
@@ -56,9 +59,10 @@ export function targetCandidates(
     const ref = refOf(r);
     if (isSystemRepositoryName(ref)) continue;
     const files = source.kind === 'path' && isFilesAddress(byName.get(r.format)?.protocolBasePath ?? '');
-    const versions = r.format === source.format && !!own?.copies && !sources.includes(ref);
+    const writesTo = r.class === 'virtual' ? (r.deployTarget ?? ref) : ref;
+    const versions = r.format === source.format && !!own?.copies && !sources.includes(writesTo);
     if (!files && !versions) continue;
-    out.push({ ref, project: r.project, key: r.key, files, local: r.class === 'local' });
+    out.push({ ref, project: r.project, key: r.key, files, local: r.class === 'local', writesTo });
   }
   return out;
 }
@@ -153,35 +157,68 @@ export function refusedGroups(refused: readonly CopyMessage[], sourcePath: strin
 }
 
 /**
- * A copy's per-item code in the reader's language (storage.md R-STOR-019; R-UI-214: the server's text stands only under **Technical
- * details**). A code the screen does not know, a target format's own, is said generally; its text and code stay in the details.
+ * A copy's per-item code in the reader's language (storage.md R-STOR-019, Q-UI-2090; R-UI-214: the server's text stands only under
+ * **Technical details**): one sentence for every entry of the API's list `CopyCode`. The record is typed over the generated list, so a
+ * code the API adds fails the build until it has its sentence; `copy-model.spec.ts` holds that no two codes share one. Built per call,
+ * so each sentence is read in the locale the application runs in.
  */
+export function copyRefusals(): Record<CopyCode, string> {
+  return {
+    exists: $localize`:@@copy.refusal.exists:The target holds other content here.`,
+    type_conflict: $localize`:@@copy.refusal.type-conflict:The target has a file where a folder would go, or a folder where a file would go.`,
+    not_admitted: $localize`:@@copy.refusal.not-admitted:The target's include and exclude patterns do not admit this path.`,
+    forbidden: $localize`:@@copy.refusal.forbidden:You do not have the permission this needs.`,
+    quota_exceeded: $localize`:@@copy.refusal.quota:The target's storage quota would be exceeded.`,
+    source_gone: $localize`:@@copy.refusal.source-gone:The source changed while the copy ran.`,
+    shadows_remote_package: $localize`:@@copy.refusal.shadows:A remote repository beside the target serves this package name.`,
+    shadow_check_unavailable: $localize`:@@copy.refusal.shadow-check:Whether a remote repository serves this package name could not be checked; try again later.`,
+    generated_item: $localize`:@@copy.refusal.generated:The target builds this file itself; a copy never replaces it.`,
+    not_in_a_version: $localize`:@@copy.refusal.not-in-a-version:It belongs to no version, so a repository of this format does not take it.`,
+    kept_in_source: $localize`:@@copy.refusal.kept-in-source:Another version in the source still uses it, so the move copied it and left it there too.`,
+    conflict: $localize`:@@copy.refusal.conflict:It conflicts with what the source or the target holds.`,
+    not_found: $localize`:@@copy.refusal.not-found:A file it needs is missing in the source.`,
+    rename_not_supported: $localize`:@@copy.refusal.rename:This format cannot take it under another name or version.`,
+    copy_not_supported: $localize`:@@copy.refusal.copy-not-supported:Its format does not copy it between these two repositories.`,
+    invalid_name: $localize`:@@copy.refusal.invalid-name:The name is not one the target's format takes.`,
+    invalid_version: $localize`:@@copy.refusal.invalid-version:The version is not one the target's format takes.`,
+    ansible_invalid_version: $localize`:@@copy.refusal.ansible-invalid-version:A collection's version must be a semantic version.`,
+    ansible_version_exists: $localize`:@@copy.refusal.ansible-version-exists:The target holds this version of the collection with other content.`,
+    ansible_version_tombstoned: $localize`:@@copy.refusal.ansible-version-tombstoned:This version was deleted in the target; its number is not taken again until an administrator allows it.`,
+    deb_distribution_required: $localize`:@@copy.refusal.deb-distribution:The target needs a distribution to put the package in.`,
+    deb_filename_conflict: $localize`:@@copy.refusal.deb-filename:The target holds another version of the package under the same file name.`,
+    deb_version_exists: $localize`:@@copy.refusal.deb-version-exists:The target holds this package version with other content.`,
+    deb_withheld: $localize`:@@copy.refusal.deb-withheld:The target withholds these bytes since their deletion; an administrator reinstates them first.`,
+    go_not_cached: $localize`:@@copy.refusal.go-not-cached:The source's cache holds only part of this module version; download it through the remote first.`,
+    go_path_confused: $localize`:@@copy.refusal.go-path-confused:The target holds a module whose path differs from this one only by case.`,
+    go_version_exists: $localize`:@@copy.refusal.go-version-exists:The target holds this module version with other files, or held it.`,
+    helm_name_confused: $localize`:@@copy.refusal.helm-name-confused:The target holds a chart whose name differs from this one only by case.`,
+    helm_provenance_exists: $localize`:@@copy.refusal.helm-provenance:The target holds a provenance file for this chart version already.`,
+    helm_version_exists: $localize`:@@copy.refusal.helm-version-exists:The target holds this chart version, or held it with other content.`,
+    maven_file_exists: $localize`:@@copy.refusal.maven-file-exists:The target holds this file with other content, or held it.`,
+    npm_invalid_name: $localize`:@@copy.refusal.npm-invalid-name:The target takes no new package of this name.`,
+    npm_version_exists: $localize`:@@copy.refusal.npm-version-exists:The target holds this version with another tarball.`,
+    npm_version_unpublished: $localize`:@@copy.refusal.npm-version-unpublished:This version was unpublished in the target; its number is never taken again.`,
+    nuget_symbol_package_exists: $localize`:@@copy.refusal.nuget-symbols:The target holds other symbols for this version.`,
+    nuget_version_deleted: $localize`:@@copy.refusal.nuget-version-deleted:This version was deleted in the target; its number is never taken again.`,
+    nuget_version_exists: $localize`:@@copy.refusal.nuget-version-exists:The target holds this version already.`,
+    nuget_version_reserved: $localize`:@@copy.refusal.nuget-version-reserved:The target keeps this version's number for the package a backup restored.`,
+    oci_manifest_unknown: $localize`:@@copy.refusal.oci-manifest-unknown:A manifest the image needs is missing in the source.`,
+    oci_name_invalid: $localize`:@@copy.refusal.oci-name-invalid:The image name is not valid in the target.`,
+    oci_not_cached: $localize`:@@copy.refusal.not-cached:The source's cache does not hold every part of the image.`,
+    oci_referenced: $localize`:@@copy.refusal.oci-referenced:Another image in the source still uses it, so the move cannot take it out of the source.`,
+    oci_tag_invalid: $localize`:@@copy.refusal.oci-tag-invalid:The tag is not valid in the target.`,
+    oci_unsupported: $localize`:@@copy.refusal.oci-unsupported:The target does not take this kind of image content.`,
+    ollama_manifest_unknown: $localize`:@@copy.refusal.ollama-manifest-unknown:A manifest the model needs is missing in the source.`,
+    ollama_not_cached: $localize`:@@copy.refusal.ollama-not-cached:The source's cache does not hold every part of the model; pull it through the remote first.`,
+    ollama_referenced: $localize`:@@copy.refusal.ollama-referenced:Another model in the source still uses it, so the move cannot take it out of the source.`,
+    pypi_file_exists: $localize`:@@copy.refusal.pypi-file-exists:The target holds a file of this name with other content, or held it.`,
+  };
+}
+
+/** A copy's per-item code in the reader's language; a code outside the API's list (none the server sends) is said generally. */
 export function refusalText(code: string | undefined): string {
-  switch (code) {
-    case 'exists':
-      return $localize`:@@copy.refusal.exists:The target holds other content here.`;
-    case 'type_conflict':
-      return $localize`:@@copy.refusal.type-conflict:The target has a file where a folder would go, or a folder where a file would go.`;
-    case 'not_admitted':
-      return $localize`:@@copy.refusal.not-admitted:The target's include and exclude patterns do not admit this path.`;
-    case 'forbidden':
-      return $localize`:@@copy.refusal.forbidden:You do not have the permission this needs.`;
-    case 'shadows_remote_package':
-      return $localize`:@@copy.refusal.shadows:A remote repository beside the target serves this package name.`;
-    case 'shadow_check_unavailable':
-      return $localize`:@@copy.refusal.shadow-check:Whether a remote repository serves this package name could not be checked; try again later.`;
-    case 'quota_exceeded':
-      return $localize`:@@copy.refusal.quota:The target's storage quota would be exceeded.`;
-    case 'source_gone':
-      return $localize`:@@copy.refusal.source-gone:The source changed while the copy ran.`;
-    case 'oci_not_cached':
-      return $localize`:@@copy.refusal.not-cached:The source's cache does not hold every part of the image.`;
-    case 'nuget_version_exists':
-    case 'nuget_version_deleted':
-      return $localize`:@@copy.refusal.version-taken:The target holds this version already, or held it and deleted it.`;
-    default:
-      return $localize`:@@copy.refusal.other:The target refused it.`;
-  }
+  const said: Record<string, string> = copyRefusals();
+  return code !== undefined && Object.hasOwn(said, code) ? said[code]! : $localize`:@@copy.refusal.other:The target refused it.`;
 }
 
 /** A result that needs nothing more said than "done": nothing refused. */

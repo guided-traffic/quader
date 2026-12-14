@@ -78,6 +78,11 @@ function itemsUrl(repository: string, suffix: 'items' | 'children' | 'stats'): s
 export abstract class FilesApi extends FileReads {
   abstract stats(repository: string, path: string): Promise<ItemStats>;
   /**
+   * The first folders of a level, at most `limit`, read without its files (`files=false` of the listing, Q-STOR-780): the copy dialog's
+   * browse. `more` says that the level holds more than were read, or entries the caller may not read.
+   */
+  abstract childFolders(repository: string, path: string, limit: number): Promise<{ folders: string[]; more: boolean }>;
+  /**
    * Counts the items below a folder, stopping once the count exceeds `cap`; the second member is
    * true when the walk stopped early (the real number is larger).
    */
@@ -109,6 +114,12 @@ export class HttpFilesApi extends FilesApi {
   override children(repository: string, path: string, limit: number): PageFetcher<Child> {
     const fetcher = this.client.page<Child>(itemsUrl(repository, 'children'), { path });
     return (cursor) => fetcher(cursor, limit);
+  }
+
+  async childFolders(repository: string, path: string, limit: number): Promise<{ folders: string[]; more: boolean }> {
+    const page = await this.client.page<Child>(itemsUrl(repository, 'children'), { path, files: false })(null, limit + 1);
+    const folders = page.items.map((c) => c.path);
+    return { folders: folders.slice(0, limit), more: folders.length > limit || page.nextCursor !== null };
   }
 
   async stats(repository: string, path: string): Promise<ItemStats> {

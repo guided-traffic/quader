@@ -74,6 +74,16 @@ func TestR_STOR_023_RestoreAndPermanentRemoval(t *testing.T) {
 		if len(entries) != 2 || entries[0].(map[string]any)["operationId"] != op {
 			t.Errorf("entries %v", entries)
 		}
+		// The page of one deletion's files reads the deletion by its id (Q-UI-2091): the one, or nothing for whoever may not see it.
+		if got := list("keeper", "/api/v1/trash-can/operations?repository=it/bin&operationId="+op); len(got) != 1 || got[0].(map[string]any)["id"] != op {
+			t.Errorf("the deletion by its id: %v", got)
+		}
+		if got := list("keeper", "/api/v1/trash-can/operations?operationId=00000000-0000-0000-0000-000000000001"); len(got) != 0 {
+			t.Errorf("another id: %v", got)
+		}
+		if got := list("viewer", "/api/v1/trash-can/operations?operationId="+op); len(got) != 0 {
+			t.Errorf("a reader without deploy sees the deletion by its id: %v", got)
+		}
 	})
 
 	t.Run("R-STOR-023 a restore needs deploy and delete, and brings the deletion back whole with its folder", func(t *testing.T) {

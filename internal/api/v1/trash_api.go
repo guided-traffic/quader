@@ -35,7 +35,7 @@ func (s *Server) listTrashOperations(r *http.Request) (Page[gen.TrashOperation],
 	if err != nil {
 		return Page[gen.TrashOperation]{}, err
 	}
-	lq, err := ParseList(r, ListSpec{Filters: []string{"repository", "path"}}, s.o.API.Config)
+	lq, err := ParseList(r, ListSpec{Filters: []string{"operationId", "repository", "path"}}, s.o.API.Config)
 	if err != nil {
 		return Page[gen.TrashOperation]{}, err
 	}
@@ -44,6 +44,13 @@ func (s *Server) listTrashOperations(r *http.Request) (Page[gen.TrashOperation],
 		return Page[gen.TrashOperation]{}, err
 	}
 	in := items.TrashOperationsQuery{Limit: lq.Limit}
+	// One deletion by its id: the page of its files names it (Q-UI-2091).
+	if op := lq.First("operationId"); op != "" {
+		if _, err := uuid.Parse(op); err != nil {
+			return Page[gen.TrashOperation]{}, badParam("operationId", "is not a deletion's id")
+		}
+		in.Operation = op
+	}
 	if in.RepoID, in.Path, err = s.trashScope(r, svc, lq.First("repository"), lq.First("path")); err != nil {
 		return Page[gen.TrashOperation]{}, err
 	}
@@ -191,9 +198,9 @@ func (s *Server) RestoreTrash(w http.ResponseWriter, r *http.Request) {
 	case out.Job.JobID != "":
 		edge.WriteJob(w, r, out.Job.JobID, items.TrashJobKind, out.Job.JobState)
 	default:
-		res := gen.TrashRestoreResult{Restored: out.Result.Restored, Skipped: out.Result.Skipped, Messages: []gen.CopyMessage{}}
+		res := gen.TrashRestoreResult{Restored: out.Result.Restored, Skipped: out.Result.Skipped, Messages: []gen.RestoreMessage{}}
 		for _, m := range out.Result.Messages {
-			res.Messages = append(res.Messages, gen.CopyMessage{Level: gen.CopyMessageLevel(m.Level), Path: m.Path, Code: m.Code, Text: m.Text})
+			res.Messages = append(res.Messages, gen.RestoreMessage{Level: gen.RestoreMessageLevel(m.Level), Path: m.Path, Code: m.Code, Text: m.Text})
 		}
 		writeJSON(w, r, http.StatusOK, res)
 	}

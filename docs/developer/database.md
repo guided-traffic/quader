@@ -925,7 +925,7 @@ or that it makes due, `SignatureDueRows` reads it with the row, and `SignatureDe
 check's deferral never lands over a commit that followed its read.
 
 
-## Named outbound proxies (00260)
+## Named outbound proxies (00262)
 
 [00262_outbound_proxies](../../internal/meta/postgres/migrations/00262_outbound_proxies.sql) is an expand step of R-REPO-037: the table
 `outbound_proxies` (name, URL, user, `password` sealed or `password_ref`, `bypass_hosts`, `default_scopes`, `revision`, who and when) of
@@ -936,6 +936,7 @@ default (the lock conflicts with itself and with row writes, not with reads, `FO
 repository write that names a proxy holds its row `FOR KEY SHARE` (`ShareOutboundProxy`); a delete locks the row `FOR UPDATE` and then
 reads the remote documents that name it, so neither misses the other (Q-REPO-571). Tested by `TestR_REPO_037_TheOutboundProxyOperations`
 ([outbound_proxies_test.go](../../test/integration/api/outbound_proxies_test.go)).
+
 ## A project's provisioning choices (00263)
 
 [00263_ci_project_provisioning](../../internal/meta/postgres/migrations/00263_ci_project_provisioning.sql) is an expand step of
@@ -944,6 +945,15 @@ R-CI-041: `ci_mappings_provisioning_options` lets a mapping of the tier `project
 `CiExchangeLockMappings` reads with each mapping `writer_owns`, whether the user who last wrote it is an active Owner of its project now
 (directly or through a group), and `CiProvisioningWriters` lists the same for the project's page
 ([ci_mappings.sql](../../internal/meta/postgres/queries/ci_mappings.sql)).
+
+## A level's folders alone (00264)
+
+[00264_items_child_folders](../../internal/meta/postgres/migrations/00264_items_child_folders.sql) is an expand step without a
+transaction: `CREATE INDEX CONCURRENTLY items_child_folders ON items (repo_id, parent_path, path) WHERE kind = 'folder' AND trashed_at
+IS NULL`. It serves `files=false` of the children listing ([storage.md](../spec/storage.md) R-STOR-017, Q-STOR-780), which the copy
+dialog's browse asks: `ListChildFoldersDirect` of [files.sql](../../internal/meta/postgres/queries/files.sql) writes `kind = 'folder'`
+out instead of switching a filter by a parameter, so that a prepared statement's generic plan still matches the partial index; with a
+parameter it would fall back to `items_children` and every file of the level. A file's write pays no entry.
 
 ## A remote npm version's repository (00252)
 

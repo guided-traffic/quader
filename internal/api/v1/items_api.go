@@ -148,7 +148,7 @@ func (s *Server) DeleteItem(w http.ResponseWriter, r *http.Request, projectKey, 
 // childrenListSpec declares the parameters of the listing; its page sizes are
 // those of R-STOR-017, not the general ones.
 func childrenListSpec() ListSpec {
-	return ListSpec{Filters: []string{"path", "recursive", "maxDepth", "folders"}}
+	return ListSpec{Filters: []string{"path", "recursive", "maxDepth", "folders", "files"}}
 }
 
 // childrenQuery is the listing a children request asks for. maxDepth runs from 0 (no bound) to items.MaxListDepth, the depth no
@@ -165,6 +165,14 @@ func childrenQuery(lq ListQuery) (files.ChildrenQuery, error) {
 	if cq.Folders, err = boolParam(lq, "folders", true); err != nil {
 		return cq, err
 	}
+	withFiles, err := boolParam(lq, "files", true)
+	if err != nil {
+		return cq, err
+	}
+	if !withFiles && !cq.Folders {
+		return cq, badParam("files", "must be true when folders is false: the listing would hold nothing")
+	}
+	cq.FoldersOnly = !withFiles
 	if v := lq.First("maxDepth"); v != "" {
 		n, perr := strconv.Atoi(v)
 		if perr != nil || n < 0 || n > items.MaxListDepth {

@@ -8,6 +8,7 @@ import { FakeTrashApi, restoreResult, trashEntry, trashOperation } from '../../.
 import { answerOf, button, expectAccessible, renderScreen, settle, text, type } from '../../../testing/screen';
 import { AdminTrash } from './admin-trash';
 import { RepositoryTrash } from './repository-trash';
+import { TrashDeletion } from './trash-deletion';
 
 // The trash screens (api-and-ui.md R-UI-014, Q-UI-516, Q-UI-2076) over the fake trash API: a repository's page with one row per deletion
 // named by what was deleted, its files with their checksums in the row's details, the restore that removes the row, the restore that
@@ -83,6 +84,54 @@ describe('The trash screens', () => {
     await settle(fixture);
     const details = root.querySelector('[data-testid="trash-details"]')!;
     expect([...details.querySelectorAll('.file-name')].map(text)).toEqual(['Manifest of image app', 'Tag latest of image app']);
+  });
+
+  it('R-UI-014 R-UI-215 a deletion of more than eight files shows eight and links the count to the page of all its files', async () => {
+    const { root, fixture } = await openRepository((trash) => {
+      trash.deletions = [{ ...MSI, items: 9 }];
+      trash.entries = Array.from({ length: 9 }, (_, i) => trashEntry({ id: i + 1, operationId: 'op-msi', path: `installers/1.4/f${i}.bin`, size: 1 }));
+    });
+    rows(root)[0]!.querySelector<HTMLButtonElement>('[data-testid="trash-row-toggle"]')!.click();
+    await settle(fixture);
+    expect(root.querySelectorAll('[data-testid="trash-details"] .file-name')).toHaveLength(8);
+    const all = root.querySelector<HTMLAnchorElement>('[data-testid="trash-all-files"]')!;
+    expect(text(all)).toBe('and 1 more file');
+    expect(all.getAttribute('href')).toBe('/projects/web/repositories/generic-local/trash/op-msi');
+  });
+
+  it('R-UI-014 R-UI-283 the page of one deletion names it, lists its files a page at a time with their checksums as details', async () => {
+    // Sixty tiny entries: the fake's page is fifty, so Load more reads the last ten.
+    const { root, fixture } = await renderScreen(TrashDeletion, {
+      inputs: { project: 'web', key: 'generic-local', operation: 'op-msi' },
+      setup: (get) => {
+        const trash = get(TrashApi) as FakeTrashApi;
+        trash.deletions = [{ ...MSI, items: 60 }];
+        trash.entries = Array.from({ length: 60 }, (_, i) =>
+          trashEntry({ id: i + 1, operationId: 'op-msi', path: `installers/1.4/f${String(i).padStart(2, '0')}.bin`, size: 1 }),
+        );
+      },
+    });
+    await settle(fixture);
+    expect(text(root.querySelector('h1')!)).toBe('installers/1.4');
+    expect(text(root)).toContain('The 60 files this deletion holds in the trash can of generic-local.');
+    const files = () => [...root.querySelectorAll('[data-testid="trash-deletion-file"] th')].map(text);
+    expect(files()).toHaveLength(50);
+    expect(files()[0]).toBe('f00.bin');
+    expect(text(root)).not.toContain('9f2c1d0b');
+    await expectAccessible(root);
+    await answerOf(fixture, () => button(root, 'Load more').click());
+    expect(files()).toHaveLength(60);
+    expect(files()[59]).toBe('f59.bin');
+  });
+
+  it('R-UI-014 the page of a deletion that is gone says so and leads back to the trash can', async () => {
+    const { root, fixture } = await renderScreen(TrashDeletion, {
+      inputs: { project: 'web', key: 'generic-local', operation: 'op-gone' },
+    });
+    await settle(fixture);
+    expect(text(root.querySelector('h1')!)).toBe('Not in the trash can');
+    expect(text(root.querySelector('[data-testid="trash-deletion-gone"]')!)).toContain('it was restored or deleted permanently');
+    await expectAccessible(root);
   });
 
   it('R-UI-014 Restore brings a deletion back: the row goes and a status says so', async () => {

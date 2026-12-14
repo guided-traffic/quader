@@ -71,20 +71,22 @@ SELECT o.id::text AS id, o.repo_id, pr.key::text AS project_key, r.key::text AS 
   LEFT JOIN principal tb ON tb.id = o.trashed_by
  WHERE ($2::bigint = 0 OR o.repo_id = $2::bigint)
    AND ($3::text = '' OR o.path = $3::text OR starts_with(o.path, $3::text || '/'))
+   AND ($4::text = '' OR o.id = NULLIF($4::text, '')::uuid)
    AND r.lifecycle <> 'deleting'
-   AND (NOT $4::boolean OR (o.trashed_at, o.id) < ($5::timestamptz, $6::text::uuid))
+   AND (NOT $5::boolean OR (o.trashed_at, o.id) < ($6::timestamptz, $7::text::uuid))
  ORDER BY o.trashed_at DESC, o.id DESC
- LIMIT $7::integer
+ LIMIT $8::integer
 `
 
 type ListTrashOperationsParams struct {
-	Days     int32
-	RepoID   int64
-	Path     string
-	After    bool
-	AfterAt  pgtype.Timestamptz
-	AfterID  string
-	RowLimit int32
+	Days      int32
+	RepoID    int64
+	Path      string
+	Operation string
+	After     bool
+	AfterAt   pgtype.Timestamptz
+	AfterID   string
+	RowLimit  int32
 }
 
 type ListTrashOperationsRow struct {
@@ -108,13 +110,14 @@ type ListTrashOperationsRow struct {
 // The trash can's listing, restore and permanent removal (storage.md R-STOR-023, Q-STOR-747, Q-STOR-748). Every statement here reads or
 // writes trashed rows on purpose; each says so for the rule of Q-STOR-750.
 // One page of the deletions of the trash can, newest first (Q-STOR-748): of one repository (repo_id 0: of every repository), whose
-// named path is the prefix or lies below it (” for any), after the cursor (the last row's time and id). expires_at is the deletion's
+// named path is the prefix or lies below it (” for any), the one deletion an id names (” for any, Q-UI-2091), after the cursor (the last row's time and id). expires_at is the deletion's
 // time plus the retention in force (R-STOR-022). A repository being deleted is left out. trash: lists the trash operations.
 func (q *Queries) ListTrashOperations(ctx context.Context, arg ListTrashOperationsParams) ([]ListTrashOperationsRow, error) {
 	rows, err := q.db.Query(ctx, listTrashOperations,
 		arg.Days,
 		arg.RepoID,
 		arg.Path,
+		arg.Operation,
 		arg.After,
 		arg.AfterAt,
 		arg.AfterID,

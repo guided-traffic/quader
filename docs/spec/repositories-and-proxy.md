@@ -690,7 +690,11 @@ Priority: **MVP** · Covers: REPO-007, REPO-057, REPO-058, API-060, API-061
 - `view=summary` (default) returns per repository: key, project, class, format, description, client address,
   `visibility`, `disabled`, `lastActivityAt`, project, `logicalBytes` (the gross size of its files,
   [storage.md](storage.md) R-STOR-049), and for remote repositories the availability (`online`,
-  `offline`, `assumed-offline`). Holders of `repositories:read-config` also get the upstream URL.
+  `offline`, `assumed-offline`). Holders of `repositories:read-config` also get the upstream URL. A virtual repository's
+  `deployTarget`, the qualified name of the local member it writes into, is named to a caller who may deploy through it
+  (`deploy` on the target, asked as R-AUTHZ-023's check without a path, the page's virtuals in one batch) and to nobody else, so that
+  the copy dialog leaves out a target that would write into the source
+  ([Q-API-550](api-and-ui.md#q-api-550--the-repository-list-names-a-virtuals-deployment-target-to-who-may-deploy-through-it)).
 - `logicalBytes` is the repository's folded counter `repository_usage.logical_bytes` (R-STOR-003) plus the deltas the fold has not
   taken yet, the number its storage quota is measured against ([storage.md](storage.md) R-STOR-029, Q-STOR-576), read by primary key and
   one index probe for the repositories of the page in one statement: never a sum over items. Every caller who lists a repository reads

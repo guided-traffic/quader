@@ -5883,7 +5883,8 @@ export interface paths {
          *     R-STOR-023, Q-STOR-748): its path, the package and version where its files are one version's, how many files and bytes it
          *     still holds and when it expires under the retention in force. A deletion is listed where the caller holds `deploy` or
          *     `manage` on the path it named, decided as for a live item (R-STOR-022, Q-STOR-768). A page reads a bounded number of rows;
-         *     where the caller sees few of them, a page holds fewer rows than `limit` and still carries a `nextCursor`.
+         *     where the caller sees few of them, a page holds fewer rows than `limit` and still carries a `nextCursor`. `operationId`
+         *     reads the one deletion the page of its files names (Q-UI-2091): an empty list where it is gone or not the caller's to see.
          */
         get: operations["listTrashOperations"];
         put?: never;
@@ -13934,17 +13935,33 @@ export interface components {
             /** @default true */
             copyProperties: boolean;
         };
+        /**
+         * @description Why an item of a copy or a move was refused or left out (R-STOR-019, Q-UI-2090): the platform's codes (`exists` to
+         *     `kept_in_source`), the generic codes a target format's copier refuses a unit with, and each format's own. The list is closed:
+         *     `TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList` holds every code a copier names to it, and the copy dialog has a
+         *     sentence for each (`copyRefusals` of copy-model.ts), so a new code fails the build until it is listed and said.
+         * @enum {string}
+         */
+        CopyCode: "exists" | "type_conflict" | "not_admitted" | "forbidden" | "quota_exceeded" | "source_gone" | "shadows_remote_package" | "shadow_check_unavailable" | "generated_item" | "not_in_a_version" | "kept_in_source" | "conflict" | "not_found" | "rename_not_supported" | "copy_not_supported" | "invalid_name" | "invalid_version" | "ansible_invalid_version" | "ansible_version_exists" | "ansible_version_tombstoned" | "deb_distribution_required" | "deb_filename_conflict" | "deb_version_exists" | "deb_withheld" | "go_not_cached" | "go_path_confused" | "go_version_exists" | "helm_name_confused" | "helm_provenance_exists" | "helm_version_exists" | "maven_file_exists" | "npm_invalid_name" | "npm_version_exists" | "npm_version_unpublished" | "nuget_symbol_package_exists" | "nuget_version_deleted" | "nuget_version_exists" | "nuget_version_reserved" | "oci_manifest_unknown" | "oci_name_invalid" | "oci_not_cached" | "oci_referenced" | "oci_tag_invalid" | "oci_unsupported" | "ollama_manifest_unknown" | "ollama_not_cached" | "ollama_referenced" | "pypi_file_exists";
         /** @description The outcome of one item of a copy or a move that did not simply succeed. */
         CopyMessage: {
             /** @enum {string} */
             level: "error" | "info";
             /** @description The source path of the item. */
             path: string;
+            code: components["schemas"]["CopyCode"];
+            /** @description The server's sentence, in English; at level `info` the code is `not_in_a_version` or `generated_item`, an item no unit takes, or `kept_in_source`, an item a move copied and left in the source because a version there still names it (Q-STOR-778). */
+            text: string;
+        };
+        /** @description The outcome of one unit of a restore that was skipped (R-STOR-023). */
+        RestoreMessage: {
+            /** @enum {string} */
+            level: "error" | "info";
+            /** @description The path of the item. */
+            path: string;
             /**
-             * @description `exists`, `type_conflict`, `not_admitted`, `forbidden`, `quota_exceeded`, `generated_item`, `source_gone`, a target
-             *     format's own code, and for a move the source format's refusal of a removal (`oci_referenced`, `ollama_referenced`); at
-             *     level `info` `not_in_a_version` or `generated_item` for an item no unit takes, and `kept_in_source` for an item a move
-             *     copied and left in the source because a version there still names it (Q-STOR-778).
+             * @description `exists`, `type_conflict`, `version_republished`, `not_in_trash`, `not_admitted`, `quota_exceeded`,
+             *     `shadows_remote_package`, `shadow_check_unavailable`, or a format's own code.
              */
             code: string;
             text: string;
@@ -13984,7 +14001,7 @@ export interface components {
              */
             outcome: "done" | "unchanged" | "refused";
             /** @description The code of the refusal, as its messages carry it; absent unless `refused`. */
-            code?: string;
+            code?: components["schemas"]["CopyCode"];
             /** @description The text of the refusal; absent unless `refused`. */
             text?: string;
             /** @description The number of the version's files, its closure's where the format names one. */
@@ -14073,7 +14090,7 @@ export interface components {
             restored: number;
             /** @description The files of the units skipped; they stay in the trash can. */
             skipped: number;
-            messages: components["schemas"]["CopyMessage"][];
+            messages: components["schemas"]["RestoreMessage"][];
         };
         JobReferenceEnvelope: {
             job: components["schemas"]["JobReference"];
@@ -19128,6 +19145,12 @@ export interface components {
              * @description The repository's own storage quota in bytes (`storage.quota` of its document, R-STOR-029); absent while it has none.
              */
             quotaBytes?: number;
+            /**
+             * @description A virtual repository's deployment target, `<projectKey>/<repoKey>`, for a caller who may deploy through it (`deploy`
+             *     anywhere in the repository, Q-API-549, Q-API-550); absent for any other caller and repository. The copy dialog leaves out a
+             *     target that would write into the source.
+             */
+            deployTarget?: string;
         };
         RepositoryList: {
             items: (components["schemas"]["RepositorySummary"] | components["schemas"]["Repository"])[];
@@ -40507,6 +40530,11 @@ export interface operations {
                 maxDepth?: number;
                 /** @description Include folder entries. */
                 folders?: boolean;
+                /**
+                 * @description Include file entries; `files=false` lists the folders alone, read without walking the files of the level (Q-STOR-780),
+                 *     as the copy dialog's browse reads a level. `files=false` with `folders=false` is a 400.
+                 */
+                files?: boolean;
                 /** @description Page size, 1 to 10,000 (default 1,000). */
                 limit?: number;
                 /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */
@@ -41083,6 +41111,8 @@ export interface operations {
     listTrashOperations: {
         parameters: {
             query?: {
+                /** @description The id of one deletion; only that deletion. */
+                operationId?: string;
                 /** @description A qualified repository name `<projectKey>/<repoKey>`; only that repository's deletions. */
                 repository?: string;
                 /** @description Only the deletions whose path is this path or lies below it; needs `repository`. */

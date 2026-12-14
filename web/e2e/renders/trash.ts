@@ -4,7 +4,8 @@ import { expectStatus, mainProject, patient, pushImage } from './seed';
 
 /*
  * The trash can (api-and-ui.md R-UI-014, Q-UI-2076): three deletions of the power user in the main project, made through the API with
- * the seed's token. In `assets`, a folder of two files (`archive/2.3`) and a file whose path another file holds now
+ * the seed's token. In `assets`, a folder of ten files (`archive/2.3`: more than a row's details show, so that the count links to the
+ * deletion's page, Q-UI-2091) and a file whose path another file holds now
  * (`guides/brand-guide.pdf`: uploaded, deleted, uploaded again with other bytes), so that its restore meets the taken path; in `images`,
  * an image deleted with its tag (`portal/legacy:0.9.0`), named by its tag (Q-API-540). A few dozen bytes each. A run of the seed that
  * finds a deletion in the trash can leaves it as it is; one that finds it gone (restored, or purged after 14 days) makes it again.
@@ -14,7 +15,18 @@ import { expectStatus, mainProject, patient, pushImage } from './seed';
 export const trashSeed = {
   generic: 'assets',
   folder: 'archive/2.3',
-  folderFiles: ['fonts-2.3.0.zip', 'icons-2.3.0.zip'],
+  folderFiles: [
+    'CHANGELOG-2.3.0.md',
+    'colors-2.3.0.json',
+    'components-2.3.0.zip',
+    'fonts-2.3.0.zip',
+    'icons-2.3.0.zip',
+    'illustrations-2.3.0.zip',
+    'logos-2.3.0.zip',
+    'motion-2.3.0.json',
+    'spacing-2.3.0.json',
+    'typography-2.3.0.json',
+  ],
   taken: 'guides/brand-guide.pdf',
   images: 'images',
   image: 'portal/legacy',
@@ -101,6 +113,15 @@ export async function* repositoryTrash(page: Page): AsyncGenerator<string> {
   await row(page, trashSeed.taken).locator('[data-testid="trash-restore"]').click();
   await expect(page.locator('main [data-testid="trash-answer"] [data-testid="trash-replace"]')).toBeVisible();
   yield 'restore-taken';
+}
+
+/** The folder's details with the link of the count, then the page of every file of the deletion it leads to (Q-UI-2091). */
+export async function* deletionFiles(page: Page): AsyncGenerator<string> {
+  await details(page, trashSeed.folder);
+  await page.locator('main [data-testid="trash-all-files"]').click();
+  await expect(page.locator('main [data-testid="trash-deletion-file"]')).toHaveCount(trashSeed.folderFiles.length);
+  await page.waitForLoadState('networkidle');
+  yield '';
 }
 
 /** The images' trash can: the image named by its tag, then its details with the manifest's checksums open. */

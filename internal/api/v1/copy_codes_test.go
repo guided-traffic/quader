@@ -1,0 +1,206 @@
+package v1
+
+import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"go.yaml.in/yaml/v3"
+)
+
+// TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList holds the API's list of a copy's per-item codes (CopyCode, Q-UI-2090) to
+// the code: every code a format's copier names in its copy.go, or in a function of its package that copy.go calls (three calls deep),
+// and every code constant of the item store's copy, is an entry of the enum. The copy dialog has a sentence for each entry (its
+// Record over the generated type), so a copier's new code fails here until it is listed, and the web build until it is said. A code of
+// the kind internal ends the copy with a 500 and is no item's. A code another package returns (an npm name's npm_invalid_name) is
+// listed by hand. Source files only, milliseconds.
+func TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList(t *testing.T) {
+	listed := copyCodeEnum(t)
+	values := errsCodeValues(t)
+	var want []string
+	add := func(code, where string) {
+		if code == "internal" || code == "" {
+			return
+		}
+		if !slices.Contains(listed, code) {
+			t.Errorf("%s names the code %q, which CopyCode of api/openapi.yaml does not list (and the copy dialog cannot say)", where, code)
+		}
+		want = append(want, code)
+	}
+	copiers, err := filepath.Glob(filepath.Join("..", "..", "formats", "*", "copy.go"))
+	if err != nil || len(copiers) < 10 {
+		t.Fatalf("the copiers: %v %v", copiers, err)
+	}
+	for _, file := range copiers {
+		for _, name := range reachedCodes(t, file) {
+			v, ok := values[name]
+			if !ok {
+				t.Errorf("%s names errs.%s, which internal/errs does not declare as a string", file, name)
+				continue
+			}
+			add(v, file)
+		}
+	}
+	for _, v := range itemsCopyCodes(t) {
+		add(v, "internal/items/copy.go")
+	}
+	if len(want) < 20 {
+		t.Fatalf("only %d codes found: the scan reads nothing", len(want))
+	}
+}
+
+// copyCodeEnum is the enum of the schema CopyCode of the embedded document.
+func copyCodeEnum(t *testing.T) []string {
+	t.Helper()
+	var doc struct {
+		Components struct {
+			Schemas map[string]struct {
+				Enum []string `yaml:"enum"`
+			} `yaml:"schemas"`
+		} `yaml:"components"`
+	}
+	if err := yaml.Unmarshal(EmbeddedYAML(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	enum := doc.Components.Schemas["CopyCode"].Enum
+	if len(enum) == 0 {
+		t.Fatal("api/openapi.yaml has no enum CopyCode")
+	}
+	return enum
+}
+
+// errsCodeValues are the string constants of internal/errs by name.
+func errsCodeValues(t *testing.T) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	files, err := filepath.Glob(filepath.Join("..", "..", "errs", "*.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range files {
+		if strings.HasSuffix(file, "_test.go") {
+			continue
+		}
+		f := parseGo(t, file)
+		for _, d := range f.Decls {
+			g, ok := d.(*ast.GenDecl)
+			if !ok || g.Tok != token.CONST {
+				continue
+			}
+			for _, sp := range g.Specs {
+				vs := sp.(*ast.ValueSpec)
+				for i, n := range vs.Names {
+					if i >= len(vs.Values) {
+						continue
+					}
+					if lit, ok := vs.Values[i].(*ast.BasicLit); ok && lit.Kind == token.STRING {
+						v, _ := strconv.Unquote(lit.Value)
+						out[n.Name] = v
+					}
+				}
+			}
+		}
+	}
+	return out
+}
+
+// reachedCodes are the names of the errs.Code… constants the functions of file name, and the functions of the same package they call
+// down to three calls deep.
+func reachedCodes(t *testing.T, file string) []string {
+	t.Helper()
+	bodies := map[string][]*ast.BlockStmt{}
+	pkgFiles, err := filepath.Glob(filepath.Join(filepath.Dir(file), "*.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var start []string
+	for _, pf := range pkgFiles {
+		if strings.HasSuffix(pf, "_test.go") {
+			continue
+		}
+		for _, d := range parseGo(t, pf).Decls {
+			fd, ok := d.(*ast.FuncDecl)
+			if !ok || fd.Body == nil {
+				continue
+			}
+			bodies[fd.Name.Name] = append(bodies[fd.Name.Name], fd.Body)
+			if pf == file {
+				start = append(start, fd.Name.Name)
+			}
+		}
+	}
+	seen := map[string]bool{}
+	var codes []string
+	var walk func(name string, depth int)
+	walk = func(name string, depth int) {
+		if seen[name] {
+			return
+		}
+		seen[name] = true
+		for _, b := range bodies[name] {
+			ast.Inspect(b, func(n ast.Node) bool {
+				switch x := n.(type) {
+				case *ast.SelectorExpr:
+					if id, ok := x.X.(*ast.Ident); ok && id.Name == "errs" && strings.HasPrefix(x.Sel.Name, "Code") && !slices.Contains(codes, x.Sel.Name) {
+						codes = append(codes, x.Sel.Name)
+					}
+				case *ast.CallExpr:
+					callee := ""
+					switch fn := x.Fun.(type) {
+					case *ast.Ident:
+						callee = fn.Name
+					case *ast.SelectorExpr:
+						callee = fn.Sel.Name
+					}
+					if _, ok := bodies[callee]; ok && depth < 3 {
+						walk(callee, depth+1)
+					}
+				}
+				return true
+			})
+		}
+	}
+	for _, name := range start {
+		walk(name, 0)
+	}
+	return codes
+}
+
+// itemsCopyCodes are the values of the item store's code constants of a copy (CopyExists and its neighbours).
+func itemsCopyCodes(t *testing.T) []string {
+	t.Helper()
+	var out []string
+	for _, d := range parseGo(t, filepath.Join("..", "..", "items", "copy.go")).Decls {
+		g, ok := d.(*ast.GenDecl)
+		if !ok || g.Tok != token.CONST {
+			continue
+		}
+		for _, sp := range g.Specs {
+			vs := sp.(*ast.ValueSpec)
+			for i, n := range vs.Names {
+				if !strings.HasPrefix(n.Name, "Copy") || i >= len(vs.Values) {
+					continue
+				}
+				if lit, ok := vs.Values[i].(*ast.BasicLit); ok && lit.Kind == token.STRING && !strings.Contains(lit.Value, "-") {
+					v, _ := strconv.Unquote(lit.Value)
+					out = append(out, v)
+				}
+			}
+		}
+	}
+	return out
+}
+
+func parseGo(t *testing.T, file string) *ast.File {
+	t.Helper()
+	f, err := parser.ParseFile(token.NewFileSet(), file, nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return f
+}

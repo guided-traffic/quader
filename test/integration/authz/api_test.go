@@ -503,6 +503,47 @@ func TestR_AUTHZ_023_ChecksOverHTTP(t *testing.T) {
 		wantStatus(t, f.cl.Do("", "POST", "/api/v1/authz/check", map[string]any{"checks": []any{}}), 401, "")
 		wantStatus(t, f.cl.Do(f.alice.Name, "POST", "/api/v1/authz/check", map[string]any{"chekcs": []any{}}), 400, "malformed_request")
 	})
+	t.Run("R-AUTHZ-023 a check without package and path asks anywhere in the repository, and the list names a virtual's deploy target to who passes it", func(t *testing.T) {
+		// A grant of deploy on drops/** alone (Q-API-549): the repository-level check answers yes, the source's path no, the folder yes.
+		wantStatus(t, f.cl.Do(me, "POST", "/api/v1/projects/it/repositories", map[string]any{
+			"key": "generic-all", "class": "virtual", "format": "generic", "virtual": map[string]any{"members": []string{"generic-local"}, "deployTarget": "generic-local"},
+		}), 201, "")
+		wantStatus(t, f.cl.Do(me, "POST", policies, map[string]any{
+			"name": "drops-deploy", "resources": map[string]any{"repositories": []string{"it/generic-local"}, "paths": map[string]any{"include": []string{"drops/**"}, "exclude": []string{}}},
+			"entries": []any{entry("group:team-web", "read", "deploy")},
+		}), 201, "")
+		// A virtual repository takes read and manage alone: a write through it is decided on its target, behind its read gate.
+		wantStatus(t, f.cl.Do(me, "POST", policies, map[string]any{
+			"name": "all-gate", "resources": map[string]any{"repositories": []string{"it/generic-all"}},
+			"entries": []any{entry("group:team-web", "read"), entry("user:bob", "read")},
+		}), 201, "")
+		got := check(f.alice.Name, item("generic-local", "deploy"),
+			map[string]any{"repository": "it/generic-local", "path": "releases/1.0", "action": "deploy"},
+			map[string]any{"repository": "it/generic-local", "path": "drops/a.bin", "action": "deploy"})
+		if fmt.Sprint(got) != "[true false true]" {
+			t.Fatalf("alice: %v", got)
+		}
+		if got := check(f.carol.Name, item("generic-local", "deploy")); fmt.Sprint(got) != "[false]" {
+			t.Fatalf("carol: %v", got)
+		}
+		// The summary of a virtual repository names its deploy target to alice, who may deploy through it, and to nobody else (Q-API-550).
+		target := func(person string) any {
+			t.Helper()
+			r := f.cl.Do(person, "GET", "/api/v1/repositories?name=it/generic-all", nil, f.current()...)
+			wantStatus(t, r, 200, "")
+			items := r.JSON(t)["items"].([]any)
+			if len(items) != 1 {
+				t.Fatalf("%s lists %d", person, len(items))
+			}
+			return items[0].(map[string]any)["deployTarget"]
+		}
+		if got := target(f.alice.Name); got != "it/generic-local" {
+			t.Errorf("alice reads deployTarget %v", got)
+		}
+		if got := target(f.bob.Name); got != nil {
+			t.Errorf("bob, a reader, reads deployTarget %v", got)
+		}
+	})
 	t.Run("R-AUTHZ-003 an entry for anonymous or authenticated is 422 principal_not_allowed", func(t *testing.T) {
 		for _, ref := range []string{"anonymous", "authenticated"} {
 			wantProblem(t, f.cl.Do(me, "POST", policies, map[string]any{

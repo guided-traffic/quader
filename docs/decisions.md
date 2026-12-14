@@ -12638,10 +12638,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-207 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+209 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 207 questions</summary>
+<summary>Q-API: 209 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12852,6 +12852,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-542](spec/api-and-ui.md#q-api-542--a-refused-batch-points-into-every-refused-entry) | A refused batch points into every refused entry | Decided by the development agent on 2026-12-14 (RS-7) | (a) The status and code of the first refused entry; `errors` holds the field errors of every refused entry below `/repositories/<i>` (`/updates/<i>`), and a refusal without a field error names the entry itself with its code and detail | [ADR-500](#adr-500--a-batch-runs-its-entries-as-savepoints-of-the-requests-transaction) |
 | [Q-API-543](spec/api-and-ui.md#q-api-543--ifmatch-of-a-batch-entry-is-the-config_version-or-the-etag-of-a-read) | `ifMatch` of a batch entry is the config_version or the ETag of a read | Decided by the development agent on 2026-12-14 (RS-7) | (a) A string: `*`, the version as digits, or an entity tag as the read's `ETag` carries it; batch-get answers `configVersions` beside the documents | — |
 | [Q-API-544](spec/api-and-ui.md#q-api-544--the-log-level-override-is-written-with-settingswrite-and-never-by-a-ci-token) | The log-level override is written with `settings:write` and never by a CI token | Decided by the development agent on 2026-12-14 (RS-13) | (a) `settings:write`, the writes in Q-AUTHZ-448's guard, the reads admitted | [ADR-502](#adr-502--a-log-level-override-is-stored-once-and-every-replica-applies-and-reverts-it-itself) |
+| [Q-API-549](spec/api-and-ui.md#q-api-549--anywhere-in-this-repository-is-the-check-without-package-and-path) | "Anywhere in this repository" is the check without package and path | Decided by the development agent on 2026-12-14 (M8-L2) | (a) The existing check without package and path, written into R-AUTHZ-023 | — |
+| [Q-API-550](spec/api-and-ui.md#q-api-550--the-repository-list-names-a-virtuals-deployment-target-to-who-may-deploy-through-it) | The repository list names a virtual's deployment target to who may deploy through it | Decided by the development agent on 2026-12-14 (M8-L2) | (a) `deployTarget` on the summary, for the virtuals of a page whose target the caller may deploy to, one batched check per page | — |
 
 </details>
 
@@ -16745,10 +16747,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-339 questions on [spec/storage.md](spec/storage.md).
+340 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 339 questions</summary>
+<summary>Q-STOR: 340 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17091,6 +17093,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-777](spec/storage.md#q-stor-777--npm-and-debian-journal-a-restore-from-the-trash-and-its-replay-lifts-the-mark-for-the-same-bytes) | npm and Debian journal a restore from the trash, and its replay lifts the mark for the same bytes | Decided by the development agent on 2026-12-14 (package M8-P6) | (a) The restore writes a journaled event with the deletion's entry; its replay lifts the mark only as the reinstate command does: npm a `journal` tombstone of the entry's integrity on a version stored with it, Debian a mark of the entry's digest on a file stored with it | — |
 | [Q-STOR-778](spec/storage.md#q-stor-778--a-move-leaves-what-a-kept-version-names-and-a-sources-refusal-refuses-its-unit) | A move leaves what a kept version names, and a source's refusal refuses its unit | Decided by the development agent on 2026-12-14 (package M8-L1) | (b), with (a) for what is left. | [ADR-506](#adr-506--a-move-leaves-in-the-source-what-a-kept-version-names) |
 | [Q-STOR-779](spec/storage.md#q-stor-779--a-signature-attachment-whose-carrier-is-in-the-trash-counts-nowhere-until-the-restore) | A signature attachment whose carrier is in the trash counts nowhere until the restore | Decided by the development agent on 2026-12-14 | (a) Each reader skips an attachment whose carrier item is trashed, by the predicate the queries write for every item (`NOT EXISTS … trashed_at IS NOT NULL`) | — |
+| [Q-STOR-780](spec/storage.md#q-stor-780--a-listing-of-folders-alone-is-a-filter-of-the-children-listing) | A listing of folders alone is a filter of the children listing | Decided by the development agent on 2026-12-14 (M8-L2) | (a) `files=false` on `GET …/children`, beside `folders=false`, a level read by a partial index of untrashed folders in a statement of its own, so that a prepared statement's generic plan still uses it | — |
 
 </details>
 
@@ -17213,10 +17216,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1030 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1032 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1030 questions</summary>
+<summary>Q-UI: 1032 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18244,12 +18247,14 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2080](spec/api-and-ui.md#q-ui-2080--the-outbound-proxies-are-a-page-of-settings-linked-from-storage) | The outbound proxies are a page of Settings, linked from Storage | Decided by the development agent on 2026-12-14 (RS-1) | (a) **Outbound proxies** in the group Settings after Storage: a list (name, address, default for, how many repositories name it) and a page per proxy; **New outbound proxy** asks name, address, user, password and **Default for**; the bypass hosts stand under **Details**; the storage page says the object store has its own proxy and links here | — |
 | [Q-UI-2081](spec/api-and-ui.md#q-ui-2081--a-remotes-proxy-is-a-choice-under-upstream-details-the-installation-default-as-its-value) | A remote's proxy is a choice under Upstream details, the installation default as its value | Decided by the development agent on 2026-12-14 (RS-1) | (a) A select **Outbound proxy** in the closed region **Upstream details**: **Installation default** (the value), **No proxy**, then the named proxies; read-only with the reason for an Owner without `repositories:write-config` | — |
 | [Q-UI-2082](spec/api-and-ui.md#q-ui-2082--copy-to-is-offered-to-every-signed-in-reader-and-the-dialog-finds-the-targets) | Copy to… is offered to every signed-in reader, and the dialog finds the targets | Decided by the development agent on 2026-12-13 | (a) **Copy to…** for a signed-in caller where the page is readable, in a repository that is not virtual, disabled or a system repository; **Move to…** also needs `delete` on a local repository; the dialog reads the repositories and asks the batched check of R-UI-005 once, and says so when no target is left | — |
-| [Q-UI-2083](spec/api-and-ui.md#q-ui-2083--the-target-is-another-repository-until-the-caller-chooses-and-the-browse-shows-eight-folders) | The target is another repository until the caller chooses, and the browse shows eight folders | Decided by the development agent on 2026-12-13 | (a) The field holds the first local target that is not the source's own repository, not a virtual one whose deployment target may be the source (H-3536); the source's stays first in the list for a copy within it; the browse shows the first eight folders of a page and says when more are there, the path field reaching the others; the source's own place is refused before the server is asked | — |
+| [Q-UI-2083](spec/api-and-ui.md#q-ui-2083--the-target-is-another-repository-until-the-caller-chooses-and-the-browse-shows-eight-folders) | The target is another repository until the caller chooses, and the browse shows eight folders | Decided by the development agent on 2026-12-13 | (a) The field holds the first local target that does not write into the source, never a virtual one whose deployment target is the source ([Q-API-550](spec/api-and-ui.md#q-api-550--the-repository-list-names-a-virtuals-deployment-target-to-who-may-deploy-through-it)); the source's stays first in the list for a copy within it; the browse shows a level's first eight folders, read alone ([storage.md](spec/storage.md) Q-STOR-780), and says when more are there, the path field reaching the others; the source's own place, also through a virtual target, is refused before the server is asked | — |
 | [Q-UI-2084](spec/api-and-ui.md#q-ui-2084--copy-to-stands-in-the-version-menu-of-the-main-installation-not-in-the-shared-view) | Copy to… stands in the version menu of the main installation, not in the shared view | Decided by the development agent on 2026-12-13 | (a) **Copy to…** first in the version's menu of the main installation's page, above the deprecation's and the yank's acts | — |
-| [Q-UI-2085](spec/api-and-ui.md#q-ui-2085--trash-can-in-a-repositorys-menu-is-decided-on-the-repositorys-root) | Trash can in a repository's menu is decided on the repository's root | Decided by the development agent on 2026-12-14 | (a) `deploy` or `manage` at the repository's root, one batched check (R-UI-005); the page's **Restore** for `deploy` and `delete` there, **Delete permanently** for `delete` or `manage` | — |
+| [Q-UI-2085](spec/api-and-ui.md#q-ui-2085--trash-can-in-a-repositorys-menu-is-decided-anywhere-in-the-repository) | Trash can in a repository's menu is decided anywhere in the repository | Decided by the development agent on 2026-12-14 | (a) `deploy` or `manage` anywhere in the repository, one batched check without a path (R-UI-005, [Q-API-549](spec/api-and-ui.md#q-api-549--anywhere-in-this-repository-is-the-check-without-package-and-path)); the page's **Restore** for `deploy` and `delete` there, **Delete permanently** for `delete` or `manage` | — |
 | [Q-UI-2086](spec/api-and-ui.md#q-ui-2086--a-deletions-details-show-its-first-eight-files-and-count-the-rest) | A deletion's details show its first eight files and count the rest | Decided by the development agent on 2026-12-14 | (a) The first eight files with their sizes and checksums, then "and N more files" | — |
 | [Q-UI-2088](spec/api-and-ui.md#q-ui-2088--a-projects-provisioning-pipelines-are-a-section-of-its-ci-page) | A project's provisioning pipelines are a section of its CI page | Decided by the development agent on 2026-12-14 | (a) A section of the project's CI page, below its mappings, with its own heading and the manual's link | — |
 | [Q-UI-2089](spec/api-and-ui.md#q-ui-2089--the-projects-dialog-says-what-the-pipeline-administers-instead-of-asking) | The project's dialog says what the pipeline administers instead of asking | Decided by the development agent on 2026-12-14 | (a) The same dialog; in a project the fieldset gives way to one line that names the project and says it acts with the Owner's role | — |
+| [Q-UI-2090](spec/api-and-ui.md#q-ui-2090--every-refusal-code-of-a-copy-has-its-own-sentence-held-to-the-apis-list) | Every refusal code of a copy has its own sentence, held to the API's list | Decided by the development agent on 2026-12-14 (M8-L2) | (a) A closed enum `CopyCode` on the copy report's codes; the dialog's map typed `Record<CopyCode, string>`; a Go test that every code a copier or the copy service refuses with is listed | — |
+| [Q-UI-2091](spec/api-and-ui.md#q-ui-2091--a-deletions-files-after-the-eighth-are-a-page-of-the-trash-can) | A deletion's files after the eighth are a page of the trash can | Decided by the development agent on 2026-12-14 (M8-L2) | (a) A page of the repository's trash can, `…/trash/{id}`, headed by the deletion's name, every file with **Load more**; the count links there; the deletion read by `operationId` on the list of deletions | — |
 
 </details>
 

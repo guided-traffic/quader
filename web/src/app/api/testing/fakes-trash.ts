@@ -96,6 +96,20 @@ export class FakeTrashApi extends TrashApi {
     };
   }
 
+  override async deletion(repository: string, operationId: string): Promise<TrashOperation | null> {
+    return this.deletions.find((d) => d.repository === repository && d.id === operationId) ?? null;
+  }
+
+  /** Pages of `limit` entries; the cursor is the index of the next one. */
+  override files(operationId: string): PageFetcher<TrashEntry> {
+    return async (cursor, limit = 50): Promise<Page<TrashEntry>> => {
+      const all = this.entries.filter((e) => e.operationId === operationId);
+      const from = cursor ? Number(cursor) : 0;
+      const next = from + limit;
+      return { items: all.slice(from, next), nextCursor: next < all.length ? String(next) : null };
+    };
+  }
+
   override async items(operationId: string, limit: number): Promise<Page<TrashEntry>> {
     const all = this.entries.filter((e) => e.operationId === operationId);
     return { items: all.slice(0, limit), nextCursor: all.length > limit ? 'more' : null };
