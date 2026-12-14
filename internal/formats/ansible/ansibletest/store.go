@@ -45,7 +45,7 @@ type Store struct {
 	Describes []DescribeJob
 	// announced are the digests the version documents of a remote announced (R-ANS-018), the first recorded per version.
 	announced map[key]rows.Announced
-	// Reindexes are the repositories whose reindex a restore queued (RestoreVersion), in order.
+	// Reindexes are the repositories whose reindex a restore (RestoreVersion) or a copy (QueueReindex) queued, in order.
 	Reindexes []int64
 }
 
@@ -294,3 +294,31 @@ func (s *Store) ViewStored(_ context.Context, repoID int64, name string, limit i
 
 // ViewWithheld lists nothing.
 func (s *Store) ViewWithheld(context.Context, []string) ([]int64, error) { return nil, nil }
+
+// CopySignatures copies the posted signatures of the source's row onto the target's row, keeping a key the target's row holds.
+func (s *Store) CopySignatures(_ context.Context, _ formats.Tx, fromRepo, toRepo int64, name, ver string) error {
+	defer s.lock()()
+	src, ok := s.versions[key{fromRepo, name, ver}]
+	dst, has := s.versions[key{toRepo, name, ver}]
+	if !ok || !has {
+		return nil
+	}
+	held := map[string]bool{}
+	for _, p := range dst.Signatures {
+		held[p.Fingerprint] = true
+	}
+	for _, p := range src.Signatures {
+		if !held[p.Fingerprint] {
+			dst.Signatures = append(dst.Signatures, p)
+		}
+	}
+	s.versions[key{toRepo, name, ver}] = dst
+	return nil
+}
+
+// QueueReindex records the repository's reindex in Reindexes.
+func (s *Store) QueueReindex(_ context.Context, _ formats.Tx, repoID int64, _ string) error {
+	defer s.lock()()
+	s.Reindexes = append(s.Reindexes, repoID)
+	return nil
+}

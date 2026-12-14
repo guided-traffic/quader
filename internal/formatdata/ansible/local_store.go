@@ -124,7 +124,7 @@ func actorID(a rows.Audit) string {
 	return a.Actor.ID
 }
 
-// PutVersion stores the row of a version and records package.published (R-ANS-011, R-ANS-030).
+// PutVersion stores the row of a version and records package.published (R-ANS-011, R-ANS-030), for a publish or a copy.
 func (s localStore) PutVersion(ctx context.Context, tx meta.Tx, v rows.VersionRow, a rows.Audit, p rows.PublishInfo) error {
 	qs, err := txQueries(tx)
 	if err != nil {
@@ -161,6 +161,9 @@ func (s localStore) PutVersion(ctx context.Context, tx meta.Tx, v rows.VersionRo
 		"format": "ansible", "unit": v.Name + "@" + v.Version,
 	}
 	audit.PublishGuards(details, p.Claim, p.ShadowUndetermined)
+	if p.CopiedFrom != "" {
+		details["copiedFrom"] = p.CopiedFrom // a copy stored the version (R-ANS-012)
+	}
 	raw, err := json.Marshal(details)
 	if err != nil {
 		return err

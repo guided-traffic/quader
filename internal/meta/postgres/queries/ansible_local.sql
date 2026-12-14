@@ -311,3 +311,12 @@ ON CONFLICT (repo_id, name, version, fingerprint) DO UPDATE
 DELETE FROM ansible_version_signatures
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text
    AND fingerprint = sqlc.arg(fingerprint)::text;
+
+-- name: AnsibleCopyVersionSignatures :execrows
+-- The posted signatures of a version copied to another repository's row of the version (R-ANS-012), with who posted them and when; a
+-- signature of a key the target's row holds already stays.
+INSERT INTO ansible_version_signatures (repo_id, name, version, fingerprint, signature, posted_by, posted_at)
+SELECT sqlc.arg(to_repo)::bigint, s.name, s.version, s.fingerprint, s.signature, s.posted_by, s.posted_at
+  FROM ansible_version_signatures s
+ WHERE s.repo_id = sqlc.arg(from_repo)::bigint AND s.name = sqlc.arg(name)::text AND s.version = sqlc.arg(version)::text
+ON CONFLICT (repo_id, name, version, fingerprint) DO NOTHING;

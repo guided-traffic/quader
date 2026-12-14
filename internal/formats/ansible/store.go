@@ -27,6 +27,18 @@ type Store interface {
 	DocsStore
 	RoleStore
 	DeprecationStore
+	CopyStore
+}
+
+// CopyStore is the part of the data port a copy into a local repository writes beside the version row and the documentation
+// (R-ANS-012, Q-ANS-157), in the copy's transaction.
+type CopyStore interface {
+	// CopySignatures copies the posted signatures of a version (signatures.md R-SIG-031) from one repository's row to another's, which
+	// the copy wrote before; a signature of a key the target's row holds already stays.
+	CopySignatures(ctx context.Context, tx formats.Tx, fromRepo, toRepo int64, name, version string) error
+	// QueueReindex queues the repository's reindex (the job ansible-reindex, coalescing on the key of R-REPO-016), which generates the
+	// documentation of every version that has none from its archive.
+	QueueReindex(ctx context.Context, tx formats.Tx, repoID int64, by string) error
 }
 
 // DeprecationStore keeps the deprecation of a collection (R-ANS-060, the table ansible_collection_deprecations of migration

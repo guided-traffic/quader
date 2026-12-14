@@ -167,6 +167,8 @@ type PublishInfo struct {
 	ShadowUndetermined bool
 	// Shadowed are the virtual repositories and the remote members a first publish shadows, on the strength of manage.
 	Shadowed []ShadowPair
+	// CopiedFrom is the key of the repository a copy took the version from, "" for a publish (R-ANS-012).
+	CopiedFrom string
 }
 
 // ShadowPair is a virtual repository and the remote member whose package of the name the publish shadows.

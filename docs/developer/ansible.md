@@ -51,6 +51,7 @@ internal/formats/ansible/
 ├── publish.go            # the publish: the multipart reader, the order of the checks, the import task, the repeat
 ├── handlers_local.go     # the read operations, the download and the task read of the local class
 ├── hooks.go              # OnCommit (the version, its row and task), OnItemsRemoved (the tombstone), the fill and removal hooks of other classes
+├── copy.go               # OnItemsCopied: a version copied in from another repository, from the source's rows (R-ANS-012)
 ├── view.go               # the package screens' adapter; servecheck.go: the withheld archive
 ├── bind.go               # the replica: the ansible: section, quader_ansible_publish_total, registerBinder for the other classes
 ├── store.go              # the data port: Store = LocalStore + RemoteStore; ViewStore for the screens
@@ -181,6 +182,12 @@ bytes (Q-ANS-35). The download is the stored item through
 delete did not take it), the tombstone keyed by `version.Number` (build metadata dropped) and the journaled `ansible.version.deleted`. The serve check refuses an
 archive whose number is tombstoned.
 
+**Copy and move.** `OnItemsCopied` ([copy.go](../../internal/formats/ansible/copy.go)) takes a version the platform copied in (R-STOR-119; the closure is the
+version's archive, no `VersionCopier`): under the package row lock the target's tombstone and stored number decide (Q-ANS-156), then `Claim`, `AutoClaim`,
+the generic version, `PutVersion` from the source's row with `copiedFrom`, `CopySignatures`, and the generated documentation and changelog copied, or
+`QueueReindex` when the source has none generated (Q-ANS-157); both writes are the port's group `CopyStore`
+([copy_store.go](../../internal/formatdata/ansible/copy_store.go)). No import task. A move's removal is `OnItemsRemoved` with the reason `move`, tombstone included.
+
 **Reindex, sweep, replay.** `POST …/reindex` is `Store.Reindex` ([reindex.go](../../internal/formatdata/ansible/reindex.go)), which the endpoint finds as `api/v1.Reindexer`; the
 job `ansible-reindex` steps through the archives by path, reads each manifest through `rows.ArchiveReader` (implemented in
 [wire_ansible.go](../../internal/app/wire_ansible.go)), rewrites or creates the rows, skips tombstoned numbers and raises the revision of what it changed. The task
@@ -195,9 +202,9 @@ The remote adapter implements `FillCommitter` (the commit of a cached archive) a
 | Tier | Where | What |
 |---|---|---|
 | Unit | the leaf packages | semver precedence against a reference and fuzz; the archive reader against crafted archives and fuzz (`collectiontest` builds them); the documents against golden files (`go test ./internal/formats/ansible/galaxydoc -update` rewrites them) |
-| Format | `internal/formats/ansible` | the descriptor, the route table, the matchers, `Classify`, the error shapes, the settings, the real handlers and hooks over the twin (`publish_test.go`), the serve check, the conformance kit with a publish seed |
+| Format | `internal/formats/ansible` | the descriptor, the route table, the matchers, `Classify`, the error shapes, the settings, the real handlers and hooks over the twin (`publish_test.go`, `copy_test.go`), the serve check, the conformance kit with a publish seed |
 | Stage | `internal/auth`, `internal/api/dispatch` | the scheme with and without the declaration, the metric label, the cookie; the dispatcher's answer to the stage ([tokenscheme_test.go](../../internal/api/dispatch/tokenscheme_test.go)) |
-| Integration | [test/integration/ansiblelocal](../../test/integration/ansiblelocal) | what only PostgreSQL and the stack show: the task list and the failed-task event, tombstones and their replay, credentials, `TestR_AUTHZ_007_AnsibleActionMap`, ownership, the reindex and the sweep, the package screens, two replicas without Valkey |
+| Integration | [test/integration/ansiblelocal](../../test/integration/ansiblelocal) | what only PostgreSQL and the stack show: the task list and the failed-task event, tombstones and their replay, credentials, `TestR_AUTHZ_007_AnsibleActionMap`, ownership, the reindex and the sweep, a copy with its signature and documentation (`copy_test.go`), the package screens, two replicas without Valkey |
 
 ## How to add a Galaxy field to the documents
 

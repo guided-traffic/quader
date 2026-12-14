@@ -59,7 +59,7 @@ type RemovalHook interface {
 // The archive committed by a publish creates the package row if absent, checks the number and its tombstone under the package row lock,
 // claims the name, stores the version with its row, records the import task and writes the audit event. Anything else that reaches a
 // local repository is refused: /files/ takes no content (R-STOR-007) and a file that reached the repository any other way would be one
-// no document lists. What a remote repository cached (a fill) is the remote class's.
+// no document lists. A copied version takes OnItemsCopied (copy.go), not this hook. What a remote repository cached (a fill) is the remote class's.
 func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	if p, ok := c.Payload.(*publishCommit); ok {
 		return f.commitVersion(ctx, tx, c, p)
@@ -71,7 +71,7 @@ func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEv
 		return nil
 	}
 	return errs.E(errs.Conflict, errs.CodeConflict,
-		"A collection enters an Ansible Galaxy repository only through ansible-galaxy collection publish; it cannot be copied or moved in.")
+		"A collection enters an Ansible Galaxy repository through ansible-galaxy collection publish or the copy of a version; a file is not written in.")
 }
 
 func (f *Format) commitVersion(ctx context.Context, tx formats.Tx, c formats.CommitEvent, p *publishCommit) error {
@@ -151,7 +151,7 @@ func (f *Format) commitVersion(ctx context.Context, tx formats.Tx, c formats.Com
 	}
 	by := c.Actor
 	if by == "" {
-		by = "00000000-0000-0000-0000-000000000000"
+		by = noActor
 	}
 	if err := st.PutVersion(ctx, tx, rows.VersionRow{
 		RepoID: c.Repo.ID, Name: name, Version: a.Version, SortKey: version.SortKey(sv), ItemID: c.Item.ID, SHA256: sumOf(c.Digests.SHA256), Size: c.Size,

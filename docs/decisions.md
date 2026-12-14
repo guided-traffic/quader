@@ -7980,17 +7980,22 @@ H-3544; [architecture.md](spec/architecture.md) R-ARCH-008; [api-and-ui.md](spec
 
 **Status:** Decided by the development agent on 2026-12-14 while building M8-9
 ([Q-DEB-158](spec/formats/debian.md#q-deb-158--a-copied-package-file-keeps-its-coordinates-and-the-target-creates-the-suites-and-components-it-lacks))
-— it stands until the owner objects. Built (package M8-9 of [m8-plan.md](projektplan/plans/m8-plan.md)): Debian's copier.
+and M8-10 ([Q-ANS-157](spec/formats/ansible.md#q-ans-157--a-copy-takes-the-generated-documentation-along-and-the-target-generates-what-the-source-did-not))
+— it stands until the owner objects. Built (packages M8-9 and M8-10 of [m8-plan.md](projektplan/plans/m8-plan.md)): Debian's and Ansible's
+copiers.
 
 **Context.** ADR-480 has the target's format write a copied version's rows from the source's rows, so no byte is read. A format's publish
 writes some rows in its transaction (Debian's binary row, coordinates and relations from the control data) and leaves others to a job
-after the commit (Debian's contents read from the data archive, the signed index). The source's rows of the second kind may not exist yet
+after the commit (Debian's contents read from the data archive, the signed index); Ansible's publish generates the documentation
+in its transaction, and a remote holds its upstream's instead. The source's rows of the second kind may not exist yet
 when the copy runs: the source's job may still be queued.
 
 **Decision.**
 - `OnItemsCopied` writes what the target's publish writes in its transaction, from the source's rows of the same name.
 - What the publish leaves to a job, the copy leaves to the same job in the target, queued by the same store call the publish makes.
 - A row the source cannot give yet (a remote's file its describe job has not read) refuses the unit with a reason that says to copy again.
+- A row the source holds in another form than the target's publish writes (a remote's documentation, its upstream's HTML) is not copied;
+  the target's job writes it from the bytes (Ansible's reindex).
 
 ```mermaid
 flowchart LR
@@ -8005,7 +8010,8 @@ its index is signed with the target's key. The copy reads no byte in the request
 **Alternatives considered.** Copying the job-written rows too: a source whose job has not run would copy nothing, and the target would
 never read them. Reading the bytes in the copy: the cost ADR-480 avoids.
 
-**Spec:** [formats/debian.md](spec/formats/debian.md) R-DEB-006, Q-DEB-158; [storage.md](spec/storage.md) R-STOR-019.
+**Spec:** [formats/debian.md](spec/formats/debian.md) R-DEB-006, Q-DEB-158; [formats/ansible.md](spec/formats/ansible.md) R-ANS-012,
+Q-ANS-157; [storage.md](spec/storage.md) R-STOR-019.
 
 ## Identity and authentication
 
@@ -12371,10 +12377,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 <!-- coverage-gen:begin decisions -->
 ### Q-ANS
 
-116 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
+118 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-ANS: 116 questions</summary>
+<summary>Q-ANS: 118 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12494,6 +12500,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-151](spec/formats/ansible.md#q-ans-151--a-remote-collections-documentation-is-fetched-with-the-version-a-client-installs-not-with-its-version-list) | A remote collection's documentation is fetched with the version a client installs, not with its version list | Decided by the development agent under the owner's rule of 2026-12-02 on 2026-12-03 (decision queue #89, H-2156 closed) | (a), nothing is queued at a version list's fill. | — |
 | [Q-ANS-152](spec/formats/ansible.md#q-ans-152--a-fill-of-a-collection-archive-queues-a-job-that-reads-the-collection-document-through-the-remote) | A fill of a collection archive queues a job that reads the collection document through the remote | Decided by the development agent under the owner's rule of 2026-12-02 on 2026-12-03 (H-2162 closed) | (a), no new setting. | — |
 | [Q-ANS-155](spec/formats/ansible.md#q-ans-155--the-reindex-after-a-restore-stays-the-repositorys-whole-reindex) | The reindex after a restore stays the repository's whole reindex | Decided by the development agent on 2026-12-14 in building M8-P2 | (a) for now; (b) or (c) close H-3505. | — |
+| [Q-ANS-156](spec/formats/ansible.md#q-ans-156--a-targets-tombstone-holds-against-a-copy-as-against-a-publish) | A target's tombstone holds against a copy as against a publish | Decided by the development agent on 2026-12-14 | (a). | — |
+| [Q-ANS-157](spec/formats/ansible.md#q-ans-157--a-copy-takes-the-generated-documentation-along-and-the-target-generates-what-the-source-did-not) | A copy takes the generated documentation along, and the target generates what the source did not | Decided by the development agent on 2026-12-14 | (a). | [ADR-496](#adr-496--a-copy-writes-what-the-targets-publish-writes-at-once-from-the-sources-rows-and-leaves-the-rest-to-the-targets-jobs) |
 
 </details>
 

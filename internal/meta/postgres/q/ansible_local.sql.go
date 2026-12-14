@@ -256,6 +256,36 @@ func (q *Queries) AnsibleCollectionSummary(ctx context.Context, arg AnsibleColle
 	return i, err
 }
 
+const ansibleCopyVersionSignatures = `-- name: AnsibleCopyVersionSignatures :execrows
+INSERT INTO ansible_version_signatures (repo_id, name, version, fingerprint, signature, posted_by, posted_at)
+SELECT $1::bigint, s.name, s.version, s.fingerprint, s.signature, s.posted_by, s.posted_at
+  FROM ansible_version_signatures s
+ WHERE s.repo_id = $2::bigint AND s.name = $3::text AND s.version = $4::text
+ON CONFLICT (repo_id, name, version, fingerprint) DO NOTHING
+`
+
+type AnsibleCopyVersionSignaturesParams struct {
+	ToRepo   int64
+	FromRepo int64
+	Name     string
+	Version  string
+}
+
+// The posted signatures of a version copied to another repository's row of the version (R-ANS-012), with who posted them and when; a
+// signature of a key the target's row holds already stays.
+func (q *Queries) AnsibleCopyVersionSignatures(ctx context.Context, arg AnsibleCopyVersionSignaturesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, ansibleCopyVersionSignatures,
+		arg.ToRepo,
+		arg.FromRepo,
+		arg.Name,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const ansibleCountVersionSignatures = `-- name: AnsibleCountVersionSignatures :one
 SELECT count(*)::bigint
   FROM ansible_version_signatures
