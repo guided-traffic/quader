@@ -32,7 +32,7 @@ func (Format) Remote() formats.RemoteAdapter { return remoteAdapter{} }
 
 // UpstreamRequest maps a path to its address below remote.url, segment by segment, each escaped again (R-GENERIC-009, Q-GENERIC-21):
 // no query is ever sent. The question of a name is a HEAD, which the engine sends following redirects within the upstream's origin
-// alone (NamesByRedirect).
+// and then the one to another origin, for its digest alone (NamesByRedirect, Q-GENERIC-51).
 func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteContext, p formats.Path, variant string) (*http.Request, error) {
 	if rc.Upstream == nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "generic: the remote has no upstream URL")
@@ -104,10 +104,12 @@ func (remoteAdapter) ProbeContent(_ context.Context, _ discover.Upstream, p form
 
 // The SHA-256 a HEAD of a file the remote does not store answers (R-GENERIC-013, Q-GENERIC-50): the digest the upstream states in its
 // answer to the question of the file's name, a HEAD that fetches no body and is sent under the remote's egress rules and credentials as
-// every fetch. The name's document keeps it beside the target, and a HEAD answers it in Quader's own form, Repr-Digest. The GET that
-// stores the file computes its own digest and never reads the stated one.
+// every fetch; past a redirect to another origin, the digest that origin states, asked without a credential (Q-GENERIC-51). The name's
+// document keeps it beside the target, and a HEAD answers it in Quader's own form, Repr-Digest. The GET that stores the file computes its
+// own digest and never reads the stated one.
 //
 //	HEAD x, not stored ──▶ upstream HEAD x ──2xx, Repr-Digest or X-Checksum-Sha256──▶ name x → x, sha-256=:…: ──▶ 2xx with Repr-Digest
+//	                       upstream HEAD x ──302──▶ HEAD at the other origin ──2xx, the same headers──▶ the same
 //	GET x, not stored  ──▶ upstream GET x ──▶ stored with the digest Quader computed ──▶ 200 with the Repr-Digest of the stored bytes
 
 // upstreamDigest reads the SHA-256 a 2xx answer of the upstream states for its file, as Repr-Digest: the member sha-256 of Repr-Digest

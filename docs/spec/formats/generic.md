@@ -8,7 +8,8 @@ R-GENERIC-030, [virtual.go](../../../internal/formats/generic/virtual.go)); bloc
 the guide of each class (GN-3: R-GENERIC-031, the screens of R-GENERIC-026, R-GENERIC-029 and R-GENERIC-033) and the test suites
 (R-GENERIC-032). R-GENERIC-011 is built: its first rule is R-GENERIC-004's, the copy and move of items of any format into a generic
 repository is M8-P3's. R-GENERIC-012 is built (FC-41): a local repository reads modules by the Maven 2 layout its setting names.
-R-GENERIC-013 is built (FC-42): a remote's `HEAD` of a file it does not store answers the SHA-256 the upstream states. Not built: the
+R-GENERIC-013 is built (FC-42, SW-21): a remote's `HEAD` of a file it does not store answers the SHA-256 the upstream states, also past a
+redirect to another host. Not built: the
 search by pattern and property, the copy, move and delete by pattern of R-GENERIC-015. R-GENERIC-014 asks for nothing beyond the local class's `PUT` and `GET`
 and has no test of its own.
 
@@ -648,11 +649,11 @@ Status: **Built** (GN-1): [names.go](../../../internal/formats/generic/names.go)
   stores the file under the target path as any file, and keeps the redirect as the metadata entry of the requested path, fresh for
   `cache.metadataTtlSeconds` (3600) after it was read (R-REPO-027). A request within the period is served the target's stored file
   without an upstream request; after it, the remote asks the upstream for the requested path again with a `HEAD` that follows redirects
-  within the origin alone: the same target refreshes the entry, another one is fetched and stored under its own path, and the earlier
+  within the origin: the same target refreshes the entry, another one is fetched and stored under its own path, and the earlier
   target stays stored as the fixed file it is. The last same-origin hop of a chain names the file; a redirect to another origin after it
-  (an asset host, an object store's signed URL) only delivers the bytes, is never kept and never receives the `HEAD`. The first fetch of
-  a name costs three upstream exchanges (the `GET` whose answer shows the move and is not stored, the `HEAD`, the target's `GET`), a
-  path that does not move one. An upstream that does not answer leaves the last target in use within
+  (an asset host, an object store's signed URL) delivers the bytes and is never kept; the `HEAD` follows it once, without a credential,
+  for the digest only (R-GENERIC-013). The first fetch of a name costs three upstream exchanges (the `GET` whose answer shows the move
+  and is not stored, the `HEAD`, the target's `GET`), a path that does not move one. An upstream that does not answer leaves the last target in use within
   `cache.maxStaleSeconds` (R-REPO-027). A path whose content changes without a redirect stays as first fetched: the gap
   [H-3231](#h-3231--a-file-that-changes-without-a-redirect-is-served-as-first-fetched).
 - **The negative cache** (R-REPO-028): an upstream `404` or `410` is remembered for `cache.notFoundTtlSeconds` (1800 s); a request within
@@ -1166,8 +1167,11 @@ Acceptance criteria:
 ### R-GENERIC-013 · SHA-256 lookup for uncached items
 Priority: **P2** · Covers: PKG-GENERIC-007
 
-Status: **Built** (FC-42): `upstreamDigest` and `statedDigest` of [remote.go](../../../internal/formats/generic/remote.go), the name's
-document of [names.go](../../../internal/formats/generic/names.go); unit `TestR_GENERIC_013_TheNameKeepsTheDigestTheUpstreamStated`,
+Status: **Built** (FC-42; SW-21 past a redirect to another host): `upstreamDigest` and `statedDigest` of
+[remote.go](../../../internal/formats/generic/remote.go), the name's document of [names.go](../../../internal/formats/generic/names.go),
+`pastOrigin` of [fetch.go](../../../internal/proxy/fetch.go) and `FollowPastOrigin` of
+[follow.go](../../../internal/outbound/follow.go); unit `TestR_GENERIC_013_TheNameKeepsTheDigestTheUpstreamStated`,
+`TestR_GENERIC_013_TheDigestPastARedirectToAnotherOrigin`, `TestR_GENERIC_013_ANameQuestionFollowsTheRedirectToAnotherOriginForTheDigest`,
 integration `TestR_GENERIC_023_AHeadOfAFileDownloadsItInTheBackground/R-GENERIC-013…`.
 
 A client asks a generic remote repository for an item's SHA-256 before the item is cached. A companion file (`<file>.sha256` at the
@@ -1179,9 +1183,16 @@ sequenceDiagram
     participant C as Client
     participant Q as Generic remote
     participant U as Upstream
+    participant A as Other host
     C->>Q: HEAD x (not stored)
     Q->>U: HEAD x, the question of x's name (egress rules, credentials)
-    U-->>Q: 200, Repr-Digest or X-Checksum-Sha256
+    alt the upstream answers
+        U-->>Q: 200, Repr-Digest or X-Checksum-Sha256
+    else it redirects to another host
+        U-->>Q: 302 to the other host
+        Q->>A: HEAD, the redirect's rules, no credential
+        A-->>Q: 200, Repr-Digest or X-Checksum-Sha256
+    end
     Note over Q: name x → x, sha-256=:…: kept for cache.metadataTtlSeconds
     Q-->>C: 200, Repr-Digest: sha-256=:…:
     C->>Q: GET x
@@ -1195,12 +1206,15 @@ sequenceDiagram
 | `Repr-Digest` with a member `sha-256` (RFC 9530) | `Repr-Digest: sha-256=:<base64>:`, the form Quader answers for a stored file ([storage.md](../storage.md) R-STOR-012) |
 | else `X-Checksum-Sha256: <64 hex>` | the same value as `Repr-Digest` |
 | a `Content-Encoding` other than `identity`, only another algorithm, a value that is no SHA-256, none | no `Repr-Digest` |
+| a redirect to another host the `GET` would refuse (R-REPO-039: the hop limit, `https` to `http`, the egress rules), or that host's answer fails or is no 2xx | no `Repr-Digest` |
 | the file is stored | Quader's own digest of the stored bytes, whatever the upstream states |
 
-- **One upstream request, no body.** The digest is read from the answer to the question of the file's name (R-GENERIC-021), the `HEAD`
+- **One upstream exchange, no body.** The digest is read from the answer to the question of the file's name (R-GENERIC-021), the `HEAD`
   every `HEAD` of a path the remote knows nothing of already sends, through the remote's client: its egress rules, trust store,
-  credentials and limits, as for a `GET`. The name's document keeps the digest on its second line, so a `HEAD` within
-  `cache.metadataTtlSeconds` answers it again without asking the upstream for it.
+  credentials and limits, as for a `GET`. Where the upstream redirects to another host, the `HEAD` follows that redirect as the `GET`
+  would, with no credential, custom header or client certificate, and reads that host's answer
+  ([Q-GENERIC-51](#q-generic-51--the-question-of-a-name-follows-the-redirect-to-another-host-for-the-digest)). The name's document keeps
+  the digest on its second line, so a `HEAD` within `cache.metadataTtlSeconds` answers it again without asking the upstream for it.
 - **A claim, not a check.** The digest is the upstream's statement. The `GET` that stores the file computes its own digest and never
   reads the stated one, so a wrong statement neither refuses nor marks the file; after the fill a `HEAD` answers Quader's digest.
 - **The probe is unchanged** (R-GENERIC-023): the `HEAD` starts the background download where the remote's switch allows it.
@@ -1208,10 +1222,12 @@ sequenceDiagram
 Acceptance criteria:
 
 - Unit: the name keeps the digest of `Repr-Digest`, else of `X-Checksum-Sha256`, and none for a coded answer, another algorithm, a short
-  value or a non-2xx answer; a stored name with a broken digest is refused.
-- Integration (`genericremote`, a remote with `downloadOnProbe` off, four files of 4 bytes): a `HEAD` of each answers the stated digest
-  (or none) and fetches no file, a second one of a file answers it from the stored name; a file whose upstream states the digest of other bytes is served by a `GET`, and a `HEAD` then answers
-  Quader's digest.
+  value or a non-2xx answer; a stored name with a broken digest is refused. An answer followed past a redirect to another host names the
+  last path within the origin and keeps that host's digest. The follow sends that host no credential, and a hop the egress rules deny or
+  past the hop limit, counted over the whole chain, is refused.
+- Integration (`genericremote`, a remote with `downloadOnProbe` off, five files of 4 bytes): a `HEAD` of each answers the stated digest
+  (or none) and fetches no file, a file redirected to another host included; a second one of a file answers it from the stored name; a
+  file whose upstream states the digest of other bytes is served by a `GET`, and a `HEAD` then answers Quader's digest.
 
 ### R-GENERIC-014 · HTTP build cache on a generic repository
 Priority: **P2** · Covers: PKG-GENERIC-009
@@ -1975,13 +1991,34 @@ format already asks the upstream with a `HEAD` for the name of every path it kno
 
 | Option | For | Against |
 |---|---|---|
-| (a) The format reads the digest from the answer to the name's question and keeps it in the name's document (chosen) | No upstream request more; the format's own code; a second `HEAD` within the name's period answers without asking | A digest stated only past a redirect to another origin is not read (H-3600) |
+| (a) The format reads the digest from the answer to the name's question and keeps it in the name's document (chosen) | No upstream request more; the format's own code; a second `HEAD` within the name's period answers without asking | A digest stated only past a redirect to another origin is not read (H-3600, closed by Q-GENERIC-51) |
 | (b) The engine forwards the digest headers of every format's `HEAD` | One place | Every format's `HEAD` changes, and the two header names reach clients of formats whose upstreams never send them |
 | (c) A contract hook that lets a format name headers of the engine's `HEAD` | Exact | One more optional interface for one format |
 | (d) Trust the digest: check the fill against it | A wrong statement is caught | A stated digest is no publisher's signature; a mismatch would refuse a file the client may still want, for a header the upstream may compute differently |
 
 **Choice:** (a), answered as `Repr-Digest`, the one form Quader answers for a stored file, and never checked against the fill.
 **Applied in the spec:** R-GENERIC-013.
+
+### Q-GENERIC-51 · The question of a name follows the redirect to another host for the digest
+
+Status: **Decided by the development agent** on 2026-12-15 (the sweep plan, H-3600) — selected from the options below; it stands until
+the owner objects. Built (SW-21).
+
+Context: the question of a name stops at the redirect that leaves the upstream's origin
+([Q-ARCH-1176](../architecture.md#q-arch-1176--a-format-may-keep-a-redirect-within-the-upstreams-origin-as-a-document)), so where a release
+host redirects its files to an object store, the digest that store states was never read (H-3600). The `GET` of the same file follows
+that redirect already (R-REPO-039) [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The engine follows the redirect once more, as the `GET` would, with no credential, and hands the format that answer (chosen) | The format reads the digest as before; the hop limit, `https` to `http` and the egress rules are the client's own; a refused or failed hop leaves the redirect the answer | One more request to the other host per question of a name, a `GET`'s question of a name that moves included |
+| (b) The handler's `HEAD` reads the digest from the engine's `HEAD` of the file, which follows every redirect | No request more | The engine forwards no digest header for any format (Q-GENERIC-50 (b), (c)) |
+| (c) Keep the gap | Nothing changes | A client that checks before it downloads gets no digest from such an upstream |
+
+**Choice:** (a). The follow carries no credential, custom header or client certificate, also where `forwardAuthOnRedirect` would send
+them: it reads a statement Quader never trusts (Q-GENERIC-50 (d)), and a signed address needs none. It is a hop of the question's
+exchange, not a fetch: it neither fails the question nor moves the circuit. **Applied in the spec:** R-GENERIC-013, R-GENERIC-021,
+[architecture.md](../architecture.md) R-ARCH-008 (`RedirectNamer`).
 
 ## What this does not cover
 
@@ -2054,7 +2091,14 @@ makes it real: a person deleting a module's newest versions by hand while a rule
 
 Component: the stated digest of a generic remote (R-GENERIC-013, Q-GENERIC-50; `acceptName` of
 [names.go](../../../internal/formats/generic/names.go)). Subject: a client's `HEAD` of a file the remote does not store. Live since FC-42.
-The question of a name follows redirects within the upstream's origin only, so where the upstream answers with a redirect to another host
-(a release host whose files lie in an object store), the answer the digest is read from is the redirect, which states none, and the
-`HEAD` answers no `Repr-Digest` until the file is stored. What makes it real: a client that asks a `HEAD` for the digest before it
-downloads, against an upstream that redirects its files to another origin.
+**Closed on 2026-12-15** by SW-21 ([Q-GENERIC-51](#q-generic-51--the-question-of-a-name-follows-the-redirect-to-another-host-for-the-digest)):
+the question of a name follows the redirect to another host as the `GET` would, without a credential, and reads the digest that host
+states. What remains is [H-3690](#h-3690--a-host-past-the-redirect-that-states-no-sha-256-gives-no-digest-until-the-file-is-stored).
+
+### H-3690 · A host past the redirect that states no SHA-256 gives no digest until the file is stored
+
+Component: the stated digest of a generic remote past a redirect (R-GENERIC-013, Q-GENERIC-51). Subject: a client's `HEAD` of a file the
+remote does not store. Live since SW-21. The digest is read from `Repr-Digest` and `X-Checksum-Sha256` alone. GitHub's asset host
+answered the `HEAD` of a release file with `200` and only `x-ms-blob-content-md5`, an MD5 [V-live, 2026-12-15, one request], so a GitHub
+release still answers no `Repr-Digest` until a `GET` stored the file; so does an address signed for a `GET` alone that refuses a `HEAD`.
+What makes it real: a client that asks a `HEAD` for the digest before it downloads, against such a host.

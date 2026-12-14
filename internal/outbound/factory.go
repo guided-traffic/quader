@@ -354,7 +354,7 @@ func (f *Factory) Client(purpose string, opts ...ClientOption) *http.Client {
 		if credentialInBody(req) || (len(via) > 0 && redirectsWithinOrigin(req) && !sameOrigin(req.URL, via[0].URL)) {
 			return http.ErrUseLastResponse
 		}
-		if len(via) > maxHops {
+		if hopOf(req) > maxHops { // the hops of the whole chain, also one FollowPastOrigin continues
 			return fmt.Errorf("%w: more than %d hops", ErrTooManyRedirects, maxHops)
 		}
 		if len(via) > 0 && via[len(via)-1].URL.Scheme == "https" && req.URL.Scheme == "http" {

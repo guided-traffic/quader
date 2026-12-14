@@ -132,12 +132,13 @@ func TestR_GENERIC_021_ARedirectWithinTheOriginIsANameThatMoves(t *testing.T) {
 	if n := e.stub.counts.Snapshot().Total() - before; n != 0 {
 		t.Errorf("the earlier target asked the upstream %d times, want never", n)
 	}
-	// The question of a name stops at the redirect that leaves the origin (Q-ARCH-1176): an asset host's signed address is never asked
-	// with a HEAD.
-	if n := e.stub.counts.Snapshot().Sum(func(en stubkit.Entry) bool {
+	// The question of a name names the last path within the origin (Q-ARCH-1176) and follows the redirect that leaves it once, with a
+	// HEAD, for the digest the asset host states (Q-GENERIC-51): one HEAD there per question.
+	snap := e.stub.counts.Snapshot()
+	if n, asked := snap.Sum(func(en stubkit.Entry) bool {
 		return en.Method == http.MethodHead && stubkit.HostName(en.Host) == assetsHost
-	}); n != 0 {
-		t.Errorf("the asset host received %d HEADs, want none", n)
+	}), snap.Requests(http.MethodHead, "/releases/latest/x"); n != asked || asked == 0 {
+		t.Errorf("the asset host received %d HEADs for %d questions of the name, want one each", n, asked)
 	}
 }
 

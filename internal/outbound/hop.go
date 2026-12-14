@@ -213,8 +213,8 @@ type withinOriginKey struct{}
 // WithRedirectsWithinOrigin marks the requests made with the returned context as ones that follow a redirect only within the origin
 // (scheme, host and port) of the request they started with: a redirect to another origin is not followed, and its 3xx is the answer.
 // The question a remote asks for the name a path stands for sends it (formats/generic.md R-GENERIC-021, Q-GENERIC-42): the last hop
-// within the upstream's origin names the file, and a hop to another host would only deliver its bytes. Every other rule of a redirect
-// (R-REPO-039) still holds.
+// within the upstream's origin names the file, and a hop to another host would only deliver its bytes ([FollowPastOrigin] asks it for
+// the digest alone). Every other rule of a redirect (R-REPO-039) still holds.
 func WithRedirectsWithinOrigin(ctx context.Context) context.Context {
 	return context.WithValue(ctx, withinOriginKey{}, true)
 }

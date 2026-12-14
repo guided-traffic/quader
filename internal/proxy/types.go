@@ -409,8 +409,9 @@ type Adapter interface {
 
 // RedirectNamer is an optional interface of an [Adapter]: the metadata document at path and variant is the name the upstream gives the
 // path by a redirect within its origin (formats/generic.md R-GENERIC-021, Q-GENERIC-42). Its request follows redirects within the
-// upstream's origin alone, and the 3xx of a redirect to another origin is its answer, which reaches [Adapter.AcceptResponse] as a success
-// of the document's fetch: the adapter turns it into the document.
+// upstream's origin alone; the redirect to another origin is followed once more without a credential ([fetcher.pastOrigin], Q-GENERIC-51),
+// and its 2xx, else the 3xx, reaches [Adapter.AcceptResponse] as a success of the document's fetch: the adapter turns it into the
+// document.
 type RedirectNamer interface {
 	NamesByRedirect(path, variant string) bool
 }

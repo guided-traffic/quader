@@ -386,9 +386,10 @@ type Revalidator interface {
 
 // RedirectNamer is an optional interface of a [RemoteAdapter]: the document at p and variant is the name the upstream gives a path by a
 // redirect within its origin (formats/generic.md R-GENERIC-021, Q-GENERIC-42), such as GitHub's releases/latest/download/<file>, which
-// redirects to the file of one release. The engine sends its request following redirects within the upstream's origin alone: a redirect
-// to another origin is not followed, and its 3xx reaches AcceptResponse as the answer, which the format turns into the document; the
-// request of that answer (resp.Request) is the last hop within the origin. The document ages and is refreshed as any (R-REPO-027).
+// redirects to the file of one release. The engine sends its request following redirects within the upstream's origin alone; a redirect
+// to another origin it follows once more, without a credential, under the rules of a redirect (Q-GENERIC-51). That answer's 2xx reaches
+// AcceptResponse, else the 3xx, which the format turns into the document; the chain of its request (resp.Request) leads back through the
+// last hop within the origin. The document ages and is refreshed as any (R-REPO-027).
 // Register reads it off the adapter into RemoteCaps.Redirects.
 type RedirectNamer interface {
 	NamesByRedirect(p Path, variant string) bool

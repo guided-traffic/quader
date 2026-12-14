@@ -2019,8 +2019,9 @@ type Revalidator interface {
 }
 
 // RedirectNamer: the document of a variant is the name a redirect gives a path (Q-ARCH-1176; the generic remote's name that moves,
-// formats/generic.md Q-GENERIC-42). The engine sends its request following redirects within the upstream's origin alone and takes a
-// redirect that leaves the origin as the answer; AcceptResponse reads the chain from resp.Request and writes the document.
+// formats/generic.md Q-GENERIC-42). The engine sends its request following redirects within the upstream's origin alone; a redirect that
+// leaves the origin it follows once more, without a credential, and that 2xx is the answer, else the redirect (Q-GENERIC-51).
+// AcceptResponse reads the chain from resp.Request and writes the document.
 type RedirectNamer interface {
 	NamesByRedirect(p Path, variant string) bool
 }
@@ -15705,6 +15706,12 @@ flowchart LR
 
 **Choice:** (a). An addition to the frozen contract, so `ContractVersion` stays 23 (R-ARCH-025). **Applied in the spec:** R-ARCH-008's
 block and table; [formats/generic.md](formats/generic.md) R-GENERIC-021.
+
+Revisited on 2026-12-15 by [Q-GENERIC-51](formats/generic.md#q-generic-51--the-question-of-a-name-follows-the-redirect-to-another-host-for-the-digest)
+(SW-21): the name is still read from the last hop within the origin, but the engine follows the redirect that leaves it once more,
+without a credential, under the client's rules of a redirect (`outbound.FollowPastOrigin`), and hands the format that 2xx, so that the
+digest the other host states is read; a refused or failed hop leaves the redirect the answer. The asset host now receives one `HEAD` per
+question.
 
 ### Q-ARCH-1178 · The format contract gains a yank and artifacts named by their document
 

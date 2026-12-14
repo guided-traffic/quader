@@ -446,14 +446,7 @@ func (f *fetcher) sendOnce(ctx context.Context, req *http.Request) (resp *http.R
 		var wrote atomic.Bool
 		trace := &httptrace.ClientTrace{WroteHeaderField: func(string, []string) { wrote.Store(true) }}
 		rctx = httptrace.WithClientTrace(rctx, trace)
-		call := outbound.Call{
-			OnBehalfOf: rq.Caller.Principal, Repo: rem.Repo.Name.String(), Attempt: attempt, FlightRole: f.st.role,
-			CollapsedWaiters: func() int { return int(f.fl.joined.Load()) }, CacheStatus: f.box.get,
-		}
-		if rq.background() {
-			// The record of a pass's request names the pass's job and no caller (R-REPO-057).
-			call.FlightRole, call.OnBehalfOf, call.JobID = roleMirror, "", rq.JobID
-		}
+		call := f.call(attempt)
 		if w, ok := f.slotWait(attempt); ok {
 			call.SlotWait = outbound.NewSlotWait(w)
 		}
@@ -481,6 +474,20 @@ func (f *fetcher) sendOnce(ctx context.Context, req *http.Request) (resp *http.R
 			return nil, nil, idle, ctx.Err()
 		}
 	}
+}
+
+// call is the record of the fetch's upstream request at attempt: its caller, repository and role.
+func (f *fetcher) call(attempt int) outbound.Call {
+	rq := f.rq
+	c := outbound.Call{
+		OnBehalfOf: rq.Caller.Principal, Repo: rq.Remote.Repo.Name.String(), Attempt: attempt, FlightRole: f.st.role,
+		CollapsedWaiters: func() int { return int(f.fl.joined.Load()) }, CacheStatus: f.box.get,
+	}
+	if rq.background() {
+		// The record of a pass's request names the pass's job and no caller (R-REPO-057).
+		c.FlightRole, c.OnBehalfOf, c.JobID = roleMirror, "", rq.JobID
+	}
+	return c
 }
 
 // slotWait is the slot_wait_ms of the upstream request of an attempt (Q-REPO-236): the first request sent under a slot reports
@@ -572,7 +579,8 @@ func (f *fetcher) respond(ctx context.Context, resp *http.Response, idle *atomic
 	case s == http.StatusNotModified && f.conditional:
 		return f.notModified(ctx, resp)
 	case s >= 300 && s < 400 && f.namesByRedirect():
-		return f.metadata(ctx, resp, idle) // the redirect that leaves the upstream's origin is the name's answer (Q-GENERIC-42)
+		// The redirect that leaves the upstream's origin names the file (Q-GENERIC-42); the answer past it states its digest.
+		return f.metadata(ctx, f.pastOrigin(ctx, resp), idle) //nolint:bodyclose // pastOrigin closed the body of its answer
 	case s >= 200 && s < 300:
 		if f.rq.Kind == Artifact {
 			return f.artifact(ctx, resp, idle)
@@ -598,6 +606,28 @@ func (f *fetcher) respond(ctx context.Context, resp *http.Response, idle *atomic
 		sniffed = sniff
 	}
 	return f.failed(ctx, classifyStatusSniffed(f.rq.Remote, resp, sniffed))
+}
+
+// pastOrigin follows the redirect to another origin that ended a name's question, for what the upstream states there about the file
+// (formats/generic.md R-GENERIC-013, Q-GENERIC-51): one more request of the same exchange, under the client's rules of a redirect and with
+// no credential (outbound.FollowPastOrigin). Its 2xx, whose request leads back through the last hop within the origin, is the answer the
+// adapter reads; a refused hop, a failure and any other status leave the redirect the answer, as before, and none of them is a failure of
+// the fetch or moves the circuit.
+//
+//	HEAD x ──302──▶ (within the origin) ──302 to another origin──▶ HEAD there ──2xx──▶ AcceptResponse reads the 2xx and its chain
+//	                                                                          └─refused, failed or not 2xx──▶ AcceptResponse reads the 302
+func (f *fetcher) pastOrigin(ctx context.Context, stopped *http.Response) *http.Response {
+	resp, err := outbound.FollowPastOrigin(outbound.WithCall(ctx, f.call(1)), f.cl.HTTP(), stopped)
+	if err != nil {
+		return stopped // the upstream log and the outbound metrics record a hop that was sent and failed
+	}
+	f.e.m.request(f.rq.Remote.Repo.Name.String(), resp.StatusCode)
+	_ = resp.Body.Close() // the record of the request completes; a HEAD has no body, and a GET's is not the name's
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return stopped
+	}
+	resp.Body = http.NoBody
+	return resp
 }
 
 // namesByRedirect says that the fetch asks the upstream for the name it gives the path by a redirect within its origin ([RedirectNamer]).

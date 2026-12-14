@@ -20,7 +20,8 @@ import (
 // escaped path below the remote's URL, fresh for cache.metadataTtlSeconds and then asked again (R-REPO-027).
 //
 //	GET latest/x, nothing known   GET latest/x ──302──▶ v1/x ──302──▶ other origin   the answer names a move: nothing is stored
-//	                              HEAD latest/x ──302──▶ v1/x ──302──▶ (not followed) the name latest/x → v1/x is stored
+//	                              HEAD latest/x ──302──▶ v1/x ──302──▶ other origin   the name latest/x → v1/x is stored, with the
+//	                                                                                  digest the other origin states (Q-GENERIC-51)
 //	                              GET v1/x ──302──▶ other origin ──200──▶             the file is stored under v1/x
 //	GET latest/x, name fresh      the stored file of v1/x, no upstream request
 //	GET latest/x, name stale      HEAD latest/x as above: the same target renews the name, another one is fetched under its own path
@@ -136,10 +137,12 @@ func filePath(escaped string) (string, bool) {
 	return params.Get("path"), true
 }
 
-// acceptName turns the answer to the question of a name (a HEAD that followed redirects within the upstream's origin only) into the
-// document: the target's escaped path, or p's own when no hop within the origin named another path of the remote (the path does not
-// move now), and on a second line the SHA-256 the answer states for the target's file (upstreamDigest, R-GENERIC-013). The upstream's
-// validators are dropped, so the name is asked again in full after its period.
+// acceptName turns the answer to the question of a name into the document: the target's escaped path, or p's own when no hop within the
+// origin named another path of the remote (the path does not move now), and on a second line the SHA-256 the answer states for the
+// target's file (upstreamDigest, R-GENERIC-013). The answer is the 2xx of the upstream's origin, or of the other origin its redirect leads
+// to, which the engine follows under the rules of a redirect and with no credential (Q-GENERIC-51); where it refuses or fails that hop,
+// the redirect is the answer and states none. The upstream's validators are dropped, so the name is asked again in full after its
+// period.
 func acceptName(p string, resp *http.Response) error {
 	digest := upstreamDigest(resp)
 	hop := lastWithinOrigin(resp.Request)
