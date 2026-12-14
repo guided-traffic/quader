@@ -40,9 +40,7 @@ const (
 	manifestType = "application/vnd.oci.image.manifest.v1+json"
 	repoKey      = "docker-local"
 	cve          = "CVE-2024-3094"
-	taskOff      = `{"vuln-sync-osv":{"enabled":false,"schedule":"*/15 * * * *"},"vuln-sync-osv-full":{"enabled":false,"schedule":"17 3 * * 0"},` +
-		`"vuln-sync-kev":{"enabled":false,"schedule":"41 */6 * * *"},"vuln-sync-trivy-db":{"enabled":false,"schedule":"23 */6 * * *"},` +
-		`"vuln-image-scan":{"enabled":false,"schedule":"*/5 * * * *"}}`
+	taskOff      = `{"vuln-image-scan":{"enabled":false,"schedule":"*/5 * * * *"}}`
 )
 
 // fakeAnalyser is the analyser behind the seam in the scanner replica, for both steps: it counts how often the layers are read and how
@@ -222,10 +220,9 @@ func newFlowWith(t *testing.T, o options) *flow {
 	t.Helper()
 	dir := t.TempDir()
 	// The stack serves every listener with its pair and makes its CA the internal CA: the worker's call to the scanner and the scanner's
-	// pull from the scan listener are mutual TLS, as in the chart (R-HA-066). The advisory sources are off: their syncs would share the
-	// vuln queue's one slot with the image scan.
+	// pull from the scan listener are mutual TLS, as in the chart (R-HA-066). The schedule of the image scan is off (taskOff): a scan runs
+	// when a test asks for it or a commit wakes it.
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "vulnimage", TLS: true, Env: append([]string{
-		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off", "QUADER_VULNERABILITIES_SOURCES_KEV_MODE=off", "QUADER_VULNERABILITIES_SOURCES_EOL_MODE=off",
 		"QUADER_VULNERABILITIES_IMAGES_SCAN_DIR=" + dir, "QUADER_VULNERABILITIES_IMAGES_SCAN_DELAY=0s",
 		"QUADER_MAINTENANCE_TASKS=" + taskOff, "QUADER_CLUSTER_EPOCH_POLL_INTERVAL=500ms", "QUADER_JOBS_POLL_INTERVAL=200ms",
 	}, o.stackEnv...)})

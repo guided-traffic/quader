@@ -231,8 +231,6 @@ func TestR_VULN_017_TheReferenceLockfileMatchesThePublicAnswer(t *testing.T) {
 		"QUADER_VULNERABILITIES_SOURCES_OSV_BASE_URL=" + osvSrv.URL + "/",
 		`QUADER_VULNERABILITIES_SOURCES_OSV_ECOSYSTEMS=["npm"]`,
 		"QUADER_VULNERABILITIES_SOURCES_KEV_MODE=off",
-		`QUADER_MAINTENANCE_TASKS={"vuln-sync-osv":{"enabled":false,"schedule":"*/15 * * * *"},"vuln-sync-osv-full":{"enabled":false,"schedule":"17 3 * * 0"},` +
-			`"vuln-sync-kev":{"enabled":false,"schedule":"41 */6 * * *"}}`,
 		"QUADER_CLUSTER_EPOCH_POLL_INTERVAL=500ms", "QUADER_JOBS_POLL_INTERVAL=200ms",
 	}})
 	rita, reader := st.User("rita"), st.User("reader")

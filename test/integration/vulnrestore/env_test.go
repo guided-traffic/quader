@@ -75,8 +75,6 @@ func newEnv(t *testing.T, extra ...string) *env {
 		"QUADER_VULNERABILITIES_SOURCES_OSV_BASE_URL=" + run.URL + "/",
 		`QUADER_VULNERABILITIES_SOURCES_OSV_ECOSYSTEMS=["npm"]`,
 		"QUADER_VULNERABILITIES_SOURCES_KEV_MODE=off",
-		// A worker enqueues the latest due slot of its tasks when it starts; the test decides when the sync runs.
-		`QUADER_MAINTENANCE_TASKS={"vuln-sync-osv":{"enabled":false,"schedule":"*/15 * * * *"},"vuln-sync-osv-full":{"enabled":false,"schedule":"17 3 * * 0"},"vuln-sync-kev":{"enabled":false,"schedule":"41 */6 * * *"}}`,
 		"QUADER_METRICS_DB_GAUGE_INTERVAL=1s",
 	}, extra...)})
 	e := &env{t: t, st: st, stub: stub, run: run}

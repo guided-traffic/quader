@@ -144,7 +144,7 @@ func (s *Stack) Start(tb testing.TB, o ReplicaOptions) *Replica {
 		// The role all leaves it empty: it builds no image scanner, and its job ends at once (Q-ARCH-563).
 		environ = append(environ, "QUADER_VULNERABILITIES_IMAGES_SCANNER_URL=http://"+closedAddr)
 	}
-	environ = append(environ, o.Env...)
+	environ = mergeTasks(tb, append(environ, o.Env...))
 	if o.UI == nil {
 		ui, err := placeholderUI()
 		if err != nil {

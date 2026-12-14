@@ -48,10 +48,6 @@ const (
 	version = "1.0.0"
 
 	bulk = "-/npm/v1/security/advisories/bulk"
-
-	// taskOff keeps the scheduler from running the sync by itself: the test starts it through the task API.
-	taskOff = `{"vuln-sync-osv":{"enabled":false,"schedule":"*/15 * * * *"},"vuln-sync-osv-full":{"enabled":false,"schedule":"17 3 * * 0"},` +
-		`"vuln-sync-kev":{"enabled":false,"schedule":"41 */6 * * *"}}`
 )
 
 // flow is the installation of the test.
@@ -115,7 +111,6 @@ func newFlow(t *testing.T) *flow {
 		"QUADER_VULNERABILITIES_SOURCES_KEV_MODE=off",
 		// The test upstream stands for the public registry: a remote repository is matched with auto when its host is listed (R-VULN-010).
 		`QUADER_VULNERABILITIES_MATCHING_PUBLIC_UPSTREAMS={"npm":["127.0.0.1"]}`,
-		"QUADER_MAINTENANCE_TASKS=" + taskOff,
 		"QUADER_CLUSTER_EPOCH_POLL_INTERVAL=500ms", "QUADER_JOBS_POLL_INTERVAL=200ms",
 		"QUADER_PROXY_LOCK_POLL_INTERVAL_MS=50",
 	}})

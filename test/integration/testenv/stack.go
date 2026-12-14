@@ -6,8 +6,10 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"io"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -87,6 +89,51 @@ type Stack struct {
 // closedAddr is an address nothing listens on: a connection to it is refused at once, without a name to look up. It stands for a
 // service a stack does not run: a Sentinel that never answers, a scanner nobody started, the advisory sources.
 const closedAddr = "127.0.0.1:1"
+
+// stackTasks is the maintenance.tasks of every stack: the scheduled syncs of the advisory sources and of the image scanners'
+// databases are off. On a stack each could only fail (its source names closedAddr, its database's repository does not exist),
+// and a worker's first scheduler tick queued all of them: a failed job, an ERROR line of the sync and an egress-denied WARN per
+// source and ecosystem, 21 lines in every worker's log, ahead of a test's own errors in what a failed test prints, and
+// the vuln queue's one slot taken while a test's image scan or sync waited (Q-ARCH-1277). A run through the task API
+// (POST /api/v1/system/tasks/<name>/run) still runs a disabled task. A test's own task list is merged over this one
+// (mergeTasks), so it names only the tasks it changes.
+const stackTasks = `{"vuln-sync-osv":{"enabled":false,"schedule":"*/15 * * * *"},"vuln-sync-osv-full":{"enabled":false,"schedule":"17 3 * * 0"},` +
+	`"vuln-sync-kev":{"enabled":false,"schedule":"41 */6 * * *"},"vuln-sync-eol":{"enabled":false,"schedule":"29 */6 * * *"},` +
+	`"vuln-sync-trivy-db":{"enabled":false,"schedule":"23 */6 * * *"},"vuln-sync-grype-db":{"enabled":false,"schedule":"53 */6 * * *"}}`
+
+// tasksKey is the environment variable of maintenance.tasks.
+const tasksKey = "QUADER_MAINTENANCE_TASKS="
+
+// mergeTasks folds every QUADER_MAINTENANCE_TASKS of environ into one, the later entries of a task over the earlier ones, so a
+// test's list changes the tasks it names and keeps the stack's (stackTasks) for the rest. The configuration reads the variable
+// as the whole map, and a task it does not name runs on its default schedule.
+func mergeTasks(tb testing.TB, environ []string) []string {
+	tb.Helper()
+	merged := map[string]json.RawMessage{}
+	out := make([]string, 0, len(environ))
+	n := 0
+	for _, e := range environ {
+		v, ok := strings.CutPrefix(e, tasksKey)
+		if !ok {
+			out = append(out, e)
+			continue
+		}
+		n++
+		var m map[string]json.RawMessage
+		if err := json.Unmarshal([]byte(v), &m); err != nil {
+			tb.Fatalf("%s is not a JSON map: %v", strings.TrimSuffix(tasksKey, "="), err)
+		}
+		maps.Copy(merged, m)
+	}
+	if n == 0 {
+		return out
+	}
+	b, err := json.Marshal(merged)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return append(out, tasksKey+string(b))
+}
 
 // Quiet is a logger that discards.
 func Quiet() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
@@ -207,7 +254,7 @@ func NewStack(tb testing.TB, o StackOptions) *Stack {
 		s.signIn = true
 		s.base = append(s.base, signInEnv(tb, dir)...)
 	}
-	s.base = append(s.base, o.Env...)
+	s.base = mergeTasks(tb, append(s.base, o.Env...))
 	if !o.Empty {
 		s.Project(DefaultProject)
 	}
@@ -283,10 +330,10 @@ func (s *Stack) environ(host, port, name, userFile, passFile string) []string {
 		// QUADER_API_RATE_LIMITS_ENABLED=true).
 		"QUADER_API_RATE_LIMITS_ENABLED=false",
 		// The advisory sources of the vulnerability scanning default to the public internet. A test never reaches it: their URLs
-		// name closedAddr, so the sync a worker's first scheduler tick queues on the vuln queue is refused at once, by the egress
-		// policy or by the port, and frees the queue's one slot for the image scan or the sync a test waits for. Hosts in .invalid
-		// held the slot as long as a resolver took to answer for them: 4.2 s and still open in CI (49151232121, Q-ARCH-1270). A
-		// test of a source points it at its stub.
+		// name closedAddr, refused at once by the egress policy or the port and without a name lookup (Q-ARCH-1270), and no
+		// schedule runs their syncs or the image scanners' databases' (stackTasks, Q-ARCH-1277). A test of a source points it at
+		// its stub and runs the task through the task API.
+		tasksKey + stackTasks,
 		"QUADER_VULNERABILITIES_SOURCES_OSV_BASE_URL=https://" + closedAddr + "/",
 		"QUADER_VULNERABILITIES_SOURCES_KEV_URL=https://" + closedAddr + "/known_exploited_vulnerabilities.json",
 		"QUADER_VULNERABILITIES_SOURCES_EOL_URL=https://" + closedAddr + "/api/v1/products/full",

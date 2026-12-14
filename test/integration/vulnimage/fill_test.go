@@ -88,9 +88,7 @@ func (h *hub) options(o options) options {
 }
 
 // The schedules of both scans are off: what a fill stores reaches each scan through the wake-up of its commit alone.
-const scansOff = `{"vuln-sync-osv":{"enabled":false,"schedule":"*/15 * * * *"},"vuln-sync-osv-full":{"enabled":false,"schedule":"17 3 * * 0"},` +
-	`"vuln-sync-kev":{"enabled":false,"schedule":"41 */6 * * *"},"vuln-sync-trivy-db":{"enabled":false,"schedule":"23 */6 * * *"},` +
-	`"vuln-image-scan":{"enabled":false,"schedule":"*/5 * * * *"},"malware-scan":{"enabled":false,"schedule":"*/5 * * * *"}}`
+const scansOff = `{"vuln-image-scan":{"enabled":false,"schedule":"*/5 * * * *"},"malware-scan":{"enabled":false,"schedule":"*/5 * * * *"}}`
 
 // R-VULN-050, R-MAL-035: an image that a download ahead stores (R-CUR-010, the queue's run on the worker, the path of a mirror pass and of
 // an examination as well) and an image that a client's pull fills (the remote engine on the web replica) are each scanned for

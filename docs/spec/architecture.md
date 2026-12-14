@@ -15941,6 +15941,27 @@ and the token it mints is accepted there.
 
 **Choice:** (a). **Applied in the spec:** R-ARCH-008, R-ARCH-009, [formats/terraform.md](formats/terraform.md) R-TF-002.
 
+### Q-ARCH-1277 · A stack schedules no sync of an advisory source or a scanner's database
+
+Status: **Decided by the development agent on 2026-12-14**, building package UT-14 — selected from the options below; it stands until
+the owner objects.
+
+Context: after Q-ARCH-1270 a worker's first scheduler tick still queued every sync of the stack: OSV per ecosystem, KEV, end-of-life,
+and the image scanners' databases, whose repository a stack does not have. Each failed at once and left a failed job, an ERROR line
+and, per source and ecosystem, an egress-denied WARN in the worker's log: 29 WARN and ERROR lines in a new worker's first 6 s, the
+first that a failed test's printout of the replica shows. `vulnsync`, `vulnflow`, `vulnrestore`, `vulnaudit` and `vulnimage` each
+switched the same tasks off with a list of their own, and a list replaces the whole of `maintenance.tasks`.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The stack's environment disables the six scheduled syncs, and the harness merges a test's task list over the stack's (chosen) | No schedule starts a sync; a run through the task API still runs one | No mode changes, so no area's meaning moves (the reason Q-ARCH-1270 kept the sources online); the five lists shrink to the tasks their areas own | The first tick's queueing of those six tasks is exercised by no area; the scheduler's own areas (`coordination`, `server`) test it on other tasks |
+| (b) The egress refusal of an advisory source logs at another level on a stack | — | — | A product setting only tests would use; R-REPO-038 makes the refusal a security event |
+| (c) Each area that prints its logs filters the lines | — | — | Every area has to know it, and the failed jobs and the slot stay |
+
+**Choice:** (a). **Rationale:** a sync that can only fail on a stack is not run by a schedule; the test that needs one runs it, as the
+five areas already did. **Applied:** `stackTasks` and `mergeTasks` of [stack.go](../../test/integration/testenv/stack.go);
+[build-and-test.md](../developer/build-and-test.md#a-job-a-feed-a-pool-and-a-retry-instead-of-a-clock).
+
 ## What this does not cover
 
 

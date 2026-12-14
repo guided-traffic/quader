@@ -2,6 +2,7 @@ package testenv
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"strings"
 	"testing"
@@ -186,5 +187,40 @@ func TestFailuresShowsTheCauseOfA5xxTheTailLost(t *testing.T) {
 	}
 	if got := Failures(`{"level":"INFO","msg":"request completed","trace_id":"t2","status":200}`, 2); got != "" {
 		t.Errorf("Failures of a log without errors and 5xx = %q, want empty", got)
+	}
+}
+
+// A test's maintenance.tasks is merged over the stack's (stackTasks): the configuration reads QUADER_MAINTENANCE_TASKS as the whole
+// map, so without the merge a test that names one task of its own would put every scheduled sync of the stack back on its default.
+func TestATestsTaskListIsMergedOverTheStacks(t *testing.T) {
+	env := mergeTasks(t, []string{
+		"QUADER_A=1",
+		tasksKey + stackTasks,
+		tasksKey + `{"quota-watch":{"enabled":false,"schedule":"* * * * *"},"vuln-sync-kev":{"enabled":true,"schedule":"41 */6 * * *"}}`,
+		"QUADER_B=2",
+	})
+	if len(env) != 3 || env[0] != "QUADER_A=1" || env[1] != "QUADER_B=2" || !strings.HasPrefix(env[2], tasksKey) {
+		t.Fatalf("got %q, want the other variables in their order and one task list at the end", env)
+	}
+	var got map[string]struct {
+		Enabled bool `json:"enabled"`
+	}
+	if err := json.Unmarshal([]byte(strings.TrimPrefix(env[2], tasksKey)), &got); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]bool{
+		"vuln-sync-osv": false, "vuln-sync-osv-full": false, "vuln-sync-kev": true, "vuln-sync-eol": false,
+		"vuln-sync-trivy-db": false, "vuln-sync-grype-db": false, "quota-watch": false,
+	}
+	if len(got) != len(want) {
+		t.Errorf("got the tasks %v, want %v", got, want)
+	}
+	for name, enabled := range want {
+		if g, ok := got[name]; !ok || g.Enabled != enabled {
+			t.Errorf("%s: got %+v (present %v), want enabled %v", name, g, ok, enabled)
+		}
+	}
+	if env := mergeTasks(t, []string{"QUADER_A=1"}); len(env) != 1 {
+		t.Errorf("an environment without a task list got %q", env)
 	}
 }

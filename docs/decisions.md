@@ -13624,10 +13624,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-339 questions on [spec/architecture.md](spec/architecture.md).
+340 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 339 questions</summary>
+<summary>Q-ARCH: 340 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13970,6 +13970,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1270](spec/architecture.md#q-arch-1270--the-harnesss-advisory-sources-name-a-closed-port-on-the-loopback-address) | The harness's advisory sources name a closed port on the loopback address | Decided by the development agent on 2026-12-13 | (a) The URLs name `127.0.0.1:1` | — |
 | [Q-ARCH-1271](spec/architecture.md#q-arch-1271--ci-keeps-the-lints-cache-from-one-run-to-the-next) | CI keeps the lint's cache from one run to the next | Decided by the development agent on 2026-12-13 | (a) The lint job restores the newest cache of its golangci-lint, Go and runner from the Actions cache and saves it under a key of the day | — |
 | [Q-ARCH-1276](spec/architecture.md#q-arch-1276--the-hosts-command-line-login-says-whether-a-requests-host-offers-the-authorization-code-login) | The host's command-line login says whether a request's host offers the authorization code login | Decided by the development agent on 2026-12-14 | (a) `CommandLineLogins.CodeLogin(ctx, request) (CodeLogin, bool)`: the client, the two paths and the ports, true where the endpoint's configured surface has `api`, it takes `pat` tokens and the request is no Bastion's forward | [ADR-550](#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login) |
+| [Q-ARCH-1277](spec/architecture.md#q-arch-1277--a-stack-schedules-no-sync-of-an-advisory-source-or-a-scanners-database) | A stack schedules no sync of an advisory source or a scanner's database | Decided by the development agent on 2026-12-14 | (a) The stack's environment disables the six scheduled syncs, and the harness merges a test's task list over the stack's | — |
 
 </details>
 
