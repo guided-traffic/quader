@@ -1042,8 +1042,10 @@ Priority: **MVP** · Covers: quader-only
   `TestR_API_017_every_request_string_is_bounded` walks every request body of the document and fails on a string member without one.
 - A synchronous `/api/v1/` handler MUST start its answer within `api.handler_timeout` (30 s); work that can take longer is a job
   (R-API-015). A handler that has not answered by then is cut off: `503 handler_timeout`, its context cancelled, whatever it writes
-  later dropped; an answer whose status line left in time is not cut (Q-API-561). Server-wide timeouts are owned by
-  [architecture.md](architecture.md). A role that serves `/api/v1/` refuses to start with a bound above `server.shutdown_timeout`, set
+  later dropped; an answer whose status line left in time is not cut (Q-API-561). A handler with a wait of its own reads the time of
+  its cut from its context and ends the wait before it, so it answers what it has (the index state read of R-DEB-014,
+  [Q-DEB-167](formats/debian.md#q-deb-167--an-index-state-reads-wait-ends-before-the-handlers-bound)). Server-wide timeouts are owned
+  by [architecture.md](architecture.md). A role that serves `/api/v1/` refuses to start with a bound above `server.shutdown_timeout`, set
   or derived from the grace period (110 s with the chart's defaults, R-HA-011 in [ha-and-helm.md](ha-and-helm.md)), naming both keys,
   so a node drain never cuts a management request that keeps its bound (Q-API-565); the chart refuses the same values at render time,
   for every Deployment of the role `api`. An operation whose data decides its time declares

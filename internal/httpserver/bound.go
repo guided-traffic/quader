@@ -34,7 +34,7 @@ func Bound(next http.Handler, d time.Duration, exempt func(*http.Request) bool) 
 			next.ServeHTTP(w, r)
 			return
 		}
-		ctx, cancel := context.WithCancelCause(r.Context())
+		ctx, cancel := context.WithCancelCause(context.WithValue(r.Context(), boundKey{}, time.Now().Add(d)))
 		defer cancel(nil)
 		bw := &boundWriter{w: w, h: w.Header().Clone()}
 		rr := r.WithContext(ctx)
@@ -67,6 +67,18 @@ func Bound(next http.Handler, d time.Duration, exempt func(*http.Request) bool) 
 		Problem(w, r, errs.E(errs.Unavailable, errs.CodeHandlerTimeout,
 			fmt.Sprintf("The request did not finish within %s; work that takes longer runs as a job.", d)))
 	})
+}
+
+// boundKey is the context key of the time [Bound] cuts a request off.
+type boundKey struct{}
+
+// BoundDeadline returns the time [Bound] cuts the request of ctx off; ok is false for a request it does not bound (an exempt one, or
+// none). A handler with a wait of its own ends that wait before this time, so that it answers what it has instead of 503
+// handler_timeout (the index state read of R-DEB-014, Q-DEB-167). The context carries no deadline: an answer whose status line left
+// before the cut is not cut.
+func BoundDeadline(ctx context.Context) (time.Time, bool) {
+	t, ok := ctx.Value(boundKey{}).(time.Time)
+	return t, ok
 }
 
 // handlerPanic carries a bounded handler's panic, with the stack of the handler's goroutine, to the request's own goroutine, whose

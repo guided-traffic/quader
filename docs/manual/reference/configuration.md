@@ -452,7 +452,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 |---|---|---|
 | `deb.by_hash_keep` `QUADER_DEB_BY_HASH_KEEP` | duration, 10m to 168h; default `1h` | How long the files of a superseded index generation stay served by hash, so a client that read InRelease before a build can still fetch the index files it names; at least three generations are kept in any case. |
 | `deb.index_delay` `QUADER_DEB_INDEX_DELAY` | duration, 1s to 60s; default `2s` | Time a change of a suite waits before the build of its indexes starts, so a burst of uploads is one build. The delay bound of an upload to its published index is this value plus 5 s (jobs.poll\_interval more while Valkey is unavailable). At least 1 s, because a Release Date and a signature time trail the database clock by a minute and a build per second is the most a suite can publish. |
-| `deb.index_wait_max` `QUADER_DEB_INDEX_WAIT_MAX` | duration, 1s to 120s; default `30s` | The longest wait of an index state read with waitFor; a longer request answers with the state it has reached. |
+| `deb.index_wait_max` `QUADER_DEB_INDEX_WAIT_MAX` | duration, 1s to 120s; default `30s` | The longest wait of an index state read with waitFor; a longer request answers with the state it has reached. The wait ends at nine tenths of api.handler\_timeout at the latest, so the read answers before that bound cuts it off. |
 | `deb.virtual_index_interval` `QUADER_DEB_VIRTUAL_INDEX_INTERVAL` | duration, 10s to 1h; default `1m` | Least time between two builds of a virtual repository's indexes that a local member's publication triggers; a change of the members or the settings builds without this delay. |
 
 </details>

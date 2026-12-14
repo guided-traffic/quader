@@ -750,7 +750,9 @@ Priority: **P2** · Covers: PKG-DEB-016
   the server's day; `supported` while the release is. An own name (`stable`, `internal`), `testing`, `sid` and a suite before the data's
   first import have none. A fact, not a gate: nothing is refused for it. The screen says it in the suite's row (Q-UI-1850).
 - The wait holds no transaction: it reads the suite rows at most every 250 ms. It is a read and no upload waits for it
-  (Q-DEB-25).
+  (Q-DEB-25). It ends at nine tenths of the time `api.handler_timeout` leaves the request at the latest, so the read answers the state it
+  reached, never 503 `handler_timeout`, whatever `deb.index_wait_max` says
+  ([Q-DEB-167](#q-deb-167--an-index-state-reads-wait-ends-before-the-handlers-bound)).
 - The reindex endpoint is built with this phase; a format without a job-built index answers 405 `not_applicable` until its own
   rebuild exists (R-REPO-016).
 - **A reindex and the automatic build share one key** (Q-ARCH-384). A reindex while an automatic build of the repository is
@@ -762,6 +764,8 @@ Acceptance criteria:
 
 - An upload's `changeSeq` n: `GET …/deb/index?waitFor=stable:n` answers within the delay bound of R-DEB-010 with `publishedSeq`
   ≥ n; for a suite that no change reaches it answers after `deb.index_wait_max` with the current state.
+- A `waitFor` that no build answers in time, under a handler bound shorter than `deb.index_wait_max`, answers 200 with the state before
+  the bound (`TestR_DEB_014_AWaitForAnswersTheStateBeforeTheHandlerBound`, unit, 0.3 s).
 - After a build of `apt`, its `stable` names `debian` in `memberReleases` with the `Date` of the release `debian` stored, and not
   `deb-local`; a principal with `read` on `apt` alone gets no `memberReleases`.
 - With the lines of Debian 11 (ended) and 12 stored, a file in `bookworm`, `bullseye-security` and `internal` gives `bookworm` the release
@@ -4851,6 +4855,27 @@ SHA-512 copy by the SHA-256 of its bytes (`RemovedItem.SHA256`), so the last cop
 of [deb_remote.sql](../../../internal/meta/postgres/queries/deb_remote.sql), `dropRemovedByHash` of
 [remote_rows.go](../../../internal/formats/deb/remote_rows.go). Tests: `TestR_STOR_045_ARemovedIndexCopyTakesTheRowsOfItsIndex` (unit),
 the statement case `sha512CopyKeepsIndexRows` in `debremote`.
+
+### Q-DEB-167 · An index state read's wait ends before the handler's bound
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-54) — selected from the options below; it stands until the owner
+objects. **Built.** R-DEB-014; the bound's time in the context is R-API-017's.
+
+Context: `deb.index_wait_max` and `api.handler_timeout` are both 30 s by default, and the handler's bound starts before the wait. A wait
+that used its whole maximum was cut off with 503 `handler_timeout` instead of answering the state. The rotation row with an imported key
+whose self-signature is fresh (R-DEB-016) waits about 31 s for its co-signed build, and failed so in CI run 49375386632; it passed in the
+run before at 38.7 s, with the build just inside the first wait.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The wait ends at nine tenths of the time left to the request's bound, which the handler reads from its context (`httpserver.BoundDeadline`) (chosen)** | The read answers its state under every pair of settings; no new key | One more context value of the bound |
+| (b) A lower default of `deb.index_wait_max` and a start-up check that it stays below `api.handler_timeout` | Settings only | The margin between the bound's start and the wait's start is not a setting: a maximum just below the bound still answers 503 |
+| (c) Exempt the read from the bound (`x-quader-duration`) | No cut | Up to 120 s past the bound a drain waits for (Q-API-565) |
+| (d) Make the e2e row poll without `waitFor` | The leg turns green | Every script that waits with `waitFor` on a build over 30 s still gets 503 |
+
+**Choice:** (a). A tenth of the bound (3 s by default) leaves room for the state's read and the answer. **Applied:** `indexWaitEnd` of
+[deb_index.go](../../../internal/api/v1/deb_index.go), `BoundDeadline` of [bound.go](../../../internal/httpserver/bound.go). Tests:
+`TestR_DEB_014_AWaitForAnswersTheStateBeforeTheHandlerBound`, `TestR_API_017_ABoundedHandlerReadsItsCutFromItsContext` (unit).
 
 ### Q-DEB-149 · A suite stands for the release its codename names, and a package is matched by its source in that release
 

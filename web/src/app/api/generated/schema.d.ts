@@ -10837,7 +10837,8 @@ export interface paths {
          *     the release `Date` each remote member contributed (`memberReleases`, to a configuration reader), and the release of Debian or
          *     Ubuntu the suite's codename names with its end of life (`release`, Q-VULN-340). With `waitFor`
          *     (`<suite>:<changeSeq>[,…]`) the answer waits until every named suite's `publishedSeq` reaches its value or `deb.index_wait_max`
-         *     has passed, and reports the state either way. The wait holds no transaction. Needs `read` on the repository.
+         *     has passed, at most nine tenths of `api.handler_timeout`, and reports the state either way. The wait holds no transaction. Needs
+         *     `read` on the repository.
          */
         get: operations["getDebIndexState"];
         put?: never;

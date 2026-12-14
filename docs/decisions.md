@@ -15221,10 +15221,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-132 questions on [spec/formats/debian.md](spec/formats/debian.md).
+133 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 132 questions</summary>
+<summary>Q-DEB: 133 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15360,6 +15360,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-163](spec/formats/debian.md#q-deb-163--the-gate-parses-a-scope-again-only-after-the-not-found-period) | The gate parses a scope again only after the not-found period | Decided by the development agent on 2026-12-14 | (a). | — |
 | [Q-DEB-164](spec/formats/debian.md#q-deb-164--the-housekeeping-matches-a-by-hash-copy-of-either-algorithm-by-the-sha-256-of-its-bytes) | The housekeeping matches a by-hash copy of either algorithm by the SHA-256 of its bytes | Decided by the development agent on 2026-12-14 | (c). | — |
 | [Q-DEB-165](spec/formats/debian.md#q-deb-165--a-clients-sha-512-copy-of-an-index-keeps-the-indexs-rows) | A client's SHA-512 copy of an index keeps the index's rows | Decided by the development agent on 2026-12-14 | (a). | — |
+| [Q-DEB-167](spec/formats/debian.md#q-deb-167--an-index-state-reads-wait-ends-before-the-handlers-bound) | An index state read's wait ends before the handler's bound | Decided by the development agent on 2026-12-14 | (a). | — |
 
 </details>
 

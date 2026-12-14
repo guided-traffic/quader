@@ -2607,7 +2607,7 @@
         },
         "index_wait_max": {
           "default": "30s",
-          "description": "The longest wait of an index state read with waitFor (R-DEB-014); a longer request answers with the state it has reached.",
+          "description": "The longest wait of an index state read with waitFor (R-DEB-014); a longer request answers with the state it has reached. The wait ends at nine tenths of api.handler_timeout at the latest, so the read answers before that bound cuts it off.",
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_DEB_INDEX_WAIT_MAX",

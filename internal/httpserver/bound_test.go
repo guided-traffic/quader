@@ -100,3 +100,27 @@ func TestR_API_017_ABoundedHandlersPanicReachesTheChain(t *testing.T) {
 		})
 	}
 }
+
+// TestR_API_017_ABoundedHandlerReadsItsCutFromItsContext: a bounded handler reads the time of its cut from its context, so that a
+// wait of its own ends before it (R-DEB-014, Q-DEB-167); an exempt handler reads none. Unit, microseconds, no data.
+func TestR_API_017_ABoundedHandlerReadsItsCutFromItsContext(t *testing.T) {
+	const bound = time.Minute
+	read := func(exempt bool) (time.Time, bool) {
+		var cut time.Time
+		var ok bool
+		h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			cut, ok = BoundDeadline(r.Context())
+			w.WriteHeader(http.StatusNoContent)
+		})
+		Bound(h, bound, func(*http.Request) bool { return exempt }).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/v1/x", nil))
+		return cut, ok
+	}
+	before := time.Now()
+	cut, ok := read(false)
+	if !ok || cut.Before(before.Add(bound)) || cut.After(time.Now().Add(bound)) {
+		t.Errorf("a bounded handler read the cut %v (%v), want about now + %s", cut, ok, bound)
+	}
+	if _, ok := read(true); ok {
+		t.Error("an exempt handler read a cut")
+	}
+}

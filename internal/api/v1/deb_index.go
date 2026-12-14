@@ -130,8 +130,8 @@ func suiteBody(s DebSuiteState) suiteJSON {
 }
 
 // GetDebIndexState implements GET /api/v1/projects/{projectKey}/repositories/{repoKey}/deb/index (R-DEB-014): the state of each suite,
-// and with waitFor the wait until every named suite has published the change number, or deb.index_wait_max has passed. The wait
-// holds no transaction and no upload waits for it.
+// and with waitFor the wait until every named suite has published the change number, or deb.index_wait_max has passed, and in any
+// case before the handler's bound (indexWaitEnd). The wait holds no transaction and no upload waits for it.
 func (s *Server) GetDebIndexState(w http.ResponseWriter, r *http.Request, projectKey gen.ProjectKey, repoKeyText gen.RepoKey, params gen.GetDebIndexStateParams) {
 	svc := s.o.Deb.Index
 	var targets []waitTarget
@@ -160,7 +160,7 @@ func (s *Server) GetDebIndexState(w http.ResponseWriter, r *http.Request, projec
 	}
 	var list []DebSuiteState
 	if err == nil {
-		deadline := time.Now().Add(svc.MaxWait())
+		deadline := indexWaitEnd(r.Context(), time.Now(), svc.MaxWait())
 		for _, t := range targets {
 			left := time.Until(deadline)
 			if left <= 0 {
@@ -195,4 +195,17 @@ func (s *Server) GetDebIndexState(w http.ResponseWriter, r *http.Request, projec
 		body.Suites = append(body.Suites, sb)
 	}
 	writeJSON(w, r, http.StatusOK, body)
+}
+
+// indexWaitEnd is when the waits of one index state read end (R-DEB-014, Q-DEB-167): deb.index_wait_max after now, and at the latest
+// when nine tenths of the time left to the request's handler bound (api.handler_timeout) have passed, so that the read answers the
+// state it has reached before the bound cuts it off with 503.
+func indexWaitEnd(ctx context.Context, now time.Time, maxWait time.Duration) time.Time {
+	end := now.Add(maxWait)
+	if cut, ok := httpserver.BoundDeadline(ctx); ok {
+		if last := now.Add(cut.Sub(now) * 9 / 10); last.Before(end) {
+			end = last
+		}
+	}
+	return end
 }
