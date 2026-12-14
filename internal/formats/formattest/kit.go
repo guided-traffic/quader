@@ -204,6 +204,9 @@ type Fixture struct {
 	// check 15 serves every content case again for a caller who reads the artifacts and not the wiki and fails when a sample
 	// is in an answer. A format whose entry says it has wiki content (catalog.Facts.Wiki) needs at least one.
 	WikiSamples []string
+	// WikiSearch is the case of check 15 for a format whose package search finds a version by its wiki text (formats.ViewWikiFinder,
+	// api-and-ui.md R-API-029): exactly a format with the hook has one.
+	WikiSearch *WikiSearchFixture
 	// OptionNames are literal client option names a setup template may spell
 	// although they contain "token", "password" or "_auth" (check 8): the option's
 	// name, never a value.
@@ -454,6 +457,17 @@ type ViewFixture struct {
 	NoDependencies string
 }
 
+// WikiSearchFixture seeds a package whose versions' wiki content a text matches (check 15, R-API-029, R-AUTHZ-034).
+type WikiSearchFixture struct {
+	// Package is the normalized name of the package Seed stores.
+	Package string
+	// Text is a search text the wiki content of the seeded versions matches and nothing else of the Host does.
+	Text string
+	// Seed stores Package with its wiki content in the Host's repository (a local one, or a remote one for a format without the class
+	// local), the way a client would publish it or a remote's fill would store it.
+	Seed func(h *Host) error
+}
+
 // RangeCase is one case of ViewFixture.Ranges: RangeHolds(Range, Version) answers Want.
 type RangeCase struct {
 	Range, Version string
@@ -629,6 +643,21 @@ type run struct {
 
 func (r *run) failf(format string, a ...any) {
 	r.res.Failures = append(r.res.Failures, fmt.Sprintf(format, a...))
+}
+
+// hostWith is host with its options changed by edit (nil changes nothing).
+func (r *run) hostWith(class formats.Class, edit func(*HostOptions)) *Host {
+	var o HostOptions
+	if r.fx.Host != nil {
+		o = r.fx.Host()
+	}
+	if class != "" {
+		o.Class = class
+	}
+	if edit != nil {
+		edit(&o)
+	}
+	return NewHost(r.f, o)
 }
 
 func (r *run) host(class formats.Class) *Host {

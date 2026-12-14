@@ -75,6 +75,7 @@ formats.Capabilities: field ViewEmbedder ViewEmbedder
 formats.Capabilities: field ViewLatest ViewLatestNamer
 formats.Capabilities: field ViewRanker ViewRanker
 formats.Capabilities: field ViewSizer ViewSizer
+formats.Capabilities: field ViewWikiFinder ViewWikiFinder
 formats.Capabilities: field Vulnerability VulnerabilityAdapter
 formats.Capabilities: field Yanker Yanker
 formats.Catalogue: embedded VersionProber
@@ -870,6 +871,7 @@ formats.ViewVersion: field ID VersionID
 formats.ViewVersion: field Package string
 formats.ViewVersion: field Repo RepoRef
 formats.ViewVersion: field Version string
+formats.ViewWikiFinder: method FindWiki(context.Context, DataPorts, ViewFind, int) ([]VersionID, error)
 formats.VirtualAdapter: method ArtifactPrefix(string) string
 formats.VirtualAdapter: method LocalDocument(context.Context, *Request, RepoRef, Path, string) ([]byte, RevSeq, bool, error)
 formats.VirtualAdapter: method Merge(context.Context, *Request, Path, []MemberDocument) (MergeResult, error)

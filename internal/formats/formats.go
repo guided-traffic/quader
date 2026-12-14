@@ -423,6 +423,9 @@ type Capabilities struct {
 	RawDeployer RawDeployer
 	// ViewRanker ranks what the format's package search finds (R-ANS-057, ADR-287); nil for a format whose matches all rank 0.
 	ViewRanker ViewRanker
+	// ViewWikiFinder finds versions by their wiki text for the package search (R-API-029, R-AUTHZ-034); nil for a format whose search
+	// reads no wiki.
+	ViewWikiFinder ViewWikiFinder
 	// ViewLatest names which stored version of a package is its latest (formats/huggingface.md R-HF-014, ADR-370); nil for a format whose
 	// latest version is the last by the order of its versions.
 	ViewLatest ViewLatestNamer
@@ -521,6 +524,7 @@ func CapabilitiesOf(f Format) Capabilities {
 	if rk, ok := f.(ViewRanker); ok {
 		c.ViewRanker = rk
 	}
+	c.ViewWikiFinder, _ = f.(ViewWikiFinder)
 	if ln, ok := f.(ViewLatestNamer); ok {
 		c.ViewLatest = ln
 	}

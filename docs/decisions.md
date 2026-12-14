@@ -13175,6 +13175,33 @@ version defeats. Comparing the probe's files with the request's path: a format's
 
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-008; [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-065.
 
+### ADR-555 · The format contract gains the package search over wiki text
+
+**Status:** Decided by the development agent on 2026-12-14, building package RS-30. An addition: `ContractVersion` stays 24.
+
+**Context.** The package search asks a format's view adapter for the versions whose description or keywords match (`Find`) and
+intersects them with what the caller may read, the artifacts. A text that only a version's documentation holds, a Terraform resource's
+name such as `aws_s3_bucket`, found nothing (Q-TF-82): matched through `Find`, it would have found a version for a caller who may read the
+artifacts and not the wiki, whose level may be lower (R-AUTHZ-034).
+
+**Decision.** `formats.ViewWikiFinder` (`FindWiki(ctx, ports, ViewFind, limit)`) is an optional interface found by `CapabilitiesOf`
+(`Capabilities.ViewWikiFinder`): the ids of at most limit+1 versions whose wiki content matches the text, as the format decides. The core
+reads the found versions' repositories, names and versions in one statement and keeps a version only while the caller's read scope lets
+it read the wiki of that version in the repository whose row it is (`MayReadWiki`); a kept version ranks −1, below every other match
+(Q-API-568), and the suggestions find it on a rung of its own (Q-API-569). Kit check 15 holds a format with the hook to it; Terraform is
+its first user, over its documentation's resource and data source names.
+
+**Consequences.** A version is found by its wiki text only by a reader of its wiki, and a hit shows its package and nothing of the wiki.
+`internal/formats/testdata/contract.txt` records the members; a format without the hook reads nothing more for a search.
+
+**Alternatives considered.** Matching wiki text in `Find`: `Find`'s answer is intersected with the artifacts, so a private wiki's text
+would find its version. A wiki shape in the list statement (the decision compiled per repository, as the artifacts' rows are): a second
+compiled decision for one search, where the found versions are few and one lookup decides them.
+
+**Spec:** [api-and-ui.md](spec/api-and-ui.md) R-API-029, R-API-062, Q-API-568, Q-API-569; [authorization.md](spec/authorization.md)
+R-AUTHZ-034; [architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH-010; [formats/terraform.md](spec/formats/terraform.md) R-TF-023,
+Q-TF-82.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -13327,10 +13354,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-225 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+227 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 225 questions</summary>
+<summary>Q-API: 227 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13559,6 +13586,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-565](spec/api-and-ui.md#q-api-565--the-handler-timeout-may-not-exceed-the-shutdown-timeout-it-has-to-fit-in) | The handler timeout may not exceed the shutdown timeout it has to fit in | Decided by the development agent on 2026-12-14 (RS-6) | (a) Refuse a bound above the timeout on a role that serves `/api/v1/` and in `config validate`, where the timeout is set or derived; the 25 s guess is not held | — |
 | [Q-API-566](spec/api-and-ui.md#q-api-566--terraforms-login-has-two-endpoints-of-its-own-below-apiv1authcode) | Terraform's login has two endpoints of its own below /api/v1/auth/code | Decided by the development agent on 2026-12-14 (FC-30) | (a) `GET /api/v1/auth/code/authorize` (302 to the approval page) and `POST /api/v1/auth/code/token`, public, in the OAuth error shape, the authorization taking one start of `auth.flow_starts` | — |
 | [Q-API-567](spec/api-and-ui.md#q-api-567--the-approval-answers-200-and-names-a-terraform-logins-redirect) | The approval answers 200 and names a Terraform login's redirect | Decided by the development agent on 2026-12-14 (FC-30) | (a) `200 CliLoginApproved` for every kind, `redirectUrl` only for a Terraform login | — |
+| [Q-API-568](spec/api-and-ui.md#q-api-568--the-package-search-finds-a-version-by-its-wiki-text-for-a-reader-of-that-wiki-ranked-below-every-other-match) | The package search finds a version by its wiki text for a reader of that wiki, ranked below every other match | Decided by the development agent on 2026-12-14 (RS-30) | (a) An optional hook per format; the view keeps a found version while `MayReadWiki` says yes for it in the repository whose row it is, and ranks it −1 | [ADR-555](#adr-555--the-format-contract-gains-the-package-search-over-wiki-text) |
+| [Q-API-569](spec/api-and-ui.md#q-api-569--a-suggestion-found-by-a-versions-wiki-text-ranks-below-every-match-of-a-name) | A suggestion found by a version's wiki text ranks below every match of a name | Decided by the development agent on 2026-12-14 (RS-30) | (a) Rung D after statements A to C while they leave room: at most 200 versions per format with the hook, one lookup, each kept while `MayReadWiki` says yes, rank 5 | [ADR-555](#adr-555--the-format-contract-gains-the-package-search-over-wiki-text) |
 
 </details>
 
@@ -17964,7 +17993,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TF-79](spec/formats/terraform.md#q-tf-79--the-bounds-are-those-of-the-largest-provider-and-the-registrys-cut) | The bounds are those of the largest provider and the registry's cut | Decided by the development agent | (a) 64 MiB uploaded, 10,000 entries, 5,000 pages, 16 MiB a file, 64 MiB of Markdown, depth 16; a page cut at 500 KB | — |
 | [Q-TF-80](spec/formats/terraform.md#q-tf-80--a-re-publish-is-the-same-version-only-with-the-same-documentation) | A re-publish is the same version only with the same documentation | Decided by the development agent | (a) `200` when the zips and the archive's SHA-256 (attribute `docs`) are the same, or both have none; else `409` `terraform_version_exists` | — |
 | [Q-TF-81](spec/formats/terraform.md#q-tf-81--the-documentation-is-wiki-content) | The documentation is wiki content | Decided by the development agent | (a) Wiki content: the operations `x-quader-part: wiki`, `metadata.providerDocs` a wiki member, the format's fact `Wiki` | — |
-| [Q-TF-82](spec/formats/terraform.md#q-tf-82--the-search-does-not-find-a-provider-by-a-resources-name) | The search does not find a provider by a resource's name | Decided by the development agent | (a), until the core's search intersects with the wiki permission. | — |
+| [Q-TF-82](spec/formats/terraform.md#q-tf-82--the-search-finds-a-provider-by-a-resources-name-for-a-reader-of-its-documentation) | The search finds a provider by a resource's name for a reader of its documentation | Decided by the development agent | (c) `FindWiki` matches a resource's or a data source's whole name, `<type>_<slug>` or a slug that carries the prefix, by the index `tf_doc_pages_names` | [ADR-555](#adr-555--the-format-contract-gains-the-package-search-over-wiki-text) |
 | [Q-TF-83](spec/formats/terraform.md#q-tf-83--one-column-the-index-or-a-page-each-with-its-address) | One column: the index or a page, each with its address | Decided by the development agent | (a) The index grows the page; a page replaces it, addressed by `doc=<kind>/<slug>` | [ADR-366](#adr-366--a-terraform-providers-documentation-is-a-stored-set-of-pages-whatever-its-source-and-wiki-content) |
 | [Q-TF-84](spec/formats/terraform.md#q-tf-84--a-copied-provider-version-is-signed-with-the-targets-keys-every-signature-a-row) | A copied provider version is signed with the target's keys, every signature a row | Decided by the development agent on 2026-12-14 (package M8-11) | (b) The publish as it is; the copy leaves the `.sig` out, signs the copied `SHA256SUMS` with the target's keys and stores every signature as a row, `signed_by` the target's primary key | — |
 | [Q-TF-85](spec/formats/terraform.md#q-tf-85--a-move-leaves-a-tombstone-and-the-publishs-signature-file-in-the-source) | A move leaves a tombstone and the publish's signature file in the source | Decided by the development agent on 2026-12-14 (package M8-11) | (a), as NuGet decides it ([nuget.md](spec/formats/nuget.md) R-NUGET-006). | [ADR-480](#adr-480--the-format-contract-gains-the-copy-of-a-version-its-closure-its-rows-in-the-target-or-a-reason) |

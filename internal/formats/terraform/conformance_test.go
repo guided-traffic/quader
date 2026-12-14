@@ -223,6 +223,22 @@ func conformance() formattest.Fixture {
 		},
 		// The documentation of a provider version is wiki content (R-TF-023); no answer of the protocol carries it.
 		WikiSamples: []string{docsSample},
+		// The package search finds the provider by the name of its resource inventory_item (R-API-029, Q-TF-82).
+		WikiSearch: &formattest.WikiSearchFixture{
+			Package: inventory, Text: "Inventory_Item",
+			Seed: func(h *formattest.Host) error {
+				h.FormatData(ID).(*memStore).versionOf = func(repoID int64, name, ver string) (int64, string, bool) {
+					rows, _, err := h.Packages().Versions(context.Background(), h.Ref(), name)
+					for _, r := range rows {
+						if err == nil && repoID == h.Ref().ID && r.Version == ver {
+							return int64(r.ID), h.Ref().Name.String(), true
+						}
+					}
+					return 0, "", false
+				}
+				return publishProviderDocs("0.3.0")(h)
+			},
+		},
 	}
 }
 

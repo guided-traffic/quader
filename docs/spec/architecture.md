@@ -2281,6 +2281,7 @@ type Capabilities struct {
 	RawDeployer   RawDeployer          // nil for a format whose repositories take nothing through /files/ (formats/npm.md R-NPM-036, ADR-337)
 	ScreenPublisher ScreenPublisher    // nil for a format whose packages are not uploaded on the screen (formats/nuget.md R-NUGET-006, formats/debian.md R-DEB-006, ADR-293)
 	ViewRanker    ViewRanker           // nil for a format whose package search ranks every match 0 (formats/ansible.md R-ANS-057, ADR-287)
+	ViewWikiFinder ViewWikiFinder      // nil for a format whose package search reads no wiki (api-and-ui.md R-API-029, ADR-555)
 	ViewLatest    ViewLatestNamer      // nil for a format whose latest version is the last by its order (formats/huggingface.md R-HF-014, ADR-370)
 	SourceSpeller SourceSpeller        // nil for a format whose items have one spelling (Q-OCI-129)
 	NameSpeller   NameSpeller          // nil for a format whose package names have one spelling (formats/oci.md Q-OCI-279, ADR-327)
@@ -2476,6 +2477,14 @@ type ViewRanker interface {
 type RankedVersion struct {
 	ID   VersionID
 	Rank int // 0 to 999
+}
+
+// ViewWikiFinder is the optional interface of a Format whose package search finds a version by its wiki text (api-and-ui.md R-API-029,
+// authorization.md R-AUTHZ-034, ADR-555): FindWiki answers at most limit+1 versions of the repositories whose wiki content matches f.Text,
+// as the format decides (a Terraform provider: a resource's name of its documentation). Like Find it does not know the caller: the core
+// keeps a version only while the caller may read its wiki, and ranks it below every other match (Q-API-568).
+type ViewWikiFinder interface {
+	FindWiki(ctx context.Context, ports DataPorts, f ViewFind, limit int) ([]VersionID, error)
 }
 
 // ViewLatestNamer is the optional interface of a Format whose package's latest version is not the last by the order of its versions
@@ -3241,7 +3250,7 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 55: 31 on the format and 24 on its remote adapter, the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 56: 32 on the format and 24 on its remote adapter, the
 fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from seven of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
@@ -3266,6 +3275,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `DownloadPather` | `DownloadPather` | the path a client downloads a stored file at, where it is not the stored path (a model's file) | R-HF-005, [ADR-543](../decisions.md#adr-543--the-format-contract-gains-the-path-a-client-downloads-a-stored-file-at) |
 | `RawDeployer` | `RawDeployer` | a `PUT` through `/files/` turned into the format's own publish, answered as `Deployed` | R-NPM-036, [ADR-337](../decisions.md#adr-337--the-format-contract-gains-the-deploy-through-files-that-a-format-publishes-itself) |
 | `ViewRanker` | `ViewRanker` | the ranks of what the package search finds | R-ANS-057, [ADR-287](../decisions.md#adr-287--the-format-contract-gains-the-ranked-package-search-the-namespaces-of-a-formats-names-and-what-an-upstream-tells-beside-a-package) |
+| `ViewWikiFinder` | `ViewWikiFinder` | the versions the package search finds by their wiki text, kept by the core for a reader of the wiki | R-API-029, [ADR-555](../decisions.md#adr-555--the-format-contract-gains-the-package-search-over-wiki-text) |
 | `ViewLatestNamer` | `ViewLatest` | a package's latest version where the order of the versions does not name it (a model's default branch) | R-HF-014, [ADR-370](../decisions.md#adr-370--the-format-contract-gains-the-formats-own-choice-of-a-packages-latest-version) |
 | `SignatureCoverage` | `SignatureCoverage` | the signed documents (an index) that name a stored file | R-SIG-030 |
 | `SignaturePublishers` | `SignaturePublishers` | the publisher statement of a detector's candidates, read from the format's rows in the record's transaction | R-SIG-084, [ADR-445](../decisions.md#adr-445--a-format-reads-a-candidates-publisher-statement-from-its-own-rows) |

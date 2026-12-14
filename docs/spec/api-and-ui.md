@@ -1760,7 +1760,7 @@ remain as their owners define them.)
 
 | Method | Path | Purpose | Permission |
 |---|---|---|---|
-| GET | `/api/v1/packages` | Packages; filters `format`, `repository` (both repeatable; the qualified name `<projectKey>/<repoKey>`), `project`, `q` (name, display name and description), `namePrefix`, `keyword`, `createdFrom` / `createdTo` (first visible version); `sort` `name`, `createdAt`, `updatedAt` and their descending forms (default `name`); `include=vulnerabilities` (R-UI-052) | visible versions (below); anonymous where allowed |
+| GET | `/api/v1/packages` | Packages; filters `format`, `repository` (both repeatable; the qualified name `<projectKey>/<repoKey>`), `project`, `q` (name, display name, description and, for a reader of the wiki, wiki text a format finds by), `namePrefix`, `keyword`, `createdFrom` / `createdTo` (first visible version); `sort` `name`, `createdAt`, `updatedAt` and their descending forms (default `name`); `include=vulnerabilities` (R-UI-052) | visible versions (below); anonymous where allowed |
 | GET | `/api/v1/packages/lookup?format=npm&name=@team-a/ui` | Resolve a name to the package | as list |
 | GET | `/api/v1/packages/{packageId}` | Package summary | as list |
 | GET | `/api/v1/packages/{packageId}/versions` | Versions; filters `prerelease`, `repository`; `sort` `-version` (default, the format's version precedence, newest first), `version`, `-publishedAt`, `publishedAt`; `group=content` (one entry per content, below); `include=digest` (R-UI-052), `include=state` (R-UI-194), `include=kind` ([formats/oci.md](formats/oci.md) R-OCI-041) | as list |
@@ -1774,14 +1774,18 @@ remain as their owners define them.)
   [formats/ansible.md](formats/ansible.md) R-ANS-056, Q-UI-1261). Version strings are percent-encoded in the path.
 - **Finding packages** ([formats/ansible.md](formats/ansible.md) R-ANS-057, R-UI-220). The list's `q` matches a substring of the name or
   the display name, and what the format's search matches (an Ansible Galaxy collection or a role a remote read: every word a prefix of a
-  word of its namespace and name or owner and name, its tags or its description); `namespace` (with exactly one `format` whose names have
+  word of its namespace and name or owner and name, its tags or its description). Where a format finds by wiki text (`formats.ViewWikiFinder`,
+  ADR-555; a Terraform provider by a resource's name, [formats/terraform.md](formats/terraform.md) Q-TF-82), `q` also finds a version whose
+  wiki content matches, and only for a caller who may read that version's wiki in the repository whose row it is (R-AUTHZ-034,
+  [Q-API-568](#q-api-568--the-package-search-finds-a-version-by-its-wiki-text-for-a-reader-of-that-wiki-ranked-below-every-other-match));
+  a hit shows its package and nothing of the wiki. `namespace` (with exactly one `format` whose names have
   namespaces, `GET /api/v1/formats` `namespaces`, and without `namePrefix`) lists the packages of a namespace, scope or path prefix of
   their key, so a role (key `role/<id>`) is in none; `signed=true` the packages whose latest visible version carries a verified
   signature. `q` also finds a name or display name with a word like it (a text of 4 characters or more, the ladder of
   [Q-API-500](#q-api-500--every-search-of-names-matches-on-one-ladder-equal-prefix-word-start-part-similar)). `sort=relevance` puts the
   best match of `q` first: 5000 a name or display name equal to it, 4000 one that starts with it, 3000 one with a word that starts with
   it, 2000 one that holds it, 1000 one with a word like it, plus the format's rank of a matched version (0 to 999, `formats.ViewRanker`,
-  ADR-287); without `q` it is the name's order. `sort=grade` puts the best grade of R-VULN-038 first and `-grade` the worst, over the whole list, by the grade the job
+  ADR-287); a package found by a version's wiki text alone ranks −1, after every other (Q-API-568); without `q` it is the name's order. `sort=grade` puts the best grade of R-VULN-038 first and `-grade` the worst, over the whole list, by the grade the job
   `vuln-grade` stored for the latest version the caller sees; a package without one comes last in both directions (Q-UI-373). An entry's `signature` is the verified badge of its latest version (`verified_internal`, `verified_public`), absent
   otherwise, one statement per page on an installation that verifies signatures. `GET /api/v1/packages/namespace?format=&name=&project=`
   answers what decides a publish into a namespace to a reader of a repository's configuration (R-UI-220).
@@ -3390,7 +3394,7 @@ matches in either case; its **terms** are its parts between white space.
 |---|---|---|---|
 | repository | every term is part of `<project>/<key>` | 0 the key or `<project>/<key>` equals `q`; 1 the key starts with `q`; 2 `<project>/<key>` starts with `q`; 3 any other | `<project>/<key>`, byte order |
 | project | every term is part of the key or of the display name | 0 the key equals `q`; 1 the key starts with `q`; 2 the display name or one of its words starts with `q`; 3 any other | key |
-| package | the folded name starts with `q`; every **word** of `q` begins a word of the name (a word is a run of letters, marks and digits of the folded text, `textfold.Words`); the name or display name holds `q` (3 characters or more); or it holds, as a whole word, one of the 8 words of all names most like `q` (`q` one word of 4 characters or more, pg_trgm's similarity of at least 0.4) ([Q-API-274](#q-api-274--names-are-matched-on-trigrams-pg_trgm-beside-the-name-prefix-and-the-word-prefixes), [Q-API-500](#q-api-500--every-search-of-names-matches-on-one-ladder-equal-prefix-word-start-part-similar)) | 0 the name equals `q`; 1 the name starts with `q`; 2 by words; 3 holds `q`; 4 a word like `q`, the most similar first | the name, byte order; then the format |
+| package | the folded name starts with `q`; every **word** of `q` begins a word of the name (a word is a run of letters, marks and digits of the folded text, `textfold.Words`); the name or display name holds `q` (3 characters or more); or it holds, as a whole word, one of the 8 words of all names most like `q` (`q` one word of 4 characters or more, pg_trgm's similarity of at least 0.4) ([Q-API-274](#q-api-274--names-are-matched-on-trigrams-pg_trgm-beside-the-name-prefix-and-the-word-prefixes), [Q-API-500](#q-api-500--every-search-of-names-matches-on-one-ladder-equal-prefix-word-start-part-similar)); or a version's wiki text matches `q`, as its format decides, for a caller who may read that wiki ([Q-API-569](#q-api-569--a-suggestion-found-by-a-versions-wiki-text-ranks-below-every-match-of-a-name)) | 0 the name equals `q`; 1 the name starts with `q`; 2 by words; 3 holds `q`; 4 a word like `q`, the most similar first; 5 by wiki text | the name, byte order; then the format |
 | file | the ladder of R-API-028: equal, prefix, a word that starts with `q`, a part (3 characters or more), a word like `q` (one word of 4 or more); a checksum-shaped `q` the files with that content | the rung | the folded name, byte order (a similar one by its similarity first) |
 | user | every term is part of the username or of the display name | 0 the username equals `q`; 1 the username starts with `q`; 2 the display name or one of its words starts with `q`; 3 any other | username |
 | group | every term is part of the name | 0 equal; 1 starts with `q`; 3 any other | name |
@@ -3400,7 +3404,8 @@ matches in either case; its **terms** are its parts between white space.
   role `role/<id>` by the words of `<owner>.<name>`), and shows its display name. A package held by
   several repositories is one entry, placed in the first of them by qualified name that the caller reads; these are local and
   remote repositories, because a virtual repository holds no package rows (R-REPO-018).
-- Descriptions are not matched by the suggestions. The lists that the results page reads match them (R-UI-098), and they match
+- Descriptions are not matched by the suggestions; wiki text only where a format finds by it (a Terraform resource's name, Q-TF-82). The
+  lists that the results page reads match them (R-UI-098), and they match
   every suggestion of their kind: `GET /api/v1/repositories` matches `<project>/<key>` besides the key and the description
   ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-012,
   [Q-API-279](#q-api-279--the-repository-lists-q-matches-the-qualified-name)).
@@ -3452,7 +3457,7 @@ How each kind is read ([Q-API-273](#q-api-273--repositories-are-matched-over-the
 |---|---|---|---|
 | repository | the repositories of the request's grant index, in memory; no statement | — | every active repository, 10,000 in the reference environment ([architecture.md](architecture.md) R-ARCH-027 P-15) |
 | project | one statement over `project`, as the project list | none | every project |
-| package | statement A: names that start with `q` in the repositories the caller reads whole or in part, as the range `low <= p.name_fold < high`, where `low` is the folded `q` and `high` the least string above every string that starts with `q`, ordered by the same expression, at most 200 rows; statement B, only when A found fewer than `limit + 1` readable packages: names or display names whose words begin with the words of `q` (`p.name_words @@ to_tsquery('simple', 'w1:* & w2:*')`), without A's rows, at most 200 rows. Every row needs a live, served version: `EXISTS` over `package_version_listing` (`package_versions_live`), without the withheld versions of the formats, read as `GET /api/v1/packages` reads them, a check per candidate row (`OFFSET 0` keeps the planner from turning it into a join over every version; measured on 2026-11-28, [packages.md](../developer/packages.md#the-package-list-and-the-suggestions-with-50000-packages-h-1683-measured)). Statement C, only when A and B found fewer than `limit + 1` readable packages and `q` holds 3 characters or more: names or display names that hold `q` (`LIKE`, a part) or, with 4 characters or more, hold a similar word of the vocabulary as a whole word (`SearchSimilarWords` over `search_words`, then `name_fold ~` the words), without A's and B's rows, the parts first, then the most similar, at most 200 rows. All run in one transaction after `SET LOCAL plan_cache_mode = force_custom_plan` | A: `packages_name_fold`; B: `packages_name_words`; C: `packages_name_trgm` | 600 candidate rows, one served-version check each |
+| package | statement A: names that start with `q` in the repositories the caller reads whole or in part, as the range `low <= p.name_fold < high`, where `low` is the folded `q` and `high` the least string above every string that starts with `q`, ordered by the same expression, at most 200 rows; statement B, only when A found fewer than `limit + 1` readable packages: names or display names whose words begin with the words of `q` (`p.name_words @@ to_tsquery('simple', 'w1:* & w2:*')`), without A's rows, at most 200 rows. Every row needs a live, served version: `EXISTS` over `package_version_listing` (`package_versions_live`), without the withheld versions of the formats, read as `GET /api/v1/packages` reads them, a check per candidate row (`OFFSET 0` keeps the planner from turning it into a join over every version; measured on 2026-11-28, [packages.md](../developer/packages.md#the-package-list-and-the-suggestions-with-50000-packages-h-1683-measured)). Statement C, only when A and B found fewer than `limit + 1` readable packages and `q` holds 3 characters or more: names or display names that hold `q` (`LIKE`, a part) or, with 4 characters or more, hold a similar word of the vocabulary as a whole word (`SearchSimilarWords` over `search_words`, then `name_fold ~` the words), without A's and B's rows, the parts first, then the most similar, at most 200 rows. All run in one transaction after `SET LOCAL plan_cache_mode = force_custom_plan`. Rung D, only when A to C found fewer than `limit + 1` readable packages: each format with a wiki finder names at most 200 versions whose wiki text matches `q`, and one statement reads their repositories and names (`PackageViewVersionsByID`); a version counts while the caller may read its wiki (Q-API-569) | A: `packages_name_fold`; B: `packages_name_words`; C: `packages_name_trgm`; D: the format's (Terraform: `tf_doc_pages_names`) | 600 candidate rows, one served-version check each; D 200 versions per format with a wiki finder |
 | file | the file search of R-API-028 with `limit` rows: the similar words of the vocabulary, then one statement per rung, in order, until `limit + 1` readable files are found; a checksum one statement; beside `package` only repositories of formats without package names by name (Q-API-501) | `search_words_trgm`, `items_name_fold`, `items_name_trgm`, `items_blob`, `blobs_sha1`, `blobs_md5`, `blobs_sha512` | 10,000 rows read while files the caller may not list are skipped |
 | user, group, service account | one statement each over `principal` with `app_user` (and `user_avatars` for the avatar), `user_group` or `service_account`, `kind` fixed: a name (no capital letter by its rule) by `strpos` of the folded terms, a user's display name by `textfold.Pattern` of each term (Q-HA-511), ranked in the statement and cut at `limit + 1` | none (`principal` is unique on `kind, name`) | every user, group or service account |
 
@@ -23679,6 +23684,53 @@ answered `204`.
 | (c) `303` to the loopback | The browser follows | No script | A `fetch` with a CSRF header follows a redirect itself, so the page never leaves |
 
 **Choice:** (a). **Applied in the spec:** R-UI-004, [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-036.
+
+### Q-API-568 · The package search finds a version by its wiki text for a reader of that wiki, ranked below every other match
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-30) — selected from the options below; it stands until the owner
+objects. Built: `findWiki` and `withWiki` of [service.go](../../internal/packages/view/service.go), `formats.ViewWikiFinder`
+([ADR-555](../decisions.md#adr-555--the-format-contract-gains-the-package-search-over-wiki-text)).
+
+Context: a text that only a version's documentation holds (a Terraform resource's name) found nothing, because the search's matches are
+intersected with the artifacts the caller may read, and the wiki's level may be lower (R-AUTHZ-034).
+
+```mermaid
+flowchart LR
+  Q["q"] --> F["Find / FindRanked<br/>name, description, keywords"]
+  Q --> W["FindWiki<br/>formats with the hook"]
+  W --> L["one lookup:<br/>repository, name, version"]
+  L --> M{"MayReadWiki<br/>in the row's repository"}
+  M -- yes --> R["rank −1"]
+  M -- no --> X["dropped"]
+  F --> S["list statement:<br/>∩ artifacts the caller reads"]
+  R --> S
+```
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) An optional hook per format; the view keeps a found version while `MayReadWiki` says yes for it in the repository whose row it is, and ranks it −1 (chosen) | One lookup of at most `maxMatches` found versions | The wiki rule of R-AUTHZ-034 as the documentation operations apply it; a format without the hook costs nothing | A decision per found version in Go |
+| (b) The wiki's decision compiled into the list statement, as the artifacts' rows are (Q-API-489) | A second filter in SQL | No decision in Go | A second compiled decision for one filter; the found versions are few |
+| (c) A wiki match ranked 0, as a description's match of a format that does not rank | No new number | Simpler | A package found by its documentation alone would sort beside one whose description names the text |
+
+**Choice:** (a). The relevance of a package is its name's rung plus the best rank of a matched version that is not below 0; a package
+found by a version's wiki text alone has −1, so it sorts after every package found by its name, description or keywords and a wiki match
+adds nothing to a package its name found. The found versions count against the search's bound (`maxMatches`, the answer `400` of a
+search term too broad). A virtual repository shows the version of the member whose row it is, decided there, as every read of the view.
+**Applied in the spec:** R-API-029, [authorization.md](authorization.md) R-AUTHZ-034.
+
+### Q-API-569 · A suggestion found by a version's wiki text ranks below every match of a name
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-30) — selected from the options below; it stands until the owner
+objects. Built: `suggestWiki` of [suggest.go](../../internal/packages/view/suggest.go).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Rung D after statements A to C while they leave room: at most 200 versions per format with the hook, one lookup, each kept while `MayReadWiki` says yes, rank 5 (chosen) | The list's rule of Q-API-568 in the suggestions | The field finds what the list finds, for the same caller | One statement more per format with the hook when the names leave room |
+| (b) No wiki match in the suggestions | Names only | No statement more | `aws_s3_bucket` typed in the field suggests nothing, and the list finds the provider |
+
+**Choice:** (a). A suggestion shows its package and nothing of the wiki; the 200 versions are the oldest the format found, so a package
+whose 200 oldest matching versions the caller may not read the wiki of is not suggested and the list still finds it.
+**Applied in the spec:** R-API-062, R-API-064.
 
 ### Q-API-275 · A package in a repository read in part is decided on its document
 

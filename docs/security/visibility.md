@@ -193,6 +193,11 @@ a caller without the wiki before the handler runs. The package API drops `hasRea
 operation's answer for such a caller, per repository that holds the version, and the Ansible documentation operations skip a repository
 whose wiki the caller may not read (R-ANS-037). The shape of a repository for a Bastion is `full` only when the wiki is read as well.
 
+A search over wiki text answers only from wikis the caller may read. The package search's matches by name and description are an
+artifacts read; a match a format makes by wiki text (a Terraform resource's name, `formats.ViewWikiFinder`) is kept only while the
+caller may read that version's wiki in the repository whose row it is, and the hit names the package and nothing of the wiki (R-API-029,
+Q-API-568). Nothing holds a format to keeping wiki text out of its `Find` ([H-3656](#h-3656--nothing-keeps-wiki-text-out-of-a-formats-description-search)).
+
 ## How a change reaches every replica
 
 | Change | Path | Bound |
@@ -263,6 +268,14 @@ repository holds packages that carry their README inside the artifact: an npm ta
 README and the plugin sources of an Ansible collection archive. Whoever may download the artifact reads them, whatever the wiki
 level says; Quader cannot change an artifact's bytes without breaking every digest a client verifies. What makes it real: a README or
 documentation that is meant to stay inside while the package is public.
+
+### H-3656 · Nothing keeps wiki text out of a format's description search
+
+Component: the package search of R-API-029. Subject: a format's view adapter `Find`, whose matches are intersected with the artifacts
+the caller may read, never with the wiki. Dormant today: no format's `Find` reads wiki content (npm, NuGet and Ansible match the
+description and the keywords, which are no wiki; Terraform's `Find` matches nothing and its documentation goes through `FindWiki`).
+What makes it real: a format whose `Find` matches its README or documentation, which would let a caller who reads the artifacts and not
+the wiki learn which version's wiki holds a text. Kit check 15 holds `FindWiki` to the rule and does not inspect `Find`.
 
 ### H-881 · Anyone can make a public remote repository fetch from its upstream
 

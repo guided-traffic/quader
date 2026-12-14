@@ -92,10 +92,12 @@ func (e *env) publishProviderAt(ver string, docs []byte) testenv.Answer {
 // replica of role api, the page rendered and tagged; a publish without it answers none; an archive with a link answers 422
 // terraform_invalid_docs and stores nothing of the version. The documentation is wiki content: a caller who reads the version and not
 // the wiki finds neither the operations nor the member of the version's details. The reindex rebuilds a lost set from the stored archive,
-// and a delete removes it with the version (R-TF-023, R-TF-011, R-AUTHZ-034).
+// and a delete removes it with the version (R-TF-023, R-TF-011, R-AUTHZ-034). The package search finds the provider by a resource's name
+// only for a reader of its wiki (R-API-029, Q-TF-82).
 //
 // Integration, area terraformlocal: the two fixture zips of a few hundred bytes and three archives of under 1 KB, an RSA-3072 key
-// generated at the creation, one reindex job; a few seconds with the two replicas' start.
+// generated at the creation, one reindex job; a few seconds with the two replicas' start, of which the search's five requests take
+// milliseconds.
 func TestR_TF_023_AProviderVersionShowsItsDocumentation(t *testing.T) {
 	e := newEnv(t)
 	mgmt := "/api/v1/projects/" + project + "/repositories/" + providerRepo
@@ -205,6 +207,30 @@ func TestR_TF_023_AProviderVersionShowsItsDocumentation(t *testing.T) {
 			t.Errorf("the anonymous %s: %d %s", path, a.Status, a.Body)
 		}
 	}
+
+	// The package search and the suggestions find the provider by its resource's name, inventory_item, only for a caller who may read
+	// its wiki (R-API-029, Q-TF-82): the administrator reads both, the anonymous caller the version alone and finds nothing by the name.
+	t.Run("R-API-029 a provider is found by a resource's name only by a reader of its wiki", func(t *testing.T) {
+		finds := func(token, path string) bool {
+			t.Helper()
+			a := e.st.Do(api, http.MethodGet, path, token, nil)
+			if a.Status != http.StatusOK {
+				t.Fatalf("%s: %d %s", path, a.Status, a.Body)
+			}
+			return strings.Contains(string(a.Body), `"name":"`+providerName+`"`)
+		}
+		for _, path := range []string{"/api/v1/packages?format=terraform&q=inventory_item&sort=relevance", "/api/v1/search/suggestions?q=inventory_item&kind=package"} {
+			if !finds(e.tokAdmin, path) {
+				t.Errorf("the administrator does not find the provider by its resource's name: %s", path)
+			}
+			if finds("", path) {
+				t.Errorf("the anonymous caller, who may not read the wiki, finds the provider by its resource's name: %s", path)
+			}
+		}
+		if !finds("", "/api/v1/packages?format=terraform&q=inventory") {
+			t.Error("the anonymous caller does not find the provider by its name")
+		}
+	})
 
 	// The reindex rebuilds a lost set from the stored archive.
 	e.st.Exec(`DELETE FROM tf_doc_sets WHERE repo_id = $1`, id)

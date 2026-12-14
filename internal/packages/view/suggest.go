@@ -16,9 +16,10 @@ import (
 // The package suggestions of the search field (R-API-061, R-API-062, R-API-064). They are read without the aggregation of the
 // list and without enumerating candidate versions: statement A takes the names that start with the text, statement B, while A
 // leaves room, the names whose words begin with the words of the text, statement C, while A and B leave room, the names that hold
-// the text or have a word like it (pg_trgm, the ladder of textfold.Match); each reads at most SuggestCandidates rows. A candidate in a
-// repository the caller reads whole is readable; one in a repository it reads in part is decided on the package's document and
-// the repository's include and exclude patterns (Q-API-275).
+// the text or have a word like it (pg_trgm, the ladder of textfold.Match); each reads at most SuggestCandidates rows. While they leave
+// room, rung D asks the formats with a wiki finder for at most SuggestCandidates versions whose wiki text matches and keeps those whose
+// wiki the caller may read (Q-API-569). A candidate in a repository the caller reads whole is readable; one in a repository it reads in
+// part is decided on the package's document and the repository's include and exclude patterns (Q-API-275).
 
 // SuggestCandidates bounds the rows each package statement of a suggestion request reads.
 const SuggestCandidates = 200
@@ -52,7 +53,7 @@ type Suggestion struct {
 	Key  string
 	Repo qname.Repo
 	// Rank is 0 for a name equal to the text, 1 for a name that starts with it, 2 for a match by words, 3 for a name that holds it, 4
-	// for a name with a word like it (R-API-062).
+	// for a name with a word like it (R-API-062), 5 for a package found by a version's wiki text (wikiSuggestRank, Q-API-569).
 	Rank int
 	// score is the similarity of a suggestion of rank 4, the most similar first.
 	score float32
@@ -68,7 +69,13 @@ type candidate struct {
 	// byLadder marks a row of statement C, ranked by the ladder of its name and display name; score is its similarity.
 	byLadder bool
 	score    float32
+	// byWiki marks a version rung D found by its wiki text, readable only with the wiki of version in its repository.
+	byWiki  bool
+	version string
 }
+
+// wikiSuggestRank is the rank of a package rung D found by a version's wiki text: below every match of its name (Q-API-569).
+const wikiSuggestRank = 5
 
 // Suggest answers the package suggestions of a caller: at most q.Limit packages, best first, and whether a readable match was
 // left out. rs is the caller's read scope on the request's index over the physical repositories of topo.
@@ -82,6 +89,9 @@ func (s *Service) Suggest(ctx context.Context, rs authz.ReadScope, topo Topology
 		return nil, false, err
 	}
 	readable := func(c candidate) bool {
+		if c.byWiki && !rs.MayReadWiki(topo.Name(c.repo), c.name, c.version) {
+			return false // the wiki is never more open than the artifacts (R-AUTHZ-034): a reader of the wiki reads the version
+		}
 		if whole[c.repo] {
 			return true
 		}
@@ -99,7 +109,10 @@ func (s *Service) Suggest(ctx context.Context, rs authz.ReadScope, topo Topology
 				continue
 			}
 			rank := suggestionRank(sq.Text, c.name)
-			if c.byLadder {
+			switch {
+			case c.byWiki:
+				rank = wikiSuggestRank
+			case c.byLadder:
 				rank = ladderRank(sq.Text, c.name, c.displayName)
 			}
 			if seen && cur.Rank < rank {
@@ -116,6 +129,11 @@ func (s *Service) Suggest(ctx context.Context, rs authz.ReadScope, topo Topology
 	})
 	if err != nil {
 		return nil, false, err
+	}
+	if len(found) <= sq.Limit {
+		if err := s.suggestWiki(ctx, topo, repos, withheld, sq.Text, keep); err != nil {
+			return nil, false, err
+		}
 	}
 	out := make([]Suggestion, 0, len(found))
 	for _, sg := range found {
@@ -328,6 +346,38 @@ func ladderRank(text, name, displayName string) int {
 		return int(textfold.MatchSimilar)
 	}
 	return int(m)
+}
+
+// suggestWiki is rung D (Q-API-569): the formats with a wiki finder name at most SuggestCandidates versions each whose wiki text matches
+// the text, one statement reads their repositories and names, and keep decides each by the wiki of its version. A withheld version is
+// none.
+func (s *Service) suggestWiki(ctx context.Context, topo Topology, repos, withheld []int64, text string, keep func([]candidate)) error {
+	f := Find{Repos: topo.Texts(repos), Text: text}
+	var found []int64
+	for _, fm := range s.adapters.Formats() {
+		a, _ := s.adapters.For(fm)
+		w, ok := a.(WikiFinder)
+		if !ok {
+			continue
+		}
+		got, err := w.FindWiki(ctx, f, SuggestCandidates)
+		if err != nil {
+			return err
+		}
+		found = append(found, got...)
+	}
+	rows, err := s.versionsByID(ctx, found)
+	if err != nil {
+		return err
+	}
+	cands := make([]candidate, 0, len(rows))
+	for _, r := range rows {
+		if !slices.Contains(withheld, r.ID) {
+			cands = append(cands, candidate{id: r.ID, repo: r.RepoID, name: r.Name, displayName: r.DisplayName, format: r.Format, byWiki: true, version: r.Version})
+		}
+	}
+	keep(cands)
+	return nil
 }
 
 // suggestWithheld are the stored versions the formats of the repositories do not serve, as the list reads them.

@@ -6484,12 +6484,14 @@ export interface paths {
          *     expands to its members; a remote repository contributes only cached versions (an OCI remote: the tags
          *     whose document the cache holds, R-OCI-036). `q` matches the name case-insensitively and what the format searches: the
          *     description and the keywords (an Ansible Galaxy collection: every word a prefix of a word of its namespace and name, its tags
-         *     or its description, R-ANS-057), `namePrefix` the start of the name, `namespace` the packages of one namespace of the one
+         *     or its description, R-ANS-057) and, where the format finds by it, the wiki text of a version whose wiki the caller may read
+         *     (a Terraform provider by a resource's name, Q-API-568), `namePrefix` the start of the name, `namespace` the packages of one namespace of the one
          *     `format` asked (R-UI-220), `keyword` one keyword exactly, `signed=true` the packages whose latest visible version carries a
          *     verified signature (R-ANS-057). `createdFrom` (inclusive) and `createdTo` (exclusive) bound
          *     the creation time of the first visible version. `sort` takes one field, a leading `-` sorts
          *     descending; the default is `name`. `relevance` puts the best match of `q` first: a name equal to it, then one that starts
-         *     with it, then one that holds it, each ahead of a match in the description, and within that the format's rank (Q-ANS-121);
+         *     with it, then one that holds it, each ahead of a match in the description, ahead of a match by wiki text alone, and within that
+         *     the format's rank (Q-ANS-121);
          *     without `q` it is the order of the name. `grade` puts the best grade of R-VULN-038 first and `-grade` the worst, over the whole
          *     list: the grade each package's newest version has in its repository, stored by the job `vuln-grade` (Q-UI-373), the worst of the
          *     repositories that hold the entry's `latestVersion`; a package without one comes last in both directions. An anonymous caller
@@ -11170,7 +11172,8 @@ export interface paths {
          *     caller may read (in a repository read in part, its document and the repository's patterns decide); a project the
          *     caller is a member of, holds `projects:read` for, or whose level admits it; a file by the rule of
          *     `GET /api/v1/search/items` (R-API-028). A package and a file are matched on the ladder of R-API-062 (equal, prefix, word
-         *     start, a part of 3 characters or more, a similar name of 4 or more). A text that is a checksum (the forms of the file
+         *     start, a part of 3 characters or more, a similar name of 4 or more), a package last also by a version's wiki text where its
+         *     format finds by it, for a caller who may read that wiki (Q-API-569). A text that is a checksum (the forms of the file
          *     search's `checksum`) suggests the files with that content, of every format. A file of a format with package names is
          *     suggested by its name only when `kind` does not ask for packages as well, which find it as its package (Q-API-501). The
          *     suggestions are filtered before they

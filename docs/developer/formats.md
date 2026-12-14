@@ -190,7 +190,7 @@ freezes the catalog ([wire_formats.go](../../internal/app/wire_formats.go) `wire
 the remote adapter's part, `RemoteCaps`, with `RemoteCapabilities(id)`): every optional interface of the contract, which
 [the tables of R-ARCH-008](../spec/architecture.md#r-arch-008--format-plug-in-contract) list with their fields and what each is for. From seven
 of them `Register` derives a fact of `catalog.Entry`: `Ecosystem`, `ImageEcosystem`, `Spellings`, `SpellingRewrite`, `DocumentRewrite`, `Mirror`
-and `Hint`. The host's view bridge (`formathost.NewViewAdapters`) takes `Deprecations`, `ViewRanker`, `ViewEmbedder` (the management API's
+and `Hint`. The host's view bridge (`formathost.NewViewAdapters`) takes `Deprecations`, `ViewRanker`, `ViewWikiFinder` (the package search over wiki text, Q-API-568), `ViewEmbedder` (the management API's
 `…/icon` and `…/license`), `DependencyRanges` and `ViewLatest`; `createUploadToken` answers from `ScreenPublisher`; a file's `downloadUrl` takes the path `DownloadPather` answers
 ([packages_api.go](../../internal/api/v1/packages_api.go)); the files handler
 ([handler.go](../../internal/api/rawfiles/handler.go)) hands a `PUT` into a repository of a `RawDeployer` to the format dispatcher's route

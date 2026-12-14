@@ -38,7 +38,7 @@ func NewViewAdapters(fs []formats.Format, ports formats.DataPorts) *ViewAdapters
 			b := viewBridge{
 				a: a, ports: ports, fetch: f.Descriptor().VersionFetch, dep: formats.CapabilitiesOf(f).Deprecations, rank: formats.CapabilitiesOf(f).ViewRanker,
 				emb: formats.CapabilitiesOf(f).ViewEmbedder, ranges: formats.CapabilitiesOf(f).DependencyRanges,
-				latest: formats.CapabilitiesOf(f).ViewLatest,
+				latest: formats.CapabilitiesOf(f).ViewLatest, wiki: formats.CapabilitiesOf(f).ViewWikiFinder,
 			}
 			v.bridges[id] = b
 			v.by[id] = b
@@ -96,13 +96,26 @@ type viewBridge struct {
 	ranges formats.DependencyRanges
 	// latest names a package's latest version (formats.ViewLatestNamer), nil for a format whose latest is the last by its order.
 	latest formats.ViewLatestNamer
+	// wiki finds versions by their wiki text (formats.ViewWikiFinder), nil for a format whose search reads no wiki.
+	wiki formats.ViewWikiFinder
 }
 
 var (
 	_ view.Embedder    = viewBridge{}
 	_ view.RangeReader = viewBridge{}
 	_ view.LatestNamer = viewBridge{}
+	_ view.WikiFinder  = viewBridge{}
 )
+
+// FindWiki asks the format for the versions whose wiki text matches (formats.ViewWikiFinder, R-API-029); a format without the hook
+// finds none and reads nothing.
+func (b viewBridge) FindWiki(ctx context.Context, f view.Find, limit int) ([]int64, error) {
+	if b.wiki == nil || f.Text == "" {
+		return nil, nil
+	}
+	ids, err := b.wiki.FindWiki(ctx, b.ports, formats.ViewFind{Repos: f.Repos, Text: f.Text}, limit)
+	return toInt64(ids), err
+}
 
 // LatestOf asks the format which stored versions it names the latest of each package, by the id of the version the order chose
 // (formats.ViewLatestNamer, R-HF-014); a format without the hook names none and reads nothing.

@@ -498,6 +498,13 @@ func (s *Service) List(ctx context.Context, sc Scope, f Filter, o Order, after *
 		if qIDs, qRanks, err = s.findRanked(ctx, formats, Find{Repos: sc.topo.Texts(universe), Text: f.Q}); err != nil {
 			return nil, err
 		}
+		wiki, err := s.findWiki(ctx, sc, formats, Find{Repos: sc.topo.Texts(universe), Text: f.Q})
+		if err != nil {
+			return nil, err
+		}
+		if qIDs, qRanks = withWiki(qIDs, qRanks, wiki); len(qIDs) > s.maxMatches {
+			return nil, tooBroad("The search term")
+		}
 	}
 	if f.Keyword != "" {
 		if kwIDs, err = s.find(ctx, formats, Find{Repos: sc.topo.Texts(universe), Keyword: f.Keyword}); err != nil {
@@ -674,6 +681,80 @@ func (s *Service) findRanked(ctx context.Context, formats []string, f Find) ([]i
 		return nil, nil, tooBroad("The search term")
 	}
 	return out, rs, nil
+}
+
+// findWiki asks the formats with a wiki finder ([WikiFinder]) for the versions whose wiki text matches, bounded as a search is, and keeps
+// those whose wiki the caller may read (R-API-029, R-AUTHZ-034, Q-API-568): one lookup of the found versions' repositories, names and
+// versions, then the scope's wiki question for each in the repository whose row it is, a virtual repository's member included. A version
+// the caller may read and whose wiki it may not is found by its name and description only.
+func (s *Service) findWiki(ctx context.Context, sc Scope, formats []string, f Find) ([]int64, error) {
+	var found []int64
+	for _, fm := range formats {
+		a, ok := s.adapters.For(fm)
+		if !ok {
+			continue
+		}
+		w, ok := a.(WikiFinder)
+		if !ok {
+			continue
+		}
+		got, err := w.FindWiki(ctx, f, s.maxMatches)
+		if err != nil {
+			return nil, err
+		}
+		found = append(found, got...)
+	}
+	if len(found) > s.maxMatches {
+		return nil, tooBroad("The search term")
+	}
+	rows, err := s.versionsByID(ctx, found)
+	if err != nil {
+		return nil, err
+	}
+	return sc.wikiReadable(rows), nil
+}
+
+// versionsByID reads the live versions among ids with their repository, package and format, in one statement; none for no id.
+func (s *Service) versionsByID(ctx context.Context, found []int64) ([]q.PackageViewVersionsByIDRow, error) {
+	if len(found) == 0 {
+		return nil, nil
+	}
+	var rows []q.PackageViewVersionsByIDRow
+	err := s.read(ctx, func(qs *q.Queries) (err error) {
+		rows, err = qs.PackageViewVersionsByID(ctx, found)
+		return err
+	})
+	return rows, err
+}
+
+// wikiReadable keeps the ids of the versions whose wiki the caller may read in the repository whose row each is (MayReadWiki).
+func (sc Scope) wikiReadable(rows []q.PackageViewVersionsByIDRow) []int64 {
+	var out []int64
+	for _, r := range rows {
+		if sc.MayReadWiki(sc.topo.Name(r.RepoID), r.Name, r.Version) {
+			out = append(out, r.ID)
+		}
+	}
+	return out
+}
+
+// withWiki adds the versions found by their wiki text to the matches of the search with the rank [WikiRank]; a version found by its name,
+// description or keywords keeps that match and its rank.
+func withWiki(ids []int64, rs []int32, wiki []int64) ([]int64, []int32) {
+	if len(wiki) == 0 {
+		return ids, rs
+	}
+	have := make(map[int64]bool, len(ids))
+	for _, id := range ids {
+		have[id] = true
+	}
+	for _, id := range wiki {
+		if !have[id] {
+			have[id] = true
+			ids, rs = append(ids, id), append(rs, WikiRank)
+		}
+	}
+	return ids, rs
 }
 
 // ranks turns a nil slice into an empty one, as [ids] does.

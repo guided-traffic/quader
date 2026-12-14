@@ -35,10 +35,12 @@
 -- the package's latest visible version, the latest by the rule of latest_vid; a package without one sorts last in both directions. q_ids and keyword_ids are the versions whose description or keywords the
 -- format matched (a package matches when one of its visible versions is among them). The text matches the name and the display
 -- name (an Ansible role's <owner>.<name> for its package role/<id>, R-ANS-056); q_ranks holds the rank the format gave each of q_ids
--- (0 to 999, a format that does not rank gives 0). The relevance of a package (R-ANS-057, Q-ANS-121, the ladder of R-API-062) is 5000
+-- (0 to 999, a format that does not rank gives 0; -1 a version found by its wiki text alone, whose wiki the caller may read, Q-API-568).
+-- The relevance of a package (R-ANS-057, Q-ANS-121, the ladder of R-API-062) is 5000
 -- when its name or display name is q, 4000 when one starts with q, 3000 when a word of one starts with q (q_word, textfold.WordStart),
 -- 2000 when one holds q, 1000 when one holds a word like q as a whole word (q_similar, textfold.WholeWords of the words
--- SearchSimilarWords found for a text of textfold.MinSimilar characters or more, '' for none), plus the highest rank of its matched versions; q and name_prefix are
+-- SearchSimilarWords found for a text of textfold.MinSimilar characters or more, '' for none), plus the highest rank of its matched versions
+-- that is not below 0, and -1 for a package found by a version's wiki text alone; q and name_prefix are
 -- folded by the caller and compared with the folded names (name_fold, display_fold, Q-HA-511). A text first takes the packages whose
 -- name or display name holds it (q_like, textfold.Contains) or is like it, through packages_name_trgm (00214), and the packages of
 -- the versions the format matched (q_ids), so vis reads the versions of the matching packages only (H-1683); relevance sorts the
@@ -158,7 +160,8 @@ WITH walk AS (
                                    WHEN min(v.display_fold) ~ sqlc.arg(q_word)::text THEN 3000
                                    WHEN strpos(min(v.display_fold), sqlc.arg(q)::text) > 0 THEN 2000
                                    WHEN sqlc.arg(q_similar)::text <> '' AND min(v.display_fold) ~ sqlc.arg(q_similar)::text THEN 1000
-                                   ELSE 0 END)) + COALESCE(max(qr.rank), 0) END)::bigint AS relevance,
+                                   ELSE 0 END)) END)::bigint AS name_rank,
+         max(qr.rank)::integer AS q_rank,
          (array_agg(v.vid ORDER BY CASE WHEN v.sort_key >= '\x01'::bytea AND NOT v.prerelease THEN 0
                                         WHEN v.sort_key >= '\x01'::bytea THEN 1 ELSE 2 END,
                                    CASE WHEN v.sort_key >= '\x01'::bytea THEN v.sort_key END DESC NULLS LAST,
@@ -188,6 +191,10 @@ WITH walk AS (
   -- version, so a version the caller does not see never orders the row; a row without one sorts last in both directions. A package one
   -- repository holds reads its one entry without a subquery (0.40 s to 0.34 s for 100,000 packages, docs/developer/vulnerabilities.md).
   SELECT g.*,
+         -- The relevance (Q-ANS-121, Q-API-568): the name's rung plus the best rank of a matched version; a version found by its wiki text
+         -- alone ranks -1, which puts a package found only so below every other and adds nothing to one whose name matched.
+         (CASE WHEN g.name_rank = 0 THEN COALESCE(g.q_rank, 0)
+               ELSE g.name_rank + GREATEST(COALESCE(g.q_rank, 0), 0) END)::bigint AS relevance,
          (CASE WHEN sqlc.arg(sort)::text <> 'grade' THEN 0
                ELSE COALESCE(CASE WHEN cardinality(g.graded_versions) = 1
                                   THEN CASE WHEN g.graded_versions[1] = g.latest_version THEN g.graded_ranks[1] END
@@ -1113,6 +1120,16 @@ SELECT i.path, i.size, encode(i.blob_sha256, 'hex')::text AS sha256, encode(b.sh
   JOIN blobs b ON b.sha256 = i.blob_sha256
  WHERE sqlc.arg(version_id)::bigint < 0 AND e.id = -sqlc.arg(version_id)::bigint AND e.tag_name IS NOT NULL
  ORDER BY path;
+
+-- name: PackageViewVersionsByID :many
+-- The live versions among the given ones (package_version_listing ids) with their repository, package and format: the one lookup of
+-- the versions a format found by their wiki text, whose wiki the caller's read scope decides per (repository, name, version)
+-- (R-API-029, Q-API-568).
+SELECT pv.id, p.repo_id, (p.name COLLATE "C")::text AS name, p.display_name, r.format, pv.version
+  FROM package_version_listing pv
+  JOIN packages p ON p.id = pv.package_id
+  JOIN repositories r ON r.id = p.repo_id
+ WHERE pv.id = ANY(sqlc.arg(ids)::bigint[]) AND pv.trashed_at IS NULL;
 
 -- name: PackageViewCandidates :many
 -- The (repository, package, version) triples of the given repositories, for the

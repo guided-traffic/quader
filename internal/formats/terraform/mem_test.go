@@ -14,6 +14,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/terraform/providerdocs"
 	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
 	"github.com/guided-traffic/quader/internal/openpgp"
 	"github.com/guided-traffic/quader/internal/openpgp/openpgptest"
@@ -39,6 +40,36 @@ type memStore struct {
 	// documents are a remote's stored documents by their paths (StoredDocument), and remoteDocs reads those of a remote engine's store.
 	documents  map[string][]byte
 	remoteDocs func(path string) ([]byte, bool)
+	// versionOf names the generic id and the repository's qualified name of a stored version for DocFind, which the kit's WikiSearch
+	// case binds to its host; nil finds nothing.
+	versionOf func(repoID int64, name, ver string) (id int64, repo string, ok bool)
+}
+
+// DocFind implements the port over the documentation sets with the rule of the index (providerdocs.Name): a resource's or a data
+// source's name as a configuration writes it.
+func (m *memStore) DocFind(_ context.Context, repos []string, name string, slugs []string, limit int) ([]int64, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []int64
+	for k, set := range m.docs {
+		v := m.versions[k]
+		id, repo, ok := int64(0), "", false
+		if m.versionOf != nil {
+			id, repo, ok = m.versionOf(v.RepoID, v.Name, v.Version)
+		}
+		if !ok || !slices.Contains(repos, repo) {
+			continue
+		}
+		for _, pg := range set.Pages {
+			if (pg.Kind == rows.DocResources || pg.Kind == rows.DocDataSources) && slices.Contains(slugs, pg.Slug) &&
+				providerdocs.Name(pg.Kind, pg.Slug, v.Name[strings.LastIndexByte(v.Name, '/')+1:]) == name {
+				out = append(out, id)
+				break
+			}
+		}
+	}
+	slices.Sort(out)
+	return out[:min(len(out), limit)], nil
 }
 
 var _ Store = (*memStore)(nil)

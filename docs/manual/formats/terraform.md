@@ -103,7 +103,7 @@ tar -czf dist/terraform-provider-inventory_0.3.0_docs.tar.gz docs   # example
 | More than 64 MiB, 10,000 entries or 5,000 pages | `413` |
 | The version again with another archive or none | `409 terraform_version_exists` |
 
-The documentation belongs to the repository's wiki: whoever may not read the wiki sees no tab.
+The documentation belongs to the repository's wiki: whoever may not read the wiki sees no tab. Whoever may read it finds a provider by a resource's name: `aws_s3_bucket` finds `hashicorp/aws`.
 
 ## A remote repository: providers of a public registry
 
@@ -169,4 +169,3 @@ A reindex (`POST …/reindex` in the [API](../reference/api.md#repositories), wi
 
 - A state backend: keep the state in a bucket of its own.
 - A reindex from the repository's page: use the API.
-- A search by a resource's name: open the provider's **Documentation**.

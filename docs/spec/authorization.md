@@ -466,7 +466,7 @@ This requirement is the one place that says what is wiki; a format page marks it
 | NuGet | The README file a package names ([formats/nuget.md](formats/nuget.md) R-NUGET-024, Q-NUGET-48) | The route `…/flatcontainer/{lower_id}/{lower_version}/readme` from P1; the README operation and `hasReadme` of R-API-029 |
 | Ansible Galaxy | The README and the documentation of a collection version | The README operation and `hasReadme` of R-API-029, and the documentation surfaces that [formats/ansible.md](formats/ansible.md) lists as wiki content (T-19) |
 | Hugging Face | The model card of a commit ([formats/huggingface.md](formats/huggingface.md) R-HF-018): the body of its `README.md` | The README operation and `hasReadme` of R-API-029; the file `README.md` through `resolve` is a file of the commit, an artifact. The facts of R-HF-019 are no wiki content |
-| Terraform | What a module version documents ([formats/terraform.md](formats/terraform.md) R-TF-022: its README, its submodules and examples) and the documentation of a provider version (R-TF-023, Q-TF-81) | The README operation and `hasReadme` of R-API-029; `metadata.moduleDocs` and `metadata.providerDocs` of the version details, `getTerraformModuleView`, `getTerraformProviderDocs` and `getTerraformProviderDocPage`, local and virtual |
+| Terraform | What a module version documents ([formats/terraform.md](formats/terraform.md) R-TF-022: its README, its submodules and examples) and the documentation of a provider version (R-TF-023, Q-TF-81) | The README operation and `hasReadme` of R-API-029; `metadata.moduleDocs` and `metadata.providerDocs` of the version details, `getTerraformModuleView`, `getTerraformProviderDocs` and `getTerraformProviderDocPage`, local and virtual; a provider's resource and data source names in the package search (Q-TF-82) |
 | OCI | none: a registry serves no documentation | — |
 | Debian | none ([formats/debian.md](formats/debian.md): there is no README) | — |
 | Generic | none: every file is an artifact | — |
@@ -493,7 +493,7 @@ This requirement is the one place that says what is wiki; a format page marks it
   | A protocol document that embeds wiki members | The members are absent: not empty, not a placeholder; every other member is unchanged |
   | The management API | The README and documentation operations answer the 404 of a missing README; `hasReadme` is `false`, and T-19's `metadata.docs` is absent |
   | The UI | The README tab and the documentation tabs are not shown (R-UI-057) |
-  | A search over wiki text (T-19's documentation search) | Hits only from packages whose wiki the caller may read; a search over names and descriptions is an artifacts read |
+  | A search over wiki text (T-19's documentation search, the package search's wiki match of [api-and-ui.md](api-and-ui.md) R-API-029 and [Q-API-568](api-and-ui.md#q-api-568--the-package-search-finds-a-version-by-its-wiki-text-for-a-reader-of-that-wiki-ranked-below-every-other-match)) | Hits only from packages whose wiki the caller may read; a search over names and descriptions is an artifacts read |
 
 - **A Bastion's public catalogue is a wiki surface** (*amended on 2026-11-26 by W-35's P11*, [bastion.md](bastion.md) R-BAS-124): the
   catalogue a Bastion's web interface shows holds a version's README and documentation only while the registration's switch `docs` is on
@@ -502,7 +502,9 @@ This requirement is the one place that says what is wiki; a format page marks it
   `docs` alone ([bastion.md](bastion.md) Q-BAS-416).
 - **The format kit holds every format to it** ([architecture.md](architecture.md) R-ARCH-010): a route with `Wiki: true` is a read
   (`Metadata` or `Computed`, action `read`); for each format with wiki content a kit test fetches every surface of this table
-  as a caller who reads the artifacts and not the wiki and finds no wiki byte in any answer.
+  as a caller who reads the artifacts and not the wiki and finds no wiki byte in any answer; a format whose package search finds by wiki
+  text (`formats.ViewWikiFinder`) answers only stored versions of the repositories asked, and with the core's rule that caller finds
+  nothing by the text while a reader of both does.
 
 Acceptance criteria:
 

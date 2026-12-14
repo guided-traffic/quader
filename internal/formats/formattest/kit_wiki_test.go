@@ -1,6 +1,7 @@
 package formattest_test
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -100,3 +101,53 @@ func TestR_ARCH_010_Check15HoldsAFormatWithWikiContentToTheWikiRules(t *testing.
 
 // withWikiFacts is the test format with wiki content that no fixture seeds a sample for.
 func withWikiFacts() formats.Format { return testformat.With(testformat.WithWiki) }
+
+// wikiSearchFixture is wikiFixture with the WikiSearch case of the test format: a version of left-pad, found by a part of its README.
+func wikiSearchFixture() formattest.Fixture {
+	fx := wikiFixture()
+	fx.WikiSearch = &formattest.WikiSearchFixture{
+		Package: "left-pad", Text: "the readme of this",
+		Seed: func(h *formattest.Host) error {
+			return testformat.Publish(context.Background(), h, "left-pad", "1.0.0")
+		},
+	}
+	return fx
+}
+
+// TestR_API_029_Check15HoldsTheWikiSearchToTheWikiRule: a format whose package search finds a version by its wiki text answers only the
+// stored versions of the repositories asked, and with the core's rule a caller who reads the artifacts and not the wiki finds nothing by
+// the text while a caller who reads both does (R-API-029, R-AUTHZ-034, R-ARCH-010). Milliseconds: one tarball of a few hundred bytes per
+// host.
+func TestR_API_029_Check15HoldsTheWikiSearchToTheWikiRule(t *testing.T) {
+	check := func(f formats.Format, fx formattest.Fixture) string {
+		return checkMessages(f, fx, formattest.CheckWiki)
+	}
+	t.Run("R-API-029 a format with wiki content whose search finds the seeded versions of the repository asked passes", func(t *testing.T) {
+		if got := check(testformat.Finding(testformat.With(testformat.WithWiki)), wikiSearchFixture()); got != "" {
+			t.Fatalf("%s", got)
+		}
+	})
+	t.Run("R-API-029 a search that answers versions of a repository it was not asked about fails", func(t *testing.T) {
+		f := testformat.Finding(testformat.New(string(testformat.WithWiki), string(testformat.WikiFindsAnyRepository)))
+		if got := check(f, wikiSearchFixture()); !strings.Contains(got, "it was not asked about") {
+			t.Fatalf("got %q", got)
+		}
+	})
+	t.Run("R-API-029 a format with the search and no WikiSearch case fails", func(t *testing.T) {
+		if got := check(testformat.Finding(testformat.With(testformat.WithWiki)), wikiFixture()); !strings.Contains(got, "no WikiSearch case") {
+			t.Fatalf("got %q", got)
+		}
+	})
+	t.Run("R-API-029 a format with the search and no wiki content fails", func(t *testing.T) {
+		fx := wikiSearchFixture()
+		fx.WikiSamples = nil
+		if got := check(testformat.Finding(testformat.New()), fx); !strings.Contains(got, "has no wiki content") {
+			t.Fatalf("got %q", got)
+		}
+	})
+	t.Run("R-API-029 a WikiSearch case of a format without the search fails", func(t *testing.T) {
+		if got := check(testformat.With(testformat.WithWiki), wikiSearchFixture()); !strings.Contains(got, "has no formats.ViewWikiFinder") {
+			t.Fatalf("got %q", got)
+		}
+	})
+}

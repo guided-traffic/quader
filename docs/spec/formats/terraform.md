@@ -1324,8 +1324,10 @@ flowchart LR
   [Q-TF-83](#q-tf-83--one-column-the-index-or-a-page-each-with-its-address)): the tab **Documentation**, first, only when the version
   announces a set. The index is one column that grows the page; from 12 pages on a filter by name stands above it. A page has its own
   address, `?tab=documentation&doc=<kind>/<slug>`, with a link back to the index.
-- **The search** does not find a provider by a resource's name
-  ([Q-TF-82](#q-tf-82--the-search-does-not-find-a-provider-by-a-resources-name)).
+- **The search** finds a provider version by the name a configuration writes one of its resources or data sources by (`aws_s3_bucket`
+  for the page `resources/s3_bucket` of `hashicorp/aws`), whole and in any case, in the package list and the suggestions, for a caller who
+  may read its wiki ([Q-TF-82](#q-tf-82--the-search-finds-a-provider-by-a-resources-name-for-a-reader-of-its-documentation),
+  [api-and-ui.md](../api-and-ui.md) R-API-029).
 
 Acceptance criteria:
 
@@ -1347,6 +1349,10 @@ Acceptance criteria:
   kit's wiki check (check 15) over a publish with documentation; web: `terraform-docs-model.spec.ts` and the cases `R-TF-023` of
   `package-version.spec.ts`; integration: `TestR_TF_023_AProviderVersionShowsItsDocumentation` (`terraformlocal`) and `memberDocs`
   (`terraformvirtual`).
+- **Built** (RS-30): the search by a resource's name, `FindWiki` of [view_wiki.go](../../../internal/formats/terraform/view_wiki.go) over
+  [docfind.go](../../../internal/formatdata/terraform/docfind.go) and migration `00272_terraform_doc_names.sql`. Unit:
+  `TestR_API_029_ASearchTextIsReadAsAResourcesName` and the kit's case `WikiSearch` (check 15); integration: the case `R-API-029` of
+  `TestR_TF_023_AProviderVersionShowsItsDocumentation` (`terraformlocal`).
 
 ### R-TF-024 · A remote fetches its provider's documentation
 Priority: **P2** · Covers: quader-only
@@ -2295,16 +2301,20 @@ Status: **Decided by the development agent** (TF-PDOC) — selected from the opt
 **Choice:** (a). The wiki's visibility is at most the artifacts' (R-AUTHZ-034), so a reader of a public repository reads both unless
 its wiki was set lower. **Applied in the spec:** R-TF-023.
 
-### Q-TF-82 · The search does not find a provider by a resource's name
+### Q-TF-82 · The search finds a provider by a resource's name for a reader of its documentation
 
-Status: **Decided by the development agent** (TF-PDOC) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** (TF-PDOC) — selected from the options below; it stands until the owner objects. Revised on
+2026-12-14 (RS-30): (a) waited for the core's search to intersect with the wiki permission, which `formats.ViewWikiFinder` now does
+([api-and-ui.md](../api-and-ui.md) Q-API-568), so (c) is chosen. **Built.**
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
-| (a) Not built (chosen) | The package search finds a provider by its name, as before | — | No leak | `aws_s3_bucket` does not find hashicorp/aws |
+| (a) Not built | The package search finds a provider by its name, as before | — | No leak | `aws_s3_bucket` does not find hashicorp/aws |
 | (b) The view adapter's `Find` matches the slugs | One query | Small | Found by a resource | `Find`'s answer is intersected with what the caller may read, not with the wiki: a name of a private wiki would find its version (R-AUTHZ-034) |
+| (c) `FindWiki` matches a resource's or a data source's whole name, `<type>_<slug>` or a slug that carries the prefix, by the index `tf_doc_pages_names` (chosen) | One query by two slugs | An index on the pages' slug | Found by the name a configuration writes, only by a reader of the wiki; a text that is no such name asks nothing | A part of a name (`aws_s3`) finds nothing |
 
-**Choice:** (a), until the core's search intersects with the wiki permission. **Applied in the spec:** R-TF-023.
+**Choice:** (c). The name is matched whole: a prefix such as `aws_` names every resource of a provider in every version and would cross
+the search's bound. Functions, guides and the overview are not matched. **Applied in the spec:** R-TF-023.
 
 ### Q-TF-83 · One column: the index or a page, each with its address
 

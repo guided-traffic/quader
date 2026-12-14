@@ -36,6 +36,10 @@ type Store interface {
 	// PutDocSet writes the documentation set of a provider version in tx (R-TF-023), replacing one it holds; the version's row must
 	// exist. The publish writes the set of its archive, a remote's fill the set of its upstream registry (R-TF-024).
 	PutDocSet(ctx context.Context, tx formats.Tx, repoID int64, name, ver string, set rows.DocSet) error
+	// DocFind returns the generic version ids of at most limit live versions of the repositories (qualified names) whose documentation
+	// holds a resource or a data source page that a configuration writes as name (R-API-029, Q-TF-82): <type>_<slug>, or a slug that
+	// carries the prefix itself; slugs are the slugs name can end in.
+	DocFind(ctx context.Context, repos []string, name string, slugs []string, limit int) ([]int64, error)
 
 	// Sign makes the binary detached signatures of data (a rendered SHA256SUMS) with the keys that sign (R-TF-008, R-TF-021): the
 	// primary key's first, then the next key's while a rotation runs. The private keys are opened for this call alone and never leave

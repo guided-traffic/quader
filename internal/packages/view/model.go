@@ -179,6 +179,18 @@ type Ranker interface {
 	FindRanked(ctx context.Context, f Find, limit int) ([]Match, error)
 }
 
+// WikiFinder is the optional part of an [Adapter] that finds versions by their wiki text (formats.ViewWikiFinder, R-API-029,
+// R-AUTHZ-034): FindWiki returns the ids of at most limit+1 versions whose wiki content matches f.Text, none for a format without the
+// hook. The view keeps an id only while the caller may read the wiki of that version (Scope.MayReadWiki) and ranks it [WikiRank].
+type WikiFinder interface {
+	FindWiki(ctx context.Context, f Find, limit int) ([]int64, error)
+}
+
+// WikiRank is the rank of a version found by its wiki text alone (api-and-ui.md Q-API-568): below every rank a format gives a match of
+// its name, description or keywords (0 to 999), so a package found only by its wiki text sorts after every package found otherwise,
+// and it adds nothing to a package its name matched.
+const WikiRank = -1
+
 // Match is a version a [Ranker] found, with its rank.
 type Match struct {
 	ID   int64
@@ -223,8 +235,8 @@ type Package struct {
 	// Deprecation is the deprecation of the package's latest version, which the row names (R-API-085); nil when it is not deprecated.
 	Deprecation *Deprecation
 	// Relevance is how well the package matches the list's text (R-ANS-057, Q-ANS-121): 3000 for its name, 2000 for a name that
-	// starts with the text, 1000 for one that holds it, plus the best rank its format gave a matched version; 0 without a text. The
-	// sort relevance orders by it and the cursor carries it.
+	// starts with the text, 1000 for one that holds it, plus the best rank its format gave a matched version; -1 for a package found by
+	// a version's wiki text alone ([WikiRank]); 0 without a text. The sort relevance orders by it and the cursor carries it.
 	Relevance int64
 	// GradeKey orders the sort grade (Q-UI-373) and the cursor carries it: the worst stored rank of R-VULN-038 of a holder whose graded
 	// version is LatestVersion, or, without one, the key that sorts the package last in the order's direction; 0 for every other sort.

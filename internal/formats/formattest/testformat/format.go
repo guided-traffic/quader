@@ -510,6 +510,11 @@ type Store interface {
 	// afterwards and whether that changed. Yanked reads it.
 	SetYank(pkg, version string, y *formats.Yank) (held *formats.Yank, changed bool)
 	Yanked(pkg, version string) *formats.Yank
+	// NoteWiki records the wiki text of a stored version of the repository repo (a qualified name), which the publish of a format with
+	// wiki content writes; FindWiki reads back at most limit ids of the versions of repos (of every repository with everyRepo) whose wiki text
+	// holds text.
+	NoteWiki(repo string, id formats.VersionID, text string)
+	FindWiki(repos []string, everyRepo bool, text string, limit int) []formats.VersionID
 }
 
 // MemStore is the in-memory twin of the port.
@@ -518,6 +523,7 @@ type MemStore struct {
 	tags   map[string]map[string]string
 	held   map[int64]map[string][]string
 	yanked map[[2]string]string
+	wiki   []wikiNote
 }
 
 // SetYank implements Store.
@@ -1065,8 +1071,12 @@ func (f Format) OnCommit(ctx context.Context, _ formats.Tx, c formats.CommitEven
 	if err := f.claimPublish(ctx, c, pkg); err != nil {
 		return err
 	}
-	if _, err := c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{Version: c.Inspection.Version, LeadItem: &c.Item}); err != nil {
+	vid, err := c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{Version: c.Inspection.Version, LeadItem: &c.Item})
+	if err != nil {
 		return err
+	}
+	if f.has(string(WithWiki)) {
+		c.Data.(Store).NoteWiki(c.Repo.Name.String(), vid, ReadmeSample)
 	}
 	if err := c.Packages.SetProperties(ctx, c.Item, c.Inspection.Properties); err != nil {
 		return err

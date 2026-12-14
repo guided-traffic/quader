@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -22,6 +23,8 @@ func (r *run) hasWiki() bool { return r.d.Wiki || len(r.fx.WikiSamples) > 0 }
 //   - Every content case is served again with the kit host answering as for a caller who reads the artifacts and not the wiki
 //     (HostOptions.WikiDenied): a Wiki route is refused by the dispatcher's coarse check before its handler runs, so the kit
 //     serves none; every other answer holds no byte of any sample, in its body or its headers.
+//   - A format whose package search finds a version by its wiki text (formats.ViewWikiFinder, api-and-ui.md R-API-029) has wiki
+//     content and a WikiSearch case; see wikiSearch.
 //
 // A format without wiki content declares no Wiki route and has nothing more to judge.
 func (r *run) wiki() {
@@ -36,6 +39,7 @@ func (r *run) wiki() {
 			r.failf("%s: the route %q is declared Wiki and is a %s route with the action %q: a wiki route is a Metadata or Computed read", CheckWiki, rt.Name, rt.Kind, rt.Action)
 		}
 	}
+	r.wikiSearch()
 	if !r.hasWiki() {
 		return
 	}
@@ -82,4 +86,116 @@ func (r *run) wiki() {
 	if served == 0 {
 		r.failf("%s: no content case was served for a caller who may not read the wiki, so the check judged nothing", CheckWiki)
 	}
+}
+
+// wikiMiss is a search text no wiki content of a check holds.
+const wikiMiss = "\x00kit: a text no wiki holds"
+
+// wikiSearch is the part of check 15 for a format with a formats.ViewWikiFinder (R-API-029, R-AUTHZ-034): its package search finds a
+// version by its wiki text, and only for a caller who may read that wiki. The core keeps a found version only while the decision point
+// lets the caller read the wiki of that version (authz.ReadScope.MayReadWiki); the kit holds the format to what the core relies on.
+//
+//   - The format has wiki content and the fixture a WikiSearch case; a format without the hook has none.
+//   - Over an empty repository, over a repository it was not asked about and for a text no wiki holds it finds nothing; with the limit 0
+//     it answers at most one version.
+//   - Over the seeded repository the text finds versions, every one a stored version of the seeded package, so that the core decides the
+//     wiki of the version the format found.
+//   - With the core's rule applied (a found version kept while Host.WikiReadable says yes for it): a caller who reads the artifacts and
+//     not the wiki (HostOptions.WikiDenied) finds nothing by the text, and a caller who reads both finds the versions.
+func (r *run) wikiSearch() {
+	wf, ws := formats.CapabilitiesOf(r.f).ViewWikiFinder, r.fx.WikiSearch
+	switch {
+	case wf == nil && ws != nil:
+		r.failf("%s: the fixture has a WikiSearch case and the format has no formats.ViewWikiFinder", CheckWiki)
+		return
+	case wf == nil:
+		return
+	case !r.hasWiki():
+		r.failf("%s: the format finds versions by their wiki text (formats.ViewWikiFinder) and its facts say it has no wiki content (Facts.Wiki)", CheckWiki)
+	}
+	if ws == nil || ws.Seed == nil || ws.Package == "" || ws.Text == "" {
+		r.failf("%s: the format finds versions by their wiki text and the fixture has no WikiSearch case with a Package, a Text and a Seed", CheckWiki)
+		return
+	}
+	class := formats.Local
+	if !r.supports(formats.Local) {
+		class = formats.Remote
+	}
+	ctx := context.Background()
+	find := func(h *Host, repos []string, text string, limit int) []formats.VersionID {
+		ids, err := wf.FindWiki(ctx, h, formats.ViewFind{Repos: repos, Text: text}, limit)
+		if err != nil {
+			r.failf("%s: FindWiki(%q over %v): %v", CheckWiki, text, repos, err)
+		}
+		return ids
+	}
+	empty := r.hostWith(class, nil)
+	if ids := find(empty, []string{empty.Ref().Name.String()}, ws.Text, 10); len(ids) != 0 {
+		r.failf("%s: FindWiki over an empty repository found %v", CheckWiki, ids)
+	}
+	h := r.hostWith(class, nil)
+	denied := r.hostWith(class, func(o *HostOptions) { o.WikiDenied = true })
+	for _, x := range []*Host{h, denied} {
+		if err := ws.Seed(x); err != nil {
+			r.failf("%s: the WikiSearch case could not seed %q: %v", CheckWiki, ws.Package, err)
+			return
+		}
+	}
+	repo := []string{h.Ref().Name.String()}
+	found := find(h, repo, ws.Text, 10)
+	stored := r.wikiVersions(h, ws.Package, found)
+	switch {
+	case len(found) == 0:
+		r.failf("%s: FindWiki(%q) finds no version of the seeded package %q", CheckWiki, ws.Text, ws.Package)
+	case len(stored) != len(found):
+		r.failf("%s: FindWiki(%q) answered %v, of which only %d are stored versions of %q: the core decides the wiki of the version an id names", CheckWiki, ws.Text, found, len(stored), ws.Package)
+	}
+	if ids := find(h, []string{"it/kit-no-such-repository"}, ws.Text, 10); len(ids) != 0 {
+		r.failf("%s: FindWiki over a repository it was not asked about found %v: it answers versions of the repositories asked only", CheckWiki, ids)
+	}
+	if ids := find(h, repo, wikiMiss, 10); len(ids) != 0 {
+		r.failf("%s: FindWiki(%q) found %v for a text no wiki holds", CheckWiki, wikiMiss, ids)
+	}
+	if ids := find(h, repo, ws.Text, 0); len(ids) > 1 {
+		r.failf("%s: FindWiki with the limit 0 answered %d versions, want at most limit+1", CheckWiki, len(ids))
+	}
+	if kept := r.wikiKept(denied, ws.Package, find(denied, repo, ws.Text, 10)); len(kept) != 0 {
+		r.failf("%s: a caller who reads the artifacts and not the wiki found %v by the wiki text %q", CheckWiki, kept, ws.Text)
+	}
+	if kept := r.wikiKept(h, ws.Package, found); len(found) > 0 && len(kept) != len(stored) {
+		r.failf("%s: a caller who reads the artifacts and the wiki found %v of %v by the wiki text %q", CheckWiki, kept, found, ws.Text)
+	}
+}
+
+// wikiVersions are the stored versions of pkg in the Host's repository among ids, by id.
+func (r *run) wikiVersions(h *Host, pkg string, ids []formats.VersionID) map[formats.VersionID]string {
+	rows, _, err := h.Packages().Versions(context.Background(), h.Ref(), pkg)
+	if err != nil {
+		r.failf("%s: the versions of %q: %v", CheckWiki, pkg, err)
+		return nil
+	}
+	out := map[formats.VersionID]string{}
+	for _, row := range rows {
+		if slices.Contains(ids, row.ID) {
+			out[row.ID] = row.Version
+		}
+	}
+	return out
+}
+
+// wikiKept applies the core's rule to what the format found: a stored version of pkg is kept while the caller may read its artifacts
+// and its wiki.
+func (r *run) wikiKept(h *Host, pkg string, ids []formats.VersionID) []formats.VersionID {
+	var kept []formats.VersionID
+	for id, v := range r.wikiVersions(h, pkg, ids) {
+		t := formats.Target{Package: pkg, Version: v, Actions: []formats.Action{formats.ActionRead}}
+		if h.authorize(t) != nil {
+			r.failf("%s: the caller of the WikiSearch case may not read the version %s of %q, the artifacts it found", CheckWiki, v, pkg)
+			continue
+		}
+		if h.WikiReadable(context.Background(), nil, t) {
+			kept = append(kept, id)
+		}
+	}
+	return kept
 }
