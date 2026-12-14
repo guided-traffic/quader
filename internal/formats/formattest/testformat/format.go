@@ -282,6 +282,12 @@ const (
 	// GetIsAProbe lets a GET of a remote's tarball hand the host a probe: a client's fetch of a file starts a second download of it.
 	// Check 28 (R-REPO-065).
 	GetIsAProbe Defect = "get-is-a-probe"
+	// FileProbeTakesTheVersion lets the HEAD of a remote's tarball, declared a probe of one file (it implies ProbesAFile), hand the host
+	// the version's signature file beside the tarball: a request of one file downloads the whole version. Check 28 (R-REPO-065, ADR-552).
+	FileProbeTakesTheVersion Defect = "file-probe-takes-the-version"
+	// VersionProbeTakesOneFile lets the HEAD of a remote's tarball, declared a probe of the version (it implies ProbesTheVersion), hand
+	// the host the tarball alone: the download of the version leaves its signature file out. Check 28 (R-REPO-065, ADR-552).
+	VersionProbeTakesOneFile Defect = "version-probe-takes-one-file"
 	// MergeNeedsEveryMember lets Merge read a part's position as its index among the parts, as if every member brought one: a merge
 	// whose remote member the core could not ask fails instead of serving the other members' versions. Check 5
 	// (repositories-and-proxy.md R-REPO-020).
@@ -407,6 +413,19 @@ const DeclaresFileKey Option = "declares-file-key"
 // (formats.DocumentRowsDropper, storage.md R-STOR-045), so the variant passes check 34 instead of skipping it. The test format's fill
 // writes no row, so its hook drops none.
 const DropsDocumentRows Option = "drops-document-rows"
+
+// ProbesAFile declares a HEAD of a remote's tarball a probe of one file (formats.ProbeRoute.File, repositories-and-proxy.md R-REPO-065,
+// ADR-552): the handler hands the host the tarball alone, while the plan of a version names its tarball and its signature file (SigPath),
+// so the variant passes check 28 over a fixture whose upstream holds both.
+const ProbesAFile Option = "probes-a-file"
+
+// ProbesTheVersion declares a HEAD of a remote's tarball a probe of the version (R-REPO-065, ADR-552): the handler hands the host the
+// version's tarball and its signature file, the version's plan, so the variant passes check 28 over a fixture whose upstream holds both.
+const ProbesTheVersion Option = "probes-the-version"
+
+// SigPath is the signature file of a version's tarball, which a version's plan names beside the tarball under ProbesAFile and
+// ProbesTheVersion.
+func SigPath(tarball string) string { return tarball + ".sig" }
 
 // ReadmeSample is the README text the format of WithWiki puts into the package document; its fixture lists it as a wiki sample.
 const ReadmeSample = "tf wiki sample: the README of this package"
@@ -633,6 +652,12 @@ func (f Format) Descriptor() formats.Descriptor {
 	if f.has(string(ClaimsNoDocument)) {
 		noDocument = "the test format claims its packages have no document"
 	}
+	noProbe := "the kit's test format answers no request of its remote class without fetching it; check 28 holds the probes of the formats that declare them"
+	var probes []formats.ProbeRoute
+	if f.probesAFile() || f.probesTheVersion() {
+		noProbe = ""
+		probes = []formats.ProbeRoute{{Route: "tf.tarball.get", Method: http.MethodHead, What: "a HEAD of a tarball", File: f.probesAFile()}}
+	}
 	return formats.Descriptor{
 		Facts: catalog.Facts{
 			ID: ID, DisplayName: "Test format", Classes: []formats.Class{formats.Local, formats.Remote, formats.Virtual},
@@ -642,7 +667,8 @@ func (f Format) Descriptor() formats.Descriptor {
 			PassThrough: f.has(string(PassesThrough)) || f.has(string(ReadsStoredCopy)),
 		},
 		ContractVersion: formats.ContractVersion,
-		NoProbe:         "the kit's test format answers no request of its remote class without fetching it; check 28 holds the probes of the formats that declare them",
+		NoProbe:         noProbe,
+		Probes:          probes,
 		// The kit's test format declares the floor of the upstream catalogue (R-CUR-007); its remote adapter browses nothing.
 		Catalogue: formats.CatalogueDeclaration{
 			Lookup:   true,
@@ -1487,11 +1513,37 @@ func (f Format) tarballGet(ctx context.Context, rq *formats.Request, w http.Resp
 		reworded.Code, reworded.Detail, reworded.ForwardDetail = errs.CodeForbidden, "The download was refused.", ""
 		return &reworded
 	}
-	if err == nil && f.has(string(GetIsAProbe)) && rq.Repo.Class == formats.Remote {
-		info := f.Classify(rq.Path)
-		rq.Host.Remote().Probed(ctx, rq, formats.Probe{Name: info.Package, Version: info.Version, Files: []formats.Path{rq.Path}})
+	if err == nil && rq.Repo.Class == formats.Remote {
+		f.probed(ctx, rq)
 	}
 	return err
+}
+
+// probed tells the host of a probe of a remote's tarball it served: with GetIsAProbe of any request, under ProbesAFile or
+// ProbesTheVersion of a HEAD; the tarball, and for a probe of the version its signature file, the version's plan (VersionProbe).
+func (f Format) probed(ctx context.Context, rq *formats.Request) {
+	declared := rq.Method == http.MethodHead && (f.probesAFile() || f.probesTheVersion())
+	if !declared && !f.has(string(GetIsAProbe)) {
+		return
+	}
+	info := f.Classify(rq.Path)
+	files := []formats.Path{rq.Path}
+	whole := f.probesTheVersion() && !f.has(string(VersionProbeTakesOneFile))
+	if declared && (whole || f.has(string(FileProbeTakesTheVersion))) {
+		files = append(files, formats.Path{Path: SigPath(rq.Path.Path)})
+	}
+	rq.Host.Remote().Probed(ctx, rq, formats.Probe{Name: info.Package, Version: info.Version, Files: files})
+}
+
+// probesAFile reports whether a HEAD of a remote's tarball is declared a probe of one file (ProbesAFile, or a defect that implies it).
+func (f Format) probesAFile() bool {
+	return f.has(string(ProbesAFile)) || f.has(string(FileProbeTakesTheVersion))
+}
+
+// probesTheVersion reports whether a HEAD of a remote's tarball is declared a probe of the version (ProbesTheVersion, or a defect that
+// implies it).
+func (f Format) probesTheVersion() bool {
+	return f.has(string(ProbesTheVersion)) || f.has(string(VersionProbeTakesOneFile))
 }
 
 func (f Format) tarballPut(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {

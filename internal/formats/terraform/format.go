@@ -153,7 +153,7 @@ func (Format) Descriptor() formats.Descriptor {
 		VerifyAnnouncedDigests: true,
 		// A HEAD of a zip names one platform's file and fetches none of it (R-REPO-065). The version document names every platform of a
 		// version and is read before every install, so it is no probe: a background download of all platforms would follow each.
-		Probes: []formats.ProbeRoute{{Route: RouteMirrorArchive, Method: http.MethodHead, What: "a HEAD of a provider zip"}},
+		Probes: []formats.ProbeRoute{{Route: RouteMirrorArchive, Method: http.MethodHead, What: "a HEAD of a provider zip", File: true}},
 		// The upstream catalogue (remote-curation.md R-CUR-007): the lookup of a package's versions by its address; the registry
 		// protocols have neither a search nor levels.
 		Catalogue: formats.CatalogueDeclaration{

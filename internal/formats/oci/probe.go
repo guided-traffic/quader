@@ -21,8 +21,8 @@ func probes() []formats.ProbeRoute {
 	return []formats.ProbeRoute{
 		{Route: routeManifestGetTag, Method: http.MethodGet, What: "the manifest of a tag"},
 		{Route: routeManifestGetTag, Method: http.MethodHead, What: "a HEAD of the manifest of a tag"},
-		{Route: routeManifestGetDgs, Method: http.MethodHead, What: "a HEAD of a manifest by its digest"},
-		{Route: routeBlobGet, Method: http.MethodHead, What: "a HEAD of a blob"},
+		{Route: routeManifestGetDgs, Method: http.MethodHead, What: "a HEAD of a manifest by its digest", File: true},
+		{Route: routeBlobGet, Method: http.MethodHead, What: "a HEAD of a blob", File: true},
 	}
 }
 

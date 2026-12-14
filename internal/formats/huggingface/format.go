@@ -154,7 +154,7 @@ func (Format) Descriptor() formats.Descriptor {
 			{Route: RouteModel, Method: http.MethodHead, What: "a HEAD of the model info of the default branch"},
 			{Route: RouteRevision, Method: http.MethodGet, What: "the model info of a revision"},
 			{Route: RouteRevision, Method: http.MethodHead, What: "a HEAD of the model info of a revision"},
-			{Route: RouteFile, Method: http.MethodHead, What: "a HEAD of a file of a revision"},
+			{Route: RouteFile, Method: http.MethodHead, What: "a HEAD of a file of a revision", File: true},
 		},
 		// The upstream catalogue (remote-curation.md R-CUR-007): a model looked up by its ID, the Hub's search; the Hub's model IDs name
 		// their organization at once, which has no listing of its own in the read API.

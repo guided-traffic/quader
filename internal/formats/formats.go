@@ -309,6 +309,11 @@ type ProbeRoute struct {
 	Method string
 	// What is the request in words: "the manifest of a tag", "a HEAD of the tarball".
 	What string
+	// File says that the request names one file of a version and not the version (ADR-552): its download is that file and the content
+	// the file names (an OCI manifest's config and layers), named first among the probe's files, and leaves the version's other files
+	// alone (a Hugging Face commit's other files, a provider's other platforms). False, a probe of the version: its download is the
+	// version's whole content, what a download ahead of the version plans (VersionProbe, then ProbeContent). Kit check 28 holds both.
+	File bool
 }
 
 // ItemsRestorer is the optional hook of a format that keeps state of its own for

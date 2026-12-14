@@ -14,7 +14,8 @@ import (
 // lists the version, a later download of it asks the upstream for no file, and only a declared probe hands the host a probe
 // (remote-curation.md R-CUR-011, repositories-and-proxy.md R-REPO-065). The test format passes check 28, each of the four defects fails
 // it and no other check, and a fixture that names a probe request the format does not declare, or exempts a probe it does not have,
-// fails it. That npm, NuGet, OCI, Debian and Ansible Galaxy pass it, and that generic and the ClamAV definitions skip it, is each
+// fails it. A HEAD of a tarball declared a probe of one file and one declared a probe of the version pass it over a version of two files,
+// and each fails it when its hand-off is the other's (ADR-552). That npm, NuGet, OCI, Debian and Ansible Galaxy pass it, and that generic and the ClamAV definitions skip it, is each
 // format's TestR_ARCH_010_Conformance.
 //
 // The shared fixture's seed stores both versions, as the test format's documents are rendered from its rows; the fill of a plan runs
@@ -78,6 +79,31 @@ func TestR_CUR_011_KitCheck28(t *testing.T) {
 			}
 		})
 	}
+	t.Run("R-REPO-065 a probe of one file and a probe of the version are told apart", func(t *testing.T) {
+		probing := probingFixture(base)
+		for _, o := range []testformat.Option{testformat.ProbesAFile, testformat.ProbesTheVersion} {
+			if got := check28(formattest.EvaluateChecks(testformat.With(o), probing, formattest.CheckVersionPlan)); got != "" {
+				t.Errorf("%s fails check 28:\n%s", o, got)
+			}
+		}
+		for _, c := range []struct {
+			defect testformat.Defect
+			match  string
+		}{
+			{testformat.FileProbeTakesTheVersion, "(HEAD tf.tarball.get) is declared a probe of one file and names left-pad/-/left-pad-2.0.0.tgz.sig, " +
+				"which a probe of its file left-pad/-/left-pad-2.0.0.tgz alone does not"},
+			{testformat.VersionProbeTakesOneFile, "(HEAD tf.tarball.get) of left-pad 2.0.0 leaves out left-pad/-/left-pad-2.0.0.tgz.sig, which the version's plan names"},
+		} {
+			rep := formattest.EvaluateChecks(testformat.With(c.defect), probing, formattest.CheckVersionPlan)
+			if got := check28(rep); !strings.Contains(got, c.match) {
+				t.Errorf("%s: check 28 does not say %q:\n%s", c.defect, c.match, got)
+			}
+			// The probes' declaration and the HEAD's hand-off change nothing another check reads.
+			if failed := formattest.EvaluateChecks(testformat.With(c.defect), base, notInspect...).Failed(); slices.ContainsFunc(failed, func(ch formattest.Check) bool { return ch != formattest.CheckVersionPlan }) {
+				t.Errorf("%s fails other checks than 28: %v", c.defect, failed)
+			}
+		}
+	})
 	t.Run("R-REPO-065 a probe request of an undeclared probe and an exemption of no probe fail check 28", func(t *testing.T) {
 		fx := base
 		fx.UnsentProbes = map[string]string{"HEAD tf.tarball.get": "the test format declares no probe"}
@@ -105,4 +131,20 @@ func TestR_CUR_011_KitCheck28(t *testing.T) {
 			t.Fatalf("check 28 says:\n%s", got)
 		}
 	})
+}
+
+// probingFixture is the shared fixture whose upstream holds a signature file beside each tarball: the second file of a version's plan
+// under ProbesAFile and ProbesTheVersion.
+func probingFixture(base formattest.Fixture) formattest.Fixture {
+	d := *base.Delivery
+	remote := d.Remote
+	d.Remote = func() *formattest.MemRemote {
+		up := remote()
+		for _, v := range []string{"1.0.0", "2.0.0"} {
+			up.Artifacts[testformat.SigPath("left-pad/-/left-pad-"+v+".tgz")] = testformat.SignatureSample()
+		}
+		return up
+	}
+	base.Delivery = &d
+	return base
 }

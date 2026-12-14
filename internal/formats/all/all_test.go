@@ -61,19 +61,20 @@ func TestR_API_079_EveryFormatWithPackageScreensCountsTheFetchesOfItsVersionsByI
 // TestR_REPO_065_EveryFormatDeclaresItsProbes pins, per format, the requests that name exactly one version or file of a remote
 // repository without fetching its content and so may start its background download (W-25). A new format with the class remote, and a
 // route that becomes a probe or stops being one, fails here until the table says so; a format without the class remote declares none.
+// "file" marks a probe of one file, whose download is that file and what it names, not its version (ProbeRoute.File, ADR-552).
 func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 	want := map[formats.ID][]string{
 		"npm":     {"GET npm.version.get", "HEAD npm.version.get", "HEAD npm.tarball.get"},
 		"nuget":   {"GET nuget.registration.leaf", "HEAD nuget.registration.leaf", "GET nuget.flatcontainer.nuspec", "HEAD nuget.flatcontainer.nuspec", "HEAD nuget.flatcontainer.nupkg"},
 		"ansible": {"GET ansible.version.get", "HEAD ansible.version.get", "HEAD ansible.artifact.get", "HEAD ansible.role.archive"},
 		"deb":     {"HEAD deb.pool.get", "HEAD deb.flat.file", "HEAD deb.members.get"},
-		"oci":     {"GET oci.manifest.get.tag", "HEAD oci.manifest.get.tag", "HEAD oci.manifest.get.digest", "HEAD oci.blob.get"},
-		"generic": {"HEAD generic.get"}, // a HEAD of a file names that file (R-GENERIC-023)
-		"clamav":  nil,                  // no class remote (R-CLAMAV-001)
+		"oci":     {"GET oci.manifest.get.tag", "HEAD oci.manifest.get.tag", "HEAD oci.manifest.get.digest file", "HEAD oci.blob.get file"},
+		"generic": {"HEAD generic.get file"}, // a HEAD of a file names that file (R-GENERIC-023)
+		"clamav":  nil,                       // no class remote (R-CLAMAV-001)
 		// A HEAD of a mirrored provider's zip; the version document names every platform and is no probe (R-TF-016).
-		"terraform": {"HEAD terraform.mirror.archive"},
+		"terraform": {"HEAD terraform.mirror.archive file"},
 		// The model info of a branch or of a revision names one commit; a HEAD of a file names that file (R-HF-012).
-		"huggingface": {"GET huggingface.model.get", "HEAD huggingface.model.get", "GET huggingface.revision.get", "HEAD huggingface.revision.get", "HEAD huggingface.file.get"},
+		"huggingface": {"GET huggingface.model.get", "HEAD huggingface.model.get", "GET huggingface.revision.get", "HEAD huggingface.revision.get", "HEAD huggingface.file.get file"},
 		// The manifest of a tag names one model or list; a blob names no version and is fetched under the tag's probe (R-OLL-016).
 		"ollama": {"GET ollama.manifest.get.tag", "HEAD ollama.manifest.get.tag"},
 		// A HEAD of a distribution file names its version; a page and a .metadata are none (formats/pypi.md Q-PYPI-15).
@@ -96,7 +97,11 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		}
 		var got []string
 		for _, p := range d.Probes {
-			got = append(got, p.Method+" "+p.Route)
+			k := p.Method + " " + p.Route
+			if p.File {
+				k += " file"
+			}
+			got = append(got, k)
 		}
 		if strings.Join(got, ", ") != strings.Join(rule, ", ") {
 			t.Errorf("%s declares the probes %v, want %v", d.ID, got, rule)

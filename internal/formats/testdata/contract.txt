@@ -486,6 +486,7 @@ formats.Probe: field Version string
 formats.ProbeAnswer: alias catalog.ProbeAnswer
 formats.ProbeHint: alias catalog.ProbeHint
 formats.ProbeHinter: method ProbeHint(ProbeAnswer) (ProbeHint, bool)
+formats.ProbeRoute: field File bool
 formats.ProbeRoute: field Method string
 formats.ProbeRoute: field Route string
 formats.ProbeRoute: field What string

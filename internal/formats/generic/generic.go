@@ -72,7 +72,7 @@ func (Format) Descriptor() formats.Descriptor {
 		},
 		ContractVersion: formats.ContractVersion,
 		// A HEAD names one file without fetching it (R-REPO-065, Q-GENERIC-26); a GET fetches.
-		Probes: []formats.ProbeRoute{{Route: RouteGet, Method: http.MethodHead, What: "a HEAD of a file"}},
+		Probes: []formats.ProbeRoute{{Route: RouteGet, Method: http.MethodHead, What: "a HEAD of a file", File: true}},
 		// Every file a client fetches is one download: the format has no versions to group them by (R-OPS-049).
 		DownloadUnit: formats.DownloadUnitFile,
 	}

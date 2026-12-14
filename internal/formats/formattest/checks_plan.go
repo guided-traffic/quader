@@ -27,9 +27,10 @@ import (
 // the plan filled) stores those files and nothing else, lists the version where a file is the version (VersionFetch), and a later
 // download of the version (its file and the fixture's Download requests) asks the upstream for no file; the download ahead and the mirror pass store the same; a version the
 // upstream does not have is no plan; and the probe hand-off: every declared probe of the class remote, sent for the version, hands the
-// host one probe of the package whose content is the plan's (the plan's whole content for a probe of the version, a part of it for a
-// probe of one file), and a GET of the version's file and of the package's documents hands over none. A format without package names
-// may skip it (remoteJudged): it has no version to plan, and its probe, a HEAD of one file, names that file alone (R-GENERIC-023).
+// host one probe of the package whose content is the plan's, as its declaration says (ProbeRoute.File, ADR-552): a probe of the version
+// names a version and the plan's whole content, a probe of one file a part of the plan that is its first file's content and no more;
+// a GET of the version's file and of the package's documents hands over none. A format without package names may skip it
+// (remoteJudged): it has no version to plan, and its probe, a HEAD of one file, names that file alone (R-GENERIC-023).
 const CheckVersionPlan Check = 28
 
 // absentVersion is a version no fixture's upstream has.
@@ -529,12 +530,13 @@ func (r *run) absentPlan(fx *DeliveryFixture, vp formats.VersionProber) {
 
 // probeHandoff sends a GET and a HEAD of the version's file and of every probe request of the fixture and a GET of every document of
 // the package, and holds what each hands the host (R-REPO-065): a request whose method and route the format declares as a probe hands
-// over one probe of the package whose content is the plan of its version (a part of the plan of the version for a probe of a file whose
-// version the format cannot tell), every other request none; every declared probe of the class remote is sent, or UnsentProbes says why not.
+// over one probe of the package whose content is what its declaration says (handoff), every other request none; every declared probe
+// of the class remote is sent, or UnsentProbes says why not.
 func (r *run) probeHandoff(fx *DeliveryFixture, v string, plan map[string]bool) {
-	declared := map[string]bool{}
+	declared, ofFile := map[string]bool{}, map[string]bool{}
 	for _, p := range r.d.Probes {
 		declared[p.Method+" "+p.Route] = true
+		ofFile[p.Method+" "+p.Route] = p.File
 	}
 	plans := map[string]map[string]bool{v: plan}
 	met := map[string]bool{}
@@ -553,7 +555,7 @@ func (r *run) probeHandoff(fx *DeliveryFixture, v string, plan map[string]bool) 
 		}
 		key := s.method + " " + route.Name
 		met[key] = met[key] || declared[key]
-		r.handoff(fx, v, plans, s.method, s.path, key, declared[key])
+		r.handoff(fx, v, plans, sent{s.method, s.path, key}, declared[key], ofFile[key])
 	}
 	for _, p := range r.fx.Probes {
 		_, _, gErr := r.f.Match(http.MethodGet, p)
@@ -612,71 +614,121 @@ func (r *run) contentOf(fx *DeliveryFixture, version string) map[string]bool {
 	return out
 }
 
-// handoff sends one request on a world of its own and holds the probes it handed the host.
-func (r *run) handoff(fx *DeliveryFixture, v string, plans map[string]map[string]bool, method, path, key string, isProbe bool) {
+// sent is one request of the probe hand-off: its method, its escaped path and its key ("METHOD route").
+type sent struct{ method, path, key string }
+
+// handoff sends one request on a world of its own and holds the probes it handed the host: none for a request that is no declared
+// probe, else one probe of the package whose content its declaration names (ADR-552). A probe of the version names a version the
+// upstream has and that version's whole plan. A probe of one file names a part of the plan of its version (of the fixture's version when
+// the format cannot tell the file's, an OCI blob), and no more than what a probe of its first file alone names: the file and what the
+// file names, never the version's other files.
+func (r *run) handoff(fx *DeliveryFixture, v string, plans map[string]map[string]bool, s sent, isProbe, ofFile bool) {
 	w, ok := r.planWorld(fx)
 	if !ok {
 		return
 	}
 	ctx := context.Background()
-	resp, err := w.h.Serve(ctx, method, path, nil, false)
+	resp, err := w.h.Serve(ctx, s.method, s.path, nil, false)
 	if err != nil {
-		r.failf("%s %s: %v", method, path, err)
+		r.failf("%s %s: %v", s.method, s.path, err)
 		return
 	}
 	got := w.rm.ProbesSeen()
 	if !isProbe {
 		if len(got) > 0 {
 			r.failf("%s %s (%s) is no declared probe and handed the host %d probes: a request that names a package with its versions, or "+
-				"fetches the file it names, starts nothing (R-REPO-065)", method, path, key, len(got))
+				"fetches the file it names, starts nothing (R-REPO-065)", s.method, s.path, s.key, len(got))
 		}
 		return
 	}
 	switch {
 	case resp.Code >= 300:
-		r.failf("the probe %s %s (%s) answered %d, want an answer of success: %s", method, path, key, resp.Code, snippet(resp.Body.String()))
+		r.failf("the probe %s %s (%s) answered %d, want an answer of success: %s", s.method, s.path, s.key, resp.Code, snippet(resp.Body.String()))
 		return
 	case len(got) != 1:
-		r.failf("the probe %s %s (%s) handed the host %d probes, want one", method, path, key, len(got))
+		r.failf("the probe %s %s (%s) handed the host %d probes, want one", s.method, s.path, s.key, len(got))
 		return
 	}
 	p := got[0]
 	if p.Name != fx.Package || len(p.Files) == 0 {
-		r.failf("the probe %s %s (%s) handed over %s %q with %d files, want a probe of %s with its files", method, path, key, p.Name, p.Version, len(p.Files), fx.Package)
+		r.failf("the probe %s %s (%s) handed over %s %q with %d files, want a probe of %s with its files", s.method, s.path, s.key, p.Name, p.Version, len(p.Files), fx.Package)
 		return
 	}
-	// A probe of a version is held to that version's plan. A probe of one file whose version the format cannot tell (an OCI blob) or
-	// names by the file itself (an OCI manifest by its digest) names a part of the plan of the version the fixture's request is of.
-	of, whole := p.Version, p.Version != ""
-	want, planned := plans[of]
-	if !planned && whole {
-		want = r.contentOf(fx, of)
-		plans[of] = want
-	}
-	if want == nil {
-		of, whole, want = v, false, plans[v]
-	}
-	items, err := r.f.Remote().ProbeContent(ctx, w.u, p)
-	if err != nil {
-		r.failf("ProbeContent of the probe %s %s (%s) fails: %v", method, path, key, err)
+	content, ok := r.probeContent(ctx, w, s, p)
+	if !ok {
 		return
 	}
-	content := map[string]bool{}
-	for _, it := range items {
-		content[it.Path] = true
-		if !want[it.Path] {
-			r.failf("the probe %s %s (%s) names %s, which the plan of %s %s does not", method, path, key, it.Path, fx.Package, of)
+	of, want := r.planOf(fx, plans, p.Version)
+	switch {
+	case !ofFile && p.Version == "":
+		r.failf("the probe %s %s (%s) is declared a probe of the version and handed over a probe that names no version: declare it File, or name "+
+			"the version (ADR-552)", s.method, s.path, s.key)
+		return
+	case !ofFile && want == nil:
+		r.failf("the probe %s %s (%s) is declared a probe of the version and names the version %q, which the upstream does not have", s.method, s.path, s.key, p.Version)
+		return
+	case want == nil:
+		of, want = v, plans[v]
+	}
+	for _, q := range sortedKeys(content) {
+		if !want[q] {
+			r.failf("the probe %s %s (%s) names %s, which the plan of %s %s does not", s.method, s.path, s.key, q, fx.Package, of)
 		}
 	}
-	if !whole {
-		if len(content) == 0 {
-			r.failf("the probe %s %s (%s) names no content", method, path, key)
-		}
+	if ofFile {
+		r.fileProbe(ctx, w, s, p, content)
 		return
 	}
 	for _, q := range sortedKeys(want) {
 		if !content[q] {
-			r.failf("the probe %s %s (%s) of %s %s leaves out %s, which the version's plan names", method, path, key, fx.Package, of, q)
+			r.failf("the probe %s %s (%s) of %s %s leaves out %s, which the version's plan names: a probe of the version downloads all of it, "+
+				"a probe that names one file is declared File (ADR-552)", s.method, s.path, s.key, fx.Package, of, q)
+		}
+	}
+}
+
+// probeContent is what ProbeContent names of a probe, as a set of paths.
+func (r *run) probeContent(ctx context.Context, w *planWorld, s sent, p formats.Probe) (map[string]bool, bool) {
+	items, err := r.f.Remote().ProbeContent(ctx, w.u, p)
+	if err != nil {
+		r.failf("ProbeContent of the probe %s %s (%s) fails: %v", s.method, s.path, s.key, err)
+		return nil, false
+	}
+	content := map[string]bool{}
+	for _, it := range items {
+		content[it.Path] = true
+	}
+	return content, true
+}
+
+// planOf is the plan of the version a probe names, read once per version: nil when the probe names none or the upstream does not have it.
+func (r *run) planOf(fx *DeliveryFixture, plans map[string]map[string]bool, version string) (string, map[string]bool) {
+	if version == "" {
+		return "", nil
+	}
+	want, planned := plans[version]
+	if !planned {
+		want = r.contentOf(fx, version)
+		plans[version] = want
+	}
+	return version, want
+}
+
+// fileProbe holds a probe of one file (ADR-552) to its first file: the content names something, and nothing that a probe of that file
+// alone does not name. A handler that hands over the version's other files for a request of one fails here.
+func (r *run) fileProbe(ctx context.Context, w *planWorld, s sent, p formats.Probe, content map[string]bool) {
+	if len(content) == 0 {
+		r.failf("the probe %s %s (%s) names no content", s.method, s.path, s.key)
+		return
+	}
+	alone, ok := r.probeContent(ctx, w, s, formats.Probe{Name: p.Name, Version: p.Version, Files: p.Files[:1], Document: p.Document, Digest: p.Digest})
+	if !ok {
+		return
+	}
+	for _, q := range sortedKeys(content) {
+		if !alone[q] {
+			r.failf("the probe %s %s (%s) is declared a probe of one file and names %s, which a probe of its file %s alone does not: a probe of "+
+				"one file downloads that file and what it names, a probe of the version is not declared File (ADR-552)", s.method, s.path, s.key, q, p.Files[0].Path)
 		}
 	}
 }

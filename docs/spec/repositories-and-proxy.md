@@ -5112,9 +5112,12 @@ The owner's decisions of 2026-11-19 (W-25), not reopened here:
 - **Every format**: the format contract holds the rule (contract version 7, ADR-207), so that a future format cannot land without
   declaring its probes.
 
-**What a probe is.** Each format declares its probes (`formats.Descriptor.Probes`: a route, GET or HEAD, and what it names); a format
-with the class remote declares at least one or says why its protocol has none, and `TestR_REPO_065_EveryFormatDeclaresItsProbes`
-(`internal/formats/all`) pins the table. The handler of a probe tells the host of it once it answered the request with success
+**What a probe is.** Each format declares its probes (`formats.Descriptor.Probes`: a route, GET or HEAD, what it names, and whether it
+names one file or the version); a format with the class remote declares at least one or says why its protocol has none, and
+`TestR_REPO_065_EveryFormatDeclaresItsProbes` (`internal/formats/all`) pins the table. A probe of the version downloads the version's
+whole content, what a download ahead of it plans; a probe of one file (*file* below) downloads that file and what it names, never the
+version's other files ([ADR-552](../decisions.md#adr-552--a-probe-declares-whether-it-names-one-file-or-its-version)); kit check 28
+holds each format to its declaration. The handler of a probe tells the host of it once it answered the request with success
 (`formats.RemoteFetcher.Probed`), whether the answer came from the cache or from the upstream; the content of the version is what
 the format's `RemoteAdapter.ProbeContent` names.
 
@@ -5135,18 +5138,19 @@ the same. Every format with the classes remote and virtual answers its probes th
 
 | Format | Probes (the route's request) | What is downloaded | What the protocol leaves out |
 |---|---|---|---|
-| OCI | `GET` and `HEAD` of the manifest of a tag; `HEAD` of a manifest by digest; `HEAD` of a blob | the manifest; of an index the manifests of the platforms of `oci.platforms` with their attestations; of each image its config and its layers ([Q-OCI-224](formats/oci.md#q-oci-224--the-probes-of-the-registry-and-the-content-of-an-image)) | A pull by digest fetches its own content. A layer with foreign `urls` is fetched by the client from there and not downloaded |
+| OCI | `GET` and `HEAD` of the manifest of a tag; `HEAD` of a manifest by digest (*file*); `HEAD` of a blob (*file*) | the manifest; of an index the manifests of the platforms of `oci.platforms` with their attestations; of each image its config and its layers ([Q-OCI-224](formats/oci.md#q-oci-224--the-probes-of-the-registry-and-the-content-of-an-image)) | A pull by digest fetches its own content. A layer with foreign `urls` is fetched by the client from there and not downloaded |
 | npm | `GET` and `HEAD` of the version document, by its number or a dist-tag; `HEAD` of the tarball | the tarball ([Q-NPM-89](formats/npm.md#q-npm-89--the-version-document-and-a-head-of-the-tarball-are-probes)) | `npm install` reads the package document with every version and fetches the tarball itself: no command of the npm 11 client sends a probe (`npm view <pkg>@<v>` reads the package document, seen on the cluster on 2026-11-20, [formats/npm.md](formats/npm.md#q-npm-90--npm-view-of-a-version-is-no-probe-the-rule-fires-for-tools-that-ask-the-version-document)): the rule fires for tools that ask the version document |
 | NuGet | `GET` and `HEAD` of the registration leaf; `GET` and `HEAD` of the `.nuspec`; `HEAD` of the `.nupkg` | the `.nupkg` ([Q-NUGET-124](formats/nuget.md#q-nuget-124--the-registration-leaf-the-nuspec-and-a-head-of-the-package-are-probes)) | `dotnet restore` reads the flat container's version list and the registration index, which name every version |
 | Ansible Galaxy | `GET` and `HEAD` of a collection's version document; `HEAD` of a collection's or a role's archive | the archive ([Q-ANS-80](formats/ansible.md#q-ans-80--the-version-document-and-a-head-of-an-archive-are-probes)) | `ansible-galaxy` reads the version document and then fetches the archive itself: the download overlaps the client's own fetch |
 | Debian | `HEAD` of a package file in the pool or of a flat repository; through a virtual repository also by the member path of its index | the package file ([Q-DEB-122](formats/debian.md#q-deb-122--a-head-of-a-package-file-is-the-one-probe-of-apt)) | APT reads the indexes of whole components and fetches the files itself; a HEAD of a package file is the only request that names one |
-| Hugging Face | `GET` and `HEAD` of the model info, of the default branch or of a revision; `HEAD` of a file | the files of the resolved commit that `huggingface.downloadFiles` names; of a `HEAD` of a file the file ([formats/huggingface.md](formats/huggingface.md) R-HF-012, Q-HF-12) | the tree and paths-info, which a client reads to choose among the files |
+| Hugging Face | `GET` and `HEAD` of the model info, of the default branch or of a revision; `HEAD` of a file (*file*) | the files of the resolved commit that `huggingface.downloadFiles` names; of a `HEAD` of a file the file ([formats/huggingface.md](formats/huggingface.md) R-HF-012, Q-HF-12) | the tree and paths-info, which a client reads to choose among the files |
 | Ollama | `GET` and `HEAD` of the manifest of a tag | the manifest's config and layers; of a list every child and its config and layers ([formats/ollama.md](formats/ollama.md) R-OLL-016) | A pull by digest fetches its own content |
-| generic | `HEAD` of a file ([formats/generic.md](formats/generic.md) Q-GENERIC-26) | the file | A `GET` fetches the file itself |
+| generic | `HEAD` of a file (*file*; [formats/generic.md](formats/generic.md) Q-GENERIC-26) | the file | A `GET` fetches the file itself |
 | PyPI | `HEAD` of a distribution file | every wheel and sdist of the file's version its project's page lists, and each wheel's `.metadata` the page announces ([formats/pypi.md](formats/pypi.md) R-PYPI-014, R-PYPI-016, Q-PYPI-15) | pip and uv read the project page and the `.metadata` of candidate versions and fetch the file they chose themselves: neither is a probe |
 | Helm | `HEAD` of a chart archive the remote's index lists | the archive, not its `.prov` ([formats/helm.md](formats/helm.md) R-HELM-014) | `helm install` and `helm pull` read the index and fetch the archive themselves; a `HEAD` of the index is none, as it would start a fill of up to 32 MiB (Q-HELM-18) |
 | Go | `HEAD` of a module zip | the version's `.mod` and zip ([formats/go.md](formats/go.md) R-GO-013) | the go command reads `@v/list`, `@latest` and a version's `.info` and `.mod`, then fetches the zip itself: a list names every version and is no probe |
 | Maven | `HEAD` of a version's file | the version's POM, the main file its packaging names and the `.module` Gradle published ([formats/maven.md](formats/maven.md) R-MVN-015, Q-MVN-34) | Maven and Gradle read `maven-metadata.xml`, which names every version, then fetch the POM and the packaging's files themselves; a document or a checksum file is no probe |
+| Terraform | `HEAD` of a provider zip (*file*) | that platform's zip ([formats/terraform.md](formats/terraform.md) R-TF-016, [Q-TF-43](formats/terraform.md#q-tf-43--the-probe-of-the-mirror-is-a-head-of-a-zip)) | the version document names every platform and is read before every install: no probe |
 
 **The decision**, taken on the probe's request when it was answered, in this order; the first that refuses starts nothing and the
 probe's answer is the one it would have been ([Q-REPO-362](#q-repo-362--the-decision-on-a-probe-runs-after-the-answer-on-the-probes-replica)):

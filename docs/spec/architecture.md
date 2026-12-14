@@ -1668,11 +1668,14 @@ const (
 )
 
 // ProbeRoute names one probe (R-REPO-065): a route of Routes() that serves the class remote, the method of the request (GET or
-// HEAD; a HEAD reaches the GET route of its path), and what it names in words ("the manifest of a tag").
+// HEAD; a HEAD reaches the GET route of its path), and what it names in words ("the manifest of a tag"). File marks a probe of one
+// file, whose download is that file and what it names, named first among the probe's files; false, the version's whole content
+// (ADR-552). Kit check 28 holds both.
 type ProbeRoute struct {
 	Route  string
 	Method string
 	What   string
+	File   bool
 }
 
 // VersionFetch is what a format declares a fetch of one of its versions to be (R-API-079, ADR-205). A download is what storage.md

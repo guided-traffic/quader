@@ -79,7 +79,8 @@ func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name st
 	return info, nil
 }
 
-// VersionProbe implements formats.VersionProber: the version's tarball at the repository's path.
+// VersionProbe implements formats.VersionProber: the version's tarball at the repository's path, and its signature file under ProbesAFile
+// and ProbesTheVersion.
 func (a remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, name, version string) (formats.Probe, bool, error) {
 	d, found, err := a.document(ctx, u, name)
 	if err != nil || !found {
@@ -98,5 +99,10 @@ func (a remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, na
 			}
 		}
 	}
-	return formats.Probe{Name: name, Version: version, Files: []formats.Path{{Path: name + "/-/" + name + "-" + version + ".tgz"}}}, true, nil
+	tarball := name + "/-/" + name + "-" + version + ".tgz"
+	files := []formats.Path{{Path: tarball}}
+	if a.f.probesAFile() || a.f.probesTheVersion() {
+		files = append(files, formats.Path{Path: SigPath(tarball)})
+	}
+	return formats.Probe{Name: name, Version: version, Files: files}, true, nil
 }

@@ -13151,6 +13151,30 @@ format's own data port: the sessions are the platform's tables, which no format 
 
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-008; [formats/huggingface.md](spec/formats/huggingface.md) R-HF-027.
 
+### ADR-552 · A probe declares whether it names one file or its version
+
+**Status:** Decided by the development agent on 2026-12-14, building package RS-29. An addition: `ContractVersion` stays 24.
+
+**Context.** Kit check 28 held a probe to its version's whole plan when the probe named a version, and to a part of it otherwise. A
+`HEAD` of a Hugging Face file names its commit and downloads that file alone, so the check would fail it on a commit of two planned
+files, and a format whose `HEAD` of one file downloaded the whole version would pass.
+
+**Decision.** `formats.ProbeRoute.File` says that a probe names one file: its download is that file and what it names, the file first
+among the probe's files. False is a probe of the version, whose download is the version's whole plan. Check 28 holds a probe of the
+version to a version the upstream has and its whole plan, and a probe of one file to a part of the plan no larger than what a probe of
+its first file alone names. Declared *file*: OCI's `HEAD` of a manifest by digest and of a blob, Hugging Face's `HEAD` of a file,
+Terraform's `HEAD` of a provider zip, generic's `HEAD` of a file. The test format's options `ProbesAFile` and `ProbesTheVersion` and
+the defects `FileProbeTakesTheVersion` and `VersionProbeTakesOneFile` hold the check.
+
+**Consequences.** `TestR_REPO_065_EveryFormatDeclaresItsProbes` pins each probe's kind; `internal/formats/testdata/contract.txt`
+records the field. What a format downloads is unchanged.
+
+**Alternatives considered.** Inferring the kind from whether the probe names a version: what the check did, which a file of a named
+version defeats. Comparing the probe's files with the request's path: a format's request path and stored path differ (Hugging Face's
+`resolve`), and an OCI manifest's content is more than its file.
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-008; [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-065.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
