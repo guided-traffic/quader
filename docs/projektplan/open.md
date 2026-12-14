@@ -447,7 +447,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    collection's `deprecated` goes through R-API-085's operation and answers at once, where galaxy_ng answers a task (R-ANS-060, Q-ANS-161,
    H-2163 closed, H-3596); the format pages' status lines say what is built, and the upstream registries page lists every format's
    (FC-40). What they left: R-OPS-049's Terraform row names a mirror unit no Terraform code lists; the manual's picture of the upstream
-   registries may show fewer than its table.
+   registries may show fewer than its table. FC-5 landed the same day: npm trusted publishing, the exchange at the host root (npm 11) and
+   below every npm registry URL (pnpm 11, Yarn 4) into the generic CI exchange, a token bound to the one package for read and deploy,
+   `403 scope_not_granted` without deploy of it, `npm.trusted_publishing` (`enabled`, `token_ttl` 15m), the chart's edge rule for the
+   registry-relative route on HAProxy and the Gateway API (R-NPM-022, Q-NPM-108, Q-NPM-109, Q-CI-144, Q-HA-553, H-31 live, H-3591); what
+   each client sends is read in its source. Its e2e case (`TestNPMTrustedPublishing`) first runs in CI with this push. What it left: an
+   ingress-nginx or Traefik edge sends the registry route to `packages` (H-3591); the owner's HAProxy needs `path-type-order` (§4).
 
 ## 2 · Open work
 
@@ -683,6 +688,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 4 · Waiting for the owner
 
+- **HAProxy's `path-type-order` on the owner's cluster, for pnpm's and Yarn's trusted publishing** (the builder of FC-5, 2026-12-14):
+  HAProxy Ingress checks prefix paths before regex paths by default, so on wds18-k8s-main the registry-relative exchange route
+  (`…/-/npm/v1/oidc/token/exchange/package/…`) reaches the `packages` role and answers 404; npm 11 exchanges at the host root and works.
+  The fix is `path-type-order: regex,exact,prefix,begin` in the controller's values, which ranks every regex path and wildcard host of
+  that controller first (the chart has no other regex rule today). The controller is the cluster's, not `apps/quader`, so it is his to
+  change; not urgent while nobody publishes from pnpm or Yarn with an ID token. Noted on 2026-12-14.
 - **Q-HF-78, is every file of a Hugging Face commit an item of that commit's version?** (FC-10, 2026-12-13): **(a) recommended:**
   yes; cleanup, the trash and the version page work as for every format, bytes are stored once, but the gross size counts an
   unchanged file once per commit (20 commits of a 10 GB model count 200 GB against the quota, H-3523); (b) one item per distinct
