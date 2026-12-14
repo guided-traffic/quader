@@ -7155,6 +7155,9 @@ The rule of B.13 for what the builder writes:
   installation serves, becomes the path of its `downloadUrl` on the Bastion's base URL (`/api/npm/<project>/<repo>/…`, `/files/…`,
   `/v2/…`), which a page's download link takes; a `downloadUrl` on another origin leaves it `null`
   ([Q-BAS-398](#q-bas-398--a-versions-file-downloads-through-the-bastions-package-route)).
+- An image of a Hugging Face model card, a file of its commit that the README answer names by its content route, is that file at the
+  Bastion's package route, `/api/huggingface/<project>/<repo>/<id>/resolve/<commit>/<file>`
+  ([Q-BAS-568](#q-bas-568--a-model-cards-image-is-its-file-at-the-bastions-package-route)).
 - A link of another host (a package's homepage, its repository) stays: public content, readable by pulling the artifact.
 - Text answers (a PEM chain) have their links rewritten the same way; bytes that are no text (a signature object) are kept as they are.
 - *Amended on 2026-11-27 (W-41's E, R-BAS-135):* the base URL of the links is the registration's stable one (R-BAS-104), named in the
@@ -7168,7 +7171,8 @@ The rule of B.13 for what the builder writes:
 Acceptance criteria:
 
 - Unit: `TestR_BAS_107_LinksAreTheBastionsAndItsDataPath`, milliseconds (a file's `contentUrl` the package route's path, and `null` for a
-  `downloadUrl` on another origin).
+  `downloadUrl` on another origin); `TestR_BAS_107_AModelCardsImageIsItsFileAtThePackageRoute`, microseconds (a card's image of a model of
+  one and of two segments at the package route, a source that names no model's file kept, another format's README untouched).
 - Integration: every document of `TestR_BAS_104_TheCatalogueFollowsPublishesLevelsAndTheSwitch` is scanned for the main installation's
   base URL, the other entry of `server.additional_base_urls` and `/api/v1/`; `walkWebInterface` of
   `TestR_BAS_109_TheBastionMirrorsTheCatalogueAndServesOnWhileTheLinkIsCut` follows the version page's `contentUrl` through the Bastion's
@@ -18213,6 +18217,24 @@ validated later decides (R-HF-014); a validation alone that turns that order ren
 
 **Applied in the spec:** R-BAS-105. Code: the statement `BastionCataloguePackageFacts` of
 [bastion_catalogue.sql](../../internal/meta/postgres/queries/bastion_catalogue.sql).
+
+### Q-BAS-568 · A model card's image is its file at the Bastion's package route
+
+Status: **Decided by the development agent** on 2026-12-14, building package RS-23 — selected from the options below; it stands until the
+owner objects.
+
+Context: a model card's relative image is the file of the card's commit (formats/huggingface.md R-HF-018), which the README answer names by
+the content route the session authenticates at the main installation. The builder's link rewrite made it `/ui/data/v1/…/content/…`, which
+no Bastion serves: every picture of a card was a broken image (FC-23's render `bastion-model-versions`).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The builder rewrites such an image of a Hugging Face README to `{id}/resolve/{commit}/{file}` below the format's protocol base path (chosen) | Beside Q-BAS-398's rewrite of a file's `contentUrl`, for the one format whose README names files of its version | The image downloads through the Bastion's own read path, as the file's download does | The builder names one format's layout, as it names OCI's list by content and Debian's contents |
+| (b) The image's alternative text at a Bastion | The image stays broken, its text shows | Nothing to rewrite | The card's pictures missing at every Bastion |
+| (c) A content route at the Bastion's data path | The Bastion serves the content route the README names | The README unchanged | A second path that serves bytes besides the package routes (Q-BAS-398's (c)) |
+
+**Choice:** (a). **Applied in the spec:** R-BAS-107. Code: `cardImages` of
+[prepare.go](../../internal/bastionmain/catalogue/prepare.go), set for a Hugging Face version's README by the builder.
 
 ## What this does not cover
 

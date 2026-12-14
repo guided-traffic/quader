@@ -257,11 +257,12 @@ func (b *Builder) Drift(ctx context.Context, regs []Registration) (bool, error) 
 
 // format is what the builder reads of GET /api/v1/formats.
 type format struct {
-	Name            string                `json:"name"`
-	PatternSubject  string                `json:"patternSubject"`
-	Wiki            bool                  `json:"wiki"`
-	Clients         []struct{ ID string } `json:"clients"`
-	UpstreamPresets []struct {
+	Name             string                `json:"name"`
+	ProtocolBasePath string                `json:"protocolBasePath"`
+	PatternSubject   string                `json:"patternSubject"`
+	Wiki             bool                  `json:"wiki"`
+	Clients          []struct{ ID string } `json:"clients"`
+	UpstreamPresets  []struct {
 		URL string `json:"url"`
 	} `json:"upstreamPresets"`
 }
@@ -721,11 +722,18 @@ func (r *run) doc(ctx context.Context, path iface.CataloguePath, target string, 
 func (r *run) docKeeping(ctx context.Context, path iface.CataloguePath, target string, times map[string]any, omitted *[]string,
 	keep func(string) bool,
 ) (*rendered, error) {
+	return r.docWith(ctx, r.rw, path, target, times, omitted, keep)
+}
+
+// docWith is docKeeping with the links rewritten by rw.
+func (r *run) docWith(ctx context.Context, rw Rewrite, path iface.CataloguePath, target string, times map[string]any, omitted *[]string,
+	keep func(string) bool,
+) (*rendered, error) {
 	a, ok, err := r.rd.get(ctx, target)
 	if err != nil || !ok {
 		return nil, err
 	}
-	p, err := prepare(a.Body, a.ContentType, r.rw, keep)
+	p, err := prepare(a.Body, a.ContentType, rw, keep)
 	if err != nil {
 		return nil, errRender{target: target, status: a.Status, detail: err.Error()}
 	}
@@ -964,13 +972,14 @@ func (r *run) version(ctx context.Context, e entry, f format, version string, re
 	times := map[string]any{}
 	var omitted []string
 	var out []rendered
-	add := func(p iface.CataloguePath, target string) (*rendered, error) {
-		d, err := r.doc(ctx, p, target, times, &omitted)
+	addWith := func(rw Rewrite, p iface.CataloguePath, target string) (*rendered, error) {
+		d, err := r.docWith(ctx, rw, p, target, times, &omitted, nil)
 		if d != nil {
 			out = append(out, *d)
 		}
 		return d, err
 	}
+	add := func(p iface.CataloguePath, target string) (*rendered, error) { return addWith(r.rw, p, target) }
 	vd, err := add(at(iface.CatalogueVersion), vt)
 	if err != nil || vd == nil {
 		return nil, nil, err
@@ -984,7 +993,11 @@ func (r *run) version(ctx context.Context, e entry, f format, version string, re
 		out[0].body = vd.body
 	}
 	if wiki {
-		if _, err := add(at(iface.CatalogueReadme), vt+"/readme"); err != nil {
+		rw := r.rw
+		if f.Name == "huggingface" {
+			rw.ModelCards = f.ProtocolBasePath // a model card's images are files of its commit (Q-BAS-568)
+		}
+		if _, err := addWith(rw, at(iface.CatalogueReadme), vt+"/readme"); err != nil {
 			return nil, nil, err
 		}
 	}

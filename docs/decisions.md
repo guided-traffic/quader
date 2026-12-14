@@ -14035,10 +14035,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-471 questions on [spec/bastion.md](spec/bastion.md).
+472 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 471 questions</summary>
+<summary>Q-BAS: 472 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14513,6 +14513,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-564](spec/bastion.md#q-bas-564--the-bastions-own-registry-challenge-names-the-scope-of-the-paths-name) | The Bastion's own registry challenge names the scope of the path's name | Decided by the development agent on 2026-12-14, building package RS-21 of the rest plan | (a) The scope read from the path: the name between `/v2/` and the last `/manifests/`, `/blobs/` or `/referrers/`, or before `/tags/list`, of the distribution's characters (`[a-z0-9._/~-]`, no slash at either end); none on a core route or another path | [ADR-524](#adr-524--a-bastion-serves-a-bound-host-of-every-format-and-passes-a-signed-token-request-and-a-download-grant-to-the-main-installation) |
 | [Q-BAS-565](spec/bastion.md#q-bas-565--a-bastion-answers-the-anonymous-catalog-from-its-public-catalogue-and-an-empty-list-while-its-web-interface-is-off) | A Bastion answers the anonymous catalog from its public catalogue, and an empty list while its web interface is off | Decided by the development agent on 2026-12-14, building package RS-22 of the rest plan | (a) Always from the catalogue: off is `200` with an empty list, no state yet `503 not_ready` with `Retry-After` | [ADR-524](#adr-524--a-bastion-serves-a-bound-host-of-every-format-and-passes-a-signed-token-request-and-a-download-grant-to-the-main-installation) |
 | [Q-BAS-566](spec/bastion.md#q-bas-566--a-hugging-face-models-stored-documents-that-name-its-commits-are-part-of-its-fingerprint) | A Hugging Face model's stored documents that name its commits are part of its fingerprint | Decided by the development agent on 2026-12-14, building package FC-23 of the formats completion plan | (a) The fingerprint's statement reads the model's stored documents of the format's layout (`api/models/<id>`, `…/refs`, `…/revision/<rev>`, `…/tree/<commit>`) by path, variant and blob | — |
+| [Q-BAS-568](spec/bastion.md#q-bas-568--a-model-cards-image-is-its-file-at-the-bastions-package-route) | A model card's image is its file at the Bastion's package route | Decided by the development agent on 2026-12-14, building package RS-23 | (a) The builder rewrites such an image of a Hugging Face README to `{id}/resolve/{commit}/{file}` below the format's protocol base path | — |
 
 </details>
 

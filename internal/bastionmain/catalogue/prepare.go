@@ -79,6 +79,10 @@ type Rewrite struct {
 	// PublicRegistries are the hosts of the formats' well-known public registries (the remote presets): a remote's upstream URL
 	// stays only when its host is one of them (B.10).
 	PublicRegistries map[string]bool
+	// ModelCards is the protocol base path of the format whose README's images are files of its version (Hugging Face's
+	// /api/huggingface/{project}/{key}/), set for such a README alone: an image of a model card is the file its package route
+	// serves (Q-BAS-568). "" for every other document.
+	ModelCards string
 }
 
 // signatureObjectRE finds the signature objects a document names by the main installation's path.
@@ -331,7 +335,53 @@ func (rw Rewrite) text(s string) string {
 	for _, q := range []string{`"/api/v1/`, `'/api/v1/`, `(/api/v1/`, ` /api/v1/`} {
 		s = strings.ReplaceAll(s, q, q[:1]+dataPath)
 	}
+	if rw.ModelCards != "" {
+		s = rw.cardImages(s)
+	}
 	return s
+}
+
+// cardImageRE is the source of a model card's image as the main installation's README answer names it, after the rewrite above: the
+// content route of a stored file below models/, which only the main installation serves (formats/huggingface.md R-HF-018).
+var cardImageRE = regexp.MustCompile(`src="` + regexp.QuoteMeta(dataPath) + `projects/([^/"]+)/repositories/([^/"]+)/content/models/([^"]+)"`)
+
+// cardImages gives each image of a model card the Bastion's package route of its file, {id}/resolve/{commit}/{file} below the format's
+// protocol base, as a version's file downloads through it (Q-BAS-398, Q-BAS-568). A source whose path is no model's file stays.
+func (rw Rewrite) cardImages(s string) string {
+	return cardImageRE.ReplaceAllStringFunc(s, func(m string) string {
+		sub := cardImageRE.FindStringSubmatch(m)
+		id, commit, file, ok := modelFile(sub[3])
+		if !ok {
+			return m
+		}
+		base := strings.NewReplacer("{project}", sub[1], "{key}", sub[2]).Replace(rw.ModelCards)
+		return `src="` + base + id + "/resolve/" + commit + "/" + file + `"`
+	})
+}
+
+// modelFile splits the stored path of a model's file below models/ as the Hugging Face layout writes it, {id}/{commit}/{file} with an ID
+// of one or two segments and a commit of 40 lowercase hex digits; a two-segment ID is tried first, as the layout reads it.
+func modelFile(rest string) (id, commit, file string, ok bool) {
+	seg := strings.SplitN(rest, "/", 4)
+	switch {
+	case len(seg) == 4 && isCommit(seg[2]):
+		return seg[0] + "/" + seg[1], seg[2], seg[3], true
+	case len(seg) >= 3 && isCommit(seg[1]):
+		return seg[0], seg[1], strings.Join(seg[2:], "/"), true
+	}
+	return "", "", "", false
+}
+
+func isCommit(s string) bool {
+	if len(s) != 40 {
+		return false
+	}
+	for _, c := range s {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return false
+		}
+	}
+	return true
 }
 
 // putBack sets the member a JSON pointer (RFC 6901) of the strip names, where its parent is an object; the pointer's segments are

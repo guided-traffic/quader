@@ -117,11 +117,6 @@ async function* setupSteps(page: Page): AsyncGenerator<string> {
   yield '';
 }
 
-/** A model card's image of its commit (formats/huggingface.md R-HF-018): the content route of the main installation, none at a Bastion. */
-const cardImage = [
-  { match: /^GET \/ui\/data\/v1\/projects\/[^/]+\/repositories\/[^/]+\/content\/models\/\S+ answered 404$/, why: "a Bastion serves no content route; a card's image of its commit is not shown there" },
-];
-
 const notReadyAnswer = [{ match: /^GET \/ui\/data\/v1\/state answered 503$/, why: 'the walk answers the state as a replica without a catalogue does' }];
 
 /** A Bastion that shows no project yet (W-41: every Bastion serves nothing until its projects are allowed): the start says so. */
@@ -338,12 +333,11 @@ export const bastionScreens: readonly Screen[] = [
   { id: 'bastion-versions-graded', path: `${pkg(publicGradedPackage)}/-/versions`, kinds: ['anonymous'], de: true },
   // A model's commits (formats/huggingface.md R-HF-014): each named by its branches and tags and dated, newest first by its date, the
   // hash in the commit's details only (R-UI-283), as the main installation's package-huggingface-versions.
-  // Its card's image of the commit reads the main installation's content route, which no Bastion serves (cardImage).
+  // Its card's image of the commit is the file at the Bastion's package route (bastion.md Q-BAS-568).
   {
     id: 'bastion-model-versions',
     path: pkg(hfModel),
     kinds: ['anonymous'],
-    expected: cardImage,
     de: true,
     tables: 'quader-data-table.versions-table',
   },

@@ -84,3 +84,32 @@ func TestR_BAS_108_ACatalogueBuiltAgainAnswersReset(t *testing.T) {
 		t.Fatalf("the old cursor on the new catalogue: %+v", c)
 	}
 }
+
+// TestR_BAS_107_AModelCardsImageIsItsFileAtThePackageRoute: an image of a Hugging Face model card, which the main installation's README
+// answer names by its content route, is the file of its commit at the Bastion's package route, {id}/resolve/{commit}/{file}, for an ID of
+// two segments and of one (Q-BAS-568); a source below models/ that names no model's file stays, and a README of any other format keeps
+// the rewrite of every link. Bytes, microseconds.
+func TestR_BAS_107_AModelCardsImageIsItsFileAtThePackageRoute(t *testing.T) {
+	commit := strings.Repeat("7a", 20)
+	content := "/api/v1/projects/acme/repositories/models/content/models/"
+	in := `{"contentType":"text/markdown","html":"<p><img src=\"` + content + `acme/tiny/` + commit + `/img/fig%201.png\" alt=\"fig\">` +
+		`<img src=\"` + content + `gpt2/` + commit + `/a.png\" alt=\"a\"><img src=\"` + content + `acme/tiny/main/b.png\" alt=\"b\"></p>"}`
+	rw := catalogue.Rewrite{Base: "https://packages.example.com", ModelCards: "/api/huggingface/{project}/{key}/"}
+	p, err := catalogue.Prepare([]byte(in), "application/json", rw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`src=\"/api/huggingface/acme/models/acme/tiny/resolve/` + commit + `/img/fig%201.png\"`,
+		`src=\"/api/huggingface/acme/models/gpt2/resolve/` + commit + `/a.png\"`,
+		`src=\"/ui/data/v1/projects/acme/repositories/models/content/models/acme/tiny/main/b.png\"`,
+	} {
+		if !strings.Contains(string(p.Body), want) {
+			t.Errorf("no %s in %s", want, p.Body)
+		}
+	}
+	rw.ModelCards = ""
+	if p, err := catalogue.Prepare([]byte(in), "application/json", rw); err != nil || strings.Contains(string(p.Body), "/resolve/") {
+		t.Fatalf("a README of another format: %s %v", p.Body, err)
+	}
+}
