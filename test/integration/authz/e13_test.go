@@ -40,6 +40,9 @@ func TestE1_3_AuthorizationAgainstPostgreSQL(t *testing.T) {
 		{"nuget-internal", "local", "nuget", ""},
 		{"npmjs", "remote", "npm", `{"remote":{"cacheFillAction":"read"}}`},
 		{"npm-all", "virtual", "npm", `{"virtual":{"members":["npm-internal","npmjs"],"deployTarget":"npm-internal"}}`},
+		{"npm-team-local", "local", "npm", ""},
+		{"npm-team", "virtual", "npm", `{"virtual":{"members":["npm-team-local"]}}`},
+		{"npm-nested", "virtual", "npm", `{"virtual":{"members":["npm-team","npmjs"]}}`},
 	} {
 		e.repo(r.key, r.class, r.format, r.cfg)
 	}
@@ -206,6 +209,23 @@ func TestE1_3_AuthorizationAgainstPostgreSQL(t *testing.T) {
 			{"anonymous gets 401", anon, read("generic-local", "", "a/b.bin"), authz.DenyUnauthenticated, authz.ReasonUnauthenticated, ""},
 			{"anonymous is challenged for a missing repository as well", anon, read("ghost", "", "a"), authz.DenyUnauthenticated, authz.ReasonUnauthenticated, ""},
 			{"anonymous writes are challenged", anon, write("npm-internal", "x", "", authz.Deploy), authz.DenyUnauthenticated, authz.ReasonUnauthenticated, ""},
+		})
+	})
+
+	t.Run("R-AUTHZ-009 R-REPO-018 a nested virtual repository applies its gate on the path through it", func(t *testing.T) {
+		create(authz.PolicyInput{
+			Name: "nested-without-team", Resources: authz.Resources{Repositories: []string{"it/npm-nested", "it/npm-team-local", "it/npmjs"}},
+			Entries: []authz.Entry{{Principal: "user:carol", Actions: []string{"read"}}},
+		})
+		through := func(member string) authz.Coordinate {
+			c := read(member, "left-pad", "")
+			c.Addressed = qr("npm-nested")
+			return c
+		}
+		run([]itCase{
+			{"a member reached through npm-team, whose gate refuses, is refused at that gate", carolSub, through("npm-team-local"), authz.DenyHidden, authz.ReasonVirtualGate, authz.Read},
+			{"a direct member of the addressed repository is decided as before", carolSub, through("npmjs"), authz.Allow, "", ""},
+			{"read on every virtual repository on the path admits the member", bobSub, through("npm-team-local"), authz.Allow, "", ""},
 		})
 	})
 

@@ -3640,6 +3640,11 @@ own tests:
    ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-020): `Merge` of the parts without each remote member in turn
    succeeds and keeps the source of every version the remaining parts hold, and the format answers a merge the core marked partial
    with the core's `Cache-Status: quader; detail=partial` ([Q-ARCH-1101](#q-arch-1101--checks-5-and-17-hold-a-member-that-cannot-be-asked-and-a-lost-object-on-the-in-memory-host)).
+   A virtual repository nested in another ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-018): the members of
+   each case are split between a virtual repository and the one that lists it before the rest; the outer repository's members are
+   the flat list of the case's members in their order, and the document served through it is the one served through a virtual
+   repository that lists them directly (`nested` of [checks_nested.go](../../internal/formats/formattest/checks_nested.go),
+   milliseconds a format).
 6. `Inspect` enforces the limits of R-ARCH-028 against crafted inputs that the kit ships
    (`formattest/crafted`): it answers `413` or `422` within 5 s, and the heap, sampled with
    `runtime/metrics`, stays within 512 MiB of its baseline. A format whose remote adapter inspects fills

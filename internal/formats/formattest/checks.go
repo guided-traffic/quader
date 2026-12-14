@@ -349,7 +349,8 @@ func sameHost(link string, up *url.URL) bool {
 // supplies only what it has cached (restricted); a remote member whose document the
 // format cannot read is left out, and the others are merged (leftOut) with what it holds (heldStays);
 // a remote member the core could not ask brings no part, and the merge of the others, one part
-// or more, is served with the core's partial mark (unasked, partialMark).
+// or more, is served with the core's partial mark (unasked, partialMark); a virtual repository nested in
+// another resolves as the flat list of its members (nested).
 func (r *run) merge() {
 	va := r.f.Virtual()
 	fx := r.fx.Merge
@@ -398,6 +399,7 @@ func (r *run) merge() {
 	}
 	r.leftOut(va, h, fx)
 	r.partialMark(va, fx)
+	r.nested(va, fx)
 }
 
 // without is the case without its part i: what the core hands Merge when it could not ask that member.

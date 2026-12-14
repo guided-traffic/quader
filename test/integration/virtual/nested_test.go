@@ -5,12 +5,14 @@ package virtual
 import (
 	"context"
 	"reflect"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/virtual"
 	vt "github.com/guided-traffic/quader/internal/virtual/virtualtest"
 )
 
@@ -99,6 +101,57 @@ func TestR_REPO_018_NestedVirtualRepositories(t *testing.T) {
 		}
 		if committed != 1 || cycles != 1 {
 			t.Fatalf("%d committed, %d refused as a cycle: %v", committed, cycles, results)
+		}
+	})
+}
+
+// TestR_REPO_018_TheInnerRepositorysRulesHoldThroughTheOuterOne: a request to npm-outer resolves through npm-inner's effective members
+// only as npm-inner admits it (R-REPO-018's last bullet, Q-REPO-588): its exclude pattern and its pin rule hold through npm-outer,
+// and a version npm-inner-local holds is served through npm-outer. The routing and the merge run on the stored rows of one replica.
+func TestR_REPO_018_TheInnerRepositorysRulesHoldThroughTheOuterOne(t *testing.T) {
+	e := newEnv(t)
+	everything := []string{"npm-outer", "npm-inner", "npm-inner-local", "npm-inner-remote", "npm-outer-remote"}
+	a := e.newReplica("nest-a", replicaOpts{grants: grants{reads: map[string][]string{"alice": everything}}, remote: vt.NewRemote()})
+	ctx := context.Background()
+	a.create("npm-inner-local", "local", `"local":{"autoClaim":false}`)
+	a.create("npm-inner-remote", "remote", "")
+	a.create("npm-outer-remote", "remote", "")
+	a.create("npm-inner", "virtual", `"excludePatterns":["internal-*"],"virtual":{"members":["npm-inner-local","npm-inner-remote"],`+
+		`"pinning":{"rules":[{"packages":["@acme/*"],"members":["npm-inner-local"]}]}}`)
+	outer := a.create("npm-outer", "virtual", `"virtual":{"members":["npm-inner","npm-outer-remote"]}`)
+	a.publish("npm-inner-local", "@acme/ui", "1.0.0")
+
+	planned := func(pkg string) []string {
+		t.Helper()
+		p, err := a.engine.Plan(ctx, virtual.Caller{Subject: subject("alice")}, outer, metadataOf(pkg))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var keys []string
+		for _, m := range p.Members {
+			keys = append(keys, m.Repo.Name.Key)
+		}
+		return keys
+	}
+	t.Run("R-REPO-018 the effective members take part where nothing narrows the name", func(t *testing.T) {
+		if got := planned("left-pad"); !reflect.DeepEqual(got, []string{"npm-inner-local", "npm-inner-remote", "npm-outer-remote"}) {
+			t.Fatalf("members = %v", got)
+		}
+	})
+	t.Run("R-REPO-018 npm-inner's exclude pattern keeps its members from the name through npm-outer", func(t *testing.T) {
+		if got := planned("internal-tool"); !reflect.DeepEqual(got, []string{"npm-outer-remote"}) {
+			t.Fatalf("members = %v", got)
+		}
+	})
+	t.Run("R-REPO-018 npm-inner's pin rule restricts its own subtree through npm-outer", func(t *testing.T) {
+		if got := planned("@acme/ui"); !reflect.DeepEqual(got, []string{"npm-inner-local", "npm-outer-remote"}) {
+			t.Fatalf("members = %v", got)
+		}
+	})
+	t.Run("R-REPO-019 a version of a member reached through npm-inner is served through npm-outer", func(t *testing.T) {
+		m, err := a.metadata("npm-outer", subject("alice"), "@acme/ui")
+		if err != nil || !strings.Contains(string(m.Bytes), "1.0.0") {
+			t.Fatalf("merged = %v, %v", m, err)
 		}
 	})
 }
