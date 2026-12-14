@@ -35,6 +35,10 @@ function rules(): readonly SeedRule[] {
   // A date weeks ahead, at 03:00 UTC: the one-time rule that deletes never runs while the seed's instance lives.
   const later = new Date(Date.now() + 40 * 86_400_000);
   later.setUTCHours(3, 0, 0, 0);
+  // The schedules' hour, twelve hours from the seed: a rule that ran by its schedule during a render pass took the place of the seed's
+  // run, and the tab showed "0 versions scheduled" (CI ran across 02:30 UTC on 2026-12-14, the hour the rules had fixed). The pictures
+  // mask the hour.
+  const hour = (new Date().getUTCHours() + 12) % 24;
   return [
     {
       scope: repo(mainProject, npmRule.repository),
@@ -43,7 +47,7 @@ function rules(): readonly SeedRule[] {
         key: npmRule.key,
         description: 'Old builds of the helpers, deleted two weeks after they are scheduled.',
         lifetime: 'permanent',
-        schedule: '30 2 * * *',
+        schedule: `30 ${hour} * * *`,
         action: 'schedule',
         execute: { mode: 'afterDays', afterDays: 14 },
         spec: { conditions: { keepNewest: 1 }, packages: { include: [npmRule.package] } },
@@ -66,7 +70,7 @@ function rules(): readonly SeedRule[] {
       body: {
         key: ociRule.key,
         lifetime: 'permanent',
-        schedule: '0 3 * * 0',
+        schedule: `0 ${hour} * * 0`,
         action: 'schedule',
         execute: { mode: 'button' },
         spec: { conditions: { keepNewest: 3 }, packages: { include: [ociRule.image] } },
@@ -78,7 +82,7 @@ function rules(): readonly SeedRule[] {
       body: {
         key: debRule.key,
         lifetime: 'permanent',
-        schedule: '30 2 * * *',
+        schedule: `30 ${hour} * * *`,
         action: 'schedule',
         execute: { mode: 'button' },
         spec: { conditions: { keepNewest: 1 } },
@@ -91,7 +95,7 @@ function rules(): readonly SeedRule[] {
         key: instanceRule.key,
         description: 'Versions nobody fetched for a year, in every local npm and NuGet repository.',
         lifetime: 'permanent',
-        schedule: '0 4 * * 0',
+        schedule: `0 ${(hour + 1) % 24} * * 0`,
         action: 'schedule',
         execute: { mode: 'afterDays', afterDays: 30 },
         spec: {
