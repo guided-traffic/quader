@@ -575,6 +575,16 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    commit's URL redirect to their pages; a stored file's download URL, and so a Bastion's, is its `resolve` URL (`DownloadPather`);
    the first create of a model writes `package.published` (R-HF-021, R-HF-022, R-HF-037, R-API-029, R-ARCH-008, Q-HF-113 to
    Q-HF-116, Q-UI-2124, ADR-543; H-3641 closed, H-3626 narrowed to the Bastion's Xet).
+   RS-28, FC-30, FC-28 and FC-29 landed the same day. RS-28: the remote cache cleanup drops the rows a removed metadata document
+   produced, in the transaction that removes the entry (`formats.DocumentRowsDropper`, kit check 34; npm keeps a cached tarball's
+   version facts, Helm's index takes its entries, Debian's rows go with an index's last stored copy; R-STOR-045, Q-STOR-787,
+   Q-STOR-788, ADR-551; H-3627 closed, H-3650, H-3651). FC-30: `terraform login` and `tofu login` sign in through the approval page,
+   the authorization code grant with PKCE and a loopback redirect, `login.v1` in the discovery document; the login issues a personal
+   access token that reads every Terraform repository (R-AUTH-036, R-TF-002, Q-TF-91 to Q-TF-93, Q-AUTH-688 to Q-AUTH-690,
+   Q-API-566, Q-API-567, Q-UI-2132, Q-UI-2133, ADR-550, H-3654, H-3655, migration 00270). FC-28: a module version shows the READMEs
+   of its submodules and examples, each a view addressed by `//modules/<name>` (migration 00271; H-3632 closed). FC-29: its inputs and
+   outputs from the `.tf` files, read with `hashicorp/hcl/v2` bounded and without evaluation, and `required_version` declared as the
+   runtimes `terraform` and `opentofu` (R-TF-022, Q-TF-16 revised, Q-TF-88 to Q-TF-90, R-VULN-038, ADR-548).
 
 ## 2 · Open work
 
@@ -586,8 +596,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **What RS-15, RS-5, RS-23, FC-16 and FC-17 left** (their builders, 2026-12-14):
   - The file links' list and get stay uncompressed (they share the schema that carries the secret); accepted. Not run: a real gzip
     client.
-  - H-3627: the rows a format parsed from a removed metadata document (npm's package and version rows, Helm entries, Debian index rows)
-    stay until it is fetched again, so a remote's search still finds them; a format-contract hook that drops them with the entry.
   - H-3625: a remote's file not stored yet is not read by Xet while `downloadOnProbe` is off.
 - **What FC-18, RS-6 and FC-15 left** (their builders, 2026-12-14):
   - The Bastion lists the readable claims of a registry token without the Xet kind's `x` (Q-BAS-339): H-3626 and H-3635 (Xet
@@ -595,6 +603,20 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   - The integration harness runs with `api.handler_timeout` at 5 s since RS-6: a slow management handler on a loaded runner answers
     `503`; to be watched in the nightly shards. A chart value whose grace period the API role would refuse fails `helm template`
     since RS-27. A start whose grace period is unknown is not checked (accepted: the 25 s default would refuse the defaults).
+- **What RS-28, FC-30, FC-28 and FC-29 left** (their builders, 2026-12-14):
+  - H-3650: Ansible's fill writes rows from documents too (the upstream's deprecation flag, documentation rows, roles a lookup
+    found) but declares no document rows, so they stay and the kit cannot notice: FC-47. H-3651: after a Debian index's rows go, a
+    package fetched before the client's next update has no digest to check (stored unverified under `verify-if-available`, refused
+    under `require`); the gate is to queue the parse of the suite's indexes when it finds no row: FC-48. A kept npm record still counts
+    as proxied when the audit decides what to forward; accepted (Q-STOR-788).
+  - H-3654 (another user of the machine can listen on the loopback port) and H-3655 (the login's token is not bound to the host and
+    the client stores it in plain text) follow from what the clients do; accepted. Terraform does not create `~/.terraform.d` and then
+    fails to save the token: the manual and the e2e script run `mkdir -p` first. Approve answers 200 with the redirect for every kind
+    of command-line login.
+  - A version constraint only Terraform's release lines meet (`~> 1.5.0`) leaves OpenTofu unknown, so no end of life is shown
+    (Q-VULN-304); accepted. Not run: the live end-of-life sync of the products `terraform` and `opentofu`; whether a Bastion's
+    catalogue carries `metadata.moduleDocs`; the German renders of the Inputs tab. The Terraform manual page stands at about 1,497
+    of its 1,500 words.
 - **What FC-19 left** (its builder, 2026-12-14): the local model page and the local and virtual setup screens are not rendered (the
   render seed has no local Hugging Face repository); `package.published` is written on a model's first create, not on each commit;
   `ViewLatest`'s local branch never runs, since the host passes it the repository without its class; a branch with `/` is not shown
@@ -604,8 +626,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   - An LFS batch costs two or three statements an object (RS-27 measured 2,002 for 1,000 objects not stored and 3,001 for 1,000
     stored, 3 to 10 s a batch on a loaded machine): one lookup per batch is FC-44's. `hf` ran against the routes (FC-20);
     huggingface.js's five parts at once did not.
-  - H-3632: a Terraform module of a subdirectory shows its repository's root README (FC-28). A held version whose stored download
-    answer is gone asks the upstream rather than answer the root; accepted.
+  - A held Terraform version whose stored download answer is gone asks the upstream rather than show the root README; accepted.
   - The chart's Gateway, the Service values and the extension points are held at the render and schema tier (Q-HA-558); a nightly
     case with a Gateway controller only if the nightly can pay for it.
   - H-3631 stays open and dormant: RS-27's archtest rule refuses pprof labels in Quader's code, not in a dependency. H-3630 (a
@@ -652,8 +673,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **A failing model card marks the whole background download failed**: a card's non-404 failure fails and retries the row after the
   client's files are stored; a per-file "optional" flag on `formats.Path` would count it as refused (an engine change; the builder of
   HF-7, 2026-12-11).
-- **A module's submodule and example READMEs are not shown** and the inputs and outputs table needs an HCL parser (the builder of
-  TF-DOC, 2026-12-11).
 - **A search by a provider's resource name** (Q-TF-82) needs the package search to check the wiki permission (R-AUTHZ-034), which
   Ansible's documentation search needs too (the builder of TF-PDOC, 2026-12-11).
 - **A compressed joblib file is judged by ClamAV alone**: the model check reads no zlib, gzip or lzma joblib container (the builder of
@@ -671,6 +690,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   HF-LATEST, 2026-12-11).
 
 ## 3 · Findings of tests and CI
+
+- **Chain 13 (`425003445`, run 49296055988, 2026-12-14):** green, every e2e leg included; v0.297.0 runs on the owner's installation
+  with RS-6's start check. **Chain 14's gate:** the renders' seed answered `503 database_timeout` twice at a machine load of 48 to 50
+  (four builders, one of them running full render passes); the reruns passed. One real finding: the docs shots' number mask took
+  K, M, G and T before B but not the SI kilobyte `kB`, so the shot `usage-page` read stale whenever the instance's cache usage per
+  hour fell in kilobytes; fixed with a case of the mask's spec (`e8f2de602`).
 
 - **Chain 12 (`e6032ba64`, run 49287101728, 2026-12-14):** Semantic Release released v0.296.0 (FC-13, FC-27, RS-17, RS-16 and the
   lint's heap limit); Code Linting's pod peaked at 7,618 MiB and passed. **Chain 13's gate:** `chart-test` failed in
