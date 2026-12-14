@@ -618,6 +618,16 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    search that finds wiki text; the UI development profile gives the anonymous class the read budget, so a render pass meets no
    `429` (Q-UI-686); the German npm file page is a render state. RS-32: the description search's SQL of npm, NuGet and Ansible is
    held to finding no version by its wiki text, and Ansible's in-memory port searches as its SQL does (Q-API-570, H-3656 closed).
+   FC-50, RS-33, RS-35, FC-51, RS-34, RS-37 and FC-52 landed the same day. FC-50: APT 3.0.4, 2.8.4 and 2.6.2 ask a flat directory
+   for its index by hash (measured against the stub), so a flat directory's by-hash path is a by-hash file of the remote; a path
+   the client path rules refuse is refused as `invalid_path` (Q-DEB-162 revised, Q-REPO-602, H-3659 closed). RS-33: no leak, the
+   gates already treated a model card as wiki content; Hugging Face's catalogue fact `Wiki` is set, kit check 15 runs for it and
+   for NuGet for real (Q-HF-122). RS-35: a Bastion's catalogue asks for a version's documentation tree only where the version
+   announces it (Q-BAS-574). FC-51: the housekeeping removes the SHA-512 by-hash copies APT fetches, matched by the stored file's
+   SHA-256 (Q-DEB-164). RS-34: the Bastion engine's tests wait for the work their requests left running. RS-37: a Bastion's fill
+   owns its request from the main installation's answer on, so a client that leaves then no longer costs the fill (Q-BAS-573).
+   FC-52: the Debian gate's memory of parses is the replica's, not the process's, and a stored SHA-512 copy keeps its index's rows
+   (Q-DEB-165).
 6. **The agent harness, from the next session on** (the owner, 2026-12-14: "Es soll also ausgearbeitet aber nicht bearbeitet
    werden"): planned in [agent-plan.md](plans/agent-plan.md) with his thirteen decisions: a chat in Quader's UI on the model endpoint
    the instance administrator enters, which reads, navigates and fills every view and form while the user's click saves; the manual's
@@ -705,15 +715,19 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
     upload's POST through a Bastion is derived from the method rule, not tested. A HEAD a Bastion answers from a file it kept
     through a plain GET carries no Xet signal (recorded under H-3649).
 - **What FC-47, FC-48, RS-31, FC-49 and RS-32 left** (their builders, 2026-12-14):
-  - Whether an APT client asks a flat directory for a file by hash is not measured (H-3659): such a path is stored as a package
-    file, refused under `require`. A path the client path rules refuse is reported as `not_admitted`, which made FC-49's bug look
-    like an admission problem. Both are FC-50's. Each replica remembers its own parses (Q-DEB-163), so N replicas parse a scope up
-    to N times a period (derived).
-  - Kit check 15 searches nothing for NuGet: its in-memory port's view rows are not tied to the kit host's version ids (the SQL is
-    held by RS-32's integration case). Hugging Face's catalogue facts do not set `Wiki` although R-AUTHZ-034 lists the model card
-    as wiki content, so check 15 skips it; whether a caller without wiki permission reads a model card is RS-33's first question.
+  - Each replica remembers its own parses (Q-DEB-163), so N replicas parse a scope up to N times a period (derived).
   - The suggestions' fix of RS-31 shows no effect today (Hugging Face's details do not read by class, Terraform selects by version
     id; derived from the code).
+- **What FC-50, RS-33, RS-35, FC-51, RS-34, RS-37 and FC-52 left** (their builders, 2026-12-14):
+  - A parse that failed and waits for its retry marks its scope as parsed, so after one transient upstream failure the gate does not
+    parse it again for the not-found period (read, not tested): FC-53. Not run: APT through Quader itself (the stub was measured).
+    An upstream release that names other bytes for a path in `SHA256` and in `SHA512` loses its SHA-512 copy at the housekeeping
+    (Q-DEB-164); accepted, an upstream fault.
+  - The next migration is `00274`: the migration steps test refuses a gap, and `00274` to `00277` were reserved but not used.
+  - A Bastion's catalogue builds no Terraform documentation (announced by other members); left until a package asks for it. An
+    Ansible role's unused documentation tree is no longer in the catalogue. A client that leaves in the instant the transport hands
+    back the answer still ends the fill (Q-BAS-573's option (c) would cost a slot per departed client); an abandoned handover
+    records no outcome. All accepted.
 - **A Rekor v2 log entry carries an inclusion proof and no promise, and the upload's check refuses it as `log_entry_invalid`**
   (PY-P5, 2026-12-12: an inclusion proof signs no time, so the check takes the time from the promise): once publishers' attestations
   carry such entries, a signed timestamp (RFC 3161) is the time source to accept beside the promise (the builder of PY-P5's
@@ -725,11 +739,15 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
-- **Chain 16's run (35fe235df, 2026-12-14):** the integration shard b failed in `TestR_OPS_017_Export`: the test compared the
-  events' times as text, and RFC 3339 drops a fraction's trailing zeros, so `…24.95Z` sorted after `…24.951Z` although the export's
-  order was right; the list's check of newest first had the same flaw. Chain 18 compares them as times.
-- **The screen `repository-npm-remote-downloads` as admin hit its 5-minute limit** in the run of 072cc4265 (part 5 of 6), after
-  3.3 minutes in the green run before. If it stays above 3 minutes in the next runs, a package cuts its states.
+- **Chain 17's run (31aebeaab, 2026-12-14):** the fixtures job failed in WebKit: "a dialog that loads once its animation has
+  ended is waited for" got `frames`: `standing()` of `web/e2e/renders/settle.ts` counts the running animations after its quiet
+  watch, and on a loaded WebKit the dialog's 300 ms had ended by then while its end's fetch began later: RS-36. In part 3 of 6
+  the screens `admin-user-configured` and `admin-usage-caller` stopped at 15 s waits on one runner at 18:51; green in chain 16's
+  run and in both local gates, so taken for the runner's load until a second run shows them.
+- **Chain 18 was pushed with `TestR_DEB_022_APackageFileFetchedAfterItsIndexRowsWentIsVerified` failing** (FC-48's case, 2 of
+  3 runs alone): the gate's memory of parses was keyed by repository id on the format, which a process holds once, and the
+  integration stacks clone one template, so a run found an earlier stack's mark; and the test removed the rows while a second
+  parse of its setup still ran. No installation met it (one replica a process, one database). FC-52 fixed both in chain 19.
 
 - **Chain 15's push (2026-12-14):** the lander's tab fix moved lines of the version page and was pushed without `make web-i18n`, so
   the translation files' location notes were stale and the run of `ccf0561ec` would have failed its generate check; `072cc4265`
