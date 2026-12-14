@@ -385,38 +385,38 @@ func TestBackupDrill(t *testing.T) {
 
 	t.Run("R-BAK-029 scenario 9: the copy throughput of a full backup per mode", func(t *testing.T) {
 		// A full backup into a fresh target per mode (server: CopyObject inside the store; stream: through the pod). The numbers are measured on the
-		// data of the drill, not promised (Q-BAK-48).
+		// data of the drill, not promised (Q-BAK-48); they come from the run's record, and a fresh target receives every referenced blob.
 		zero := 0
 		modes := map[string]any{}
 		for _, mode := range []struct{ name, setting string }{{"server", "always"}, {"stream", "never"}} {
 			job := "bak-copy-" + mode.name + "-" + st.run
+			prefix := bakFreshPrefix(st.run, "copy-"+mode.name)
 			bakCreateJob(t, bakJob{
 				name: job, backoff: &zero, args: []string{"backup", "create", "--trigger", "schedule", "--no-prune", "--json"},
-				env: map[string]string{"QUADER_BACKUP_TARGET_PREFIX": bakFreshPrefix(st.run, "copy-"+mode.name), "QUADER_BACKUP_COPY_SERVER_SIDE": mode.setting},
+				env: map[string]string{"QUADER_BACKUP_TARGET_PREFIX": prefix, "QUADER_BACKUP_COPY_SERVER_SIDE": mode.setting},
 			})
 			start := time.Now()
 			end := bakWaitJob(t, cfg.namespace, job, 20*time.Minute)
 			took := time.Since(start)
-			logs := bakJobLogs(cfg.namespace, job)
 			if end.Condition != "Complete" {
-				t.Fatalf("the %s-mode backup ended %s:\n%s", mode.name, end.Condition, tail(logs, 1500))
+				t.Fatalf("the %s-mode backup ended %s:\n%s", mode.name, end.Condition, tail(bakJobLogs(cfg.namespace, job), 1500))
 			}
-			var res struct {
-				BlobsCopied     int64 `json:"blobsCopied"`
-				BytesCopied     int64 `json:"bytesCopied"`
-				DurationSeconds int64 `json:"durationSeconds"`
-			}
-			if m := regexp.MustCompile(`(?s)\{\s*"backupId".*?\n\}`).FindString(logs); m != "" {
-				_ = json.Unmarshal([]byte(m), &res)
+			rec := bakCreateRun(t, job)
+			res := rec.Result
+			if !strings.Contains(rec.Target, "/"+prefix+" ") || res.BackupID == "" {
+				t.Fatalf("the %s-mode Job's run wrote %q, backup %q; want the target prefix %s", mode.name, rec.Target, res.BackupID, prefix)
 			}
 			rate := 0.0
 			if res.DurationSeconds > 0 {
 				rate = float64(res.BytesCopied) / float64(res.DurationSeconds) / (1 << 20)
 			}
-			t.Logf("mode %s: %d blobs, %d bytes copied in a run of %d s (%.1f MiB/s), Job %s", mode.name, res.BlobsCopied, res.BytesCopied, res.DurationSeconds, rate, took.Round(time.Second))
+			t.Logf("mode %s: backup %s %s, %d of %d blobs, %d of %d bytes copied in a run of %d s (%.1f MiB/s), %d damaged, source failures %v, Job %s",
+				mode.name, res.BackupID, rec.State, res.BlobsCopied, res.BlobCount, res.BytesCopied, res.BlobBytes, res.DurationSeconds, rate, res.DamagedBlobs,
+				res.SourceFailures, took.Round(time.Second))
 			modes[mode.name] = map[string]any{"blobsCopied": res.BlobsCopied, "bytesCopied": res.BytesCopied, "runSeconds": res.DurationSeconds, "mibPerSecond": rate, "jobSeconds": took.Seconds()}
-			if res.BlobsCopied == 0 {
-				t.Errorf("the %s-mode backup into a fresh target copied no blob", mode.name)
+			if res.BlobCount == 0 || res.BlobsCopied != res.BlobCount || res.BytesCopied != res.BlobBytes || res.DamagedBlobs != 0 {
+				t.Errorf("the %s-mode backup into a fresh target copied %d of %d blobs (%d of %d bytes), %d damaged: a fresh target receives every referenced blob",
+					mode.name, res.BlobsCopied, res.BlobCount, res.BytesCopied, res.BlobBytes, res.DamagedBlobs)
 			}
 		}
 		timings.set("copyThroughput", modes)

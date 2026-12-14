@@ -4385,7 +4385,7 @@ the bucket the source writes to; the Jobs of the second namespace use the dev Se
 
 | File | What it does |
 |---|---|
-| [backup_env_test.go](../../test/e2e/backup_env_test.go) | the profile, the repositories `bak-npm`, `bak-nuget` and `bak-files`, the publishing helpers (npm document with an attached tarball, NuGet push, file `PUT`), the load (`startBakLoad`), Jobs made from the CronJob with another command, environment, retry budget or node (`bakCreateJob`), the state of a Job and the exit codes of its pods, the port-forwards to the restored Services (`openRestored`), the timings artifact |
+| [backup_env_test.go](../../test/e2e/backup_env_test.go) | the profile, the repositories `bak-npm`, `bak-nuget` and `bak-files`, the publishing helpers (npm document with an attached tarball, NuGet push, file `PUT`), the load (`startBakLoad`), Jobs made from the CronJob with another command, environment, retry budget or node (`bakCreateJob`), the state of a Job and the exit codes of its pods, the port-forwards to the restored Services (`openRestored`), the run record of a create Job (`bakCreateRun`), the timings artifact |
 | [backup_drill_test.go](../../test/e2e/backup_drill_test.go) | `TestBackupDrill`: scenario 1 with the restore into the second namespace and the judgement of the result, `verify --deep`, scenario 3 (two overlapping Jobs) and the timings of scenario 9 |
 | [backup_drain_test.go](../../test/e2e/backup_drain_test.go) | `TestBackupDrain`: scenario 8, a drain and a `kill -9` of a backup and of a restore |
 | [backup_journal_test.go](../../test/e2e/backup_journal_test.go) | `TestBackupJournal`: E5.12, what the revocation journal brings back across a restore |
@@ -4400,7 +4400,9 @@ the bucket the source writes to; the Jobs of the second namespace use the dev Se
    exactly the versions of the restored database for every package; the version lists of the NuGet flat container equal the database's; `quader backup verify <id> --deep` as a Job exits 0.
 2. *Scenario 3.* Two Jobs from the CronJob created together: one is Complete, the other Failed with exit code 3 (the pod failure policy fails the Job without a retry).
 3. *Scenario 9.* `.out/e2e/backup-timings.json` (an artifact of the leg `e2e-backup`): the duration of the backup Job, the duration of the restore Job and its phases (`phasesSeconds` of the restore's JSON output), the
-   time of the final `helm upgrade`, the numbers of the drain tests.
+   time of the final `helm upgrade`, the numbers of the drain tests, and the copy throughput of a full backup into a fresh prefix per mode (`server`, `stream`). Each copy Job must copy every
+   referenced blob, none damaged; its numbers come from its run record (`backup_run.result`, `bakCreateRun`), not from its log: right after a Job ends `kubectl logs` can miss the result the pod printed
+   last or carry a line of standard error inside it, and a result not found must not read as a backup that copied nothing.
 
 **Scenario 8** (`TestBackupDrain`). The backup Job of the drain test is pinned to a worker node that holds no PostgreSQL primary (a PodDisruptionBudget refuses its eviction) and copies a fresh target at 1 MiB/s. After
 five seconds `deploy/dev/drain.sh <node>` drains the node; the Job (`backoffLimit: 0`) ends Complete, because an eviction is ignored by the pod failure policy. A `kill -9` (a forced deletion with grace period 0) of the

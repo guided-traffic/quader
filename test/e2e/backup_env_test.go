@@ -486,6 +486,44 @@ func bakJobLogs(ns, name string) string {
 	return out
 }
 
+// bakCreateRecord is the run record of a create Job (backup_run): its state, the target it wrote and the result it stored.
+type bakCreateRecord struct {
+	State  string `json:"state"`
+	Target string `json:"target"`
+	Result struct {
+		BackupID        string           `json:"backupId"`
+		BlobCount       int64            `json:"blobCount"`
+		BlobBytes       int64            `json:"blobBytes"`
+		BlobsCopied     int64            `json:"blobsCopied"`
+		BytesCopied     int64            `json:"bytesCopied"`
+		DamagedBlobs    int64            `json:"damaged"`
+		DurationSeconds int64            `json:"durationSeconds"`
+		SourceFailures  map[string]int64 `json:"sourceFailures"`
+	} `json:"result"`
+}
+
+// bakCreateRun reads the run record of the create Job job from the database. A Job's numbers are read here, not from its log: right
+// after a Job ends `kubectl logs` can miss the last lines, the result its pod printed on standard output, or show a line of standard
+// error between them, and a result that is not found must not read as a run that copied nothing.
+func bakCreateRun(t testing.TB, job string) bakCreateRecord {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	out, err := bakSQL(ctx, `SELECT json_build_object('state', state, 'target', target, 'result', result) FROM backup_run WHERE operation = 'create' AND job_name = '`+job+`'`)
+	if err != nil {
+		t.Fatalf("the run record of Job %s: %v", job, err)
+	}
+	rows := strings.Split(strings.TrimSpace(out), "\n")
+	if len(rows) != 1 || rows[0] == "" {
+		t.Fatalf("Job %s has %d run records, want 1: %q", job, len(rows), out)
+	}
+	var rec bakCreateRecord
+	if err := json.Unmarshal([]byte(rows[0]), &rec); err != nil {
+		t.Fatalf("the run record of Job %s: %v: %s", job, err, rows[0])
+	}
+	return rec
+}
+
 // followJobPodLogs streams the log of every pod the Job creates in the release's namespace, the replacement of an evicted pod
 // included, into <prefix><pod>.log of the artifact directory, from the container's start until it ends or the test ends. The
 // log of an evicted pod goes with the pod, and `kubectl logs job/<name>` reads one pod only; the files keep every pod's whole log,
