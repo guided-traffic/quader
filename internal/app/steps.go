@@ -322,8 +322,10 @@ func watchStep(log *slog.Logger, area Area, every time.Duration) (stop func()) {
 		return func() {}
 	}
 	done := make(chan struct{})
+	exited := make(chan struct{})
 	start := time.Now()
 	go func() {
+		defer close(exited)
 		t := time.NewTicker(every)
 		defer t.Stop()
 		for {
@@ -335,7 +337,9 @@ func watchStep(log *slog.Logger, area Area, every time.Duration) (stop func()) {
 			}
 		}
 	}()
-	return func() { close(done) }
+	// stop waits for the watcher: a tick that raced the close may still log, but
+	// never after stop returns.
+	return func() { close(done); <-exited }
 }
 
 // input is one value a wire function needs, named for the error.
