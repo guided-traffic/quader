@@ -260,7 +260,6 @@ type format struct {
 	Name             string                `json:"name"`
 	ProtocolBasePath string                `json:"protocolBasePath"`
 	PatternSubject   string                `json:"patternSubject"`
-	Wiki             bool                  `json:"wiki"`
 	Clients          []struct{ ID string } `json:"clients"`
 	UpstreamPresets  []struct {
 		URL string `json:"url"`
@@ -1012,7 +1011,9 @@ func (r *run) version(ctx context.Context, e entry, f format, version string, re
 			return nil, nil, err
 		}
 	}
-	if wiki && f.Wiki {
+	// The tree is asked for only where the version announces it (Q-BAS-574): metadata.docs is the main installation's answer of the
+	// same resolution the tree's operation runs, so a version without it would answer 404 (npm, NuGet, Hugging Face, an Ansible role).
+	if wiki && announcesDocs(vd.body) {
 		if err := r.docs(ctx, e, version, vt, times, &omitted, &out); err != nil {
 			return nil, nil, err
 		}
@@ -1151,6 +1152,17 @@ func (r *run) publicWiki(versionDoc []byte, repos []repo) bool {
 		}
 	}
 	return false
+}
+
+// announcesDocs reports whether a version's document announces its documentation tree: metadata.docs, which the main installation
+// gives a version whose GET …/docs answers (R-ANS-036, Q-API-263) and the views choose their Documentation tab by.
+func announcesDocs(versionDoc []byte) bool {
+	var vd struct {
+		Metadata struct {
+			Docs json.RawMessage `json:"docs"`
+		} `json:"metadata"`
+	}
+	return json.Unmarshal(versionDoc, &vd) == nil && len(vd.Metadata.Docs) > 0 && vd.Metadata.Docs[0] == '{'
 }
 
 // withoutWiki takes the wiki members out of a version's document (R-AUTHZ-034's answer to a caller who may not read the wiki):

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/bastionmain/catalogue"
@@ -123,5 +124,88 @@ func TestR_BAS_124_SearchWordsKeepTheWordsThatNoOtherBegins(t *testing.T) {
 		if got := catalogue.SearchWords(strings.Fields(in)); got != want {
 			t.Errorf("%q: %q, want %q", in, got, want)
 		}
+	}
+}
+
+// formatsAPI answers the reads of five public versions whose wiki is public, of four formats with wiki content: an npm, a NuGet and a Hugging Face version, an Ansible
+// collection that announces its documentation in metadata.docs and an Ansible role, which announces none. It records every path read.
+type formatsAPI struct {
+	mu    *sync.Mutex
+	paths *[]string
+}
+
+func (f formatsAPI) Get(_ context.Context, _, _, target string) (catalogue.Answer, error) {
+	u, err := url.Parse(target)
+	if err != nil {
+		return catalogue.Answer{}, err
+	}
+	f.mu.Lock()
+	*f.paths = append(*f.paths, u.Path)
+	f.mu.Unlock()
+	body := map[string]string{
+		"/api/v1/formats": `{"formats":[{"name":"npm","wiki":true,"clients":[{"id":"npm"}]},{"name":"nuget","wiki":true,"clients":[{"id":"dotnet"}]},
+			{"name":"huggingface","wiki":true,"protocolBasePath":"/huggingface","clients":[{"id":"huggingface-hub"}]},
+			{"name":"ansible","wiki":true,"clients":[{"id":"ansible-galaxy"}]}]}`,
+		"/api/v1/projects": `{"items":[{"key":"acme"}]}`,
+		"/api/v1/projects/acme/repositories": `{"items":[` + publicRepo("npm") + `,` + publicRepo("nuget") + `,` + publicRepo("huggingface") +
+			`,` + publicRepo("ansible") + `]}`,
+		"/api/v1/packages": `{"items":[` + listed("pkg_npm", "npm", "left-pad") + `,` + listed("pkg_nuget", "nuget", "Acme.Core") + `,` +
+			listed("pkg_hf", "huggingface", "acme/bert") + `,` + listed("pkg_collection", "ansible", "acme.tools") + `,` +
+			listed("pkg_role", "ansible", "role/acme.web") + `]}`,
+	}[u.Path]
+	for id, repo := range map[string]string{
+		"pkg_npm": "npm", "pkg_nuget": "nuget", "pkg_hf": "huggingface", "pkg_collection": "ansible", "pkg_role": "ansible",
+	} {
+		p := "/api/v1/packages/" + id
+		v := p + "/versions/1.0.0"
+		docs := ""
+		if id == "pkg_collection" {
+			docs = `"docs":{"state":"available","source":"generated","entries":0,"changelog":false}`
+		}
+		body += map[string]string{
+			p:               `{"id":"` + id + `"}`,
+			p + "/versions": `{"items":[{"version":"1.0.0"}]}`,
+			v: `{"version":"1.0.0","hasReadme":true,"repositories":[{"key":"acme/` + repo + `","class":"local"}],"metadata":{` +
+				docs + `}}`,
+			v + "/readme": `{"html":"<p>readme</p>"}`,
+			v + "/docs":   `{"state":"available","repository":"acme/` + repo + `"}`,
+		}[u.Path]
+	}
+	if body == "" {
+		return catalogue.Answer{Status: http.StatusNotFound, ContentType: "application/problem+json", Body: []byte(`{"status":404}`)}, nil
+	}
+	return catalogue.Answer{Status: http.StatusOK, ContentType: "application/json", Body: []byte(body)}, nil
+}
+
+func publicRepo(format string) string {
+	return `{"key":"` + format + `","format":"` + format + `","class":"local","visibility":{"artifacts":"public","wiki":"public"}}`
+}
+
+func listed(id, format, name string) string {
+	return `{"id":"` + id + `","format":"` + format + `","name":"` + name + `","latestVersion":"1.0.0"}`
+}
+
+// TestR_BAS_124_OnlyAVersionThatAnnouncesItsDocumentationIsAskedForItsTree: with docs on and every wiki public, every version's README
+// is asked for, and the documentation tree only of the version that announces it in metadata.docs, the Ansible collection: the npm,
+// NuGet and Hugging Face versions and the Ansible role, for which the main installation answers 404, are not asked (Q-BAS-574).
+func TestR_BAS_124_OnlyAVersionThatAnnouncesItsDocumentationIsAskedForItsTree(t *testing.T) {
+	var paths []string
+	run(t, builder(cataloguetest.New(), formatsAPI{mu: &sync.Mutex{}, paths: &paths}), reg(true, true))
+	readmes, trees := map[string]bool{}, map[string]bool{}
+	for _, p := range paths {
+		id, rest, _ := strings.Cut(strings.TrimPrefix(p, "/api/v1/packages/"), "/versions/1.0.0")
+		switch {
+		case !strings.HasPrefix(p, "/api/v1/packages/"):
+		case rest == "/readme":
+			readmes[id] = true
+		case strings.HasPrefix(rest, "/docs"):
+			trees[id] = true
+		}
+	}
+	if len(readmes) != 5 {
+		t.Fatalf("the READMEs asked for: %v, want every version's (the wiki is public and docs on)", readmes)
+	}
+	if len(trees) != 1 || !trees["pkg_collection"] {
+		t.Fatalf("the documentation asked for: %v, want the Ansible collection's alone", trees)
 	}
 }

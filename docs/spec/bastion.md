@@ -7862,6 +7862,9 @@ The priority is the one of R-BAS-101 to R-BAS-120.
   answers have not caught up with builds none either. A Debian package's changelog and copyright follow the switch `docs` alone: they are
   no wiki of R-AUTHZ-034, and an anonymous reader reads them at the main installation
   ([Q-BAS-416](#q-bas-416--a-debian-packages-changelog-and-copyright-follow-the-switch-docs-alone)).
+- **The tree only where the version announces it** ([Q-BAS-574](#q-bas-574--the-builder-asks-for-a-versions-documentation-tree-only-where-the-version-announces-it)).
+  The builder asks `GET …/docs` only of a version whose answer carries `metadata.docs`; the main installation gives that member exactly
+  where the tree's operation answers (R-ANS-036, Q-API-263), so no version of a format without the operation is asked.
 - **No wiki member without it** ([Q-BAS-417](#q-bas-417--a-version-without-its-documentation-carries-no-wiki-member)). A version whose
   documentation does not travel carries `hasReadme: false` and no `metadata.docs`, R-AUTHZ-034's answer to a caller who may not read the
   wiki; a Debian package's contents carry no `changelog`, `changelogFile`, `changelogTruncated`, `copyright` or `copyrightTruncated`.
@@ -7884,14 +7887,17 @@ The priority is the one of R-BAS-101 to R-BAS-120.
 the statements `BastionCatalogueDocSearchWords` and `BastionCataloguePackageFacts` of
 [bastion_catalogue.sql](../../internal/meta/postgres/queries/bastion_catalogue.sql), `docsPolicy` of
 [wire_bastion_catalogue.go](../../internal/app/wire_bastion_catalogue.go), `MarkupVersion` of
-[markup.go](../../internal/formats/ansible/docgen/markup.go).
+[markup.go](../../internal/formats/ansible/docgen/markup.go). *Built on 2026-12-14 (RS-35):* `announcesDocs` of
+[builder.go](../../internal/bastionmain/catalogue/builder.go) replaces the format's fact `wiki` as the condition of the tree.
 
 Acceptance criteria:
 
 - Unit ([docs_test.go](../../internal/bastionmain/catalogue/docs_test.go), a fake management API of one collection, milliseconds, bytes):
   `TestR_BAS_124_TheDocumentationTravelsOnlyWithDocsOnAndAPublicWiki` (docs on and a public wiki: the README, the tree, an entry and a file,
   the version announcing them; docs off and an internal wiki: none of them, the version announcing none, its other members kept),
-  `TestR_BAS_124_TheTreeCarriesTheSearchWordsOfTheMainInstallation`, `TestR_BAS_124_SearchWordsKeepTheWordsThatNoOtherBegins`.
+  `TestR_BAS_124_TheTreeCarriesTheSearchWordsOfTheMainInstallation`, `TestR_BAS_124_SearchWordsKeepTheWordsThatNoOtherBegins`,
+  `TestR_BAS_124_OnlyAVersionThatAnnouncesItsDocumentationIsAskedForItsTree` (every wiki public and docs on: the README of an npm, a
+  NuGet, a Hugging Face version, an Ansible collection and role is asked for, the tree of the collection alone).
 - Integration (area `bastion`, inside `TestR_BAS_104_TheCatalogueFollowsPublishesLevelsAndTheSwitch`, no world of its own): the npm
   READMEs are in the catalogue and their versions announce them; docs off leaves no README and no version that announces one; docs on
   again with the npm repositories' wiki internal, a run that started after both builds none either (two runs, 6.9 s of the case,
@@ -18382,6 +18388,26 @@ Context: an artifact a Bastion fills reaches a caller with the last 64 KiB of it
 | (b) Hold each xorb's last 64 KiB until the file is verified | R-BAS-054 for xorbs | No unverified byte | Every xorb of a file waits for the whole file's fill |
 
 **Choice:** (a). A fill that fails drops the entry; the next xorb is fetched again. **Applied in the spec:** R-BAS-054.
+
+### Q-BAS-574 · The builder asks for a version's documentation tree only where the version announces it
+
+Status: **Decided by the development agent** on 2026-12-14, building package RS-35 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-BAS-124. The builder asked `GET …/docs` of every version of a format whose catalogue fact `wiki` is true, but only Ansible has
+the operation: npm, NuGet and Hugging Face answered `404` for every public version, one request per version and build, each counted as a
+`not_found` read in `quader_ansible_docs_read_total` (R-ANS-045). The `404` itself left no trace in the catalogue: the reader treats it
+as "none", without an omitted kind, a log line or a retry. An Ansible role, which announces no documentation, was asked as well, and its
+tree in the state `none` (with a changelog it named) was kept: documents no page reads, since the tab follows the announcement.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The version's `metadata.docs` (chosen) | The member the main installation gives from the same resolution as the tree's operation (Q-API-263) | Exact per version, no request that fails; the views choose their tab by the same member; no new fact | A format whose tree is announced by another member needs its own condition |
+| (b) A catalogue fact "has a documentation operation" | One more fact in `GET /api/v1/formats` | Per format, readable beside `wiki` | A fact for one format; still asks a role and a version without documentation |
+| (c) The format's name `ansible` in the builder | — | One line | A name list beside the operation's own check |
+
+**Choice:** (a). The catalogue's kinds and the interface between Bastion and main installation stay as they are; a role's version no
+longer carries a tree or a changelog document. **Applied in the spec:** R-BAS-124.
 
 ## What this does not cover
 
