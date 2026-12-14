@@ -2,8 +2,12 @@ package generic
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"io"
 	"net/http"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -11,7 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/upstreamurl"
 )
 
-// The remote class (R-GENERIC-009, R-GENERIC-021 to R-GENERIC-023): a file is fetched from the folder remote.url names the first time a
+// The remote class (R-GENERIC-009, R-GENERIC-013, R-GENERIC-021 to R-GENERIC-023): a file is fetched from the folder remote.url names the first time a
 // client asks for it, as an artifact of the remote, never revalidated (Q-GENERIC-23), with the type the upstream sent (Q-GENERIC-24).
 // The format has no documents of its own; its one metadata document is the name a redirect gives a path (names.go, Q-GENERIC-42).
 
@@ -97,3 +101,68 @@ func (remoteAdapter) Rewrite(_ context.Context, _ formats.RemoteContext, _ forma
 func (remoteAdapter) ProbeContent(_ context.Context, _ discover.Upstream, p formats.Probe) ([]discover.Item, error) {
 	return formats.ProbeFiles(p), nil
 }
+
+// The SHA-256 a HEAD of a file the remote does not store answers (R-GENERIC-013, Q-GENERIC-50): the digest the upstream states in its
+// answer to the question of the file's name, a HEAD that fetches no body and is sent under the remote's egress rules and credentials as
+// every fetch. The name's document keeps it beside the target, and a HEAD answers it in Quader's own form, Repr-Digest. The GET that
+// stores the file computes its own digest and never reads the stated one.
+//
+//	HEAD x, not stored ──▶ upstream HEAD x ──2xx, Repr-Digest or X-Checksum-Sha256──▶ name x → x, sha-256=:…: ──▶ 2xx with Repr-Digest
+//	GET x, not stored  ──▶ upstream GET x ──▶ stored with the digest Quader computed ──▶ 200 with the Repr-Digest of the stored bytes
+
+// upstreamDigest reads the SHA-256 a 2xx answer of the upstream states for its file, as Repr-Digest: the member sha-256 of Repr-Digest
+// (RFC 9530), else X-Checksum-Sha256 in hexadecimal. An answer with a content coding states the digest of the coded bytes, which are not
+// the file Quader stores, and gives none; so does a value that is no SHA-256.
+func upstreamDigest(resp *http.Response) string {
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return ""
+	}
+	h := resp.Header
+	if ce := h.Get("Content-Encoding"); ce != "" && !strings.EqualFold(ce, "identity") {
+		return ""
+	}
+	for _, line := range h.Values("Repr-Digest") {
+		for _, member := range strings.Split(line, ",") {
+			if sum, ok := sha256Member(member); ok {
+				return reprDigest(sum)
+			}
+		}
+	}
+	if sum, err := hex.DecodeString(strings.TrimSpace(h.Get("X-Checksum-Sha256"))); err == nil && len(sum) == sha256.Size {
+		return reprDigest(sum)
+	}
+	return ""
+}
+
+// sha256Member reads one member of a Repr-Digest dictionary that holds a SHA-256: sha-256=:<base64>:.
+func sha256Member(member string) ([]byte, bool) {
+	key, value, _ := strings.Cut(strings.TrimSpace(member), "=")
+	if !strings.EqualFold(strings.TrimSpace(key), "sha-256") {
+		return nil, false
+	}
+	v := strings.TrimSpace(value)
+	if len(v) < 2 || v[0] != ':' || v[len(v)-1] != ':' {
+		return nil, false
+	}
+	sum, err := base64.StdEncoding.DecodeString(v[1 : len(v)-1])
+	return sum, err == nil && len(sum) == sha256.Size
+}
+
+// reprDigest is the Repr-Digest of a SHA-256, as Quader answers it for a stored file.
+func reprDigest(sum []byte) string { return "sha-256=:" + base64.StdEncoding.EncodeToString(sum) + ":" }
+
+// statedDigest adds the digest a name stated to the 2xx answer of the HEAD the engine forwards, unless the answer carries Quader's own:
+// the file was stored meanwhile and is served from the store.
+type statedDigest struct {
+	http.ResponseWriter
+	digest string
+}
+
+func (w *statedDigest) WriteHeader(code int) {
+	if code >= 200 && code <= 299 && w.Header().Get("Repr-Digest") == "" {
+		w.Header().Set("Repr-Digest", w.digest)
+	}
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w *statedDigest) Unwrap() http.ResponseWriter { return w.ResponseWriter }

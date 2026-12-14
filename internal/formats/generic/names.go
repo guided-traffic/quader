@@ -138,8 +138,10 @@ func filePath(escaped string) (string, bool) {
 
 // acceptName turns the answer to the question of a name (a HEAD that followed redirects within the upstream's origin only) into the
 // document: the target's escaped path, or p's own when no hop within the origin named another path of the remote (the path does not
-// move now). The upstream's validators are dropped, so the name is asked again in full after its period.
+// move now), and on a second line the SHA-256 the answer states for the target's file (upstreamDigest, R-GENERIC-013). The upstream's
+// validators are dropped, so the name is asked again in full after its period.
 func acceptName(p string, resp *http.Response) error {
+	digest := upstreamDigest(resp)
 	hop := lastWithinOrigin(resp.Request)
 	target, ok := targetOf(p, firstRequest(resp.Request), hop)
 	if !ok {
@@ -149,10 +151,14 @@ func acceptName(p string, resp *http.Response) error {
 		}
 		target = strings.TrimPrefix(suffix.EscapedPath(), "/")
 	}
-	resp.Body = replacedBody{Reader: strings.NewReader(target), orig: resp.Body}
-	resp.ContentLength = int64(len(target))
+	doc := target
+	if digest != "" {
+		doc += "\n" + digest
+	}
+	resp.Body = replacedBody{Reader: strings.NewReader(doc), orig: resp.Body}
+	resp.ContentLength = int64(len(doc))
 	h := resp.Header
-	h.Set("Content-Length", strconv.Itoa(len(target)))
+	h.Set("Content-Length", strconv.Itoa(len(doc)))
 	h.Set("Content-Type", "text/plain; charset=utf-8")
 	for _, k := range []string{"ETag", "Last-Modified", "Content-Encoding", "Content-Range"} {
 		h.Del(k)
@@ -173,28 +179,36 @@ func (b replacedBody) Close() error {
 	return b.orig.Close()
 }
 
-// parseName reads a stored name: the canonical path of its target.
-func parseName(doc []byte) (formats.Path, error) {
-	t, ok := filePath(string(doc))
-	if !ok {
-		return formats.Path{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The stored name of the path does not name a file of the repository.")
+// name is a stored name: the path of its target, and the SHA-256 the upstream stated for the target's file in the answer that named it,
+// as Repr-Digest ("" for none).
+type name struct {
+	Target string
+	Digest string
+}
+
+// parseName reads a stored name: the canonical path of its target, and the digest on its second line.
+func parseName(doc []byte) (name, error) {
+	target, digest, _ := strings.Cut(string(doc), "\n")
+	t, ok := filePath(target)
+	if _, valid := sha256Member(digest); !ok || (digest != "" && !valid) {
+		return name{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The stored name of the path does not name a file of the repository.")
 	}
-	return formats.Path{Path: t}, nil
+	return name{Target: t, Digest: digest}, nil
 }
 
 // askName reads the name of p: the stored one while it is fresh, else the upstream's answer to the question (Q-GENERIC-42). A path the
 // upstream does not have is the 404 of a missing file.
-func askName(ctx context.Context, rq *formats.Request, p string) (formats.Path, error) {
+func askName(ctx context.Context, rq *formats.Request, p string) (name, error) {
 	doc, err := rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: p}, nameVariant)
 	if err != nil {
-		return formats.Path{}, err
+		return name{}, err
 	}
 	if doc.Status.Negative {
-		return formats.Path{}, errs.UpstreamMissing(errs.WithHeader("Cache-Status", doc.Status.Header))
+		return name{}, errs.UpstreamMissing(errs.WithHeader("Cache-Status", doc.Status.Header))
 	}
 	b, err := doc.Bytes(ctx)
 	if err != nil {
-		return formats.Path{}, err
+		return name{}, err
 	}
 	return parseName(b)
 }
@@ -202,31 +216,36 @@ func askName(ctx context.Context, rq *formats.Request, p string) (formats.Path, 
 // resolve follows the names stored for p to the path whose file answers the request: p itself when the remote stores a file there or
 // keeps no name for it (a path not yet asked, whose fetch tells a move by its answer), else the target of each name in turn. ask asks
 // the name of p when the remote knows nothing of it: a HEAD's, which fetches no file whose answer could tell a move. The answer names
-// the last path within the upstream's origin, so the target is not asked again.
-func resolve(ctx context.Context, rq *formats.Request, p string, ask bool) (string, error) {
+// the last path within the upstream's origin, so the target is not asked again. The digest is the one the last name stated, while the
+// target's file is not stored: a stored file is answered with Quader's own.
+func resolve(ctx context.Context, rq *formats.Request, p string, ask bool) (name, error) {
+	digest := ""
 	for hop := range maxNameHops {
 		ask = ask && hop == 0
 		_, stored, err := rq.Host.Remote().Cached(ctx, rq, formats.Path{Path: p})
 		if lost(err) || (err == nil && stored) {
-			return p, nil // a file whose stored object is lost is filled again by its own path (Q-REPO-202)
+			return name{Target: p}, nil // a file whose stored object is lost is filled again by its own path (Q-REPO-202)
 		}
 		if err != nil {
-			return "", err
+			return name{}, err
 		}
 		st, err := rq.Host.Remote().EntryState(ctx, rq, formats.Path{Path: p})
 		if err != nil || (!st.Stored && !ask) {
-			return p, err
+			return name{Target: p, Digest: digest}, err
 		}
-		t, err := askName(ctx, rq, p)
-		if err != nil || t.Path == p {
-			return p, err
+		n, err := askName(ctx, rq, p)
+		if err != nil {
+			return name{Target: p}, err
 		}
-		if err := authorizeRead(ctx, rq, t.Path); err != nil {
-			return "", err
+		if n.Target == p {
+			return n, nil
 		}
-		p = t.Path
+		if err := authorizeRead(ctx, rq, n.Target); err != nil {
+			return name{}, err
+		}
+		p, digest = n.Target, n.Digest
 	}
-	return "", tooManyNames()
+	return name{}, tooManyNames()
 }
 
 // lost reports the refusal of a stored file whose object is missing (Q-REPO-205).

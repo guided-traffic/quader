@@ -40,12 +40,14 @@ const (
 	assetsHost = "assets.localhost"
 )
 
-// answer is what the stub sends for one path: a status, a redirect's target, a type, a body and a hold before the answer.
+// answer is what the stub sends for one path: a status, a redirect's target, a type, a body, further headers and a hold before the
+// answer.
 type answer struct {
 	status   int
 	location string
 	ctype    string
 	body     []byte
+	header   http.Header
 	hold     time.Duration
 }
 
@@ -81,6 +83,9 @@ func (s *stub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Location", a.location)
 		w.WriteHeader(a.status)
 		return
+	}
+	for k, v := range a.header {
+		w.Header()[k] = v
 	}
 	w.Header().Set("Content-Type", a.ctype)
 	w.Header().Set("Content-Length", strconv.Itoa(len(a.body)))

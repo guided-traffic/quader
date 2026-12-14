@@ -166,7 +166,9 @@ func TestR_GENERIC_022_ManyClientsOfOneMissingFileCostOneFetch(t *testing.T) {
 func TestR_GENERIC_023_AHeadOfAFileDownloadsItInTheBackground(t *testing.T) {
 	e := newEnv(t)
 	e.repo("gr", nil, nil)
+	e.repo("gd", nil, map[string]any{"downloadOnProbe": false})
 	e.start()
+	t.Run("R-GENERIC-013 a HEAD of a file not stored answers the SHA-256 the upstream states", e.statedDigest)
 	e.stub.file("probe.bin", "application/octet-stream", bytesOf("probe ", 4096))
 	a := e.do(http.MethodHead, "gr", "probe.bin", nil)
 	if a.Status != http.StatusOK || a.Header.Get("Content-Length") != "4096" {

@@ -24,6 +24,7 @@ it from then on without asking the server again.
 | A missing file | Remembered for half an hour: asking again answers `404` without asking the server |
 | A folder | Lists what the repository has stored, never the server's folder |
 | `<file>.sha256` and the others | The server's checksum file where it has one, else the digest Quader computed |
+| `HEAD` of a file not yet stored | `Repr-Digest` with the SHA-256 the server states in `Repr-Digest` or `X-Checksum-Sha256`; once stored, Quader's own |
 | An upload | `405 method_not_allowed`: a remote takes no files |
 | A query string | Never sent to the server |
 

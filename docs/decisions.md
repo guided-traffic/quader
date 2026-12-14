@@ -14838,10 +14838,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GENERIC
 
-42 questions on [spec/formats/generic.md](spec/formats/generic.md).
+43 questions on [spec/formats/generic.md](spec/formats/generic.md).
 
 <details>
-<summary>Q-GENERIC: 42 questions</summary>
+<summary>Q-GENERIC: 43 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14887,6 +14887,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GENERIC-47](spec/formats/generic.md#q-generic-47--a-checksum-file-through-the-virtual-does-not-fetch-its-file) | A checksum file through the virtual does not fetch its file | Decided by the development agent on 2026-12-12 | (a) Ask the generic remote members the caller may fill in member order for the checksum file itself; a miss passes on | — |
 | [Q-GENERIC-48](spec/formats/generic.md#q-generic-48--a-module-layout-is-a-detail-setting-of-the-generic-format-and-layout-stays-generic) | A module layout is a detail setting of the generic format, and `layout` stays `generic` | Decided by the development agent on 2026-12-14 | (a), local repositories only: a remote's cache and a virtual repository hold no module of their own a lookup or a rule should rank. | [ADR-523](#adr-523--a-format-without-package-names-reads-modules-by-a-layout-its-repositorys-setting-names) |
 | [Q-GENERIC-49](spec/formats/generic.md#q-generic-49--the-latest-version-lookup-is-a-format-operation-that-reads-the-modules-folders-as-files-lists-them) | The latest-version lookup is a format operation that reads the module's folders as `/files/` lists them | Decided by the development agent on 2026-12-14 | (a) `GET …/generic/latest-version?module=` lists the module's version folders through the files service, tries them highest first and answers the first with a file of the module the caller may read | [ADR-523](#adr-523--a-format-without-package-names-reads-modules-by-a-layout-its-repositorys-setting-names) |
+| [Q-GENERIC-50](spec/formats/generic.md#q-generic-50--a-stated-digest-is-read-by-the-question-of-the-name-and-answered-by-a-head-alone) | A stated digest is read by the question of the name and answered by a `HEAD` alone | Decided by the development agent on 2026-12-14 | (a), answered as `Repr-Digest`, the one form Quader answers for a stored file, and never checked against the fill. | — |
 
 </details>
 

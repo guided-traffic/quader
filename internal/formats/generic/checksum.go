@@ -33,7 +33,7 @@ func checksumFile(ctx context.Context, rq *formats.Request, w http.ResponseWrite
 	if rerr != nil {
 		return err
 	}
-	it, stored, cerr := rq.Host.Remote().Cached(ctx, rq, formats.Path{Path: t})
+	it, stored, cerr := rq.Host.Remote().Cached(ctx, rq, formats.Path{Path: t.Target})
 	if cerr != nil || !stored {
 		return err
 	}

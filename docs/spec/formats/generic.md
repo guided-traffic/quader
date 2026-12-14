@@ -7,9 +7,9 @@ delivery rules by path, R-GENERIC-024; the format registers the classes `local`,
 R-GENERIC-030, [virtual.go](../../../internal/formats/generic/virtual.go)); block B's F1 is built whole, with the screens, the setup and
 the guide of each class (GN-3: R-GENERIC-031, the screens of R-GENERIC-026, R-GENERIC-029 and R-GENERIC-033) and the test suites
 (R-GENERIC-032). R-GENERIC-011 is built: its first rule is R-GENERIC-004's, the copy and move of items of any format into a generic
-repository is M8-P3's. R-GENERIC-012 is built (FC-41): a local repository reads modules by the Maven 2 layout its setting names. Not
-built: R-GENERIC-013's digest stated only in a header, specified when the requirement is scheduled; and the search by pattern and property, the
-copy, move and delete by pattern of R-GENERIC-015. R-GENERIC-014 asks for nothing beyond the local class's `PUT` and `GET`
+repository is M8-P3's. R-GENERIC-012 is built (FC-41): a local repository reads modules by the Maven 2 layout its setting names.
+R-GENERIC-013 is built (FC-42): a remote's `HEAD` of a file it does not store answers the SHA-256 the upstream states. Not built: the
+search by pattern and property, the copy, move and delete by pattern of R-GENERIC-015. R-GENERIC-014 asks for nothing beyond the local class's `PUT` and `GET`
 and has no test of its own.
 
 This page specifies the generic format: repositories that store files of any kind at paths the
@@ -1162,10 +1162,52 @@ Acceptance criteria:
 ### R-GENERIC-013 · SHA-256 lookup for uncached items
 Priority: **P2** · Covers: PKG-GENERIC-007
 
+Status: **Built** (FC-42): `upstreamDigest` and `statedDigest` of [remote.go](../../../internal/formats/generic/remote.go), the name's
+document of [names.go](../../../internal/formats/generic/names.go); unit `TestR_GENERIC_013_TheNameKeepsTheDigestTheUpstreamStated`,
+integration `TestR_GENERIC_023_AHeadOfAFileDownloadsItInTheBackground/R-GENERIC-013…`.
+
 A client asks a generic remote repository for an item's SHA-256 before the item is cached. A companion file (`<file>.sha256` at the
-upstream) is answered by R-GENERIC-025, without a setting: the remote fetches it as a file. What stays for this requirement is a digest the
-upstream states only in a response header of the file (`Repr-Digest`, `X-Checksum-Sha256`), read by a `HEAD` without fetching the file;
-it is specified when the requirement is scheduled.
+upstream) is answered by R-GENERIC-025: the remote fetches it as a file. A digest the upstream states only in a header of the file is
+answered by a `HEAD` ([Q-GENERIC-50](#q-generic-50--a-stated-digest-is-read-by-the-question-of-the-name-and-answered-by-a-head-alone)):
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant Q as Generic remote
+    participant U as Upstream
+    C->>Q: HEAD x (not stored)
+    Q->>U: HEAD x, the question of x's name (egress rules, credentials)
+    U-->>Q: 200, Repr-Digest or X-Checksum-Sha256
+    Note over Q: name x → x, sha-256=:…: kept for cache.metadataTtlSeconds
+    Q-->>C: 200, Repr-Digest: sha-256=:…:
+    C->>Q: GET x
+    Q->>U: GET x
+    Note over Q: stored with the digest Quader computes; the stated one is not read
+    Q-->>C: 200, the file
+```
+
+| Upstream's answer to the `HEAD` | Quader's `HEAD` answers |
+|---|---|
+| `Repr-Digest` with a member `sha-256` (RFC 9530) | `Repr-Digest: sha-256=:<base64>:`, the form Quader answers for a stored file ([storage.md](../storage.md) R-STOR-012) |
+| else `X-Checksum-Sha256: <64 hex>` | the same value as `Repr-Digest` |
+| a `Content-Encoding` other than `identity`, only another algorithm, a value that is no SHA-256, none | no `Repr-Digest` |
+| the file is stored | Quader's own digest of the stored bytes, whatever the upstream states |
+
+- **One upstream request, no body.** The digest is read from the answer to the question of the file's name (R-GENERIC-021), the `HEAD`
+  every `HEAD` of a path the remote knows nothing of already sends, through the remote's client: its egress rules, trust store,
+  credentials and limits, as for a `GET`. The name's document keeps the digest on its second line, so a `HEAD` within
+  `cache.metadataTtlSeconds` answers it again without asking the upstream for it.
+- **A claim, not a check.** The digest is the upstream's statement. The `GET` that stores the file computes its own digest and never
+  reads the stated one, so a wrong statement neither refuses nor marks the file; after the fill a `HEAD` answers Quader's digest.
+- **The probe is unchanged** (R-GENERIC-023): the `HEAD` starts the background download where the remote's switch allows it.
+
+Acceptance criteria:
+
+- Unit: the name keeps the digest of `Repr-Digest`, else of `X-Checksum-Sha256`, and none for a coded answer, another algorithm, a short
+  value or a non-2xx answer; a stored name with a broken digest is refused.
+- Integration (`genericremote`, a remote with `downloadOnProbe` off, four files of 4 bytes): a `HEAD` of each answers the stated digest
+  (or none) and fetches no file, a second one of a file answers it from the stored name; a file whose upstream states the digest of other bytes is served by a `GET`, and a `HEAD` then answers
+  Quader's digest.
 
 ### R-GENERIC-014 · HTTP build cache on a generic repository
 Priority: **P2** · Covers: PKG-GENERIC-009
@@ -1914,6 +1956,25 @@ repository keeps no rows of modules or versions [V].
 **Choice:** (a). The latest is R-API-029's rule: the highest release, else the highest pre-release. **Applied in the spec:**
 R-GENERIC-012.
 
+### Q-GENERIC-50 · A stated digest is read by the question of the name and answered by a `HEAD` alone
+
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built
+(FC-42).
+
+Context: the remote engine's `HEAD` of an artifact it does not store forwards `Content-Type`, `Content-Length`, `ETag`, `Last-Modified`
+and `Accept-Ranges` of the upstream's answer and nothing else ([artifact.go](../../../internal/proxy/artifact.go) `head`) [V]; the generic
+format already asks the upstream with a `HEAD` for the name of every path it knows nothing of (Q-GENERIC-42) [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The format reads the digest from the answer to the name's question and keeps it in the name's document (chosen) | No upstream request more; the format's own code; a second `HEAD` within the name's period answers without asking | A digest stated only past a redirect to another origin is not read (H-3600) |
+| (b) The engine forwards the digest headers of every format's `HEAD` | One place | Every format's `HEAD` changes, and the two header names reach clients of formats whose upstreams never send them |
+| (c) A contract hook that lets a format name headers of the engine's `HEAD` | Exact | One more optional interface for one format |
+| (d) Trust the digest: check the fill against it | A wrong statement is caught | A stated digest is no publisher's signature; a mismatch would refuse a file the client may still want, for a header the upstream may compute differently |
+
+**Choice:** (a), answered as `Repr-Digest`, the one form Quader answers for a stored file, and never checked against the fill.
+**Applied in the spec:** R-GENERIC-013.
+
 ## What this does not cover
 
 ### H-131 · Generic content is served as stored, to whoever can read it
@@ -1980,3 +2041,12 @@ no package row whose lock would hold the module while a run removes, so the run 
 stored after it is never selected, but a version a person deletes meanwhile still counts among the newest N, so the module may be left
 with fewer than N versions. A `maven-metadata.xml` a client uploaded is no version's file and keeps naming a removed version. What
 makes it real: a person deleting a module's newest versions by hand while a rule that keeps the newest N runs.
+
+### H-3600 · A digest stated only past a redirect to another origin is not answered
+
+Component: the stated digest of a generic remote (R-GENERIC-013, Q-GENERIC-50; `acceptName` of
+[names.go](../../../internal/formats/generic/names.go)). Subject: a client's `HEAD` of a file the remote does not store. Live since FC-42.
+The question of a name follows redirects within the upstream's origin only, so where the upstream answers with a redirect to another host
+(a release host whose files lie in an object store), the answer the digest is read from is the redirect, which states none, and the
+`HEAD` answers no `Repr-Digest` until the file is stored. What makes it real: a client that asks a `HEAD` for the digest before it
+downloads, against an upstream that redirects its files to another origin.

@@ -50,7 +50,8 @@ func authorizeRead(ctx context.Context, rq *formats.Request, p string) error {
 
 // serveFile serves the file p names: its own stored file, or the file a name stored for it leads to, or the upstream's answer, which is
 // stored under p unless it came through a redirect within the upstream's origin; then the name is asked and its target served
-// (names.go). A HEAD of a path the remote knows nothing of asks the name first, so that its probe names the file a download would store.
+// (names.go). A HEAD of a path the remote knows nothing of asks the name first, so that its probe names the file a download would store,
+// and answers the SHA-256 the upstream stated in that answer (R-GENERIC-013).
 func serveFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter, p string) error {
 	head := rq.Method == http.MethodHead
 	t, err := resolve(ctx, rq, p, head)
@@ -58,26 +59,33 @@ func serveFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter, 
 		return err
 	}
 	for range maxNameHops {
-		err = rq.Host.Remote().Artifact(ctx, rq, formats.Path{Path: t}, formats.Digests{}, w)
+		out := w
+		if head && t.Digest != "" {
+			out = &statedDigest{ResponseWriter: w, digest: t.Digest}
+		}
+		err = rq.Host.Remote().Artifact(ctx, rq, formats.Path{Path: t.Target}, formats.Digests{}, out)
 		if !isMoved(err) {
 			if err == nil && head {
 				// A HEAD names one file and fetches none of it (R-REPO-065, Q-GENERIC-26): its path, and no version.
-				rq.Host.Remote().Probed(ctx, rq, formats.Probe{Name: t, Files: []formats.Path{{Path: t}}})
+				rq.Host.Remote().Probed(ctx, rq, formats.Probe{Name: t.Target, Files: []formats.Path{{Path: t.Target}}})
 			}
 			return err
 		}
-		n, err := askName(ctx, rq, t)
+		n, err := askName(ctx, rq, t.Target)
 		switch {
 		case err != nil:
 			return err
-		case n.Path == t:
+		case n.Target == t.Target:
 			return movedAnswer() // the upstream answered the file with a move and the name without one: asked again next time
 		}
-		if err := authorizeRead(ctx, rq, n.Path); err != nil {
+		if err := authorizeRead(ctx, rq, n.Target); err != nil {
 			return err
 		}
-		if t, err = resolve(ctx, rq, n.Path, false); err != nil {
+		if t, err = resolve(ctx, rq, n.Target, false); err != nil {
 			return err
+		}
+		if t.Digest == "" && t.Target == n.Target {
+			t.Digest = n.Digest
 		}
 	}
 	return tooManyNames()
