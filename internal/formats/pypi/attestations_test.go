@@ -177,7 +177,7 @@ func TestR_PYPI_027_AnAttestedUploadKeepsItsProvenance(t *testing.T) {
 	if it.Version != 0 || it.MediaType != mediaProvenance {
 		t.Fatalf("the provenance item: version %d, media type %q", it.Version, it.MediaType)
 	}
-	row, _, _ := twinOf(h).File(ctx, nil, 0, "acme-tools", acmeWheel)
+	row, _, _ := twinOf(h).File(ctx, nil, 1, "acme-tools", acmeWheel)
 	if row.Provenance == nil || *row.Provenance != sha256.Sum256([]byte(want)) {
 		t.Fatalf("the row records the provenance %v", row.Provenance)
 	}
@@ -223,7 +223,7 @@ func TestR_PYPI_027_AnAttestedUploadKeepsItsProvenance(t *testing.T) {
 		if _, ok := stat(t, h, prov); ok {
 			t.Fatal("an unchecked provenance was kept")
 		}
-		if row, _, _ := twinOf(h).File(ctx, nil, 0, "acme-tools", acmeWheel); row.Provenance != nil {
+		if row, _, _ := twinOf(h).File(ctx, nil, 1, "acme-tools", acmeWheel); row.Provenance != nil {
 			t.Fatal("the row records a provenance that was not kept")
 		}
 	})

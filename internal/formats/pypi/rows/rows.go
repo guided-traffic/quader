@@ -73,6 +73,9 @@ type Published struct {
 	// virtual repository and its remote member whose project the upload shadows (R-REPO-048).
 	ShadowUndetermined bool
 	Shadowed           []ShadowPair
+	// CopiedFrom is the source repository ("<projectKey>/<repoKey>") of a file a copy stored (formats/pypi.md R-PYPI-012), "" for an
+	// upload.
+	CopiedFrom string
 }
 
 // ShadowPair names a virtual repository and its remote member, both "<project>/<key>".

@@ -195,6 +195,9 @@ func (s *Store) RecordPublished(ctx context.Context, tx meta.Tx, in rows.Publish
 		"format": "pypi", "unit": in.Project,
 	}
 	audit.PublishGuards(details, in.Claim, in.ShadowUndetermined)
+	if in.CopiedFrom != "" {
+		details["copiedFrom"] = in.CopiedFrom
+	}
 	raw, err := json.Marshal(details)
 	if err != nil {
 		return err
@@ -233,6 +236,22 @@ func (s *Store) ProjectFiles(ctx context.Context, repoID int64, project string) 
 			out[i].CoreMetadata, out[i].Provenance = optionalDigest(r.CoreMetadataSha256), optionalDigest(r.ProvenanceSha256)
 		}
 		return nil
+	})
+	return out, err
+}
+
+// HeldItems implements the port.
+func (s *Store) HeldItems(ctx context.Context, repoID int64, paths []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	if len(paths) == 0 {
+		return out, nil
+	}
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		ps, err := qs.PyPIHeldItems(ctx, q.PyPIHeldItemsParams{RepoID: repoID, Paths: paths})
+		for _, p := range ps {
+			out[p] = true
+		}
+		return err
 	})
 	return out, err
 }

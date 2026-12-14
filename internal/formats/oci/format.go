@@ -124,6 +124,8 @@ func (f *Format) Descriptor() formats.Descriptor {
 			},
 		},
 		ContractVersion: formats.ContractVersion,
+		// A tag is copied under another image name and tag: the closure names the renamed tag item (R-OCI-059, Q-STOR-771).
+		CopyRenames: true,
 		// A pull fetches a tag's manifest by the tag or, after a HEAD, by its digest (R-API-079, Q-OCI-222).
 		VersionFetch: formats.FetchDocument,
 		// The manifest of a tag, a HEAD by digest and a HEAD of a blob name one image or file without fetching it (R-REPO-065,

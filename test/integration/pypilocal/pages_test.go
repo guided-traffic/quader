@@ -58,7 +58,8 @@ func (p simplePage) yanks() map[string]any {
 }
 
 // TestR_PYPI_006_TheReadsTheDeleteAndTheYank: the reads of a local repository through the stack (R-PYPI-006 to R-PYPI-008), the delete of
-// a file and of a project (R-PYPI-012) and the yank through the management API (R-PYPI-012, R-API-085). One installation; three files below
+// a file and of a project (R-PYPI-012), the yank through the management API (R-PYPI-012, R-API-085) and the copy of a project into
+// another local repository (R-PYPI-012). One installation; three files below
 // 600 bytes; about twenty requests. The restore from the trash is the kit's: the platform has no trash yet (storage.md R-STOR-022).
 func TestR_PYPI_006_TheReadsTheDeleteAndTheYank(t *testing.T) {
 	e := newEnv(t)
@@ -129,6 +130,8 @@ func TestR_PYPI_006_TheReadsTheDeleteAndTheYank(t *testing.T) {
 			t.Fatalf("%d events of a yank, want one per change", n)
 		}
 	})
+
+	t.Run("R-PYPI-012 a copy into another local repository", func(t *testing.T) { aCopiedProject(t, e, whl, tgz, whl18) })
 
 	t.Run("a deleted file leaves the page, a deleted project the list", func(t *testing.T) {
 		if a := e.st.Do(e.r, http.MethodDelete, "/files/"+project+"/"+repo+"/packages/six/"+whl18, e.tokA, nil); a.Status != http.StatusNoContent {

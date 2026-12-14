@@ -29,6 +29,9 @@ type Store interface {
 	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
 	// ProjectFiles lists the live files of a project with their upload time, by file name (R-PYPI-006).
 	ProjectFiles(ctx context.Context, repoID int64, project string) ([]rows.File, error)
+	// HeldItems says which of the paths hold a live file of the repository: the companions a copy of a version takes along with its
+	// files (R-PYPI-012, Q-PYPI-58); a remote holds a wheel's core metadata only once it fetched it.
+	HeldItems(ctx context.Context, repoID int64, paths []string) (map[string]bool, error)
 	// LiveFilesOfRepo lists every live file of a repository by project and file name (the project list, R-PYPI-006).
 	LiveFilesOfRepo(ctx context.Context, repoID int64) ([]rows.LiveFile, error)
 	// Yanks reads the yanks of versions by their rows: the reason of each yanked one, "" for none; a version that is not yanked is

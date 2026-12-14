@@ -23,12 +23,12 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/pypi/rows"
 )
 
-// twin is the in-memory twin of the data port: the rows of pypi_files by project and file name, the yanks by version row, and the
-// published and yank events.
+// twin is the in-memory twin of the data port: the rows of pypi_files by repository, project and file name, the yanks by version row,
+// and the published and yank events.
 type twin struct {
 	mu        sync.Mutex
-	files     map[[2]string]rows.File
-	order     []string
+	files     map[fileKey]rows.File
+	order     []fileKey
 	published []rows.Published
 	yanks     map[int64]string
 	yankLog   []rows.YankChange
@@ -37,6 +37,12 @@ type twin struct {
 }
 
 var _ Store = (*twin)(nil)
+
+// fileKey is a row's key, as pypi_files keys it: kit check 31 copies between two repositories of one twin.
+type fileKey struct {
+	repo              int64
+	project, filename string
+}
 
 // EnqueueSignatureFetchAgain records the targets of the provenance fetches a remote's fill queued.
 func (t *twin) EnqueueSignatureFetchAgain(_ context.Context, _ formats.Tx, _ int64, target string, subject [32]byte) error {
@@ -53,13 +59,13 @@ type fetchQueued struct {
 }
 
 func newTwin() *twin {
-	return &twin{files: map[[2]string]rows.File{}, yanks: map[int64]string{}, clock: time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC)}
+	return &twin{files: map[fileKey]rows.File{}, yanks: map[int64]string{}, clock: time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC)}
 }
 
-func (t *twin) File(_ context.Context, _ formats.Tx, _ int64, project, filename string) (rows.File, bool, error) {
+func (t *twin) File(_ context.Context, _ formats.Tx, repoID int64, project, filename string) (rows.File, bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	f, ok := t.files[[2]string{project, filename}]
+	f, ok := t.files[fileKey{repoID, project, filename}]
 	return f, ok, nil
 }
 
@@ -69,15 +75,16 @@ func (t *twin) PutFile(_ context.Context, _ formats.Tx, f rows.File) error {
 	f.State = rows.StateLive
 	t.clock = t.clock.Add(time.Second)
 	f.UploadedAt = t.clock
-	t.files[[2]string{f.Project, f.Filename}] = f
-	t.order = append(t.order, f.Project+"\x00"+f.Version)
+	k := fileKey{f.RepoID, f.Project, f.Filename}
+	t.files[k] = f
+	t.order = append(t.order, k)
 	return nil
 }
 
-func (t *twin) RemoveFile(_ context.Context, _ formats.Tx, _ int64, project, filename, state string) (string, bool, error) {
+func (t *twin) RemoveFile(_ context.Context, _ formats.Tx, repoID int64, project, filename, state string) (string, bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	k := [2]string{project, filename}
+	k := fileKey{repoID, project, filename}
 	f, ok := t.files[k]
 	if !ok || f.State == rows.StateDeleted {
 		return "", false, nil
@@ -87,10 +94,10 @@ func (t *twin) RemoveFile(_ context.Context, _ formats.Tx, _ int64, project, fil
 	return f.Version, true, nil
 }
 
-func (t *twin) RestoreFile(_ context.Context, _ formats.Tx, _ int64, project, filename string) (string, bool, error) {
+func (t *twin) RestoreFile(_ context.Context, _ formats.Tx, repoID int64, project, filename string) (string, bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	k := [2]string{project, filename}
+	k := fileKey{repoID, project, filename}
 	f, ok := t.files[k]
 	if !ok || f.State != rows.StateTrashed {
 		return "", false, nil
@@ -100,29 +107,30 @@ func (t *twin) RestoreFile(_ context.Context, _ formats.Tx, _ int64, project, fi
 	return f.Version, true, nil
 }
 
-func (t *twin) LiveFiles(_ context.Context, _ formats.Tx, _ int64, project, version string) (int, error) {
+func (t *twin) LiveFiles(_ context.Context, _ formats.Tx, repoID int64, project, version string) (int, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	n := 0
-	for _, f := range t.files {
-		if f.Project == project && f.Version == version && f.State == rows.StateLive {
+	for k, f := range t.files {
+		if k.repo == repoID && f.Project == project && f.Version == version && f.State == rows.StateLive {
 			n++
 		}
 	}
 	return n, nil
 }
 
-func (t *twin) StoredVersions(_ context.Context, _ int64, project string, limit int) ([]string, error) {
+func (t *twin) StoredVersions(_ context.Context, repoID int64, project string, limit int) ([]string, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	var out []string
 	for i := len(t.order) - 1; i >= 0 && len(out) < limit; i-- {
-		p, v, _ := strings.Cut(t.order[i], "\x00")
-		if p != project || slices.Contains(out, v) {
+		o := t.order[i]
+		v := t.files[o].Version
+		if o.repo != repoID || o.project != project || slices.Contains(out, v) {
 			continue
 		}
-		for _, f := range t.files {
-			if f.Project == p && f.Version == v && f.State == rows.StateLive {
+		for k, f := range t.files {
+			if k.repo == repoID && f.Project == project && f.Version == v && f.State == rows.StateLive {
 				out = append(out, v)
 				break
 			}
@@ -148,6 +156,31 @@ func (t *twin) ProjectFiles(_ context.Context, repoID int64, project string) ([]
 		}
 	}
 	slices.SortFunc(out, func(a, b rows.File) int { return strings.Compare(a.Filename, b.Filename) })
+	return out, nil
+}
+
+// HeldItems answers from the rows, as a local repository holds them: a live file and, beside it, the companions its row names.
+func (t *twin) HeldItems(_ context.Context, repoID int64, paths []string) (map[string]bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	out := map[string]bool{}
+	for k, f := range t.files {
+		if k.repo != repoID || f.State != rows.StateLive {
+			continue
+		}
+		held := []string{FilePath(f.Project, f.Filename)}
+		if f.CoreMetadata != nil {
+			held = append(held, MetadataPath(f.Project, f.Filename))
+		}
+		if f.Provenance != nil {
+			held = append(held, ProvenancePath(f.Project, f.Filename))
+		}
+		for _, p := range held {
+			if slices.Contains(paths, p) {
+				out[p] = true
+			}
+		}
+	}
 	return out, nil
 }
 

@@ -81,7 +81,7 @@ func TestR_PYPI_006_ThePagesOfALocalRepository(t *testing.T) {
 	}
 	tw := twinOf(h)
 	for _, f := range doc.Files {
-		row, _, _ := tw.File(context.Background(), nil, 0, "six", f["filename"].(string))
+		row, _, _ := tw.File(context.Background(), nil, 1, "six", f["filename"].(string))
 		_, hasCore := f["core-metadata"]
 		if hasCore != (row.CoreMetadata != nil) || f["url"] != "../../packages/six/"+row.Filename || f["requires-python"] != ">=3.9" {
 			t.Errorf("an entry %v of the row %+v", f, row)

@@ -21,7 +21,8 @@ var (
 )
 
 // VersionClosure implements [items.CopyHooks]: the closure the repository's format names (formats.VersionCopier, R-STOR-119); ok is
-// false for a format without one, whose version is the items of its row.
+// false for a format without one, whose version is the items of its row. Another name or version is refused with 422
+// rename_not_supported unless the format states Descriptor.CopyRenames (Q-STOR-771), so the format list's renames and the server agree.
 func (h *Hooks) VersionClosure(ctx context.Context, repo items.RepoRef, v items.CopyVersionKey) ([]items.ClosurePath, bool, error) {
 	f, ok := h.d.lookup(repo.Format)
 	if !ok {
@@ -30,6 +31,10 @@ func (h *Hooks) VersionClosure(ctx context.Context, repo items.RepoRef, v items.
 	vc := formats.CapabilitiesOf(f).VersionCopier
 	if vc == nil {
 		return nil, false, nil
+	}
+	if (v.TargetPackage != v.Package || v.TargetVersion != v.Version) && !f.Descriptor().CopyRenames {
+		return nil, true, errs.E(errs.Unprocessable, errs.CodeRenameNotSupported,
+			"A version of this format is copied under its own name and version; the format cannot rename it.")
 	}
 	got, err := vc.VersionClosure(ctx, h.d.Bindings, refOf(repo), formats.CopyVersion{
 		Package: v.Package, Version: v.Version, TargetPackage: v.TargetPackage, TargetVersion: v.TargetVersion,

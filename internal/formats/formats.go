@@ -262,6 +262,11 @@ type Descriptor struct {
 	// [ItemsCopier] and answers a copy with 422 copy_not_supported (storage.md R-STOR-019, Q-STOR-741, ADR-480). Empty for a format with
 	// the hook, and for one without package names, which takes a copy as plain files.
 	NoCopy string
+	// CopyRenames states that a version's copy may name another package or version in the target: the format's [VersionCopier] names
+	// the renamed closure (an OCI tag under another image name and tag). False, the default, has the platform refuse such a copy with
+	// 422 rename_not_supported before the closure is asked, and the format list say so (storage.md R-STOR-119, Q-STOR-771); Register
+	// refuses it of a format without a VersionCopier.
+	CopyRenames bool
 	// Catalogue declares what the format's remote adapter answers of the upstream catalogue and why it answers no more
 	// (remote-curation.md R-CUR-007); required of a format with the class remote, whose floor is the lookup by exact name.
 	Catalogue CatalogueDeclaration
@@ -682,6 +687,9 @@ func Validate(f Format) error {
 		if !slices.Contains(catalog.FormatAreas, a) {
 			return fmt.Errorf("%q declares notification area %q, which a format may not raise (%s)", id, a, strings.Join(catalog.FormatAreas, ", "))
 		}
+	}
+	if d.CopyRenames && CapabilitiesOf(f).VersionCopier == nil {
+		return fmt.Errorf("%q states CopyRenames and has no VersionCopier to name a renamed version's closure (Q-STOR-771)", id)
 	}
 	if err := checkAdapter(id, "Remote", d.Supports(Remote), f.Remote() != nil); err != nil {
 		return err

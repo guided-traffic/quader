@@ -1633,6 +1633,10 @@ type Descriptor struct {
 	// NoCopy is the reason a format with package names and the class local takes no copy into its repositories: it has no
 	// ItemsCopier, and a copy into it answers 422 copy_not_supported with the reason (storage.md Q-STOR-741, ADR-480).
 	NoCopy string
+	// CopyRenames states that a version's copy may name another package or version: the VersionCopier names the renamed closure. Without
+	// it the platform refuses a rename with 422 rename_not_supported and the format list's renames is false; Register refuses it of a
+	// format without a VersionCopier (storage.md Q-STOR-771).
+	CopyRenames bool
 	// Catalogue declares what the remote adapter answers of the upstream catalogue and why it answers no more (remote-curation.md
 	// R-CUR-007); VersionCanon is the canonical form of a version that a delivery rule stores and the decision folds into (R-CUR-006).
 	// Both are required of a format with the class remote and refused of any other.
@@ -2170,7 +2174,8 @@ type ItemsCopier interface {
 	OnItemsCopied(ctx context.Context, tx Tx, e CopyEvent) error
 }
 
-// VersionCopier names the closure of a version a copy takes and each item's target path (R-STOR-119, ADR-480).
+// VersionCopier names the closure of a version a copy takes and each item's target path (R-STOR-119, ADR-480); another name or
+// version reaches it only where the format states Descriptor.CopyRenames (Q-STOR-771).
 type VersionCopier interface {
 	VersionClosure(ctx context.Context, ports DataPorts, repo RepoRef, v CopyVersion) ([]ClosureItem, error)
 }
@@ -3139,7 +3144,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `ItemsRestorer` | `ItemsRestorer` | the format's own state of items restored from the trash, in the restoring transaction | R-STOR-022, Q-ARCH-256 |
 | `RemovalLocker` | `RemovalLocker` | the locks the format's writers take first (a package row), taken before a removal deletes item rows | [ADR-168](../decisions.md#adr-168--the-oci-data-port-reads-and-removes-for-the-deletion-the-sweep-and-the-replay) |
 | `ItemsCopier` | `ItemsCopier` | the target's rows of a copied version, written from the source's in the copy's transaction and decided as a publish; without it a format with package names declares `Descriptor.NoCopy` | R-STOR-019, Q-STOR-741, ADR-480 |
-| `VersionCopier` | `VersionCopier` | the closure of a version a copy takes (an OCI tag with its manifests and blobs) and each item's target path | R-STOR-119, Q-STOR-740, ADR-480 |
+| `VersionCopier` | `VersionCopier` | the closure of a version a copy takes (an OCI tag with its manifests and blobs, a PyPI release with its companions) and each item's target path; a rename only with `Descriptor.CopyRenames` | R-STOR-119, Q-STOR-740, ADR-480, Q-STOR-771 |
 | `VulnerabilityAdapter` | `Vulnerability` | stored versions matched against advisories by name and version; `Entry.Ecosystem` | R-VULN-009, [ADR-150](../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter) |
 | `ImageScanned` | `ImageScanned` | stored content scanned for what it holds instead of matched by name; `Entry.ImageEcosystem` | R-VULN-033, [ADR-190](../decisions.md#adr-190--the-format-contract-gains-the-optional-interface-imagescanned-and-a-port-of-the-host-for-the-block-of-an-image-pull) |
 | `SourceSpeller` | `SourceSpeller` | the other spellings of an item a link's source is decided on (`nginx`, `library/nginx`) | Q-OCI-129 |

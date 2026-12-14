@@ -5270,7 +5270,8 @@ menu ([package-version.ts](../../web/src/app/features/packages/package-version.t
   target path is the source's, so no folder is chosen; a version's page offers **Copy to…** (R-STOR-119) and no move, with **From**
   where more than one repository of the page holds the version
   ([Q-UI-2084](#q-ui-2084--copy-to-stands-in-the-version-menu-of-the-main-installation-not-in-the-shared-view)).
-- **Advanced** holds another name and version in the target only where the format renames (`renames` of the format list), and the
+- **Advanced** holds another name and version in the target only where the format renames (`renames` of the format list, the format's
+  `Descriptor.CopyRenames`, [storage.md](storage.md#q-stor-771--a-format-states-whether-its-version-copy-renames) Q-STOR-771), and the
   overwrite only for a holder of `overwrite`. **Dry run** shows the report of `/api/v1/content/copy` or `/move`: one line per version
   in a format with package names ([storage.md](storage.md) Q-STOR-766), otherwise the counts and the refused files grouped by reason,
   each list bounded to five with the rest counted; a refusal's code is said in the reader's words and the server's text stands under

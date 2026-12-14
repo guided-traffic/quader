@@ -110,6 +110,8 @@ func conformance() formattest.Fixture {
 		// The attestations (R-PYPI-027, R-SIG-063): attestations_test.go.
 		Signatures: signatureCases(),
 		GateCases:  gateCases(),
+		// A release of a wheel with its core metadata and an sdist: the copy takes both files and the companion (R-PYPI-012).
+		Copy: &formattest.CopyFixture{Package: "six", Version: "1.17", Seed: six},
 		// The version check 9 yanks, changes the reason of and unyanks (R-PYPI-012, R-API-085).
 		Yank: &formattest.YankFixture{Package: "six", Version: "1.17.0", Absent: "9.9", Seed: six},
 		// The names the setup snippets and the guide spell although they read like a credential (check 8, setup.go).

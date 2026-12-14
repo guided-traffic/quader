@@ -56,8 +56,9 @@ type CopiedItem struct {
 // VersionCopier is the optional interface of a format whose version is more than the items of its version row (an OCI tag with its
 // manifests and blobs, R-STOR-119, Q-STOR-740): VersionClosure names the source items the version needs to be whole in the target and
 // each one's target path, read through the format's data port, for the version v.Package at v.Version of repo copied as v.TargetPackage
-// at v.TargetVersion. A format without it copies the items of the version's row at their own paths, and refuses another name or version
-// (422 rename_not_supported); a format with it may refuse a rename with the same code. A version the source keeps no row of (an OCI
+// at v.TargetVersion. A format without it copies the items of the version's row at their own paths. Another name or version reaches
+// VersionClosure only where the format states [Descriptor.CopyRenames]; the platform refuses it of every other format with 422
+// rename_not_supported (Q-STOR-771). A version the source keeps no row of (an OCI
 // remote's tag, a cached document) is asked of VersionClosure as well, which answers 404 for one the source does not hold.
 // [CapabilitiesOf] finds it.
 type VersionCopier interface {

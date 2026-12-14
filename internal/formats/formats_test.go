@@ -114,6 +114,8 @@ func TestRegister(t *testing.T) {
 			ID: "setfmt", Classes: []Class{Local}, Layout: "x", PatternSubject: SubjectPath,
 			SettingsSchema: []byte(`{"type":"object","additionalProperties":false}`),
 		}, ContractVersion: ContractVersion}}, "no \"setfmt\" member"},
+		// A rename is the closure's to name (Q-STOR-771).
+		"renames without a closure": {fake{d: func() Descriptor { d := valid("renfmt"); d.CopyRenames = true; return d }()}, "no VersionCopier"},
 	}
 	for name, c := range bad {
 		t.Run("R-ARCH-010 Register panics on "+name, func(t *testing.T) {

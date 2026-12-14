@@ -39,8 +39,8 @@ const (
 	base    = "/api/pypi/" + project + "/" + repo + "/"
 )
 
-// env is one installation with a private local PyPI repository and three people: alice may read, deploy and delete, carol may only
-// read, ops is the administrator and holds overwrite.
+// env is one installation with two private local PyPI repositories, the second a copy's target (promoted), and three people: alice
+// may read, deploy and delete, carol may only read, ops is the administrator and holds overwrite.
 type env struct {
 	t  *testing.T
 	st *testenv.Stack
@@ -61,8 +61,9 @@ func newEnvWith(t *testing.T, extra ...string) *env {
 	e := &env{t: t, st: st}
 	alice, carol := st.User("alice"), st.User("carol")
 	st.Repository(repo, "local", "pypi", "")
-	st.Policy("pypi-writers", []string{"read", "deploy", "delete"}, []string{repo}, alice)
-	st.Policy("pypi-readers", []string{"read"}, []string{repo}, carol)
+	st.Repository(promoted, "local", "pypi", "")
+	st.Policy("pypi-writers", []string{"read", "deploy", "delete"}, []string{repo, promoted}, alice)
+	st.Policy("pypi-readers", []string{"read"}, []string{repo, promoted}, carol)
 	e.tokA, e.tokC = st.Token(alice, scope.Default()), st.Token(carol, scope.Default())
 	admin := st.User("ops")
 	st.Bind("admin", admin)

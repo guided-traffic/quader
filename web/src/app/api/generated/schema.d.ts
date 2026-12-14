@@ -17749,9 +17749,9 @@ export interface components {
              */
             copies: boolean;
             /**
-             * @description Whether a version's copy may name another package or version in the target (the format names the version's closure,
-             *     R-STOR-119): the dialog of **Copy to…** offers the name and the version under **Advanced** only for such a format. `false`
-             *     where the copy answers another name with `422 rename_not_supported`.
+             * @description Whether a version's copy may name another package or version in the target (the format states that its closure renames,
+             *     R-STOR-119, Q-STOR-771): the dialog of **Copy to…** offers the name and the version under **Advanced** only for such a
+             *     format. `false` where the copy answers another name with `422 rename_not_supported`.
              */
             renames: boolean;
             /**

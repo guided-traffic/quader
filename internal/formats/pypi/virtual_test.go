@@ -273,7 +273,11 @@ func TestR_PYPI_017_ThePagesOfAVirtualRepository(t *testing.T) {
 		t.Errorf("the project list names %v, want the union acme-tools (the local's), seven and six", listed)
 	}
 	tw.mu.Lock()
-	delete(tw.files, [2]string{"acme-tools", "acme_tools-1.0.tar.gz"})
+	for k := range tw.files {
+		if k.project == "acme-tools" && k.filename == "acme_tools-1.0.tar.gz" {
+			delete(tw.files, k)
+		}
+	}
 	tw.mu.Unlock()
 	if body := get(t, h, "simple/", "", "").Body.String(); strings.Contains(body, "acme-tools") {
 		t.Errorf("the claim keeps acme-tools away from the remote, and the list names it: %s", body)

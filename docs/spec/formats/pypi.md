@@ -467,6 +467,9 @@ details show it; the kit's `YankFixture`; unit `TestR_PYPI_012_AYankIsShownOnThe
 `TestR_PYPI_006_TheReadsTheDeleteAndTheYank` (the yank by a holder of `deploy`, `403` for a reader, the details' `yanked`, the unyank, the delete
 of a version's last file, which takes the version and its companion, and of the project's folder). The `409` on a remote is the
 platform's, held by its operation's test and shown on a PyPI remote by `TestR_PYPI_013_ARemoteServesAnUpstreamIndex` (PY-4). The mark, the banner and the act on the screens are the platform's (R-API-085, Q-UI-2016).
+The copy and the move (M8-6): [copy.go](../../../internal/formats/pypi/copy.go); kit check 31, unit
+`TestR_PYPI_012_ACopiedReleaseKeepsItsFilesCompanionsAndYank`, the case R-PYPI-012 of the integration test above (a project's folder copied
+with its core metadata and a yank, and again `unchanged`).
 
 - **Delete** is the platform's: a file, a version (all its files) or a project, by a holder of `delete`, through the items API, the
   package API or the screens (R-STOR-018); each leaves the tombstones of R-PYPI-010 and takes the companions (R-PYPI-008).
@@ -477,6 +480,22 @@ platform's, held by its operation's test and shown on a PyPI remote by `TestR_PY
   change `yank` or `unyank`.
 - A remote shows its upstream's yank and a virtual its members': the operation answers `409 not_applicable` there.
 - A yanked version is marked **Yanked**, with its reason, in every place R-API-085 marks a deprecated one.
+- **Copy and move** (R-STOR-019, R-STOR-119): a release's closure is its files with the companions the source holds beside them, the
+  core metadata and the provenance ([Q-PYPI-58](#q-pypi-58--a-copied-release-takes-the-companions-the-source-holds), ADR-494); a copy
+  cannot rename (`422 rename_not_supported`): the format states no `CopyRenames` ([storage.md](../storage.md) Q-STOR-771), and the format
+  list's `renames` is false. The target stores it as an upload of the same files: the project's claim for the caller
+  (Q-STOR-762), a new version with the source's facts and its yank, or the files a held version lacks with that version's own yank
+  ([Q-PYPI-59](#q-pypi-59--a-yank-travels-with-a-new-version-a-held-version-keeps-its-own)); `package.published` with `copiedFrom`. A
+  file name the target holds or held with other bytes refuses the release with `pypi_file_exists`, `overwrite` included (R-PYPI-010).
+  The pages follow the rows; nothing else is written. A move leaves the source's tombstones.
+
+```mermaid
+flowchart LR
+  V["source release"] --> CL["VersionClosure:<br/>files + .metadata + .provenance"]
+  CL -->|"engine links blobs"| T["target items"]
+  T --> CP["copier: claim, version,<br/>file rows, yank"]
+  CP --> P["simple index and JSON<br/>computed at the next read"]
+```
 
 Acceptance criteria:
 
@@ -924,6 +943,8 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
   and no other format's.
 - The attestations' cases are R-PYPI-026 to R-PYPI-030's: about 1 unit second and about 6 integration seconds, no end-to-end case
   (Q-PYPI-48). R-PYPI-026 and R-PYPI-027's integration case measured 4.9 s of `pypilocal`'s 12.4 s [V, locally].
+- The copy's cases (M8-6, R-PYPI-012): kit check 31 and one unit test, each under 0.01 s; in `pypilocal` one case of a project's copy
+  into a second repository, 0.28 s of the package's 15.7 s, the three files the test already uploaded [V, locally, 2026-12-14].
 
 ## PEP 740 attestations
 
@@ -1739,7 +1760,53 @@ trusted identities per repository is the repository's own grants: an attestation
 accepted ([signatures.md](../signatures.md) Q-SIG-451), and the formats without a publisher statement are the plan's question to the
 owner. **Applied in the spec:** R-PYPI-026 to R-PYPI-030, H-3251, H-3310, H-3312.
 
+### Q-PYPI-58 · A copied release takes the companions the source holds
+
+Status: **Decided by the development agent** on 2026-12-14 while building M8-6 — selected from the options below; it stands until the
+owner objects.
+
+Context: a wheel's core metadata (R-PYPI-008) and a file's provenance (R-PYPI-027) are items beside their file that no version links;
+a file's row names their digests, which the page announces. A remote holds a wheel's core metadata only once it fetched it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The closure names each companion the source holds; the target's row names the digest of a companion the copy brought, none of one it did not (chosen) | The target's page announces only what it serves; uv and pip resolve from `.metadata` as in the source | A copy from a remote announces no core metadata the remote never fetched (H-3544) |
+| (b) The files alone; the target reads the wheel again for its core metadata | No closure | Reads every wheel; the provenance cannot be rebuilt |
+| (c) The source's row as it is | Simple | The target announces a companion it may not hold: a `404` where the page promised a file |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-012; [decisions.md](../../decisions.md) ADR-494.
+
+### Q-PYPI-59 · A yank travels with a new version; a held version keeps its own
+
+Status: **Decided by the development agent** on 2026-12-14 while building M8-6 — selected from the options below; it stands until the
+owner objects.
+
+Context: a yank hangs on a version row (`pypi_yanks`), not on a file. A copy creates the version in the target or joins files to one
+the target holds.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A new version takes the source's yank and reason; a version the target holds keeps its own (chosen) | The promoted release says what the source says, and pip skips it alike; a yank or unyank done in the target is not undone by a later copy | A held version promoted again does not take a yank set in the source since |
+| (b) The yank is never copied | Simple | A broken release, yanked in staging, is installable after its promotion |
+| (c) The source's yank always replaces the target's | The source decides | A copy silently undoes the target's own yank |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-012, H-3543.
+
 ## What this does not cover
+
+### H-3543 · A remote's yank does not travel with a copy
+
+Component: the copier (R-PYPI-012, `copyYank` of [copy.go](../../../internal/formats/pypi/copy.go)). Subject: a release copied from a
+remote repository whose upstream yanked it. Live since M8-6. A remote's yank is its upstream page's, read at each fetch, and the remote
+keeps no row of it; the target's new version is not yanked, and pip installs it without a pin. What makes it real: promoting from a
+remote a release its upstream has yanked; a yank recorded on the remote's version row closes it.
+
+### H-3544 · A copy from a remote announces no core metadata the remote never fetched
+
+Component: the closure (Q-PYPI-58, `VersionClosure` of [copy.go](../../../internal/formats/pypi/copy.go)). Subject: a wheel copied from
+a remote repository before a client fetched its `.metadata`. Live since M8-6. The target's page carries no `core-metadata` for it, so uv
+and pip download the wheel to resolve. What makes it real: promoting from a remote whose clients installed with pip's older resolver or
+downloaded the wheel directly; the remote fetching the core metadata with the file, or the target reading it from the wheel, closes it.
 
 ### H-3250 · A remote's file whose upstream page has no SHA-256 is stored unverified
 

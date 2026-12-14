@@ -7936,6 +7936,46 @@ the platform holds.
 [formats/npm.md](spec/formats/npm.md) R-NPM-008; [vulnerability-scanning.md](spec/vulnerability-scanning.md) Q-VULN-369;
 [malware-scanning.md](spec/malware-scanning.md) Q-MAL-158; [architecture.md](spec/architecture.md) R-ARCH-008.
 
+### ADR-494 · A version's companions that no version links travel in the format's closure, and a format states whether its closure renames
+
+**Status:** Decided by the development agent on 2026-12-14 while building M8-6
+([Q-PYPI-58](spec/formats/pypi.md#q-pypi-58--a-copied-release-takes-the-companions-the-source-holds),
+[Q-STOR-771](spec/storage.md#q-stor-771--a-format-states-whether-its-version-copy-renames)) — it stands until the owner objects.
+Built: `VersionClosure` of [pypi/copy.go](../internal/formats/pypi/copy.go), `takenDropped` of [items/copy.go](../internal/items/copy.go),
+`Descriptor.CopyRenames` of [formats.go](../internal/formats/formats.go) and its refusal in [formathost/copy.go](../internal/formathost/copy.go).
+
+**Context.** Without a `VersionCopier` a version's unit is the items its row links (ADR-480). A PyPI wheel's core metadata and a file's
+provenance are items beside their file that no version links: `FetchAnyFile` counts the version's linked items, and a delete takes the
+companions with their file (R-PYPI-008). A copy of the version alone left them behind while the target's row would announce them, and a
+folder's copy listed each as `not_in_a_version` although it was copied. The format list said `renames` wherever a format has a
+`VersionCopier` (M8-P4), which a closure that cannot rename makes false.
+
+**Decision.** PyPI names a closure: the version's files and each companion the source holds beside them, at their own paths, with no
+rename. The engine's plan leaves out the `not_in_a_version` message of an item a planned unit's closure takes, so a message names only what
+no copied version takes. The contract gains `Descriptor.CopyRenames`, an addition that keeps `ContractVersion`: a format whose closure
+renames states it (OCI), the platform refuses a rename of every other format with `422 rename_not_supported` before it asks the closure,
+the format list's `renames` reads it, and Register refuses it of a format without a `VersionCopier`.
+
+```mermaid
+flowchart LR
+  R["version row"] --> F["linked files"]
+  F --> C["closure: + .metadata, + .provenance<br/>the source holds"]
+  C --> P["plan: units; not_in_a_version<br/>only for items no unit takes"]
+```
+
+**Consequences.** A promoted release resolves from `.metadata` in the target as in the source. A format whose generated or side items
+belong to no version takes the same route; a closure that names an item the source does not hold still refuses the version (R-STOR-119).
+A closure no longer checks a rename itself; the copy dialog offers **Advanced** only where the server takes it.
+
+**Alternatives considered.** Linking the companions to the version row: every count, listing and removal of PyPI's linked items changes
+for the copy's sake. The engine copying every item under the version's folder: a PyPI project's folder holds every version's files, and
+the folder is not the version. Rebuilding the core metadata in the target: reads every wheel, and a provenance cannot be rebuilt. For the
+rename: a method of `VersionCopier`, which changes every closure format and silently drops one written against the old interface; an
+optional interface of its own, where presence decides again (Q-STOR-771).
+
+**Spec:** [storage.md](spec/storage.md) R-STOR-019, R-STOR-119, Q-STOR-771; [formats/pypi.md](spec/formats/pypi.md) R-PYPI-012, Q-PYPI-58,
+H-3544; [architecture.md](spec/architecture.md) R-ARCH-008; [api-and-ui.md](spec/api-and-ui.md) R-UI-013.
+
 ## Identity and authentication
 
 ### ADR-046 · Server-side UI sessions behind an opaque cookie
@@ -15881,10 +15921,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PYPI
 
-40 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
+42 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
 
 <details>
-<summary>Q-PYPI: 40 questions</summary>
+<summary>Q-PYPI: 42 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15928,6 +15968,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PYPI-48](spec/formats/pypi.md#q-pypi-48--no-end-to-end-case-for-attestations) | No end-to-end case for attestations | Decided by the development agent on 2026-12-12 | (a) Integration only: the form as Twine sends it, the pages and the fetch in process | — |
 | [Q-PYPI-56](spec/formats/pypi.md#q-pypi-56--a-mirror-stores-a-yanked-file-as-any-other) | A mirror stores a yanked file as any other | Decided by the development agent on 2026-12-12 | (a) Planned as any file of the page | — |
 | [Q-PYPI-57](spec/formats/pypi.md#q-pypi-57--a-listing-reads-the-list-again-for-each-page-of-names) | A listing reads the list again for each page of names | Decided by the development agent on 2026-12-12 | (a) Read the list for each page; the cursor is the page's last name, the admitted names sorted | — |
+| [Q-PYPI-58](spec/formats/pypi.md#q-pypi-58--a-copied-release-takes-the-companions-the-source-holds) | A copied release takes the companions the source holds | Decided by the development agent on 2026-12-14 while building M8-6 | (a) The closure names each companion the source holds; the target's row names the digest of a companion the copy brought, none of one it did not | [ADR-494](#adr-494--a-versions-companions-that-no-version-links-travel-in-the-formats-closure-and-a-format-states-whether-its-closure-renames) |
+| [Q-PYPI-59](spec/formats/pypi.md#q-pypi-59--a-yank-travels-with-a-new-version-a-held-version-keeps-its-own) | A yank travels with a new version; a held version keeps its own | Decided by the development agent on 2026-12-14 while building M8-6 | (a) A new version takes the source's yank and reason; a version the target holds keeps its own | — |
 
 </details>
 
@@ -16505,10 +16547,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-334 questions on [spec/storage.md](spec/storage.md).
+335 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 334 questions</summary>
+<summary>Q-STOR: 335 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16846,6 +16888,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-768](spec/storage.md#q-stor-768--the-trash-cans-permissions-are-decided-per-path-and-a-refused-path-refuses-the-request) | The trash can's permissions are decided per path, and a refused path refuses the request | Decided by the development agent on 2026-12-14 (package M8-P2) | (a) A deletion is listed where the caller holds `deploy` or `manage` on the path it named; an entry on its own path; a restore or a removal decides every path of its units before anything changes and answers `403` for the first refused one; a page skips what the caller does not see and reads at most eight store pages, so a short page still carries a cursor | — |
 | [Q-STOR-769](spec/storage.md#q-stor-769--a-restore-is-admitted-as-an-upload-and-evaluated-again) | A restore is admitted as an upload and evaluated again | Decided by the development agent on 2026-12-14 (package M8-P2) | (a) The repository's include and exclude patterns and its quota admit each unit (`not_admitted`, `quota_exceeded`); the restored versions are evaluated again as a publish is; an occupant replaced with `overwrite` goes to the trash as an overwrite's replaced content (Q-STOR-746) | — |
 | [Q-STOR-770](spec/storage.md#q-stor-770--a-copied-generated-item-stays-generated-and-the-same-bytes-are-unchanged) | A copied generated item stays generated, and the same bytes are unchanged | Decided by the development agent on 2026-12-14 (package M8-3) | (a) The copied row keeps the source's `generated` mark; the same bytes count as `unchanged` before a generated target refuses | [ADR-484](#adr-484--a-generated-item-of-a-version-goes-with-its-versions-lead) |
+| [Q-STOR-771](spec/storage.md#q-stor-771--a-format-states-whether-its-version-copy-renames) | A format states whether its version copy renames | Decided by the development agent on 2026-12-14 (package M8-6) | (a) A descriptor field `CopyRenames`, false by default; the platform refuses a rename before it asks the closure; `renames` reads it; Register refuses it without a `VersionCopier` | [ADR-494](#adr-494--a-versions-companions-that-no-version-links-travel-in-the-formats-closure-and-a-format-states-whether-its-closure-renames) |
 
 </details>
 

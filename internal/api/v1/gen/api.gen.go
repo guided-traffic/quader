@@ -18569,9 +18569,9 @@ type FormatDescriptor struct {
 	// ProtocolBasePath The client address template; `{project}` and `{key}` are the project and the repository key. `/api/<format>/{project}/{key}/`, or `/v2/{project}/{key}/` for the format that serves the registry root (R-OCI-001).
 	ProtocolBasePath string `json:"protocolBasePath"`
 
-	// Renames Whether a version's copy may name another package or version in the target (the format names the version's closure,
-	// R-STOR-119): the dialog of **Copy to…** offers the name and the version under **Advanced** only for such a format. `false`
-	// where the copy answers another name with `422 rename_not_supported`.
+	// Renames Whether a version's copy may name another package or version in the target (the format states that its closure renames,
+	// R-STOR-119, Q-STOR-771): the dialog of **Copy to…** offers the name and the version under **Advanced** only for such a
+	// format. `false` where the copy answers another name with `422 rename_not_supported`.
 	Renames bool `json:"renames"`
 
 	// SettingsSchema The JSON Schema 2020-12 of the format's settings member of a repository document (the member named

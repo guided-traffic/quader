@@ -61,6 +61,12 @@ FROM pypi_files
 WHERE repo_id = sqlc.arg(repo_id)::bigint AND project = sqlc.arg(project)::text AND state = 'live'
 ORDER BY filename;
 
+-- name: PyPIHeldItems :many
+-- The live files of a repository among the paths: the companions a copy of a version takes along with its files (R-PYPI-012).
+SELECT path::text AS path
+FROM items
+WHERE repo_id = sqlc.arg(repo_id)::bigint AND path = ANY(sqlc.arg(paths)::text[]) AND kind = 'file' AND trashed_at IS NULL;
+
 -- name: PyPILiveFilesOfRepo :many
 -- Every live file of a repository by project, for the project list (R-PYPI-006): the list names a project with a file the caller may
 -- read, so each file's path is decided.

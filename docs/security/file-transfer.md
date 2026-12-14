@@ -233,7 +233,7 @@ storage quota per unit; a refused item refuses its unit, reported per item. A mo
 sources in the transaction, before anything changes, as a delete does: the package ownership of R-AUTHZ-018 refuses the whole move
 (Q-AUTHZ-161). A dry run takes every step and rolls the transaction back. No byte is read: the target's items reference the source's blobs.
 
-Into a format with claims (npm, OCI, Maven), two more steps decide each version as its publish would, for the copy's caller:
+Into a format with claims (npm, OCI, Maven, PyPI), two more steps decide each version as its publish would, for the copy's caller:
 
 - **Shadowing.** Before the transaction, R-REPO-048's check runs once per package name with the caller in the publisher's place; a name it
   refuses is reported per item with `shadows_remote_package` or `shadow_check_unavailable` (Q-STOR-761).
@@ -242,8 +242,9 @@ Into a format with claims (npm, OCI, Maven), two more steps decide each version 
   read (Q-STOR-762).
 
 A refused unit drops what its hooks registered for the commit (a claim, an audit record, a notification) with its savepoint (Q-STOR-763).
-Maven refuses a file name the target holds or held with other bytes, `overwrite` included, as its deploy does
-([formats/maven.md](../spec/formats/maven.md) Q-MVN-6): a copy cannot replace a file a client may have cached.
+Maven and PyPI refuse a file name the target holds or held with other bytes, `overwrite` included, as their deploy does
+([formats/maven.md](../spec/formats/maven.md) Q-MVN-6, [formats/pypi.md](../spec/formats/pypi.md) R-PYPI-010): a copy cannot replace a
+file a client may have cached.
 
 The target judges what it receives, for every format, as it judges a publish (Q-STOR-765): its vulnerability policy evaluates each copied
 item and blocks it there whatever the source decided (Q-VULN-369), the malware scan gets the row of each blob linked anew and the target's

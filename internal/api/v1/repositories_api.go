@@ -493,8 +493,8 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 		// Copies says whether a version of the format is copied into another repository of it (formats.ItemsCopier, R-STOR-119), so
 		// a version's page offers Copy to… only where the copy is not refused as not supported.
 		Copies bool `json:"copies"`
-		// Renames says whether a version's copy may name another package or version (formats.VersionCopier, R-STOR-119), so the
-		// dialog offers them under Advanced only where they are not refused.
+		// Renames says whether a version's copy may name another package or version (formats.Descriptor.CopyRenames, R-STOR-119,
+		// Q-STOR-771), so the dialog offers them under Advanced only where they are not refused.
 		Renames bool `json:"renames"`
 		// Mirror is the catalog fact Entry.Mirror: a remote of the format can run in mode mirror (R-UI-021).
 		Mirror bool `json:"mirror"`
@@ -548,7 +548,7 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 			caps := formats.CapabilitiesOf(f)
 			x.VulnerabilityScanning = caps.Vulnerability != nil || caps.ImageScanned != nil
 			x.Yanks = caps.Yanker != nil
-			x.Copies, x.Renames = caps.ItemsCopier != nil, caps.VersionCopier != nil
+			x.Copies, x.Renames = caps.ItemsCopier != nil, d.CopyRenames
 			x.SignatureKinds = signatureKindsOf(f)
 		}
 		for _, c := range d.Classes {

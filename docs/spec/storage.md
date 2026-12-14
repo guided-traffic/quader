@@ -2582,8 +2582,8 @@ runs them in one transaction, each in a savepoint, rolled back whole for `dryRun
   reason `move`, without an `artifact.deleted` event, and its storage hooks' cascades follow that reason (Q-STOR-744, ADR-481).
 - A copy from generic or another format into a format's repository answers `422 not_a_package`; no raw deploy is run
   ([Q-STOR-751](#q-stor-751--a-copy-into-a-formats-repository-takes-only-that-formats-items)).
-- Only npm, OCI, NuGet, Maven and the contract's test format have `OnItemsCopied`; every other format with package names declares
-  `NoCopy` and answers `422 copy_not_supported` (M8-6 onward).
+- Only npm, OCI, NuGet, Maven, PyPI and the contract's test format have `OnItemsCopied`; every other format with package names
+  declares `NoCopy` and answers `422 copy_not_supported` (M8-7 onward).
 
 Built (package M8-2): the shadowing check, in `shadowUnits` of [files/copy.go](../../internal/files/copy.go) through
 `FilesSeam.CopyShadowCheck` of [formathost/copy.go](../../internal/formathost/copy.go), which runs the publish's own check
@@ -2608,6 +2608,10 @@ and a target item with the same bytes counts as `unchanged` before a generated t
 ([Q-STOR-770](#q-stor-770--a-copied-generated-item-stays-generated-and-the-same-bytes-are-unchanged)).
 
 Built (package M8-5): Maven's copier ([formats/maven.md](formats/maven.md) R-MVN-025), every build of a snapshot version included.
+
+Built (package M8-6): PyPI's closure and copier ([formats/pypi.md](formats/pypi.md) R-PYPI-012), a release's companions included
+([decisions.md](../decisions.md) ADR-494); the plan leaves out the `not_in_a_version` message of an item a planned unit's closure takes
+(`takenDropped` of [items/copy.go](../../internal/items/copy.go)), so a folder's copy reports only what no copied version takes.
 
 ```mermaid
 flowchart LR
@@ -2744,7 +2748,7 @@ Acceptance criteria:
 Priority: **P1** · Covers: quader-only
 
 Status: **Built in part**: the route on R-STOR-019's engine (package M8-P3), npm's copier (M8-2), NuGet's (M8-3), OCI's closure (M8-4,
-OC-8), Maven's copier (M8-5) and the screen (M8-P4); the other formats' copiers (M8-6 to M8-12) are not built. The owner placed promotion in M8 on 2026-12-12. The plain path of a promotion, for every format
+OC-8), Maven's copier (M8-5), PyPI's closure (M8-6) and the screen (M8-P4); the other formats' copiers (M8-7 to M8-12) are not built. The owner placed promotion in M8 on 2026-12-12. The plain path of a promotion, for every format
 ([Q-STOR-740](#q-stor-740--a-promotion-is-the-copy-of-a-version-whose-closure-the-format-names)):
 
 Built (package M8-P3): `CopyPackageVersion` of [copy_api.go](../../internal/api/v1/copy_api.go) hands the version to `Service.Copy` of
@@ -2768,16 +2772,17 @@ Content-Type: application/json
 - **How**: as R-STOR-019 copies, in one operation: metadata only, no byte moves; `read` on each source item, `deploy` on each target path,
   `overwrite` where a target item holds other content; the target's patterns, the format's per-item refusals, the shadowing check and the
   target's hooks in the transaction; `dryRun`; the per-item codes; above `storage.delete.max_sync_items` items a job (`202`).
-- `package` and `version` default to the source's; another name or version only where the format can rename (OCI can: digests do not change);
-  elsewhere `422 rename_not_supported`.
+- `package` and `version` default to the source's; another name or version only where the format states that it renames
+  (`Descriptor.CopyRenames`; OCI does: digests do not change); elsewhere `422 rename_not_supported`, decided by the platform before the
+  closure is asked ([Q-STOR-771](#q-stor-771--a-format-states-whether-its-version-copy-renames)).
 - Sources: a local repository or a remote's cache (what it holds); a virtual repository answers `405` and its member is named instead
   (Q-STOR-755). Targets: a local repository of the same format, or a virtual's deploy target. A copy, never a move: the source keeps what was
   tested.
 - **The screen**: a version's page offers **Copy to…** to a holder of `read`; the dialog chooses the target among the repositories the caller
   may deploy to, with the name and the version under **Advanced**, a **Dry run**, then **Copy**. Its title names the thing ("Copy app 1.4.0").
   Built (package M8-P4) as [api-and-ui.md](api-and-ui.md) R-UI-013 says: **Copy to…** in the version's menu where the format has an
-  `ItemsCopier` (`copies` of the format list), the name and the version under **Advanced** only where it has a `VersionCopier` (`renames`),
-  and the dry run's report by version (Q-STOR-766).
+  `ItemsCopier` (`copies` of the format list), the name and the version under **Advanced** only where it states `Descriptor.CopyRenames`
+  (`renames`, Q-STOR-771), and the dry run's report by version (Q-STOR-766).
 - The audit records what R-STOR-019's copy records. The route replaces the one [api-and-ui.md](api-and-ui.md) R-API-036 reserved for
   images.
 
@@ -13986,6 +13991,25 @@ took alone, where the source refuses it (R-STOR-018, ADR-484).
 | (c) Generated items never travel; the target generates its own | One rule with Q-STOR-742 | The target reads the bytes again, which R-STOR-019 rules out |
 
 **Choice:** (a). Other bytes on a generated target are still refused, overwrite or not. **Applied in the spec:** R-STOR-019.
+
+### Q-STOR-771 · A format states whether its version copy renames
+
+Status: **Decided by the development agent** on 2026-12-14 (package M8-6) — selected from the options below; it stands until the owner
+objects. Built: `Descriptor.CopyRenames` of [formats.go](../../internal/formats/formats.go), the refusal in `VersionClosure` of
+[formathost/copy.go](../../internal/formathost/copy.go), `renames` of the format list.
+
+Context: the format list said `renames` wherever a format has a `VersionCopier`, and a format with one was trusted to refuse a rename
+itself. OCI's closure renames; PyPI's names a release's companions (ADR-494) and cannot rename, since the name and the version stand in
+its files' names and metadata. The dialog would have offered PyPI another name under **Advanced** that the server refuses.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A descriptor field `CopyRenames`, false by default; the platform refuses a rename before it asks the closure; `renames` reads it; Register refuses it without a `VersionCopier` (chosen) | One statement drives the list and the server, which cannot disagree; an addition to the contract; the safe answer is the default | A field beside the interface it qualifies |
+| (b) A method of `VersionCopier` that answers whether it renames | The statement sits with the closure | Every closure format changes; a format written against the old interface silently loses its closure |
+| (c) An optional interface of its own (`VersionRenamer`) | An addition | Presence again decides, the shape that hid this case |
+
+**Choice:** (a). **Applied in the spec:** R-STOR-119; [architecture.md](architecture.md) R-ARCH-008; [api-and-ui.md](api-and-ui.md)
+R-UI-013; [decisions.md](../decisions.md) ADR-494.
 
 ### Q-STOR-767 · A restore and a permanent removal take whole units of one deletion
 

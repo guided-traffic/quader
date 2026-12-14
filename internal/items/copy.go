@@ -292,7 +292,26 @@ func (s *Store) planVersions(ctx context.Context, spec PlanSpec, rows []q.ListCo
 		p.Units = append(p.Units, u)
 		p.Items += len(u.Files)
 	}
+	p.Messages = takenDropped(p.Messages, p.Units)
 	return p, nil
+}
+
+// takenDropped leaves out the not_in_a_version message of an item a planned unit's closure takes (a PyPI wheel's core metadata, an OCI
+// blob of a copied tag): it is copied with its version, and the message is for an item no copied version takes.
+func takenDropped(msgs []CopyMessage, units []CopyUnit) []CopyMessage {
+	taken := map[string]bool{}
+	for _, u := range units {
+		for _, f := range u.Files {
+			taken[f.Source] = true
+		}
+	}
+	out := msgs[:0]
+	for _, m := range msgs {
+		if m.Code != CopyNotInAVersion || !taken[m.Path] {
+			out = append(out, m)
+		}
+	}
+	return out
 }
 
 // PlanVersion reads the unit of one version (R-STOR-119): v names the source's package and version and the target's; a version the

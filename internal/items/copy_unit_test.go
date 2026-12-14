@@ -38,6 +38,23 @@ func TestR_STOR_019_AFoldersFilesLandBelowTheTargetPathAsUnitsOfTheirOwn(t *test
 	}
 }
 
+// TestR_STOR_019_AnItemACopiedVersionTakesIsNotReportedAsNotInAVersion: a folder's copy by version reports not_in_a_version only for an
+// item no planned unit takes; an item of no version that a version's closure names (a PyPI wheel's core metadata) is copied with it and
+// not reported. Microseconds, no data.
+func TestR_STOR_019_AnItemACopiedVersionTakesIsNotReportedAsNotInAVersion(t *testing.T) {
+	const wheel = "packages/six/six-1.17.0-py3-none-any.whl"
+	msgs := []CopyMessage{
+		{Level: "info", Path: wheel + ".metadata", Code: CopyNotInAVersion},
+		{Level: "info", Path: "packages/six/notes.txt", Code: CopyNotInAVersion},
+		{Level: "info", Path: "packages/six/index.json", Code: errs.CodeGeneratedItem},
+	}
+	units := []CopyUnit{{Key: "v7", Files: []CopyFile{{Source: wheel}, {Source: wheel + ".metadata"}}}}
+	got := takenDropped(msgs, units)
+	if len(got) != 2 || got[0].Path != "packages/six/notes.txt" || got[1].Code != errs.CodeGeneratedItem {
+		t.Fatalf("the messages: %+v", got)
+	}
+}
+
 // closureHooks answers a closure for every version, or none.
 type closureHooks struct {
 	NoHooks

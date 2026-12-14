@@ -140,6 +140,38 @@ func (q *Queries) PyPIFile(ctx context.Context, arg PyPIFileParams) ([]PyPIFileR
 	return items, nil
 }
 
+const pyPIHeldItems = `-- name: PyPIHeldItems :many
+SELECT path::text AS path
+FROM items
+WHERE repo_id = $1::bigint AND path = ANY($2::text[]) AND kind = 'file' AND trashed_at IS NULL
+`
+
+type PyPIHeldItemsParams struct {
+	RepoID int64
+	Paths  []string
+}
+
+// The live files of a repository among the paths: the companions a copy of a version takes along with its files (R-PYPI-012).
+func (q *Queries) PyPIHeldItems(ctx context.Context, arg PyPIHeldItemsParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, pyPIHeldItems, arg.RepoID, arg.Paths)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var path string
+		if err := rows.Scan(&path); err != nil {
+			return nil, err
+		}
+		items = append(items, path)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const pyPILiveFiles = `-- name: PyPILiveFiles :one
 SELECT count(*)::bigint AS files
 FROM pypi_files

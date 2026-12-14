@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -63,5 +64,47 @@ func TestR_STOR_019_ACopyDecidesPackageOwnershipForItsCaller(t *testing.T) {
 	}
 	if _, err := bare.AutoClaim(t.Context(), "@acme/ui"); errs.KindOf(err) != errs.Internal {
 		t.Errorf("no auto claim bound: %v", err)
+	}
+}
+
+// closureFormat names a closure of one item at the copy's target coordinates; renames is what its descriptor states.
+type closureFormat struct {
+	namedFormat
+	renames bool
+	asked   int
+}
+
+func (c *closureFormat) Descriptor() formats.Descriptor {
+	d := c.namedFormat.Descriptor()
+	d.CopyRenames = c.renames
+	return d
+}
+
+func (c *closureFormat) VersionClosure(_ context.Context, _ formats.DataPorts, _ formats.RepoRef, v formats.CopyVersion) ([]formats.ClosureItem, error) {
+	c.asked++
+	return []formats.ClosureItem{{Source: v.Package + "/" + v.Version, Target: v.TargetPackage + "/" + v.TargetVersion}}, nil
+}
+
+// TestR_STOR_119_ARenameReachesOnlyTheClosureOfAFormatThatStatesIt: a version's copy under another name or version is refused with 422
+// rename_not_supported before the closure is asked where the format does not state Descriptor.CopyRenames, and reaches the closure
+// where it does; a copy under its own name reaches it either way (Q-STOR-771). Microseconds, no data.
+func TestR_STOR_119_ARenameReachesOnlyTheClosureOfAFormatThatStatesIt(t *testing.T) {
+	repo := items.RepoRef{ID: 1, Name: qr("named-local"), Class: "local", Format: "named"}
+	renamed := items.CopyVersionKey{Package: "lib", Version: "1.0", TargetPackage: "lib", TargetVersion: "2.0"}
+	same := items.CopyVersionKey{Package: "lib", Version: "1.0", TargetPackage: "lib", TargetVersion: "1.0"}
+	for _, renames := range []bool{false, true} {
+		f := &closureFormat{renames: renames}
+		h := NewHooks(Deps{Formats: func(string) (formats.Format, bool) { return f, true }})
+		got, named, err := h.VersionClosure(t.Context(), repo, renamed)
+		if renames {
+			if err != nil || !named || len(got) != 1 || got[0].Target != "lib/2.0" {
+				t.Errorf("renames: %v %v %+v", err, named, got)
+			}
+		} else if e, ok := errs.As(err); !ok || e.Code != errs.CodeRenameNotSupported || f.asked != 0 {
+			t.Errorf("no renames: %v, the closure asked %d times", err, f.asked)
+		}
+		if _, _, err := h.VersionClosure(t.Context(), repo, same); err != nil {
+			t.Errorf("renames %v, its own name: %v", renames, err)
+		}
 	}
 }

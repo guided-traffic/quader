@@ -159,7 +159,7 @@ func TestR_PYPI_009_AWheelAndAnSdistAreStored(t *testing.T) {
 		}
 	}
 	tw := twinOf(h)
-	row, ok, _ := tw.File(context.Background(), nil, 0, "foo-bar", "foo_bar-1.0.0-py3-none-any.whl")
+	row, ok, _ := tw.File(context.Background(), nil, 1, "foo-bar", "foo_bar-1.0.0-py3-none-any.whl")
 	if !ok || row.Version != "1" || row.Kind != rows.KindWheel || row.RequiresPython != ">=3.9" || row.CoreMetadata == nil {
 		t.Fatalf("row %+v", row)
 	}
