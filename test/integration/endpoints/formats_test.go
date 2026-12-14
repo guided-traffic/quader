@@ -37,6 +37,7 @@ func (opaqueFormat) Descriptor() formats.Descriptor {
 			ID: "opaque", DisplayName: "Opaque", Classes: []formats.Class{formats.Local}, Layout: "opaque",
 			ProtocolBasePath: "/api/opaque/{project}/{key}/", PatternSubject: formats.SubjectName, PackageNames: true,
 		},
+		NoCopy:          "a format of the integration tests, which takes no copy",
 		ContractVersion: formats.ContractVersion, Names: foldedNames{}, PropertyPrefix: "opaque.",
 	}
 }

@@ -67,6 +67,7 @@ func valid(id string) Descriptor {
 		Facts:           catalog.Facts{ID: ID(id), Classes: []Class{Local}, Layout: id, PatternSubject: SubjectPath},
 		ContractVersion: ContractVersion,
 		NoProbe:         "a format of the contract's tests",
+		NoCopy:          "a format of the contract's tests",
 	}
 }
 
@@ -116,6 +117,8 @@ func TestRegister(t *testing.T) {
 		}, ContractVersion: ContractVersion}}, "no \"setfmt\" member"},
 		// A rename is the closure's to name (Q-STOR-771).
 		"renames without a closure": {fake{d: func() Descriptor { d := valid("renfmt"); d.CopyRenames = true; return d }()}, "no VersionCopier"},
+		// A format with package names and the class local takes a copy through its copier or says why it does not (R-STOR-019, ADR-480).
+		"package names without a copier or a reason": {fake{d: func() Descriptor { d := valid("cpyfmt"); d.PackageNames, d.NoCopy = true, ""; return d }()}, "neither an ItemsCopier nor why"},
 	}
 	for name, c := range bad {
 		t.Run("R-ARCH-010 Register panics on "+name, func(t *testing.T) {

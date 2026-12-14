@@ -50,6 +50,7 @@ func (keyedFormat) Descriptor() formats.Descriptor {
 			ID: "keyed", DisplayName: "Keyed", Classes: []formats.Class{formats.Local}, Layout: "keyed",
 			ProtocolBasePath: "/api/keyed/{project}/{key}/", PatternSubject: formats.SubjectName, PackageNames: true,
 		},
+		NoCopy:          "a format of the integration tests, which takes no copy",
 		ContractVersion: formats.ContractVersion, Names: foldedNames{}, PropertyPrefix: "keyed.",
 	}
 }

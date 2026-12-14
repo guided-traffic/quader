@@ -260,7 +260,8 @@ type Descriptor struct {
 	NoProbe string
 	// NoCopy is the reason a format with package names and the class local takes no copy into its repositories: it has no
 	// [ItemsCopier] and answers a copy with 422 copy_not_supported (storage.md R-STOR-019, Q-STOR-741, ADR-480). Empty for a format with
-	// the hook, and for one without package names, which takes a copy as plain files.
+	// the hook, and for one without package names, which takes a copy as plain files. Register refuses a format with package names and
+	// the class local that declares neither, and one that declares both.
 	NoCopy string
 	// CopyRenames states that a version's copy may name another package or version in the target: the format's [VersionCopier] names
 	// the renamed closure (an OCI tag under another image name and tag). False, the default, has the platform refuse such a copy with
@@ -688,9 +689,6 @@ func Validate(f Format) error {
 			return fmt.Errorf("%q declares notification area %q, which a format may not raise (%s)", id, a, strings.Join(catalog.FormatAreas, ", "))
 		}
 	}
-	if d.CopyRenames && CapabilitiesOf(f).VersionCopier == nil {
-		return fmt.Errorf("%q states CopyRenames and has no VersionCopier to name a renamed version's closure (Q-STOR-771)", id)
-	}
 	if err := checkAdapter(id, "Remote", d.Supports(Remote), f.Remote() != nil); err != nil {
 		return err
 	}
@@ -722,7 +720,7 @@ func Validate(f Format) error {
 			return fmt.Errorf("%q narrows exposure by version and has no view adapter that says which version is a pre-release", id)
 		}
 	}
-	for _, check := range []func(Format, Descriptor) error{checkNoPackageDocument, checkSystemOnly, checkView, checkProbes, checkCatalogue, checkSignatures, checkDownloadUnit, checkBoundPaths, checkBoundRegistry} {
+	for _, check := range []func(Format, Descriptor) error{checkNoPackageDocument, checkSystemOnly, checkView, checkProbes, checkCopy, checkCatalogue, checkSignatures, checkDownloadUnit, checkBoundPaths, checkBoundRegistry} {
 		if err := check(f, d); err != nil {
 			return err
 		}
@@ -817,6 +815,22 @@ func checkDownloadUnit(_ Format, d Descriptor) error {
 		return fmt.Errorf("%q has the class remote and declares no DownloadUnit", d.ID)
 	case !d.Supports(Remote) && d.DownloadUnit != DownloadUnitUndeclared:
 		return fmt.Errorf("%q declares a DownloadUnit and has no class remote", d.ID)
+	}
+	return nil
+}
+
+// checkCopy holds a format with package names and the class local to its copier or its reason for having none (R-STOR-019, Q-STOR-741,
+// ADR-480), as checkProbes holds a remote to its probes, and refuses a copier beside a reason. A rename is the closure's to name
+// (Q-STOR-771).
+func checkCopy(f Format, d Descriptor) error {
+	caps := CapabilitiesOf(f)
+	switch {
+	case d.CopyRenames && caps.VersionCopier == nil:
+		return fmt.Errorf("%q states CopyRenames and has no VersionCopier to name a renamed version's closure (Q-STOR-771)", d.ID)
+	case d.PackageNames && d.Supports(Local) && caps.ItemsCopier == nil && d.NoCopy == "":
+		return fmt.Errorf("%q has package names and the class local and declares neither an ItemsCopier nor why it has none (NoCopy)", d.ID)
+	case caps.ItemsCopier != nil && d.NoCopy != "":
+		return fmt.Errorf("%q has an ItemsCopier and a reason it takes no copy", d.ID)
 	}
 	return nil
 }

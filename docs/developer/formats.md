@@ -157,6 +157,8 @@ for `Lookup` and `List`. It panics on:
 - the class `remote` without `Descriptor.Probes` (the requests that name exactly one version or file without fetching it, whose handlers call
   `Host.Remote().Probed`, R-REPO-065, ADR-207) or a `NoProbe` reason, and a probe on a route the format does not have, that serves neither
   the class `remote` nor the class `virtual`, whose method is not GET or HEAD or that says nothing of what it names;
+- package names and the class `local` without an `ItemsCopier` or a `NoCopy` reason, or with both, and `CopyRenames` without a
+  `VersionCopier` ([checkCopy](../../internal/formats/formats.go), R-STOR-019, ADR-480);
 - the class `remote` without `Descriptor.Catalogue` (the lookup by exact name, and for search and levels each the call or a one-sentence
   reason, never both) or without `Descriptor.VersionCanon` (the canonical form of a version, `catalog.VersionCanon`), and either of them on
   a format without the class, and a remote adapter that does not implement `formats.Catalogue` ([remote-curation.md](../spec/remote-curation.md)

@@ -7850,10 +7850,11 @@ client: the private key would leave the data port, which opens it for one signat
 **Status:** Decided by the development agent on 2026-12-13 while planning M8
 ([Q-STOR-741](spec/storage.md#q-stor-741--a-copied-items-format-rows-are-written-by-the-targets-format-from-the-sources-rows-decided-there-as-a-publish),
 [Q-STOR-742](spec/storage.md#q-stor-742--a-copy-or-a-move-in-a-format-with-package-names-takes-whole-versions)) — it stands until the
-owner objects. Built in part: the two interfaces, `Descriptor.NoCopy` with every format's reason, kit check 31 and the R-ARCH-008 tables
+owner objects. Built: the two interfaces, `Descriptor.NoCopy` with every format's reason, kit check 31 and the R-ARCH-008 tables
 (package M8-P3); the copiers of npm (M8-2), NuGet (M8-3), OCI with its closure (M8-4, ADR-489), Maven (M8-5), PyPI (M8-6, ADR-494),
-Helm (M8-7), Go (M8-8), Debian (M8-9), Ansible (M8-10), Terraform (M8-11) and Ollama with its closure (M8-12). `Register`'s requirement
-(M8-P6 of [m8-plan.md](projektplan/plans/m8-plan.md)) is not built.
+Helm (M8-7), Go (M8-8), Debian (M8-9), Ansible (M8-10), Terraform (M8-11) and Ollama with its closure (M8-12); `Register` requires the
+copier or a reason of every format with package names and the class local (`checkCopy` of
+[formats.go](../internal/formats/formats.go), package M8-P6).
 
 **Context.** R-STOR-019 promised format hooks for a copy that the contract does not have: the item store's hooks are `OnCommit` and
 `OnItemsRemoved`, and Maven's `OnCommit` refuses anything but its deploy. A format with package names describes a version by rows of its
@@ -7863,8 +7864,8 @@ own and stores it as several items, some of which belong to no version (an OCI i
 - Two optional interfaces: `VersionCopier` names a version's closure, the source items and each one's target path (R-STOR-119); without
   it the closure is the items of the version's `version_id`. `ItemsCopier.OnItemsCopied` writes the target's rows of one unit from the
   source's rows in the copy's transaction, deciding as the format's publish decides.
-- `Descriptor.NoCopy` holds a format's reason for having no copier; a format with package names and a local class without either
-  answers `422 copy_not_supported`. Once every such format has its copier, `Register` requires the hook or a reason, as for `NoProbe`.
+- `Descriptor.NoCopy` holds a format's reason for having no copier; a format with package names and a local class without the copier
+  answers `422 copy_not_supported`. `Register` requires the hook or a reason, as for `NoProbe`.
 - A move is the copy and the source's removal with the reason `move`; no hook of its own.
 - A kit check copies the seeded version into a second repository of the kit's host and compares the target's reads with the source's.
 - `internal/formats/testdata/contract.txt` and the optional-interface tables of R-ARCH-008 change in the same change that adds them.

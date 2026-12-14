@@ -61,6 +61,7 @@ func (probeFormat) Descriptor() formats.Descriptor {
 			ID: "probe", DisplayName: "Probe", Classes: []formats.Class{formats.Local}, Layout: "probe",
 			ProtocolBasePath: "/api/probe/{project}/{key}/", PatternSubject: formats.SubjectName, PackageNames: true,
 		},
+		NoCopy:          "a format of the integration tests, which takes no copy",
 		ContractVersion: formats.ContractVersion, Names: lowerNames{}, PropertyPrefix: "probe.",
 		DataPort: reflect.TypeFor[probeStore](),
 	}

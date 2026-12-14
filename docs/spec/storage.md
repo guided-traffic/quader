@@ -1,6 +1,6 @@
 # Storage
 
-Status: built, except R-STOR-019 (copy and move), R-STOR-119 (the copy of a version, specified on 2026-12-12), R-STOR-022 and R-STOR-023 (the trash can's screens), R-STOR-043 (build cleanup) and
+Status: built, except R-STOR-019 (copy and move), R-STOR-022 and R-STOR-023 (the trash can's screens), R-STOR-043 (build cleanup) and
 R-STOR-034's `proxy_credentials_file`, which a replica refuses at start. R-STOR-029's quotas and capacity guard are built, and with
 them the member `quota` of the storage summary (Q-STOR-370). The cleanup rules (R-STOR-037
 to R-STOR-042) and the unused remote-cache expiry (R-STOR-045, its cached files; the metadata entries are H-2583) are built; there are no
@@ -2767,9 +2767,9 @@ Acceptance criteria:
 ### R-STOR-119 · Copy a version to another repository
 Priority: **P1** · Covers: quader-only
 
-Status: **Built in part**: the route on R-STOR-019's engine (package M8-P3), the copiers of npm (M8-2), NuGet (M8-3), OCI with its
+Status: **Built**: the route on R-STOR-019's engine (package M8-P3), the copiers of npm (M8-2), NuGet (M8-3), OCI with its
 closure (M8-4, OC-8), Maven (M8-5), PyPI with its closure (M8-6), Helm (M8-7), Go (M8-8), Debian (M8-9), Ansible (M8-10), Terraform
-(M8-11) and Ollama with its closure (M8-12), and the screen (M8-P4); `Register`'s requirement (M8-P6) is not built. The owner placed promotion in M8 on 2026-12-12. The plain path of a promotion, for every format
+(M8-11) and Ollama with its closure (M8-12), the screen (M8-P4) and `Register`'s requirement (M8-P6). The owner placed promotion in M8 on 2026-12-12. The plain path of a promotion, for every format
 ([Q-STOR-740](#q-stor-740--a-promotion-is-the-copy-of-a-version-whose-closure-the-format-names)):
 
 Built (package M8-P3): `CopyPackageVersion` of [copy_api.go](../../internal/api/v1/copy_api.go) hands the version to `Service.Copy` of
@@ -2807,7 +2807,7 @@ Content-Type: application/json
 - The audit records what R-STOR-019's copy records. The route replaces the one [api-and-ui.md](api-and-ui.md) R-API-036 reserved for
   images.
 
-Acceptance criteria (when built): integration (area `npm`, about 1 s; generic has no versions): `@acme/ui@1.4.0` copied from `npm-local`
+Acceptance criteria: integration (area `npm`, about 1 s; generic has no versions): `@acme/ui@1.4.0` copied from `npm-local`
 to `npm-release` is listed by the target's packument and downloads there with the same SHA-256, and the object store counts no request; a
 dry run without `deploy` on the target lists `forbidden` per item and changes nothing. The format contract's kit: for every format with
 `ItemsCopier`, its seeded version copied into a second repository reads there as the publish reads in the source, and a format with
@@ -13446,10 +13446,10 @@ decision at one format holds for every format (rules.md §5).
 
 ### Q-STOR-741 · A copied item's format rows are written by the target's format from the source's rows, decided there as a publish
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
-in part: the interface, `NoCopy` and the engine's call (package M8-P3); the copiers of npm (M8-2), NuGet (M8-3), OCI (M8-4), Maven
-(M8-5), PyPI (M8-6), Helm (M8-7), Go (M8-8), Debian (M8-9), Ansible (M8-10), Terraform (M8-11) and Ollama (M8-12); `Register`'s
-requirement (M8-P6 of [m8-plan.md](../projektplan/plans/m8-plan.md)) is not built.
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built:
+the interface, `NoCopy` and the engine's call (package M8-P3); the copiers of npm (M8-2), NuGet (M8-3), OCI (M8-4), Maven (M8-5), PyPI
+(M8-6), Helm (M8-7), Go (M8-8), Debian (M8-9), Ansible (M8-10), Terraform (M8-11) and Ollama (M8-12); `Register`'s requirement (`checkCopy`
+of [formats.go](../../internal/formats/formats.go), package M8-P6).
 
 Context: R-STOR-019 says "format plug-in hooks run for both repositories in the same transaction", but the format contract has no hook for
 a copy: the item store's `Hooks` carry `OnCommit` and `OnItemsRemoved` [V, [items/hooks.go](../../internal/items/hooks.go)]. Every format
@@ -13471,8 +13471,8 @@ queues the target's index build). What a publish queues for the target is queued
 (signature attachments, vulnerability findings) become due there; a verdict held by content (the malware scan's, by SHA-256) holds at once.
 
 - A format with package names and a local class but without the hook refuses a copy into it with `422 copy_not_supported` and declares
-  `NoCopy` with its reason, as `NoProbe` is declared. When the last format has its copier, `Register` requires the hook or a reason
-  (Hugging Face: no local class; ClamAV: system repositories only).
+  `NoCopy` with its reason, as `NoProbe` is declared. `Register` requires the hook or a reason, and refuses both (Hugging Face needs
+  neither: it has no local class; ClamAV's reason: system repositories only).
 - Generic needs no hook: it keeps no rows of its own, and it takes a copy of any format's items as plain files (R-GENERIC-011).
 - A copy from a generic repository, or from a repository of another format, into a format's repository is refused (`422 not_a_package`,
   [Q-STOR-751](#q-stor-751--a-copy-into-a-formats-repository-takes-only-that-formats-items)).

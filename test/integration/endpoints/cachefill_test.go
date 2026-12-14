@@ -44,6 +44,7 @@ func (relayFormat) Descriptor() formats.Descriptor {
 			ProtocolBasePath: "/api/relay/{project}/{key}/", PatternSubject: formats.SubjectName, PackageNames: true,
 			DefaultMetadataTTLSeconds: &ttl,
 		},
+		NoCopy:          "a format of the integration tests, which takes no copy",
 		ContractVersion: formats.ContractVersion, Names: foldedNames{}, PropertyPrefix: "relay.", MaxDocumentBytes: 1 << 20,
 		NoProbe:      "a format of the endpoint tests, whose routes fetch what they name",
 		DownloadUnit: formats.DownloadUnitFile,

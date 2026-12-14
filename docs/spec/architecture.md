@@ -1632,7 +1632,8 @@ type Descriptor struct {
 	Probes  []ProbeRoute
 	NoProbe string
 	// NoCopy is the reason a format with package names and the class local takes no copy into its repositories: it has no
-	// ItemsCopier, and a copy into it answers 422 copy_not_supported with the reason (storage.md Q-STOR-741, ADR-480).
+	// ItemsCopier, and a copy into it answers 422 copy_not_supported with the reason (storage.md Q-STOR-741, ADR-480). Register
+	// refuses a format with package names and the class local that declares neither, and one that declares both.
 	NoCopy string
 	// CopyRenames states that a version's copy may name another package or version: the VersionCopier names the renamed closure. Without
 	// it the platform refuses a rename with 422 rename_not_supported and the format list's renames is false; Register refuses it of a
@@ -3573,6 +3574,8 @@ Priority: **MVP** · Covers: FMT-001, FMT-002, FMT-003
     ([Q-CUR-109](remote-curation.md#q-cur-109--the-catalogues-browsing-calls-live-in-the-leaf-discover-and-registers-adapter-check-lands-with-the-adapters); built);
   - a format with the class `remote` that declares neither `Probes` nor a `NoProbe` reason, or a probe on a route it does not have,
     that does not serve the class `remote`, whose method is not GET or HEAD, or that says nothing of what it names (R-REPO-065);
+  - a format with package names and the class `local` that declares neither an `ItemsCopier` nor a `NoCopy` reason, or both, and
+    `CopyRenames` without a `VersionCopier` ([storage.md](storage.md) Q-STOR-741, Q-STOR-771, ADR-480);
   - a route set that fails the kit's ambiguity check, which `Register` runs itself: every route has
     a name, a method, a template, a handler, a kind, an action and at least one example, and every
     entry of `Route.Examples` is matched by its own route and by no other route of the same method;
