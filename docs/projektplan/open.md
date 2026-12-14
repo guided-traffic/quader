@@ -488,18 +488,43 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    (Q-NPM-112); the effective member list still lists what lies below a disabled nested virtual, which the resolution skips (Q-REPO-588);
    the anonymous catalog is empty while the web interface is off (Q-BAS-565); H-3600 (a redirected file has no digest until stored);
    §2's two items of FC-41.
+   FC-23, RS-26, FC-11 and RS-4 landed the same day. FC-23: a Bastion's list of a Hugging Face model's commits names each by its
+   branches and tags, dates it and opens on the newest, the catalogue builder reading every list with `include=refs` and
+   `include=declaredSize`, and a ref that moves to a stored commit renders the model again (R-BAS-104, R-BAS-105, Q-HF-91, Q-BAS-566;
+   interface version stays 26). RS-26: a client certificate stores the hosts it may be presented to, 1 to 20 patterns fixed at
+   creation, a remote whose upstream host matches none refused with `422 certificate_host_refused`; a client with a certificate has
+   two transports, one that never presents it (H-3589 and H-3590 closed); the storage page links **Client certificates**;
+   `QuaderClientCertificateExpiring` warns from 14 days before the end (R-REPO-034, R-UI-034, Q-REPO-593 by the owner's (a),
+   Q-REPO-594, Q-API-558, Q-UI-2112, Q-UI-2113, Q-OPS-485, ADR-526, migration 00267). FC-11: Hugging Face's class local stores each
+   commit with its files, branches and tags and answers model info, tree, paths-info, refs, the revisions and `resolve` from them; all
+   21 routes of L3 are declared, a write not yet built answers 501, a Xet read or a page 404; a commit's files are removed together
+   (R-HF-001, R-HF-020, R-HF-021, R-HF-036 in part, Q-HF-78 by the owner's (a), Q-HF-86 to Q-HF-88, migration 00268). RS-4: a generic
+   remote with `cache.storeArtifacts: false` streams each file to its client, hashed on the way and the last part held back until the
+   digest matches, and stores nothing; a format opts in by its descriptor's `PassThrough` and kit check 32, a repository whose malware
+   or signature gate needs a stored copy refuses it at save (R-REPO-044, Q-REPO-595 to Q-REPO-597, Q-UI-2114, ADR-528, H-3610,
+   H-3611). What they left is in §2.
 
 ## 2 · Open work
 
-- **RS-3's rest, built by RS-26 since 2026-12-14** (the builder of RS-3, 2026-12-14): (1) [H-3589](../security/egress.md#h-3589--a-pooled-connection-keeps-the-client-certificate-decision-of-the-request-that-opened-it),
-  a pooled connection keeps the certificate decision of the request that opened it: a second transport for the requests that must not
-  present the certificate (`internal/outbound`, unit plus the `proxy` integration stub, about 1 s); (2) the storage page's link to
-  **Client certificates** beside its outbound-proxies hint (R-UI-034, one line and a render); (3) an alert rule for
-  `quader_client_certificate_expiry_timestamp_seconds` where the chart keeps its rules; (4) H-3590 by the owner's (a).
+- **What FC-23, RS-26, FC-11 and RS-4 left** (their builders, 2026-12-14), small ones for RS-23 unless named:
+  - A Bastion shows a broken image for every picture of a model card: the image points at the main installation's content route,
+    which no Bastion serves; to be rewritten to the Bastion's package route as Q-BAS-398 does for a file's `contentUrl` (RS-23).
+  - The Bastion's crawler text (`internal/bastion/gui/seo.go`: the title, the latest-version fact, the version links) names a model's
+    commits by hash, against R-UI-283; to be named from the rows' `refs` and `committedAt` with the words of `commitName` (RS-23).
+  - The remote form's certificate picker (`upstream-settings.ts`) neither shows nor filters by a certificate's hosts, so a mismatch
+    shows only as the `422` on save (RS-23). `checkHostPattern` of `validate_remote.go` and `hostRE` of `clientcerts` check the same
+    spelling; one shared checker (RS-23). A certificate stored before 00267 has no hosts, is presented to no host and fails its
+    remote's next save; accepted at pre-alpha.
+  - The installation's switch against pass-through is enforced by the screen only, not at save (RS-23). Other formats opt in to
+    pass-through only after a review of their routes, one kit run each.
+  - FC-12 builds the commit route on `onLocalCommit` (the empty first commit of `create_repo`, the parent check's `412`,
+    `delete_repo`, `model_exists`) and decides folder entries in a local recursive tree if a client needs them; FC-19 corrects
+    `content-shape.ts`, which still says a Hugging Face repository is a remote alone. The creation form preselects Local for Hugging
+    Face as for every format with a local class; the chooser offers the repository set first.
 - **FC-41's two findings** (the builder of FC-41, 2026-12-14): the web capabilities give Maven's cleanup `lines: false` while the
   server accepts release-line conditions for Maven, and the generic module layout inherits it; the **Module layout** select is about
   450 px wide for "None" and "Maven 2 layout" (the shared schema form's select width; whether other formats' selects share it is not
-  checked). Both for the next small package.
+  checked). Both in RS-23.
 - **FU-6 landed on 2026-12-13** (a Debian remote's and an upstream registry's keys listed by user ID and date, `archive-keys.ts`;
   the render check `tall-page`; the confirmation before access is taken away names the pipeline; a format's `FileProperties`, so a
   provider version shows kind, namespace and type and each zip its platform and `h1:`, ADR-477). **What it left:** the refusal of a
