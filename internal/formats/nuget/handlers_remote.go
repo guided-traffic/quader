@@ -326,6 +326,10 @@ func (f *Format) remoteRegistration(ctx context.Context, rq *formats.Request, w 
 	filter := newDocumentFilter(rq, lowerID)
 	keep := filter.keep()
 	lower, upper, ver := rq.Params.Get("lower"), rq.Params.Get("upper"), rq.Params.Get("version")
+	vulns, vulnInput, err := registrationVulns(ctx, rq, lowerID, kind)
+	if err != nil {
+		return err
+	}
 
 	variant := string(hive)
 	switch kind {
@@ -336,11 +340,11 @@ func (f *Format) remoteRegistration(ctx context.Context, rq *formats.Request, w 
 	case kindLeaf:
 		variant += "/leaf/" + ver
 	}
-	err := f.serveRemote(ctx, rq, w, lowerID, remoteSpec{
+	err = f.serveRemote(ctx, rq, w, lowerID, remoteSpec{
 		path:     RegistrationIndexPath(lowerID),
 		variant:  variant,
 		gzip:     hive.Gzipped(),
-		settings: strconv.Itoa(pg.PageSize) + "/" + strconv.Itoa(pg.InlineBelow),
+		settings: strconv.Itoa(pg.PageSize) + "/" + strconv.Itoa(pg.InlineBelow) + vulnInput,
 		filter:   filter,
 		part:     kind != kindIndex,
 		version:  leafVersion(kind, ver),
@@ -374,8 +378,8 @@ func (f *Format) remoteRegistration(ctx context.Context, rq *formats.Request, w 
 						return nil, false, err
 					}
 					vs = withHeldRegistration(vs, held)
-					return renderRegistration(registrationRender{
-						feed: feed, hive: hive, lowerID: lowerID, paging: pg, versions: vs, keep: keep,
+					return renderRegistration(ctx, registrationRender{
+						feed: feed, hive: hive, lowerID: lowerID, paging: pg, versions: vs, keep: keep, vulns: vulns,
 						kind: kind, lower: lower, upper: upper, version: ver,
 					})
 				},
@@ -548,7 +552,9 @@ type registrationRender struct {
 	// and the remote's delivery rules (nil keeps all).
 	versions []remote.Version
 	keep     func(lowerVersion string) bool
-	kind     registrationKind
+	// vulns is Quader's advisory data of the ID, nil where it does not decide the entries' vulnerabilities (R-VULN-032).
+	vulns *regVulns
+	kind  registrationKind
 	// lower and upper are the bounds of a page, version the URL form of a leaf.
 	lower, upper, version string
 }
@@ -557,7 +563,7 @@ type registrationRender struct {
 // upstream's registration, with quader's addresses and quader's paging (R-NUGET-009). The
 // versions the hive does not show (R-NUGET-004) and those the endpoint hides are left out
 // before the paging; an ID with no version left has no document.
-func renderRegistration(r registrationRender) (body []byte, found bool, err error) {
+func renderRegistration(ctx context.Context, r registrationRender) (body []byte, found bool, err error) {
 	rowsOf := make([]rows.RegistrationVersion, len(r.versions))
 	extras := make(map[string]registration.Passthrough, len(r.versions))
 	for i, v := range r.versions {
@@ -569,6 +575,9 @@ func renderRegistration(r registrationRender) (body []byte, found bool, err erro
 		return nil, false, nil
 	}
 	doc := registration.Doc{Feed: r.feed, Hive: r.hive, LowerID: r.lowerID, Paging: r.paging, Extras: extras, UpstreamIDs: true}
+	if doc.Vulnerabilities, err = r.vulns.byVersion(ctx, vs); err != nil {
+		return nil, false, err
+	}
 	switch r.kind {
 	case kindIndex:
 		body, err = doc.Index(vs)

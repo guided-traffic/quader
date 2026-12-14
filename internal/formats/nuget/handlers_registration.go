@@ -59,6 +59,10 @@ func (f *Format) serveRegistration(ctx context.Context, rq *formats.Request, w h
 		Paging:  pg,
 	}
 	repoID := rq.RepoRef().ID
+	vulns, vulnInput, err := registrationVulns(ctx, rq, lowerID, kind)
+	if err != nil {
+		return err
+	}
 
 	variant := string(hive)
 	lower, upper, ver := rq.Params.Get("lower"), rq.Params.Get("upper"), rq.Params.Get("version")
@@ -74,8 +78,8 @@ func (f *Format) serveRegistration(ctx context.Context, rq *formats.Request, w h
 		path:    RegistrationIndexPath(lowerID),
 		variant: variant,
 		gzip:    hive.Gzipped(),
-		// The paging changes the bytes of the index and of the pages' bounds.
-		settings: strconv.Itoa(pg.PageSize) + "/" + strconv.Itoa(pg.InlineBelow),
+		// The paging changes the bytes of the index and of the pages' bounds, Quader's advisory data the entries' vulnerabilities.
+		settings: strconv.Itoa(pg.PageSize) + "/" + strconv.Itoa(pg.InlineBelow) + vulnInput,
 		render: func(ctx context.Context, st Store, keep func(string) bool) ([]byte, int64, bool, error) {
 			pkg, found, err := st.Registration(ctx, repoID, lowerID)
 			if err != nil || !found {
@@ -84,6 +88,9 @@ func (f *Format) serveRegistration(ctx context.Context, rq *formats.Request, w h
 			vs := registration.Visible(pkg.Versions, hive, keep)
 			if len(vs) == 0 {
 				return nil, 0, false, nil
+			}
+			if doc.Vulnerabilities, err = vulns.byVersion(ctx, vs); err != nil {
+				return nil, 0, false, err
 			}
 			var body []byte
 			switch kind {

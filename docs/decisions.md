@@ -18264,10 +18264,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-238 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+239 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 238 questions</summary>
+<summary>Q-VULN: 239 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18509,6 +18509,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-366](spec/vulnerability-scanning.md#q-vuln-366--a-model-and-an-artifact-of-the-empty-config-are-no-image-to-scan) | A model and an artifact of the empty config are no image to scan | Decided by the development agent on 2026-12-11 | (a) No image: the state `not_an_image`, **Not an image** | [ADR-391](#adr-391--a-model-is-a-kind-of-oci-artifact-never-an-image) |
 | [Q-VULN-367](spec/vulnerability-scanning.md#q-vuln-367--an-image-whose-scan-delay-ends-while-the-run-ends-wakes-the-next-run-at-once) | An image whose scan delay ends while the run ends wakes the next run at once | Decided by the development agent on 2026-12-13 | (a) The second statement reads the rows the first takes once their delay ends: `pending`, no code or `blobs_pending`, of a repository that is active and enabled; a row whose delay ended reports a wait of 0 | — |
 | [Q-VULN-369](spec/vulnerability-scanning.md#q-vuln-369--a-copied-version-is-evaluated-in-the-target-as-a-publish-there-is) | A copied version is evaluated in the target as a publish there is | Decided by the development agent on 2026-12-13 in building package M8-4 | (a) The evaluation's hook `OnItemsCopied` evaluates each copied item in the target, after the format's hook, with the trigger `publish` | [ADR-489](#adr-489--a-copy-is-judged-by-the-target-and-the-contract-carries-what-the-target-needs-to-judge-it) |
+| [Q-VULN-370](spec/vulnerability-scanning.md#q-vuln-370--nuget-registration-entries-carry-quaders-advisories-where-the-repository-serves-quaders-vulnerability-information) | NuGet registration entries carry Quader's advisories where the repository serves Quader's vulnerability information | Decided by the development agent on 2026-12-14 in building package FC-8 | (a) Quader's list decides where the mode resolves to `local` and the NuGet data is complete, in place of the upstream's; internal names list none | — |
 
 </details>
 <!-- coverage-gen:end decisions -->

@@ -2128,10 +2128,11 @@ type NugetSettings struct {
 	SymbolServerUrl *string `json:"symbolServerUrl,omitempty"`
 
 	// VulnerabilityInfo The vulnerability information of the service index (R-VULN-018, R-NUGET-023): `local` lists VulnerabilityInfo/6.7.0 and
-	// serves Quader's own NuGet advisory data while that data is complete (every class; answers like `off` while
-	// `vulnerabilities.enabled` is false); `upstream` passes the upstream's information through (remote and virtual; refused on a
-	// local repository); `off` lists nothing. Left out, the mode is `local` while `vulnerabilities.enabled` is true and the OSV
-	// source is not off, else `upstream` on a remote or virtual repository and `off` on a local one.
+	// serves Quader's own NuGet advisory data while that data is complete, and the registration entries list the advisories of
+	// their versions (R-VULN-032) (every class; answers like `off` while `vulnerabilities.enabled` is false); `upstream` passes
+	// the upstream's information through (remote and virtual; refused on a local repository); `off` lists nothing. Left out, the
+	// mode is `local` while `vulnerabilities.enabled` is true and the OSV source is not off, else `upstream` on a remote or
+	// virtual repository and `off` on a local one.
 	VulnerabilityInfo *NugetSettingsVulnerabilityInfo `json:"vulnerabilityInfo,omitempty"`
 }
 
@@ -2141,10 +2142,11 @@ type NugetSettings struct {
 type NugetSettingsDeleteMode string
 
 // NugetSettingsVulnerabilityInfo The vulnerability information of the service index (R-VULN-018, R-NUGET-023): `local` lists VulnerabilityInfo/6.7.0 and
-// serves Quader's own NuGet advisory data while that data is complete (every class; answers like `off` while
-// `vulnerabilities.enabled` is false); `upstream` passes the upstream's information through (remote and virtual; refused on a
-// local repository); `off` lists nothing. Left out, the mode is `local` while `vulnerabilities.enabled` is true and the OSV
-// source is not off, else `upstream` on a remote or virtual repository and `off` on a local one.
+// serves Quader's own NuGet advisory data while that data is complete, and the registration entries list the advisories of
+// their versions (R-VULN-032) (every class; answers like `off` while `vulnerabilities.enabled` is false); `upstream` passes
+// the upstream's information through (remote and virtual; refused on a local repository); `off` lists nothing. Left out, the
+// mode is `local` while `vulnerabilities.enabled` is true and the OSV source is not off, else `upstream` on a remote or
+// virtual repository and `off` on a local one.
 type NugetSettingsVulnerabilityInfo string
 
 // OciSettings The settings of the OCI format, the `oci` member of a repository document (R-REPO-004, R-OCI-026). The document of the

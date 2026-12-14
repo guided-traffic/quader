@@ -82,7 +82,7 @@ A remote starts at **nuget.org** (`https://api.nuget.org/v3/index.json`, further
 | Local | **Delete mode** | **Unlist** | What a client's delete does: **Unlist**, or **Delete for good**, which keeps the number blocked. A delete in the UI or the API always removes |
 | Remote | **Forward search** | on | Passes searches to the upstream, so clients find packages nobody fetched yet; off answers from the cache and no search term leaves your network |
 | Remote | **Symbol server URL** | nuget.org's for a remote of nuget.org, else empty | Where debuggers' symbol requests go when the cache lacks the file; empty serves only the cache |
-| Every class | **Vulnerability information** | **Automatic** | **From Quader's advisory data** lists it in the service index, so `dotnet restore` reports known vulnerabilities (NU1901 to NU1904); **From the upstream** (remote and virtual only) passes the upstream's information through, a virtual repository that of its remotes; **Off** lists nothing |
+| Every class | **Vulnerability information** | **Automatic** | **From Quader's advisory data** lists it in the service index, so `dotnet restore` reports known vulnerabilities (NU1901 to NU1904), and the package manager of Visual Studio shows them per version; **From the upstream** (remote and virtual only) passes the upstream's information through, a virtual repository that of its remotes; **Off** lists nothing |
 
 **Automatic** takes Quader's advisory data while vulnerability scanning is on and its OSV source is not off, and otherwise the upstream's on a remote or virtual repository and none on a local one. The installation's limits of a package and of search are the keys of [`nuget`](../reference/configuration.md#nuget).
 

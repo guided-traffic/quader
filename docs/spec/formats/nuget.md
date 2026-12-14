@@ -190,6 +190,8 @@ HTTP conventions for every NuGet endpoint:
     member fingerprint that decide whether the vulnerability entry is listed (R-NUGET-023); in mode
     `local` whether Quader's NuGet advisory data is complete, which decides whether Quader's own
     entry is listed (R-VULN-018);
+  - for the registration index and pages where Quader's advisory data decides the entries' vulnerabilities: the NuGet data epoch
+    and whether the ID is internal for the repository ([vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-032);
   - for every document: the endpoint of the request and its exposure fingerprint (R-NUGET-034,
     [endpoints.md](../endpoints.md) R-EP-018);
   - on an endpoint with `exposure: rules`, for the documents of local, remote and virtual
@@ -2107,7 +2109,8 @@ restore and audit packages locally.
   advisories are keyed by package ID, a virtual repository that includes a nuget.org remote also
   audits public packages restored from local members.
 - Deprecation and vulnerability data inside registration entries of remote packages pass through
-  (R-NUGET-015).
+  (R-NUGET-015), except where Quader's own data decides the entries' vulnerabilities
+  ([vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-032).
 
 Acceptance criteria:
 

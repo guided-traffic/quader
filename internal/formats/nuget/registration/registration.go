@@ -130,6 +130,9 @@ type Doc struct {
 	Paging  Paging
 	// Extras are the pass-through members by URL-form version; nil for a local package.
 	Extras map[string]Passthrough
+	// Vulnerabilities are the members "vulnerabilities" of Quader's advisory data by URL-form version (R-VULN-032): when not nil
+	// they decide every entry's member, in place of an upstream's in Extras, and a version they do not name has none.
+	Vulnerabilities map[string]json.RawMessage
 	// UpstreamIDs says the ID of a dependency is judged by the rule of an upstream, which
 	// admits IDs outside ASCII (R-NUGET-003): the documents of a remote repository.
 	UpstreamIDs bool
@@ -406,6 +409,9 @@ func (d Doc) entry(v rows.RegistrationVersion) (entry, error) {
 			e.Deprecation = x.Deprecation
 		}
 		e.Vulnerabilities, e.other = x.Vulnerabilities, x.Other
+	}
+	if d.Vulnerabilities != nil {
+		e.Vulnerabilities = d.Vulnerabilities[v.LowerVersion]
 	}
 	return e, nil
 }

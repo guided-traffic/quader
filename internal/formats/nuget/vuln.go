@@ -1,9 +1,17 @@
 package nuget
 
 import (
+	"context"
+	"encoding/json"
+	"sort"
+	"strconv"
+
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/nuget/id"
+	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
 	"github.com/guided-traffic/quader/internal/formats/nuget/version"
+	"github.com/guided-traffic/quader/internal/vuln/advisory"
+	"github.com/guided-traffic/quader/internal/vuln/match"
 )
 
 // The format takes part in the vulnerability scanning through the optional adapter of the format contract (R-VULN-009,
@@ -50,4 +58,113 @@ func (*Format) CompareVersions(a, b string) (int, error) {
 		return 0, err
 	}
 	return version.Compare(x, y), nil
+}
+
+// Registration entries carry the vulnerabilities of Quader's data (R-VULN-032), so the package screens of a client show them:
+// wherever the repository serves Quader's vulnerability information (mode local) and the NuGet data is complete, every entry of
+// every class lists the advisories that affect its version, and Quader's list takes the place of an upstream's member passed
+// through (Q-VULN-370). A name internal for an audit through the repository (R-VULN-010) lists none. Elsewhere the entries keep
+// what they had: a local package none, a remote's or a virtual repository's the upstream's.
+
+// regVulns is the advisory data a registration document of one ID renders from, nil where Quader's data does not decide.
+type regVulns struct {
+	d        formats.VulnerabilityData
+	lowerID  string
+	internal bool
+}
+
+// registrationVulns returns the advisory data of the ID's registration documents of the kind through the repository rq addresses,
+// and the input of their validator and rendition key: the data's epoch and whether the name is internal, "" where Quader's data does
+// not decide. A leaf document has no catalog entry (R-NUGET-009), so the data decides only the index and the pages. It reads no table:
+// the state and the claims are the replica's (formats.VulnerabilityData).
+func registrationVulns(ctx context.Context, rq *formats.Request, lowerID string, kind registrationKind) (*regVulns, string, error) {
+	d := rq.Host.Vulnerabilities()
+	if kind == kindLeaf || vulnModeOf(rq) != VulnInfoLocal {
+		return nil, "", nil
+	}
+	st := d.State(vulnEcosystem)
+	if !st.Complete {
+		return nil, "", nil
+	}
+	internal, err := d.InternalNames(ctx, ID, rq.Repo.Name, []string{lowerID})
+	if err != nil {
+		return nil, "", err
+	}
+	v := &regVulns{d: d, lowerID: lowerID, internal: internal[lowerID]}
+	return v, "/vulnerabilities/" + strconv.FormatInt(st.Epoch, 10) + "/" + strconv.FormatBool(v.internal), nil
+}
+
+// regVuln is an element of an entry's vulnerabilities: the advisory's address by the url rule of R-VULN-017 and its severity as
+// the string of R-VULN-018's integer.
+type regVuln struct {
+	AdvisoryURL string `json:"advisoryUrl"`
+	Severity    string `json:"severity"`
+}
+
+// regAdvisory is an advisory of the ID with its affected entries prepared for many versions.
+type regAdvisory struct {
+	vuln    regVuln
+	entries []*match.Entry
+}
+
+// byVersion returns the vulnerabilities of each version, by its URL form, for registration.Doc.Vulnerabilities: nil when v is nil
+// (Quader's data does not decide), an empty map for an internal name or one without advisories. It reads the advisories of the ID
+// in one query.
+func (v *regVulns) byVersion(ctx context.Context, vs []rows.RegistrationVersion) (map[string]json.RawMessage, error) {
+	if v == nil {
+		return nil, nil
+	}
+	out := map[string]json.RawMessage{}
+	if v.internal {
+		return out, nil
+	}
+	found, err := v.d.ForNames(ctx, vulnEcosystem, []string{v.lowerID})
+	if err != nil {
+		return nil, err
+	}
+	var list []regAdvisory
+	for _, a := range found[v.lowerID] {
+		p := regAdvisory{vuln: regVuln{AdvisoryURL: advisory.URLOf(a.CanonicalID, a.Aliases), Severity: strconv.Itoa(nugetSeverity(a))}}
+		for _, e := range a.Affected {
+			if e.Name == v.lowerID {
+				p.entries = append(p.entries, match.Prepare((*Format)(nil), e))
+			}
+		}
+		list = append(list, p)
+	}
+	for _, rv := range vs {
+		hits := affecting(list, rv.LowerVersion)
+		if len(hits) == 0 {
+			continue
+		}
+		b, err := json.Marshal(hits)
+		if err != nil {
+			return nil, err
+		}
+		out[rv.LowerVersion] = b
+	}
+	return out, nil
+}
+
+// affecting lists the advisories one of whose entries affects the version, one per address with the highest severity, ordered by
+// address.
+func affecting(list []regAdvisory, ver string) []regVuln {
+	byURL := map[string]regVuln{}
+	for _, p := range list {
+		for _, e := range p.entries {
+			if !e.Affects(ver).Affected {
+				continue
+			}
+			if old, ok := byURL[p.vuln.AdvisoryURL]; !ok || old.Severity < p.vuln.Severity {
+				byURL[p.vuln.AdvisoryURL] = p.vuln
+			}
+			break
+		}
+	}
+	out := make([]regVuln, 0, len(byURL))
+	for _, rv := range byURL {
+		out = append(out, rv)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].AdvisoryURL < out[j].AdvisoryURL })
+	return out
 }

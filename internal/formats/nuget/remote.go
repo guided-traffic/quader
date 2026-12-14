@@ -484,7 +484,7 @@ func (remoteAdapter) OnFill(ctx context.Context, tx formats.Tx, ev formats.FillE
 // leaves only), and the version list. The request path renders with the hive and the paging of
 // the request (handlers_remote.go), which this is one instance of; the service index is the
 // repository's own and does not depend on the upstream's (R-NUGET-015).
-func (a remoteAdapter) Rewrite(_ context.Context, _ formats.RemoteContext, p formats.Path, doc []byte, links formats.LinkBuilder) ([]byte, error) {
+func (a remoteAdapter) Rewrite(ctx context.Context, _ formats.RemoteContext, p formats.Path, doc []byte, links formats.LinkBuilder) ([]byte, error) {
 	t, err := parseTarget(p)
 	if err != nil {
 		return nil, err
@@ -520,7 +520,7 @@ func (a remoteAdapter) Rewrite(_ context.Context, _ formats.RemoteContext, p for
 		} else if leaves, err = remote.ParsePage(doc, MaxDocumentBytes); err != nil {
 			return nil, err
 		}
-		return found(renderRegistration(registrationRender{
+		return found(renderRegistration(ctx, registrationRender{
 			feed: feed, hive: registration.SemVer2, lowerID: t.id, paging: registration.Paging{},
 			versions: remote.Merge(leaves, t.id), kind: regKindOf(t.kind), lower: t.lower, upper: t.upper,
 		}))

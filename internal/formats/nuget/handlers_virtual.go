@@ -214,6 +214,10 @@ func (f *Format) virtualRegistration(ctx context.Context, rq *formats.Request, w
 		Paging:  pg,
 	}
 	keep := exposes(viewOf(rq), lowerID)
+	vulns, vulnInput, err := registrationVulns(ctx, rq, lowerID, kind)
+	if err != nil {
+		return err
+	}
 	variant := string(hive)
 	lower, upper, ver := rq.Params.Get("lower"), rq.Params.Get("upper"), rq.Params.Get("version")
 	switch kind {
@@ -224,9 +228,9 @@ func (f *Format) virtualRegistration(ctx context.Context, rq *formats.Request, w
 	case kindLeaf:
 		variant += "/leaf/" + ver
 	}
-	err := f.serveVirtual(ctx, rq, w, lowerID, virtualDoc{
+	err = f.serveVirtual(ctx, rq, w, lowerID, virtualDoc{
 		kind: merge.Registration, variant: variant, gzip: hive.Gzipped(),
-		settings: strconv.Itoa(pg.PageSize) + "/" + strconv.Itoa(pg.InlineBelow),
+		settings: strconv.Itoa(pg.PageSize) + "/" + strconv.Itoa(pg.InlineBelow) + vulnInput,
 		render: func(entries []merge.Entry) ([]byte, bool, error) {
 			all := make([]rows.RegistrationVersion, len(entries))
 			doc.Extras = map[string]registration.Passthrough{}
@@ -246,6 +250,10 @@ func (f *Format) virtualRegistration(ctx context.Context, rq *formats.Request, w
 				found = true
 				err   error
 			)
+			// The merge is rendered within the request; its context reads Quader's advisory data.
+			if doc.Vulnerabilities, err = vulns.byVersion(ctx, vs); err != nil {
+				return nil, false, err
+			}
 			switch kind {
 			case kindIndex:
 				body, err = doc.Index(vs)

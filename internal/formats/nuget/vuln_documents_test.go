@@ -32,6 +32,8 @@ type scanning struct {
 	pages   map[string][]byte
 	renders int
 	counted []string
+	// forNames counts the reads of the advisories of names (the registration entries, R-VULN-032).
+	forNames int
 }
 
 func newScanning(advs ...advisory.Advisory) *scanning {
@@ -57,6 +59,22 @@ func (s *scanning) PageKey(_ context.Context, _ string, _ formats.ID, repo qname
 
 func (s *scanning) All(context.Context, string) ([]advisory.Advisory, error) {
 	return s.advs, nil
+}
+
+func (s *scanning) ForNames(_ context.Context, _ string, names []string) (map[string][]advisory.Advisory, error) {
+	s.forNames++
+	out := map[string][]advisory.Advisory{}
+	for _, n := range names {
+		for _, a := range s.advs {
+			for _, e := range a.Affected {
+				if e.Name == n {
+					out[n] = append(out[n], a)
+					break
+				}
+			}
+		}
+	}
+	return out, nil
 }
 
 func (s *scanning) InternalNames(_ context.Context, _ formats.ID, repo qname.Repo, names []string) (map[string]bool, error) {

@@ -13,7 +13,7 @@ installation chose Trivy, [Grype, the default tool](#grype-the-default-tool-r-vu
 ([Container images](#container-images-r-vuln-033-to-r-vuln-037-r-vuln-041-to-r-vuln-043-r-vuln-048-r-vuln-049), R-VULN-033 to
 R-VULN-037, R-VULN-041 to R-VULN-046, R-VULN-048, R-VULN-049), and a version's grade with its count of fixable findings is built
 ([R-VULN-038 to R-VULN-040](#the-grade-of-a-version-r-vuln-038-r-vuln-039)).
-The specification is [spec/vulnerability-scanning.md](../spec/vulnerability-scanning.md) (R-VULN-030 to R-VULN-032 are P1 and not built), the
+The specification is [spec/vulnerability-scanning.md](../spec/vulnerability-scanning.md) (R-VULN-030 is P1 and not built; R-VULN-031 and R-VULN-032 are built), the
 roadmap entry [M4b](../coverage/roadmap.md#m4b--vulnerability-scanning), the beta plan's phase 6. The decisions
 behind the contracts are [Q-VULN-23 to Q-VULN-27](../spec/vulnerability-scanning.md#q-vuln-23--the-package-layout-of-the-scanning-and-the-leaf-move-of-the-untrusted-content-limits)
 and [ADR-150](../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter).
