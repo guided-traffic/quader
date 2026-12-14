@@ -13985,9 +13985,13 @@ lost site's connection left out, the same step took 8.9 s and 10.5 s (runs 2 and
 |---|---|---|---|
 | (a) The recovery release lists its own connections alone; the lost site's comes back into the values when its site does (chosen) | A blob whose only copy is at the lost site is `503`, as R-HA-024 asks | The failover waits for no store that cannot answer; the answer of the lag window is the same | Two connection lists to keep in Git; while the primary site's store survives a loss of its database alone, its copies wait for the element to come back |
 | (b) Both connections, as before | The same list at both sites | One list | The failover's post-restore waits on the dead store, the RTO grows with the number of blobs |
-| (c) verify ends a connection's checks once it proves unreachable | A change of `storage verify` | Both lists work | A change of R-STOR-058 for a case (a) avoids; open as a recommendation |
+| (c) verify ends a connection's checks once it proves unreachable | A change of `storage verify` | Both lists work | A change of R-STOR-058 for a case (a) avoids; built since [Q-STOR-786](storage.md#q-stor-786--the-operator-check-ends-a-connection-that-proves-unreachable) |
 
 **Choice:** (a). **Applied in the spec:** R-HA-026 (topology). **Built:** the drill's values ([up.sh](../../hack/dr-drill/up.sh)).
+
+Since Q-STOR-786 `storage verify` ends a connection's checks after three copies in a row found its store unreachable, so a release
+that lists both connections would no longer wait 740 s in its post-restore (derived, not run on two sites). (a) stays the choice: what a
+connection whose store is gone does to writes and reads (R-STOR-051, R-STOR-059) was not checked for this case.
 
 ### Q-HA-562 · The route attaches to the HTTPS listeners of the chart's Gateway alone
 

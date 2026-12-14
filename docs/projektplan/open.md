@@ -563,6 +563,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    the state the shot names), so a render now fails for a docs shot of its screen whose state it never compares; the cleanup seed
    repairs a rule a reused instance's schedule ran; the members screen's renders open the remove dialog; a byte count is no longer
    masked as a digest (R-UI-276, Q-UI-2128, Q-UI-2129). The gate's purge before every render run can go now (§3).
+   RS-27 landed the same day: the chart's own Gateway carries Quader on its HTTPS listeners alone (`sectionName`; an HTTP listener
+   only with `gateway.create.routeHTTPListeners`, for TLS ended in front of it; Q-HA-562, H-3634 closed); the chart refuses an API
+   role's handler timeout that the pod would refuse at start (R-API-017); an archtest rule refuses pprof labels in Quader's code
+   (R-OPS-027, H-3631 kept dormant); `quader admin storage verify` ends a connection after three copies in a row found its store
+   unreachable, reports the copies not checked and goes on with the others (R-STOR-058, Q-STOR-786; Q-HA-561 notes it and keeps (a));
+   an LFS batch measured once: two or three statements an object (R-HF-027).
 
 ## 2 · Open work
 
@@ -584,22 +590,19 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
     The web's fake catalog still says Hugging Face has no class virtual, and the Bastion lists the readable claims of a registry token
     without the Xet kind's `x` (Q-BAS-339), so H-3626 and H-3635 (Xet through a Bastion) are FC-19's. Not run: `hf_xet` itself (FC-20).
   - The integration harness runs with `api.handler_timeout` at 5 s since RS-6: a slow management handler on a loaded runner answers
-    `503`; to be watched in the nightly shards. A chart value with a short grace period for the API role now stops its start; the chart
-    has no render-time check of it. A start whose grace period is unknown is not checked (accepted: the 25 s default would refuse the
-    defaults).
+    `503`; to be watched in the nightly shards. A chart value whose grace period the API role would refuse fails `helm template`
+    since RS-27. A start whose grace period is unknown is not checked (accepted: the 25 s default would refuse the defaults).
 - **What FC-13, FC-27, RS-17 and RS-16 left** (their builders, 2026-12-14):
-  - An LFS batch costs about five queries an object, up to 5,000 for its 1,000 objects: measured once with a large batch before anything
-    is optimised. `hf` itself and huggingface.js's five parts at once were not run against the routes (FC-20).
+  - An LFS batch costs two or three statements an object (RS-27 measured 2,002 for 1,000 objects not stored and 3,001 for 1,000
+    stored, 3 to 10 s a batch on a loaded machine): one lookup per batch is FC-44's. `hf` ran against the routes (FC-20);
+    huggingface.js's five parts at once did not.
   - H-3632: a Terraform module of a subdirectory shows its repository's root README (FC-28). A held version whose stored download
     answer is gone asks the upstream rather than answer the root; accepted.
-  - H-3634: an HTTP listener of the chart's own Gateway serves Quader in plain text; the route is to attach only to its HTTPS listeners
-    (`sectionName`), or a plain listener refused unless a value allows it. The Gateway, the Service values and the extension points
-    are held at the render and schema tier (Q-HA-558); a nightly case with a Gateway controller only if the nightly can pay for it.
-  - H-3631: a support bundle's heap and CPU profiles are not redacted, dormant while Quader sets no pprof labels; an archtest ban on
-    `pprof.Labels`, `pprof.Do` and `SetGoroutineLabels` keeps it so. H-3630 (a credential of an unknown shape in free text) is
-    accepted: shapes are added as they turn up. Not run: three web and two worker replicas, a bundle without Valkey.
-  - The docs shots' normalizer takes a byte count of twelve digits for a digest (`new-huggingface`'s 150 GiB default); a digest has a
-    letter (RS-24).
+  - The chart's Gateway, the Service values and the extension points are held at the render and schema tier (Q-HA-558); a nightly
+    case with a Gateway controller only if the nightly can pay for it.
+  - H-3631 stays open and dormant: RS-27's archtest rule refuses pprof labels in Quader's code, not in a dependency. H-3630 (a
+    credential of an unknown shape in free text) is accepted: shapes are added as they turn up. Not run: three web and two worker
+    replicas, a bundle without Valkey.
 - **What RS-12, FC-6, FC-43 and FC-12 left** (their builders, 2026-12-14):
   - FC-18 adds the shadow check of R-REPO-048 to `create_repo` with its audit event (H-3617, dormant until the class virtual); FC-13
     Accepted: a model whose `main`
