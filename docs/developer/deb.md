@@ -387,7 +387,8 @@ lock of the directory. `RecordRelease` is the single place that decides the floo
 **Jobs** ([remote_parse.go](../../internal/formatdata/deb/remote_parse.go), [housekeeping.go](../../internal/formatdata/deb/housekeeping.go),
 [refresh_remote.go](../../internal/formatdata/deb/refresh_remote.go), [jobs.go](../../internal/formatdata/deb/jobs.go)): `deb-remote-parse` (queue
 `index`, coalesced per repository, directory and index path) reads the hash the stored release names, fetches the index through
-`Host.BackgroundUpstream` (by hash when the release has `Acquire-By-Hash`), and replaces the rows in one transaction (bounds 1 GiB and 1,000,000
+`Host.BackgroundUpstream` (by hash when a release below `dists/` has `Acquire-By-Hash`; a flat directory's index at its plain path, Q-DEB-162:
+`byHashPath`), and replaces the rows in one transaction (bounds 1 GiB and 1,000,000
 paragraphs, `too_many_entries`); an empty path fetches the release of a directory (recording an absent suite) and enqueues the parses of its scope.
 Each run is counted in `quader_deb_remote_parse_total{outcome}` through `RemoteJobs.CountParse`, which `startDebRemote`
 ([wire_deb_remote.go](../../internal/app/wire_deb_remote.go)) registers. The rows keep each paragraph's `Source:` field

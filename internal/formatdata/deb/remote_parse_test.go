@@ -3,12 +3,22 @@ package deb
 import (
 	"bytes"
 	"compress/gzip"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
 	"io"
+	"net/url"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats/deb/control"
+	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 func paragraph(t *testing.T, text string) control.Paragraph {
@@ -93,5 +103,71 @@ func TestParseDedupKeyCoalescesPerRepositoryDirectoryAndIndex(t *testing.T) {
 	}
 	if spec := parseSpec(ParseArgs{RepoID: 7, Dir: "dists/stable", Path: "p"}); spec.Kind != RemoteParseJobKind || spec.TargetKey != "7" {
 		t.Errorf("spec = %+v", spec)
+	}
+}
+
+// pathUpstream answers the parse's fetches of one index body and records them. Artifact holds the path to the rules of a client's path
+// first, as the background fill does before anything else (formathost's fillPath, R-ARCH-005): a path with a "." segment is refused
+// there, which the job deb-remote-parse met as "background fill refused: not_admitted".
+type pathUpstream struct {
+	body                 []byte
+	artifacts, documents []string
+}
+
+func (u *pathUpstream) Base() *url.URL            { return &url.URL{Scheme: "https", Host: "deb.example"} }
+func (u *pathUpstream) Settings() json.RawMessage { return nil }
+func (u *pathUpstream) Get(context.Context, *url.URL, string, int64) (*discover.Response, error) {
+	return nil, errors.New("not used")
+}
+
+func (u *pathUpstream) Document(_ context.Context, p, _ string) ([]byte, bool, error) {
+	u.documents = append(u.documents, p)
+	return u.body, true, nil
+}
+
+func (u *pathUpstream) Artifact(_ context.Context, p string, _ int64) ([]byte, bool, error) {
+	u.artifacts = append(u.artifacts, p)
+	if err := repository.CheckPath(p); err != nil {
+		return nil, false, err
+	}
+	return u.body, true, nil
+}
+
+// TestR_DEB_023_TheParseReadsADistsIndexByItsHashAndAFlatDirectorysAtItsPlainPath: below dists/ a release that says Acquire-By-Hash
+// has its index read by hash beside the file; a flat directory's index and the flat root's are read at their plain path, which the
+// release's hash verifies, never at a by-hash path that holds a "." segment or that the remote takes for a package file
+// (formats/debian.md Q-DEB-162); without Acquire-By-Hash every index is read at its plain path. Unit, microseconds, a few bytes.
+func TestR_DEB_023_TheParseReadsADistsIndexByItsHashAndAFlatDirectorysAtItsPlainPath(t *testing.T) {
+	body := []byte("Package: hello\n")
+	sum := sha256.Sum256(body)
+	hexSum := hex.EncodeToString(sum[:])
+	for _, c := range []struct {
+		name, dir, file    string
+		byHash             bool
+		artifact, document string
+	}{
+		{"a suite by hash", "dists/stable", "main/binary-amd64/Packages.gz", true, "dists/stable/main/binary-amd64/by-hash/SHA256/" + hexSum, ""},
+		{"a file at the top of a suite by hash", "dists/stable", "Packages.gz", true, "dists/stable/by-hash/SHA256/" + hexSum, ""},
+		{"a suite without by-hash", "dists/stable", "main/binary-amd64/Packages.gz", false, "", "dists/stable/main/binary-amd64/Packages.gz"},
+		{"a flat directory", "binary", "Packages.gz", true, "", "binary/Packages.gz"},
+		{"the flat root", "", "Packages.gz", true, "", "Packages.gz"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			up := &pathUpstream{body: body}
+			ref := rows.IndexRef{Path: strings.TrimSuffix(c.file, ".gz"), File: c.file, SHA256: sum}
+			got, err := (&RemoteJobs{}).fetchIndex(context.Background(), up, rows.Release{ByHash: c.byHash}, c.dir, ref)
+			if err != nil {
+				t.Fatalf("fetchIndex: %v (artifacts %q)", err, up.artifacts)
+			}
+			if !bytes.Equal(got, body) {
+				t.Errorf("body %q", got)
+			}
+			if want := slices.DeleteFunc([]string{c.artifact}, func(s string) bool { return s == "" }); !slices.Equal(up.artifacts, want) {
+				t.Errorf("artifacts %q, want %q", up.artifacts, want)
+			}
+			if want := slices.DeleteFunc([]string{c.document}, func(s string) bool { return s == "" }); !slices.Equal(up.documents, want) {
+				t.Errorf("documents %q, want %q", up.documents, want)
+			}
+		})
 	}
 }

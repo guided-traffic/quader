@@ -381,10 +381,10 @@ func (j *RemoteJobs) dropIndex(ctx context.Context, a ParseArgs) error {
 	})
 }
 
-// fetchIndex reads the full index the release names: by its hash when the archive serves by-hash, else at its plain path (Q-REPO-272).
+// fetchIndex reads the full index the release names: by its hash when the archive serves by-hash (byHashPath), else at its plain path
+// (Q-REPO-272).
 func (j *RemoteJobs) fetchIndex(ctx context.Context, up discover.Upstream, rel rows.Release, dir string, ref rows.IndexRef) ([]byte, error) {
-	if rel.ByHash {
-		p := join(dir, path.Dir(ref.File)+"/by-hash/SHA256/"+hex.EncodeToString(ref.SHA256[:]))
+	if p, ok := byHashPath(rel, dir, ref); ok {
 		body, found, err := up.Artifact(ctx, p, maxIndexDownload)
 		if err != nil {
 			return nil, err
@@ -404,6 +404,20 @@ func (j *RemoteJobs) fetchIndex(ctx context.Context, up discover.Upstream, rel r
 		return nil, fmt.Errorf("the upstream has no %s", join(dir, ref.File))
 	}
 	return body, nil
+}
+
+// byHashPath is the path the parse reads an index at by its hash: by-hash/SHA256/<hex> beside the file, in a release directory below
+// dists/ whose release says Acquire-By-Hash. ok is false for a flat directory (formats/debian.md Q-DEB-162): the remote serves a by-hash
+// file below dists/ only (R-DEB-021), and the same path in a flat directory is a package file's, which no digest verifies, so its
+// index is read at its plain path, which the release's hash verifies.
+func byHashPath(rel rows.Release, dir string, ref rows.IndexRef) (string, bool) {
+	if !rel.ByHash || !strings.HasPrefix(dir, "dists/") {
+		return "", false
+	}
+	if sub := path.Dir(ref.File); sub != "." { // a file at the top of the directory adds no "." segment, which no path may hold (R-ARCH-005)
+		dir = join(dir, sub)
+	}
+	return join(dir, "by-hash/SHA256/"+hex.EncodeToString(ref.SHA256[:])), true
 }
 
 var (

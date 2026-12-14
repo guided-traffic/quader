@@ -1126,8 +1126,10 @@ Acceptance criteria:
   the old release is stored and the new bytes once the release was refreshed, never bytes that no stored release names; the stub
   serving a `Packages.gz` that matches no release answers 502 `deb_index_mismatch`.
 - `GET <repo URL>/dists/stable/main/binary-amd64/Packages.bz2`, not listed, answers 404 and the stub records nothing; the flat
-  directory `binary/` of the stub serves `binary/InRelease`, `binary/Packages.gz` and its package files; a remote of the stub's
-  flat directory with `deb <repo URL> ./` serves `./InRelease` and installs a package in `ubuntu:24.04` (e2e).
+  directory `binary/` of the stub serves `binary/InRelease`, `binary/Packages.gz` and its package files, and the flat root its own,
+  each package file verified against the row the parse of its directory's index wrote (integration,
+  `TestR_DEB_021_TheFlatDirectoryAndTheFlatRootAreServed`); a remote of the stub's flat directory with `deb <repo URL> ./` serves
+  `./InRelease` and installs a package in `ubuntu:24.04` (e2e).
 
 ### R-DEB-022 · Remote repository: pool files and their digests
 Priority: **P2** · Covers: PKG-DEB-021
@@ -1271,8 +1273,10 @@ CREATE INDEX deb_remote_coordinates_suite ON deb_remote_coordinates (repo_id, su
 - The rows are cache rows: a restore without remote caches deletes them, and the rows of `deb_remote_files` with them, with the cache
   (R-BAK-008).
 - **Where the jobs run.** `deb-remote-parse` and the remote's `deb-index` job run on the roles that claim jobs; a parse reads the
-  index through the background path as a by-hash file when the release has `Acquire-By-Hash` and at its plain path otherwise, and
-  replaces the rows of its index path in one transaction. A job with no index path fetches the release of its directory (and
+  index through the background path as a by-hash file when a release below `dists/` has `Acquire-By-Hash`, and at its plain path
+  otherwise and in a flat directory, which the release's hash verifies
+  ([Q-DEB-162](#q-deb-162--a-flat-directorys-index-is-parsed-from-its-plain-path)), and replaces the rows of its index path in one
+  transaction. A job with no index path fetches the release of its directory (and
   records an absent suite) and enqueues the parse of the indexes of its scope that lack rows (Q-DEB-90).
 
 Acceptance criteria:
@@ -1290,6 +1294,8 @@ Acceptance criteria:
   the record `absent` is written and the upload answers 201 without a parse.
 - After the stub publishes a new release whose `main/binary-amd64/Packages` changed and offers it only through a pdiff, the rows
   of that index are replaced within ten seconds of the release being stored, without a client fetching the full index.
+- Unit (`formatdata/deb`, microseconds): `TestR_DEB_023_TheParseReadsADistsIndexByItsHashAndAFlatDirectorysAtItsPlainPath`, the path
+  each kind of directory's index is read at, each one a path the background fill admits (R-ARCH-005).
 
 ### R-DEB-024 · Mirror settings of a Debian remote
 Priority: **P2** · Covers: quader-only
@@ -4732,6 +4738,27 @@ objects. **Built.** R-DEB-022, Q-DEB-160.
 
 **Choice:** (a). **Applied:** `usableRelease` and `parseIndex` of [remote_parse.go](../../../internal/formatdata/deb/remote_parse.go), unchanged.
 
+### Q-DEB-162 · A flat directory's index is parsed from its plain path
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-49) — selected from the options below; it stands until the owner
+objects. **Built.** R-DEB-021, R-DEB-023.
+
+Context: the parse read every index by hash when its release said `Acquire-By-Hash`, at `path.Dir` of the file plus `by-hash/`. For a
+file at the top of a flat directory that is `binary/./by-hash/SHA256/<hex>` (`./by-hash/…` at the flat root): the background fill
+refuses a path with a `.` segment (R-ARCH-005) as `not_admitted`, so no flat remote's index got rows, and its package files were
+stored unverified or refused. Removing the `.` alone is not enough: the remote takes a by-hash path for one only below `dists/`
+(R-DEB-021); in a flat directory it is a package file's path, which no digest verifies.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Below `dists/` by hash as before; a flat directory's index at its plain path, a metadata document the release's hash verifies (chosen)** | Works under every checksum policy; the index is the copy the cleanup's rows follow (Q-STOR-788) | A flat archive replaced between its release and the index fails the parse once; the next attempt reads the release again |
+| (b) By hash without the `.` segment, the by-hash path read as content | One rule for both layouts | Stored unverified and counted under `verify-if-available`, refused under `require`: no rows again |
+| (c) As (b), and a flat directory's by-hash path made a by-hash file of the remote | Verified by its digest, for the parse and for APT | A layout change of routes, hooks and the cleanup's rows for a case not verified against APT ([H-3659](#h-3659--a-flat-directorys-by-hash-path-is-a-package-files-path)) |
+
+**Choice:** (a). **Applied:** `byHashPath` and `fetchIndex` of [remote_parse.go](../../../internal/formatdata/deb/remote_parse.go). Tests:
+`TestR_DEB_023_TheParseReadsADistsIndexByItsHashAndAFlatDirectorysAtItsPlainPath` (unit),
+`TestR_DEB_021_TheFlatDirectoryAndTheFlatRootAreServed` (integration).
+
 ### Q-DEB-149 · A suite stands for the release its codename names, and a package is matched by its source in that release
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
@@ -4865,6 +4892,14 @@ first parse of an index. Rows follow the release, not the clients, so pdiffs do 
 for the parse of the file's indexes (Q-DEB-160); the window is a parse longer than that, or a file no index of a stored release lists. The client verifies the file against the index it read, so a wrong file fails at the client, and stays in the cache until
 an operator deletes it; the delivery rules hold it to the version its own control data declares (R-DEB-036). `require` closes the gap at the cost of 502 answers in that window. Live once the remote class is built;
 real for upstreams that serve wrong pool files.
+
+### H-3659 · A flat directory's by-hash path is a package file's path
+
+The remote takes a by-hash path for one only below `dists/` (R-DEB-021). When a flat archive's release says `Acquire-By-Hash` and APT
+asks `<dir>/by-hash/SHA256/<hex>`, the path is content: `verify-if-available` stores it without a digest and counts it, `require`
+refuses it with 502 `upstream_digest_missing`, and the client's update fails. Whether APT asks a flat directory by hash is not verified;
+the parse does not (Q-DEB-162). The client verifies the index against its release, so a wrong file fails there and stays in the cache
+until it is deleted. Live for every flat remote; real for a flat archive that announces by-hash, under `require`.
 
 ### H-626 · A verified remote fails closed when its upstream signs with a new key
 

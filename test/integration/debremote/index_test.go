@@ -198,18 +198,29 @@ func TestR_DEB_021_TheFlatDirectoryAndTheFlatRootAreServed(t *testing.T) {
 			t.Errorf("%s: InRelease without the dot segment %d", c.repo, b.Status)
 		}
 	}
-	// A package file of the flat directory is content.
-	var deb string
-	for _, f := range e.stub.Files() {
-		if strings.HasPrefix(f.Path, "/flat/binary/") {
-			deb = strings.TrimPrefix(f.Path, "/flat/")
+	// A package file of either flat repository is content, verified against the digest the parse of its Packages index wrote: the
+	// parse reads a flat directory's index at its plain path, since a flat directory's by-hash path is no by-hash file of the remote
+	// (Q-DEB-162).
+	for _, c := range []struct{ repo, prefix string }{{rFlat, "/flat/"}, {rFlatRoot, "/flatroot/"}} {
+		var deb, digest string
+		for _, f := range e.stub.Files() {
+			if p, ok := strings.CutPrefix(f.Path, c.prefix); ok && strings.HasSuffix(p, ".deb") {
+				deb, digest = p, f.SHA256
+			}
 		}
-	}
-	if deb == "" {
-		t.Fatal("the stub lists no package of the flat directory")
-	}
-	if a := e.get(rFlat, deb); a.Status != http.StatusOK {
-		t.Errorf("package of the flat directory = %d", a.Status)
+		if deb == "" {
+			t.Fatalf("%s: the stub lists no package of the flat repository", c.repo)
+		}
+		id := e.repoID(c.repo)
+		eventually(t, 10*time.Second, c.repo+": the parsed row of "+deb, func() bool {
+			return e.st.Number(`SELECT count(*) FROM deb_remote_entries WHERE repo_id = $1 AND path = $2`, id, deb) == 1
+		})
+		if a := e.get(c.repo, deb); a.Status != http.StatusOK || sum(a.Body) != digest {
+			t.Errorf("%s: package of the flat repository = %d", c.repo, a.Status)
+		}
+		if l := grepLines(e.r.Metrics(t), "quader_deb_unverified_fills_total{"); strings.Contains(l, "/"+c.repo+`"`) {
+			t.Errorf("%s: the package file was stored unverified: %s", c.repo, l)
+		}
 	}
 	// Any other dot segment is refused.
 	if a := e.get(rFlat, "./../InRelease"); a.Status != http.StatusBadRequest {
