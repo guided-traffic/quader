@@ -8496,8 +8496,10 @@ host to `packages`), R-HA-062 (path pools inside their role's prefixes).
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Superseded in part by [Q-REPO-212](repositories-and-proxy.md#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared): the registry URL holds the project key and the repository key, so the rule's path is `^/api/npm/[^/]+/[^/]+/-/npm/v1/oidc/`.
 Applied on 2026-12-14 with R-NPM-022 as `/api/npm/[^/]+/[^/]+/-/npm/v1/oidc/.*` (no `^`, since an Ingress path starts with `/`; `.*`
 for implementations that match the whole path). The revisit condition below holds for HAProxy Ingress with its default order;
-[Q-HA-553](#q-ha-553--haproxy-ingress-checks-the-exchanges-regex-path-first-by-its-path-type-order) records how it is met, and the
-owner's choice between that and (b) is open.
+[Q-HA-553](#q-ha-553--haproxy-ingress-checks-the-exchanges-regex-path-first-by-its-path-type-order) records how it is met.
+**The owner chose (b) on 2026-12-14** (asked between Q-HA-553's (a) and this block's (b), he picked "(b) packages bedient Exchange"):
+`packages` answers the exchange below a registry URL itself, on every edge, and the regular-expression rule goes. FC-43 builds it;
+until it lands the rule of (a) stays.
 
 Context: R-NPM-022 (built on 2026-12-14) serves the trusted-publishing exchange at the host root
 (npm) and below every registry URL (pnpm from 11.28.7 and 12.15.0, Yarn 4): `/api/npm/<repoKey>/-/npm/v1/oidc/token/exchange/package/<name>`.
@@ -14264,8 +14266,8 @@ nightly's `drain-roles` leg shows the commands (about 530) and the replicas' CPU
 
 ### Q-HA-553 · HAProxy Ingress checks the exchange's regex path first by its `path-type-order`
 
-Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects.
-The owner's choice between this and Q-HA-72 (b) is open.
+Status: **Superseded by the owner** on 2026-12-14: he chose Q-HA-72 (b), `packages` serves the exchange ("(b) packages bedient
+Exchange"); FC-43 builds it and removes the rule and this block's controller key. Until then the block below describes what is built.
 
 Context: Q-HA-72 (a) renders the npm exchange below a registry URL as a regular-expression path. HAProxy Ingress documents its global
 key `path-type-order` (default `exact,prefix,begin,regex`) as the order in which paths of different types are matched, with regex paths

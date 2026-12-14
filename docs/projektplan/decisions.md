@@ -5,6 +5,15 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-14 · The small runners' Docker containers in the pod's budget
+
+Asked whether the small runner class (`wds18-small`, `runs-on: self-hosted`) should run its Docker containers in the pod's cgroup
+as the large class does since 2026-11-18, with two CPUs requested instead of one, the owner chose that option ("(a) small wie large").
+Applied in his flux-runner as 88a6df1 (`runners/app/scale-set-small.yml`, its README): `dockerd` with `--cgroup-parent` set to the
+pod's cgroup, the Docker containers' `cpu.weight` 200 inside the pod, `runner` and `dind` one CPU each. By request
+6 x 10 + 24 x 2 = 108 of 96 CPUs: at full load some small pods wait Pending instead of stalling on a crowded node, as five of six
+UI layout legs and an integration shard did in run 49151232121.
+
 ## 2026-12-13 · This session completes what is begun, no new registry
 
 The owner, during the session of 2026-12-13: "Wir fangen keine Registries an die zu "later" gehören. Diese Session ist für die

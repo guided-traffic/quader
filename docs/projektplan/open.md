@@ -468,14 +468,38 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    Q-API-556, Q-STOR-782, Q-UI-2102, Q-UI-2103, H-3589, H-3590). What it left: H-3589 and H-3590 (§2, §4); the storage page has no link to
    **Client certificates** (R-UI-034); no alert rule ships for the expiry gauge, the manual gives the PromQL; the Terraform provider has no
    `headers` (no write-only argument inside a list of objects).
+   **The owner answered the open questions on 2026-12-14** (asked one at a time): Q-HF-78 (a), every file of a commit is an item of
+   its version, gross counted per commit (FC-11 starts); Q-NPM-68 stays (a), "Wie heute ist denke ich erstmal okay." (FC-6 not
+   built); H-3590 (a), a client certificate stores the hosts it may be presented to (RS-26, with RS-3's rest); Q-HA-72 (b), `packages`
+   serves npm's exchange below a registry URL on every edge, the regular-expression rule goes (FC-43); the small runner class runs its
+   Docker containers in the pod's budget with two CPUs requested (flux-runner 88a6df1, [decisions.md](decisions.md#2026-12-14--the-small-runners-docker-containers-in-the-pods-budget)).
+   FC-4, RS-11, FC-41, FC-42, RS-21 and RS-22 landed the same day. FC-4: a virtual npm repository rewrites tarball-URL dependencies to
+   `-/external/<remote>/…` for the generic remotes of its project it names (`externalDependencies`, a detail setting), served by that
+   remote for the caller through the host's hand-over to a files serving (R-NPM-034, Q-NPM-111 to Q-NPM-113, ADR-525). RS-11: a request
+   resolves through a nested virtual repository, each virtual on the chain admitting it by its patterns, pins and gate; every reader of
+   the member list reads the effective list (R-REPO-018, Q-REPO-587 to Q-REPO-590, Q-VULN-371; H-351 and H-327 closed). FC-41: a generic
+   repository in the Maven 2 layout (`generic.moduleLayout`) keeps the newest versions of each module by a cleanup rule and answers a
+   module's latest version (R-GENERIC-012, Q-GENERIC-48, Q-GENERIC-49, ADR-523, Maven's layout and version leaves shared as
+   `internal/formats/maven2`); FC-42: a generic remote answers the SHA-256 its upstream states for a file it has not stored
+   (R-GENERIC-013, Q-GENERIC-50). RS-21: Terraform's discovery and an Ollama pull work through a Bastion on a bound host (R-BAS-057,
+   R-AUTH-050, interface version 26; H-3000 and H-3118 closed); RS-22: an anonymous `/v2/_catalog` at a Bastion is answered from the
+   public catalogue, never forwarded (R-BAS-099, Q-BAS-563 to Q-BAS-565, ADR-524). What they left: Yarn 4 sends no credentials for a
+   tarball URL, so a private generic remote fails with Yarn (H-3603); a mistyped key of `externalDependencies` is skipped silently
+   (Q-NPM-112); the effective member list still lists what lies below a disabled nested virtual, which the resolution skips (Q-REPO-588);
+   the anonymous catalog is empty while the web interface is off (Q-BAS-565); H-3600 (a redirected file has no digest until stored);
+   §2's two items of FC-41.
 
 ## 2 · Open work
 
-- **RS-3's rest** (the builder of RS-3, 2026-12-14): (1) [H-3589](../security/egress.md#h-3589--a-pooled-connection-keeps-the-client-certificate-decision-of-the-request-that-opened-it),
+- **RS-3's rest, built by RS-26 since 2026-12-14** (the builder of RS-3, 2026-12-14): (1) [H-3589](../security/egress.md#h-3589--a-pooled-connection-keeps-the-client-certificate-decision-of-the-request-that-opened-it),
   a pooled connection keeps the certificate decision of the request that opened it: a second transport for the requests that must not
   present the certificate (`internal/outbound`, unit plus the `proxy` integration stub, about 1 s); (2) the storage page's link to
   **Client certificates** beside its outbound-proxies hint (R-UI-034, one line and a render); (3) an alert rule for
-  `quader_client_certificate_expiry_timestamp_seconds` where the chart keeps its rules. H-3590 waits for the owner (§4).
+  `quader_client_certificate_expiry_timestamp_seconds` where the chart keeps its rules; (4) H-3590 by the owner's (a).
+- **FC-41's two findings** (the builder of FC-41, 2026-12-14): the web capabilities give Maven's cleanup `lines: false` while the
+  server accepts release-line conditions for Maven, and the generic module layout inherits it; the **Module layout** select is about
+  450 px wide for "None" and "Maven 2 layout" (the shared schema form's select width; whether other formats' selects share it is not
+  checked). Both for the next small package.
 - **FU-6 landed on 2026-12-13** (a Debian remote's and an upstream registry's keys listed by user ID and date, `archive-keys.ts`;
   the render check `tall-page`; the confirmation before access is taken away names the pipeline; a format's `FileProperties`, so a
   provider version shows kind, namespace and type and each zip its platform and `h1:`, ADR-477). **What it left:** the refusal of a
@@ -710,31 +734,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 4 · Waiting for the owner
 
-- **H-3590, who may name a stored client certificate in a remote?** (the builder of RS-3, 2026-12-14): storing a certificate needs
-  `settings:write`, naming one in a remote only `repositories:write-config`, so a repository administrator can present a partner's
-  certificate to any host that trusts it. **(a) recommended:** each certificate stores the hosts (patterns) it may be presented to; a
-  remote whose URL is outside them is refused at save and in the upstream test (about 1 day: a column, the check, the field on the
-  certificate's page); (b) naming a certificate needs `settings:write` too (smallest, but a repository administrator can no longer set up
-  a partner's remote alone); (c) as built, documented as H-3590. Asked on 2026-12-14.
-- **HAProxy's `path-type-order` on the owner's cluster, for pnpm's and Yarn's trusted publishing** (the builder of FC-5, 2026-12-14):
-  HAProxy Ingress checks prefix paths before regex paths by default, so on wds18-k8s-main the registry-relative exchange route
-  (`…/-/npm/v1/oidc/token/exchange/package/…`) reaches the `packages` role and answers 404; npm 11 exchanges at the host root and works.
-  The fix is `path-type-order: regex,exact,prefix,begin` in the controller's values, which ranks every regex path and wildcard host of
-  that controller first (the chart has no other regex rule today). The controller is the cluster's, not `apps/quader`, so it is his to
-  change; not urgent while nobody publishes from pnpm or Yarn with an ID token. Noted on 2026-12-14.
-- **Q-HF-78, is every file of a Hugging Face commit an item of that commit's version?** (FC-10, 2026-12-13): **(a) recommended:**
-  yes; cleanup, the trash and the version page work as for every format, bytes are stored once, but the gross size counts an
-  unchanged file once per commit (20 commits of a 10 GB model count 200 GB against the quota, H-3523); (b) one item per distinct
-  file: the gross size is right, but removing an old commit can free a file a newer commit lists, so every cleanup, trash and copy
-  checks later listings. The spec is written with (a); FC-11 waits. Asked on 2026-12-13.
-- **Q-NPM-68, pnpm 11 and 12 unpublish through a virtual repository** (examined again as he asked, formats plan, 2026-12-13): (a) as
-  today, they unpublish at the deployment target and wait about 70 s for a `409` through the virtual; (b) the virtual accepts its
-  synthetic `_rev` (about 1 day, weakens R-NPM-009's check); **(c) recommended:** the virtual's `_rev` carries the target's `rev_seq`
-  and a hash of the merge, so pnpm unpublishes through the virtual and the check stays exact (1 day, FC-6). Asked on 2026-12-13.
-- **A CPU request for the small runner class** (the builder of UT-11, 2026-12-13): the class `self-hosted` requests no CPU, so in run
-  49151232121 the scheduler put five of six layout legs and an integration shard on one node, which stalled for five minutes (§3).
-  Proposal: a CPU request for the small class in flux-runner, or the layout legs on `large`. A change of the owner's runner
-  configuration, so it waits for his word.
+Nothing open: the owner answered every question on 2026-12-14 (§1 item 5).
+
 Decisions to present, one at a time ([rules.md](rules.md#5--decisions-and-the-owners-answers)), after deciding by his rules
 whatever they already answer (his answers of 2026-12-09: [decisions.md](decisions.md#2026-12-09--the-security-gaps-of-2026-12-01-are-to-be-closed-and-the-open-questions-of-his-installation)): none open since his answers
 of 2026-12-12 (the German versions tables stay blocks; promotion is built with M8).

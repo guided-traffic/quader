@@ -5047,7 +5047,9 @@ Context: the format registered its clients as "npm", "pnpm", "Yarn" and "Yarn Cl
 
 ### Q-NPM-68 · pnpm 11 and 12 unpublish at the deployment target, not through a virtual repository
 
-Status: **Decided by the owner on 2026-10-31** — option (a), to be examined more thoroughly in M6.
+Status: **Decided by the owner on 2026-10-31** — option (a), to be examined more thoroughly in M6. Examined again in the formats plan
+(FC-6, a virtual's `_rev` carrying the target's `rev_seq`), and confirmed by the owner on 2026-12-14: "Wie heute ist denke ich erstmal
+okay." (a) stands; FC-6 is not built.
 
 Context: Q-NPM-49 point 5: pnpm 11 and 12 read the package with a plain `GET` and send its `_rev` back in
 `PUT {name}/-rev/{rev}`. Through a virtual repository that `_rev` is the merge's synthetic one, which R-NPM-009 does not accept
