@@ -14475,7 +14475,7 @@ What the rows mean for a file the remote holds decides what stays.
 | npm | (a) A version whose tarball the remote holds keeps its facts, and its package keeps its record; every other version's facts and a package with no such version go (chosen) | The tarball is served with its integrity while the upstream is unreachable, a later document still marks it removed (R-NPM-026), the provenance check reads its repository (R-SIG-084) | The kept record still counts as proxied for the audit's forwarding (R-NPM-038) of a package the remote holds a tarball of |
 | npm | (b) Every row of the package goes | One statement | A cached tarball is served offline without its announced integrity, and a version the upstream removed in between is no longer reported removed |
 | Helm | (a) Every entry of the removed `index.yaml` goes, the revision rises and each chart is announced (chosen) | The remote's index is rendered from the versions it stored (`helm_versions`), which stay with their archives | — |
-| Debian | (a) An index's rows go with its last stored copy: a metadata entry at its plain path under any compression, or the by-hash file of the SHA-256 the parse read it by (the file part of the task, through the item store's hook); the release records stay (chosen) | Debian's and Ubuntu's archives are read by hash, so a copy is mostly a file; the floor of the anti-rollback rule (R-DEB-019) stays | A package file fetched before a client's next update has no digest to be held to ([H-3651](#h-3651--a-debian-remote-holds-a-package-file-to-no-digest-after-its-index-rows-went)) |
+| Debian | (a) An index's rows go with its last stored copy: a metadata entry at its plain path under any compression, or the by-hash file of the SHA-256 the parse read it by (the file part of the task, through the item store's hook); the release records stay (chosen) | Debian's and Ubuntu's archives are read by hash, so a copy is mostly a file; the floor of the anti-rollback rule (R-DEB-019) stays | A package file fetched before a client's next update has no digest to be held to until its gate has the index parsed again ([H-3651](#h-3651--a-debian-remote-holds-a-package-file-to-no-digest-after-its-index-rows-went), closed) |
 | Debian | (b) Only the plain copy's removal drops rows | No change to the file part | A remote that clients read by hash never loses a row |
 | Debian | (c) The rows go with the release document | One copy to watch | An index nobody reads keeps its rows while the suite is used |
 
@@ -14624,6 +14624,10 @@ fetched. The rows are bytes per collection. What would close it: the Ansible for
 `DocumentRowsDropper`, as npm does (Q-STOR-787).
 
 ### H-3651 · A Debian remote holds a package file to no digest after its index rows went
+
+**Closed on 2026-12-14** by FC-48: the gate enqueues the parse of the indexes that could list the file and waits up to 10 seconds for it
+([formats/debian.md](formats/debian.md) Q-DEB-160); the parse fetches a release whose document went (Q-DEB-161). A parse longer than the
+bound answers as before.
 
 Component: the task `remote-cache-cleanup` (R-STOR-045) and the Debian remote's gate (formats/debian.md R-DEB-022). Subject: a Debian
 remote whose `remote.cache.unusedRetentionHours` is above 0, after the last copy of an index went with its rows (Q-STOR-788). Until a

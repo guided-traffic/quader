@@ -540,6 +540,53 @@ func (q *Queries) DebRemoteFileOf(ctx context.Context, arg DebRemoteFileOfParams
 	return i, err
 }
 
+const debRemoteFilesOfComponent = `-- name: DebRemoteFilesOfComponent :many
+SELECT dir, path, sha256, size FROM deb_remote_files
+ WHERE repo_id = $1::bigint AND current
+   AND CASE WHEN $2::text = '' THEN strpos(path, '/') = 0
+            ELSE starts_with(path, $2::text || '/') END
+ ORDER BY dir, path
+`
+
+type DebRemoteFilesOfComponentParams struct {
+	RepoID    int64
+	Component string
+}
+
+type DebRemoteFilesOfComponentRow struct {
+	Dir    string
+	Path   string
+	Sha256 []byte
+	Size   int64
+}
+
+// The current files the releases of every directory of a remote list below a component, or at the top of a directory for a flat
+// repository (component ”): the indexes that could list a package file whose rows the gate misses (R-DEB-022, Q-DEB-160).
+func (q *Queries) DebRemoteFilesOfComponent(ctx context.Context, arg DebRemoteFilesOfComponentParams) ([]DebRemoteFilesOfComponentRow, error) {
+	rows, err := q.db.Query(ctx, debRemoteFilesOfComponent, arg.RepoID, arg.Component)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DebRemoteFilesOfComponentRow{}
+	for rows.Next() {
+		var i DebRemoteFilesOfComponentRow
+		if err := rows.Scan(
+			&i.Dir,
+			&i.Path,
+			&i.Sha256,
+			&i.Size,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const debRemoteFilesOfDir = `-- name: DebRemoteFilesOfDir :many
 SELECT path, sha256, size FROM deb_remote_files
  WHERE repo_id = $1::bigint AND dir = $2::text AND current
@@ -973,6 +1020,22 @@ func (q *Queries) DebRemoteOrphanByHash(ctx context.Context, arg DebRemoteOrphan
 		return nil, err
 	}
 	return items, nil
+}
+
+const debRemoteParsesPending = `-- name: DebRemoteParsesPending :one
+SELECT EXISTS (
+  SELECT 1 FROM job
+   WHERE dedup_key = ANY ($1::text[])
+     AND (state IN ('running', 'cancelling') OR (state = 'queued' AND attempt = 0)))::boolean AS pending
+`
+
+// Whether a parse of the keys has yet to run or runs (R-DEB-022, Q-DEB-160): a job that waits for its first attempt, or runs. One that
+// failed and waits for a retry is not waited for: the gate of a package file answers without it.
+func (q *Queries) DebRemoteParsesPending(ctx context.Context, keys []string) (bool, error) {
+	row := q.db.QueryRow(ctx, debRemoteParsesPending, keys)
+	var pending bool
+	err := row.Scan(&pending)
+	return pending, err
 }
 
 const debRemotePruneFiles = `-- name: DebRemotePruneFiles :execrows

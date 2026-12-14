@@ -15216,10 +15216,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-126 questions on [spec/formats/debian.md](spec/formats/debian.md).
+128 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 126 questions</summary>
+<summary>Q-DEB: 128 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15349,6 +15349,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-157](spec/formats/debian.md#q-deb-157--a-change-of-a-suite-raises-its-change_seq-and-enqueues-the-index-build-in-the-transactions-pre-commit-step) | A change of a suite raises its change_seq and enqueues the index build in the transaction's pre-commit step | Decided by the development agent on 2026-12-10 | (a). | — |
 | [Q-DEB-158](spec/formats/debian.md#q-deb-158--a-copied-package-file-keeps-its-coordinates-and-the-target-creates-the-suites-and-components-it-lacks) | A copied package file keeps its coordinates, and the target creates the suites and components it lacks | Decided by the development agent on 2026-12-14 | (a). | [ADR-496](#adr-496--a-copy-writes-what-the-targets-publish-writes-at-once-from-the-sources-rows-and-leaves-the-rest-to-the-targets-jobs) |
 | [Q-DEB-159](spec/formats/debian.md#q-deb-159--a-move-out-of-a-local-repository-is-journaled-as-a-deletion) | A move out of a local repository is journaled as a deletion | Decided by the development agent on 2026-12-14 | (a). | — |
+| [Q-DEB-160](spec/formats/debian.md#q-deb-160--the-gate-of-a-package-file-whose-index-rows-are-gone-parses-its-indexes-and-waits-10-seconds) | The gate of a package file whose index rows are gone parses its indexes and waits 10 seconds | Decided by the development agent on 2026-12-14 | (a), bounded at 10 s, the bound the shadowing check waits for its fill (repositories-and-proxy.md Q-REPO-270), polled at 50 ms doubling to 1 s; a parse that has not ended answers as before. | — |
+| [Q-DEB-161](spec/formats/debian.md#q-deb-161--a-release-or-an-index-that-is-gone-is-fetched-again-by-the-parse) | A release or an index that is gone is fetched again by the parse | Decided by the development agent on 2026-12-14 | (a). | — |
 
 </details>
 

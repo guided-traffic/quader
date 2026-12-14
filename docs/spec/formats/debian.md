@@ -1140,6 +1140,13 @@ Priority: **P2** · Covers: PKG-DEB-021
   path no parsed index lists, `checksumPolicy: verify-if-available` stores it unverified, counted in
   `quader_deb_unverified_fills_total`, and `require` refuses it with 502 `upstream_digest_missing`
   ([H-625](#h-625--pool-files-no-parsed-index-names-are-stored-unverified)).
+- **No row, an index without its rows.** Before that answer, the gate of a binary package file to be filled (`.deb`, `.udeb`, `.ddeb`)
+  under either policy enqueues `deb-remote-parse` for each index that could list it and has no rows of the hash its current release
+  names (the component of the pool path, the architecture of the file name, in every release directory of the remote), and asks the rows
+  again once no such parse waits for its first run or runs, at most 10 seconds; the gates of one component and architecture in a
+  replica wait on one loop ([Q-DEB-160](#q-deb-160--the-gate-of-a-package-file-whose-index-rows-are-gone-parses-its-indexes-and-waits-10-seconds)). A release
+  whose document went is fetched again by that parse; a parse that fails ends the wait
+  ([Q-DEB-161](#q-deb-161--a-release-or-an-index-that-is-gone-is-fetched-again-by-the-parse)).
 - **The file's own identity.** A binary package file (`.deb`, `.udeb`, `.ddeb`) is read for its control data after the digest check
   and before the commit, while it streams to the client that leads the fetch; its package and version name the file's version row, and
   one that disagrees with the index row of its digest is refused (R-DEB-036).
@@ -1152,6 +1159,11 @@ Acceptance criteria:
 - The stub serving a package file with one byte changed (its `Packages` lists the original digest): `apt-get install` fails, the
   request answered 502 `upstream_integrity_mismatch` and nothing is stored.
 - Six concurrent `apt-get install` of one package through three replicas: the stub records one request per package file.
+- Unit (`deb`, about 0.2 s): `TestR_DEB_022_AFileWhoseIndexRowsAreGoneWaitsForTheParseOfItsIndexes` (the parse's rows are the digest; three
+  concurrent fills, one enqueue; a stuck parse answers at the bound; another policy, a view of the cache and a `.dsc` enqueue nothing),
+  `TestR_DEB_022_APackageFilesPathNamesTheIndexesThatListIt`, `TestR_DEB_022_TheIndexesThatListAPackageFile`.
+- Integration (`debremote`, about 1.3 s, bytes of the stub): `TestR_DEB_022_APackageFileFetchedAfterItsIndexRowsWentIsVerified`, a
+  `require` remote whose release entry and index rows went serves the file with the digest of the parse it caused.
 
 ### R-DEB-023 · Remote repository: parsed index rows
 Priority: **P2** · Covers: PKG-DEB-022
@@ -4662,6 +4674,64 @@ removed coordinate (Q-DEB-34), so a restore of an older backup withholds them ag
 administrator. **Applied:** `OnItemsRemoved` of [hooks.go](../../../internal/formats/deb/hooks.go). Test:
 `TestR_DEB_013_AMoveTakesTheFileOutOfTheSourceAndIsJournaled` (unit, milliseconds).
 
+### Q-DEB-160 · The gate of a package file whose index rows are gone parses its indexes and waits 10 seconds
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-48, [storage.md](../storage.md) H-3651 closed) — selected from the
+options below; it stands until the owner objects. **Built.** R-DEB-022.
+
+Context: the cache cleanup drops an index's rows with its last stored copy ([storage.md](../storage.md) Q-STOR-788). A client whose package
+lists are older than the period then fetches a file no row lists. A pool path names no suite: `pool/<component>/<x>/<source>/<file>` names
+the component, the file name the architecture.
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant G as Gate (R-DEB-022)
+    participant Q as deb-remote-parse
+    participant U as Upstream
+    C->>G: GET pool/main/h/hello/hello_1.0_amd64.deb
+    G->>G: no row for the path
+    G->>Q: enqueue the indexes of main, amd64 lacking rows
+    Q->>U: release (when its document went), index
+    Q->>Q: rows of the index
+    G->>Q: still before its first run or running? (50 ms, doubling to 1 s, at most 10 s)
+    G->>G: rows again: digest
+    G->>U: the file, verified against the digest
+```
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Enqueue the parses of the indexes of the file's component and architecture that lack rows, in every release directory, and wait until none waits for its first run or runs, at most 10 s (chosen)** | No path-to-suite map is needed; a parse that ends without rows (a release no key verifies) or fails ends the wait at once, not at the bound; the parse is the one a client's fetch of the index enqueues | Parses the component's index in every suite the remote stored a release of, of which only one may list the file |
+| (b) As (a), waiting until the rows of the path exist | One question per poll | A file no index lists, or a parse that fails, waits the whole bound |
+| (c) Answer at once and enqueue the parse for the next request | No wait | The request that found no row is still stored unverified or refused, the case H-3651 named |
+
+**Choice:** (a), bounded at 10 s, the bound the shadowing check waits for its fill (repositories-and-proxy.md Q-REPO-270), polled at 50 ms
+doubling to 1 s; a parse that has not ended answers as before. The wait is shared per replica, repository, component and architecture, and
+runs to its end for the others when the caller that began it goes. A `.dsc` or another source file waits for nothing: a remote parses no
+`Sources` index. **Applied:** `parseIndexesOf` and `fileScopeOf` of [remote_reparse.go](../../../internal/formats/deb/remote_reparse.go),
+`BeforeArtifactWith` of [remote_gate.go](../../../internal/formats/deb/remote_gate.go), `ParseForFile` and `FileParsePending` of
+[remote_file_parse.go](../../../internal/formatdata/deb/remote_file_parse.go), `IndexesForFile` of
+[file_scope.go](../../../internal/formats/deb/rows/file_scope.go). Tests: R-DEB-022's acceptance criteria.
+
+### Q-DEB-161 · A release or an index that is gone is fetched again by the parse
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-48) — selected from the options below; it stands until the owner
+objects. **Built.** R-DEB-022, Q-DEB-160.
+
+| Case | What the gate's parse does | Answer |
+|---|---|---|
+| The release record stays, its document went (Q-STOR-788) | fetches the release again before the index (`usableRelease`), then the index by hash, else at its plain path | the new rows' digest, or none when the new release no longer lists the file |
+| No key verifies the release | the job ends without rows | the wait ends at once; as before the wait |
+| The upstream no longer has the index, or the parse fails otherwise | the job fails and waits for its retry | at the failure, as before the wait |
+| The remote has stored no release of the component | nothing is enqueued | at once, as before |
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The parse fetches what is gone through the background path, as for a client's fetch of the index (chosen)** | The code RS-28 built for an index whose release went; one path for every trigger | The request waits for two upstream fetches |
+| (b) Only an index whose release document is still stored is parsed | No extra fetch | The usual case after the cleanup, a release no client read within the period, gives no digest |
+
+**Choice:** (a). **Applied:** `usableRelease` and `parseIndex` of [remote_parse.go](../../../internal/formatdata/deb/remote_parse.go), unchanged.
+
 ### Q-DEB-149 · A suite stands for the release its codename names, and a package is matched by its source in that release
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
@@ -4791,8 +4861,8 @@ every client's `apt update` fail once re-signing stalls past it, an internal bui
 
 Under `checksumPolicy: verify-if-available`, a remote stores a package file without a digest to compare when no parsed index names
 its path yet (R-DEB-022): between the storing of a new release and the end of the parse it enqueues (Q-DEB-36), or before the
-first parse of an index. Rows follow the release, not the clients, so pdiffs do not keep them stale; the window is the parse's
-duration. The client verifies the file against the index it read, so a wrong file fails at the client, and stays in the cache until
+first parse of an index. Rows follow the release, not the clients, so pdiffs do not keep them stale, and the gate waits up to 10 seconds
+for the parse of the file's indexes (Q-DEB-160); the window is a parse longer than that, or a file no index of a stored release lists. The client verifies the file against the index it read, so a wrong file fails at the client, and stays in the cache until
 an operator deletes it; the delivery rules hold it to the version its own control data declares (R-DEB-036). `require` closes the gap at the cost of 502 answers in that window. Live once the remote class is built;
 real for upstreams that serve wrong pool files.
 

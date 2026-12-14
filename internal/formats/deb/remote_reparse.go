@@ -1,0 +1,136 @@
+package deb
+
+import (
+	"context"
+	"log/slog"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/deb/rows"
+	"github.com/guided-traffic/quader/internal/observability"
+	"github.com/guided-traffic/quader/internal/panics"
+)
+
+// The gate of a package file whose index rows are gone (formats/debian.md R-DEB-022, Q-DEB-160). The cache cleanup drops an index's rows
+// with its last stored copy (storage.md R-STOR-045, Q-STOR-788), so a client whose package lists are older than the remote's period
+// fetches a file no row lists. Before the fill is stored unverified or refused, the gate enqueues the parse of the indexes that could
+// list it (the job a client's fetch of an index enqueues, which fetches a release whose document is gone and the index through the
+// background path) and asks the rows again once the parse ran, within reparseBound.
+
+// reparseBound bounds how long the gate of a package file waits for the parse it enqueued (Q-DEB-160): the bound the shadowing check
+// waits for its fill (Q-REPO-270), a few hundredths of a second for the stub's index and some seconds for an index of tens of thousands
+// of packages. A parse that has not ended by then answers as before: verify-if-available stores the file unverified and counts it,
+// require refuses it.
+const reparseBound = 10 * time.Second
+
+// reparsePoll is the first pause between two questions while the gate waits; each pause doubles up to reparsePollMax.
+const (
+	reparsePoll    = 50 * time.Millisecond
+	reparsePollMax = time.Second
+)
+
+// fileScopeOf is what a path says about the indexes that list its file: a binary package file below pool/<component>/<x>/<source>/
+// names its component, a .udeb the component's debian-installer section, its name the architecture; a file outside pool/ belongs to a
+// flat repository. ok is false for every other file (a source package's files: a remote parses no Sources index).
+func fileScopeOf(repoID int64, p string) (rows.FileScope, bool) {
+	segs := strings.Split(p, "/")
+	file := segs[len(segs)-1]
+	ext := file[strings.LastIndexByte(file, '.')+1:]
+	if ext != "deb" && ext != "udeb" && ext != "ddeb" {
+		return rows.FileScope{}, false
+	}
+	_, _, arch, ok := fileForm(file)
+	if !ok {
+		return rows.FileScope{}, false
+	}
+	sc := rows.FileScope{RepoID: repoID, Architecture: arch}
+	if segs[0] == dirPool {
+		if len(segs) < 5 {
+			return rows.FileScope{}, false
+		}
+		sc.Component = strings.Join(segs[1:len(segs)-3], "/")
+		if ext == "udeb" {
+			sc.Component += "/debian-installer"
+		}
+	}
+	return sc, true
+}
+
+// awaitsParse reports whether the gate waits for the parse of a file's indexes: the file is to be filled (no cached item, not a view of
+// the cache) and its policy compares a digest. A cached file is served as it is: nothing is verified.
+func awaitsParse(ctx context.Context, h formats.Host, rq *formats.Request, p formats.Path) bool {
+	st, ok := rq.Repo.Remote()
+	if !ok || rq.CacheView || st.Integrity.ChecksumPolicy != checksumVerifyIfAvailable && st.Integrity.ChecksumPolicy != checksumRequire {
+		return false
+	}
+	_, cached, err := h.Remote().Cached(ctx, rq, p)
+	return err == nil && !cached
+}
+
+// parseIndexesOf enqueues the parse of the indexes that could list the file of the scope and waits until no such parse has yet to run
+// or runs (one that failed is not waited for), or the bound passed. The wait is shared: the gates of every file of one scope in this process wait on one question loop,
+// which runs to its end for the others when the caller that began it goes.
+func (f *Format) parseIndexesOf(ctx context.Context, st RemoteStore, sc rows.FileScope) {
+	bound := f.reparseWait
+	if bound <= 0 {
+		bound = reparseBound
+	}
+	key := strconv.FormatInt(sc.RepoID, 10) + "\x00" + sc.Component + "\x00" + sc.Architecture
+	done := f.parses.join(observability.LoggerFrom(ctx), key, func() {
+		wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), bound)
+		defer cancel()
+		queued, err := st.ParseForFile(wctx, sc)
+		if err != nil || !queued {
+			return
+		}
+		pause := reparsePoll
+		for {
+			t := time.NewTimer(pause)
+			select {
+			case <-wctx.Done():
+				t.Stop()
+				return
+			case <-t.C:
+			}
+			if pending, err := st.FileParsePending(wctx, sc); err != nil || !pending {
+				return
+			}
+			pause = min(2*pause, reparsePollMax)
+		}
+	})
+	select {
+	case <-done:
+	case <-ctx.Done():
+	}
+}
+
+// flights are the waits that run, one per key: a caller that finds one joins it.
+type flights struct {
+	mu sync.Mutex
+	by map[string]chan struct{}
+}
+
+// join runs fn in a goroutine of its own, a panic logged and contained, unless a run of the key is going on, and returns the channel
+// that closes when that run ends.
+func (fl *flights) join(log *slog.Logger, key string, fn func()) <-chan struct{} {
+	fl.mu.Lock()
+	defer fl.mu.Unlock()
+	if done, ok := fl.by[key]; ok {
+		return done
+	}
+	if fl.by == nil {
+		fl.by = map[string]chan struct{}{}
+	}
+	done := make(chan struct{})
+	fl.by[key] = done
+	panics.Go(log, "the wait of a Debian remote's gate for the parse of a package file's indexes", fn, func(error) {
+		fl.mu.Lock()
+		delete(fl.by, key)
+		fl.mu.Unlock()
+		close(done)
+	})
+	return done
+}

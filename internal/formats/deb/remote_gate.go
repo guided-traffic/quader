@@ -12,6 +12,9 @@ import (
 // a file nothing announces a digest for (R-REPO-041).
 const checksumVerifyIfAvailable = "verify-if-available"
 
+// checksumRequire is the value of remote.integrity.checksumPolicy that refuses a file nothing announces a digest for (R-REPO-041).
+const checksumRequire = "require"
+
 // AddressedByDigest says that a by-hash file is named by its digest, so the engine checks the digest BeforeArtifact announces for it
 // whatever the checksum policy says (R-DEB-021).
 func (a remoteAdapter) AddressedByDigest(p formats.Path) bool {
@@ -63,6 +66,14 @@ func (a remoteAdapter) BeforeArtifactWith(ctx context.Context, h formats.Host, r
 		e, found, err := st.EntryDigest(ctx, repo.ID, p.Path)
 		if err != nil {
 			return formats.Digests{}, have, err
+		}
+		if sc, ok := fileScopeOf(repo.ID, p.Path); !found && ok && awaitsParse(ctx, h, rq, p) {
+			// No row lists the file, as after the cache cleanup took its index's rows (Q-STOR-788): the parse of the indexes that could
+			// list it runs first, and their rows decide (Q-DEB-160).
+			a.f.parseIndexesOf(ctx, st, sc)
+			if e, found, err = st.EntryDigest(ctx, repo.ID, p.Path); err != nil {
+				return formats.Digests{}, have, err
+			}
 		}
 		facts = formats.ServeDebRemoteFacts{Known: found, SHA256: e.SHA256, Size: e.Size, Version: e.Version}
 	}

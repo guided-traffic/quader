@@ -22,6 +22,7 @@ import (
 	"slices"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
@@ -105,6 +106,10 @@ type Format struct {
 	ports    sync.Map
 	// port is the data port bound last, for the parts of a fill that have no Host.
 	port atomic.Pointer[portBox]
+	// parses are the waits of package files' gates for the parse of their indexes, one per scope (remote_reparse.go); reparseWait
+	// bounds them, zero is reparseBound.
+	parses      flights
+	reparseWait time.Duration
 }
 
 var _ formats.Format = (*Format)(nil)

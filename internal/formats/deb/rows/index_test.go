@@ -90,3 +90,41 @@ func TestR_DEB_036_TheEnglishTranslationsAreParsedBesideThePackagesIndexes(t *te
 		t.Fatal("IsTranslation names another index")
 	}
 }
+
+// TestR_DEB_022_TheIndexesThatListAPackageFile: the component's index of the file's architecture, the binary-all index of an
+// architecture-independent file where the release lists one and the first architecture's where it does not, the top of a flat
+// directory, and nothing of another component (Q-DEB-160). Unit, microseconds.
+func TestR_DEB_022_TheIndexesThatListAPackageFile(t *testing.T) {
+	f := func(p string) rows.ReleaseFile { return rows.ReleaseFile{Path: p} }
+	debian := []rows.ReleaseFile{
+		f("main/binary-all/Packages.xz"), f("main/binary-amd64/Packages.xz"), f("main/binary-arm64/Packages.xz"),
+		f("main/debian-installer/binary-amd64/Packages.xz"), f("contrib/binary-amd64/Packages.xz"), f("main/source/Sources.xz"),
+	}
+	ubuntu := []rows.ReleaseFile{f("main/binary-i386/Packages.gz"), f("main/binary-amd64/Packages.gz")}
+	flat := []rows.ReleaseFile{f("Packages.gz"), f("Packages")}
+	paths := func(refs []rows.IndexRef) []string {
+		var out []string
+		for _, r := range refs {
+			out = append(out, r.File)
+		}
+		return out
+	}
+	for _, c := range []struct {
+		files           []rows.ReleaseFile
+		component, arch string
+		want            []string
+	}{
+		{debian, "main", "arm64", []string{"main/binary-arm64/Packages.xz"}},
+		{debian, "main", "all", []string{"main/binary-all/Packages.xz"}},
+		{debian, "main/debian-installer", "amd64", []string{"main/debian-installer/binary-amd64/Packages.xz"}},
+		{debian, "non-free", "amd64", nil},
+		{debian, "", "amd64", nil},
+		{ubuntu, "main", "all", []string{"main/binary-amd64/Packages.gz"}},
+		{flat, "", "amd64", []string{"Packages.gz"}},
+		{flat, "main", "amd64", nil},
+	} {
+		if got := paths(rows.IndexesForFile(c.files, c.component, c.arch)); !slices.Equal(got, c.want) {
+			t.Errorf("%q %q: %v, want %v", c.component, c.arch, got, c.want)
+		}
+	}
+}

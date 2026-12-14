@@ -217,6 +217,23 @@ SELECT dir, path, sha256 FROM deb_remote_files
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = ANY(sqlc.arg(dirs)::text[]) AND current
  ORDER BY dir, path;
 
+-- name: DebRemoteFilesOfComponent :many
+-- The current files the releases of every directory of a remote list below a component, or at the top of a directory for a flat
+-- repository (component ''): the indexes that could list a package file whose rows the gate misses (R-DEB-022, Q-DEB-160).
+SELECT dir, path, sha256, size FROM deb_remote_files
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND current
+   AND CASE WHEN sqlc.arg(component)::text = '' THEN strpos(path, '/') = 0
+            ELSE starts_with(path, sqlc.arg(component)::text || '/') END
+ ORDER BY dir, path;
+
+-- name: DebRemoteParsesPending :one
+-- Whether a parse of the keys has yet to run or runs (R-DEB-022, Q-DEB-160): a job that waits for its first attempt, or runs. One that
+-- failed and waits for a retry is not waited for: the gate of a package file answers without it.
+SELECT EXISTS (
+  SELECT 1 FROM job
+   WHERE dedup_key = ANY (sqlc.arg(keys)::text[])
+     AND (state IN ('running', 'cancelling') OR (state = 'queued' AND attempt = 0)))::boolean AS pending;
+
 -- name: DebRemotePruneFiles :execrows
 -- The files of releases that were replaced longer ago than deb.by_hash_keep go.
 DELETE FROM deb_remote_files
