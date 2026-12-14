@@ -12506,10 +12506,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 <!-- coverage-gen:begin decisions -->
 ### Q-ANS
 
-119 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
+120 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-ANS: 119 questions</summary>
+<summary>Q-ANS: 120 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12632,6 +12632,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-156](spec/formats/ansible.md#q-ans-156--a-targets-tombstone-holds-against-a-copy-as-against-a-publish) | A target's tombstone holds against a copy as against a publish | Decided by the development agent on 2026-12-14 | (a). | — |
 | [Q-ANS-157](spec/formats/ansible.md#q-ans-157--a-copy-takes-the-generated-documentation-along-and-the-target-generates-what-the-source-did-not) | A copy takes the generated documentation along, and the target generates what the source did not | Decided by the development agent on 2026-12-14 | (a). | [ADR-496](#adr-496--a-copy-writes-what-the-targets-publish-writes-at-once-from-the-sources-rows-and-leaves-the-rest-to-the-targets-jobs) |
 | [Q-ANS-158](spec/formats/ansible.md#q-ans-158--a-collections-highest_version-is-its-highest-release-a-pre-release-only-without-one) | A collection's highest_version is its highest release, a pre-release only without one | Decided by the development agent on 2026-12-14 | (a). | — |
+| [Q-ANS-159](spec/formats/ansible.md#q-ans-159--a-restore-and-a-copy-queue-the-reindex-narrowed-to-what-is-missing) | A restore and a copy queue the reindex narrowed to what is missing | Decided by the development agent on 2026-12-14 | (b) The same job with one argument, `missing`: its rows step reads only archives without a row; the data decides what is missing, so nothing is listed, a waiting job covers any later request, and the endpoint's whole reindex upgrades a narrowed one that waits | — |
 
 </details>
 
@@ -14698,10 +14699,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GO
 
-37 questions on [spec/formats/go.md](spec/formats/go.md).
+38 questions on [spec/formats/go.md](spec/formats/go.md).
 
 <details>
-<summary>Q-GO: 37 questions</summary>
+<summary>Q-GO: 38 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14742,6 +14743,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GO-39](spec/formats/go.md#q-go-39--the-hint-to-gonosumdb-reaches-only-a-caller-who-may-read-the-module) | The hint to GONOSUMDB reaches only a caller who may read the module | Decided by the development agent on 2026-12-13 while building FU-7 | (a) The hint for a caller who may read the module in a local member that holds it, or in any local member where none holds it (a claim or a pattern alone); every other caller reads `errs.NotFoundBecause` | — |
 | [Q-GO-40](spec/formats/go.md#q-go-40--a-copied-version-is-decided-as-a-publish-of-the-same-hashes-and-its-row-is-copied) | A copied version is decided as a publish of the same hashes, and its row is copied | Decided by the development agent on 2026-12-14 | (a) The copier runs the publish's checks with the source row's hashes and copies the row by SQL (`GomodCopyVersion`); a version is copied with both files, else `go_not_cached` | — |
 | [Q-GO-41](spec/formats/go.md#q-go-41--a-copied-version-carries-no-checksum-database-record-and-the-target-relays-none) | A copied version carries no checksum database record, and the target relays none | Decided by the development agent on 2026-12-14 | (a) The target answers as every local repository: no record copied, `sumdb/…` `404`; the go command checks the database itself, or the path is in `GONOSUMDB` | — |
+| [Q-GO-42](spec/formats/go.md#q-go-42--a-copy-carries-the-sources-verified-record-and-a-virtuals-relay-counts-it) | A copy carries the source's verified record, and a virtual's relay counts it | Decided by the development agent on 2026-12-14 | (b) The copy takes the source's `verified` record along (`GomodCopySumRecord`); the relay counts a local member's module as public when every live version it holds is proved by a record of the relayed database with its own hashes (`GomodHoldsUnverified`) | — |
 
 </details>
 
@@ -16743,10 +16745,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-338 questions on [spec/storage.md](spec/storage.md).
+339 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 338 questions</summary>
+<summary>Q-STOR: 339 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17088,6 +17090,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-776](spec/storage.md#q-stor-776--a-value-a-kept-hook-holds-rewinds-with-a-refused-units-savepoint) | A value a kept hook holds rewinds with a refused unit's savepoint | Decided by the development agent on 2026-12-14 (package M8-P6) | (a) A value that is changed in place implements `meta.Rewindable`; `Mark` takes its checkpoint, `Discard` restores it in place | — |
 | [Q-STOR-777](spec/storage.md#q-stor-777--npm-and-debian-journal-a-restore-from-the-trash-and-its-replay-lifts-the-mark-for-the-same-bytes) | npm and Debian journal a restore from the trash, and its replay lifts the mark for the same bytes | Decided by the development agent on 2026-12-14 (package M8-P6) | (a) The restore writes a journaled event with the deletion's entry; its replay lifts the mark only as the reinstate command does: npm a `journal` tombstone of the entry's integrity on a version stored with it, Debian a mark of the entry's digest on a file stored with it | — |
 | [Q-STOR-778](spec/storage.md#q-stor-778--a-move-leaves-what-a-kept-version-names-and-a-sources-refusal-refuses-its-unit) | A move leaves what a kept version names, and a source's refusal refuses its unit | Decided by the development agent on 2026-12-14 (package M8-L1) | (b), with (a) for what is left. | [ADR-506](#adr-506--a-move-leaves-in-the-source-what-a-kept-version-names) |
+| [Q-STOR-779](spec/storage.md#q-stor-779--a-signature-attachment-whose-carrier-is-in-the-trash-counts-nowhere-until-the-restore) | A signature attachment whose carrier is in the trash counts nowhere until the restore | Decided by the development agent on 2026-12-14 | (a) Each reader skips an attachment whose carrier item is trashed, by the predicate the queries write for every item (`NOT EXISTS … trashed_at IS NOT NULL`) | — |
 
 </details>
 

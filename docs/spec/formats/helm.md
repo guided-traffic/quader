@@ -1523,4 +1523,6 @@ the right `.prov` from the screen or through `/files/` adds it to the stored ver
 Component: the copy (R-HELM-012, Q-HELM-38). Subject: a version copied or moved out of a remote repository. Live since M8-7. A remote
 caches a `.prov` only when a client fetched it; the copy takes the files the source holds, so the target's version is stored unsigned and
 `helm verify` fails there. What makes it real: a promotion from a remote of signed charts that no client verified through Quader.
-Fetching the `.prov` through the remote and copying the version again adds it (Q-HELM-39).
+Fetching the `.prov` through the remote and copying the version again adds it (Q-HELM-39). The copy itself is not where it is fixed: it
+runs in one transaction and reads no byte (ADR-496), so it cannot ask the upstream whether a `.prov` exists, and a fetch there would hold
+the transaction on a network request.

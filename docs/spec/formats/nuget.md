@@ -6621,7 +6621,9 @@ A remote stores the `.nuspec` it caches as it came, linked to no version (R-NUGE
 [hooks.go](../../../internal/formats/nuget/hooks.go)), so a copy from a remote takes the `.nupkg` alone and the target's flat container
 answers its `.nuspec` with 404. A copy from a local repository takes it. Read in the code, not run. Dormant today: no installation is in use.
 Real for a client or a tool that reads a version's `.nuspec` from the flat container of a repository the version was promoted into from a
-remote; `dotnet restore` reads the `.nupkg`.
+remote; `dotnet restore` reads the `.nupkg`. What closes it: the target extracts the `.nuspec` from the copied `.nupkg` as a push does,
+outside the copy's transaction, which reads no byte (ADR-496); a closure that names the remote's cached `.nuspec` covers only a version
+whose `.nuspec` a client fetched.
 
 ### H-2891 · A reader fix does not reach a remote's cached NuGet packages
 

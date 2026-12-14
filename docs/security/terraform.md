@@ -352,7 +352,9 @@ Live with R-TF-011 (M8-11). A copied version's signatures are rows of `tf_signat
 table), `terraform-reindex` finds nothing that proves the version and skips it (`providersSkipped`), and the download answer fails
 until the version is copied or published again under another number, since its number stays live in the generic rows. A backup restores
 `tf_versions` and `tf_signatures` together (R-BAK-004), so a restore does not reach it. Nothing is signed that was not checked: the gap
-costs availability, not integrity.
+costs availability, not integrity. Storing the copied signatures as items of the version, so that the reindex could read them again, is
+not taken: it would add files to every copied version for a loss that only a hand-made `DELETE` or a damaged table causes, both of which a
+restore of the backup repairs.
 
 ### H-3024 · A token the setup writes into the CLI configuration stays there
 
