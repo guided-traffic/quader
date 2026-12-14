@@ -1692,10 +1692,14 @@ func TestShutdownBudgetDerivation(t *testing.T) {
 			for role, want := range map[string]string{"packages": c.web, "worker": c.worker} {
 				pod := at(find(docs, "Deployment", "quader-"+role), "spec", "template", "spec")
 				cmd := exec.Command(bin, "admin", "config", "validate", "--config", cfgPath, "--format", "json")
-				cmd.Env = podEnviron(pod)
+				// The pod runs "quader serve --role <role>": validate as that process, so the checks that bind some roles only
+				// (api.handler_timeout against the drain, R-API-017) see the role the replica has.
+				cmd.Env = append(podEnviron(pod), "QUADER_PROCESS_ROLE="+role)
+				var stderr strings.Builder
+				cmd.Stderr = &stderr
 				out, err := cmd.Output()
 				if err != nil {
-					t.Fatalf("%s: quader admin config validate: %v", role, err)
+					t.Fatalf("%s: quader admin config validate: %v\n%s", role, err, stderr.String())
 				}
 				var res struct {
 					Values map[string]struct {
