@@ -31,3 +31,23 @@ WHERE key = sqlc.arg(key)::text AND note = sqlc.arg(old)::bytea;
 -- name: BackupGomodDeleteRemoteSumRecords :execrows
 -- The records of one Go remote after its cache was emptied (R-BAK-008, R-GO-010): a version fetched again is looked up again.
 DELETE FROM gomod_sumdb_records WHERE repo_id = sqlc.arg(repo_id)::bigint;
+
+-- name: GomodCopySumRecord :exec
+-- The record of a version a copy stored in the target repository (R-GO-009, Q-GO-42): the source's verified record, under the target. A
+-- record of another state, and a version the target recorded before, write nothing.
+INSERT INTO gomod_sumdb_records (repo_id, module, version, state, zip_hash, mod_hash, database)
+SELECT sqlc.arg(to_repo_id)::bigint, s.module, s.version, s.state, s.zip_hash, s.mod_hash, s.database
+FROM gomod_sumdb_records s
+WHERE s.repo_id = sqlc.arg(from_repo_id)::bigint AND s.module = sqlc.arg(module)::text AND s.version = sqlc.arg(version)::text
+  AND s.state = 'verified'
+ON CONFLICT (repo_id, module, version) DO NOTHING;
+
+-- name: GomodHoldsUnverified :one
+-- Whether a repository holds a live version of a module that no verified record of the database proves with the version's own two
+-- hashes (R-GO-014, Q-GO-42): such a version keeps the module private to a virtual's relay.
+SELECT EXISTS (
+    SELECT 1 FROM gomod_versions v
+    WHERE v.repo_id = sqlc.arg(repo_id)::bigint AND v.module = sqlc.arg(module)::text AND v.state = 'live'
+      AND NOT EXISTS (SELECT 1 FROM gomod_sumdb_records r
+                      WHERE r.repo_id = v.repo_id AND r.module = v.module AND r.version = v.version AND r.state = 'verified'
+                        AND r.database = sqlc.arg(database)::text AND r.zip_hash = v.zip_hash AND r.mod_hash = v.mod_hash))::bool;

@@ -192,10 +192,16 @@ func relays(config json.RawMessage, name string) bool {
 	return err == nil && ok && db.Name == name
 }
 
-// virtualPrivate reports whether a module is the virtual repository's own to the database name: a local member holds a version of it, or
-// a claim, a pin rule or a pattern keeps it from a remote member that relays name (R-REPO-023). Every member counts, not only those the
-// caller reads: the database must never see a private path, whoever asks.
+// virtualPrivate reports whether a module is the virtual repository's own to the database name: a local member holds a version of it
+// that no verified record of name proves, or a claim, a pin rule or a pattern keeps it from a remote member that relays name
+// (R-REPO-023). A version copied from a remote that verified it carries the record (Q-GO-42): name's log holds its path already, so
+// a local member holding only such versions keeps nothing private. Every member counts, not only those the caller reads: the database
+// must never see a private path, whoever asks.
 func virtualPrivate(ctx context.Context, rq *formats.Request, module, name string) (bool, error) {
+	st, err := hostPort(rq.Host)
+	if err != nil {
+		return false, err
+	}
 	for _, m := range rq.Repo.Members() {
 		if m.Disabled || string(m.Lifecycle) != "active" || (m.Class != formats.Local && m.Class != formats.Remote) {
 			continue
@@ -206,8 +212,15 @@ func virtualPrivate(ctx context.Context, rq *formats.Request, module, name strin
 		}
 		if m.Class == formats.Local {
 			held, _, err := rq.Host.Packages().Versions(ctx, mrq.RepoRef(), module)
-			if err != nil || len(held) > 0 {
-				return len(held) > 0, err
+			if err != nil {
+				return false, err
+			}
+			if len(held) == 0 {
+				continue
+			}
+			unverified, err := st.HoldsUnverified(ctx, mrq.RepoRef().ID, module, name)
+			if err != nil || unverified {
+				return unverified, err
 			}
 			continue
 		}

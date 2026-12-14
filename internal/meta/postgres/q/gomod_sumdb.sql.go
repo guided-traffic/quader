@@ -22,6 +22,58 @@ func (q *Queries) BackupGomodDeleteRemoteSumRecords(ctx context.Context, repoID 
 	return result.RowsAffected(), nil
 }
 
+const gomodCopySumRecord = `-- name: GomodCopySumRecord :exec
+INSERT INTO gomod_sumdb_records (repo_id, module, version, state, zip_hash, mod_hash, database)
+SELECT $1::bigint, s.module, s.version, s.state, s.zip_hash, s.mod_hash, s.database
+FROM gomod_sumdb_records s
+WHERE s.repo_id = $2::bigint AND s.module = $3::text AND s.version = $4::text
+  AND s.state = 'verified'
+ON CONFLICT (repo_id, module, version) DO NOTHING
+`
+
+type GomodCopySumRecordParams struct {
+	ToRepoID   int64
+	FromRepoID int64
+	Module     string
+	Version    string
+}
+
+// The record of a version a copy stored in the target repository (R-GO-009, Q-GO-42): the source's verified record, under the target. A
+// record of another state, and a version the target recorded before, write nothing.
+func (q *Queries) GomodCopySumRecord(ctx context.Context, arg GomodCopySumRecordParams) error {
+	_, err := q.db.Exec(ctx, gomodCopySumRecord,
+		arg.ToRepoID,
+		arg.FromRepoID,
+		arg.Module,
+		arg.Version,
+	)
+	return err
+}
+
+const gomodHoldsUnverified = `-- name: GomodHoldsUnverified :one
+SELECT EXISTS (
+    SELECT 1 FROM gomod_versions v
+    WHERE v.repo_id = $1::bigint AND v.module = $2::text AND v.state = 'live'
+      AND NOT EXISTS (SELECT 1 FROM gomod_sumdb_records r
+                      WHERE r.repo_id = v.repo_id AND r.module = v.module AND r.version = v.version AND r.state = 'verified'
+                        AND r.database = $3::text AND r.zip_hash = v.zip_hash AND r.mod_hash = v.mod_hash))::bool
+`
+
+type GomodHoldsUnverifiedParams struct {
+	RepoID   int64
+	Module   string
+	Database string
+}
+
+// Whether a repository holds a live version of a module that no verified record of the database proves with the version's own two
+// hashes (R-GO-014, Q-GO-42): such a version keeps the module private to a virtual's relay.
+func (q *Queries) GomodHoldsUnverified(ctx context.Context, arg GomodHoldsUnverifiedParams) (bool, error) {
+	row := q.db.QueryRow(ctx, gomodHoldsUnverified, arg.RepoID, arg.Module, arg.Database)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const gomodInsertSumHead = `-- name: GomodInsertSumHead :execrows
 INSERT INTO gomod_sumdb_heads (key, note) VALUES ($1::text, $2::bytea)
 ON CONFLICT (key) DO NOTHING

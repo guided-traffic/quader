@@ -382,8 +382,9 @@ check 31, integration `TestR_GO_009_ACopiedVersionKeepsItsHashesAndTheTargetRela
   [Q-GO-40](#q-go-40--a-copied-version-is-decided-as-a-publish-of-the-same-hashes-and-its-row-is-copied)). The copy of a version into a
   local repository brings the `.zip` and the `.mod`; the target's row holds the source's two `h1:` hashes, facts and README, so every
   `go.sum` line for the version holds for the target too. `.info` names the time the target took the version, as a publish's does.
-  `package.published` names the source as `copiedFrom`. The target relays no checksum database and copies no record of one
-  ([Q-GO-41](#q-go-41--a-copied-version-carries-no-checksum-database-record-and-the-target-relays-none), H-3545).
+  `package.published` names the source as `copiedFrom`. The target relays no checksum database; it keeps the source's `verified` record
+  of the version, so a virtual's relay still sends a lookup of the public module
+  ([Q-GO-42](#q-go-42--a-copy-carries-the-sources-verified-record-and-a-virtuals-relay-counts-it)).
 
   | Target holds | Outcome |
   |---|---|
@@ -616,14 +617,16 @@ so a go command behind Quader would need a connection to sum.golang.org of its o
   `checksumDatabase` names it; a virtual one of whose remote members does) and a query of the database's `latest` that no cache answers
   goes through (Q-GO-31): the caller may fill that remote (`cacheFillAction`, R-AUTHZ-008, the engine's populate check, decided without an
   audit event) and the database answers; else `404`, and the go command connects to the database itself. A local repository answers
-  every `sumdb/…` path `404`, the versions it took by a copy included (Q-GO-41).
+  every `sumdb/…` path `404`, the versions it took by a copy included (Q-GO-41, Q-GO-42).
 - **`latest`, `lookup/<emodule>@<version>`, `tile/<H>/<L>/<K>[.p/<W>]`, `tile/<H>/data/<K>[.p/<W>]`** are passed to the database's URL
   by `RemoteFetcher.Query` (`Volatile`, bounded by `MaxDocumentBytes`), kept per replica 60 s (`latest`) and one hour (the rest, the
   engine's bound); the database's `404` and `410` answer `404`, a failure answers `502`. Nothing is stored. A virtual sends them
   through its first member in the resolution order that relays the database.
 - **A lookup of a private path is not sent**: a path the remote's `privatePaths` match, a module a local member of the virtual holds,
   or one a claim keeps from the relaying member, answers `404`, and the database never sees it. The check covers every member, whatever
-  the caller may read in it (Q-GO-35); a module that a local member holds is private for every version, the remote member's included.
+  the caller may read in it (Q-GO-35); a module that a local member holds is private for every version, the remote member's included,
+  unless every live version the member holds carries a `verified` record of that database with the version's own two hashes: a version
+  copied from a remote that verified it (Q-GO-42), whose path the database's log holds already.
   The `404` carries the line `<module> is private to this repository: add its prefix to GONOSUMDB` only for a caller who may read the
   module in a local member that holds it (or in any local member, where none holds it); every other caller reads the answer of a missing
   module (Q-GO-39).
@@ -634,7 +637,8 @@ Acceptance criteria:
 - Integration (`goremote`, `govirtual`): `supported` `200` on a remote with the database and on a virtual over it, `404` on a local, on a
   remote without one and for a caller who may not fill; a lookup and a tile relayed once and then from the replica's cache; a lookup of a
   module the virtual's local member holds answered `404` with no request to the stub's database, with the hint for a reader of the local
-  member and as a missing module for a caller who reads only the remote member.
+  member and as a missing module for a caller who reads only the remote member; a version copied from the remote member into the local
+  one carries the record and is still looked up.
 - e2e (`go`): R-GO-023's case verifies a remote module through the virtual with `GOSUMDB` naming the stub's database at an address the
   runner cannot reach.
 
@@ -1489,11 +1493,38 @@ Context: a remote records what the checksum database answered for each version i
 
 | Option | For | Against |
 |---|---|---|
-| (a) The target answers as every local repository: no record copied, `sumdb/…` `404`; the go command checks the database itself, or the path is in `GONOSUMDB` (chosen) | One rule for a local repository; the client verifies what it always verified, against the same hashes | Through a virtual over the target, the copied public module counts as private (H-3545) |
+| (a) The target answers as every local repository: no record copied, `sumdb/…` `404`; the go command checks the database itself, or the path is in `GONOSUMDB` (chosen) | One rule for a local repository; the client verifies what it always verified, against the same hashes | Through a virtual over the target, the copied public module counts as private (H-3545, closed by Q-GO-42) |
 | (b) Copy the source's record into the target | The screens show the remote's verdict | A local repository has no record table and no relay; a verdict of another repository's fetch shown as the target's |
 | (c) A local repository relays the database for the versions it copied from a verified remote | The relay through a virtual keeps working | A relay rule per version, and a local repository that sends lookups out |
 
-**Choice:** (a). **Applied in the spec:** R-GO-009, R-GO-014.
+**Choice:** (a). **Applied in the spec:** R-GO-009, R-GO-014. Its record half is revised by Q-GO-42.
+
+### Q-GO-42 · A copy carries the source's verified record, and a virtual's relay counts it
+
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built
+(package M8-L1). Revises the record half of Q-GO-41, whose option (b) it takes in a narrower form.
+
+Context: under Q-GO-41 a public module promoted into a local member of a virtual counted as private to the relay (Q-GO-35), so a client
+without internet and without a `GONOSUMDB` entry failed its check (H-3545, now closed). A `verified` record states that the database's
+log proves the version's two `h1:` hashes; the copy's bytes are the source's, so the statement holds for the target as it held for the
+source, and the path is in the public log already: a lookup tells the database nothing new.
+
+```mermaid
+flowchart LR
+  L["lookup m@v through a virtual"] --> H{"a local member holds m?"}
+  H -- no --> R["the first relaying remote asks the database"]
+  H -- yes --> V{"every live version it holds has a verified<br/>record of this database with its own hashes?"}
+  V -- yes --> R
+  V -- no --> P["404: private"]
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) Keep Q-GO-41: no record, the module private | Nothing changes | H-3545 stays: a promotion breaks the check of every offline client |
+| (b) The copy takes the source's `verified` record along (`GomodCopySumRecord`); the relay counts a local member's module as public when every live version it holds is proved by a record of the relayed database with its own hashes (`GomodHoldsUnverified`) (chosen) | Closes H-3545; one row per copied version; a published version, a fork with other bytes or a record of another database still keeps the module private | The target's screens show the record the source's fetch made |
+| (c) A local repository relays the database itself | — | A local repository that sends lookups out, against R-GO-014 |
+
+**Choice:** (b). **Applied in the spec:** R-GO-009, R-GO-014.
 
 ## What this does not cover
 
@@ -1570,11 +1601,3 @@ different versions. Live since GO-7, where the newest version the caller may rea
 the repository does not hold, or the caller may not read, is not shown, while the go command, which reads `@latest`'s `go.mod`, honours
 it. What makes it real: a retracted version fetched through a remote that never stored the retracting one, or a reader whose patterns
 leave out the newest version.
-
-### H-3545 · A public module copied into a local repository is private to a virtual's relay
-
-Component: the copy (R-GO-009, Q-GO-41) and a virtual's relay (R-GO-014, Q-GO-35). Subject: a public module version promoted from a
-remote into a local repository that is a member of a virtual. Live since M8-8. The relay refuses a lookup of a module any local member
-holds, so through the virtual the go command's check of that module answers `404`: a client that reaches no internet and has no
-`GONOSUMDB` entry for the path fails, though the database knows the version. What makes it real: a promotion of public modules into a
-local member of the virtual the clients use. A relay that sends a lookup for a version whose hashes a remote verified would close it.

@@ -71,6 +71,21 @@ func (t *twin) PutSumRecord(_ context.Context, _ formats.Tx, _ int64, module, ve
 	return nil
 }
 
+func (t *twin) HoldsUnverified(_ context.Context, repoID int64, module, database string) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for k, v := range t.versions {
+		if k.repo != repoID || k.module != module || v.State != rows.StateLive {
+			continue
+		}
+		r, ok := t.sums[[2]string{module, k.version}]
+		if !ok || r.State != rows.SumVerified || r.Database != database || r.ZipHash != v.ZipHash || r.ModHash != v.ModHash {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func (t *twin) SumHead(_ context.Context, key string) ([]byte, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()

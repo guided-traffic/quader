@@ -23,8 +23,8 @@ var _ formats.ItemsCopier = (*Format)(nil)
 //     hashes, the facts, the README), and package.published with the source repository.
 //
 // The bytes do not change, so every go.sum line a consumer holds for the version names the target's files too. The .info names the time
-// the target took the version, as a publish's does (R-GO-008); the target, a local repository, relays no checksum database and keeps no
-// record of one (Q-GO-41). A remote's version whose .mod or .zip its cache lacks is refused (go_not_cached). A move leaves the source the
+// the target took the version, as a publish's does (R-GO-008); the target, a local repository, relays no checksum database, and keeps the
+// source's verified record of one, so that a virtual's relay still sends a lookup of the public module (Q-GO-42). A remote's version whose .mod or .zip its cache lacks is refused (go_not_cached). A move leaves the source the
 // version's tombstone (OnItemsRemoved, reason move).
 func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.CopyEvent) error {
 	if e.Version == "" {

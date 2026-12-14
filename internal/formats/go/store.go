@@ -23,8 +23,9 @@ type Store interface {
 	// PutVersion records a stored version as live in tx; a tombstone of the version becomes live with the new row's facts.
 	PutVersion(ctx context.Context, tx formats.Tx, v rows.Version) error
 	// CopyVersion records in tx, under the repository toRepoID, the live row of a version the repository fromRepoID holds, its two h1:
-	// hashes, facts and README (R-GO-009, Q-GO-40): a copy's row; a tombstone of the version in the target becomes live with it. found is
-	// false when the source holds no live row of the version, and then nothing is written.
+	// hashes, facts and README (R-GO-009, Q-GO-40): a copy's row; a tombstone of the version in the target becomes live with it. The
+	// source's verified record of the checksum database goes along (Q-GO-42). found is false when the source holds no live row of the
+	// version, and then nothing is written.
 	CopyVersion(ctx context.Context, tx formats.Tx, fromRepoID, toRepoID int64, module, version string) (found bool, err error)
 	// RemoveVersion moves a version's row in tx to state, rows.StateTrashed or rows.StateDeleted (R-GO-009): a tombstone keeps the
 	// version's hashes, and a row that is one already stays one. found is false for a version without a row or one deleted before.
@@ -48,6 +49,9 @@ type SumDB interface {
 	SumRecord(ctx context.Context, repoID int64, module, version string) (r rows.SumRecord, found bool, err error)
 	// PutSumRecord records a version's state, in tx when there is one; a version recorded before keeps its record, which is written once.
 	PutSumRecord(ctx context.Context, tx formats.Tx, repoID int64, module, version string, r rows.SumRecord) error
+	// HoldsUnverified reports whether the repository holds a live version of module that no verified record of database proves with
+	// the version's own hashes: one that keeps the module private to a virtual's relay (R-GO-014, Q-GO-42).
+	HoldsUnverified(ctx context.Context, repoID int64, module, database string) (bool, error)
 	// SumHead reads the newest verified tree head (a signed note) of the database of the verifier key; empty for none.
 	SumHead(ctx context.Context, key string) ([]byte, error)
 	// SwapSumHead replaces the database's tree head old by next, an empty old meaning none; ok is false when the stored head is not

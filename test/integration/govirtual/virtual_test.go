@@ -152,6 +152,31 @@ func TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPubli
 		}
 	})
 
+	// A public version copied from the remote member into the local one carries the remote's verified record, so the database's log
+	// holds its path already and the relay still sends its lookup (H-3545, Q-GO-42); Hello, of which the local member holds a published
+	// version, stays private above.
+	t.Run("R_GO_014 a public version copied into the local member is still looked up", func(t *testing.T) {
+		for _, f := range []string{".mod", ".zip"} {
+			if a := e.get(remote, gostub.Summed+"/@v/v1.0.0"+f); a.Status != http.StatusOK {
+				t.Fatalf("the fill of %s: %d %q", f, a.Status, a.Body)
+			}
+		}
+		escaped := strings.ReplaceAll(gostub.Summed, "/", "%2F")
+		c := e.st.Do(e.r, http.MethodPost, "/api/v1/projects/"+project+"/repositories/"+remote+"/packages/"+escaped+"/versions/v1.0.0/copy",
+			e.admin, map[string]any{"target": project + "/" + local})
+		if c.Status != http.StatusOK {
+			t.Fatalf("the copy: %d %s", c.Status, c.Body)
+		}
+		zipHash, modHash := gostub.SumHashes(gostub.Summed, "v1.0.0")
+		if got, want := e.record(local, gostub.Summed, "v1.0.0"), "verified "+zipHash+" "+modHash; got != want {
+			t.Fatalf("the local member's record of the copy is %q, want %q", got, want)
+		}
+		if a := e.get(all, sumdb+"lookup/"+gostub.Summed+"@v1.0.0"); a.Status != http.StatusOK ||
+			!strings.Contains(string(a.Body), gostub.Summed+" v1.0.0 "+zipHash) {
+			t.Errorf("the lookup of the copied version: %d %q, want the database's record", a.Status, a.Body)
+		}
+	})
+
 	// The hint reaches a caller who may read the module; erin, who reads the remote member and not the local one, reads the answer of a
 	// module no member has, and the database still never sees the path (Q-GO-39).
 	t.Run("R_GO_014 a caller who may not read the local member learns nothing of its module", func(t *testing.T) {

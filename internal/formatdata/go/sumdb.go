@@ -95,6 +95,16 @@ func (s *Store) PutSumRecord(ctx context.Context, tx meta.Tx, repoID int64, modu
 	})
 }
 
+// HoldsUnverified implements the port.
+func (s *Store) HoldsUnverified(ctx context.Context, repoID int64, module, database string) (bool, error) {
+	var out bool
+	err := s.run(ctx, nil, func(qs *q.Queries) (err error) {
+		out, err = qs.GomodHoldsUnverified(ctx, q.GomodHoldsUnverifiedParams{RepoID: repoID, Module: module, Database: database})
+		return err
+	})
+	return out, err
+}
+
 // SumHead implements the port: nil while the installation verified no tree head of the database.
 func (s *Store) SumHead(ctx context.Context, key string) ([]byte, error) {
 	var out []byte

@@ -63,7 +63,7 @@ flowchart LR
 | [upload.go](../../internal/formats/go/upload.go) | The publish: the checks, the rewrite of the zip, the facts, `admissible` (a version once by its two `h1:` hashes, the trash, the tombstone, the case confusion), `RawDeploy` and the answer of a zip at the wrong path |
 | [hooks.go](../../internal/formats/go/hooks.go) | `OnCommit`: the checks again under the module's advisory lock, the claim, the version and its attributes, the row of `gomod_versions`, the event |
 | [delete.go](../../internal/formats/go/delete.go) | `LockRemoval`, `OnItemsRemoved` (the row to the trash or its tombstone, the version, the `.mod` by `Cascade` on every reason, a `.mod` alone refused) and `OnItemsRestored` (R-GO-009) |
-| [copy.go](../../internal/formats/go/copy.go) | `OnItemsCopied` (R-GO-009, Q-GO-40, Q-GO-41): a copied version decided as a publish of the source row's two `h1:` hashes under the module's lock and its fold's, both files required (`go_not_cached`), the row copied by `GomodCopyVersion`, the `.mod` linked |
+| [copy.go](../../internal/formats/go/copy.go) | `OnItemsCopied` (R-GO-009, Q-GO-40, Q-GO-41, Q-GO-42): a copied version decided as a publish of the source row's two `h1:` hashes under the module's lock and its fold's, both files required (`go_not_cached`), the row copied by `GomodCopyVersion` and a `verified` record by `GomodCopySumRecord`, the `.mod` linked |
 | [signatures.go](../../internal/formats/go/signatures.go) | No signature kind, `GateNone` for every item, the receipt attestation of every zip and never of a `.mod` (R-GO-022) |
 | [handlers_local.go](../../internal/formats/go/handlers_local.go), [filter.go](../../internal/formats/go/filter.go) | The documents and the files; every list goes through `readable`: the request's document view (an endpoint's exposure rules, a remote's delivery rules), then the caller's read of each version's zip |
 | [errors.go](../../internal/formats/go/errors.go) | Every error as one line of `text/plain` |
@@ -179,7 +179,7 @@ flowchart LR
   M --> F["handlers_virtual.go: readable per member,<br/>200 empty if a remote knows the module (Q-GO-36)"]
   A["GET @latest, .info"] --> W["walkMembers over the plan:<br/>local rows, or the remote's own answer"]
   Z["GET .mod, .zip"] --> R["Resolver().Artifact: local, cached,<br/>fill through the remote (BeforeArtifact)"]
-  S["GET sumdb/&lt;name&gt;/…"] --> P["relay.go virtualSumDB: private over every member<br/>(Q-GO-35), its hint only to a reader (Q-GO-39),<br/>else the first relaying remote's handleSumDB"]
+  S["GET sumdb/&lt;name&gt;/…"] --> P["relay.go virtualSumDB: private over every member<br/>(Q-GO-35; a copied verified version is public, Q-GO-42), its hint only to a reader (Q-GO-39),<br/>else the first relaying remote's handleSumDB"]
 ```
 
 | File | Responsibility |
