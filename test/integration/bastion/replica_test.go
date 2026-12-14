@@ -192,7 +192,7 @@ var opaqueKeyIDRE = regexp.MustCompile(`^[0-9a-f]{16}$`)
 
 // tokenNames returns what of the main installation a registry token a Bastion relays names in its readable part, "" for nothing
 // (bastion.md R-BAS-115, formats/oci.md R-OCI-005): a token of the main installation is of payload version 3, whose key ID is opaque
-// and whose readable claims are a, exp and g alone; the one token whose key ID is bastion is the Bastion's own anonymous token, whose
+// and whose readable claims are a, exp, g and x alone (x marks a Xet token, formats/huggingface.md R-HF-034, Q-BAS-570); the one token whose key ID is bastion is the Bastion's own anonymous token, whose
 // claims are a and exp (R-BAS-094). Anything else names the endpoint, the principal, the Quader token behind it or the key of the main
 // installation's ring.
 func tokenNames(tok string) string {
@@ -208,7 +208,7 @@ func tokenNames(tok string) string {
 	if err := dec.Decode(&readable); err != nil {
 		return "a registry token whose readable claims do not decode"
 	}
-	allowed := map[string]bool{"a": true, "exp": true, "g": true}
+	allowed := map[string]bool{"a": true, "exp": true, "g": true, "x": true}
 	switch {
 	case string(version) == "3" && string(kid) == "bastion":
 		allowed = map[string]bool{"a": true, "exp": true}
