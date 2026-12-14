@@ -97,10 +97,16 @@ func AuthConfig(tokens config.AuthTokens) config.Auth {
 			"corp": {DisplayName: "Corporate SSO", Issuer: "https://login.example.com/realms/acme"},
 		}},
 		Sessions:   config.AuthSessions{IdleTimeout: time.Hour, AbsoluteTimeout: 12 * time.Hour, MaxPerUser: 20, RecentAuthWindow: time.Hour},
-		BreakGlass: config.AuthBreakGlass{Enabled: true, Username: "breakglass"},
+		BreakGlass: config.AuthBreakGlass{Enabled: true, Username: "breakglass", Lockout: LockoutConfig()},
 		Clients:    config.AuthClients{Basic: config.AuthClientBasic{Enabled: true}},
 		CLILogin:   CLILoginConfig(),
 	}
+}
+
+// LockoutConfig is auth.break_glass.lockout with the defaults of the configuration (R-AUTH-038), which the settings status reports
+// since R-AUTH-040: a zero threshold is no configuration a replica starts with.
+func LockoutConfig() config.AuthLockout {
+	return config.AuthLockout{Threshold: 5, Window: 15 * time.Minute, Duration: 15 * time.Minute}
 }
 
 // CLILoginConfig is auth.cli_login with the defaults of the configuration (R-AUTH-034), which the settings status reports.
