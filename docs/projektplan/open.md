@@ -535,32 +535,22 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 2 · Open work
 
-- **What FC-23, RS-26, FC-11 and RS-4 left** (their builders, 2026-12-14), small ones for RS-23 unless named:
-  - A Bastion shows a broken image for every picture of a model card: the image points at the main installation's content route,
-    which no Bastion serves; to be rewritten to the Bastion's package route as Q-BAS-398 does for a file's `contentUrl` (RS-23).
-  - The Bastion's crawler text (`internal/bastion/gui/seo.go`: the title, the latest-version fact, the version links) names a model's
-    commits by hash, against R-UI-283; to be named from the rows' `refs` and `committedAt` with the words of `commitName` (RS-23).
-  - The remote form's certificate picker (`upstream-settings.ts`) neither shows nor filters by a certificate's hosts, so a mismatch
-    shows only as the `422` on save (RS-23). `checkHostPattern` of `validate_remote.go` and `hostRE` of `clientcerts` check the same
-    spelling; one shared checker (RS-23). A certificate stored before 00267 has no hosts, is presented to no host and fails its
-    remote's next save; accepted at pre-alpha.
-  - The installation's switch against pass-through is enforced by the screen only, not at save (RS-23). Other formats opt in to
-    pass-through only after a review of their routes, one kit run each.
-  - FC-12 builds the commit route on `onLocalCommit` (the empty first commit of `create_repo`, the parent check's `412`,
-    `delete_repo`, `model_exists`) and decides folder entries in a local recursive tree if a client needs them; FC-19 corrects
-    `content-shape.ts`, which still says a Hugging Face repository is a remote alone. The creation form preselects Local for Hugging
-    Face as for every format with a local class; the chooser offers the repository set first.
+- **What FC-23, RS-26, FC-11 and RS-4 left** (their builders, 2026-12-14; RS-23 built the rest):
+  - A certificate stored before 00267 has no hosts, is presented to no host and fails its remote's next save; accepted at pre-alpha.
+    Other formats opt in to pass-through only after a review of their routes, one kit run each.
+  - FC-19 corrects `content-shape.ts`, which still says a Hugging Face repository is a remote alone. The creation form preselects Local
+    for Hugging Face as for every format with a local class; the chooser offers the repository set first.
 - **What RS-15, RS-5, RS-23, FC-16 and FC-17 left** (their builders, 2026-12-14):
   - A file stored as `application/octet-stream` before RS-15 is served with the table's type while its page shows the stored one; the
-    item description should apply the served type too. `api.handler_timeout` is not checked against the drain period. The file links'
+    item description should apply the served type too (RS-6). `api.handler_timeout` is not checked against the drain period (RS-6). The file links'
     list and get stay uncompressed (they share the schema that carries the secret); accepted. Not run: a real gzip client.
   - H-3627: the rows a format parsed from a removed metadata document (npm's package and version rows, Helm entries, Debian index rows)
     stay until it is fetched again, so a remote's search still finds them; a format-contract hook that drops them with the entry. The
-    remote form's label and the `unused_cache_removed` warning still say "files" for what is now any cached content.
+    remote form's label and the `unused_cache_removed` warning still say "files" for what is now any cached content (RS-6).
   - A Hugging Face file's `downloadUrl` and `contentUrl` at a Bastion are built as `…/models/<id>/<commit>/<file>`, which no route
     matches (read in `packages_api.go`, not run); H-3626, a file above the Xet threshold through a Bastion (the Bastion parses no Xet
-    token); both for FC-18 or FC-19. H-3625: a remote's file not stored yet is not read by Xet while `downloadOnProbe` is off. The
-    configuration reference writes the threshold's default as `48828125KiB`.
+    token); both for FC-19. H-3625: a remote's file not stored yet is not read by Xet while `downloadOnProbe` is off. The
+    configuration reference writes the threshold's default as `48828125KiB` (RS-6).
 - **What RS-12, FC-6, FC-43 and FC-12 left** (their builders, 2026-12-14):
   - FC-18 adds the shadow check of R-REPO-048 to `create_repo` with its audit event (H-3617, dormant until the class virtual); FC-13
     makes `storedLFS` of `commit.go` look for the caller's own finished upload of the model first. Accepted: a model whose `main`
@@ -569,7 +559,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
     tables after a restore was not checked.
   - Deploy by checksum's integration test starts a stack of its own (3.1 s in `files`; inside `TestR_STOR_020`'s stack it would cost
     about 0.4 s). The property filter's query plan is not measured; the empty "no file has the property" text is not rendered.
-  - The manual has no page on npm trusted publishing (a short how-to with a GitLab pipeline). pnpm printing the `400` body of FC-6 is
+  - The manual has no page on npm trusted publishing (a short how-to with a GitLab pipeline; RS-6). pnpm printing the `400` body of FC-6 is
     read in its source, not run.
 - **FU-6 landed on 2026-12-13** (a Debian remote's and an upstream registry's keys listed by user ID and date, `archive-keys.ts`;
   the render check `tall-page`; the confirmation before access is taken away names the pipeline; a format's `FileProperties`, so a
@@ -626,6 +616,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **Test and Release 49267125431** (7586f53b6, 2026-12-14) passed every job and released v0.295.0, which the owner's installation runs
+  (its node `k8s-main-delta` NotReady, its pods there held in Terminating, their replicas up on the other nodes). The lint's lost
+  runners have their cause: this run's `Code Linting` peaked at 10,220 MiB of its small runner pod's 10,240 MiB on 8 to 9 cores, because
+  golangci-lint takes the node's 32 cores as its concurrency, not `GOMAXPROCS`, and holds that many packages' analyses at once. Since
+  chain 11 the Makefile passes `GOMAXPROCS` (8 in the pipeline) as `--concurrency`
+  ([build-and-test.md](../developer/build-and-test.md#the-cap-of-the-cores)).
 - **Test and Release 49258955412** (12ebb0d64, 2026-12-14) released nothing; three jobs failed. `Code Linting` lost its small runner
   again after 22 minutes, the second time since flux-runner 88a6df1: reproducible, so every release waits for it; the runner pod was
   deleted about twelve minutes into the job, its cause not yet seen (the next lint pod's memory and exit reason are being recorded).
