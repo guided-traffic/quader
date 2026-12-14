@@ -166,18 +166,36 @@ func (s localStore) record(ctx context.Context, tx meta.Tx, in rows.SignatureInp
 	if _, err := s.o.Signatures.Detach(ctx, tx, in.RepoID, []string{loc}); err != nil {
 		return err
 	}
-	raw := []byte(in.Signature)
-	subject := digestOf(v.Sha256)
+	return s.attachUpload(ctx, tx, uploadAttachment{
+		repoID: in.RepoID, name: in.Name, itemID: v.ItemID, location: loc, subject: digestOf(v.Sha256), raw: []byte(in.Signature), role: "publisher",
+	})
+}
+
+// uploadAttachment is a signature attached with the source upload at a version's archive.
+type uploadAttachment struct {
+	repoID         int64
+	name, location string
+	itemID         int64
+	subject        [32]byte
+	raw            []byte
+	role           string
+}
+
+// attachUpload records a signature with the source upload at the archive's item.
+func (s localStore) attachUpload(ctx context.Context, tx meta.Tx, u uploadAttachment) error {
+	if s.o.Signatures == nil {
+		return nil
+	}
 	// The batch speaks for the source upload only: the archive's own batches (its commit, discovery) speak for the detectors' sources
 	// and leave this attachment alone, and this one leaves theirs (Q-SIG-217).
 	return s.o.Signatures.Record(ctx, tx, signatures.Batch{
-		RepoID: in.RepoID, Priority: signatures.PriorityUpload, Sources: []string{sourceUpload},
+		RepoID: u.repoID, Priority: signatures.PriorityUpload, Sources: []string{sourceUpload},
 		Candidates: []signatures.Candidate{{
 			Object: signatures.Object{
-				SHA256: sha256.Sum256(raw), Scheme: "openpgp", MediaType: "application/pgp-signature", Raw: raw, Size: int64(len(raw)),
+				SHA256: sha256.Sum256(u.raw), Scheme: "openpgp", MediaType: "application/pgp-signature", Raw: u.raw, Size: int64(len(u.raw)),
 			},
-			Subject: subject, Role: "publisher", Source: sourceUpload, Location: loc, Name: in.Name, ItemID: v.ItemID,
-			ContentBlob: subject, ContentLocator: manifestLocator,
+			Subject: u.subject, Role: u.role, Source: sourceUpload, Location: u.location, Name: u.name, ItemID: u.itemID,
+			ContentBlob: u.subject, ContentLocator: manifestLocator,
 		}},
 	})
 }

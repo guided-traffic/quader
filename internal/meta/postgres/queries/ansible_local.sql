@@ -323,3 +323,24 @@ SELECT sqlc.arg(to_repo)::bigint, s.name, s.version, s.fingerprint, s.signature,
   FROM ansible_version_signatures s
  WHERE s.repo_id = sqlc.arg(from_repo)::bigint AND s.name = sqlc.arg(name)::text AND s.version = sqlc.arg(version)::text
 ON CONFLICT (repo_id, name, version, fingerprint) DO NOTHING;
+
+-- name: AnsibleDocumentSignatures :many
+-- The signatures a remote's version documents of a collection name for an archive (the attachments of the source document), each object
+-- once with its bytes: what a copy of the version writes as the target's own (Q-ANS-160). An object kept without bytes of its own has
+-- none to write.
+SELECT DISTINCT ON (o.sha256) o.sha256, o.raw, s.role
+  FROM signature_attachments a
+  JOIN signatures s ON s.id = a.signature_id
+  JOIN signature_objects o ON o.sha256 = s.object_sha256
+ WHERE a.repo_id = sqlc.arg(repo_id)::bigint AND a.source = 'document' AND a.name = sqlc.arg(name)::text
+   AND s.subject_sha256 = sqlc.arg(subject)::bytea AND o.raw IS NOT NULL
+ ORDER BY o.sha256, s.part
+ LIMIT sqlc.arg(max_rows)::int;
+
+-- name: AnsibleInsertCopiedSignature :execrows
+-- A signature a copy writes for the target's version from its source's document (Q-ANS-160); one of the same key the version holds
+-- already stays.
+INSERT INTO ansible_version_signatures (repo_id, name, version, fingerprint, signature, posted_by)
+VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(version)::text, sqlc.arg(fingerprint)::text,
+        sqlc.arg(signature)::text, sqlc.arg(posted_by)::text)
+ON CONFLICT (repo_id, name, version, fingerprint) DO NOTHING;

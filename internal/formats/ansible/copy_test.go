@@ -118,6 +118,14 @@ func TestR_ANS_012_ACopyStoresAVersionWithItsRowsDocumentationAndSignatures(t *t
 	if !reflect.DeepEqual(got.Signatures, []rows.PostedSignature{sig}) {
 		t.Errorf("the target's posted signatures are %v, want the source's", got.Signatures)
 	}
+	// The signatures a remote source's document names are attached at the target's archive (Q-ANS-160): the port learns it.
+	wantCopy := rows.SignatureCopy{
+		FromRepo: 1, ToRepo: 2, Name: "acme.tools", Version: "1.0.0", ItemID: got.ItemID, Path: ArtifactPath("acme", "tools", "1.0.0"),
+		SHA256: row.SHA256, By: copyActor,
+	}
+	if len(st.SignatureCopies) != 1 || st.SignatureCopies[0] != wantCopy {
+		t.Errorf("the signature copies are %+v, want %+v", st.SignatureCopies, wantCopy)
+	}
 	if len(st.Published) != published+1 || st.Published[published].CopiedFrom != src.Ref().Name.String() {
 		t.Errorf("package.published of the copy: %+v, want one naming %s", st.Published[published:], src.Ref().Name)
 	}

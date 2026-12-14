@@ -413,6 +413,58 @@ func (q *Queries) AnsibleDeleteVersionSignature(ctx context.Context, arg Ansible
 	return result.RowsAffected(), nil
 }
 
+const ansibleDocumentSignatures = `-- name: AnsibleDocumentSignatures :many
+SELECT DISTINCT ON (o.sha256) o.sha256, o.raw, s.role
+  FROM signature_attachments a
+  JOIN signatures s ON s.id = a.signature_id
+  JOIN signature_objects o ON o.sha256 = s.object_sha256
+ WHERE a.repo_id = $1::bigint AND a.source = 'document' AND a.name = $2::text
+   AND s.subject_sha256 = $3::bytea AND o.raw IS NOT NULL
+ ORDER BY o.sha256, s.part
+ LIMIT $4::int
+`
+
+type AnsibleDocumentSignaturesParams struct {
+	RepoID  int64
+	Name    string
+	Subject []byte
+	MaxRows int32
+}
+
+type AnsibleDocumentSignaturesRow struct {
+	Sha256 []byte
+	Raw    []byte
+	Role   string
+}
+
+// The signatures a remote's version documents of a collection name for an archive (the attachments of the source document), each object
+// once with its bytes: what a copy of the version writes as the target's own (Q-ANS-160). An object kept without bytes of its own has
+// none to write.
+func (q *Queries) AnsibleDocumentSignatures(ctx context.Context, arg AnsibleDocumentSignaturesParams) ([]AnsibleDocumentSignaturesRow, error) {
+	rows, err := q.db.Query(ctx, ansibleDocumentSignatures,
+		arg.RepoID,
+		arg.Name,
+		arg.Subject,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AnsibleDocumentSignaturesRow{}
+	for rows.Next() {
+		var i AnsibleDocumentSignaturesRow
+		if err := rows.Scan(&i.Sha256, &i.Raw, &i.Role); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const ansibleGetTask = `-- name: AnsibleGetTask :many
 SELECT id::text AS id, repo_id, name, version, state, COALESCE(error_code, '')::text AS error_code,
        COALESCE(error_description, '')::text AS error_description, messages, created_by, created_at, finished_at
@@ -568,6 +620,39 @@ func (q *Queries) AnsibleGetVersion(ctx context.Context, arg AnsibleGetVersionPa
 		return nil, err
 	}
 	return items, nil
+}
+
+const ansibleInsertCopiedSignature = `-- name: AnsibleInsertCopiedSignature :execrows
+INSERT INTO ansible_version_signatures (repo_id, name, version, fingerprint, signature, posted_by)
+VALUES ($1::bigint, $2::text, $3::text, $4::text,
+        $5::text, $6::text)
+ON CONFLICT (repo_id, name, version, fingerprint) DO NOTHING
+`
+
+type AnsibleInsertCopiedSignatureParams struct {
+	RepoID      int64
+	Name        string
+	Version     string
+	Fingerprint string
+	Signature   string
+	PostedBy    string
+}
+
+// A signature a copy writes for the target's version from its source's document (Q-ANS-160); one of the same key the version holds
+// already stays.
+func (q *Queries) AnsibleInsertCopiedSignature(ctx context.Context, arg AnsibleInsertCopiedSignatureParams) (int64, error) {
+	result, err := q.db.Exec(ctx, ansibleInsertCopiedSignature,
+		arg.RepoID,
+		arg.Name,
+		arg.Version,
+		arg.Fingerprint,
+		arg.Signature,
+		arg.PostedBy,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const ansibleInsertTask = `-- name: AnsibleInsertTask :exec

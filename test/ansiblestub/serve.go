@@ -204,7 +204,7 @@ func (s *Server) serveGalaxy(w http.ResponseWriter, r *http.Request, rt route, m
 			writeText(w, http.StatusInternalServerError, err.Error())
 			return
 		}
-		writeDoc(w, r, m, http.StatusOK, versionDocument(base, c, v, ann, m.DocsForeignHref))
+		writeDoc(w, r, m, http.StatusOK, versionDocument(base, c, v, ann, m.DocsForeignHref, s.cfg.SignatureOf))
 	case kDocs:
 		s.serveDocs(w, r, rt, m)
 	case kArtifact:

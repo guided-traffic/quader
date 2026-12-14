@@ -153,16 +153,21 @@ type announced struct {
 	size     int64
 }
 
-// versionDocument is the document of one version. base is "https://host[:port]" of the request, so that download_url is absolute.
-func versionDocument(base string, c *collectionDef, v *versionDef, a announced, foreignHref bool) map[string]any {
+// versionDocument is the document of one version. base is "https://host[:port]" of the request, so that download_url is absolute; sign is
+// Config.SignatureOf.
+func versionDocument(base string, c *collectionDef, v *versionDef, a announced, foreignHref bool, sign func(name, version string) string) map[string]any {
 	deps := v.deps
 	if deps == nil {
 		deps = map[string]string{}
 	}
 	signatures := []map[string]any{}
 	if v.signed {
+		sig := "-----BEGIN PGP SIGNATURE-----\n\nopaque-signature-of-" + c.fullName() + "-" + v.version + "\n-----END PGP SIGNATURE-----\n"
+		if sign != nil {
+			sig = sign(c.fullName(), v.version)
+		}
 		signatures = append(signatures, map[string]any{
-			"signature":          "-----BEGIN PGP SIGNATURE-----\n\nopaque-signature-of-" + c.fullName() + "-" + v.version + "\n-----END PGP SIGNATURE-----\n",
+			"signature":          sig,
 			"pubkey_fingerprint": "0123456789ABCDEF0123456789ABCDEF01234567",
 			"signing_service":    "ansible-default",
 		})

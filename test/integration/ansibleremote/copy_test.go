@@ -1,0 +1,96 @@
+//go:build integration
+
+package ansibleremote
+
+import (
+	"encoding/json"
+	"net/http"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/openpgp"
+	"github.com/guided-traffic/quader/test/ansiblestub"
+)
+
+// signedBy returns the stub's SignatureOf that lists a detached signature made with a key of the test (Ed25519, milliseconds) for every
+// signed version, the same on every request, and that key's fingerprint in lower-case hexadecimal. The signature signs the version's name: a copy reads no byte and
+// checks nothing, so what it signs is not the point.
+func signedBy(t *testing.T) (func(name, version string) string, string) {
+	t.Helper()
+	secret, _, fp, err := openpgp.Generate("Galaxy signing service", time.Now().Add(-time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := openpgp.ParseSecret(secret, nil, time.Now(), openpgp.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mu sync.Mutex
+	made := map[string]string{}
+	return func(name, version string) string {
+		mu.Lock()
+		defer mu.Unlock()
+		if sig, ok := made[name+" "+version]; ok {
+			return sig
+		}
+		sig, err := openpgp.DetachSign([]byte(name+" "+version), []*openpgp.Key{key}, time.Now().Add(-time.Minute))
+		if err != nil {
+			t.Error(err)
+		}
+		made[name+" "+version] = string(sig)
+		return string(sig)
+	}, strings.ToLower(strings.ReplaceAll(fp, " ", ""))
+}
+
+// TestR_ANS_012_AVersionCopiedFromARemoteTakesItsUpstreamsSignaturesAlong: acme.signed 1.0.0, whose upstream's version document lists a
+// signature of the signing service, is cached through a remote and copied into a local repository through the version route
+// (Q-ANS-160). The target's version document lists the signature with its key's fingerprint, and the signature store attaches it at the
+// target's archive with the source upload, so a signature gate on the target sees it. In process, one replica, one archive of a few hundred
+// bytes and one signature; 5.5 s as the area's first test, its one-time start included.
+func TestR_ANS_012_AVersionCopiedFromARemoteTakesItsUpstreamsSignaturesAlong(t *testing.T) {
+	sign, fp := signedBy(t)
+	e := newEnv(t, options{stub: ansiblestub.Config{SignatureOf: sign}})
+	const target = "ans-release"
+	e.st.Repository(target, "local", "ansible", "{}")
+	r := e.start(1)[0]
+	remote := e.fresh()
+
+	if a := e.get(r, remote, "v3/artifacts/collections/acme-signed-1.0.0.tar.gz"); a.Status != http.StatusOK {
+		t.Fatalf("the archive through the remote: %d %s", a.Status, a.Body)
+	}
+	route := "/api/v1/projects/" + project + "/repositories/" + remote + "/packages/acme.signed/versions/1.0.0/copy"
+	a := e.st.Do(r, http.MethodPost, route, e.admin, map[string]any{"target": project + "/" + target})
+	var res struct {
+		Files    int
+		Messages []struct{ Code, Path string }
+	}
+	if a.Status != http.StatusOK || json.Unmarshal(a.Body, &res) != nil || res.Files != 1 || len(res.Messages) != 0 {
+		t.Fatalf("the copy: %d %s", a.Status, a.Body)
+	}
+
+	doc := e.get(r, target, "v3/collections/acme/signed/versions/1.0.0/")
+	var vd struct {
+		Signatures []struct {
+			Signature   string `json:"signature"`
+			Fingerprint string `json:"pubkey_fingerprint"`
+		} `json:"signatures"`
+	}
+	if doc.Status != http.StatusOK || json.Unmarshal(doc.Body, &vd) != nil {
+		t.Fatalf("the target's version document: %d %s", doc.Status, doc.Body)
+	}
+	if len(vd.Signatures) != 1 || vd.Signatures[0].Fingerprint != fp || vd.Signatures[0].Signature != sign("acme.signed", "1.0.0") {
+		t.Errorf("the target's signatures[] = %+v, want the upstream's signature of %s", vd.Signatures, fp)
+	}
+	if n := e.st.Number(`SELECT count(*) FROM signature_attachments a JOIN items i ON i.id = a.item_id
+		WHERE a.repo_id = $1 AND a.source = 'upload' AND i.path = 'collections/acme/signed/acme-signed-1.0.0.tar.gz'
+		  AND a.location = i.path || '#/signatures/' || $2::text`, e.repoID(target), fp); n != 1 {
+		t.Errorf("%d upload attachments of the signature at the target's archive, want 1", n)
+	}
+	// The attachment is the signature the remote's document named: one signature row, checked once, reached from both repositories.
+	if n := e.st.Number(`SELECT count(DISTINCT a.signature_id) FROM signature_attachments a WHERE a.repo_id IN ($1, $2)`,
+		e.repoID(target), e.repoID(remote)); n != 1 {
+		t.Errorf("the remote and the target attach %d signatures, want the one the upstream named", n)
+	}
+}

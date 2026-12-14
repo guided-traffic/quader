@@ -102,6 +102,19 @@ type SignatureInput struct {
 	Audit     Audit
 }
 
+// SignatureCopy names the signatures a copy of a version takes along (R-ANS-012, Q-ANS-160): those posted for the source's row, and
+// those its upstream's version document names for the archive in a remote source, which the target holds as posted for its archive.
+type SignatureCopy struct {
+	FromRepo, ToRepo int64
+	Name, Version    string
+	// ItemID and Path are the target's archive, SHA256 its content and the subject of every signature.
+	ItemID int64
+	Path   string
+	SHA256 [32]byte
+	// By is who the target's rows name as their poster: the caller of the copy.
+	By string
+}
+
 // Tombstone is a row of ansible_tombstones: a version that was deleted and whose number is not accepted again (R-ANS-012).
 type Tombstone struct {
 	RepoID        int64

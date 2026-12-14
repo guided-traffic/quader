@@ -68,6 +68,9 @@ type Config struct {
 	Now func() time.Time
 	// Logger receives one line per request; nil discards.
 	Logger *slog.Logger
+	// SignatureOf is the armored signature the document of a signed version lists, by the collection's full name and the version; nil
+	// lists an opaque block that is no OpenPGP signature.
+	SignatureOf func(name, version string) string
 }
 
 // Server is the stub Galaxy. It is safe for concurrent use.

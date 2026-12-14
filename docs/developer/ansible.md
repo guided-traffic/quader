@@ -184,7 +184,8 @@ archive whose number is tombstoned.
 
 **Copy and move.** `OnItemsCopied` ([copy.go](../../internal/formats/ansible/copy.go)) takes a version the platform copied in (R-STOR-119; the closure is the
 version's archive, no `VersionCopier`): under the package row lock the target's tombstone and stored number decide (Q-ANS-156), then `Claim`, `AutoClaim`,
-the generic version, `PutVersion` from the source's row with `copiedFrom`, `CopySignatures`, and the generated documentation and changelog copied, or
+the generic version, `PutVersion` from the source's row with `copiedFrom`, `CopySignatures` (the posted ones, and a remote's document signatures as posted
+ones at the target's archive, Q-ANS-160), and the generated documentation and changelog copied, or
 `QueueReindex` when the source has none generated (Q-ANS-157); both writes are the port's group `CopyStore`
 ([copy_store.go](../../internal/formatdata/ansible/copy_store.go)). No import task. A move's removal is `OnItemsRemoved` with the reason `move`, tombstone included.
 

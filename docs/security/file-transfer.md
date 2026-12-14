@@ -318,7 +318,6 @@ The gaps of the spec pages whose mechanism this page describes:
 - [H-14](../spec/storage.md#h-14--one-principal-holds-its-share-of-every-replicas-spool-and-many-principals-together-the-whole): one caller's bodies in flight hold at most its share of a replica's spool (50 %, at least one upload of `storage.upload.max_size`), but that share on every replica at once, and several callers together the whole.
 - [H-131](../spec/formats/generic.md#h-131--generic-content-is-served-as-stored-to-whoever-can-read-it): generic content is served as stored, to whoever can read it.
 - [H-2820](../spec/storage.md#h-2820--a-checksum-file-read-through-a-bastion-reaches-the-main-installation-every-time): a checksum file read through a Bastion reaches the main installation every time.
-- [H-3548](../spec/formats/ansible.md#h-3548--a-version-copied-from-a-remote-takes-none-of-its-upstreams-signatures-along): an Ansible version copied from a remote takes none of its upstream's signatures along.
 
 ### H-659 · A delete job outlives the expiry of the credential that queued it
 

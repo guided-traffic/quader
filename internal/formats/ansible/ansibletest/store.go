@@ -47,6 +47,8 @@ type Store struct {
 	announced map[key]rows.Announced
 	// Reindexes are the repositories whose reindex a restore (RestoreVersion) or a copy (QueueReindex) queued, in order.
 	Reindexes []int64
+	// SignatureCopies are the signature copies of the copies, in order (CopySignatures).
+	SignatureCopies []rows.SignatureCopy
 }
 
 type key struct {
@@ -302,11 +304,13 @@ func (s *Store) ViewStored(_ context.Context, repoID int64, name string, limit i
 // ViewWithheld lists nothing.
 func (s *Store) ViewWithheld(context.Context, []string) ([]int64, error) { return nil, nil }
 
-// CopySignatures copies the posted signatures of the source's row onto the target's row, keeping a key the target's row holds.
-func (s *Store) CopySignatures(_ context.Context, _ formats.Tx, fromRepo, toRepo int64, name, ver string) error {
+// CopySignatures copies the posted signatures of the source's row onto the target's row, keeping a key the target's row holds; a remote
+// source's document signatures live in the signature store, which the twin has none of. Every call is recorded in SignatureCopies.
+func (s *Store) CopySignatures(_ context.Context, _ formats.Tx, in rows.SignatureCopy) error {
 	defer s.lock()()
-	src, ok := s.versions[key{fromRepo, name, ver}]
-	dst, has := s.versions[key{toRepo, name, ver}]
+	s.SignatureCopies = append(s.SignatureCopies, in)
+	src, ok := s.versions[key{in.FromRepo, in.Name, in.Version}]
+	dst, has := s.versions[key{in.ToRepo, in.Name, in.Version}]
 	if !ok || !has {
 		return nil
 	}
@@ -319,7 +323,7 @@ func (s *Store) CopySignatures(_ context.Context, _ formats.Tx, fromRepo, toRepo
 			dst.Signatures = append(dst.Signatures, p)
 		}
 	}
-	s.versions[key{toRepo, name, ver}] = dst
+	s.versions[key{in.ToRepo, in.Name, in.Version}] = dst
 	return nil
 }
 

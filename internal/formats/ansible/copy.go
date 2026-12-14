@@ -28,7 +28,8 @@ const noActor = "00000000-0000-0000-0000-000000000000"
 //     administrator's clearing or the restore of the archive from the target's trash can lifts it (Q-ANS-156); a number the target stores
 //     with the same archive changes nothing, with other bytes it is refused (ansible_version_exists);
 //   - the version row (the collection's metadata, its dependencies and runtime facts) with package.published, which names the source;
-//     the posted signatures of the version (signatures.md R-SIG-031), whose attachments the platform copies with the archive;
+//     the posted signatures of the version (signatures.md R-SIG-031), whose attachments the platform copies with the archive, and the
+//     signatures a remote source's upstream named in the version document, which the target holds as posted (Q-ANS-160);
 //   - the documentation and the changelog, copied when the source generated them from the archive; otherwise (a remote's, which its
 //     upstream wrote, or none) the target's reindex is queued, which generates them from the archive as a publish would (Q-ANS-157).
 //
@@ -108,7 +109,10 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 	}, au, info); err != nil {
 		return err
 	}
-	if err := st.CopySignatures(ctx, tx, e.Source.ID, e.Target.ID, name, stored); err != nil {
+	if err := st.CopySignatures(ctx, tx, rows.SignatureCopy{
+		FromRepo: e.Source.ID, ToRepo: e.Target.ID, Name: name, Version: stored, ItemID: lead.Target.ID, Path: lead.Target.Path,
+		SHA256: sumOf(lead.SHA256), By: by,
+	}); err != nil {
 		return err
 	}
 	return copyDocs(ctx, tx, st, e, name, stored)
