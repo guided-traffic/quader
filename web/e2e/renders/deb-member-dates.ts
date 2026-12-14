@@ -33,8 +33,12 @@ export async function* debMemberDates(page: Page): AsyncGenerator<string> {
   const repo = (url: URL): boolean => url.pathname === base;
   const index = (url: URL): boolean => url.pathname === `${base}/deb/index`;
   const list = (url: URL): boolean => url.pathname === '/api/v1/repositories';
+  const members = [longDebKey, 'debian', frozenKey];
   await page.route(repo, (route) =>
-    changeReal<'Repository'>(route, (body) => ({ ...body, virtual: { ...body.virtual, members: [longDebKey, 'debian', frozenKey] } })),
+    changeReal<'Repository'>(route, (body) => ({
+      ...body,
+      virtual: { ...body.virtual, members, effectiveMembers: members.map((key) => ({ key, chain: [] })) },
+    })),
   );
   await page.route(list, (route) =>
     changeReal<'RepositoryList'>(route, (body) => {
