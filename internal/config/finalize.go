@@ -1,6 +1,7 @@
 package config
 
 import (
+	"slices"
 	"time"
 )
 
@@ -31,7 +32,8 @@ func (l *loader) finalize() {
 
 // Validate checks the rules that span sections: the watched-loop cadences
 // against the watchdog, the garbage collector's hand-over against the job lease
-// (R-STOR-024), the shutdown budget against the pod's grace period (R-HA-011)
+// (R-STOR-024), the shutdown budget against the pod's grace period (R-HA-011),
+// the management API's handler timeout against the shutdown timeout (R-API-017)
 // and the anonymous-read guard (S10).
 func (c *Config) Validate(r *Report) {
 	c.validateWatchedLoops(r)
@@ -55,6 +57,7 @@ func (c *Config) Validate(r *Report) {
 			p.ExpectedWebReplicas, p.ExpectedServingReplicas)
 	}
 	c.validateShutdownBudget(r)
+	c.validateHandlerTimeout(r)
 	c.validateLinkNames(r)
 	c.validateMalwareScanner(r)
 	c.validateMalwareRouteName(r)
@@ -76,6 +79,25 @@ func (c *Config) validateShutdownBudget(r *Report) {
 	case t > 0 && fixed+t > grace:
 		r.Add("server.shutdown_timeout", "%s plus health.shutdown_drain_delay (%s) plus the %s margin exceeds runtime.termination_grace_period (%s); the kubelet would kill the process mid-drain",
 			t, c.Health.ShutdownDrainDelay, ShutdownMargin, grace)
+	}
+}
+
+// validateHandlerTimeout holds api.handler_timeout to the drain's wait for in-flight requests, server.shutdown_timeout, on a role
+// that serves /api/v1/ and in `config validate` (R-API-017, Q-API-565): a request that started before the listeners stopped is
+// answered or cut off by its own bound before the drain gives up on it. The timeout is the explicit one or the one derived from a
+// known grace period; the 25 s taken where neither is known is a guess for a pod whose grace period nobody announced and is not held.
+func (c *Config) validateHandlerTimeout(r *Report) {
+	if role := r.Role(); role != "" && !slices.Contains(RoleFamilies(role), SurfaceAPI) {
+		return
+	}
+	h, t := c.API.HandlerTimeout, c.Server.ShutdownTimeout
+	switch grace := c.Runtime.TerminationGracePeriod; {
+	case t > 0 && h > t:
+		r.Add("api.handler_timeout", "%s exceeds server.shutdown_timeout (%s): a drain would cut a management request that its own bound still lets run; lower api.handler_timeout or raise server.shutdown_timeout",
+			h, t)
+	case t == 0 && grace > 0 && h > grace-c.Health.ShutdownDrainDelay-ShutdownMargin:
+		r.Add("api.handler_timeout", "%s exceeds server.shutdown_timeout (%s, derived from runtime.termination_grace_period %s minus health.shutdown_drain_delay %s and the %s margin): a drain would cut a management request that its own bound still lets run; lower api.handler_timeout or raise the grace period",
+			h, grace-c.Health.ShutdownDrainDelay-ShutdownMargin, grace, c.Health.ShutdownDrainDelay, ShutdownMargin)
 	}
 }
 

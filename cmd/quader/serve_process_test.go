@@ -133,6 +133,8 @@ func startProc(t *testing.T, bin, role string, extra ...string) *proc {
 		"PATH=" + os.Getenv("PATH"),
 		"QUADER_SERVER_LISTEN=" + p.client, "QUADER_SERVER_OPS_LISTEN=" + p.ops,
 		"QUADER_HEALTH_SHUTDOWN_DRAIN_DELAY=700ms", "QUADER_SERVER_SHUTDOWN_TIMEOUT=10s",
+		// The handler timeout fits the shortest shutdown timeout a test here derives, 2.3 s of an 8 s grace period (R-API-017).
+		"QUADER_API_HANDLER_TIMEOUT=2s",
 		"QUADER_HEALTH_CHECK_INTERVAL=200ms", "QUADER_HEALTH_CHECK_TIMEOUT=100ms",
 		"QUADER_DATABASE_HOST=db.example", "QUADER_DATABASE_NAME=quader",
 		"QUADER_VALKEY_SENTINEL_ADDRESSES=[\"s1:26379\"]", "QUADER_VALKEY_SENTINEL_PRIMARY_NAME=quader",

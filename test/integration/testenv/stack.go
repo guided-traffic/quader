@@ -298,7 +298,8 @@ func (s *Stack) environ(host, port, name, userFile, passFile string) []string {
 		// No edge routes to a replica of the harness, so a stop has nobody to drain for; a test of the drain sets the delay in
 		// StackOptions.Env or ReplicaOptions.Env, which come after this and win (Q-ARCH-582).
 		"QUADER_HEALTH_SHUTDOWN_DRAIN_DELAY=0s",
-		"QUADER_SERVER_SHUTDOWN_TIMEOUT=5s", "QUADER_STORAGE_SPOOL_DIR=" + filepath.Join(dir, "spool"),
+		// A short shutdown timeout quiesces a stopped replica's jobs at once; the handler timeout may not exceed it (R-API-017).
+		"QUADER_SERVER_SHUTDOWN_TIMEOUT=5s", "QUADER_API_HANDLER_TIMEOUT=5s", "QUADER_STORAGE_SPOOL_DIR=" + filepath.Join(dir, "spool"),
 		"QUADER_SYSTEM_HEARTBEAT_INTERVAL=1s", "QUADER_SYSTEM_HEARTBEAT_STALE_AFTER=3s",
 		"QUADER_CONFIG_FILE=" + WriteFile(tb, dir, "quader.yaml", ""),
 	}

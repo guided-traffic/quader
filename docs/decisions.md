@@ -13137,10 +13137,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-222 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+223 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 222 questions</summary>
+<summary>Q-API: 223 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13366,6 +13366,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-562](spec/api-and-ui.md#q-api-562--the-operations-whose-data-decides-their-time-declare-x-quader-duration) | The operations whose data decides their time declare `x-quader-duration` | Decided by the development agent on 2026-12-14 (RS-15) | (a) `x-quader-duration: transfer` on the exports and both content routes, `stream` on an operation that answers `text/event-stream` (the document refuses it elsewhere) | [ADR-534](#adr-534--the-management-apis-answers-are-shaped-at-the-edge-by-marks-in-the-document) |
 | [Q-API-563](spec/api-and-ui.md#q-api-563--the-support-bundles-download-is-a-transfer-and-no-secret) | The support bundle's download is a transfer and no secret | Decided by the development agent on 2026-12-14 (RS-16) | (a) `x-quader-duration: transfer`, no `x-quader-secret` | — |
 | [Q-API-564](spec/api-and-ui.md#q-api-564--a-bundle-names-its-parts-and-their-files-and-a-download-waits-for-the-collection) | A bundle names its parts and their files, and a download waits for the collection | Decided by the development agent on 2026-12-14 (RS-16) | (a) The part list is `cluster` and every expected `replica/<name>`, each `collected` (size, SHA-256, `collectedAt`, its files), `pending` or `missing`; every file is `included`, `excluded`, `absent` with a reason or `failed`; the `409` has its own code `support_bundle_collecting` | — |
+| [Q-API-565](spec/api-and-ui.md#q-api-565--the-handler-timeout-may-not-exceed-the-shutdown-timeout-it-has-to-fit-in) | The handler timeout may not exceed the shutdown timeout it has to fit in | Decided by the development agent on 2026-12-14 (RS-6) | (a) Refuse a bound above the timeout on a role that serves `/api/v1/` and in `config validate`, where the timeout is set or derived; the 25 s guess is not held | — |
 
 </details>
 

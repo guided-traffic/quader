@@ -131,7 +131,7 @@ func newInstall(t *testing.T) *install {
 		"QUADER_SECRETS_ENCRYPTION_KEY_FILES=["+strconv.Quote(key)+"]", "QUADER_SECRETS_ACTIVE_KEY_ID=2026-10",
 		"QUADER_SERVER_BASE_URL=https://localhost",
 		"QUADER_HEALTH_CHECK_INTERVAL=300ms", "QUADER_HEALTH_CHECK_TIMEOUT=200ms", "QUADER_HEALTH_SHUTDOWN_DRAIN_DELAY=500ms",
-		"QUADER_SERVER_SHUTDOWN_TIMEOUT=5s", "QUADER_STORAGE_SPOOL_DIR="+filepath.Join(dir, "spool"),
+		"QUADER_SERVER_SHUTDOWN_TIMEOUT=5s", "QUADER_API_HANDLER_TIMEOUT=5s", "QUADER_STORAGE_SPOOL_DIR="+filepath.Join(dir, "spool"),
 		"QUADER_LOG_REQUEST_ENABLED=false",
 		// The rotation tests poll /api/v1/system/ping anonymously from one address, far above
 		// the default anonymous class (R-API-016); the limiter stays on with a budget the polling

@@ -83,6 +83,8 @@ func baseEnv(t *testing.T, extra map[string]string) []string {
 	env := map[string]string{
 		"QUADER_SERVER_LISTEN": anyPort, "QUADER_SERVER_OPS_LISTEN": anyPort,
 		"QUADER_HEALTH_SHUTDOWN_DRAIN_DELAY": "300ms", "QUADER_SERVER_SHUTDOWN_TIMEOUT": "5s",
+		// The handler timeout fits the shortest shutdown timeout a test of the shutdown sets, 1 s (R-API-017, Q-API-565).
+		"QUADER_API_HANDLER_TIMEOUT":   "1s",
 		"QUADER_HEALTH_CHECK_INTERVAL": "1s", "QUADER_HEALTH_CHECK_TIMEOUT": "1s",
 		"QUADER_DATABASE_HOST": "db.example", "QUADER_DATABASE_NAME": "quader",
 		"QUADER_VALKEY_SENTINEL_ADDRESSES": `["s1:26379"]`, "QUADER_VALKEY_SENTINEL_PRIMARY_NAME": "quader",

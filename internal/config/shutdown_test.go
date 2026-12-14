@@ -20,7 +20,8 @@ func TestShutdownBudget(t *testing.T) {
 			{"120s", "5s", 110 * time.Second},
 			{"45s", "30s", 10 * time.Second},
 		} {
-			l, err := loadWith(t, "QUADER_RUNTIME_TERMINATION_GRACE_PERIOD="+c.grace, "QUADER_HEALTH_SHUTDOWN_DRAIN_DELAY="+c.drain)
+			// The handler timeout fits the shortest of the derived timeouts (R-API-017).
+			l, err := loadWith(t, "QUADER_RUNTIME_TERMINATION_GRACE_PERIOD="+c.grace, "QUADER_HEALTH_SHUTDOWN_DRAIN_DELAY="+c.drain, "QUADER_API_HANDLER_TIMEOUT=10s")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -67,6 +68,50 @@ func TestShutdownBudget(t *testing.T) {
 		_, err := loadWith(t, "QUADER_RUNTIME_TERMINATION_GRACE_PERIOD=10s", "QUADER_HEALTH_SHUTDOWN_DRAIN_DELAY=5s")
 		if !hasIssue(err, "runtime.termination_grace_period") {
 			t.Fatalf("got %v", err)
+		}
+	})
+}
+
+// TestR_API_017_TheHandlerTimeoutFitsTheShutdownTimeout: a role that serves /api/v1/ refuses an api.handler_timeout the drain's wait
+// for in-flight requests cannot wait out, naming both keys, whether server.shutdown_timeout is set or derived from the grace period; an
+// equal bound fits, a role without the management API and an unknown grace period without a timeout are not held (Q-API-565). Unit
+// tier, the loader in memory.
+func TestR_API_017_TheHandlerTimeoutFitsTheShutdownTimeout(t *testing.T) {
+	refused := func(t *testing.T, err error) {
+		t.Helper()
+		if !hasIssue(err, "api.handler_timeout") || !hasIssue(err, "server.shutdown_timeout") {
+			t.Fatalf("want an issue naming api.handler_timeout and server.shutdown_timeout, got %v", err)
+		}
+	}
+	t.Run("an explicit shutdown timeout below the handler timeout is refused, an equal one fits", func(t *testing.T) {
+		refused(t, func() error { _, err := loadWith(t, "QUADER_SERVER_SHUTDOWN_TIMEOUT=20s"); return err }())
+		if _, err := loadWith(t, "QUADER_SERVER_SHUTDOWN_TIMEOUT=30s"); err != nil {
+			t.Fatalf("an equal bound refused: %v", err)
+		}
+	})
+	t.Run("a grace period that derives a shorter shutdown timeout is refused", func(t *testing.T) {
+		// 40 s - 5 s drain - 5 s margin = 30 s fits the default 30 s; 39 s leaves 29 s.
+		if _, err := loadWith(t, "QUADER_RUNTIME_TERMINATION_GRACE_PERIOD=40s"); err != nil {
+			t.Fatalf("an exact fit refused: %v", err)
+		}
+		_, err := loadWith(t, "QUADER_RUNTIME_TERMINATION_GRACE_PERIOD=39s")
+		refused(t, err)
+		if !hasIssue(err, "runtime.termination_grace_period") {
+			t.Fatalf("the derived timeout does not name its source: %v", err)
+		}
+	})
+	t.Run("a lower handler timeout fits a short shutdown timeout", func(t *testing.T) {
+		if _, err := loadWith(t, "QUADER_SERVER_SHUTDOWN_TIMEOUT=5s", "QUADER_API_HANDLER_TIMEOUT=5s"); err != nil {
+			t.Fatal(err)
+		}
+	})
+	t.Run("a role without the management API and an unknown grace period are not held", func(t *testing.T) {
+		if err := loadRole(t, "packages", "QUADER_SERVER_SHUTDOWN_TIMEOUT=5s"); err != nil {
+			t.Fatalf("packages: %v", err)
+		}
+		refused(t, loadRole(t, "api", "QUADER_SERVER_SHUTDOWN_TIMEOUT=5s"))
+		if _, err := loadWith(t); err != nil {
+			t.Fatalf("the defaults without a grace period: %v", err)
 		}
 	})
 }

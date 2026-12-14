@@ -1043,10 +1043,10 @@ Priority: **MVP** · Covers: quader-only
 - A synchronous `/api/v1/` handler MUST start its answer within `api.handler_timeout` (30 s); work that can take longer is a job
   (R-API-015). A handler that has not answered by then is cut off: `503 handler_timeout`, its context cancelled, whatever it writes
   later dropped; an answer whose status line left in time is not cut (Q-API-561). Server-wide timeouts are owned by
-  [architecture.md](architecture.md). The bound is far below the `web` shutdown timeout the chart derives from the grace period
-  (110 s with the defaults, R-HA-011 in [ha-and-helm.md](ha-and-helm.md)), so a node drain never cuts a management request that keeps
-  it. An operation whose data decides its time declares `x-quader-duration` in the document and is exempt (Q-API-562); R-API-051
-  states how each kind survives a drain:
+  [architecture.md](architecture.md). A role that serves `/api/v1/` refuses to start with a bound above `server.shutdown_timeout`, set
+  or derived from the grace period (110 s with the chart's defaults, R-HA-011 in [ha-and-helm.md](ha-and-helm.md)), naming both keys,
+  so a node drain never cuts a management request that keeps its bound (Q-API-565). An operation whose data decides its time declares
+  `x-quader-duration` in the document and is exempt (Q-API-562); R-API-051 states how each kind survives a drain:
 
   | `x-quader-duration` | Operations | A drain |
   |---|---|---|
@@ -23598,6 +23598,24 @@ shapes.
 | (c) The generic `conflict` | No new code | A client cannot tell the collection apart from another conflict |
 
 **Choice:** (a). The SHA-256 is a detail of the part (R-UI-283 concerns screens; there is none). **Applied in the spec:** R-OPS-027.
+
+### Q-API-565 · The handler timeout may not exceed the shutdown timeout it has to fit in
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-6) — selected from the options below; it stands until the owner
+objects. Built: `validateHandlerTimeout` of [finalize.go](../../internal/config/finalize.go). R-API-017.
+
+Context: at a drain, a request that started before the listeners stopped gets `server.shutdown_timeout` to end; its own bound,
+`api.handler_timeout` (30 s), ends it within that only if the bound is no longer. The timeout is set, derived from a known grace period
+(the chart and the compose file announce one), or 25 s where neither is known, a guess that fits a pod whose 30 s grace period nobody
+announced.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Refuse a bound above the timeout on a role that serves `/api/v1/` and in `config validate`, where the timeout is set or derived; the 25 s guess is not held (chosen) | A short grace period of an `api` pod stops the start with both keys named instead of cutting requests at a drain; an equal bound fits, since a request began before the drain did | Outside an orchestrator that announces its grace period, a request of 25 to 30 s can still be cut; test harnesses that stop fast set a lower bound |
+| (b) Hold the 25 s guess too | No exception | The defaults refuse themselves wherever no grace period is announced |
+| (c) Cut the bound to the timeout silently | Nothing refused | The operator's 30 s is not what runs, and nothing says so |
+
+**Choice:** (a). **Applied in the spec:** R-API-017.
 
 ### Q-API-275 · A package in a repository read in part is decided on its document
 
