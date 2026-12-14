@@ -318,6 +318,7 @@ func defaultAuthTokens() config.AuthTokens {
 		PAT:       config.AuthTokenPAT{DefaultTTL: 2160 * time.Hour, MaxTTL: 8760 * time.Hour},
 		SAT:       config.AuthTokenSAT{DefaultTTL: 2160 * time.Hour, MaxTTL: 8760 * time.Hour},
 		CIT:       config.AuthTokenCIT{MaxTTL: 6 * time.Hour},
+		BST:       config.AuthTokenBST{DefaultTTL: 8760 * time.Hour, MaxTTL: 9480 * time.Hour},
 		MaxActive: config.AuthTokenMax{PAT: 50, SAT: 20}, MaxTechnicalPerAccount: 100,
 	}
 }

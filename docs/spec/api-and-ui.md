@@ -6679,7 +6679,9 @@ Priority: **MVP** · Covers: UI-049, CIOIDC-024
   one-click choices (gitlab.com or an own instance; github.com, Enterprise Cloud with its own issuer, GHE.com, Enterprise Server; a
   Bitbucket workspace), whose value fills the issuer URL; the title names the system ("New GitHub issuer"). The profile's defaults stand
   in the fields (pin and required claims, public issuer, single use, tolerated audiences, a generic issuer's role claims, one path member
-  per line). **Test connection** beside the URL fetches the discovery document and the keys before the save
+  per line), and so do the accepted audiences the server fills in for a request that names none: this server's base URL and `npm:<host>`,
+  none for a system whose tokens never name this server (Entra)
+  ([Q-UI-2138](#q-ui-2138--a-new-ci-issuers-accepted-audiences-start-with-the-servers-two-defaults)). **Test connection** beside the URL fetches the discovery document and the keys before the save
   (`POST /api/v1/ci/issuers:test`) and says how many keys the issuer publishes; the advanced settings stay behind **More settings**.
   Creation validates discovery and keys.
 - Mappings per issuer in evaluation order, with conditions summary (`namespace_path in [4711]`,
@@ -8445,7 +8447,8 @@ The settings page follows the style guide's settings pages: one column of at mos
   reservation whose last owner was deleted says "No owner is left: only those who manage the repository publish a new name under it."
   with **Lift the reservation**, and is written back with `[]` until lifted (Q-AUTHZ-344). **Remove** per row, **Add a name**, one line
   "N names were claimed by their first publish." when automatic claims exist, and with none "No name or prefix is claimed by hand yet." Where package ownership is off the section says "A reservation needs package ownership; it is off here." and offers **Reserved
-  for** only on a row that holds a reservation. A caller without `repositories:write-config` while a claim of scope `global` is stored
+  for** only on a row that holds a reservation, in the settings and in a Maintainer's reduced view alike, which carries `packageOwnership`
+  ([Q-API-572](#q-api-572--the-reduced-view-of-a-local-repository-says-whether-package-ownership-is-on)). A caller without `repositories:write-config` while a claim of scope `global` is stored
   reads "A claim here applies in every virtual repository, so only an administrator changes the names of this repository." and no field
   is editable. **Save changes** writes every manual claim (`PUT …/claims`) with the loaded `ETag`, through the shadowing confirmation of
   R-REPO-048 and the recent authentication the route asks; a 412 that only an automatic claim caused (the manual claims read again are
@@ -8465,7 +8468,8 @@ Acceptance criteria:
 - Web unit (`repository-names.spec.ts`): **Names** stands after Access details of a local npm repository and lists each claim with its
   owners and the line of automatic claims; a new reserved prefix writes every manual claim with the loaded tag; an empty pattern asks no
   call; a closed reservation is written with `[]` and lifted to `null`; a 412 of an automatic claim is written again without a dialog; a
-  refused owner stands at its row; ownership off says so; a Maintainer edits in the reduced view and searches the members; a stored
+  refused owner stands at its row; ownership off says so, also to a Maintainer in the reduced view; a Maintainer edits in the reduced view
+  and searches the members; a stored
   `global` claim leaves a caller without `repositories:write-config` reading; an Owner names a CI mapping; a reader without `manage`
   reads. Rendered: `repository-settings-names` (with the person search open), `-none`, `-long`, `-off`, light and dark, 1,440, 1,024
   and 390 px, English and German.
@@ -23811,6 +23815,23 @@ objects. Built: `cleanupItemRep` and `cleanupDraftRep` of [cleanup_api.go](../..
 **Choice:** (a). `TestR_STOR_042_ARunsKeptItemsSayWhyAsTheAPIDeclares` validates the answers against the schemas and holds the enum to the
 core's kinds and every `formats.Protected*` constant. **Applied in the spec:** R-API-043.
 
+### Q-API-572 · The reduced view of a local repository says whether package ownership is on
+
+Status: **Decided by the development agent** on 2026-12-14 (SW-6a) — selected from the options below; it stands until the owner objects.
+Built: `ConsumerView` of [document.go](../../internal/repository/document.go), `packageOwnership` of
+[repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts).
+
+A Maintainer holds `manage` and reads the reduced view of R-REPO-010; the section **Names** (R-UI-087) offered **Reserved for** on every
+row, and a new reservation where package ownership is off was refused with `422 not_applicable`.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `packageOwnership` (`enforce`, `off`) in the reduced view of a local repository of a format with package names, absent elsewhere (chosen) | The value of `local.packageOwnership` | The section decides as in the settings; one member | Every reader learns whether ownership is on, which a publish tells them anyway |
+| (b) Only for a holder of `manage` | A view per caller | Nothing told a reader who does not need it | Two shapes of the reduced view and a decision in its read, for a fact a publish answers |
+| (c) The claims' answer says it | `GET …/claims` | The section's own read | A setting of the repository in a list of claims |
+
+**Choice:** (a). **Applied in the spec:** R-REPO-010, R-UI-087; H-2660 closed.
+
 ### Q-API-275 · A package in a repository read in part is decided on its document
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
@@ -38106,6 +38127,36 @@ Context: a rule's page showed the first versions of its newest preview only; a r
 **Choice:** (a). A kept version is named by its package and version; a model's commit, whose version is its hash, by the refs its reasons
 name ("main, v2.0-release-candidate"), else by its date, never by the hash (R-UI-283). The fold reads the first 20; the report lists every
 one with its reasons.
+
+### Q-UI-2137 · The Bastion token's lifetime starts with the installation's default
+
+Status: **Decided by the development agent** on 2026-12-14 (SW-6a) under the owner's rule "a default is a value in the field, editable,
+not a hint beside an empty field" (2026-11-12); it stands until the owner objects. [bastion.md](bastion.md) R-BAS-007. Built:
+`BastionTokenDialog` of [bastion-dialogs.ts](../../web/src/app/features/bastions/bastion-dialogs.ts).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The dialog reads `status.bastionTokens` of `GET /api/v1/settings/auth` ([Q-AUTH-691](identity-and-authentication.md#q-auth-691--the-settings-status-carries-the-bastion-tokens-lifetime)) when it opens; **Lifetime in days** starts with the default, the hint names the maximum, and an empty, zero or larger entry is refused before the request (chosen) | The value is in the field; a caller who may issue a Bastion token (`endpoints:write`: admin, security-admin) reads the settings (`settings:read`) | One read more per dialog, held with the spinner's sentence; a failed read stands with **Retry** and the dialog issues nothing until it answers |
+| (b) The Bastion list carries the lifetime | No read in the dialog | A setting of the installation repeated in every registration's answer |
+| (c) Keep the empty field and the hint | No change | The rule's very case |
+
+**Choice:** (a). The request always names `ttlSeconds`; the server keeps its default for an API client that sends none.
+
+### Q-UI-2138 · A new CI issuer's accepted audiences start with the server's two defaults
+
+Status: **Decided by the development agent** on 2026-12-14 (SW-6a) under the owner's rule "a default is a value in the field" (2026-11-12);
+it stands until the owner objects. R-UI-035, [ci-federation.md](ci-federation.md) R-CI-002. Built: `audiencesOf` and the audiences' effect
+of [issuer-form.ts](../../web/src/app/features/ci/issuer-form.ts).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The form builds the two values from the base URL every screen reads (`ServerAddress`, Q-UI-69): the base URL and `npm:<host>`, one per line; a system whose tokens never name this server (Entra) starts empty and required; the field follows the chosen system until the administrator edits it (chosen) | No new read or route; the same values `defaultAudiences` of the server stores | The rule exists twice, in the server and the form; a test holds the form's |
+| (b) The profiles' answer carries the defaults | One source | A route change for two values the UI already has |
+| (c) Keep the empty field and the hint | No change | The rule's very case |
+
+**Choice:** (a). Without a base URL the field stays empty and says to name the audiences, as the server then refuses an empty list; a failed
+read of the base URL leaves the field empty with the old hint, and the server fills its default. An API client that sends no
+`allowedAudiences` keeps the server's default.
 ### Q-UI-1708 · A list shows Vulnerabilities and Malware scan apart where it has the room and joined where it has not, each line naming its subject
 
 Status: **Decided by the owner on 2026-12-06**, in two answers. First, on the column **Security** of the Upstream registries' packages
@@ -40843,13 +40894,6 @@ name it was recorded with, not a user's ID or picture; the screen takes them fro
 read's principals. A user who is neither, for a reader who has not opened who may publish, is drawn with the generated avatar of its
 reference instead of its own picture, beside its right username. Live for an owner who is no member of the project (a person added by
 name, a partner); dormant where the owners are the project's members.
-
-### H-2660 · A Maintainer is not told that package ownership is off
-
-Stage: R-UI-087's section **Names** in the reduced view, Q-UI-1730. The reduced view of R-REPO-010 carries no `local`, so a Maintainer's
-section cannot say "A reservation needs package ownership; it is off here." and offers **Reserved for** on every row; a new reservation
-there is refused with `422 not_applicable`, which the row then shows in the screen's words. Live for a Maintainer of a repository whose
-ownership is off; an Owner and an administrator read the full document and see the sentence.
 
 ### H-2661 · A Maintainer's person field loads every member of the project at once
 

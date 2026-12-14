@@ -123,6 +123,27 @@ func TestRepositoryConsumerView(t *testing.T) {
 			}
 		}
 	})
+	t.Run("R-REPO-010 R-UI-087 the consumer view of a local repository says whether package ownership is on, and no other names it", func(t *testing.T) {
+		view := func(class repository.Class, local *repository.LocalSettings) string {
+			st := repository.Stored{
+				Repository: repository.Repository{Name: qname.Repo{Project: "web", Key: "npm"}},
+				Document:   repository.Document{Key: "npm", Class: class, Format: "npm", Local: local},
+			}
+			raw, err := json.Marshal(consumerRep("https://quader.example", st))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return string(raw)
+		}
+		for _, own := range []string{"enforce", "off"} {
+			if got := view(repository.Local, &repository.LocalSettings{PackageOwnership: &own}); !strings.Contains(got, `"packageOwnership":"`+own+`"`) {
+				t.Errorf("local, ownership %s: %s", own, got)
+			}
+		}
+		if got := view(repository.Remote, nil); strings.Contains(got, "packageOwnership") {
+			t.Errorf("a remote repository's view names package ownership: %s", got)
+		}
+	})
 }
 
 func TestRepositoryListFilters(t *testing.T) {

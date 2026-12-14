@@ -920,6 +920,8 @@ export function sampleAuthSettings(): LoadedAuthSettings {
           recentAuthWindowSeconds: 3600,
         },
         clients: { basicEnabled: true, npmLegacyLogin: true, npmLogoutRevokes: true },
+        // The configuration's defaults: one year, and one year and a month (R-BAS-004).
+        bastionTokens: { defaultTTLSeconds: 31_536_000, maxTTLSeconds: 34_128_000 },
         cliLogin: {
           npmWebLogin: true,
           ttlSeconds: 600,
@@ -974,6 +976,8 @@ export class FakeAuthSettingsApi extends AuthSettingsApi {
   failure: ApiError | null = null;
   /** The loads, the page's first and its live reads (R-UI-213). */
   loads = 0;
+  /** Answers every load while set. */
+  loadFailure: ApiError | null = null;
   /** The issues of the SCIM token; `issueFailure` answers the next one. */
   issues = 0;
   issueFailure: ApiError | null = null;
@@ -998,6 +1002,7 @@ export class FakeAuthSettingsApi extends AuthSettingsApi {
 
   override async load(): Promise<LoadedAuthSettings> {
     this.loads++;
+    if (this.loadFailure) throw this.loadFailure;
     return this.stored;
   }
 

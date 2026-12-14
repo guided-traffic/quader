@@ -32,8 +32,8 @@
 - text: "Available to projects: their Owners may give its pipelines rights"
 - button "About Available to projects"
 - text: Accepted audiences
-- textbox "Accepted audiences"
-- paragraph: "One per line. Empty: the base URL of this server and npm:host."
+- textbox "Accepted audiences": https://localhost:<port> npm:localhost
+- paragraph: One per line.
 - 'checkbox "Public issuer: every mapping must pin an ID of a repository or a group" [checked]'
 - text: "Public issuer: every mapping must pin an ID of a repository or a group"
 - button "About Public issuer"

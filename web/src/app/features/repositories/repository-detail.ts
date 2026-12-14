@@ -509,9 +509,12 @@ export class RepositoryDetail implements HasUnsavedChanges {
   });
   /** The claims are written by a holder of `manage` (R-REPO-023), while the repository is not being deleted. */
   protected readonly namesEditable = computed(() => this.manages() && this.stored()?.lifecycle !== 'deleting');
-  /** `local.packageOwnership` of the stored document, which decides whether a reservation applies (R-AUTHZ-018). */
+  /**
+   * `local.packageOwnership`, which decides whether a reservation applies (R-AUTHZ-018): of the stored document, or of the reduced view
+   * a Maintainer reads, which carries it for the section **Names** (Q-API-572).
+   */
   protected readonly packageOwnership = computed<'enforce' | 'off' | null>(() => {
-    return this.stored()?.local?.packageOwnership ?? null;
+    return this.stored()?.local?.packageOwnership ?? this.consumer()?.packageOwnership ?? null;
   });
   private readonly names = viewChild(RepositoryNamesSection);
   /**

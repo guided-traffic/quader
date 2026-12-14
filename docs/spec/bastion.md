@@ -484,7 +484,9 @@ Priority: **MVP** · Covers: quader-only
 
 - **Screen.** Administration → Bastions in the main installation's UI (capabilities of R-BAS-004): the list of registrations
   with the last contact, the interface version and release each replica reported, the token expiries with a warning mark below
-  30 days, and the actions create, disable, delete, issue token (the secret shown once, as for every token) and revoke token.
+  30 days, and the actions create, disable, delete, issue token (the secret shown once, as for every token; its lifetime starts with
+  `auth.tokens.bst.default_ttl`, [api-and-ui.md](api-and-ui.md#q-ui-2137--the-bastion-tokens-lifetime-starts-with-the-installations-default)
+  Q-UI-2137) and revoke token.
   The screen uses only the operations of R-BAS-004 (INV-17). It is one page with a card per registration, which shows the
   registration's facts and actions, the last contact of every replica and its tokens ([Q-BAS-95](#q-bas-95--the-bastions-screen-is-one-page-with-a-card-per-registration)).
   *Amended on 2026-11-23* ([api-and-ui.md](api-and-ui.md) [Q-UI-959](api-and-ui.md#q-ui-959--a-bastion-cards-tables-keep-one-form-at-the-wide-and-the-middle-width-what-most-rows-share-stands-under-the-rows-name)):

@@ -7078,6 +7078,24 @@ func (e RepositoryConsumerViewClass) Valid() bool {
 	}
 }
 
+// Defines values for RepositoryConsumerViewPackageOwnership.
+const (
+	RepositoryConsumerViewPackageOwnershipEnforce RepositoryConsumerViewPackageOwnership = "enforce"
+	RepositoryConsumerViewPackageOwnershipOff     RepositoryConsumerViewPackageOwnership = "off"
+)
+
+// Valid indicates whether the value is a known member of the RepositoryConsumerViewPackageOwnership enum.
+func (e RepositoryConsumerViewPackageOwnership) Valid() bool {
+	switch e {
+	case RepositoryConsumerViewPackageOwnershipEnforce:
+		return true
+	case RepositoryConsumerViewPackageOwnershipOff:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RepositoryCredentialCheckState.
 const (
 	RepositoryCredentialCheckStateResolved   RepositoryCredentialCheckState = "resolved"
@@ -13925,7 +13943,10 @@ type AuthSettingsScimToken struct {
 
 // AuthSettingsStatus Read-only status (R-AUTH-040). The local administrator's password and the issuer details are not part of it.
 type AuthSettingsStatus struct {
-	BreakGlass struct {
+	// BastionTokens `auth.tokens.bst.default_ttl` and `max_ttl`: the lifetime of a Bastion token whose request names none, and its ceiling
+	// (R-BAS-004). Read-only from the Helm configuration; the token dialog starts with the default (Q-AUTH-691).
+	BastionTokens AuthSettingsLifetimes `json:"bastionTokens"`
+	BreakGlass    struct {
 		Enabled bool `json:"enabled"`
 
 		// LockedUntil The end of the lockout in force (R-AUTH-038); `null` while the account is not locked. `POST /api/v1/users/{username}/unlock` ends it.
@@ -24919,6 +24940,11 @@ type RepositoryConsumerView struct {
 	Key      string `json:"key"`
 	Layout   string `json:"layout"`
 
+	// PackageOwnership `local.packageOwnership` of a local repository of a format with package names, as the full document holds it (R-AUTHZ-018):
+	// whether a reservation of its names applies, so that a Maintainer's section **Names** offers **Reserved for** only where it
+	// does (Q-API-572). Absent for every other repository.
+	PackageOwnership *RepositoryConsumerViewPackageOwnership `json:"packageOwnership,omitempty"`
+
 	// SignatureGate The repository serves only artifacts with a verified signature (`signatures.onlyVerified`, R-SIG-061); the anchors it accepts are not part of this view (R-SIG-074).
 	SignatureGate bool `json:"signatureGate"`
 
@@ -24936,6 +24962,11 @@ type RepositoryConsumerView struct {
 
 // RepositoryConsumerViewClass defines model for RepositoryConsumerView.Class.
 type RepositoryConsumerViewClass string
+
+// RepositoryConsumerViewPackageOwnership `local.packageOwnership` of a local repository of a format with package names, as the full document holds it (R-AUTHZ-018):
+// whether a reservation of its names applies, so that a Maintainer's section **Names** offers **Reserved for** only where it
+// does (Q-API-572). Absent for every other repository.
+type RepositoryConsumerViewPackageOwnership string
 
 // RepositoryCredentialCheck What the background check of the replica that answered found for a remote repository's credential that is read from a file: a `secretRef` of the password or the files of an account the configuration declares (R-REPO-033, R-REPO-077, Q-REPO-497). Each replica reads the files as often as its clients do (every 10 s), so the state follows a file that appears, changes or goes within that time. Present on the read of one repository by a caller who reads its configuration, once the replica has checked the configuration version read; absent for a sealed password, no credential, a disabled repository and the consumer view. The value itself is never part of it.
 type RepositoryCredentialCheck struct {

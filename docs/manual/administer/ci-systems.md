@@ -72,8 +72,9 @@ Every field with its default: [`ci.issuers`](../reference/configuration.md#ci).
   disabled, its tokens revoked, its mappings kept. `name`, `issuer` and `kind` never change.
 - **New issuer** starts with the CI system and **Where it runs**, which fill the issuer URL. **Test connection** fetches the
   discovery document and the keys before the save. The `worker` replicas keep the keys current.
-- The CI system fills the claims a mapping pins, the required claims and single use (on for GitHub Actions and Buildkite, whose jobs
-  ask for a fresh ID token per exchange). A recipe fills the same for another CI system; every value stays editable.
+- The CI system fills the pinned claims, the required claims, single use (GitHub Actions and Buildkite: a fresh ID token per
+  exchange) and **Accepted audiences** (Quader's base URL and `npm:<host>`; none for Entra). A recipe does so for another CI system;
+  every value stays editable.
 - **Public issuer**, on by default and always for gitlab.com, github.com, Codeberg and Buildkite, requires every mapping to be
   **pinned** on an ID claim (`pin_required`). Switch it off only for a CI of your organization itself, such as an internal GitLab;
   a CI anyone can use, such as gitlab.com or github.com, keeps it on. Only with it off do the issuer's tokens

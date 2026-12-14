@@ -1,16 +1,18 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, LOCALE_ID, computed, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle } from '../../shared/ui/dialog';
 import { newIdempotencyKey } from '../../api/client';
 import { ApiError } from '../../api/problem';
+import { AuthSettingsApi } from '../../api/auth-settings-api';
 import { Bastion, BASTION_NAME_PATTERN, BastionsApi, BastionTokenCreated, NewBastionToken } from '../../api/bastions-api';
 import { Notifier } from '../../core/notifier';
 import { DraftStore } from '../../shared/drafts';
 import { TextField } from '../../shared/access/fields';
-import { fromDays } from '../../shared/access/duration';
+import { formatDuration, fromDays, toDays } from '../../shared/access/duration';
 import { fieldErrorAt } from '../../shared/field-errors';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
 import { Busy } from '../../shared/ui/busy';
+import { Loading } from '../../shared/ui/loading';
 
 /**
  * "New Bastion" (R-BAS-007, R-BAS-004). The idempotency key lives as long as the dialog (R-UI-042).
@@ -116,8 +118,8 @@ export interface BastionTokenDialogData {
 
 /**
  * "Issue token" for one registration (R-BAS-004, R-BAS-006), or **Rotate token** once it has one (Q-UI-1642): the same request, worded
- * as a new token beside the old one for the overlap. The lifetime is a number of days; empty
- * takes the installation's default (`auth.tokens.bst.default_ttl`). The secret comes back to the card,
+ * as a new token beside the old one for the overlap. The lifetime is a number of days that starts with the installation's default
+ * (`auth.tokens.bst.default_ttl`) and is bounded by its maximum (Q-AUTH-691). The secret comes back to the card,
  * which shows it once (R-UI-043). A repeated request whose first answer was lost answers
  * `token_already_issued`: the token whose value was lost is revoked and the request is made again with a
  * new key, like the token screens do (R-UI-042). A session whose sign-in is not recent answers
@@ -126,7 +128,7 @@ export interface BastionTokenDialogData {
  */
 @Component({
   selector: 'quader-bastion-token-dialog',
-  imports: [Busy, DialogTitle, DialogClose, ErrorNotice, TextField],
+  imports: [Busy, DialogTitle, DialogClose, ErrorNotice, Loading, TextField],
   template: `
     @if (data.rotate) {
       <h2 quaderDialogTitle i18n="@@bastion.token.rotate-title">Rotate the token of <span translate="no">{{ data.name }}</span></h2>
@@ -158,20 +160,27 @@ export interface BastionTokenDialogData {
           [error]="fieldError('/description')"
           [hint]="descriptionHint"
         />
-        <quader-text-field
-          width="duration"
-          i18n-label="@@bastion-token.days"
-          label="Lifetime in days"
-          name="days"
-          type="number"
-          [(value)]="days"
-          [error]="daysError()"
-          [hint]="daysHint"
-        />
+        @if (readFailure(); as e) {
+          <quader-error-notice [error]="e" (retry)="read()" />
+        } @else if (maxSeconds() !== null) {
+          <quader-text-field
+            width="duration"
+            i18n-label="@@bastion-token.days"
+            label="Lifetime in days"
+            name="days"
+            type="number"
+            [(value)]="days"
+            [required]="true"
+            [error]="daysError()"
+            [hint]="daysHint()"
+          />
+        } @else {
+          <quader-loading i18n="@@bastion-token.lifetime-loading">Reading the installation's token lifetime.</quader-loading>
+        }
       </div>
       <div class="dialog-actions">
         <button class="btn btn-tertiary" type="button" quaderDialogClose i18n="@@bastion-token.cancel">Cancel</button>
-        <button class="btn btn-confirm" type="submit" [disabled]="busy()" [quaderBusy]="busy()">
+        <button class="btn btn-confirm" type="submit" [disabled]="busy() || maxSeconds() === null" [quaderBusy]="busy()">
           @if (data.rotate) {
             <ng-container i18n="@@bastion.token.rotate">Rotate token</ng-container>
           } @else {
@@ -186,17 +195,46 @@ export interface BastionTokenDialogData {
 export class BastionTokenDialog {
   protected readonly data = inject<BastionTokenDialogData>(DIALOG_DATA);
   private readonly api = inject(BastionsApi);
+  private readonly settings = inject(AuthSettingsApi);
+  private readonly locale = inject(LOCALE_ID);
   private readonly ref = inject<DialogRef<BastionTokenCreated, BastionTokenDialog>>(DialogRef);
   private readonly drafts = inject(DraftStore);
   private key = newIdempotencyKey();
 
   protected readonly descriptionHint = $localize`:@@bastion-token.description-hint:For the renewal: say which year or rollout the token is for.`;
-  protected readonly daysHint = $localize`:@@bastion-token.days-hint:Leave empty for the installation's default. A token always expires.`;
   protected readonly description = signal(this.data.draft?.description ?? '');
+  /** The draft's entry, else the installation's default once it is read (CLAUDE.md: a default is a value in the field). */
   protected readonly days = signal(this.data.draft?.days ?? '');
+  /** `auth.tokens.bst.max_ttl` in seconds; null until the settings are read. */
+  protected readonly maxSeconds = signal<number | null>(null);
+  protected readonly readFailure = signal<ApiError | null>(null);
+  protected readonly daysHint = computed(() => {
+    const max = formatDuration(this.maxSeconds() ?? 0, this.locale);
+    return $localize`:@@bastion-token.days-max-hint:At most ${max}:max:. A token always expires.`;
+  });
   protected readonly busy = signal(false);
   protected readonly error = signal<ApiError | null>(null);
   private readonly localDaysError = signal<string | null>(null);
+
+  constructor() {
+    void this.read();
+  }
+
+  /**
+   * Reads the lifetime of a Bastion token the installation configures (`status.bastionTokens` of the authentication settings, which
+   * every holder of `endpoints:write` reads): its default fills the field, its maximum bounds it (Q-AUTH-691). A failure stays until
+   * the read answers (R-UI-216).
+   */
+  protected async read(): Promise<void> {
+    try {
+      const lifetime = (await this.settings.load()).settings.status.bastionTokens;
+      this.readFailure.set(null);
+      if (this.days() === '') this.days.set(toDays(lifetime.defaultTTLSeconds));
+      this.maxSeconds.set(lifetime.maxTTLSeconds);
+    } catch (e) {
+      this.readFailure.set(asApiError(e));
+    }
+  }
 
   protected daysError(): string | null {
     return this.localDaysError() ?? fieldErrorAt(this.error(), '/ttlSeconds');
@@ -208,16 +246,17 @@ export class BastionTokenDialog {
 
   private request(): NewBastionToken | null {
     this.localDaysError.set(null);
-    const body: { description: string; ttlSeconds?: number } = { description: this.description().trim() };
-    if (this.days().trim() !== '') {
-      const seconds = fromDays(this.days());
-      if (!Number.isFinite(seconds) || seconds < 1) {
-        this.localDaysError.set($localize`:@@bastion-token.days-invalid:Enter a number of days greater than zero.`);
-        return null;
-      }
-      body.ttlSeconds = seconds;
+    const seconds = fromDays(this.days());
+    const max = this.maxSeconds() ?? Number.POSITIVE_INFINITY;
+    if (!Number.isFinite(seconds) || seconds < 1) {
+      this.localDaysError.set($localize`:@@bastion-token.days-invalid:Enter a number of days greater than zero.`);
+      return null;
     }
-    return body;
+    if (seconds > max) {
+      this.localDaysError.set($localize`:@@bastion-token.days-above-max:Enter at most ${formatDuration(max, this.locale)}:max:.`);
+      return null;
+    }
+    return { description: this.description().trim(), ttlSeconds: seconds };
   }
 
   protected async submit(event: Event): Promise<void> {

@@ -167,7 +167,7 @@
         }
         @if (namesSection() && manages()) {
           <!-- The claims and their reservations for a holder of manage who reads no configuration (a Maintainer, Q-UI-1730). -->
-          <quader-repository-names [project]="project()" [repository]="key()" [format]="c.format" [canEdit]="namesEditable()" />
+          <quader-repository-names [project]="project()" [repository]="key()" [format]="c.format" [ownership]="packageOwnership()" [canEdit]="namesEditable()" />
         }
         @if (debSection() && manages()) {
           <ng-container *ngTemplateOutlet="debPanels" />

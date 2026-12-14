@@ -17762,6 +17762,11 @@ export interface components {
                 /** @description `auth.clients.npm_logout_revokes`: npm logout revokes the token it presents (R-AUTH-035). */
                 npmLogoutRevokes: boolean;
             };
+            /**
+             * @description `auth.tokens.bst.default_ttl` and `max_ttl`: the lifetime of a Bastion token whose request names none, and its ceiling
+             *     (R-BAS-004). Read-only from the Helm configuration; the token dialog starts with the default (Q-AUTH-691).
+             */
+            bastionTokens: components["schemas"]["AuthSettingsLifetimes"];
             /** @description The browser login of command-line tools (R-AUTH-034, R-AUTH-036), read-only from the Helm configuration. */
             cliLogin: {
                 /** @description `auth.cli_login.npm_web_login`. */
@@ -17851,6 +17856,10 @@ export interface components {
          *           "basicEnabled": true,
          *           "npmLegacyLogin": true,
          *           "npmLogoutRevokes": true
+         *         },
+         *         "bastionTokens": {
+         *           "defaultTTLSeconds": 31536000,
+         *           "maxTTLSeconds": 34128000
          *         },
          *         "cliLogin": {
          *           "npmWebLogin": true,
@@ -19688,6 +19697,13 @@ export interface components {
             signatureGate: boolean;
             /** @description The repository is unlisted (R-GENERIC-018); a caller who reads it only by its level fetches a file by its address and lists nothing. */
             unlisted: boolean;
+            /**
+             * @description `local.packageOwnership` of a local repository of a format with package names, as the full document holds it (R-AUTHZ-018):
+             *     whether a reservation of its names applies, so that a Maintainer's section **Names** offers **Reserved for** only where it
+             *     does (Q-API-572). Absent for every other repository.
+             * @enum {string}
+             */
+            packageOwnership?: "enforce" | "off";
             /**
              * @description The host the endpoint of the request binds to the repository, as in Repository; absent when none is bound.
              * @example tf.example.com

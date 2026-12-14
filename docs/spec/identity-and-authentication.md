@@ -4267,7 +4267,9 @@ YAML (INV-15).
 - read-only status: providers with discovery state, local administrator enabled, its username, locked and the lockout rule of
   `auth.break_glass.lockout` (R-AUTH-038, [Q-AUTH-687](#q-auth-687--the-status-names-the-local-administrator-and-its-lockout-rule)),
   and the state of its password on the replica that answers (`passwordStatus`: `ok`, `not_configured`, `unusable`,
-  `superseded` or `not_applicable`; Q-AUTH-179, Q-AUTH-610), session timeouts, the client switches, the command-line login poll binding mode (R-AUTH-034, with a
+  `superseded` or `not_applicable`; Q-AUTH-179, Q-AUTH-610), session timeouts, the client switches, the default and maximum lifetime of a
+  Bastion token (`bastionTokens`, `auth.tokens.bst`, [Q-AUTH-691](#q-auth-691--the-settings-status-carries-the-bastion-tokens-lifetime)),
+  the command-line login poll binding mode (R-AUTH-034, with a
   warning when it is `off`, and another when it is not `off` while `server.trusted_proxies` is
   empty), and the SCIM state.
 
@@ -8062,6 +8064,24 @@ Both clients listen on `127.0.0.1` on a free port of the announced range and sen
 
 **Choice:** (a). The approval page names the host the client asked, so the person sees which host the token is for. **Applied in the
 spec:** R-AUTH-036, [api-and-ui.md](api-and-ui.md) R-UI-004.
+
+### Q-AUTH-691 · The settings' status carries the Bastion token's lifetime
+
+Status: **Decided by the development agent on 2026-12-14**, building package SW-6a — selected from the options below; it stands until the
+owner objects. Built: `authSettings` of [authsettings_api.go](../../internal/api/v1/authsettings_api.go).
+
+The token dialog of a Bastion starts with the installation's default lifetime and is bounded by its maximum
+([api-and-ui.md](api-and-ui.md#q-ui-2137--the-bastion-tokens-lifetime-starts-with-the-installations-default) Q-UI-2137); the UI could not
+read either. `auth.tokens.bst` is configuration only, never a runtime setting.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `status.bastionTokens` (`defaultTTLSeconds`, `maxTTLSeconds`) of `GET /api/v1/settings/auth` (chosen) | The read-only status, as the sessions and the command-line login | The answer the token lifetimes already stand in; `PATCH` ignores the status, so a body obtained by `GET` can still be sent back | A Bastion's value in the authentication settings |
+| (b) `tokens.bst` beside `pat` and `sat` | The runtime group | The same shape as the others | `tokens` is what `PATCH` takes; a member it cannot write breaks Q-AUTH-45 |
+| (c) A route of the Bastions | `GET /api/v1/bastions/token-lifetime` | Beside the screen | A route for two configuration values |
+
+**Choice:** (a). Every role that may issue a Bastion token (`endpoints:write`: admin, security-admin) reads the settings (`settings:read`).
+**Applied in the spec:** R-AUTH-040.
 
 ## What this does not cover
 

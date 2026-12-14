@@ -28,6 +28,8 @@ import { plainText } from '../../shared/value-list';
 import { inNetworks, unlistedContacts } from './egress';
 import { headWarnings } from './bastion-fold';
 import { BastionList } from './bastion-list';
+import { AuthSettingsApi } from '../../api/auth-settings-api';
+import { FakeAuthSettingsApi } from '../../api/testing/access-fakes';
 
 const overlay = (): HTMLElement => document.querySelector('.cdk-overlay-container') as HTMLElement;
 const card = (root: HTMLElement, name: string): HTMLElement =>
@@ -260,20 +262,43 @@ describe('Bastions screen (R-BAS-007)', () => {
     expect(root.innerHTML).not.toContain(BASTION_SECRET);
   });
 
-  it('R-BAS-004 an empty lifetime takes the default, and a lifetime that is no number is refused before the request', async () => {
+  it('R-BAS-004 the lifetime starts with the installation\'s default, and one that is no number, empty or above the maximum is refused before the request', async () => {
     const { fixture, root, get } = await renderScreen(BastionList);
+    const settings = (get(AuthSettingsApi) as FakeAuthSettingsApi).stored.settings.status;
+    settings.bastionTokens = { defaultTTLSeconds: 180 * 86_400, maxTTLSeconds: 200 * 86_400 };
     buttonByText(card(root, 'partners'), 'Rotate token').click();
     await settle(fixture);
     const dialog = overlay().querySelector('quader-bastion-token-dialog') as HTMLElement;
-    typeInto(dialog, 'Lifetime in days', '0');
-    buttonByText(dialog, 'Rotate token').click();
-    await settle(fixture);
+    // A default is a value in the field (CLAUDE.md), and the hint names the maximum (Q-AUTH-691).
+    expect((dialog.querySelector('input[name="days"]') as HTMLInputElement).value).toBe('180');
+    expect(text(dialog)).toContain('At most 200 days.');
     const api = get(BastionsApi) as FakeBastionsApi;
-    expect(api.calls.filter((c) => c.startsWith('createToken'))).toEqual([]);
-    expect(text(dialog)).toContain('greater than zero');
-    typeInto(dialog, 'Lifetime in days', '');
+    for (const [entry, refusal] of [['0', 'greater than zero'], ['', 'greater than zero'], ['201', 'Enter at most 200 days.']]) {
+      typeInto(dialog, 'Lifetime in days', entry!);
+      buttonByText(dialog, 'Rotate token').click();
+      await settle(fixture);
+      expect(api.calls.filter((c) => c.startsWith('createToken'))).toEqual([]);
+      expect(text(dialog)).toContain(refusal!);
+    }
+    typeInto(dialog, 'Lifetime in days', '180');
     await answerOf(fixture, () => buttonByText(dialog, 'Rotate token').click());
-    expect(api.lastTokenRequest).toEqual({ description: '' });
+    expect(api.lastTokenRequest).toEqual({ description: '', ttlSeconds: 180 * 86_400 });
+  });
+
+  it('R-BAS-004 R-UI-216 a failed read of the lifetime stands in the dialog with Retry, and the token waits for it', async () => {
+    const { fixture, root, get } = await renderScreen(BastionList);
+    const settings = get(AuthSettingsApi) as FakeAuthSettingsApi;
+    settings.loadFailure = new ApiError(503, { code: 'unavailable' }, 'req-1');
+    buttonByText(card(root, 'partners'), 'Rotate token').click();
+    await settle(fixture);
+    const dialog = overlay().querySelector('quader-bastion-token-dialog') as HTMLElement;
+    expect(dialog.querySelector('input[name="days"]')).toBeNull();
+    expect((buttonByText(dialog, 'Rotate token') as HTMLButtonElement).disabled).toBe(true);
+    settings.loadFailure = null;
+    buttonByText(dialog, 'Retry').click();
+    await settle(fixture);
+    expect((dialog.querySelector('input[name="days"]') as HTMLInputElement).value).toBe('365');
+    expect((buttonByText(dialog, 'Rotate token') as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('R-BAS-004 a registration at its token limit answers token_limit_reached and keeps the dialog', async () => {

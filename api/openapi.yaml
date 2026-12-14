@@ -39590,7 +39590,7 @@ components:
     AuthSettingsStatus:
       type: object
       description: Read-only status (R-AUTH-040). The local administrator's password and the issuer details are not part of it.
-      required: [providers, breakGlass, sessions, clients, cliLogin, scim]
+      required: [providers, breakGlass, sessions, clients, bastionTokens, cliLogin, scim]
       properties:
         providers:
           type: array
@@ -39668,6 +39668,11 @@ components:
             npmLogoutRevokes:
               type: boolean
               description: "`auth.clients.npm_logout_revokes`: npm logout revokes the token it presents (R-AUTH-035)."
+        bastionTokens:
+          $ref: "#/components/schemas/AuthSettingsLifetimes"
+          description: |
+            `auth.tokens.bst.default_ttl` and `max_ttl`: the lifetime of a Bastion token whose request names none, and its ceiling
+            (R-BAS-004). Read-only from the Helm configuration; the token dialog starts with the default (Q-AUTH-691).
         cliLogin:
           type: object
           description: The browser login of command-line tools (R-AUTH-034, R-AUTH-036), read-only from the Helm configuration.
@@ -39732,6 +39737,7 @@ components:
             securityKeys: [{name: safe-a, credentialId: Xk3vQ2bN8sWm1pLr7tYc0A, algorithm: ES256}]
           sessions: {idleTimeoutSeconds: 3600, absoluteTimeoutSeconds: 43200, maxPerUser: 20, recentAuthWindowSeconds: 3600}
           clients: {basicEnabled: true, npmLegacyLogin: true, npmLogoutRevokes: true}
+          bastionTokens: {defaultTTLSeconds: 31536000, maxTTLSeconds: 34128000}
           cliLogin:
             npmWebLogin: true
             ttlSeconds: 600
@@ -42592,6 +42598,13 @@ components:
         unlisted:
           type: boolean
           description: The repository is unlisted (R-GENERIC-018); a caller who reads it only by its level fetches a file by its address and lists nothing.
+        packageOwnership:
+          type: string
+          enum: [enforce, "off"]
+          description: |
+            `local.packageOwnership` of a local repository of a format with package names, as the full document holds it (R-AUTHZ-018):
+            whether a reservation of its names applies, so that a Maintainer's section **Names** offers **Reserved for** only where it
+            does (Q-API-572). Absent for every other repository.
         boundHost:
           type: string
           maxLength: 259

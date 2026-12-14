@@ -224,6 +224,23 @@ describe('The section Names of a repository (R-UI-087)', () => {
     expect(rows[1]!.querySelector('quader-principal-field')).not.toBeNull();
   });
 
+  it('R-UI-087 a Maintainer of a repository with package ownership off is told so in the reduced view and offered no new reservation', async () => {
+    const r = await openNames({
+      capabilities: [],
+      consumer: true,
+      repository: { ...NPM_LOCAL, local: { packageOwnership: 'off' } } as unknown as Repository,
+      claims: [claim({ pattern: '@a/*' }), claim({ pattern: '@kept/*', reservation: { owners: [reservationOwner('group:team-web')] } })],
+    });
+    expect(text(r.section.querySelector('[data-testid="names-ownership-off"]')!)).toBe('A reservation needs package ownership; it is off here.');
+    const rows = r.section.querySelectorAll('[data-testid="names-row"]');
+    expect(rows[0]!.querySelector('quader-principal-field')).toBeNull();
+    expect(rows[1]!.querySelector('quader-principal-field')).not.toBeNull();
+    // A new row is no reservation either: the save the server would refuse with 422 not_applicable is never offered (H-2660 closed).
+    button(r.section, /Add a name/).click();
+    await settle(r.fixture);
+    expect(r.section.querySelectorAll('[data-testid="names-row"]')[2]!.querySelector('quader-principal-field')).toBeNull();
+  });
+
   it('R-UI-150 a Maintainer in the reduced view edits the names and searches the project\'s members, never the lookup', async () => {
     const r = await openNames({ capabilities: [], consumer: true, claims: [claim({ pattern: '@a/*' })] });
     expect(r.section).toBeDefined();

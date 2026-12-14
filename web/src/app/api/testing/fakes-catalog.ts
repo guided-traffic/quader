@@ -870,6 +870,8 @@ export class FakeRepositoriesApi extends RepositoriesApi {
           addresses: [`https://quader.example.net/files/${ref}/`],
           disabled: repo.disabled ?? false,
           signatureGate: repo.signatures?.onlyVerified === true,
+          // As the server: a local repository's package ownership, absent for every other (Q-API-572).
+          ...(repo.local?.packageOwnership ? { packageOwnership: repo.local.packageOwnership } : {}),
         },
         etag: `"${this.version(key)}-consumer"`,
       };

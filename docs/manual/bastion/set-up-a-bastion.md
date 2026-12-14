@@ -49,8 +49,8 @@ keeps the registration. After a restore, see [After the restore](../operate/back
 **Who:** `endpoints:write` (admin, security-admin) to act; `endpoints:read` to see the screen
 
 1. **Admin area › Bastions › New Bastion**: a **Name** as above, which cannot change, and a **Description**.
-2. In the card's section **Tokens**, **Issue token**: a **Description** and a **Lifetime in days** (empty is
-   [`auth.tokens.bst.default_ttl`](../reference/configuration.md#auth)). A Bastion token always expires.
+2. In the card's section **Tokens**, **Issue token**: a **Description** and a **Lifetime in days**, from
+   [`auth.tokens.bst.default_ttl`](../reference/configuration.md#auth), at most `max_ttl`.
 3. Copy the token from **Your new token**; it is shown once. Put it into the Bastion's Secret:
 
 ```shell

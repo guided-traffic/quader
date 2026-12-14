@@ -234,6 +234,10 @@ type ConsumerView struct {
 	// Unlisted is shown in the reduced view as well: a reader whose listing is refused learns why the repository lists nothing to
 	// it, and that a file opens by its address (formats/generic.md R-GENERIC-018). It names no file.
 	Unlisted bool `json:"unlisted"`
+	// PackageOwnership is local.packageOwnership of a local repository of a format with package names, "enforce" or "off", and empty
+	// (absent) for every other repository: it decides whether a reservation of the repository's names applies, so that a holder of
+	// manage who reads only this view is offered a reservation only where it does (R-AUTHZ-018, Q-API-572).
+	PackageOwnership string `json:"packageOwnership,omitempty"`
 }
 
 // WithoutAdminNotes returns the document as a caller without
@@ -251,6 +255,7 @@ func (d Document) ConsumerView(protocolBase string, name qname.Repo) ConsumerVie
 	v := ConsumerView{
 		Project: name.Project, Key: d.Key, Class: d.Class, Format: d.Format, Description: d.Description, Layout: d.Layout, Visibility: d.Visibility,
 		Bastions: orNone(d.Bastions), SignatureGate: signatureGateOf(d.Signatures).OnlyVerified, Unlisted: d.Unlisted,
+		PackageOwnership: documentOwnership(&d),
 	}
 	seen := map[string]bool{}
 	for _, tmpl := range []string{protocolBase, "/files/{project}/{key}/"} {

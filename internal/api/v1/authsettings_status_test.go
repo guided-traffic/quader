@@ -25,11 +25,16 @@ func (f fakeLogin) BreakGlassPassword(context.Context) (oidc.PasswordStatus, err
 
 func breakGlassStatus(t *testing.T, cfg config.AuthBreakGlass, login LoginService) map[string]any {
 	t.Helper()
+	return settingsStatus(t, config.Auth{BreakGlass: cfg}, login)["breakGlass"].(map[string]any)
+}
+
+// settingsStatus is the read-only status of GET /api/v1/settings/auth under the configuration a.
+func settingsStatus(t *testing.T, a config.Auth, login LoginService) map[string]any {
+	t.Helper()
 	reg, err := cache.NewRegistry(nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	a := config.Auth{BreakGlass: cfg}
 	a.Tokens.CacheTTL = 15 * time.Second
 	s := &Server{o: Options{Auth: AuthServices{
 		Config: a, Login: login,
@@ -47,7 +52,18 @@ func breakGlassStatus(t *testing.T, cfg config.AuthBreakGlass, login LoginServic
 	if err := json.Unmarshal(raw, &m); err != nil {
 		t.Fatal(err)
 	}
-	return m["status"].(map[string]any)["breakGlass"].(map[string]any)
+	return m["status"].(map[string]any)
+}
+
+func TestR_AUTH_040_TheStatusCarriesTheBastionTokensLifetime(t *testing.T) {
+	t.Run("R-AUTH-040 R-BAS-004 the default and the ceiling of a Bastion token's lifetime, from the configuration", func(t *testing.T) {
+		var a config.Auth
+		a.Tokens.BST.DefaultTTL, a.Tokens.BST.MaxTTL = 8760*time.Hour, 9480*time.Hour
+		got, _ := settingsStatus(t, a, nil)["bastionTokens"].(map[string]any)
+		if got["defaultTTLSeconds"] != float64(31_536_000) || got["maxTTLSeconds"] != float64(34_128_000) || len(got) != 2 {
+			t.Fatalf("status.bastionTokens = %v", got)
+		}
+	})
 }
 
 func TestR_AUTH_040_BreakGlassStatusNamesTheMissingPassword(t *testing.T) {

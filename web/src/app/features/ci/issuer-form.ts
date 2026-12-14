@@ -7,6 +7,7 @@ import { CiAccountsApi, CiProvider } from '../../api/ci-accounts-api';
 import { providerHost } from '../../shared/ci-account-words';
 import { Versioned } from '../../api/repositories-api';
 import { Notifier } from '../../core/notifier';
+import { ServerAddress } from '../../core/server-address';
 import { SessionStore } from '../../core/session-store';
 import { SelectField, SelectOption, TextField } from '../../shared/access/fields';
 import { ConflictResolver } from '../../shared/conflict-dialog';
@@ -72,6 +73,18 @@ function issuerConflictFields(): Record<string, string> {
     '/refClaim': $localize`:@@ci.form.ref-claim:Claim of the branch`,
     '/environmentClaim': $localize`:@@ci.form.environment-claim:Claim of the environment`,
   };
+}
+
+/**
+ * The audiences the server takes for an issuer whose request names none (`defaultAudiences` of the CI issuers, R-CI-002): the base URL
+ * and `npm:<host>`, the audience pnpm asks for (formats/npm.md). The host is the base URL's, without the brackets of an IPv6 address.
+ */
+export function audiencesOf(base: string): readonly string[] {
+  try {
+    return [base, `npm:${new URL(base).hostname.replace(/^\[(.*)\]$/, '$1')}`];
+  } catch {
+    return [base];
+  }
 }
 
 @Component({
@@ -233,7 +246,7 @@ function issuerConflictFields(): Record<string, string> {
           [(value)]="audiences"
           [required]="audienceRequired()"
           [error]="fieldError('/allowedAudiences')"
-          [hint]="audienceRequired() ? audiencesRequiredHint : audiencesHint"
+          [hint]="audienceRequired() ? audiencesRequiredHint : audiencesHint()"
         />
         <quader-checkbox [checked]="publicIssuer()" [help]="publicHelp" [about]="publicName" (checkedChange)="publicIssuer.set($event)">
           <ng-container i18n="@@ci.form.public-check-any">Public issuer: every mapping must pin an ID of a repository or a group</ng-container>
@@ -407,6 +420,7 @@ export class IssuerForm {
   private readonly drafts = inject(DraftStore);
   private readonly notifier = inject(Notifier);
   private readonly session = inject(SessionStore);
+  private readonly address = inject(ServerAddress);
 
   protected readonly algorithms = ALGORITHMS;
   protected readonly helmName = $localize`:@@ci.form.source.helm:Helm configuration`;
@@ -488,7 +502,23 @@ export class IssuerForm {
   protected readonly hosts = computed(() => this.profile()?.hosts ?? []);
   /** The system's tokens never name this server's URL (R-CI-034): the field has no default and must be filled. */
   protected readonly audienceRequired = computed(() => this.profile()?.audienceRequired === true);
-  protected readonly audiencesHint = $localize`:@@ci.form.audiences-hint:One per line. Empty: the base URL of this server and npm:host.`;
+  /**
+   * The audiences the server fills in for a new issuer whose request names none (R-CI-002): this server's base URL and `npm:<host>`,
+   * one per line; `null` while the base URL is not read, `''` where the server has none, `undefined` when its read failed.
+   */
+  private readonly defaultAudiences = signal<string | null | undefined>(null);
+  /** What the field was last filled with by default; the field follows the default only while it holds that or nothing. */
+  private audiencesFilled = '';
+  protected readonly audiencesHint = computed(() => {
+    switch (this.defaultAudiences()) {
+      case '':
+        return $localize`:@@ci.form.audiences-hint-no-base:One per line. This server has no base URL, so name the audiences.`;
+      case undefined:
+        return $localize`:@@ci.form.audiences-hint:One per line. Empty: the base URL of this server and npm:host.`;
+      default:
+        return $localize`:@@ci.form.audiences-hint-lines:One per line.`;
+    }
+  });
   protected readonly audiencesRequiredHint = $localize`:@@ci.form.audiences-required-hint:One per line. For Entra, the client ID of Quader's app registration; its tokens never name this server's address.`;
   protected readonly hostParam = computed(() => this.hosts().find((h) => h.id === this.host())?.param ?? null);
   protected readonly recipeOptions = computed<readonly SelectOption[]>(() => [
@@ -568,6 +598,21 @@ export class IssuerForm {
   }
 
   constructor() {
+    void this.address.baseUrl().then(
+      (base) => this.defaultAudiences.set(base ? audiencesOf(base).join('\n') : ''),
+      () => this.defaultAudiences.set(undefined),
+    );
+    // A new issuer's audiences are the server's default as values in the field (CLAUDE.md: a default is a value in the field, Q-UI-2138),
+    // none for a CI system whose tokens never name this server (Entra); an entry of the administrator stands.
+    effect(() => {
+      const next = this.audienceRequired() ? '' : (this.defaultAudiences() ?? '');
+      untracked(() => {
+        const current = this.audiences();
+        if (!this.isNew() || (current !== '' && current !== this.audiencesFilled)) return;
+        this.audiences.set(next);
+        this.audiencesFilled = next;
+      });
+    });
     // The connections the picker can browse with (ci:read); without them the field offers none.
     void this.accounts.providers().then(
       (list) => this.connections.set(list),

@@ -3,6 +3,8 @@ import { Router } from '@angular/router';
 import { describe, expect, it, vi } from 'vitest';
 import { CiApi } from '../../api/ci-api';
 import { ApiError } from '../../api/problem';
+import { RepositoriesApi } from '../../api/repositories-api';
+import { FakeRepositoriesApi } from '../../api/testing/fakes-catalog';
 import { FakeCiApi, sampleIssuance, sampleMapping } from '../../api/testing/fakes-ci';
 import { helpFor } from '../../core/help-topics';
 import { Navigation, areaItems } from '../../core/navigation';
@@ -565,18 +567,55 @@ describe('The CI system of a new issuer (R-UI-035, R-CI-031)', () => {
     expect(root.querySelector<HTMLTextAreaElement>('textarea[name="protectionClaim"]')!.value).toBe('');
   });
 
-  it('R-CI-034 the Entra recipe has no default audience: the field is required and says what goes in it', async () => {
+  it('R-CI-034 the Entra recipe has no default audience: the field is empty, required and says what goes in it', async () => {
     const { root, fixture } = await renderScreen(IssuerCreate);
-    const hint = () => text(root.querySelector('textarea[name="audiences"]')!.closest('.field')!.querySelector('.hint')!);
-    expect(hint()).toContain('Empty: the base URL of this server');
+    const field = () => root.querySelector<HTMLTextAreaElement>('textarea[name="audiences"]')!;
+    const hint = () => text(field().closest('.field')!.querySelector('.hint')!);
     buttonByText(root, 'Other CI system').click();
     await settle(fixture);
     const recipe = root.querySelector<HTMLSelectElement>('select[name="recipe"]')!;
     recipe.value = 'entra';
     recipe.dispatchEvent(new Event('change'));
     await settle(fixture);
-    expect(root.querySelector<HTMLTextAreaElement>('textarea[name="audiences"]')!.required).toBe(true);
+    expect(field().value).toBe('');
+    expect(field().required).toBe(true);
     expect(hint()).toContain("the client ID of Quader's app registration");
+    // Back to a system whose tokens name this server, the field holds the default again.
+    buttonByText(root, 'GitLab').click();
+    await settle(fixture);
+    expect(field().value).toBe('https://quader.example.net\nnpm:quader.example.net');
+  });
+
+  it('R-UI-035 R-CI-002 a new issuer\'s audiences start with the two the server would fill in, editable, and an entry of the administrator stands', async () => {
+    const { root, fixture, get } = await renderScreen(IssuerCreate);
+    const field = () => root.querySelector<HTMLTextAreaElement>('textarea[name="audiences"]')!;
+    // A default is a value in the field (CLAUDE.md): this server's base URL and npm:<host>, as the server's default (Q-UI-2138).
+    expect(field().value).toBe('https://quader.example.net\nnpm:quader.example.net');
+    expect(text(field().closest('.field')!.querySelector('.hint')!)).toBe('One per line.');
+    typeInto(root, 'Name', 'new-gitlab');
+    typeInto(root, 'Issuer URL', 'https://gitlab.new.example.com');
+    typeInto(root, 'Accepted audiences', 'https://quader.example.net');
+    buttonByText(root, 'GitHub').click();
+    await settle(fixture);
+    expect(field().value).toBe('https://quader.example.net');
+    typeInto(root, 'Name', 'new-github');
+    await answerOf(fixture, () => buttonByText(root, 'Create issuer').click());
+    expect(ci(get).issuers.find((i) => i.name === 'new-github')?.allowedAudiences).toEqual(['https://quader.example.net']);
+  });
+
+  it('R-UI-035 without a base URL the audiences start empty and the hint says to name them', async () => {
+    const { root } = await renderScreen(IssuerCreate, { setup: (g) => ((g(RepositoriesApi) as FakeRepositoriesApi).baseUrlResult = null) });
+    const field = root.querySelector<HTMLTextAreaElement>('textarea[name="audiences"]')!;
+    expect(field.value).toBe('');
+    expect(text(field.closest('.field')!.querySelector('.hint')!)).toBe('One per line. This server has no base URL, so name the audiences.');
+  });
+
+  it('R-UI-035 the audiences of a stored issuer are its own, never the default', async () => {
+    const { root } = await renderScreen(IssuerDetail, {
+      inputs: { issuer: 'gitlab-com', tab: 'settings' },
+      setup: (g) => (ci(g).issuers = ci(g).issuers.map((i) => (i.name === 'gitlab-com' ? { ...i, allowedAudiences: ['corp'] } : i))),
+    });
+    expect(root.querySelector<HTMLTextAreaElement>('textarea[name="audiences"]')!.value).toBe('corp');
   });
 
   it('R-CI-032 a mapping that writes where the CI system confirms no protection carries its note in the list', async () => {

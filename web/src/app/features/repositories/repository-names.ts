@@ -285,7 +285,7 @@ export class RepositoryNamesSection {
   /** The repository's key within the project. */
   readonly repository = input.required<string>();
   readonly format = input('');
-  /** `local.packageOwnership` of the stored document; null where the view does not carry it (the reduced view of R-REPO-010). */
+  /** `local.packageOwnership` of the stored document or of the reduced view of R-REPO-010 (Q-API-572). */
   readonly ownership = input<'enforce' | 'off' | null>(null);
   /** The caller holds `manage` on the repository, and it is not being deleted. */
   readonly canEdit = input(false);

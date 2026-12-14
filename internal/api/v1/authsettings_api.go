@@ -81,6 +81,8 @@ func (s *Server) authSettings(r *http.Request, row token.Settings) (gen.AuthSett
 	st.Sessions.RecentAuthWindowSeconds = seconds(cfg.Sessions.RecentAuthWindow)
 	st.Clients.BasicEnabled = cfg.Clients.Basic.Enabled
 	st.Clients.NpmLegacyLogin, st.Clients.NpmLogoutRevokes = cfg.Clients.NpmLegacyLogin, cfg.Clients.NpmLogoutRevokes
+	// The Bastion token's lifetime is configuration alone, so it is status: the token dialog starts with its default (Q-AUTH-691).
+	st.BastionTokens = lifetimes(cfg.Tokens.BST.DefaultTTL, cfg.Tokens.BST.MaxTTL)
 	cliLoginStatus(st, cfg.CLILogin, s.o.Auth.TrustedProxies)
 	if st.Scim, err = s.scimStatus(r.Context()); err != nil {
 		return gen.AuthSettings{}, err

@@ -13466,10 +13466,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-229 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+230 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 229 questions</summary>
+<summary>Q-API: 230 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13702,6 +13702,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-569](spec/api-and-ui.md#q-api-569--a-suggestion-found-by-a-versions-wiki-text-ranks-below-every-match-of-a-name) | A suggestion found by a version's wiki text ranks below every match of a name | Decided by the development agent on 2026-12-14 (RS-30) | (a) Rung D after statements A to C while they leave room: at most 200 versions per format with the hook, one lookup, each kept while `MayReadWiki` says yes, rank 5 | [ADR-555](#adr-555--the-format-contract-gains-the-package-search-over-wiki-text) |
 | [Q-API-570](spec/api-and-ui.md#q-api-570--the-description-search-is-held-to-the-artifacts-on-the-in-memory-port-and-on-the-statement) | The description search is held to the artifacts on the in-memory port and on the statement | Decided by the development agent on 2026-12-14 (RS-32) | (a) One case per format in the area `search`, PostgreSQL alone, the version written by the data port | — |
 | [Q-API-571](spec/api-and-ui.md#q-api-571--a-kept-versions-reasons-are-a-closed-list-of-kinds-with-a-detail-on-every-item) | A kept version's reasons are a closed list of kinds with a detail, on every item | Decided by the development agent on 2026-12-14 (RS-40) | (a) `CleanupRunItem.reasons`, an array always present (empty on a row that is not `kept`), of `{kind, detail}` with `kind` an enum of the core's and the formats' kinds; `CleanupRun.kept`; the unsaved preview's `kept` and `keptItems` (at most 20) beside its `items` | — |
+| [Q-API-572](spec/api-and-ui.md#q-api-572--the-reduced-view-of-a-local-repository-says-whether-package-ownership-is-on) | The reduced view of a local repository says whether package ownership is on | Decided by the development agent on 2026-12-14 (SW-6a) | (a) `packageOwnership` (`enforce`, `off`) in the reduced view of a local repository of a format with package names, absent elsewhere | — |
 
 </details>
 
@@ -14061,10 +14062,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTH
 
-145 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+146 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 145 questions</summary>
+<summary>Q-AUTH: 146 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14213,6 +14214,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-688](spec/identity-and-authentication.md#q-auth-688--a-terraform-logins-token-is-a-pat-that-reads-every-terraform-repository-of-the-person) | A Terraform login's token is a PAT that reads every Terraform repository of the person | Decided by the development agent on 2026-12-14 | (a) A PAT of `createdVia: terraform-login`, scope read on `@any:terraform`, lifetime `auth.cli_login.token_ttl` capped by the PAT maximum, which the approver may shorten | — |
 | [Q-AUTH-689](spec/identity-and-authentication.md#q-auth-689--a-terraform-logins-code-is-256-random-bits-in-place-of-the-poll-secret-and-a-wrong-exchange-spends-it) | A Terraform login's code is 256 random bits in place of the poll secret, and a wrong exchange spends it | Decided by the development agent on 2026-12-14 | (a) The approval issues 256 random bits, whose SHA-256 replaces `poll_secret_sha256` in its transaction; the code lives until the row expires (`auth.cli_login.ttl`); a known code with a wrong verifier or redirect ends the login | — |
 | [Q-AUTH-690](spec/identity-and-authentication.md#q-auth-690--a-terraform-logins-redirect-is-the-loopback-of-the-announced-ports-and-its-approval-page-opens-on-serverbase_url) | A Terraform login's redirect is the loopback of the announced ports, and its approval page opens on server.base_url | Decided by the development agent on 2026-12-14 | (a) `http`, the host `localhost`, `127.0.0.1` or `[::1]`, a port from 10000 to 10010, the path `/login`, nothing else; the approval page opens on `server.base_url`, or the request's base URL where none is set | — |
+| [Q-AUTH-691](spec/identity-and-authentication.md#q-auth-691--the-settings-status-carries-the-bastion-tokens-lifetime) | The settings' status carries the Bastion token's lifetime | Decided by the development agent on 2026-12-14 | (a) `status.bastionTokens` (`defaultTTLSeconds`, `maxTTLSeconds`) of `GET /api/v1/settings/auth` | — |
 
 </details>
 
@@ -18217,10 +18219,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1057 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1059 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1057 questions</summary>
+<summary>Q-UI: 1059 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19281,6 +19283,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2133](spec/api-and-ui.md#q-ui-2133--a-terraform-logins-token-is-listed-as-a-terraform-login-on-its-time) | A Terraform login's token is listed as a Terraform login on its time | Decided by the development agent on 2026-12-14 (FC-30) | (a) **Terraform login on <time>** from `createdVia: terraform-login` | — |
 | [Q-UI-2134](spec/api-and-ui.md#q-ui-2134--the-first-chip-always-stands-squeezed-where-it-does-not-fit-whole) | The first chip always stands, squeezed where it does not fit whole | Decided by the development agent on 2026-12-14 | (a) The first chip always stands; where it does not fit whole it takes the room left and its value ends in an ellipsis, its whole text the tooltip | — |
 | [Q-UI-2136](spec/api-and-ui.md#q-ui-2136--a-runs-kept-versions-are-a-count-in-its-outcome-and-a-fold-in-its-details) | A run's kept versions are a count in its outcome and a fold in its details | Decided by the development agent on 2026-12-14 (RS-40) under the owner's rules "simple by default, details on demand" (2026-11-12) and "a hash is a detail" (2026-12-11) | (a) The count in the run's outcome; **Details**, the one word of every finished run on the rule's page (R-UI-163), opens its section (the newest preview opens by itself) with what it did, its skipped repositories, its report and the fold "N versions kept" over one row per kept version and its reasons | — |
+| [Q-UI-2137](spec/api-and-ui.md#q-ui-2137--the-bastion-tokens-lifetime-starts-with-the-installations-default) | The Bastion token's lifetime starts with the installation's default | Decided by the development agent on 2026-12-14 (SW-6a) under the owner's rule "a default is a value in the field, editable, not a hint beside an empty field" (2026-11-12) | (a) The dialog reads `status.bastionTokens` of `GET /api/v1/settings/auth` ([Q-AUTH-691](spec/identity-and-authentication.md#q-auth-691--the-settings-status-carries-the-bastion-tokens-lifetime)) when it opens; **Lifetime in days** starts with the default, the hint names the maximum, and an empty, zero or larger entry is refused before the request | — |
+| [Q-UI-2138](spec/api-and-ui.md#q-ui-2138--a-new-ci-issuers-accepted-audiences-start-with-the-servers-two-defaults) | A new CI issuer's accepted audiences start with the server's two defaults | Decided by the development agent on 2026-12-14 (SW-6a) under the owner's rule "a default is a value in the field" (2026-11-12) | (a) The form builds the two values from the base URL every screen reads (`ServerAddress`, Q-UI-69): the base URL and `npm:<host>`, one per line; a system whose tokens never name this server (Entra) starts empty and required; the field follows the chosen system until the administrator edits it | — |
 
 </details>
 
