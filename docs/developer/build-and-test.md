@@ -158,6 +158,20 @@ first run of a checkout with an empty cache took 9 min 12 s of linting, the next
 and Go from the Actions cache and saves it once a day, under a key that moves with the day
 ([Q-ARCH-1271](../spec/architecture.md#q-arch-1271--ci-keeps-the-lints-cache-from-one-run-to-the-next)).
 
+### The lint's memory
+
+`make lint`, `make gosec` and `make fmt` run golangci-lint with `GOMEMLIMIT` of `LINT_MEMLIMIT` (default `7GiB`). Its live heap
+stays near 4 GB, but at Go's default `GOGC` the heap grows to twice that before a collection: on 2026-12-14 that held a small
+runner's pod at its 10 GiB limit until the job lost its runner or ran out of time. Measured on the development machine, the same
+cache misses each time (a comment appended to `internal/errs`):
+
+| `GOMEMLIMIT` | Resident at most | Heap at its peak | Time |
+|---|---|---|---|
+| none | 10.5 GB | 9.6 GB | 38 s |
+| `7GiB` | 7.5 GB | 6.7 GB | 49 s |
+
+`make cores` prints the limit beside the concurrency.
+
 A new worktree's cache therefore starts warm: when the checkout has no cache yet, `make lint`, `make gosec` and `make fmt` first
 clone `LINT_SEED` into `LINT_CACHE` (default: the main checkout's `.out/golangci-lint-cache`; `cp -c` on APFS, which copies no
 data, a copy elsewhere). After that start the cache is the checkout's own, as above. `make lint-seed` makes a checkout's cache the
@@ -222,9 +236,8 @@ above 100, and tests failed by it; the cap keeps four gates inside the machine's
 stays (`GOMAXPROCS=1 test/integration/run.sh …` to show that a test holds on a starved host). `make cores` prints what a gate gets.
 
 To lift it for a single run on an idle machine: `LOCAL_CORES= make unit`, `LOCAL_CORES= test/integration/run.sh ./test/integration/<area>/`.
-The pipeline's workflows set `LOCAL_CORES: ""`, so a job keeps its own `GOMAXPROCS` (8), and the lint runs 8 analyses at once: its
-default is the node's cores, 32 packages' analyses in memory, which took a small runner's 10 GiB pod to its limit twice on 2026-12-14;
-`TestEveryJobThatRunsACappedTargetLiftsTheCap` ([localcores_test.go](../../internal/tools/ciworkflows/localcores_test.go)) fails on a
+The pipeline's workflows set `LOCAL_CORES: ""`, so a job keeps its own `GOMAXPROCS` (8) and the lint runs 8 analyses at once, not
+one per core of the node; `TestEveryJobThatRunsACappedTargetLiftsTheCap` ([localcores_test.go](../../internal/tools/ciworkflows/localcores_test.go)) fails on a
 job that runs `make` or the integration runner without it, and `TestTheMakefileCapsTheCoresUnlessLifted` holds what `make cores`
 prints (milliseconds and about a second).
 

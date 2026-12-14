@@ -397,7 +397,11 @@ LINT_TIMEOUT ?= 20m
 # in a file of another worktree (W36-P8, 2026-11-27) and a rerun with a cache of its own did not; golangci-lint's default cache is one
 # directory for every checkout of the machine (docs/developer/build-and-test.md, "The lint's cache").
 LINT_CACHE ?= $(CURDIR)/.out/golangci-lint-cache
-LINT_ENV = GOLANGCI_LINT_CACHE=$(LINT_CACHE)
+# LINT_MEMLIMIT is the soft memory limit of golangci-lint (GOMEMLIMIT): its live heap stays near 4 GB, but at Go's default GOGC its
+# heap grows to twice that before a collection, 10.5 GB resident on 2026-12-14, which held a small runner's pod at its 10 GiB limit
+# until the job ran out of time. With 7 GiB it stays at 7.5 GB resident for a fifth more time (38 s against 48 s on the same misses).
+LINT_MEMLIMIT ?= 7GiB
+LINT_ENV = GOLANGCI_LINT_CACHE=$(LINT_CACHE) GOMEMLIMIT=$(LINT_MEMLIMIT)
 # LINT_SEED is the warm cache a checkout's own cache starts from when it has none yet: the main checkout's, which make lint-seed
 # refreshes from a checkout whose lint has just passed. The start is a clone (cp -c on APFS, a copy elsewhere), so a new worktree's
 # first lint analyses only the packages whose content the seed has not seen, where it used to analyse all of them (a cold run took
@@ -440,8 +444,8 @@ lint-seed: ## Make this checkout's lint cache the seed a new worktree's first li
 	  echo "lint-seed: $(LINT_SEED) is now a clone of $(LINT_CACHE)"
 
 .PHONY: cores
-cores: ## Print the cap of the cores a local gate runs with (LOCAL_CORES; LOCAL_CORES= lifts it): GOMAXPROCS, GOFLAGS and the lint's concurrency
-	@echo "GOMAXPROCS=$${GOMAXPROCS:-} GOFLAGS=$${GOFLAGS:-} lint=$(strip $(LINT_CONCURRENCY))"
+cores: ## Print the cap of the cores a local gate runs with (LOCAL_CORES; LOCAL_CORES= lifts it): GOMAXPROCS, GOFLAGS, the lint's concurrency and its memory limit
+	@echo "GOMAXPROCS=$${GOMAXPROCS:-} GOFLAGS=$${GOFLAGS:-} lint=$(strip $(LINT_CONCURRENCY)) lint-memory=$(LINT_MEMLIMIT)"
 
 .PHONY: fmt
 fmt: $(LINT_BIN) $(GOIMPORTS_BIN) ## Format Go code: goimports, then the formatters of .golangci.yml (gofumpt)
