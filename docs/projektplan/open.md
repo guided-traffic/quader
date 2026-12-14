@@ -401,7 +401,22 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    snippet of a delegated mapping (R-CI-027). FC-2 landed the same day: npm's reindex (`npm-reindex`, a checkpoint per batch, the section
    **Package metadata** of a local repository; R-NPM-035, Q-NPM-106, Q-NPM-107, H-3571). What it left: R-REPO-016's first criterion (a
    reindex brings back deleted rows) holds for no format, npm's and NuGet's included; to be narrowed by a decision rather than rows rebuilt
-   from blobs; `npm-reindex.ts` copies `nuget-reindex.ts` (one shared panel before a third format needs one).
+   from blobs; `npm-reindex.ts` copies `nuget-reindex.ts` (one shared panel before a third format needs one). FC-7 and FC-8 landed on
+   2026-12-14: a NuGet remote or virtual repository passes on its upstream's vulnerability information (`nuget.vulnerabilityInfo:
+   upstream`, the default on remote and virtual repositories while scanning is off; a virtual renames its members' pages and takes at
+   most 16; R-NUGET-023, Q-NUGET-190, Q-NUGET-191, H-3575), and where the mode is `local` every registration entry lists the advisories of
+   its version from Quader's data, replacing an upstream's list (R-VULN-032, Q-VULN-370). What they left: a name the repository claims is
+   internal and lists no advisory, so a plain local repository's own pushed packages list none (R-VULN-010's rule, held by the test);
+   no test shows Quader's list replacing an upstream's on a remote. RS-2 landed the same day: the runtime offline switch
+   (`/api/v1/system/proxy-offline` with `If-Match`, `409 offline_by_configuration`, the section **Offline** of Settings › Storage, every
+   replica within the poll through `upstream_state`; switching on is journaled for a restore; R-REPO-031, R-UI-034, Q-REPO-577, Q-REPO-578,
+   Q-API-551, Q-UI-2094, ADR-509, migration 00265). It stops remote repositories, mirrors and the upstream test, not the installation's
+   other outbound clients (H-3574: the advisory sync, CI's and OIDC's keys, the signature trust roots); a fetch already sent completes
+   (H-3573). RS-8 landed the same day: a new repository starts as a **repository set**, a local, a remote of a well-known upstream and a
+   virtual over both in one transaction (`POST …/repositories/quick-setup`, each part a savepoint of RS-7's batch, a refused part named
+   by its pointer and rolling back all three; the chooser offers the set first, the keys under **Advanced settings**, the title "New npm
+   repository set"; R-REPO-015, R-API-023, R-UI-023, Q-REPO-579 (a remote is created, superseding Q-REPO-385), Q-REPO-580, Q-API-552,
+   Q-UI-2095, Q-UI-2096, ADR-512). What it left: the e2e specs 02 and 22 click **One repository** first and run on the kind cluster only.
 
 ## 2 · Open work
 
