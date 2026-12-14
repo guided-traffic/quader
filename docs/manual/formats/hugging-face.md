@@ -120,6 +120,9 @@ A model's card is the `README.md` of a commit. Quader fetches it with the files 
 
 Quader shows the card's text, not its header of facts (the YAML between the two `---` lines). A picture from another site is a link; a picture stored in the model itself is left out. A commit whose card the Hub did not serve, or that has none, shows no card; its files are stored and served as before, and the download ends done.
 
+The card's text is the repository's wiki: only a reader of the wiki sees it ([Visibility](../administer/repositories.md#visibility)). The
+facts line shows to every reader, and `README.md` downloads with the model's files.
+
 ## Limits
 
 - A file larger than the repository's **Largest file in bytes** is refused before a byte of it is fetched.

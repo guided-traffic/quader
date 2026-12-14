@@ -585,7 +585,7 @@ export const HUGGINGFACE_PRESETS: readonly UpstreamPreset[] = [
 
 /**
  * Hugging Face as the catalog lists it: local, remote and virtual, with pins and claims, hf and llama.cpp, the Hub, a 150 GiB artifact
- * limit (R-HF-001, R-HF-011, R-HF-020, R-HF-022, Q-HF-68).
+ * limit, and the model card as wiki content (R-HF-001, R-HF-011, R-HF-020, R-HF-022, Q-HF-68, Q-HF-122).
  */
 export const HUGGINGFACE_FORMAT: FormatDescriptor = {
   ...PACKAGE_FORMAT,
@@ -608,7 +608,7 @@ export const HUGGINGFACE_FORMAT: FormatDescriptor = {
   yanks: false,
   mirror: false,
   settingsSchema: null,
-  wiki: false,
+  wiki: true,
   signatureKinds: [],
 };
 

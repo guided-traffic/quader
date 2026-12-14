@@ -34,6 +34,10 @@ const (
 	otherCommit = "abababababababababababababababababababab"
 )
 
+// cardSample is the body text of every commit's model card (R-HF-018), the fixture's wiki sample: no other file, document or header of
+// the fixture holds it.
+const cardSample = "The tiny model answers every prompt with its own card."
+
 // testFile is one file of a commit.
 type testFile struct {
 	path string
@@ -45,7 +49,7 @@ type testFile struct {
 func commitFiles(commit string) []testFile {
 	return []testFile{
 		{path: "config.json", data: []byte(`{"model_type":"tiny","commit":"` + commit[:8] + `"}`)},
-		{path: "README.md", data: []byte("# tiny " + commit[:8] + "\n")},
+		{path: "README.md", data: []byte("---\nlicense: mit\n---\n# tiny " + commit[:8] + "\n\n" + cardSample + "\n")},
 		{path: "model.gguf", data: []byte("GGUF tiny weights " + commit[:8]), lfs: true},
 	}
 }

@@ -178,7 +178,8 @@ writes `settings.visibility.changed` with both sets before and after.
 ## The wiki
 
 The wiki of a repository is the documentation Quader serves or shows apart from the files: npm's `readme` members, the NuGet README
-route, the README operation of the package API and the collection documentation of the Ansible format (R-AUTHZ-034). It is never
+route, the README operation of the package API (a Hugging Face model card among them) and the collection documentation of the Ansible
+format (R-AUTHZ-034). It is never
 more open than the artifacts, so a caller who reads the wiki reads the package. A caller who reads the artifacts and not the wiki
 gets the refusal of a read on a route that serves only wiki content and documents without the wiki members; the README tab is not
 shown. One coordinate part decides it, asked through four named forms that the format kit and a document test hold every format and
@@ -268,7 +269,9 @@ of a lookup that finds a row against one that finds none is not promised equal e
 
 Component: the wiki part of R-AUTHZ-034. Subject: a repository whose wiki is less open than its artifacts. Live once such a
 repository holds packages that carry their README inside the artifact: an npm tarball's `README.md`, the file a `.nupkg` names, the
-README and the plugin sources of an Ansible collection archive. Whoever may download the artifact reads them, whatever the wiki
+README and the plugin sources of an Ansible collection archive, a Hugging Face commit's `README.md` (its model card, which `hf download`
+fetches with the commit, [Q-HF-122](../spec/formats/huggingface.md#q-hf-122--the-model-cards-body-is-wiki-content-and-the-format-says-so)).
+Whoever may download the artifact reads them, whatever the wiki
 level says; Quader cannot change an artifact's bytes without breaking every digest a client verifies. What makes it real: a README or
 documentation that is meant to stay inside while the package is public.
 

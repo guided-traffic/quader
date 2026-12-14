@@ -49,7 +49,7 @@ A pattern matches paths of generic files and package or image names elsewhere (`
 policy names ([Permissions](permissions.md)). A new repository starts at the lower of the installation's default and the project's
 level; a level above the project's is disabled, and raising one asks for a recent sign-in. An Owner may keep, but not choose again, a level the installation restricts to administrators.
 
-For npm, NuGet and Ansible Galaxy, **Wiki visibility** gives the README and documentation a lower level; it opens by itself when the two differ.
+Where the format has a README or documentation, **Wiki visibility** gives it a lower level; it opens by itself when the two differ.
 
 ### Format settings
 

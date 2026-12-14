@@ -190,6 +190,9 @@ func conformance() formattest.Fixture {
 	file := func(commit, path string) string { return testModel + "/resolve/" + commit + "/" + path }
 	return formattest.Fixture{
 		Host: hostOptions,
+		// The body of a commit's model card is wiki content (R-AUTHZ-034, R-HF-018): the version's README and hasReadme, never a
+		// protocol answer. README.md through resolve is a file of the commit, an artifact, and no content case fetches it.
+		WikiSamples: []string{cardSample},
 		Rejects: []string{
 			"api/models/api/tiny", "acme/tiny.git/info/refs", "datasets/acme/tiny/resolve/main/x",
 			"api/datasets/acme/tiny", "spaces/acme/tiny/resolve/main/x", "acme/tiny/resolve/main/..%2Fx", "api/models/-acme/tiny",
@@ -298,7 +301,6 @@ func conformance() formattest.Fixture {
 		NoLocalDocument: "the virtual handlers resolve a model to one member themselves and never ask Resolver.Metadata, so the merged-metadata cache keeps no Hugging Face document (R-HF-035)",
 		Skip: map[formattest.Check]string{
 			formattest.CheckMerge: "the virtual class serves every path from the one member a model resolves to and merges no document (R-HF-035, Q-HF-79)",
-			formattest.CheckWiki:  "no wiki content: the model card is a file of the commit",
 		},
 	}
 }

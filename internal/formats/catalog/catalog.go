@@ -171,8 +171,9 @@ type Facts struct {
 	// whoever wrote it (Q-AUTHZ-253).
 	LowerCasePaths bool
 	// Wiki is true for a format with wiki content, the documentation of its packages that quader serves or shows apart from their
-	// files (R-AUTHZ-034): npm and NuGet serve a README. A repository of such a format has a wiki level worth setting; the kit
-	// holds the format to the wiki rules with check 15 (R-ARCH-010), and a format without wiki content declares no Wiki route.
+	// files (R-AUTHZ-034): a README (npm, NuGet, a Hugging Face model card), a collection's or a module's documentation (Ansible
+	// Galaxy, Terraform). A repository of such a format has a wiki level worth setting; the kit holds the format to the wiki rules with
+	// check 15 (R-ARCH-010), and a format without wiki content declares no Wiki route.
 	Wiki bool
 	// Unlistable is true for a format whose clients fetch every file by its exact address and read no listing of the repository: the
 	// generic format, whose protocol is the raw view /files/ (formats/generic.md R-GENERIC-018). A repository of such a format may be

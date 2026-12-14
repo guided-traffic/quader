@@ -177,6 +177,7 @@ built on it (the CLI `hf`, transformers, diffusers, vLLM, SGLang, mlx_lm, TGI) a
 | Signatures | none: `formats.NoSignatures`, the clients check no signature |
 | Bastion | the error shape above, the replay headers `X-Error-Code`, `X-Error-Message`, `X-Linked-Etag`, `X-Linked-Size`, `X-Repo-Commit`, `X-Xet-Hash`, and `paths-info` as a read with a body |
 | Exposure rules, vulnerability matching | none in L1 |
+| `Wiki` | `true`: the body of a commit's model card is wiki content (R-HF-018, R-AUTHZ-034, [Q-HF-122](#q-hf-122--the-model-cards-body-is-wiki-content-and-the-format-says-so)); a repository's settings offer its wiki level |
 
 **Address.** The repository URL is the client's endpoint, with its path ([Q-HF-3](#q-hf-3--the-repository-url-is-the-clients-endpoint-with-a-path-and-l1-binds-no-host-root)):
 
@@ -716,7 +717,8 @@ Priority: **P2** · Covers: quader-only
 Status: **Built** (HF-7): [card.go](../../../internal/formats/huggingface/card.go), the card in the probes of
 [handlers.go](../../../internal/formats/huggingface/handlers.go), the README of [screens.go](../../../internal/formats/huggingface/screens.go)
 read through the data port's `File`, the upstream's card in [catalogue_card.go](../../../internal/formats/huggingface/catalogue_card.go);
-unit `TestR_HF_018_*`, `TestR_CUR_028_TheCardOfAModelTheRemoteDoesNotHoldIsReadAtItsCommit`; integration
+unit `TestR_HF_018_*`, `TestR_CUR_028_TheCardOfAModelTheRemoteDoesNotHoldIsReadAtItsCommit`, kit check 15 of `TestR_ARCH_010_Conformance`
+(no protocol answer of a content case holds the card's body for a caller who may not read the wiki, Q-HF-122); integration
 `TestR_HF_018_AModelCardIsHeldWithItsCommit`; the web unit tests of `package-detail.spec.ts` and `package-version.spec.ts`; the render
 `package-version-huggingface-card`. The card's relative images: `ReadmeBase` of screens.go, `ReadmeOf` of
 [service.go](../../../internal/packages/view/service.go), the images resolver of [render.go](../../../internal/packages/readme/render.go);
@@ -743,7 +745,7 @@ flowchart LR
   (`/api/v1/packages/{id}/versions/{commit}/readme`, R-API-029) is the card's body. The front matter is stripped: a line `---` first (after
   an optional byte order mark) up to the next line `---`, each line ending in spaces or a carriage return at most. A first `---` that is
   never closed is no front matter: the whole text is the body. The renderer and its sanitizer are R-UI-008's; the README is wiki content
-  (R-AUTHZ-034), the file `README.md` through `resolve` an artifact.
+  (R-AUTHZ-034, Q-HF-122), the file `README.md` through `resolve` an artifact.
 - **Images.** An external image is a link ("N external images are shown as links", `ExternalImagesBlocked`) unless its origin is one of
   `ui.readme.external_image_origins`. A relative image (`![Accuracy](assets/chart.png)`, a file of the same commit) shows the commit's
   stored file through its content route (`/api/v1/projects/{p}/repositories/{r}/content/models/{id}/{commit}/assets/chart.png`, which the
@@ -2959,6 +2961,24 @@ The download snippets named a model of the Hub (`Qwen/Qwen2.5-0.5B-Instruct`) fo
 
 **Choice:** (a). **Applied in the spec:** R-HF-013, R-HF-014; [setup.go](../../../internal/formats/huggingface/setup.go). A virtual
 repository takes the local example too: its upload goes to its target, and the model it writes is the one the download then names.
+
+### Q-HF-122 · The model card's body is wiki content, and the format says so
+
+Status: **Decided by the development agent on 2026-12-14** (package RS-33) — selected from the options below; it stands until the owner
+objects.
+
+R-AUTHZ-034 and R-HF-018 call the card's body wiki content, and every surface that shows it asks the wiki (the README answer and
+`hasReadme` through `Scope.MayReadWiki`, the tab Upstream through `mayReadUpstreamWiki`, a Bastion's catalogue through the public wiki),
+while the format's facts said `Wiki: false`: a repository's settings offered no wiki level, and kit check 15 was skipped. No surface
+showed the body to a caller who reads the artifacts and not the wiki (kit check 15 run over the format's content cases, 2026-12-14).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `Wiki: true` (chosen) | The facts say what the gates already do; the settings offer the wiki level; check 15 holds every protocol answer | The level that decides who reads a card can be seen and set; Quader's own levels decide a stored card (the owner's rule of 2026-12-10) | The file `README.md` stays an artifact, so the level hides the rendered card and not the file (H-880) |
+| (b) The card is no wiki content | The README answer of a model follows the artifacts | One level per model | The README answer would differ from every other format's; the spec and the gates change for nothing a reader gains |
+
+**Choice:** (a). **Applied in the spec:** R-HF-001's facts, R-HF-018, R-AUTHZ-034; [format.go](../../../internal/formats/huggingface/format.go),
+the fixture's `WikiSamples` of [conformance_test.go](../../../internal/formats/huggingface/conformance_test.go).
 
 ## What this does not cover
 

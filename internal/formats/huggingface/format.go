@@ -97,6 +97,9 @@ func (Format) Descriptor() formats.Descriptor {
 			// A virtual repository resolves a model after its pin rules and claims, and a local repository's first create of a
 			// model is the first publish of a name (R-HF-022, R-HF-035, R-REPO-023, R-REPO-048).
 			PinsAndClaims: true,
+			// The body of a commit's model card is wiki content: the version's README (R-HF-018, R-AUTHZ-034, Q-HF-122). The file
+			// README.md through resolve is a file of the commit, an artifact; no route serves the body alone.
+			Wiki: true,
 			// The Hub as the one-click upstream. No extra host: the CDN a download is redirected to receives no credential, and a
 			// redirect is followed to any host without one (R-REPO-039).
 			UpstreamPresets: []catalog.UpstreamPreset{
