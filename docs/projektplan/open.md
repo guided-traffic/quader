@@ -453,6 +453,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    registry-relative route on HAProxy and the Gateway API (R-NPM-022, Q-NPM-108, Q-NPM-109, Q-CI-144, Q-HA-553, H-31 live, H-3591); what
    each client sends is read in its source. Its e2e case (`TestNPMTrustedPublishing`) first runs in CI with this push. What it left: an
    ingress-nginx or Traefik edge sends the registry route to `packages` (H-3591); the owner's HAProxy needs `path-type-order` (§4).
+   RS-20 landed the same day: whoami gives a session's end, a non-modal dialog five minutes before it offers **Sign in again**
+   (WCAG 2.2.1), and `/admin/settings/auth` shows the lockout rule with **Unlock** beside the lock and says that multi-factor
+   authentication and password rules belong to the identity provider; `/admin/settings/sign-in` is gone, one page holds sign-in
+   (R-AUTH-028, R-UI-002, R-UI-032, R-AUTH-040, Q-AUTH-686, Q-AUTH-687, Q-UI-2104, Q-UI-2105, H-3593). A version cell's verified badge says
+   **Verified** alone, its visibility on the line below, so a German PyPI table fits at 1,024 px (Q-UI-2106; §3's finding closed). What it
+   left: that table has 1.7 px to spare, a wider version cell stacks it again; a sortable header's arrow going under its last word would
+   free more but reverses Q-UI-1666 for every list.
 
 ## 2 · Open work
 
@@ -519,10 +526,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   that the closed `CopyCode` list lacked, as it lacked `name_reserved`; both listed and said in the dialog, the copiers' code check names
   them (chain 6). Chain 4's gate had found the same for Terraform's `terraform_version_*`; the check reads one package, so a refusal of
   another package is listed by hand.
-- **The German render of a PyPI package's versions stacks at 1,024 px** (`package-pypi-versions`, chain 4's gate, twice): the render
-  seed caches acme-client in `pypi-docs-cache` too, so the table has its **Repositories** column, and with the German security cell
-  ("Schwachstellen-Advisories nicht importiert") it no longer fits at 1,024 px. Not chain 4's change; the English render fits. To fix in
-  the table's layout, not in the seed.
 - **Test and Release 49208844260** (2b8e1341b, 2026-12-14) released v0.291.0; one job that does not gate failed, no flake:
   `integration (shard a)`, `TestR_REPO_016_ReindexWithoutAJobBuiltIndexAnswers405` of `debkeys` took an npm repository as one without a
   reindex, which FC-2 gave npm; the test takes a generic repository now (chain 5). FC-2's gate ran npm's areas, not `debkeys`.

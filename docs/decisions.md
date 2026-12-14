@@ -17312,10 +17312,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1041 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1042 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1041 questions</summary>
+<summary>Q-UI: 1042 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
