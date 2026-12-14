@@ -165,49 +165,6 @@ func (q *Queries) HuggingFaceLocalCommitViews(ctx context.Context, versionIds []
 	return items, nil
 }
 
-const huggingFaceLocalFileBySHA256 = `-- name: HuggingFaceLocalFileBySHA256 :many
-SELECT c.commit_id::text AS commit_id, f.path::text AS path
-  FROM huggingface_commits c
-  JOIN package_versions pv ON pv.id = c.version_id
-  JOIN huggingface_commit_files f ON f.version_id = c.version_id
- WHERE c.repo_id = $1::bigint AND c.model = $2::text AND f.sha256 = $3::bytea
-   AND pv.trashed_at IS NULL
- LIMIT 1
-`
-
-type HuggingFaceLocalFileBySHA256Params struct {
-	RepoID int64
-	Model  string
-	Sha256 []byte
-}
-
-type HuggingFaceLocalFileBySHA256Row struct {
-	CommitID string
-	Path     string
-}
-
-// A file of a live commit of a model by its SHA-256, with its commit: what a commit's lfsFile takes from what the model stores (R-HF-025,
-// Q-HF-75). The model's commits come by the unique index of (repo_id, model, commit_id), their files by their version. At most one row.
-func (q *Queries) HuggingFaceLocalFileBySHA256(ctx context.Context, arg HuggingFaceLocalFileBySHA256Params) ([]HuggingFaceLocalFileBySHA256Row, error) {
-	rows, err := q.db.Query(ctx, huggingFaceLocalFileBySHA256, arg.RepoID, arg.Model, arg.Sha256)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []HuggingFaceLocalFileBySHA256Row{}
-	for rows.Next() {
-		var i HuggingFaceLocalFileBySHA256Row
-		if err := rows.Scan(&i.CommitID, &i.Path); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const huggingFaceLocalFiles = `-- name: HuggingFaceLocalFiles :many
 SELECT path::text AS path, size, sha256, git_sha1
   FROM huggingface_commit_files
@@ -243,6 +200,67 @@ func (q *Queries) HuggingFaceLocalFiles(ctx context.Context, arg HuggingFaceLoca
 			&i.Size,
 			&i.Sha256,
 			&i.GitSha1,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const huggingFaceLocalFilesBySHA256 = `-- name: HuggingFaceLocalFilesBySHA256 :many
+SELECT DISTINCT ON (f.sha256) f.sha256, c.commit_id::text AS commit_id, f.path::text AS path, COALESCE(i.size, 0)::bigint AS size
+  FROM huggingface_commits c
+  JOIN package_versions pv ON pv.id = c.version_id
+  JOIN huggingface_commit_files f ON f.version_id = c.version_id
+  JOIN items i ON i.repo_id = c.repo_id AND i.path = $1::text || c.commit_id || '/' || f.path AND i.trashed_at IS NULL
+               AND i.kind = 'file'
+ WHERE c.repo_id = $2::bigint AND c.model = $3::text AND f.sha256 = ANY($4::bytea[])
+   AND pv.trashed_at IS NULL
+ ORDER BY f.sha256, c.version_id DESC
+`
+
+type HuggingFaceLocalFilesBySHA256Params struct {
+	Prefix string
+	RepoID int64
+	Model  string
+	Sums   [][]byte
+}
+
+type HuggingFaceLocalFilesBySHA256Row struct {
+	Sha256   []byte
+	CommitID string
+	Path     string
+	Size     int64
+}
+
+// The files of a model's live commits by their SHA-256, one per SHA-256 of the list, with its commit and the size of its live item: what
+// an LFS batch skips and a commit's lfsFile takes from what the model stores (R-HF-027, R-HF-025, Q-HF-75). One statement for the whole
+// list: the model's commits come by the unique index of (repo_id, model, commit_id), their files by their version, and each file's item by
+// items_live_path at prefix || commit || '/' || path (huggingface.FilePath, prefix "models/{id}/"), a live file. Of several files of
+// one SHA-256 the newest commit's is taken.
+func (q *Queries) HuggingFaceLocalFilesBySHA256(ctx context.Context, arg HuggingFaceLocalFilesBySHA256Params) ([]HuggingFaceLocalFilesBySHA256Row, error) {
+	rows, err := q.db.Query(ctx, huggingFaceLocalFilesBySHA256,
+		arg.Prefix,
+		arg.RepoID,
+		arg.Model,
+		arg.Sums,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []HuggingFaceLocalFilesBySHA256Row{}
+	for rows.Next() {
+		var i HuggingFaceLocalFilesBySHA256Row
+		if err := rows.Scan(
+			&i.Sha256,
+			&i.CommitID,
+			&i.Path,
+			&i.Size,
 		); err != nil {
 			return nil, err
 		}

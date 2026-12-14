@@ -16,7 +16,8 @@ import (
 // R-HF-028): a session started for a declared SHA-256 is the one live session of its scope and digest, which a second start on another
 // replica returns and another principal or digest does not find; it takes its parts, Assemble refuses bytes of another digest and keeps
 // the session open, assembles it with the right one, and Held hands the blob to a commit of another request, which ends the session in
-// its transaction; the objects staged are removed and the session is found no more. Admit refuses a declared length above the bound
+// its transaction; the objects staged are removed and the session is found no more. FindMany finds the session among digests of none,
+// and not for another principal. Admit refuses a declared length above the bound
 // before any session exists. Unit tier, milliseconds; a blob of 40 bytes in parts of 16.
 func TestR_STOR_011_AHeldSessionIsFoundByItsDigestAndEndedByAnotherCommit(t *testing.T) {
 	ctx := context.Background()
@@ -68,6 +69,14 @@ func TestR_STOR_011_AHeldSessionIsFoundByItsDigestAndEndedByAnotherCommit(t *tes
 	}
 	if found, ok, err := f.replica().Find(ctx, f.sc, sum); err != nil || !ok || found.State != StateAssembled {
 		t.Fatalf("Find of the assembled session: %+v, %v, %v", found, ok, err)
+	}
+	unknown := sha256.Sum256([]byte("x"))
+	if many, err := f.replica().FindMany(ctx, f.sc, [][32]byte{unknown, sum}); err != nil || len(many) != 1 || many[sum].ID != sess.ID ||
+		many[sum].State != StateAssembled {
+		t.Fatalf("FindMany of an unknown digest and the session's: %+v, %v", many, err)
+	}
+	if many, err := f.replica().FindMany(ctx, other, [][32]byte{sum}); err != nil || len(many) != 0 {
+		t.Fatalf("FindMany of another principal: %+v, %v", many, err)
 	}
 
 	hb, err := f.replica().Held(ctx, sess.ID, f.sc)

@@ -28,6 +28,7 @@ type SessionService interface {
 	Admit(declared, limit int64) (int64, error)
 	Hold(ctx context.Context, target int64, sc uploads.Scope, sum [32]byte, declared, limit int64) (uploads.Session, bool, error)
 	Find(ctx context.Context, sc uploads.Scope, sum [32]byte) (uploads.Session, bool, error)
+	FindMany(ctx context.Context, sc uploads.Scope, sums [][32]byte) (map[[32]byte]uploads.Session, error)
 	Assemble(ctx context.Context, id uuid.UUID, sc uploads.Scope, offset int64, sum [32]byte, last io.Reader, declared, limit int64) (uploads.Session, error)
 	Held(ctx context.Context, id uuid.UUID, sc uploads.Scope) (*uploads.HeldBlob, error)
 	FindBound(ctx context.Context, sc uploads.Scope) (uploads.Session, bool, error)
@@ -76,6 +77,10 @@ func (unsupportedUploads) Hold(context.Context, *formats.Request, formats.RepoRe
 
 func (unsupportedUploads) Find(context.Context, *formats.Request, string, [32]byte) (formats.UploadSession, bool, error) {
 	return formats.UploadSession{}, false, uploadsNotBuilt()
+}
+
+func (unsupportedUploads) FindMany(context.Context, *formats.Request, string, [][32]byte) (map[[32]byte]formats.UploadSession, error) {
+	return nil, uploadsNotBuilt()
 }
 
 func (unsupportedUploads) Assemble(context.Context, *formats.Request, formats.SessionRef, int64, [32]byte, io.Reader) (formats.UploadSession, error) {
@@ -399,6 +404,27 @@ func (u sessions) Find(ctx context.Context, rq *formats.Request, binding string,
 		return formats.UploadSession{}, false, err
 	}
 	return sessionOf(o.target, o.sess), true, nil
+}
+
+// FindMany implements [formats.UploadSessions]: the sessions of the sums in one statement, then the checks of every call of a session
+// on each one found.
+func (u sessions) FindMany(ctx context.Context, rq *formats.Request, binding string, sums [][32]byte) (map[[32]byte]formats.UploadSession, error) {
+	found, err := u.svc.FindMany(ctx, scopeOf(rq, binding), sums)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[[32]byte]formats.UploadSession, len(found))
+	for sum, s := range found {
+		o, err := u.session(ctx, rq, formats.SessionRef{ID: s.ID, Binding: binding}, func(uploads.Scope) (uploads.Session, error) { return s, nil })
+		if errs.KindOf(err) == errs.NotFound {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out[sum] = sessionOf(o.target, o.sess)
+	}
+	return out, nil
 }
 
 // FindBound implements [formats.UploadSessions]: the session of the grouped binding, then the checks of every call of a session.

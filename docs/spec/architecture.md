@@ -3518,6 +3518,9 @@ type UploadSessions interface {
 	// Assembled; Held is its blob as a Spooled for Ingestor.Commit, as lead or companion, whose transaction ends the session.
 	Hold(ctx context.Context, rq *Request, target RepoRef, binding string, sum [32]byte, declared int64) (UploadSession, error)
 	Find(ctx context.Context, rq *Request, binding string, sum [32]byte) (UploadSession, bool, error)
+	// FindMany is Find for many SHA-256s of one binding in one statement whatever their number (an LFS batch, ADR-546); a SHA-256
+	// without a session the caller may continue is absent.
+	FindMany(ctx context.Context, rq *Request, binding string, sums [][32]byte) (map[[32]byte]UploadSession, error)
 	Assemble(ctx context.Context, rq *Request, ref SessionRef, offset int64, sum [32]byte, last io.Reader) (UploadSession, error)
 	Held(ctx context.Context, rq *Request, ref SessionRef) (Spooled, error)
 	// FindBound and Read are a held session that names one blob of a group (ADR-541): FindBound is Find for a binding of

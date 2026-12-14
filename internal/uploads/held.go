@@ -60,6 +60,36 @@ func (s *Service) Find(ctx context.Context, sc Scope, sum [32]byte) (Session, bo
 	return s.find(ctx, sc, sum[:])
 }
 
+// FindMany is Find for many sums of one scope (an LFS batch, formats/huggingface.md R-HF-027): the sessions are found in one statement,
+// and only a session found is read and judged as Find judges it. A sum without a live session is absent.
+func (s *Service) FindMany(ctx context.Context, sc Scope, sums [][32]byte) (map[[32]byte]Session, error) {
+	principal, err := canonicalPrincipal(sc.Principal)
+	if err != nil || len(sums) == 0 {
+		return nil, err
+	}
+	sc.Principal = principal
+	digests := make([][]byte, len(sums))
+	for i := range sums {
+		digests[i] = sums[i][:]
+	}
+	ids, err := s.rows.findDeclaredMany(ctx, sc, digests)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[[32]byte]Session, len(ids))
+	for sum, id := range ids {
+		r, err := s.lookup(ctx, id, sc)
+		if errs.KindOf(err) == errs.NotFound {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out[sum] = sessionOf(r)
+	}
+	return out, nil
+}
+
 // FindBound is Find for a binding that names one blob of its own (a Hugging Face xorb, ADR-541): the newest live session of the scope
 // that Hold opened, whatever SHA-256 it declared.
 func (s *Service) FindBound(ctx context.Context, sc Scope) (Session, bool, error) {

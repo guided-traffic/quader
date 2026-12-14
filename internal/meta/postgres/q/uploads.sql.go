@@ -271,6 +271,54 @@ func (q *Queries) UploadFindDeclared(ctx context.Context, arg UploadFindDeclared
 	return id, err
 }
 
+const uploadFindDeclaredMany = `-- name: UploadFindDeclaredMany :many
+SELECT DISTINCT ON (digest) id::text AS id, digest FROM upload_sessions
+ WHERE COALESCE(principal_id, '00000000-0000-0000-0000-000000000000'::uuid) = COALESCE(NULLIF($1::text, '')::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
+   AND addressed_repo_id = $2::bigint AND binding = $3::text
+   AND digest = ANY($4::bytea[])
+   AND state IN ('open', 'completing', 'assembled') AND origin = 'request'
+ ORDER BY digest, created_at DESC
+`
+
+type UploadFindDeclaredManyParams struct {
+	PrincipalID     string
+	AddressedRepoID int64
+	Binding         string
+	Digests         [][]byte
+}
+
+type UploadFindDeclaredManyRow struct {
+	ID     string
+	Digest []byte
+}
+
+// UploadFindDeclared for many digests of one scope in one statement (an LFS batch, formats/huggingface.md R-HF-027): per digest that has
+// one, the newest live session whose start declared it.
+func (q *Queries) UploadFindDeclaredMany(ctx context.Context, arg UploadFindDeclaredManyParams) ([]UploadFindDeclaredManyRow, error) {
+	rows, err := q.db.Query(ctx, uploadFindDeclaredMany,
+		arg.PrincipalID,
+		arg.AddressedRepoID,
+		arg.Binding,
+		arg.Digests,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []UploadFindDeclaredManyRow{}
+	for rows.Next() {
+		var i UploadFindDeclaredManyRow
+		if err := rows.Scan(&i.ID, &i.Digest); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const uploadGetSession = `-- name: UploadGetSession :one
 SELECT id::text AS id, repo_id, addressed_repo_id, COALESCE(binding, '')::text AS binding,
        COALESCE(principal_id::text, '')::text AS principal_id, received, hash_state, part_size, s3_upload_id, tail_size,

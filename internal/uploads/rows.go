@@ -125,6 +125,8 @@ type rows interface {
 	staged(ctx context.Context, principal string) (int64, error)
 	// findDeclared is the id of the newest live session of the scope whose start declared the SHA-256 digest (ADR-537); false for none.
 	findDeclared(ctx context.Context, sc Scope, digest []byte) (uuid.UUID, bool, error)
+	// findDeclaredMany is findDeclared for many digests in one statement: the id of each digest's newest live session, absent for none.
+	findDeclaredMany(ctx context.Context, sc Scope, digests [][]byte) (map[[32]byte]uuid.UUID, error)
 	// get reads a session; maxAge is the age past which TooOld is set.
 	get(ctx context.Context, id uuid.UUID, maxAge time.Duration) (row, bool, error)
 	// claim takes the claim of R-STOR-011 step 2 and returns the row as it stands; false when the session does not take the
@@ -244,6 +246,29 @@ func (p pgRows) findDeclared(ctx context.Context, sc Scope, digest []byte) (id u
 		return err
 	})
 	return id, found, err
+}
+
+func (p pgRows) findDeclaredMany(ctx context.Context, sc Scope, digests [][]byte) (map[[32]byte]uuid.UUID, error) {
+	out := map[[32]byte]uuid.UUID{}
+	err := p.do(ctx, func(qs *q.Queries) error {
+		found, err := qs.UploadFindDeclaredMany(ctx, q.UploadFindDeclaredManyParams{
+			PrincipalID: sc.Principal, AddressedRepoID: sc.Addressed, Binding: sc.Binding, Digests: digests,
+		})
+		if err != nil {
+			return err
+		}
+		for _, f := range found {
+			id, err := uuid.Parse(f.ID)
+			if err != nil {
+				return err
+			}
+			if len(f.Digest) == 32 {
+				out[[32]byte(f.Digest)] = id
+			}
+		}
+		return nil
+	})
+	return out, err
 }
 
 func fromRow(g q.UploadGetSessionRow) (row, error) {

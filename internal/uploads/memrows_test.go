@@ -93,6 +93,18 @@ func (m *memRows) findDeclared(_ context.Context, sc Scope, digest []byte) (uuid
 	return id, ok, nil
 }
 
+func (m *memRows) findDeclaredMany(_ context.Context, sc Scope, digests [][]byte) (map[[32]byte]uuid.UUID, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := map[[32]byte]uuid.UUID{}
+	for _, d := range digests {
+		if id, ok := m.declared(sc.Addressed, sc.Binding, sc.Principal, d); ok {
+			out[[32]byte(d)] = id
+		}
+	}
+	return out, nil
+}
+
 // declared is the newest live session of the scope whose start declared the digest, as UploadFindDeclared reads it.
 func (m *memRows) declared(addressed int64, binding, principal string, digest []byte) (uuid.UUID, bool) {
 	var best *memSession

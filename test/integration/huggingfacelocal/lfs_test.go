@@ -139,3 +139,48 @@ func mustPath(t *testing.T, href string) string {
 	}
 	return u.EscapedPath()
 }
+
+// TestR_HF_027_ABatchLooksItsObjectsUpOnce: a batch of 20 objects, 10 files the model stores and 10 it does not, answers the stored ones
+// with no action and the others with their URLs, in a constant number of statements: the caller's sessions and the model's files by
+// SHA-256 are one lookup each, no object is looked up alone, and the whole batch runs at most 8 statements (4, and a cache's refresh
+// that may fall into it), where one lookup an object would run 20 or more (formats/huggingface.md R-HF-027). A first batch fills the
+// replica's caches. Integration; 10 files of a few bytes, about 0.3 s beside the stack's start.
+func TestR_HF_027_ABatchLooksItsObjectsUpOnce(t *testing.T) {
+	e := newEnv(t)
+	var stored []file
+	objects := make([]map[string]any, 0, 20)
+	for i := range 20 {
+		body := "object " + strconv.Itoa(i)
+		sum := sha256.Sum256([]byte(body))
+		objects = append(objects, map[string]any{"oid": hex.EncodeToString(sum[:]), "size": len(body)})
+		if i%2 == 0 {
+			stored = append(stored, file{path: "weights/" + strconv.Itoa(i) + ".bin", body: body, lfs: true})
+		}
+	}
+	e.commit(first, "", "main", stored...)
+
+	ask := map[string]any{"operation": "upload", "transfers": []string{"basic"}, "hash_algo": "sha256", "objects": objects}
+	_ = e.st.Do(e.r, http.MethodPost, base+model+".git/info/lfs/objects/batch", e.writer, ask)
+	e.rt.Count(true)
+	a := e.st.Do(e.r, http.MethodPost, base+model+".git/info/lfs/objects/batch", e.writer, ask)
+	e.rt.Count(false)
+	var got struct {
+		Objects []lfsEntry `json:"objects"`
+	}
+	if a.Status != http.StatusOK || json.Unmarshal(a.Body, &got) != nil || len(got.Objects) != 20 {
+		t.Fatalf("batch: %d %s", a.Status, a.Body)
+	}
+	for i, o := range got.Objects {
+		if (o.Actions == nil) != (i%2 == 0) {
+			t.Errorf("object %d: actions %+v, want none only for a stored file", i, o.Actions)
+		}
+	}
+	ran := e.rt.Of(a.Header.Get("X-Request-Id")).Statements()
+	total := 0
+	for _, n := range ran {
+		total += n
+	}
+	if total > 8 || ran["UploadFindDeclaredMany"] != 1 || ran["HuggingFaceLocalFilesBySHA256"] != 1 || ran["UploadFindDeclared"]+ran["GetLiveItem"] != 0 {
+		t.Errorf("one batch of 20 objects ran %d statements, %v; want at most 8, the two lookups once each", total, ran)
+	}
+}

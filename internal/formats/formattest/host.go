@@ -1045,6 +1045,10 @@ func (unsupportedUploads) Find(context.Context, *formats.Request, string, [32]by
 	return formats.UploadSession{}, false, uploadsNotBuilt()
 }
 
+func (unsupportedUploads) FindMany(context.Context, *formats.Request, string, [][32]byte) (map[[32]byte]formats.UploadSession, error) {
+	return nil, uploadsNotBuilt()
+}
+
 func (unsupportedUploads) Assemble(context.Context, *formats.Request, formats.SessionRef, int64, [32]byte, io.Reader) (formats.UploadSession, error) {
 	return formats.UploadSession{}, uploadsNotBuilt()
 }

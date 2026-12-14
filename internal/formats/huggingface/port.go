@@ -63,9 +63,10 @@ type LocalStore interface {
 	LocalRef(ctx context.Context, repoID int64, model, name string) (rows.LocalRef, bool, error)
 	// LocalRefIn reads as LocalRef does, in tx: a write that holds the model's package row reads the head it moves (R-HF-025, R-HF-026).
 	LocalRefIn(ctx context.Context, tx formats.Tx, repoID int64, model, name string) (rows.LocalRef, bool, error)
-	// LocalFileBySHA256 finds a file of a live commit of a model whose SHA-256 is sum: the commit and the file's path, found false when
-	// no live commit lists one. A commit's lfsFile takes it (R-HF-025, Q-HF-75).
-	LocalFileBySHA256(ctx context.Context, repoID int64, model string, sum [32]byte) (commit, path string, found bool, err error)
+	// LocalFilesBySHA256 finds, in one statement whatever their number, a file of a live commit of a model for each of the sums whose item
+	// at itemPrefix + commit + "/" + path is a live file: the commit, the path and the item's size; a sum no live file has is absent. An
+	// LFS batch skips them (R-HF-027) and a commit's lfsFile takes them (R-HF-025, Q-HF-75); itemPrefix is FilePath's "models/{id}/".
+	LocalFilesBySHA256(ctx context.Context, repoID int64, model, itemPrefix string, sums [][32]byte) (map[[32]byte]rows.StoredFile, error)
 	// LocalRefs reads the branches and tags of a model whose commit is live, by kind and name, at most rows.MaxLocalRefs + 1.
 	LocalRefs(ctx context.Context, repoID int64, model string) ([]rows.LocalRef, error)
 	// LocalModelExists reports whether a model holds a live commit.

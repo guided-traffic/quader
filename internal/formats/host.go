@@ -214,6 +214,9 @@ type UploadSessions interface {
 	// Find reads the live session Hold opened for the request's principal, the binding and sum, decided as Get decides; false when there
 	// is none or the caller may not continue it.
 	Find(ctx context.Context, rq *Request, binding string, sum [32]byte) (UploadSession, bool, error)
+	// FindMany is Find for many sums of one binding, found in one statement whatever their number (an LFS batch, formats/huggingface.md
+	// R-HF-027): the session of each sum that has one the caller may continue; a sum without one is absent.
+	FindMany(ctx context.Context, rq *Request, binding string, sums [][32]byte) (map[[32]byte]UploadSession, error)
 	// Assemble is Finalize without its commit (R-STOR-011 finalize steps 1 and 2): after the bytes of last the computed SHA-256 must be
 	// sum, else an error of kind Invalid that keeps the session open, and the staging object is assembled. The session then waits,
 	// UploadSession.Assembled, for the commit of another request that takes it by Held, or for its expiry.

@@ -30,6 +30,8 @@ type memUploads struct {
 	part     int64
 	bound    int64
 	sessions map[uuid.UUID]*memUpload
+	// finds and manyCalls count the calls of Find and FindMany: a batch asks FindMany once (R-HF-027).
+	finds, manyCalls int
 }
 
 type memUpload struct {
@@ -82,10 +84,25 @@ func (m *memUploads) Hold(ctx context.Context, rq *formats.Request, target forma
 func (m *memUploads) Find(_ context.Context, _ *formats.Request, binding string, sum [32]byte) (formats.UploadSession, bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.finds++
 	if s := m.find(binding, sum); s != nil {
 		return m.view(s), true, nil
 	}
 	return formats.UploadSession{}, false, nil
+}
+
+// FindMany is Find for each sum.
+func (m *memUploads) FindMany(_ context.Context, _ *formats.Request, binding string, sums [][32]byte) (map[[32]byte]formats.UploadSession, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.manyCalls++
+	out := map[[32]byte]formats.UploadSession{}
+	for _, sum := range sums {
+		if s := m.find(binding, sum); s != nil {
+			out[sum] = m.view(s)
+		}
+	}
+	return out, nil
 }
 
 // write appends the body at offset to an open session: another offset is 416, more than the declared size 413.
@@ -208,7 +225,8 @@ type batchAnswer struct {
 // upload the caller holds need no action, an object of at most one part gets its URL and verify, a larger one chunk_size and one URL per
 // part with the completion's URL, one above the session's bound a 413 entry, a malformed oid or a negative size a 422 entry; transfer is
 // multipart when an entry is; both spellings of hash_algo are taken, another algorithm or operation is 422, a body over its bounds 400
-// and an unknown model 404. Unit tier, milliseconds; JSON of a few KiB, no object bytes but one held upload of 5 bytes.
+// and an unknown model 404. A batch asks the sessions and the stored files once each, whatever its number of objects. Unit tier,
+// milliseconds; JSON of a few KiB, no object bytes but one held upload of 5 bytes.
 func TestR_HF_027_TheBatchAnswersEachObject(t *testing.T) {
 	h, up := lfsHost(t)
 	batchPath := testModel + gitSuffix + "/" + lfsObjects + "/" + lfsBatch
@@ -226,6 +244,8 @@ func TestR_HF_027_TheBatchAnswersEachObject(t *testing.T) {
 		{"oid":"` + small + `","size":70000},
 		{"oid":"NOTHEX","size":3},
 		{"oid":"` + small + `","size":-1}]}`
+	st := h.FormatData(ID).(*memStore)
+	finds, stored := up.finds, st.bySHA256
 	for _, algo := range []string{hashSHA256, hashSHA256JS} {
 		resp := send(t, h, http.MethodPost, batchPath, strings.Replace(body, "%s", algo, 1))
 		var got batchAnswer
@@ -258,6 +278,10 @@ func TestR_HF_027_TheBatchAnswersEachObject(t *testing.T) {
 	}
 	if up.count() != 1 {
 		t.Errorf("the batch opened sessions: %d, want only the held one", up.count())
+	}
+	if up.finds != finds || up.manyCalls != 2 || st.bySHA256 != stored+2 {
+		t.Errorf("two batches of 7 objects asked Find %d times, FindMany %d, the stored files %d: want 0, 2, 2",
+			up.finds-finds, up.manyCalls, st.bySHA256-stored)
 	}
 	many := `{"operation":"upload","hash_algo":"sha256","objects":[` + strings.Repeat(`{"oid":"`+small+`","size":1},`, 1000) + `{"oid":"` + small + `","size":1}]}`
 	for name, c := range map[string]struct {

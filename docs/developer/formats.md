@@ -594,6 +594,8 @@ sequenceDiagram
 A blob a later request reads back, not a commit (a xorb, read by its shard), is a held session under `formats.GroupedBinding(model, upload,
 member)`, found by `Uploads().FindBound` and opened by `Uploads().Read`; the sessions of one group count once toward `max_open_sessions`
 ([ADR-541](../decisions.md#adr-541--upload-sessions-of-one-group-count-once-and-a-session-can-be-found-by-its-binding-and-read-back)).
+A route that asks after many blobs at once (an LFS batch) finds their held sessions with one `Uploads().FindMany`, never one `Find` each
+([ADR-546](../decisions.md#adr-546--the-upload-session-port-finds-the-sessions-of-many-sha-256s-in-one-statement)).
 
 Declaring today: `terraform.module.archive`, the URL of Terraform's `X-Terraform-Get`, and `terraform.provider.zip` and `terraform.provider.file`, the three URLs of a provider's download answer
 ([handlers.go](../../internal/formats/terraform/handlers.go) `download`, [provider_handlers.go](../../internal/formats/terraform/provider_handlers.go) `providerDownload`). The mechanism's own test format is in

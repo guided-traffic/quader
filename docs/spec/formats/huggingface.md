@@ -1064,7 +1064,9 @@ Priority: **P2** · Covers: PKG-HF-005
 
 Status: **Built** (FC-13): `lfsBatch` of [lfs.go](../../../internal/formats/huggingface/lfs.go), the 413 of an object asked ahead of any
 session through `UploadSessions.PartSize` (R-STOR-117), the URLs' grants through `Host.UploadGrants`; unit
-`TestR_HF_027_TheBatchAnswersEachObject`; integration `TestR_HF_028_ObjectsAreUploadedByLFSAndCommitted`.
+`TestR_HF_027_TheBatchAnswersEachObject`; integration `TestR_HF_028_ObjectsAreUploadedByLFSAndCommitted`. One lookup of each kind per
+batch (FC-44): `UploadSessions.FindMany` (`UploadFindDeclaredMany`) and `HuggingFaceLocalFilesBySHA256`, which joins each file's live item;
+integration `TestR_HF_027_ABatchLooksItsObjectsUpOnce`.
 
 `POST {org}/{name}.git/info/lfs/objects/batch` (`application/vnd.git-lfs+json`) with `{"operation", "transfers", "objects": [{"oid",
 "size"}], "hash_algo", "ref"}` answers in that media type `{"transfer", "objects", "hash_algo": "sha256"}`:
@@ -1089,16 +1091,24 @@ session through `UploadSessions.PartSize` (R-STOR-117), the URLs' grants through
 
 Acceptance criteria: unit: each row of the table, both spellings of `hash_algo`; the integration case is R-HF-028's.
 
-Measured once on a batch of 1,000 objects, three rounds each (the integration stack, 2026-12-14, Apple M1 Ultra with 20 cores, a shared
-machine at a load average of 17 to 30; the statements counted per request by the replica's tracer, the time at the client):
+A batch costs a constant number of statements, whatever its number of objects: the caller's sessions of the batch's SHA-256s, then the
+model's files of those no assembled session holds, each with its live item, one statement each.
 
-| The batch | Statements | Time |
-|---|---|---|
-| 1,000 objects not stored | 2,002: `UploadFindDeclared` and `HuggingFaceLocalFileBySHA256` per object, `HuggingFaceLocalModelExists` and `QuotaAdmission` once | 3.1 s, 3.8 s, 5.3 s |
-| 1,000 files of the model | 3,001: those two and `GetLiveItem` per object, the model's check once | 7.7 s, 9.6 s, 9.9 s |
+```mermaid
+flowchart LR
+  B[batch of n objects] --> S["UploadFindDeclaredMany<br/>sessions by SHA-256"] --> F["HuggingFaceLocalFilesBySHA256<br/>files and their live items"] --> P["PathsAllowed<br/>cached grants"] --> A[n entries]
+```
 
-The read check of each file costs no statement (its grants are cached). It needs work: the statements grow with the objects, one round
-trip each, so a full batch holds its request for seconds; two or three lookups for the whole batch would make it constant.
+Measured once on a batch of 1,000 objects, three rounds each, before and after (the integration stack, 2026-12-14, Apple M1 Ultra with 20
+cores, a shared machine at a load average of 39 to 48; the statements counted per request by the replica's tracer, the time at the client):
+
+| The batch | Before: statements | Before: time | After: statements | After: time |
+|---|---|---|---|---|
+| 1,000 objects not stored | 2,002: `UploadFindDeclared` and `HuggingFaceLocalFileBySHA256` per object, `HuggingFaceLocalModelExists` and `QuotaAdmission` once | 12.2 s, 14.3 s, 15.0 s | 4: `UploadFindDeclaredMany`, `HuggingFaceLocalFilesBySHA256`, the model's check and `QuotaAdmission` | 0.17 s, 0.19 s, 0.26 s |
+| 1,000 files of the model | 3,001: those two and `GetLiveItem` per object, the model's check once | 21.2 s, 21.9 s, 12.8 s | 3: the two lookups and the model's check | 0.30 s, 0.31 s, 0.69 s |
+
+The counts leave out the token's and the system state's cache refreshes that fell into a round (3 statements each). The read check of each
+file costs no statement (its grants are cached).
 
 ### R-HF-028 · LFS transfers into an upload session
 Priority: **P2** · Covers: PKG-HF-005

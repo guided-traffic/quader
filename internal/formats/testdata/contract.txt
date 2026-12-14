@@ -808,6 +808,7 @@ formats.UploadSessions: method Assemble(context.Context, *Request, SessionRef, i
 formats.UploadSessions: method Finalize(context.Context, *Request, SessionRef, int64, [32]byte, io.Reader, Commit) (Committed, error)
 formats.UploadSessions: method Find(context.Context, *Request, string, [32]byte) (UploadSession, bool, error)
 formats.UploadSessions: method FindBound(context.Context, *Request, string) (UploadSession, bool, error)
+formats.UploadSessions: method FindMany(context.Context, *Request, string, [][32]byte) (map[[32]byte]UploadSession, error)
 formats.UploadSessions: method Get(context.Context, *Request, SessionRef) (UploadSession, error)
 formats.UploadSessions: method Held(context.Context, *Request, SessionRef) (Spooled, error)
 formats.UploadSessions: method Hold(context.Context, *Request, RepoRef, string, [32]byte, int64) (UploadSession, error)

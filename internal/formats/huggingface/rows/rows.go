@@ -63,6 +63,13 @@ type LocalFile struct {
 	GitSHA1 *[20]byte
 }
 
+// StoredFile is a file of a model's live commit found by its SHA-256 (R-HF-027, R-HF-025): its commit, its path in the commit and the
+// size of its live item.
+type StoredFile struct {
+	Commit, Path string
+	Size         int64
+}
+
 // NewLocalCommit is a commit to record on its version row (RepoID, VersionID) with its listing.
 type NewLocalCommit struct {
 	RepoID, VersionID    int64

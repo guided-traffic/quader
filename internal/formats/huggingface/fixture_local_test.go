@@ -153,20 +153,38 @@ func (m *memStore) LocalRefIn(ctx context.Context, _ formats.Tx, repoID int64, m
 	return m.LocalRef(ctx, repoID, model, name)
 }
 
-func (m *memStore) LocalFileBySHA256(_ context.Context, _ int64, model string, sum [32]byte) (string, string, bool, error) {
+// LocalFilesBySHA256 takes, as the statement does, a file of a live commit whose item at the prefix is a live file in the kit host, the
+// newest commit's of several, and counts the calls: a batch asks once (R-HF-027).
+func (m *memStore) LocalFilesBySHA256(ctx context.Context, _ int64, model, itemPrefix string, sums [][32]byte) (map[[32]byte]rows.StoredFile, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.bySHA256++
+	out := map[[32]byte]rows.StoredFile{}
+	newest := map[[32]byte]int64{}
 	for v, c := range m.local().commits {
 		if _, live := m.liveCommit(v); !live || c.model != model {
 			continue
 		}
 		for _, f := range c.c.Files {
-			if f.SHA256 == sum {
-				return c.c.Commit, f.Path, true, nil
+			if !slices.Contains(sums, f.SHA256) || newest[f.SHA256] > v {
+				continue
 			}
+			size := f.Size
+			if m.h != nil {
+				it, found, err := m.h.Items().Stat(ctx, m.h.Ref(), formats.Path{Path: itemPrefix + c.c.Commit + "/" + f.Path})
+				if err != nil {
+					return nil, err
+				}
+				if !found || it.Folder {
+					continue
+				}
+				size = it.Size
+			}
+			newest[f.SHA256] = v
+			out[f.SHA256] = rows.StoredFile{Commit: c.c.Commit, Path: f.Path, Size: size}
 		}
 	}
-	return "", "", false, nil
+	return out, nil
 }
 
 func (m *memStore) LocalRefs(_ context.Context, _ int64, model string) ([]rows.LocalRef, error) {

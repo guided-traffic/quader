@@ -117,6 +117,18 @@ func (f *fakeSessions) Find(_ context.Context, sc uploads.Scope, _ [32]byte) (up
 	return f.session, f.err == nil, f.err
 }
 
+func (f *fakeSessions) FindMany(_ context.Context, sc uploads.Scope, sums [][32]byte) (map[[32]byte]uploads.Session, error) {
+	f.note("find_many", sc)
+	if f.err != nil {
+		return nil, f.err
+	}
+	out := map[[32]byte]uploads.Session{}
+	for _, s := range sums {
+		out[s] = f.session
+	}
+	return out, nil
+}
+
 func (f *fakeSessions) Assemble(_ context.Context, _ uuid.UUID, sc uploads.Scope, _ int64, _ [32]byte, _ io.Reader, _, limit int64) (uploads.Session, error) {
 	f.note("assemble", sc)
 	f.limit = limit

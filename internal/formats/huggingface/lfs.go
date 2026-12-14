@@ -176,6 +176,15 @@ func (f Format) lfsBatch(ctx context.Context, rq *formats.Request, w http.Respon
 		return err
 	}
 	b := batch{rq: rq, st: st, id: id, base: rq.Host.Links(rq).Registry(rq.Addressed())}
+	var sums [][32]byte
+	for _, o := range ask.Objects {
+		if sum, ok := objectSum(o.OID, o.Size); ok {
+			sums = append(sums, sum)
+		}
+	}
+	if b.held, err = b.lookup(ctx, sums); err != nil {
+		return err
+	}
 	out := make([]lfsEntry, len(ask.Objects))
 	transfer := "basic"
 	for i, o := range ask.Objects {
@@ -204,6 +213,60 @@ type batch struct {
 	st   Store
 	id   string
 	base string
+	held held
+}
+
+// objectSum is the SHA-256 of an object of the batch whose oid and size are well formed.
+func objectSum(oid string, size *int64) ([32]byte, bool) {
+	if !hexOf(oid, 64) || size == nil || *size < 0 {
+		return [32]byte{}, false
+	}
+	sum, _ := hex.DecodeString(oid) // hexOf checked it
+	return [32]byte(sum), true
+}
+
+// held is what a batch's objects need no upload for (Q-HF-65): the caller's sessions of the model by SHA-256, and the sizes of the files
+// of the model's live commits the caller may read.
+type held struct {
+	sessions map[[32]byte]formats.UploadSession
+	stored   map[[32]byte]int64
+}
+
+// known reports whether the object of the size needs no upload: an upload of it the caller holds for the model, assembled, or a file of
+// a live commit of the model the caller may read. Nothing stored elsewhere counts.
+func (h held) known(sum [32]byte, size int64) bool {
+	if s, found := h.sessions[sum]; found && s.Assembled && s.Received == size {
+		return true
+	}
+	stored, ok := h.stored[sum]
+	return ok && stored == size
+}
+
+// lookup reads what the objects of the sums need no upload for in one lookup of each kind, whatever their number (R-HF-027): the
+// caller's sessions, then the model's files of the sums no assembled session holds.
+func (b batch) lookup(ctx context.Context, sums [][32]byte) (held, error) {
+	if len(sums) == 0 {
+		return held{}, nil
+	}
+	sessions, err := b.rq.Host.Uploads().FindMany(ctx, b.rq, b.id, sums)
+	if err != nil {
+		return held{}, err
+	}
+	rest := make([][32]byte, 0, len(sums))
+	for _, sum := range sums {
+		if s, found := sessions[sum]; !found || !s.Assembled {
+			rest = append(rest, sum)
+		}
+	}
+	files, err := modelFiles(ctx, b.rq, b.st, b.id, rest)
+	if err != nil {
+		return held{}, err
+	}
+	stored := make(map[[32]byte]int64, len(files))
+	for sum, f := range files {
+		stored[sum] = f.size
+	}
+	return held{sessions: sessions, stored: stored}, nil
 }
 
 // entry is the answer for one object of the batch.
@@ -212,16 +275,15 @@ func (b batch) entry(ctx context.Context, oid string, sizeOf *int64) (lfsEntry, 
 	if sizeOf != nil {
 		e.Size = *sizeOf
 	}
-	if !hexOf(oid, 64) || sizeOf == nil || e.Size < 0 {
+	sum, ok := objectSum(oid, sizeOf)
+	if !ok {
 		e.Error = &lfsError{
 			Code: http.StatusUnprocessableEntity, Message: "An LFS object needs an oid of 64 lower-case hexadecimal characters and a size of zero or more.",
 		}
 		return e, nil
 	}
-	sum, _ := hex.DecodeString(oid) // hexOf checked it
-	known, err := b.known(ctx, [32]byte(sum), e.Size)
-	if err != nil || known {
-		return e, err
+	if b.held.known(sum, e.Size) {
+		return e, nil
 	}
 	chunk, err := b.rq.Host.Uploads().PartSize(ctx, b.rq, b.rq.RepoRef(), e.Size)
 	if errs.KindOf(err) == errs.TooLarge {
@@ -255,16 +317,6 @@ func (b batch) entry(ctx context.Context, oid string, sizeOf *int64) (lfsEntry, 
 	return e, nil
 }
 
-// known reports whether the object of the size needs no upload (Q-HF-65): a file of a live commit of the model the caller may read, or
-// an upload of it the caller holds for the model, assembled. Nothing stored elsewhere counts.
-func (b batch) known(ctx context.Context, sum [32]byte, size int64) (bool, error) {
-	if s, found, err := b.rq.Host.Uploads().Find(ctx, b.rq, b.id, sum); err != nil || (found && s.Assembled && s.Received == size) {
-		return err == nil, err
-	}
-	stored, _, ok, err := modelStores(ctx, b.rq, b.st, b.id, sum)
-	return ok && stored == size, err
-}
-
 // detailOf is the text of an error the caller may read.
 func detailOf(err error) string {
 	if e, ok := errs.As(err); ok && e.Detail != "" {
@@ -276,20 +328,44 @@ func detailOf(err error) string {
 // modelStores finds a file of a live commit of the model whose SHA-256 is sum and which the caller may read (Q-HF-75, Q-HF-65): its
 // size and stored path, ok false when there is none.
 func modelStores(ctx context.Context, rq *formats.Request, st Store, id string, sum [32]byte) (size int64, from string, ok bool, err error) {
-	commit, path, found, err := st.LocalFileBySHA256(ctx, rq.RepoRef().ID, id, sum)
-	if err != nil || !found {
-		return 0, "", false, err
+	files, err := modelFiles(ctx, rq, st, id, [][32]byte{sum})
+	f, ok := files[sum]
+	return f.size, f.from, ok, err
+}
+
+// storedFile is a file of a live commit of a model: its size and stored path.
+type storedFile struct {
+	size int64
+	from string
+}
+
+// modelFiles finds, for each of the sums, a file of a live commit of the model whose item is a live file and which the caller may read
+// (Q-HF-75, Q-HF-65), by one lookup and one decision for all of them: its size and stored path; a sum without one is absent.
+func modelFiles(ctx context.Context, rq *formats.Request, st Store, id string, sums [][32]byte) (map[[32]byte]storedFile, error) {
+	out := map[[32]byte]storedFile{}
+	if len(sums) == 0 {
+		return out, nil
 	}
-	from = FilePath(id, commit, path)
-	allowed, err := rq.Host.PathsAllowed(ctx, rq, formats.ActionRead, []string{from})
-	if err != nil || !allowed[0] {
-		return 0, "", false, err
+	found, err := st.LocalFilesBySHA256(ctx, rq.RepoRef().ID, id, dirModels+"/"+id+"/", sums)
+	if err != nil || len(found) == 0 {
+		return out, err
 	}
-	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), formats.Path{Path: from})
-	if err != nil || !found || it.Folder {
-		return 0, "", false, err
+	keys := make([][32]byte, 0, len(found))
+	paths := make([]string, 0, len(found))
+	for sum, f := range found {
+		keys = append(keys, sum)
+		paths = append(paths, FilePath(id, f.Commit, f.Path))
 	}
-	return it.Size, from, true, nil
+	allowed, err := rq.Host.PathsAllowed(ctx, rq, formats.ActionRead, paths)
+	if err != nil {
+		return nil, err
+	}
+	for i, sum := range keys {
+		if allowed[i] {
+			out[sum] = storedFile{size: found[sum].Size, from: paths[i]}
+		}
+	}
+	return out, nil
 }
 
 // lfsObject is PUT {org}/{name}.git/info/lfs/objects/{oid}/{size}[/{n}] (R-HF-028), reached with the upload grant of the batch's token:
@@ -579,11 +655,11 @@ func (f Format) lfsVerify(ctx context.Context, rq *formats.Request, w http.Respo
 	if err != nil {
 		return err
 	}
-	ok, err := batch{rq: rq, st: st, id: o.id}.known(ctx, o.sum, o.size)
+	h, err := batch{rq: rq, st: st, id: o.id}.lookup(ctx, [][32]byte{o.sum})
 	if err != nil {
 		return err
 	}
-	if !ok {
+	if !h.known(o.sum, o.size) {
 		return errs.NotFoundBecause("the object is neither uploaded by this caller for the model nor stored in it")
 	}
 	return writeLFS(w, struct{}{})

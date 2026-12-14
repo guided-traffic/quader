@@ -57,6 +57,8 @@ type env struct {
 	token  string
 	writer string // bob's token: read, deploy and delete on hf-local
 	admin  string // an instance administrator's token, for the trash can's restore
+	// rt counts the statements of the replica's requests while a test turns it on (testenv.RequestTransactions).
+	rt *testenv.RequestTransactions
 }
 
 // newEnv starts the stack, with extra as further settings, and its replica.
@@ -75,9 +77,9 @@ func newEnv(t *testing.T, extra ...string) *env {
 	st.Bind("admin", ops)
 	e := &env{
 		t: t, st: st, token: st.Token(alice, scope.Default()), writer: st.Token(bob, scope.Default()),
-		admin: st.Token(ops, scope.Scope{Inherit: true, Admin: true}),
+		admin: st.Token(ops, scope.Scope{Inherit: true, Admin: true}), rt: testenv.NewRequestTransactions(),
 	}
-	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all"})
+	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all", Database: []postgres.Option{e.rt.Option()}})
 	db, err := postgres.Open(context.Background(), st.DatabaseConfig(), "it-huggingfacelocal", "web", testenv.Quiet())
 	if err != nil {
 		t.Fatal(err)

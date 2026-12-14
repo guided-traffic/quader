@@ -13131,6 +13131,26 @@ repository the caller may not read.
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH-009, Q-ARCH-1276; [formats/terraform.md](spec/formats/terraform.md)
 R-TF-002, Q-TF-92; [identity-and-authentication.md](spec/identity-and-authentication.md) R-AUTH-036.
 
+### ADR-546 · The upload session port finds the sessions of many SHA-256s in one statement
+
+**Status:** Decided by the development agent on 2026-12-14, building package FC-44 of the formats completion plan. An addition:
+`ContractVersion` stays 24.
+
+**Context.** An LFS batch names up to 1,000 objects, and for each it asks whether the caller holds an assembled upload of it for the model
+(R-HF-027). `UploadSessions.Find` answers one SHA-256 a statement: a batch of 1,000 objects ran 1,000 of them, one round trip each, and held
+its request for seconds.
+
+**Decision.** `UploadSessions.FindMany(ctx, rq, binding, sums)` finds the live sessions of many SHA-256s of one binding in one statement
+(`UploadFindDeclaredMany`) and decides each session found as `Find` does; a SHA-256 without one is absent from the answer.
+
+**Consequences.** A batch looks its objects' sessions up once; only a session found is read on. Every implementation of the port (the
+host's, the kit host's, the formats' test doubles) gains the method; `internal/formats/testdata/contract.txt` records it.
+
+**Alternatives considered.** A cache of the sessions per request: still one statement an object on its first ask. A statement in the
+format's own data port: the sessions are the platform's tables, which no format reads.
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-008; [formats/huggingface.md](spec/formats/huggingface.md) R-HF-027.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the

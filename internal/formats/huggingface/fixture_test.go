@@ -147,6 +147,8 @@ type memStore struct {
 	commits map[int64]string
 	// loc are the rows of a local repository (fixture_local_test.go).
 	loc *memLocal
+	// bySHA256 counts the calls of LocalFilesBySHA256.
+	bySHA256 int
 }
 
 func (m *memStore) File(_ context.Context, _ int64, path string, max int64) ([]byte, bool, error) {

@@ -46,6 +46,16 @@ SELECT id::text AS id FROM upload_sessions
  ORDER BY created_at DESC
  LIMIT 1;
 
+-- name: UploadFindDeclaredMany :many
+-- UploadFindDeclared for many digests of one scope in one statement (an LFS batch, formats/huggingface.md R-HF-027): per digest that has
+-- one, the newest live session whose start declared it.
+SELECT DISTINCT ON (digest) id::text AS id, digest FROM upload_sessions
+ WHERE COALESCE(principal_id, '00000000-0000-0000-0000-000000000000'::uuid) = COALESCE(NULLIF(sqlc.arg(principal_id)::text, '')::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
+   AND addressed_repo_id = sqlc.arg(addressed_repo_id)::bigint AND binding = sqlc.arg(binding)::text
+   AND digest = ANY(sqlc.arg(digests)::bytea[])
+   AND state IN ('open', 'completing', 'assembled') AND origin = 'request'
+ ORDER BY digest, created_at DESC;
+
 -- name: UploadInsertFill :exec
 -- The row of a remote's fill larger than one part (R-STOR-118): origin fill, no principal, the remote as the repository written to and
 -- addressed; no cap counts it. It starts open with the hash state of nothing; the fetch then claims it (UploadClaim) and records its parts
