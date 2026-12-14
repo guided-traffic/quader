@@ -32,7 +32,8 @@ export const SEARCH_DEBOUNCE_MS = 250;
 /**
  * The head of every list (Q-UI-420 to Q-UI-422): one row of the search by name, the **Filters** button that opens the list's
  * drawer, and the filters that are set as chips, each with its value and a button that removes it. Chips that do not fit beside
- * the button fold into one **+N more** button that opens the drawer, where every filter stands open. A list's own controls (a
+ * the button fold into one **+N more** button that opens the drawer, where every filter stands open; the first chip always stands, and
+ * where it does not fit whole it is squeezed to the room left, its value ending in an ellipsis. A list's own controls (a
  * selection's action, an export) are projected with `headEnd` and stand at the row's end; a search of its own (the audit log's) is
  * projected with `headSearch` and stands where the search by name would.
  *
@@ -70,9 +71,15 @@ export const SEARCH_DEBOUNCE_MS = 250;
           @if (chips().length > 0) {
             <ul #chipBox class="chip-row" [attr.aria-label]="chipsLabel">
               @for (c of chips(); track c.key; let i = $index) {
-                <li class="chip-item" [class.chip-hidden]="i >= shown()" [attr.aria-hidden]="i >= shown() ? 'true' : null">
+                <li
+                  class="chip-item"
+                  [class.chip-hidden]="i >= shown()"
+                  [class.chip-squeezed]="i === 0 && squeezed()"
+                  [attr.aria-hidden]="i >= shown() ? 'true' : null"
+                >
                   <span class="chip">
-                    <span class="chip-text"
+                    <!-- A squeezed chip ends its value in an ellipsis; its whole text is the tooltip. -->
+                    <span class="chip-text" [quaderTooltip]="i === 0 && squeezed() ? c.label + ': ' + c.value : ''"
                       ><span class="chip-label">{{ c.label }}:&ngsp;</span><span class="chip-value">{{ c.value }}</span></span
                     >
                     <button
@@ -130,6 +137,8 @@ export class ListHead {
   /** How many chips stand in the row; the rest fold into **+N more**. */
   protected readonly shown = signal(Number.POSITIVE_INFINITY);
   protected readonly hidden = computed(() => Math.max(0, this.chips().length - this.shown()));
+  /** The first chip does not fit whole beside **+N more** (or alone in the row) and is squeezed to the room left. */
+  protected readonly squeezed = signal(false);
   protected readonly chipsLabel = $localize`:@@list-head.chips:Filters that are set`;
 
   private readonly chipBox = viewChild<ElementRef<HTMLElement>>('chipBox');
@@ -200,7 +209,9 @@ export class ListHead {
 
   /**
    * As many chips as fit beside the button stand in the row, in their order; when not all fit, the last place is the **+N more**
-   * button. A hidden chip keeps its box out of the flow, so it can be measured when the row grows again.
+   * button. A hidden chip keeps its box out of the flow, so it can be measured when the row grows again. The first chip always
+   * stands: where not even it fits, it is squeezed to the room left (Q-UI-2134), so the row never shows **+N more** alone. A squeezed
+   * chip is measured at its whole width: its box plus the text its ellipsis cuts.
    */
   private fit(): void {
     const box = this.chipBox()?.nativeElement;
@@ -209,7 +220,10 @@ export class ListHead {
     const more = box.querySelector<HTMLElement>(':scope > li.chip-more-item');
     const room = box.clientWidth;
     const gap = Number.parseFloat(getComputedStyle(box).columnGap) || 0;
-    const widths = items.map((i) => i.getBoundingClientRect().width);
+    const widths = items.map((i) => {
+      const text = i.querySelector<HTMLElement>('.chip-text');
+      return i.getBoundingClientRect().width + (text ? Math.max(0, text.scrollWidth - text.clientWidth) : 0);
+    });
     const all = widths.reduce((a, w) => a + w, 0) + gap * Math.max(0, widths.length - 1);
     let count = widths.length;
     if (all > room + 0.5) {
@@ -223,6 +237,9 @@ export class ListHead {
         count++;
       }
     }
+    const squeezed = count === 0 && widths.length > 0;
+    if (squeezed) count = 1;
     if (count !== this.shown()) this.shown.set(count);
+    if (squeezed !== this.squeezed()) this.squeezed.set(squeezed);
   }
 }

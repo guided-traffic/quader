@@ -9016,7 +9016,9 @@ closed. Every list screen has one row above its table, built by one component, `
 - **The filters that are set**, one chip each, to the right of the button
   ([Q-UI-422](#q-ui-422--a-set-filter-is-a-chip-beside-filters-and-what-does-not-fit-folds-into-n-more)): the filter's name muted,
   its value, and a button that removes that filter alone, named "Remove the filter Format: npm". Chips that do not fit beside the
-  button fold into one **+N more** button that opens the drawer. The search text is the field's and no chip.
+  button fold into one **+N more** button that opens the drawer; the first chip always stands, squeezed with an ellipsis where it does
+  not fit whole ([Q-UI-2134](#q-ui-2134--the-first-chip-always-stands-squeezed-where-it-does-not-fit-whole)). The search text is the
+  field's and no chip.
 - **The list's own controls** at the row's end: the selection's action (**Revoke selected**, **Change status**), the bulk revoke of
   the issued CI tokens, the audit log's time zone and exports, the start page's **Your projects**.
 
@@ -22310,6 +22312,23 @@ decided by the development agent from the options below; it stands until the own
 agent revisits (b) if the walkthrough shows that users miss the folded chips.
 
 **Applied in the spec:** R-UI-100. Code: `ListHead.fit` in [list-head.ts](../../web/src/app/shared/ui/list-head.ts).
+
+### Q-UI-2134 · The first chip always stands, squeezed where it does not fit whole
+
+Status: **Decided by the development agent on 2026-12-14** (package RS-31) — selected from the options below; it stands until the owner
+objects.
+
+In German at 390 px the file search's one chip (**Eigenschaft: qa.status=passed**) did not fit beside **+1 weitere**, so the row
+showed **+1 weitere** with nothing before it.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The first chip always stands; where it does not fit whole it takes the room left and its value ends in an ellipsis, its whole text the tooltip (chosen) | One chip squeezed | The row always names a filter, and that filter is removed in one click | A long value is cut |
+| (b) A row without a chip that fits reads **3 filters** instead of **+N more** | Another text | No cut value | Names no filter, which Q-UI-422 (c) declined |
+| (c) As built | — | — | **+1 more** with nothing before it |
+
+**Choice:** (a). Q-UI-422's "a chip never breaks" holds for every chip but a squeezed first one; its remove button stays whole.
+**Applied in the spec:** R-UI-100. Code: `ListHead.fit` and `.chip-squeezed` in [_list-screens.scss](../../web/src/styles/_list-screens.scss).
 
 ### Q-UI-423 · The drawer's filters stand open; Apply closes it, and closing without Apply keeps what the list shows
 

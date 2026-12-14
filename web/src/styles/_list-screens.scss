@@ -110,6 +110,23 @@
   .chip-label {
     color: var(--quader-text-muted);
   }
+
+  // The first chip where not even it fits beside **+N more** (Q-UI-2134): it takes the room left and its text ends in an ellipsis,
+  // the button that removes it stays whole.
+  &.chip-squeezed {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+
+    .chip {
+      max-inline-size: 100%;
+    }
+
+    .chip-text {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
 }
 
 .chip-more {
