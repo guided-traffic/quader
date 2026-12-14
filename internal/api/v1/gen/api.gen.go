@@ -28839,11 +28839,15 @@ type UpstreamHitStored string
 
 // UpstreamLevelPage One page of a level (R-CUR-007, R-CUR-009).
 type UpstreamLevelPage struct {
-	Done       bool          `json:"done"`
-	Levels     []string      `json:"levels"`
-	NextCursor *string       `json:"nextCursor"`
-	Packages   []UpstreamHit `json:"packages"`
-	Total      *int          `json:"total"`
+	Done       bool     `json:"done"`
+	Levels     []string `json:"levels"`
+	NextCursor *string  `json:"nextCursor"`
+
+	// Note Why the page lists only what this repository holds: the level names a namespace a block keeps away from the upstream, so
+	// it was not asked of the upstream (Q-CUR-278); `null` for a level the upstream was asked for.
+	Note     *string       `json:"note"`
+	Packages []UpstreamHit `json:"packages"`
+	Total    *int          `json:"total"`
 
 	// Unknown The upstream does not have this level, told apart from a level it has that lists nothing (Q-CUR-165); `null` where the
 	// level lists something or where the upstream does not tell the two apart.

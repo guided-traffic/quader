@@ -201,8 +201,9 @@ Priority: **P1** · Covers: quader-only
   client. The refusal of a name that a global claim covers stays as R-REPO-023 has it, a missing resource, before the rules.
 - **The search guard** (`KeepsAway`, R-REPO-023, R-NUGET-016) withholds a forwarded search term that a `section` or `package` rule
   with `block` matches, as it withheld one an exclude pattern matched, and, in mode `onlyAllowed`, every term that no `allow` rule's
-  pattern or name covers. The catalogue's search asks only the first half (`Protects`, R-CUR-008): it is where a person finds what no
-  rule allows yet (R-CUR-009), and its lookup by exact name sends any name.
+  pattern or name covers. The catalogue asks only the first half (`Protects`, R-CUR-008), and with it a namespace a block covers whole
+  ([Q-CUR-278](#q-cur-278--a-namespace-a-block-covers-whole-is-kept-from-the-upstream-in-search-and-listing)): it is where a person finds
+  what no rule allows yet (R-CUR-009), and its lookup by exact name sends any name.
 - **The mirror's scope** is `remote.mirror.include` (R-CUR-017), no longer the include patterns.
 
 Acceptance criteria:
@@ -678,10 +679,18 @@ Priority: **P1** · Covers: ART-044
   call answers `502 catalogue_answer_too_large` with the bound in the detail, and the screen says it (R-CUR-018).
 - **What a search tells the upstream:** the query, from Quader's address, with the repository's credential where the upstream receives
   it ([../security/remote-curation.md](../security/remote-curation.md)). The search guard of R-CUR-002 withholds a term a block, an
-  exclude pattern, their stems or a global claim protects, not one only the allow list of mode `onlyAllowed` leaves out
-  (`Routing.Protects`): the engine asks it of the whole query and of each word before an upstream that answers searches itself is
-  asked, and a withheld search answers an empty page with the note "The search was not sent to the upstream: …", counted with the
-  outcome `withheld`. A search over an index Quader holds (Debian's) leaves nothing for the upstream.
+  exclude pattern, their stems or a global claim protects, and a namespace one of them covers whole (`acme` of `acme/*`, `@acme` and
+  `acme` of `@acme/*`, Q-CUR-278), not one only the allow list of mode `onlyAllowed` leaves out (`Routing.Protects`). The engine asks it
+  before anything leaves:
+
+  | Call | Terms asked | Withheld answer |
+  |---|---|---|
+  | Search of an upstream that answers searches | the query, each word, the level searched in and each level above it | an empty page with the note "The search was not sent to the upstream: …" |
+  | Listing of a level | the level and each level above it (`acme`, `acme/team`) | what the repository holds of it (a stored document, Debian's parsed rows), never `unknown`, with the note "The level was not asked of the upstream: …" |
+  | A download ahead's preview of a section (R-CUR-010) | none: a person's explicit act asks for what the rules keep away (R-CUR-014) | — |
+
+  Each withheld call counts the outcome `withheld`. A search over an index Quader holds (Debian's) leaves nothing for the upstream. The
+  lookup by exact name is not guarded (R-CUR-009).
 
 Acceptance criteria:
 
@@ -694,6 +703,12 @@ Acceptance criteria:
 - Unit (`internal/repository`, `TestR_CUR_008_TheCatalogueSearchIsGuardedByWhatProtectsANameNotByTheAllowList`, microseconds): in mode
   `onlyAllowed` a term no allow covers is kept from a forwarded search, not from the catalogue's; a blocked term, its stem and a
   globally claimed name are kept from both.
+- Unit (`internal/repository`, `TestR_CUR_008_TheCatalogueGuardProtectsANamespaceABlockCoversWhole`, microseconds): `corp` of `corp/**`,
+  `@acme` and `acme` of `@acme/*` in any case and with a trailing `/`, and a globally claimed scope under the remote refusal are withheld;
+  `tools` of `@tools/lib-*` is not, and a package named `acme` is still served.
+- Unit (`internal/remotecuration/catalogue`, `TestR_CUR_008_ALevelTheGuardWithholdsIsListedFromWhatTheRepositoryHolds`, milliseconds,
+  a fake format and a fake upstream): a withheld level and a search inside it send no request, the level answers an empty page or an
+  index's stored row with the note and never `unknown`; a download ahead's preview and a level the guard passes reach the upstream.
 - Integration (area `npm`, `TestR_CUR_008_…`, about 2 s, the counting npm stub with a search route added): a search through the API
   reaches the stub once for two identical calls; the packument of a package no client fetched is read and not stored
   (`remote_cache_entries` unchanged).
@@ -708,7 +723,7 @@ Below `/api/v1/projects/{projectKey}/repositories/{repoKey}` (tag `remote-curati
 |---|---|
 | `upstream` | the capabilities (R-CUR-007, with `guide` and `sites` of R-CUR-029) for this repository, the mode, the counts of rules, open requests (for those who may see them) and of the queue by state, and `"hosts"`; a remote of a format without package names answers `search: none` and no levels without asking its upstream ([api-and-ui.md](api-and-ui.md) Q-UI-2014) |
 | `upstream/search?q=&namesOnly=&level=&cursor=&limit=` | a page of hits; `400 catalogue_not_offered` where the capability is `none` |
-| `upstream/levels?level=&cursor=&limit=` | a page of a level (`level` is the path joined by `/`, each part URL-encoded); `unknown` when the upstream does not have it: `upstream` (the preset's display name, else the URL's host), `rule`, `forbidden`, `suggestion` (Q-CUR-165) |
+| `upstream/levels?level=&cursor=&limit=` | a page of a level (`level` is the path joined by `/`, each part URL-encoded); `unknown` when the upstream does not have it: `upstream` (the preset's display name, else the URL's host), `rule`, `forbidden`, `suggestion` (Q-CUR-165); `note` where the guard withheld the level (R-CUR-008) |
 | `upstream/package?name=&cursor=&limit=&filter=` | the package and a page of its versions; `filter` keeps the versions whose text or whose tag's name holds it, over the whole list ([Q-CUR-182](#q-cur-182--the-version-filter-of-the-catalogue-finds-a-version-by-the-name-of-its-tag)); `404 catalogue_not_found` when the upstream does not have it; `400 validation_failed` on `/name` for a name of no shape the format reads ([R-CUR-029](#r-cur-029--where-the-upstream-answers-no-search-the-tab-upstream-links-the-providers-own-search-and-says-how-to-enter-a-name)) |
 | `upstream/readme?name=&version=` | the README of a version of the package, read through and not stored, rendered and sanitized, or why there is none (`none`, `unreachable` with the host, `limited` with `until`); asked after the wiki check, `404` for a reader who may not read the wiki; `400 catalogue_not_offered` for a format whose packages carry none ([R-CUR-028](#r-cur-028--an-opened-package-of-the-tab-upstream-shows-its-documentation-and-the-facts-of-its-newest-version-read-through-and-not-stored)) |
 | `upstream/vulnerabilities` (`POST`, `{"name", "versions": [≤ 50]}`) | the vulnerability verdict of each version that is not stored, computed as the miss gate computes it (`Evaluator.EvaluateMiss`, nothing written, [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-015); a format the vulnerability scanning does not cover answers `"notCovered": true` (R-CUR-014) |
@@ -2229,7 +2244,10 @@ flowchart LR
   `query` parameter that carries the field's text or none), named by the format for a well-known upstream only. The engine keeps a site
   only where the capability is `search: none` and drops one that is not https, carries a user or a fragment, or whose parameter is not
   letters alone (`discover.ValidSiteSearch`). An upstream without a known site (a registry without a preset, a private index) names
-  none. The sites, each answered `200` without a session on 2026-12-13:
+  none. Where the configuration can protect a term from the upstream (a blocking rule, an exclude pattern, a global claim under the
+  remote refusal), the engine drops the parameter, so the link opens the site's search without the field's text
+  ([Q-CUR-279](#q-cur-279--a-sites-search-carries-the-typed-text-only-where-nothing-can-be-protected)). The sites, each answered `200`
+  without a session on 2026-12-13:
 
   | Format | Upstream | Site's search |
   |---|---|---|
@@ -2292,6 +2310,8 @@ Acceptance criteria:
 - Unit (`internal/remotecuration/catalogue`, `TestR_CUR_029_TheEngineOffersASiteOnlyWhereThereIsNoSearchAndPassesAShapeError`,
   milliseconds): a site beside a search, an unsafe site and an unknown guide are dropped; a shape error passes as `400 validation_failed` and
   counts no outcome.
+- Unit (`internal/remotecuration/catalogue`, `TestR_CUR_029_ASiteSearchCarriesNoTextWhereTheGuardCanProtectATerm`, microseconds): a site
+  keeps its parameter where nothing can be protected and loses it where something can or the guard cannot be read.
 - Unit (`internal/api/v1`, `TestR_CUR_029_TheGuidesAndSiteKindsOfTheAPIAreTheCatalogues`, microseconds): the API's enums of `guide` and
   of a site's `kind` are the catalogue's lists.
 - Web unit (`remote-upstream.spec.ts`, two cases, about 1 s): the site links with the field's text, the disclosure closed and opened, the
@@ -2333,7 +2353,9 @@ Made in the same change as this page, each named in a decision block below or on
   disclosure); ADR-475 in [decisions.md](../decisions.md); [architecture.md](architecture.md) R-ARCH-008 names `formats.NameShapeError`;
   [terraform.md](formats/terraform.md) R-TF-016, [maven.md](formats/maven.md) R-MVN-015, [pypi.md](formats/pypi.md),
   [ollama.md](formats/ollama.md), [oci.md](formats/oci.md) R-OCI-038 and [go.md](formats/go.md) R-GO-013 name the forms their lookup takes;
-  [../security/remote-curation.md](../security/remote-curation.md) H-3484 and H-3485.
+  [../security/remote-curation.md](../security/remote-curation.md) H-3484.
+- Q-CUR-278 and Q-CUR-279 (2026-12-14): R-CUR-002, R-CUR-008, R-CUR-009 (`note` of a level), R-CUR-029;
+  [../security/remote-curation.md](../security/remote-curation.md) records what stays as H-3669.
 - The format pages: R-NPM-037, R-NPM-049, R-NUGET-016, R-NUGET-035, R-OCI-017, R-OCI-038, R-DEB-036, R-ANS-017, R-ANS-047, and the
   sections "Mirror discovery" and the mirror settings (R-OCI-026, R-DEB-024, R-ANS-021), whose include patterns become
   `remote.mirror.include`.
@@ -4626,6 +4648,41 @@ R-CUR-029. The brief: the other formats without a search checked as Terraform wa
 answer a search and got a guide only. **Applied in the spec:** R-CUR-029, [maven.md](formats/maven.md) R-MVN-015,
 [pypi.md](formats/pypi.md), [ollama.md](formats/ollama.md), [oci.md](formats/oci.md) R-OCI-038, [go.md](formats/go.md) R-GO-013. Code:
 `lookupArtifact` (Maven), `lookupProject` (PyPI), `lookupModel` (Ollama), `lookupImage` (OCI), `Package` (Go).
+
+### Q-CUR-278 · A namespace a block covers whole is kept from the upstream in search and listing
+
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner objects.
+R-CUR-002, R-CUR-008. A block of `acme/*` or `@acme/*` kept a package's name from the upstream's search, but a search for `acme`, the
+listing of the level `acme` or `@acme` and a search inside it sent the namespace to the upstream's operator.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The catalogue's guard also withholds a namespace whose every name a block, an exclude pattern or a global claim covers (the pattern matches the namespace and `/` alone), for npm the scope with and without `@`; the engine asks it of a level and every level above it, and answers a withheld level from what the repository holds (chosen) | One rule beside the stem of R-NUGET-016 | `acme/*` protects `acme` wherever the catalogue would send it; `acme/internal-*` leaves the public namespace browsable; a term need not be a name of the format | A search for a common word that is also a blocked scope is withheld |
+| (b) Withhold every level a blocked pattern starts with (`acme` of `acme/team/*`) | Wider | Also hides the parent | Hides a public namespace whose one project is internal; the parent's name is not what the block protects |
+| (c) Extend `KeepsAway`, which also decides what a remote serves and a forwarded search sends | One guard for all | Uniform | A package named `acme` would no longer be served through a remote that blocks `@acme/*` |
+| (d) Refuse a withheld level with an error | Simple | Clear | The tab shows a failure for a level the repository may hold rows of (Debian) |
+
+**Choice:** (a). The listing's upstream refuses every request to the network, so a format answers from a stored document or its own rows,
+and an answer it could not give is an empty page; the note says why, and the page never says the upstream lacks the level. A download
+ahead's preview is not held back, as the download asks for what the rules keep away (R-CUR-014). **Applied in the spec:** R-CUR-002,
+R-CUR-008, R-CUR-009. Code: `Protects` and `namespaceKept` of [withheld.go](../../internal/repository/withheld.go), `Children`,
+`storedLevel` and `levelTerms` of [the engine](../../internal/remotecuration/catalogue/catalogue.go).
+
+### Q-CUR-279 · A site's search carries the typed text only where nothing can be protected
+
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner objects.
+R-CUR-029. The link to a provider's site put the field's text into the site's address from the person's browser, which the search guard
+never sees, so a name a block protects reached the site's operator on a click.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Where the configuration can protect any term from the upstream (a package's or a section's block, an exclude pattern, a global claim under the remote refusal), the engine drops the site's parameter (chosen) | One read of the snapshot per capabilities answer | No protected name leaves through a link; no new operation, the screen unchanged | On such a remote the person types the name again on the site |
+| (b) The screen asks the guard about the field's text before it builds the link | A call per pause in typing | Precise per term | A new operation and a request per keystroke pause for a convenience link |
+| (c) The screen checks the text against the rules itself | A second matcher in the browser | No request | The rules' matcher twice; global claims are not the reader's to see |
+
+**Choice:** (a). A remote without a block keeps the text in its links. **Applied in the spec:** R-CUR-029. Code: `ProtectsSome` of
+[withheld.go](../../internal/repository/withheld.go), `HasBlock` of [rules.go](../../internal/remotecuration/rules/rules.go),
+`siteText` of [the engine](../../internal/remotecuration/catalogue/catalogue.go).
 
 ### Q-CUR-200 · A switch shows the decision and writes a rule only where it departs from what is inherited
 

@@ -44,12 +44,68 @@ func (rt *Routing) KeepsAway(ctx context.Context, via *Repository, member Reposi
 // the repository addressed directly, without the allow list of mode onlyAllowed. The upstream catalogue's search asks it
 // (remote-curation.md R-CUR-008): the catalogue is where a person finds what no rule allows yet, and its lookup by exact name sends any
 // name, so an allow list protects no name there; an exclude pattern, a blocking rule, their stems and a global claim do.
+//
+// It also protects a namespace whose every name a block, an exclude pattern or a global claim covers (remote-curation.md Q-CUR-278):
+// `acme` of `acme/*`, and npm's scope `@acme` and its word `acme` of `@acme/*`, so that neither a search for the namespace nor the
+// listing of its level sends it to the upstream.
 func (rt *Routing) Protects(ctx context.Context, member Repository, term string) (bool, error) {
 	idx, err := rt.index(ctx)
 	if err != nil {
 		return false, err
 	}
-	return keepsAway(rt, idx, nil, member, term, false), nil
+	return keepsAway(rt, idx, nil, member, term, false) || namespaceKept(rt, idx, member, term), nil
+}
+
+// ProtectsSome reports whether the configuration in effect can protect any term from a remote's upstream: a blocking package or
+// section rule, an exclude pattern, or, under the remote refusal, a global claim of the format. The upstream catalogue's links to a
+// provider's own site carry the typed text only where it cannot (remote-curation.md Q-CUR-279): the text goes from the person's browser
+// and the search guard cannot see it.
+func (rt *Routing) ProtectsSome(ctx context.Context, member Repository) (bool, error) {
+	idx, err := rt.index(ctx)
+	if err != nil {
+		return false, err
+	}
+	return protectsSome(rt, idx, member), nil
+}
+
+// protectsSome is ProtectsSome on the claim index.
+func protectsSome(rt *Routing, idx *claimIndex, member Repository) bool {
+	if member.delivery.HasBlock() {
+		return true
+	}
+	if info, ok := rt.cat.Lookup(member.Format); ok && info.PatternSubject == SubjectName && member.adm != nil && len(member.adm.exclude) > 0 {
+		return true
+	}
+	return member.Class == Remote && rt.refusal() && idx.anyGlobal(member.Format)
+}
+
+// namespaceKept reports whether the term names a namespace whose every name is protected from the member (Q-CUR-278): a block, an
+// exclude pattern or, under the remote refusal, a global claim matches the namespace followed by `/` and nothing else, which only a
+// pattern of the namespace's whole (`acme/*`, `acme/**`) does. The term need not be a name of the format: npm's scope `@acme` is none.
+// For a namespace without `@` npm's scope of the same word counts, and for a scope the word without it, since a search for either
+// tells the upstream the word.
+func namespaceKept(rt *Routing, idx *claimIndex, member Repository, term string) bool {
+	ns := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(term)), "/")
+	if ns == "" || strings.HasSuffix(ns, "/") {
+		return false
+	}
+	word := strings.TrimPrefix(ns, "@")
+	cands := []string{word + "/", "@" + word + "/"}
+	if set := member.delivery; set != nil && slices.ContainsFunc(cands, set.Blocks) {
+		return true
+	}
+	if info, ok := rt.cat.Lookup(member.Format); ok && info.PatternSubject == SubjectName && slices.ContainsFunc(cands, member.adm.excludes) {
+		return true
+	}
+	if member.Class != Remote || !rt.refusal() {
+		return false
+	}
+	for _, h := range idx.stems(member.Format, cands) {
+		if h.scope == ScopeGlobal {
+			return true
+		}
+	}
+	return false
 }
 
 // keepsAway is KeepsAway; the allow list of mode onlyAllowed keeps a term away only when allowList is set (Protects leaves it out).
@@ -217,6 +273,27 @@ func (x *claimIndex) stems(format string, stems []string) []claimHit {
 		}
 	}
 	return out
+}
+
+// anyGlobal reports whether a global claim of the format is in the index.
+func (x *claimIndex) anyGlobal(format string) bool {
+	t := x.byFormat[format]
+	return t != nil && t.root.any(func(c claimRef) bool { return c.scope == ScopeGlobal })
+}
+
+// any reports whether an entry of the node or below it satisfies ok.
+func (n *patNode[T]) any(ok func(T) bool) bool {
+	for _, e := range n.entries {
+		if ok(e.val) {
+			return true
+		}
+	}
+	for _, c := range n.next {
+		if c.any(ok) {
+			return true
+		}
+	}
+	return false
 }
 
 // at returns the entries whose literal is exactly lit.

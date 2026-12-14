@@ -31433,6 +31433,7 @@ paths:
                 total: null
                 nextCursor: null
                 done: true
+                note: null
                 withheld: null
                 withheldNote: null
                 unknown: null
@@ -55953,7 +55954,7 @@ components:
       type: object
       additionalProperties: false
       description: One page of a level (R-CUR-007, R-CUR-009).
-      required: [levels, unread, packages, total, nextCursor, done, withheld, withheldNote, unknown]
+      required: [levels, unread, packages, total, nextCursor, done, note, withheld, withheldNote, unknown]
       properties:
         levels:
           type: array
@@ -55977,6 +55978,11 @@ components:
           type: [string, "null"]
         done:
           type: boolean
+        note:
+          description: |
+            Why the page lists only what this repository holds: the level names a namespace a block keeps away from the upstream, so
+            it was not asked of the upstream (Q-CUR-278); `null` for a level the upstream was asked for.
+          type: [string, "null"]
         withheld:
           type: [integer, "null"]
         withheldNote:

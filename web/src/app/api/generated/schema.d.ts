@@ -28664,6 +28664,11 @@ export interface components {
             total: number | null;
             nextCursor: string | null;
             done: boolean;
+            /**
+             * @description Why the page lists only what this repository holds: the level names a namespace a block keeps away from the upstream, so
+             *     it was not asked of the upstream (Q-CUR-278); `null` for a level the upstream was asked for.
+             */
+            note: string | null;
             withheld: number | null;
             withheldNote: string | null;
             /**
@@ -54464,6 +54469,7 @@ export interface operations {
                      *       "total": null,
                      *       "nextCursor": null,
                      *       "done": true,
+                     *       "note": null,
                      *       "withheld": null,
                      *       "withheldNote": null,
                      *       "unknown": null

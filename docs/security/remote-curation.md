@@ -34,14 +34,21 @@ who can make Quader download how much, and what is kept of content that no clien
   where the upstream receives it (the upstream origin and `extraHosts` entries with `sendCredentials`); a catalogue host of a preset
   receives no credential unless its preset says so, and none of the five formats' presets does (R-CUR-008, R-OCI-038). The upstream's
   operator therefore learns what the installation's people look for, under the installation's account ([H-1720](#h-1720--a-search-tells-the-upstreams-operator-what-people-look-for)).
-- The search guard withholds a term that a blocking rule covers, so an internal name that a block protects is not sent upstream by a
-  search (R-CUR-002, as R-NUGET-016 withholds a term an exclude pattern covered). The catalogue's search asks it of the whole query and
-  of each word before the upstream is asked, and a withheld search answers an empty page with a note (`Routing.Protects`). A virtual
-  repository's forwarded search and NuGet's remote search also withhold, in mode `onlyAllowed`, every term no allowing rule covers
-  (`Routing.KeepsAway`); the catalogue does not, since a reader finds there what is not allowed yet and asks for it (R-CUR-009). A lookup
-  by exact name sends the name; so does the listing of a level, unguarded
-  ([H-2469](#h-2469--the-listing-of-a-level-sends-the-level-a-person-chooses-to-the-upstream-unguarded)), and a block of a namespace's names
-  does not withhold the namespace alone ([H-2470](#h-2470--a-block-of-a-namespaces-names-does-not-withhold-a-search-for-the-namespace)).
+- The search guard (`Routing.Protects`) withholds a term a blocking rule, an exclude pattern, their stems or a global claim covers, and a
+  namespace one of them covers whole (`acme` of `acme/*`; `@acme` and `acme` of `@acme/*`), so an internal name a block protects is not
+  sent upstream (R-CUR-002, R-CUR-008, Q-CUR-278):
+
+  | What the catalogue would send | Asked of the guard | Withheld |
+  |---|---|---|
+  | a search | the query, each word, the level searched in and each level above it | an empty page with a note |
+  | the listing of a level | the level and each level above it | answered from what the repository holds, with a note |
+  | the link to a provider's site | not per term: the guard cannot see the typed text | the link carries no text wherever something can be protected (Q-CUR-279) |
+  | a lookup by exact name | not asked | sent ([H-3669](#h-3669--a-lookup-by-exact-name-sends-a-blocked-name-to-the-upstream)) |
+
+  A virtual repository's forwarded search and NuGet's remote search also withhold, in mode `onlyAllowed`, every term no allowing rule
+  covers (`Routing.KeepsAway`); the catalogue does not, since a reader finds there what is not allowed yet and asks for it (R-CUR-009). A
+  download ahead's preview of a section is not held back: the download is a person's explicit act for what the rules keep away
+  (R-CUR-014). A block of part of a namespace (`acme/internal-*`) protects its names, not the namespace, which stays browsable.
 - With an upstream credential the catalogue shows what that credential sees: a private registry's packages to every signed-in reader of
   the repository in mode `allExceptBlocked`, to its deciders in mode `onlyAllowed`, and by exact name to every reader in either mode
   ([H-1722](#h-1722--the-catalogue-shows-what-the-upstream-credential-sees), [H-1721](#h-1721--a-reader-of-a-remote-that-delivers-only-what-is-allowed-can-look-up-names-one-by-one)).
@@ -209,7 +216,9 @@ without a user or a fragment, and a query parameter of letters alone (`discover.
 
 - The text in the field travels to the site from the person's browser, with the person's address and the site's own cookies
   ([H-3484](#h-3484--the-site-link-sends-the-typed-text-from-the-persons-browser-to-the-providers-site)).
-- The search guard is not asked for the link ([H-3485](#h-3485--the-site-link-is-not-asked-of-the-search-guard)).
+- The search guard cannot see the typed text, so wherever the configuration can protect a term from the upstream (a blocking rule, an
+  exclude pattern, a global claim under the remote refusal) the engine drops the site's parameter and the link opens the site's search
+  empty (`siteText`, Q-CUR-279).
 - A name of no shape the format reads is refused before a request leaves Quader (`400 validation_failed`), so a pasted command line or a
   host of another registry reaches no upstream.
 
@@ -385,23 +394,6 @@ path without a package is decided by no rule, so an upstream that serves a packa
 servers are case-sensitive and whose pool names follow the form. What makes it real: an upstream that answers such spellings, and a client
 that asks for them.
 
-### H-2469 · The listing of a level sends the level a person chooses to the upstream unguarded
-
-Component: the catalogue's `Children` ([catalogue.go](../../internal/remotecuration/catalogue/catalogue.go)) and the formats' level
-listings. Subject: the names an installation protects with blocking rules. Live for every remote whose upstream lists levels: a Docker Hub
-or Quay namespace, a GitLab project, an npm scope (to the registry's replication host), an Ansible Galaxy namespace. The search guard asks the rules
-before a search leaves; the listing of a level sends the level's name without asking them, so a reader who opens `acme` or `@acme`
-tells the upstream's operator that name, from Quader's address and, where the host receives it, with the repository's credential. What
-makes it real: a namespace of the company's own names that a block keeps from the upstream, and an operator that logs what is asked.
-
-### H-2470 · A block of a namespace's names does not withhold a search for the namespace
-
-Component: the search guard (`Routing.KeepsAway` of [withheld.go](../../internal/repository/withheld.go), `rules.Set.KeepsAway`).
-Subject: a remote with a block of a namespace's or a scope's names (`acme/*`, `@acme/*`). Live. The guard withholds a term a block matches
-and the stem of a blocked prefix followed by `.`, `-` or `_`. The namespace alone (`acme`) is matched by no block of `acme/*` and is sent
-in mode `allExceptBlocked`; npm's scope alone (`@acme`) is no package name, and a term that is no name is withheld in no mode,
-`onlyAllowed` included. What makes it real: a person who searches for the company's scope rather than a package of it.
-
 ### H-3484 · The site link sends the typed text from the person's browser to the provider's site
 
 Component: the links of the tab Upstream ([name-guide.ts](../../web/src/app/features/repositories/upstream/name-guide.ts), R-CUR-029).
@@ -411,9 +403,10 @@ Live. A click carries the field's text to the site's operator from the person's 
 rules and the logs of Quader. What makes it real: a person who types an internal package's name into the field and then clicks the
 link, and an operator that logs searches per visitor.
 
-### H-3485 · The site link is not asked of the search guard
+### H-3669 · A lookup by exact name sends a blocked name to the upstream
 
-Component: the links of the tab Upstream (R-CUR-029) and the search guard (`Routing.Protects`, R-CUR-002, R-CUR-008). Subject: a remote
-with a site link and a block that protects an internal name. Live. The guard withholds a protected term from a search Quader sends; the
-link is no request of Quader, so the screen puts a term a block protects into the site's address unasked. What makes it real: a blocked
-internal name typed into the field and the link clicked; the lookup itself is not changed by this and sends the name as before (H-1720).
+Component: the catalogue's lookup (`Package` of [the engine](../../internal/remotecuration/catalogue/catalogue.go), R-CUR-009). Subject: a
+remote with a block that protects an internal name. Live. The search guard holds back searches and listings; a lookup is not asked of
+it, so a person who types `acme/secret` or `@acme/secret` into the field sends the name, and with it the namespace, to the upstream's
+operator from Quader's address. What makes it real: a blocked internal name looked up on purpose or by a pasted command line, and an
+operator that logs what is asked.

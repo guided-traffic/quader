@@ -15064,10 +15064,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-146 questions on [spec/remote-curation.md](spec/remote-curation.md).
+148 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 146 questions</summary>
+<summary>Q-CUR: 148 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15217,6 +15217,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-275](spec/remote-curation.md#q-cur-275--terraform-takes-the-names-its-registrys-pages-show-a-module-included) | Terraform takes the names its registry's pages show, a module included | Decided by the development agent on 2026-12-13 | (a) The lookup reads `<ns>/<type>` (completed with the upstream's host), the origin address with the host in any case, and a module's `<ns>/<name>/<system>` with or without the host; the answer names the stored name | — |
 | [Q-CUR-276](spec/remote-curation.md#q-cur-276--a-name-of-no-shape-is-refused-on-name-before-any-request) | A name of no shape is refused on /name before any request | Decided by the development agent on 2026-12-13 | (a) The format's `Package` answers `formats.NameShapeError`: `400 validation_failed` with the field error `/name` and the shapes in the detail; the engine passes it on without a metric's outcome | [ADR-475](#adr-475--a-lookup-refuses-a-name-of-no-shape-and-the-catalogue-names-a-guide-and-the-sites-search) |
 | [Q-CUR-277](spec/remote-curation.md#q-cur-277--the-other-formats-take-what-their-sites-show-and-refuse-what-they-cannot-read) | The other formats take what their sites show and refuse what they cannot read | Decided by the development agent on 2026-12-13 | (a) Each lookup reads the form its site's copy line shows: Maven `g:a:v` and a Gradle plugin ID, PyPI `name==version`, Ollama a bare name, a tag and a site's host, OCI a pull reference; each refuses a name of no shape | [ADR-475](#adr-475--a-lookup-refuses-a-name-of-no-shape-and-the-catalogue-names-a-guide-and-the-sites-search) |
+| [Q-CUR-278](spec/remote-curation.md#q-cur-278--a-namespace-a-block-covers-whole-is-kept-from-the-upstream-in-search-and-listing) | A namespace a block covers whole is kept from the upstream in search and listing | Decided by the development agent on 2026-12-14 | (a) The catalogue's guard also withholds a namespace whose every name a block, an exclude pattern or a global claim covers (the pattern matches the namespace and `/` alone), for npm the scope with and without `@`; the engine asks it of a level and every level above it, and answers a withheld level from what the repository holds | — |
+| [Q-CUR-279](spec/remote-curation.md#q-cur-279--a-sites-search-carries-the-typed-text-only-where-nothing-can-be-protected) | A site's search carries the typed text only where nothing can be protected | Decided by the development agent on 2026-12-14 | (a) Where the configuration can protect any term from the upstream (a package's or a section's block, an exclude pattern, a global claim under the remote refusal), the engine drops the site's parameter | — |
 
 </details>
 

@@ -161,6 +161,8 @@ type Set struct {
 	rules    int
 	// allows and blocks count the package and version rules by effect; the sections are len(sections).
 	allows, blocks int
+	// nameBlocks counts the package and section rules that block: what protects a name from the upstream (HasBlock).
+	nameBlocks int
 }
 
 // errPackageOnPaths is a package or version rule of a format without package names (R-CUR-001, Q-REPO-545): the store cannot have
@@ -194,10 +196,16 @@ func Compile(mode rc.Mode, revision int64, list []Rule, compile Compiler, canon 
 				return nil, err
 			}
 			s.sections = append(s.sections, section{pattern: r.Pattern, effect: r.Effect, match: m})
+			if r.Effect == rc.Block {
+				s.nameBlocks++
+			}
 			continue
 		case rc.KindPackage:
 			p := s.pkg(canon.canonical(r.Name))
 			p.effect = r.Effect
+			if r.Effect == rc.Block {
+				s.nameBlocks++
+			}
 			if r.Range.Set() {
 				rng, err := canon.compileRange(r)
 				if err != nil {
@@ -511,6 +519,10 @@ func (s *Set) Names() []string {
 	slices.Sort(out)
 	return out
 }
+
+// HasBlock reports whether a package or section rule of the set blocks: whether the set can protect a name from the upstream at all
+// (remote-curation.md Q-CUR-279); a version rule protects no name. False for a nil set.
+func (s *Set) HasBlock() bool { return s != nil && s.nameBlocks > 0 }
 
 // Blocks reports whether a package rule or a section rule with the effect block matches the term, folded by the format's name rule:
 // the half of the search guard that also protects the stem of a blocked prefix (R-NUGET-016, `contoso.` of `contoso.*`).

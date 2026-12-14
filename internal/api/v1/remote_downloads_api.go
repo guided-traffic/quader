@@ -1175,7 +1175,8 @@ func (s *Server) CancelRemoteDownloadBulk(w http.ResponseWriter, r *http.Request
 	}
 }
 
-// downloadCatalogueTarget is the catalogue's target of a download's repository: the person is the caller, whose budget a preview spends.
+// downloadCatalogueTarget is the catalogue's target of a download's repository: the person is the caller, whose budget a preview spends,
+// and the act is a download ahead, which the search guard does not hold back (R-CUR-010, R-CUR-014).
 func (s *Server) downloadCatalogueTarget(ctx context.Context, t downloadTarget) (catalogue.Target, error) {
 	svc, err := s.repositoryService()
 	if err != nil {
@@ -1186,7 +1187,7 @@ func (s *Server) downloadCatalogueTarget(ctx context.Context, t downloadTarget) 
 		return catalogue.Target{}, err
 	}
 	rs, _ := st.Repository.Remote()
-	return catalogue.Target{RepoID: t.ID, Repo: t.Key.String(), Format: t.Format, Upstream: rs.URL, Person: callerID(ctx)}, nil
+	return catalogue.Target{RepoID: t.ID, Repo: t.Key.String(), Format: t.Format, Upstream: rs.URL, Person: callerID(ctx), DownloadAhead: true}, nil
 }
 
 // sectionOffered refuses a sub-section of an upstream whose catalogue lists no levels, and a level that is not spelled as one (R-CUR-010).
@@ -1257,7 +1258,7 @@ func (s *Server) preview(ctx context.Context, t downloadTarget, in downloadReque
 		if err != nil {
 			return nil, err
 		}
-		return sectionPreview(out, page), nil
+		return sectionPreview(out, page.LevelPage), nil
 	}
 	if eng == nil {
 		return previewWithoutCatalogue(ctx, s, repoID, in, out), nil

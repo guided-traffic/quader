@@ -77,6 +77,14 @@ func (a *App) buildCatalogue() (*catalogue.Engine, error) {
 			}
 			return routing.Protects(ctx, repo, term)
 		}
+		// The links to a provider's own site carry the typed text only where nothing can protect a term (Q-CUR-279).
+		o.Guarded = func(ctx context.Context, repoID int64) (bool, error) {
+			repo, err := repos.ByID(ctx, repoID)
+			if err != nil {
+				return false, err
+			}
+			return routing.ProtectsSome(ctx, repo)
+		}
 	}
 	if a.tele != nil {
 		m, err := catalogue.NewMetrics(a.tele.metrics.Registry(), a.tele.metrics.Repos().Value)

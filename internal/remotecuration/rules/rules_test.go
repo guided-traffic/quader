@@ -198,7 +198,8 @@ func TestR_CUR_003_ADefaultRepositoryPaysNothing(t *testing.T) {
 	}
 }
 
-// TestR_CUR_002_TheSearchGuard holds the guard of a forwarded search term (R-CUR-002, R-NUGET-016).
+// TestR_CUR_002_TheSearchGuard holds the guard of a forwarded search term (R-CUR-002, R-NUGET-016) and whether a set can protect a
+// name at all (HasBlock).
 func TestR_CUR_002_TheSearchGuard(t *testing.T) {
 	d := compile(t, rc.AllExceptBlocked, nugetCanon, sec("contoso.*", rc.Block), pkg("internal.lib", rc.Block))
 	for term, want := range map[string]bool{"Contoso.Secret": true, "internal.lib": true, "newtonsoft.json": false, "json": false} {
@@ -214,6 +215,12 @@ func TestR_CUR_002_TheSearchGuard(t *testing.T) {
 	}
 	if got := o.Names(); strings.Join(got, ",") != "newtonsoft.json,serilog" {
 		t.Errorf("Names = %v", got)
+	}
+	// Whether the set can protect a name at all (Q-CUR-279): a package's or a section's block can, an allow and a version's block cannot.
+	v := compile(t, rc.AllExceptBlocked, nugetCanon, ver("serilog", "3.0.0", rc.Block))
+	var none *Set
+	if !d.HasBlock() || o.HasBlock() || v.HasBlock() || none.HasBlock() {
+		t.Errorf("HasBlock: blocks %v, allows %v, a version's block %v, nil %v", d.HasBlock(), o.HasBlock(), v.HasBlock(), none.HasBlock())
 	}
 }
 

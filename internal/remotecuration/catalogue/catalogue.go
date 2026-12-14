@@ -75,6 +75,9 @@ type Target struct {
 	Format, Upstream string
 	// Person is the caller's principal ID, the bucket of the person's budget; "" for a call that no person makes.
 	Person string
+	// DownloadAhead marks the preview of a download ahead (R-CUR-010): a person's explicit act, which asks the upstream for what the
+	// rules keep from it (R-CUR-014), so the search guard does not hold its listing of a level back.
+	DownloadAhead bool
 }
 
 // Lend is what the engine asks of the upstream it is lent for one call.
@@ -111,9 +114,12 @@ type Options struct {
 	// repository's upstream (repository.Routing.Protects: a block, an exclude pattern, their stems, a global claim; not the allow list of
 	// mode onlyAllowed, R-CUR-009); nil withholds nothing.
 	Withheld func(ctx context.Context, repoID int64, term string) (bool, error)
-	Metrics  *Metrics
-	Now      func() time.Time
-	Log      *slog.Logger
+	// Guarded reports whether the configuration in effect can protect any term from the repository's upstream
+	// (repository.Routing.ProtectsSome); a site's search then carries no text (Q-CUR-279). nil guards nothing.
+	Guarded func(ctx context.Context, repoID int64) (bool, error)
+	Metrics *Metrics
+	Now     func() time.Time
+	Log     *slog.Logger
 }
 
 // Engine is the catalogue's engine of one process. It is safe for concurrent use.
@@ -187,6 +193,7 @@ func (e *Engine) Caps(ctx context.Context, t Target) (discover.CatalogueCaps, er
 	if caps.Search != discover.SearchNone || len(caps.Sites) == 0 {
 		caps.Sites = nil
 	}
+	caps.Sites = e.siteText(ctx, t, caps.Sites)
 	caps.LevelsReason = cut(caps.LevelsReason)
 	return caps, nil
 }
@@ -213,7 +220,10 @@ func (e *Engine) Search(ctx context.Context, t Target, q discover.SearchQuery) (
 		return discover.SearchPage{}, err
 	}
 	if caps.Search == discover.SearchUpstream {
-		if withheld, err := e.withheld(ctx, t, q.Text); err != nil || withheld {
+		if withheld, err := e.withheld(ctx, t, searchTerms(q)); err != nil || withheld {
+			if withheld {
+				e.o.Metrics.count(t.Repo, CallSearch, OutcomeWithheld)
+			}
 			return discover.SearchPage{Total: 0, Done: true, Note: WithheldNote}, err
 		}
 	}
@@ -234,68 +244,165 @@ func (e *Engine) Search(ctx context.Context, t Target, q discover.SearchQuery) (
 const WithheldNote = "The search was not sent to the upstream: a word of it names a package this repository keeps away from its upstream. " +
 	"Look the package up by its exact name."
 
-// withheld asks the search guard about the query as a whole and about each of its words, before anything of it leaves for an upstream
-// that answers searches itself (R-CUR-002, R-CUR-008): a term a blocking rule or an exclude pattern covers is not sent; a term only
-// the allow list of mode onlyAllowed leaves out is, as a lookup by its exact name would send it (R-CUR-009). An index the format holds
-// itself (Debian's) is no upstream and needs no guard.
-func (e *Engine) withheld(ctx context.Context, t Target, text string) (bool, error) {
+// WithheldLevelNote is the note of a level the guard did not ask of the upstream (Q-CUR-278).
+const WithheldLevelNote = "The level was not asked of the upstream: it names a namespace this repository keeps away from its upstream. " +
+	"What is listed is what this repository holds of it."
+
+// searchTerms are what a search sends of itself: the query as a whole, each of its words, and the level it searches in with each level
+// above it (levelTerms).
+func searchTerms(q discover.SearchQuery) []string {
+	terms := []string{q.Text}
+	if words := strings.Fields(q.Text); len(words) > 1 {
+		terms = append(terms, words...)
+	}
+	return append(terms, levelTerms(q.Level)...)
+}
+
+// levelTerms are what the listing of a level sends of it: its path joined by `/`, cut at every `/`, outermost first, so that the
+// level `acme/team` asks the guard about `acme` and `acme/team`, also where a format names a project's path in one part (GitLab's).
+func levelTerms(l discover.LevelRef) []string {
+	joined := strings.Join(l.Path, "/")
+	var out []string
+	for i, c := range joined {
+		if c == '/' && i > 0 {
+			out = append(out, joined[:i])
+		}
+	}
+	if joined != "" {
+		out = append(out, joined)
+	}
+	return out
+}
+
+// withheld asks the search guard about each term before anything of it leaves for the upstream (R-CUR-002, R-CUR-008, Q-CUR-278): a
+// term a blocking rule or an exclude pattern covers, or a namespace one covers whole, is not sent; a term only the allow list of mode
+// onlyAllowed leaves out is, as a lookup by its exact name would send it (R-CUR-009). A search over an index the format holds itself
+// (Debian's) is no upstream's and needs no guard.
+func (e *Engine) withheld(ctx context.Context, t Target, terms []string) (bool, error) {
 	if e.o.Withheld == nil {
 		return false, nil
 	}
-	terms := []string{text}
-	if words := strings.Fields(text); len(words) > 1 {
-		terms = append(terms, words...)
-	}
 	for _, term := range terms {
-		away, err := e.o.Withheld(ctx, t.RepoID, term)
-		if err != nil || away {
-			if away {
-				e.o.Metrics.count(t.Repo, CallSearch, OutcomeWithheld)
-			}
+		if away, err := e.o.Withheld(ctx, t.RepoID, term); err != nil || away {
 			return away, err
 		}
 	}
 	return false, nil
 }
 
+// siteText leaves the field's text out of the sites' searches where the configuration can protect a term from the upstream
+// (Q-CUR-279): the text goes from the person's browser, which the search guard cannot see, so a link opens the site's search empty
+// rather than with a name a block protects. A guard that cannot be read leaves the text out as well.
+func (e *Engine) siteText(ctx context.Context, t Target, sites []discover.SiteSearch) []discover.SiteSearch {
+	if len(sites) == 0 || e.o.Guarded == nil {
+		return sites
+	}
+	guarded, err := e.o.Guarded(ctx, t.RepoID)
+	if err != nil {
+		e.o.Log.Warn("the search guard could not be read; the sites' searches carry no text", "repository", t.Repo, "error", err)
+	}
+	if !guarded && err == nil {
+		return sites
+	}
+	out := slices.Clone(sites)
+	for i := range out {
+		out[i].Query = ""
+	}
+	return out
+}
+
+// LevelPage is one page of a level as the engine answers it: the format's page and the engine's note.
+type LevelPage struct {
+	discover.LevelPage
+	// Note says, one sentence, that the level was not asked of the upstream because the search guard withholds it (Q-CUR-278);
+	// "" for a level the upstream was asked for.
+	Note string
+}
+
 // Children answers one page of a level (R-CUR-007): 400 catalogue_not_offered where the repository's upstream lists none.
-func (e *Engine) Children(ctx context.Context, t Target, rq discover.LevelRequest) (discover.LevelPage, error) {
+func (e *Engine) Children(ctx context.Context, t Target, rq discover.LevelRequest) (LevelPage, error) {
 	rq.Limit = clamp(rq.Limit, discover.MaxLevelEntries)
 	for _, p := range rq.Level.Path {
 		if strings.TrimSpace(p) == "" || len(p) > 512 {
-			return discover.LevelPage{}, errs.E(errs.Invalid, errs.CodeValidation, "A level's name is not empty and at most 512 bytes.")
+			return LevelPage{}, errs.E(errs.Invalid, errs.CodeValidation, "A level's name is not empty and at most 512 bytes.")
 		}
 	}
 	caps, err := e.Caps(ctx, t)
 	if err != nil {
-		return discover.LevelPage{}, err
+		return LevelPage{}, err
 	}
 	if len(caps.Levels) == 0 && caps.LevelsReason != "" {
 		e.o.Metrics.count(t.Repo, CallChildren, OutcomeNotOffered)
-		return discover.LevelPage{}, notOffered(caps.LevelsReason, "")
+		return LevelPage{}, notOffered(caps.LevelsReason, "")
 	}
 	cat, err := e.catalogue(t)
 	if err != nil {
-		return discover.LevelPage{}, err
+		return LevelPage{}, err
+	}
+	withheld := false
+	if !t.DownloadAhead {
+		if withheld, err = e.withheld(ctx, t, levelTerms(rq.Level)); err != nil {
+			return LevelPage{}, err
+		}
+	}
+	if withheld {
+		return e.storedLevel(ctx, t, cat, rq)
 	}
 	var page discover.LevelPage
 	err = e.call(ctx, t, CallChildren, rq, &page, func(ctx context.Context, u discover.Upstream) (any, error) {
-		p, err := cat.Children(ctx, u, rq)
-		if err != nil {
-			return nil, err
-		}
-		if len(p.Levels)+len(p.Packages) > rq.Limit {
-			p.Packages = p.Packages[:max(0, rq.Limit-len(p.Levels))]
-			p.Levels = p.Levels[:min(len(p.Levels), rq.Limit)]
-		}
-		p.Unread = slices.DeleteFunc(p.Unread, func(l string) bool { return !slices.Contains(p.Levels, l) })
-		p.Packages = cutHits(p.Packages, rq.Limit)
-		if p.Unknown != nil && len(p.Levels)+len(p.Packages) > 0 {
-			p.Unknown = nil // a level that lists something is known, whatever the format said (Q-CUR-165)
-		}
-		return p, nil
+		return children(ctx, cat, u, rq)
 	})
-	return page, err
+	return LevelPage{LevelPage: page}, err
+}
+
+// storedLevel answers a level the guard withholds from what the repository holds alone (Q-CUR-278): the call's upstream refuses every
+// request to the network, so a format answers from a stored document or from the rows it parsed (Debian's) and asks the upstream
+// nothing. A listing that would need the upstream answers an empty page; either answer carries the note, and none says that the
+// upstream does not have the level, since it was not asked. Kept under a key of its own, so a page the upstream answered before the
+// block is not shown for it.
+func (e *Engine) storedLevel(ctx context.Context, t Target, cat discover.Catalogue, rq discover.LevelRequest) (LevelPage, error) {
+	var refused atomic.Bool
+	refuse := func(context.Context) error {
+		refused.Store(true)
+		return errLevelWithheld
+	}
+	var page discover.LevelPage
+	err := e.callWith(ctx, t, CallChildren, struct {
+		Withheld bool
+		RQ       discover.LevelRequest
+	}{true, rq}, &page, callHow{spend: refuse, outcome: OutcomeWithheld}, func(ctx context.Context, u discover.Upstream) (any, error) {
+		p, err := children(ctx, cat, u, rq)
+		if err != nil && refused.Load() {
+			return discover.LevelPage{Total: 0, Done: true}, nil
+		}
+		return p, err
+	})
+	if err != nil {
+		return LevelPage{}, err
+	}
+	page.Unknown = nil
+	return LevelPage{LevelPage: page, Note: WithheldLevelNote}, nil
+}
+
+// errLevelWithheld is the answer of a withheld level's upstream to a request it would send to the network.
+var errLevelWithheld = errors.New("catalogue: the level is withheld from the upstream")
+
+// children reads one page of a level through the format and holds it to the page's bounds.
+func children(ctx context.Context, cat discover.Catalogue, u discover.Upstream, rq discover.LevelRequest) (discover.LevelPage, error) {
+	p, err := cat.Children(ctx, u, rq)
+	if err != nil {
+		return discover.LevelPage{}, err
+	}
+	if len(p.Levels)+len(p.Packages) > rq.Limit {
+		p.Packages = p.Packages[:max(0, rq.Limit-len(p.Levels))]
+		p.Levels = p.Levels[:min(len(p.Levels), rq.Limit)]
+	}
+	p.Unread = slices.DeleteFunc(p.Unread, func(l string) bool { return !slices.Contains(p.Levels, l) })
+	p.Packages = cutHits(p.Packages, rq.Limit)
+	if p.Unknown != nil && len(p.Levels)+len(p.Packages) > 0 {
+		p.Unknown = nil // a level that lists something is known, whatever the format said (Q-CUR-165)
+	}
+	return p, nil
 }
 
 // Package looks a package up by its exact name and answers one page of its versions (R-CUR-007): 404 catalogue_not_found when the
@@ -426,6 +533,20 @@ func (e *Engine) catalogue(t Target) (discover.Catalogue, error) {
 // bounds, keeping a page it answers unless the page found nothing and no request reached the network (foundNothing). into receives
 // the page.
 func (e *Engine) call(ctx context.Context, t Target, call string, args any, into any, run func(context.Context, discover.Upstream) (any, error)) error {
+	return e.callWith(ctx, t, call, args, into, callHow{spend: e.spender(t), outcome: OutcomeOK}, run)
+}
+
+// callHow is how a call is made: the spender of its requests to the network (the budget's, or a withheld level's refusal) and the
+// outcome it counts when it answers.
+type callHow struct {
+	spend   func(context.Context) error
+	outcome string
+}
+
+// callWith is call made as how says.
+func (e *Engine) callWith(
+	ctx context.Context, t Target, call string, args any, into any, how callHow, run func(context.Context, discover.Upstream) (any, error),
+) error {
 	st := e.o.Settings()
 	key, err := cacheKey(t, call, args)
 	if err != nil {
@@ -444,10 +565,9 @@ func (e *Engine) call(ctx context.Context, t Target, call string, args any, into
 	cctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	var asked atomic.Bool
-	spend := e.spender(t)
 	u, err := e.o.Lender.Lend(cctx, t, Lend{MaxBytes: st.MaxDocumentBytes, Spend: func(ctx context.Context) error {
 		asked.Store(true)
-		return spend(ctx)
+		return how.spend(ctx)
 	}})
 	if err != nil {
 		return e.fail(t, call, err, st, cctx)
@@ -456,7 +576,7 @@ func (e *Engine) call(ctx context.Context, t Target, call string, args any, into
 	if err != nil {
 		return e.fail(t, call, err, st, cctx)
 	}
-	e.o.Metrics.count(t.Repo, call, OutcomeOK)
+	e.o.Metrics.count(t.Repo, call, how.outcome)
 	if (asked.Load() || !foundNothing(v)) && !readsSoon(v) {
 		e.cache.put(key, v, st.CacheBytes, st.CacheTTL)
 	}

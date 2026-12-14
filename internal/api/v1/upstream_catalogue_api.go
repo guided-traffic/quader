@@ -215,7 +215,7 @@ func (s *Server) ListUpstreamLevel(w http.ResponseWriter, r *http.Request, proje
 	if err == nil {
 		rq.Cursor, err = parseCatalogueCursor(p.Cursor)
 	}
-	var page discover.LevelPage
+	var page catalogue.LevelPage
 	if err == nil {
 		page, err = s.o.UpstreamCatalogue.Engine.Children(c.ctx, c.t, rq)
 	}
@@ -230,7 +230,7 @@ func (s *Server) ListUpstreamLevel(w http.ResponseWriter, r *http.Request, proje
 	}
 	out := map[string]any{
 		"levels": listOf(page.Levels), "unread": listOf(page.Unread), "packages": pkgs, "total": nullTotal(page.Total), "nextCursor": catalogueCursor(page.Cursor, page.Done),
-		"done": page.Done, "withheld": nil, "withheldNote": nil, "unknown": unknownLevel(c, page.Unknown),
+		"done": page.Done, "note": nullString(page.Note), "withheld": nil, "withheldNote": nil, "unknown": unknownLevel(c, page.Unknown),
 	}
 	withholding(out, c, withheld)
 	writeJSON(w, r, http.StatusOK, out)

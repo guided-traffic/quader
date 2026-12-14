@@ -2,6 +2,8 @@ package catalogue
 
 import (
 	"context"
+	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -52,5 +54,116 @@ func TestR_CUR_008_TheSearchGuardKeepsABlockedTermFromTheUpstream(t *testing.T) 
 		if asked[i] != want[i] {
 			t.Fatalf("the guard was asked %q, want %q", asked, want)
 		}
+	}
+}
+
+// levelCatalogue lists a level by one request to the upstream, as Docker Hub's namespaces and npm's scopes are listed, and names a level
+// it could not read unknown, as a format that takes a failed probe for a level the upstream does not have would.
+type levelCatalogue struct{ fakeCatalogue }
+
+func (levelCatalogue) Children(ctx context.Context, u discover.Upstream, rq discover.LevelRequest) (discover.LevelPage, error) {
+	if _, err := u.Get(ctx, u.Base(), "", 0); err != nil {
+		return discover.LevelPage{Unknown: &discover.UnknownLevel{}}, err
+	}
+	return discover.LevelPage{Packages: []discover.Hit{{Name: rq.Level.Path[0] + "/app"}}, Total: 1, Done: true}, nil
+}
+
+// guardedEngine is an engine whose search guard withholds the terms of protected and records every term it is asked.
+func guardedEngine(t *testing.T, cat discover.Catalogue, l *fakeLender, protected ...string) (*Engine, *[]string) {
+	t.Helper()
+	var asked []string
+	e, err := New(Options{
+		Catalogues: func(string) (discover.Catalogue, bool) { return cat, true },
+		Lender:     l, Settings: defaults, Now: time.Now,
+		Withheld: func(_ context.Context, _ int64, term string) (bool, error) {
+			asked = append(asked, term)
+			return slices.Contains(protected, term), nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return e, &asked
+}
+
+// TestR_CUR_008_ALevelTheGuardWithholdsIsListedFromWhatTheRepositoryHolds: the listing of a level asks the search guard about the level
+// and every level above it before anything leaves (Q-CUR-278); a withheld level reaches no upstream, answers what the repository holds
+// (nothing, or the rows of an index it parsed) with the note and never as unknown, and a search inside it is withheld as well. A download
+// ahead's preview is not held back (R-CUR-010), and a level the guard passes is listed by the upstream. A fake format and a fake upstream
+// in process; milliseconds, no data.
+func TestR_CUR_008_ALevelTheGuardWithholdsIsListedFromWhatTheRepositoryHolds(t *testing.T) {
+	ctx := context.Background()
+	tgt := Target{RepoID: 7, Repo: "it/oci-remote", Format: "oci", Upstream: "https://registry.example/"}
+	acme := discover.LevelRequest{Level: discover.LevelRef{Path: []string{"acme"}}}
+
+	l := &fakeLender{}
+	e, asked := guardedEngine(t, &levelCatalogue{}, l, "acme")
+	for _, rq := range []discover.LevelRequest{acme, {Level: discover.LevelRef{Path: []string{"acme/team"}}}} {
+		p, err := e.Children(ctx, tgt, rq)
+		if err != nil || len(p.Packages)+len(p.Levels) != 0 || p.Note != WithheldLevelNote || p.Unknown != nil || !p.Done {
+			t.Errorf("%v: %+v %v, want an empty page with the note", rq.Level.Path, p, err)
+		}
+	}
+	if gets, _ := l.totals(); gets != 0 {
+		t.Fatalf("a withheld level sent %d requests to the upstream", gets)
+	}
+	if want := []string{"acme", "acme"}; !slices.Equal(*asked, want) {
+		t.Errorf("the guard was asked %q, want %q", *asked, want)
+	}
+	if p, err := e.Search(ctx, tgt, discover.SearchQuery{Text: "app", Level: acme.Level}); err != nil || p.Note != WithheldNote {
+		t.Errorf("a search inside a withheld level: %+v %v", p, err)
+	}
+	if p, err := e.Children(ctx, tgt, discover.LevelRequest{Level: discover.LevelRef{Path: []string{"other"}}}); err != nil || len(p.Packages) != 1 || p.Note != "" {
+		t.Errorf("a level the guard passes: %+v %v", p, err)
+	}
+	ahead := tgt
+	ahead.DownloadAhead = true
+	if p, err := e.Children(ctx, ahead, acme); err != nil || len(p.Packages) != 1 || p.Note != "" {
+		t.Errorf("a download ahead's preview of a withheld level: %+v %v", p, err)
+	}
+	if gets, _ := l.totals(); gets != 2 {
+		t.Errorf("the passed level and the download ahead sent %d requests, want 2", gets)
+	}
+
+	idx := &indexCatalogue{parsed: "acme/app"}
+	l = &fakeLender{}
+	e, _ = guardedEngine(t, idx, l, "acme")
+	if p, err := e.Children(ctx, tgt, acme); err != nil || len(p.Packages) != 1 || p.Note != WithheldLevelNote {
+		t.Errorf("a withheld level of an index the repository holds: %+v %v, want its row with the note", p, err)
+	}
+	if gets, _ := l.totals(); gets != 0 || idx.count() != 1 {
+		t.Errorf("%d requests and %d reads of the index, want none and one", gets, idx.count())
+	}
+}
+
+// TestR_CUR_029_ASiteSearchCarriesNoTextWhereTheGuardCanProtectATerm: the sites' searches keep their parameter for the field's text
+// only where nothing in the configuration can protect a term from the upstream (Q-CUR-279); where a block, an exclude pattern or a
+// global claim could, and where that cannot be read, a link opens the site's search without the text. A fake format in process;
+// microseconds, no data.
+func TestR_CUR_029_ASiteSearchCarriesNoTextWhereTheGuardCanProtectATerm(t *testing.T) {
+	ctx := context.Background()
+	tg := Target{RepoID: 9, Repo: "it/go-remote", Format: "go", Upstream: "https://proxy.golang.org/"}
+	site := discover.SiteSearch{Kind: discover.SitePackages, URL: "https://pkg.go.dev/search", Query: "q"}
+	cat := &guideCatalogue{caps: discover.CatalogueCaps{Search: discover.SearchNone, Sizes: "unknown", Sites: []discover.SiteSearch{site}}}
+	for _, tc := range []struct {
+		guarded bool
+		err     error
+		query   string
+	}{{false, nil, "q"}, {true, nil, ""}, {false, errors.New("the snapshot is not loaded"), ""}} {
+		e, err := New(Options{
+			Catalogues: func(string) (discover.Catalogue, bool) { return cat, true },
+			Lender:     &fakeLender{}, Settings: defaults, Now: time.Now,
+			Guarded: func(_ context.Context, repoID int64) (bool, error) { return repoID == 9 && tc.guarded, tc.err },
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		caps, err := e.Caps(ctx, tg)
+		if err != nil || len(caps.Sites) != 1 || caps.Sites[0].Query != tc.query || caps.Sites[0].URL != site.URL {
+			t.Errorf("guarded %v, error %v: sites %+v, %v; want the parameter %q", tc.guarded, tc.err, caps.Sites, err, tc.query)
+		}
+	}
+	if cat.caps.Sites[0].Query != "q" {
+		t.Error("the format's own sites were changed")
 	}
 }

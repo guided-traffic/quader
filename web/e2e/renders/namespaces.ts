@@ -496,6 +496,7 @@ async function answerGalaxy(page: Page): Promise<void> {
       total: 3,
       nextCursor: null,
       done: true,
+      note: null,
       withheld: null,
       withheldNote: null,
       unknown: null,

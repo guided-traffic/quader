@@ -54,6 +54,69 @@ func TestR_CUR_008_TheCatalogueSearchIsGuardedByWhatProtectsANameNotByTheAllowLi
 	}
 }
 
+// TestR_CUR_008_TheCatalogueGuardProtectsANamespaceABlockCoversWhole: the catalogue's guard (Protects) withholds a namespace whose every
+// name a block or a global claim covers (Q-CUR-278): `corp` of `corp/**`, npm's scope `@acme` and its word `acme` of `@acme/*`, in any
+// case and with a trailing `/`, a term that is no name of the format included, while a namespace a block covers in part is sent. What a
+// remote serves is not changed by it: KeepsAway still passes a package named `acme`. A global claim of a namespace protects it only under
+// the remote refusal. ProtectsSome says whether anything can be protected at all (Q-CUR-279). The fixture's in-memory snapshot;
+// microseconds, no data.
+func TestR_CUR_008_TheCatalogueGuardProtectsANamespaceABlockCoversWhole(t *testing.T) {
+	f := newRouteFixture(t)
+	f.claim(f.repo("other", Local, "npmlike").ID, "@partner/*", ScopeGlobal)
+	remote, err := WithRules(f.repo("remote", Remote, "npmlike"), rc.AllExceptBlocked, []rules.Rule{
+		{Kind: rc.KindSection, Pattern: "@acme/*", Effect: rc.Block},
+		{Kind: rc.KindSection, Pattern: "corp/**", Effect: rc.Block},
+		{Kind: rc.KindSection, Pattern: "@tools/lib-*", Effect: rc.Block},
+	}, DeliveryCanon(f.cat, "npmlike"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	idx := buildClaimIndex(f.rows, slog.New(slog.DiscardHandler))
+	on := &Routing{cat: f.cat, refusal: func() bool { return true }}
+	off := &Routing{cat: f.cat, refusal: func() bool { return false }}
+	protects := func(rt *Routing, term string) bool {
+		return keepsAway(rt, idx, nil, remote, term, false) || namespaceKept(rt, idx, remote, term)
+	}
+	for term, want := range map[string]bool{
+		"@acme": true, "acme": true, "@ACME": true, "@acme/": true, " acme ": true, "corp": true, "@corp": true,
+		"@tools": false, "tools": false, "left-pad": false, "acme/": true, "": false,
+		"@partner": true, "partner": true,
+	} {
+		if got := protects(on, term); got != want {
+			t.Errorf("the catalogue's guard withholds %q: %v, want %v", term, got, want)
+		}
+	}
+	if protects(off, "@partner") {
+		t.Error("a global claim of a namespace protects it with the remote refusal off")
+	}
+	if f.ask(nil, remote, "acme", true, true) {
+		t.Error("a package named acme is kept from a remote whose rules block @acme/*")
+	}
+
+	plain, err := WithRules(f.repo("plain", Remote, "npmlike"), rc.OnlyAllowed, []rules.Rule{
+		{Kind: rc.KindPackage, Name: "left-pad", Effect: rc.Allow},
+		{Kind: rc.KindVersion, Name: "lodash", Version: "4.17.20", Effect: rc.Block},
+	}, DeliveryCanon(f.cat, "npmlike"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name   string
+		rt     *Routing
+		member Repository
+		want   bool
+	}{
+		{"a block of a section", off, remote, true},
+		{"an allow and a version's block protect no name", off, plain, false},
+		{"a global claim under the remote refusal", on, plain, true},
+		{"an exclude pattern of a local repository", off, f.repo("excluding", Local, "npmlike", exclude("internal-*")), true},
+	} {
+		if got := protectsSome(c.rt, idx, c.member); got != c.want {
+			t.Errorf("%s: ProtectsSome %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
 func TestR_REPO_023_KeepsAwayAWithheldTerm(t *testing.T) {
 	f := newRouteFixture(t)
 	local := f.repo("local", Local, "npmlike")

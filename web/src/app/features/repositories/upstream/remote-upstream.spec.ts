@@ -746,7 +746,7 @@ describe('The tab Upstream of a remote repository', () => {
       format: 'deb',
       fake: (c) => {
         c.capsAnswer = catalogueCaps({ search: 'index', levels: ['suite', 'component', 'architecture'], searchHint: 'aptIndex' });
-        c.levels[''] = { levels: ['trixie', 'bookworm'], unread: [], packages: [], total: 2, nextCursor: null, done: true, withheld: null, withheldNote: null, unknown: null };
+        c.levels[''] = { levels: ['trixie', 'bookworm'], unread: [], packages: [], total: 2, nextCursor: null, done: true, note: null, withheld: null, withheldNote: null, unknown: null };
       },
     });
     const bar = root.querySelector<HTMLElement>('[data-testid="upstream-levels"]')!;
@@ -765,7 +765,7 @@ describe('The tab Upstream of a remote repository', () => {
       format: 'deb',
       fake: (c) => {
         c.capsAnswer = catalogueCaps({ search: 'index', levels: ['suite', 'component', 'architecture'], searchHint: 'aptIndex' });
-        const page = { total: 3, withheld: null, withheldNote: null, unknown: null };
+        const page = { total: 3, note: null, withheld: null, withheldNote: null, unknown: null };
         c.levels[''] = { ...page, levels: ['trixie'], unread: [], packages: [upstreamHit({ name: 'a-pkg' }), upstreamHit({ name: 'b-pkg' })], nextCursor: 'c1', done: false };
         c.levels['#c1'] = { ...page, levels: ['trixie', 'bookworm'], unread: [], packages: [upstreamHit({ name: 'b-pkg' }), upstreamHit({ name: 'c-pkg' })], nextCursor: null, done: true };
       },
@@ -783,7 +783,7 @@ describe('The tab Upstream of a remote repository', () => {
       format: 'deb',
       fake: (c) => {
         c.capsAnswer = catalogueCaps({ search: 'index', levels: ['suite', 'component', 'architecture'], searchHint: 'aptIndex' });
-        c.levels[''] = { levels: ['trixie'], unread: [], packages: [upstreamHit({ name: 'common-lisp-controller' })], total: 38655, nextCursor: null, done: true, withheld: null, withheldNote: null, unknown: null };
+        c.levels[''] = { levels: ['trixie'], unread: [], packages: [upstreamHit({ name: 'common-lisp-controller' })], total: 38655, nextCursor: null, done: true, note: null, withheld: null, withheldNote: null, unknown: null };
         c.hits = [upstreamHit({ name: 'common-files' })];
       },
     });
@@ -812,7 +812,7 @@ describe('The tab Upstream of a remote repository', () => {
       fake: (c) => {
         c.capsAnswer = catalogueCaps({ search: 'upstream', levels: ['namespace'], searchHint: 'dockerHub' });
         c.levels['guided-traffic'] = {
-          levels: [], unread: [], packages: [], total: 0, nextCursor: null, done: true, withheld: null, withheldNote: null,
+          levels: [], unread: [], packages: [], total: 0, nextCursor: null, done: true, note: null, withheld: null, withheldNote: null,
           unknown: { upstream: 'Docker Hub', rule: 'lowercaseDigits', forbidden: '-', suggestion: 'guidedtraffic' },
         };
       },
@@ -828,7 +828,7 @@ describe('The tab Upstream of a remote repository', () => {
     const plain = await open({ format: 'oci', url: '/projects/web/repositories/npmjs/upstream?level=guidedtraffik', fake: (c) => {
       c.capsAnswer = catalogueCaps({ search: 'upstream', levels: ['namespace'], searchHint: 'dockerHub' });
       c.levels['guidedtraffik'] = {
-        levels: [], unread: [], packages: [], total: 0, nextCursor: null, done: true, withheld: null, withheldNote: null,
+        levels: [], unread: [], packages: [], total: 0, nextCursor: null, done: true, note: null, withheld: null, withheldNote: null,
         unknown: { upstream: 'Docker Hub', rule: null, forbidden: null, suggestion: null },
       };
     } });
@@ -1093,6 +1093,7 @@ describe('Read the index of a Debian remote (R-DEB-036)', () => {
       debCaps(c);
       c.levels['trixie'] = {
         levels: ['contrib', 'main', 'non-free'], unread: ['contrib', 'non-free'], packages: [], total: 3, nextCursor: null, done: true,
+        note: null,
         withheld: null, withheldNote: null, unknown: null,
       };
     };
