@@ -983,13 +983,13 @@ const debRemoteOrphanByHash = `-- name: DebRemoteOrphanByHash :many
 SELECT i.path
   FROM items i
  WHERE i.repo_id = $1::bigint AND i.kind = 'file' AND i.trashed_at IS NULL
-   AND (i.path LIKE 'dists/%/by-hash/SHA256/%'
-        OR i.parent_path IN (SELECT CASE WHEN r.dir = '' THEN '' ELSE r.dir || '/' END || 'by-hash/SHA256'
+   AND (i.path LIKE 'dists/%/by-hash/SHA256/%' OR i.path LIKE 'dists/%/by-hash/SHA512/%'
+        OR i.parent_path IN (SELECT CASE WHEN r.dir = '' THEN '' ELSE r.dir || '/' END || 'by-hash/' || a.algo
                                FROM deb_remote_releases r
+                              CROSS JOIN unnest('{SHA256,SHA512}'::text[]) AS a (algo)
                               WHERE r.repo_id = $1::bigint AND NOT starts_with(r.dir, 'dists/')))
    AND i.path > $2::text AND i.created_at < $3::text::timestamptz
-   AND NOT EXISTS (SELECT 1 FROM deb_remote_files f
-                    WHERE f.repo_id = i.repo_id AND f.sha256 = decode(substring(i.path FROM '[^/]+$'), 'hex'))
+   AND NOT EXISTS (SELECT 1 FROM deb_remote_files f WHERE f.repo_id = i.repo_id AND f.sha256 = i.blob_sha256)
  ORDER BY i.path
  LIMIT $4::integer
 `
@@ -1001,9 +1001,11 @@ type DebRemoteOrphanByHashParams struct {
 	Batch  int32
 }
 
-// By-hash files of the repository that no release it still remembers names, older than the grace (R-DEB-021, Q-DEB-33): below dists/,
-// and in the by-hash/SHA256 directory of each flat directory the repository holds a release of, found by its parent path
-// (formats/debian.md Q-DEB-162).
+// By-hash files of the repository, of SHA256 and SHA512, whose bytes no release it still remembers lists, older than the grace (R-DEB-021,
+// Q-DEB-33): below dists/, and in the by-hash directories of each flat directory the repository holds a release of, found by their parent
+// path (formats/debian.md Q-DEB-162). A copy is matched by its blob's SHA-256 against the SHA-256 the releases list (Q-DEB-164): its fill
+// verified the bytes against the digest of its path, so a SHA-512 copy is the file the release lists by that digest without
+// deb_remote_files keeping the SHA512 field.
 func (q *Queries) DebRemoteOrphanByHash(ctx context.Context, arg DebRemoteOrphanByHashParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, debRemoteOrphanByHash,
 		arg.RepoID,

@@ -104,6 +104,14 @@ func TestR_DEB_021_ByHashFilesAreContentFetchedOnceAndTheOtherHashesAre404Withou
 	if a := e.get(rKeyed, bad); a.Status == http.StatusOK {
 		t.Errorf("a by-hash path of no file = %d", a.Status)
 	}
+	// APT asks by the strongest hash a release lists: the SHA-512 copy, which the housekeeping keeps while a release lists its file and
+	// removes once none does (Q-DEB-164).
+	a := e.get(rKeyed, byHash)
+	h := sha512.Sum512(a.Body)
+	if b := e.get(rKeyed, suitePath+"main/binary-amd64/by-hash/SHA512/"+hex.EncodeToString(h[:])); b.Status != http.StatusOK || sum(b.Body) != digest {
+		t.Fatalf("Packages.gz by its SHA-512: %d", b.Status)
+	}
+	byHashHousekeeping(t, e, rKeyed, suitePath+"main/binary-amd64/")
 }
 
 // R-DEB-021: the digest a by-hash path names is checked under every checksum policy, ignore included: a file that is not the one its
@@ -198,14 +206,12 @@ func TestR_DEB_021_TheFlatDirectoryAndTheFlatRootAreServed(t *testing.T) {
 		if b := e.get(c.repo, c.dir+"InRelease"); b.Status != http.StatusOK || sum(b.Body) != sum(rel.Body) {
 			t.Errorf("%s: InRelease without the dot segment %d", c.repo, b.Status)
 		}
-		// APT asks a flat repository whose release says Acquire-By-Hash for its index by its SHA-512, at the flat root as
-		// ./by-hash/SHA512/<hex>: a by-hash file of the remote, verified by the digest of its path (Q-DEB-162). The unverified fills
-		// are checked below.
-		if c.repo == rFlatRoot {
-			h := sha512.Sum512(a.Body)
-			if b := e.get(c.repo, path+"by-hash/SHA512/"+hex.EncodeToString(h[:])); b.Status != http.StatusOK || sum(b.Body) != sum(a.Body) {
-				t.Errorf("%s: Packages.gz by its SHA-512 %d", c.repo, b.Status)
-			}
+		// APT asks a flat repository whose release says Acquire-By-Hash for its index by its SHA-512, <dir>/by-hash/SHA512/<hex>, at
+		// the flat root ./by-hash/SHA512/<hex>: a by-hash file of the remote, verified by the digest of its path (Q-DEB-162). The
+		// unverified fills are checked below.
+		h := sha512.Sum512(a.Body)
+		if b := e.get(c.repo, path+"by-hash/SHA512/"+hex.EncodeToString(h[:])); b.Status != http.StatusOK || sum(b.Body) != sum(a.Body) {
+			t.Errorf("%s: Packages.gz by its SHA-512 %d", c.repo, b.Status)
 		}
 	}
 	// A package file of either flat repository is content, verified against the digest the parse of its Packages index wrote: the
@@ -232,6 +238,8 @@ func TestR_DEB_021_TheFlatDirectoryAndTheFlatRootAreServed(t *testing.T) {
 		}
 	}
 	flatRootByHashStatements(t, e)
+	byHashHousekeeping(t, e, rFlat, "binary/")
+	byHashHousekeeping(t, e, rFlatRoot, "")
 	// Any other dot segment is refused.
 	if a := e.get(rFlat, "./../InRelease"); a.Status != http.StatusBadRequest {
 		t.Errorf("a second dot segment = %d", a.Status)

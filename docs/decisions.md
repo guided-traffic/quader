@@ -15218,10 +15218,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-130 questions on [spec/formats/debian.md](spec/formats/debian.md).
+131 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 130 questions</summary>
+<summary>Q-DEB: 131 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15355,6 +15355,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-161](spec/formats/debian.md#q-deb-161--a-release-or-an-index-that-is-gone-is-fetched-again-by-the-parse) | A release or an index that is gone is fetched again by the parse | Decided by the development agent on 2026-12-14 | (a). | — |
 | [Q-DEB-162](spec/formats/debian.md#q-deb-162--a-flat-directorys-index-is-read-by-its-hash-and-its-by-hash-path-is-a-by-hash-file-of-the-remote) | A flat directory's index is read by its hash, and its by-hash path is a by-hash file of the remote | Decided by the development agent on 2026-12-14 | (c). | — |
 | [Q-DEB-163](spec/formats/debian.md#q-deb-163--the-gate-parses-a-scope-again-only-after-the-not-found-period) | The gate parses a scope again only after the not-found period | Decided by the development agent on 2026-12-14 | (a). | — |
+| [Q-DEB-164](spec/formats/debian.md#q-deb-164--the-housekeeping-matches-a-by-hash-copy-of-either-algorithm-by-the-sha-256-of-its-bytes) | The housekeeping matches a by-hash copy of either algorithm by the SHA-256 of its bytes | Decided by the development agent on 2026-12-14 | (c). | — |
 
 </details>
 

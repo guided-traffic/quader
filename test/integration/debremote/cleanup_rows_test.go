@@ -4,12 +4,15 @@ package debremote
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"net/http"
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
@@ -27,15 +30,7 @@ import (
 // The release's record stays, whose floor the anti-rollback rule needs. Integration, about 2 s, the stub's index of main/binary-amd64.
 func TestR_STOR_045_AnIndexTakesItsRowsWithItsLastStoredCopy(t *testing.T) {
 	e := newEnv(t)
-	loaded, err := config.Load(config.Options{Environ: e.st.Environ(), Command: config.CommandAdmin})
-	if err != nil {
-		t.Fatal(err)
-	}
-	db, err := postgres.Open(context.Background(), loaded.Config.Database, "debremote", meta.RoleWeb, testenv.Quiet())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(db.Close)
+	db := openDB(t, e)
 	c, err := remotecache.New(remotecache.Options{
 		DB: db, Repos: e.r.App.Repositories(), Items: func() remotecache.Remover { return e.r.App.Items() },
 		Documents: e.r.App.DocumentRows,
@@ -128,13 +123,8 @@ func TestR_DEB_022_APackageFileFetchedAfterItsIndexRowsWentIsVerified(t *testing
 	}
 }
 
-// flatRootByHashStatements holds the two statements that find the by-hash copies of a flat repository to its root, whose by-hash files
-// lie at by-hash/SHA256/<hex> with no folder before them (formats/debian.md Q-DEB-162), on the state the flat case of R-DEB-021 leaves
-// (TestR_DEB_021_TheFlatDirectoryAndTheFlatRootAreServed): the parse read the flat root's Packages index by hash, and a client its SHA-512 copy. In one transaction that
-// is rolled back, without the release's file rows and the plain copies: the housekeeping lists the parse's SHA-256 copy as an orphan and
-// not the SHA-512 one (R-DEB-021), and the cleanup of a removed copy keeps the index's rows while that by-hash copy is stored (storage.md
-// R-STOR-045). Milliseconds, no request.
-func flatRootByHashStatements(t *testing.T, e *denv) {
+// openDB is a pool of the installation's database for the statement tests below, closed with the test.
+func openDB(t *testing.T, e *denv) *postgres.DB {
 	t.Helper()
 	loaded, err := config.Load(config.Options{Environ: e.st.Environ(), Command: config.CommandAdmin})
 	if err != nil {
@@ -144,36 +134,113 @@ func flatRootByHashStatements(t *testing.T, e *denv) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	t.Cleanup(db.Close)
+	return db
+}
+
+// rolledBack runs fn in one transaction of the installation's database and rolls it back.
+func rolledBack(t *testing.T, e *denv, fn func(ctx context.Context, tx pgx.Tx) error) {
+	t.Helper()
+	errRollback := errors.New("rolled back")
+	err := openDB(t, e).InTx(context.Background(), func(tx meta.Tx) error {
+		ptx, _ := postgres.Unwrap(tx)
+		if err := fn(context.Background(), ptx); err != nil {
+			return err
+		}
+		return errRollback
+	})
+	if !errors.Is(err, errRollback) {
+		t.Fatal(err)
+	}
+}
+
+// orphanByHash is what the housekeeping of the repository removes now: its statement with a grace that every stored file passed.
+func orphanByHash(ctx context.Context, tx pgx.Tx, id int64) ([]string, error) {
+	return q.New(tx).DebRemoteOrphanByHash(ctx, q.DebRemoteOrphanByHashParams{
+		RepoID: id, After: "", Before: time.Now().Add(time.Hour).UTC().Format(time.RFC3339Nano), Batch: 100,
+	})
+}
+
+// byHashHousekeeping holds the housekeeping's statement against a client's SHA-512 copy in folder, the directory that holds by-hash/
+// (formats/debian.md R-DEB-021, Q-DEB-164): while a release the repository remembers lists the copy's file, no by-hash copy is an
+// orphan; once the release lists another file at that path (a newer release, the older one forgotten after deb.by_hash_keep), the
+// SHA-512 copy is one, and every orphan is a copy of that file. In one transaction that is rolled back. Milliseconds, no request.
+func byHashHousekeeping(t *testing.T, e *denv, repo, folder string) {
+	t.Helper()
+	id := e.repoID(repo)
+	copy512 := e.st.Text(`SELECT path FROM items WHERE repo_id = $1 AND parent_path = $2 AND trashed_at IS NULL`, id, folder+"by-hash/SHA512")
+	rolledBack(t, e, func(ctx context.Context, tx pgx.Tx) error {
+		orphans, err := orphanByHash(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if len(orphans) != 0 {
+			t.Errorf("%s: the housekeeping lists %q while the release lists their files, want none", repo, orphans)
+		}
+		var blob []byte
+		if err := tx.QueryRow(ctx, `SELECT blob_sha256 FROM items WHERE repo_id = $1 AND path = $2`, id, copy512).Scan(&blob); err != nil {
+			return err
+		}
+		newer := sha256.Sum256([]byte("the file of a newer release"))
+		tag, err := tx.Exec(ctx, `UPDATE deb_remote_files SET sha256 = $3 WHERE repo_id = $1 AND sha256 = $2`, id, blob, newer[:])
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			t.Fatalf("%s: no release row lists the file of %s", repo, copy512)
+		}
+		if orphans, err = orphanByHash(ctx, tx, id); err != nil {
+			return err
+		}
+		if !slices.Contains(orphans, copy512) {
+			t.Errorf("%s: the housekeeping lists %q, want the SHA-512 copy %s of a file no release lists", repo, orphans, copy512)
+		}
+		for _, p := range orphans {
+			var same bool
+			if err := tx.QueryRow(ctx, `SELECT blob_sha256 = $3 FROM items WHERE repo_id = $1 AND path = $2`, id, p, blob).Scan(&same); err != nil {
+				return err
+			}
+			if !same {
+				t.Errorf("%s: the housekeeping lists %s, a copy of a file the release still lists", repo, p)
+			}
+		}
+		return nil
+	})
+}
+
+// flatRootByHashStatements holds the two statements that find the by-hash copies of a flat repository to its root, whose by-hash files
+// lie at by-hash/SHA256/<hex> and by-hash/SHA512/<hex> with no folder before them (formats/debian.md Q-DEB-162), on the state the flat
+// case of R-DEB-021 leaves (TestR_DEB_021_TheFlatDirectoryAndTheFlatRootAreServed): the parse read the flat root's Packages index by its
+// SHA-256, and a client read Packages.gz by its SHA-512. In one transaction that is rolled back, without the release's file rows and the
+// plain copies: the housekeeping lists both copies as orphans (R-DEB-021, Q-DEB-164), and the cleanup of a removed copy keeps the index's
+// rows while its by-hash copy is stored (storage.md R-STOR-045). Milliseconds, no request.
+func flatRootByHashStatements(t *testing.T, e *denv) {
+	t.Helper()
 	id := e.repoID(rFlatRoot)
 	digest := e.st.Text(`SELECT encode(sha256, 'hex') FROM deb_remote_indexes WHERE repo_id = $1 AND dir = '' AND path = 'Packages'`, id)
 	copyPath := "by-hash/SHA256/" + digest
 	if n := e.st.Number(`SELECT count(*) FROM items WHERE repo_id = $1 AND path = $2 AND trashed_at IS NULL`, id, copyPath); n != 1 {
 		t.Fatalf("the parse's copy %s: %d items", copyPath, n)
 	}
-	errRollback := errors.New("rolled back")
-	err = db.InTx(context.Background(), func(tx meta.Tx) error {
-		ptx, _ := postgres.Unwrap(tx)
-		ctx := context.Background()
+	copy512 := e.st.Text(`SELECT path FROM items WHERE repo_id = $1 AND parent_path = 'by-hash/SHA512' AND trashed_at IS NULL`, id)
+	rolledBack(t, e, func(ctx context.Context, tx pgx.Tx) error {
 		for _, stmt := range []string{`DELETE FROM deb_remote_files WHERE repo_id = $1`, `DELETE FROM remote_cache_entries WHERE repo_id = $1`} {
-			if _, err := ptx.Exec(ctx, stmt, id); err != nil {
+			if _, err := tx.Exec(ctx, stmt, id); err != nil {
 				return err
 			}
 		}
-		orphans, err := q.New(ptx).DebRemoteOrphanByHash(ctx, q.DebRemoteOrphanByHashParams{
-			RepoID: id, After: "", Before: time.Now().Add(time.Hour).UTC().Format(time.RFC3339Nano), Batch: 10,
-		})
+		orphans, err := orphanByHash(ctx, tx, id)
 		if err != nil {
 			return err
 		}
-		if !slices.Equal(orphans, []string{copyPath}) {
-			t.Errorf("the housekeeping lists %q, want the parse's copy %s alone", orphans, copyPath)
+		if want := []string{copyPath, copy512}; !slices.Equal(orphans, want) {
+			t.Errorf("the housekeeping lists %q, want the parse's copy and the client's SHA-512 copy %q", orphans, want)
 		}
 		sum, err := hex.DecodeString(digest)
 		if err != nil {
 			return err
 		}
-		dropped, err := q.New(ptx).DebRemoteDropIndexes(ctx, q.DebRemoteDropIndexesParams{
+		dropped, err := q.New(tx).DebRemoteDropIndexes(ctx, q.DebRemoteDropIndexesParams{
 			RepoID: id, Bases: []string{""}, Folders: []string{""}, Sha256s: [][]byte{sum}, Suffixes: rows.IndexSuffixes(),
 		})
 		if err != nil {
@@ -182,9 +249,6 @@ func flatRootByHashStatements(t *testing.T, e *denv) {
 		if dropped != 0 {
 			t.Errorf("the cleanup dropped %d indexes whose by-hash copy %s is stored", dropped, copyPath)
 		}
-		return errRollback
+		return nil
 	})
-	if !errors.Is(err, errRollback) {
-		t.Fatal(err)
-	}
 }

@@ -1113,8 +1113,10 @@ Every index file a client fetches after a release document must be the file that
   `deb.by_hash_keep` names are removed by a `deb-index` job of the remote repository, under its key `index:<repository id>`,
   which the periodic task `deb-index-refresh` enqueues (Q-DEB-33); the mirror's rule that it deletes nothing covers package
   files, not superseded index files (Q-DEB-17). The names of the releases replaced within `deb.by_hash_keep` are the rows of
-  `deb_remote_files` with `current = false`; the job forgets the rows older than the period and removes the by-hash items no remaining
-  row names. A plain index document is one cache entry that the next fill replaces in place (Q-DEB-84).
+  `deb_remote_files` with `current = false`; the job forgets the rows older than the period and removes the by-hash items of `SHA256`
+  and `SHA512`, below `dists/` and in a flat directory, whose bytes no remaining row lists, by the SHA-256 of the stored bytes, which the
+  fill verified against the digest of the path ([Q-DEB-164](#q-deb-164--the-housekeeping-matches-a-by-hash-copy-of-either-algorithm-by-the-sha-256-of-its-bytes)).
+  A plain index document is one cache entry that the next fill replaces in place (Q-DEB-84).
 - **Flat root.** `remote.url` naming the flat directory itself and the source line `deb <repo URL> ./` make the root the release
   directory (R-DEB-003, Q-DEB-39).
 
@@ -1130,6 +1132,10 @@ Acceptance criteria:
   `./by-hash/SHA512/<hex>` of its `Packages.gz`, as APT asks it, each by-hash and package file verified against its digest (integration,
   `TestR_DEB_021_TheFlatDirectoryAndTheFlatRootAreServed`; unit, `TestR_DEB_021_AFlatDirectorysByHashPathIsAByHashFileOfTheRemote`); a remote of the stub's flat directory with `deb <repo URL> ./` serves
   `./InRelease` and installs a package in `ubuntu:24.04` (e2e).
+- The housekeeping's statement lists no by-hash copy while a remembered release lists its file, and a client's SHA-512 copy once the
+  release lists another file at its path, below `dists/`, in `binary/` and at the flat root (integration, the statement in a rolled-back
+  transaction, milliseconds, in `TestR_DEB_021_ByHashFilesAreContentFetchedOnceAndTheOtherHashesAre404WithoutARequest` and
+  `TestR_DEB_021_TheFlatDirectoryAndTheFlatRootAreServed`).
 
 ### R-DEB-022 · Remote repository: pool files and their digests
 Priority: **P2** · Covers: PKG-DEB-021
@@ -4787,6 +4793,26 @@ Context: an index that never gets rows (no key verifies its release, the upstrea
 lists, so the memory grows with the releases' scopes, not with the paths clients send; an entry past its period is deleted when read. A
 parse that has not ended at the bound is not remembered. **Applied:** `parseIndexesOf`, `parsedScopes` and `notFoundPeriod` of
 [remote_reparse.go](../../../internal/formats/deb/remote_reparse.go). Test: R-DEB-022's unit test.
+
+### Q-DEB-164 · The housekeeping matches a by-hash copy of either algorithm by the SHA-256 of its bytes
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-51) — selected from the options below; it stands until the owner
+objects. **Built.** R-DEB-021.
+
+Context: APT 2.6, 2.8 and 3.0 fetch an index by the strongest hash its release lists, `by-hash/SHA512/<hex>` (Q-DEB-162). The housekeeping
+of a remote removed only `SHA256` copies, matched by the digest in the path against the SHA-256 of `deb_remote_files`, so a SHA-512 copy
+stayed until the remote cache cleanup's period removed it. `deb_remote_files` keeps no SHA-512: the release parser reads the `SHA512`
+field and the mirror's index step uses it, nothing stores it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A column `sha512` in `deb_remote_files`, a SHA-512 copy matched against it | The release's own checksum of each algorithm | A migration; rows written before it have none, so until every directory's release changes the housekeeping removes current SHA-512 copies, an offline mirror's among them |
+| (b) Read the stored release document in the job for its `SHA512` field | No schema change | A parse per run and per release kept within `deb.by_hash_keep`; the cache cleanup may have removed the document |
+| **(c) Match every by-hash copy by its blob's SHA-256 against the SHA-256 the rows list (chosen)** | No schema change, no window; one rule for both algorithms; the fill verified each copy against the digest of its path under every checksum policy, so its bytes are the file the release lists by both fields | A release whose `SHA256` and `SHA512` fields name different bytes for a path, an upstream's fault, loses its SHA-512 copy to the housekeeping |
+
+**Choice:** (c). **Applied:** the statement `DebRemoteOrphanByHash` of
+[deb_remote.sql](../../../internal/meta/postgres/queries/deb_remote.sql), which `housekeep` of
+[housekeeping.go](../../../internal/formatdata/deb/housekeeping.go) calls. Test: R-DEB-021's statement tests in `debremote`.
 
 ### Q-DEB-149 · A suite stands for the release its codename names, and a package is matched by its source in that release
 

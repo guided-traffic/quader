@@ -395,7 +395,8 @@ Each run is counted in `quader_deb_remote_parse_total{outcome}` through `RemoteJ
 (`deb_remote_entries.source`), and a parse that recorded coordinates of cached files queues `vuln-rescan` of the repository
 (`enqueueVulnRescan`, coalesced): the vulnerability matching reads a file's source package and suites from them
 ([vulnerabilities.md](vulnerabilities.md#debian-keys-instead-of-names-q-deb-149)).
-`deb-index` of a remote (`RunIndex`) re-verifies the unverified releases from the cache and forgets what `deb.by_hash_keep` has passed; the remote part
+`deb-index` of a remote (`RunIndex`) re-verifies the unverified releases from the cache, forgets the rows `deb.by_hash_keep` has passed and removes
+the by-hash copies, `SHA256` and `SHA512`, whose blob's SHA-256 no remaining row of `deb_remote_files` lists (`DebRemoteOrphanByHash`, Q-DEB-164); the remote part
 of `deb-index-refresh` enqueues it. The runtime is `RemoteJobs`; the composition root wires it as a late value on a replica that claims jobs
 ([wire_deb_remote.go](../../internal/app/wire_deb_remote.go), ADR-187) and implements `Background` over the mirror host.
 
