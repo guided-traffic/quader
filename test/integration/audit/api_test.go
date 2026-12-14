@@ -155,7 +155,7 @@ func TestE1_5_PolicyChangesAndDeniedDeploysAreFoundAndLogged(t *testing.T) {
 			}
 		}
 		for i := 1; i < len(items); i++ {
-			if items[i-1]["occurredAt"].(string) < items[i]["occurredAt"].(string) {
+			if occurredAt(t, items[i-1]).Before(occurredAt(t, items[i])) {
 				t.Fatalf("not newest first at %d", i)
 			}
 		}
@@ -424,19 +424,19 @@ func TestR_OPS_017_Export(t *testing.T) {
 		}
 		sc := bufio.NewScanner(bytes.NewReader(r.Body))
 		sc.Buffer(make([]byte, 1<<20), 1<<20)
-		seen, prev := map[string]bool{}, ""
+		seen, prev := map[string]bool{}, time.Time{}
 		for sc.Scan() {
 			var ev map[string]any
 			if err := json.Unmarshal(sc.Bytes(), &ev); err != nil {
 				t.Fatalf("line %q: %v", sc.Text(), err)
 			}
-			id, at := ev["id"].(string), ev["occurredAt"].(string)
+			id, at := ev["id"].(string), occurredAt(t, ev)
 			if seen[id] {
 				t.Fatalf("%s twice", id)
 			}
 			seen[id] = true
-			if at < prev {
-				t.Fatalf("%s after %s: not oldest first", at, prev)
+			if at.Before(prev) {
+				t.Fatalf("%s after %s: not oldest first", at.Format(time.RFC3339Nano), prev.Format(time.RFC3339Nano))
 			}
 			prev = at
 		}
@@ -560,4 +560,15 @@ func TestR_AUTHZ_031_RepositoryUpdateRecordsSettingsChanged(t *testing.T) {
 	if !f.inLog(ev["id"].(string)) {
 		t.Fatal("not in the log stream")
 	}
+}
+
+// occurredAt reads an event's time. Times are compared as times, never as text: RFC 3339 drops the fraction's trailing zeros, so
+// "….95Z" sorts after "….951Z" as text.
+func occurredAt(t *testing.T, ev map[string]any) time.Time {
+	t.Helper()
+	at, err := time.Parse(time.RFC3339Nano, ev["occurredAt"].(string))
+	if err != nil {
+		t.Fatalf("occurredAt of %v: %v", ev["id"], err)
+	}
+	return at
 }
