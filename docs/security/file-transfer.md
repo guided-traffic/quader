@@ -304,8 +304,8 @@ and `delete` on every path of the units it takes, and a removal `delete` or `man
 patterns, its quota, and in a format with claims the shadowing check of a first version, with the caller as publisher (Q-STOR-769); an
 occupant replaced with `overwrite` goes to the trash itself. The job `trash-restore` decides every batch again on the subject's standing
 and holds its credential, as the copy job does. Emptying the whole trash can is the system administrator's (`role: admin`) and records no
-per-file event. The restore journals OCI's and Ollama's manifests again, so a backup's replay lifts the deletion's mark for the same bytes
-(Q-OCI-339, Q-OLL-60); npm's and Debian's restores do not (storage.md H-3538).
+per-file event. The restore journals what the deletion journaled (OCI's and Ollama's manifests, npm's versions, Debian's package files), so
+a backup's replay lifts the deletion's mark for the same bytes and never admits others (Q-OCI-339, Q-OLL-60, storage.md Q-STOR-777).
 
 ## What this does not cover
 

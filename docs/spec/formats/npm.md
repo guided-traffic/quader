@@ -2553,6 +2553,7 @@ source address:
 |---|---|
 | `npm.publish` | R-NPM-007, R-NPM-036; with integrity, the dist-tag and whether the latest guard applied; outcome `success` with the reason `retry_acknowledged` for an acknowledged retry (R-NPM-007 step 4, Q-NPM-25) |
 | `npm.unpublish` | R-NPM-017, per version, with its integrity. The registry entry declares `journal: revocation` (R-OPS-014), so a restore re-applies it (R-NPM-047, Q-NPM-12) |
+| `npm.version.restored` | R-NPM-047: a version came back from the trash can, with its integrity; journaled with `npm.unpublish`'s entry, whose replay lifts the version's `journal` tombstone of that integrity ([storage.md](../storage.md) Q-STOR-777) |
 | `npm.reinstate` | R-NPM-047: `quader admin npm reinstate` put a withheld version back, with its integrity and the journal entry that withheld it |
 | `npm.dist_tag.set`, `npm.dist_tag.delete` | R-NPM-016 |
 | `npm.deprecate` | R-NPM-018, per version and message change |
@@ -2822,6 +2823,11 @@ A backup holds a transactionally consistent snapshot of PostgreSQL and every blo
     integrity, so it brings back the same bytes and never admits new ones (Q-NPM-8); it increments
     `rev_seq` and writes `npm.reinstate` (R-NPM-044). A withheld version counts toward the
     repository's storage like a live one;
+  - a deletion into the trash can is journaled as `npm.unpublish`, and its restore from the trash as
+    `npm.version.restored` with the same entry. Replay of the restore lifts what the deletion's replay
+    wrote as the reinstate does: only a `journal` tombstone with the entry's integrity, of a version
+    stored with it (`applied`); none is `already in effect`, any other `subject unknown`
+    ([storage.md](../storage.md) Q-STOR-777);
   - dist-tag moves and deprecations made after it are undone (H-51).
 - **A restore returns npm remote repositories to the snapshot as well**, removal marks included. A
   version the upstream withdrew after the snapshot is `listed` again in the restored rows until the
@@ -2848,6 +2854,8 @@ Acceptance criteria:
   original integrity.
 - A hand-written `npm.unpublish` journal object for a live version with its correct integrity is
   replayed: the version is withheld, nothing is deleted, and a reinstate restores it.
+- A version deleted into the trash can and restored from it is served after the replay of both journal entries, in their order
+  (`TestR_STOR_023_ARestoredNpmVersionStaysServedAfterABackupsReplay`, area `npm`).
 - `evil@1.0.1` is cached in `npm-remote`, a backup is created, and the test upstream then drops the
   version. After the restore, `npm ci` with a lockfile pinning `evil@1.0.1` fails with 404, and the
   test upstream records one document request.

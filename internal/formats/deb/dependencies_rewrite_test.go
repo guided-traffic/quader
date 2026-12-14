@@ -5,6 +5,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"slices"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats/formattest"
@@ -55,5 +56,34 @@ func TestR_API_086_AnArchitecturesFileThatGoesTakesItsRelationsAlong(t *testing.
 	}
 	if vs := h.StoredVersions(); len(vs) != 0 {
 		t.Errorf("after both went the versions %v stay", vs)
+	}
+}
+
+// TestR_STOR_023_ARestoreFromTheTrashIsJournaled: the trash journals a package file's deletion, so its restore journals
+// deb.package.restored, whose replay after a backup restore lifts the mark the deletion's replay writes (storage.md Q-STOR-777). Unit over
+// the kit's host and the twin, milliseconds, one generated package of a few hundred bytes.
+func TestR_STOR_023_ARestoreFromTheTrashIsJournaled(t *testing.T) {
+	tw := newTwin()
+	h := formattest.NewHost(New(), formattest.HostOptions{Data: twinPort{twinStore: tw}, Resolver: noShadow{}})
+	tw.live = func(p string) bool { _, ok := h.LiveItems(p)[p]; return ok }
+	d, err := debgen.Build(debgen.Hello("hello", "1.0-1", "amd64"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := url.Values{"distribution": {"stable"}, "component": {"main"}}
+	r, err := h.Serve(context.Background(), http.MethodPut, "upload/hello_1.0-1_amd64.deb", bytes.NewReader(d.Bytes), false,
+		func(r *http.Request) { r.URL.RawQuery = q.Encode() })
+	if err != nil || r.Code != http.StatusCreated {
+		t.Fatalf("upload: %v %d %s", err, r.Code, r.Body.String())
+	}
+	p := poolPath("1.0-1")
+	if err := h.Remove(context.Background(), nil, "trash", p); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Restore(context.Background(), nil, p); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"deb.package.deleted " + p, "deb.package.restored " + p}; !slices.Equal(tw.Events, want) {
+		t.Fatalf("events %v, want %v", tw.Events, want)
 	}
 }

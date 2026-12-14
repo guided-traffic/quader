@@ -1,9 +1,10 @@
 package audit
 
-// The events of the Debian (APT) format (R-DEB-033). Four of them are journaled (R-HA-054, R-DEB-032, Q-DEB-22, Q-DEB-31, Q-DEB-34):
+// The events of the Debian (APT) format (R-DEB-033). Five of them are journaled (R-HA-054, R-DEB-032, Q-DEB-22, Q-DEB-31, Q-DEB-34):
 // the deletion of a package file, the removal of a file's coordinates, and the promotion and the retirement of a signing key. A
 // restore returns the repository to its snapshot, and the replay of these entries only restricts: it withholds a restored package,
-// removes restored coordinates and withholds a restored key, and never deletes content or erases a private key. The producers record
+// removes restored coordinates and withholds a restored key, and never deletes content or erases a private key. The fifth, a package
+// file's restore from the trash can, lifts the mark its deletion's replay wrote, for the same digest only (storage.md Q-STOR-777). The producers record
 // each event in the transaction of the change. The fifth journaled change, the removal of fingerprints from deb.upstreamKeys, is a part
 // of repository.narrowed (R-REPO-061, Q-REPO-274).
 //
@@ -13,6 +14,7 @@ package audit
 // Names of the Debian events, for the producers.
 const (
 	EventDebPackageDeleted         = "deb.package.deleted"
+	EventDebPackageRestored        = "deb.package.restored"
 	EventDebCoordinatesChanged     = "deb.coordinates.changed"
 	EventDebCoordinatesRemoved     = "deb.coordinates.removed"
 	EventDebSigningKeyCreated      = "deb.signing_key.created"
@@ -39,6 +41,15 @@ func init() {
 		Schema: `{"type":"object","properties":{` + debPath + `,"package":{"type":"string","maxLength":128},` +
 			`"version":{"type":"string","maxLength":128},"architecture":{"type":"string","maxLength":32},` + debSHA256 +
 			`,"unit":{"type":"string","maxLength":512},"job":{"type":"string","maxLength":64}},` +
+			`"required":["path","package","version","architecture","sha256"],"additionalProperties":false}`,
+	})
+	// A package file came back from the trash can (storage.md R-STOR-023, Q-STOR-777): the trash journaled its deletion, so the restore
+	// journals the reversal, and a replay after a backup restore lifts the mark the deletion's entry wrote, for the same digest only.
+	Register(EventType{
+		Name: EventDebPackageRestored, Category: CategoryContent, Mode: Transactional, Webhook: true, Journal: JournalRevocation,
+		Schema: `{"type":"object","properties":{` + debPath + `,"package":{"type":"string","maxLength":128},` +
+			`"version":{"type":"string","maxLength":128},"architecture":{"type":"string","maxLength":32},` + debSHA256 +
+			`,"unit":{"type":"string","maxLength":512}},` +
 			`"required":["path","package","version","architecture","sha256"],"additionalProperties":false}`,
 	})
 	// The coordinates of a file were replaced (R-DEB-009); the removal of any is also recorded as deb.coordinates.removed.

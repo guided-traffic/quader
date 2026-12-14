@@ -61,3 +61,21 @@ func TestR_NPM_047_AnIncompleteEntryIsSkipped(t *testing.T) {
 		})
 	}
 }
+
+// TestR_STOR_023_TheRestoreHandlerIsRegisteredAndChecksItsEntry: npm.version.restored is replayed (Q-STOR-777), and an entry that names
+// no repository or an integrity of another kind is skipped before a statement reads it.
+func TestR_STOR_023_TheRestoreHandlerIsRegisteredAndChecksItsEntry(t *testing.T) {
+	if h, ok := journal.HandlerFor(audit.EventNPMVersionRestored); !ok || h.Domain != "npm" {
+		t.Fatalf("handler = %+v, %v", h, ok)
+	}
+	for _, raw := range []string{
+		`{"repositoryId":0,"package":"a","version":"1.0.0","integrity":"sha512-AAAA"}`,
+		`{"repositoryId":7,"package":"a","version":"1.0.0","integrity":"sha1-AAAA"}`, `[]`,
+	} {
+		res, err := replayRestored(context.Background(), nil, journal.Env{Now: time.Now()},
+			journal.Object{V: 1, ID: "0197c2a4-1111-7000-8000-000000000002", At: time.Now(), Event: audit.EventNPMVersionRestored, Entry: json.RawMessage(raw)})
+		if err != nil || res.Outcome != journal.Skipped {
+			t.Fatalf("%s: result %+v, error %v", raw, res, err)
+		}
+	}
+}

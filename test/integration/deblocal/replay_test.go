@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
+	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/test/integration/testenv"
@@ -142,5 +143,45 @@ func TestR_DEB_032_ReplayOfRemovedCoordinatesWithholdsTheLastOne(t *testing.T) {
 	})
 	if err != nil || !strings.Contains(string(res), "unknown") {
 		t.Errorf("a file the repository does not hold = %q %v", res, err)
+	}
+}
+
+// TestR_STOR_023_ARestoredPackageFileStaysServedAfterABackupsReplay: a package file deleted into the trash can and restored from it
+// journals both (Q-STOR-777); a backup restore from before the deletion replays the deletion, which withholds the file, and then the
+// restore, which lifts the mark for the same digest, so the file is served as it was. Integration, area deblocal, one
+// generated package of a few hundred bytes; about one second beside the replica's start.
+func TestR_STOR_023_ARestoredPackageFileStaysServedAfterABackupsReplay(t *testing.T) {
+	e := newEnv(t)
+	e.mustUpload(e.tokA, "hello_2.10-3_amd64.deb", build(t, "hello", "2.10-3", nil), 201, []string{"stable"})
+	url := "/api/deb/" + project + "/" + repo + "/" + poolHello
+	if a := e.st.Do(e.r, "DELETE", url, e.tokA, nil); a.Status != 204 {
+		t.Fatalf("delete = %d %s", a.Status, a.Body)
+	}
+	op := e.st.Text(`SELECT t.id::text FROM trash_operations t JOIN repositories r ON r.id = t.repo_id WHERE r.key = $1`, repo)
+	if a := e.st.Do(e.r, "POST", "/api/v1/trash-can/restorations", e.tokAdmin, map[string]any{"operationId": op}); a.Status != 200 {
+		t.Fatalf("restore = %d %s", a.Status, a.Body)
+	}
+	entry := func(event string) string {
+		t.Helper()
+		if n := e.st.Number(`SELECT count(*) FROM revocation_outbox WHERE event = $1`, event); n != 1 {
+			t.Fatalf("%d journal entries of %s, want one", n, event)
+		}
+		return e.st.Text(`SELECT entry::text FROM revocation_outbox WHERE event = $1`, event)
+	}
+	deleted, restored := entry(audit.EventDebPackageDeleted), entry(audit.EventDebPackageRestored)
+	// The backup from before the deletion holds the file as it is live now: the replay runs both entries in their order.
+	for _, step := range []struct {
+		event, entry string
+		served       int
+	}{{audit.EventDebPackageDeleted, deleted, 404}, {audit.EventDebPackageRestored, restored, 200}} {
+		if res := e.st.Replay(step.event, step.entry); res.Outcome != journal.Applied {
+			t.Fatalf("%s: outcome %q: %s", step.event, res.Outcome, res.Detail)
+		}
+		if a := e.st.Do(e.r, "GET", url, e.tokA, nil); a.Status != step.served {
+			t.Errorf("after the replay of %s the file answers %d, want %d", step.event, a.Status, step.served)
+		}
+	}
+	if res := e.st.Replay(audit.EventDebPackageRestored, restored); res.Outcome != journal.AlreadyInEffect {
+		t.Errorf("a second replay of the restore: %q", res.Outcome)
 	}
 }

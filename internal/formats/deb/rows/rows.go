@@ -176,6 +176,17 @@ type PackageDeleted struct {
 	Unit string
 }
 
+// PackageRestored is the data of the audit event deb.package.restored of a package file a restore brought back from the trash can, with
+// its journal entry (storage.md R-STOR-023, Q-STOR-777).
+type PackageRestored struct {
+	RepoID  int64
+	RepoKey string
+	RemovedFile
+	Actor string
+	// Unit is the package the file's path names.
+	Unit string
+}
+
 // CoordinatesRemoved is the data of the audit event deb.coordinates.removed with its journal entry (R-DEB-009, Q-DEB-34).
 type CoordinatesRemoved struct {
 	RepoID  int64

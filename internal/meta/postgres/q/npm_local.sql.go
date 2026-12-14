@@ -62,12 +62,13 @@ func (q *Queries) NPMCopySource(ctx context.Context, versionID int64) ([]NPMCopy
 	return items, nil
 }
 
-const nPMDeleteTombstone = `-- name: NPMDeleteTombstone :execrows
+const nPMDeleteTombstone = `-- name: NPMDeleteTombstone :many
 DELETE FROM npm_tombstones t
  USING package_versions pv, npm_versions nv
  WHERE pv.id = $1::bigint AND nv.version_id = pv.id
    AND t.repo_id = $2::bigint AND t.name = $3::text AND t.version = pv.version
    AND t.integrity = nv.integrity
+RETURNING t.integrity
 `
 
 type NPMDeleteTombstoneParams struct {
@@ -78,13 +79,25 @@ type NPMDeleteTombstoneParams struct {
 
 // Removes the tombstone of a version that is stored again with the integrity the
 // tombstone holds (a restore from the trash can, R-NPM-008): the same bytes come back,
-// never new ones.
-func (q *Queries) NPMDeleteTombstone(ctx context.Context, arg NPMDeleteTombstoneParams) (int64, error) {
-	result, err := q.db.Exec(ctx, nPMDeleteTombstone, arg.VersionID, arg.RepoID, arg.Name)
+// never new ones. It returns the integrity, which the restore's journal entry names.
+func (q *Queries) NPMDeleteTombstone(ctx context.Context, arg NPMDeleteTombstoneParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, nPMDeleteTombstone, arg.VersionID, arg.RepoID, arg.Name)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return result.RowsAffected(), nil
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var integrity string
+		if err := rows.Scan(&integrity); err != nil {
+			return nil, err
+		}
+		items = append(items, integrity)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const nPMDistTags = `-- name: NPMDistTags :many

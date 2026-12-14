@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/npm/rows"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -168,12 +169,24 @@ func (s *Store) Tombstoned(ctx context.Context, repoID int64, name, version stri
 }
 
 // ClearTombstone removes the tombstone of a version that is stored again with the
-// integrity the tombstone holds; it reports whether one was removed.
-func (s *Store) ClearTombstone(ctx context.Context, tx meta.Tx, repoID int64, name string, versionID int64) (bool, error) {
+// integrity the tombstone holds and records npm.version.restored with its journal
+// entry (storage.md Q-STOR-777); it reports whether one was removed.
+func (s *Store) ClearTombstone(ctx context.Context, tx meta.Tx, in rows.ClearTombstoneInput) (bool, error) {
 	qs, err := queries(tx)
 	if err != nil {
 		return false, err
 	}
-	n, err := qs.NPMDeleteTombstone(ctx, q.NPMDeleteTombstoneParams{VersionID: versionID, RepoID: repoID, Name: name})
-	return n > 0, err
+	gone, err := qs.NPMDeleteTombstone(ctx, q.NPMDeleteTombstoneParams{VersionID: in.VersionID, RepoID: in.RepoID, Name: in.Name})
+	if err != nil || len(gone) == 0 {
+		return false, err
+	}
+	// The entry of npm.unpublish (Q-NPM-12): its replay lifts a journal tombstone of the same integrity (replayRestored).
+	journal, err := json.Marshal(map[string]any{
+		"repositoryId": in.RepoID, "package": in.Name, "version": in.Version, "integrity": gone[0], "actorId": in.By,
+	})
+	if err != nil {
+		return false, err
+	}
+	return true, s.record(ctx, tx, audit.EventNPMVersionRestored, in.Audit, in.Name,
+		map[string]any{"package": in.Name, "version": in.Version, "integrity": gone[0], "unit": in.Name}, "", journal)
 }

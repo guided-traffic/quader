@@ -16714,10 +16714,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-335 questions on [spec/storage.md](spec/storage.md).
+337 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 335 questions</summary>
+<summary>Q-STOR: 337 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17056,6 +17056,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-769](spec/storage.md#q-stor-769--a-restore-is-admitted-as-an-upload-and-evaluated-again) | A restore is admitted as an upload and evaluated again | Decided by the development agent on 2026-12-14 (package M8-P2) | (a) The repository's include and exclude patterns and its quota admit each unit (`not_admitted`, `quota_exceeded`); the restored versions are evaluated again as a publish is; an occupant replaced with `overwrite` goes to the trash as an overwrite's replaced content (Q-STOR-746) | — |
 | [Q-STOR-770](spec/storage.md#q-stor-770--a-copied-generated-item-stays-generated-and-the-same-bytes-are-unchanged) | A copied generated item stays generated, and the same bytes are unchanged | Decided by the development agent on 2026-12-14 (package M8-3) | (a) The copied row keeps the source's `generated` mark; the same bytes count as `unchanged` before a generated target refuses | [ADR-484](#adr-484--a-generated-item-of-a-version-goes-with-its-versions-lead) |
 | [Q-STOR-771](spec/storage.md#q-stor-771--a-format-states-whether-its-version-copy-renames) | A format states whether its version copy renames | Decided by the development agent on 2026-12-14 (package M8-6) | (a) A descriptor field `CopyRenames`, false by default; the platform refuses a rename before it asks the closure; `renames` reads it; Register refuses it without a `VersionCopier` | [ADR-494](#adr-494--a-versions-companions-that-no-version-links-travel-in-the-formats-closure-and-a-format-states-whether-its-closure-renames) |
+| [Q-STOR-776](spec/storage.md#q-stor-776--a-value-a-kept-hook-holds-rewinds-with-a-refused-units-savepoint) | A value a kept hook holds rewinds with a refused unit's savepoint | Decided by the development agent on 2026-12-14 (package M8-P6) | (a) A value that is changed in place implements `meta.Rewindable`; `Mark` takes its checkpoint, `Discard` restores it in place | — |
+| [Q-STOR-777](spec/storage.md#q-stor-777--npm-and-debian-journal-a-restore-from-the-trash-and-its-replay-lifts-the-mark-for-the-same-bytes) | npm and Debian journal a restore from the trash, and its replay lifts the mark for the same bytes | Decided by the development agent on 2026-12-14 (package M8-P6) | (a) The restore writes a journaled event with the deletion's entry; its replay lifts the mark only as the reinstate command does: npm a `journal` tombstone of the entry's integrity on a version stored with it, Debian a mark of the entry's digest on a file stored with it | — |
 
 </details>
 

@@ -13,6 +13,9 @@ import (
 type JournalStore interface {
 	// RecordPackageDeleted writes the audit event deb.package.deleted with the journal entry a restore's replay withholds the file by.
 	RecordPackageDeleted(ctx context.Context, tx formats.Tx, in rows.PackageDeleted) error
+	// RecordPackageRestored writes deb.package.restored with the journal entry whose replay lifts the mark a backup's replay of the
+	// deletion wrote, for the same digest only (storage.md Q-STOR-777).
+	RecordPackageRestored(ctx context.Context, tx formats.Tx, in rows.PackageRestored) error
 	// RecordPublished writes the audit event package.published of a package file an upload stored, with the outcome of the name's
 	// auto claim and of its shadowing check, and the security event repository.remote_package_shadowed when the upload shadows a
 	// remote member's name on the strength of manage (R-REPO-048).

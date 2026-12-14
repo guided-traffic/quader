@@ -381,8 +381,10 @@ func (s *Store) Tombstoned(_ context.Context, repo int64, name, version string) 
 	return ok, nil
 }
 
-// ClearTombstone removes the tombstone of a version that is stored again.
-func (s *Store) ClearTombstone(_ context.Context, _ formats.Tx, repo int64, name string, versionID int64) (bool, error) {
+// ClearTombstone removes the tombstone of a version that is stored again; Cleared names it as the hook named it for the journal entry of
+// npm.version.restored.
+func (s *Store) ClearTombstone(_ context.Context, _ formats.Tx, in rows.ClearTombstoneInput) (bool, error) {
+	repo, name, versionID := in.RepoID, in.Name, in.VersionID
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	p := s.pkgs[pkgKey(repo, name)]
@@ -394,7 +396,7 @@ func (s *Store) ClearTombstone(_ context.Context, _ formats.Tx, repo int64, name
 		if want, ok := s.tombstones[k]; ok && v.id == versionID && want == v.integrity {
 			delete(s.tombstones, k)
 			s.versions[k] = v.facts
-			s.Cleared = append(s.Cleared, name+"@"+v.version)
+			s.Cleared = append(s.Cleared, name+"@"+in.Version)
 			return true, nil
 		}
 	}

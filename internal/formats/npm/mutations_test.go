@@ -504,9 +504,10 @@ func TestR_NPM_017_RawDeleteOfATarballUnpublishesTheVersion(t *testing.T) {
 }
 
 // TestR_NPM_008_RestoreBringsBackTheOriginalBytes: a restore removes the tombstone of a
-// version that is stored again with the integrity the tombstone holds, and a package
-// that came back from nothing gets its latest tag (the trash can is P1; the hook is
-// driven through the host the way the item store would).
+// version that is stored again with the integrity the tombstone holds, naming the version
+// its journal entry carries (storage.md Q-STOR-777), and a package that came
+// back from nothing gets its latest tag (the hook is driven through the host the way the
+// item store would).
 func TestR_NPM_008_RestoreBringsBackTheOriginalBytes(t *testing.T) {
 	rf := newRepo(t)
 	rf.publish("lodash", "4.17.21")
@@ -526,7 +527,7 @@ func TestR_NPM_008_RestoreBringsBackTheOriginalBytes(t *testing.T) {
 	if err := rf.h.Restore(ctx, rq, "lodash/-/lodash-4.17.21.tgz"); err != nil {
 		t.Fatal(err)
 	}
-	if len(rf.st.Cleared) != 1 || rf.rev("lodash") == before {
+	if len(rf.st.Cleared) != 1 || rf.st.Cleared[0] != "lodash@4.17.21" || rf.rev("lodash") == before {
 		t.Fatalf("cleared %v", rf.st.Cleared)
 	}
 	doc := jsonOf(t, rf.get("lodash"))

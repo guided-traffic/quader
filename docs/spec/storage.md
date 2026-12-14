@@ -3035,11 +3035,15 @@ Priority: **P1** · Covers: ART-037, ART-038
 Status: **Built** (package M8-P2; the screens of [api-and-ui.md](api-and-ui.md) R-UI-014 in package M8-P5): the item store's units, restore and removal
 ([restore.go](../../internal/items/restore.go)), the decisions and the job `trash-restore` ([files/trash.go](../../internal/files/trash.go)), the
 routes ([trash_api.go](../../internal/api/v1/trash_api.go)) and the job `trash-purge`. `OnItemsRestored` runs in npm, NuGet, Debian, Terraform,
-PyPI, Helm, Go, Maven, Ansible, OCI and Ollama; OCI and Ollama journal the restore
-([formats/oci.md](formats/oci.md) Q-OCI-339, [formats/ollama.md](formats/ollama.md) Q-OLL-60); npm and Debian do not
-([H-3538](#h-3538--a-version-restored-from-the-trash-in-npm-or-debian-is-withheld-again-by-a-backups-replay)). Tests: unit
+PyPI, Helm, Go, Maven, Ansible, OCI and Ollama; every format whose deletion is journaled journals the restore, so a backup's replay
+lifts the deletion's mark for the same bytes: OCI and Ollama ([formats/oci.md](formats/oci.md) Q-OCI-339,
+[formats/ollama.md](formats/ollama.md) Q-OLL-60), npm and Debian
+([Q-STOR-777](#q-stor-777--npm-and-debian-journal-a-restore-from-the-trash-and-its-replay-lifts-the-mark-for-the-same-bytes)), Ansible
+(`ansible.tombstone.cleared`); NuGet's replay leaves a version that is back ([formats/nuget.md](formats/nuget.md) R-NUGET-033). Tests: unit
 `TestR_STOR_023_ARestoreTakesWholeUnits`; integration `TestR_STOR_023_RestoreAndPermanentRemoval` (`files`, about 2.3 s, nine files of at most
-five bytes) and `TestR_STOR_023_ARestoredNpmVersionIsListedAgain` (`npm`, about 3.5 s with the replica's start, two publishes).
+five bytes), `TestR_STOR_023_ARestoredNpmVersionIsListedAgain` (`npm`, about 3.5 s with the replica's start, two publishes),
+`TestR_STOR_023_ARestoredNpmVersionStaysServedAfterABackupsReplay` (`npm`, about 1 s, one publish) and
+`TestR_STOR_023_ARestoredPackageFileStaysServedAfterABackupsReplay` (`deblocal`, about 2.5 s, one package).
 
 ```mermaid
 flowchart LR
@@ -13882,7 +13886,7 @@ cleanup rule's mark is ended by the foreign key when its unit's row goes [V, `00
 
 | Option | For | Against |
 |---|---|---|
-| (a) The purge goes by operation, each by its own `trashed_at`, in batches whose hooks see the whole operation as their scope; a purge's cascade purges what that operation holds at the paths and never a live item; the trash journals the deletion and the purge journals nothing; trashing a unit ends its marks, its exceptions stay (chosen) | A reference inside one operation never refuses; a live file at a cascaded path stays; a restore of a backup from before the trash withholds what the person deleted; a mark never executes on a trashed unit, and a Keep holds again after a restore | Items a delete job trashed minutes after its first batch expire with the operation's time; a restore from the trash meets a journal entry (journaled again by OCI and Ollama, Q-OCI-339, Q-OLL-60; H-3538) |
+| (a) The purge goes by operation, each by its own `trashed_at`, in batches whose hooks see the whole operation as their scope; a purge's cascade purges what that operation holds at the paths and never a live item; the trash journals the deletion and the purge journals nothing; trashing a unit ends its marks, its exceptions stay (chosen) | A reference inside one operation never refuses; a live file at a cascaded path stays; a restore of a backup from before the trash withholds what the person deleted; a mark never executes on a trashed unit, and a Keep holds again after a restore | Items a delete job trashed minutes after its first batch expire with the operation's time; a restore from the trash meets a journal entry, which the restore journals again (Q-OCI-339, Q-OLL-60, Q-STOR-777) |
 | (b) Purge the oldest items in batches, cascade by path | — | An operation split across batches is refused by OCI and Ollama; a `.prov` uploaded after the chart was trashed goes with the old chart's purge |
 | (c) Journal at the purge | The journal names only what is gone for good | Until the purge, a restore of an older backup serves again what the person deleted, and nothing purges it later |
 
@@ -14109,6 +14113,43 @@ package that took a revision the database no longer held and raised none.
 
 **Choice:** (a). **Applied in the spec:** Q-STOR-763.
 
+### Q-STOR-777 · npm and Debian journal a restore from the trash, and its replay lifts the mark for the same bytes
+
+Status: **Decided by the development agent** on 2026-12-14 (package M8-P6) — selected from the options below; it stands until the owner
+objects. **Built**: `npm.version.restored` (`ClearTombstone` of [formatdata/npm/read.go](../../internal/formatdata/npm/read.go), its replay
+in [journal_restored.go](../../internal/formatdata/npm/journal_restored.go)) and `deb.package.restored` (`OnItemsRestored` of
+[formats/deb/hooks.go](../../internal/formats/deb/hooks.go), its replay `replayPackageRestored` of
+[journal_replay.go](../../internal/formatdata/deb/journal_replay.go)).
+
+Context: the trash journals npm's and Debian's deletions (Q-STOR-760), and their restores journaled nothing. A backup from before the
+deletion, restored after a person brought the version back from the trash, replayed the deletion alone: npm wrote a `journal` tombstone and
+Debian withheld the package file, for bytes that were stored and meant to be served, until an administrator reinstated them.
+
+```mermaid
+sequenceDiagram
+  participant P as Person
+  participant Q as Quader
+  participant J as Journal
+  P->>Q: delete into the trash
+  Q->>J: npm.unpublish / deb.package.deleted
+  P->>Q: restore from the trash
+  Q->>J: npm.version.restored / deb.package.restored
+  Note over Q: a backup from before the deletion is restored
+  J->>Q: replay the deletion: the mark is written
+  J->>Q: replay the restore: the mark is lifted, same bytes only
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) The restore writes a journaled event with the deletion's entry; its replay lifts the mark only as the reinstate command does: npm a `journal` tombstone of the entry's integrity on a version stored with it, Debian a mark of the entry's digest on a file stored with it (chosen) | As OCI (Q-OCI-339) and Ansible do; a forged entry admits no other bytes and lifts no client's unpublish; the replay's outcomes stay those of the reinstate | One more journaled event per format |
+| (b) The replay of the deletion skips a version a later entry restored | No new event | The replay reads ahead in the journal; every handler would need it |
+| (c) Leave it to the reinstate command | Nothing to build | An administrator has to find and reinstate what a person had already brought back |
+
+**Choice:** (a). The replay of a restore enqueues no Debian build: the restore's fix-up builds every repository in full (R-DEB-032).
+NuGet needs no event: its replay of a deletion leaves a version that is stored with the journaled bytes (`revived`, R-NUGET-033).
+**Applied in the spec:** R-STOR-023, Q-STOR-760; [formats/npm.md](formats/npm.md) R-NPM-044, R-NPM-047;
+[formats/debian.md](formats/debian.md) R-DEB-032, R-DEB-033.
+
 ## What this does not cover
 
 ### H-11 · Object-store principals bypass Quader's authorization and integrity checks
@@ -14307,14 +14348,3 @@ between the shadowing check and the commit, or a version of the name the check f
 answers `503 shadow_check_unavailable` with `Retry-After` for the whole transaction, every unit of the request included, not only the
 version whose name moved. It fails closed: nothing is stored, and the retried copy is checked on the new configuration. What makes it
 worse: a large synchronous copy into a repository whose virtual repositories change often.
-
-### H-3538 · A version restored from the trash in npm or Debian is withheld again by a backup's replay
-
-Component: the restore of R-STOR-023 and the revocation journal of npm and Debian (`npm.unpublish`, `deb.package.deleted`, each with a
-replay handler in `internal/formatdata/<format>/journal_replay.go`). Subject: a version deleted into the trash, restored from it, and then
-a restore of a backup taken before the deletion. Live: the deletion is journaled at the trash (Q-STOR-760) and the restore journals nothing
-in these two formats, so the replay writes npm's tombstone again or withholds the Debian package file, for a version that is stored and
-was meant to be served, until an administrator runs `quader admin npm reinstate` (R-NPM-047) or `quader admin deb reinstate` (R-DEB-032).
-NuGet's replay leaves a version that is back (`revived`, R-NUGET-033); OCI and Ollama journal the restore (Q-OCI-339, Q-OLL-60), and
-Ansible's restore journals `ansible.tombstone.cleared`. What makes it real: a restore of a backup after a person restored a version from the
-trash. Closed when the two formats journal a restore whose replay lifts the mark for the same stored bytes, as OCI's does.

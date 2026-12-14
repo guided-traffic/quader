@@ -217,7 +217,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `content`
 
 <details>
-<summary>60 events</summary>
+<summary>62 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
@@ -246,6 +246,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `deb.coordinates.changed` | with the change | `added`, `path`, `removed` |
 | `deb.coordinates.removed` | with the change | `path`, `removed`, `sha256` |
 | `deb.package.deleted` | with the change | `architecture`, `job`, `package`, `path`, `sha256`, `unit`, `version` |
+| `deb.package.restored` | with the change | `architecture`, `package`, `path`, `sha256`, `unit`, `version` |
 | `deb.reinstate` | with the change | `path`, `sha256` |
 | `file.link.created` | with the change | `hint`, `linkId`, `path` |
 | `file.link.revoked` | with the change | `linkIds`, `path`, `reason` |
@@ -261,6 +262,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `npm.publish.manifest_mismatch` | after the request | `fields`, `mode`, `package`, `version` |
 | `npm.reinstate` | with the change | `integrity`, `journal_entry`, `package`, `version` |
 | `npm.unpublish` | with the change | `integrity`, `job`, `package`, `unit`, `version` |
+| `npm.version.restored` | with the change | `integrity`, `package`, `unit`, `version` |
 | `oci.manifest.deleted` | with the change | `deleted`, `digest`, `job`, `name`, `unit` |
 | `oci.manifest.restored` | with the change | `digest`, `name`, `unit` |
 | `oci.reinstate` | with the change | `digest`, `name` |

@@ -6,7 +6,6 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/npm/rows"
-	"github.com/guided-traffic/quader/internal/formats/npm/semver"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
@@ -96,22 +95,9 @@ func (s *Store) Reinstate(ctx context.Context, in ReinstateInput) (Reinstated, e
 		}
 		// A package that has no latest tag gets one (R-NPM-016); the tags that pointed at the version were dropped
 		// when it was withheld and stay dropped.
-		tags, err := s.Tags(ctx, tx, pkg.ID)
+		tags, err := tagsWithLatest(ctx, qs, pkg.ID)
 		if err != nil {
 			return err
-		}
-		if tags["latest"] == "" {
-			live, err := qs.NPMLiveVersions(ctx, pkg.ID)
-			if err != nil {
-				return err
-			}
-			names := make([]string, len(live))
-			for i, v := range live {
-				names[i] = v.Version
-			}
-			if best, ok := semver.Highest(names); ok {
-				tags["latest"] = best
-			}
 		}
 		rev, err := qs.BumpPackageRevision(ctx, pkg.ID)
 		if err != nil {

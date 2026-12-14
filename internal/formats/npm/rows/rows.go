@@ -176,6 +176,17 @@ type TombstoneInput struct {
 	Audit Audit
 }
 
+// ClearTombstoneInput names the version a restore from the trash can brings back (R-NPM-008, storage.md R-STOR-023).
+type ClearTombstoneInput struct {
+	RepoID    int64
+	VersionID int64
+	Name      string
+	Version   string
+	// By is the principal id of the actor; the journal entry names it.
+	By    string
+	Audit Audit
+}
+
 // LocalPackage is what a package document renders from (R-NPM-010): the rows of
 // one package read in one statement, so the revision, the dist-tags and the
 // versions are those of one snapshot. Versions lists the versions the document

@@ -298,6 +298,13 @@ func (t *twinStore) RecordPackageDeleted(_ context.Context, _ formats.Tx, in row
 	return nil
 }
 
+func (t *twinStore) RecordPackageRestored(_ context.Context, _ formats.Tx, in rows.PackageRestored) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.Events = append(t.Events, "deb.package.restored "+in.Path)
+	return nil
+}
+
 func (t *twinStore) RecordCoordinatesRemoved(_ context.Context, _ formats.Tx, in rows.CoordinatesRemoved) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()

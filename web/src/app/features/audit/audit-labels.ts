@@ -213,6 +213,8 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.deb.coordinates.removed:Debian package coordinates removed`;
     case 'deb.package.deleted':
       return $localize`:@@audit.action.deb.package.deleted:Debian package deleted`;
+    case 'deb.package.restored':
+      return $localize`:@@audit.action.deb.package.restored:Debian package restored from the trash can`;
     case 'deb.reinstate':
       return $localize`:@@audit.action.deb.reinstate:Withheld Debian package reinstated`;
     case 'deb.signing_key.created':
@@ -315,6 +317,8 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.npm.trusted_publishing.exchange:npm trusted publishing token exchange`;
     case 'npm.unpublish':
       return $localize`:@@audit.action.npm.unpublish:npm version unpublished`;
+    case 'npm.version.restored':
+      return $localize`:@@audit.action.npm.version.restored:npm version restored from the trash can`;
     case 'oci.manifest.deleted':
       return $localize`:@@audit.action.oci.manifest.deleted:Image manifest deleted`;
     case 'oci.manifest.restored':

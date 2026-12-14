@@ -100,8 +100,10 @@ type Store interface {
 	// withheld by a restore's replay: the serve-time check (R-NPM-015, R-NPM-047).
 	Tombstoned(ctx context.Context, repoID int64, name, version string) (bool, error)
 	// ClearTombstone removes the tombstone of a version row that is stored again with
-	// the integrity the tombstone holds (a restore from the trash can, R-NPM-008).
-	ClearTombstone(ctx context.Context, tx formats.Tx, repoID int64, name string, versionID int64) (bool, error)
+	// the integrity the tombstone holds (a restore from the trash can, R-NPM-008), and
+	// records npm.version.restored with the journal entry whose replay lifts the
+	// tombstone a backup's replay of the deletion wrote (storage.md Q-STOR-777).
+	ClearTombstone(ctx context.Context, tx formats.Tx, in rows.ClearTombstoneInput) (bool, error)
 	// <<< M2 npm-read
 
 	// >>> M2 npm-remote

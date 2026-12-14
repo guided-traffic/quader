@@ -82,6 +82,27 @@ func (s journalStore) RecordPackageDeleted(ctx context.Context, tx meta.Tx, in r
 	return s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventDebPackageDeleted, in.RepoKey, in.Path, in.Actor, details, entry))
 }
 
+// RecordPackageRestored writes deb.package.restored with the journal entry of the deletion's shape, whose replay lifts the mark the
+// deletion's replay wrote (storage.md Q-STOR-777).
+func (s journalStore) RecordPackageRestored(ctx context.Context, tx meta.Tx, in rows.PackageRestored) error {
+	sum := hex.EncodeToString(in.SHA256[:])
+	d := map[string]any{
+		"path": in.Path, "package": in.Package, "version": in.Version, "architecture": in.Architecture, "sha256": sum,
+	}
+	if in.Unit != "" {
+		d["unit"] = in.Unit
+	}
+	details, err := json.Marshal(d)
+	if err != nil {
+		return err
+	}
+	entry, err := json.Marshal(map[string]any{"repository": in.RepoID, "path": in.Path, "sha256": sum, "actorId": in.Actor})
+	if err != nil {
+		return err
+	}
+	return s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventDebPackageRestored, in.RepoKey, in.Path, in.Actor, details, entry))
+}
+
 // RecordCoordinatesRemoved writes deb.coordinates.removed with its journal entry (Q-DEB-34).
 func (s journalStore) RecordCoordinatesRemoved(ctx context.Context, tx meta.Tx, in rows.CoordinatesRemoved) error {
 	sum := hex.EncodeToString(in.SHA256[:])
@@ -237,22 +258,30 @@ func (s journalStore) ReinstateFile(ctx context.Context, tx meta.Tx, repoID int6
 	if err != nil {
 		return false, err
 	}
+	r, err := lift(ctx, qs, repoID, path, sha256)
+	if err != nil || r != rows.Applied {
+		return false, err
+	}
+	return true, s.enqueueDefault(ctx, tx, repoID)
+}
+
+// lift removes the mark of a withheld file, only while the file is stored at the path with the digest the mark holds, and raises
+// change_seq of its suites and its package's revision: the reinstate command and the replay of a restore from the trash can (Q-STOR-777).
+// A file not stored with the digest is subject unknown and keeps its mark; a file without a mark of that digest is already served.
+func lift(ctx context.Context, qs *q.Queries, repoID int64, path string, sha256 [32]byte) (rows.ReplayResult, error) {
 	stored, err := qs.DebFileStored(ctx, q.DebFileStoredParams{RepoID: repoID, Path: path, Sha256: sha256[:]})
 	if err != nil || !stored {
-		return false, err
+		return rows.SubjectUnknown, err
 	}
 	n, err := qs.DebDeleteTombstone(ctx, q.DebDeleteTombstoneParams{RepoID: repoID, Path: path, Sha256: sha256[:]})
 	if err != nil || n == 0 {
-		return false, err
+		return rows.AlreadyInEffect, err
 	}
 	list, err := qs.DebBinaryByPath(ctx, q.DebBinaryByPathParams{RepoID: repoID, Path: path})
 	if err != nil || len(list) == 0 {
-		return true, err
+		return rows.Applied, err
 	}
-	if err := bumpFile(ctx, qs, repoID, list[0]); err != nil {
-		return true, err
-	}
-	return true, s.enqueueDefault(ctx, tx, repoID)
+	return rows.Applied, bumpFile(ctx, qs, repoID, list[0])
 }
 
 // Tombstone reads the mark of a path; found is false when there is none.

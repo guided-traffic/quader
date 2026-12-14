@@ -198,15 +198,16 @@ SELECT pv.id, pv.version
    AND NOT EXISTS (SELECT 1 FROM npm_tombstones t WHERE t.repo_id = p.repo_id AND t.name = p.name AND t.version = pv.version)
  ORDER BY pv.id;
 
--- name: NPMDeleteTombstone :execrows
+-- name: NPMDeleteTombstone :many
 -- Removes the tombstone of a version that is stored again with the integrity the
 -- tombstone holds (a restore from the trash can, R-NPM-008): the same bytes come back,
--- never new ones.
+-- never new ones. It returns the integrity, which the restore's journal entry names.
 DELETE FROM npm_tombstones t
  USING package_versions pv, npm_versions nv
  WHERE pv.id = sqlc.arg(version_id)::bigint AND nv.version_id = pv.id
    AND t.repo_id = sqlc.arg(repo_id)::bigint AND t.name = sqlc.arg(name)::text AND t.version = pv.version
-   AND t.integrity = nv.integrity;
+   AND t.integrity = nv.integrity
+RETURNING t.integrity;
 -- <<< M2 npm-read
 
 -- name: NPMVersionRepositories :many

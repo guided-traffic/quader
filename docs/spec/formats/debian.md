@@ -1795,7 +1795,9 @@ Priority: **P2** · Covers: quader-only
   it with 404 on the format's routes and on `/files/`, read with the item in one statement (the serve-facts kind `deb_local`,
   Q-ARCH-381); builds leave it out; an upload of the same bytes answers 409 `deb_withheld`. An administrator confirms the deletion
   through the item API (the mark stays) or reverses it with `quader admin deb reinstate <projectKey>/<repoKey> <path>`, which removes
-  the mark only while the file is stored with that digest and writes `deb.reinstate` (not journaled).
+  the mark only while the file is stored with that digest and writes `deb.reinstate` (not journaled). A restore from the trash can
+  writes `deb.package.restored` with the deletion's entry; its replay lifts the mark as the reinstate does, only for a file stored with
+  the entry's digest ([storage.md](../storage.md) Q-STOR-777).
 - **A retired key does not sign again, and the replay erases nothing** (Q-DEB-31, Q-DEB-22). The replay runs with the owner
   credential, but its entries come from the journal in the object store, which a holder of the runtime S3 credential could write
   (R-HA-054); like every replay it therefore only restricts and never deletes content, here: never a private key.
@@ -1833,6 +1835,8 @@ Acceptance criteria:
   `no_signing_key`, and the replay output names the repository.
 - A coordinate removed after the snapshot and a fingerprint removed from `deb.upstreamKeys` after it are removed again after the
   restore, and a second replay reports both `already in effect`.
+- A package file deleted into the trash can and restored from it is served after the replay of both journal entries, in their order
+  (`TestR_STOR_023_ARestoredPackageFileStaysServedAfterABackupsReplay`, area `deblocal`).
 
 ### R-DEB-033 · Audit events and metrics
 Priority: **P2** · Covers: quader-only
@@ -1842,6 +1846,7 @@ Priority: **P2** · Covers: quader-only
 | `authz.write.allowed` with `deploy` or `delete` | uploads, coordinate changes, deletions (R-AUTHZ-029) | — |
 | `package.published` | a package file an upload stored, with the guards of a name's first version (`claim`, `shadowCheck: undetermined`) and the security event `repository.remote_package_shadowed` when the upload shadows a remote member's name ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-048, Q-REPO-431) | — |
 | `deb.package.deleted` | a package file removed | yes |
+| `deb.package.restored` | a package file brought back from the trash can; its replay lifts the deletion's mark for the same digest (Q-STOR-777) | yes |
 | `deb.coordinates.changed` | coordinates replaced (R-DEB-009) | — |
 | `deb.coordinates.removed` | coordinates removed from a file, beside `deb.coordinates.changed` (R-DEB-009) | yes |
 | `deb.signing_key.created` | R-DEB-015 | — |

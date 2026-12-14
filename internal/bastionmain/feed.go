@@ -87,6 +87,8 @@ func noFeedEntry() map[string]string {
 		// does, and a Bastion's negative entry for the name ends after negative_period (R-BAS-024, H-384).
 		audit.EventOCIManifestRestored:    "lifts the withholding of a deleted manifest whose same bytes are stored, which widens what is served and narrows nothing a Bastion keeps (R-STOR-023)",
 		audit.EventOllamaManifestRestored: "lifts the withholding of a deleted model manifest whose same bytes are stored, which widens what is served and narrows nothing a Bastion keeps (R-STOR-023)",
+		audit.EventNPMVersionRestored:     "lifts the tombstone of a deleted npm version whose same integrity is stored, which widens what is served and narrows nothing a Bastion keeps (R-STOR-023)",
+		audit.EventDebPackageRestored:     "lifts the withholding of a deleted Debian package file whose same bytes are stored, which widens what is served and narrows nothing a Bastion keeps (R-STOR-023)",
 		audit.EventPackagePublished:       "reserves the version numbers a publish took (R-HA-054); a Bastion never publishes",
 		audit.EventProjectDeleted:         "a project is deleted only when it holds no repository and no service account, and its policies are deleted before it, each journaled as authz.policy.deleted (grants)",
 		audit.EventBastionDeleted:         "a registration is no caller a Bastion answers; its tokens' token.revoked entries come before it, and the Bastion learns of its end from 401 bastion_token_invalid (R-BAS-006, Q-BAS-145)",

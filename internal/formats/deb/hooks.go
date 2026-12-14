@@ -367,7 +367,8 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 }
 
 // OnItemsRestored runs in the transaction that brought removed files back from the trash can (R-DEB-013, R-STOR-023): change_seq of
-// the suites of each file rises again, so the next generation lists it.
+// the suites of each file rises again, so the next generation lists it. The trash journaled each file's deletion, so the restore
+// journals deb.package.restored, whose replay after a backup restore lifts the mark the deletion's replay wrote (storage.md Q-STOR-777).
 func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	if e.Repo.Class != formats.Local || len(e.Items) == 0 {
 		return nil
@@ -381,10 +382,16 @@ func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.I
 		if info.Package == "" || !strings.HasPrefix(it.Item.Path, dirPool+"/") {
 			continue
 		}
-		if _, found, err := st.Restored(ctx, tx, e.Repo.ID, it.Item.ID); err != nil {
+		back, found, err := st.Restored(ctx, tx, e.Repo.ID, it.Item.ID)
+		if err != nil {
 			return err
 		} else if !found {
 			continue
+		}
+		if err := st.RecordPackageRestored(ctx, tx, rows.PackageRestored{
+			RepoID: e.Repo.ID, RepoKey: e.Repo.Name.String(), RemovedFile: back, Actor: e.Actor, Unit: info.Package,
+		}); err != nil {
+			return err
 		}
 		pkg, _, err := e.Packages.EnsureLocked(ctx, e.Repo, info.Package, info.Package)
 		if err != nil {

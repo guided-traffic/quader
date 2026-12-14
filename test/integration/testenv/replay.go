@@ -35,10 +35,14 @@ func ReplayEntry(db config.Database, event, entry string) (journal.Result, error
 		return journal.Result{}, err
 	}
 	defer pg.Close()
+	// An object's id and time, as the journal store gives them: a handler records them with what it writes (npm's journal tombstone).
+	h32 := RandHex(16)
+	id := h32[:8] + "-" + h32[8:12] + "-4" + h32[13:16] + "-8" + h32[17:20] + "-" + h32[20:]
+	o := journal.Object{V: journal.Version, ID: id, At: time.Now().UTC(), Event: event, Entry: []byte(entry)}
 	var res journal.Result
 	err = pg.InTx(ctx, func(tx meta.Tx) error {
 		var err error
-		res, err = h.Apply(ctx, tx, journal.Env{Now: time.Now()}, journal.Object{Event: event, Entry: []byte(entry)})
+		res, err = h.Apply(ctx, tx, journal.Env{Now: time.Now()}, o)
 		return err
 	})
 	return res, err

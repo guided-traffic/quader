@@ -25,6 +25,7 @@ import (
 func init() {
 	journal.Register(journal.Handler{Domain: "deb", Events: []string{audit.EventDebPackageDeleted}, Apply: replayPackageDeleted})
 	journal.Register(journal.Handler{Domain: "deb", Events: []string{audit.EventDebCoordinatesRemoved}, Apply: replayCoordinatesRemoved})
+	journal.Register(journal.Handler{Domain: "deb", Events: []string{audit.EventDebPackageRestored}, Apply: replayPackageRestored})
 }
 
 type fileEntry struct {
@@ -111,6 +112,39 @@ func replayPackageDeleted(ctx context.Context, tx meta.Tx, env journal.Env, o jo
 	res.Outcome = outcomeOf(r)
 	if r == rows.Applied {
 		res.Detail, err = json.Marshal(map[string]string{"withheld": "true", "repository": ref, "path": e.Path, "sha256": e.SHA256})
+	}
+	return res, err
+}
+
+// replayPackageRestored applies one deb.package.restored entry (storage.md R-STOR-023, Q-STOR-777). The trash journals a file's deletion
+// and the restore from the trash its reversal, so a backup from before both replays the deletion's entry, which withholds the file, and
+// then this one, which lifts the mark again, as `quader admin deb reinstate` does: only while the file is stored at the path with the
+// entry's digest, so the same bytes come back and never other ones.
+func replayPackageRestored(ctx context.Context, tx meta.Tx, _ journal.Env, o journal.Object) (journal.Result, error) {
+	res := journal.Result{ID: o.ID, Event: o.Event}
+	e, digest, why := decodeFile(o.Entry)
+	if why != "" {
+		return skipped(res, why), nil
+	}
+	res.Subject = e.Path
+	qs, err := txQueries(tx)
+	if err != nil {
+		return res, err
+	}
+	repos, err := qs.DebReplayRepository(ctx, e.Repository)
+	if err != nil || len(repos) == 0 {
+		res.Outcome = journal.SubjectUnknown
+		return res, err
+	}
+	ref := repos[0].Ref
+	res.Subject = ref + " " + e.Path
+	r, err := lift(ctx, qs, e.Repository, e.Path, digest)
+	if err != nil {
+		return res, err
+	}
+	res.Outcome = outcomeOf(r)
+	if r == rows.Applied {
+		res.Detail, err = json.Marshal(map[string]string{"lifted": "true", "repository": ref, "path": e.Path, "sha256": e.SHA256})
 	}
 	return res, err
 }

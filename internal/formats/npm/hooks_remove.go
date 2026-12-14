@@ -230,8 +230,10 @@ func (f *Format) removeVersions(ctx context.Context, tx formats.Tx, st Store, pw
 // OnItemsRestored runs in the transaction that brought removed files back (the trash
 // can, P1; R-STOR-023). The restore of the tarball of a version brings back its own
 // bytes, which is no reuse of the number (R-NPM-008): the tombstone goes, if it holds
-// the integrity of the restored version, and the version reappears in documents. A
-// package that has no latest tag gets one (R-NPM-016).
+// the integrity of the restored version, and the version reappears in documents. The
+// trash journaled the deletion, so the restore journals npm.version.restored, whose
+// replay after a backup restore lifts the tombstone the deletion's replay wrote
+// (storage.md Q-STOR-777). A package that has no latest tag gets one (R-NPM-016).
 func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	if e.Repo.Class != formats.Local {
 		return nil
@@ -256,6 +258,10 @@ func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.I
 	}
 	sort.Strings(pkgs)
 	audit := rows.Audit{RepoKey: e.Repo.Name.String(), Actor: rows.Actor{ID: e.Actor}}
+	by := e.Actor
+	if by == "" {
+		by = noActor
+	}
 	for _, p := range pkgs {
 		pkg, _, err := e.Packages.EnsureLocked(ctx, e.Repo, p, p)
 		if err != nil {
@@ -267,7 +273,9 @@ func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.I
 			if !ok {
 				continue
 			}
-			ok, err := st.ClearTombstone(ctx, tx, e.Repo.ID, p, int64(vid))
+			ok, err := st.ClearTombstone(ctx, tx, rows.ClearTombstoneInput{
+				RepoID: e.Repo.ID, VersionID: int64(vid), Name: p, Version: v, By: by, Audit: audit,
+			})
 			if err != nil {
 				return err
 			}

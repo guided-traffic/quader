@@ -11,6 +11,10 @@ package audit
 // transaction of the change. npm.unpublish carries the journal flag (R-OPS-014,
 // Q-NPM-12): a restore re-applies it, so its journal entry names the repository
 // ID, the package, the version, its integrity and the actor's ID and no secret.
+// npm.version.restored, a restore from the trash can (storage.md R-STOR-023), is
+// journaled too, with the same entry: the trash journaled the deletion, so the
+// replay of the restore lifts the tombstone the deletion's replay wrote, for the
+// same integrity only (Q-STOR-777).
 // npm.reinstate restores access and is not journaled. A publish that a client
 // repeats after its answer was lost (R-NPM-007 step 4) is an npm.publish event
 // with outcome success and the reason retry_acknowledged: the retry changes
@@ -20,6 +24,7 @@ package audit
 const (
 	EventNPMPublish          = "npm.publish"
 	EventNPMUnpublish        = "npm.unpublish"
+	EventNPMVersionRestored  = "npm.version.restored"
 	EventNPMReinstate        = "npm.reinstate"
 	EventNPMDistTagSet       = "npm.dist_tag.set"
 	EventNPMDistTagDelete    = "npm.dist_tag.delete"
@@ -60,6 +65,13 @@ func init() {
 		Name: EventNPMUnpublish, Category: CategoryContent, Mode: Transactional, Journal: JournalRevocation,
 		Schema: `{"type":"object","properties":{` +
 			`"package":{"type":"string"},"version":{"type":"string"},"integrity":{"type":"string"},"unit":{"type":"string","maxLength":512},"job":{"type":"string","maxLength":64}},` +
+			`"required":["package","version","integrity"],"additionalProperties":false}`,
+	})
+	// A version came back from the trash can; the journal entry is npm.unpublish's, whose tombstone its replay lifts.
+	Register(EventType{
+		Name: EventNPMVersionRestored, Category: CategoryContent, Mode: Transactional, Journal: JournalRevocation,
+		Schema: `{"type":"object","properties":{` +
+			`"package":{"type":"string"},"version":{"type":"string"},"integrity":{"type":"string"},"unit":{"type":"string","maxLength":512}},` +
 			`"required":["package","version","integrity"],"additionalProperties":false}`,
 	})
 	// journal_entry is the ID of the journal entry that withheld the version.
