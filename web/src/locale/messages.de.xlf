@@ -39502,9 +39502,27 @@
         <target>Das Ziel enthält eine Datei dieses Namens mit anderem Inhalt, oder es enthielt sie.</target>
       </segment>
     </unit>
+    <unit id="copy.refusal.terraform-version-deleted">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:215</note>
+      </notes>
+      <segment>
+        <source>This module or provider version was deleted in the target; its number is never taken again.</source>
+        <target>Diese Modul- oder Provider-Version wurde im Ziel gelöscht; ihre Nummer wird nie wieder vergeben.</target>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.terraform-version-exists">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:216</note>
+      </notes>
+      <segment>
+        <source>The target holds this version with other files.</source>
+        <target>Das Ziel enthält diese Version mit anderen Dateien.</target>
+      </segment>
+    </unit>
     <unit id="copy.refusal.other">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:221</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:223</note>
       </notes>
       <segment>
         <source>The target refused it.</source>

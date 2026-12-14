@@ -35194,9 +35194,25 @@
         <source>The target holds a file of this name with other content, or held it.</source>
       </segment>
     </unit>
+    <unit id="copy.refusal.terraform-version-deleted">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:215</note>
+      </notes>
+      <segment>
+        <source>This module or provider version was deleted in the target; its number is never taken again.</source>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.terraform-version-exists">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:216</note>
+      </notes>
+      <segment>
+        <source>The target holds this version with other files.</source>
+      </segment>
+    </unit>
     <unit id="copy.refusal.other">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:221</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:223</note>
       </notes>
       <segment>
         <source>The target refused it.</source>

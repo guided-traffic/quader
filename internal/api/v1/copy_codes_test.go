@@ -110,10 +110,11 @@ func errsCodeValues(t *testing.T) map[string]string {
 }
 
 // reachedCodes are the names of the errs.Code… constants the functions of file name, and the functions of the same package they call
-// down to three calls deep.
+// down to three calls deep, name: directly, or through a constant of the package whose value is one (Terraform's CodeVersionDeleted).
 func reachedCodes(t *testing.T, file string) []string {
 	t.Helper()
 	bodies := map[string][]*ast.BlockStmt{}
+	aliases := map[string]string{}
 	pkgFiles, err := filepath.Glob(filepath.Join(filepath.Dir(file), "*.go"))
 	if err != nil {
 		t.Fatal(err)
@@ -124,6 +125,22 @@ func reachedCodes(t *testing.T, file string) []string {
 			continue
 		}
 		for _, d := range parseGo(t, pf).Decls {
+			if g, ok := d.(*ast.GenDecl); ok && g.Tok == token.CONST {
+				for _, sp := range g.Specs {
+					vs := sp.(*ast.ValueSpec)
+					for i, n := range vs.Names {
+						if i >= len(vs.Values) {
+							continue
+						}
+						if sel, ok := vs.Values[i].(*ast.SelectorExpr); ok {
+							if id, ok := sel.X.(*ast.Ident); ok && id.Name == "errs" && strings.HasPrefix(sel.Sel.Name, "Code") {
+								aliases[n.Name] = sel.Sel.Name
+							}
+						}
+					}
+				}
+				continue
+			}
 			fd, ok := d.(*ast.FuncDecl)
 			if !ok || fd.Body == nil {
 				continue
@@ -148,6 +165,10 @@ func reachedCodes(t *testing.T, file string) []string {
 				case *ast.SelectorExpr:
 					if id, ok := x.X.(*ast.Ident); ok && id.Name == "errs" && strings.HasPrefix(x.Sel.Name, "Code") && !slices.Contains(codes, x.Sel.Name) {
 						codes = append(codes, x.Sel.Name)
+					}
+				case *ast.Ident:
+					if c, ok := aliases[x.Name]; ok && !slices.Contains(codes, c) {
+						codes = append(codes, c)
 					}
 				case *ast.CallExpr:
 					callee := ""

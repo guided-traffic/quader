@@ -34336,6 +34336,8 @@ components:
             - ollama_not_cached
             - ollama_referenced
             - pypi_file_exists
+            - terraform_version_deleted
+            - terraform_version_exists
     CopyMessage:
       type: object
       description: The outcome of one item of a copy or a move that did not simply succeed.

@@ -212,6 +212,8 @@ export function copyRefusals(): Record<CopyCode, string> {
     ollama_not_cached: $localize`:@@copy.refusal.ollama-not-cached:The source's cache does not hold every part of the model; pull it through the remote first.`,
     ollama_referenced: $localize`:@@copy.refusal.ollama-referenced:Another model in the source still uses it, so the move cannot take it out of the source.`,
     pypi_file_exists: $localize`:@@copy.refusal.pypi-file-exists:The target holds a file of this name with other content, or held it.`,
+    terraform_version_deleted: $localize`:@@copy.refusal.terraform-version-deleted:This module or provider version was deleted in the target; its number is never taken again.`,
+    terraform_version_exists: $localize`:@@copy.refusal.terraform-version-exists:The target holds this version with other files.`,
   };
 }
 

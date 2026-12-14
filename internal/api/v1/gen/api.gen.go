@@ -2213,6 +2213,8 @@ const (
 	CopyCodeShadowCheckUnavailable   CopyCode = "shadow_check_unavailable"
 	CopyCodeShadowsRemotePackage     CopyCode = "shadows_remote_package"
 	CopyCodeSourceGone               CopyCode = "source_gone"
+	CopyCodeTerraformVersionDeleted  CopyCode = "terraform_version_deleted"
+	CopyCodeTerraformVersionExists   CopyCode = "terraform_version_exists"
 	CopyCodeTypeConflict             CopyCode = "type_conflict"
 )
 
@@ -2312,6 +2314,10 @@ func (e CopyCode) Valid() bool {
 	case CopyCodeShadowsRemotePackage:
 		return true
 	case CopyCodeSourceGone:
+		return true
+	case CopyCodeTerraformVersionDeleted:
+		return true
+	case CopyCodeTerraformVersionExists:
 		return true
 	case CopyCodeTypeConflict:
 		return true
