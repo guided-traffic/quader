@@ -126,6 +126,7 @@ func TestR_AUTH_042_LoginJourneyOverTheAPI(t *testing.T) {
 		if resp.StatusCode != 401 {
 			t.Fatalf("anonymous whoami: %d %s", resp.StatusCode, body)
 		}
+		signedIn := time.Now()
 		b.mustLogin("corp")
 		for range 6 {
 			resp, body := b.get(e.baseURL + "/api/v1/auth/whoami")
@@ -133,6 +134,12 @@ func TestR_AUTH_042_LoginJourneyOverTheAPI(t *testing.T) {
 			pr, cr := m["principal"].(map[string]any), m["credential"].(map[string]any)
 			if resp.StatusCode != 200 || pr["name"] != "alice" || pr["kind"] != "user" || cr["type"] != "session" || cr["tokenId"] != nil || cr["scope"] != nil {
 				t.Fatalf("whoami: %d %s", resp.StatusCode, body)
+			}
+			// R-UI-002, Q-AUTH-686: a session's expiresAt is its end without another request, here the idle deadline (1 h of
+			// defaultAuth, before the absolute 12 h) counted from the sign-in, the same on every replica.
+			at, err := time.Parse(time.RFC3339Nano, fmt.Sprint(cr["expiresAt"]))
+			if err != nil || at.Before(signedIn.Add(time.Hour-time.Second)) || at.After(time.Now().Add(time.Hour+time.Second)) {
+				t.Fatalf("expiresAt %v (%v), want about an hour after the sign-in at %v", cr["expiresAt"], err, signedIn)
 			}
 		}
 	})

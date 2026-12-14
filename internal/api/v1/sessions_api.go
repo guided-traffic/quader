@@ -56,7 +56,10 @@ func (s *Server) GetWhoami(w http.ResponseWriter, r *http.Request) {
 	}
 	out.Principal.Groups = &groups
 	if !tokenAuthenticated(p) {
-		out.Credential = gen.WhoamiCredential{Type: gen.WhoamiCredentialTypeSession, SecurityKey: optString(p.Credential.SecurityKey)}
+		// A session's expiry is its end without another request (R-UI-002's warning, Q-AUTH-686).
+		out.Credential = gen.WhoamiCredential{
+			Type: gen.WhoamiCredentialTypeSession, SecurityKey: optString(p.Credential.SecurityKey), ExpiresAt: optTime(deref1(p.Credential.ExpiresAt)),
+		}
 		writeJSON(w, r, http.StatusOK, out)
 		return
 	}

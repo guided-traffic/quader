@@ -904,7 +904,15 @@ export function sampleAuthSettings(): LoadedAuthSettings {
       },
       status: {
         providers: [{ id: 'corp', displayName: 'Corporate SSO', available: true }],
-        breakGlass: { enabled: true, passwordStatus: 'ok', lockedUntil: null, rpId: 'quader.example.com', securityKeys: [] },
+        breakGlass: {
+          enabled: true,
+          username: 'admin',
+          passwordStatus: 'ok',
+          lockedUntil: null,
+          lockout: { threshold: 5, windowSeconds: 900, durationSeconds: 900 },
+          rpId: 'quader.example.com',
+          securityKeys: [],
+        },
         sessions: {
           idleTimeoutSeconds: 3600,
           absoluteTimeoutSeconds: 43_200,

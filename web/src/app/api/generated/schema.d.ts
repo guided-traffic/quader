@@ -2887,8 +2887,8 @@ export interface paths {
         /**
          * Read the caller's principal and credential
          * @description The principal and the credential that proved it, for any credential (R-AUTH-028, R-API-021). `credential.type`
-         *     is `pat`, `sat`, `cit` or `session`; `tokenId`, `scope` and `expiresAt` describe a token and are
-         *     `null` for a session. An anonymous caller answers `401`, so the UI learns whether to start the application or
+         *     is `pat`, `sat`, `cit` or `session`; `tokenId` and `scope` describe a token and are `null` for a session; `expiresAt` is
+         *     a token's expiry or a session's end without another request (Q-AUTH-686). An anonymous caller answers `401`, so the UI learns whether to start the application or
          *     the sign-in: `code` is `session_expired` when the session cookie names no live session (malformed, unknown,
          *     ended, or of a disabled user; the answer does not say which), and the UI then opens the sign-in screen with the
          *     notice that the session has ended (R-UI-004).
@@ -17228,6 +17228,8 @@ export interface components {
             providers: components["schemas"]["AuthSettingsProvider"][];
             breakGlass: {
                 enabled: boolean;
+                /** @description `auth.break_glass.username`: the name `POST /api/v1/users/{username}/unlock` takes (R-AUTH-014). */
+                username: string;
                 /**
                  * @description Whether the replica that answers can verify the local administrator's password (R-AUTH-014). `ok`: the account is
                  *     enabled and holds the newest password. `not_configured`: the account is enabled but
@@ -17240,8 +17242,17 @@ export interface components {
                  * @enum {string}
                  */
                 passwordStatus: "ok" | "not_configured" | "unusable" | "superseded" | "not_applicable";
-                /** Format: date-time */
+                /**
+                 * Format: date-time
+                 * @description The end of the lockout in force (R-AUTH-038); `null` while the account is not locked. `POST /api/v1/users/{username}/unlock` ends it.
+                 */
                 lockedUntil: string | null;
+                /** @description `auth.break_glass.lockout` of the configuration (R-AUTH-038), read-only: the account locks for `durationSeconds` after `threshold` failed sign-ins within `windowSeconds`. */
+                lockout: {
+                    threshold: number;
+                    windowSeconds: number;
+                    durationSeconds: number;
+                };
                 /**
                  * @description The WebAuthn relying party ID the local administrator's security keys answer to (R-AUTH-048): the host of
                  *     `server.base_url`, without the port. A key signs in at that host and the hosts below it only. `null` when the base URL
@@ -17330,8 +17341,14 @@ export interface components {
          *         ],
          *         "breakGlass": {
          *           "enabled": true,
+         *           "username": "admin",
          *           "passwordStatus": "ok",
          *           "lockedUntil": null,
+         *           "lockout": {
+         *             "threshold": 5,
+         *             "windowSeconds": 900,
+         *             "durationSeconds": 900
+         *           },
          *           "rpId": "quader.example.com",
          *           "securityKeys": [
          *             {
@@ -17584,7 +17601,9 @@ export interface components {
             scope: components["schemas"]["TokenScope"] | null;
             /**
              * Format: date-time
-             * @description The token's expiry; `null` for a session and for a non-expiring token.
+             * @description When the credential stops authenticating: a token's expiry, `null` for a token that does not expire; for a session its end
+             *     without another request, the earlier of its absolute deadline and its idle deadline as of this answer (R-AUTH-011, Q-AUTH-686).
+             *     A later request moves the idle deadline; the UI reads it again before it warns that the session ends (R-UI-002).
              */
             expiresAt: string | null;
             /**

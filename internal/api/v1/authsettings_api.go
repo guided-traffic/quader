@@ -52,7 +52,7 @@ func (s *Server) authSettings(r *http.Request, row token.Settings) (gen.AuthSett
 			st.Providers = append(st.Providers, gen.AuthSettingsProvider{Id: p.ID, DisplayName: p.DisplayName, Available: p.Available})
 		}
 	}
-	st.BreakGlass.Enabled = cfg.BreakGlass.Enabled
+	st.BreakGlass.Enabled, st.BreakGlass.Username = cfg.BreakGlass.Enabled, cfg.BreakGlass.Username
 	pw, err := breakGlassPassword(r.Context(), cfg.BreakGlass, s.o.Auth.Login)
 	if err != nil {
 		return gen.AuthSettings{}, err
@@ -64,6 +64,8 @@ func (s *Server) authSettings(r *http.Request, row token.Settings) (gen.AuthSett
 	if s.o.Auth.Login != nil {
 		st.BreakGlass.RpId = optString(s.o.Auth.Login.BreakGlassRPID())
 	}
+	lo := cfg.BreakGlass.Lockout
+	st.BreakGlass.Lockout.Threshold, st.BreakGlass.Lockout.WindowSeconds, st.BreakGlass.Lockout.DurationSeconds = lo.Threshold, seconds(lo.Window), seconds(lo.Duration)
 	if cfg.BreakGlass.Enabled && s.o.Auth.Manager != nil {
 		u, err := s.o.Auth.Manager.GetUser(r.Context(), cfg.BreakGlass.Username)
 		switch {

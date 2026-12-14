@@ -1,5 +1,7 @@
+import { TestBed } from '@angular/core/testing';
 import { AuthSettingsApi } from '../../api/auth-settings-api';
-import { FakeAuthSettingsApi, problem, sampleAuthSettings } from '../../api/testing/access-fakes';
+import { FakeAuthSettingsApi, FakeIdentityApi, problem, sampleAuthSettings } from '../../api/testing/access-fakes';
+import { IdentityApi } from '../../api/identity-api';
 import { answerOf, browserStorage, button, buttonByText, helpSigns, renderScreen, settle, text, typeInto } from '../../testing/screen';
 import { seriousViolations } from '../../testing/axe';
 import { AuthSettings } from './auth-settings';
@@ -39,7 +41,7 @@ describe('Authentication settings (R-UI-031)', () => {
           ...s,
           settings: {
             ...s.settings,
-            status: { ...s.settings.status, breakGlass: { enabled, passwordStatus, lockedUntil: null, rpId: null, securityKeys: [] } },
+            status: { ...s.settings.status, breakGlass: { ...s.settings.status.breakGlass, enabled, passwordStatus, lockedUntil: null, rpId: null, securityKeys: [] } },
           },
         };
       },
@@ -82,7 +84,7 @@ describe('Authentication settings (R-UI-031)', () => {
           ...s,
           settings: {
             ...s.settings,
-            status: { ...s.settings.status, breakGlass: { enabled: true, passwordStatus: 'ok', lockedUntil: null, rpId, securityKeys } },
+            status: { ...s.settings.status, breakGlass: { ...s.settings.status.breakGlass, enabled: true, passwordStatus: 'ok', lockedUntil: null, rpId, securityKeys } },
           },
         };
       },
@@ -124,7 +126,7 @@ describe('Authentication settings (R-UI-031)', () => {
         const s = sampleAuthSettings();
         api.stored = {
           ...s,
-          settings: { ...s.settings, status: { ...s.settings.status, breakGlass: { enabled, passwordStatus, lockedUntil: null, rpId: null, securityKeys: [] } } },
+          settings: { ...s.settings, status: { ...s.settings.status, breakGlass: { ...s.settings.status.breakGlass, enabled, passwordStatus, lockedUntil: null, rpId: null, securityKeys: [] } } },
         };
       },
     });
@@ -229,5 +231,31 @@ describe('Authentication settings (R-UI-031)', () => {
     const { root } = await renderScreen(AuthSettings, { capabilities: ['settings:read'] });
     expect(root.textContent).not.toContain('Save changes');
     expect(root.querySelector<HTMLInputElement>('input[name="patDefault"]')!.readOnly).toBe(true);
+  });
+  it('R-UI-032 a locked local administrator opens the status with its lockout rule and Unlock for an administrator; the identity provider owns the rest', async () => {
+    const locked = {
+      setup: (get: <A>(token: abstract new (...args: never[]) => A) => A) => {
+        const api = get(AuthSettingsApi) as FakeAuthSettingsApi;
+        const s = sampleAuthSettings();
+        const breakGlass = { ...s.settings.status.breakGlass, lockedUntil: '2026-12-14T10:15:00Z' };
+        api.stored = { ...s, settings: { ...s.settings, status: { ...s.settings.status, breakGlass } } };
+      },
+    };
+    const { fixture, root } = await renderScreen(AuthSettings, locked);
+    const t = text(root);
+    expect(t).toContain('Multi-factor authentication, password expiry and password rules are set at your identity provider');
+    expect(t).toContain('Locked until');
+    expect(t).toContain('Locks for 15 minutes after 5 failed sign-ins within 15 minutes.');
+    expect(root.querySelector('a[href$="/admin/settings/general"]')).not.toBeNull();
+    expect(await seriousViolations(root)).toEqual([]);
+    const identity = TestBed.inject(IdentityApi) as FakeIdentityApi;
+    buttonByText(root, 'Unlock').click();
+    await settle(fixture);
+    expect(identity.calls).toContain('unlockUser admin');
+
+    // Only an administrator unlocks (`role: admin` of the operation).
+    const reader = await renderScreen(AuthSettings, { ...locked, capabilities: ['settings:read'] });
+    expect(text(reader.root)).toContain('Locked until');
+    expect([...reader.root.querySelectorAll('button')].some((b) => text(b) === 'Unlock')).toBe(false);
   });
 });

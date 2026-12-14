@@ -148,9 +148,9 @@ config:
 
 ## Sessions
 
-A browser session ends after `auth.sessions.idle_timeout` (1 hour) without a request or `absolute_timeout` (12 hours). Minting
-credentials and other sensitive changes need a sign-in within `recent_auth_window` (1 hour): **Confirm it is you** keeps what you
-entered. An ended session holds on all replicas within `auth.revocation_bound` (2 seconds). A provider removed from
+A session ends after `auth.sessions.idle_timeout` (1 hour) idle or `absolute_timeout` (12 hours), with a warning
+five minutes ahead. Sensitive changes need a sign-in within `recent_auth_window` (1 hour); **Confirm it is
+you** keeps what you entered. An ended session holds on all replicas within `auth.revocation_bound` (2 seconds). A provider removed from
 `auth.oidc.providers` loses its sessions at once and its synchronized memberships at the upgrade's `quader migrate`.
 
 ## The local administrator
@@ -164,7 +164,7 @@ The local administrator (`admin` by default) signs in without OIDC, for setup an
 
 Without an administrator or project Owner, sign in here and bind `admin` (**System roles**) or the Owner (**Members**).
 
-- Five failed attempts in 15 minutes from any address lock it for 15 minutes; **Unlock** (user page) or
+- Five failed attempts in 15 minutes from any address lock it for 15 minutes; **Unlock** (**Authentication settings**, user page) or
   `quader admin break-glass unlock` ends that.
 - Every sign-in, lock and unlock is a **warning** in the audit log (`auth.breakglass.*`); a sign-in fires
   `QuaderLocalAdministratorSignedIn`.

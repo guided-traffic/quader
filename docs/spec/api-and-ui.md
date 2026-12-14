@@ -4,9 +4,8 @@ Status: built, except R-API-017 (response compression, the 30 s bound of a synch
 R-API-027 (copy, move, trash can), R-API-028 (`property`; the search itself is built), R-API-029 (the README cache table), R-API-036
 (format helper operations), R-API-041 (webhooks), R-API-042 (build information), R-API-043 (the cleanup rules of build records; the
 cleanup rules' operations are built), R-API-044 (configuration as code), R-API-045 (the support bundles of the diagnostics),
-R-UI-002 (the session expiry warning), R-UI-008 (images
-embedded in a README), R-UI-013 (copy and move dialog), R-UI-032 (the page
-`/admin/settings/sign-in`), R-UI-034 (the UI-only limits shown read-only, the link to client certificates), R-UI-039 (webhooks) and R-UI-040 (builds); the
+R-UI-008 (images
+embedded in a README), R-UI-013 (copy and move dialog), R-UI-034 (the UI-only limits shown read-only, the link to client certificates), R-UI-039 (webhooks) and R-UI-040 (builds); the
 decision blocks record the state at the time of their decision.
 
 This page specifies Quader's management HTTP API and the Angular UI built on it. Part A fixes the
@@ -4409,7 +4408,28 @@ Priority: **MVP** · Covers: UI-001, UI-004
   that stands alone (R-UI-226); none while the installation has neither text.
 - A "Skip to main content" link is the first focusable element.
 - Before the session expires, a non-modal dialog warns and offers to sign in again (WCAG 2.2.1);
-  timeouts are those of R-AUTH-011.
+  timeouts are those of R-AUTH-011. Built (package RS-20, [Q-UI-2104](#q-ui-2104--the-warning-before-the-session-ends-stands-five-minutes-before-its-end-confirmed-by-whoami)):
+  five minutes before the end that `whoami` states (`credential.expiresAt`, Q-AUTH-686), **Your session ends soon** with the end's time,
+  **Not now** and **Sign in again**, at the top end under the top bar, announced, taking no focus
+  ([session-expiry.ts](../../web/src/app/core/session-expiry.ts), [session-expiry-dialog.ts](../../web/src/app/shared/session-expiry-dialog.ts)).
+
+  ```mermaid
+  sequenceDiagram
+    participant T as Tab (seen)
+    participant S as Server
+    T->>S: whoami at load
+    S-->>T: expiresAt
+    Note over T: timer: expiresAt - 5 min
+    T->>S: whoami again
+    alt end moved (idle deadline, another tab)
+      S-->>T: later expiresAt, plan again
+    else end within 5 min
+      S-->>T: same expiresAt
+      Note over T: warning: Not now / Sign in again
+      T->>S: whoami at the end
+      S-->>T: 401, dialog "Your session has ended" (R-UI-004)
+    end
+  ```
 
 Acceptance criteria:
 
@@ -4506,11 +4526,10 @@ selected tab live in query parameters; a version of a package is an object with 
 | `/admin/advisory-sources` | Advisory sources of the vulnerability data | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-022 |
 | `/admin/endpoints`, `/admin/endpoints/{endpoint}`, `/admin/endpoints/{endpoint}/rules/new`, `/admin/endpoints/{endpoint}/rules/{name}` | Endpoints and exposure rules | [endpoints.md](endpoints.md) R-EP-017 |
 | `/admin/system`, `/admin/system/jobs`, `/admin/system/backups` | System status and its tabs: jobs and backups (the tab Storage moved to Settings › Storage, ADR-316) | R-UI-038, R-UI-048, R-UI-164 |
-| `/admin/settings` (leads to `general`), `/admin/settings/general`, `/admin/settings/auth`, `/admin/settings/storage` | The group Settings: General, Authentication (Q-UI-326); Storage, the page of the stored content with its section **Download links** (R-UI-262, R-UI-200) | R-UI-031 to R-UI-034, R-UI-200, R-UI-262 |
+| `/admin/settings` (leads to `general`), `/admin/settings/general`, `/admin/settings/auth`, `/admin/settings/storage` | The group Settings: General, Authentication with the sign-in protection of R-UI-032 (Q-UI-326, [Q-UI-2105](#q-ui-2105--the-sign-in-protection-is-part-of-the-authentication-settings-no-page-sign-in)); Storage, the page of the stored content with its section **Download links** (R-UI-262, R-UI-200) | R-UI-031 to R-UI-034, R-UI-200, R-UI-262 |
 | `/admin/settings/outbound-proxies`, `/admin/settings/outbound-proxies/new`, `/admin/settings/outbound-proxies/{name}` | Outbound proxies of the group Settings: the list and a proxy's page ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-037, Q-UI-2080, Q-UI-2081) | R-REPO-037 |
 | `/admin/settings/property-sets`, `/admin/settings/property-sets/new`, `/admin/settings/property-sets/{name}` | Property sets of the group Settings: the list and a set's page ([storage.md](storage.md) R-STOR-021, Q-UI-1842) | R-STOR-021 |
 | `/admin/cleanup`, `/admin/cleanup/new`, `/admin/cleanup/{rule}`, `/admin/cleanup/{rule}/edit` | Cleanup rules of the group Settings (the role `admin`): the instance-wide rules and every run, the editor, a rule's page | R-UI-282 |
-| `/admin/settings/sign-in` | The group Settings: Sign-in (P1, specified, not built) | R-UI-031 to R-UI-034 |
 | `/admin/settings/malware` | The group Settings: Malware scanning, the switch **Only checked artifacts can be downloaded**, the backlog, the scanners and the signature database ([malware-scanning.md](malware-scanning.md) R-MAL-023) | R-MAL-023 |
 | `/admin/settings/vulnerabilities` | The group Settings: Vulnerability scanning, beside Malware scanning and built as it: what blocks the image scanning, its counts and reasons, the last failure, the image scanners and the vulnerability database with **Import now** ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-053) | R-VULN-053 |
 | `/admin/settings/signatures` | The group Settings: Signatures, the trust anchors of the installation and of the projects, the blocked signers and the public Sigstore root ([signatures.md](signatures.md) R-SIG-036) | R-SIG-036 |
@@ -6387,6 +6406,14 @@ Priority: **P1** · Covers: UI-038, UI-042
   linked to the general settings' Visibility section (R-UI-053).
 - Multi-factor authentication, password expiry and password rules belong to the identity provider
   (INV-7); the screen says so instead of offering controls.
+
+Built (package RS-20) on `/admin/settings/auth`, the page of R-UI-031
+([Q-UI-2105](#q-ui-2105--the-sign-in-protection-is-part-of-the-authentication-settings-no-page-sign-in)): the identity provider's
+sentence under the page's title; under **Local administrator** **Locked until** with **Unlock** for an administrator (the operation's
+`role: admin`) and the rule "Locks for 15 minutes after 5 failed sign-ins within 15 minutes" (Q-AUTH-687); the status section opens by
+itself while the account is locked; under **Identity providers** the link to **Visibility** of the general settings, which lists what
+anyone can read (R-UI-053). Tests: `R-UI-032 a locked local administrator …` of
+[auth-settings.spec.ts](../../web/src/app/features/settings/auth-settings.spec.ts); render `admin-settings-auth-locked`.
 
 Acceptance criteria:
 
@@ -40022,6 +40049,43 @@ would close a cycle. The repository list's summaries carry no members; the full 
 `virtual.effectiveMembers`; an entry reached through virtual members carries the tag **through** with the chain joined by `›`, and the
 deployment target is marked only among the direct members.
 **Applied in the spec:** R-UI-022.
+
+### Q-UI-2104 · The warning before the session ends stands five minutes before its end, confirmed by whoami
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-20) — selected from the options below; it stands until the owner
+objects. Built (R-UI-002): `SessionExpiry` of [session-expiry.ts](../../web/src/app/core/session-expiry.ts), `<quader-session-expiry>`
+of [session-expiry-dialog.ts](../../web/src/app/shared/session-expiry-dialog.ts), loaded by the shell with `@defer` when it is first due.
+
+Context: WCAG 2.2.1 asks that a person be warned before a time limit and can extend it with a simple act, given at least 20 seconds.
+`whoami` states the session's end ([identity-and-authentication.md](identity-and-authentication.md) Q-AUTH-686); while the tab is seen,
+the shell's own reads move the idle deadline every 30 seconds, so the warning a person meets is in practice the absolute one, which only
+a new sign-in extends.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A non-modal dialog at the top end under the top bar, five minutes before the end: the end's time, **Not now**, **Sign in again** (the sign-in with the screen as `returnTo`); `whoami` read again before it shows and at the end, and only while the tab is seen (chosen) | The person finishes typing and saves; a stale answer never warns; a hidden tab's read never keeps an idle session alive; an end renewed in another tab takes it away | A sign-in leaves the page, so unsaved input of an editor without a draft is lost |
+| (b) A modal dialog with a countdown | Cannot be missed | Interrupts typing; a countdown read aloud every second |
+| (c) A toast of the notifier | No new component | A toast with one action has no title, and a confirmation replaces it |
+| (d) **Stay signed in** that sends a request | One click, no page change | Extends only the idle deadline; at the absolute one it does nothing |
+
+**Choice:** (a). The dialog takes no focus and comes second in the tab order, after the skip link; an alert region announces it; Escape
+is **Not now**. The time is the reader's form of a time (R-UI-250). A browser whose clock runs behind the server's by minutes sees the
+warning late; no clock is compared beyond `whoami`'s value.
+
+### Q-UI-2105 · The sign-in protection is part of the authentication settings, no page Sign-in
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-20) — selected from the options below; it stands until the owner
+objects. Built (R-UI-032): [auth-settings.html](../../web/src/app/features/settings/auth-settings.html).
+
+Context: R-UI-032 had its own route `/admin/settings/sign-in`; its lockout state stood already on `/admin/settings/auth` (R-UI-031) and
+the summary of public content on **Visibility** of the general settings (R-UI-053).
+
+| Option | For | Against |
+|---|---|---|
+| (a) One page for sign-in settings: R-UI-032's lockout rule, **Unlock** and the identity provider's sentence on `/admin/settings/auth`; the public content stays on the general settings, linked (chosen) | Nothing about signing in is spread over two pages; the summary stands beside the setting that decides it | The authentication page grows by a few lines |
+| (b) A page **Sign-in** beside **Authentication** | As specified | Two settings pages about the same accounts; the lock shown twice |
+
+**Choice:** (a); the route `/admin/settings/sign-in` is gone from R-UI-003's table.
 
 ## What this does not cover
 

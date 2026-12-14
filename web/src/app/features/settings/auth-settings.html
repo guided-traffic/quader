@@ -1,4 +1,9 @@
-<quader-page-header heading="Authentication settings" i18n-heading="@@auth-settings.heading" />
+<quader-page-header
+  heading="Authentication settings"
+  i18n-heading="@@auth-settings.heading"
+  description="Multi-factor authentication, password expiry and password rules are set at your identity provider, not in Quader."
+  i18n-description="@@auth-settings.idp-owns"
+/>
 <quader-needs capability="settings:write" />
 
 @if (loadError(); as e) {
@@ -99,6 +104,9 @@
         [(expanded)]="statusOpen"
       >
         <h3 i18n="@@auth-settings.providers">Identity providers</h3>
+        <p i18n="@@auth-settings.public-content">
+          Who may read without signing in is set under <a routerLink="/admin/settings/general">Visibility in the general settings</a>.
+        </p>
         @if (st.providers.length === 0) {
           <p i18n="@@auth-settings.no-providers">No identity provider is configured.</p>
         } @else {
@@ -117,7 +125,8 @@
         }
 
         <h3 i18n="@@auth-settings.break-glass">Local administrator</h3>
-        <p>
+        <!-- One row: the state, the lock and Unlock centred on each other, so the taller button does not lift the lock off the text's line. -->
+        <p class="lock-state">
           @if (st.breakGlass.enabled) {
             <ng-container i18n="@@auth-settings.break-glass-on">Enabled.</ng-container>
           } @else {
@@ -125,8 +134,17 @@
           }
           @if (st.breakGlass.lockedUntil; as until) {
             <span class="warn"><span class="material-icons" aria-hidden="true">lock</span> <ng-container i18n="@@auth-settings.break-glass-locked">Locked until</ng-container> {{ until | time }}</span>
+            <!-- The lockout ends at once on every replica (R-AUTH-038, R-UI-032); the API takes it from an administrator only. -->
+            @if (session.hasRole('admin')) {
+              <button class="btn btn-tertiary unlock" type="button" [disabled]="unlocking()" [quaderBusy]="unlocking()" (click)="unlock(st.breakGlass.username)" i18n="@@auth-settings.unlock">Unlock</button>
+            }
           }
         </p>
+        @if (st.breakGlass.enabled) {
+          <p class="muted" i18n="@@auth-settings.lockout">
+            Locks for {{ duration(st.breakGlass.lockout.durationSeconds) }} after {st.breakGlass.lockout.threshold, plural, =1 {1&nbsp;failed sign-in} other {{{ st.breakGlass.lockout.threshold }}&nbsp;failed sign-ins}} within {{ duration(st.breakGlass.lockout.windowSeconds) }}.
+          </p>
+        }
         @switch (st.breakGlass.passwordStatus) {
           @case ('not_configured') {
             <p class="bad">

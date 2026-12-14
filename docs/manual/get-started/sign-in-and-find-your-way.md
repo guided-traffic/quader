@@ -24,7 +24,8 @@ documentation only when the repository's wiki is public too.
 ### When your session ends
 
 A session ends after a time without activity and after a maximum lifetime, by default one hour and twelve hours
-([`auth.sessions`](../reference/configuration.md#auth)). Quader then shows **Your session has ended**: **Sign in again** returns you
+([`auth.sessions`](../reference/configuration.md#auth)). Five minutes before, **Your session ends soon** names the time at the top right:
+save your changes, then **Sign in again** for a new session, or **Not now**. A tab left open in view keeps your session to its maximum lifetime: lock the screen when you leave. At the end Quader shows **Your session has ended**: **Sign in again** returns you
 to the same page, **Copy draft as JSON** first saves what you were editing, **Not now** closes the dialog. The page then shows only
 **You are signed out.** with **Sign in again**: what the session could read does not stay on the screen.
 

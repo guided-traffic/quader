@@ -205,3 +205,21 @@ export async function* authSettingsKeysWalk(page: Page): AsyncGenerator<string> 
   yield 'elsewhere';
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 }
+
+/**
+ * The local administrator locked after failed sign-ins (R-UI-032): the status opens by itself with the lockout's rule and **Unlock** for
+ * an administrator. The lock is answered in the browser; nothing is written.
+ */
+export async function* authSettingsLockedWalk(page: Page): AsyncGenerator<string> {
+  const until = new Date(Date.now() + 12 * 60_000).toISOString();
+  await changeAnswer<'AuthSettings'>(page, '/api/v1/settings/auth', (body) => {
+    const breakGlass: Schema<'AuthSettings'>['status']['breakGlass'] = { ...body.status.breakGlass, enabled: true, passwordStatus: 'ok', lockedUntil: until };
+    return { ...body, status: { ...body.status, breakGlass } };
+  });
+  await page.reload();
+  await settle(page);
+  await expect(page.locator('main quader-disclosure button[aria-expanded].toggle').last()).toHaveAttribute('aria-expanded', 'true');
+  await settle(page);
+  yield 'locked';
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+}

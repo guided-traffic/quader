@@ -630,7 +630,11 @@ func (s *Stage) bySession(r *http.Request, path, cookie string) (Result, error) 
 		return Result{}, err
 	}
 	s.o.Metrics.Attempt(string(MethodSession), "success", "")
-	return Result{Principal: info.Principal, Groups: groups, Credential: Credential{Method: MethodSession, SessionID: info.ID, SecurityKey: info.BreakGlassKey}}, nil
+	// The session's end without another request, for whoami (R-UI-002's warning, Q-AUTH-686).
+	expires := info.ExpiresAt
+	return Result{Principal: info.Principal, Groups: groups, Credential: Credential{
+		Method: MethodSession, SessionID: info.ID, SecurityKey: info.BreakGlassKey, ExpiresAt: &expires,
+	}}, nil
 }
 
 // noCredential is the last source of R-AUTH-001: the request becomes anonymous if

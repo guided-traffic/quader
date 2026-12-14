@@ -13281,10 +13281,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTH
 
-140 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+142 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 140 questions</summary>
+<summary>Q-AUTH: 142 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13428,6 +13428,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-683](spec/identity-and-authentication.md#q-auth-683--the-user-pastes-the-servers-public-key-quader-makes-no-key-for-a-client) | The user pastes the server's public key; Quader makes no key for a client | Decided by the development agent on 2026-12-11 | (a) The user pastes `id_ed25519.pub` | [ADR-382](#adr-382--an-ollama-servers-public-key-is-a-users-credential) |
 | [Q-AUTH-684](spec/identity-and-authentication.md#q-auth-684--an-ollama-keys-row-keeps-the-line-the-user-pasted) | An Ollama key's row keeps the line the user pasted | Decided by the development agent on 2026-12-12 | (a) A column `public_key` that only an `olk` row holds | [ADR-382](#adr-382--an-ollama-servers-public-key-is-a-users-credential) |
 | [Q-AUTH-685](spec/identity-and-authentication.md#q-auth-685--the-token-lists-show-an-ollama-key-only-when-its-type-is-asked-for) | The token lists show an Ollama key only when its type is asked for | Decided by the development agent on 2026-12-12 | (a) `GET /api/v1/tokens` without `type` leaves `olk` out; `type=olk` lists keys | [ADR-382](#adr-382--an-ollama-servers-public-key-is-a-users-credential) |
+| [Q-AUTH-686](spec/identity-and-authentication.md#q-auth-686--whoami-states-a-sessions-end-without-another-request) | whoami states a session's end without another request | Decided by the development agent on 2026-12-14 | (a) `credential.expiresAt` holds the earlier deadline as of the answer | — |
+| [Q-AUTH-687](spec/identity-and-authentication.md#q-auth-687--the-status-names-the-local-administrator-and-its-lockout-rule) | The status names the local administrator and its lockout rule | Decided by the development agent on 2026-12-14 | (a) `status.breakGlass` adds `username` and `lockout` (`threshold`, `windowSeconds`, `durationSeconds`) from the configuration | — |
 
 </details>
 
@@ -17310,10 +17312,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1039 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1041 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1039 questions</summary>
+<summary>Q-UI: 1041 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18356,6 +18358,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2098](spec/api-and-ui.md#q-ui-2098--invalidate-cache-is-a-closed-section-of-the-settings-and-its-question-invalidates-everything-unless-advanced-says-otherwise) | Invalidate cache is a closed section of the settings, and its question invalidates everything unless Advanced says otherwise | Decided by the development agent on 2026-12-14, building package RS-14 | (a) A closed section **Cache** with one button; the question invalidates the whole repository, metadata and misses (`all`); path prefix and scope under **Advanced** in the question | — |
 | [Q-UI-2099](spec/api-and-ui.md#q-ui-2099--no-screen-offers-the-installation-wide-cache-flush) | No screen offers the installation-wide cache flush | Decided by the development agent on 2026-12-14, building package RS-14 | (a); a screen follows when the owner asks for one. | — |
 | [Q-UI-2101](spec/api-and-ui.md#q-ui-2101--the-picker-offers-the-virtual-repositories-of-the-format-that-do-not-contain-this-one) | The picker offers the virtual repositories of the format that do not contain this one | Decided by the development agent on 2026-12-14 (RS-10) | (a) The full view of the project's virtual repositories of the format; a virtual repository from which this one is reached is left out | — |
+| [Q-UI-2104](spec/api-and-ui.md#q-ui-2104--the-warning-before-the-session-ends-stands-five-minutes-before-its-end-confirmed-by-whoami) | The warning before the session ends stands five minutes before its end, confirmed by whoami | Decided by the development agent on 2026-12-14 (RS-20) | (a) A non-modal dialog at the top end under the top bar, five minutes before the end: the end's time, **Not now**, **Sign in again** (the sign-in with the screen as `returnTo`); `whoami` read again before it shows and at the end, and only while the tab is seen | — |
+| [Q-UI-2105](spec/api-and-ui.md#q-ui-2105--the-sign-in-protection-is-part-of-the-authentication-settings-no-page-sign-in) | The sign-in protection is part of the authentication settings, no page Sign-in | Decided by the development agent on 2026-12-14 (RS-20) | (a); the route `/admin/settings/sign-in` is gone from R-UI-003's table. | — |
 
 </details>
 

@@ -1,4 +1,5 @@
 - heading "Authentication settings" [level=1]
+- paragraph: Multi-factor authentication, password expiry and password rules are set at your identity provider, not in Quader.
 - heading "Token lifetimes" [level=2]:
   - button "Token lifetimes" [expanded]
 - paragraph: In days; fractions are allowed, at least <time>.

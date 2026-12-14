@@ -2,6 +2,12 @@
   <a class="skip-link" href="#main" (click)="skipToMain($event)" i18n="@@shell.skip"
     >Skip to main content</a
   >
+  <!-- The warning before the session ends (R-UI-002, WCAG 2.2.1): non-modal, early in the tab order, its code loaded when it is due. -->
+  @if (expiry.warning(); as endsAt) {
+    @defer (on immediate) {
+      <quader-session-expiry [endsAt]="endsAt" (dismissed)="expiry.dismiss()" />
+    }
+  }
 
   <!-- The top bar (Q-UI-127): the mark and the sidebar toggle, the search in the middle, the actions at the end. -->
   <header class="topbar">

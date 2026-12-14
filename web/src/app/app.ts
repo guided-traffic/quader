@@ -41,6 +41,7 @@ import { ProjectMark } from './shared/ui/project-mark';
 import { PreferencesStore } from './core/preferences-store';
 import { TimeFormatStore } from './core/time-format-store';
 import { SessionStore } from './core/session-store';
+import { SessionExpiry } from './core/session-expiry';
 import { Banner } from './shared/banner';
 import { CapacityNotice } from './shared/capacity-notice';
 import { ErrorNotice } from './shared/error-notice';
@@ -54,6 +55,7 @@ import { UpstreamDownloadsButton } from './shared/upstream-downloads/upstream-do
 import { Loading } from './shared/ui/loading';
 import { LegalFooter } from './shared/legal-footer';
 import { SignedOut } from './shared/signed-out';
+import { SessionExpiryDialog } from './shared/session-expiry-dialog';
 
 /** Whether a key typed at `target` is text: a text field, a text area, a select or an editable element. */
 function isTextTarget(target: EventTarget | null): boolean {
@@ -99,6 +101,7 @@ function isBare(route: ActivatedRouteSnapshot | null): boolean {
     Notices,
     LegalFooter,
     SignedOut,
+    SessionExpiryDialog,
   ],
   // Escape closes the drawer (the key bubbles up from the focus trapped in it); the pinned sidebar stays. `/`, Ctrl+K and ⌘K
   // focus the search (R-UI-095).
@@ -109,6 +112,8 @@ function isBare(route: ActivatedRouteSnapshot | null): boolean {
 export class App {
   protected readonly layout = inject(Layout);
   protected readonly session = inject(SessionStore);
+  /** The warning before the session ends (R-UI-002): a non-modal dialog, its code loaded when it is first due (`@defer`). */
+  protected readonly expiry = inject(SessionExpiry);
   protected readonly avatars = inject(AvatarStore);
   protected readonly navigation = inject(Navigation);
   protected readonly preferences = inject(PreferencesStore);

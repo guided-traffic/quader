@@ -7655,8 +7655,8 @@ paths:
       summary: Read the caller's principal and credential
       description: |
         The principal and the credential that proved it, for any credential (R-AUTH-028, R-API-021). `credential.type`
-        is `pat`, `sat`, `cit` or `session`; `tokenId`, `scope` and `expiresAt` describe a token and are
-        `null` for a session. An anonymous caller answers `401`, so the UI learns whether to start the application or
+        is `pat`, `sat`, `cit` or `session`; `tokenId` and `scope` describe a token and are `null` for a session; `expiresAt` is
+        a token's expiry or a session's end without another request (Q-AUTH-686). An anonymous caller answers `401`, so the UI learns whether to start the application or
         the sign-in: `code` is `session_expired` when the session cookie names no live session (malformed, unknown,
         ended, or of a disabled user; the answer does not say which), and the UI then opens the sign-in screen with the
         notice that the session has ended (R-UI-004).
@@ -38733,10 +38733,13 @@ components:
             $ref: "#/components/schemas/AuthSettingsProvider"
         breakGlass:
           type: object
-          required: [enabled, passwordStatus, lockedUntil, rpId, securityKeys]
+          required: [enabled, username, passwordStatus, lockedUntil, lockout, rpId, securityKeys]
           properties:
             enabled:
               type: boolean
+            username:
+              type: string
+              description: "`auth.break_glass.username`: the name `POST /api/v1/users/{username}/unlock` takes (R-AUTH-014)."
             passwordStatus:
               type: string
               enum: [ok, not_configured, unusable, superseded, not_applicable]
@@ -38752,6 +38755,16 @@ components:
             lockedUntil:
               type: [string, "null"]
               format: date-time
+              description: The end of the lockout in force (R-AUTH-038); `null` while the account is not locked. `POST /api/v1/users/{username}/unlock` ends it.
+            lockout:
+              type: object
+              description: "`auth.break_glass.lockout` of the configuration (R-AUTH-038), read-only: the account locks for `durationSeconds` after `threshold` failed sign-ins within `windowSeconds`."
+              additionalProperties: false
+              required: [threshold, windowSeconds, durationSeconds]
+              properties:
+                threshold: {type: integer, minimum: 1}
+                windowSeconds: {type: integer}
+                durationSeconds: {type: integer}
             rpId:
               type: [string, "null"]
               description: |
@@ -38846,8 +38859,10 @@ components:
           providers: [{id: corp, displayName: Corporate SSO, available: true}]
           breakGlass:
             enabled: true
+            username: admin
             passwordStatus: ok
             lockedUntil: null
+            lockout: {threshold: 5, windowSeconds: 900, durationSeconds: 900}
             rpId: quader.example.com
             securityKeys: [{name: safe-a, credentialId: Xk3vQ2bN8sWm1pLr7tYc0A, algorithm: ES256}]
           sessions: {idleTimeoutSeconds: 3600, absoluteTimeoutSeconds: 43200, maxPerUser: 20, recentAuthWindowSeconds: 3600}
@@ -39169,7 +39184,10 @@ components:
         expiresAt:
           type: [string, "null"]
           format: date-time
-          description: The token's expiry; `null` for a session and for a non-expiring token.
+          description: |
+            When the credential stops authenticating: a token's expiry, `null` for a token that does not expire; for a session its end
+            without another request, the earlier of its absolute deadline and its idle deadline as of this answer (R-AUTH-011, Q-AUTH-686).
+            A later request moves the idle deadline; the UI reads it again before it warns that the session ends (R-UI-002).
         securityKey:
           type: string
           description: |

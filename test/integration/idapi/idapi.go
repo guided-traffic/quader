@@ -123,7 +123,7 @@ func principalOf(res auth.Result) caller.Principal {
 		Credential: caller.Credential{
 			Method: caller.AuthMethod(res.Credential.Method), SessionID: res.Credential.SessionID,
 			TokenID: res.Credential.TokenID, TokenType: caller.TokenType(res.Credential.TokenType),
-			Scope: res.Credential.Scope,
+			Scope: res.Credential.Scope, ExpiresAt: res.Credential.ExpiresAt,
 		},
 	}
 	for _, g := range res.Groups {

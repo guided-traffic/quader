@@ -215,8 +215,17 @@ func (e *entry) info() Info {
 		ID:         e.id,
 		Principal:  principal.Principal{ID: e.principalID, Kind: kind, Name: e.principalName, Status: principal.Status(e.principalStatus)},
 		AuthMethod: e.authMethod, ProviderID: e.providerID, BreakGlassKey: e.breakGlassKey, AuthenticatedAt: e.authenticatedAt,
-		csrf: e.csrf, authLocal: e.authLocal,
+		ExpiresAt: e.expiresAt(), csrf: e.csrf, authLocal: e.authLocal,
 	}
+}
+
+// expiresAt is the earlier of the two deadlines of [entry.live]: the time the session ends without another request.
+func (e *entry) expiresAt() time.Time {
+	idle := e.seen().Add(e.idle)
+	if e.absDeadline.Before(idle) {
+		return e.absDeadline
+	}
+	return idle
 }
 
 // errGone marks a row that does not authenticate: absent, ended, or of a

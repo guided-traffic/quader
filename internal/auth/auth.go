@@ -67,7 +67,8 @@ type Credential struct {
 	// TechnicalTokenID is the technical token of a service-account token (R-AUTH-045), from the token cache entry; empty for
 	// every other credential.
 	TechnicalTokenID string
-	// ExpiresAt is the token's expiry, nil when it has none or the credential is no token.
+	// ExpiresAt is when the credential stops authenticating: a token's expiry, or a session's end without another request (the
+	// earlier of its two deadlines, Q-AUTH-686); nil for a token that does not expire and for every other credential.
 	ExpiresAt     *time.Time
 	Scope         *scope.Scope // nil: no ceiling (sessions)
 	BasicUsername string

@@ -123,8 +123,9 @@ type Credential struct {
 	// cache entry, so it costs no query; empty for every credential that is no service-account token. For a registry
 	// token it is the one of the quader token the registry token was issued for.
 	TechnicalTokenID string
-	// ExpiresAt is the token's expiry; nil for a token that does not expire and for a credential that is no
-	// token. The marking of a Bastion request reports it (R-BAS-013).
+	// ExpiresAt is when the credential stops authenticating: a token's expiry, or a session's end without another request
+	// (Q-AUTH-686); nil for a token that does not expire and for every other credential. whoami states it; the marking of a
+	// Bastion request reports a token's (R-BAS-013).
 	ExpiresAt *time.Time
 	// Scope is the token's ceiling: the owner's grants at use time intersected
 	// with it (R-AUTH-024, R-AUTHZ-013); it never grants anything. Nil means there

@@ -170,6 +170,31 @@ export class SessionStore {
     return this.load();
   }
 
+  /**
+   * Reads `whoami` again for the session's expiry, which every request moves (R-UI-002's warning, `SessionExpiry`). A 401 ends the
+   * session as during use: `whoami` is a probe the interceptor leaves alone. Another principal behind the cookie (a sign-in in another
+   * tab) loads the session anew; any other failure is thrown.
+   */
+  async refreshWhoami(): Promise<void> {
+    if (this._state() !== 'authenticated') return;
+    let answer: Whoami;
+    try {
+      answer = await this.api.whoami();
+    } catch (e) {
+      if (e instanceof ApiError && e.signedOut) {
+        this.markEnded();
+        return;
+      }
+      throw e;
+    }
+    if (this._state() !== 'authenticated') return;
+    if (answer.principal.id !== this._whoami()?.principal.id) {
+      await this.reload();
+      return;
+    }
+    this._whoami.set(answer);
+  }
+
   /** Re-reads `authz/me` after an own permission change (R-UI-046); clears the check cache. */
   async refreshCapabilities(): Promise<void> {
     this.checkCache.clear();

@@ -13746,8 +13746,17 @@ type AuthSettingsScimToken struct {
 // AuthSettingsStatus Read-only status (R-AUTH-040). The local administrator's password and the issuer details are not part of it.
 type AuthSettingsStatus struct {
 	BreakGlass struct {
-		Enabled     bool       `json:"enabled"`
+		Enabled bool `json:"enabled"`
+
+		// LockedUntil The end of the lockout in force (R-AUTH-038); `null` while the account is not locked. `POST /api/v1/users/{username}/unlock` ends it.
 		LockedUntil *time.Time `json:"lockedUntil"`
+
+		// Lockout `auth.break_glass.lockout` of the configuration (R-AUTH-038), read-only: the account locks for `durationSeconds` after `threshold` failed sign-ins within `windowSeconds`.
+		Lockout struct {
+			DurationSeconds int `json:"durationSeconds"`
+			Threshold       int `json:"threshold"`
+			WindowSeconds   int `json:"windowSeconds"`
+		} `json:"lockout"`
 
 		// PasswordStatus Whether the replica that answers can verify the local administrator's password (R-AUTH-014). `ok`: the account is
 		// enabled and holds the newest password. `not_configured`: the account is enabled but
@@ -13768,6 +13777,9 @@ type AuthSettingsStatus struct {
 		// configuration: read-only, set in the Helm configuration. Empty: the local administrator signs in with the password
 		// alone. With one or more, the local sign-in needs the password and an assertion of any one of them.
 		SecurityKeys []BreakGlassSecurityKey `json:"securityKeys"`
+
+		// Username `auth.break_glass.username`: the name `POST /api/v1/users/{username}/unlock` takes (R-AUTH-014).
+		Username string `json:"username"`
 	} `json:"breakGlass"`
 
 	// CliLogin The browser login of command-line tools (R-AUTH-034, R-AUTH-036), read-only from the Helm configuration.
@@ -30384,7 +30396,9 @@ type Whoami struct {
 
 // WhoamiCredential defines model for WhoamiCredential.
 type WhoamiCredential struct {
-	// ExpiresAt The token's expiry; `null` for a session and for a non-expiring token.
+	// ExpiresAt When the credential stops authenticating: a token's expiry, `null` for a token that does not expire; for a session its end
+	// without another request, the earlier of its absolute deadline and its idle deadline as of this answer (R-AUTH-011, Q-AUTH-686).
+	// A later request moves the idle deadline; the UI reads it again before it warns that the session ends (R-UI-002).
 	ExpiresAt *time.Time `json:"expiresAt"`
 
 	// Scope The token's scope; `null` for a session.

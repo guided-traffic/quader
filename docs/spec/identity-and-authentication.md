@@ -2995,8 +2995,9 @@ own tokens, and absent for anyone else, such as a holder of `tokens:read` alone
 - `GET /api/v1/tokens/current` returns the token that authenticates the request (404
   `not_a_token` for sessions).
 - `GET /api/v1/auth/whoami` returns `{"principal": {"kind", "name", "id", "groups"}, "credential":
-  {"type", "tokenId", "scope", "expiresAt"}}` for any credential; a session shows `type: "session"`
-  and `null` for the other three (Q-AUTH-44).
+  {"type", "tokenId", "scope", "expiresAt"}}` for any credential; a session shows `type: "session"`,
+  `null` for `tokenId` and `scope` (Q-AUTH-44), and as `expiresAt` its end without another request: the earlier of its
+  absolute and its idle deadline (R-AUTH-011, [Q-AUTH-686](#q-auth-686--whoami-states-a-sessions-end-without-another-request)).
 
 **Record fields:** `id`, `type`, `hint`, `owner`, `description`, `scope`, `createdAt`,
 `createdBy`, `createdVia`, `expiresAt`, `lastUsedAt`, `lastUsedAddr`, `state`, `revokedAt`,
@@ -4203,8 +4204,9 @@ YAML (INV-15).
 - the effective runtime values, at the top level of the answer and in the shape `PATCH` takes, so
   that a body obtained by `GET` can be sent back (Q-AUTH-45);
 - the YAML ceilings they are bound by;
-- read-only status: providers with discovery state, local administrator enabled, locked, and the state
-  of its password on the replica that answers (`passwordStatus`: `ok`, `not_configured`, `unusable`,
+- read-only status: providers with discovery state, local administrator enabled, its username, locked and the lockout rule of
+  `auth.break_glass.lockout` (R-AUTH-038, [Q-AUTH-687](#q-auth-687--the-status-names-the-local-administrator-and-its-lockout-rule)),
+  and the state of its password on the replica that answers (`passwordStatus`: `ok`, `not_configured`, `unusable`,
   `superseded` or `not_applicable`; Q-AUTH-179, Q-AUTH-610), session timeouts, the client switches, the command-line login poll binding mode (R-AUTH-034, with a
   warning when it is `off`, and another when it is not `off` while `server.trusted_proxies` is
   empty), and the SCIM state.
@@ -5722,7 +5724,7 @@ session shows; the UI shell shows the groups of the principal (R-API-021).
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) The page's shape only | `credential.type` has no value for a session | Exactly the page | The UI cannot tell a session from a token, and a session has no groups to show |
-| (b) The page's shape plus `principal.groups` and `credential.type: session` (chosen) | A session shows `type: "session"` and `null` for `tokenId`, `scope` and `expiresAt`; the principal lists its group names | The UI reads one answer | One member beyond the page |
+| (b) The page's shape plus `principal.groups` and `credential.type: session` (chosen) | A session shows `type: "session"` and `null` for `tokenId`, `scope` and `expiresAt` (its `expiresAt` since [Q-AUTH-686](#q-auth-686--whoami-states-a-sessions-end-without-another-request) its end); the principal lists its group names | The UI reads one answer | One member beyond the page |
 
 **Choice:** (b); `principal.kind` is `user`, `service_account`, `ci` or `break_glass`.
 
@@ -7912,6 +7914,40 @@ owner objects.
 | (c) The token routes do not know keys at all | Clean separation | — | An administrator could not find or revoke a user's key through R-AUTH-028 and R-AUTH-029 |
 
 **Choice:** (a). `GET`, `DELETE /api/v1/tokens/{id}` reach a key by its ID as any token. **Applied in the spec:** R-AUTH-049; ADR-382.
+
+### Q-AUTH-686 · whoami states a session's end without another request
+
+Status: **Decided by the development agent on 2026-12-14**, building package RS-20 — selected from the options below; it stands until the
+owner objects. Built: `ExpiresAt` of `session.Info` ([store.go](../../internal/auth/session/store.go) `expiresAt`), passed by the stage
+as the credential's `ExpiresAt` to [sessions_api.go](../../internal/api/v1/sessions_api.go).
+
+The UI's warning before a session ends ([api-and-ui.md](api-and-ui.md) R-UI-002) needs the end. A session ends at the earlier of two
+deadlines (R-AUTH-011); the idle one moves with every request, the absolute one never.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `credential.expiresAt` holds the earlier deadline as of the answer (chosen) | One member, one meaning for every credential: when it stops authenticating | No member beside the token's; the value is the one that matters now | A later request makes it stale; the reader reads it again before it acts |
+| (b) Two members, the absolute and the idle deadline | Both facts | A reader sees which one ends the session | Two members for one question; a reader still has to take the earlier |
+| (c) Seconds left instead of a time | No clock comparison | Immune to a browser's wrong clock | A second meaning beside the token's `expiresAt`; stale as soon as it is read |
+
+**Choice:** (a). The idle deadline counts from the replica's kept `last_seen_at`, a lower bound of the row's, so the value is never later
+than the session's real end. **Applied in the spec:** R-AUTH-028.
+
+### Q-AUTH-687 · The status names the local administrator and its lockout rule
+
+Status: **Decided by the development agent on 2026-12-14**, building package RS-20 — selected from the options below; it stands until the
+owner objects. Built: `authSettings` of [authsettings_api.go](../../internal/api/v1/authsettings_api.go).
+
+[api-and-ui.md](api-and-ui.md) R-UI-032 shows the local administrator's lockout state and threshold with **Unlock**, which is
+`POST /api/v1/users/{username}/unlock` of the account's name.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `status.breakGlass` adds `username` and `lockout` (`threshold`, `windowSeconds`, `durationSeconds`) from the configuration (chosen) | The page reads one answer | The values are configuration, read-only like the rest of the status | Two members more |
+| (b) The page reads the user list for the account and shows no rule | No change of the answer | — | A second read and a permission (`identities:read`) the settings' reader may lack; no threshold |
+
+**Choice:** (a). The name is no secret of the account (its password and keys are); a reader of the settings is an administrator or holds
+`settings:read`. **Applied in the spec:** R-AUTH-040.
 
 ## What this does not cover
 

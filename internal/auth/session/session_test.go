@@ -232,3 +232,24 @@ func TestR_AUTH_011_RecentAuthentication(t *testing.T) {
 		}
 	})
 }
+
+// The session's end without another request, which whoami states for the UI's warning (R-UI-002, Q-AUTH-686).
+func TestR_AUTH_011_ExpiresAtIsTheEarlierDeadline(t *testing.T) {
+	now := time.Now()
+	t.Run("R-AUTH-011 the idle deadline counts from the kept last_seen_at while it comes first", func(t *testing.T) {
+		e := &entry{absDeadline: now.Add(12 * time.Hour), idle: time.Hour, lastSeen: now.Add(-10 * time.Minute)}
+		if got := e.info().ExpiresAt; !got.Equal(now.Add(50 * time.Minute)) {
+			t.Fatalf("expires at %v, want the idle deadline %v", got, now.Add(50*time.Minute))
+		}
+		e.advance(now)
+		if got := e.info().ExpiresAt; !got.Equal(now.Add(time.Hour)) {
+			t.Fatalf("after a touch: %v", got)
+		}
+	})
+	t.Run("R-AUTH-011 the absolute deadline once it comes before the idle one", func(t *testing.T) {
+		e := &entry{absDeadline: now.Add(20 * time.Minute), idle: time.Hour, lastSeen: now}
+		if got := e.info().ExpiresAt; !got.Equal(now.Add(20 * time.Minute)) {
+			t.Fatalf("expires at %v, want the absolute deadline", got)
+		}
+	})
+}

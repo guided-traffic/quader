@@ -200,9 +200,9 @@ import {
 import { downloadsButtonWalk, downloadsExpected, downloadsPanelWalk } from './upstream-downloads';
 import { failureExpected, failureNotices, failureStates } from './failures';
 import { loginLoadsWalk } from './login-loads';
-import { authSettingsKeysWalk, loginKeyWalk, registerKeyWalk } from './security-keys';
+import { authSettingsKeysWalk, authSettingsLockedWalk, loginKeyWalk, registerKeyWalk } from './security-keys';
 import { cliLoginExpected, cliLoginWalk, deviceWalk } from './cli-login';
-import { sessionEndDialogWalk, sessionEndExpected, sessionEndVisitorSameWalk, sessionEndVisitorWalk, sessionEndWalk } from './session-end';
+import { sessionEndDialogWalk, sessionEndExpected, sessionEndVisitorSameWalk, sessionEndVisitorWalk, sessionEndWalk, sessionExpiryWalk } from './session-end';
 import { loadingWalk, pageLoadExpected, pageLoadNotices, pageLoadWalk, pullPanelWalk } from './loading';
 import {
   adminLists,
@@ -6205,6 +6205,8 @@ export const screens: readonly Screen[] = [
   { id: 'admin-settings-auth', path: '/ui/admin/settings/auth', kinds: admins, de: true },
   // The local administrator's keys and the banner of its session (R-AUTH-048): none declared, two, and the page at another host.
   { id: 'admin-settings-auth-keys', path: '/ui/admin/settings/auth', kinds: admins, walk: authSettingsKeysWalk, de: true },
+  // The local administrator locked after failed sign-ins (R-UI-032): the status open with the lockout's rule and Unlock.
+  { id: 'admin-settings-auth-locked', path: '/ui/admin/settings/auth', kinds: ['admin'], walk: authSettingsLockedWalk, de: true },
   // SCIM provisioning (R-UI-031, R-AUTH-039): Off as the profile is, then on without a token, the token issued and shown once, an issued
   // token with the question of Issue new token, and the token of the Helm configuration with its reason (renders/scim.ts).
   { id: 'admin-settings-auth-scim', path: '/ui/admin/settings/auth', kinds: ['admin'], walk: scimSettings, de: true, states: overlays('replace', 'declared-reason') },
@@ -6256,6 +6258,8 @@ export const screens: readonly Screen[] = [
   // The owner's case of 2026-11-30 (R-UI-004, session-end.ts): the session ends while System status is open, on an installation
   // without public content; the dialog over an empty page, then the calm line after "Not now".
   { id: 'session-ended-system', path: '/ui/admin/system', kinds: admins, walk: sessionEndWalk, expected: sessionEndExpected, only: narrowAndWide, de: true },
+  // The warning before the session ends (R-UI-002, WCAG 2.2.1): non-modal, under the top bar, over the start page that stays usable.
+  { id: 'session-expiry', path: '/ui/projects', kinds: ['plain'], walk: sessionExpiryWalk, de: true },
   // A dialog of the page open when the session ends: it closes, the session's dialog stays over an empty page.
   { id: 'session-ended-dialog', path: '/ui/admin/bastions', kinds: admins, walk: sessionEndDialogWalk, expected: sessionEndExpected, only: narrowAndWide },
   // With public content (the owner, 2026-12-02): "Continue without signing in" leads from System status, which only a signed-in caller

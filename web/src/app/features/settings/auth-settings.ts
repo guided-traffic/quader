@@ -28,6 +28,7 @@ import { Help } from '../../shared/ui/help';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { TimePipe } from '../../shared/time-pipe';
 import { ScimSection } from './scim-section';
+import { IdentityApi } from '../../api/identity-api';
 
 /** The states of the break-glass password in which every local sign-in on the answering replica is refused (R-AUTH-040). */
 const refusesBreakGlass: ReadonlySet<string> = new Set(['not_configured', 'unusable', 'superseded']);
@@ -44,8 +45,9 @@ interface Form {
 /**
  * Authentication settings (R-UI-031, R-AUTH-040): the runtime values (token lifetimes per type and the expiry notice, a section
  * open from the start) bounded by the ceilings of the installation's configuration, which are shown next to them, SCIM provisioning
- * in a section of its own (`<quader-scim-section>`, R-AUTH-039), and the read-only status of providers, break-glass (with its declared
- * security keys and their relying party ID, R-AUTH-048), sessions and client switches in a section. The save sends a merge patch of the
+ * in a section of its own (`<quader-scim-section>`, R-AUTH-039), and the read-only status of providers, break-glass (its lockout with
+ * **Unlock** for an administrator, R-UI-032; its declared security keys and their relying party ID, R-AUTH-048), sessions and client
+ * switches in a section. What belongs to the identity provider (multi-factor authentication, password rules) is said, not offered. The save sends a merge patch of the
  * changed members with `If-Match`; a 412 opens the conflict dialog; recent authentication applies (the draft survives the sign-in).
  *
  * The status is live (R-UI-213, Q-UI-1800): it is read again every `LIVE_IDLE_MS` while the page is seen, and at once after a SCIM token
@@ -71,10 +73,17 @@ interface Form {
     .credential {
       overflow-wrap: anywhere;
     }
+    .lock-state {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--quader-space-1) var(--quader-space-2);
+    }
   `,
 })
 export class AuthSettings {
   private readonly api = inject(AuthSettingsApi);
+  private readonly identity = inject(IdentityApi);
   private readonly conflicts = inject(ConflictResolver);
   private readonly notifier = inject(Notifier);
   private readonly drafts = inject(DraftStore);
@@ -85,6 +94,8 @@ export class AuthSettings {
   protected readonly loadError = signal<ApiError | null>(null);
   protected readonly saveError = signal<ApiError | null>(null);
   protected readonly busy = signal(false);
+  /** **Unlock** of the local administrator was sent and its answer is open (R-UI-032). */
+  protected readonly unlocking = signal(false);
 
   protected readonly patDefault = signal('');
   protected readonly patMax = signal('');
@@ -171,7 +182,22 @@ export class AuthSettings {
 
   private takeStatus(status: AuthSettingsStatus): void {
     this.status.set(status);
-    if (refusesBreakGlass.has(status.breakGlass.passwordStatus)) this.statusOpen.set(true);
+    // A locked account cannot sign in either (R-UI-032): the section opens with its Unlock.
+    if (refusesBreakGlass.has(status.breakGlass.passwordStatus) || status.breakGlass.lockedUntil) this.statusOpen.set(true);
+  }
+
+  /** Ends the lockout of the local administrator on every replica (R-AUTH-038, R-UI-032), then reads the status again. */
+  protected async unlock(username: string): Promise<void> {
+    this.unlocking.set(true);
+    try {
+      await this.identity.unlockUser(username);
+      this.notifier.status($localize`:@@auth-settings.unlocked:The local administrator is unlocked.`);
+      await this.refreshStatus();
+    } catch (e) {
+      this.saveError.set(asApiError(e));
+    } finally {
+      this.unlocking.set(false);
+    }
   }
 
   private apply(f: Form): void {

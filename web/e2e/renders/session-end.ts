@@ -130,3 +130,21 @@ async function endSession(page: Page, publicContent: boolean): Promise<void> {
 export const sessionEndExpected = [
   { match: /^(GET|HEAD) \/api\/v1\/\S+ answered 401$/, why: 'the walk answers every call with the end of the session; the visitor it continues as has no session' },
 ];
+
+/**
+ * The warning before the session ends (R-UI-002, WCAG 2.2.1): `whoami` answers in the browser that the session ends in three minutes,
+ * so the warning stands at once after the load, at the top end under the top bar, over a screen that stays usable. Nothing is written.
+ */
+export async function* sessionExpiryWalk(page: Page): AsyncGenerator<string> {
+  const whoami = (url: URL): boolean => url.pathname === '/api/v1/auth/whoami';
+  const endsAt = new Date(Date.now() + 3 * 60_000).toISOString();
+  await page.route(whoami, (route) =>
+    amend<'Whoami'>(route, (body) => ({ ...body, credential: { ...body.credential, expiresAt: endsAt } })),
+  );
+  await page.reload();
+  await expect(page.locator('quader-session-expiry [role="dialog"]')).toBeVisible();
+  // Non-modal: the page keeps the focus and no backdrop covers it.
+  await expect(page.locator('.quader-dialog-backdrop')).toHaveCount(0);
+  yield 'warning';
+  await page.unroute(whoami);
+}

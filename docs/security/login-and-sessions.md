@@ -123,6 +123,11 @@ lock or a rotation reaches every replica.
   query per credential, and a database that does not answer gives 503, never an acceptance (Q-AUTH-10). The idle and absolute
   deadlines are decided from the row: a replica whose own view has passed a deadline reads the row again and ends the session
   only if the row says so (Q-AUTH-13).
+- **The end the UI warns of** (R-UI-002, Q-AUTH-686): `whoami` states the earlier deadline, counted from the replica's kept
+  `last_seen_at`, a lower bound of the row's, so it is never later than the real end. The tab reads it again before it warns and at the
+  end, and only while it is seen ([session-expiry.ts](../../web/src/app/core/session-expiry.ts)): a read of a hidden tab would itself
+  move the idle deadline. What the shell's other reads of a seen tab do to that deadline is
+  [H-3593](#h-3593--a-tab-left-open-and-seen-keeps-its-session-until-the-absolute-deadline).
 - **Ends** (`Logout`, `EndForPrincipal`, `EndBreakGlass`, `EndAll`): the end and its change message of the area `auth` commit
   together, so every replica drops the session within the revocation bound whatever Valkey does.
 - **A removed login provider** (R-AUTH-009): a replica that does not list the provider refuses its sessions (`unlisted` in
@@ -317,11 +322,22 @@ Q-AUTH-410). Subject: the session cookie of a browser with several tabs of Quade
 The answer clears `__Host-qdr_session` and `__Host-qdr_csrf` with `Max-Age=0`, and a `Set-Cookie` cannot say "only if the cookie
 still holds the value I was sent". If tab A loads a page while its browser still holds an ended session's cookie, and tab B
 completes a sign-in whose answer sets the new cookie before A's `whoami` answer arrives, that answer clears B's new cookie: B's
-next request answers `session_expired`, and its user signs in once more. The window is the round trip of one request, sent only
-when a page of the UI loads (`authGuard`); every other route leaves the cookies alone, which is why Q-AUTH-177 rejected clearing on
+next request answers `session_expired`, and its user signs in once more. The window is the round trip of one request, sent when a
+page of the UI loads (`authGuard`) and once more by a seen tab at the end of a session it warned of (R-UI-002, `SessionExpiry`); every
+other route leaves the cookies alone, which is why Q-AUTH-177 rejected clearing on
 every `session_expired`. The outcome is one more sign-in, never a session of another user and never access. What makes it real: a
 browser that kept an ended session's cookie in which the user opens Quader in two tabs at once and signs in in one of them while
 the other is still loading.
+
+### H-3593 · A tab left open and seen keeps its session until the absolute deadline
+
+Stage: the session's touch in `Validate` ([store.go](../../internal/auth/session/store.go), at most every 60 s). Subject: a UI session
+whose tab stays open and in view. The shell reads the banner and the maintenance mode every 30 s while the tab is seen
+([banner-store.ts](../../web/src/app/core/banner-store.ts), R-UI-033), and a live view reads its data again (R-UI-213); each read
+touches the session, so `idle_timeout` (default 1 h) never ends it, and only `absolute_timeout` (default 12 h, the local administrator's
+1 h) does. A hidden or closed tab reads nothing and its session ends idle as specified; the warning before the end
+reads only while the tab is seen (Q-UI-2104). The polls are the owner's rule that no view needs a reload. What makes it real: an
+unlocked, unattended screen with Quader in view, which the screen lock of the workstation closes.
 
 ### H-2521 · A sign-in through an older replica during the rollout that removes a provider keeps its synchronized groups
 

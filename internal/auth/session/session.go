@@ -32,6 +32,10 @@ type Info struct {
 	// AuthenticatedAt is the last interactive authentication (R-AUTH-011), as the
 	// row stores it.
 	AuthenticatedAt time.Time
+	// ExpiresAt is when the session ends unless another request comes: the earlier of its absolute deadline and its idle deadline
+	// (R-AUTH-011), as this replica knows them after the request's touch. The idle deadline is counted from the replica's kept
+	// last_seen_at, a lower bound of the row's, so the value is never later than the row's end (R-UI-002's warning, Q-AUTH-686).
+	ExpiresAt time.Time
 
 	csrf []byte
 	// authLocal is AuthenticatedAt on this replica's monotonic clock, derived
