@@ -7,6 +7,7 @@ import (
 	"compress/gzip"
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"reflect"
 	"strings"
@@ -203,7 +204,7 @@ func TestR_TF_022_TheViewsOfAModule(t *testing.T) {
 		} else {
 			m, err = FromTarGz(ctx, bytes.NewReader(b), Limits, "")
 		}
-		if err != nil || m.Readme.File != "README.md" || !reflect.DeepEqual(m.Views, want) {
+		if err != nil || m.Readme.File != "README.md" || !reflect.DeepEqual(withoutInterfaces(m.Views), want) {
 			t.Errorf("%s: %+v, %v; want the views %+v", fixture, m, err, want)
 		}
 	}
@@ -223,20 +224,22 @@ func TestR_TF_022_TheViewsOfAModule(t *testing.T) {
 		{"infra/network/modules/subnet/README.md", "subnet"},
 		{"infra/network/examples/one/README", "one"},
 	}
-	if got := bothAt(t, "", files...); got.Readme.Text != "root" || !reflect.DeepEqual(got.Views, []rows.ModuleView{
+	// modules/dns has no README but a .tf file: a view of its interface alone (Q-TF-90).
+	if got := bothAt(t, "", files...); got.Readme.Text != "root" || !reflect.DeepEqual(withoutInterfaces(got.Views), []rows.ModuleView{
 		{Path: "examples/complete", Readme: rows.Readme{File: "README.txt", Text: "complete"}},
+		{Path: "modules/dns"},
 		{Path: "modules/vpc", Readme: rows.Readme{File: "readme.md", Text: "vpc"}},
 	}) {
 		t.Errorf("the archive's root: %+v", got)
 	}
 	if got := bothAt(t, "infra/network", files...); got.Readme != (rows.Readme{File: "README.md", Text: "the subdirectory's"}) ||
-		!reflect.DeepEqual(got.Views, []rows.ModuleView{
+		!reflect.DeepEqual(withoutInterfaces(got.Views), []rows.ModuleView{
 			{Path: "examples/one", Readme: rows.Readme{File: "README", Text: "one"}},
 			{Path: "modules/subnet", Readme: rows.Readme{File: "README.md", Text: "subnet"}},
 		}) {
 		t.Errorf("a subdirectory's module: %+v", got)
 	}
-	if got := bothAt(t, "infra/none", files...); got.Readme != (rows.Readme{}) || got.Views != nil {
+	if got := bothAt(t, "infra/none", files...); got.Readme != (rows.Readme{}) || got.Views != nil || got.Interface != nil {
 		t.Errorf("a root the archive lacks documents nothing: %+v", got)
 	}
 
@@ -247,5 +250,80 @@ func TestR_TF_022_TheViewsOfAModule(t *testing.T) {
 	got := bothAt(t, "", many...)
 	if len(got.Views) != rows.MaxModuleViews || got.Views[0].Path != "modules/m01" {
 		t.Errorf("past the bound: %d views from %s, want 64 from modules/m01 (m00 is the 65th the archive names)", len(got.Views), got.Views[0].Path)
+	}
+}
+
+// withoutInterfaces are the views without what their .tf files declare, which TestR_TF_022_TheInterfaceOfAModuleAndItsViews checks.
+func withoutInterfaces(vs []rows.ModuleView) []rows.ModuleView {
+	out := make([]rows.ModuleView, len(vs))
+	for i, v := range vs {
+		out[i] = rows.ModuleView{Path: v.Path, Readme: v.Readme}
+	}
+	return out
+}
+
+// TestR_TF_022_TheInterfaceOfAModuleAndItsViews: the .tf files directly in the root and in each view are read in the same pass, from a
+// tar.gz and a zip alike: the archives bsdtar and Info-ZIP made give the root's input cidr and output vpc_id, the submodule's cidr and
+// id, and the example's none; a .tf file below a view is no one's; a file that is no HCL is skipped with its reason; the version's
+// total bound skips what comes past it (Q-TF-90). Unit, milliseconds, archives under 2 KiB.
+func TestR_TF_022_TheInterfaceOfAModuleAndItsViews(t *testing.T) {
+	ctx := context.Background()
+	str := func(s string) *string { return &s }
+	cidr := rows.Input{Name: "cidr", Type: "string", Nullable: true}
+	for _, fixture := range []string{"module-nested.tar.gz", "module-nested.zip"} {
+		b, err := os.ReadFile("../testdata/" + fixture)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var m Module
+		if strings.HasSuffix(fixture, ".zip") {
+			m, err = FromZip(ctx, bytes.NewReader(b), int64(len(b)), Limits, "")
+		} else {
+			m, err = FromTarGz(ctx, bytes.NewReader(b), Limits, "")
+		}
+		if err != nil || len(m.Views) != 2 {
+			t.Fatalf("%s: %+v, %v", fixture, m, err)
+		}
+		for _, c := range []struct {
+			what string
+			got  *rows.Interface
+			want rows.Interface
+		}{
+			{"the root", m.Interface, rows.Interface{Inputs: []rows.Input{cidr}, Outputs: []rows.Output{{Name: "vpc_id"}}}},
+			{"the example", m.Views[0].Interface, rows.Interface{Inputs: []rows.Input{}, Outputs: []rows.Output{}}},
+			{"the submodule", m.Views[1].Interface, rows.Interface{Inputs: []rows.Input{cidr}, Outputs: []rows.Output{{Name: "id"}}}},
+		} {
+			if c.got == nil || !reflect.DeepEqual(*c.got, c.want) {
+				t.Errorf("%s, %s: %+v, want %+v", fixture, c.what, c.got, c.want)
+			}
+		}
+	}
+
+	got := bothAt(t, "",
+		file{"main.tf", "variable \"region\" {\n  default = \"eu-central-1\"\n}\n"},
+		file{"broken.tf", "variable {"},
+		file{"modules/vpc/main.tf", "output \"id\" {\n  value = 1\n}\n"},
+		file{"modules/vpc/inner/main.tf", "output \"deep\" {\n  value = 1\n}\n"},
+	)
+	if got.Interface == nil || len(got.Interface.Inputs) != 1 || *got.Interface.Inputs[0].Default != *str(`"eu-central-1"`) ||
+		len(got.Interface.Skipped) != 1 || got.Interface.Skipped[0].File != "broken.tf" {
+		t.Errorf("the root: %+v", got.Interface)
+	}
+	if len(got.Views) != 1 || got.Views[0].Path != "modules/vpc" || len(got.Views[0].Interface.Outputs) != 1 {
+		t.Errorf("the views: %+v", got.Views)
+	}
+
+	c := NewCollector("")
+	c.Limits.TotalBytes = 40
+	for _, f := range []file{{"a.tf", "output \"a\" {\n  value = 1\n}\n"}, {"b.tf", "output \"b\" {\n  value = 1\n}\n"}} {
+		if !c.Wants(f.name) {
+			t.Fatalf("Wants(%s)", f.name)
+		}
+		if err := c.Take(f.name, func(w io.Writer) error { _, err := io.WriteString(w, f.body); return err }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if i := c.Module().Interface; len(i.Outputs) != 1 || len(i.Skipped) != 1 || !strings.HasPrefix(i.Skipped[0].Reason, "the module's .tf files exceed") {
+		t.Errorf("past the version's total: %+v", i)
 	}
 }

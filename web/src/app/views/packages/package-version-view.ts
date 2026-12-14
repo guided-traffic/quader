@@ -25,6 +25,7 @@ import { barSeverityOf, blockedRepositories, PackageVulnerabilities } from '../v
 import { AnsibleContents } from './ansible-contents';
 import { AnsibleDocs } from './ansible-docs';
 import { TerraformDocs } from './terraform-docs';
+import { TerraformInterface } from './terraform-interface';
 import { TerraformModuleViews } from './terraform-module-views';
 import { DebChangelog, DebCopyright, DebFiles } from './deb-contents';
 import { AnsibleRoleFacts, AnsibleRoleReadmeNote, roleFacts, roleRemote } from './ansible-role';
@@ -148,6 +149,7 @@ export type VersionTab =
   | 'contents'
   | 'readme'
   | 'values'
+  | 'inputs'
   | 'submodules'
   | 'examples'
   | 'files'
@@ -267,6 +269,7 @@ interface TabEntry {
     AnsibleContents,
     AnsibleDocs,
     TerraformDocs,
+    TerraformInterface,
     TerraformModuleViews,
     NgComponentOutlet,
     DebChangelog,
@@ -440,6 +443,11 @@ export class PackageVersionView {
     return d?.format === 'terraform' && this.documentation() ? (d.metadata.moduleDocs?.views ?? []) : [];
   });
   private readonly moduleViewCount = (kind: 'module' | 'example') => this.moduleViews().filter((v) => v.kind === kind).length;
+  /** What a Terraform module version's root declares in its .tf files (R-TF-022, Q-TF-90): wiki content as its views are. */
+  protected readonly moduleInterface = computed(() => {
+    const d = this.detail();
+    return d?.format === 'terraform' && this.documentation() ? (d.metadata.moduleDocs?.interface ?? null) : null;
+  });
   /** The tab Import log the page provides (R-UI-063, views/acts.ts); none in an application without the main installation's acts. */
   protected readonly importLog = inject(VERSION_IMPORT_LOG, { optional: true });
   /** The local repository that holds the version: the Import log tab reads its tasks (R-UI-063). */
@@ -488,7 +496,8 @@ export class PackageVersionView {
           ]
         : []),
       ...(this.docsFirst() ? [] : readme),
-      // A Terraform module's submodules and examples, each with its README (R-TF-022).
+      // A Terraform module's inputs and outputs, then its submodules and examples, each with its README (R-TF-022).
+      ...(this.moduleInterface() !== null ? [{ id: 'inputs' as const, label: $localize`:@@pkg.tab.inputs:Inputs` }] : []),
       ...(this.moduleViewCount('module') > 0
         ? [{ id: 'submodules' as const, label: $localize`:@@pkg.tab.submodules:Submodules`, count: this.moduleViewCount('module') }]
         : []),

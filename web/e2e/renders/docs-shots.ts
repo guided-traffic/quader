@@ -172,6 +172,14 @@ export const docsShots: readonly DocsShot[] = [
     state: '',
     region: 'main quader-terraform-module-views',
   },
+  // And the inputs and outputs a module version's .tf files declare (R-TF-022, Q-TF-90).
+  {
+    id: 'terraform-inputs',
+    screen: 'package-version-terraform-inputs',
+    kind: 'plain',
+    state: '',
+    region: 'main quader-terraform-interface',
+  },
   // Administer, access (docs/manual/administer/): one screen of each page, as an Owner of the project or an administrator.
   { id: 'project-members', screen: 'members', kind: 'power', state: '', region: 'main quader-project-members-page' },
   {

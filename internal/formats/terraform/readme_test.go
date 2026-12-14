@@ -119,7 +119,8 @@ func TestR_TF_022_APublishAndAFillStoreTheModulesReadme(t *testing.T) {
 
 // TestR_TF_022_TheViewsOfAPublishAndOfASubdirectorysModule: a publish keeps the views of its archive, the submodule's and the example's
 // README of module-nested, which bsdtar made; the details name them under metadata.moduleDocs, wiki content, without their text, and
-// ModuleView reads one with its text. A remote's module of a subdirectory takes its README and its views from the subdirectory its stored
+// ModuleView reads one with its text; the root's inputs and outputs stand in metadata.moduleDocs.interface and a view's are read with it
+// (Q-TF-90). A remote's module of a subdirectory takes its README and its views from the subdirectory its stored
 // download answer names, not the repository's root (H-3632 closed, Q-TF-89); one whose stored answer is gone when the archive is checked
 // is stored without them rather than with the repository's. Unit, milliseconds, archives under 1 KiB.
 func TestR_TF_022_TheViewsOfAPublishAndOfASubdirectorysModule(t *testing.T) {
@@ -141,11 +142,13 @@ func TestR_TF_022_TheViewsOfAPublishAndOfASubdirectorysModule(t *testing.T) {
 	}
 	got, _ := json.Marshal(d[7].Metadata["moduleDocs"])
 	if want := `{"views":[{"path":"examples/basic","kind":"example","name":"basic","readme":true},` +
-		`{"path":"modules/vpc","kind":"module","name":"vpc","readme":true}]}`; string(got) != want || !slices.Contains(d[7].WikiMetadata, "moduleDocs") {
+		`{"path":"modules/vpc","kind":"module","name":"vpc","readme":true}],` +
+		`"interface":{"inputs":[{"name":"cidr","type":"string","nullable":true}],"outputs":[{"name":"vpc_id"}]}}`; string(got) != want || !slices.Contains(d[7].WikiMetadata, "moduleDocs") {
 		t.Errorf("metadata.moduleDocs: %s (wiki %v), want %s", got, d[7].WikiMetadata, want)
 	}
 	if mv, found, err := mem.ModuleView(ctx, row.RepoID, row.Name, row.Version, "modules/vpc"); err != nil || !found ||
-		mv.Readme != (rows.Readme{File: "README.md", Text: "# vpc\n\nThe submodule of the VPC.\n"}) {
+		mv.Readme != (rows.Readme{File: "README.md", Text: "# vpc\n\nThe submodule of the VPC.\n"}) || mv.Interface == nil ||
+		len(mv.Interface.Inputs) != 1 || len(mv.Interface.Outputs) != 1 || mv.Interface.Outputs[0].Name != "id" {
 		t.Errorf("the view modules/vpc: %+v %v %v", mv, found, err)
 	}
 
@@ -191,7 +194,7 @@ func TestR_TF_022_TheViewsOfAPublishAndOfASubdirectorysModule(t *testing.T) {
 		has, rd := readmeOf(t, remote, mem, moduleGitHub)
 		views := mem.versions[memKey(remote.Ref().ID, moduleUpstreamPkg, moduleGitHub)].Views
 		for i := range views {
-			views[i].Readme.Text = ""
+			views[i].Readme.Text, views[i].Interface = "", nil
 		}
 		if has != (c.readme.File != "") || rd != c.readme || !slices.Equal(views, c.views) {
 			t.Errorf("%s: has %v, %+v, views %+v; want %+v, %+v", c.name, has, rd, views, c.readme, c.views)

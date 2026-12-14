@@ -1773,6 +1773,24 @@ async function publishCollections(ctx: APIRequestContext, auth: Record<string, s
  * the version's page shows (R-TF-022): a usage block and the tables of its inputs and outputs, as a module's README has them. The newer
  * version has the submodules vpc and subnets and the example basic, each with its main.tf and README (Q-TF-88).
  */
+/**
+ * The inputs and outputs a module declares beside its main.tf (Q-TF-90): enough rows for the table to grow the page, a required input, a
+ * default as written, an object type over lines, a sensitive output; about 1.5 KB.
+ */
+const moduleVariables = [
+  'variable "name" {\n  type        = string\n  description = "The name every resource of the network carries."\n}',
+  'variable "azs" {\n  type        = list(string)\n  default     = ["eu-central-1a", "eu-central-1b", "eu-central-1c"]\n  description = "The availability zones the subnets are spread over."\n}',
+  'variable "enable_nat_gateway" {\n  type        = bool\n  default     = true\n  description = "Whether the private subnets reach the internet through a NAT gateway."\n}',
+  'variable "single_nat_gateway" {\n  type    = bool\n  default = false\n}',
+  'variable "tags" {\n  type        = map(string)\n  default     = {}\n  description = "Tags added to every resource."\n}',
+  'variable "flow_logs" {\n  type = object({\n    enabled   = bool\n    retention = number\n  })\n  default     = { enabled = false, retention = 30 }\n  description = "The VPC\'s flow logs and how many days they are kept."\n  nullable    = false\n}',
+  'variable "admin_token" {\n  type      = string\n  default   = null\n  sensitive = true\n}',
+  'output "vpc_id" {\n  value       = aws_vpc.this.id\n  description = "The ID of the VPC."\n}',
+  'output "private_subnet_ids" {\n  value       = aws_subnet.private[*].id\n  description = "The IDs of the private subnets, one per availability zone."\n}',
+  'output "nat_public_ips" {\n  value = aws_eip.nat[*].public_ip\n}',
+  'output "admin_token" {\n  value     = var.admin_token\n  sensitive = true\n}',
+].join('\n\n') + '\n';
+
 async function publishModules(ctx: APIRequestContext, auth: Record<string, string>): Promise<void> {
   for (const version of terraformModule.versions) {
     const readme = [
@@ -1824,6 +1842,8 @@ async function publishModules(ctx: APIRequestContext, auth: Record<string, strin
         : [];
     const archive = tarGz([
       ['main.tf', Buffer.from(`variable "cidr" {\n  type = string\n}\n\noutput "release" {\n  value = "${version}"\n}\n`)],
+      ['variables.tf', Buffer.from(moduleVariables)],
+      ['versions.tf', Buffer.from('terraform {\n  required_version = ">= 1.6"\n}\n')],
       ['README.md', Buffer.from(readme)],
       ...views,
     ]);

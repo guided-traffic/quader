@@ -460,6 +460,11 @@
                 <quader-ansible-role-readme-note [facts]="r" [hasReadme]="d.hasReadme" [project]="project()" />
               }
             }
+            @case ('inputs') {
+              @if (activeTab() === 'inputs' && moduleInterface(); as iface) {
+                <quader-terraform-interface [iface]="iface" />
+              }
+            }
             @case ('submodules') {
               @if (activeTab() === 'submodules') {
                 <quader-terraform-module-views [packageId]="d.packageId" [version]="d.version" kind="modules" [views]="moduleViews()" [doc]="doc()" />

@@ -1,0 +1,104 @@
+- paragraph:
+  - text: "Required version of Terraform and OpenTofu:"
+  - code: ">= 1.6"
+- region "Inputs 8":
+  - heading "Inputs 8" [level=2]
+  - table "Inputs of this module":
+    - caption: Inputs of this module
+    - rowgroup:
+      - row "Name Type Default":
+        - columnheader "Name"
+        - columnheader "Type"
+        - columnheader "Default"
+    - rowgroup:
+      - row "admin_token Sensitive string null":
+        - rowheader "admin_token Sensitive":
+          - code: admin_token
+          - text: Sensitive
+        - cell "string":
+          - code: string
+        - cell "null":
+          - code: "null"
+      - row "azs The availability zones the subnets are spread over. list(string) [\"eu-central-1a\", \"eu-central-1b\", \"eu-central-1c\"]":
+        - rowheader "azs The availability zones the subnets are spread over.":
+          - code: azs
+          - text: The availability zones the subnets are spread over.
+        - cell "list(string)":
+          - code: list(string)
+        - cell "[\"eu-central-1a\", \"eu-central-1b\", \"eu-central-1c\"]":
+          - code: "[\"eu-central-1a\", \"eu-central-1b\", \"eu-central-1c\"]"
+      - row "cidr Required string None":
+        - rowheader "cidr Required":
+          - code: cidr
+          - text: Required
+        - cell "string":
+          - code: string
+        - cell "None"
+      - row "enable_nat_gateway Whether the private subnets reach the internet through a NAT gateway. bool true":
+        - rowheader "enable_nat_gateway Whether the private subnets reach the internet through a NAT gateway.":
+          - code: enable_nat_gateway
+          - text: Whether the private subnets reach the internet through a NAT gateway.
+        - cell "bool":
+          - code: bool
+        - cell "true":
+          - code: "true"
+      - 'row "flow_logs The VPC''s flow logs and how many days they are kept. object({ enabled = bool retention = number }) { enabled = false, retention = 30 }"':
+        - rowheader "flow_logs The VPC's flow logs and how many days they are kept.":
+          - code: flow_logs
+          - text: The VPC's flow logs and how many days they are kept.
+        - 'cell "object({ enabled = bool retention = number })"':
+          - code: "object({ enabled = bool retention = number })"
+        - 'cell "{ enabled = false, retention = 30 }"':
+          - code: "{ enabled = false, retention = 30 }"
+      - row "name Required The name every resource of the network carries. string None":
+        - rowheader "name Required The name every resource of the network carries.":
+          - code: name
+          - text: Required The name every resource of the network carries.
+        - cell "string":
+          - code: string
+        - cell "None"
+      - row "single_nat_gateway bool false":
+        - rowheader "single_nat_gateway":
+          - code: single_nat_gateway
+        - cell "bool":
+          - code: bool
+        - cell "false":
+          - code: "false"
+      - 'row "tags Tags added to every resource. map(string) {}"':
+        - rowheader "tags Tags added to every resource.":
+          - code: tags
+          - text: Tags added to every resource.
+        - cell "map(string)":
+          - code: map(string)
+        - 'cell "{}"':
+          - code: "{}"
+- region "Outputs 5":
+  - heading "Outputs 5" [level=2]
+  - table "Outputs of this module":
+    - caption: Outputs of this module
+    - rowgroup:
+      - row "Name Description":
+        - columnheader "Name"
+        - columnheader "Description"
+    - rowgroup:
+      - row "admin_token Sensitive None":
+        - rowheader "admin_token Sensitive":
+          - code: admin_token
+          - text: Sensitive
+        - cell "None"
+      - row "nat_public_ips None":
+        - rowheader "nat_public_ips":
+          - code: nat_public_ips
+        - cell "None"
+      - row "private_subnet_ids The IDs of the private subnets, one per availability zone.":
+        - rowheader "private_subnet_ids":
+          - code: private_subnet_ids
+        - cell "The IDs of the private subnets, one per availability zone."
+      - row "release None":
+        - rowheader "release":
+          - code: release
+        - cell "None"
+      - row "vpc_id The ID of the VPC.":
+        - rowheader "vpc_id":
+          - code: vpc_id
+        - cell "The ID of the VPC."

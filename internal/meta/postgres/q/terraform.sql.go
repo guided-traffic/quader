@@ -7,6 +7,7 @@ package q
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -683,7 +684,7 @@ func (q *Queries) TerraformLockKeys(ctx context.Context, repoID int64) ([]Terraf
 }
 
 const terraformModuleView = `-- name: TerraformModuleView :many
-SELECT mv.path, COALESCE(mv.readme_file, '')::text AS readme_file, COALESCE(mv.readme, '')::text AS readme
+SELECT mv.path, COALESCE(mv.readme_file, '')::text AS readme_file, COALESCE(mv.readme, '')::text AS readme, mv.interface
   FROM tf_module_views mv
  WHERE mv.repo_id = $1::bigint AND mv.name = $2::text AND mv.version = $3::text
    AND mv.path = $4::text
@@ -700,9 +701,11 @@ type TerraformModuleViewRow struct {
 	Path       string
 	ReadmeFile string
 	Readme     string
+	Interface  json.RawMessage
 }
 
-// One view of a module version with its README's text (R-TF-022, Q-TF-88); no row for a version without that view.
+// One view of a module version with its README's text and its interface (R-TF-022, Q-TF-88, Q-TF-90); no row for a version without
+// that view.
 func (q *Queries) TerraformModuleView(ctx context.Context, arg TerraformModuleViewParams) ([]TerraformModuleViewRow, error) {
 	rows, err := q.db.Query(ctx, terraformModuleView,
 		arg.RepoID,
@@ -717,7 +720,12 @@ func (q *Queries) TerraformModuleView(ctx context.Context, arg TerraformModuleVi
 	items := []TerraformModuleViewRow{}
 	for rows.Next() {
 		var i TerraformModuleViewRow
-		if err := rows.Scan(&i.Path, &i.ReadmeFile, &i.Readme); err != nil {
+		if err := rows.Scan(
+			&i.Path,
+			&i.ReadmeFile,
+			&i.Readme,
+			&i.Interface,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1047,12 +1055,14 @@ func (q *Queries) TerraformPutSignature(ctx context.Context, arg TerraformPutSig
 }
 
 const terraformPutVersion = `-- name: TerraformPutVersion :execrows
-INSERT INTO tf_versions AS v (repo_id, name, version, kind, sort_key, published_by, published_at, readme, readme_file)
+INSERT INTO tf_versions AS v (repo_id, name, version, kind, sort_key, published_by, published_at, readme, readme_file, interface)
 VALUES ($1::bigint, $2::text, $3::text, $4::text, $5::bytea,
-        $6::text, $7, NULLIF($8::text, ''), NULLIF($9::text, ''))
+        $6::text, $7, NULLIF($8::text, ''), NULLIF($9::text, ''),
+        $10::jsonb)
 ON CONFLICT (repo_id, name, version) DO UPDATE SET kind = EXCLUDED.kind, sort_key = EXCLUDED.sort_key, readme = EXCLUDED.readme,
-                                                   readme_file = EXCLUDED.readme_file
- WHERE (v.kind, v.sort_key, v.readme, v.readme_file) IS DISTINCT FROM (EXCLUDED.kind, EXCLUDED.sort_key, EXCLUDED.readme, EXCLUDED.readme_file)
+                                                   readme_file = EXCLUDED.readme_file, interface = EXCLUDED.interface
+ WHERE (v.kind, v.sort_key, v.readme, v.readme_file, v.interface)
+       IS DISTINCT FROM (EXCLUDED.kind, EXCLUDED.sort_key, EXCLUDED.readme, EXCLUDED.readme_file, EXCLUDED.interface)
 `
 
 type TerraformPutVersionParams struct {
@@ -1065,10 +1075,12 @@ type TerraformPutVersionParams struct {
 	PublishedAt time.Time
 	Readme      string
 	ReadmeFile  string
+	Interface   json.RawMessage
 }
 
-// The row of a module version with its README, NULL for none (R-TF-022); a row the reindex finds again keeps its publisher and time.
-// It counts a row only where it wrote one, so an unchanged reindex raises no revision.
+// The row of a module version with its README, NULL for none, and the interface its root's .tf files declare, NULL for none (R-TF-022,
+// Q-TF-90); a row the reindex finds again keeps its publisher and time. It counts a row only where it wrote one, so an unchanged reindex
+// raises no revision.
 func (q *Queries) TerraformPutVersion(ctx context.Context, arg TerraformPutVersionParams) (int64, error) {
 	result, err := q.db.Exec(ctx, terraformPutVersion,
 		arg.RepoID,
@@ -1080,6 +1092,7 @@ func (q *Queries) TerraformPutVersion(ctx context.Context, arg TerraformPutVersi
 		arg.PublishedAt,
 		arg.Readme,
 		arg.ReadmeFile,
+		arg.Interface,
 	)
 	if err != nil {
 		return 0, err
@@ -1088,11 +1101,12 @@ func (q *Queries) TerraformPutVersion(ctx context.Context, arg TerraformPutVersi
 }
 
 const terraformPutView = `-- name: TerraformPutView :execrows
-INSERT INTO tf_module_views AS mv (repo_id, name, version, path, readme, readme_file)
+INSERT INTO tf_module_views AS mv (repo_id, name, version, path, readme, readme_file, interface)
 VALUES ($1::bigint, $2::text, $3::text, $4::text,
-        NULLIF($5::text, ''), NULLIF($6::text, ''))
-ON CONFLICT (repo_id, name, version, path) DO UPDATE SET readme = EXCLUDED.readme, readme_file = EXCLUDED.readme_file
- WHERE (mv.readme, mv.readme_file) IS DISTINCT FROM (EXCLUDED.readme, EXCLUDED.readme_file)
+        NULLIF($5::text, ''), NULLIF($6::text, ''), $7::jsonb)
+ON CONFLICT (repo_id, name, version, path) DO UPDATE SET readme = EXCLUDED.readme, readme_file = EXCLUDED.readme_file,
+                                                         interface = EXCLUDED.interface
+ WHERE (mv.readme, mv.readme_file, mv.interface) IS DISTINCT FROM (EXCLUDED.readme, EXCLUDED.readme_file, EXCLUDED.interface)
 `
 
 type TerraformPutViewParams struct {
@@ -1102,6 +1116,7 @@ type TerraformPutViewParams struct {
 	Path       string
 	Readme     string
 	ReadmeFile string
+	Interface  json.RawMessage
 }
 
 // The row of a view of a module version (Q-TF-88), counted only where it was written, so an unchanged reindex raises no revision.
@@ -1113,6 +1128,7 @@ func (q *Queries) TerraformPutView(ctx context.Context, arg TerraformPutViewPara
 		arg.Path,
 		arg.Readme,
 		arg.ReadmeFile,
+		arg.Interface,
 	)
 	if err != nil {
 		return 0, err
@@ -1171,6 +1187,43 @@ func (q *Queries) TerraformRepoRef(ctx context.Context, repoID int64) ([]Terrafo
 	for rows.Next() {
 		var i TerraformRepoRefRow
 		if err := rows.Scan(&i.ID, &i.Project, &i.Ref); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const terraformRequiredVersions = `-- name: TerraformRequiredVersions :many
+SELECT pv.id AS version_id,
+       COALESCE((SELECT array_agg(c ORDER BY o) FROM jsonb_array_elements_text(COALESCE(v.interface->'requiredVersions', '[]'::jsonb))
+                 WITH ORDINALITY AS r(c, o)), '{}')::text[] AS required_versions
+  FROM package_versions pv
+  JOIN packages pk ON pk.id = pv.package_id
+  JOIN tf_versions v ON v.repo_id = pk.repo_id AND v.name = pk.name AND v.version = pv.version
+ WHERE pv.id = ANY($1::bigint[]) AND v.kind = 'module'
+`
+
+type TerraformRequiredVersionsRow struct {
+	VersionID        int64
+	RequiredVersions []string
+}
+
+// The required_version constraints a module version's root declares, by generic version (R-VULN-038, Q-TF-16): the runtimes the task
+// describe reads for a version stored before. A version without an interface has none.
+func (q *Queries) TerraformRequiredVersions(ctx context.Context, ids []int64) ([]TerraformRequiredVersionsRow, error) {
+	rows, err := q.db.Query(ctx, terraformRequiredVersions, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TerraformRequiredVersionsRow{}
+	for rows.Next() {
+		var i TerraformRequiredVersionsRow
+		if err := rows.Scan(&i.VersionID, &i.RequiredVersions); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1607,6 +1660,27 @@ func (q *Queries) TerraformVersionFiles(ctx context.Context, arg TerraformVersio
 	return items, nil
 }
 
+const terraformVersionID = `-- name: TerraformVersionID :one
+SELECT pv.id
+  FROM package_versions pv
+  JOIN packages pk ON pk.id = pv.package_id
+ WHERE pk.repo_id = $1::bigint AND pk.name = $2::text AND pv.version = $3::text
+`
+
+type TerraformVersionIDParams struct {
+	RepoID  int64
+	Name    string
+	Version string
+}
+
+// The generic version of a module version's row, which the runtimes of the version are written for (R-VULN-038).
+func (q *Queries) TerraformVersionID(ctx context.Context, arg TerraformVersionIDParams) (int64, error) {
+	row := q.db.QueryRow(ctx, terraformVersionID, arg.RepoID, arg.Name, arg.Version)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const terraformViewRows = `-- name: TerraformViewRows :many
 SELECT pv.id AS version_id, v.repo_id, v.name, v.version, v.kind, v.sort_key, v.published_by, v.published_at,
        v.protocols, (v.readme IS NOT NULL)::boolean AS has_readme, COALESCE(v.readme_file, '')::text AS readme_file,
@@ -1624,7 +1698,8 @@ SELECT pv.id AS version_id, v.repo_id, v.name, v.version, v.kind, v.sort_key, v.
        CASE WHEN $2::boolean THEN
          COALESCE((SELECT array_agg(COALESCE(mv.readme_file, '') ORDER BY mv.path) FROM tf_module_views mv
                     WHERE mv.repo_id = v.repo_id AND mv.name = v.name AND mv.version = v.version), '{}')
-       ELSE '{}' END::text[] AS view_readme_files
+       ELSE '{}' END::text[] AS view_readme_files,
+       (CASE WHEN $2::boolean THEN v.interface END)::jsonb AS interface
   FROM package_versions pv
   JOIN packages pk ON pk.id = pv.package_id
   JOIN tf_versions v ON v.repo_id = pk.repo_id AND v.name = pk.name AND v.version = pv.version
@@ -1663,13 +1738,15 @@ type TerraformViewRowsRow struct {
 	DocsPages       int32
 	ViewPaths       []string
 	ViewReadmeFiles []string
+	Interface       json.RawMessage
 }
 
 // The rows of the generic versions the package screens ask about, one row per file: a provider version's protocols and signing key,
 // each zip's h1: hash, which its details show (R-TF-013), and the head of its documentation set (R-TF-023). The signing key is the one
 // the download answer names: the primary key when a stored signature of it exists, else the publish's (R-TF-021). A module's README is
 // named always and its text read only when asked for (R-TF-022): a list never carries it; its views are named, in the order of their
-// paths, only when asked for, each with its README's file name (” for none) and never its text (Q-TF-88).
+// paths, only when asked for, each with its README's file name (” for none) and never its text (Q-TF-88); the root's interface
+// (Q-TF-90) only with the views.
 func (q *Queries) TerraformViewRows(ctx context.Context, arg TerraformViewRowsParams) ([]TerraformViewRowsRow, error) {
 	rows, err := q.db.Query(ctx, terraformViewRows, arg.Readme, arg.Views, arg.Ids)
 	if err != nil {
@@ -1702,6 +1779,7 @@ func (q *Queries) TerraformViewRows(ctx context.Context, arg TerraformViewRowsPa
 			&i.DocsPages,
 			&i.ViewPaths,
 			&i.ViewReadmeFiles,
+			&i.Interface,
 		); err != nil {
 			return nil, err
 		}

@@ -867,7 +867,22 @@ export function terraformModuleFixture(fake: FakePackagesApi, extra = 0): void {
     downloadCount: 0,
     lastDownloadedAt: null,
     hasReadme: true,
-    metadata: { kind: 'module', moduleDocs: { views } },
+    metadata: {
+      kind: 'module',
+      moduleDocs: {
+        views,
+        // What the root's .tf files declare (Q-TF-90): a required input, one with a default, a sensitive output, a skipped file.
+        interface: {
+          inputs: [
+            { name: 'azs', type: 'list(string)', default: '["eu-central-1a", "eu-central-1b"]', description: 'The availability zones.', nullable: true },
+            { name: 'cidr', type: 'string', description: "The VPC's address range.", nullable: true },
+          ],
+          outputs: [{ name: 'token', sensitive: true }, { name: 'vpc_id', description: "The VPC's ID." }],
+          requiredVersions: ['>= 1.6'],
+          skipped: [{ file: 'generated.tf', reason: 'not valid HCL: Argument or block definition required (line 3)' }],
+        },
+      },
+    },
     repositories: [{ key: 'infra/terraform', class: 'local', publishedAt: '2026-12-01T00:00:00.000Z', available: true, badge: false }],
     files: [
       {
@@ -894,6 +909,7 @@ export function terraformModuleFixture(fake: FakePackagesApi, extra = 0): void {
       html: `${v.kind === 'module' ? `<h1>${v.name}</h1>` : ''}<p>The ${v.kind} ${v.name} of the network.</p>`,
       truncated: false,
       externalImagesBlocked: 0,
+      ...(v.name === 'vpc' ? { interface: { inputs: [{ name: 'cidr', type: 'string', nullable: true }], outputs: [{ name: 'id' }] } } : {}),
     });
   }
 }

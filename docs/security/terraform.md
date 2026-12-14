@@ -3,7 +3,7 @@
 Status: built for the local class's modules and providers ([R-TF-002 to R-TF-008, R-TF-010 and
 R-TF-011](../spec/formats/terraform.md)), the key rotation (R-TF-021), the remote class: its providers through the network mirror
 (R-TF-015, R-TF-016, R-TF-018, R-TF-019) and its modules (R-TF-017), virtual repositories (R-TF-020) and a provider's documentation
-published with it (R-TF-023); the developer view is
+published with it (R-TF-023) and what a module documents, its README, views, inputs and outputs (R-TF-022); the developer view is
 [terraform.md](../developer/terraform.md).
 
 Perspective: what a caller can put into a local Terraform repository through the two upload routes, what stands between an uploaded
@@ -18,7 +18,8 @@ coming back. The mechanisms are the uploads ([upload.go](../../internal/formats/
 ([signatures.go](../../internal/formats/terraform/signatures.go)), the data port
 ([internal/formatdata/terraform](../../internal/formatdata/terraform/store.go)) with its keys
 ([keys.go](../../internal/formatdata/terraform/keys.go)) and its reindex ([reindex.go](../../internal/formatdata/terraform/reindex.go)),
-and the management API's read of the keys ([terraform_keys.go](../../internal/api/v1/terraform_keys.go)).
+the reader of a module's `.tf` files ([hclread](../../internal/formats/terraform/hclread/hclread.go)) and the management API's read of
+the keys ([terraform_keys.go](../../internal/api/v1/terraform_keys.go)).
 
 ## The boundary
 
@@ -57,7 +58,7 @@ readers read differently and a name used twice; the format refuses absolute name
 control characters, and empty or `.` segments, as go-getter would unpack the names. The bounds are the format's `untrusted.Limits`:
 10,000 entries, a compression ratio of 100 per entry, 1 GiB expanded for the whole archive, and the read ends after 30 seconds
 (R-ARCH-028). At least one `*.tf`, `*.tf.json`, `*.tofu` or `*.tofu.json` lies at the root. A refusal is `422` `terraform_invalid_archive`
-naming the rule, a bound crossed is `413`; nothing is stored. The HCL is never parsed.
+naming the rule, a bound crossed is `413`; nothing is stored. Only the bounded reader of the next section parses HCL.
 
 **The identity is the path's.** Namespace, name, target system and version come from the upload's path and are checked against the
 grammar of R-TF-003 before the body is read; the archive's content names nothing Quader reads. The `deploy` permission, the ownership of
@@ -67,6 +68,32 @@ under the package row's lock. Nothing but the upload routes writes a module or a
 
 **What a reader gets.** The archive is served byte for byte with the digest stored at the commit; a read needs `read` on the module's
 path, as every format's read does.
+
+## A module's .tf files
+
+The `.tf` files directly in a module's root and in each `modules/<name>` and `examples/<name>` are read once more, in the same pass, for
+the inputs, outputs and `required_version` the version page shows and R-VULN-038 grades by (R-TF-022, Q-TF-90). The reader
+([hclread](../../internal/formats/terraform/hclread/hclread.go)) is the third-party parser `github.com/hashicorp/hcl/v2` behind guards
+of its own, and it evaluates nothing: no function runs, no variable is resolved, no module source is followed, a type or a default is
+kept as the text the author wrote.
+
+```mermaid
+flowchart LR
+  F[".tf file of a root or a view"] --> B{"64 files, 256 KiB, 4 MiB a version"}
+  B -->|crossed| S["skipped with its reason"]
+  B --> L{"lexed: nesting 64, unary run 64, 256 conditionals and directives"}
+  L -->|crossed| S
+  L --> P["hclsyntax.ParseConfig, a panic recovered"]
+  P -->|error, panic| S
+  P --> K["names and literal texts, each cut at its bound"]
+```
+
+A file that fails a check is skipped and named with the reason; the version is stored all the same, so the reader can never refuse a
+publish or a fill. The recursive-descent parser recurses on nesting and on runs of unary operators, which the guards bound on the lexed
+tokens before it runs; the fuzz target `FuzzReadHCL` holds the bounds on arbitrary bytes. The 2-second deadline of a version's read is
+checked between files: a file in progress finishes, and the slowest crafted 256 KiB file measured took 0.3 s (2026-12-14, one run on an
+Apple M1 Ultra), so a read ends within about 2.3 s. What is stored is text: the page shows it escaped in a table, never as HTML,
+and it is wiki content (R-AUTHZ-034) like the README.
 
 ## The provider release
 

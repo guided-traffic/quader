@@ -7,7 +7,8 @@ import (
 	"time"
 )
 
-// fixture reads testdata/products-full.json: a cut of endoflife.date's document of 2026-12-06 and of eclipse-temurin's of 2026-12-13 (5 KB), with go as a product nobody keeps.
+// fixture reads testdata/products-full.json: a cut of endoflife.date's document of 2026-12-06, of eclipse-temurin's of 2026-12-13 and of
+// terraform's and opentofu's of 2026-12-14 (6 KB), with go as a product nobody keeps.
 func fixture(t *testing.T) map[string][]Line {
 	t.Helper()
 	raw, err := os.ReadFile("testdata/products-full.json")
@@ -79,6 +80,14 @@ func TestR_VULN_038_TheVerdictOnARuntime(t *testing.T) {
 		{Need{ProductPython, "<3.9"}, StateEndOfLife, "2020-01-01", ""},
 		{Need{ProductPython, "!=3.9.*"}, StateSupported, "", ""},
 		{Need{ProductPython, ">=4"}, StateUnknown, "", ""},
+		// A Terraform module's required_version (go-version, Q-TF-16): the cut's Terraform lines are 1.17 and 1.16 (supported), 1.5 and
+		// 1.0; OpenTofu's 1.13 (supported) and 1.6.
+		{Need{ProductTerraform, ">= 1.0"}, StateSupported, "", ""},
+		{Need{ProductTerraform, "~> 1.5.0"}, StateEndOfLife, "2024-01-17", ""},
+		{Need{ProductTerraform, ">= 1.0, < 1.6, != 1.5.0"}, StateEndOfLife, "2024-01-17", ""},
+		{Need{ProductOpenTofu, "~> 1.5.0"}, StateUnknown, "", ""}, // no OpenTofu line runs it: no verdict, so no cap (Q-VULN-304)
+		{Need{ProductOpenTofu, ">= 1.6, < 1.7"}, StateEndOfLife, "2025-01-09", ""},
+		{Need{ProductTerraform, "1.x"}, StateUnknown, "", ""},
 		// A product the table does not know has no verdict.
 		{Need{"go", ">=1.21"}, StateUnknown, "", ""},
 	} {
@@ -155,7 +164,8 @@ func TestR_VULN_038_TheTargetFrameworksOfNuGet(t *testing.T) {
 // refuse the document as a whole; a product nobody keeps is not read. The fixture and a few hundred bytes, milliseconds.
 func TestR_VULN_056_TheDocumentIsReadWithinItsBounds(t *testing.T) {
 	lines := fixture(t)
-	if len(lines) != 9 || len(lines[ProductNodeJS]) != 9 || len(lines[ProductPython]) != 3 || len(lines[ProductJava]) != 3 || lines["go"] != nil {
+	if len(lines) != 11 || len(lines[ProductNodeJS]) != 9 || len(lines[ProductPython]) != 3 || len(lines[ProductJava]) != 3 || len(lines[ProductTerraform]) != 4 ||
+		len(lines[ProductOpenTofu]) != 2 || lines["go"] != nil {
 		t.Fatalf("the products: %d, nodejs %d", len(lines), len(lines[ProductNodeJS]))
 	}
 	if u := lines[ProductUbuntu][2]; u.Line != "22.04" || u.Codename != "Jammy Jellyfish" || lines[ProductKubernetes][0].Codename != "" {

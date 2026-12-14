@@ -304,7 +304,7 @@ func remoteModuleRoot(ctx context.Context, rc formats.RemoteContext, pkg, ver st
 	}
 	loc, err := parseLocation(doc)
 	if err != nil {
-		return "", false, nil
+		return "", false, nil //nolint:nilerr // an answer that names no location stores the version without a README, it fails no fill
 	}
 	g, ok := parseGitHubLocation(loc)
 	return g.Dir, ok, nil

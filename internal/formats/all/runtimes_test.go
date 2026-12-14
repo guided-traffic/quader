@@ -24,8 +24,8 @@ func TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed(t *testing.T) {
 		"oci":     {runtimeeol.ProductKubernetes},                         // a chart's kubeVersion of its manifest's facts; an image's OS comes from its scan
 		"generic": nil,                                                    // a file declares nothing
 		"clamav":  nil,                                                    // definitions declare nothing
-		// a module's HCL is not parsed, so its required_version is not read (formats/terraform.md Q-TF-16)
-		"terraform": nil,
+		// a module's required_version, read from its root's .tf files, which both clients check (formats/terraform.md Q-TF-16)
+		"terraform": {runtimeeol.ProductTerraform, runtimeeol.ProductOpenTofu},
 		// a model's files declare no runtime a vulnerability record names: config.json names a library, not a version of it
 		"huggingface": nil,
 		// a model's config names a family and a format, never a runtime's version

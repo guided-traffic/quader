@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"net/http"
 	"strconv"
 	"strings"
@@ -218,15 +219,38 @@ func (s *Server) GetTerraformModuleView(w http.ResponseWriter, r *http.Request, 
 		res := d.readme.Render(view.Readme.Text)
 		out.Html, out.Truncated, out.ExternalImagesBlocked = res.HTML, res.Truncated, res.ExternalImagesBlocked
 	}
+	if view.Interface != nil {
+		iface, err := moduleInterface(view.Interface)
+		if err != nil {
+			httpserver.Problem(w, r, errs.Wrap(err, "api.getTerraformModuleView"))
+			return
+		}
+		out.Interface = iface
+	}
 	w.Header().Set("ETag", tag)
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSONKeepCache(w, r, http.StatusOK, out)
 }
 
-// moduleViewTag is the strong tag of a view: its source, the renderer version and the image policy (the README rule of R-API-029).
+// moduleInterface is a view's inputs and outputs in the API's form (Q-TF-90): the stored form carries the same members.
+func moduleInterface(i *rows.Interface) (*gen.TerraformModuleInterface, error) {
+	b, err := json.Marshal(i)
+	if err != nil {
+		return nil, err
+	}
+	var out gen.TerraformModuleInterface
+	if err := json.Unmarshal(b, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// moduleViewTag is the strong tag of a view: its source and interface, the renderer version and the image policy (the README rule of
+// R-API-029).
 func moduleViewTag(rd *readme.Renderer, v rows.ModuleView) string {
 	h := sha256.New()
-	for _, s := range []string{"module-view", v.Path, v.Readme.File, v.Readme.Text, strconv.Itoa(readme.Version), rd.PolicyHash()} {
+	iface, _ := json.Marshal(v.Interface) // a value of plain members: Marshal does not fail
+	for _, s := range []string{"module-view", v.Path, v.Readme.File, v.Readme.Text, string(iface), strconv.Itoa(readme.Version), rd.PolicyHash()} {
 		h.Write([]byte(s))
 		h.Write([]byte{0})
 	}

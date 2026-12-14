@@ -45174,18 +45174,97 @@ components:
       required: [views]
       description: |
         What a Terraform module version documents beside the README at its root, `metadata.moduleDocs` of the version details (R-TF-022): its
-        submodules and examples, in the order of their paths, at most 64.
+        submodules and examples, in the order of their paths, at most 64, and the inputs, outputs and required_version its root's .tf files
+        declare (Q-TF-90), absent where the root has no .tf file that was read.
       properties:
         views:
           type: array
           maxItems: 64
           items:
             $ref: "#/components/schemas/TerraformModuleViewHead"
+        interface:
+          $ref: "#/components/schemas/TerraformModuleInterface"
+    TerraformModuleInterface:
+      type: object
+      additionalProperties: false
+      required: [inputs, outputs]
+      description: |
+        What the .tf files directly in a module's directory declare (R-TF-022, Q-TF-90), read when the version was stored and never
+        evaluated: each sorted by name.
+      properties:
+        inputs:
+          type: array
+          maxItems: 1024
+          items:
+            $ref: "#/components/schemas/TerraformModuleInput"
+        outputs:
+          type: array
+          maxItems: 1024
+          items:
+            $ref: "#/components/schemas/TerraformModuleOutput"
+        requiredVersions:
+          type: array
+          maxItems: 8
+          description: The constraints of the terraform blocks' required_version as written; Terraform and OpenTofu require each of them.
+          items:
+            type: string
+        skipped:
+          type: array
+          maxItems: 16
+          description: The .tf files the read skipped, each with the reason (not valid HCL, past a bound of the read).
+          items:
+            $ref: "#/components/schemas/TerraformModuleSkipped"
+        cut:
+          type: boolean
+          description: A bound of the read left inputs, outputs or skipped files out.
+    TerraformModuleInput:
+      type: object
+      additionalProperties: false
+      required: [name, nullable]
+      description: A variable block.
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+          description: The type expression as written; absent where the block has none.
+        default:
+          type: string
+          description: The default expression as written; absent for a required input.
+        description:
+          type: string
+          description: The description where it is a literal text; absent otherwise.
+        sensitive:
+          type: boolean
+        nullable:
+          type: boolean
+    TerraformModuleOutput:
+      type: object
+      additionalProperties: false
+      required: [name]
+      description: An output block.
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+          description: The description where it is a literal text; absent otherwise.
+        sensitive:
+          type: boolean
+    TerraformModuleSkipped:
+      type: object
+      additionalProperties: false
+      required: [file, reason]
+      properties:
+        file:
+          type: string
+        reason:
+          type: string
     TerraformModuleView:
       type: object
       additionalProperties: false
       required: [repository, path, kind, name, readmeFile, html, truncated, externalImagesBlocked]
-      description: A submodule or an example of a module version with its README (R-TF-022, Q-TF-88).
+      description: A submodule or an example of a module version with its README and its inputs and outputs (R-TF-022, Q-TF-88, Q-TF-90).
       properties:
         repository:
           type: string
@@ -45208,6 +45287,8 @@ components:
         externalImagesBlocked:
           type: integer
           format: int32
+        interface:
+          $ref: "#/components/schemas/TerraformModuleInterface"
     ClientSnippet:
       type: object
       description: |

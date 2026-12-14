@@ -11,6 +11,7 @@ import (
 	"bytes"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -38,8 +39,11 @@ type Version struct {
 	// Readme is a module's README as the version was stored (R-TF-022); the zero value for none and for every provider. ViewRows fills
 	// its text only when it is asked for.
 	Readme Readme
+	// Interface is what the module's root declares in its .tf files (R-TF-022, Q-TF-90): its inputs, outputs and required_version; nil
+	// for a module without a .tf file the reader read and for every provider. ViewRows reads it only with the version's details.
+	Interface *Interface
 	// Views are the module's submodules and examples that the archive documents (R-TF-022, Q-TF-88), sorted by path; none for a provider.
-	// ViewRows names them without their README's text.
+	// ViewRows names them without their README's text and interface.
 	Views []ModuleView
 	Files []File
 }
@@ -50,10 +54,57 @@ type ModuleView struct {
 	// Path is "modules/<name>" or "examples/<name>".
 	Path   string
 	Readme Readme
+	// Interface is what the view's .tf files declare; nil for none.
+	Interface *Interface
 }
 
 // MaxModuleViews bounds the views of a version (Q-TF-88): the first submodules and examples the archive names are kept.
 const MaxModuleViews = 64
+
+// Interface is what the .tf files of a module's directory declare, read without evaluating anything (R-TF-022, Q-TF-90): its variable
+// blocks as inputs and its output blocks as outputs, each sorted by name, the constraints of its terraform blocks' required_version as
+// written, the files the reader skipped with the reason, and Cut when a bound of the reader left entries out. Stored as JSON
+// (tf_versions.interface, tf_module_views.interface).
+type Interface struct {
+	Inputs           []Input   `json:"inputs"`
+	Outputs          []Output  `json:"outputs"`
+	RequiredVersions []string  `json:"requiredVersions,omitempty"`
+	Skipped          []Skipped `json:"skipped,omitempty"`
+	Cut              bool      `json:"cut,omitempty"`
+}
+
+// Input is a variable block: its type and default as the source writes them, its description where it is a literal text, whether it is
+// sensitive and whether it accepts null (true unless nullable = false). Default is nil for a variable without one: a required input.
+type Input struct {
+	Name        string  `json:"name"`
+	Type        string  `json:"type,omitempty"`
+	Default     *string `json:"default,omitempty"`
+	Description string  `json:"description,omitempty"`
+	Sensitive   bool    `json:"sensitive,omitempty"`
+	Nullable    bool    `json:"nullable"`
+}
+
+// Output is an output block: its description where it is a literal text, and whether it is sensitive.
+type Output struct {
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	Sensitive   bool   `json:"sensitive,omitempty"`
+}
+
+// Skipped is a .tf file the reader did not read, and why.
+type Skipped struct {
+	File   string `json:"file"`
+	Reason string `json:"reason"`
+}
+
+// RequiredVersion is the constraint every required_version of the interface sets together, joined with ", " as Terraform reads several
+// (each must hold); "" for none and for a nil interface.
+func (i *Interface) RequiredVersion() string {
+	if i == nil {
+		return ""
+	}
+	return strings.Join(i.RequiredVersions, ", ")
+}
 
 // RemoteSums is the SHA256SUMS a remote stores for a provider version it checked (R-TF-016): the SHA-256 of the stored document, the
 // subject of the upstream's signature, and SignedBy, the key that verified the version, "" for an upstream that returned no keys.

@@ -6,18 +6,19 @@ import { ErrorNotice } from '../../shared/error-notice';
 import { failureOf, valueOf } from '../../shared/paged-resource';
 import { Loading } from '../../shared/ui/loading';
 import { PackageReadmeView } from './package-readme';
+import { TerraformInterface } from './terraform-interface';
 
 /**
  * The tab Submodules or Examples of a Terraform module version (R-TF-022): the views of one kind that `metadata.moduleDocs` names, or one of
  * them. A view is the directory `modules/<name>` or `examples/<name>` of the module's archive; a client addresses a submodule by the
  * path `//modules/<name>` after the module's source, and the list and the view show that path. The open view is the query parameter
  * `doc` (`modules/<name>`), so a link, a reload and the back button open it again; a `doc` that names no view of the tab shows the list.
- * Its README is one call of `getTerraformModuleView`, bound the way the version's README is. The list grows the page and never scrolls
- * by itself (R-UI-215).
+ * Its README is one call of `getTerraformModuleView`, bound the way the version's README is, with the inputs and outputs its .tf files
+ * declare below it (Q-TF-90). The list grows the page and never scrolls by itself (R-UI-215).
  */
 @Component({
   selector: 'quader-terraform-module-views',
-  imports: [ErrorNotice, Loading, PackageReadmeView, RouterLink],
+  imports: [ErrorNotice, Loading, PackageReadmeView, RouterLink, TerraformInterface],
   templateUrl: './terraform-module-views.html',
   styleUrl: './terraform-module-views.scss',
 })

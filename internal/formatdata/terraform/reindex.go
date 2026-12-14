@@ -181,7 +181,7 @@ func (s *Store) rebuildOne(ctx context.Context, qs *q.Queries, repoID int64, a q
 	}
 	v := rows.Version{
 		RepoID: repoID, Name: name, Version: ver, Kind: rows.KindModule, SortKey: version.Key(ver), PublishedBy: a.CreatedBy, PublishedAt: at,
-		Readme: doc.Readme, Views: doc.Views, Files: []rows.File{{Name: file, ItemID: a.ItemID, Size: a.Size}},
+		Readme: doc.Readme, Interface: doc.Interface, Views: doc.Views, Files: []rows.File{{Name: file, ItemID: a.ItemID, Size: a.Size}},
 	}
 	copy(v.Files[0].SHA256[:], a.Sha256)
 	wrote, err := putVersion(ctx, qs, v)

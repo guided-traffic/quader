@@ -39,6 +39,7 @@ export type TerraformModuleDoc = Schema<'TerraformModuleDoc'>;
 export type TerraformModuleViewHead = Schema<'TerraformModuleViewHead'>;
 export type TerraformModuleViewKind = Schema<'TerraformModuleViewKind'>;
 export type TerraformModuleView = Schema<'TerraformModuleView'>;
+export type TerraformModuleInterface = Schema<'TerraformModuleInterface'>;
 export type PackageDeprecation = Schema<'PackageDeprecation'>;
 export type PackageDeprecationInput = Schema<'PackageDeprecationInput'>;
 export type PackageYank = Schema<'PackageYank'>;

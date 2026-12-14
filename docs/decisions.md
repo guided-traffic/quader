@@ -13047,6 +13047,36 @@ Bastion's catalogue alone: the main installation's `downloadUrl` would stay one 
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-008; [formats/huggingface.md](spec/formats/huggingface.md) R-HF-005;
 [bastion.md](spec/bastion.md) Q-BAS-398.
 
+### ADR-548 · A Terraform module's .tf files are read with hashicorp/hcl, bounded and without evaluation
+
+**Status:** Decided by the development agent on 2026-12-14, building package FC-29 of the formats completion plan
+([Q-TF-16](spec/formats/terraform.md#q-tf-16--a-modules-required_version-declares-its-runtime-read-with-hashicorphcl) revised to its
+option (b), [Q-TF-90](spec/formats/terraform.md#q-tf-90--the-hcl-read-is-bounded-reads-the-roots-tf-files-and-evaluates-nothing)).
+
+**Context.** A module's inputs, outputs and `required_version` are HCL. Without a parser the version page showed none of them and the
+grade had no runtime to cap by (R-VULN-038). `github.com/hashicorp/hcl/v2` v2.24.0 was already in the module graph, indirect, through the
+provider test framework of `test/integration/tfprovider`.
+
+**Decision.**
+- `hashicorp/hcl/v2` (with `zclconf/go-cty`, its value types) becomes a direct dependency at the version already pinned, used by one
+  leaf, `internal/formats/terraform/hclread`; `hashicorp/go-version`, already pinned, reads the constraint in the end-of-life table.
+- The leaf parses only the `.tf` files directly in the module's root and in each view's directory (no override file), in the archive pass
+  that stores the version, and evaluates nothing: types, defaults and constraints are source text, a description only a literal text.
+- Bounded before the parser runs (R-ARCH-028): file count, a file's size, a version's total, the lexed nesting, unary runs, conditionals
+  and template directives, a deadline, a recovered panic. A file that fails any of them is skipped with its reason.
+
+**Consequences.** The version page shows the tables; a module's `required_version` declares `terraform` and `opentofu`, so a module that
+runs on no supported release of either says runtime end of life beside its N/A, the grade of a format that is not scanned. The parser of a
+third party reads untrusted bytes inside the replica; its recursion is held by the lexed guards, and a fuzz target holds the bounds.
+`hashicorp/hcl/v2` and `hashicorp/go-version` are MPL-2.0, as River is.
+
+**Alternatives considered.** A parser of our own for the few blocks read: less code to trust, but HCL's grammar (heredocs, templates,
+nested braces in strings) is where a reader of our own would be wrong. Running `terraform-config-inspect`: a second module of the same
+library, and it reads the whole directory with the language's evaluation of `.tf.json` too.
+
+**Spec:** [terraform.md](spec/formats/terraform.md) R-TF-022, Q-TF-16, Q-TF-90;
+[vulnerability-scanning.md](spec/vulnerability-scanning.md) R-VULN-038.
+
 ### ADR-551 · The format contract gains the hook that drops the rows of a removed document
 
 **Status:** Decided by the development agent on 2026-12-14, building package RS-28 of the rest plan. An addition: `ContractVersion`
@@ -17829,10 +17859,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TF
 
-64 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
+65 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
 
 <details>
-<summary>Q-TF: 64 questions</summary>
+<summary>Q-TF: 65 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17851,7 +17881,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TF-13](spec/formats/terraform.md#q-tf-13--registryterraformio-is-a-pull-through-preset-with-its-terms-and-no-mirror) | registry.terraform.io is a pull-through preset with its terms and no mirror | Decided by the development agent | (a) Preset, `pullThrough` only, the terms named on the form | — |
 | [Q-TF-14](spec/formats/terraform.md#q-tf-14--a-remote-verifies-the-upstreams-signature-at-the-fill-and-keeps-the-signed-files) | A remote verifies the upstream's signature at the fill and keeps the signed files | Decided by the development agent | (a) Verify the signature with the returned keys and the zip against `SHA256SUMS`, store all four byte for byte | — |
 | [Q-TF-15](spec/formats/terraform.md#q-tf-15--a-virtual-repository-takes-each-version-from-its-first-member) | A virtual repository takes each version from its first member | Decided by the development agent | (a) First member in order wins per version, with its signature and key | — |
-| [Q-TF-16](spec/formats/terraform.md#q-tf-16--no-runtime-is-declared-while-the-hcl-is-not-parsed) | No runtime is declared while the HCL is not parsed | Decided by the development agent | (a) The format's row of R-VULN-038 names no runtime, with the reason | — |
+| [Q-TF-16](spec/formats/terraform.md#q-tf-16--a-modules-required_version-declares-its-runtime-read-with-hashicorphcl) | A module's required_version declares its runtime, read with hashicorp/hcl | Decided by the development agent | (b) Parse `required_version` with hashicorp/hcl and map it to `terraform` and `opentofu` of endoflife.date | [ADR-548](#adr-548--a-terraform-modules-tf-files-are-read-with-hashicorphcl-bounded-and-without-evaluation) |
 | [Q-TF-17](spec/formats/terraform.md#q-tf-17--no-vulnerability-ecosystem-for-the-format) | No vulnerability ecosystem for the format | Decided by the development agent | (a) The format is not matched; its versions are `not_covered` | — |
 | [Q-TF-18](spec/formats/terraform.md#q-tf-18--what-of-the-catalog-is-not-offered) | What of the catalog is not offered | Decided by the development agent | (a) No companion CLI (PKG-TF-023), no switch for the module source override (PKG-TF-006), no registry type (PKG-TF-001), no three-URL remote (PKG-TF-011) | — |
 | [Q-TF-19](spec/formats/terraform.md#q-tf-19--the-provisioning-pipeline-keeps-its-state-in-an-s3-bucket-beside-quader) | The provisioning pipeline keeps its state in an `s3` bucket beside Quader | Decided by the owner on 2026-12-10 | (b) The `s3` backend on a bucket of the installation's object store, `use_lockfile = true` | — |
@@ -17897,6 +17927,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TF-87](spec/formats/terraform.md#q-tf-87--a-virtual-repositorys-archive-address-names-the-member-whose-download-answer-named-it) | A virtual repository's archive address names the member whose download answer named it | Decided by the development agent | (a) The member in a query parameter `qdr_member` of the archive address, served by that member's own handler | — |
 | [Q-TF-88](spec/formats/terraform.md#q-tf-88--a-submodule-and-an-example-are-views-of-the-version-addressed-by-their-directory) | A submodule and an example are views of the version, addressed by their directory | Decided by the development agent | (a) A row per view in `tf_module_views`, read in the pass that reads the root's README; the details name the views, one operation answers one | — |
 | [Q-TF-89](spec/formats/terraform.md#q-tf-89--a-remotes-module-of-a-subdirectory-is-documented-from-its-own-directory) | A remote's module of a subdirectory is documented from its own directory | Decided by the development agent | (a) The fill reads the stored download answer and takes its subdirectory as the module's root; without a stored answer it stores no README | — |
+| [Q-TF-90](spec/formats/terraform.md#q-tf-90--the-hcl-read-is-bounded-reads-the-roots-tf-files-and-evaluates-nothing) | The HCL read is bounded, reads the roots' .tf files and evaluates nothing | Decided by the development agent | (a) hashicorp/hcl's parser on the `.tf` files directly in the root and each view, guarded and bounded, nothing evaluated | [ADR-548](#adr-548--a-terraform-modules-tf-files-are-read-with-hashicorphcl-bounded-and-without-evaluation) |
 | [Q-TF-91](spec/formats/terraform.md#q-tf-91--loginv1-announces-the-client-terraform-cli-the-ports-10000-to-10010-and-the-two-endpoints-on-the-host-asked) | login.v1 announces the client terraform-cli, the ports 10000 to 10010 and the two endpoints on the host asked | Decided by the development agent on 2026-12-14 | (a) `client: terraform-cli`, `grant_types: ["authz_code"]`, the paths `/api/v1/auth/code/authorize` and `/api/v1/auth/code/token`, `ports: [10000, 10010]`; offered where the endpoint's configured surface has `api`, it takes `pat` tokens and the request is no Bastion's forward | — |
 | [Q-TF-92](spec/formats/terraform.md#q-tf-92--an-anonymous-caller-who-may-not-read-the-repository-gets-loginv1-alone) | An anonymous caller who may not read the repository gets login.v1 alone | Decided by the development agent on 2026-12-14 | (a) A refusal for want of a credential reaches the handler, which answers `{"login.v1":…}` alone | [ADR-550](#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login) |
 | [Q-TF-93](spec/formats/terraform.md#q-tf-93--the-setup-offers-the-clients-login-of-the-host-as-a-fold-beside-the-variable) | The setup offers the client's login of the host as a fold beside the variable | Decided by the development agent on 2026-12-14 | (a) `terraform login <host>` as a snippet of its own behind the fold "With terraform login", only for a bound host whose repository needs a credential | — |

@@ -88,8 +88,8 @@ count.
 | **Scan failed** | Tried again, or waits for raised limits; the code is under **Technical details** |
 | **Scanning off**, **Not imported**, **Not matched**, **Internal**, **No release**, **Not scanned**, **Not an image** | Never by itself: a setting, or what the artifact is |
 
-A version whose runtime ended (a Helm chart's is the Kubernetes of its `kubeVersion`) says **runtime end of life** after its counts,
-also beside N/A, which it never changes. A NuGet target such as `net6.0` whose release ended runs on .NET 10, uncapped; its card says so.
+A version whose runtime ended (a Helm chart's `kubeVersion`, a Terraform module's `required_version`) says **runtime end of life** after its
+counts, also beside N/A, which it never changes. A NuGet target such as `net6.0` whose release ended runs on .NET 10, uncapped; its card says so.
 
 An image's details name the scanner and its tool's version, the database of the scan and today's, and **How current** it is; of a
 multi-platform image, the platform scanned longest ago decides. A package's grade is computed from today's advisories whenever shown.

@@ -1357,6 +1357,29 @@ describe('The page of a version (R-UI-111)', () => {
       expect(r.fake.moduleViewCalls).toEqual(['modules/vpc', 'examples/basic']);
     });
 
+    it('R-TF-022 a module version shows the inputs and outputs its root declares, and a submodule its own below its README', async () => {
+      const r = await open({ format: 'terraform', version: '1.2.0', tab: 'inputs' }, (fake) => terraformModuleFixture(fake), 'acme/network/aws');
+      expect(tabLabels(r)).toContain('Inputs');
+      expect(text(r.root.querySelector('[data-testid="tfiface-requires"]')!)).toBe('Required version of Terraform and OpenTofu: >= 1.6');
+      const cells = (id: string) =>
+        [...r.root.querySelectorAll(`[data-testid="${id}"] tbody tr`)].map((tr) => [...tr.children].map((c) => text(c)));
+      expect(cells('tfiface-inputs')).toEqual([
+        [expect.stringMatching(/^azs\s*The availability zones\.$/), 'list(string)', '["eu-central-1a", "eu-central-1b"]'],
+        [expect.stringMatching(/^cidr\s*Required\s*The VPC's address range\.$/), 'string', expect.any(String)],
+      ]);
+      expect(cells('tfiface-outputs')).toEqual([
+        [expect.stringMatching(/^token\s*Sensitive$/), expect.any(String)],
+        ['vpc_id', "The VPC's ID."],
+      ]);
+      expect(text(r.root.querySelector('[data-testid="tfiface-skipped"]')!)).toContain('generated.tf: not valid HCL');
+      await expectAccessible(r.root);
+      await set(r, { tab: 'submodules', doc: 'modules/vpc' });
+      const view = r.root.querySelector('[data-testid="tfviews-view"]')!;
+      expect(text(view.querySelector('.readme')!)).toContain('The module vpc of the network.');
+      expect(cells('tfiface-inputs')).toEqual([[expect.stringMatching(/^cidr\s*Required$/), 'string', expect.any(String)]]);
+      await expectAccessible(r.root);
+    });
+
     it('R-TF-022 a module version without submodules or examples shows neither tab', async () => {
       const r = await open({ format: 'terraform', version: '1.2.0' }, (fake) => {
         terraformModuleFixture(fake);

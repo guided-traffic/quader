@@ -1,12 +1,15 @@
 -- name: TerraformPutVersion :execrows
--- The row of a module version with its README, NULL for none (R-TF-022); a row the reindex finds again keeps its publisher and time.
--- It counts a row only where it wrote one, so an unchanged reindex raises no revision.
-INSERT INTO tf_versions AS v (repo_id, name, version, kind, sort_key, published_by, published_at, readme, readme_file)
+-- The row of a module version with its README, NULL for none, and the interface its root's .tf files declare, NULL for none (R-TF-022,
+-- Q-TF-90); a row the reindex finds again keeps its publisher and time. It counts a row only where it wrote one, so an unchanged reindex
+-- raises no revision.
+INSERT INTO tf_versions AS v (repo_id, name, version, kind, sort_key, published_by, published_at, readme, readme_file, interface)
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(version)::text, sqlc.arg(kind)::text, sqlc.arg(sort_key)::bytea,
-        sqlc.arg(published_by)::text, sqlc.arg(published_at), NULLIF(sqlc.arg(readme)::text, ''), NULLIF(sqlc.arg(readme_file)::text, ''))
+        sqlc.arg(published_by)::text, sqlc.arg(published_at), NULLIF(sqlc.arg(readme)::text, ''), NULLIF(sqlc.arg(readme_file)::text, ''),
+        sqlc.narg(interface)::jsonb)
 ON CONFLICT (repo_id, name, version) DO UPDATE SET kind = EXCLUDED.kind, sort_key = EXCLUDED.sort_key, readme = EXCLUDED.readme,
-                                                   readme_file = EXCLUDED.readme_file
- WHERE (v.kind, v.sort_key, v.readme, v.readme_file) IS DISTINCT FROM (EXCLUDED.kind, EXCLUDED.sort_key, EXCLUDED.readme, EXCLUDED.readme_file);
+                                                   readme_file = EXCLUDED.readme_file, interface = EXCLUDED.interface
+ WHERE (v.kind, v.sort_key, v.readme, v.readme_file, v.interface)
+       IS DISTINCT FROM (EXCLUDED.kind, EXCLUDED.sort_key, EXCLUDED.readme, EXCLUDED.readme_file, EXCLUDED.interface);
 
 -- name: TerraformPutFile :execrows
 -- The row of a stored file of a version, counted only where it was written.
@@ -41,7 +44,8 @@ DELETE FROM tf_tombstones WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = s
 -- each zip's h1: hash, which its details show (R-TF-013), and the head of its documentation set (R-TF-023). The signing key is the one
 -- the download answer names: the primary key when a stored signature of it exists, else the publish's (R-TF-021). A module's README is
 -- named always and its text read only when asked for (R-TF-022): a list never carries it; its views are named, in the order of their
--- paths, only when asked for, each with its README's file name ('' for none) and never its text (Q-TF-88).
+-- paths, only when asked for, each with its README's file name ('' for none) and never its text (Q-TF-88); the root's interface
+-- (Q-TF-90) only with the views.
 SELECT pv.id AS version_id, v.repo_id, v.name, v.version, v.kind, v.sort_key, v.published_by, v.published_at,
        v.protocols, (v.readme IS NOT NULL)::boolean AS has_readme, COALESCE(v.readme_file, '')::text AS readme_file,
        CASE WHEN sqlc.arg(readme)::boolean THEN COALESCE(v.readme, '') ELSE '' END::text AS readme,
@@ -58,7 +62,8 @@ SELECT pv.id AS version_id, v.repo_id, v.name, v.version, v.kind, v.sort_key, v.
        CASE WHEN sqlc.arg(views)::boolean THEN
          COALESCE((SELECT array_agg(COALESCE(mv.readme_file, '') ORDER BY mv.path) FROM tf_module_views mv
                     WHERE mv.repo_id = v.repo_id AND mv.name = v.name AND mv.version = v.version), '{}')
-       ELSE '{}' END::text[] AS view_readme_files
+       ELSE '{}' END::text[] AS view_readme_files,
+       (CASE WHEN sqlc.arg(views)::boolean THEN v.interface END)::jsonb AS interface
   FROM package_versions pv
   JOIN packages pk ON pk.id = pv.package_id
   JOIN tf_versions v ON v.repo_id = pk.repo_id AND v.name = pk.name AND v.version = pv.version
@@ -68,19 +73,21 @@ SELECT pv.id AS version_id, v.repo_id, v.name, v.version, v.kind, v.sort_key, v.
  ORDER BY pv.id, f.file;
 
 -- name: TerraformModuleView :many
--- One view of a module version with its README's text (R-TF-022, Q-TF-88); no row for a version without that view.
-SELECT mv.path, COALESCE(mv.readme_file, '')::text AS readme_file, COALESCE(mv.readme, '')::text AS readme
+-- One view of a module version with its README's text and its interface (R-TF-022, Q-TF-88, Q-TF-90); no row for a version without
+-- that view.
+SELECT mv.path, COALESCE(mv.readme_file, '')::text AS readme_file, COALESCE(mv.readme, '')::text AS readme, mv.interface
   FROM tf_module_views mv
  WHERE mv.repo_id = sqlc.arg(repo_id)::bigint AND mv.name = sqlc.arg(name)::text AND mv.version = sqlc.arg(version)::text
    AND mv.path = sqlc.arg(path)::text;
 
 -- name: TerraformPutView :execrows
 -- The row of a view of a module version (Q-TF-88), counted only where it was written, so an unchanged reindex raises no revision.
-INSERT INTO tf_module_views AS mv (repo_id, name, version, path, readme, readme_file)
+INSERT INTO tf_module_views AS mv (repo_id, name, version, path, readme, readme_file, interface)
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(version)::text, sqlc.arg(path)::text,
-        NULLIF(sqlc.arg(readme)::text, ''), NULLIF(sqlc.arg(readme_file)::text, ''))
-ON CONFLICT (repo_id, name, version, path) DO UPDATE SET readme = EXCLUDED.readme, readme_file = EXCLUDED.readme_file
- WHERE (mv.readme, mv.readme_file) IS DISTINCT FROM (EXCLUDED.readme, EXCLUDED.readme_file);
+        NULLIF(sqlc.arg(readme)::text, ''), NULLIF(sqlc.arg(readme_file)::text, ''), sqlc.narg(interface)::jsonb)
+ON CONFLICT (repo_id, name, version, path) DO UPDATE SET readme = EXCLUDED.readme, readme_file = EXCLUDED.readme_file,
+                                                         interface = EXCLUDED.interface
+ WHERE (mv.readme, mv.readme_file, mv.interface) IS DISTINCT FROM (EXCLUDED.readme, EXCLUDED.readme_file, EXCLUDED.interface);
 
 -- name: TerraformDeleteViewsBut :execrows
 -- The views of a module version its archive no longer documents (Q-TF-88).
@@ -396,3 +403,20 @@ SELECT s.signature
   JOIN tf_signatures s ON s.repo_id = v.repo_id AND s.name = v.name AND s.version = v.version AND s.fingerprint = v.signed_by
  WHERE v.repo_id = sqlc.arg(repo_id)::bigint AND v.name = sqlc.arg(name)::text AND v.version = sqlc.arg(version)::text;
 
+-- name: TerraformRequiredVersions :many
+-- The required_version constraints a module version's root declares, by generic version (R-VULN-038, Q-TF-16): the runtimes the task
+-- describe reads for a version stored before. A version without an interface has none.
+SELECT pv.id AS version_id,
+       COALESCE((SELECT array_agg(c ORDER BY o) FROM jsonb_array_elements_text(COALESCE(v.interface->'requiredVersions', '[]'::jsonb))
+                 WITH ORDINALITY AS r(c, o)), '{}')::text[] AS required_versions
+  FROM package_versions pv
+  JOIN packages pk ON pk.id = pv.package_id
+  JOIN tf_versions v ON v.repo_id = pk.repo_id AND v.name = pk.name AND v.version = pv.version
+ WHERE pv.id = ANY(sqlc.arg(ids)::bigint[]) AND v.kind = 'module';
+
+-- name: TerraformVersionID :one
+-- The generic version of a module version's row, which the runtimes of the version are written for (R-VULN-038).
+SELECT pv.id
+  FROM package_versions pv
+  JOIN packages pk ON pk.id = pv.package_id
+ WHERE pk.repo_id = sqlc.arg(repo_id)::bigint AND pk.name = sqlc.arg(name)::text AND pv.version = sqlc.arg(version)::text;

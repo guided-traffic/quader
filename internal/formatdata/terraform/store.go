@@ -112,11 +112,18 @@ func putVersion(ctx context.Context, qs *q.Queries, v rows.Version) (bool, error
 	if readme.Text == "" || readme.File == "" {
 		readme = rows.Readme{} // both or neither (R-TF-022)
 	}
+	iface, err := interfaceJSON(v.Interface)
+	if err != nil {
+		return false, err
+	}
 	n, err := qs.TerraformPutVersion(ctx, q.TerraformPutVersionParams{
 		RepoID: v.RepoID, Name: v.Name, Version: v.Version, Kind: v.Kind, SortKey: v.SortKey, PublishedBy: v.PublishedBy, PublishedAt: v.PublishedAt,
-		Readme: readme.Text, ReadmeFile: readme.File,
+		Readme: readme.Text, ReadmeFile: readme.File, Interface: iface,
 	})
 	if err != nil {
+		return false, err
+	}
+	if err := putRuntimes(ctx, qs, v); err != nil {
 		return false, err
 	}
 	m, err := putViews(ctx, qs, v)
@@ -146,8 +153,12 @@ func putViews(ctx context.Context, qs *q.Queries, v rows.Version) (int64, error)
 		if readme.Text == "" || readme.File == "" {
 			readme = rows.Readme{}
 		}
+		iface, err := interfaceJSON(mv.Interface)
+		if err != nil {
+			return 0, err
+		}
 		m, err := qs.TerraformPutView(ctx, q.TerraformPutViewParams{
-			RepoID: v.RepoID, Name: v.Name, Version: v.Version, Path: mv.Path, Readme: readme.Text, ReadmeFile: readme.File,
+			RepoID: v.RepoID, Name: v.Name, Version: v.Version, Path: mv.Path, Readme: readme.Text, ReadmeFile: readme.File, Interface: iface,
 		})
 		if err != nil {
 			return 0, err
@@ -244,6 +255,7 @@ func (s *Store) ViewRows(ctx context.Context, keys []rows.VersionKey, want rows.
 			if r.DocsSource != "" {
 				out[len(out)-1].Docs = &rows.DocHead{Source: r.DocsSource, Pages: int(r.DocsPages)}
 			}
+			out[len(out)-1].Interface = interfaceOf(r.Interface)
 			for i, path := range r.ViewPaths {
 				mv := rows.ModuleView{Path: path}
 				if i < len(r.ViewReadmeFiles) {
@@ -260,7 +272,7 @@ func (s *Store) ViewRows(ctx context.Context, keys []rows.VersionKey, want rows.
 	return out, nil
 }
 
-// ModuleView implements the port: one view of a module version with its README's text (Q-TF-88).
+// ModuleView implements the port: one view of a module version with its README's text and its interface (Q-TF-88, Q-TF-90).
 func (s *Store) ModuleView(ctx context.Context, repoID int64, name, ver, path string) (rows.ModuleView, bool, error) {
 	var list []q.TerraformModuleViewRow
 	if err := s.read(ctx, nil, func(qs *q.Queries) (err error) {
@@ -270,7 +282,7 @@ func (s *Store) ModuleView(ctx context.Context, repoID int64, name, ver, path st
 		return rows.ModuleView{}, false, err
 	}
 	r := list[0]
-	return rows.ModuleView{Path: r.Path, Readme: rows.Readme{File: r.ReadmeFile, Text: r.Readme}}, true, nil
+	return rows.ModuleView{Path: r.Path, Readme: rows.Readme{File: r.ReadmeFile, Text: r.Readme}, Interface: interfaceOf(r.Interface)}, true, nil
 }
 
 // providerProtocols are a provider version's protocols as its row carries them, none for a module, whose column holds the empty default.

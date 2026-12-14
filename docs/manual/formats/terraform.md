@@ -67,15 +67,20 @@ A provider version is uploaded in one multipart `PUT` to `…/upload/providers/<
 | The number of a deleted version | `409 terraform_version_deleted`, for good |
 | An archive without a configuration file at its root, a link, a name that leaves the archive | `422 terraform_invalid_archive` |
 
-Installing needs read, publishing deploy. A module's page shows the README at the root of its archive (`README.md`, else `README.markdown`, `README.txt` or `README`), up to 64 KiB. A module without one has no README tab. Its submodules (`modules/<name>/`) and examples (`examples/<name>/`) that carry a README have the tabs **Submodules** and **Examples**: each lists them with the path a configuration writes after the module's source (`//modules/<name>`) and opens one with its README.
+Installing needs read, publishing deploy. A module version's page shows its archive, read when stored; `.tf` files are parsed, never run.
 
-| Tab | Shows | Address of a view |
+| Tab | Shows | Address |
 |---|---|---|
-| README | the README at the module's root | — |
-| Submodules | each `modules/<name>` with a README, at most 64 views per version | `?tab=submodules&doc=modules/<name>` |
-| Examples | each `examples/<name>` with a README | `?tab=examples&doc=examples/<name>` |
+| README | the root's `README.md`, `.markdown`, `.txt` or `README`, up to 64 KiB | — |
+| Inputs | `required_version`, the `variable` and `output` blocks as written | `?tab=inputs` |
+| Submodules | each `modules/<name>`: README, inputs, outputs, its `//modules/<name>` | `?tab=submodules&doc=modules/<name>` |
+| Examples | each `examples/<name>`, the same | `?tab=examples&doc=examples/<name>` |
 
-![The tab Submodules of a module version: a submodule's README with the path //modules/vpc](../shots/terraform-submodule.light.png)
+Only `.tf` files directly in a folder are read, 4 MiB a version; a skipped file is named.
+
+![The tab Inputs of a module version](../shots/terraform-inputs.light.png)
+
+![A submodule's README with its path //modules/vpc](../shots/terraform-submodule.light.png)
 
 The version's **Details** list a provider's platforms with their `zh:` and `h1:` hashes and the key ID of Quader's signature.
 
@@ -121,7 +126,7 @@ A configuration's `required_providers` stays unchanged. Before a version's first
 
 The remote's own token, if it has one, goes to the registry's host only, never to the hosts the zips are downloaded from.
 
-A remote also serves the registry's modules by its bound host (`source = "<host>/<namespace>/<name>/<system>"` with a `version`). A module kept in a GitHub repository, or in its subdirectory, is fetched once from GitHub, stored, and shown with its README (for a subdirectory, that directory's README); a module kept anywhere else is fetched by the client itself, past Quader.
+A remote also serves the registry's modules by its bound host (`source = "<host>/<namespace>/<name>/<system>"` with a `version`). A module in a GitHub repository or its subdirectory is fetched once and stored; any other is fetched by the client, past Quader.
 
 | What happens | Why | What to do |
 |---|---|---|
@@ -156,7 +161,7 @@ Every local repository has its own key: RSA, generated when the repository is cr
 2. A job signs every stored provider version with the next key; the jobs screen shows its progress. Meanwhile every new version is signed with both keys, and the key file serves both. If the job stopped, **Sign every version with the next key** starts it again.
 3. **Promote the next key** once it has signed every version. The old key is retired, and its private key is erased.
 
-Terraform and OpenTofu trust the key the download answer names, so the next `init` installs as before and prints the new key ID; lock files keep their hashes. Only a script that compares the printed key ID needs the new one. **Remove the next key** drops it before a promotion, with its signatures.
+Terraform and OpenTofu trust the key the download answer names, so the next `init` installs as before and prints the new key ID; lock files keep their hashes. **Remove the next key** drops it before a promotion, with its signatures.
 
 A reindex (`POST …/reindex` in the [API](../reference/api.md#repositories), with manage) rebuilds Quader's records of the modules and provider versions from the stored files, with each module's README and each provider's documentation. A provider version comes back only when its stored `SHA256SUMS` matches the zips and its signature verifies under one of the repository's keys; it also gets the current key's signature where that is missing.
 
@@ -164,5 +169,4 @@ A reindex (`POST …/reindex` in the [API](../reference/api.md#repositories), wi
 
 - A state backend: keep the state in a bucket of its own.
 - A reindex from the repository's page: use the API.
-- The inputs and outputs of a module as a table: read them in its README.
 - A search by a resource's name: open the provider's **Documentation**.

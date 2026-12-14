@@ -125,9 +125,10 @@ func Metadata(v rows.Version) map[string]any {
 }
 
 // moduleDoc is metadata.moduleDocs of a module version's details (R-TF-022): its views, the submodules and examples a client addresses by
-// "//<path>" after the module's source, in the order of their paths.
+// "//<path>" after the module's source, in the order of their paths, and what its root's .tf files declare (Q-TF-90).
 type moduleDoc struct {
-	Views []moduleViewHead `json:"views"`
+	Views     []moduleViewHead `json:"views"`
+	Interface *rows.Interface  `json:"interface,omitempty"`
 }
 
 // moduleViewHead names a view: its path, its kind ("module" or "example"), its directory's name, and whether it has a README.
@@ -140,7 +141,7 @@ type moduleViewHead struct {
 
 // moduleMetadata is the module member of a module version's details.
 func moduleMetadata(v rows.Version) moduleDoc {
-	out := moduleDoc{Views: make([]moduleViewHead, 0, len(v.Views))}
+	out := moduleDoc{Views: make([]moduleViewHead, 0, len(v.Views)), Interface: v.Interface}
 	for _, mv := range v.Views {
 		kind, name, _ := strings.Cut(mv.Path, "/")
 		out.Views = append(out.Views, moduleViewHead{Path: mv.Path, Kind: strings.TrimSuffix(kind, "s"), Name: name, Readme: mv.Readme.File != ""})

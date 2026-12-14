@@ -21270,12 +21270,51 @@ export interface components {
         };
         /**
          * @description What a Terraform module version documents beside the README at its root, `metadata.moduleDocs` of the version details (R-TF-022): its
-         *     submodules and examples, in the order of their paths, at most 64.
+         *     submodules and examples, in the order of their paths, at most 64, and the inputs, outputs and required_version its root's .tf files
+         *     declare (Q-TF-90), absent where the root has no .tf file that was read.
          */
         TerraformModuleDoc: {
             views: components["schemas"]["TerraformModuleViewHead"][];
+            interface?: components["schemas"]["TerraformModuleInterface"];
         };
-        /** @description A submodule or an example of a module version with its README (R-TF-022, Q-TF-88). */
+        /**
+         * @description What the .tf files directly in a module's directory declare (R-TF-022, Q-TF-90), read when the version was stored and never
+         *     evaluated: each sorted by name.
+         */
+        TerraformModuleInterface: {
+            inputs: components["schemas"]["TerraformModuleInput"][];
+            outputs: components["schemas"]["TerraformModuleOutput"][];
+            /** @description The constraints of the terraform blocks' required_version as written; Terraform and OpenTofu require each of them. */
+            requiredVersions?: string[];
+            /** @description The .tf files the read skipped, each with the reason (not valid HCL, past a bound of the read). */
+            skipped?: components["schemas"]["TerraformModuleSkipped"][];
+            /** @description A bound of the read left inputs, outputs or skipped files out. */
+            cut?: boolean;
+        };
+        /** @description A variable block. */
+        TerraformModuleInput: {
+            name: string;
+            /** @description The type expression as written; absent where the block has none. */
+            type?: string;
+            /** @description The default expression as written; absent for a required input. */
+            default?: string;
+            /** @description The description where it is a literal text; absent otherwise. */
+            description?: string;
+            sensitive?: boolean;
+            nullable: boolean;
+        };
+        /** @description An output block. */
+        TerraformModuleOutput: {
+            name: string;
+            /** @description The description where it is a literal text; absent otherwise. */
+            description?: string;
+            sensitive?: boolean;
+        };
+        TerraformModuleSkipped: {
+            file: string;
+            reason: string;
+        };
+        /** @description A submodule or an example of a module version with its README and its inputs and outputs (R-TF-022, Q-TF-88, Q-TF-90). */
         TerraformModuleView: {
             repository: string;
             /** @description The path a client writes after `//` in a module source. */
@@ -21290,6 +21329,7 @@ export interface components {
             truncated: boolean;
             /** Format: int32 */
             externalImagesBlocked: number;
+            interface?: components["schemas"]["TerraformModuleInterface"];
         };
         /**
          * @description One snippet. The `id` is stable and names the explanation the UI shows

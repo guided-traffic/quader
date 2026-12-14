@@ -8,8 +8,8 @@ the snippets on the bound host, the CI snippet, the bound host in the repository
 provider's platforms, and the e2e set with three clients; the key rotation (TF-9); the remote class: a remote of a registry
 serves its upstream's providers through the network mirror protocol, each version verified before a zip is fetched (TF-6), and its
 upstream's modules, a GitHub source kept as a stored archive (TF-7, [below](#a-remotes-modules)); and the virtual class (TF-8): one
-address for a team's modules and providers, merged over its members; and a module's README on its pages (TF-DOC,
-[below](#a-modules-readme)). The status line of each requirement says which package builds what. The format contract is [formats.md](formats.md); the security view is
+address for a team's modules and providers, merged over its members; and a module's README, views, inputs and outputs on its pages (TF-DOC, FC-28, FC-29,
+[below](#a-modules-readme-and-views)). The status line of each requirement says which package builds what. The format contract is [formats.md](formats.md); the security view is
 [security/terraform.md](../security/terraform.md).
 
 ## What has to be in your head first
@@ -92,7 +92,8 @@ flowchart LR
 | [provider_names.go](../../internal/formats/terraform/provider_names.go) | The provider address grammar, `Provider`, the stored layout of a provider version (`ProviderFilePath`, `ParseProviderPath`, the folder `publisher/`), `SigningKeyPath` |
 | [version/](../../internal/formats/terraform/version/version.go) | A leaf: SemVer 2.0.0 without build metadata, the leading `v` of an upload, the memcmp-ordered key of `versionkey` |
 | [archive.go](../../internal/formats/terraform/archive.go) | `readArchive`: zip or tar.gz by the first bytes, regular files and directories only, no absolute name or `..`, a configuration file at the root (Q-TF-6); the README at the root and the views, read in the same pass (`tarNames` with a `moduledoc.Collector`, `zipNames`) |
-| [moduledoc/](../../internal/formats/terraform/moduledoc/moduledoc.go) | A leaf the format and its data port share: the ranking of a README's names at the module's root (`Rank`), the bound and the clean-up of its text (`Text`, `rows.MaxReadmeBytes`), the readers `FromTarGz`, `FromZip`, `FromZipReader`, the archives' `Limits`; the `Collector` that reads the root's README and the views `modules/<name>`, `examples/<name>` below a given root (R-TF-022, Q-TF-88) |
+| [moduledoc/](../../internal/formats/terraform/moduledoc/moduledoc.go) | A leaf the format and its data port share: the ranking of a README's names at the module's root (`Rank`), the bound and the clean-up of its text (`Text`, `rows.MaxReadmeBytes`), the readers `FromTarGz`, `FromZip`, `FromZipReader`, the archives' `Limits`; the `Collector` that reads the root's README and the views `modules/<name>`, `examples/<name>` below a given root (R-TF-022, Q-TF-88), and their `.tf` files for hclread |
+| [hclread/](../../internal/formats/terraform/hclread/hclread.go) | A leaf on `github.com/hashicorp/hcl/v2`: `Read` turns one directory's `.tf` files into `rows.Interface` (inputs, outputs, `required_version`, skipped files), the guards on the lexed tokens and `DefaultLimits` (Q-TF-90); `IsSource` names the files it reads |
 | [upload.go](../../internal/formats/terraform/upload.go) | The module publish and `Inspect`: `201` with the answer of R-TF-004, `200` for the same bytes, `409` otherwise; the item properties `terraform.*` |
 | [provider_files.go](../../internal/formats/terraform/provider_files.go) | The multipart body of a provider publish: the release's file names, the parts' bounds, the manifest's protocols |
 | [provider_zip.go](../../internal/formats/terraform/provider_zip.go), [h1.go](../../internal/formats/terraform/h1.go) | A provider zip through `untrusted.NewZip` with the bounds measured on hashicorp/aws; the `h1:` hash as Terraform records it |
@@ -370,6 +371,31 @@ kept beside the version's row (Q-TF-70, Q-TF-88).
   and `getTerraformModuleView` of [terraform_docs.go](../../internal/api/v1/terraform_docs.go) renders one view's README.
 - **Older versions.** Only the reindex fills them (Q-TF-72); there is no migration that reads blobs.
 
+### Inputs, outputs and the runtime
+
+The same pass hands the `.tf` files of the root and of each view to hclread (Q-TF-90); nothing is evaluated.
+
+```mermaid
+flowchart LR
+  C["moduledoc.Collector.Take"] -->|".tf at a root, within the 4 MiB budget"| H["hclread.Read per directory, one 2 s deadline"]
+  H --> I["rows.Interface"]
+  I -->|root| V["tf_versions.interface"]
+  I -->|view| MV["tf_module_views.interface"]
+  V -->|requiredVersions| RT["terraformdata.Runtimes: terraform, opentofu"]
+  RT --> PR["package_runtimes (runtimes.Put)"]
+```
+
+- **Kept.** `rows.Interface`: inputs (name, type and default as source text, a literal description, `sensitive`, `nullable`), outputs,
+  `requiredVersions` (at most 8), `skipped` (file and reason, at most 16) and `cut`. A view with `.tf` files and no README is a view.
+- **Stored.** As JSON in `tf_versions.interface` and `tf_module_views.interface` (migration 00271); `ViewRows` reads the root's only
+  with `views`, `ModuleView` a view's.
+- **Runtime.** `putVersion` of [store.go](../../internal/formatdata/terraform/store.go) calls `putRuntimes`
+  ([interface.go](../../internal/formatdata/terraform/interface.go)): the root's constraints joined with ", ", parsed by
+  `hashicorp/go-version`, are one need of `terraform` and one of `opentofu`; `RuntimeSource` gives the same to the grade's rebuild
+  (`runtimeSources` of [wire_remote_describe.go](../../internal/app/wire_remote_describe.go)).
+- **Shown.** `metadata.moduleDocs.interface` and the view's `interface`; the tab **Inputs** (inputs and outputs) and a view's tables are
+  [terraform-interface.ts](../../web/src/app/views/packages/terraform-interface.ts).
+
 ## Tests
 
 | Tier | Where | Run time [V, 2026-12-10, development machine] | Data |
@@ -385,6 +411,7 @@ kept beside the version's row (Q-TF-70, Q-TF-88).
 | Unit and kit | `remote_modules_test.go`; `tar_global_test.go` of [untrusted](../../internal/formats/untrusted) | under 10 ms each [V, 2026-12-11] | the codeload-shaped archive with a PAX global header, a few hundred bytes; the crafted archives; the location table |
 | Integration | [test/integration/terraformremote](../../test/integration/terraformremote/modules_test.go) | `TestR_TF_017_ARemotesGitHubModules` 2.0 s, its two cases 0.26 s and 0.10 s, the rest the replica's start; the package 2.8 s [V, 2026-12-11; 5.9 s beside a lint run]; with the README read of the case `fetched once` (TF-DOC) 2.2 s, the cases 0.31 s and 0.09 s [V, 2026-12-11, one run of three areas] | `test/terraformstub` in process as registry.terraform.io and codeload.github.com (DialOverride), two archives of about 400 bytes, each with a README below its top directory |
 | Unit | [moduledoc](../../internal/formats/terraform/moduledoc/moduledoc_test.go), [readme_test.go](../../internal/formats/terraform/readme_test.go) | 0.01 s each, the packages 0.22 s and 0.36 s [V, 2026-12-11] | `module-nested.tar.gz` (689 B) and `module-nested.zip` (1.6 KB) of `testdata`, a module with a 410-byte README, a submodule and an example, made with bsdtar 3.5.3 and Info-ZIP 3.0 and accepted by `terraform validate` of Terraform 1.17.3; crafted archives of a few hundred bytes; a 64 KiB README and a 4 MiB one for the bounds; a zip whose README fails its CRC |
+| Unit | [hclread](../../internal/formats/terraform/hclread/hclread_test.go), `TestR_TF_022_TheInterfaceOfAModuleAndItsViews` of moduledoc, [interface_test.go](../../internal/formatdata/terraform/interface_test.go) | under 0.01 s each, the hclread package 0.10 s [V, 2026-12-14] | fixtures of under 2 KiB written in the tests; the seeds of `FuzzReadHCL`, under 2 KiB; `go test -fuzz FuzzReadHCL -fuzztime 60s` ran about 1.97 million inputs without a failure [V, 2026-12-14, by hand] |
 | Integration | `TestR_TF_022_AModulesReadmeIsReadOnItsVersion` of [terraformlocal](../../test/integration/terraformlocal/readme_test.go) | 2.1 s and 2.4 s, most of it the replica of role `api` [V, 2026-12-11, two runs of three areas] | the nested fixture and `module-v2.tar.gz`; the README read on the web and the api replica, `404` without one, the README columns emptied in the database and the reindex run |
 | Unit | [providerdocs](../../internal/formats/terraform/providerdocs), [provider_docs_upload_test.go](../../internal/formats/terraform/provider_docs_upload_test.go), the kit's wiki check | under 1 s [V, 2026-12-11] | the `docs/` of terraform-provider-null v3.2.4 as `tfplugindocs` wrote it (6 KB); crafted archives under 1 KB |
 | Integration | `TestR_TF_023_AProviderVersionShowsItsDocumentation` ([terraformlocal](../../test/integration/terraformlocal/docs_test.go)); the subtest `memberDocs` of `terraformvirtual` | 4.9 s, most of it the replica of role `api`; `memberDocs` 0.37 s [V, 2026-12-11] | archives of three pages and of one, under 1 KB; a replica of role `api` |

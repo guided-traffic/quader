@@ -9,8 +9,8 @@
 // [Need]s (internal/packages/runtimes); a format whose runtime is a product of the table adds nothing here, one whose runtime is new adds
 // its row and a case of the verdict table (runtimeeol_test.go).
 //
-// It is a leaf: it imports the standard library, the error kinds, the bounded JSON reader and the version rules of npm, Ansible Galaxy and
-// PyPI, which are leaves too.
+// It is a leaf: it imports the standard library, the error kinds, the bounded JSON reader, the version rules of npm, Ansible Galaxy and
+// PyPI, which are leaves too, and github.com/hashicorp/go-version, the constraint reader of Terraform and OpenTofu.
 package runtimeeol
 
 import (
@@ -18,6 +18,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	goversion "github.com/hashicorp/go-version"
 
 	ansibleversion "github.com/guided-traffic/quader/internal/formats/ansible/version"
 	"github.com/guided-traffic/quader/internal/formats/npm/semver"
@@ -35,6 +37,8 @@ const (
 	ProductUbuntu        = "ubuntu"
 	ProductPython        = "python"
 	ProductJava          = "eclipse-temurin"
+	ProductTerraform     = "terraform"
+	ProductOpenTofu      = "opentofu"
 	maxCodename          = 32
 	maxDeclared          = 256
 	maxNeedsPerVersion   = 20
@@ -159,10 +163,26 @@ func products() []product {
 		// A Java line, the number a Maven version's class files name (major_version − 44: 52 is 8, 65 is 21): every line from it on
 		// runs it, as a newer .NET runs an older target. endoflife.date's eclipse-temurin names its lines by that number.
 		{ProductJava, "Java", targetRule(javaMinimum)},
+		// A Terraform module's required_version (formats/terraform.md Q-TF-16): a constraint both clients read with
+		// github.com/hashicorp/go-version against their own version, so the same text declares Terraform and OpenTofu.
+		{ProductTerraform, "Terraform", rangeRule(goVersionRange)},
+		{ProductOpenTofu, "OpenTofu", rangeRule(goVersionRange)},
 		// A Debian or an Ubuntu suite ("bookworm", "jammy-security"): the one line whose codename's first word is the suite's codename.
 		{ProductDebian, "Debian", suiteRule},
 		{ProductUbuntu, "Ubuntu", suiteRule},
 	}
+}
+
+// goVersionRange reads a constraint of Terraform's required_version as both clients do ("~> 1.6", ">= 1.5, < 2.0", "!= 1.7.0").
+func goVersionRange(s string) (func(string) bool, bool) {
+	c, err := goversion.NewConstraint(s)
+	if err != nil {
+		return nil, false
+	}
+	return func(v string) bool {
+		pv, err := goversion.NewVersion(v)
+		return err == nil && c.Check(pv)
+	}, true
 }
 
 // suiteRule is the rule of a suite: the line whose codename the suite names runs it, and no other.

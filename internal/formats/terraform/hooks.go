@@ -56,7 +56,7 @@ func (f Format) commitModule(ctx context.Context, tx formats.Tx, st Store, c for
 	if err := st.PutVersion(ctx, tx, rows.Version{
 		RepoID: c.Repo.ID, Name: pkgName, Version: p.version, Kind: rows.KindModule, SortKey: version.Key(p.version),
 		PublishedBy: publisherOf(c), PublishedAt: at,
-		Readme: p.doc.Readme, Views: p.doc.Views,
+		Readme: p.doc.Readme, Interface: p.doc.Interface, Views: p.doc.Views,
 		Files: []rows.File{{Name: archiveFile(p.archive), ItemID: c.Item.ID, SHA256: sum, Size: c.Size}},
 	}); err != nil {
 		return err

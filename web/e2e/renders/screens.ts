@@ -5338,6 +5338,8 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-terraform-files', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=files`, kinds: ['plain'] },
   // The README at the module's root, read when the version was stored (R-TF-022): a usage block and two tables.
   { id: 'package-version-terraform-readme', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=readme`, kinds: ['plain'], de: true },
+  // The inputs and outputs its .tf files declare, read and never evaluated (R-TF-022, Q-TF-90): a table that grows the page.
+  { id: 'package-version-terraform-inputs', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=inputs`, kinds: ['plain'], de: true },
   // Its submodules with the path a client writes, and one submodule's README (R-TF-022, Q-TF-88).
   { id: 'package-version-terraform-submodules', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=submodules`, kinds: ['plain'], de: true },
   {

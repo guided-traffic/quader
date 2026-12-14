@@ -124,9 +124,12 @@ func (m *memStore) ViewRows(_ context.Context, keys []rows.VersionKey, want rows
 			v.Views = nil
 			for _, mv := range views {
 				if want.Views {
-					mv.Readme.Text = ""
+					mv.Readme.Text, mv.Interface = "", nil
 					v.Views = append(v.Views, mv)
 				}
+			}
+			if !want.Views {
+				v.Interface = nil
 			}
 			r := rows.ViewRow{VersionID: k.VersionID, Version: v, HasReadme: has}
 			if d, ok := m.docs[memKey(k.RepoID, k.Name, k.Version)]; ok {

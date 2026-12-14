@@ -21,7 +21,12 @@
     } @else if (view.isLoading() && !viewValue()) {
       <quader-loading i18n="@@tfviews.loading">Loading the README.</quader-loading>
     } @else if (viewValue(); as v) {
-      <quader-package-readme [readme]="asReadme(v)" />
+      @if (v.readmeFile) {
+        <quader-package-readme [readme]="asReadme(v)" />
+      }
+      @if (v.interface; as iface) {
+        <quader-terraform-interface class="tfviews-interface" [iface]="iface" />
+      }
     }
   </article>
 } @else {

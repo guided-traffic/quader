@@ -15,20 +15,26 @@
 // The module's root is the archive's root for an archive Terraform and OpenTofu unpack as a registry module, and the subdirectory a
 // remote's download answer names for a module of a GitHub subdirectory (Q-TF-89): the stored archive is the whole repository there.
 // A text is cut at rows.MaxReadmeBytes, made valid UTF-8 and ended at a NUL; an empty one is none. The renderer of the package screens
-// sanitizes it when it is shown (R-UI-008). The archives are read through the bounded readers of internal/formats/untrusted and nothing
-// is unpacked. It is a leaf the format (the publish and a remote's fill read it in the pass that checks the archive) and its data port
-// (the job terraform-reindex reads it from the stored archive) share; it imports only internal/formats/untrusted, the format's rows and
-// the standard library.
+// sanitizes it when it is shown (R-UI-008). In the same pass the .tf files directly in the root and in each view are kept, within
+// hclread's bounds, and read by hclread into the directory's inputs, outputs and required_version (Q-TF-90); a view with neither a
+// README nor a .tf file is none. The archives are read through the bounded readers of internal/formats/untrusted and nothing is
+// unpacked. It is a leaf the format (the publish and a remote's fill read it in the pass that checks the archive) and its data port (the
+// job terraform-reindex reads it from the stored archive) share; it imports only internal/formats/untrusted, the leaf hclread, the
+// format's rows and the standard library.
 package moduledoc
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
+	"github.com/guided-traffic/quader/internal/formats/terraform/hclread"
 	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
@@ -80,19 +86,27 @@ func (f *Finder) Take(name string, read func(io.Writer) error) error {
 // Readme is the README found; the zero value for none.
 func (f *Finder) Readme() rows.Readme { return f.best }
 
-// Collector keeps what one walk over a module archive documents: the README of the module's root and of each view below it. Views are
-// kept in the order the archive first names them, at most rows.MaxModuleViews.
+// Collector keeps what one walk over a module archive documents: the README and the .tf files of the module's root and of each view
+// below it. Views are kept in the order the archive first names them, at most rows.MaxModuleViews.
 type Collector struct {
-	root  string
-	top   Finder
-	order []string
-	views map[string]*Finder
+	root    string
+	top     Finder
+	order   []string
+	views   map[string]*Finder
+	sources map[string][]hclread.File
+	// used is what the version's .tf files took of hclread's total.
+	used int64
+	// Limits are the bounds of the HCL read; hclread.DefaultLimits unless a test narrows them.
+	Limits hclread.Limits
 }
 
 // NewCollector collects the documentation of the module at root, a directory of the archive without a "/" at either end: "" for the
 // archive's root.
 func NewCollector(root string) *Collector {
-	return &Collector{root: strings.Trim(root, "/"), views: map[string]*Finder{}}
+	return &Collector{
+		root: strings.Trim(root, "/"), views: map[string]*Finder{}, sources: map[string][]hclread.File{},
+		Limits: hclread.DefaultLimits,
+	}
 }
 
 // ViewOf splits an entry's name into the view it documents and its name within that view's directory: view "" is the module's root.
@@ -122,7 +136,8 @@ func validViewName(s string) bool {
 		return false
 	}
 	for i := 0; i < len(s); i++ {
-		if c := s[i]; !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '.' || c == '-' || c == '_') {
+		c := s[i]
+		if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9') && c != '.' && c != '-' && c != '_' {
 			return false
 		}
 	}
@@ -146,42 +161,100 @@ func (c *Collector) finder(view string) *Finder {
 	return f
 }
 
-// Wants reports whether the regular file name is a README of the module's root or of a view that outranks the one held for it.
+// Wants reports whether the regular file name is a README of the module's root or of a view that outranks the one held for it, or a
+// .tf file directly in either.
 func (c *Collector) Wants(name string) bool {
 	view, rest, ok := c.ViewOf(name)
-	if !ok || Rank(rest) == 0 {
+	if !ok {
+		return false
+	}
+	if hclread.IsSource(rest) {
+		return c.finder(view) != nil
+	}
+	if Rank(rest) == 0 {
 		return false
 	}
 	f := c.finder(view)
 	return f != nil && f.Wants(rest)
 }
 
-// Take reads a file Wants, as [Finder.Take] does.
+// Take reads a file Wants, as [Finder.Take] does; a .tf file is kept whole within hclread's bounds of a file and of the version, else
+// named with the reason it is not read.
 func (c *Collector) Take(name string, read func(io.Writer) error) error {
 	view, rest, ok := c.ViewOf(name)
 	f := c.finder(view)
 	if !ok || f == nil {
 		return read(io.Discard)
 	}
+	if hclread.IsSource(rest) {
+		return c.takeSource(view, rest, read)
+	}
 	return f.Take(rest, read)
 }
 
-// Module is what the walk found: the root's README, and each view with a README in the order of their paths.
+// takeSource keeps a .tf file of a view.
+func (c *Collector) takeSource(view, name string, read func(io.Writer) error) error {
+	src := c.sources[view]
+	if len(src) >= c.Limits.Files {
+		src = append(src, hclread.File{Name: name, Skip: fmt.Sprintf("more than %d .tf files", c.Limits.Files)})
+		c.sources[view] = src[:min(len(src), c.Limits.Files+c.Limits.Skips)]
+		return read(io.Discard)
+	}
+	room := min(int64(c.Limits.FileBytes), max(c.Limits.TotalBytes-c.used, 0))
+	w := &limited{n: room}
+	if err := read(w); err != nil {
+		return err
+	}
+	file := hclread.File{Name: name, Data: w.buf.Bytes()}
+	switch {
+	case w.over && room < int64(c.Limits.FileBytes):
+		file = hclread.File{Name: name, Skip: fmt.Sprintf("the module's .tf files exceed %d MiB", c.Limits.TotalBytes>>20)}
+	case w.over:
+		file = hclread.File{Name: name, Skip: fmt.Sprintf("larger than %d KiB", c.Limits.FileBytes>>10)}
+	default:
+		c.used += int64(len(file.Data))
+	}
+	c.sources[view] = append(src, file)
+	return nil
+}
+
+// Module is what the walk found: the root's README and interface, and each view with a README or a .tf file in the order of their paths.
+// The HCL reads of all of them together end at the bound of hclread's time.
 func (c *Collector) Module() Module {
-	m := Module{Readme: c.top.Readme()}
+	deadline := time.Now().Add(c.Limits.Time)
+	m := Module{Readme: c.top.Readme(), Interface: hclread.Read(c.sources[""], c.Limits, deadline)}
 	for _, view := range c.order {
-		if r := c.views[view].Readme(); r.File != "" {
-			m.Views = append(m.Views, rows.ModuleView{Path: view, Readme: r})
+		r, iface := c.views[view].Readme(), hclread.Read(c.sources[view], c.Limits, deadline)
+		if r.File != "" || iface != nil {
+			m.Views = append(m.Views, rows.ModuleView{Path: view, Readme: r, Interface: iface})
 		}
 	}
 	slices.SortFunc(m.Views, func(a, b rows.ModuleView) int { return strings.Compare(a.Path, b.Path) })
 	return m
 }
 
-// Module is what a module archive documents: the README of the module's root and its views, sorted by path.
+// Module is what a module archive documents: the README and the interface of the module's root and its views, sorted by path.
 type Module struct {
-	Readme rows.Readme
-	Views  []rows.ModuleView
+	Readme    rows.Readme
+	Interface *rows.Interface
+	Views     []rows.ModuleView
+}
+
+// limited keeps the first n bytes written to it, counts the rest away and says whether there was more.
+type limited struct {
+	buf  bytes.Buffer
+	n    int64
+	over bool
+}
+
+func (l *limited) Write(p []byte) (int, error) {
+	n := len(p)
+	if room := l.n - int64(l.buf.Len()); int64(n) > room {
+		l.over = true
+		p = p[:max(room, 0)]
+	}
+	l.buf.Write(p)
+	return n, nil
 }
 
 // capped keeps the first rows.MaxReadmeBytes written to it and counts the rest away.
@@ -270,8 +343,15 @@ func FromZipReader(z *untrusted.ZipReader, root string) (Module, error) {
 	c := NewCollector(root)
 	// The views in the order the archive names them, as a walk over a tar archive keeps them.
 	for _, e := range z.Entries() {
-		if view, rest, ok := c.ViewOf(e.Name); !e.Dir && ok && Rank(rest) > 0 {
+		if view, rest, ok := c.ViewOf(e.Name); !e.Dir && ok && (Rank(rest) > 0 || hclread.IsSource(rest)) {
 			c.finder(view)
+		}
+	}
+	for _, e := range z.Entries() {
+		if view, rest, ok := c.ViewOf(e.Name); !e.Dir && ok && hclread.IsSource(rest) && c.finder(view) != nil {
+			if err := c.takeSource(view, rest, func(w io.Writer) error { _, err := z.StreamEntry(e, 0, w); return err }); err != nil {
+				return Module{}, err
+			}
 		}
 	}
 	for rank := 3; rank > 0; rank-- {

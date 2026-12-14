@@ -1,0 +1,78 @@
+@let i = iface();
+@if (required()) {
+  <p class="tfiface-requires" data-testid="tfiface-requires">
+    <ng-container i18n="@@tfiface.requires">Required version of Terraform and OpenTofu</ng-container>{{ ': ' }}<code translate="no">{{ required() }}</code>
+  </p>
+}
+<section class="tfiface-part" aria-labelledby="tfiface-inputs">
+  <h2 class="tfiface-head" id="tfiface-inputs"><ng-container i18n="@@tfiface.inputs">Inputs</ng-container> <span class="badge">{{ i.inputs.length }}</span></h2>
+  <quader-data-table [caption]="inputsCaption" [columns]="inputColumns" [empty]="i.inputs.length === 0" [emptyText]="noInputs" data-testid="tfiface-inputs">
+    @for (v of i.inputs; track v.name) {
+      <tr>
+        <th scope="row">
+          <code translate="no">{{ v.name }}</code>
+          @if (v.default === undefined) {
+            <span class="badge tfiface-mark" i18n="@@tfiface.required">Required</span>
+          }
+          @if (v.sensitive) {
+            <span class="badge tfiface-mark" i18n="@@tfiface.sensitive">Sensitive</span>
+          }
+          @if (v.description) {
+            <span class="tfiface-text tfiface-about">{{ v.description }}</span>
+          }
+        </th>
+        <td>
+          @if (v.type) {
+            <code class="tfiface-code" translate="no">{{ v.type }}</code>
+          } @else {
+            <quader-no-value />
+          }
+        </td>
+        <td>
+          @if (v.default !== undefined) {
+            <code class="tfiface-code" translate="no">{{ v.default }}</code>
+          } @else {
+            <quader-no-value />
+          }
+        </td>
+      </tr>
+    }
+  </quader-data-table>
+</section>
+<section class="tfiface-part" aria-labelledby="tfiface-outputs">
+  <h2 class="tfiface-head" id="tfiface-outputs"><ng-container i18n="@@tfiface.outputs">Outputs</ng-container> <span class="badge">{{ i.outputs.length }}</span></h2>
+  <quader-data-table [caption]="outputsCaption" [columns]="outputColumns" [empty]="i.outputs.length === 0" [emptyText]="noOutputs" data-testid="tfiface-outputs">
+    @for (o of i.outputs; track o.name) {
+      <tr>
+        <th scope="row">
+          <code translate="no">{{ o.name }}</code>
+          @if (o.sensitive) {
+            <span class="badge tfiface-mark" i18n="@@tfiface.sensitive">Sensitive</span>
+          }
+        </th>
+        <td class="tfiface-text">
+          @if (o.description) {
+            {{ o.description }}
+          } @else {
+            <quader-no-value />
+          }
+        </td>
+      </tr>
+    }
+  </quader-data-table>
+</section>
+@if (i.skipped?.length || i.cut) {
+  <div class="tfiface-notes" data-testid="tfiface-skipped">
+    @if (i.skipped?.length) {
+      <p i18n="@@tfiface.skipped">Files not read:</p>
+      <ul>
+        @for (s of i.skipped; track s.file) {
+          <li><code translate="no">{{ s.file }}</code>{{ ': ' }}<span translate="no">{{ s.reason }}</span></li>
+        }
+      </ul>
+    }
+    @if (i.cut) {
+      <p i18n="@@tfiface.cut">The module declares more than the bounds of the read keep; the rest is not shown.</p>
+    }
+  </div>
+}

@@ -15,6 +15,7 @@ import (
 	nugetdata "github.com/guided-traffic/quader/internal/formatdata/nuget"
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
 	pypidata "github.com/guided-traffic/quader/internal/formatdata/pypi"
+	terraformdata "github.com/guided-traffic/quader/internal/formatdata/terraform"
 	"github.com/guided-traffic/quader/internal/formats"
 	ansibleformat "github.com/guided-traffic/quader/internal/formats/ansible"
 	debformat "github.com/guided-traffic/quader/internal/formats/deb"
@@ -25,6 +26,7 @@ import (
 	nugetformat "github.com/guided-traffic/quader/internal/formats/nuget"
 	ociformat "github.com/guided-traffic/quader/internal/formats/oci"
 	pypiformat "github.com/guided-traffic/quader/internal/formats/pypi"
+	terraformformat "github.com/guided-traffic/quader/internal/formats/terraform"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/packages/dependents"
@@ -193,6 +195,7 @@ func runtimeSources() map[string]runtimes.Source {
 		string(npmformat.ID): npmdata.RuntimeSource, string(nugetformat.ID): nugetdata.RuntimeSource,
 		string(ansibleformat.ID): ansibledata.RuntimeSource, string(pypiformat.ID): pypidata.RuntimeSource,
 		string(helmformat.ID): helmdata.RuntimeSource, string(mavenformat.ID): mavendata.RuntimeSource,
+		string(terraformformat.ID): terraformdata.RuntimeSource,
 	}
 }
 

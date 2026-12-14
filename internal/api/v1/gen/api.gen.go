@@ -22829,7 +22829,8 @@ type PackageVersion_Metadata struct {
 	Docs *PackageVersionDocs `json:"docs,omitempty"`
 
 	// ModuleDocs What a Terraform module version documents beside the README at its root, `metadata.moduleDocs` of the version details (R-TF-022): its
-	// submodules and examples, in the order of their paths, at most 64.
+	// submodules and examples, in the order of their paths, at most 64, and the inputs, outputs and required_version its root's .tf files
+	// declare (Q-TF-90), absent where the root has no .tf file that was read.
 	ModuleDocs *TerraformModuleDoc `json:"moduleDocs,omitempty"`
 
 	// ProviderDocs The announcement of a Terraform provider version's documentation, `metadata.providerDocs` of the version details (R-TF-023), so
@@ -27948,17 +27949,69 @@ type TechnicalTokenSecret struct {
 }
 
 // TerraformModuleDoc What a Terraform module version documents beside the README at its root, `metadata.moduleDocs` of the version details (R-TF-022): its
-// submodules and examples, in the order of their paths, at most 64.
+// submodules and examples, in the order of their paths, at most 64, and the inputs, outputs and required_version its root's .tf files
+// declare (Q-TF-90), absent where the root has no .tf file that was read.
 type TerraformModuleDoc struct {
-	Views []TerraformModuleViewHead `json:"views"`
+	// Interface What the .tf files directly in a module's directory declare (R-TF-022, Q-TF-90), read when the version was stored and never
+	// evaluated: each sorted by name.
+	Interface *TerraformModuleInterface `json:"interface,omitempty"`
+	Views     []TerraformModuleViewHead `json:"views"`
 }
 
-// TerraformModuleView A submodule or an example of a module version with its README (R-TF-022, Q-TF-88).
+// TerraformModuleInput A variable block.
+type TerraformModuleInput struct {
+	// Default The default expression as written; absent for a required input.
+	Default *string `json:"default,omitempty"`
+
+	// Description The description where it is a literal text; absent otherwise.
+	Description *string `json:"description,omitempty"`
+	Name        string  `json:"name"`
+	Nullable    bool    `json:"nullable"`
+	Sensitive   *bool   `json:"sensitive,omitempty"`
+
+	// Type The type expression as written; absent where the block has none.
+	Type *string `json:"type,omitempty"`
+}
+
+// TerraformModuleInterface What the .tf files directly in a module's directory declare (R-TF-022, Q-TF-90), read when the version was stored and never
+// evaluated: each sorted by name.
+type TerraformModuleInterface struct {
+	// Cut A bound of the read left inputs, outputs or skipped files out.
+	Cut     *bool                   `json:"cut,omitempty"`
+	Inputs  []TerraformModuleInput  `json:"inputs"`
+	Outputs []TerraformModuleOutput `json:"outputs"`
+
+	// RequiredVersions The constraints of the terraform blocks' required_version as written; Terraform and OpenTofu require each of them.
+	RequiredVersions *[]string `json:"requiredVersions,omitempty"`
+
+	// Skipped The .tf files the read skipped, each with the reason (not valid HCL, past a bound of the read).
+	Skipped *[]TerraformModuleSkipped `json:"skipped,omitempty"`
+}
+
+// TerraformModuleOutput An output block.
+type TerraformModuleOutput struct {
+	// Description The description where it is a literal text; absent otherwise.
+	Description *string `json:"description,omitempty"`
+	Name        string  `json:"name"`
+	Sensitive   *bool   `json:"sensitive,omitempty"`
+}
+
+// TerraformModuleSkipped defines model for TerraformModuleSkipped.
+type TerraformModuleSkipped struct {
+	File   string `json:"file"`
+	Reason string `json:"reason"`
+}
+
+// TerraformModuleView A submodule or an example of a module version with its README and its inputs and outputs (R-TF-022, Q-TF-88, Q-TF-90).
 type TerraformModuleView struct {
 	ExternalImagesBlocked int32 `json:"externalImagesBlocked"`
 
 	// Html The README's Markdown as sanitized HTML; empty for a view without one.
 	Html string `json:"html"`
+
+	// Interface What the .tf files directly in a module's directory declare (R-TF-022, Q-TF-90), read when the version was stored and never
+	// evaluated: each sorted by name.
+	Interface *TerraformModuleInterface `json:"interface,omitempty"`
 
 	// Kind The directory of a view below a module's root (R-TF-022, Q-TF-88), `modules` for a submodule, `examples` for an example.
 	Kind TerraformModuleViewKind `json:"kind"`

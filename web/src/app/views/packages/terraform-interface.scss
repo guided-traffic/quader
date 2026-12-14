@@ -1,0 +1,52 @@
+// The inputs and outputs of a Terraform module's directory (R-TF-022): two tables that grow the page (R-UI-215); a long type or default
+// wraps in its cell.
+
+:host {
+  display: block;
+}
+
+.tfiface-requires {
+  margin: 0 0 var(--quader-space-4);
+}
+
+.tfiface-part {
+  margin-block-end: var(--quader-space-5);
+}
+
+.tfiface-head {
+  display: flex;
+  align-items: center;
+  gap: var(--quader-space-2);
+  margin: 0 0 var(--quader-space-2);
+  font: var(--quader-type-title-medium);
+}
+
+.tfiface-mark {
+  margin-inline-start: var(--quader-space-1);
+}
+
+.tfiface-code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.tfiface-about {
+  display: block;
+  margin-block-start: var(--quader-space-1);
+  font-weight: normal;
+}
+
+.tfiface-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.tfiface-notes {
+  color: var(--quader-text-muted);
+  font-size: var(--quader-text-muted-size);
+
+  p,
+  ul {
+    margin: 0 0 var(--quader-space-1);
+  }
+}

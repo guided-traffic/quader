@@ -10,3 +10,23 @@
   - paragraph: "The VPC of the network, on its own: one address range, DNS support and host names switched on."
   - heading "Usage" [level=2]
   - code: "module \"vpc\" { source = \"tf.nordwind-logistik.de/acme/network/aws//modules/vpc\" version = \"~> 1.2.0\" cidr = \"10.20.0.0/16\" }"
+  - region "Inputs 1":
+    - heading "Inputs 1" [level=2]
+    - table "Inputs of this module":
+      - caption: Inputs of this module
+      - rowgroup:
+        - row "Name Type Default":
+          - columnheader "Name"
+          - columnheader "Type"
+          - columnheader "Default"
+      - rowgroup:
+        - row "cidr Required string None":
+          - rowheader "cidr Required":
+            - code: cidr
+            - text: Required
+          - cell "string":
+            - code: string
+          - cell "None"
+  - region "Outputs 0":
+    - heading "Outputs 0" [level=2]
+    - paragraph: The module declares no output.

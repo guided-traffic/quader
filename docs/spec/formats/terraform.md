@@ -285,8 +285,9 @@ archive (`PK\x03\x04`) or a gzip-compressed tar archive (`\x1f\x8b`); `Content-T
   the archive's root. A refusal is `422` `terraform_invalid_archive` with the rule that failed (`413` for a bound crossed); nothing is
   stored.
 - Stored: the archive byte for byte as one item (`modules/<ns>/<name>/<system>/<version>/archive.<type>`), its SHA-256 and the version
-  row with the README at the archive's root and the views of its submodules and examples, read in the same pass (R-TF-022). The HCL is not parsed
-  ([Q-TF-16](#q-tf-16--no-runtime-is-declared-while-the-hcl-is-not-parsed)).
+  row with the README at the archive's root, the inputs, outputs and `required_version` its `.tf` files declare and the views of its
+  submodules and examples, read in the same pass (R-TF-022,
+  [Q-TF-90](#q-tf-90--the-hcl-read-is-bounded-reads-the-roots-tf-files-and-evaluates-nothing)).
 - An upload to a virtual repository goes to its deploy target (R-AUTHZ-009, R-TF-020).
 
 Acceptance criteria:
@@ -1167,15 +1168,16 @@ Acceptance criteria:
   `terraform_key_state` and `terraform_key_in_use`). The publish during the overlap is shown at the unit tier
   (`TestR_TF_021_TheDocumentsDuringARotation`), where both signatures of one publish are read back.
 
-### R-TF-022 · What a module documents: its README, its submodules and examples
+### R-TF-022 · What a module documents: its README, its inputs and outputs, its submodules and examples
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (TF-DOC, FC-28).
+Status: **Built** (TF-DOC, FC-28, FC-29).
 
 A module carries its documentation as a `README.md` at its root, as the public registries show it. Quader shows it where the version
 page and the package page show the README of every other format (the owner, 2026-12-11: "Okay, dann gilt das auch für terraform? Wurde
 dort an eine Doku Seite gedacht?"). A module's submodules (`modules/<name>/`) and examples (`examples/<name>/`), the layout the
-registries' standard module structure names, each get a view of their own with their README.
+registries' standard module structure names, each get a view of their own with their README. The `variable` and `output` blocks of the
+`.tf` files at the root and at each view are the module's inputs and outputs, shown as tables as the public registries show them.
 
 ```mermaid
 flowchart LR
@@ -1184,6 +1186,8 @@ flowchart LR
   R -->|remote fill| SD["subdirectory of the stored download answer (Q-TF-89)"]
   AR & SD --> RM[README at the root]
   AR & SD --> V["views: modules/&lt;name&gt;, examples/&lt;name&gt; with their READMEs (Q-TF-88)"]
+  AR & SD --> I[".tf files of the root and each view: inputs, outputs, required_version (Q-TF-90)"]
+  I --> RT["runtimes terraform, opentofu (Q-TF-16, R-VULN-038)"]
 ```
 
 | When the version is stored | The archive read | The module's root |
@@ -1196,18 +1200,27 @@ flowchart LR
   in the archive), else `README`, the case of the name ignored, the order Helm ranks a chart's README in. A view's README is ranked the
   same way at the view's directory; a file of such a name deeper down is no one's.
 - **Which views:** a directory `modules/<name>` or `examples/<name>` directly below the module's root whose name is 1 to 64 of
-  `[A-Za-z0-9._-]` (not `.` or `..`) and which holds a README; at most 64 per version, the first in the archive's order
+  `[A-Za-z0-9._-]` (not `.` or `..`) and which holds a README or a `.tf` file; at most 64 per version, the first in the archive's order
   ([Q-TF-88](#q-tf-88--a-submodule-and-an-example-are-views-of-the-version-addressed-by-their-directory)).
 - **What is stored:** each README's file name and its first 64 KiB as text, the root's beside the version's row, a view's in
   `tf_module_views`; a cut rune is dropped, an invalid sequence becomes U+FFFD, a NUL ends the text, and text of white space alone is
   none ([Q-TF-70](#q-tf-70--a-modules-readme-is-read-once-when-the-version-is-stored),
   [Q-TF-71](#q-tf-71--a-readme-is-cut-at-64-kib-and-never-refuses-a-version)). A README that cannot be read stores the version without
   it: it never fails a publish or a fill. A provider has none: its zips hold the executable only.
-- **Shown:** the version's details carry `hasReadme` and `metadata.moduleDocs.views` (each view's path, kind, name, without its text);
+- **Inputs and outputs:** each `variable` block's name, its type and default as the source writes them, its description, `sensitive`
+  and `nullable`; each `output` block's name, description and `sensitive`; the constraints of `terraform { required_version }`. Read
+  from the `.tf` files directly in the root and in each view's directory, never evaluated; a file the read refuses is named with its
+  reason and the version is stored without it
+  ([Q-TF-90](#q-tf-90--the-hcl-read-is-bounded-reads-the-roots-tf-files-and-evaluates-nothing)). The root's `required_version` declares
+  the runtimes `terraform` and `opentofu` of R-VULN-038
+  ([Q-TF-16](#q-tf-16--a-modules-required_version-declares-its-runtime-read-with-hashicorphcl)).
+- **Shown:** the version's details carry `hasReadme`, `metadata.moduleDocs.views` (each view's path, kind, name, without its text) and
+  `metadata.moduleDocs.interface` (the root's inputs and outputs), a view's answer its own `interface`;
   `GET /api/v1/packages/{id}/versions/{version}/readme` answers the root's README and
   `GET /api/v1/packages/{id}/versions/{version}/module-views/{modules|examples}/{name}` a view's, rendered and sanitized as every README
-  (R-UI-008). The version page shows the tab **README**, and the tabs **Submodules** and **Examples** with the path `//modules/<name>`
-  a client writes after the module's source; a view opens at the query parameter `doc`. All of it is wiki content: a caller who may not
+  (R-UI-008). The version page shows the tab **README**, the tab **Inputs** with the inputs and the outputs, and the tabs **Submodules** and **Examples**
+  with the path `//modules/<name>` a client writes after the module's source; a view opens at the query parameter `doc` with its README
+  and its tables. All of it is wiki content: a caller who may not
   read the repository's wiki sees none (R-AUTHZ-034).
 - A version stored before gets its README and views from the reindex
   ([Q-TF-72](#q-tf-72--a-version-stored-before-gets-its-readme-from-the-reindex)).
@@ -1217,13 +1230,16 @@ Acceptance criteria:
 - The README at the root of a tar.gz and of a zip archive that bsdtar and Info-ZIP made, the ranking of the spellings, a file of the same
   name below the root not taken, the bound, an archive without one; the views of both archives, a view's ranking, a root below the
   archive's, the bound of 64 views; a remote's GitHub archive with its README below the top directory, and a module of a subdirectory
-  documented from that subdirectory (unit).
+  documented from that subdirectory (unit). The inputs and outputs of the root and of a view, a type and a default as written, a
+  malformed or refused file skipped with its reason, each bound, and a fuzz target of the read (unit, `hclread`, `moduledoc`).
 - A published module with a README answers it on the README read on a replica of the role `api`, one without answers `404`; its
   submodule and example are named in the details and answer their READMEs, a view it lacks `404`; the reindex gives a version back its
   README and views (integration area `terraformlocal`); a filled remote module answers its README, a module of a subdirectory the
-  subdirectory's (integration area `terraformremote`).
+  subdirectory's (integration area `terraformremote`); the details of a published module carry its inputs and outputs and a view its own
+  (integration area `terraformlocal`).
 - The version page of a module with its README and with a submodule's renders in both schemes, wide and narrow (renders
-  `package-version-terraform-readme`, `package-version-terraform-submodules`, `package-version-terraform-submodule`).
+  `package-version-terraform-readme`, `package-version-terraform-inputs`, `package-version-terraform-submodules`,
+  `package-version-terraform-submodule`).
 
 - **Built** (TF-DOC): the leaf [moduledoc](../../../internal/formats/terraform/moduledoc/moduledoc.go) (the ranking, the bound, the
   readers of a tar.gz and a zip archive), used by [archive.go](../../../internal/formats/terraform/archive.go) in the publish's and the
@@ -1243,6 +1259,15 @@ Acceptance criteria:
   `TestR_TF_022_TheViewsOfAModule` (`moduledoc`), `TestR_TF_022_TheViewsOfAPublishAndOfASubdirectorysModule`
   (`internal/formats/terraform`); web: `R-TF-022` cases of `package-version.spec.ts`; integration: the same two tests, extended. The
   seed's module 1.2.0 has two submodules and an example.
+- **Built** (FC-29): the leaf [hclread](../../../internal/formats/terraform/hclread/hclread.go) on `github.com/hashicorp/hcl/v2` (the
+  guards and the bounds of Q-TF-90), read by moduledoc's `Collector`; `tf_versions.interface` and `tf_module_views.interface` (migration
+  `00271`); the runtimes ([interface.go](../../../internal/formatdata/terraform/interface.go), the products `terraform` and `opentofu`
+  of [runtimeeol](../../../internal/vuln/runtimeeol/runtimeeol.go)); the tables
+  ([terraform-interface.ts](../../../web/src/app/views/packages/terraform-interface.ts)). Unit:
+  `TestR_TF_022_TheInputsAndOutputsOfAModule`, `TestR_TF_022_AMalformedOrRefusedFileIsSkippedWithItsReason`,
+  `TestR_TF_022_TheReadersBounds`, `FuzzReadHCL` (`hclread`), `TestR_TF_022_TheInterfaceOfAModuleAndItsViews` (`moduledoc`),
+  `TestR_TF_022_TheExtractorReadsRequiredVersion` (`formatdata/terraform`); web: `R-TF-022` cases of `package-version.spec.ts`;
+  integration: `TestR_TF_022_AModulesReadmeIsReadOnItsVersion` of `terraformlocal`, extended.
 
 ### R-TF-023 · A provider's documentation, published with it and shown as pages
 Priority: **P2** · Covers: quader-only
@@ -1349,13 +1374,13 @@ packages measure them; payloads are bytes to kilobytes.
 
 | Tier | What | Data | Seconds [I] |
 |---|---|---|---|
-| Unit, `internal/formats/terraform` | grammars, route table, documents, archive and zip validation, a module's README and views (R-TF-022), multipart, `h1:`, `SHA256SUMS`, location translation, snippets; the kit (`formattest.Run`) and the fuzz target of `Match` | fixture archives of under 2 KB, a test key | 60 to 90 package seconds (mean of today's formats 88) |
+| Unit, `internal/formats/terraform` | grammars, route table, documents, archive and zip validation, a module's README, views, inputs and outputs (R-TF-022), the HCL read's bounds and its fuzz target (Q-TF-90), multipart, `h1:`, `SHA256SUMS`, location translation, snippets; the kit (`formattest.Run`) and the fuzz target of `Match` | fixture archives of under 2 KB, a test key | 60 to 90 package seconds (mean of today's formats 88) |
 | Unit, `internal/openpgp`, `internal/auth`, `internal/api/dispatch` | RSA generation, the signature read back, the grant, the bound-host paths | one RSA 3072 test key in `testdata` | under 5 |
 | Integration, `terraformlocal` (shard a) | publish, idempotence, conflicts, grants with a token and a CI token, delete, restore, reindex, rotation, a module's README | kilobytes | 60 to 90 |
 | Integration, `terraformremote` (shard c) | fill and verification against `test/terraformstub` (stubkit), refusals, presets | the stub's two providers and one module | 40 to 60 |
 | Integration, `terraformvirtual` (shard d) | merge, winning key, mirror dispatch, upload | kilobytes | 20 to 40 |
 | e2e `terraform` (its own leg) | Terraform 1.5.7, newest Terraform, newest OpenTofu: install of a module and a two-platform provider from the bound host, the key each names (Q-TF-38), a zip through a signed link and its altered bytes refused (R-STOR-071, about 6 s), each client at a refused download (R-LIM-039), the mirror and a remote module from the stub (TF-6, TF-7) | under 50 KB | about 1 to 2 minutes of tests in a leg of about 12 minutes |
-| Renders | creation, setup, repository with key panel, module version with its README and a submodule's, provider version | one module, one provider | at most 12 pairs |
+| Renders | creation, setup, repository with key panel, module version with its README, its inputs and outputs and a submodule's, provider version | one module, one provider | at most 12 pairs |
 | Unit, `providerdocs`; integration `terraformlocal`, `terraformvirtual` | the documentation's reader, index, publish, wiki rule, reindex, delete, virtual member (R-TF-023) | the null provider's `docs/` (6 KB), archives under 1 KB | under 1; 4.9 and 0.4 measured |
 
 - The tiny provider is a zip of a shell script named `terraform-provider-inventory_v0.3.0` per platform: `init` verifies and unpacks it
@@ -1410,7 +1435,7 @@ code by tests; the decision IDs below are reserved for those edits:
 | [repositories-and-proxy.md](../repositories-and-proxy.md) | R-REPO-009: the creation hook that generates the key; R-REPO-010: the bound host of the read; R-REPO-024: the presets; R-REPO-065: the format's probes | TF-4, TF-5, TF-6 | Q-REPO-520, Q-REPO-533 |
 | [signatures.md](../signatures.md) | R-SIG-002: the Terraform row (OpenPGP over `SHA256SUMS`, roles `registry` and `publisher`); R-SIG-063: what the gate judges | TF-4 | Q-SIG-440 |
 | [ci-federation.md](../ci-federation.md) | R-CI-027: `format=terraform` | TF-5 | Q-TF-10 |
-| [vulnerability-scanning.md](../vulnerability-scanning.md) | R-VULN-038: the row without a runtime; R-VULN-003: no ecosystem | TF-3 | Q-TF-16, Q-TF-17 |
+| [vulnerability-scanning.md](../vulnerability-scanning.md) | R-VULN-038: a module's `required_version` as the runtimes `terraform` and `opentofu`; R-VULN-003: no ecosystem | TF-3, FC-29 | Q-TF-16, Q-TF-17 |
 | [storage.md](../storage.md) | R-STOR-071: the format's rows, `terraform.provider.zip` declares | TF-4, FC-26 | Q-TF-86 |
 | [operations-and-observability.md](../operations-and-observability.md) | R-OPS-049: `DownloadUnitFile`; the audit events of a publish and of a key | TF-4, TF-6 | — |
 | [backup-and-restore.md](../backup-and-restore.md) | R-BAK-004: the format's tables; R-BAK-008: the remote's purger | TF-3, TF-6 | — |
@@ -1423,8 +1448,6 @@ code by tests; the decision IDs below are reserved for those edits:
 | A state backend (PKG-TF-003, PKG-TF-018 to PKG-TF-022) | The provisioning pipeline keeps its state in an `s3` bucket beside Quader (Q-TF-19); a backend in Quader stays in FULL.md block D |
 | OpenTofu's `packages` and `use_registry_credentials` in the download answer | Optional; Terraform does not read them |
 | A binding made at run time in the administration | `host_roots` is Helm configuration today (R-EP-006); a second registry needs a values change and a rollout |
-| Runtime end of life from a module's `required_version` | Needs the HCL parsed (Q-TF-16) |
-| A module's inputs and outputs as a table | Needs the HCL parsed ([Q-TF-16](#q-tf-16--no-runtime-is-declared-while-the-hcl-is-not-parsed) option (b)): `variable` and `output` blocks with their types, defaults and descriptions |
 | Testing the oldest supported OpenTofu (1.6) | Three client images bound the leg; the newest OpenTofu shares its OpenPGP library with Terraform 1.6 and later |
 
 ## Security notes
@@ -1683,18 +1706,23 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Applied in the spec:** R-TF-020.
 
-### Q-TF-16 · No runtime is declared while the HCL is not parsed
+### Q-TF-16 · A module's required_version declares its runtime, read with hashicorp/hcl
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Revised on
+2026-12-14** (FC-29, [ADR-548](../../decisions.md#adr-548--a-terraform-modules-tf-files-are-read-with-hashicorphcl-bounded-and-without-evaluation)):
+the inputs and outputs table needed the parser anyway, so option (b) costs the cap nothing more.
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
-| (a) The format's row of R-VULN-038 names no runtime, with the reason (chosen) | No end-of-life cap | None | A module's `required_version` is HCL and judges either CLI; a provider declares protocols only | No grade cap for a module that runs only on an ended release |
-| (b) Parse `required_version` with hashicorp/hcl and map it to `terraform` and `opentofu` of endoflife.date | A new dependency and two products | About a day | The cap | A new parser of untrusted input for a cap |
+| (a) The format's row of R-VULN-038 names no runtime, with the reason (chosen until FC-29) | No end-of-life cap | None | A module's `required_version` is HCL and judges either CLI; a provider declares protocols only | No grade cap for a module that runs only on an ended release |
+| (b) Parse `required_version` with hashicorp/hcl and map it to `terraform` and `opentofu` of endoflife.date (chosen) | A new dependency and two products | About a day | The cap | A new parser of untrusted input for a cap |
 
-**Choice:** (a).
+**Choice:** (b). The constraints of the root's `required_version` (several blocks joined with ", ") are one need of each runtime; a
+constraint go-version does not read declares none. A module is at its end of life when no supported release of Terraform nor of
+OpenTofu meets it (Q-VULN-304: every need at its end of life); a constraint only one product's lines meet, such as `~> 1.5.0`, gives
+no verdict for the other and so no cap. The format is not scanned (Q-TF-17): the end of life stands beside N/A.
 
-**Applied in the spec:** R-TF-004; vulnerability-scanning.md R-VULN-038 (TF-3).
+**Applied in the spec:** R-TF-004, R-TF-022; vulnerability-scanning.md R-VULN-038 (FC-29).
 
 ### Q-TF-17 · No vulnerability ecosystem for the format
 
@@ -2447,6 +2475,34 @@ Status: **Decided by the development agent** (FC-28) — selected from the optio
 
 **Choice:** (a). The upstream is asked for a held version's answer only where it is no longer stored, by the download and the fill alike
 (Q-TF-62); H-3632 is closed. **Applied in the spec:** R-TF-017, R-TF-022.
+
+### Q-TF-90 · The HCL read is bounded, reads the roots' .tf files and evaluates nothing
+
+Status: **Decided by the development agent** (FC-29) — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) hashicorp/hcl's parser on the `.tf` files directly in the root and each view, guarded and bounded, nothing evaluated (chosen) | Types, defaults and constraints as source text, a description only as a literal | One leaf, one direct dependency already in the module graph | HCL's grammar read as Terraform reads it; nothing an author writes runs | A third party's parser of untrusted bytes in the replica |
+| (b) A reader of our own for `variable` and `output` | A small grammar | About two days | Less code to trust | Heredocs, templates and nested braces are where a reader of our own goes wrong |
+| (c) Every `.tf` and `.tf.json` of the archive, with the language's evaluation | What `terraform-config-inspect` reads | A second library | Complete | Evaluation of untrusted input; a monorepo's every directory |
+
+**Choice:** (a). The bounds (R-ARCH-028), each a skip of the file with its reason, never a refusal of the version:
+
+| Bound | Value |
+|---|---|
+| `.tf` files per directory | 64 |
+| A file | 256 KiB |
+| All `.tf` files of a version | 4 MiB |
+| Nesting of brackets, templates and heredocs, as lexed before the parser | 64 |
+| A run of unary operators | 64 |
+| Conditionals, template directives per file | 256 each |
+| Time of a version's read | 2 s |
+| Inputs and outputs per directory; their text | 1,024; 512 KiB, each text cut at its own bound |
+| Files named as skipped per directory | 16 |
+
+A panic of the parser is recovered and skips the file. `.tf.json` and `.tofu` files are not read, nor an override file
+(`override.tf`, `<name>_override.tf`), which Terraform merges into the other files' blocks.
+**Applied in the spec:** R-TF-022, R-TF-004.
 
 ## What this does not cover
 
