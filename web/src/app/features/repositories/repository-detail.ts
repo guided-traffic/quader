@@ -1148,11 +1148,14 @@ export class RepositoryDetail implements HasUnsavedChanges {
     if (repo?.class !== 'remote' || this.format()?.passThrough !== true) return null;
     return repo.remote?.cache?.storeArtifacts ?? true;
   });
-  /** What needs the stored copy, so that the box cannot be cleared (Q-REPO-595): the mirror mode, a malware gate, a signature gate. */
+  /**
+   * What needs the stored copy, so that the box cannot be cleared (Q-REPO-595): the mirror mode, a malware gate, a signature gate; the
+   * installation's switch while the scanning is on, which the save refuses pass-through under too (Q-REPO-598).
+   */
   protected readonly storeArtifactsFixedBy = computed(() => {
     const repo = this.stored();
     if (repo?.remote?.mode === 'mirror') return $localize`:@@repo.cache.store.fixed-mirror:A mirror keeps every artifact it discovers.`;
-    if (this.malwareSwitch.onlyChecked()) {
+    if (this.malwareSwitch.enabled() && this.malwareSwitch.onlyChecked()) {
       return $localize`:@@repo.cache.store.fixed-installation:The installation lets only checked artifacts be downloaded, and only a kept copy is checked.`;
     }
     if (repo?.malware?.onlyChecked) {

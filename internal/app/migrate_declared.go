@@ -122,6 +122,7 @@ func ReconcileUpstream(ctx context.Context, s *postgres.MigrationSession, change
 	svc, err := repository.NewService(repository.Options{
 		Runner: s, Catalog: cat, Recorder: recorder, Notifier: changes, Log: log, PublicAvailable: func() bool { return false },
 		Jobs: jobs.NewQueue(jobs.QueueOptions{DB: s.DBTX(), Registry: reg, Log: log}), DeleteBatch: cfg.Storage.Delete.BatchSize,
+		MalwareEnabled: cfg.Malware.Enabled,
 	})
 	if err != nil {
 		return err

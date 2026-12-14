@@ -2814,7 +2814,9 @@ R-CUR-017). Clients cannot deploy into it. Every setting below is a member of th
   `10.99.0.0/24`).
 - `cache.storeArtifacts: false` (R-REPO-044) is refused with 422 `not_applicable` at `/remote/cache/storeArtifacts` for a format
   that does not declare pass-through, a mirror, and a repository whose own malware or signature gate needs the stored copy
-  ([Q-REPO-595](#q-repo-595--pass-through-is-a-formats-choice-and-a-gate-that-needs-the-stored-copy-refuses-it)).
+  ([Q-REPO-595](#q-repo-595--pass-through-is-a-formats-choice-and-a-gate-that-needs-the-stored-copy-refuses-it)), and by a write that
+  turns it on while the installation lets only checked artifacts be downloaded
+  ([Q-REPO-598](#q-repo-598--a-write-that-turns-pass-through-on-is-refused-under-the-installations-switch)).
   `cache.unusedRetentionHours` above 0 is built (R-REPO-046) and saved with the warning `unused_cache_removed`.
   `outboundProxy.mode: direct` is built and means no proxy (Q-REPO-91); `named` takes a proxy of R-REPO-037.
 - `sourceNetwork` names a prefix, never a single address: replicas are interchangeable, and every
@@ -4899,7 +4901,10 @@ in the section **Cache** of a remote's settings ([api-and-ui.md](api-and-ui.md) 
   created, so browsing, properties, copy and cleanup do not apply to them.
 - A format whose plug-in requires stored artifacts refuses the setting with 422 `validation_failed` with `not_applicable` in `errors[]`;
   so do a mirror and a repository whose own malware or signature gate needs the stored copy
-  ([Q-REPO-595](#q-repo-595--pass-through-is-a-formats-choice-and-a-gate-that-needs-the-stored-copy-refuses-it)).
+  ([Q-REPO-595](#q-repo-595--pass-through-is-a-formats-choice-and-a-gate-that-needs-the-stored-copy-refuses-it)), and a write that
+  turns it on while the installation's malware switch lets only checked artifacts be downloaded; a stored pass-through stays and fails
+  closed at download when the switch is turned on later
+  ([Q-REPO-598](#q-repo-598--a-write-that-turns-pass-through-on-is-refused-under-the-installations-switch)).
 - Nothing stores into such a repository by another way: no download ahead, sync, probe download or examination
   ([Q-REPO-596](#q-repo-596--a-remote-that-passes-through-downloads-nothing-ahead)).
 - The body streams through a hash, without the spool or the object store; a range or a conditional request is answered with the whole
@@ -4930,7 +4935,10 @@ Acceptance criteria:
 
 Tests: unit, [passthrough_test.go](../../internal/proxy/passthrough_test.go) (two downloads, two upstream requests, nothing spooled
 or stored; a digest mismatch and the gate's refusal never complete; Fill refuses) and
-[remote_test.go](../../internal/repository/remote_test.go) (the save's refusals); the kit's check 32 (a format that declares it streams
+[remote_test.go](../../internal/repository/remote_test.go) (the save's refusals),
+[pass_through_switch_test.go](../../internal/repository/pass_through_switch_test.go)
+`TestR_REPO_044_PassThroughIsRefusedUnderTheInstallationsSwitch` (which writes turn it on, the refusal under the switch, Q-REPO-598);
+the kit's check 32 (a format that declares it streams
 without an item); integration `genericremote`
 ([remote_test.go](../../test/integration/genericremote/remote_test.go) `TestR_REPO_044_…`: two GETs of 64 bytes, two upstream requests,
 no item, no row of a probe's download).
@@ -12911,7 +12919,9 @@ nothing fetched beside it is never verified.
 | (b) Accept everywhere and pass through what the gate lets through | Nothing refused | One rule | Under a strict gate every download waits for a scan that never comes: a setting that silently serves nothing |
 | (c) Refuse under the installation's switch too | The save reads the switch | Covers the strict installation | The switch is turned on later as well, so download time has to fail closed anyway; a save that depends on another setting's state at that moment |
 
-**Choice:** (a). Where the save does not see the gate, the download fails closed: under the installation's switch or a strict virtual
+**Choice:** (a), *revised on 2026-12-14 by
+[Q-REPO-598](#q-repo-598--a-write-that-turns-pass-through-on-is-refused-under-the-installations-switch)*: a write that turns
+pass-through on is refused under the installation's switch as well. Where the save does not see the gate, the download fails closed: under the installation's switch or a strict virtual
 repository the body is spooled (`HoldFill`) and the gate of an unstored body ([malware-scanning.md](malware-scanning.md) R-MAL-013)
 answers it pending before its first byte unless its digest already has a clean verdict. The settings page shows the box read-only
 with the reason for a mirror, the repository's own gates and the installation's switch ([api-and-ui.md](api-and-ui.md) Q-UI-2114).
@@ -12994,6 +13004,25 @@ scanning's tag of `upstream/scanner-trivy`. All of them go through the remote en
 **Choice:** (a). The scanning's database in use stays, whatever its tag document does: its layer is named in `vuln_source_state`.
 
 **Applied in the spec:** R-REPO-046.
+
+### Q-REPO-598 · A write that turns pass-through on is refused under the installation's switch
+
+Status: **Decided by the development agent** on 2026-12-14, building package RS-23 — selected from the options below; it stands until the
+owner objects. Built: `checkPassThroughSwitch` of [pass_through_switch.go](../../internal/repository/pass_through_switch.go), called in
+the transaction of a create and an update; `Options.MalwareEnabled`.
+
+Context: Q-REPO-595 left the installation's malware switch (R-MAL-019) to the download: under it an artifact passed through is never
+stored, never checked, and never served. The settings page already holds the box checked and read-only under the switch
+([api-and-ui.md](api-and-ui.md) Q-UI-2114); the API accepted what the page does not offer.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A create or an update that sets `cache.storeArtifacts` to `false` where it was not is refused with `422 not_applicable` at `/remote/cache/storeArtifacts` while `malware.enabled` is on and the switch lets only checked artifacts be downloaded; a write that keeps a stored `false` is not (chosen) | The switch is read in the write's transaction, Q-REPO-595's message form: "the installation lets only checked artifacts be downloaded, and an artifact that is passed through is never stored to be checked" | The API refuses what the page refuses; a remote that would serve nothing is not created; an edit of anything else of a remote that passed through before the switch went on still saves | A switch turned on after the write still meets the download's fail-closed path |
+| (b) Refuse every write of a remote with `false` under the switch | One rule, no comparison with the stored document | The document never holds what cannot work at save time | A remote that passed through before the switch went on cannot be edited at all until its box is set |
+| (c) Accept it, as Q-REPO-595 decided | Nothing read at the save | No dependence on another setting | The API accepts a setting that serves nothing, and the page and the API disagree |
+
+**Choice:** (a). The page reads the switch the same way: the box is read-only under it only while the scanning is on.
+**Applied in the spec:** R-REPO-024 (the refusals), R-REPO-044, Q-REPO-595.
 
 ## What this does not cover
 

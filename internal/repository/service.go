@@ -146,6 +146,9 @@ type Options struct {
 	UpstreamAccounts ConfiguredAccounts
 	// ReadFile reads a declared account's file for the item's state; nil is ReadSecretFile. A test's seam.
 	ReadFile func(string) ([]byte, error)
+	// MalwareEnabled is malware.enabled (R-MAL-001): while it is on, a write that turns pass-through on reads the installation's switch
+	// (Q-REPO-598).
+	MalwareEnabled bool
 }
 
 // Service is the write and management-read side of the repository model:
@@ -179,6 +182,8 @@ type Service struct {
 	readFile func(string) ([]byte, error)
 	// guard answers the shadowing check of a configuration change (BindShadowGuard).
 	guard atomic.Pointer[ShadowGuard]
+	// malwareEnabled is Options.MalwareEnabled.
+	malwareEnabled bool
 }
 
 // NewService creates the service.
@@ -213,7 +218,7 @@ func NewService(o Options) (*Service, error) {
 	s := &Service{
 		run: o.Runner, cat: catalog.Or(o.Catalog), rec: o.Recorder, notif: o.Notifier, jobs: o.Jobs,
 		hooks: o.Hooks, log: o.Log, batch: o.DeleteBatch, maxMembers: o.MaxVirtualMembers, maxDepth: o.MaxVirtualDepth, batchLimit: o.BatchLimit, publicOK: o.PublicAvailable,
-		accounts: o.UpstreamAccounts, readFile: o.ReadFile,
+		accounts: o.UpstreamAccounts, readFile: o.ReadFile, malwareEnabled: o.MalwareEnabled,
 	}
 	s.Bind(o.Remote)
 	return s, nil
@@ -375,7 +380,7 @@ func (s *Service) createTx(ctx context.Context, tx meta.Tx, c Caller, project st
 		return Stored{}, err
 	}
 	// <<< M2 virtual
-	if err := checkReferences(ctx, qs, v, project, nil, &d); err != nil {
+	if err := s.checkInTx(ctx, qs, v, project, nil, &d); err != nil {
 		return Stored{}, err
 	}
 	if err := v.err(); err != nil {
@@ -700,7 +705,7 @@ func (s *Service) updatedDocument(ctx context.Context, qs *q.Queries, c Caller, 
 	if err := s.checkDebKeysKept(ctx, qs, v, id, cur, &nd); err != nil {
 		return Document{}, nil, nil, err
 	}
-	if err := checkReferences(ctx, qs, v, project, cur, &nd); err != nil {
+	if err := s.checkInTx(ctx, qs, v, project, cur, &nd); err != nil {
 		return Document{}, nil, nil, err
 	}
 	if err := warnReservationsInert(ctx, qs, v, id, cur, &nd); err != nil {
