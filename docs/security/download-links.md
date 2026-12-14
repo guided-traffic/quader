@@ -173,6 +173,18 @@ or `corrupt` after that lookup is not seen, so the link may name the object that
 (R-STOR-055). What makes it real: a damaged copy on the first connection of the read order beside a sound one on another, and a link issued
 in the milliseconds after the mark; the client's retry asks Quader again and gets the next copy.
 
+### H-3644 · After a failover onto a bucket the store replicates, a link may name an object that has not arrived
+
+Component: the copy rows the link's choice reads (R-STOR-074) at a recovery site ([ha-and-helm.md](../spec/ha-and-helm.md) R-HA-026).
+Subject: a client of a package published in the replication's lag window. Dormant: live only with the switch on, after a failover onto a
+bucket that the store fills by its own replication. The replicated database says the copy is `present`, and nothing marks it until a read
+or the scrub asks the store: `post-restore` reports the missing objects and marks nothing (R-STOR-058). A streamed download answers `503`
+(R-HA-024) and marks the blob, so the next request is refused before a link; the first one gets a `307` and the store's `404`, which a client
+takes for good. With a connection at the recovery site (Q-HA-392) the copy rows are the reconciliation's and tell the truth, and the lost
+site's connection is left out of the recovery release ([Q-HA-561](../spec/ha-and-helm.md#q-ha-561--the-recovery-sites-release-leaves-the-lost-sites-connection-out-until-that-site-is-back)). What makes it real: links on, store replication,
+a request for a package of the lag window before any other read of it. The way out until it is built: the switch off for the failover, on
+again once `quader admin storage verify` reports no missing object.
+
 ### H-1352 · A caller that is slowed through Quader is not slowed by a link
 
 Component: the download limits' speed limit (`cachedBytesPerSecond`, [usage-and-limits.md](../spec/usage-and-limits.md) R-LIM-023) and the

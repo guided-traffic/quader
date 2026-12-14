@@ -1,0 +1,15 @@
+# One site of the drill: a single kind node (the control plane, which kind leaves schedulable when it has no worker), the dev
+# profile's pod range (values-dev.yaml trusts 10.244.0.0/24 as the edge's) and the edge's HTTPS NodePort on a free loopback port
+# that kind picks. The NodePorts of PostgreSQL (30432) and SeaweedFS (30900) are not mapped to the host: the other site reaches them
+# on the node's address in the Docker network `kind`.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+networking:
+  podSubnet: 10.244.0.0/16
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - containerPort: 30443
+        hostPort: 0
+        listenAddress: 127.0.0.1
+        protocol: TCP

@@ -1,0 +1,15 @@
+# The drill's layer over deploy/dev/values-dev.yaml for both sites (ha-and-helm.md R-HA-026): one replica per role on the one node,
+# no worker pool, no backup (the recovery site's CronJob is suspended anyway, and the drill measures no backup). The test IdP's provider stays
+# configured; site-up.sh gives it the two Secrets it mounts, and no sign-in of the drill uses it. up.sh
+# adds each site's base URL and its object-store connections.
+highAvailability:
+  enforce: false
+api:
+  replicaCount: 1
+packages:
+  replicaCount: 1
+worker:
+  replicaCount: 1
+  pools: []
+backup:
+  enabled: false

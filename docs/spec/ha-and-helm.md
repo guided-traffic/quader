@@ -1,7 +1,6 @@
 # High availability and Helm deployment
 
-Status: built, except R-HA-055 (the content host at the edge), R-HA-030's `bootstrap.existingConfigMap` and R-HA-026's drill with two
-clusters; R-HA-044, R-HA-046 and R-HA-053 are built at the chart's render and schema tier, and their runs on a cluster are not
+Status: built, except R-HA-055 (the content host at the edge) and R-HA-030's `bootstrap.existingConfigMap`; R-HA-044, R-HA-046 and R-HA-053 are built at the chart's render and schema tier, and their runs on a cluster are not
 ([Q-HA-558](#q-ha-558--the-charts-edge-and-extension-values-are-accepted-at-the-render-and-schema-tier)). Two parts are decided not to build for now: R-HA-013's CI matrix over the supported PostgreSQL versions (one version in
 every environment, [Q-ARCH-219](architecture.md#q-arch-219--which-postgresql-version-does-the-integration-tier-and-the-dev-profile-run)) and
 R-HA-022's table `background_migration` with its pause, resume and shared runner (no background migration is kept before the first stable
@@ -3931,6 +3930,12 @@ Acceptance criteria (point-in-time restore drill, part of R-HA-052, run weekly i
 ### R-HA-026 · Cross-site disaster recovery
 Priority: **P1** · Covers: OPS-033
 
+**Status.** Built (package RS-18): the answer in the lag window is the integration test
+`TestR_HA_026_ADatabaseAheadOfItsBucketAnswers503NeverNotFound` of
+[lag_window_test.go](../../test/integration/files/lag_window_test.go); the drill with two kind clusters is a measurement, run on
+2026-12-14 with [hack/dr-drill](../../hack/dr-drill/README.md), and its numbers stand below
+([Q-HA-559](#q-ha-559--the-cross-site-drill-is-a-measurement-the-lag-window-a-test-in-process)).
+
 - **Topology.** The primary site runs Quader. The recovery site keeps:
   - a CloudNativePG replica cluster fed from the primary's WAL archive or by streaming
     ([replica clusters](https://cloudnative-pg.io/docs/1.30/replica_cluster)), or a managed
@@ -3942,14 +3947,16 @@ Priority: **P1** · Covers: OPS-033
     a bucket that the store replicates is never itself a connection (R-STOR-035 A4);
   - an installed Helm release with both roles at replica count 0, the backup CronJob suspended,
     the same encryption key Secret, and values that differ only in database host, bucket, region
-    and Valkey addresses;
+    and Valkey addresses, and in `migrations.mode: disabled` while its database is a replica, which refuses the migration Job's
+    writes ([Q-HA-560](#q-ha-560--the-recovery-sites-release-runs-no-migration-job-while-its-database-is-a-replica));
   - a Valkey with Sentinel of its own (R-HA-056). Nothing is replicated into it: its content is
     ephemeral (INV-3), and the recovery site starts with an empty keyspace.
 
   Active-active operation across sites is not supported. R-STOR-035 assumption A4 allows one
   installation per location, and federation is Later. With a connection at the recovery site the release
-  there lists the same connections with the recovery site's first, and its RPO for blobs is the
-  reconciliation's queue age instead of the bucket replication's lag.
+  there lists the recovery site's connections alone; the lost site's comes back into its values when that site does
+  ([Q-HA-561](#q-ha-561--the-recovery-sites-release-leaves-the-lost-sites-connection-out-until-that-site-is-back)). Its RPO for
+  blobs is the reconciliation's queue age instead of the bucket replication's lag.
 - **Replicate deletes or not.** Delete-marker replication SHOULD be off. The recovery bucket then
   only grows, and a GC delete on the primary can never remove an object that the (lagging) replica
   database still references. After a failover, the orphan sweep at the recovery site removes the
@@ -3959,7 +3966,9 @@ Priority: **P1** · Covers: OPS-033
   2. Move the DNS name of `server.base_url` to the recovery site's edge. Keeping the same base URL
      keeps clients' configuration, tokens and every URL embedded in cached metadata valid.
   3. Run `quader admin post-restore --restored-to <last replayed transaction time>` while both roles
-     are still at zero. It pauses deletions, reports blobs whose objects have not arrived yet and
+     are still at zero: `helm upgrade … --set postRestore.enabled=true --set-string postRestore.restoredTo=<time>` with the
+     hold of R-HA-025 and without `migrations.mode: disabled`, so that the migration Job runs on the promoted database before
+     the post-restore Job. It pauses deletions, reports blobs whose objects have not arrived yet and
      gives the installation a new keyspace ID (R-HA-025 step 4).
   4. Scale both roles up, and resume the backup CronJob with a target at the recovery site.
 
@@ -3974,21 +3983,61 @@ Priority: **P1** · Covers: OPS-033
   primary site.
 - **Replication lag.** The database replica can be ahead of bucket replication. A blob committed on
   the primary shortly before the disaster may be referenced but not yet copied. Its reads answer
-  `503` (R-HA-024) until the object arrives, if it ever does. Remote-repository content heals by
+  `503` (R-HA-024) until the object arrives, if it ever does: through a format's route, through `/files/` and as a `HEAD`
+  once a read has marked it missing. Remote-repository content heals by
   re-fetching. Local content written in the lag window is lost if the primary site's bucket is lost
-  too. AWS S3 Replication Time Control bounds that window.
+  too. AWS S3 Replication Time Control bounds that window. A download link (R-STOR-070) points past Quader at the store, which
+  answers its own `404` for such an object ([download-links.md](../security/download-links.md) H-3644).
 - **Recovery point and time:**
   - RPO = max(database replication lag, bucket replication lag);
   - RTO = promotion + DNS TTL + pod start + post-restore, typically minutes.
 
   Both are measured in the drill, not promised.
 
+```mermaid
+flowchart LR
+  cut["cut: site a gone"] --> p["1 promote<br/>replica cluster"] --> m["2 move<br/>base_url's name"] --> pr["3 post-restore upgrade<br/>migration Job, post-restore Job"] --> up["4 scale up"] --> s["first download<br/>at site b"]
+```
+
+**Measured** on 2026-12-14 with [hack/dr-drill](../../hack/dr-drill/README.md): the variant with a connection at the recovery site that
+the reconciliation fills (R-STOR-056, Q-HA-392), the database a CloudNativePG replica cluster streaming from the primary; two
+single-node kind clusters (kind v0.33.0, node v1.37.0) on one Apple M1 Ultra under macOS 27.2.1, Docker 28.4.0 with 20 CPUs and
+16 GiB; an `npm publish` loop of tiny packages at three to four a second, 60 s before the cut; the cut is `docker kill` of the
+primary's node. Run 1 had the recovery release list both connections, runs 2 and 3 its own alone (Q-HA-561); run 3 also asked for
+every package site b's database held and counted the kill apart.
+
+| Quantity | Run 1 | Run 2 | Run 3 |
+|---|---|---|---|
+| Packages acknowledged before the cut | 254 | 187 | 265 |
+| Last transaction site b replayed, against the kill order | 0.3 s before | 0.05 s after | 0.04 s before |
+| RPO, database (oldest acknowledged package site b's database lacks) | 0 | 0 | 0 |
+| RPO, blobs (oldest acknowledged package without a copy on site b's connection) | 0 | 0 | 1.4 s from the node's end; acknowledged 0.03 s before the kill order |
+| The kill, from the order to the node's end | in the promotion | in the promotion | 1.4 s |
+| 1 promote, until `pg_is_in_recovery()` is false | 6.1 s | 3.9 s | 4.4 s |
+| 2 move the name (a forwarder, TTL zero) | 0.1 s | 0.1 s | 0.1 s |
+| 3 post-restore upgrade, migration Job and post-restore Job | 740 s | 8.9 s | 10.5 s |
+| 4 scale up, one replica per role Ready | 50 s | 17.2 s | 17.0 s |
+| RTO, from the kill order to the first tarball served at site b | 796 s | 30.2 s | 33.5 s |
+| Acknowledged more than the RPO before the cut, installed at site b | 254 of 254 | 187 of 187 | 264 of 264 |
+| Lag window (held by site b's database without a copy there) | none | one, acknowledged 0.05 s after the kill order, not asked | one: `503`, and npm's own install `E503` |
+
+Derived, not measured: in run 1, `storage verify` in the post-restore Job asked each of the 1,058 blobs' copies on the lost
+site's store three times, about 11 s per copy at 16 at a time (740 s over 1,058 / 16 rounds), and reported all 1,058 as not
+checked; that is what Q-HA-561 removes. The RPOs say that at this load on one machine the database lagged by less than one publish
+and the reconciliation's copy by a fraction of a second: the package of run 3's window had no copy at site b 34 ms after its
+acknowledgement. Across two real sites the link's latency adds to both; it was not measured.
+
 Acceptance criteria:
 
-- Drill in CI with two kind clusters (two "sites"): fail over while an `npm publish` loop runs.
+- The lag window, in process (Q-HA-559): with a database ahead of its bucket, a local repository's download through a format's
+  route and through `/files/` answers `503 content_unavailable` with `Retry-After`, never `404`, on the first read, on a `HEAD`
+  after it and inside the recheck interval after the object arrived, and `200` after it.
+  (A remote's cached item refills on the same answer, R-STOR-027.)
+- The drill, as a measurement, run again after a change of the failover steps, of the reconciliation or of the chart's
+  post-restore Job: fail over while an `npm publish` loop runs.
   - Every package acknowledged at least `max lag` before the cut-off installs at the recovery site.
   - Packages in the lag window either install or answer `503`, never `404`.
-  - Measured RPO and RTO are reported.
+  - Measured RPO and RTO are written into the table above.
 
 ### R-HA-027 · Encryption keys for sealed secrets in a replicated deployment
 Priority: **MVP** · Covers: HA-016, HA-031
@@ -13881,6 +13930,61 @@ the profile `edge`).
 **Choice:** (a). The data paths stay with the edge profile's run through a platform Gateway, which the chart's Gateway changes only in
 its parent. **Applied in the spec:** R-HA-053, R-HA-044, R-HA-046, R-HA-028. **Built:** [testdata/schemas](../../test/chart/testdata/schemas) and its
 `refresh.sh`, [ci/extensions.yaml](../../deploy/helm/quader/ci/extensions.yaml), [ci/gateway-create.yaml](../../deploy/helm/quader/ci/gateway-create.yaml).
+
+### Q-HA-559 · The cross-site drill is a measurement, the lag window a test in process
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The owner's rule of
+2026-11-20 frames it ("A measurement is not a test"; a behaviour once, at the cheapest tier: "Tests stay runnable").
+
+Context: R-HA-026 asked for a drill in CI with two kind clusters. Of a failover, Quader decides one answer: a row whose object has not
+arrived is `503`, never `404` (R-HA-024). Promotion and the DNS move are the platform's, the steps are a runbook, and RPO and RTO depend
+on the machine, the store and the load, not on a commit.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The lag window as an integration test, the drill run once as a measurement whose numbers stand in R-HA-026 (chosen) | `TestR_HA_026_ADatabaseAheadOfItsBucketAnswers503NeverNotFound` in the area `files`, about 1 s, bytes; [hack/dr-drill](../../hack/dr-drill/README.md) | What can regress runs on every push at the cheapest tier; the drill costs no CI time | A change of the chart's hooks or of `post-restore` that breaks the runbook is found by the next run of the drill, not by CI |
+| (b) The drill as a nightly leg | Two clusters of the dev profile every night | The runbook runs every night | Two clusters' set-up for numbers that assert nothing; against the rule of 2026-11-20 |
+| (c) The drill per push | As (b), on every push | — | As (b), many times over |
+
+**Choice:** (a). **Applied in the spec:** R-HA-026. **Built:** [lag_window_test.go](../../test/integration/files/lag_window_test.go),
+[hack/dr-drill](../../hack/dr-drill/README.md).
+
+### Q-HA-560 · The recovery site's release runs no migration Job while its database is a replica
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: R-HA-026 keeps a release installed at the recovery site. The chart's migration Job is a `pre-install` and `pre-upgrade` hook, and
+`quader migrate` writes: the schema and the state the values declare ([cmd/quader/migrate.go](../../cmd/quader/migrate.go),
+Q-AUTHZ-235). A replica cluster refuses every write, so the install and every later upgrade of that release would fail.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `migrations.mode: disabled` in the recovery site's values until the failover's post-restore upgrade, which turns it back on (chosen) | The value exists; the post-restore upgrade runs the migration Job on the promoted database before the post-restore Job | A value in Git, kept by a GitOps sync; the order of migration and post-restore is the chart's | One more value differs between the sites |
+| (b) `helm install --no-hooks` | No hook at all | No value | Not in the values: the next sync renders the Job again; drops every other hook too |
+| (c) The chart detects a replica | — | — | A chart cannot ask the database |
+
+**Choice:** (a). **Applied in the spec:** R-HA-026 (topology and failover step 3). **Built:** nothing new in the chart; the drill runs it
+([up.sh](../../hack/dr-drill/up.sh), [drill.sh](../../hack/dr-drill/drill.sh)).
+
+### Q-HA-561 · The recovery site's release leaves the lost site's connection out until that site is back
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: R-HA-026 had the recovery site's release list the same connections as the primary's, its own first. In the drill's first run
+the post-restore Job took 740 s (measured): `quader admin storage verify` asks every present copy of every connection
+([verify.go](../../internal/blob/verify/verify.go)), and each copy on the lost site's store, whose address no longer answers, costs
+its three attempts, about 11 s per copy at 16 at a time (derived from the 740 s and the 1,058 blobs), and ends as not checked. The
+time grows with the number of blobs; at a million blobs it would be about eight days. A connection left out of the configuration is `detached` ([storage.md](storage.md) R-STOR-051, Q-STOR-225): its
+copies are read by nobody, a blob held there alone answers `503 content_unavailable`, and putting the element back restores it. With the
+lost site's connection left out, the same step took 8.9 s and 10.5 s (runs 2 and 3 of R-HA-026's table).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The recovery release lists its own connections alone; the lost site's comes back into the values when its site does (chosen) | A blob whose only copy is at the lost site is `503`, as R-HA-024 asks | The failover waits for no store that cannot answer; the answer of the lag window is the same | Two connection lists to keep in Git; while the primary site's store survives a loss of its database alone, its copies wait for the element to come back |
+| (b) Both connections, as before | The same list at both sites | One list | The failover's post-restore waits on the dead store, the RTO grows with the number of blobs |
+| (c) verify ends a connection's checks once it proves unreachable | A change of `storage verify` | Both lists work | A change of R-STOR-058 for a case (a) avoids; open as a recommendation |
+
+**Choice:** (a). **Applied in the spec:** R-HA-026 (topology). **Built:** the drill's values ([up.sh](../../hack/dr-drill/up.sh)).
 
 ## What this does not cover
 

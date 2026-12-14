@@ -15316,10 +15316,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HA
 
-286 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
+289 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
 
 <details>
-<summary>Q-HA: 286 questions</summary>
+<summary>Q-HA: 289 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15609,6 +15609,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-556](spec/ha-and-helm.md#q-ha-556--the-httproute-attaches-to-the-gateway-of-the-release-and-to-gatewayparentrefs) | The HTTPRoute attaches to the Gateway of the release and to gateway.parentRefs | Decided by the development agent | (a) The Gateway of the release first, then every entry of `gateway.parentRefs`; `parentRefs` may be empty with `gateway.create` | — |
 | [Q-HA-557](spec/ha-and-helm.md#q-ha-557--the-extension-containers-are-shared-by-every-deployment-of-quader-and-run-under-its-security-context) | The extension containers are shared by every Deployment of Quader and run under its security context | Decided by the development agent | (a) The top-level values reach every Deployment of `api`, `packages` and `worker` and their pools; an extension container gets `securityContext` with its own keys over it | — |
 | [Q-HA-558](spec/ha-and-helm.md#q-ha-558--the-charts-edge-and-extension-values-are-accepted-at-the-render-and-schema-tier) | The chart's edge and extension values are accepted at the render and schema tier | Decided by the development agent | (a) Render assertions and strict schemas of the oldest supported Kubernetes and Gateway API for each value, per push | — |
+| [Q-HA-559](spec/ha-and-helm.md#q-ha-559--the-cross-site-drill-is-a-measurement-the-lag-window-a-test-in-process) | The cross-site drill is a measurement, the lag window a test in process | Decided by the development agent | (a) The lag window as an integration test, the drill run once as a measurement whose numbers stand in R-HA-026 | — |
+| [Q-HA-560](spec/ha-and-helm.md#q-ha-560--the-recovery-sites-release-runs-no-migration-job-while-its-database-is-a-replica) | The recovery site's release runs no migration Job while its database is a replica | Decided by the development agent | (a) `migrations.mode: disabled` in the recovery site's values until the failover's post-restore upgrade, which turns it back on | — |
+| [Q-HA-561](spec/ha-and-helm.md#q-ha-561--the-recovery-sites-release-leaves-the-lost-sites-connection-out-until-that-site-is-back) | The recovery site's release leaves the lost site's connection out until that site is back | Decided by the development agent | (a) The recovery release lists its own connections alone; the lost site's comes back into the values when its site does | — |
 
 </details>
 
