@@ -64,6 +64,10 @@ if [ -n "$IT" ]; then
 else
   skip integration "no IT"
 fi
+# The renders run on a freshly seeded instance, as CI's layout legs do: the seed writes some rows once per instance (a cleanup rule's
+# runs), and an instance seeded on an earlier day shows their times as dates where CI shows "Today …", which widened a column and
+# stacked a table that CI does not stack (the docs shot cleanup-tab, 2026-12-14). A fresh seed costs about two minutes.
+check renders-fresh make ui-dev-down PURGE=1
 if [ -n "$GREP" ]; then
   check renders-en make ui-renders GREP="$GREP"
   check renders-de env UI_RENDERS_LOCALE=de make ui-renders GREP="$GREP"

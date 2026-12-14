@@ -27,7 +27,7 @@ STOP=1 make lander-gate IT=...         # stop at the first failed check
 | 4 | `make test` (race detector, coverage), `make chart-test` | promtool (fetched by make) |
 | 5 | `test/integration/run.sh $IT` when `IT` is set | a running integration stack of the main checkout |
 | 6 | `node web/scripts/render-selection.mjs` when `GREP` is empty: the screens and docs shots the change from `origin/main` shows, a line per reason in the gate's output and in `.out/lander/selection/selection.txt` | `web/node_modules` (check 1) |
-| 7 | `make ui-renders`, English with the selection's English grep (or `GREP`), German with its German one (or `GREP`); a language with nothing to render is skipped | the checkout's own instance of the UI profile |
+| 7 | `make ui-dev-down PURGE=1`, then `make ui-renders`, English with the selection's English grep (or `GREP`), German with its German one (or `GREP`); a language with nothing to render is skipped. The renders seed a fresh instance as CI's layout legs do: the seed writes some rows once per instance, and a day-old seed shows their times as dates and lays a table out other than CI (about two minutes) | the checkout's own instance of the UI profile |
 
 `IT` names the integration areas a landing touches ([Which areas a changed answer needs](../../docs/developer/build-and-test.md#which-areas-a-changed-answer-needs)).
 The renders are the screens the landing shows (the owner's rule of 2026-12-07: renders of the touched screens only, CI's layout legs

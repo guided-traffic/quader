@@ -87,29 +87,27 @@
         - columnheader "Outcome"
         - columnheader "Actions"
     - rowgroup:
-      - row "<time> Rule prerelease-sweep Kind Preview Status Completed Outcome 1 version selected · 2.0 KiB, 2.0 KiB freed Report (CSV)":
+      - row "<time> prerelease-sweep Preview Completed 1 version selected · 2.0 KiB, 2.0 KiB freed Report (CSV)":
         - rowheader "<time>":
           - time: <time>
-        - cell "Rule prerelease-sweep":
-          - text: Rule
+        - cell "prerelease-sweep":
           - link "prerelease-sweep":
             - /url: /ui/projects/web-frontend/repositories/npm-internal/cleanup/prerelease-sweep
-        - cell "Kind Preview"
-        - cell "Status Completed"
-        - cell "Outcome 1 version selected · 2.0 KiB, 2.0 KiB freed"
+        - cell "Preview"
+        - cell "Completed"
+        - cell "1 version selected · 2.0 KiB, 2.0 KiB freed"
         - cell "Report (CSV)":
           - link "Report (CSV)":
             - /url: /api/v1/cleanup-runs/<id>/report
-      - row "<time> Rule stale-versions Kind Scheduling Status Completed Outcome 2 versions scheduled for deletion Report (CSV)":
+      - row "<time> stale-versions Scheduling Completed 2 versions scheduled for deletion Report (CSV)":
         - rowheader "<time>":
           - time: <time>
-        - cell "Rule stale-versions":
-          - text: Rule
+        - cell "stale-versions":
           - link "stale-versions":
             - /url: /ui/projects/web-frontend/repositories/npm-internal/cleanup/stale-versions
-        - cell "Kind Scheduling"
-        - cell "Status Completed"
-        - cell "Outcome 2 versions scheduled for deletion"
+        - cell "Scheduling"
+        - cell "Completed"
+        - cell "2 versions scheduled for deletion"
         - cell "Report (CSV)":
           - link "Report (CSV)":
             - /url: /api/v1/cleanup-runs/<id>/report
