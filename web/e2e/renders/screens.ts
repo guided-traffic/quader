@@ -5733,7 +5733,8 @@ export const screens: readonly Screen[] = [
   { id: 'files-folder-upload', path: `${P}/repositories/assets/files/${genericNotes.folder}`, kinds: ['power'], walk: folderUpload, de: true },
   { id: 'files-file-long', path: `${P}/repositories/assets/files/${deepFolder}/sprite-with-every-icon-of-the-design-system-for-the-customer-portal.svg`, kinds: ['plain'] },
   { id: 'files-npm', path: `${P}/repositories/npm-internal/files/@acme/ui-kit/-`, kinds: all },
-  { id: 'files-npm-file', path: `${P}/repositories/npm-internal/files/@acme/ui-kit/-/ui-kit-1.1.0.tgz`, kinds: owners },
+  // An npm version's file with its Download and its acts, in German too: the longest labels of the row (FU-7's leftover).
+  { id: 'files-npm-file', path: `${P}/repositories/npm-internal/files/@acme/ui-kit/-/ui-kit-1.1.0.tgz`, kinds: owners, de: true },
   { id: 'files-oci', path: `${P}/repositories/images/files`, kinds: ['plain'] },
   // A file of a system repository (R-UI-193): what only an administrator reaches.
   {
