@@ -380,7 +380,14 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    Q-NPM-104). FC-33 landed the same day: an Ansible collection's `highest_version` is its highest release, a pre-release only without one
    (Q-ANS-158, H-1970 closed). RS-13 landed the same day: `GET /api/v1/system/locks` names each coordination lock's replica and class,
    and `…/system/log-levels/override` raises log levels on every replica for a while, reverted by each replica's own timer (R-OPS-012,
-   R-OPS-026, R-API-045, Q-OPS-481, Q-OPS-482, Q-API-544, ADR-502); no screen, the spec names only operations.
+   R-OPS-026, R-API-045, Q-OPS-481, Q-OPS-482, Q-API-544, ADR-502); no screen, the spec names only operations. RS-19 landed on 2026-12-14:
+   a project's Owner chooses a pipeline that administers the project (`/api/v1/projects/{key}/ci/provisioning`, a section of the
+   project's CI page), with the Owner's role on the operations that declare a project role and only while its writer is still Owner,
+   checked on every request (R-CI-041, Q-CI-141 to Q-CI-143, Q-UI-2088, Q-UI-2089, H-3565, H-3566, migration 00263); a delegate gets the
+   snippet of a delegated mapping (R-CI-027). FC-2 landed the same day: npm's reindex (`npm-reindex`, a checkpoint per batch, the section
+   **Package metadata** of a local repository; R-NPM-035, Q-NPM-106, Q-NPM-107, H-3571). What it left: R-REPO-016's first criterion (a
+   reindex brings back deleted rows) holds for no format, npm's and NuGet's included; to be narrowed by a decision rather than rows rebuilt
+   from blobs; `npm-reindex.ts` copies `nuget-reindex.ts` (one shared panel before a third format needs one).
 
 ## 2 · Open work
 
@@ -456,6 +463,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   HF-LATEST, 2026-12-11).
 
 ## 3 · Findings of tests and CI
+
+- **Test and Release 49196023122** (4882e01f6, 2026-12-14) released; jobs that do not gate failed, none a flake. `e2e (access-long)`
+  and the yank screen of `UI layout checks` part 1: as in 49189960961, fixed with the next push. Part 4: the shot `cleanup-tab` read
+  "0 versions scheduled" where the manual's picture reads 2: the leg ran across 02:30 UTC, the hour the seed's rule `stale-versions` was
+  scheduled at, and the scheduler's run came after the seed's own. The seed's rules now run twelve hours from the seed.
 
 - **Test and Release 49189960961** (3e842fcc4, 2026-12-14) released v0.288.0; four jobs that do not gate failed, none a flake.
   `integration (shard c)`: OCI conformance's blob deletion after a trashed manifest, as in 49182205359; its fix (Q-OCI-340) was not yet
