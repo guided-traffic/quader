@@ -1020,15 +1020,21 @@ Acceptance criteria:
   versions it holds and without those its delivery rules refuse (R-TF-019) or the protocol does not accept (`remoteEntries`,
   `parseList`). Its download answer names the virtual repository's archive, with a fresh grant, only when it names the member's own
   archive address of the version (`ownArchive`); an upstream location the remote passes through (Q-TF-60), also another registry's
-  archive URL, reaches the client unchanged, as from the remote addressed directly (R-TF-017). The archive comes through the engine's
-  tiers, so codeload is asked once. The shadowing check's probe asks the remote's upstream for a module's name: a first version of a
+  archive URL, reaches the client unchanged, as from the remote addressed directly (R-TF-017). The archive comes from the member that
+  answered the download (FC-24, below), so codeload is asked once by that member. The shadowing check's probe asks the remote's upstream for a module's name: a first version of a
   name it serves needs `manage` (R-REPO-048). Tested by `remoteModules` of
   [modules_test.go](../../../test/integration/terraformvirtual/modules_test.go) (integration) and
   `TestR_TF_020_ARemoteMembersListIsMergedAsItAnswers`, `TestR_TF_020_TheDownloadLocationOfAMember` (unit).
 - **Built** (TF-8, the answers): [virtual_handlers.go](../../../internal/formats/terraform/virtual_handlers.go): the lists through the
   merged-metadata cache, a module's download answer from the first member that answers it with the archive's URL rewritten to the
-  virtual repository, the archive through the engine's tiers, a provider's download answer and files from the first local member that
-  holds the version, with that member's key and the virtual repository's URLs.
+  virtual repository, a provider's download answer and files from the first local member that holds the version, with that member's
+  key and the virtual repository's URLs.
+- **Built** (FC-24, the archive): the rewritten archive URL names the member that answered the download (`qdr_member`), and the archive
+  is that member's own handler's answer, never another member's cache
+  ([Q-TF-87](#q-tf-87--a-virtual-repositorys-archive-address-names-the-member-whose-download-answer-named-it)); an address without an
+  admitted member answers 404. Tested by `TestR_TF_020_TheArchiveAddressNamesTheMemberThatAnswered` (unit) and the subtest
+  `answeringMember` of [modules_test.go](../../../test/integration/terraformvirtual/modules_test.go) (integration: two remote members of
+  the stub, the later one holding the archive; the first one fetches and serves it).
 - **Built** (TF-8, the mirror): [virtual_mirror.go](../../../internal/formats/terraform/virtual_mirror.go) over
   `formats.EndpointFacts.HostRoot` (ADR-355); a remote member answers by its own handlers, which answer only for its upstream's host.
 - **Built** (TF-8, the publish): [shadow.go](../../../internal/formats/terraform/shadow.go) asks `Resolver.ShadowCheck` before a first
@@ -2245,6 +2251,32 @@ rotation's signature (`…SHA256SUMS.<KEY ID>.sig`) is written from its row, not
 
 **Choice:** (a). **Rationale:** R-STOR-071's rule that a route declares only what every client checks of every answer it serves; the
 zip is the one file of a version with that check, and the bulk of its bytes. **Applied in the spec:** R-TF-007, storage.md R-STOR-071.
+
+### Q-TF-87 · A virtual repository's archive address names the member whose download answer named it
+
+Status: **Decided by the development agent** (FC-24) — selected from the options below; it stands until the owner objects. **Built.**
+
+A module has no digest a client checks (no lock-file entry, no announced hash), so the archive must come from the member whose download
+answer the client followed. The download answer and the archive are two requests; between them the engine's tiers served any member's
+cached copy first (R-REPO-019 step 6), a later remote's among them (H-3049, closed).
+
+```
+download ──▶ first member that answers (tf-first) ──▶ X-Terraform-Get: <virtual>/…/archive.tar.gz?qdr_member=infra%2Ftf-first&<grant>
+archive  ──▶ plan admits infra/tf-first? ──yes──▶ tf-first's own archive handler (its cache, else its upstream)
+                                         └─no───▶ 404
+```
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) The member in a query parameter `qdr_member` of the archive address, served by that member's own handler (chosen) | The address carries the decision of the download answer | A parameter and a lookup in the plan | No new route; the plan still decides, so a changed parameter names only a member the caller may read through the virtual repository; the clients keep a query as they keep the grant's | The grant does not cover the parameter (R-EP-021 signs the path), so its holder may pick another admitted member for himself |
+| (b) The member as a path segment of a route of its own | The grant covers it | A route, its pattern and its declaration | Tamper-evident | A path segment that is no part of the package's path: patterns, the decision's subject and the route table learn it |
+| (c) Walk the members again at the archive, as the download did | No change of the address | A download walk per archive | The client's address stays as it was | A member that failed or was published to between the two requests changes the answer; the walk asks a remote's upstream once more |
+
+**Choice:** (a). **Rationale:** the plan, not the parameter, decides what may be read, so signing it buys nothing a reader could not
+already fetch; what matters is that the client following the answer gets that member's bytes. An address without the parameter, or
+naming a member the plan does not admit (a claim or pin rule written since), answers 404 and the client asks the download answer again.
+**Applied in the spec:** R-TF-020. Code: `archiveLocation`, `virtualArchive` of
+[virtual_handlers.go](../../../internal/formats/terraform/virtual_handlers.go).
 
 ## What this does not cover
 

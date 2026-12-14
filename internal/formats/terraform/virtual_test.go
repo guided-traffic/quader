@@ -3,6 +3,7 @@ package terraform
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"slices"
 	"testing"
 
@@ -97,6 +98,37 @@ func TestR_TF_020_TheDownloadLocationOfAMember(t *testing.T) {
 		if typ != c.typ || own != c.own {
 			t.Errorf("ownArchive(%q) = %q, %v; want %q, %v", c.loc, typ, own, c.typ, c.own)
 		}
+	}
+}
+
+// TestR_TF_020_TheArchiveAddressNamesTheMemberThatAnswered: the virtual repository's archive address carries the member whose download
+// answer named it, and the archive route takes that member of the plan alone: no member, an unknown one or one the plan left out names
+// none, so no other member's cache stands in for it (Q-TF-87, H-3049). Microseconds.
+func TestR_TF_020_TheArchiveAddressNamesTheMemberThatAnswered(t *testing.T) {
+	const archive = "https://q.example/api/terraform/infra/tf-all/v1/modules/acme/network/aws/1.0.0/archive.tar.gz"
+	first, later := fixtureMember(1, "tf-first", formats.Remote), fixtureMember(2, "tf-later", formats.Remote)
+	loc := archiveLocation(archive, first.Name)
+	if want := archive + "?qdr_member=infra%2Ftf-first"; loc != want {
+		t.Fatalf("archiveLocation = %q, want %q", loc, want)
+	}
+	u, err := url.Parse(loc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ms := []vmember{{pm: formats.PlannedMember{Member: first, Tier: formats.TierRemote}}, {pm: formats.PlannedMember{Member: later, Tier: formats.TierRemote, Position: 1}}}
+	if vm := memberNamed(ms, u.Query().Get(paramMember)); vm == nil || vm.pm.Member != first {
+		t.Errorf("the member of %q: %+v, want tf-first", loc, vm)
+	}
+	if vm := memberNamed(ms, later.Name.String()); vm == nil || vm.pm.Member != later {
+		t.Errorf("the member infra/tf-later: %+v", vm)
+	}
+	for _, name := range []string{"", "tf-first", "infra/tf-other", "other/tf-first"} {
+		if vm := memberNamed(ms, name); vm != nil {
+			t.Errorf("memberNamed(%q) = %v, want none", name, vm.pm.Member.Name)
+		}
+	}
+	if vm := memberNamed(ms[1:], first.Name.String()); vm != nil {
+		t.Errorf("a member the plan left out was taken: %v", vm.pm.Member.Name)
 	}
 }
 

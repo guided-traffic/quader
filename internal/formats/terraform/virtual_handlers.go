@@ -13,6 +13,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // What a client sees of a virtual repository (R-TF-020). Every handler first decides the read on the virtual repository, as on any
@@ -166,8 +167,9 @@ func partialError() error {
 }
 
 // virtualDownload answers a module version's download (R-TF-020): the first member that answers it, local members first. A location
-// that names the member's archive is rewritten to the virtual repository's archive address with the grant of the request's token, which
-// the virtual repository then serves from the same member (virtualArchive); any other location, an upstream's, is passed on as it is.
+// that names the member's archive is rewritten to the virtual repository's archive address naming that member (archiveLocation), with
+// the grant of the request's token, which the virtual repository then serves from that member alone (virtualArchive); any other
+// location, an upstream's, is passed on as it is.
 func (f Format) virtualDownload(ctx context.Context, rq *formats.Request, w http.ResponseWriter, m Module, ver string) error {
 	pkg := m.Package()
 	ms, plan, err := planMembers(ctx, rq, DownloadPath(pkg, ver))
@@ -192,7 +194,8 @@ func (f Format) virtualDownload(ctx context.Context, rq *formats.Request, w http
 	loc := answer.header.Get("X-Terraform-Get")
 	links := rq.Host.Links(res.served.rq)
 	if typ, own := ownArchive(loc, func(typ string) string { return links.Path(protocolV1 + ArchivePath(pkg, ver, typ)) }); own {
-		if loc, err = rq.Host.DownloadGrants().URL(rq, rq.Host.Links(rq).Path(protocolV1+ArchivePath(pkg, ver, typ))); err != nil {
+		addr := archiveLocation(rq.Host.Links(rq).Path(protocolV1+ArchivePath(pkg, ver, typ)), res.served.pm.Member.Name)
+		if loc, err = rq.Host.DownloadGrants().URL(rq, addr); err != nil {
 			return err
 		}
 	}
@@ -201,6 +204,16 @@ func (f Format) virtualDownload(ctx context.Context, rq *formats.Request, w http
 	h.Set("Cache-Control", "no-cache")
 	w.WriteHeader(http.StatusNoContent)
 	return nil
+}
+
+// paramMember is the query parameter of a virtual repository's archive address that names the member whose download answer named the
+// archive (Q-TF-87): "<project>/<key>". The grant covers the path alone (R-EP-021), so a holder of the URL may change it; it then names
+// another member that the plan admits for the caller, or none.
+const paramMember = "qdr_member"
+
+// archiveLocation is the virtual repository's archive address with the member that answered the download.
+func archiveLocation(archiveURL string, member qname.Repo) string {
+	return archiveURL + "?" + paramMember + "=" + url.QueryEscape(member.String())
 }
 
 // ownArchive reports whether a member's location names the member's own archive of the version, and of which type: the address its
@@ -217,11 +230,33 @@ func ownArchive(loc string, archiveURL func(typ string) string) (string, bool) {
 	return "", false
 }
 
-// virtualArchive serves a module archive through the engine's tiers (R-REPO-019 step 6): the first local member that stores it, then the
-// remote members.
-func (f Format) virtualArchive(ctx context.Context, rq *formats.Request, w http.ResponseWriter, p string) error {
-	cp := formats.Path{Path: p}
-	return rq.Host.Resolver().Artifact(ctx, rq, cp, f.Classify(cp), w)
+// virtualArchive serves a module archive from the member its address names (Q-TF-87): the member whose download answer named it, through
+// that member's own handler, so a remote member serves its cache or fetches from its upstream and never another member's cache stands in
+// (H-3049 closed). An address without the member, or naming one the plan does not admit for the caller, is 404: the client asks the
+// download answer again.
+func (f Format) virtualArchive(ctx context.Context, rq *formats.Request, w http.ResponseWriter, m Module, ver, p string) error {
+	ms, plan, err := planMembers(ctx, rq, p)
+	if err != nil {
+		return err
+	}
+	vm := memberNamed(ms, rq.URL.Query().Get(paramMember))
+	if vm == nil {
+		rq.Host.Resolver().Resolved(rq, formats.ResolvedNone)
+		return plan.Unknown(errs.NotFoundBecause("the repository serves the archive of " + m.Display() + " " + ver +
+			" only at the address its download answer names"))
+	}
+	rq.Host.Resolver().Resolved(rq, sourceOf(*vm))
+	return f.archive(ctx, vm.rq, w)
+}
+
+// memberNamed is the member of a plan whose name is name ("<project>/<key>"); nil for none.
+func memberNamed(ms []vmember, name string) *vmember {
+	for i := range ms {
+		if name != "" && ms[i].pm.Member.Name.String() == name {
+			return &ms[i]
+		}
+	}
+	return nil
 }
 
 // localWinner is the first local member that holds a provider version: its download answer, SHA256SUMS, signature and key are the

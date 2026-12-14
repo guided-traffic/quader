@@ -183,7 +183,7 @@ func (f Format) archive(ctx context.Context, rq *formats.Request, w http.Respons
 		return f.remoteArchive(ctx, rq, w, path)
 	}
 	if rq.Repo.Class == formats.Virtual {
-		return f.virtualArchive(ctx, rq, w, path)
+		return f.virtualArchive(ctx, rq, w, m, ver, path)
 	}
 	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), formats.Path{Path: path})
 	if err != nil {

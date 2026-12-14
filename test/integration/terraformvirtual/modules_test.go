@@ -26,6 +26,7 @@ func (e *venv) remoteModules(t *testing.T) {
 	t.Run("R-TF-020 the lists of a local and a remote member are merged, the local member's version first", e.localAndRemote)
 	t.Run("R-TF-017 a version only the remote member has is its stored archive at the virtual repository's address", e.remoteArchive)
 	t.Run("R-TF-017 a location the remote member passes through reaches the client unchanged", e.passedThrough)
+	t.Run("R-TF-020 the archive comes from the member whose download answer named it, not from a later member's cache", e.answeringMember)
 }
 
 // upstreamAsked counts the stub's requests on registry.terraform.io for a path.
@@ -144,6 +145,40 @@ func (e *venv) passedThrough(t *testing.T) {
 	}
 	if n := e.stub.Counts().OfKind(terraformstub.KindCodeload, "") - codeload; n != 0 {
 		t.Errorf("the codeload route was asked %d times for a location passed through", n)
+	}
+}
+
+// answeringMember (H-3049, Q-TF-87): tf-twin lists tf-first before tf-modules, which holds 1.1.0's archive since remoteArchive and
+// tf-first nothing. tf-first answers the download, so the archive address names tf-first; through the grant, tf-first fetches the archive
+// from the codeload route and stores the version, where the engine's cache tier would have served tf-modules' copy. The address without
+// its member answers 404.
+func (e *venv) answeringMember(t *testing.T) {
+	held := func(repo string) int64 {
+		return e.st.Number(`SELECT count(*) FROM tf_versions v JOIN repositories r ON r.id = v.repo_id WHERE r.key = $1 AND v.name = $2 AND v.version = '1.1.0'`,
+			repo, stubModule)
+	}
+	if held(rFirst) != 0 || held(rModules) != 1 {
+		t.Fatalf("before: tf-first holds %d, tf-modules %d rows of 1.1.0, want 0 and 1", held(rFirst), held(rModules))
+	}
+	codeload := e.stub.Counts().OfKind(terraformstub.KindCodeload, http.MethodGet)
+	d := e.get(e.carol, rTwin, "v1/modules/"+stubModule+"/1.1.0/download")
+	loc := d.Header.Get("X-Terraform-Get")
+	u, err := url.Parse(loc)
+	if d.Status != http.StatusNoContent || err != nil || u.Path != base(rTwin)+"v1/modules/"+stubModule+"/1.1.0/archive.tar.gz" ||
+		u.Query().Get("qdr_member") != project+"/"+rFirst {
+		t.Fatalf("tf-twin's download answer of 1.1.0: %d %q, want its archive naming %s", d.Status, loc, rFirst)
+	}
+	if a := e.fetchGranted(t, loc); a.Status != http.StatusOK || !firstEntry(a.Body, "main.tf") {
+		t.Fatalf("the archive: %d %.200s", a.Status, a.Body)
+	}
+	if n := e.stub.Counts().OfKind(terraformstub.KindCodeload, http.MethodGet) - codeload; n != 1 || held(rFirst) != 1 {
+		t.Errorf("codeload asked %d times and tf-first holds %d rows of 1.1.0, want 1 and 1: the archive came from another member", n, held(rFirst))
+	}
+	q := u.Query()
+	q.Del("qdr_member")
+	u.RawQuery = q.Encode()
+	if a := e.fetchGranted(t, u.String()); a.Status != http.StatusNotFound {
+		t.Errorf("the archive address without its member: %d %.200s, want 404", a.Status, a.Body)
 	}
 }
 

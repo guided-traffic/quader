@@ -53,6 +53,11 @@ const (
 	rModules = "tf-modules"
 	rMods    = "tf-mods"
 
+	// rFirst is a second remote of the stub's modules, as registry.opentofu.org; rTwin the virtual repository over it and tf-modules, in
+	// that order (H-3049).
+	rFirst = "tf-first"
+	rTwin  = "tf-twin"
+
 	// boundHost is the host of the endpoint "tf", whose host_roots binds it to the virtual repository (endpoints.md R-EP-006).
 	boundHost = "tf.quader.test"
 
@@ -67,6 +72,9 @@ const (
 	// through. stubModule is the stub's module, with the versions 1.0.0 and 1.1.0.
 	modUpstream = "registry.terraform.io"
 	stubModule  = "acme/network/aws"
+
+	// firstUpstream is the stub's registry as tf-first reaches it, on port 443 like modUpstream: the same modules and archives.
+	firstUpstream = "registry.opentofu.org"
 )
 
 // venv is one installation with the repositories above, the stub, a replica of the role all with the endpoint "tf" and one of the
@@ -84,7 +92,7 @@ type venv struct {
 
 func newEnv(t *testing.T) *venv {
 	t.Helper()
-	githubHosts := []string{modUpstream, "github.com", "codeload.github.com"}
+	githubHosts := []string{modUpstream, firstUpstream, "github.com", "codeload.github.com"}
 	ss, err := stubkit.NewSelfSigned("terraformvirtual", append(slices.Clone(terraformstub.LoopbackHosts), githubHosts...)...)
 	if err != nil {
 		t.Fatal(err)
@@ -111,6 +119,7 @@ func newEnv(t *testing.T) *venv {
 	}})
 	e.remote(rRemote, e.run.URL+"/", terraformstub.DefaultReleaseHost)
 	e.remote(rModules, "https://"+modUpstream+"/", "codeload.github.com")
+	e.remote(rFirst, "https://"+firstUpstream+"/", "codeload.github.com")
 	// tf-c holds modules only, so it needs no signing key and is written as a row; like tf-a and tf-b it claims no name by itself, so
 	// that it may hold a module its remote member serves too.
 	e.st.Repository(rC, "local", "terraform", `{"local":{"autoClaim":false}}`)
@@ -141,13 +150,16 @@ func newEnv(t *testing.T) *venv {
 		"virtual": map[string]any{"members": []string{rC, rModules}, "deployTarget": rC},
 	})
 	e.create(map[string]any{
+		"key": rTwin, "class": "virtual", "format": "terraform", "virtual": map[string]any{"members": []string{rFirst, rModules}},
+	})
+	e.create(map[string]any{
 		"key": rVirtual, "class": "virtual", "format": "terraform",
 		"virtual": map[string]any{"members": []string{rA, rRemote, rB}, "deployTarget": rA},
 	})
 	// The replica of the role all learns of the repositories through the change feed; a publish that ran while it did would be told that
 	// the configuration changed under it.
 	deadline := time.Now().Add(10 * time.Second)
-	for _, v := range []string{rMods, rVirtual} {
+	for _, v := range []string{rMods, rTwin, rVirtual} {
 		for e.get(e.carol, v, ".well-known/terraform.json").Status != http.StatusOK {
 			if time.Now().After(deadline) {
 				t.Fatalf("the replica did not learn of the virtual repository %s within 10 s", v)

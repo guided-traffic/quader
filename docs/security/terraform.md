@@ -295,16 +295,21 @@ A virtual repository holds no key, no file and no row of its own; every answer i
  version list: merged, each version as its first member wrote it
  one version: first member that holds it ──▶ its archive or zips, SHA256SUMS, signature and key
       │ the member's own URLs are rewritten to the virtual's path, with a grant of the reader's token;
-      │ an upstream location a remote passes through stays as it is (H-2963)
+      │ a module's archive URL names that member (qdr_member); an upstream location a remote passes through stays as it is (H-2963)
       ▼
- the archive or zip through the engine's tiers; a grant is decided as the token's own read of the virtual
+ a module's archive from the member its URL names, a zip through the engine's tiers; a grant is decided as the token's own read of the
+ virtual
 ```
 
 - **No key of its own.** `signing-key.asc` and both upload routes are not routes of a virtual; a publish through it is a publish into
   the deploy target, with its deploy, gate, claims and shadowing check. A provider's answer carries the key of the member it came from,
   so the client's check is the member's signature, never one Quader made for the virtual.
 - **A version is one member's.** The list names every member's versions, but the answer for one version, its files and its key come from
-  one member, so a client never checks one member's zip against another's `SHA256SUMS`.
+  one member, so a client never checks one member's zip against another's `SHA256SUMS`. A module, which no client checks by a digest,
+  has its archive served by the member whose download answer named it, by the member in the archive's URL
+  ([Q-TF-87](../spec/formats/terraform.md#q-tf-87--a-virtual-repositorys-archive-address-names-the-member-whose-download-answer-named-it)):
+  never by a later member's cache. The grant does not cover that parameter; its holder can name another member only of those the plan
+  admits for him, which he may read through the virtual repository anyway, and only for his own request.
 - **The mirror's local provider only under a bound host.** A local member holds a provider as `<ns>/<type>`; the mirror serves it as
   `<host>/<ns>/<type>` only for a host the request's endpoint binds to that member or to the virtual
   ([Q-TF-68](../spec/formats/terraform.md#q-tf-68--the-mirror-serves-a-local-provider-for-a-host-the-requests-endpoint-binds)). A
@@ -435,13 +440,3 @@ asks for `manage` only before the first version of a name its upstream serves, s
 upstream also has replaces the upstream's archive for every client of the virtual repository.
 The owner decided on 2026-12-11 to leave it so: `local.autoClaim`, on by default, is the protection
 ([decisions.md](../projektplan/decisions.md#2026-12-11--five-answers-the-model-check-llamacpps-token-the-release-tag-a-windows-job-a-modules-bytes)).
-
-### H-3049 · Over two remote members, a module version's archive can come from the later member's cache
-
-Live with R-TF-020 (TF-8b), real for a virtual repository with two remote members that serve modules and list the same name and
-version, when only the later member holds that version's archive. The download answer comes from the first remote member that answers
-it and names the virtual repository's archive; that archive goes through the engine's tiers, whose cache tier serves any remote member
-that holds it before a fetch from the first (R-REPO-019 step 6). A module has no digest that ties the archive to the answer, so Terraform
-and OpenTofu install the later member's bytes: a public registry's module of an internal name, cached once through its remote,
-replaces the internal registry's archive for every client of the virtual repository until the first member holds the version too. A
-pin rule that names the internal registry's remote for the name (R-REPO-023) leaves the other remote out of the plan and closes it.
