@@ -76,6 +76,13 @@ func newCopyPair(t *testing.T) copyPair {
 // OnItemsCopied in the target's transaction with a writer bound to the caller.
 func (c copyPair) copy(t *testing.T, id, version string) error {
 	t.Helper()
+	return c.copyWithout(t, id, version, "")
+}
+
+// copyWithout is copy without the source's file at skip, as a remote's version is copied without the .nuspec its cache links to no
+// version.
+func (c copyPair) copyWithout(t *testing.T, id, version, skip string) error {
+	t.Helper()
 	ctx := context.Background()
 	sp, sv, ok := c.src.VersionRows(id, version)
 	if !ok {
@@ -86,6 +93,9 @@ func (c copyPair) copy(t *testing.T, id, version string) error {
 		SourcePackage: sp, SourceVersion: sv, Actor: kitSubject.ID, Data: c.src.st,
 	}
 	for p := range c.src.LiveItems(id + "/" + version + "/") {
+		if p == skip {
+			continue
+		}
 		it, _, err := c.src.Items().Stat(ctx, c.src.Ref(), formats.Path{Path: p})
 		if err != nil {
 			t.Fatal(err)
@@ -227,5 +237,53 @@ func TestR_NUGET_006_ACopyIsDecidedAsAPushIntoTheTarget(t *testing.T) {
 				t.Error("the same package copied again published a version")
 			}
 		})
+	}
+}
+
+// TestR_NUGET_005_AVersionCopiedWithoutItsNuspecGetsItFromItsPackage: a copy that takes the version's .nuspec along queues nothing; one
+// without it (a remote's version, whose cache links its .nuspec to no version) queues the job nuget-nuspec-extract of the target's version
+// in the copy's transaction, and the .nuspec the job commits with rows.ExtractedNuspec is linked to that version, while one for a version
+// that is no longer the copied one is refused, so the job's commit leaves no item (Q-NUGET-193). Milliseconds, the in-memory host,
+// packages of bytes.
+func TestR_NUGET_005_AVersionCopiedWithoutItsNuspecGetsItFromItsPackage(t *testing.T) {
+	ctx := context.Background()
+	c := newCopyPair(t)
+	c.src.mustPush(t, "Acme.Widgets", "1.0.0")
+	c.src.mustPush(t, "Acme.Widgets", "2.0.0")
+	if err := c.copy(t, "acme.widgets", "1.0.0"); err != nil {
+		t.Fatalf("the copy with the .nuspec: %v", err)
+	}
+	if len(c.src.st.NuspecJobs) != 0 {
+		t.Errorf("a copy that took the .nuspec queued its extraction for %v", c.src.st.NuspecJobs)
+	}
+	nuspec := NuspecPath("acme.widgets", "2.0.0")
+	if err := c.copyWithout(t, "acme.widgets", "2.0.0", nuspec); err != nil {
+		t.Fatalf("the copy without the .nuspec: %v", err)
+	}
+	_, v, ok := c.dst.VersionRows("acme.widgets", "2.0.0")
+	if !ok || len(c.src.st.NuspecJobs) != 1 || c.src.st.NuspecJobs[0] != int64(v.ID) {
+		t.Fatalf("the extraction jobs are %v, want the one of the target's version %d", c.src.st.NuspecJobs, v.ID)
+	}
+
+	commit := func(p *rows.ExtractedNuspec) error {
+		ref := c.dst.PutItem(nuspec, "application/xml", []byte("<package/>"))
+		rq, err := c.dst.NewRequest(ctx, http.MethodPut, "v3/package", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c.dst.Write(ctx, rq, func(tx formats.Tx, w formats.PackageWriter) error {
+			return c.dst.f.OnCommit(ctx, tx, formats.CommitEvent{
+				Origin: formats.OriginUpload, Repo: c.dst.Ref(), Item: ref, Path: formats.Path{Path: nuspec}, Payload: p, Packages: w,
+			})
+		})
+	}
+	if err := commit(&rows.ExtractedNuspec{VersionID: int64(v.ID) + 1, LowerID: "acme.widgets", LowerVersion: "2.0.0"}); codeOfErr(err) != errs.CodeConflict {
+		t.Errorf("the .nuspec of a version that is no longer the copied one: %v, want a conflict", err)
+	}
+	if err := commit(&rows.ExtractedNuspec{VersionID: int64(v.ID), LowerID: "acme.widgets", LowerVersion: "2.0.0"}); err != nil {
+		t.Fatalf("the extracted .nuspec: %v", err)
+	}
+	if it, ok, _ := c.dst.Items().Stat(ctx, c.dst.Ref(), formats.Path{Path: nuspec}); !ok || it.Version != v.ID {
+		t.Errorf("the extracted .nuspec belongs to version %d (stored %v), want %d", it.Version, ok, v.ID)
 	}
 }

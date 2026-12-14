@@ -52,7 +52,8 @@ func storeOf(data any) (Store, error) {
 // The package committed by a push creates the package row if absent (its display name is
 // the ID casing of the first version, Q-NUGET-5), checks the version and the tombstone
 // under the package row lock, claims the ID, stores the version with its NuGet row and
-// writes the audit event; the generated .nuspec is linked to the version. Anything else
+// writes the audit event; the generated .nuspec is linked to the version, and so is the
+// .nuspec the job nuget-nuspec-extract stores for a copied version (Q-NUGET-193). Anything else
 // is refused: a NuGet repository holds the versions that a push created, on their
 // canonical paths, and a file that reached it any other way would be one no document
 // lists. A copy reaches the format through OnItemsCopied (copy.go); the upload of the
@@ -67,6 +68,8 @@ func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEv
 		return f.commitVersion(ctx, tx, c, p)
 	case *nuspecCommit:
 		return f.commitNuspec(ctx, c, p)
+	case *rows.ExtractedNuspec:
+		return f.commitExtractedNuspec(ctx, c, p)
 	case *symbolCommit:
 		return f.commitSymbols(ctx, tx, c, p)
 	}
@@ -203,6 +206,32 @@ func versionExists(n number) error {
 func versionDeleted(n number) error {
 	return errs.E(errs.Conflict, errs.CodeNuGetVersionDeleted,
 		n.declaredID+" "+n.lowerVersion+" was deleted and is never accepted again; push the package under a new version.")
+}
+
+// commitExtractedNuspec links the .nuspec the job nuget-nuspec-extract stored out of a copied version's .nupkg to that version
+// (Q-NUGET-193). A version that is gone, or another version under the number, is a conflict: the job's commit leaves no item.
+func (f *Format) commitExtractedNuspec(ctx context.Context, c formats.CommitEvent, p *rows.ExtractedNuspec) error {
+	if c.Path.Path != NuspecPath(p.LowerID, p.LowerVersion) {
+		return errs.E(errs.Internal, errs.CodeInternal, "The extracted .nuspec is not at its version's path.")
+	}
+	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, p.LowerID, p.LowerID)
+	if err != nil {
+		return err
+	}
+	live, err := c.Packages.Versions(ctx, pkg)
+	if err != nil {
+		return err
+	}
+	for _, v := range live {
+		if v.Version != p.LowerVersion || int64(v.ID) != p.VersionID {
+			continue
+		}
+		if err := c.Packages.LinkItem(ctx, c.Item, v.ID, false); err != nil {
+			return err
+		}
+		return c.Packages.SetProperties(ctx, c.Item, map[string]string{"nuget.id": p.LowerID, "nuget.version": p.LowerVersion})
+	}
+	return errs.E(errs.Conflict, errs.CodeConflict, p.LowerID+" "+p.LowerVersion+" is no longer the copied version; its .nuspec is not stored.")
 }
 
 // commitNuspec links the generated .nuspec to the version of the package. The .nuspec is

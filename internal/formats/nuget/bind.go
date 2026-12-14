@@ -84,6 +84,10 @@ func defaultReplica() *replica {
 // tightened by the reader, which clamps them.
 func (r *replica) archiveLimits() nupkg.Limits { return archiveLimitsOf(r.cfg.Archive) }
 
+// ArchiveLimits are the limits of the package reader the nuget.archive settings make, for a job that reads a stored package as a push
+// reads it (nuget-nuspec-extract, Q-NUGET-193).
+func ArchiveLimits(cfg config.NuGet) nupkg.Limits { return archiveLimitsOf(cfg.Archive) }
+
 // archiveLimitsOf maps the nuget.archive settings to the limits of the package reader.
 func archiveLimitsOf(a config.NuGetArchive) nupkg.Limits {
 	return nupkg.Limits{

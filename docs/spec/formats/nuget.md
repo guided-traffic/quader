@@ -541,7 +541,9 @@ size, spool, one-pass SHA-256, SHA-1, MD5 and SHA-512, commit). That covers prot
 - **A copy is a push of the same package.** Built (package M8-3): `OnItemsCopied` of
   [copy.go](../../../internal/formats/nuget/copy.go) stores a version copied into a local repository (R-STOR-019, R-STOR-119) from the
   source's rows, in the copy's transaction; the platform links its `.nupkg`, `.nuspec`, `.snupkg` and extracted PDBs to the same blobs.
-  Sources are local repositories and remote caches; the target applies the local ID rule of R-NUGET-003.
+  Sources are local repositories and remote caches; the target applies the local ID rule of R-NUGET-003. A remote's version has no
+  `.nuspec` linked to it: its copy queues the job `nuget-nuspec-extract`, which stores the `.nuspec` out of the copied `.nupkg`
+  ([Q-NUGET-193](#q-nuget-193--a-version-copied-without-its-nuspec-gets-it-from-its-package-by-a-job)).
 
   | Target holds | Outcome, whatever `overwrite` says |
   |---|---|
@@ -589,7 +591,7 @@ the bytes live once in the blob store under their content address (INV-4).
 | Canonical path | Item | Written by |
 |---|---|---|
 | `{lower_id}/{lower_version}/{lower_id}.{lower_version}.nupkg` | lead item: the package as received | ingestion; remote cache fill |
-| `{lower_id}/{lower_version}/{lower_id}.nuspec` | the `.nuspec` bytes from inside the package: an ordinary item only the push writes and only its package's removal removes (Q-NUGET-185) | ingestion |
+| `{lower_id}/{lower_version}/{lower_id}.nuspec` | the `.nuspec` bytes from inside the package: an ordinary item only the push writes, or the job `nuget-nuspec-extract` for a version copied without it (Q-NUGET-193), and only its package's removal removes (Q-NUGET-185) | ingestion |
 | `{lower_id}/{lower_version}/{lower_id}.{lower_version}.snupkg` | the symbol package | R-NUGET-020 |
 | `{lower_id}/{lower_version}/.symbols/<entry path>` | generated, linked to the version: a PDB extracted from the symbol package by the job `nuget-symbol-index` | R-NUGET-021 |
 | `{lower_id}/{lower_version}/.embedded/icon`, `…/license`, `…/readme` | no item: the canonical path the read of an embedded file is decided on; the bytes are read out of the `.nupkg` (Q-NUGET-135) | — |
@@ -6613,17 +6615,44 @@ version without the symbol package the source holds, and a restore's replay may 
 
 **Choice:** (a). **Applied in the spec:** R-NUGET-005. Test: `TestR_NUGET_006_ACopyIsDecidedAsAPushIntoTheTarget`.
 
+### Q-NUGET-193 · A version copied without its `.nuspec` gets it from its package by a job
+
+Status: **Decided by the development agent** on 2026-12-14 (package M8-L3, H-3541 closed) — selected from the options below; it stands until
+the owner objects. **Built.**
+
+Context: a remote stores the `.nuspec` it caches as it came, linked to no version (R-NUGET-015, `OnCommit` of
+[hooks.go](../../../internal/formats/nuget/hooks.go)), so a copy from a remote took the `.nupkg` alone and the target's flat container
+answered the version's `.nuspec` with 404. A copy reads no byte
+([ADR-496](../../decisions.md#adr-496--a-copy-writes-what-the-targets-publish-writes-at-once-from-the-sources-rows-and-leaves-the-rest-to-the-targets-jobs));
+a push stores the `.nuspec` entry of the package, byte for byte, as an ordinary item of the version (Q-NUGET-185).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A copy that takes no `.nuspec` queues `nuget-nuspec-extract` in its transaction; the job reads the entry from the stored `.nupkg` (ranged reads, the push's reader limits) and commits it as the push's item, which the format's hook links to the version (chosen)** | The target holds what a push of the same package holds; the copy reads nothing; one small job per such version, `index` queue, exclusive per version | The `.nuspec` answers 404 until a worker ran; a `.nupkg` that no longer reads leaves the version without one, logged |
+| (b) The closure names the remote's cached `.nuspec` | No job | Only a version whose `.nuspec` a client fetched through the remote has one |
+| (c) The flat container reads the `.nuspec` out of the `.nupkg` when the item is missing | Nothing stored | A second path for one file, per request; the item a delete, a move and the trash handle stays missing |
+
+**Choice:** (a). **Rationale:** a promoted version is the same version as a pushed one, files included, and the work that reads bytes runs
+outside the copy, as the symbol indexing does (Q-NUGET-11). The job's write is the system's (`system:nuget-nuspec-extract` in the audit);
+a version that left, a path a write took meanwhile and a `.nuspec` held already end it without a write.
+
+```mermaid
+sequenceDiagram
+  participant C as copy (one transaction)
+  participant J as job nuget-nuspec-extract
+  participant T as target
+  C->>T: version rows, .nupkg linked
+  C->>J: enqueue (version id)
+  J->>T: read the .nuspec entry of the .nupkg (ranged)
+  J->>T: commit {id}/{version}/{id}.nuspec, linked to the version
+```
+
+**Applied in the spec:** R-NUGET-005. Code: `holdsNuspec` of [copy.go](../../../internal/formats/nuget/copy.go), `commitExtractedNuspec` of
+[hooks.go](../../../internal/formats/nuget/hooks.go), [nuspec_job.go](../../../internal/formatdata/nuget/nuspec_job.go). Tests:
+`TestR_NUGET_005_AVersionCopiedWithoutItsNuspecGetsItFromItsPackage` (unit, milliseconds),
+`TestR_NUGET_005_AVersionCopiedFromARemoteGetsItsNuspecInTheTarget` (`nuget`, 5.8 s, most of it the worker's start).
+
 ## What this does not cover
-
-### H-3541 · A version copied from a remote has no `.nuspec` in the target
-
-A remote stores the `.nuspec` it caches as it came, linked to no version (R-NUGET-015, `OnCommit` of
-[hooks.go](../../../internal/formats/nuget/hooks.go)), so a copy from a remote takes the `.nupkg` alone and the target's flat container
-answers its `.nuspec` with 404. A copy from a local repository takes it. Read in the code, not run. Dormant today: no installation is in use.
-Real for a client or a tool that reads a version's `.nuspec` from the flat container of a repository the version was promoted into from a
-remote; `dotnet restore` reads the `.nupkg`. What closes it: the target extracts the `.nuspec` from the copied `.nupkg` as a push does,
-outside the copy's transaction, which reads no byte (ADR-496); a closure that names the remote's cached `.nuspec` covers only a version
-whose `.nuspec` a client fetched.
 
 ### H-2891 · A reader fix does not reach a remote's cached NuGet packages
 

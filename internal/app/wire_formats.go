@@ -213,6 +213,7 @@ func (a *App) registerFormatJobs(r *jobs.Registry) {
 	ocidata.RegisterDescribeJob(r, a.ociDescribe.handler("OCI describe", runLate))
 	nugetdata.RegisterDescribeJob(r, a.nugetDescribe.handler("NuGet remote describe", runLate))
 	nugetdata.RegisterIndexJob(r, a.nugetSymbols.handler("NuGet symbol indexing", runLate))
+	nugetdata.RegisterNuspecJob(r, a.nugetNuspec.handler("NuGet .nuspec extraction", runLate))
 	nugetdata.RegisterReindexJob(r, a.nugetReindex.handler("NuGet reindex", runLate))
 	helmdata.RegisterIndexFillJob(r, a.helmIndexFill.handler("Helm remote index fill", runLate))
 	a.registerRemoteDescribeTask(r)

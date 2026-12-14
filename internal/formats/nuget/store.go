@@ -86,7 +86,8 @@ type Store interface {
 	CopySource(ctx context.Context, tx formats.Tx, versionID int64) (src rows.CopySource, found bool, err error)
 	// CopyVersion stores the NuGet row of a version a copy gives a local repository: the source's row with the target's ids, its
 	// listing, metadata and search document, origin copy, published at in.PublishedAt; the rows CopySymbols writes; and
-	// package.published with the journal entry (R-NUGET-033) and the source it names. found is false when the source's row is gone.
+	// package.published with the journal entry (R-NUGET-033) and the source it names; with in.ExtractNuspec the job
+	// nuget-nuspec-extract of the version (Q-NUGET-193). found is false when the source's row is gone.
 	CopyVersion(ctx context.Context, tx formats.Tx, in rows.CopyInput) (found bool, err error)
 	// CopySymbols writes the symbol rows of the items a copy linked anew (in.Items): the source's symbol package on its copy, with
 	// its indexing state (a package that waits gets its own indexing job, Q-NUGET-11), and the key of every indexed PDB on its copy,

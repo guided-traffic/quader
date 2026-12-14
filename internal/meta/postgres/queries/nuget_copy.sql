@@ -48,3 +48,25 @@ SELECT sqlc.arg(repository_id)::bigint, sf.symbol_key, tp.version_id, m.target_i
   JOIN nuget_symbol_package tp ON tp.version_id = sqlc.arg(version_id)::bigint
  WHERE sf.version_id = sqlc.arg(source_version_id)::bigint
 ON CONFLICT (repository_id, symbol_key, version_id) DO NOTHING;
+
+-- name: NuGetNuspecTarget :many
+-- What the job nuget-nuspec-extract reads of a copied version (Q-NUGET-193): its .nupkg (the lead item's blob and size), the repository,
+-- the ID and the version, and whether a live item holds the version's .nuspec already. No row: the version or its package is gone or in
+-- the trash, and the job has nothing to do.
+SELECT i.blob_sha256,
+       i.size,
+       p.repo_id AS repository_id,
+       r.class AS repository_class,
+       pr.key AS project_key,
+       r.key AS repository_key,
+       p.name AS lower_id,
+       pv.version AS lower_version,
+       EXISTS (SELECT 1 FROM items n
+                WHERE n.repo_id = p.repo_id AND n.path = p.name || '/' || pv.version || '/' || p.name || '.nuspec'
+                  AND n.trashed_at IS NULL)::bool AS has_nuspec
+  FROM package_versions pv
+  JOIN items i ON i.id = pv.lead_item_id AND i.trashed_at IS NULL
+  JOIN packages p ON p.id = pv.package_id
+  JOIN repositories r ON r.id = p.repo_id
+  JOIN project pr ON pr.id = r.project_id
+ WHERE pv.id = sqlc.arg(version_id)::bigint AND pv.trashed_at IS NULL;

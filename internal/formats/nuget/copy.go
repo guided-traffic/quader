@@ -27,7 +27,8 @@ var _ formats.ItemsCopier = (*Format)(nil)
 //     copy (Q-STOR-762).
 //
 // The version keeps its listing state, its metadata with a deprecation, and its symbol rows: a PDB the source serves by its key the
-// target serves by the same key at once (Q-NUGET-187). A move's tombstone in the source is the source's removal hook's (R-NUGET-006),
+// target serves by the same key at once (Q-NUGET-187). A version without a .nuspec in the source (a remote's) gets the job
+// nuget-nuspec-extract, which stores it out of the copied .nupkg after the copy (Q-NUGET-193). A move's tombstone in the source is the source's removal hook's (R-NUGET-006),
 // which refuses a move back.
 func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.CopyEvent) error {
 	if e.Version == "" {
@@ -125,10 +126,11 @@ func (f *Format) storeCopied(ctx context.Context, tx formats.Tx, st Store, e for
 	found, err := st.CopyVersion(ctx, tx, rows.CopyInput{
 		SourceVersionID: int64(e.SourceVersion.ID), VersionID: int64(vid), RepoID: e.Target.ID, LowerID: n.lowerID, LowerVersion: n.lowerVersion,
 		PublishedAt: at, Items: linked, SHA512: c.sha512,
-		Files:      []rows.File{{Path: c.lead.Target.Path, SHA256: hexOf(c.lead.SHA256), Size: c.lead.Size}},
-		Audit:      rows.Audit{RepoKey: e.Target.Name.String(), Actor: rows.Actor{ID: e.Actor}},
-		Claim:      claim,
-		CopiedFrom: e.Source.Name.String(),
+		Files:         []rows.File{{Path: c.lead.Target.Path, SHA256: hexOf(c.lead.SHA256), Size: c.lead.Size}},
+		Audit:         rows.Audit{RepoKey: e.Target.Name.String(), Actor: rows.Actor{ID: e.Actor}},
+		Claim:         claim,
+		CopiedFrom:    e.Source.Name.String(),
+		ExtractNuspec: !holdsNuspec(c.others, n),
 	})
 	if err != nil {
 		return err
@@ -182,6 +184,18 @@ func (f *Format) copyOntoStored(ctx context.Context, tx formats.Tx, st Store, e 
 	}
 	_, _, err := e.Packages.BumpRevision(ctx, pkg)
 	return err
+}
+
+// holdsNuspec says whether a copy takes the version's .nuspec along: a local source's version links it, a remote's does not, its cache
+// keeping a .nuspec as it came, linked to no version (R-NUGET-015).
+func holdsNuspec(items []formats.CopiedItem, n number) bool {
+	p := NuspecPath(n.lowerID, n.lowerVersion)
+	for _, it := range items {
+		if it.Target.Path == p {
+			return true
+		}
+	}
+	return false
 }
 
 // isSymbolFile says whether a canonical path is a version's symbol package or a PDB extracted from it (R-NUGET-005 storage layout).

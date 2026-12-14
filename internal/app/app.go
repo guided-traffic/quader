@@ -247,6 +247,9 @@ type App struct {
 	// nugetSymbols is the handler of the job nuget-symbol-index, which extracts and keys the PDBs of a symbol package
 	// (formats/nuget.md R-NUGET-021, wire_nuget_symbols.go).
 	nugetSymbols late[jobs.Handler]
+	// nugetNuspec is the handler of the job nuget-nuspec-extract, which stores the .nuspec of a version copied without one out of its
+	// .nupkg (formats/nuget.md Q-NUGET-193, wire_nuget_symbols.go).
+	nugetNuspec late[jobs.Handler]
 	// nugetReindex is the handler of the job nuget-reindex, which clears index_error and queues the indexing of a local repository's
 	// symbol packages again (formats/nuget.md R-NUGET-025, wire_nuget_symbols.go).
 	nugetReindex late[jobs.Handler]

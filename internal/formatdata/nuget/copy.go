@@ -29,7 +29,8 @@ func (s *Store) CopySource(ctx context.Context, tx meta.Tx, versionID int64) (ro
 	return rows.CopySource{DeclaredID: rs[0].DeclaredID, OriginalVersion: rs[0].OriginalVersion, SHA512: rs[0].Sha512}, true, nil
 }
 
-// CopyVersion stores the NuGet row of a copied version with its dependency, runtime and symbol rows, and records package.published.
+// CopyVersion stores the NuGet row of a copied version with its dependency, runtime and symbol rows, queues the extraction of its .nuspec
+// when the copy took none (Q-NUGET-193), and records package.published.
 func (s *Store) CopyVersion(ctx context.Context, tx meta.Tx, in rows.CopyInput) (bool, error) {
 	qs, err := queries(tx)
 	if err != nil {
@@ -49,6 +50,11 @@ func (s *Store) CopyVersion(ctx context.Context, tx meta.Tx, in rows.CopyInput) 
 	}
 	if err := s.copySymbols(ctx, tx, qs, in); err != nil {
 		return false, err
+	}
+	if in.ExtractNuspec {
+		if err := s.queueNuspec(ctx, tx, in.VersionID, in.RepoID); err != nil {
+			return false, err
+		}
 	}
 	details := audit.Published{
 		Package: in.LowerID, Version: in.LowerVersion, Files: publishedFiles(in.Files), Format: "nuget",

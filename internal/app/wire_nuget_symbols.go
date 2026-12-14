@@ -15,10 +15,11 @@ import (
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
-// startNuGetSymbols builds the handlers of the jobs nuget-symbol-index (formats/nuget.md R-NUGET-021) and nuget-reindex (R-NUGET-025)
-// on a replica that claims jobs: the indexer over the NuGet data port, the item store (built later by the files area, so it is found
-// when a run starts), the spool budget that decides which .pdb can never be spooled, and the counter of the packages that end with
-// index_error (R-NUGET-028); the reindex clears index_error and queues the indexing again.
+// startNuGetSymbols builds the handlers of the jobs nuget-symbol-index (formats/nuget.md R-NUGET-021), nuget-nuspec-extract (Q-NUGET-193)
+// and nuget-reindex (R-NUGET-025) on a replica that claims jobs: the indexer over the NuGet data port, the item store (built later by the
+// files area, so it is found when a run starts), the spool budget that decides which .pdb can never be spooled, and the counter of the
+// packages that end with index_error (R-NUGET-028); the extraction of a copied version's .nuspec with the push's package reader limits;
+// the reindex clears index_error and queues the indexing again.
 func (a *App) startNuGetSymbols(in infra, ports map[formats.ID]any) {
 	st, ok := ports[nugetformat.ID].(*nugetdata.Store)
 	if !ok {
@@ -47,6 +48,18 @@ func (a *App) startNuGetSymbols(in infra, ports map[formats.ID]any) {
 		x.SpoolBudget = in.blobs.Spool().Budget()
 	}
 	a.nugetSymbols.set(x.Run)
+	nx := &nugetdata.NuspecExtractor{
+		Store: st,
+		Items: func() nugetdata.NuspecItemStore {
+			if s, ok := a.itemStore.get(); ok {
+				return s
+			}
+			return nil
+		},
+		Limits: nugetformat.ArchiveLimits(a.cfg.NuGet),
+		Log:    a.log.With("component", "nuget-nuspec-extract"),
+	}
+	a.nugetNuspec.set(nx.Run)
 	a.nugetReindex.set(nugetdata.ReindexHandler(st, nugetformat.StoredPackages(a.cfg.NuGet), nugetRaised(in.signals)))
 }
 

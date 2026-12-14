@@ -7,6 +7,8 @@ package q
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const nuGetCopySource = `-- name: NuGetCopySource :many
@@ -169,6 +171,71 @@ func (q *Queries) NuGetCopyVersion(ctx context.Context, arg NuGetCopyVersionPara
 			return nil, err
 		}
 		items = append(items, metadata)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const nuGetNuspecTarget = `-- name: NuGetNuspecTarget :many
+SELECT i.blob_sha256,
+       i.size,
+       p.repo_id AS repository_id,
+       r.class AS repository_class,
+       pr.key AS project_key,
+       r.key AS repository_key,
+       p.name AS lower_id,
+       pv.version AS lower_version,
+       EXISTS (SELECT 1 FROM items n
+                WHERE n.repo_id = p.repo_id AND n.path = p.name || '/' || pv.version || '/' || p.name || '.nuspec'
+                  AND n.trashed_at IS NULL)::bool AS has_nuspec
+  FROM package_versions pv
+  JOIN items i ON i.id = pv.lead_item_id AND i.trashed_at IS NULL
+  JOIN packages p ON p.id = pv.package_id
+  JOIN repositories r ON r.id = p.repo_id
+  JOIN project pr ON pr.id = r.project_id
+ WHERE pv.id = $1::bigint AND pv.trashed_at IS NULL
+`
+
+type NuGetNuspecTargetRow struct {
+	BlobSha256      []byte
+	Size            pgtype.Int8
+	RepositoryID    int64
+	RepositoryClass string
+	ProjectKey      string
+	RepositoryKey   string
+	LowerID         string
+	LowerVersion    string
+	HasNuspec       bool
+}
+
+// What the job nuget-nuspec-extract reads of a copied version (Q-NUGET-193): its .nupkg (the lead item's blob and size), the repository,
+// the ID and the version, and whether a live item holds the version's .nuspec already. No row: the version or its package is gone or in
+// the trash, and the job has nothing to do.
+func (q *Queries) NuGetNuspecTarget(ctx context.Context, versionID int64) ([]NuGetNuspecTargetRow, error) {
+	rows, err := q.db.Query(ctx, nuGetNuspecTarget, versionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NuGetNuspecTargetRow{}
+	for rows.Next() {
+		var i NuGetNuspecTargetRow
+		if err := rows.Scan(
+			&i.BlobSha256,
+			&i.Size,
+			&i.RepositoryID,
+			&i.RepositoryClass,
+			&i.ProjectKey,
+			&i.RepositoryKey,
+			&i.LowerID,
+			&i.LowerVersion,
+			&i.HasNuspec,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

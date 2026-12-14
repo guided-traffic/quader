@@ -15586,10 +15586,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NUGET
 
-149 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
+150 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
 
 <details>
-<summary>Q-NUGET: 149 questions</summary>
+<summary>Q-NUGET: 150 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15742,6 +15742,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-187](spec/formats/nuget.md#q-nuget-187--a-copied-symbol-package-takes-its-indexing-state-and-its-keys-along) | A copied symbol package takes its indexing state and its keys along | Decided by the development agent on 2026-12-14 (package M8-3) | (a) The source's `nuget_symbol_package` and `nuget_symbol_file` rows on the copied items; a package that waits for its indexing gets the target's own job | — |
 | [Q-NUGET-188](spec/formats/nuget.md#q-nuget-188--a-copied-version-keeps-its-listing-and-its-deprecation) | A copied version keeps its listing and its deprecation | Decided by the development agent on 2026-12-14 (package M8-3) | (a) The target's row repeats the source's listing and metadata | — |
 | [Q-NUGET-189](spec/formats/nuget.md#q-nuget-189--a-copy-onto-a-stored-version-completes-it-and-a-reserved-number-admits-its-bytes) | A copy onto a stored version completes it, and a reserved number admits its bytes | Decided by the development agent on 2026-12-14 (package M8-3) | (a) As a push decides: the same `.nupkg` links the files the target lacked with their rows; other bytes of the package, its `.nuspec` or its symbols are refused, overwrite or not; a reserved number admits its bytes and releases the reservation | — |
+| [Q-NUGET-193](spec/formats/nuget.md#q-nuget-193--a-version-copied-without-its-nuspec-gets-it-from-its-package-by-a-job) | A version copied without its `.nuspec` gets it from its package by a job | Decided by the development agent on 2026-12-14 (package M8-L3, H-3541 closed) | (a). | [ADR-496](#adr-496--a-copy-writes-what-the-targets-publish-writes-at-once-from-the-sources-rows-and-leaves-the-rest-to-the-targets-jobs) |
 
 </details>
 

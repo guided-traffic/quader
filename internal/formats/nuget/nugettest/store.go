@@ -89,6 +89,8 @@ type Store struct {
 	// SymbolJobs logs the symbol packages recorded, each of which enqueues its indexing job
 	// in the database store (Q-NUGET-11).
 	SymbolJobs []rows.SymbolPackageInput
+	// NuspecJobs logs the target versions whose copy queued the job nuget-nuspec-extract (Q-NUGET-193).
+	NuspecJobs []int64
 	// Journal holds the journal entry of each published or deleted event, in order, as the
 	// database store would pass it to the audit recorder.
 	Journal []string
@@ -496,6 +498,10 @@ func (s *Store) CopyVersion(ctx context.Context, tx formats.Tx, in rows.CopyInpu
 	published := len(s.Published)
 	s.Published = append(s.Published, vi)
 	s.Journal = append(s.Journal, journal(vi.RepoID, vi.LowerID, vi.LowerVersion, vi.SHA512))
+	nuspecs := len(s.NuspecJobs)
+	if in.ExtractNuspec {
+		s.NuspecJobs = append(s.NuspecJobs, in.VersionID)
+	}
 	undo(tx, func() {
 		s.mu.Lock()
 		defer s.mu.Unlock()
@@ -504,6 +510,7 @@ func (s *Store) CopyVersion(ctx context.Context, tx formats.Tx, in rows.CopyInpu
 		s.drop(vi.VersionID)
 		s.revs[rev]--
 		s.Published, s.Journal = s.Published[:published], s.Journal[:published]
+		s.NuspecJobs = s.NuspecJobs[:nuspecs]
 	})
 	s.mu.Unlock()
 	return true, s.CopySymbols(ctx, tx, in)
