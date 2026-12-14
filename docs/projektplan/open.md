@@ -515,6 +515,23 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    tags from its clients, kept and LFS files linked by digest through the new `Ingestor.Stored` (R-HF-021 to R-HF-026, R-HF-036,
    Q-HF-92 to Q-HF-95, H-3617 to H-3619, ADR-532; contract version stays 24). The collapse test of the `e2e (npm)` set counts only a
    lock the flight adds (§3). What they left is in §2.
+   RS-15, RS-5, RS-23, FC-16 and FC-17 landed the same day. RS-15: `/api/v1/` compresses JSON answers of 1 KiB and more with gzip when
+   the client accepts it, never an answer that can carry a secret: the property that carries one is marked `x-quader-secret` in the API
+   document and every operation reaching it is found (19 today), with a check of the bytes for a Quader token behind it; a synchronous
+   handler that has not answered within `api.handler_timeout` (30 s) gets `503 handler_timeout`, an operation marked
+   `x-quader-duration` excepted; a raw download names its content type from Quader's own table of file names, no longer from Go's
+   `mime` package (R-API-017, R-OPS-034, Q-API-560 to Q-API-562, Q-OPS-486, Q-OPS-487, H-3623, H-3624, ADR-534). RS-5: a remote's
+   metadata document a client uses is noted per replica and written once a minute; `remote-cache-cleanup` removes the documents unused
+   past the period with the rules that keep files (R-REPO-046, R-STOR-045, Q-REPO-600, Q-REPO-601; H-2583 closed, H-3627). RS-23: the
+   model check reads joblib's seven compressed containers; kit check 33 holds a format's file properties to its namespace; a Bastion
+   shows a model card's images and names a model's commits in its crawler text; the client-certificate field offers only certificates
+   for the upstream's host, one host-pattern rule (`internal/hostpattern`) serving every check; turning pass-through on is refused at
+   save under the installation's malware switch (Q-REPO-598, revising Q-REPO-595); the cleanup editor offers release lines for Maven,
+   Helm, PyPI and Go as the server accepts them; a format setting's choice is as wide as its longest value (R-MAL-044, R-STOR-020,
+   R-BAS-107, R-BAS-121, R-REPO-034, R-REPO-044, R-STOR-038, Q-MAL-159, Q-BAS-568, Q-BAS-569, Q-UI-2117, Q-UI-2118). FC-16 and FC-17:
+   `huggingface_hub` reads a file above `huggingface.xet_read_threshold` by Xet from both classes, its read token a registry token of
+   its own kind, its xorbs synthesized from the stored file under the download limits (R-HF-029, R-HF-033, R-HF-034, Q-HF-68,
+   Q-HF-97 to Q-HF-101, ADR-535; H-2921 closed, H-3625, H-3626). What they left is in §2.
 
 ## 2 · Open work
 
@@ -533,6 +550,17 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
     `delete_repo`, `model_exists`) and decides folder entries in a local recursive tree if a client needs them; FC-19 corrects
     `content-shape.ts`, which still says a Hugging Face repository is a remote alone. The creation form preselects Local for Hugging
     Face as for every format with a local class; the chooser offers the repository set first.
+- **What RS-15, RS-5, RS-23, FC-16 and FC-17 left** (their builders, 2026-12-14):
+  - A file stored as `application/octet-stream` before RS-15 is served with the table's type while its page shows the stored one; the
+    item description should apply the served type too. `api.handler_timeout` is not checked against the drain period. The file links'
+    list and get stay uncompressed (they share the schema that carries the secret); accepted. Not run: a real gzip client.
+  - H-3627: the rows a format parsed from a removed metadata document (npm's package and version rows, Helm entries, Debian index rows)
+    stay until it is fetched again, so a remote's search still finds them; a format-contract hook that drops them with the entry. The
+    remote form's label and the `unused_cache_removed` warning still say "files" for what is now any cached content.
+  - A Hugging Face file's `downloadUrl` and `contentUrl` at a Bastion are built as `…/models/<id>/<commit>/<file>`, which no route
+    matches (read in `packages_api.go`, not run); H-3626, a file above the Xet threshold through a Bastion (the Bastion parses no Xet
+    token); both for FC-18 or FC-19. H-3625: a remote's file not stored yet is not read by Xet while `downloadOnProbe` is off. The
+    configuration reference writes the threshold's default as `48828125KiB`.
 - **What RS-12, FC-6, FC-43 and FC-12 left** (their builders, 2026-12-14):
   - FC-18 adds the shadow check of R-REPO-048 to `create_repo` with its audit event (H-3617, dormant until the class virtual); FC-13
     makes `storedLFS` of `commit.go` look for the caller's own finished upload of the model first. Accepted: a model whose `main`
@@ -543,10 +571,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
     about 0.4 s). The property filter's query plan is not measured; the empty "no file has the property" text is not rendered.
   - The manual has no page on npm trusted publishing (a short how-to with a GitLab pipeline). pnpm printing the `400` body of FC-6 is
     read in its source, not run.
-- **FC-41's two findings** (the builder of FC-41, 2026-12-14): the web capabilities give Maven's cleanup `lines: false` while the
-  server accepts release-line conditions for Maven, and the generic module layout inherits it; the **Module layout** select is about
-  450 px wide for "None" and "Maven 2 layout" (the shared schema form's select width; whether other formats' selects share it is not
-  checked). Both in RS-23.
 - **FU-6 landed on 2026-12-13** (a Debian remote's and an upstream registry's keys listed by user ID and date, `archive-keys.ts`;
   the render check `tall-page`; the confirmation before access is taken away names the pipeline; a format's `FileProperties`, so a
   provider version shows kind, namespace and type and each zip its platform and `h1:`, ADR-477). **What it left:** the refusal of a
