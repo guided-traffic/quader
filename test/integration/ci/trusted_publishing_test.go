@@ -118,3 +118,19 @@ func TestR_NPM_022_TrustedPublishingThroughBothExchangeRoutes(t *testing.T) {
 		}
 	})
 }
+
+// TestR_NPM_022_APublishThroughAVirtualRepositoryPassesItsGate: the package-bound token is a ceiling under the mapping's grants, so a
+// publish through a virtual repository needs read on it in the mapping, as for every credential (authorization.md R-AUTHZ-009 rules
+// 1 and 5); deploy on the deployment target alone publishes there and is refused through the virtual repository.
+func TestR_NPM_022_APublishThroughAVirtualRepositoryPassesItsGate(t *testing.T) {
+	x := newXEnv(t, options{})
+	web := x.web("web-a")
+	x.issuer(web)
+	x.addMapping(web, mapping("deploy-only", 10, releaseCondition(), grants(inline("it/npm-internal", []string{"@acme-billing/*"}, "read", "deploy"))))
+	tok := tpToken(t, x.tpPost(web, "/"+tpOp+"@acme-billing%2fui", x.mint(oidcstub.MintOptions{Claims: map[string]any{"aud": "npm:quader.test"}})))
+	a := x.stack.Do(web, "PUT", npmPath("npm-all", "@acme-billing/ui"), tok, npmBody(t, "@acme-billing/ui", "1.0.0"))
+	if a.Status != 403 || !strings.Contains(string(a.Body), "read") {
+		t.Fatalf("publish through npm-all without read on it answered %d\n%s", a.Status, a.Body)
+	}
+	mustStatus(t, "publish to npm-internal", x.stack.Do(web, "PUT", npmPath("npm-internal", "@acme-billing/ui"), tok, npmBody(t, "@acme-billing/ui", "1.0.0")), 201)
+}

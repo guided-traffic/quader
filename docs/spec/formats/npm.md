@@ -1368,7 +1368,10 @@ Read again on 2026-12-14 in the published packages npm 11.21.3 (`lib/utils/oidc.
   new names of R-NPM-002 (400 otherwise) and is inserted as a literal pattern, escaped as
   [ci-federation.md](../ci-federation.md) R-CI-014 escapes claim values, so a path such as
   `@acme%2F*` cannot widen the token to a whole scope. If the mapping's grants do not allow
-  `deploy` on `{name}` in any npm local repository, the answer is 403 and no token is issued.
+  `deploy` on `{name}` in any npm local repository, the answer is 403 and no token is issued. The scope is a ceiling under the
+  mapping's grants, so a publish through a virtual repository passes its gate only where the mapping grants `read` on it, as for
+  every credential ([authorization.md](../authorization.md) R-AUTHZ-009 rules 1 and 5); with `deploy` on the target alone it
+  answers 403 there and publishes at the target.
 - Response 201 `{"token": "qdr_cit_…"}`, `Cache-Control: no-store` on every answer; errors in npm's shape: 400 for a path that is
   no new name (`npm_invalid_name`), 401 without a Bearer credential or for an ID token the exchange refuses (format, issuer,
   signature, audience, lifetime, required claims, replay), 403 when no mapping matches or none grants `deploy` of the package, and
@@ -1398,7 +1401,7 @@ Acceptance criteria:
 
 - A GitLab job with `id_tokens: { NPM_ID_TOKEN: { aud: "npm:quader.example.com" } }`, the
   registry set to `https://quader.example.com/api/npm/web/npm-all/`, no configured token, and a
-  mapping that grants `deploy` on `@acme/*` publishes `@acme/ui` with `npm publish` (npm 11 and 12
+  mapping that grants `deploy` on `@acme/*` in its deployment target and `read` on it in `npm-all` publishes `@acme/ui` with `npm publish` (npm 11 and 12
   gate rows, host-root route), `pnpm publish` (pnpm 11 and 12 rows, registry-relative route) and
   `yarn npm publish` (Yarn 4 row, registry-relative route); the audit log shows the exchange and
   the publish under the CI identity each time.

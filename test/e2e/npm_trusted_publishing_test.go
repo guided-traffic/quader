@@ -20,7 +20,8 @@ import (
 // (ci_issuers.issuer is unique), and the CI set's fixture deletes an earlier run's issuer of this name as this test does.
 const npmTrustedIssuer = ciIssuerName
 
-// npmTrusted is the CI side of the test: the double and the run's scope, which the mapping grants deploy of in npm-local.
+// npmTrusted is the CI side of the test: the double and the run's scope, which the mapping grants deploy of in npm-local and read
+// of in npm-all.
 type npmTrusted struct {
 	dbl   *oidcDouble
 	scope string
@@ -28,7 +29,7 @@ type npmTrusted struct {
 
 // npmTrustedFx registers the double as a CI issuer with the default audiences (the base URL and npm:<its host>, R-CI-001) and a
 // mapping for the double's default claims (a protected tag of namespace 4711) that grants read and deploy of @<scope>/* in
-// npm-local. Both are deleted when the test ends.
+// npm-local and read of it in npm-all. Both are deleted when the test ends.
 func npmTrustedFx(t *testing.T, fx *npmFixture) *npmTrusted {
 	t.Helper()
 	adm := fx.adm
@@ -53,9 +54,14 @@ func npmTrustedFx(t *testing.T, fx *npmFixture) *npmTrusted {
 			map[string]any{"claim": "ref_protected", "equals": true},
 			map[string]any{"claim": "pipeline_source", "in": []string{"push", "web"}},
 		}},
+		// The clients publish through npm-all, whose gate needs read on it (authorization.md R-AUTHZ-009 rules 1 and 5), and the write
+		// is decided on npm-local, its deployment target, as for every credential.
 		"grants": map[string]any{"inline": []any{map[string]any{
 			"repositories": []string{repoRef(npmLocalKey)}, "packages": map[string]any{"include": []string{"@" + tp.scope + "/*"}},
 			"actions": []string{"read", "deploy"},
+		}, map[string]any{
+			"repositories": []string{repoRef(npmAllKey)}, "packages": map[string]any{"include": []string{"@" + tp.scope + "/*"}},
+			"actions": []string{"read"},
 		}}},
 	}).want(t, "create the mapping npm-trusted-publishing", 201)
 	return tp
