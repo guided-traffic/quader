@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/backup/format"
 	"github.com/guided-traffic/quader/internal/backup/target"
@@ -311,6 +312,11 @@ func (s *BlobSink) FirstForeign(ctx context.Context, allowed ...string) (string,
 // an object there that is no marker is blob.ErrNotMarker (R-BAK-030 check 5).
 func (s *BlobSink) Marker(ctx context.Context) (blob.Marker, bool, error) {
 	return blob.ReadMarker(ctx, s.c, s.prefix)
+}
+
+// ClaimMarker writes incarnation into the connection's marker (blob.ClaimMarker, backup-and-restore.md Q-BAK-133).
+func (s *BlobSink) ClaimMarker(ctx context.Context, installation, connection, incarnation string, now time.Time) (bool, error) {
+	return blob.ClaimMarker(ctx, s.c, s.prefix, "", installation, connection, incarnation, now)
 }
 
 // Probe writes and deletes the object <prefix>/_probe/<name> (R-BAK-020 check 7).

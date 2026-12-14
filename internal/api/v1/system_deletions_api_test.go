@@ -3,9 +3,12 @@ package v1
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/audit"
@@ -20,11 +23,15 @@ import (
 type memPause struct {
 	p      maintenance.Pause
 	actors []audit.Actor
+	refuse error // the resume's refusal, as maintenance.Deletions returns it
 }
 
 func (m *memPause) State(context.Context) (maintenance.Pause, error) { return m.p, nil }
 
 func (m *memPause) ResumeAs(_ context.Context, actor audit.Actor, _ audit.Source) (maintenance.Pause, error) {
+	if m.refuse != nil {
+		return maintenance.Pause{}, m.refuse
+	}
 	out := m.p
 	out.Set, out.Changed = false, m.p.Set
 	if m.p.Set {
@@ -110,6 +117,29 @@ func TestR_HA_025_DeletionPauseOperations(t *testing.T) {
 		}
 		if w := s.get(get); w.Body.String() != `{"paused":false}`+"\n" {
 			t.Errorf("after the resume: %s", w.Body.String())
+		}
+	})
+
+	t.Run("R-BAK-025 while an installation the restore replaced still signals, the pause lists it and the resume answers 409; without an answer from the store, 503", func(t *testing.T) {
+		seen := maintenance.Predecessor{Connection: "primary", Incarnation: "inc-old", SeenAt: time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)}
+		m := paused()
+		m.p.Predecessors = []maintenance.Predecessor{seen}
+		m.refuse = &maintenance.PredecessorError{Seen: m.p.Predecessors}
+		s := env(t, m, nil)
+		var got gen.DeletionPause
+		if w := s.get(get); json.Unmarshal(w.Body.Bytes(), &got) != nil || got.Predecessors == nil || len(*got.Predecessors) != 1 ||
+			(*got.Predecessors)[0].Connection != "primary" || !(*got.Predecessors)[0].SeenAt.Equal(seen.SeenAt) {
+			t.Errorf("pause %d %s", w.Code, w.Body.String())
+		}
+		if w := post(s, resume); w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), `"predecessor_running"`) {
+			t.Errorf("resume: %d %s", w.Code, w.Body.String())
+		}
+		m.refuse = fmt.Errorf("%w: store down", maintenance.ErrPredecessorsUnread)
+		if w := post(s, resume); w.Code != http.StatusServiceUnavailable || strings.Contains(w.Body.String(), "store down") {
+			t.Errorf("resume without an answer: %d %s", w.Code, w.Body.String())
+		}
+		if len(m.actors) != 0 {
+			t.Error("a refused resume was recorded")
 		}
 	})
 

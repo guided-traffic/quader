@@ -17756,6 +17756,10 @@ type DeletionPause struct {
 	// Paused Whether deletions are paused.
 	Paused bool `json:"paused"`
 
+	// Predecessors The signs of life younger than 10 minutes of installations a restore replaced, one per connection and installation; present
+	// while the pause is set and there is one. A resume is refused while it is present (backup-and-restore.md Q-BAK-135).
+	Predecessors *[]DeletionPausePredecessor `json:"predecessors,omitempty"`
+
 	// Reason Why it was set, as the restore or the operator wrote it; present while it is set.
 	Reason *string `json:"reason,omitempty"`
 
@@ -17765,6 +17769,18 @@ type DeletionPause struct {
 
 	// Since When the pause was set; present while it is set and its time is readable.
 	Since *time.Time `json:"since,omitempty"`
+}
+
+// DeletionPausePredecessor defines model for DeletionPausePredecessor.
+type DeletionPausePredecessor struct {
+	// Connection The id of the connection the sign lies on.
+	Connection string `json:"connection"`
+
+	// Incarnation The incarnation of the replaced installation's database.
+	Incarnation string `json:"incarnation"`
+
+	// SeenAt When the object store last wrote the sign.
+	SeenAt time.Time `json:"seenAt"`
 }
 
 // DeletionPauseRestore What a restore onto existing blob stores that set the pause left for the orphan sweep (backup-and-restore.md R-BAK-025); present

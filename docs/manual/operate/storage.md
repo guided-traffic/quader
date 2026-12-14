@@ -109,8 +109,9 @@ cleanup delete nothing, and storage only grows. A restore onto existing blob sto
 `quader admin maintenance pause-deletions` pause them ([Backup and restore](backup-and-restore.md)). The page then opens with a notice:
 since when, why, and after a restore how many objects the restored database does not reference.
 
-An instance administrator ends the pause with **Resume deletions**; the orphan sweep then removes those objects. Resume only once the old
-installation is stopped for good, since the sweep also removes what it still uploads. `QuaderDeletionsPaused` fires after a day.
+An instance administrator ends the pause with **Resume deletions**; the orphan sweep then removes those objects, and what the old
+installation still uploads. While that runs, the notice says so in place of the button.
+`QuaderDeletionsPaused` fires after a day.
 
 ## Download links
 

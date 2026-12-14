@@ -13,7 +13,8 @@ import { pauseReason, pauseWaiting } from './storage-model';
  * The deletion pause on Settings › Storage (api-and-ui.md R-UI-262, backup-and-restore.md Q-BAK-130, Q-UI-1830): while it is set, a notice
  * above the figures says since when and why, that nothing is deleted, and after a restore onto existing blob stores how many objects wait
  * for the orphan sweep; an instance administrator ends it with **Resume deletions** behind a confirmation. Nothing while deletions run:
- * the normal state needs no words. The page reads the pause with its other reads, so the notice comes and goes without a reload (R-UI-213).
+ * the normal state needs no words. While an installation the restore replaced still signals, the notice says so and offers no resume
+ * (Q-BAK-135). The page reads the pause with its other reads, so the notice comes and goes without a reload (R-UI-213).
  */
 @Component({
   selector: 'quader-storage-deletions',
@@ -41,7 +42,15 @@ import { pauseReason, pauseWaiting } from './storage-model';
               <ng-container i18n="@@storage.pause.nothing">Nothing is deleted from the storage until deletions resume.</ng-container>
             }
           </p>
-          @if (canResume()) {
+          @if (predecessor(); as last) {
+            <p class="predecessor" data-testid="deletions-predecessor">
+              <span class="material-icons inline warn" aria-hidden="true">warning</span>
+              <span i18n="@@storage.pause.predecessor"
+                >An installation the restore replaced still runs: it last signalled on connection <span translate="no">{{ last.connection }}</span> at
+                {{ last.seenAt | time }}. Stop it; deletions can be resumed 10&nbsp;minutes after its last signal.</span
+              >
+            </p>
+          } @else if (canResume()) {
             <p class="act">
               <button type="button" class="btn btn-default" (click)="ask()" i18n="@@storage.pause.resume">Resume deletions</button>
             </p>
@@ -70,7 +79,8 @@ import { pauseReason, pauseWaiting } from './storage-model';
     .body p {
       overflow-wrap: anywhere;
     }
-    .body .act {
+    .body .act,
+    .body .predecessor {
       margin-block-start: var(--quader-space-3);
     }
   `,
@@ -89,6 +99,11 @@ export class DeletionsSection {
   protected readonly waiting = computed(() => {
     const r = this.pause().restore;
     return r ? pauseWaiting(r, formatSize) : null;
+  });
+  /** The newest sign of life of an installation the restore replaced (Q-BAK-135): while there is one, a resume is refused. */
+  protected readonly predecessor = computed(() => {
+    const seen = this.pause().predecessors ?? [];
+    return seen.reduce<(typeof seen)[number] | null>((last, p) => (!last || p.seenAt > last.seenAt ? p : last), null);
   });
   protected readonly help = $localize`:@@storage.pause.help:Garbage collection, the orphan sweep, the cleanup rules, the untagged image retention and the remote cache cleanup delete nothing while deletions are paused.`;
 

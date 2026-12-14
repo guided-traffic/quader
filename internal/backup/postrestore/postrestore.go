@@ -39,6 +39,10 @@ type Options struct {
 	// nil leaves the check out of the report. It checks every blob and not only those changed since t, because an object that
 	// the old database's collector deleted after t belongs to a row of any age (Q-HA-213).
 	VerifyStorage func(ctx context.Context) (StorageCheck, error)
+	// ClaimMarkers writes the new incarnation into the marker of every configured connection that has one and returns the ids of the
+	// connections whose marker it changed (blob.ClaimMarker, backup-and-restore.md Q-BAK-133): the replicas of the restored database
+	// start with the new incarnation, and their start check refuses a marker of the old. Nil claims nothing.
+	ClaimMarkers func(ctx context.Context, installation, incarnation string) ([]string, error)
 	// Margin is backup.revocation_journal.replay_margin.
 	Margin time.Duration
 	// Recorder writes system.restored.
@@ -142,6 +146,9 @@ func (p *PostRestorer) PostRestore(ctx context.Context, opts backup.PostRestoreO
 		err = p.cleanUp(ctx, fx, t, step)
 	}
 	if err != nil {
+		return nil, backup.Fail(backup.ExitFailed, backup.CodeInternal, err)
+	}
+	if err := p.claimMarkers(ctx, step); err != nil {
 		return nil, backup.Fail(backup.ExitFailed, backup.CodeInternal, err)
 	}
 	step("the replicas are held not ready until the replay and system.restored are done (" + MarkerKey + ")")
@@ -295,6 +302,38 @@ func (p *PostRestorer) cleanUp(ctx context.Context, fx []fixup.Fixup, t string, 
 		step("restored_at set: single-use CI issuers refuse subject tokens issued before the restore")
 		return nil
 	})
+}
+
+// claimMarkers writes the incarnation the clean-up gave the database into the connections' markers (Q-BAK-133). A resumed run claims
+// again, which changes nothing where a marker names it already; a failure fails the run, which is resumed here.
+func (p *PostRestorer) claimMarkers(ctx context.Context, step func(string)) error {
+	if p.o.ClaimMarkers == nil {
+		return nil
+	}
+	var installation, incarnation string
+	err := p.inTx(ctx, func(qs *q.Queries) error {
+		for key, dst := range map[string]*string{"installation_id": &installation, "incarnation": &incarnation} {
+			row, err := qs.GetSystemState(ctx, key)
+			if err != nil {
+				return fmt.Errorf("system_state %s: %w", key, err)
+			}
+			if err := json.Unmarshal(row.Value, dst); err != nil {
+				return fmt.Errorf("system_state %s is not a JSON string: %w", key, err)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	claimed, err := p.o.ClaimMarkers(ctx, installation, incarnation)
+	if err != nil {
+		return fmt.Errorf("writing the new incarnation into the connections' markers: %w", err)
+	}
+	if len(claimed) > 0 {
+		step(fmt.Sprintf("the markers of %d connections name the new incarnation: a replica of the database before the restore point is refused at its start", len(claimed)))
+	}
+	return nil
 }
 
 // verifyStorage reports the referenced blobs whose objects are missing (R-HA-025 step 4). A check that cannot run is a line, not an

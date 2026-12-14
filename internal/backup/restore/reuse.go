@@ -207,7 +207,7 @@ func (r *Restorer) stepAdopt(ctx context.Context, st *state, opts backup.Restore
 	}
 	wc := newWriterCheck(r.writerSince(), r.skew())
 	res, err := r.d.Adopt(ctx, AdoptEnv{
-		DB: r.d.Session, Installation: st.m.InstallationID,
+		DB: r.d.Session, Installation: st.m.InstallationID, Incarnation: r.incarnation(),
 		Observe: func(conn string, o object.Info) {
 			r.progress()
 			wc.observe(conn, o)
@@ -284,4 +284,12 @@ func (r *Restorer) reportConnections(st *state) []backup.RestoreConnection {
 		out = append(out, backup.RestoreConnection{ID: c.ID, Location: loc})
 	}
 	return out
+}
+
+// incarnation is the restored installation's incarnation, which the restore drew at step 2 (Q-BAK-133); empty before step 3.
+func (r *Restorer) incarnation() string {
+	if r.marker == nil {
+		return ""
+	}
+	return r.marker.Incarnation
 }

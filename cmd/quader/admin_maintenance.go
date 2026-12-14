@@ -1,13 +1,19 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/backup"
+	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/maintenance"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/outbound"
 )
 
 const maintenanceUsage = `usage: quader admin maintenance pause-deletions --reason <text> [--json] [--config <file>]
@@ -16,7 +22,7 @@ const maintenanceUsage = `usage: quader admin maintenance pause-deletions --reas
 pause-deletions   set the deletion pause: garbage collection, the orphan sweep, retention and cap enforcement delete nothing until it is cleared, for example before a planned restore drill (R-HA-025)
 resume-deletions  clear the deletion pause that a post-restore, a restore onto existing blob stores or pause-deletions set, after the restored installation is verified (R-HA-025 step 7; also Resume deletions on Settings › Storage)
 
-exit codes: 0 done (also when the pause was already in the state asked for), 1 failed, 2 usage or configuration, 75 temporary (the database could not be reached)`
+exit codes: 0 done (also when the pause was already in the state asked for), 1 failed, 2 usage or configuration, 6 refused: an installation a restore replaced still runs on the object store (backup-and-restore.md Q-BAK-135), 75 temporary (the database could not be reached)`
 
 // maintenanceCmd dispatches quader admin maintenance <command>.
 func maintenanceCmd(args []string, s streams) error {
@@ -70,15 +76,22 @@ func deletionsCmd(args []string, s streams, pause bool) error {
 	if err != nil {
 		return backupExit(err)
 	}
-	d := maintenance.New(maintenance.Options{DB: db, Recorder: rec})
+	o := maintenance.Options{DB: db, Recorder: rec}
+	if !pause {
+		o.Predecessors = commandPredecessors(env, db)
+	}
+	d := maintenance.New(o)
 	var st maintenance.Pause
 	if pause {
 		st, err = d.Pause(ctx, *reason)
 	} else {
 		st, err = d.Resume(ctx)
 	}
+	if errors.Is(err, maintenance.ErrPredecessorRunning) {
+		return backup.Fail(backup.ExitPrecondition, backup.CodePrecondition, err)
+	}
 	if err != nil {
-		if postgres.IsUnavailable(err) {
+		if postgres.IsUnavailable(err) || errors.Is(err, maintenance.ErrPredecessorsUnread) {
 			return backup.Fail(backup.ExitTemporary, backup.CodeTemporary, err)
 		}
 		return backupExit(err)
@@ -99,4 +112,32 @@ func deletionsCmd(args []string, s streams, pause bool) error {
 	}
 	_, err = fmt.Fprintln(s.stdout, line)
 	return err
+}
+
+// commandPredecessors lists the fresh signs of life of installations a restore displaced on the connections of the configuration, for
+// the refusal of resume-deletions (backup-and-restore.md Q-BAK-135), with the incarnation of the database the command opened.
+func commandPredecessors(env *backupEnv, db *postgres.DB) func(ctx context.Context) ([]maintenance.Predecessor, error) {
+	return func(ctx context.Context) ([]maintenance.Predecessor, error) {
+		facts, err := db.SystemFacts(ctx)
+		if err != nil {
+			return nil, err
+		}
+		clients, err := connectionClients(ctx, env.cfg.Storage, outbound.New(env.cfg.Proxy.Outbound), nil)
+		if err != nil {
+			return nil, err
+		}
+		conns := make([]*blob.Connection, 0, len(clients))
+		for _, c := range clients {
+			conns = append(conns, blob.NewConnection(config.StorageConnection{ID: c.id, Prefix: &c.prefix}, c.client))
+		}
+		seen, err := blob.Predecessors(ctx, conns, facts.Incarnation, time.Now())
+		if err != nil {
+			return nil, err
+		}
+		out := make([]maintenance.Predecessor, 0, len(seen))
+		for _, p := range seen {
+			out = append(out, maintenance.Predecessor{Connection: p.Connection, Incarnation: p.Incarnation, SeenAt: p.SeenAt})
+		}
+		return out, nil
+	}
 }

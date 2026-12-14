@@ -107,8 +107,9 @@ starts at `sha256/` (no leading slash).
   | `keyed/…` | Blobs on an encrypted connection with keyed names, in place of `sha256/` (R-STOR-086) | As `sha256/`. |
   | `_uploads/<session-id>/data`, `_uploads/<session-id>/tail-<writer>` | The S3 multipart upload of a multi-request upload session, and the session's tail of less than one part, one object per request that wrote it (R-STOR-011, P1) | Everything below `_uploads/<session-id>/` is deleted on finalize, abort or expiry; a superseded tail is deleted once its successor is recorded; the orphan sweep removes leftovers (R-STOR-026). |
   | `_probe/<replica-id>` | Startup and conformance probe objects (R-STOR-035) | Deleted after each probe. |
+  | `_probe/predecessor-<incarnation>` | The sign of life of a replica a restore displaced ([backup-and-restore.md](backup-and-restore.md) Q-BAK-135) | Rewritten each minute while it runs; the orphan sweep removes it when old. |
   | `_journal/revocations/<yyyy>/<mm>/<dd>/<id>.json` | Revocation journal entries ([ha-and-helm.md](ha-and-helm.md) R-HA-054), on every connection that is not draining (R-STOR-059) | Written by the shipping job (a re-ship writes identical content); never deleted by Quader; expired only by an operator lifecycle rule. |
-  | `_connection` | The marker that names the installation and the connection a location belongs to (R-STOR-051) | Written once by the start check; never deleted by Quader. |
+  | `_connection` | The marker that names the installation, the connection and the incarnation a location belongs to (R-STOR-051) | Written by the start check, rewritten by a restore's claim; never deleted by Quader. |
 
   Any other object below `<prefix>/` is foreign: Quader reports it and never deletes it. With several connections every family
   lies below each connection's own prefix (R-STOR-059).
@@ -3530,7 +3531,7 @@ statements in [sweep.sql](../../internal/meta/postgres/queries/sweep.sql).
   `{connection, prefix}` into the job's `checkpoint` after each prefix, and `{connection, "staging"}` after the connection's staging area.
   A connection whose circuit is open is skipped and named in the result (`circuit_open`); one whose store fails during the walk is named
   with what was done (`unavailable`); the others go on. Before it walks a connection the sweep reads its marker (R-STOR-051): a marker that
-  names another connection or installation leaves the connection alone (`foreign_marker`), so the sweep never adopts or deletes in a
+  names another connection, installation or incarnation leaves the connection alone (`foreign_marker`), so the sweep never adopts or deletes in a
   location that is not this installation's
   ([Q-STOR-262](#q-stor-262--the-sweep-acts-on-evidence-a-listing-alone-does-not-give)). An absent marker is no such evidence.
 - **Each listed object** is looked up by `(connection_id, object_key)` in `blob_copies` and, by the digest its name carries, in
@@ -4580,12 +4581,14 @@ Priority: **P1** · Covers: STOR-012
   values. Endpoint, region, credentials, CA, checksum and tuning keys may change at any rollout
   ([Q-STOR-224](#q-stor-224--bucket-prefix-and-encrypted-are-fixed-endpoint-and-credentials-may-change-and-a-marker-names-the-location)).
 - **The marker.** Each connection's location holds one object `<prefix>/_connection` with `{"installationId", "connectionId",
-  "createdAt"}`. The start check (R-STOR-035) reads it: absent, it is written (and, when the connection holds copies, a warning says the
+  "incarnation", "createdAt"}`, and `"claimedAt"` once a restore wrote it ([backup-and-restore.md](backup-and-restore.md) R-BAK-025,
+  Q-BAK-133). The start check (R-STOR-035) reads it: absent, it is written (and, when the connection holds copies, a warning says the
   marker was missing and the scrub will find what the location lacks); present with this installation and this id, the check passes;
   present with another installation or another id, the connection is refused as a configuration error naming both ("quader-blobs/quader
   is connection 'archive' of installation 0b7c3f5e-…; a location belongs to one connection of one installation. Remove the object
   quader/_connection only if that installation is gone."). A marker the check wrote is read again after the probes, and refused like
   another's when it no longer names this installation and id, so two first starts that overlap on one empty location do not both pass.
+  A marker that names this installation and id with another incarnation is refused too: the database is the one a restore replaced.
   Two connections, or two installations, can therefore not share a location, however their addresses are spelled.
 - **States.** A connection's state is derived, never set by hand:
 
@@ -5101,7 +5104,8 @@ Priority: **P1** · Covers: quader-only
 | `sha256/…` | each connection that holds a copy | R-STOR-052; written by the commit, the reconciliation and a restore; deleted by collection, a drain and the orphan sweep |
 | `_uploads/<session-id>/…` | the session's connection | R-STOR-054 |
 | `_probe/<replica-id>` | each connection, at each start and conformance check | R-STOR-035 |
-| `_connection` | each connection | the marker of R-STOR-051; written once, never deleted by Quader |
+| `_connection` | each connection | the marker of R-STOR-051; written by the start check and a restore's claim, never deleted by Quader |
+| `_probe/predecessor-<incarnation>` | each connection, while a displaced replica runs | backup-and-restore.md Q-BAK-135 |
 | `_journal/revocations/…` | each connection with `drain: false` | below |
 
 - **The revocation journal** ([ha-and-helm.md](ha-and-helm.md) R-HA-054) is shipped to every connection with `drain: false` in the

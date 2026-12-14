@@ -260,6 +260,18 @@ func TestR_STOR_026_OrphanSweep(t *testing.T) {
 		if r := connResult(t, res, "primary"); r.PrefixesDone != 256 || r.ForeignKeys != 0 {
 			t.Fatalf("the own connection %+v", r)
 		}
+		// a restore claimed the own location for a new incarnation (backup-and-restore.md R-BAK-025, Q-BAK-134): the displaced
+		// installation's sweep leaves it too
+		claimed, _ := json.Marshal(blob.Marker{InstallationID: mine, ConnectionID: "primary", Incarnation: "restored"})
+		m.a.Set(blob.MarkerKey("quader"), claimed, old)
+		res, err = m.collector(blob.WithInstallation(mine), blob.WithIncarnation("displaced"),
+			blob.WithCollectorClock(func() time.Time { return time.Now().Add(m.pastMinAge()) })).Sweep(ctx, blob.SweepOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res.Skipped) != 2 || res.Skipped[0].Reason != "foreign_marker" || res.Skipped[1].Reason != "foreign_marker" {
+			t.Fatalf("R-BAK-025 the displaced installation's sweep: skipped %+v", res.Skipped)
+		}
 	})
 
 	t.Run("under the deletion pause the sweep adopts and deletes nothing, ends paused and saves no checkpoint past the pause", func(t *testing.T) {

@@ -114,7 +114,7 @@ func TestR_BAK_025_Checks(t *testing.T) {
 	t.Run("R-BAK-025 a resumed restore with another --existing-blobs than its marker's fails and names both", func(t *testing.T) {
 		e := newEnv(t)
 		e.sess.inspect.Anchor = string(e.id)
-		e.sess.inspect.Marker = &postgres.RestoreMarker{BackupID: string(e.id), Phase: postgres.PhaseLoaded, ExistingBlobs: "reuse"}
+		e.sess.inspect.Marker = &postgres.RestoreMarker{BackupID: string(e.id), Phase: postgres.PhaseLoaded, ExistingBlobs: "reuse", Incarnation: "inc-restored"}
 		wantExit(t, e.check(backup.RestoreOptions{}), backup.ExitPrecondition, "--existing-blobs reuse", "--existing-blobs refuse")
 
 		e.sess.inspect.Marker.ExistingBlobs = ""
@@ -355,5 +355,53 @@ func TestR_BAK_025_Finish(t *testing.T) {
 		_, r, st, rep := setup(t, nil)
 		r.d.Adopt = adopter(nil, AdoptReport{Skipped: []blob.SweepSkip{{Connection: "secondary", Reason: "unavailable"}}})
 		wantExit(t, r.stepAdopt(context.Background(), st, reuse, rep), backup.ExitTemporary, "secondary", "walks again")
+	})
+}
+
+func TestR_BAK_025_TheRestoreClaimsTheLocations(t *testing.T) {
+	ctx := context.Background()
+	setup := func(t *testing.T) (*env, *Restorer, *state, *fakeBlobs) {
+		t.Helper()
+		e := newEnv(t)
+		oldObjects(e)
+		empty := &fakeBlobs{objs: map[format.Digest][]byte{}}
+		e.extra = []Connection{{ID: "secondary", Bucket: "b2", Prefix: "q2", Store: empty}}
+		r := e.restorer()
+		r.d.ClaimSettle = 30 * time.Millisecond
+		st := &state{id: e.id, m: e.m, locations: map[string]string{"default": backup.LocationReused, "secondary": backup.LocationEmpty}}
+		return e, r, st, empty
+	}
+	marker := &postgres.RestoreMarker{BackupID: "b", Phase: postgres.PhaseBlobs, Incarnation: "inc-restored"}
+	t.Run("R-BAK-025 the restore writes its incarnation into a reused location's marker and waits for a running predecessor to read it", func(t *testing.T) {
+		e, r, st, empty := setup(t)
+		start := time.Now()
+		if err := r.stepClaim(ctx, st, marker); err != nil {
+			t.Fatal(err)
+		}
+		if e.blobs.marker.Incarnation != "inc-restored" || e.blobs.marker.ClaimedAt == nil || e.blobs.claims != 1 {
+			t.Fatalf("reused marker %+v, claims %d", e.blobs.marker, e.blobs.claims)
+		}
+		if empty.marker != nil {
+			t.Fatal("a marker was written where there was none")
+		}
+		if waited := time.Since(start); waited < r.d.ClaimSettle {
+			t.Fatalf("waited %s, want at least %s", waited, r.d.ClaimSettle)
+		}
+		r.marker = marker
+		if got := r.fixupEnv(st).NewIncarnation; got != "inc-restored" {
+			t.Fatalf("the fix-up's incarnation %q, want the claimed one", got)
+		}
+	})
+	t.Run("R-BAK-025 a resumed restore claims nothing again and does not wait", func(t *testing.T) {
+		e, r, st, _ := setup(t)
+		e.blobs.marker.Incarnation = "inc-restored"
+		r.d.ClaimSettle = time.Hour
+		if err := r.stepClaim(ctx, st, marker); err != nil || e.blobs.claims != 0 {
+			t.Fatalf("claims %d, %v", e.blobs.claims, err)
+		}
+	})
+	t.Run("R-BAK-025 a restore_in_progress without an incarnation exits 6", func(t *testing.T) {
+		_, r, st, _ := setup(t)
+		wantExit(t, r.stepClaim(ctx, st, &postgres.RestoreMarker{Phase: postgres.PhaseBlobs}), backup.ExitPrecondition, "no incarnation")
 	})
 }

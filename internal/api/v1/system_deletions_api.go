@@ -2,6 +2,7 @@ package v1
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
@@ -33,6 +34,13 @@ func deletionPauseBody(p maintenance.Pause) gen.DeletionPause {
 	if r := p.Restore; r != nil {
 		out.Restore = &gen.DeletionPauseRestore{BackupId: r.BackupID, Orphans: r.Orphans, OrphanBytes: r.OrphanBytes}
 	}
+	if len(p.Predecessors) > 0 {
+		list := make([]gen.DeletionPausePredecessor, 0, len(p.Predecessors))
+		for _, s := range p.Predecessors {
+			list = append(list, gen.DeletionPausePredecessor{Connection: s.Connection, Incarnation: s.Incarnation, SeenAt: s.SeenAt.UTC()})
+		}
+		out.Predecessors = &list
+	}
 	return out
 }
 
@@ -59,6 +67,17 @@ func (s *Server) ResumeDeletions(w http.ResponseWriter, r *http.Request) {
 	}
 	c := s.sysCaller(r)
 	p, err := s.o.Deletions.ResumeAs(r.Context(), c.Actor, c.Source)
+	var running *maintenance.PredecessorError
+	if errors.As(err, &running) {
+		httpserver.Problem(w, r, errs.E(errs.Conflict, errs.CodePredecessorRunning, running.Error(), errs.WithOp("api.resumeDeletions")))
+		return
+	}
+	if errors.Is(err, maintenance.ErrPredecessorsUnread) {
+		httpserver.Problem(w, r, errs.E(errs.Unavailable, errs.CodeUnavailable,
+			"The object store did not answer whether an installation a restore replaced still runs; deletions stay paused. Try again.",
+			errs.WithOp("api.resumeDeletions"), errs.WithCause(err)))
+		return
+	}
 	if err != nil {
 		httpserver.Problem(w, r, errs.Wrap(err, "api.resumeDeletions"))
 		return

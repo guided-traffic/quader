@@ -3,8 +3,9 @@ import { StorageApi } from '../../../api/storage-api';
 import { DeletionsApi } from '../../../api/system-api';
 import { samplePause } from '../../../api/testing/fakes';
 import { sampleFinding } from '../../../api/testing/fakes-storage';
-import { LONG_TEXT, click, expectState, failNext, fill, openDialog, serverFailure, submit } from '../../../testing/states';
+import { LONG_TEXT, click, expectState, failNext, fill, openDialog, openInPage, serverFailure, submit } from '../../../testing/states';
 import { AcknowledgeDialog } from './acknowledge-dialog';
+import { DeletionsSection } from './deletions-section';
 import { ResumeDeletionsDialog } from './resume-deletions-dialog';
 
 /**
@@ -70,6 +71,24 @@ describe('the confirmation of Resume deletions in a browser (R-UI-262, R-UI-173,
       const { panel, get } = await openDialog(ResumeDeletionsDialog, { width: '34rem', data: samplePause() });
       failNext(get(DeletionsApi), 'resume', serverFailure());
       await click(panel.querySelector('.dialog-actions')!, 'Resume deletions');
+    });
+  });
+});
+
+/**
+ * The notice of the deletion pause while an installation the restore replaced still signals (backup-and-restore.md Q-BAK-135,
+ * deletions-section.ts): the last signal with its connection, and no **Resume deletions**.
+ */
+describe('the deletion pause beside a replaced installation that still runs, in a browser (R-UI-262, R-BAK-025)', () => {
+  it('the last signal of the replaced installation, and no resume', async () => {
+    await expectState('storage-deletions-predecessor', async () => {
+      await openInPage(DeletionsSection, {
+        canResume: true,
+        pause: {
+          ...samplePause(),
+          predecessors: [{ connection: 'aws-frankfurt-backup-copy', incarnation: '0192f0a1-7c2e-7d4b-9a51-3e8f6b2d1c40', seenAt: '2026-12-14T10:02:00Z' }],
+        },
+      });
     });
   });
 });

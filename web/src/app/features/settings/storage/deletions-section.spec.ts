@@ -81,6 +81,25 @@ describe('The deletion pause on Settings › Storage (R-UI-262)', () => {
     expect(get(Notifier).notices().map((n) => n.text)).toContain('Deletions resumed. The next runs delete again.');
   });
 
+  it('R-BAK-025 while an installation the restore replaced still signals, the notice names its last signal and offers no resume', async () => {
+    const { root } = await renderScreen(StoragePage, {
+      setup: (get) =>
+        (deletions(get).current = {
+          ...samplePause(),
+          predecessors: [
+            { connection: 'default', incarnation: 'a1', seenAt: '2026-12-14T10:01:00Z' },
+            { connection: 'archive', incarnation: 'a1', seenAt: '2026-12-14T10:02:00Z' },
+          ],
+        }),
+    });
+    const n = notice(root)!;
+    const p = n.querySelector<HTMLElement>('[data-testid="deletions-predecessor"]')!;
+    expect(text(p)).toContain('An installation the restore replaced still runs: it last signalled on connection archive at');
+    expect(text(p)).toContain('deletions can be resumed 10 minutes after its last signal');
+    expect(buttonIn(n, 'Resume deletions')).toBeUndefined();
+    await expectAccessible(root);
+  });
+
   it('R-UI-216 a refused resume stays in the dialog with everything the answer carried, and the pause stays', async () => {
     const { root, fixture, get } = await renderScreen(StoragePage, {
       setup: (g) => {

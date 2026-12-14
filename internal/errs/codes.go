@@ -560,6 +560,10 @@ const (
 	CodeRepositoryEnabled = "repository_enabled"
 )
 
+// CodePredecessorRunning refuses a resume of deletions while an installation a restore replaced still runs on the object store
+// (backup-and-restore.md Q-BAK-135); it answers 409.
+const CodePredecessorRunning = "predecessor_running"
+
 // Codes of the run operation of the mirror (R-REPO-056); each answers 409.
 const (
 	// CodeMirrorPassRunning: a pass of the repository is queued or running; the problem names its job in the extension job.
@@ -1438,6 +1442,7 @@ var registry = []CodeInfo{
 	// >>> M6b mirror
 	{CodeMirrorUnbounded, Invalid, "Mirror unbounded", "A mirror of the format's well-known upstream needs a bound: a scope (remote.mirror.include) whose patterns each have a literal prefix, or remote.mirror.maxBytes. Until it has one it is neither saved nor run."},
 	{CodeMirrorRestricted, Invalid, "Mirror restricted", "Only a holder of repositories:write-config sets remote.mode mirror or changes remote.mirror; a project Owner keeps the stored settings, pauses, resumes or turns the mode back to pullThrough."},
+	{CodePredecessorRunning, Conflict, "Replaced installation still runs", "An installation that a restore replaced still writes its sign of life on this installation's object store, and once deletions resume the orphan sweep would delete what it uploads. Stop it, then resume deletions once its last sign is 10 minutes old."},
 	{CodeCacheDeleteRunning, Conflict, "Cache deletion running", "A deletion of the repository's cache is queued or running; the extension job names it. Wait for it to end, or read its job."},
 	{CodeRepositoryEnabled, Conflict, "Repository enabled", "The cache of a remote repository is deleted only while the repository is disabled, a well-known registry while it is switched off: a repository that serves fetches what a client asks for again. Disable it first."},
 	{CodeMirrorPassRunning, Conflict, "Mirror pass running", "A pass of the repository's mirror is queued or running; the extension job names it. Wait for it to end, or read its job."},

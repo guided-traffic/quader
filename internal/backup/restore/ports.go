@@ -59,6 +59,9 @@ type BlobStore interface {
 	// Marker reads the connection's marker <prefix>/_connection: found is false when there is none, an object there that is
 	// no marker is blob.ErrNotMarker (storage.md R-STOR-051, R-BAK-030 check 5).
 	Marker(ctx context.Context) (m blob.Marker, found bool, err error)
+	// ClaimMarker writes incarnation into the connection's marker when it names installation, this connection and another
+	// incarnation; an absent marker stays absent (blob.ClaimMarker, backup-and-restore.md Q-BAK-133).
+	ClaimMarker(ctx context.Context, installation, connection, incarnation string, now time.Time) (claimed bool, err error)
 	// Probe writes and deletes <prefix>/_probe/<name> (R-BAK-020 check 7).
 	Probe(ctx context.Context, name string) error
 }
@@ -96,6 +99,8 @@ type AdoptEnv struct {
 	DB meta.Runner
 	// Installation is the backup's installation id, which every walked connection's marker must name (storage.md R-STOR-051).
 	Installation string
+	// Incarnation is the restored installation's incarnation, which the walked markers name since the claim (Q-BAK-133).
+	Incarnation string
 	// Observe is called with every object the walk lists in a connection's blob family (sha256/, keyed/), for the writer check.
 	Observe func(connection string, o object.Info)
 }

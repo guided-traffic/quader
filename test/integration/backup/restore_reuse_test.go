@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"sort"
 	"strconv"
 	"strings"
@@ -105,7 +106,7 @@ func TestR_BAK_025_RestoreOntoAnExistingBlobStore(t *testing.T) {
 	// margin, as the store's clock counts in seconds). The restore fails with exit 6 and finishes nothing.
 	opts := backup.RestoreOptions{ID: src.id, SkipRevocationJournal: true, ExistingBlobs: backup.ExistingBlobsReuse}
 	var loaded time.Time
-	r, out := dst.restorer(restorerOptions{writerSkew: time.Second, hook: func(ev string) {
+	r, out := dst.restorer(restorerOptions{writerSkew: time.Second, claimSettle: 100 * time.Millisecond, hook: func(ev string) {
 		switch ev {
 		case "step5":
 			loaded = time.Now()
@@ -129,7 +130,7 @@ func TestR_BAK_025_RestoreOntoAnExistingBlobStore(t *testing.T) {
 
 	// The writer stopped: the Job's next pod resumes with the same --existing-blobs and walks again from its own start, after the
 	// orphan has passed min_age.
-	r, out = dst.restorer(restorerOptions{writerSkew: time.Second, hook: func(ev string) {
+	r, out = dst.restorer(restorerOptions{writerSkew: time.Second, claimSettle: 100 * time.Millisecond, hook: func(ev string) {
 		if ev == "adopt" {
 			time.Sleep(time.Until(written.Add(3 * time.Second)))
 		}
@@ -182,6 +183,75 @@ func TestR_BAK_025_RestoreOntoAnExistingBlobStore(t *testing.T) {
 			t.Errorf("system.restored = %q", got)
 		}
 	})
+	// The old installation and the restored one (Q-BAK-133 to Q-BAK-135): both connections' markers name the restored incarnation; the
+	// old installation's next start is refused, a replica of it that still runs is fenced and writes its sign of life, and a resume
+	// is refused while that sign is fresh.
+	restored := s.Text("SELECT value #>> '{}' FROM system_state WHERE key = 'incarnation'")
+	oldConns, err := blob.NewConnections(blob.NewConnection(first, c), blob.NewConnection(second, c))
+	if err != nil {
+		t.Fatal(err)
+	}
+	signsAt := time.Now
+	predecessors := func(ctx context.Context) ([]maintenance.Predecessor, error) {
+		seen, err := blob.Predecessors(ctx, oldConns.List(), restored, signsAt())
+		out := make([]maintenance.Predecessor, 0, len(seen))
+		for _, p := range seen {
+			out = append(out, maintenance.Predecessor{Connection: p.Connection, Incarnation: p.Incarnation, SeenAt: p.SeenAt})
+		}
+		return out, err
+	}
+	resumer := func(t *testing.T, id string, predecessors func(context.Context) ([]maintenance.Predecessor, error)) *maintenance.Deletions {
+		t.Helper()
+		db, err := postgres.Open(ctx, s.DatabaseConfig(), id, meta.RoleWeb, testenv.Quiet())
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(db.Close)
+		rec, err := audit.New(audit.Options{DB: db, Replica: id, Config: config.Audit{AsyncBuffer: 1000}, Log: testenv.Quiet(), AppLog: testenv.Quiet()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return maintenance.New(maintenance.Options{DB: db, Recorder: rec, Predecessors: predecessors})
+	}
+	t.Run("R-BAK-025 the restore claimed both locations; the old installation's start is refused, a replica of it still running is fenced, and the resume is refused while its sign is fresh", func(t *testing.T) {
+		if restored == "" || restored == src.m.Incarnation {
+			t.Fatalf("restored incarnation %q, the backup's %q", restored, src.m.Incarnation)
+		}
+		for _, p := range []string{first.KeyPrefix(), secondPrefix} {
+			m, _, err := blob.ReadMarker(ctx, c, p)
+			if err != nil || m.Incarnation != restored || m.ClaimedAt == nil || m.InstallationID != inst {
+				t.Fatalf("marker below %s: %+v, %v", p, m, err)
+			}
+		}
+		old := blob.StartCheckOptions{Installation: inst, Incarnation: src.m.Incarnation, Replica: "old-0"}
+		if _, err := blob.CheckConnection(ctx, blob.NewConnection(first, c), nil, old); !errors.Is(err, blob.ErrDisplacedMarker) {
+			t.Fatalf("the old installation's start check: %v", err)
+		}
+		fence := &blob.Fence{}
+		blob.NewMarkerWatch(blob.MarkerWatchOptions{Connections: oldConns, Fence: fence, Installation: inst, Incarnation: src.m.Incarnation, Replica: "old-0"}).Tick(ctx)
+		if _, displaced := fence.Displaced(); !displaced {
+			t.Fatal("the old installation's running replica was not fenced")
+		}
+		d := resumer(t, "it-bak-refused", predecessors)
+		st, err := d.State(ctx)
+		if err != nil || len(st.Predecessors) != 2 || st.Predecessors[0].Incarnation != src.m.Incarnation {
+			t.Fatalf("state %+v, %v", st, err)
+		}
+		_, err = d.ResumeAs(ctx, audit.Actor{Kind: "user", ID: "u-admin", Name: "admin"}, audit.Source{})
+		var running *maintenance.PredecessorError
+		if !errors.As(err, &running) || !strings.Contains(err.Error(), "Stop it") {
+			t.Fatalf("the resume beside a running predecessor: %v", err)
+		}
+		unread := func(context.Context) ([]maintenance.Predecessor, error) { return nil, errors.New("store down") }
+		if _, err := resumer(t, "it-bak-unread", unread).ResumeAs(ctx, audit.Actor{Kind: "user", ID: "u-admin", Name: "admin"}, audit.Source{}); !errors.Is(err, maintenance.ErrPredecessorsUnread) {
+			t.Fatalf("the resume without an answer from the store: %v", err)
+		}
+		if n := s.Number("SELECT count(*) FROM system_state WHERE key = 'deletions_paused_at'"); n != 1 {
+			t.Fatal("the refused resume cleared the pause")
+		}
+	})
+	// The predecessor stopped: its last sign ages past PredecessorFresh, here by the clock of the read.
+	signsAt = func() time.Time { return time.Now().Add(blob.PredecessorFresh + time.Minute) }
 	t.Run("R-BAK-025 R-HA-025 the pause carries what the restore left for the sweep, the gauge reports it, and an administrator's resume clears both and is audited as them", func(t *testing.T) {
 		if got := s.Text("SELECT value->>'backupId' || '/' || (value->>'orphans') || '/' || (value->>'orphanBytes') FROM system_state WHERE key = 'deletions_paused_restore'"); got != string(src.id)+"/1/"+strconv.Itoa(len(orphan)) {
 			t.Errorf("deletions_paused_restore = %q", got)
@@ -195,7 +265,7 @@ func TestR_BAK_025_RestoreOntoAnExistingBlobStore(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		d := maintenance.New(maintenance.Options{DB: db, Recorder: rec})
+		d := maintenance.New(maintenance.Options{DB: db, Recorder: rec, Predecessors: predecessors})
 		st, err := d.State(ctx)
 		if err != nil || !st.Set || st.Restore == nil || st.Restore.Orphans != 1 || st.Since().IsZero() {
 			t.Fatalf("state %+v, %v", st, err)

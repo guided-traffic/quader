@@ -119,6 +119,8 @@ type jenv struct {
 	store   *flaky
 	outbox  *ship.Outbox
 	shipper *ship.Shipper
+	// claims records the calls of post-restore's ClaimMarkers, installation/incarnation each.
+	claims []string
 }
 
 func newJEnv(t *testing.T) *jenv {

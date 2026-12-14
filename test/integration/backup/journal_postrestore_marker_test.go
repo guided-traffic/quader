@@ -37,6 +37,10 @@ func (e *jenv) postRestorer(fixups []fixup.Fixup, rp *observingReplayer) *postre
 	return postrestore.New(postrestore.Options{
 		DB: e.db, Fixups: fixups, Recorder: e.rec, Margin: time.Minute, Log: quietLog,
 		OpenReplayer: func(context.Context, string) (journal.Replayer, error) { return rp, nil },
+		ClaimMarkers: func(_ context.Context, installation, incarnation string) ([]string, error) {
+			e.claims = append(e.claims, installation+"/"+incarnation)
+			return []string{"default"}, nil
+		},
 	})
 }
 
@@ -98,5 +102,15 @@ func TestR_HA_025_ReplicasAreHeldUntilThePostRestoreHasReplayed(t *testing.T) {
 	}
 	if n := e.count("SELECT count(*)::text FROM audit_event WHERE action = 'system.restored'"); n != "1" {
 		t.Errorf("system.restored written %s times, want 1", n)
+	}
+	// R-BAK-025, Q-BAK-133: both runs wrote the database's incarnation into the connections' markers, so the replicas the release
+	// starts are not refused by their own locations
+	facts, err := e.db.SystemFacts(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := facts.InstallationID + "/" + facts.Incarnation; len(e.claims) != 2 || e.claims[0] != want || e.claims[1] != want ||
+		!strings.Contains(strings.Join(rep.Steps, "\n"), "the markers of 1 connections name the new incarnation") {
+		t.Errorf("claims %v, want two of %s; steps:\n%s", e.claims, want, strings.Join(rep.Steps, "\n"))
 	}
 }

@@ -125,9 +125,11 @@ export interface paths {
          *     cleanup rules, the untagged image retention, the remote cache cleanup and a drain delete nothing, and storage only grows. A
          *     post-restore, a restore onto existing blob stores (backup-and-restore.md R-BAK-025) and `quader admin maintenance
          *     pause-deletions` set it. The answer says since when and why, and for a restore onto existing blob stores what it left for the
-         *     orphan sweep: the objects the restored database does not reference, which the sweep removes once deletions resume. Read from
-         *     PostgreSQL (R-API-052); every holder of `settings:read` reads it, because what it stops is configured in the admin area
-         *     (backup-and-restore.md Q-BAK-130). This is not the read-only mode of `GET /api/v1/system/maintenance`.
+         *     orphan sweep: the objects the restored database does not reference, which the sweep removes once deletions resume. While the
+         *     pause is set it also lists the fresh signs of life of an installation a restore replaced (`predecessors`, backup-and-restore.md
+         *     Q-BAK-135), on which a resume is refused. Read from PostgreSQL (R-API-052), the signs from each connection's object store;
+         *     every holder of `settings:read` reads it, because what it stops is configured in the admin area (backup-and-restore.md
+         *     Q-BAK-130). This is not the read-only mode of `GET /api/v1/system/maintenance`.
          */
         get: operations["getDeletionPause"];
         put?: never;
@@ -154,7 +156,10 @@ export interface paths {
          *     does not reference. Resume only once the installation that wrote the blob stores before a restore is stopped for good: while it
          *     runs, the objects it uploads after the restore count as orphans here. Writes `system.deletions_resumed` as the calling instance
          *     administrator in the transaction of the change. A pause that is not set is not an error: the answer says that nothing was
-         *     resumed and no event is written. Refused while the installation is in read-only mode, like every write.
+         *     resumed and no event is written. Refused while the installation is in read-only mode, like every write. Refused with `409
+         *     predecessor_running` while an installation a restore replaced still runs on this installation's object store: its replicas
+         *     write a sign of life on every connection, and one younger than 10 minutes refuses the resume, as does a connection whose signs
+         *     cannot be listed (backup-and-restore.md Q-BAK-135). The detail names the connection and the time of the last sign.
          */
         post: operations["resumeDeletions"];
         delete?: never;
@@ -13489,6 +13494,22 @@ export interface components {
             /** @description Why it was set, as the restore or the operator wrote it; present while it is set. */
             reason?: string;
             restore?: components["schemas"]["DeletionPauseRestore"];
+            /**
+             * @description The signs of life younger than 10 minutes of installations a restore replaced, one per connection and installation; present
+             *     while the pause is set and there is one. A resume is refused while it is present (backup-and-restore.md Q-BAK-135).
+             */
+            predecessors?: components["schemas"]["DeletionPausePredecessor"][];
+        };
+        DeletionPausePredecessor: {
+            /** @description The id of the connection the sign lies on. */
+            connection: string;
+            /** @description The incarnation of the replaced installation's database. */
+            incarnation: string;
+            /**
+             * Format: date-time
+             * @description When the object store last wrote the sign.
+             */
+            seenAt: string;
         };
         /**
          * @description What a restore onto existing blob stores that set the pause left for the orphan sweep (backup-and-restore.md R-BAK-025); present
@@ -29702,6 +29723,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

@@ -30,13 +30,71 @@ func MarkerKey(prefix string) string {
 }
 
 // Marker is the content of a connection's marker <prefix>/_connection (R-STOR-051): the installation and the connection the
-// location belongs to.
+// location belongs to, and the incarnation of the database that holds it now (backup-and-restore.md Q-BAK-133).
 type Marker struct {
-	InstallationID string    `json:"installationId"`
-	ConnectionID   string    `json:"connectionId"`
-	CreatedAt      time.Time `json:"createdAt"`
+	InstallationID string `json:"installationId"`
+	ConnectionID   string `json:"connectionId"`
+	// Incarnation is the incarnation (system_state) of the installation's database that the location belongs to: written by the start
+	// check with the marker, and written again by a restore, which starts a new incarnation and keeps the installation id (R-BAK-022). An
+	// installation of another incarnation is the one the restore displaced and is refused (Q-BAK-133). Empty in a marker no start check
+	// of this release and no restore wrote, which names no incarnation and refuses none.
+	Incarnation string    `json:"incarnation,omitempty"`
+	CreatedAt   time.Time `json:"createdAt"`
+	// ClaimedAt is when a restore wrote its incarnation into the marker; absent before the first.
+	ClaimedAt *time.Time `json:"claimedAt,omitempty"`
 	// Key is the object the marker was read from; it is not stored in the marker.
 	Key string `json:"-"`
+}
+
+// Displaces reports whether the marker names an incarnation, and one other than incarnation: the location was taken over by a restore
+// of a later database, and an installation of incarnation is the one it displaced (Q-BAK-133). An empty incarnation on either side
+// displaces nothing.
+func (m Marker) Displaces(incarnation string) bool {
+	return m.Incarnation != "" && incarnation != "" && m.Incarnation != incarnation
+}
+
+// WriteMarker writes the marker below prefix with the payload checksum alg ("" or "none" for none).
+func WriteMarker(ctx context.Context, s object.Store, prefix, alg string, m Marker) error {
+	key := MarkerKey(prefix)
+	data, err := json.Marshal(m)
+	if err != nil {
+		return err
+	}
+	if alg == "none" {
+		alg = ""
+	}
+	if err := s.Put(ctx, key, bytes.NewReader(data), int64(len(data)), probeChecksum(alg, data), nil); err != nil {
+		return fmt.Errorf("write the marker %s: %w", key, err)
+	}
+	return nil
+}
+
+// ClaimMarker writes incarnation into the marker below prefix (backup-and-restore.md Q-BAK-133): the step of a restore, and of a
+// post-restore, that starts a new incarnation of installation's database and keeps its locations. An absent marker is left absent
+// (claimed false), since the first start writes one with the new incarnation; a marker that already names incarnation is left as
+// it is; a marker of another installation or connection, or an object that is no marker, is an error and nothing is written.
+func ClaimMarker(ctx context.Context, s object.Store, prefix, alg, installation, connection, incarnation string, now time.Time) (claimed bool, err error) {
+	if installation == "" || connection == "" || incarnation == "" {
+		return false, errors.New("claim the marker: the installation, the connection and the incarnation are required")
+	}
+	m, found, err := ReadMarker(ctx, s, prefix)
+	switch {
+	case err != nil:
+		return false, err
+	case !found:
+		return false, nil
+	case m.InstallationID != installation || m.ConnectionID != connection:
+		return false, fmt.Errorf("the marker %s names connection '%s' of installation %s, not connection '%s' of installation %s (R-STOR-051)",
+			m.Key, m.ConnectionID, m.InstallationID, connection, installation)
+	case m.Incarnation == incarnation:
+		return false, nil
+	}
+	at := now.UTC().Truncate(time.Second)
+	m.Incarnation, m.ClaimedAt = incarnation, &at
+	if err := WriteMarker(ctx, s, prefix, alg, m); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // ErrNotMarker is the error of ReadMarker for an object at the marker's key that is no marker of a connection.
@@ -70,6 +128,9 @@ type StartCheckOptions struct {
 	// Installation is the installation's id, which the marker names (system_state, R-STOR-051); empty checks no marker, for a
 	// tool that knows no installation.
 	Installation string
+	// Incarnation is the incarnation of the installation's database (system_state): a new marker names it, and a marker that names
+	// another one refuses the location (backup-and-restore.md Q-BAK-133).
+	Incarnation string
 	// Replica names the probe objects: the replica's instance id.
 	Replica string
 	// HoldsCopies reports whether a connection holds a copy, for the warning of a missing marker; nil reports none.
@@ -178,8 +239,10 @@ func confirmMarker(ctx context.Context, c *Connection, o StartCheckOptions) erro
 	switch {
 	case err != nil && !errors.Is(err, ErrNotMarker):
 		return err
-	case found && err == nil && m.InstallationID == o.Installation && m.ConnectionID == c.ID():
+	case found && err == nil && m.InstallationID == o.Installation && m.ConnectionID == c.ID() && !m.Displaces(o.Incarnation):
 		return nil
+	case found && err == nil && m.InstallationID == o.Installation && m.ConnectionID == c.ID():
+		return displacedMarker(c, m, o.Incarnation)
 	case found && err == nil:
 		return otherMarker(c, m)
 	}
@@ -191,6 +254,17 @@ func confirmMarker(ctx context.Context, c *Connection, o StartCheckOptions) erro
 func otherMarker(c *Connection, m Marker) error {
 	return fmt.Errorf("%s %s/%s is connection '%s' of installation %s; a location belongs to one connection of one installation. Remove the object %s only if that installation is gone (R-STOR-051)",
 		c.Element(), c.Bucket(), c.Prefix(), m.ConnectionID, m.InstallationID, MarkerKey(c.Prefix()))
+}
+
+// ErrDisplacedMarker is the start check's refusal of a location whose marker names this installation and connection and another
+// incarnation (backup-and-restore.md Q-BAK-133): a restore took the location over, and this installation is the one it displaced.
+var ErrDisplacedMarker = errors.New("the location was taken over by a restore of this installation")
+
+// displacedMarker is the refusal of a location a restore took over: it names the restore's incarnation and this one, why the
+// displaced installation must stay stopped, and the one way back if the restore was abandoned.
+func displacedMarker(c *Connection, m Marker, own string) error {
+	return fmt.Errorf("%w: %s %s/%s is held by incarnation %s of installation %s since a restore wrote its marker, and this database is incarnation %s: this installation is the one the restore replaced and must stay stopped, or its garbage collection deletes what the restored installation needs (backup-and-restore.md R-BAK-025). Only if that restore was abandoned and this installation is to run again, delete the object %s; the next start writes it anew",
+		ErrDisplacedMarker, c.Element(), c.Bucket(), c.Prefix(), m.Incarnation, m.InstallationID, own, MarkerKey(c.Prefix()))
 }
 
 // sameEndpoint reports whether two connections lie on one endpoint as their clients report it.
@@ -225,9 +299,10 @@ func checksumRefusal(c *Connection, err error) error {
 		c.Element(), cfg.PayloadChecksum, cfg.RequestChecksumCalculation, se.Err)}
 }
 
-// checkMarker reads the connection's marker (R-STOR-051): absent, it is written (wrote is true), with a warning when the
-// connection holds copies; present with this installation and this id, the check passes; present with another installation or id,
-// or unreadable, the connection is refused as a configuration error naming both.
+// checkMarker reads the connection's marker (R-STOR-051): absent, it is written with this installation, this id and this incarnation
+// (wrote is true), with a warning when the connection holds copies; present with this installation and this id, the check passes
+// unless the marker names another incarnation, which a restore wrote (Q-BAK-133); present with another installation or id, or
+// unreadable, the connection is refused as a configuration error naming both.
 func checkMarker(ctx context.Context, c *Connection, o StartCheckOptions) (wrote bool, err error) {
 	key := MarkerKey(c.Prefix())
 	m, found, err := ReadMarker(ctx, c.Objects(), c.Prefix())
@@ -238,10 +313,9 @@ func checkMarker(ctx context.Context, c *Connection, o StartCheckOptions) (wrote
 	case err != nil:
 		return false, err
 	case !found:
-		data, _ := json.Marshal(Marker{InstallationID: o.Installation, ConnectionID: c.ID(), CreatedAt: time.Now().UTC().Truncate(time.Second)})
-		alg := c.PayloadChecksum()
-		if err := c.Objects().Put(ctx, key, bytes.NewReader(data), int64(len(data)), probeChecksum(alg, data), nil); err != nil {
-			return false, fmt.Errorf("write the marker %s: %w", key, err)
+		m := Marker{InstallationID: o.Installation, ConnectionID: c.ID(), Incarnation: o.Incarnation, CreatedAt: time.Now().UTC().Truncate(time.Second)}
+		if err := WriteMarker(ctx, c.Objects(), c.Prefix(), c.PayloadChecksum(), m); err != nil {
+			return false, err
 		}
 		if o.HoldsCopies != nil {
 			if holds, herr := o.HoldsCopies(ctx, c.ID()); herr == nil && holds {
@@ -251,10 +325,13 @@ func checkMarker(ctx context.Context, c *Connection, o StartCheckOptions) (wrote
 		}
 		return true, nil
 	}
-	if m.InstallationID == o.Installation && m.ConnectionID == c.ID() {
-		return false, nil
+	switch {
+	case m.InstallationID != o.Installation || m.ConnectionID != c.ID():
+		return false, otherMarker(c, m)
+	case m.Displaces(o.Incarnation):
+		return false, displacedMarker(c, m, o.Incarnation)
 	}
-	return false, otherMarker(c, m)
+	return false, nil
 }
 
 // probeChecksumEnforced writes a probe with a wrong payload checksum: refused, the store enforces the checksum; accepted, it

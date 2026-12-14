@@ -32,6 +32,7 @@ type Guard struct {
 	conn      string // the connection's id, the label connection of the metrics and the log
 	source    string // the connection's credentials_source, named in the log line of a rejected credential
 	onChange  func(conn string, open bool, err error)
+	fence     *Fence // refuses the deletes of a displaced replica (backup-and-restore.md Q-BAK-134); nil refuses none
 
 	mu        sync.Mutex
 	failures  int
@@ -65,6 +66,10 @@ func WithGuardLogger(log *slog.Logger, credentialSource string) GuardOption {
 func WithGuardTransitions(f func(conn string, open bool, err error)) GuardOption {
 	return func(g *Guard) { g.onChange = f }
 }
+
+// WithGuardFence makes the Guard refuse every delete outside _probe/ once f is displaced, before any request leaves and without
+// touching the circuit (backup-and-restore.md Q-BAK-134).
+func WithGuardFence(f *Fence) GuardOption { return func(g *Guard) { g.fence = f } }
 
 // WithGuardClock replaces the clock; tests use it.
 func WithGuardClock(now func() time.Time) GuardOption { return func(g *Guard) { g.now = now } }
@@ -321,11 +326,19 @@ func (c *countingBody) Read(p []byte) (int, error) {
 
 // Delete implements ObjectStore.
 func (g *Guard) Delete(ctx context.Context, key string) error {
+	if err := g.fence.refuse(key); err != nil {
+		return err
+	}
 	return g.call("delete", func() error { return g.inner.Delete(ctx, key) })
 }
 
 // DeleteMany implements ObjectStore.
 func (g *Guard) DeleteMany(ctx context.Context, keys []string) (failed []object.DeleteFailure, err error) {
+	for _, k := range keys {
+		if err := g.fence.refuse(k); err != nil {
+			return nil, err
+		}
+	}
 	err = g.call("delete_many", func() (e error) { failed, e = g.inner.DeleteMany(ctx, keys); return })
 	return failed, err
 }

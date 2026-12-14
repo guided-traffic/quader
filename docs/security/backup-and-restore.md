@@ -417,8 +417,12 @@ source's registry tokens ([oci-registry.md](oci-registry.md#keys)); the copy acc
 - **Nothing is deleted.** The adoption walk runs the orphan sweep with deletions forced off, and the finish sets the deletion pause in its
   transaction; objects uploaded after the snapshot stay until an instance administrator resumes deletions.
 - **A live writer stops it.** An object written into a reused blob family after the restore's own writing fails the restore with exit 6
-  before anything of the restored installation runs there (`TestR_BAK_025_RestoreOntoAnExistingBlobStore`). An idle old installation's
-  deletions and a later restart of it are not seen (H-2750).
+  before anything of the restored installation runs there (`TestR_BAK_025_RestoreOntoAnExistingBlobStore`).
+- **The old installation is shut out.** Before step 3 the restore writes its new incarnation into every connection's marker and waits
+  90 s ([claim.go](../../internal/backup/restore/claim.go)). A replica of the old installation reads the change within a minute, refuses
+  every delete outside `_probe/` and fails its readiness; its next start is refused ([fence.go](../../internal/blob/fence.go),
+  [startcheck.go](../../internal/blob/startcheck.go), `TestR_BAK_025_ADisplacedReplicaDeletesNothing`). Who can write the marker with
+  the runtime credential can do the same to a running installation; that stops its deletions, not its reads or writes.
 
 ## The version repair of a platform restore
 
@@ -447,8 +451,9 @@ command removes those markers so the restored rows find their objects again.
   its reason and the restore's orphans (`GET /api/v1/system/maintenance/deletions`); ending it is `POST
   /api/v1/system/maintenance/deletions/resume`, declared for the system role `admin`, not a capability, and refused in read-only mode
   (backup-and-restore.md Q-BAK-130). It writes `system.deletions_resumed` as that administrator with the request's source
-  (`TestR_HA_025_DeletionPauseOperations`, `TestR_BAK_025_RestoreOntoAnExistingBlobStore`). Nothing checks that the old installation is
-  stopped (H-2800).
+  (`TestR_HA_025_DeletionPauseOperations`, `TestR_BAK_025_RestoreOntoAnExistingBlobStore`). Both ways are refused while a replica the
+  restore displaced wrote its sign of life (`_probe/predecessor-<incarnation>`) less than 10 minutes ago, and while a connection cannot
+  be listed (backup-and-restore.md Q-BAK-135). A sign planted with the runtime credential holds the resume, never releases it.
 
 ## What this does not cover
 
@@ -479,9 +484,8 @@ The mechanisms of this page add:
 - [H-566](../spec/backup-and-restore.md#h-566--the-drill-uses-one-s3-login-for-the-blob-store-the-backup-target-and-the-restore): the drill uses one S3 login for the blob store, the backup target and the restore.
 - [H-567](../spec/backup-and-restore.md#h-567--hand-written-journal-objects-are-tried-at-replay-level-not-through-the-restore-job-on-a-cluster): hand-written journal objects are tried at replay level, not through the restore Job on a cluster.
 - [H-568](../spec/backup-and-restore.md#h-568--the-restore-across-releases-and-across-postgresql-major-versions-is-not-run-by-the-drill): the restore across releases and across PostgreSQL major versions is not run by the drill.
-- [H-2750](../spec/backup-and-restore.md#h-2750--a-restore-onto-existing-blob-stores-does-not-see-an-idle-old-installations-deletions-or-a-later-restart-of-it): a restore onto existing blob stores does not see an idle old installation's deletions or a later restart of it.
-- [H-2800](../spec/backup-and-restore.md#h-2800--resume-deletions-does-not-check-that-the-old-installation-is-stopped): Resume deletions
-  does not check that the old installation is stopped.
+- [H-3671](../spec/backup-and-restore.md#h-3671--a-displaced-replica-keeps-writing-into-the-restored-installations-locations): a displaced
+  replica keeps writing into the restored installation's locations.
 - [H-2883](#h-2883--a-copy-restored-from-a-backup-accepts-the-originals-quader-tokens): a copy restored from a backup accepts the
   original's Quader tokens.
 

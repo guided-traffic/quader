@@ -114,6 +114,9 @@ type RestoreMarker struct {
 	// ExistingBlobs is the --existing-blobs the restore started with, refuse or reuse: a resumed restore with another refuses
 	// (backup-and-restore.md R-BAK-025). Empty is refuse.
 	ExistingBlobs string `json:"existingBlobs,omitempty"`
+	// Incarnation is the incarnation the restored installation gets (R-BAK-022), drawn at step 2 so that the restore writes it into the
+	// connections' markers before step 3 and every resumed pod uses the same (backup-and-restore.md Q-BAK-133).
+	Incarnation string `json:"incarnation,omitempty"`
 }
 
 // RestoreKey is a row of storage_keys a restore drew: its identifier, connection, kind and generation, and its value sealed with the

@@ -355,9 +355,10 @@ func (s *sweep) connection(ctx context.Context, conn *Connection, after string) 
 	return nil
 }
 
-// foreignMarker reports whether the connection's location belongs to another connection or installation by its marker (R-STOR-051):
-// the sweep then neither adopts nor deletes there, because the objects it finds may be another installation's blobs (Q-STOR-262). An
-// absent marker (a start without the start check) is no such evidence.
+// foreignMarker reports whether the connection's location belongs to another connection or installation by its marker (R-STOR-051),
+// or to a later incarnation of this one that a restore started (backup-and-restore.md Q-BAK-134): the sweep then neither adopts nor
+// deletes there, because the objects it finds may be another installation's blobs (Q-STOR-262) or blobs the restored database needs.
+// An absent marker (a start without the start check) is no such evidence.
 func (s *sweep) foreignMarker(ctx context.Context, conn *Connection) (bool, error) {
 	m, found, err := ReadMarker(ctx, conn.Objects(), conn.Prefix())
 	switch {
@@ -366,11 +367,11 @@ func (s *sweep) foreignMarker(ctx context.Context, conn *Connection) (bool, erro
 		return false, err
 	case !found:
 		return false, nil
-	case m.ConnectionID == conn.ID() && (s.r.c.installation == "" || m.InstallationID == s.r.c.installation):
+	case m.ConnectionID == conn.ID() && (s.r.c.installation == "" || m.InstallationID == s.r.c.installation) && !m.Displaces(s.r.c.incarnation):
 		return false, nil
 	}
-	s.r.c.log.Error("the orphan sweep leaves a connection whose marker names another connection or installation", "connection", conn.ID(),
-		"marker", MarkerKey(conn.Prefix()), "markerConnection", m.ConnectionID, "markerInstallation", m.InstallationID)
+	s.r.c.log.Error("the orphan sweep leaves a connection whose marker names another connection, installation or incarnation", "connection", conn.ID(),
+		"marker", MarkerKey(conn.Prefix()), "markerConnection", m.ConnectionID, "markerInstallation", m.InstallationID, "markerIncarnation", m.Incarnation)
 	return true, nil
 }
 

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/backup"
+	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
 	storagekeys "github.com/guided-traffic/quader/internal/blob/keys"
 	"github.com/guided-traffic/quader/internal/blob/object"
@@ -63,6 +64,8 @@ func storageCmd(args []string, s streams) error {
 type connectionClient struct {
 	id     string
 	client *s3.Client
+	// prefix and checksum are the connection's key prefix and payload checksum, for the marker (storage.md R-STOR-051).
+	prefix, checksum string
 }
 
 // connectionClients builds a client for every connection of the configuration, in list order, with its files read: with each
@@ -85,9 +88,25 @@ func connectionClients(ctx context.Context, st config.Storage, out *outbound.Fac
 			// the error names the connection and its key: storage.connections[i] (id): ca_file
 			return nil, backup.Fail(backup.ExitUsage, backup.CodeConfig, err)
 		}
-		list = append(list, connectionClient{id: el.ID, client: c})
+		list = append(list, connectionClient{id: el.ID, client: c, prefix: el.KeyPrefix(), checksum: el.PayloadChecksum})
 	}
 	return list, nil
+}
+
+// claimMarkers writes incarnation into the marker of every connection that has one (blob.ClaimMarker, backup-and-restore.md
+// Q-BAK-133) and returns the ids of the connections whose marker it changed.
+func claimMarkers(ctx context.Context, clients []connectionClient, installation, incarnation string, now time.Time) ([]string, error) {
+	var claimed []string
+	for _, c := range clients {
+		ok, err := blob.ClaimMarker(ctx, c.client, c.prefix, c.checksum, installation, c.id, incarnation, now)
+		if err != nil {
+			return claimed, fmt.Errorf("connection %s: %w", c.id, err)
+		}
+		if ok {
+			claimed = append(claimed, c.id)
+		}
+	}
+	return claimed, nil
 }
 
 // verifyConnections is the connections of a verification.

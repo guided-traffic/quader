@@ -87,6 +87,10 @@ func (f *fakeSession) MigrateTo(ctx context.Context, m postgres.RestoreMigration
 		return postgres.Result{}, err
 	}
 	f.migrated = append(f.migrated, m)
+	if m.Marker != nil && f.inspect.Marker == nil {
+		committed := *m.Marker // committed with the last step unless the row exists, as RestoreSession.MigrateTo does
+		f.inspect.Marker = &committed
+	}
 	return postgres.Result{}, nil
 }
 
@@ -150,6 +154,8 @@ type fakeBlobs struct {
 	tops []string
 	// deepReads counts the reads of --deep.
 	deepReads int
+	// claims counts the markers ClaimMarker changed.
+	claims int
 }
 
 func (b *fakeBlobs) Has(_ context.Context, d format.Digest, size int64) (bool, error) {
@@ -233,6 +239,27 @@ func (b *fakeBlobs) Marker(context.Context) (blob.Marker, bool, error) {
 	return *b.marker, true, nil
 }
 func (b *fakeBlobs) Probe(context.Context, string) error { return b.probeErr }
+
+// ClaimMarker writes the incarnation into b.marker as blob.ClaimMarker does: none stays none, one of another installation or
+// connection is an error, one of the incarnation is left alone.
+func (b *fakeBlobs) ClaimMarker(_ context.Context, installation, connection, incarnation string, now time.Time) (bool, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	switch {
+	case b.marker == nil:
+		return false, nil
+	case b.marker.InstallationID != installation || b.marker.ConnectionID != connection:
+		return false, errors.New("the marker names another installation or connection")
+	case b.marker.Incarnation == incarnation:
+		return false, nil
+	}
+	m := *b.marker
+	at := now.UTC()
+	m.Incarnation, m.ClaimedAt = incarnation, &at
+	b.marker = &m
+	b.claims++
+	return true, nil
+}
 
 // fakeJournal is a revocation journal.
 type fakeJournal struct {
@@ -619,7 +646,7 @@ func TestR_BAK_021_Exits(t *testing.T) {
 	})
 	t.Run("R-BAK-021 a schema that differs from the backup exits 6", func(t *testing.T) {
 		e := newEnv(t)
-		e.sess.inspect.Marker = &postgres.RestoreMarker{BackupID: string(e.id), Phase: postgres.PhaseBlobs}
+		e.sess.inspect.Marker = &postgres.RestoreMarker{BackupID: string(e.id), Phase: postgres.PhaseBlobs, Incarnation: "inc-restored"}
 		e.sess.loadErr = &postgres.RestoreSchemaError{Problems: []string{"table items has the columns (id bigint, x text)"}}
 		_, err := e.restorer().Restore(context.Background(), backup.RestoreOptions{ID: e.id, SkipRevocationJournal: true})
 		wantExit(t, err, backup.ExitPrecondition, "table items has the columns")
@@ -665,7 +692,7 @@ func TestR_BAK_021_Phases(t *testing.T) {
 	t.Run("R-BAK-021 step 2 anchors, migrates to the backup's step with the marker, and a resumed run keeps its anchor", func(t *testing.T) {
 		e := newEnv(t)
 		e.sess.inspect.Anchor = string(e.id)
-		e.sess.inspect.Marker = &postgres.RestoreMarker{BackupID: string(e.id), Phase: postgres.PhaseBlobs}
+		e.sess.inspect.Marker = &postgres.RestoreMarker{BackupID: string(e.id), Phase: postgres.PhaseBlobs, Incarnation: "inc-restored"}
 		st := &state{id: e.id, m: e.m, inspect: e.sess.inspect}
 		marker, err := e.restorer().stepSchema(context.Background(), st, backup.RestoreOptions{})
 		if err != nil || marker.Phase != postgres.PhaseBlobs {

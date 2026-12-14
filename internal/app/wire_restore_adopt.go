@@ -59,7 +59,7 @@ func RestoreAdopt(cfg *config.Config, ring *secrets.KeyRing, log *slog.Logger) f
 		if err != nil {
 			return restore.AdoptReport{}, err
 		}
-		c := blob.NewCollector(cfg.Storage, conns, e.DB, blob.WithCollectorLogger(log.With("component", "restore-adopt")), blob.WithInstallation(e.Installation))
+		c := blob.NewCollector(cfg.Storage, conns, e.DB, blob.WithCollectorLogger(log.With("component", "restore-adopt")), blob.WithInstallation(e.Installation), blob.WithIncarnation(e.Incarnation))
 		// deletions stay paused until an administrator resumes them after the restore (R-BAK-025): the walk never deletes
 		c.Paused = func(context.Context) (bool, error) { return true, nil }
 		res, err := c.Sweep(ctx, blob.SweepOptions{Observe: e.Observe})

@@ -120,6 +120,13 @@ func (r postRestoreRunner) PostRestore(ctx context.Context, opts backup.PostRest
 				Unreachable: rep.Unreachable(),
 			}, err
 		},
+		ClaimMarkers: func(ctx context.Context, installation, incarnation string) ([]string, error) {
+			clients, err := connectionClients(ctx, cfg.Storage, out, nil)
+			if err != nil {
+				return nil, err
+			}
+			return claimMarkers(ctx, clients, installation, incarnation, time.Now())
+		},
 		OpenReplayer: func(ctx context.Context, credentialsFile string) (journal.Replayer, error) {
 			locs, err := journalLocations(cfg)
 			if err != nil {

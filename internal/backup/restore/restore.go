@@ -49,7 +49,9 @@ type Deps struct {
 	Adopt func(ctx context.Context, env AdoptEnv) (AdoptReport, error)
 	// WriterSkew is the clock-skew margin of the walk's writer check; zero is DefaultWriterSkew. Only tests set it.
 	WriterSkew time.Duration
-	Config     config.Backup
+	// ClaimSettle is how long the restore waits after it claimed a reused location; zero is DefaultClaimSettle. Only tests set it.
+	ClaimSettle time.Duration
+	Config      config.Backup
 	// PartSize is storage.object_store.multipart.part_size: the part an encrypted sink's writes hold in memory (R-BAK-031).
 	PartSize int64
 	// Registry classifies the tables; nil means tables.Default().
@@ -297,6 +299,7 @@ func (r *Restorer) run(ctx context.Context, opts backup.RestoreOptions) (*backup
 		fn   func() error
 	}{
 		{"schema", func() (err error) { marker, err = r.stepSchema(ctx, st, opts); return err }},
+		{"claim", func() error { return r.stepClaim(ctx, st, marker) }},
 		{"blobs", func() error { return r.stepBlobs(ctx, st, marker) }},
 		{"load", func() error { return r.stepLoad(ctx, st, marker, rep) }},
 		{"forward", func() error { return r.stepForward(ctx) }},
@@ -327,6 +330,7 @@ func (r *Restorer) stepSchema(ctx context.Context, st *state, opts backup.Restor
 	r.hook("step2:anchored")
 	fresh := postgres.RestoreMarker{
 		BackupID: string(st.id), Phase: postgres.PhaseBlobs, StartedAt: r.d.Now().UTC(), StorageKeys: st.drawn, ExistingBlobs: opts.ExistingBlobsMode(),
+		Incarnation: randomUUID(),
 	}
 	if _, err := s.MigrateTo(ctx, postgres.RestoreMigration{UpTo: st.m.Schema.Step, Marker: &fresh, After: func(sr postgres.StepResult) {
 		r.progress()
@@ -427,7 +431,7 @@ func (r *Restorer) applyFixups(ctx context.Context, tx meta.Tx, env fixup.Env) e
 
 func (r *Restorer) fixupEnv(st *state) fixup.Env {
 	env := fixup.Env{
-		Manifest: st.m, Now: r.d.Now().UTC(), NewKeyspaceID: randomUUID(), NewIncarnation: randomUUID(),
+		Manifest: st.m, Now: r.d.Now().UTC(), NewKeyspaceID: randomUUID(), NewIncarnation: r.incarnation(),
 		ExcludeRemoteCaches: st.m.Options.ExcludeRemoteCaches, SinkVerified: r.streamedAll,
 	}
 	for _, c := range r.d.Connections {

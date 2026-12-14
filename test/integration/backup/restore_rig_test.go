@@ -145,6 +145,8 @@ type restorerOptions struct {
 	targetEndpoint string
 	// writerSkew replaces the 5 minutes of the writer check of a restore onto existing blob stores (R-BAK-025).
 	writerSkew time.Duration
+	// claimSettle replaces the wait after a reused location was claimed (restore.DefaultClaimSettle, Q-BAK-133).
+	claimSettle time.Duration
 }
 
 // restorer builds the Restorer the way cmd/quader does.
@@ -200,7 +202,7 @@ func (d *destination) restorer(o restorerOptions) (*restore.Restorer, *bytes.Buf
 		Connections: conns, Keys: ring,
 		Items:   app.RestoreItems(cfg, testenv.Quiet()),
 		Journal: journalFn,
-		Adopt:   app.RestoreAdopt(cfg, ring, testenv.Quiet()), WriterSkew: o.writerSkew,
+		Adopt:   app.RestoreAdopt(cfg, ring, testenv.Quiet()), WriterSkew: o.writerSkew, ClaimSettle: o.claimSettle,
 		Config: cfg.Backup, Log: testenv.Quiet(), Out: &out, Pod: "restore-pod", Hook: o.hook,
 	}), &out
 }

@@ -84,6 +84,9 @@ func (a *App) wireBlob(ctx context.Context, keys keysArea, pg postgresArea, au a
 		hist.Circuit(conn, open, err)
 		released.Circuit(conn, open, err)
 	}
+	// The fence of a replica a restore displaced (backup-and-restore.md Q-BAK-134): every connection's guard asks it before a delete,
+	// the marker watch below sets it.
+	fence := &blob.Fence{}
 	clients := map[string]*s3.Client{}
 	var list []*blob.Connection
 	for i, el := range resolved {
@@ -92,7 +95,7 @@ func (a *App) wireBlob(ctx context.Context, keys keysArea, pg postgresArea, au a
 			return blobArea{}, err // the error names the connection and its key: storage.connections[i] (id): ca_file
 		}
 		guard := blob.NewGuard(client, cfg.ObjectStore.CircuitBreaker, blob.WithGuardMetrics(bm), blob.WithGuardConnection(el.ID),
-			blob.WithGuardLogger(log, el.CredentialsSource), blob.WithGuardTransitions(transitions))
+			blob.WithGuardLogger(log, el.CredentialsSource), blob.WithGuardTransitions(transitions), blob.WithGuardFence(fence))
 		clients[el.ID] = client
 		list = append(list, blob.NewConnection(el, guard))
 	}
@@ -116,7 +119,7 @@ func (a *App) wireBlob(ctx context.Context, keys keysArea, pg postgresArea, au a
 	a.objectStores.set(conns)
 	opts := blob.StartCheckOptions{Replica: a.id.Instance, HoldsCopies: store.HoldsCopies, Record: store.RecordCapabilities, Log: log, Checked: hist.Checked}
 	if facts, err := db.SystemFacts(ctx); err == nil {
-		opts.Installation = facts.InstallationID
+		opts.Installation, opts.Incarnation = facts.InstallationID, facts.Incarnation
 	} else {
 		log.Warn("the installation id could not be read; the connections' markers are not checked at this start", "error", err)
 	}
@@ -135,6 +138,20 @@ func (a *App) wireBlob(ctx context.Context, keys keysArea, pg postgresArea, au a
 	} else {
 		a.health.AddReported("objectStore", check)
 	}
+	// The marker watch (Q-BAK-134): it reads every connection's marker each minute, in the background, and displaces this replica
+	// once a restore wrote another incarnation there; objectStoreMarker gates while it is displaced, for the rest of its life.
+	watch := blob.NewMarkerWatch(blob.MarkerWatchOptions{
+		Connections: conns, Fence: fence, Installation: opts.Installation, Incarnation: opts.Incarnation, Replica: a.id.Instance,
+		Log: a.log.With("component", "marker-watch"),
+		Identity: func(ctx context.Context) (string, string, error) {
+			f, err := db.SystemFacts(ctx)
+			return f.InstallationID, f.Incarnation, err
+		},
+	})
+	if err := a.startComponent(ctx, watch); err != nil {
+		return blobArea{}, err
+	}
+	a.health.AddReadiness("objectStoreMarker", watch.Check, false)
 
 	area := blobArea{store: store, storageKeys: skeys, history: hist, metrics: bm}
 	// The upload sessions (R-STOR-011): a replica that accepts uploads continues any session; the collection run of a worker
@@ -150,7 +167,7 @@ func (a *App) wireBlob(ctx context.Context, keys keysArea, pg postgresArea, au a
 	if a.sub.JobLoops {
 		// collection deletes every copy on its connection (R-STOR-057); the same collector runs the orphan sweep (R-STOR-026)
 		area.gc = blob.NewCollector(cfg, conns, db, blob.WithCollectorLogger(log), blob.WithCollectorMetrics(bm), blob.WithUploadSessions(cfg.Uploads),
-			blob.WithInstallation(opts.Installation))
+			blob.WithInstallation(opts.Installation), blob.WithIncarnation(opts.Incarnation))
 		a.gc.set(area.gc)
 		a.wireJournalShipper(conns, pg.db)
 		a.wireBackupCheck(conns, clients)

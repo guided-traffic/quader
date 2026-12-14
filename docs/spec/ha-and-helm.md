@@ -3859,6 +3859,9 @@ keyspace.
      brings back the old keyspace ID and the old revision counters exactly as a backup restore
      does. A Valkey flush instead would leave the revision counters uncovered: a client holding an
      `ETag` from after *t* would get `304` for different content, and an `If-Match` would match it;
+   - writes the new incarnation of those fix-ups into every connection's marker (`_connection`, storage.md R-STOR-051), so a
+     replica of the database before *t* that is still running deletes nothing and one started later is refused
+     ([backup-and-restore.md](backup-and-restore.md) Q-BAK-133, Q-BAK-134);
    - sets the `system_state` key `restored_at` to the current time; single-use CI issuers refuse
      subject tokens issued up to `clock_skew` after it ([ci-federation.md](ci-federation.md)
      R-CI-018);

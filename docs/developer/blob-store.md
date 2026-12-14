@@ -22,7 +22,8 @@ the verifying reader or a range.
 | [failurecode.go](../../internal/blob/failurecode.go) | `FailureCode`: the short code of a store's failure (`timeout`, `http_5xx`, `throttled`, `credential_rejected`, …) that the history stores instead of the store's text (Q-STOR-517) |
 | [history/recorder.go](../../internal/blob/history/recorder.go), [history/pg.go](../../internal/blob/history/pg.go), [history/task.go](../../internal/blob/history/task.go) | The history of the stored content ([below](#the-history-of-the-stored-content-r-stor-108-to-r-stor-110)): the replica's `Recorder` (counts, intervals, the flush), its `PG` store, and `RunTask` of the task `storage-history` |
 | [record.go](../../internal/blob/record.go) | `Store.RecordConnections` (first sight, fixed properties, retired ids, the bind of the migration's row), `RecordCapabilities`, `HoldsCopies`, `ForgetConnection`, `Refusal` |
-| [startcheck.go](../../internal/blob/startcheck.go) | `CheckConnection` (the start check of one connection with the marker and the capabilities), `AwaitConnections` (the first readiness of R-STOR-060), `MarkerKey` |
+| [startcheck.go](../../internal/blob/startcheck.go) | `CheckConnection` (the start check of one connection with the marker and the capabilities), `AwaitConnections` (the first readiness of R-STOR-060), `MarkerKey`, `Marker.Displaces`, `WriteMarker`, `ClaimMarker` (a restore's claim, Q-BAK-133) |
+| [fence.go](../../internal/blob/fence.go) | `Fence` (the guards refuse every delete outside `_probe/` once it is set), `MarkerWatch` (the component `marker-watch`: reads the markers each minute, sets the fence, writes the sign of life `_probe/predecessor-<incarnation>`, the readiness check `objectStoreMarker`), `Predecessors` (the signs a resume reads, Q-BAK-134, Q-BAK-135) |
 | [spool.go](../../internal/blob/spool.go) | `Spool`: admission, the budget, spool files, the single hashing pass (its file written through `syncwrite.Writer`, flushed every 32 MiB, Q-STOR-486), cleanup |
 | [store.go](../../internal/blob/store.go), [commit.go](../../internal/blob/commit.go) | `Store`, `Ingest`, `Commit` (the commit protocol), `Lookup` |
 | [transfer.go](../../internal/blob/transfer.go) | single `PutObject` or multipart from the spool file, part sizing, abort |
@@ -30,7 +31,7 @@ the verifying reader or a range.
 | [gc_uploads.go](../../internal/blob/gc_uploads.go) | the session step of a collection run: expiry, `RemoveSession`, the cleaning of each session on its own connection (R-STOR-054) |
 | [sweep.go](../../internal/blob/sweep.go) | the orphan sweep (R-STOR-026): `Collector.Sweep`, `SweepOptions`, `SweepResult`, `SweepCursor`, `SweepJobArgs` and its `Validate`, the walk, the adoption, the mark, the claim of an orphan, the staging step |
 | [download.go](../../internal/blob/download.go) | `Store.Open` over the copies and the verifying reader (hold-back, the copy's stored size), the mark of a copy a connection does not have (`copyGone`) and the recheck of a missing blob (`RecheckMissing`) |
-| [guard.go](../../internal/blob/guard.go) | `Guard`: circuit breaker and request metrics with the label `connection` around any `object.Store`, one per connection; `Circuit`, the guarded `Presign` and `CopyFrom` |
+| [guard.go](../../internal/blob/guard.go) | `Guard`: circuit breaker and request metrics with the label `connection` around any `object.Store`, one per connection; `Circuit`, the guarded `Presign` and `CopyFrom`; `WithGuardFence` (a refused delete answers as an open circuit) |
 | [gc.go](../../internal/blob/gc.go), [gcjob.go](../../internal/blob/gcjob.go) | `Collector` (per-blob protocol, step (4) per copy with the release, hand-over, pause, hold, fault hook) and the job adapters `RunJob` and `RunSweepJob` |
 | [usagefold.go](../../internal/blob/usagefold.go) | `UsageFolder`: the fold loop of the usage counters (R-STOR-003) and its `Fold` iteration |
 | [conformance.go](../../internal/blob/conformance.go) | startup check, conformance checks (with the capability checks), `AwaitStartupCheck` |
@@ -411,8 +412,8 @@ walks the connections of the worker in list order (or the one named), each from 
 step (4) per copy, the record, the settle wait and the hand-over at the end are the collector's.
 
 1. **Refusals first.** A `minAge` not above twice `storage.upload.commit_deadline` ends the run before any call. A connection whose
-   circuit is open is skipped (`circuit_open`); one whose marker `<prefix>/_connection` names another connection or installation
-   (`WithInstallation`, set from the system facts in `wireBlob`) is skipped (`foreign_marker`); one whose store fails during the walk is
+   circuit is open is skipped (`circuit_open`); one whose marker `<prefix>/_connection` names another connection, installation or
+   incarnation (`WithInstallation`, `WithIncarnation`, set from the system facts in `wireBlob`) is skipped (`foreign_marker`); one whose store fails during the walk is
    named `unavailable` with what was done, and the walk goes on with the next.
 2. **Foreign keys.** A walk that starts at a connection's beginning lists `<prefix>/` and `<prefix>/sha256/` with the delimiter `/` and
    reports what lies outside the families of R-STOR-059 (`sha256/`, `_uploads/`, `_probe/`, `_journal/`, the marker) and every entry of
@@ -593,7 +594,8 @@ reported as `strong` or `eventual (tolerated, A1)` in `CheckResult.Note`, never 
 
 **The start check per connection** (R-STOR-035, [startcheck.go](../../internal/blob/startcheck.go)): `CheckConnection` is the startup check
 with the connection's payload checksum (a refusal is a configuration error naming `payload_checksum` and `request_checksum_calculation` and
-the values to try), the marker `<prefix>/_connection` (written when absent, refused when it names another installation or id, R-STOR-051),
+the values to try), the marker `<prefix>/_connection` (written with the incarnation when absent, refused when it names another installation, id or
+incarnation, R-STOR-051),
 and the capabilities, which `Store.RecordCapabilities` writes into `storage_connections.capabilities` and `Connection.SetCapabilities`
 keeps for `Verifies`. `AwaitConnections` runs every connection's check at once with the backoff of `AwaitStartupCheck` and returns when the
 check passed on one connection without drain and every such connection answered once

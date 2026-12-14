@@ -103,6 +103,9 @@ type Collector struct {
 	// installation is the id of this installation, which a connection's marker must name before the orphan sweep acts there
 	// (WithInstallation, Q-STOR-262); empty compares the marker's connection only.
 	installation string
+	// incarnation is this installation's incarnation: the orphan sweep leaves a connection whose marker names another one, which a
+	// restore wrote (backup-and-restore.md Q-BAK-134); empty compares none
+	incarnation string
 
 	// Paused reports the deletion pause of R-HA-025. The default reads the
 	// system_state key deletions_paused_at.
@@ -144,6 +147,10 @@ func WithCollectorClock(now func() time.Time) CollectorOption {
 // WithInstallation sets the id of this installation: the orphan sweep walks a connection only while its marker <prefix>/_connection
 // is absent or names this installation and that connection (R-STOR-051, Q-STOR-262).
 func WithInstallation(id string) CollectorOption { return func(c *Collector) { c.installation = id } }
+
+// WithIncarnation sets the incarnation of this installation's database: the orphan sweep walks a connection only while its marker
+// names no incarnation or this one, so a predecessor that a restore displaced sweeps nothing more (backup-and-restore.md Q-BAK-134).
+func WithIncarnation(inc string) CollectorOption { return func(c *Collector) { c.incarnation = inc } }
 
 // WithCollectorPoll sets how often the end of a run looks for rows to settle.
 func WithCollectorPoll(d time.Duration) CollectorOption { return func(c *Collector) { c.poll = d } }

@@ -117,7 +117,7 @@ func TestR_BAK_021_AFinishedRestoreOfThisBackupIsNotRestoredAgain(t *testing.T) 
 		for name, mod := range map[string]func(e *env){
 			"another backup": func(e *env) { e.sess.inspect.RestoredFromBackup = "20250101T000000Z-aaaa" },
 			"a marker": func(e *env) {
-				e.sess.inspect.Marker = &postgres.RestoreMarker{BackupID: string(e.id), Phase: postgres.PhaseLoaded}
+				e.sess.inspect.Marker = &postgres.RestoreMarker{BackupID: string(e.id), Phase: postgres.PhaseLoaded, Incarnation: "inc-restored"}
 			},
 			"an anchor of another id": func(e *env) { e.sess.inspect.Anchor = "20250101T000000Z-aaaa" },
 			"no restored_from":        func(e *env) { e.sess.inspect.RestoredFromBackup = "" },

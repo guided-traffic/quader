@@ -38699,8 +38699,9 @@ D-R1 puts the pause on Settings › Storage with a confirmed **Resume deletions*
 one formatter (R-UI-250), the help of R-UI-267 behind an info sign (what stops deleting, and a link to the manual's
 [Deletions paused](../manual/operate/storage.md#deletions-paused)), why, and what waits. The reason of a restore onto existing blob stores
 is the screen's sentence with its backup; any other reason is the text as written, marked `translate="no"`. The dialog lists since, reason
-and waiting as facts, says what resumes, and in a warning the one condition (the old installation stopped for good, H-2800); its button
-is **Resume deletions** in the danger style. Its answer closes it, the page says "Deletions resumed. The next runs delete again." and reads
+and waiting as facts, says what resumes, and in a warning the one condition (the old installation stopped for good); its button
+is **Resume deletions** in the danger style. While an installation the restore replaced still signals (backup-and-restore.md
+Q-BAK-135), the notice says on which connection and when it last did, and when the resume becomes possible, in place of the button. Its answer closes it, the page says "Deletions resumed. The next runs delete again." and reads
 the pause again; a pause another administrator ended meanwhile says "Deletions were not paused any more." The page reads the pause with
 its other reads, every 30 s while seen (R-UI-213), and shows the spinner until its first answer (R-UI-217). The dashboard's instance bar
 says **Deletions paused** as a link to `#deletions`; a cleanup run the pause stopped says **Deletions paused** in its status and links the

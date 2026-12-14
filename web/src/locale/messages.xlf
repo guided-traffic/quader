@@ -60484,7 +60484,7 @@
     </unit>
     <unit id="storage.pause.since">
       <notes>
-        <note category="location">src/app/features/settings/storage/deletions-section.ts:28,29</note>
+        <note category="location">src/app/features/settings/storage/deletions-section.ts:29,30</note>
       </notes>
       <segment>
         <source>Deletions paused since <ph id="0" equiv="INTERPOLATION" disp="{{ since | time }}"/></source>
@@ -60492,7 +60492,7 @@
     </unit>
     <unit id="storage.pause.heading">
       <notes>
-        <note category="location">src/app/features/settings/storage/deletions-section.ts:30,32</note>
+        <note category="location">src/app/features/settings/storage/deletions-section.ts:31,33</note>
       </notes>
       <segment>
         <source>Deletions paused</source>
@@ -60500,7 +60500,7 @@
     </unit>
     <unit id="storage.pause.about">
       <notes>
-        <note category="location">src/app/features/settings/storage/deletions-section.ts:32,33</note>
+        <note category="location">src/app/features/settings/storage/deletions-section.ts:33,34</note>
       </notes>
       <segment>
         <source>About the deletion pause</source>
@@ -60508,15 +60508,23 @@
     </unit>
     <unit id="storage.pause.nothing">
       <notes>
-        <note category="location">src/app/features/settings/storage/deletions-section.ts:41,43</note>
+        <note category="location">src/app/features/settings/storage/deletions-section.ts:42,44</note>
       </notes>
       <segment>
         <source>Nothing is deleted from the storage until deletions resume.</source>
       </segment>
     </unit>
+    <unit id="storage.pause.predecessor">
+      <notes>
+        <note category="location">src/app/features/settings/storage/deletions-section.ts:49,51</note>
+      </notes>
+      <segment>
+        <source>An installation the restore replaced still runs: it last signalled on connection <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ last.connection }}"/></pc> at <ph id="2" equiv="INTERPOLATION_1" disp="{{ last.seenAt | time }}"/>. Stop it; deletions can be resumed 10 minutes after its last signal.</source>
+      </segment>
+    </unit>
     <unit id="storage.pause.resume">
       <notes>
-        <note category="location">src/app/features/settings/storage/deletions-section.ts:46,48</note>
+        <note category="location">src/app/features/settings/storage/deletions-section.ts:55,57</note>
       </notes>
       <segment>
         <source>Resume deletions</source>
@@ -60524,7 +60532,7 @@
     </unit>
     <unit id="storage.pause.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/deletions-section.ts:93</note>
+        <note category="location">src/app/features/settings/storage/deletions-section.ts:108</note>
       </notes>
       <segment>
         <source>Garbage collection, the orphan sweep, the cleanup rules, the untagged image retention and the remote cache cleanup delete nothing while deletions are paused.</source>
@@ -62069,7 +62077,7 @@
     </unit>
     <unit id="storage.resume.title">
       <notes>
-        <note category="location">src/app/features/settings/storage/resume-deletions-dialog.ts:21,22</note>
+        <note category="location">src/app/features/settings/storage/resume-deletions-dialog.ts:22,23</note>
       </notes>
       <segment>
         <source>Resume deletions?</source>
@@ -62077,7 +62085,7 @@
     </unit>
     <unit id="storage.resume.since">
       <notes>
-        <note category="location">src/app/features/settings/storage/resume-deletions-dialog.ts:28,29</note>
+        <note category="location">src/app/features/settings/storage/resume-deletions-dialog.ts:29,30</note>
       </notes>
       <segment>
         <source>Paused since</source>
@@ -62085,7 +62093,7 @@
     </unit>
     <unit id="storage.resume.reason">
       <notes>
-        <note category="location">src/app/features/settings/storage/resume-deletions-dialog.ts:31,32</note>
+        <note category="location">src/app/features/settings/storage/resume-deletions-dialog.ts:32,33</note>
       </notes>
       <segment>
         <source>Reason</source>
@@ -62093,7 +62101,7 @@
     </unit>
     <unit id="storage.resume.waiting">
       <notes>
-        <note category="location">src/app/features/settings/storage/resume-deletions-dialog.ts:34,36</note>
+        <note category="location">src/app/features/settings/storage/resume-deletions-dialog.ts:35,37</note>
       </notes>
       <segment>
         <source>Waiting</source>
@@ -62101,7 +62109,7 @@
     </unit>
     <unit id="storage.resume.effect">
       <notes>
-        <note category="location">src/app/features/settings/storage/resume-deletions-dialog.ts:38,39</note>
+        <note category="location">src/app/features/settings/storage/resume-deletions-dialog.ts:39,40</note>
       </notes>
       <segment>
         <source>Garbage collection, the orphan sweep and the cleanup rules delete again. The orphan sweep removes what no row references.</source>
@@ -62109,7 +62117,7 @@
     </unit>
     <unit id="storage.resume.stopped">
       <notes>
-        <note category="location">src/app/features/settings/storage/resume-deletions-dialog.ts:41,44</note>
+        <note category="location">src/app/features/settings/storage/resume-deletions-dialog.ts:42,45</note>
       </notes>
       <segment>
         <source>Resume only once the old installation is stopped for good: the sweep also deletes what it uploads.</source>
@@ -62117,7 +62125,7 @@
     </unit>
     <unit id="storage.resume.cancel">
       <notes>
-        <note category="location">src/app/features/settings/storage/resume-deletions-dialog.ts:45,46</note>
+        <note category="location">src/app/features/settings/storage/resume-deletions-dialog.ts:46,47</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -62125,7 +62133,7 @@
     </unit>
     <unit id="storage.resume.submit">
       <notes>
-        <note category="location">src/app/features/settings/storage/resume-deletions-dialog.ts:47,50</note>
+        <note category="location">src/app/features/settings/storage/resume-deletions-dialog.ts:48,51</note>
       </notes>
       <segment>
         <source> Resume deletions </source>

@@ -1773,7 +1773,8 @@ Priority: **P1** · Covers: OPS-039
 `quader backup restore <id> --existing-blobs reuse [--deep]` accepts the non-empty blob prefixes of this installation, typically the
 old installation's buckets after its database was lost. The database must still be empty (check 4). The chart sets the flags from
 `restore.existingBlobs` (`refuse` | `reuse`, default `refuse`) and `restore.deep` (default `false`, [ha-and-helm.md](ha-and-helm.md)
-R-HA-060). **Built** ([reuse.go](../../internal/backup/restore/reuse.go), [wire_restore_adopt.go](../../internal/app/wire_restore_adopt.go)).
+R-HA-060). **Built** ([reuse.go](../../internal/backup/restore/reuse.go), [claim.go](../../internal/backup/restore/claim.go),
+[fence.go](../../internal/blob/fence.go), [wire_restore_adopt.go](../../internal/app/wire_restore_adopt.go)).
 The flag is the operator's statement that the installation that wrote the prefixes is stopped; the restore records it in its marker,
 and a resumed restore with another value refuses (exit `6`).
 
@@ -1810,14 +1811,47 @@ and a resumed restore with another value refuses (exit `6`).
   ([Q-BAK-131](#q-bak-131--the-restore-records-beside-its-pause-what-it-left-for-the-orphan-sweep)). The summary prints them,
   that nothing is deleted until an instance administrator resumes deletions (D-R1, [Q-BAK-130](#q-bak-130--the-deletion-pause-is-seen-by-every-reader-of-settings--storage-and-ended-there-by-an-instance-administrator):
   **Resume deletions** on Settings › Storage, or `quader admin maintenance resume-deletions`), that the orphan sweep then removes what
-  the restored database does not reference, and to resume only once the old installation is stopped for good (H-2800). Nothing brings the orphans back: they have no rows in the restored
-  database (R-BAK-021).
-- The old installation MUST be stopped first: its garbage collection would delete objects the restored database references. The
-  writer check sees uploads, not an idle installation's deletions (H-2750).
+  the restored database does not reference, and to resume only once the old installation is stopped for good. Nothing brings the
+  orphans back: they have no rows in the restored database (R-BAK-021).
+- **The claim of the locations**
+  ([Q-BAK-133](#q-bak-133--a-restore-writes-its-incarnation-into-every-connections-marker-before-step-3)). Step 2 draws the restored
+  installation's incarnation and records it with `restore_in_progress`; before step 3 the restore writes it into the marker of every
+  connection that has one. The old installation keeps the installation id, so the incarnation is what tells it apart: its start check
+  refuses a marker of another incarnation, also when a GitOps controller brings it back. After claiming a reused location the restore
+  waits 90 s (one interval of the marker watch and 30 s) before step 3 looks at its objects. Every restore does this, with or without
+  reuse, and so does `quader admin post-restore` for the incarnation of its clean-up.
+- **A predecessor that still runs deletes nothing more**
+  ([Q-BAK-134](#q-bak-134--a-replica-whose-marker-names-another-incarnation-deletes-nothing-and-is-not-ready)). Every replica reads its
+  connections' markers once a minute. Once one names another incarnation, the replica is displaced until it stops: its guards refuse
+  every delete outside `_probe/` before a request leaves, its orphan sweep leaves the connection, its readiness check
+  `objectStoreMarker` fails, and an `ERROR` line names the marker.
+- **Resume deletions waits for it**
+  ([Q-BAK-135](#q-bak-135--resume-deletions-is-refused-while-a-displaced-installation-still-signals)). A displaced replica writes
+  `<prefix>/_probe/predecessor-<incarnation>` on every connection each minute. A resume is refused (`409 predecessor_running`, exit `6`)
+  while such an object younger than 10 minutes lies on any connection, or while a connection cannot be listed.
 
-Acceptance criteria (`TestR_BAK_025_Checks`, `TestR_BAK_025_KeepRules`, `TestR_BAK_025_Finish` in
-[reuse_test.go](../../internal/backup/restore/reuse_test.go); `TestR_BAK_025_RestoreOntoAnExistingBlobStore` in
-[restore_reuse_test.go](../../test/integration/backup/restore_reuse_test.go)):
+```mermaid
+sequenceDiagram
+    participant R as restore Job
+    participant S as reused connection
+    participant O as old installation
+    participant N as restored installation
+    R->>S: step 2: draw incarnation B
+    R->>S: claim: _connection names B
+    O->>S: watch (each minute): marker names B, not A
+    O-->>O: displaced: no delete, not ready
+    O->>S: _probe/predecessor-A (each minute)
+    R->>R: wait 90 s, then steps 3 to 9
+    N->>S: start check: B passes
+    O->>S: restart: start check refused
+    N->>S: Resume deletions: refused while predecessor-A is fresh
+```
+
+Acceptance criteria (`TestR_BAK_025_Checks`, `TestR_BAK_025_KeepRules`, `TestR_BAK_025_Finish`,
+`TestR_BAK_025_TheRestoreClaimsTheLocations` in [reuse_test.go](../../internal/backup/restore/reuse_test.go);
+`TestR_BAK_025_TheMarkerNamesTheIncarnation`, `TestR_BAK_025_ADisplacedReplicaDeletesNothing`,
+`TestR_BAK_025_ThePredecessorsSignOfLife` in [fence_test.go](../../internal/blob/fence_test.go);
+`TestR_BAK_025_RestoreOntoAnExistingBlobStore` in [restore_reuse_test.go](../../test/integration/backup/restore_reuse_test.go)):
 
 - After the old installation's database is dropped, `--existing-blobs reuse` against its buckets keeps the objects of the blobs present
   with the right size and copies exactly the one its garbage collection deleted and the one of another size; the second connection's
@@ -1825,6 +1859,8 @@ Acceptance criteria (`TestR_BAK_025_Checks`, `TestR_BAK_025_KeepRules`, `TestR_B
 - Without the flag the same prefix refuses check 5 and names `--existing-blobs reuse`; another installation's marker, objects without a
   marker, a key outside the layout and fixed properties that disagree with the backup's keys refuse with the flag.
 - An object written into the reused store after step 3 fails the restore with exit `6`; the next pod resumes and finishes.
+- After the restore both markers name the restored incarnation. The old installation's start check is refused, a replica of it that
+  still runs is displaced and writes its sign of life, and a resume is refused while that sign is younger than 10 minutes.
 
 ### R-BAK-030 · Backup and restore with several object-store connections
 Priority: **P1** · Covers: quader-only
@@ -3677,7 +3713,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The walk observes each listed object's time; one in a blob family later than the end of step 3 in this pod (else this pod's start) plus 5 minutes fails the restore with exit `6`, resumable (chosen) | No extra request | Nothing of the restored installation runs on a location another installation still writes; exit `6` fails the Job without burning its retries | An idle installation's deletions are not seen (H-2750); a replication destination that writes fresh times trips it, rightly |
+| (a) The walk observes each listed object's time; one in a blob family later than the end of step 3 in this pod (else this pod's start) plus 5 minutes fails the restore with exit `6`, resumable (chosen) | No extra request | Nothing of the restored installation runs on a location another installation still writes; exit `6` fails the Job without burning its retries | An idle installation's deletions are not seen; the claim and the fence of Q-BAK-133 and Q-BAK-134 stop them since 2026-12-14; a replication destination that writes fresh times trips it, rightly |
 | (b) Trust the flag | Nothing | — | A still running installation deletes what the restored database references |
 | (c) A setting for the margin | A knob | — | No invented options; the margin is clock skew, not a choice |
 
@@ -3712,7 +3748,9 @@ cache cleanup that administrators configure in the admin area stop without a vis
   request's source, subject `system/deletions`, in the transaction of the change. A pause that is not set answers `{"resumed": false}`
   with `200` and writes nothing, so two screens may press it. It needs no recent authentication: the confirmation names the one condition
   that matters (the old installation stopped), and the event names who resumed. It is a write like any other in read-only mode and is
-  refused there (R-OPS-024).
+  refused there (R-OPS-024). It is refused with `409 predecessor_running` while an installation a restore displaced still signals
+  ([Q-BAK-135](#q-bak-135--resume-deletions-is-refused-while-a-displaced-installation-still-signals)); the read lists those signs as
+  `predecessors`, and the screen then names the last one and offers no resume.
 - **Seen** on Settings › Storage ([api-and-ui.md](api-and-ui.md) R-UI-262), in the dashboard's instance bar (R-UI-266) and on a cleanup
   run it stopped; the gauge `quader_deletions_paused_since_timestamp_seconds` on every `web` and `worker` replica and the alert
   `QuaderDeletionsPaused` after 24 hours ([ha-and-helm.md](ha-and-helm.md) R-HA-045).
@@ -3738,7 +3776,8 @@ Job's log; neither is where Settings › Storage reads.
 | (c) Count the orphans live | Always current | — | A listing of every connection per read; the sweep's own counts are what it will delete |
 
 **Choice:** (a). A pause that was set before the restore keeps its own time, reason and record (none). The figure is what the walk saw at
-the restore; objects uploaded later by a still running old installation are not in it (H-2800). **Applied in the spec:** R-BAK-025,
+the restore; objects uploaded later by a still running old installation are not in it, and the resume is refused while it runs
+(Q-BAK-135). **Applied in the spec:** R-BAK-025,
 Q-BAK-130. Code: `setPause` in [reuse.go](../../internal/backup/restore/reuse.go), `SetRestore` in
 [deletions.go](../../internal/maintenance/deletions.go), [maintenance.sql](../../internal/meta/postgres/queries/maintenance.sql).
 
@@ -3781,6 +3820,84 @@ incarnation as the registry tokens are would end them after every restore, also 
 [After the restore](../manual/operate/backup-and-restore.md#after-the-restore)). **Applied in the spec:** R-BAK-021;
 [H-2883](../security/backup-and-restore.md#h-2883--a-copy-restored-from-a-backup-accepts-the-originals-quader-tokens) is the accepted
 rest of the choice.
+
+### Q-BAK-133 · A restore writes its incarnation into every connection's marker before step 3
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: the restored installation keeps the installation id (R-BAK-022), and the marker `<prefix>/_connection` named only the
+installation and the connection, so the old installation's start check accepted a location a restore had taken over (H-2750).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The marker names the incarnation; the restore draws it at step 2, records it with `restore_in_progress` and writes it into every existing marker before step 3; a marker of another incarnation refuses the start check (chosen) | One read and one write per connection and restore | The old installation cannot start again, by hand or by GitOps; the restore claims before it reads or writes an object, so the fence of Q-BAK-134 acts before step 3 | `quader admin post-restore` must claim too, or the restarted replicas of a platform restore would refuse their own locations |
+| (b) Claim in the finishing transaction | — | Nothing written before the restore is sure to finish | The old installation deletes during steps 3 to 9 unnoticed |
+| (c) A new installation id per restore | — | No new field | Breaks the target's lineage (R-BAK-002) and every marker check that names the installation |
+
+**Choice:** (a), with these details:
+
+- **What is written.** The claim keeps the marker's `createdAt` and adds `incarnation` and `claimedAt`. An absent marker stays absent (the
+  first start writes one with the new incarnation); one that names the incarnation already is left, so a resumed restore claims nothing
+  twice. A marker of another installation or connection was refused by check 5 already.
+- **The wait.** After claiming a reused location (`backup.LocationReused`) the restore waits `blob.MarkerWatchInterval` plus 30 s
+  (`DefaultClaimSettle`, 90 s), so that a predecessor that still runs has read the claim before step 3 counts on an object.
+- **No incarnation.** A marker that names none, which no start check of this release and no restore wrote, refuses none. A
+  `restore_in_progress` without an incarnation fails the restore with exit `6`.
+- **The way back.** The start check's refusal names both incarnations and says that only if the restore was abandoned, deleting the
+  marker lets the old installation start again; its next start writes a marker of its own incarnation.
+
+**Applied in the spec:** R-BAK-025, [storage.md](storage.md) R-STOR-051 and R-STOR-059, [ha-and-helm.md](ha-and-helm.md) R-HA-025 step
+4. Code: `stepClaim` in [claim.go](../../internal/backup/restore/claim.go), `ClaimMarker` and `Marker.Displaces` in
+[startcheck.go](../../internal/blob/startcheck.go), `claimMarkers` in [postrestore.go](../../internal/backup/postrestore/postrestore.go).
+
+### Q-BAK-134 · A replica whose marker names another incarnation deletes nothing and is not ready
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: Q-BAK-133 refuses the old installation's next start. A replica of it that keeps running still collects garbage, sweeps orphans
+and runs the cleanup rules, and the cleanup rules delete through the collection.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Each replica reads its markers once a minute in the background; once one names another installation, connection or incarnation, its guards refuse every delete outside `_probe/` and `objectStoreMarker` fails until it stops (chosen) | One `GetObject` per connection and replica a minute | Every deleter of the blob layer stops at one place, the cleanup rules included, with no read on the request path; the error answers like an open circuit, so every caller keeps its rows and stops | Up to a minute and one request in flight; the restore's wait of Q-BAK-133 covers it |
+| (b) Each deleter reads the marker before each batch | No interval | Fresh | A read per batch on every worker, in many places |
+| (c) Stop the process | — | Nothing runs | A crash loop, and nothing to show the operator why |
+
+**Choice:** (a). The fence stays for the life of the process, also when the marker changes back. A replica that could not read its
+incarnation at start asks the database each round until it can. The orphan sweep also compares the incarnation when it reads the
+marker before a walk (Q-STOR-262).
+
+**Cost, measured** on the integration stack's object store, 2026-12-14: one marker read takes 2.0 ms (median of 200,
+5.3 ms at the 99th percentile), a few hundred bytes. With 2 connections and 10 replicas that is 20 reads a minute, about 864,000 a
+month (derived).
+
+**Applied in the spec:** R-BAK-025, [operations-and-observability.md](operations-and-observability.md) R-OPS-001 (`objectStoreMarker`).
+Code: `MarkerWatch`, `Fence` and `WithGuardFence` in [fence.go](../../internal/blob/fence.go) and [guard.go](../../internal/blob/guard.go),
+`foreignMarker` in [sweep.go](../../internal/blob/sweep.go), `wireBlob` in [wire_blob.go](../../internal/app/wire_blob.go).
+
+### Q-BAK-135 · Resume deletions is refused while a displaced installation still signals
+
+Status: **Decided by the development agent** — the rule from the sweep's plan of 2026-12-14 ("refused while the predecessor's heartbeat
+is fresh"); the details below were decided when it was built and stand until the owner objects.
+
+Context: once deletions resume, the orphan sweep deletes what a still running old installation uploaded after the restore (H-2800).
+Nothing it wrote shows that it still runs: the writer check of Q-BAK-123 lists every object once, during the restore.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A displaced replica (Q-BAK-134) writes `<prefix>/_probe/predecessor-<incarnation>` on every connection each minute; a resume lists `_probe/predecessor-` per connection and is refused while one younger than 10 minutes names another incarnation (chosen) | One `PutObject` per connection and displaced replica a minute; one `ListObjectsV2` per connection and resume | No write at all in an installation that was never displaced; the sign is what the fence already knows; `_probe/` is in the layout, and the orphan sweep removes an old one | A predecessor whose replicas cannot write cannot be seen, and cannot upload either |
+| (b) Every installation writes a heartbeat beside its marker | One write a minute everywhere | Also an installation of an older release would be seen, were it to write | A write every installation pays for one rare case |
+| (c) List the blob families for objects newer than the restore | No new object | — | A listing of every object per click |
+
+**Choice:** (a). Ten minutes are five intervals beyond R-BAK-025's clock skew of 5 minutes. A connection that cannot be listed refuses the
+resume, which must not pass for want of an answer (`503` `unavailable`, the command's exit `75`); the read of the pause shows no signs
+then. The refusal names the connection and the time of the last sign and says to stop the old installation and what brings it back
+(`409` `predecessor_running`, the command's exit `6`).
+
+**Applied in the spec:** R-BAK-025, Q-BAK-130, [api-and-ui.md](api-and-ui.md) R-UI-262, [storage.md](storage.md) R-STOR-059. Code:
+`Predecessors` in [fence.go](../../internal/blob/fence.go), `ResumeAs` and `PredecessorError` in
+[deletions.go](../../internal/maintenance/deletions.go), [system_deletions_api.go](../../internal/api/v1/system_deletions_api.go),
+[deletions-section.ts](../../web/src/app/features/settings/storage/deletions-section.ts).
 
 ## What this does not cover
 
@@ -3869,25 +3986,21 @@ Component: the end-to-end suite (R-BAK-023 criteria, R-BAK-029 scenario 6). Subj
 
 ### H-2750 · A restore onto existing blob stores does not see an idle old installation's deletions or a later restart of it
 
-Component: `quader backup restore --existing-blobs reuse` (R-BAK-025). Subject: the blobs the restored database references on the reused
-connections. The writer check sees only objects written into a blob family after the restore's own writing; an old installation that
-uploads nothing but still runs its garbage collection, cleanup rules or orphan sweep deletes objects the restored database references,
-and the restore does not notice. A restart of the old installation later is not refused either: the marker `<prefix>/_connection` holds
-the installation id and the connection id, no incarnation, and the restored installation keeps the installation id (R-BAK-022), so the
-old installation's start check accepts the location. Live whenever the operator gives `--existing-blobs reuse` while the old
-installation, or a GitOps controller that brings it back, still runs. What contains it: the flag is explicit and the summary says to stop
-the old installation; the restored installation deletes nothing until an administrator resumes deletions; a referenced object that
-another installation deleted is found by the reads and the scrub (storage.md R-STOR-027) and repaired from another connection where one
-holds it, else it is lost until the backup is restored again.
+Component: `quader backup restore --existing-blobs reuse` (R-BAK-025). **Closed on 2026-12-14** by Q-BAK-133 and Q-BAK-134: the restore
+writes its incarnation into every marker before step 3 and waits for a running predecessor to read it; the predecessor's replicas then
+delete nothing and are not ready, and its next start is refused. What remains is H-3671.
 
 ### H-2800 · Resume deletions does not check that the old installation is stopped
 
-Component: **Resume deletions** on Settings › Storage and `quader admin maintenance resume-deletions` (Q-BAK-130). Subject: the objects an
-old installation that still runs uploads into a reused connection after a restore onto existing blob stores. The resume ends the pause on
-the administrator's word; nothing checks that the installation that wrote the blob stores before is stopped. Once deletions run, the
-orphan sweep of the restored installation deletes every object of a blob family that its database does not reference and that is older
-than `storage.orphans.min_age`, so the old installation's newer uploads go, and its database then references objects that are missing.
-The restored installation's own data are not affected: the sweep never deletes the object of a blob its database references. Live when
-an administrator resumes while the old installation, or a GitOps controller that brings it back, still runs. What contains it: the
-confirmation names the condition and the pause's reason, the restore's summary says it, `system.deletions_resumed` names who resumed, and
-the alert after a day keeps the pause visible rather than urging the click.
+Component: **Resume deletions** on Settings › Storage and `quader admin maintenance resume-deletions` (Q-BAK-130). **Closed on
+2026-12-14** by Q-BAK-135: the resume is refused while a displaced installation's sign of life is younger than 10 minutes.
+
+### H-3671 · A displaced replica keeps writing into the restored installation's locations
+
+Component: the fence of Q-BAK-134. Subject: the reused connections and the revocation journal on them. The fence stops deletes only.
+A displaced worker that still runs jobs uploads what they fetch, and its journal shipper writes the old database's entries below
+`_journal/`. The uploads are orphans for the restored installation, which its sweep removes after the resume (Q-BAK-135 holds the
+resume while the writer signals). A journal entry stays: a later restore of the restored installation replays it, and the replay
+applies only removals (ADR-158), so a token or grant that the old database removed after the restore is removed there too, or is
+reported unknown. Live only while a displaced installation keeps running, which its readiness, its `ERROR` line and the refused resume
+show. Mitigation: stop the old installation as the refusal says.

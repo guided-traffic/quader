@@ -11,8 +11,9 @@ import { pauseOrphans, pauseReason } from './storage-model';
 
 /**
  * **Resume deletions** (backup-and-restore.md Q-BAK-130, D-R1 of R-BAK-025): the dialog names the pause (since, why, what waits for the
- * orphan sweep), what resumes, and the one condition that matters: the old installation is stopped for good (H-2800). The request runs in
- * the dialog with the spinner; a refusal stays in it with everything the answer carried (R-UI-214, R-UI-216). The answer closes it.
+ * orphan sweep), what resumes, and the one condition that matters: the old installation is stopped for good, which the server checks
+ * too (Q-BAK-135). The request runs in the dialog with the spinner; a refusal stays in it with everything the answer carried (R-UI-214,
+ * R-UI-216). The answer closes it.
  */
 @Component({
   selector: 'quader-resume-deletions-dialog',
