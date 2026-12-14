@@ -557,6 +557,15 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **Test and Release 49239408281** (e14629171, 2026-12-14) released nothing: `unit tests` failed, so Semantic Release skipped; three
+  causes, none a flake. `unit tests`: `TestR_ARCH_024_AStepThatDoesNotReturnSaysWhichAreaItIsIn` saw a third warning after the step had
+  returned, a tick of `watchStep`'s watcher that raced the close; the stop now waits for the watcher (4d0c8fb1f, reproduced with
+  `-race -count=300 -cpu 1,2` and green with the fix). `integration (shard c)`: the identity tests `TestAPIOperations` and
+  `TestR_AUTH_039_SCIMProvisioning` got `/status/breakGlass/lockout/threshold: number must be at least 1` because the harness's
+  break-glass settings had no lockout, which RS-20 made part of the status; the harness carries the lockout a replica starts with
+  (0d5b2fc0f). `e2e (npm)`: `TestNPMTrustedPublishing` got 403 for all three clients on a publish through `e2e/npm-all`, a fixture
+  whose mapping granted only `npm-local` while a write through a virtual needs read on the virtual (R-AUTHZ-009 rule 5); the mapping
+  grants both, the token was not widened, and an integration case of area `ci` holds the gate (f69c6bcb9).
 - **Test and Release 49224396540** (e8ac1280b, 2026-12-14) released v0.293.0; two jobs that do not gate failed. `integration (shard c)`:
   the `package_owned_by_other_owner` copy code of 49216818622, fixed in chain 6 (49a88d1b9). `UI layout checks (screens, part 4 of 6)`:
   `new-go-remote as power` did not see `upstream-test-hint` within 15 s after the route answered the upstream test; rendered again on

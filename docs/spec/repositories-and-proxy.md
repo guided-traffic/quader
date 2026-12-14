@@ -1512,8 +1512,9 @@ Acceptance criteria:
 ### R-REPO-021 · Default deployment target
 Priority: **MVP** · Covers: REPO-038
 
-- `virtual.deployTarget` names a local repository of the virtual repository's own project in the effective member list (never a
-  member of the project `upstream`, whose repositories are remote). Without one, the
+- `virtual.deployTarget` names a local repository of the virtual repository's own project among its direct members, never one
+  that a nested virtual member brings in and never a member of the project `upstream`, whose repositories are remote
+  ([Q-REPO-587](#q-repo-587--a-deploy-target-stays-a-direct-local-member)). Without one, the
   virtual repository is read-only: writes answer 405 `no_deploy_target`, and format pages leave the
   publish resources out of their service documents.
 - A write through the virtual address (format publish, `PUT /files/<projectKey>/<virtual>/<path>`) MUST be
