@@ -97,8 +97,8 @@ func memberDelivery(rq *formats.Request, key qname.Repo) *rules.Set {
 	return nil
 }
 
-// highestOf is the highest version of the entries by the precedence of semantic versioning (R-ANS-002), as a local collection's
-// highest_version is its newest version; "" for none.
+// highestOf is the collection's highest_version among the entries (Q-ANS-158): the highest release, a pre-release only where none is
+// listed (version.CompareHighest); "" for none.
 func highestOf(entries []galaxydoc.VersionEntry) string {
 	best, have := version.Semver{}, ""
 	for _, e := range entries {
@@ -106,9 +106,23 @@ func highestOf(entries []galaxydoc.VersionEntry) string {
 		if err != nil {
 			continue
 		}
-		if have == "" || version.Compare(v, best) > 0 {
+		if have == "" || version.CompareHighest(v, best) > 0 {
 			best, have = v, e.Version
 		}
 	}
 	return have
+}
+
+// higher reports whether a is the higher of two versions for a collection's highest_version (Q-ANS-158); one that does not parse is
+// never higher, and every version is higher than one that does not parse.
+func higher(a, b string) bool {
+	va, ea := version.Parse(a)
+	vb, eb := version.Parse(b)
+	switch {
+	case ea != nil:
+		return false
+	case eb != nil:
+		return true
+	}
+	return version.CompareHighest(va, vb) > 0
 }

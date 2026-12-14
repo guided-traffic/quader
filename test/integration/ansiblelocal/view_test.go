@@ -3,6 +3,7 @@
 package ansiblelocal
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -10,7 +11,7 @@ import (
 
 // TestR_ANS_026_ThePackageScreensShowACollection: the package list shows the collection with its description and tags, the versions are
 // ordered by semantic-version precedence, and the version details carry the licenses, the metadata of the manifest and the README
-// read from the archive (R-ANS-026, R-API-029).
+// read from the archive (R-ANS-026, R-API-029); the collection document names the screens' latest version as its highest (R-ANS-004).
 func TestR_ANS_026_ThePackageScreensShowACollection(t *testing.T) {
 	e := newEnv(t)
 	for _, v := range []string{"1.0.0", "1.10.0", "1.2.0", "2.0.0-rc.1"} {
@@ -29,6 +30,15 @@ func TestR_ANS_026_ThePackageScreensShowACollection(t *testing.T) {
 	if first["name"] != "acme.tools" || first["description"] != "A test collection." || first["latestVersion"] != "1.10.0" {
 		t.Errorf("the list shows %v", first)
 	}
+	t.Run("R-ANS-004 the collection document's highest version is the screens' latest version", func(t *testing.T) {
+		// The highest release, though 2.0.0-rc.1 has the higher precedence (Q-ANS-158).
+		var col struct {
+			HighestVersion struct{ Version string } `json:"highest_version"`
+		}
+		if a := e.get(e.tokC, "v3/collections/acme/tools/"); a.Status != 200 || json.Unmarshal(a.Body, &col) != nil || col.HighestVersion.Version != "1.10.0" {
+			t.Errorf("the collection: %d %s", a.Status, a.Body)
+		}
+	})
 	if found := e.st.Do(e.r, "GET", "/api/v1/packages?format=ansible&q=test+collection", e.tokC, nil); found.Status != 200 || len(found.JSON(t)["items"].([]any)) != 1 {
 		t.Errorf("search by description: %d %s", found.Status, found.Body)
 	}

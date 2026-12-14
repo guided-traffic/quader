@@ -12445,10 +12445,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 <!-- coverage-gen:begin decisions -->
 ### Q-ANS
 
-118 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
+119 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-ANS: 118 questions</summary>
+<summary>Q-ANS: 119 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12570,6 +12570,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-155](spec/formats/ansible.md#q-ans-155--the-reindex-after-a-restore-stays-the-repositorys-whole-reindex) | The reindex after a restore stays the repository's whole reindex | Decided by the development agent on 2026-12-14 in building M8-P2 | (a) for now; (b) or (c) close H-3505. | — |
 | [Q-ANS-156](spec/formats/ansible.md#q-ans-156--a-targets-tombstone-holds-against-a-copy-as-against-a-publish) | A target's tombstone holds against a copy as against a publish | Decided by the development agent on 2026-12-14 | (a). | — |
 | [Q-ANS-157](spec/formats/ansible.md#q-ans-157--a-copy-takes-the-generated-documentation-along-and-the-target-generates-what-the-source-did-not) | A copy takes the generated documentation along, and the target generates what the source did not | Decided by the development agent on 2026-12-14 | (a). | [ADR-496](#adr-496--a-copy-writes-what-the-targets-publish-writes-at-once-from-the-sources-rows-and-leaves-the-rest-to-the-targets-jobs) |
+| [Q-ANS-158](spec/formats/ansible.md#q-ans-158--a-collections-highest_version-is-its-highest-release-a-pre-release-only-without-one) | A collection's highest_version is its highest release, a pre-release only without one | Decided by the development agent on 2026-12-14 | (a). | — |
 
 </details>
 

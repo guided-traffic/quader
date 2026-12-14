@@ -144,6 +144,13 @@ func (s *Store) Collection(_ context.Context, repoID int64, name string) (rows.C
 		Namespace: ns, Name: n, CollectionID: rows.CollectionUUID(repoID, name), HighestVersion: all[0].Version, CreatedAt: all[0].PublishedAt,
 		UpdatedAt: all[0].PublishedAt, Deprecated: deprecated,
 	}
+	// The highest release, the highest pre-release where there is none, as the statement orders (Q-ANS-158).
+	for _, v := range all {
+		if p, err := version.Parse(v.Version); err == nil && p.Pre == nil {
+			c.HighestVersion = v.Version
+			break
+		}
+	}
 	for _, v := range all {
 		if v.PublishedAt.Before(c.CreatedAt) {
 			c.CreatedAt = v.PublishedAt

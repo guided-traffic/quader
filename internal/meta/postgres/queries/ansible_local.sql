@@ -65,14 +65,15 @@ SELECT repo_id, name, version, sort_key, item_id, sha256, size, requires_ansible
 SELECT count(*)::bigint FROM ansible_collection_versions WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text;
 
 -- name: AnsibleCollectionSummary :one
--- What the collection document shows: the first and the newest publish, the newest version by precedence, and whether the collection
--- is deprecated (R-ANS-060).
+-- What the collection document shows: the first and the newest publish, the highest version (the highest release, a pre-release only
+-- where the collection has no release, Q-ANS-158: a version is a pre-release when its text before any build metadata holds a '-', which
+-- the core of three numbers never does), and whether the collection is deprecated (R-ANS-060).
 SELECT count(*)::bigint AS versions,
        COALESCE((extract(epoch FROM min(published_at)) * 1000000)::bigint, 0)::bigint AS created_us,
        COALESCE((extract(epoch FROM max(published_at)) * 1000000)::bigint, 0)::bigint AS updated_us,
        COALESCE((SELECT v.version FROM ansible_collection_versions v
                   WHERE v.repo_id = sqlc.arg(repo_id)::bigint AND v.name = sqlc.arg(name)::text
-                  ORDER BY v.sort_key DESC LIMIT 1), '')::text AS highest,
+                  ORDER BY strpos(split_part(v.version, '+', 1), '-') = 0 DESC, v.sort_key DESC LIMIT 1), '')::text AS highest,
        EXISTS (SELECT 1 FROM ansible_collection_deprecations d
                 WHERE d.repo_id = sqlc.arg(repo_id)::bigint AND d.name = sqlc.arg(name)::text)::boolean AS deprecated
   FROM ansible_collection_versions

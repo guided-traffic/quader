@@ -110,6 +110,19 @@ func numeric(s string) bool {
 // Compare orders two versions by the precedence of semantic versioning 2.0.0, build metadata ignored: -1, 0 or +1.
 func Compare(a, b Semver) int { return bytes.Compare(SortKey(a), SortKey(b)) }
 
+// CompareHighest orders two versions as a collection's highest_version picks them (formats/ansible.md Q-ANS-158): every release above
+// every pre-release, then by precedence, so a pre-release is the highest only where no release exists, as the reference Galaxy server
+// picks it.
+func CompareHighest(a, b Semver) int {
+	switch {
+	case a.Pre == nil && b.Pre != nil:
+		return 1
+	case a.Pre != nil && b.Pre == nil:
+		return -1
+	}
+	return Compare(a, b)
+}
+
 // Same reports whether two version strings are the same version for immutability: equal in precedence, so versions that differ only
 // in build metadata are one (R-ANS-002, R-ANS-008). A string that is no version is only the same as itself.
 func Same(a, b string) bool {

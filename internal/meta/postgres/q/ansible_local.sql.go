@@ -221,7 +221,7 @@ SELECT count(*)::bigint AS versions,
        COALESCE((extract(epoch FROM max(published_at)) * 1000000)::bigint, 0)::bigint AS updated_us,
        COALESCE((SELECT v.version FROM ansible_collection_versions v
                   WHERE v.repo_id = $1::bigint AND v.name = $2::text
-                  ORDER BY v.sort_key DESC LIMIT 1), '')::text AS highest,
+                  ORDER BY strpos(split_part(v.version, '+', 1), '-') = 0 DESC, v.sort_key DESC LIMIT 1), '')::text AS highest,
        EXISTS (SELECT 1 FROM ansible_collection_deprecations d
                 WHERE d.repo_id = $1::bigint AND d.name = $2::text)::boolean AS deprecated
   FROM ansible_collection_versions
@@ -241,8 +241,9 @@ type AnsibleCollectionSummaryRow struct {
 	Deprecated bool
 }
 
-// What the collection document shows: the first and the newest publish, the newest version by precedence, and whether the collection
-// is deprecated (R-ANS-060).
+// What the collection document shows: the first and the newest publish, the highest version (the highest release, a pre-release only
+// where the collection has no release, Q-ANS-158: a version is a pre-release when its text before any build metadata holds a '-', which
+// the core of three numbers never does), and whether the collection is deprecated (R-ANS-060).
 func (q *Queries) AnsibleCollectionSummary(ctx context.Context, arg AnsibleCollectionSummaryParams) (AnsibleCollectionSummaryRow, error) {
 	row := q.db.QueryRow(ctx, ansibleCollectionSummary, arg.RepoID, arg.Name)
 	var i AnsibleCollectionSummaryRow

@@ -263,7 +263,9 @@ Acceptance criteria:
   link that, followed, returns the other with `next: null`.
 - The version document's `download_url` starts with `<base>/api/ansible/web/ansible-local/v3/artifacts/collections/` whatever `Host`
   header the request carried (the base URL rule of R-EP-003).
-- A collection document of a local collection has `highest_version.version` equal to the newest by semver, not by publish time.
+- A collection document of a local collection has `highest_version.version` equal to the highest release by semver, not the newest by
+  publish time; a pre-release only where the collection has no release: with `1.10.0` and `2.0.0-rc.1` published it is `1.10.0`
+  ([Q-ANS-158](#q-ans-158--a-collections-highest_version-is-its-highest-release-a-pre-release-only-without-one)).
 
 ### R-ANS-005 · Collection download
 Priority: **P1** · Covers: PKG-ANSIBLE-005
@@ -721,7 +723,7 @@ Priority: **P1** · Covers: PKG-ANSIBLE-008, PKG-ANSIBLE-009
 - **Removal.** What the cache holds stays served when the upstream removes a version or the whole collection
   ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-029, Q-REPO-494): a cached archive stays downloadable by path, and the
   stored documents of a deleted collection are served as stored. A version whose archive the remote cached (the row its manifest wrote,
-  Q-ANS-76) stays in the version list and counts for the collection's `highest_version`, also after the upstream dropped it: the list is
+  Q-ANS-76) stays in the version list and counts for the collection's `highest_version` (the higher release wins, Q-ANS-158), also after the upstream dropped it: the list is
   the stored pages plus the held versions they lack, newest first, read with every request in one statement whose digest is part of the
   validator, and a virtual repository merges a remote member's part with them. `ansible-galaxy collection install` of an exact version
   keeps working.
@@ -912,7 +914,8 @@ A virtual repository serves local and remote Ansible repositories behind one ser
   document announces, so the merge reads the document of every version that a local and a remote member both hold, and of no other
   ([Q-ANS-45](#q-ans-45--the-digest-conflict-is-looked-for-in-the-versions-a-local-and-a-remote-member-share)). Order: semver descending; `meta.count` is the merged count; pagination is cut after
   the merge, so a client's `limit` and `offset` are consistent across members.
-- **Collection document.** `highest_version` is the highest of the merged list; `created_at` is the earliest, `updated_at` the latest of
+- **Collection document.** `highest_version` is the highest release of the merged list, a pre-release only where the list holds no release
+  ([Q-ANS-158](#q-ans-158--a-collections-highest_version-is-its-highest-release-a-pre-release-only-without-one)); `created_at` is the earliest, `updated_at` the latest of
   the members'.
 - **Version document.** The first member that holds the version; the document is rendered neutrally (R-ANS-004: absolute addresses
   of the virtual repository, `signatures` of the serving member). A remote member's cached versions are listed first for a caller who
@@ -1907,7 +1910,7 @@ R-CUR-007), from the protocol research of 2026-11-23:
 | One version's download | the collection archive the version document names (R-ANS-017); a role's archive by its id |
 
 - **Documents:** the version list served from the stored pages lists the delivered versions, `meta.count` counts them and the links are
-  computed over them; the collection document's `highest_version` is the highest delivered version; the version document and the
+  computed over them; the collection document's `highest_version` is the highest delivered release, a pre-release only where none is delivered (Q-ANS-158); the version document and the
   archive of a refused version answer the refusal of R-CUR-004; a collection without a delivered version answers it at its document, with the reason `outsideRange` where none of
   its versions lies in the range of its allow ([remote-curation.md](../remote-curation.md) R-CUR-026).
 - **The rules** see a collection by `<ns>.<name>` and a role by the name the format gives it, as the patterns did (H-856 stands).
@@ -4518,6 +4521,34 @@ or none yet.
 `TestR_ANS_012_ACopyWithoutGeneratedDocumentationQueuesTheTargetsReindex` (unit, milliseconds),
 `TestR_ANS_012_ACopiedVersionIsServedByTheTargetWithItsSignatureAndDocumentation` (`ansiblelocal`, about 2.5 s).
 
+### Q-ANS-158 · A collection's highest_version is its highest release, a pre-release only without one
+
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner objects
+(H-1970 closed). R-ANS-004, R-ANS-017, R-ANS-022, R-ANS-047.
+
+Context: the `highest_version` of a collection document was the highest version by precedence, so it named `2.0.0-rc.1` above `1.9.0`,
+while the package screens' latest version is `1.9.0` ([Q-ANS-92](#q-ans-92--a-collection-version-with-a-pre-release-part-is-a-pre-release-on-the-screens)).
+The reference Galaxy server picks the highest release and a pre-release only where none exists (pulp_ansible
+`get_highest_version_string_from_cv_objects`, main), so a tool that reads the document saw another version from Quader than from it.
+`ansible-galaxy collection install` picks from the version list, so what it installs does not change.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The highest release; a pre-release only where the collection has none (chosen)** | The document names what the screens name and what the reference server names; one rule for local, remote and virtual | A collection that publishes only release candidates for a while names its last release, not the candidate |
+| (b) The highest by precedence, pre-releases included | The plain order of semantic versioning | A tool reading the document sees a pre-release as the collection's version; differs from the screens and the reference server |
+
+**Choice:** (a). **Rationale:** a pre-release is what a person asks for by name; the version a collection is known by is its release, as
+on the screens. **Applied:** `version.CompareHighest` of [version.go](../../../internal/formats/ansible/version/version.go), used by
+`highestOf` and `higher` of [delivery.go](../../../internal/formats/ansible/delivery.go) (a remote's delivered and held versions),
+`MergeCollection` of [merge.go](../../../internal/formats/ansible/merge/merge.go) (a virtual's document) and the query
+`AnsibleCollectionSummary` of [ansible_local.sql](../../../internal/meta/postgres/queries/ansible_local.sql) (a local document). A remote
+without delivery rules and without a held version above it passes the upstream's own `highest_version` through, as before.
+**Applied in the spec:** R-ANS-004, R-ANS-017, R-ANS-022, R-ANS-047. Tests:
+`TestR_ANS_017_TheHighestVersionIsTheHighestReleaseAPreReleaseOnlyWithoutOne`,
+`TestR_ANS_022_TheMergedHighestVersionIsTheHighestRelease` (unit, milliseconds), the subtest
+"R-ANS-004 the collection document's highest version is the screens' latest version" of
+`TestR_ANS_026_ThePackageScreensShowACollection` (`ansiblelocal`, one request, 0.01 s).
+
 ## What this does not cover
 
 ### H-2182 · The screen's upload needs the packages family on the UI's own endpoint
@@ -4610,15 +4641,6 @@ and anything else is code. What remains, each by design and named here so that n
 The upstream's `docs-blob/` carries `doc_strings` `{}` for a role (community.sops 2.2.1, read on 2026-11-26), and a remote's
 documentation is the upstream's (R-ANS-033), so a role of a remote shows its README and no entry points, although the cached archive holds
 the argument specs. Live for every remote role with argument specs; reading them at the fill as the changelog is would close it.
-
-### H-1970 · A collection document's highest_version counts a pre-release
-
-The `highest_version` of a collection document (R-ANS-004, R-ANS-047) is the highest version by precedence, a pre-release among them, so
-it names `2.0.0-rc.1` above `1.9.0`, while the package screens' latest version is `1.9.0` (Q-ANS-92). `ansible-galaxy collection install`
-picks its version from the version list and passes pre-releases over unless asked, so what it installs does not depend on the member. Not
-verified: whether the reference Galaxy server leaves pre-releases out of `highest_version` while a release exists; if it does, a client
-or a tool that reads the member sees another version from Quader. Live for every local and remote collection whose highest version is a
-pre-release.
 
 ### H-839 · A remote's signatures are verified and shown, and refuse nothing
 

@@ -115,6 +115,24 @@ func TestR_ANS_022_TheCollectionTakesTheHighestVersionTheEarliestCreationAndTheL
 	}
 }
 
+// TestR_ANS_022_TheMergedHighestVersionIsTheHighestRelease: a pre-release of higher precedence does not name the merged collection while a
+// release is listed; a list of pre-releases only names its highest (Q-ANS-158).
+func TestR_ANS_022_TheMergedHighestVersionIsTheHighestRelease(t *testing.T) {
+	for _, c := range []struct {
+		list []string
+		want string
+	}{
+		{[]string{"2.0.0-rc.1", "1.10.0", "1.2.0"}, "1.10.0"},
+		{[]string{"2.0.0", "2.0.0-rc.1"}, "2.0.0"},
+		{[]string{"2.0.0-rc.2", "2.0.0-rc.1"}, "2.0.0-rc.2"},
+		{[]string{"1.0.0+build.2"}, "1.0.0+build.2"},
+	} {
+		if got := MergeCollection(entries(c.list...), nil).HighestVersion; got != c.want {
+			t.Errorf("%v: %q, want %q", c.list, got, c.want)
+		}
+	}
+}
+
 func TestR_ANS_022_TwoPartsOfOneMemberNeverConflictWithEachOther(t *testing.T) {
 	// A remote member's cached and uncached versions are two parts; the same member is no conflict with itself.
 	a := Part{Member: "remote", Tier: 2, Entries: entries("1.0.0"), SHA256: map[string][32]byte{"1.0.0": sum(1)}}

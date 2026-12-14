@@ -249,7 +249,7 @@ func (f *Format) remoteCollection(ctx context.Context, rq *formats.Request, w ht
 		if highest != "" {
 			s.HighestVersion = highest
 		}
-		if h := heldHighest(held, set, ns+"."+name); h != "" && (s.HighestVersion == "" || newer(h, s.HighestVersion)) {
+		if h := heldHighest(held, set, ns+"."+name); h != "" && (s.HighestVersion == "" || higher(h, s.HighestVersion)) {
 			s.HighestVersion = h
 		}
 		return galaxydoc.RenderCollection(s, remoteAddr(rq)), nil

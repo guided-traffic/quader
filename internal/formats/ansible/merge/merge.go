@@ -113,7 +113,8 @@ func Page(entries []VersionEntry, limit, offset int) []VersionEntry {
 
 // Collection is what the members' collection documents contribute to the merged collection document.
 type Collection struct {
-	// HighestVersion is the highest of the merged list, "" for an empty list.
+	// HighestVersion is the highest release of the merged list, its highest pre-release where it lists no release (Q-ANS-158), ""
+	// for an empty list.
 	HighestVersion string
 	// CreatedAt is the earliest and UpdatedAt the latest of the members'; a zero time is no information.
 	CreatedAt, UpdatedAt time.Time
@@ -125,8 +126,14 @@ type Times struct{ CreatedAt, UpdatedAt time.Time }
 // MergeCollection derives the merged collection document from the merged list (newest first) and the members' times.
 func MergeCollection(merged []VersionEntry, members []Times) Collection { //nolint:revive // see MergeLists
 	var c Collection
-	if len(merged) > 0 {
-		c.HighestVersion = merged[0].Version
+	best, have := version.Semver{}, false
+	for _, e := range merged {
+		if v, err := version.Parse(e.Version); err == nil && (!have || version.CompareHighest(v, best) > 0) {
+			best, have, c.HighestVersion = v, true, e.Version
+		}
+	}
+	if !have && len(merged) > 0 {
+		c.HighestVersion = merged[0].Version // a list of strings that are no semantic versions keeps its first
 	}
 	for _, m := range members {
 		if !m.CreatedAt.IsZero() && (c.CreatedAt.IsZero() || m.CreatedAt.Before(c.CreatedAt)) {
