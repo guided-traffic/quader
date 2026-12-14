@@ -4644,7 +4644,8 @@ change notice goes per collection whose documents the batch removed, as npm send
 [remote_rows.go](../../../internal/formats/ansible/remote_rows.go), `DropDocuments` of
 [formatdata/ansible/remote_rows.go](../../../internal/formatdata/ansible/remote_rows.go), the statements `AnsibleRemoteDrop*` and
 `AnsibleRolesDrop*`; `Descriptor.DocumentRows`. Tests: `TestR_STOR_045_ARemovedGalaxyDocumentTakesTheRowsItsFillWrote` (unit, milliseconds),
-kit check 34.
+kit check 34, and the statements against PostgreSQL in `TestR_STOR_045_TheCleanupsStatementsTakeTheRowsOfWhatTheRemoteDoesNotHold`
+(integration `ansibleremote`, about 3 s: a held and an unheld collection, a held and an unheld role looked up in mixed case).
 
 ## What this does not cover
 
