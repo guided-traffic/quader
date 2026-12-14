@@ -628,6 +628,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    owns its request from the main installation's answer on, so a client that leaves then no longer costs the fill (Q-BAS-573).
    FC-52: the Debian gate's memory of parses is the replica's, not the process's, and a stored SHA-512 copy keeps its index's rows
    (Q-DEB-165).
+   RS-36 and FC-53 landed the same day, with a fix of the render check `clipped`. RS-36: a render walk's act notes at each of its
+   still frames whether a finite animation runs and looks once more after one ran, so what an animation's end begins is waited for
+   also when the animation ended during the watch. FC-53: the Debian gate tells a parse that failed and waits for its retry from one
+   that ended; it neither waits for nor remembers the former, so the next fill moves the retry to now (Q-DEB-163). The check
+   `clipped` counts the gap of the row a cut text shares with the next control as spacing, not as room (R-UI-173).
 6. **The agent harness, from the next session on** (the owner, 2026-12-14: "Es soll also ausgearbeitet aber nicht bearbeitet
    werden"): planned in [agent-plan.md](plans/agent-plan.md) with his thirteen decisions: a chat in Quader's UI on the model endpoint
    the instance administrator enters, which reads, navigates and fills every view and form while the user's click saves; the manual's
@@ -719,8 +724,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   - The suggestions' fix of RS-31 shows no effect today (Hugging Face's details do not read by class, Terraform selects by version
     id; derived from the code).
 - **What FC-50, RS-33, RS-35, FC-51, RS-34, RS-37 and FC-52 left** (their builders, 2026-12-14):
-  - A parse that failed and waits for its retry marks its scope as parsed, so after one transient upstream failure the gate does not
-    parse it again for the not-found period (read, not tested): FC-53. Not run: APT through Quader itself (the stub was measured).
+  - Not run: APT through Quader itself (the stub was measured).
     An upstream release that names other bytes for a path in `SHA256` and in `SHA512` loses its SHA-512 copy at the housekeeping
     (Q-DEB-164); accepted, an upstream fault.
   - The next migration is `00274`: the migration steps test refuses a gap, and `00274` to `00277` were reserved but not used.
@@ -728,6 +732,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
     Ansible role's unused documentation tree is no longer in the catalogue. A client that leaves in the instant the transport hands
     back the answer still ends the fill (Q-BAS-573's option (c) would cost a slot per departed client); an abandoned handover
     records no outcome. All accepted.
+- **What RS-36 and FC-53 left** (their builders, 2026-12-14):
+  - `settle()` and `resizeAndSettle` of `web/e2e/renders/settle.ts` still ask for running animations only after their quiet
+    watch; no walk meets an animation there today (dormant).
+  - While an upstream keeps failing, every fill of a package file of the scope moves the parse's retry to now, so it costs one
+    parse job a fill until the job's five attempts are spent (Q-DEB-163); accepted.
 - **A Rekor v2 log entry carries an inclusion proof and no promise, and the upload's check refuses it as `log_entry_invalid`**
   (PY-P5, 2026-12-12: an inclusion proof signs no time, so the check takes the time from the promise): once publishers' attestations
   carry such entries, a signed timestamp (RFC 3161) is the time source to accept beside the promise (the builder of PY-P5's
@@ -743,7 +752,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   ended is waited for" got `frames`: `standing()` of `web/e2e/renders/settle.ts` counts the running animations after its quiet
   watch, and on a loaded WebKit the dialog's 300 ms had ended by then while its end's fetch began later: RS-36. In part 3 of 6
   the screens `admin-user-configured` and `admin-usage-caller` stopped at 15 s waits on one runner at 18:51; green in chain 16's
-  run and in both local gates, so taken for the runner's load until a second run shows them.
+  run and in both local gates, so taken for the runner's load until a second run shows them. Chain 18's run passed part 3.
+- **Chain 18's run (3f201d5e8, 2026-12-14):** parts 4, 5 and 6 of the screens failed on `repositories` as plain user, power user
+  and administrator at 390 px, light, state `chips`: "Format: npm" in a squeezed filter chip (RS-31) was cut by 4 px with 4 px
+  "free" beside it. The 4 px were the chip's gap before its remove button, which the check `clipped` counted as room; the
+  product was right. Chain 20 fixes the check, with a fixture case that fails without the fix in all three browsers.
 - **Chain 18 was pushed with `TestR_DEB_022_APackageFileFetchedAfterItsIndexRowsWentIsVerified` failing** (FC-48's case, 2 of
   3 runs alone): the gate's memory of parses was keyed by repository id on the format, which a process holds once, and the
   integration stacks clone one template, so a run found an earlier stack's mark; and the test removed the rows while a second
