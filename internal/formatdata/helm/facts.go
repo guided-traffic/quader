@@ -3,12 +3,12 @@ package helm
 import (
 	"context"
 	"encoding/json"
-	"io"
 	"math"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/chartarchive"
 	"github.com/guided-traffic/quader/internal/formats/helm/rows"
 	"github.com/guided-traffic/quader/internal/formats/helm/version"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -22,11 +22,6 @@ import (
 // What the Helm format reads of a stored chart version beyond its index entry (formats/helm.md R-HELM-012, R-HELM-021, R-HELM-022): the
 // runtime and the dependencies its Chart.yaml declares, the statements of the package screens over the version's attributes and its
 // archive, and the deprecation set through the platform (queries/helm_view.sql).
-
-// BlobReader opens a stored blob whole, verified against its digest; the composition root binds the blob store.
-type BlobReader interface {
-	Open(ctx context.Context, sha256 [32]byte, size int64) (io.ReadCloser, error)
-}
 
 // Runtimes reads the runtime a chart version declares (R-VULN-038, R-HELM-022): its kubeVersion, a constraint over Kubernetes' releases
 // as Helm reads it (github.com/Masterminds/semver/v3), as written. None declares none, and neither does a text the library does not read.
@@ -195,16 +190,9 @@ func (s *Store) SetDeprecation(ctx context.Context, tx meta.Tx, c rows.Deprecati
 	return true, s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventPackageMetadataChanged, c.RepoKey, c.Name, c.Actor, raw))
 }
 
-// OpenArchive implements the port; a replica without the blob store reads none.
-func (s *Store) OpenArchive(ctx context.Context, sha256 [32]byte, size int64) (io.ReadCloser, bool, error) {
-	if s.o.Blobs == nil {
-		return nil, false, nil
-	}
-	body, err := s.o.Blobs.Open(ctx, sha256, size)
-	if err != nil {
-		return nil, false, err
-	}
-	return body, true, nil
+// ChartFiles implements the port through the reader shared with the OCI data port (Options.Charts); a replica without one reads none.
+func (s *Store) ChartFiles(ctx context.Context, sha256 [32]byte, size int64) (chartarchive.Files, bool, error) {
+	return s.o.Charts.Read(ctx, sha256, size)
 }
 
 func rowLimit(limit int) int32 { return int32(min(max(limit, 0), math.MaxInt32)) } //nolint:gosec // bounded above

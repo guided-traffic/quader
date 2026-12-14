@@ -235,9 +235,9 @@ func chartLayer(blobs []byte) (rows.BlobDescriptor, bool) {
 	return rows.BlobDescriptor{}, false
 }
 
-// chartDocs adds a Helm chart's README and values (R-OCI-042), read on demand from its content layer when the repository holds it:
-// with facts, whether it has a README (wiki content, as every format's README) and its values (content of the layer, with the layer's
-// path); with the README, its text and its file's name. A layer the repository does not hold (a remote's that no client fetched), or
+// chartDocs adds a Helm chart's README and values (R-OCI-042), read from its content layer once per digest (Q-OCI-341) when the
+// repository holds it: with facts, whether it has a README (wiki content, as every format's README) and its values (content of the
+// layer, with the layer's path); with the README, its text and its file's name. A layer the repository does not hold (a remote's that no client fetched), or
 // one that cannot be read, gives neither.
 func chartDocs(ctx context.Context, st Store, d *formats.ViewData, name string, tf rows.TagFacts, want formats.ViewFields) {
 	layer, ok := chartLayer(tf.Image.Blobs)
@@ -253,12 +253,10 @@ func chartDocs(ctx context.Context, st Store, d *formats.ViewData, name string, 
 	if err != nil || len(held) == 0 {
 		return
 	}
-	body, err := st.OpenBlob(ctx, sum, layer.Size)
-	if err != nil {
+	files, ok, err := st.ChartFiles(ctx, sum, layer.Size)
+	if err != nil || !ok {
 		return
 	}
-	files := chartarchive.Read(ctx, body, chartarchive.Readme|chartarchive.Values)
-	_ = body.Close()
 	d.HasReadme = files.Readme != ""
 	if want.Has(formats.ViewReadme) {
 		d.Readme, d.ReadmeFile = files.Readme, files.ReadmeName

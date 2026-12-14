@@ -5,11 +5,11 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
-	"io"
 	"slices"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/chartarchive"
 	"github.com/guided-traffic/quader/internal/formats/helm/chart"
 	"github.com/guided-traffic/quader/internal/formats/helm/rows"
 )
@@ -108,14 +108,15 @@ func (t *twin) SetDeprecation(_ context.Context, _ formats.Tx, c rows.Deprecatio
 	return true, nil
 }
 
-func (t *twin) OpenArchive(_ context.Context, sum [32]byte, _ int64) (io.ReadCloser, bool, error) {
+// ChartFiles reads the files of an archive the twin holds, as the data port's reader reads them on a miss.
+func (t *twin) ChartFiles(ctx context.Context, sum [32]byte, _ int64) (chartarchive.Files, bool, error) {
 	t.mu.Lock()
-	defer t.mu.Unlock()
 	b, ok := t.facts.blobs[sum]
+	t.mu.Unlock()
 	if !ok {
-		return nil, false, nil
+		return chartarchive.Files{}, false, nil
 	}
-	return io.NopCloser(bytes.NewReader(b)), true, nil
+	return chartarchive.Read(ctx, bytes.NewReader(b), chartarchive.Readme|chartarchive.Values), true, nil
 }
 
 // holdArchive lets the twin read an archive's bytes by their digest, as the blob store would.

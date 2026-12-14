@@ -805,8 +805,9 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
 - **The version's data** (Q-HELM-31): `metadata` holds `kind: "helm-chart"`, `chart` (the facts of `Chart.yaml` in the field names of an
   OCI chart's `chart`, R-OCI-042, the annotations a list of `name` and `value`), `digest` (`sha256:<hex>` of the archive), `size` (its bytes), `homepage`,
   `repositoryUrl` (the first source), `images` (`list` of `name` and `image`, `omitted`, `invalid`) and `chartFiles` (`hasValues`, `values`,
-  `valuesCut`, `readmeCut`, `unreadable`), the last read out of the stored archive with the README for a details read only. The licence is
-  the annotation `artifacthub.io/license`.
+  `valuesCut`, `readmeCut`, `unreadable`), the last read out of the stored archive with the README for a details read only, once per digest
+  and replica through the cache the format `oci` fills ([Q-HELM-40](#q-helm-40--a-versions-readme-and-values-are-read-through-the-cache-the-oci-format-fills)).
+  The licence is the annotation `artifacthub.io/license`.
 - Package lists, the search and the suggestions find charts by name, description and keywords (R-API-062).
 - Every view reads again by itself (R-UI-213), every load shows the spinner (R-UI-217), and the page has one scrollbar (R-UI-215).
 
@@ -1449,6 +1450,24 @@ Context: a provenance file is published once per version (R-HELM-010), and one c
 | (c) Every `.prov` accepted | Simple | A published `.prov` replaced, against R-HELM-010 |
 
 **Choice:** (a). **Applied in the spec:** R-HELM-012.
+
+### Q-HELM-40 · A version's README and values are read through the cache the OCI format fills
+
+Status: **Decided by the development agent on 2026-12-14** (package SW-4) — selected from the options below; it stands until the owner
+objects. **Built.** R-HELM-021,
+[ADR-574](../../decisions.md#adr-574--a-charts-files-are-kept-in-one-replica-cache-by-the-archives-digest-which-the-oci-and-the-helm-data-ports-share).
+
+Context: `chartFiles` opened and walked the stored archive on every view of a version's page, as an OCI chart's page did (H-2462 of
+[oci-image-facts.md](../../security/oci-image-facts.md)); no gap of this page recorded it.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The port's `ChartFiles` reads through the OCI port's reader and cache `chart_files` ([Q-OCI-341](oci.md#q-oci-341--a-charts-readme-and-values-are-read-once-per-digest-and-replica)) (chosen)** | One chart in both formats is one blob read once; one bound to size | A Helm page's files count against the OCI pages' bound |
+| (b) A cache of the format's own | Bounds apart | The same chart read twice; two caches of the same thing |
+
+**Choice:** (a). The cost per replica and the gap that remains are the OCI page's (H-3677). **Applied:** `chartFiles` of
+[view.go](../../../internal/formats/helm/view.go), `ChartFiles` of [facts.go](../../../internal/formatdata/helm/facts.go). Test:
+`TestR_HELM_021_AChartPushedToAnOCIAndAHelmRepositoryIsReadOnce` (unit, milliseconds, both data ports over one reader).
 
 ## What this does not cover
 

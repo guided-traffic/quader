@@ -2048,7 +2048,8 @@ whose version page shows the same blocks ([api-and-ui.md](../api-and-ui.md) Q-UI
   (R-API-029), rendered and sanitized by the README renderer as every format's. The values are `metadata.chartFiles` (`values`,
   `valuesCut`, `hasValues`), content of the layer (Q-OCI-273), shown on a tab Values in the code window of the snippets, which highlights
   YAML already (`code-syntax.ts`). A layer the repository does not hold (a
-  remote's that no client fetched) gives neither. Each view of a chart's page reads its package once.
+  remote's that no client fetched) gives neither. The files read are kept per digest in the replica's cache `chart_files`, which the format
+  `helm` shares, so a chart is inflated once per replica, not per view ([Q-OCI-341](#q-oci-341--a-charts-readme-and-values-are-read-once-per-digest-and-replica)).
 - **The page leads with its documentation** ([Q-OCI-276](#q-oci-276--a-charts-version-page-opens-on-its-readme-an-images-keeps-its-page)):
   a chart's version page opens on its tab README where it has one; an image's page is unchanged, and the repository's list is unchanged.
 - **Helm's commands.** The format registers the client `helm` (`Descriptor.Clients`, R-OCI-030) with the templates `configure`
@@ -6142,6 +6143,25 @@ altogether still holds, as a push in flight does. The cascades still count a tra
 index's restore finds it. A foreign layer (R-OCI-056) is no item and holds no restore. The twin's cases in
 `internal/formats/oci/trash_refs_test.go` hold the four paths; the conformance suite (R-OCI-035) the protocol. **Applied in the spec:**
 R-OCI-018's table, the trash bullet of R-OCI-007.
+
+### Q-OCI-341 · A chart's README and values are read once per digest and replica
+
+Status: **Decided by the development agent on 2026-12-14** (package SW-4, [oci-image-facts.md](../../security/oci-image-facts.md) H-2462
+closed) — selected from the options below; it stands until the owner objects. **Built.** R-OCI-042,
+[ADR-574](../../decisions.md#adr-574--a-charts-files-are-kept-in-one-replica-cache-by-the-archives-digest-which-the-oci-and-the-helm-data-ports-share).
+
+Context: `chartDocs` opened the content layer and walked it on every view of a chart's page; the walk inflates what it skips, up to the
+256 MiB declared, so a chart whose first entry is 250 MiB of zeros cost about 76 ms of CPU per view (H-2462, measured 2026-11-30).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The files read (`chartarchive.Files`) kept in the registered cache `chart_files` by the layer's SHA-256, 1,024 entries and 16 MiB per replica, shared with the format `helm`; a failed read of the blob not kept (chosen)** | A digest names one content: no invalidation, every replica answers alike; the repository's hold and the reader's decision are still asked first on every view | 16 MiB per replica; a reader who cycles through more charts than it holds still costs a walk per view (H-3677) |
+| (b) The archive's bytes kept | The walk could ask for other members later | Up to the archive's size per entry for 128 KiB of use, and the walk still runs per view |
+| (c) A bound on the bytes the walk skips | No memory | Still a walk per view; a chart with a large first file before its README loses its README |
+
+**Choice:** (a). **Applied:** `chartDocs` of [view_facts.go](../../../internal/formats/oci/view_facts.go) through the port's `ChartFiles`,
+[chartfiles.go](../../../internal/formatdata/chartfiles/chartfiles.go). Tests: `TestR_OCI_042_AChartsFilesAreReadOncePerDigest`,
+`…_TheChartFilesCacheIsBoundedByEntriesAndBytes`, `…_AFailedReadOfTheBlobIsNotKept` (unit, milliseconds, archives of 100 bytes to 4 KiB).
 
 ## What this does not cover
 

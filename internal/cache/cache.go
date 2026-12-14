@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// Options configure a cache. Exactly one of MaxEntries and MaxBytes is set.
+// Options configure a cache. At least one of MaxEntries and MaxBytes is set; with both, an entry is evicted while either is crossed.
 type Options[K comparable, V any] struct {
 	// MaxEntries bounds the number of entries.
 	MaxEntries int
@@ -58,13 +58,13 @@ type entry[K comparable, V any] struct {
 }
 
 // Register creates a cache in the registry. It panics on a programming error: a
-// bad or duplicate name, no SafetyTTL, no bound or two bounds.
+// bad or duplicate name, no SafetyTTL, no bound, or MaxBytes without Weigh.
 func Register[K comparable, V any](r *Registry, name string, o Options[K, V]) *Cache[K, V] {
 	switch {
 	case o.SafetyTTL <= 0:
 		panic(fmt.Sprintf("cache: %q needs a SafetyTTL (R-ARCH-018)", name))
-	case (o.MaxEntries > 0) == (o.MaxBytes > 0):
-		panic(fmt.Sprintf("cache: %q needs exactly one of MaxEntries and MaxBytes", name))
+	case o.MaxEntries <= 0 && o.MaxBytes <= 0:
+		panic(fmt.Sprintf("cache: %q needs MaxEntries, MaxBytes or both", name))
 	case o.MaxBytes > 0 && o.Weigh == nil:
 		panic(fmt.Sprintf("cache: %q has MaxBytes but no Weigh", name))
 	}

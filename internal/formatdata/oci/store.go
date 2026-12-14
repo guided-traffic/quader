@@ -21,6 +21,8 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formatdata/chartfiles"
+	"github.com/guided-traffic/quader/internal/formats/chartarchive"
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
@@ -37,10 +39,12 @@ type Options struct {
 	Actor func(ctx context.Context) audit.Actor
 	// Signatures queues the background fetch of a remote's signatures (signatures.md R-SIG-026); nil queues nothing.
 	Signatures SignatureFetchQueue
-	// Blobs opens a stored blob by its digest, verified as it is read: the content layer of a Helm chart, whose README and values a
-	// chart's page reads on demand (formats/oci.md R-OCI-042), and the manifest and the configuration the job oci-describe reads
-	// (R-OCI-040). Nil opens none: a chart then shows neither, and the job fails for good.
+	// Blobs opens a stored blob by its digest, verified as it is read: the manifest and the configuration the job oci-describe reads
+	// (R-OCI-040). Nil opens none: the job then fails for good.
 	Blobs BlobOpener
+	// Charts reads the README and values of a Helm chart's content layer for its page, kept per digest and shared with the Helm data
+	// port (formats/oci.md R-OCI-042, Q-OCI-341); nil reads none, and a chart then shows neither.
+	Charts *chartfiles.Reader
 	// Jobs queues the job oci-describe (describe.go) in the transaction of a commit; nil queues none (a restore stores nothing).
 	Jobs Jobs
 	// Caches is the replica's registry, which holds the set of image names with a withheld mark (withheld.go); nil keeps none, and every
@@ -60,12 +64,9 @@ type BlobOpener interface {
 	Open(ctx context.Context, sha256 [32]byte, size int64) (io.ReadCloser, error)
 }
 
-// OpenBlob opens a stored blob (Options.Blobs); a store without one answers not found.
-func (s *Store) OpenBlob(ctx context.Context, sha256 [32]byte, size int64) (io.ReadCloser, error) {
-	if s.o.Blobs == nil {
-		return nil, errs.E(errs.NotFound, errs.CodeNotFound, "oci: the data port reads no blobs")
-	}
-	return s.o.Blobs.Open(ctx, sha256, size)
+// ChartFiles implements the port through the reader shared with the Helm data port (Options.Charts); a store without one reads none.
+func (s *Store) ChartFiles(ctx context.Context, sha256 [32]byte, size int64) (chartarchive.Files, bool, error) {
+	return s.o.Charts.Read(ctx, sha256, size)
 }
 
 // SignatureFetchQueue is the queue of the background fetch of a remote's signatures; *fetch.Queue of internal/signatures/fetch

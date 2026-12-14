@@ -17,6 +17,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/chartarchive"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/oci/manifest"
 	"github.com/guided-traffic/quader/internal/formats/oci/rows"
@@ -699,13 +700,13 @@ func (t *twin) QueueConfigRead(_ context.Context, _ formats.Tx, repo int64, name
 	return nil
 }
 
-// OpenBlob is the twin of the data port's blob reader: the bytes a test put into blobs.
-func (t *twin) OpenBlob(_ context.Context, sum [32]byte, _ int64) (io.ReadCloser, error) {
+// ChartFiles is the twin of the data port's chart reader: the files of the bytes a test put into blobs, read as a miss reads them.
+func (t *twin) ChartFiles(ctx context.Context, sum [32]byte, _ int64) (chartarchive.Files, bool, error) {
 	t.mu.Lock()
-	defer t.mu.Unlock()
 	b, ok := t.blobs[sum]
+	t.mu.Unlock()
 	if !ok {
-		return nil, errs.E(errs.NotFound, errs.CodeNotFound, "no blob")
+		return chartarchive.Files{}, false, errs.E(errs.NotFound, errs.CodeNotFound, "no blob")
 	}
-	return io.NopCloser(bytes.NewReader(b)), nil
+	return chartarchive.Read(ctx, bytes.NewReader(b), chartarchive.Readme|chartarchive.Values), true, nil
 }

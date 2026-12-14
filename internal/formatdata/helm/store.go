@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/backup/tables"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formatdata/chartfiles"
 	"github.com/guided-traffic/quader/internal/formats/helm/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -39,8 +40,9 @@ type Options struct {
 	// Source describes the request of an event; Actor its principal.
 	Source func(ctx context.Context) audit.Source
 	Actor  func(ctx context.Context) audit.Actor
-	// Blobs opens a stored archive, whose README and values a version's page reads (facts.go); nil reads none.
-	Blobs BlobReader
+	// Charts reads the README and values of a stored archive for a version's page, kept per digest and shared with the OCI data port
+	// (facts.go, formats/helm.md Q-HELM-40); nil reads none.
+	Charts *chartfiles.Reader
 	// Jobs queues the fill of a remote's index that the shadowing check asks for (remote_names.go); nil queues none.
 	Jobs Jobs
 }

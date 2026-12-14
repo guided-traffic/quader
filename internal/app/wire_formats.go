@@ -18,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/files"
 	ansibledata "github.com/guided-traffic/quader/internal/formatdata/ansible"
+	"github.com/guided-traffic/quader/internal/formatdata/chartfiles"
 	clamavdata "github.com/guided-traffic/quader/internal/formatdata/clamav"
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
 	gomoddata "github.com/guided-traffic/quader/internal/formatdata/go"
@@ -299,6 +300,8 @@ var _ mavenformat.Store = (*mavendata.Store)(nil)
 func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nugetdata.Jobs, ring *secrets.KeyRing, debCfg config.Deb, ociCfg config.OCI, sig signaturePorts, log *slog.Logger, caches *cache.Registry, changes *cluster.Changes) (map[formats.ID]any, error) {
 	// The background fetch of a remote's signatures (signatures.md R-SIG-026), queued by the OCI, the npm and the PyPI data ports.
 	fetches := signatureFetchQueue(db, queue, sig.RefreshAfter)
+	// The README and values of a Helm chart's archive, read once per digest for the OCI and the Helm formats' pages (ADR-574).
+	charts := chartfiles.New(caches, chartBlobs(blobs))
 	npmOpts := npm.Options{
 		DB: db, Recorder: rec, Source: caller.SourceFrom, Blobs: npmBlobs(blobs),
 		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
@@ -333,6 +336,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 		DB: db, Recorder: rec, Source: caller.SourceFrom,
 		Actor:  func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 		Caches: caches, Log: log.With("component", "oci-withheld-names"), DeclaredUntaggedRetention: ociCfg.UntaggedManifestRetention,
+		Charts: charts,
 	}
 	if changes != nil {
 		ociOpts.Notifier = changes
@@ -341,8 +345,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 		ociOpts.Signatures = fetches
 	}
 	if blobs != nil {
-		// A Helm chart's page reads its README and values from its content layer (formats/oci.md R-OCI-042), and the job oci-describe
-		// a stored manifest and its configuration (R-OCI-040).
+		// The job oci-describe reads a stored manifest and its configuration (R-OCI-040).
 		ociOpts.Blobs = ansibleBlobReader{blobs}
 	}
 	// The description of a stored manifest (R-OCI-040), queued by the commit of a config blob or a manifest; a restore stores nothing.
@@ -444,7 +447,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	// An upload is recorded as package.published in its transaction (formats/helm.md R-HELM-009); a version's page reads its README and
 	// values from the stored archive (R-HELM-021); the shadowing check queues the fill of a remote's index (R-HELM-015).
 	helm, err := helmdata.New(helmdata.Options{
-		DB: db, Recorder: rec, Source: caller.SourceFrom, Blobs: helmBlobs(blobs), Jobs: queue,
+		DB: db, Recorder: rec, Source: caller.SourceFrom, Charts: charts, Jobs: queue,
 		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 	})
 	if err != nil {

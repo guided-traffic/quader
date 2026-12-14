@@ -7,6 +7,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	ansibledata "github.com/guided-traffic/quader/internal/formatdata/ansible"
+	"github.com/guided-traffic/quader/internal/formatdata/chartfiles"
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
 	gomoddata "github.com/guided-traffic/quader/internal/formatdata/go"
 	helmdata "github.com/guided-traffic/quader/internal/formatdata/helm"
@@ -162,9 +163,9 @@ func pypiBlobs(s *blob.Store) pypidata.BlobReader {
 	return npmBlobReader{s}
 }
 
-// helmBlobs is the blob reader of the Helm data port: a stored chart archive a version's page reads its README and values from, whole
-// and verified against the digest (formats/helm.md R-HELM-021).
-func helmBlobs(s *blob.Store) helmdata.BlobReader {
+// chartBlobs is the blob reader of the chart files the OCI and the Helm data ports share: a stored chart archive a version's page reads
+// its README and values from, verified against the digest (formats/helm.md R-HELM-021, formats/oci.md R-OCI-042).
+func chartBlobs(s *blob.Store) chartfiles.BlobOpener {
 	if s == nil {
 		return nil
 	}

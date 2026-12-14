@@ -48,11 +48,8 @@ func TestRegisterRules(t *testing.T) {
 	t.Run("R-ARCH-018 SafetyTTL is mandatory", func(t *testing.T) {
 		mustPanic(t, "a cache without SafetyTTL", func() { Register[string, int](r, "nottl", Options[string, int]{MaxEntries: 1}) })
 	})
-	t.Run("R-ARCH-018 a cache is bounded by entries or bytes, not both and not neither", func(t *testing.T) {
+	t.Run("R-ARCH-018 a cache is bounded by entries, bytes or both, never neither", func(t *testing.T) {
 		mustPanic(t, "no bound", func() { Register[string, int](r, "nobound", Options[string, int]{SafetyTTL: time.Minute}) })
-		mustPanic(t, "two bounds", func() {
-			Register[string, int](r, "twobounds", Options[string, int]{SafetyTTL: time.Minute, MaxEntries: 1, MaxBytes: 1, Weigh: func(string, int) int64 { return 1 }})
-		})
 		mustPanic(t, "bytes without Weigh", func() { Register[string, int](r, "noweigh", Options[string, int]{SafetyTTL: time.Minute, MaxBytes: 1}) })
 	})
 	t.Run("R-ARCH-018 names are unique and well formed", func(t *testing.T) {
@@ -108,6 +105,19 @@ func TestBoundsAndTTL(t *testing.T) {
 		}
 		if st := r.Stats(); len(st) == 0 {
 			t.Error("no stats")
+		}
+	})
+	t.Run("R-ARCH-018 a cache with both bounds evicts while either is crossed", func(t *testing.T) {
+		b := Register[string, []byte](r, "both", Options[string, []byte]{MaxEntries: 2, MaxBytes: 10, SafetyTTL: time.Minute, Weigh: func(_ string, v []byte) int64 { return int64(len(v)) }})
+		b.Set("a", make([]byte, 1))
+		b.Set("b", make([]byte, 1))
+		b.Set("c", make([]byte, 1))
+		if _, ok := b.Get("a"); ok || b.Len() != 2 {
+			t.Errorf("three entries of 1 byte under 2 entries: a kept %v, %d entries", ok, b.Len())
+		}
+		b.Set("d", make([]byte, 10))
+		if _, ok := b.Get("d"); !ok || b.Len() != 1 {
+			t.Errorf("10 bytes beside 1 under 10 bytes: d kept %v, %d entries", ok, b.Len())
 		}
 	})
 }

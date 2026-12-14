@@ -2,10 +2,10 @@ package oci
 
 import (
 	"context"
-	"io"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/chartarchive"
 	"github.com/guided-traffic/quader/internal/formats/oci/rows"
 )
 
@@ -96,9 +96,9 @@ type Store interface {
 	// names the blob as an image's or a chart's configuration not read yet (R-OCI-040, R-OCI-042, Q-OCI-271); a blob no such manifest
 	// waits for queues nothing.
 	QueueConfigRead(ctx context.Context, tx formats.Tx, repoID int64, name string, config [32]byte) error
-	// OpenBlob opens a stored blob by its digest and size, verified as it is read: the content layer of a Helm chart, whose README and
-	// values its page reads on demand (R-OCI-042). A store that reads no blobs answers not found.
-	OpenBlob(ctx context.Context, sha256 [32]byte, size int64) (io.ReadCloser, error)
+	// ChartFiles reads the README and values of a Helm chart's stored content layer, kept per digest for the OCI and the Helm formats'
+	// pages (R-OCI-042, Q-OCI-341); ok is false on a store that reads no blobs, err the failure to open the layer.
+	ChartFiles(ctx context.Context, sha256 [32]byte, size int64) (files chartarchive.Files, ok bool, err error)
 	// TagSizes reads, for the tags with the given version ids, what the size of the image each points at is made of: the content
 	// size of its manifest and, for an index, its children and the ones the repository holds (R-OCI-031, Q-OCI-221). One read for
 	// any number of tags; a version that is not a stored tag of a recorded manifest is absent.

@@ -57,8 +57,9 @@ archives ([chartarchive.go](../../internal/formats/chartarchive/chartarchive.go)
 10,000 entries, 256 MiB declared and 256 KiB read, each file cut at 64 KiB, a link entry never followed and one that points out of the archive refusing the
 read; a file below the chart's root is never taken for its README. The README is wiki content (R-AUTHZ-034), rendered and sanitized by
 the README renderer as every format's; the values are content of the package's blob, shown as text to a caller who may read that blob.
-The package is read only where the repository holds it, and again on every view that asks for the facts or the README: nothing of the
-read is kept ([H-2462](#h-2462--a-charts-version-page-inflates-up-to-256-mib-of-its-package-on-every-view)).
+The package is read only where the repository holds it, once per digest and replica: the files read are kept in the replica's cache
+`chart_files` (Q-OCI-341, 1,024 entries and 16 MiB), which the format `helm` shares, and who sees them is decided on every view as above.
+A read the blob store failed is not kept ([H-3677](#h-3677--a-reader-who-cycles-through-more-charts-than-a-replicas-cache-holds-inflates-one-per-view)).
 
 ## A WebAssembly component
 
@@ -103,11 +104,13 @@ decision holds the page's configuration, has no such pass. A person who may push
 image sees its configuration held on the page while `docker pull` serves it to them. Live since the hold; real for a writer of a gated
 repository before the image is signed; nothing is shown that should not be.
 
-### H-2462 · A chart's version page inflates up to 256 MiB of its package on every view
+### H-3677 · A reader who cycles through more charts than a replica's cache holds inflates one per view
 
-Stage: `chartDocs` of [view_facts.go](../../internal/formats/oci/view_facts.go) with the walk of [chartarchive.go](../../internal/formats/chartarchive/chartarchive.go).
-Subject: the CPU of the replica that serves the version page. Live. The walk skips an entry it does not want by inflating it, bounded only by
-the 256 MiB declared; the 100:1 ratio of the untrusted reader holds for what is read, not for what is skipped. A chart whose first entry is
-250 MiB of zeros (about 250 KiB compressed) before its README costs about 76 ms of a laptop's CPU per view (measured 2026-11-30), several
-times that on a replica with a CPU limit. Who pushes it: a holder of `deploy`; who triggers it: every reader of the version, anonymous on a
-public repository. What makes it real: such a chart and a reader that repeats the page's request.
+Stage: `Read` of [chartfiles.go](../../internal/formatdata/chartfiles/chartfiles.go) with the walk of
+[chartarchive.go](../../internal/formats/chartarchive/chartarchive.go). Subject: the CPU of the replica that serves a chart's version page,
+in an OCI or a Helm repository. Live. A chart's files are kept per digest, so a chart whose first entry is 250 MiB of zeros (about 250 KiB
+compressed) costs its inflation (about 76 ms of a laptop's CPU, measured 2026-11-30) once per replica, not once per view. It costs it again
+for a chart the cache let go: past 1,024 charts or 16 MiB of files, after a day, or for concurrent first views of one chart, which each read
+it. Who pushes them: a holder of `deploy`, one push per chart; who triggers it: every reader of the versions, anonymous on a public
+repository. What makes it real: more such charts than the cache holds (128 whose README and values are at their 64 KiB bounds, 1,024 at most) and a
+reader who requests their pages in turn.

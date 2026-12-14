@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/hex"
 	"encoding/json"
-	"io"
 	"slices"
 	"strings"
 
@@ -40,8 +39,9 @@ type Facts interface {
 	// SetDeprecation sets or clears the platform's deprecation of a live version in tx, `deprecated` of what the index writes of it
 	// (Q-HELM-32), and records package.metadata_changed; changed is false when the version held it already.
 	SetDeprecation(ctx context.Context, tx formats.Tx, c rows.DeprecationChange) (changed bool, err error)
-	// OpenArchive opens a stored archive whole, verified against its digest; ok is false on a replica that reads no blobs.
-	OpenArchive(ctx context.Context, sha256 [32]byte, size int64) (body io.ReadCloser, ok bool, err error)
+	// ChartFiles reads the README and values of a stored archive, kept per digest for the OCI and the Helm formats' pages (Q-HELM-40);
+	// ok is false on a replica that reads no blobs, err the failure to open the archive.
+	ChartFiles(ctx context.Context, sha256 [32]byte, size int64) (files chartarchive.Files, ok bool, err error)
 }
 
 // View is the format's part of the package screens.
@@ -246,19 +246,17 @@ const (
 	unreadableInvalid  = "invalid"
 )
 
-// chartFiles adds a chart's README and values, read on demand from its stored archive, as an OCI chart's are read from its content
-// layer: with facts, whether it has a README and its values (content of the archive's path); with the README, its text and its file's
-// name. An archive the repository does not hold, or a replica that reads no blobs, gives neither.
+// chartFiles adds a chart's README and values, read from its stored archive once per digest (Q-HELM-40), as an OCI chart's are read
+// from its content layer: with facts, whether it has a README and its values (content of the archive's path); with the README, its
+// text and its file's name. An archive the repository does not hold, or a replica that reads no blobs, gives neither.
 func chartFiles(ctx context.Context, st Store, d *formats.ViewData, r rows.ViewVersion, want formats.ViewFields) {
 	if r.Path == "" {
 		return
 	}
-	body, ok, err := st.OpenArchive(ctx, r.SHA256, r.Size)
+	files, ok, err := st.ChartFiles(ctx, r.SHA256, r.Size)
 	if err != nil || !ok {
 		return
 	}
-	files := chartarchive.Read(ctx, body, chartarchive.Readme|chartarchive.Values)
-	_ = body.Close()
 	d.HasReadme = files.Readme != ""
 	if want.Has(formats.ViewReadme) {
 		d.Readme, d.ReadmeFile = files.Readme, files.ReadmeName
