@@ -7,7 +7,7 @@ import os
 os.environ["HF_ENDPOINT"] = "https://quader.example.com/api/huggingface/<project>/<repository>"  # the address of the snippet
 
 from huggingface_hub import snapshot_download
-snapshot_download("Qwen/Qwen2.5-0.5B-Instruct")
+snapshot_download("{{if eq .Class "remote"}}Qwen/Qwen2.5-0.5B-Instruct{{else}}acme/my-model{{end}}")
 ```
 
 Where the certificate of Quader is issued by an internal certificate authority, the client must trust it: `REQUESTS_CA_BUNDLE` or `SSL_CERT_FILE` names the file of the authority for Python, `SSL_CERT_FILE` for llama.cpp.

@@ -15888,10 +15888,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-82 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+83 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 82 questions</summary>
+<summary>Q-HF: 83 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15977,6 +15977,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-116](spec/formats/huggingface.md#q-hf-116--a-stored-files-download-url-is-its-resolve-url-by-commit) | A stored file's download URL is its resolve URL by commit | Decided by the development agent on 2026-12-14 | (a) An optional method of the format contract, `DownloadPath`, answers the path a client downloads a stored file at: `{id}/resolve/{commit}/{file}` | [ADR-543](#adr-543--the-format-contract-gains-the-path-a-client-downloads-a-stored-file-at) |
 | [Q-HF-117](spec/formats/huggingface.md#q-hf-117--every-commit-is-recorded-as-the-publish-of-a-version) | Every commit is recorded as the publish of a version | Decided by the development agent on 2026-12-14 | (a) `package.published` for every commit, with its files; the create's with the guards of a first version | — |
 | [Q-HF-118](spec/formats/huggingface.md#q-hf-118--a-bastions-ask-for-a-xorbs-source-is-answered-with-the-stored-file) | A Bastion's ask for a xorb's source is answered with the stored file | Decided by the development agent on 2026-12-14 | (a) `xetXorb` answers a request with `SourceMaxBytes` at least the file's size with the stored file through `Items.Serve`, after `Items.Check`, without the caller's `Range` | [ADR-554](#adr-554--the-format-contract-gains-a-bastions-ask-for-the-stored-file-a-volatile-answer-is-computed-from) |
+| [Q-HF-121](spec/formats/huggingface.md#q-hf-121--a-local-or-a-virtual-repositorys-download-example-names-a-model-of-the-repository) | A local or a virtual repository's download example names a model of the repository | Decided by the development agent on 2026-12-14 | (a) An install template per class: a remote's names a model of the Hub, a local or a virtual repository's the model the upload writes, `acme/my-model` (`hf.install.local`, `llama.cpp.install.local`) | — |
 
 </details>
 

@@ -548,9 +548,9 @@ caller's token:
 
 | Client | Snippet |
 |---|---|
-| `hf` and `huggingface_hub` (transformers, diffusers, vLLM, SGLang, mlx_lm, TGI) | `export HF_ENDPOINT=<repo URL>` and `export HF_TOKEN="hf_$(printf %s "${QUADER_TOKEN}" \| tr -d _)"`; `hf download <org>/<name>` |
+| `hf` and `huggingface_hub` (transformers, diffusers, vLLM, SGLang, mlx_lm, TGI) | `export HF_ENDPOINT=<repo URL>` and `export HF_TOKEN="hf_$(printf %s "${QUADER_TOKEN}" \| tr -d _)"`; `hf download <org>/<name>`: a remote's example is a model of the Hub, a local or a virtual repository's `acme/my-model` (Q-HF-121) |
 | Python | the same variables, then `snapshot_download("<org>/<name>")` or `AutoModel.from_pretrained("<org>/<name>")` |
-| llama.cpp | `export MODEL_ENDPOINT=<repo URL>` and the same `HF_TOKEN`; `llama-cli -hf <org>/<name>` |
+| llama.cpp | `export MODEL_ENDPOINT=<repo URL>` and the same `HF_TOKEN`; `llama-cli -hf <org>/<name>`, a local or a virtual repository's example `acme/my-model-GGUF` |
 
 `HF_TOKEN` is the token in the Hub's spelling, made in the shell from `QUADER_TOKEN` (`printf` and `tr` work in sh, bash and zsh alike):
 llama.cpp drops a token in another form, and the guide's sign-in section says so in one sentence.
@@ -1530,7 +1530,7 @@ By the owner's product rules ("simple by default, details on demand", R-UI-067):
 | "New Hugging Face repository" | the class (remote, local, virtual), the key, members and visibility | a virtual's members and deployment target; a remote's as today |
 | A local model | its files, branches and tags by name, its card; **Upload files** makes one commit of the chosen files on a branch, `main` in the field | a commit's hash with its copy action (R-UI-283) |
 | A local commit | named by its branches and tags, else by its summary and date ("Upload folder using huggingface_hub, 13.12.2026 10:00"), the same on its branch's list | the hash in **Details** |
-| Setup of a local or virtual repository | `export HF_ENDPOINT=<repo URL>`, `HF_TOKEN` as R-HF-013, `hf upload <org>/<name> ./folder`, and `hf download` as for a remote | `HF_HUB_DISABLE_XET=1` for an upload by LFS |
+| Setup of a local or virtual repository | `export HF_ENDPOINT=<repo URL>`, `HF_TOKEN` as R-HF-013, `hf upload acme/my-model ./my-model`, and `hf download acme/my-model`, a model of the repository ([Q-HF-121](#q-hf-121--a-local-or-a-virtual-repositorys-download-example-names-a-model-of-the-repository)) | `HF_HUB_DISABLE_XET=1` for an upload by LFS |
 
 - The model's URL and the commit URL `hf upload` prints answer a browser with a redirect to the model's and the commit's page (R-HF-021,
   [Q-HF-115](#q-hf-115--a-models-and-a-commits-url-answer-302-to-its-page-and-read-nothing)).
@@ -2943,6 +2943,22 @@ objects. Its entry in the decision log: [ADR-554](../../decisions.md#adr-554--th
 
 **Choice:** (a). `Items.Serve` asks the malware gate for a `Download` route only, so the handler calls `Items.Check` first. **Applied in the
 spec:** R-HF-034, Q-HF-100.
+
+### Q-HF-121 · A local or a virtual repository's download example names a model of the repository
+
+Status: **Decided by the development agent on 2026-12-14** (package RS-31) — selected from the options below; it stands until the owner
+objects.
+
+The download snippets named a model of the Hub (`Qwen/Qwen2.5-0.5B-Instruct`) for every class, which a local repository does not hold.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) An install template per class: a remote's names a model of the Hub, a local or a virtual repository's the model the upload writes, `acme/my-model` (`hf.install.local`, `llama.cpp.install.local`) (chosen) | Go's setup does the same for its local and remote module | The example is one the repository can hold, the same name as the upload above it | Two templates per client |
+| (b) The repository's first model where the screen knows one | The setup dialog reads a model list | A name the reader recognises | The dialog knows no package today; a read per opening for an example |
+| (c) The Hub's model for every class (as built) | — | One template | A local repository's reader downloads a model it never holds |
+
+**Choice:** (a). **Applied in the spec:** R-HF-013, R-HF-014; [setup.go](../../../internal/formats/huggingface/setup.go). A virtual
+repository takes the local example too: its upload goes to its target, and the model it writes is the one the download then names.
 
 ## What this does not cover
 

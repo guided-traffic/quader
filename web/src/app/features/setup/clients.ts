@@ -264,7 +264,9 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
     case 'ansible-galaxy.install.collection':
     case 'ansible-galaxy.install.role':
     case 'hf.install':
+    case 'hf.install.local':
     case 'llama.cpp.install':
+    case 'llama.cpp.install.local':
     case 'pip.install':
     case 'uv.install':
     case 'poetry.install':

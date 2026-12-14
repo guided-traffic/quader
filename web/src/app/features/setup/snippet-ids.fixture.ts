@@ -67,11 +67,13 @@ export const RENDERED_SNIPPET_IDS: Readonly<Record<string, readonly string[]>> =
   'huggingface:hf': [
     'hf.configure.env',
     'hf.install',
+    'hf.install.local',
     'hf.publish',
   ],
   'huggingface:llama.cpp': [
     'llama.cpp.configure.env',
     'llama.cpp.install',
+    'llama.cpp.install.local',
   ],
   'maven:gradle': [
     'gradle.configure.properties',

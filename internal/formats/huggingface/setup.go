@@ -7,21 +7,30 @@ import (
 )
 
 // SetupTemplates are the snippets of R-HF-013 (Q-HF-13) and R-HF-037: the endpoint and the token in the environment, one download, and
-// for a local or a virtual repository one upload of a folder. huggingface_hub reads HF_ENDPOINT and drops a trailing slash, llama.cpp
-// reads MODEL_ENDPOINT before HF_ENDPOINT and adds one where it lacks it, so either form works. The configure snippet writes the token
+// for a local or a virtual repository one upload of a folder. A remote's download names a model of the Hub, a local or a virtual
+// repository's a model of its own, the one the upload writes (Q-HF-121). huggingface_hub reads HF_ENDPOINT and drops a trailing slash,
+// llama.cpp reads MODEL_ENDPOINT before HF_ENDPOINT and adds one where it lacks it, so either form works. The configure snippet writes the token
 // only for a repository that is not anonymously readable; the upload writes it where the configure snippet did not, since every upload
 // needs it. hf upload sends a file by Xet when hf_xet is installed and by LFS otherwise; both need nothing set (the guide's publish).
 func (Format) SetupTemplates() []formats.SetupTemplate {
 	writable := []formats.Class{formats.Local, formats.Virtual}
+	remote := []formats.Class{formats.Remote}
+	hfInstall, hfVersion := "hf download "+formats.SetupPackageRef+"\n", " --revision "+formats.SetupVersionRef
+	// llama.cpp loads the commit the default branch names; it has no way to name another, so a version of the request is said in a
+	// comment, not passed.
+	llamaInstall, llamaVersion := "llama-cli -hf "+formats.SetupPackageRef+"\n", "  # llama.cpp loads what main names now, not "+formats.SetupVersionRef
 	return []formats.SetupTemplate{
 		{
 			ID: "hf.env.configure", Client: ClientHF, Section: "configure", Lang: "shell",
 			Template: "export HF_ENDPOINT={{shell (trimslash .RegistryURL)}}\n" + hubToken,
 		},
 		{
-			ID: "hf.install", Client: ClientHF, Section: "install", Lang: "shell",
-			Template: "hf download " + formats.SetupPackageRef + "\n", VersionSpec: " --revision " + formats.SetupVersionRef,
-			PackageExample: exampleModel,
+			ID: "hf.install", Client: ClientHF, Section: "install", Lang: "shell", Classes: remote,
+			Template: hfInstall, VersionSpec: hfVersion, PackageExample: exampleModel,
+		},
+		{
+			ID: "hf.local.install", Client: ClientHF, Section: "install", Lang: "shell", Classes: writable,
+			Template: hfInstall, VersionSpec: hfVersion, PackageExample: exampleUpload,
 		},
 		{
 			ID: "hf.publish", Client: ClientHF, Section: "publish", Lang: "shell", Classes: writable,
@@ -33,11 +42,12 @@ func (Format) SetupTemplates() []formats.SetupTemplate {
 			Template: "export MODEL_ENDPOINT={{shell .RegistryURL}}\n" + hubToken,
 		},
 		{
-			// llama.cpp loads the commit the default branch names; it has no way to name another, so a version of the request is said
-			// in a comment, not passed.
-			ID: "llama.cpp.install", Client: ClientLlamaCpp, Section: "install", Lang: "shell",
-			Template: "llama-cli -hf " + formats.SetupPackageRef + "\n", VersionSpec: "  # llama.cpp loads what main names now, not " + formats.SetupVersionRef,
-			PackageExample: exampleGGUFModel,
+			ID: "llama.cpp.install", Client: ClientLlamaCpp, Section: "install", Lang: "shell", Classes: remote,
+			Template: llamaInstall, VersionSpec: llamaVersion, PackageExample: exampleGGUFModel,
+		},
+		{
+			ID: "llama.cpp.local.install", Client: ClientLlamaCpp, Section: "install", Lang: "shell", Classes: writable,
+			Template: llamaInstall, VersionSpec: llamaVersion, PackageExample: exampleLocalGGUF,
 		},
 	}
 }
@@ -52,13 +62,15 @@ const hubToken = `{{if .RequiresAuth}}` + hubTokenLine + `{{end}}`
 const hubTokenLine = `export HF_TOKEN="hf_$(printf %s "` + formats.SetupTokenRef + `" | tr -d _)"
 `
 
-// The example models of the snippets: a small model of safetensors files, and one of GGUF files that llama.cpp loads; and the model and
-// the folder of an upload, which the reader replaces with theirs.
+// The example models of the snippets: a remote's small model of the Hub of safetensors files, and one of GGUF files that llama.cpp
+// loads; the model and the folder of an upload, which the reader replaces with theirs and a local or a virtual repository's download
+// names; and a model of GGUF files of such a repository.
 const (
 	exampleModel     = "Qwen/Qwen2.5-0.5B-Instruct"
 	exampleGGUFModel = "Qwen/Qwen2.5-0.5B-Instruct-GGUF"
 	exampleUpload    = "acme/my-model"
 	exampleFolder    = "./my-model"
+	exampleLocalGGUF = "acme/my-model-GGUF"
 )
 
 // guideFiles are the Markdown templates of the guide, one file per section.
