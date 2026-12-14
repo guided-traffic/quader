@@ -56,6 +56,7 @@ func TestR_STOR_045_AnIndexTakesItsRowsWithItsLastStoredCopy(t *testing.T) {
 	eventually(t, 10*time.Second, "the rows of main/binary-amd64 and the by-hash file the parse read", func() bool {
 		return indexRows() == 1 && e.st.Number(`SELECT count(*) FROM items WHERE repo_id = $1 AND path LIKE '%/by-hash/SHA256/%'`, id) == 1
 	})
+	e.parsesSettled(id)
 
 	// The documents go unused for three days; the by-hash file was fetched just now.
 	e.st.Exec(`UPDATE remote_cache_entries SET last_used_at = now() - interval '72 hours' WHERE repo_id = $1 AND kind = 'metadata'`, id)
@@ -99,6 +100,7 @@ func TestR_DEB_022_APackageFileFetchedAfterItsIndexRowsWentIsVerified(t *testing
 		return e.st.Number(`SELECT count(*) FROM deb_remote_entries WHERE repo_id = $1 AND path = $2`, id, path)
 	}
 	eventually(t, 10*time.Second, "the rows of main/binary-amd64", func() bool { return listed() > 0 })
+	e.parsesSettled(id)
 
 	// What the cleanup leaves: the release's record without its document, the index and its rows gone.
 	e.st.Exec(`DELETE FROM remote_cache_entries WHERE repo_id = $1 AND kind = 'metadata'`, id)
@@ -122,6 +124,17 @@ func TestR_DEB_022_APackageFileFetchedAfterItsIndexRowsWentIsVerified(t *testing
 	if n := e.st.Number(`SELECT count(*) FROM items WHERE repo_id = $1 AND path = $2`, id, path); n != 1 {
 		t.Errorf("%d items stored for the file, want 1", n)
 	}
+}
+
+// parsesSettled waits until no parse of the repository is queued or runs. The fetch of InRelease and the fetch of Packages.gz each enqueue
+// the parse of main/binary-amd64, and the second job may still run once the first one's rows are written: a case that sets up the state
+// the cleanup leaves days later waits for both, or the second job reads the release and writes the rows after the setup removed them.
+func (e *denv) parsesSettled(id int64) {
+	e.t.Helper()
+	eventually(e.t, 10*time.Second, "the parses of the repository", func() bool {
+		return e.st.Number(`SELECT count(*) FROM job WHERE dedup_key LIKE 'deb-remote-parse:' || $1::bigint || ':%'
+			AND state IN ('queued', 'running', 'cancelling')`, id) == 0
+	})
 }
 
 // openDB is a pool of the installation's database for the statement tests below, closed with the test.
