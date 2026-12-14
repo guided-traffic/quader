@@ -593,7 +593,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    Q-HF-117). RS-29: a format declares each probe as one file or its version, and the kit holds each to what it downloads (R-REPO-065,
    ADR-552); a file search by a property reads the files that carry the pairs first (a value no file carries: 22 ms to 0.1 ms at
    100,000 files; one every file carries: 62 to 100 ms; the plan measured beside R-API-028, Q-API-559); the empty answer of such a
-   search is rendered; deploy by checksum's cases run on the property cases' stack (0.9 s alone, 0.3 s there).
+   search is rendered; deploy by checksum's cases run on the property cases' stack (0.9 s alone, 0.3 s there). RS-25: a render state
+   no longer waits after the window shrinks back (5,029 waits of 246.6 s became bare resizes of 11 s in a full pass; derived 12 to 14 s
+   a CI render leg); every recorded field but sizes and per-run URLs was identical across two full passes on fresh instances.
 
 ## 2 · Open work
 
@@ -695,7 +697,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   `test/osvstub`: FC-29 added the runtimes `terraform` and `opentofu` to the products the end-of-life sync keeps, and the stub's data,
   which the sync's reader refuses without every kept product, did not have them. A builder's gates run `./internal/...` and
   `./cmd/...`, not the stubs under `test/`; the briefs now name a stub's tests when a list the stub mirrors changes. Fixed with both
-  products in the stub's data and the vulnsync area's count of lines.
+  products in the stub's data and the vulnsync area's count of lines. The German renders found FC-28's and FC-29's module version with
+  eight tabs 21 px too wide at 1,024 px and the module's own descriptions taken for English sentences: the submodules' and examples'
+  tabs lost their counts and the descriptions are marked `translate="no"` (`ccf0561ec`, pushed with the chain).
 
 - **Chain 13 (`425003445`, run 49296055988, 2026-12-14):** green, every e2e leg included; v0.297.0 runs on the owner's installation
   with RS-6's start check. **Chain 14's gate:** the renders' seed answered `503 database_timeout` twice at a machine load of 48 to 50
@@ -888,8 +892,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   whole step 34 to 38 s on kind): the first nightly replaces them in `nightlyMinutes` and test-cost.md §17 (the builder of OL-6, 2026-12-12).
 - **The Hugging Face nightly set's minutes are derived** (about 9 from Terraform's leg of the same shape; the push leg measured 7 min 47 s
   in CI on 2026-12-11, its client images 1 min 52 s): the first nightly replaces them in `nightlyMinutes` and test-cost.md §17.
-- **Every render pays at least five settles per state**: cutting one needs a full render pass first, compared with the dark picture
-  taken at the light picture's height (the test builder, 2026-12-10).
+- **The 82 anonymous screens meet the anonymous rate limit at the start of a render pass** (`429`, 2 to 5 failures a run with a warm
+  dev server, old and new code alike): either their pace stays under R-API-016's anonymous class or the render seed's instance
+  lifts that class (the builder of RS-25, 2026-12-14).
 - **A Debian publish's commit step runs one at a time per repository** (Q-ARCH-1118): 10 to 15 ms at normal load, 200 to 300 ms on a
   starved host; at host load 38 to 52, 5 or 6 of 50 parallel uploads still met the 5 s timeouts (measured by the builder,
   2026-12-10; `TestR_DEB_010_FiftyParallelUploadsThroughThreeReplicas` runs with the session's timeouts since). Shorter needs shared
