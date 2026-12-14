@@ -471,7 +471,9 @@ of a version's last file, which takes the version and its companion, and of the 
 platform's, held by its operation's test and shown on a PyPI remote by `TestR_PYPI_013_ARemoteServesAnUpstreamIndex` (PY-4). The mark, the banner and the act on the screens are the platform's (R-API-085, Q-UI-2016).
 The copy and the move (M8-6): [copy.go](../../../internal/formats/pypi/copy.go); kit check 31, unit
 `TestR_PYPI_012_ACopiedReleaseKeepsItsFilesCompanionsAndYank`, the case R-PYPI-012 of the integration test above (a project's folder copied
-with its core metadata and a yank, and again `unchanged`).
+with its core metadata and a yank, and again `unchanged`). Out of a remote (SW-9): `renewRemote` and `sourceYank` of the same file over the
+data port's `StoredPage` and `BackgroundUpstream`; unit `TestR_PYPI_012_ACopyOutOfARemoteTakesTheUpstreamsYankAndCoreMetadata`, the case
+R-PYPI-012 of `TestR_PYPI_013_ARemoteServesAnUpstreamIndex` (a yanked release copied with the `.metadata` it fetched).
 
 - **Delete** is the platform's: a file, a version (all its files) or a project, by a holder of `delete`, through the items API, the
   package API or the screens (R-STOR-018); each leaves the tombstones of R-PYPI-010 and takes the companions (R-PYPI-008).
@@ -490,12 +492,19 @@ with its core metadata and a yank, and again `unchanged`).
   ([Q-PYPI-59](#q-pypi-59--a-yank-travels-with-a-new-version-a-held-version-keeps-its-own)); `package.published` with `copiedFrom`. A
   file name the target holds or held with other bytes refuses the release with `pypi_file_exists`, `overwrite` included (R-PYPI-010).
   The pages follow the rows; nothing else is written. A move leaves the source's tombstones.
+- **Out of a remote** the closure first renews the project's page and fetches the `.metadata` of each wheel the remote has not stored,
+  as background requests of the remote within 30 s; the new version takes the yank that page lists
+  ([Q-PYPI-61](#q-pypi-61--a-copy-out-of-a-remote-reads-the-upstreams-yank-from-the-page-it-renews-at-the-copy),
+  [Q-PYPI-62](#q-pypi-62--a-copy-out-of-a-remote-fetches-the-core-metadata-of-a-wheel-the-remote-has-not-stored), H-3683).
 
 ```mermaid
 flowchart LR
-  V["source release"] --> CL["VersionClosure:<br/>files + .metadata + .provenance"]
+  V["source release"] --> R{"remote?"}
+  R -->|"yes"| U["renew the page,<br/>fetch missing .metadata"]
+  R -->|"no"| CL
+  U --> CL["VersionClosure:<br/>files + .metadata + .provenance"]
   CL -->|"engine links blobs"| T["target items"]
-  T --> CP["copier: claim, version,<br/>file rows, yank"]
+  T --> CP["copier: claim, version, file rows,<br/>yank (row, or a remote's page)"]
   CP --> P["simple index and JSON<br/>computed at the next read"]
 ```
 
@@ -503,6 +512,8 @@ Acceptance criteria:
 
 - Integration (`pypilocal`): a yank with a reason makes the page's entries carry it, an unyank removes it; on a remote `409`; a holder of
   `read` alone `403`.
+- Integration (`pypiremote`): a release the upstream yanked, copied out of the remote before a client read its `.metadata`, is yanked in
+  the target with the upstream's reason, and its wheel is listed with `core-metadata` and serves it.
 
 ## The remote class
 
@@ -1772,7 +1783,7 @@ a file's row names their digests, which the page announces. A remote holds a whe
 
 | Option | For | Against |
 |---|---|---|
-| (a) The closure names each companion the source holds; the target's row names the digest of a companion the copy brought, none of one it did not (chosen) | The target's page announces only what it serves; uv and pip resolve from `.metadata` as in the source | A copy from a remote announces no core metadata the remote never fetched (H-3544) |
+| (a) The closure names each companion the source holds; the target's row names the digest of a companion the copy brought, none of one it did not (chosen) | The target's page announces only what it serves; uv and pip resolve from `.metadata` as in the source | A copy from a remote announces no core metadata the remote never fetched (H-3544, closed by Q-PYPI-62) |
 | (b) The files alone; the target reads the wheel again for its core metadata | No closure | Reads every wheel; the provenance cannot be rebuilt |
 | (c) The source's row as it is | Simple | The target announces a companion it may not hold: a `404` where the page promised a file |
 
@@ -1821,21 +1832,73 @@ code on 2026-12-14, PyPI's order after M8-1's cascade:
 take them after, as [Q-HELM-29](helm.md#q-helm-29--a-removal-needs-no-removallocker) found for Helm. **Applied in the spec:** R-PYPI-001.
 Unit `TestR_PYPI_001_ARemovalTakesNoPackageRowBeforeItsItems`.
 
+### Q-PYPI-61 · A copy out of a remote reads the upstream's yank from the page it renews at the copy
+
+Status: **Decided by the development agent** on 2026-12-15 while building SW-9 — selected from the options below; it stands until the
+owner objects.
+
+Context: a remote's yank is its upstream's, which the page the remote stores says; no yank is set on a remote (R-API-085), so its
+version rows carry none, and a copy that read the row alone left a yank pypi.org set behind (H-3543). PEP 592 yanks a file, Quader a
+version (Q-PYPI-9). The upstream may lift a yank later.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The copy reads the remote's stored page, renewed by the closure through the engine's freshness (chosen) | One read per copy, of the page as it stands; nothing written at a page's fill; a lifted yank is read as lifted | A copy while the upstream cannot be reached reads the page as last stored (H-3683) |
+| (b) Each page's fill records the yanks on the remote's version rows | The remote's screens would mark the yank too | A write and an audit event per changed version at every fill; a version whose first file is stored after its page's fill has no yank until the next fill, so the row is older than the page |
+| (c) The copy fetches the page from the upstream whatever its freshness | The newest state | A request per copy even within the 600 s every client's read trusts |
+
+**Choice:** (a). A release is yanked when a file the copy takes is listed yanked, with the first reason such a file names: pypi.org yanks a
+release whole, and a file pip would skip stays one. A page that is not stored, or no longer lists the files, yanks nothing; the target's
+own yank of a version it holds stays (Q-PYPI-59). **Applied in the spec:** R-PYPI-012, H-3543 (closed), H-3683;
+[decisions.md](../../decisions.md) ADR-580.
+
+### Q-PYPI-62 · A copy out of a remote fetches the core metadata of a wheel the remote has not stored
+
+Status: **Decided by the development agent** on 2026-12-15 while building SW-9 — selected from the options below; it stands until the
+owner objects.
+
+Context: a remote stores a wheel's `.metadata` only when a client or a mirror's pass asks for it (R-PYPI-008, R-PYPI-016); a copy takes the
+companions the source holds (Q-PYPI-58), so a wheel copied before that is listed without `core-metadata`, and uv and pip download the whole
+wheel to resolve it (H-3544). A copy links blobs the source holds and writes none.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The closure fetches each missing `.metadata` through the remote's upstream, as a download ahead does, before it names the companions (chosen) | The bytes the upstream announces, held to the page's digest (`BeforeArtifact`); the remote keeps them; no new path in the copy | Background requests during a copy, bounded to 30 s; an upstream that cannot be reached leaves the wheel listed as before (H-3683) |
+| (b) The target extracts `METADATA` from the stored wheel | No upstream | A zip needs ranged reads of the blob, which the data port does not make (R-PYPI-021); the copy gains a write of a new blob |
+| (c) The remote's fill stores the `METADATA` it reads of the wheel as the `.metadata` | Every remote holds it, also offline | A fill that commits a companion is new to the remote engine; the stored bytes are Quader's, not the upstream's |
+
+**Choice:** (a). Only a wheel's core metadata is fetched; an sdist has none, and a provenance stays the background job's (R-PYPI-029). The
+target's row names the digest of the companion the copy brought. **Applied in the spec:** R-PYPI-012, H-3544 (closed), H-3683;
+[decisions.md](../../decisions.md) ADR-580.
+
 ## What this does not cover
 
 ### H-3543 · A remote's yank does not travel with a copy
 
-Component: the copier (R-PYPI-012, `copyYank` of [copy.go](../../../internal/formats/pypi/copy.go)). Subject: a release copied from a
-remote repository whose upstream yanked it. Live since M8-6. A remote's yank is its upstream page's, read at each fetch, and the remote
-keeps no row of it; the target's new version is not yanked, and pip installs it without a pin. What makes it real: promoting from a
-remote a release its upstream has yanked; a yank recorded on the remote's version row closes it.
+**Closed on 2026-12-15** by SW-9: a copy out of a remote reads the yank from the project page the remote stores, renewed at the copy
+([Q-PYPI-61](#q-pypi-61--a-copy-out-of-a-remote-reads-the-upstreams-yank-from-the-page-it-renews-at-the-copy), `sourceYank` of
+[copy.go](../../../internal/formats/pypi/copy.go)); what stays is H-3683.
+
+Component: the copier (R-PYPI-012). Subject: a release copied from a remote repository whose upstream yanked it. The copy read only the
+source version row's yank, which a remote never has, so the target's version was not yanked and pip installed it without a pin.
 
 ### H-3544 · A copy from a remote announces no core metadata the remote never fetched
 
-Component: the closure (Q-PYPI-58, `VersionClosure` of [copy.go](../../../internal/formats/pypi/copy.go)). Subject: a wheel copied from
-a remote repository before a client fetched its `.metadata`. Live since M8-6. The target's page carries no `core-metadata` for it, so uv
-and pip download the wheel to resolve. What makes it real: promoting from a remote whose clients installed with pip's older resolver or
-downloaded the wheel directly; the remote fetching the core metadata with the file, or the target reading it from the wheel, closes it.
+**Closed on 2026-12-15** by SW-9: the closure fetches the `.metadata` of a wheel the remote has not stored through the remote's upstream
+([Q-PYPI-62](#q-pypi-62--a-copy-out-of-a-remote-fetches-the-core-metadata-of-a-wheel-the-remote-has-not-stored), `renewRemote` of
+[copy.go](../../../internal/formats/pypi/copy.go)); what stays is H-3683.
+
+Component: the closure (Q-PYPI-58). Subject: a wheel copied from a remote repository before a client fetched its `.metadata`. The
+target's page carried no `core-metadata` for it, so uv and pip downloaded the wheel to resolve.
+
+### H-3683 · A copy out of a remote the upstream does not answer takes the last stored page
+
+Component: the closure and the copier (R-PYPI-012, Q-PYPI-61, Q-PYPI-62). Subject: a release copied out of a remote whose upstream does
+not answer within the closure's 30 s: offline, its circuit open, unreachable, or slower than that for a release of many wheels. Live since
+SW-9. The copy then reads the yank of the page as the remote last stored it, so a yank the upstream set since is missing in the target,
+and a wheel whose `.metadata` the remote has not stored is listed without `core-metadata`. What makes it real: promoting out of a remote
+while its upstream is away; promoting again after it answers does not repair a version the target holds (Q-PYPI-59), so the yank is
+then set on the target by hand (R-API-085).
 
 ### H-3250 · A remote's file whose upstream page has no SHA-256 is stored unverified
 

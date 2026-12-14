@@ -3,9 +3,12 @@ package pypi
 import (
 	"context"
 	"encoding/json"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/formats/pypi/index"
 	"github.com/guided-traffic/quader/internal/formats/pypi/rows"
 )
 
@@ -20,10 +23,11 @@ var (
 
 // VersionClosure implements formats.VersionCopier (R-PYPI-012, Q-PYPI-58, ADR-494): the closure of a version is its distribution files,
 // each with the companions the source holds beside it, a wheel's core metadata (R-PYPI-008) and a file's provenance (R-PYPI-027), every
-// one at its own path. The companions are items no version links, so the items of the version's row alone would leave them behind. A
-// remote holds a wheel's core metadata only once it fetched it; one it lacks is not named, and the target's page then announces none
-// (H-3544). A release keeps its name and version, which stand in its files' names and metadata: the descriptor states no CopyRenames,
-// and the platform refuses a rename before it asks (422 rename_not_supported, Q-STOR-771).
+// one at its own path. The companions are items no version links, so the items of the version's row alone would leave them behind. Out
+// of a remote, the closure first renews the project's page and fetches the core metadata of each wheel the remote has not stored, as
+// background requests of the remote (Q-PYPI-61, Q-PYPI-62, ADR-580); one it cannot have is not named, and the target's page then
+// announces none. A release keeps its name and version, which stand in its files' names and metadata: the descriptor states no
+// CopyRenames, and the platform refuses a rename before it asks (422 rename_not_supported, Q-STOR-771).
 func (f *Format) VersionClosure(ctx context.Context, ports formats.DataPorts, repo formats.RepoRef, v formats.CopyVersion) ([]formats.ClosureItem, error) {
 	st, err := hostPort(ports)
 	if err != nil {
@@ -34,7 +38,7 @@ func (f *Format) VersionClosure(ctx context.Context, ports formats.DataPorts, re
 		return nil, err
 	}
 	var out []formats.ClosureItem
-	var companions []string
+	var companions, wheels []string
 	for _, r := range all {
 		if r.Version != v.Version {
 			continue
@@ -42,6 +46,9 @@ func (f *Format) VersionClosure(ctx context.Context, ports formats.DataPorts, re
 		p := FilePath(r.Project, r.Filename)
 		out = append(out, formats.ClosureItem{Source: p, Target: p})
 		companions = append(companions, MetadataPath(r.Project, r.Filename), ProvenancePath(r.Project, r.Filename))
+		if r.Kind == rows.KindWheel {
+			wheels = append(wheels, MetadataPath(r.Project, r.Filename))
+		}
 	}
 	if len(out) == 0 {
 		return nil, errs.E(errs.NotFound, errs.CodeNotFound, "The repository holds no file of version "+v.Version+" of "+v.Package+".")
@@ -50,12 +57,52 @@ func (f *Format) VersionClosure(ctx context.Context, ports formats.DataPorts, re
 	if err != nil {
 		return nil, err
 	}
+	if repo.Class == catalog.Remote {
+		var missing []string
+		for _, w := range wheels {
+			if !held[w] {
+				missing = append(missing, w)
+			}
+		}
+		if renewRemote(ctx, st, repo.ID, v.Package, missing) {
+			if held, err = st.HeldItems(ctx, repo.ID, companions); err != nil {
+				return nil, err
+			}
+		}
+	}
 	for _, c := range companions {
 		if held[c] {
 			out = append(out, formats.ClosureItem{Source: c, Target: c})
 		}
 	}
 	return out, nil
+}
+
+// closureFetchTimeout bounds what a copy out of a remote asks its upstream (Q-PYPI-62): a page and a core metadata of a few KB per wheel,
+// which a release of fifty platform wheels fetches in seconds; what is not fetched by then is not named.
+const closureFetchTimeout = 30 * time.Second
+
+// renewRemote renews a remote's page of project through the engine's freshness, so that the copy reads the upstream's yank as it stands
+// (Q-PYPI-61), and fetches the core metadata at each path of missing, held to the page's digest as a client's read is (BeforeArtifact,
+// Q-PYPI-62). The requests are background requests of the remote: its egress rules, its offline switch and its background share apply.
+// A failure costs the copy nothing but what it would have fetched; fetched reports that a core metadata was stored.
+func renewRemote(ctx context.Context, st Store, repoID int64, project string, missing []string) (fetched bool) {
+	ctx, cancel := context.WithTimeout(ctx, closureFetchTimeout)
+	defer cancel()
+	up, err := st.BackgroundUpstream(ctx, repoID)
+	if err != nil || up == nil {
+		return false
+	}
+	_, _, _ = up.Document(ctx, pagePath(project).Path, "") //nolint:errcheck // a page that cannot be renewed leaves the stored one
+	for _, p := range missing {
+		if _, found, err := up.Artifact(ctx, p, 0); err == nil && found {
+			fetched = true
+		}
+		if ctx.Err() != nil {
+			break
+		}
+	}
+	return fetched
 }
 
 // copiedDist is a distribution file of a copied version: the item, its file name and the row the target records for it.
@@ -72,8 +119,9 @@ type copiedDist struct {
 //   - a file name the target holds or held with other bytes is refused with pypi_file_exists, a holder of overwrite included (R-PYPI-010,
 //     Q-PYPI-5); the same bytes take a deleted name again;
 //   - the package ownership of R-AUTHZ-018 for the caller and, for the project's first version, the auto claim (Q-STOR-762);
-//   - a new version takes the source's display version, facts and lead, and the source's yank; a version the target holds takes the
-//     files it lacks and keeps its own yank (Q-PYPI-59); the same files again change nothing;
+//   - a new version takes the source's display version, facts and lead, and the source's yank, out of a remote the upstream's
+//     (Q-PYPI-61); a version the target holds takes the files it lacks and keeps its own yank (Q-PYPI-59); the same files again change
+//     nothing;
 //   - each new file's row, the source's with the digest of a companion the copy brought (Q-PYPI-58), and package.published with the
 //     source repository.
 //
@@ -133,12 +181,14 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 }
 
 // copiedDists reads the unit's distribution files with the source's rows; the companions among the items set the digests the target's
-// rows name. A unit without a file, and a file the source describes no row of, refuse the copy.
+// rows name, each its own item's (a core metadata a remote fetched for the copy has no digest on the source's row when the fill could
+// not read the wheel). A unit without a file, and a file the source describes no row of, refuse the copy.
 func copiedDists(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEvent) ([]copiedDist, error) {
-	brought := map[string]bool{}
+	brought := map[string]*[32]byte{}
 	for _, it := range e.Items {
 		if _, _, ok := companionOf(it.Target.Path); ok {
-			brought[it.Target.Path] = true
+			sum := sum32(it.SHA256)
+			brought[it.Target.Path] = &sum
 		}
 	}
 	var out []copiedDist
@@ -160,12 +210,7 @@ func copiedDists(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEve
 		}
 		row := src
 		row.RepoID, row.State, row.SHA256 = e.Target.ID, rows.StateLive, sum32(it.SHA256)
-		if !brought[MetadataPath(d.Project, name)] {
-			row.CoreMetadata = nil
-		}
-		if !brought[ProvenancePath(d.Project, name)] {
-			row.Provenance = nil
-		}
+		row.CoreMetadata, row.Provenance = brought[MetadataPath(d.Project, name)], brought[ProvenancePath(d.Project, name)]
 		out = append(out, copiedDist{it: it, filename: name, row: row})
 	}
 	if len(out) == 0 {
@@ -239,28 +284,69 @@ func insertCopied(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEv
 			return "", err
 		}
 	}
-	return claim, copyYank(ctx, tx, st, e, id)
+	return claim, copyYank(ctx, tx, st, e, id, dists)
 }
 
-// copyYank yanks the target's new version as the source's is yanked, with its reason (R-PYPI-012, Q-PYPI-59). A remote's yank is its
-// upstream's page's, which the source keeps no row of, and does not travel (H-3543).
-func copyYank(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEvent, id formats.VersionID) error {
-	if e.SourceVersion.ID == 0 {
-		return nil
-	}
-	ys, err := st.Yanks(ctx, []int64{int64(e.SourceVersion.ID)})
-	if err != nil {
+// copyYank yanks the target's new version as the source's is yanked, with its reason (R-PYPI-012, Q-PYPI-59): a local source's yank is
+// its version's row, a remote's its upstream's (sourceYank).
+func copyYank(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEvent, id formats.VersionID, dists []copiedDist) error {
+	reason, yanked, err := sourceYank(ctx, tx, st, e, dists)
+	if err != nil || !yanked {
 		return err
-	}
-	reason, ok := ys[int64(e.SourceVersion.ID)]
-	if !ok {
-		return nil
 	}
 	_, err = st.SetYank(ctx, tx, rows.YankChange{
 		VersionID: int64(id), RepoKey: e.Target.Name.String(), Project: e.TargetPackage, Version: e.TargetVersion,
 		Yanked: true, Reason: reason, Actor: e.Actor,
 	})
 	return err
+}
+
+// sourceYank reads the yank of the copied release in the source. A local repository's is the row of its version. A remote keeps no
+// row of one, since no yank is set on a remote (api-and-ui.md R-API-085): its yank is the upstream's, which the project page it stores
+// says and which the closure renewed (Q-PYPI-61). The release is yanked when a file the copy takes is listed yanked, with the first
+// reason such a file names: pypi.org yanks a release whole, and a broken file stays one pip skips. A page that is not stored, or that
+// no longer lists the files, yanks nothing.
+func sourceYank(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEvent, dists []copiedDist) (reason string, yanked bool, err error) {
+	if e.Source.Class == catalog.Remote {
+		doc, found, err := st.StoredPage(ctx, tx, e.Source.ID, pagePath(e.Package).Path, MaxDocumentBytes)
+		if err != nil || !found {
+			return "", false, err
+		}
+		reason, yanked = pageYank(doc, dists)
+		return reason, yanked, nil
+	}
+	if e.SourceVersion.ID == 0 {
+		return "", false, nil
+	}
+	ys, err := st.Yanks(ctx, []int64{int64(e.SourceVersion.ID)})
+	if err != nil {
+		return "", false, err
+	}
+	reason, yanked = ys[int64(e.SourceVersion.ID)]
+	return reason, yanked, nil
+}
+
+// pageYank reads the yank a stored upstream page gives the copied files (Q-PYPI-61). The page was read when it was stored (PrepareFill);
+// one that no longer reads yanks nothing.
+func pageYank(doc []byte, dists []copiedDist) (reason string, yanked bool) {
+	pg, _, err := index.Parse(doc)
+	if err != nil {
+		return "", false
+	}
+	copied := make(map[string]bool, len(dists))
+	for _, d := range dists {
+		copied[d.filename] = true
+	}
+	for _, f := range pg.Files {
+		if !copied[f.Filename] || !f.Yanked {
+			continue
+		}
+		if !yanked || reason == "" {
+			reason = f.YankReason
+		}
+		yanked = true
+	}
+	return reason, yanked
 }
 
 // joinCopied links the files the target lacked to its version v, as an upload of each joins it: the first leads a version that has no

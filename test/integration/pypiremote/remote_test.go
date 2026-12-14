@@ -14,7 +14,8 @@ import (
 )
 
 // Integration, area pypiremote: one installation, three remotes over the stub (one of them with an account and a rule that holds back six
-// 1.17, one a mirror), six projects of one to five files of about 300 bytes (R-PYPI-013, R-PYPI-015, R-PYPI-012, R-PYPI-016). The stub's counts show the page
+// 1.17, one a mirror) and a local repository a copy takes a release into, seven projects of one to five files of about 300 bytes
+// (R-PYPI-013, R-PYPI-015, R-PYPI-012, R-PYPI-016). The stub's counts show the page
 // asked once per freshness period, a file once, and the account only on the index host.
 func TestR_PYPI_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	e := newEnv(t)
@@ -29,7 +30,13 @@ func TestR_PYPI_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	faraway.Host = pypistub.OtherHost
 	e.stub.SetProject("faraway", faraway)
 	e.stub.SetProject("seven", files(t, "seven", "2.0")...)
+	eight := files(t, "eight", "1.0")
+	for i := range eight {
+		eight[i].Yanked, eight[i].YankReason = true, "broken build"
+	}
+	e.stub.SetProject("eight", eight...)
 	e.repo("py-remote", false)
+	e.st.Repository("py-promoted", "local", "pypi", "")
 	e.repo("py-rules", true)
 	e.st.DeliveryRule("py-rules", testenv.VersionRule("six", "1.17", "block"))
 	mirrored := mirrorSetup(t, e)
@@ -156,6 +163,10 @@ func TestR_PYPI_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 		if a := e.st.Do(e.r, http.MethodPut, path, e.admin, map[string]string{"version": "1.16"}); a.Status != http.StatusConflict {
 			t.Errorf("a yank on a remote: %d %s, want 409", a.Status, a.Body)
 		}
+	})
+
+	t.Run("R-PYPI-012 a copy out of the remote takes the upstream's yank and fetches the wheel's core metadata", func(t *testing.T) {
+		copyYankedRelease(t, e, eight[0], eight[1])
 	})
 
 	t.Run("R-BAK-008 the purger empties the remote's cache", func(t *testing.T) {

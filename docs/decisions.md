@@ -8352,6 +8352,54 @@ optional interface of its own, where presence decides again (Q-STOR-771).
 **Spec:** [storage.md](spec/storage.md) R-STOR-019, R-STOR-119, Q-STOR-771; [formats/pypi.md](spec/formats/pypi.md) R-PYPI-012, Q-PYPI-58,
 H-3544; [architecture.md](spec/architecture.md) R-ARCH-008; [api-and-ui.md](spec/api-and-ui.md) R-UI-013.
 
+### ADR-580 · A copy out of a PyPI remote asks the remote's upstream for what the copy needs and the remote lacks
+
+**Status:** Decided by the development agent on 2026-12-15 while building SW-9
+([Q-PYPI-61](spec/formats/pypi.md#q-pypi-61--a-copy-out-of-a-remote-reads-the-upstreams-yank-from-the-page-it-renews-at-the-copy),
+[Q-PYPI-62](spec/formats/pypi.md#q-pypi-62--a-copy-out-of-a-remote-fetches-the-core-metadata-of-a-wheel-the-remote-has-not-stored)) — it
+stands until the owner objects. Built: `renewRemote` and `sourceYank` of [pypi/copy.go](../internal/formats/pypi/copy.go), `StoredPage`
+and `BackgroundUpstream` of [formatdata/pypi/remote_copy.go](../internal/formatdata/pypi/remote_copy.go), `pypiBackground` of
+[app/wire_formats.go](../internal/app/wire_formats.go).
+
+**Context.** A copy links the blobs the source holds and writes none (ADR-480); a closure names only what the source holds, and an OCI
+remote refuses an image part it has not cached (Q-OCI-336). A PyPI remote's yank and a wheel's `.metadata` are what its upstream says:
+the yank stands on the page the remote stores, and the `.metadata` is stored only once a client asked for it. A copy that read the
+remote's rows alone lost both (H-3543, H-3544).
+
+**Decision.** PyPI's closure out of a remote renews the project's page through the engine's freshness and fetches each missing
+`.metadata` through `Host.BackgroundUpstream` (Q-REPO-272), the road a download ahead takes: the remote's egress rules, offline switch,
+background share and the page's digest apply, and the remote keeps what was fetched. The work is bounded to 30 s, and every failure costs
+the copy only what it would have fetched. The copier reads the yank from the stored page in the copy's transaction. The upstream reaches
+the format through its data port, as the Terraform and Debian jobs' does; the format contract is unchanged.
+
+```mermaid
+sequenceDiagram
+    participant C as copy
+    participant F as PyPI closure
+    participant E as remote engine
+    participant U as upstream
+    C->>F: VersionClosure(remote, six 1.17)
+    F->>E: Document(simple/six) (fresh: no request)
+    E-->>U: revalidate when stale
+    F->>E: Artifact(<wheel>.metadata), per wheel the remote lacks
+    E->>U: GET, held to the page's digest
+    F-->>C: files + companions now held
+    C->>F: OnItemsCopied: yank from the stored page
+```
+
+**Consequences.** A promotion out of a remote resolves from `.metadata` and is yanked as on pypi.org; the remote also serves the fetched
+`.metadata` later without its upstream. A copy may take up to 30 s longer while the upstream is slow, and takes the last stored page
+when it does not answer (H-3683). Another format whose copy needs what only its upstream says may take the same road.
+
+**Alternatives considered.** Recording the upstream's yank on the remote's version rows at each page fill: a write per fill, and a
+version stored after its page's fill has none until the next. Extracting `METADATA` from the stored wheel: ranged reads of a blob and a
+blob written by the copy. Storing the wheel's `METADATA` as the `.metadata` at the remote's fill: a companion commit the remote engine
+does not have, and bytes that are Quader's, not the upstream's. A method of the format contract for the copy's upstream: one format needs
+it, and the data port already carries a background upstream for other formats.
+
+**Spec:** [formats/pypi.md](spec/formats/pypi.md) R-PYPI-012, Q-PYPI-61, Q-PYPI-62, H-3543, H-3544, H-3683;
+[storage.md](spec/storage.md) R-STOR-119.
+
 ### ADR-496 · A copy writes what the target's publish writes at once from the source's rows, and leaves the rest to the target's jobs
 
 **Status:** Decided by the development agent on 2026-12-14 while building M8-9
@@ -16887,7 +16935,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-332](spec/formats/oci.md#q-oci-332--the-catalog-names-the-names-a-rule-admits) | The catalog names the names a rule admits | Decided by the development agent on 2026-12-13 in building package OC-6 | (a) The names a rule admits by `packages` | — |
 | [Q-OCI-333](spec/formats/oci.md#q-oci-333--a-tags-earlier-image-is-the-content-its-commit-replaced-read-under-the-paths-lock) | A tag's earlier image is the content its commit replaced, read under the path's lock | Decided by the development agent on 2026-12-13 in building package OC-7 | (a), recorded as [ADR-456](#adr-456--a-commit-event-names-the-content-it-replaced). | [ADR-456](#adr-456--a-commit-event-names-the-content-it-replaced) |
 | [Q-OCI-335](spec/formats/oci.md#q-oci-335--a-provenance-layer-not-stored-yet-is-a-check-that-could-not-run) | A provenance layer not stored yet is a check that could not run | Decided by the development agent on 2026-12-13 in building package OC-9 | (a) A check that could not run: the attempts and back-off of R-SIG-011, `failed` after the last, which the daily retry of failed checks takes up; a commit of the layer makes it due at once with its attempts anew, also while its check runs ([Q-SIG-494](spec/signatures.md#q-sig-494--a-check-in-flight-never-undoes-the-arrival-it-waited-for)) | — |
-| [Q-OCI-336](spec/formats/oci.md#q-oci-336--a-closure-item-the-source-cannot-give-refuses-the-version-item-by-item) | A closure item the source cannot give refuses the version item by item | Decided by the development agent on 2026-12-13 in building package OC-8 | (a) `ClosureItem.Refusal`: the format names the item with its refusal, the platform reports it per item and the other items of the unit as "not copied" with the first refusal's code | [ADR-489](#adr-489--a-copy-is-judged-by-the-target-and-the-contract-carries-what-the-target-needs-to-judge-it) |
+| [Q-OCI-336](spec/formats/oci.md#q-oci-336--a-closure-item-the-source-cannot-give-refuses-the-version-item-by-item) | A closure item the source cannot give refuses the version item by item | Decided by the development agent on 2026-12-13 in building package OC-8 | (a) `ClosureItem.Refusal`: the format names the item with its refusal, the platform reports it per item and the other items of the unit as "not copied" with the first refusal's code | [ADR-489](#adr-489--a-copy-is-judged-by-the-target-and-the-contract-carries-what-the-target-needs-to-judge-it), [ADR-580](#adr-580--a-copy-out-of-a-pypi-remote-asks-the-remotes-upstream-for-what-the-copy-needs-and-the-remote-lacks) |
 | [Q-OCI-337](spec/formats/oci.md#q-oci-337--a-copied-manifests-rows-are-the-sources-under-the-target-name) | A copied manifest's rows are the source's under the target name | Decided by the development agent on 2026-12-13 in building package OC-8 | (a) One statement copies each row and its references under the target's repository and name; a row the target holds stays | — |
 | [Q-OCI-338](spec/formats/oci.md#q-oci-338--the-target-name-and-tag-are-checked-as-a-push-checks-them) | The target name and tag are checked as a push checks them | Decided by the development agent on 2026-12-13 in building package OC-8 | (a) A target name or tag a push would refuse answers the push's code (`oci_name_invalid`, `oci_tag_invalid`); an attachment tag is neither a source nor a target version (`404`, `oci_tag_invalid`): it comes with its subject at its own name | — |
 | [Q-OCI-339](spec/formats/oci.md#q-oci-339--a-restore-from-the-trash-journals-the-manifests-it-brings-back) | A restore from the trash journals the manifests it brings back | Decided by the development agent on 2026-12-14 in building package M8-P2 | (a), as Ansible's `ansible.tombstone.cleared` does for its tombstone. | — |
@@ -17098,10 +17146,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PYPI
 
-43 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
+45 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
 
 <details>
-<summary>Q-PYPI: 43 questions</summary>
+<summary>Q-PYPI: 45 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17148,6 +17196,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PYPI-58](spec/formats/pypi.md#q-pypi-58--a-copied-release-takes-the-companions-the-source-holds) | A copied release takes the companions the source holds | Decided by the development agent on 2026-12-14 while building M8-6 | (a) The closure names each companion the source holds; the target's row names the digest of a companion the copy brought, none of one it did not | [ADR-494](#adr-494--a-versions-companions-that-no-version-links-travel-in-the-formats-closure-and-a-format-states-whether-its-closure-renames) |
 | [Q-PYPI-59](spec/formats/pypi.md#q-pypi-59--a-yank-travels-with-a-new-version-a-held-version-keeps-its-own) | A yank travels with a new version; a held version keeps its own | Decided by the development agent on 2026-12-14 while building M8-6 | (a) A new version takes the source's yank and reason; a version the target holds keeps its own | — |
 | [Q-PYPI-60](spec/formats/pypi.md#q-pypi-60--a-removal-takes-no-package-row-before-its-items) | A removal takes no package row before its items | Decided by the development agent on 2026-12-14 while building FC-35 | (a) No `RemovalLocker`: a removal takes its items, then the package row, the order of every writer | — |
+| [Q-PYPI-61](spec/formats/pypi.md#q-pypi-61--a-copy-out-of-a-remote-reads-the-upstreams-yank-from-the-page-it-renews-at-the-copy) | A copy out of a remote reads the upstream's yank from the page it renews at the copy | Decided by the development agent on 2026-12-15 while building SW-9 | (a) The copy reads the remote's stored page, renewed by the closure through the engine's freshness | [ADR-580](#adr-580--a-copy-out-of-a-pypi-remote-asks-the-remotes-upstream-for-what-the-copy-needs-and-the-remote-lacks) |
+| [Q-PYPI-62](spec/formats/pypi.md#q-pypi-62--a-copy-out-of-a-remote-fetches-the-core-metadata-of-a-wheel-the-remote-has-not-stored) | A copy out of a remote fetches the core metadata of a wheel the remote has not stored | Decided by the development agent on 2026-12-15 while building SW-9 | (a) The closure fetches each missing `.metadata` through the remote's upstream, as a download ahead does, before it names the companions | [ADR-580](#adr-580--a-copy-out-of-a-pypi-remote-asks-the-remotes-upstream-for-what-the-copy-needs-and-the-remote-lacks) |
 
 </details>
 
@@ -17325,7 +17375,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-256](spec/repositories-and-proxy.md#q-repo-256--the-quota-header-is-read-by-its-integer-before-the-first-semicolon) | The quota header is read by its integer before the first semicolon | Decided by the development agent | (a) The integer before the first `;`, for every format | [ADR-165](#adr-165--the-remote-engine-carries-out-the-formats-token-handshake-and-head-revalidation) |
 | [Q-REPO-270](spec/repositories-and-proxy.md#q-repo-270--a-format-without-a-package-document-answers-the-shadowing-check-from-its-index-rows-in-the-scope-of-the-virtual-repository) | A format without a package document answers the shadowing check from its index rows, in the scope of the virtual repository | Decided by the development agent | (a) An optional `NameServer` on the remote adapter, asked per pair of a virtual repository and a remote member, with the virtual repository's scope | [ADR-172](#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote) |
 | [Q-REPO-271](spec/repositories-and-proxy.md#q-repo-271--a-format-with-a-job-built-index-serves-one-stored-merged-index-per-suite-outside-the-merged-metadata-cache) | A format with a job-built index serves one stored merged index per suite, outside the merged-metadata cache | Decided by the development agent | (a) The job's stored merged item replaces the cache for such a format; the exemptions are named here | — |
-| [Q-REPO-272](spec/repositories-and-proxy.md#q-repo-272--a-job-run-of-a-remote-repository-gets-an-upstream-outside-a-mirror-pass) | A job run of a remote repository gets an upstream outside a mirror pass | Decided by the development agent | (a) `Host.BackgroundUpstream(ctx, repo)` returns a `discover.Upstream` for one job run | — |
+| [Q-REPO-272](spec/repositories-and-proxy.md#q-repo-272--a-job-run-of-a-remote-repository-gets-an-upstream-outside-a-mirror-pass) | A job run of a remote repository gets an upstream outside a mirror pass | Decided by the development agent | (a) `Host.BackgroundUpstream(ctx, repo)` returns a `discover.Upstream` for one job run | [ADR-580](#adr-580--a-copy-out-of-a-pypi-remote-asks-the-remotes-upstream-for-what-the-copy-needs-and-the-remote-lacks) |
 | [Q-REPO-273](spec/repositories-and-proxy.md#q-repo-273--a-formats-data-port-adds-rows-in-the-transaction-that-creates-its-repository) | A format's data port adds rows in the transaction that creates its repository | Decided by the development agent | (a) A creation hook the composition root registers per format, run by the repository service inside the creating transaction | [ADR-171](#adr-171--every-debian-local-and-virtual-repository-has-its-own-eddsalegacy-signing-key-generated-by-quader-and-sealed-with-the-stored-secret-key-ring-rotation-by-a-co-signing-next-key-the-journal-withholds-keys-and-never-erases-them) |
 | [Q-REPO-280](spec/repositories-and-proxy.md#q-repo-280--the-upstream-test-reads-a-bearer-challenge-of-a-handshake-format-as-reachable) | The upstream test reads a Bearer challenge of a handshake format as reachable | Decided by the development agent | (a) A catalog fact `ProbeChallengeReachable`: the `401` of such a format with a Bearer challenge is reachable and `authenticated` is `null` | [ADR-176](#adr-176--the-oci-remote-adapter-works-inside-the-contract-and-adds-a-catalog-fact-and-an-optional-interface) |
 | [Q-REPO-281](spec/repositories-and-proxy.md#q-repo-281--the-probe-of-the-registry-root-format-is-at-the-root-of-the-host) | The probe of the registry-root format is at the root of the host | Decided by the development agent | (a) For the format that declares `RegistryRoot`, the probe path is joined at the root of the host; with `authMode: bearer` a Bearer challenge is a refusal of the stored token | [ADR-176](#adr-176--the-oci-remote-adapter-works-inside-the-contract-and-adds-a-catalog-fact-and-an-optional-interface) |

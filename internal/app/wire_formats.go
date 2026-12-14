@@ -52,6 +52,7 @@ import (
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/packages"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -85,6 +86,11 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 	ports, err := formatPorts(in.db, in.rec, in.blobs, in.queue, in.ring, a.cfg.Deb, a.cfg.OCI, a.signaturePorts(), a.log, in.caches, in.changes)
 	if err != nil {
 		return formatPortsArea{}, err
+	}
+	// A copy out of a PyPI remote renews the remote's project page and fetches the core metadata of a wheel it has not stored through
+	// the remote's upstream (formats/pypi.md Q-PYPI-61, Q-PYPI-62).
+	if st, ok := ports[pypiformat.ID].(*pypidata.Store); ok {
+		st.BindBackground(pypiBackground{a})
 	}
 	b, err := bindFormatPorts(formats.List(), ports)
 	if err != nil {
@@ -916,4 +922,23 @@ func (a *App) ociSettingsAPI() v1.OCISettingsStore {
 		return nil // a nil *Store in the interface would not be nil
 	}
 	return st
+}
+
+// pypiBackground gives a copy out of a PyPI remote the upstream of the repository (Host.BackgroundUpstream, Q-REPO-272, formats/pypi.md
+// Q-PYPI-62). It asks the mirror host's builder, which every role has, when a copy needs it.
+type pypiBackground struct{ a *App }
+
+var _ pypidata.Background = pypiBackground{}
+
+// Upstream implements [pypidata.Background].
+func (b pypiBackground) Upstream(ctx context.Context, repoID int64, jobID string) (discover.Upstream, error) {
+	area := part[mirrorEngineArea](b.a.parts)
+	if area.b == nil {
+		return nil, fmt.Errorf("formats: this process has no remote engine for the background requests of a PyPI copy")
+	}
+	mh, err := area.b.get()
+	if err != nil {
+		return nil, err
+	}
+	return mh.Background(formathost.WithJobID(ctx, jobID), repoID)
 }

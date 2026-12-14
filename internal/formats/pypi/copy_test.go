@@ -9,7 +9,9 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/pypi/index"
 	"github.com/guided-traffic/quader/internal/formats/pypi/rows"
 )
 
@@ -25,17 +27,23 @@ func copyHosts() (src, dst *formattest.Host) {
 // into dst on the same bytes (a path dst holds with those bytes is unchanged), then OnItemsCopied runs in dst's transaction.
 func copyPyPI(t *testing.T, src, dst *formattest.Host, project, version string, skip ...string) error {
 	t.Helper()
+	return copyFrom(t, src, src.Ref(), dst, project, version, skip...)
+}
+
+// copyFrom is copyPyPI with the source repository named by ref: a source of another class than its host's.
+func copyFrom(t *testing.T, src *formattest.Host, ref formats.RepoRef, dst *formattest.Host, project, version string, skip ...string) error {
+	t.Helper()
 	ctx := context.Background()
 	sp, sv, ok := src.VersionRows(project, version)
 	if !ok {
 		t.Fatalf("the source holds no %s %s", project, version)
 	}
-	closure, err := New().VersionClosure(ctx, src, src.Ref(), formats.CopyVersion{Package: project, Version: version, TargetPackage: project, TargetVersion: version})
+	closure, err := New().VersionClosure(ctx, src, ref, formats.CopyVersion{Package: project, Version: version, TargetPackage: project, TargetVersion: version})
 	if err != nil {
 		return err
 	}
 	ev := formats.CopyEvent{
-		Source: src.Ref(), Target: dst.Ref(), Package: project, Version: version, TargetPackage: project, TargetVersion: version,
+		Source: ref, Target: dst.Ref(), Package: project, Version: version, TargetPackage: project, TargetVersion: version,
 		SourcePackage: sp, SourceVersion: sv, Actor: "alice", Data: twinOf(dst),
 	}
 	held := dst.LiveItems("")
@@ -169,5 +177,71 @@ func TestR_PYPI_012_ACopiedReleaseKeepsItsFilesCompanionsAndYank(t *testing.T) {
 
 	if New().Descriptor().CopyRenames {
 		t.Error("PyPI states CopyRenames: a release's name and version stand in its files' names and metadata")
+	}
+}
+
+// TestR_PYPI_012_ACopyOutOfARemoteTakesTheUpstreamsYankAndCoreMetadata: a release copied out of a remote is yanked as the remote's
+// stored page lists it, with the first reason a copied file names, after the closure renewed that page through the remote's upstream;
+// the core metadata of a wheel the remote has not stored is fetched for the copy and announced in the target. A page whose upstream
+// lifted the yank yanks nothing, and a remote whose upstream cannot be asked copies what it holds (Q-PYPI-61, Q-PYPI-62). Milliseconds;
+// the in-memory twin with a fake upstream, files of a few hundred bytes.
+func TestR_PYPI_012_ACopyOutOfARemoteTakesTheUpstreamsYankAndCoreMetadata(t *testing.T) {
+	stored := func(tw *twin, repoID int64, yanked bool) {
+		pg := index.Page{Name: "six", Files: []index.File{
+			{Filename: sixWheel, URL: index.FileURL("six", sixWheel), Yanked: yanked, YankReason: "broken on 3.13"},
+			{Filename: sixSdist, URL: index.FileURL("six", sixSdist), Yanked: yanked},
+			{Filename: "six-1.16.0.tar.gz", URL: index.FileURL("six", "six-1.16.0.tar.gz"), Yanked: true, YankReason: "another release"},
+		}}
+		tw.mu.Lock()
+		tw.pages[fileKey{repo: repoID, filename: pagePath("six").Path}] = pg.Render(index.JSON)
+		tw.unheld[MetadataPath("six", sixWheel)] = true
+		tw.mu.Unlock()
+	}
+	remote := func(h *formattest.Host) formats.RepoRef {
+		ref := h.Ref()
+		ref.Class = catalog.Remote
+		return ref
+	}
+	for _, c := range []struct {
+		name               string
+		yanked, upstream   bool
+		wantYank, wantMeta any
+		wantAsked          []string
+	}{
+		{
+			name: "yanked upstream, core metadata fetched", yanked: true, upstream: true, wantYank: "broken on 3.13", wantMeta: true,
+			wantAsked: []string{"document simple/six", "artifact " + MetadataPath("six", sixWheel)},
+		},
+		{
+			name: "the yank lifted upstream", upstream: true, wantYank: false, wantMeta: true,
+			wantAsked: []string{"document simple/six", "artifact " + MetadataPath("six", sixWheel)},
+		},
+		{name: "no upstream: the stored page, no core metadata", yanked: true, wantYank: "broken on 3.13", wantMeta: false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			src, dst := copyHosts()
+			for _, s := range []func(*formattest.Host) error{wheel("six", "1.17.0"), sdist("six", "1.17.0")} {
+				if err := s(src); err != nil {
+					t.Fatal(err)
+				}
+			}
+			tw := twinOf(src)
+			stored(tw, src.Ref().ID, c.yanked)
+			up := &fakeUpstream{tw: tw}
+			if c.upstream {
+				tw.upstream = up
+			}
+			if err := copyFrom(t, src, remote(src), dst, "six", "1.17"); err != nil {
+				t.Fatalf("the copy: %v", err)
+			}
+			page := jsonPage(t, dst, "six")
+			if len(page.Files) != 2 || page.Files[0]["filename"] != sixWheel || page.Files[0]["yanked"] != c.wantYank ||
+				page.Files[1]["yanked"] != c.wantYank || (page.Files[0]["core-metadata"] != nil) != c.wantMeta {
+				t.Errorf("the target's page: %+v", page.Files)
+			}
+			if !slices.Equal(up.asked, c.wantAsked) {
+				t.Errorf("the upstream was asked %q, want %q", up.asked, c.wantAsked)
+			}
+		})
 	}
 }

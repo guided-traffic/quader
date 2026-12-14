@@ -9,10 +9,13 @@ import (
 	"crypto/md5" //nolint:gosec // the upload form announces an MD5 (R-PYPI-009)
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"mime/multipart"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -21,6 +24,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/pypi/rows"
+	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
 
 // twin is the in-memory twin of the data port: the rows of pypi_files by repository, project and file name, the yanks by version row,
@@ -34,6 +38,11 @@ type twin struct {
 	yankLog   []rows.YankChange
 	fetches   []fetchQueued
 	clock     time.Time
+	// pages are the project pages a remote stores, by repository and path; unheld the companions a remote has not stored although its
+	// row names their digest; upstream the remote's upstream, nil for none (a copy out of a remote, Q-PYPI-61, Q-PYPI-62).
+	pages    map[fileKey][]byte
+	unheld   map[string]bool
+	upstream *fakeUpstream
 }
 
 var _ Store = (*twin)(nil)
@@ -59,7 +68,56 @@ type fetchQueued struct {
 }
 
 func newTwin() *twin {
-	return &twin{files: map[fileKey]rows.File{}, yanks: map[int64]string{}, clock: time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC)}
+	return &twin{
+		files: map[fileKey]rows.File{}, yanks: map[int64]string{}, clock: time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC),
+		pages: map[fileKey][]byte{}, unheld: map[string]bool{},
+	}
+}
+
+// StoredPage answers the page stored for the repository at path.
+func (t *twin) StoredPage(_ context.Context, _ formats.Tx, repoID int64, path string, limit int64) ([]byte, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	doc, ok := t.pages[fileKey{repo: repoID, filename: path}]
+	return doc, ok && int64(len(doc)) <= limit, nil
+}
+
+// BackgroundUpstream answers the fake upstream, an error without one.
+func (t *twin) BackgroundUpstream(context.Context, int64) (discover.Upstream, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.upstream == nil {
+		return nil, errors.New("no upstream")
+	}
+	return t.upstream, nil
+}
+
+// fakeUpstream is a remote's upstream as a copy asks it: it records the documents and artifacts asked, and an artifact it fills is
+// stored (its path leaves the twin's unheld).
+type fakeUpstream struct {
+	tw    *twin
+	asked []string
+}
+
+func (u *fakeUpstream) Base() *url.URL            { return &url.URL{Scheme: "https", Host: "pypi.localhost"} }
+func (u *fakeUpstream) Settings() json.RawMessage { return nil }
+func (u *fakeUpstream) Get(context.Context, *url.URL, string, int64) (*discover.Response, error) {
+	return nil, errors.New("not asked")
+}
+
+func (u *fakeUpstream) Document(_ context.Context, path, _ string) ([]byte, bool, error) {
+	u.tw.mu.Lock()
+	defer u.tw.mu.Unlock()
+	u.asked = append(u.asked, "document "+path)
+	return nil, true, nil
+}
+
+func (u *fakeUpstream) Artifact(_ context.Context, path string, _ int64) ([]byte, bool, error) {
+	u.tw.mu.Lock()
+	defer u.tw.mu.Unlock()
+	u.asked = append(u.asked, "artifact "+path)
+	delete(u.tw.unheld, path)
+	return nil, true, nil
 }
 
 func (t *twin) File(_ context.Context, _ formats.Tx, repoID int64, project, filename string) (rows.File, bool, error) {
@@ -176,7 +234,7 @@ func (t *twin) HeldItems(_ context.Context, repoID int64, paths []string) (map[s
 			held = append(held, ProvenancePath(f.Project, f.Filename))
 		}
 		for _, p := range held {
-			if slices.Contains(paths, p) {
+			if slices.Contains(paths, p) && !t.unheld[p] {
 				out[p] = true
 			}
 		}

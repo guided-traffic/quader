@@ -6,6 +6,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/pypi/rows"
+	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
 
 // Store is the format's data port (Q-ARCH-193): the table pypi_files, implemented by internal/formatdata/pypi and bound by the
@@ -44,6 +45,15 @@ type Store interface {
 	// the target is the provenance's path, the subject the file's digest; an earlier fetch of the target is forgotten, since the file
 	// was stored anew. A replica without the fetch queue queues nothing.
 	EnqueueSignatureFetchAgain(ctx context.Context, tx formats.Tx, repoID int64, target string, subject [32]byte) error
+
+	// A copy out of a remote (R-PYPI-012, Q-PYPI-61, Q-PYPI-62).
+
+	// StoredPage reads in tx the project page a remote stores at path, verified against its digest; found is false for a page that is
+	// not stored or is larger than limit, and on a replica without the blob store.
+	StoredPage(ctx context.Context, tx formats.Tx, repoID int64, path string, limit int64) (doc []byte, found bool, err error)
+	// BackgroundUpstream is a remote's upstream for background requests (Host.BackgroundUpstream, Q-REPO-272): its egress rules, its
+	// offline switch and its background share apply. A replica that asks no upstream answers an error.
+	BackgroundUpstream(ctx context.Context, repoID int64) (discover.Upstream, error)
 
 	// The facts of a version (R-PYPI-021, R-PYPI-023).
 

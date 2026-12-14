@@ -377,6 +377,32 @@ func (q *Queries) PyPIReadableCoreMetadata(ctx context.Context, arg PyPIReadable
 	return items, nil
 }
 
+const pyPIRemotePage = `-- name: PyPIRemotePage :one
+SELECT e.blob_sha256, b.size
+  FROM remote_cache_entries e
+  JOIN blobs b ON b.sha256 = e.blob_sha256
+ WHERE e.repo_id = $1::bigint AND e.path = $2::text AND e.variant = '' AND e.kind = 'metadata'
+`
+
+type PyPIRemotePageParams struct {
+	RepoID int64
+	Path   string
+}
+
+type PyPIRemotePageRow struct {
+	BlobSha256 []byte
+	Size       int64
+}
+
+// The project page a remote stores (formats/pypi.md R-PYPI-013): the blob of the stored metadata entry at simple/<project> and its size,
+// which a copy out of the remote reads the upstream's yank from (R-PYPI-012, Q-PYPI-61). No row: none is stored.
+func (q *Queries) PyPIRemotePage(ctx context.Context, arg PyPIRemotePageParams) (PyPIRemotePageRow, error) {
+	row := q.db.QueryRow(ctx, pyPIRemotePage, arg.RepoID, arg.Path)
+	var i PyPIRemotePageRow
+	err := row.Scan(&i.BlobSha256, &i.Size)
+	return i, err
+}
+
 const pyPIRemoveFile = `-- name: PyPIRemoveFile :many
 UPDATE pypi_files
    SET state = $1::text, removed_at = COALESCE(removed_at, now())

@@ -125,3 +125,11 @@ JOIN pypi_files f ON f.repo_id = p.repo_id AND f.project = p.name AND f.version 
 LEFT JOIN blobs b ON b.sha256 = f.core_metadata_sha256
 WHERE pv.id = ANY(sqlc.arg(ids)::bigint[])
   AND ((f.kind = 'wheel' AND b.size BETWEEN 1 AND sqlc.arg(max_metadata)::bigint) OR (f.kind = 'sdist' AND f.filename LIKE '%.tar.gz'));
+
+-- name: PyPIRemotePage :one
+-- The project page a remote stores (formats/pypi.md R-PYPI-013): the blob of the stored metadata entry at simple/<project> and its size,
+-- which a copy out of the remote reads the upstream's yank from (R-PYPI-012, Q-PYPI-61). No row: none is stored.
+SELECT e.blob_sha256, b.size
+  FROM remote_cache_entries e
+  JOIN blobs b ON b.sha256 = e.blob_sha256
+ WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.path = sqlc.arg(path)::text AND e.variant = '' AND e.kind = 'metadata';

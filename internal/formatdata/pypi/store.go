@@ -41,6 +41,8 @@ type Options struct {
 	Blobs BlobReader
 	// Signatures queues the background fetch of a remote file's provenance (formats/pypi.md R-PYPI-029); nil queues none.
 	Signatures SignatureFetchQueue
+	// Background gives a copy out of a remote its upstream (formats/pypi.md Q-PYPI-62, remote_copy.go); nil asks none.
+	Background Background
 }
 
 // SignatureFetchQueue is the queue of the background fetch of a remote's signatures; *fetch.Queue of internal/signatures/fetch
