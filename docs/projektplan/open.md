@@ -533,6 +533,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **Test and Release 49224396540** (e8ac1280b, 2026-12-14) released v0.293.0; two jobs that do not gate failed. `integration (shard c)`:
+  the `package_owned_by_other_owner` copy code of 49216818622, fixed in chain 6 (49a88d1b9). `UI layout checks (screens, part 4 of 6)`:
+  `new-go-remote as power` did not see `upstream-test-hint` within 15 s after the route answered the upstream test; rendered again on
+  chain 7, 81 screens of the pattern, green, so not reproduced and counted as a flake until it recurs. Chain 6's gate found
+  `repository-settings-deb-virtual` failing in both languages: the effective order is read from `effectiveMembers` since RS-10 and the
+  walk changed only `members`; the walk answers both (19af6726c).
 - **Test and Release 49216818622** (1047cc853, 2026-12-14) released v0.292.0; two jobs that do not gate failed, no flake.
   `integration (shard a)`: the `debkeys` reindex case of 49208844260, fixed in chain 5. `integration (shard c)`:
   `TestR_STOR_119_ANpmVersionIsCopiedDecidedAsAPublish` got `package_owned_by_other_owner`, a code of the ownership check (internal/authz)
