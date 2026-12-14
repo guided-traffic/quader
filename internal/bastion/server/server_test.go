@@ -170,7 +170,8 @@ func TestR_BAS_100_TheLegalPagesAreRenderedAtStartAndServedByTheWebInterface(t *
 // TestR_BAS_001_TheRoleServesItsTwoListenersAndAnswersWithItsOwnProblems: with the keys of the acceptance the
 // role starts, becomes ready, and the client listener answers as the engine does: 404 not_found as
 // problem details to the paths the spec names, 421 to another host, and 503 unavailable to a read that
-// needs a main installation that is not reachable (R-BAS-001, R-BAS-003, R-BAS-027).
+// needs a main installation that is not reachable, in npm's shape for npm from the built-in format table (R-BAS-001, R-BAS-003,
+// R-BAS-027, R-BAS-095).
 func TestR_BAS_001_TheRoleServesItsTwoListenersAndAnswersWithItsOwnProblems(t *testing.T) {
 	h := start(t, minimal(writeTokenFile(t, t.TempDir()), ""))
 	waitReady(t, h)
@@ -181,20 +182,22 @@ func TestR_BAS_001_TheRoleServesItsTwoListenersAndAnswersWithItsOwnProblems(t *t
 			t.Errorf("%s = %d %s", p, code, body)
 		}
 	}
+	const problem = "application/problem+json"
 	for path, want := range map[string]struct {
 		status int
 		code   string
+		typ    string
 	}{
-		"/api/v1/system/ping": {404, iface.CodeNotFound}, "/auth/oidc/corp/start": {404, iface.CodeNotFound},
-		"/.well-known/x": {404, iface.CodeNotFound}, "/ui/data/v1/state": {503, errs.CodeNotReady},
-		"/api/npm/web/npm-all/lodash": {503, "unavailable"}, "/files/web/raw/x": {503, "unavailable"},
+		"/api/v1/system/ping": {404, iface.CodeNotFound, problem}, "/auth/oidc/corp/start": {404, iface.CodeNotFound, problem},
+		"/.well-known/x": {404, iface.CodeNotFound, problem}, "/ui/data/v1/state": {503, errs.CodeNotReady, problem},
+		"/api/npm/web/npm-all/lodash": {503, "unavailable", "application/json"}, "/files/web/raw/x": {503, "unavailable", problem},
 	} {
 		code, header, body := get(t, client+path)
 		var p struct {
 			Code string `json:"code"`
 		}
 		_ = json.Unmarshal([]byte(body), &p)
-		if code != want.status || p.Code != want.code || !strings.HasPrefix(header.Get("Content-Type"), "application/problem+json") {
+		if code != want.status || p.Code != want.code || !strings.HasPrefix(header.Get("Content-Type"), want.typ) {
 			t.Errorf("GET %s = %d %s %s", path, code, header.Get("Content-Type"), body)
 		}
 		if header.Get("Cache-Control") != "no-store" {

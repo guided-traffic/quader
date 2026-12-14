@@ -1845,7 +1845,7 @@ the texts of Q-BAS-321 and the type `about:blank` with the status phrase as the 
 chain's own refusals included (`errs.WithBastionAnswer`); the RateLimit policy names `requests`, `misses`, `failed-auth` and `blocking`
 (R-BAS-099 rows 2 to 4). *Built by E7 (interface version 8):* the codes of the table below. *Built by E15:* every answer of the
 table in the shape the format table's `errorShape` declares, through one renderer ([Q-BAS-450](#q-bas-450--every-answer-of-the-bastions-own-goes-through-one-renderer-by-the-declared-shape-and-each-shape-carries-the-code)),
-with `403 read_only` for a write; before the first handshake the shapes of the format table stored with the configuration (R-BAS-093), and problem details only for a replica that has none ([H-2359](../security/bastion.md#h-2359--a-replica-that-has-never-stored-a-configuration-answers-in-problem-details-until-its-first-handshake)). Where the
+with `403 read_only` for a write; before the first handshake the shapes of the format table stored with the configuration (R-BAS-093), else of the table built into the binary (R-BAS-095, [Q-BAS-577](#q-bas-577--a-replica-without-a-stored-format-table-starts-with-the-one-built-into-its-binary)). Where the
 text below says problem details, it is the shape `problem`. *Completed by W-35's P8 on 2026-11-26 (R-BAS-114):* the table of what a
 forward relays below, each of its rows built.
 
@@ -5671,11 +5671,12 @@ of the main installation decides; the chart keeps what the installation of the p
   The object holds the handshake's format table (R-BAS-057) beside the configuration, written again when either changes; a replica that
   applies the stored configuration holds that table until its first handshake, so its own answers take each format's error shape and a
   declared read route with a body is forwarded (R-BAS-095); a table the Bastion's rules refuse refuses the whole object. *Built on
-  2026-11-26 (the day's findings, batch B):* `settings.Holder.Apply` takes the table, `LoadStored` returns it, `link.Link.UseStoredFormats`
-  holds it, which narrowed [H-2359](../security/bastion.md#h-2359--a-replica-that-has-never-stored-a-configuration-answers-in-problem-details-until-its-first-handshake) to a replica that has none;
+  2026-11-26 (the day's findings, batch B):* `settings.Holder.Apply` takes the table, `LoadStored` returns it, `link.Link.UseStartFormats`
+  holds it, which narrowed H-2359 to a replica that has none (closed on 2026-12-14 by the built-in table, R-BAS-095, Q-BAS-577);
   tests `TestR_BAS_093_AReplicaStartedWithoutTheMainInstallationAppliesTheStoredConfiguration` (settings),
   `TestR_BAS_095_BeforeItsFirstHandshakeABastionAnswersInTheStoredShapes` (engine) and
-  `TestR_BAS_093_ARestartDuringAnOutageAppliesTheStoredConfiguration` (server, two starts, npm's shape before the handshake).
+  `TestR_BAS_093_ARestartDuringAnOutageAppliesTheStoredConfiguration` (server, three starts, npm's shape before the handshake, from the
+  stored table and from the built-in one).
 - **The edge figure.** The Bastion reports its edge figure, which the chart renders into its configuration file as the chart-managed
   `bastion.edge_limit` (`requests_per_second`, `connections`, or off), with every handshake in the header `Quader-Bastion-Edge-Limit`, and
   the main installation records it with the contact (R-BAS-010). The card warns where a per-address request figure of the configuration lies
@@ -5937,11 +5938,16 @@ itself and names nothing of the main installation in the refusal (R-BAS-099). It
   credential (Hugging Face's Xet write token) leaves through a Bastion. Unit `TestR_BAS_095_AGetOfAWritingRouteIsRefused`
   (`internal/api/bastionmark`, milliseconds).
 - **Read routes that take a body** are the format's declaration: the handshake's format table lists them per format as `readWithBody`
-  (method and path pattern, below the wire). Today they are npm's `POST …/-/npm/v1/security/advisories/bulk` and the registry root's
-  `POST /v2/_token`. A request that matches an entry is forwarded with its body (at most `bastion.main.max_forwarded_body`, a larger body
+  (method and path pattern, below the wire). Today they are npm's bulk advisories and audits (`POST …/-/npm/v1/security/…`), Hugging
+  Face's `POST …/api/models/…/paths-info/{rev}` and the registry root's `POST /v2/_token`. A request that matches an entry is forwarded with its body (at most `bastion.main.max_forwarded_body`, a larger body
   `413 payload_too_large`) and the caller's credential, and its answer is `pass`; an anonymous `POST /v2/_token` is answered by the Bastion
   (R-BAS-094). The miss limit is asked before a byte of the body is read. A body with `Content-Length` is streamed; a chunked one is held in
   memory, and a replica holds at most four times `max_forwarded_body` of such bodies together: above that, `503 busy` with `Retry-After`.
+- **Before the first handshake** ([Q-BAS-577](#q-bas-577--a-replica-without-a-stored-format-table-starts-with-the-one-built-into-its-binary)).
+  A replica applies the format table stored with its configuration (R-BAS-093), else the table built into its binary, the handshake's
+  table of its own release, generated from the formats' descriptors (`settings.BuiltinFormats`). So a fresh replica answers each format
+  in its shape and takes a declared read route with a body as a read (`503 unavailable` while the main installation cannot be reached),
+  never as a write. The first handshake replaces either table.
 - **The shape** ([Q-BAS-337](#q-bas-337--a-bastions-own-refusals-take-one-of-five-error-shapes-a-format-declares)). The format table
   gains `errorShape`, one of five the Bastion renders, and the Bastion uses it for every answer of its own on the format's family (this
   refusal, the limits of R-BAS-096, the table of R-BAS-029), so a client receives a body it parses:
@@ -16086,7 +16092,7 @@ the interface (`iface.ErrorShape`: "the body of each carries the answer's code a
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) One renderer, `writeShaped`, for every answer of the Bastion's own (the write's refusal, the guard's refusals, `busy`, `unavailable`, `bad_gateway`, `gateway_timeout`, the `401`s and the rest of R-BAS-029's table), by the `errorShape` of the request's format; npm's body `{"error": "<detail>", "code": "<code>"}` (chosen) | Each client reads every refusal it meets at a Bastion; the limits of E9b take the same path; every shape carries the code for curl and the logs | Before the first handshake no format's shape is known, and the answer is problem details (H-2359) |
+| (a) One renderer, `writeShaped`, for every answer of the Bastion's own (the write's refusal, the guard's refusals, `busy`, `unavailable`, `bad_gateway`, `gateway_timeout`, the `401`s and the rest of R-BAS-029's table), by the `errorShape` of the request's format; npm's body `{"error": "<detail>", "code": "<code>"}` (chosen) | Each client reads every refusal it meets at a Bastion; the limits of E9b take the same path; every shape carries the code for curl and the logs | Before the first handshake no format's shape is known, and the answer is problem details (H-2359, closed by Q-BAS-327's stored table and Q-BAS-577's built-in one) |
 | (b) The shapes for the refusal of a write and the limits only | | Fewer answers change | A `401`, a `503 busy` and an unreachable main installation stay unreadable to npm and ansible-galaxy |
 | (c) npm's body without the code | As the table wrote it | — | The code is gone where npm's own `WriteError` renders it |
 
@@ -18470,6 +18476,28 @@ above the largest file to keep, `spool_max_bytes` at least as much, `max_bytes` 
 where a file kept from a plain `GET` carries no Xet signal. The manual's
 [Set up a Bastion](../manual/bastion/set-up-a-bastion.md#install-the-chart) has the row. **Applied in the spec:** R-BAS-054;
 H-3649 narrowed to what stays with the defaults.
+
+### Q-BAS-577 · A replica without a stored format table starts with the one built into its binary
+
+Status: **Decided by the development agent** on 2026-12-14, building package SW-5 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-BAS-095, R-BAS-043. The format table arrives with the handshake; a replica that has applied one keeps it with its configuration
+for a restart (Q-BAS-327). A replica that never stored one (its first start, an empty volume, a refused object) knew no format until its
+first handshake: its own answers were problem details, and npm's audits and Hugging Face's `paths-info` were refused `403 read_only` as
+writes instead of `503 unavailable`.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The handshake's table of the binary's own release, generated from the formats' descriptors into the Bastion's tree as data (`settings.BuiltinFormats`) (chosen) | A fresh replica starts as one that stored the table of its release | Every format's shape and read routes from the first request; no import of a format (R-BAS-001); a test and `make generate-check` hold it to the descriptors | A replica in front of a main installation of another release knows its own release's formats until the first handshake ([H-3678](../security/bastion.md#h-3678--a-replica-without-a-stored-format-table-knows-its-own-releases-formats-until-its-first-handshake)) |
+| (b) The last stored handshake only, as built | Nothing new | — | A replica that has none stays as before |
+| (c) Not ready until the first handshake | The Service sends it nothing | No answer without the table | Breaks R-BAS-043: a Bastion started while the main installation is down serves nothing, a shared bucket's hits included |
+
+**Choice:** (a). Before the first handshake the link is not reachable, so a declared read route with a body is answered `503 unavailable`
+and never forwarded on the built-in table's word; the table changes only the shape and read-or-write. **Applied in the spec:** R-BAS-095;
+code: `internal/tools/bastionformats` writes `internal/bastion/settings/builtin_formats.json` (`go generate ./internal/bastion/settings`),
+`Server.Start` hands it to `link.Link.UseStartFormats` when `Holder.LoadStored` applied nothing;
+`TestR_BAS_095_TheBuiltInFormatTableIsTheHandshakesOfThisRelease` (`internal/api/v1`) holds it equal to the handshake's.
 
 ## What this does not cover
 

@@ -472,10 +472,15 @@ The flood figures, the exempt networks, the slots and the anonymous ceiling are 
   and the handshake's format table as one record `{"configuration": …, "formats": […]}` to the cache backend: `configuration/current.json`
   (with a cache key the sealed object `bc-<id>/c/current`, bound to its name), signed in the domain `configuration` where entries are signed.
   `Server.Start` calls `Holder.LoadStored` before the client listener binds: a replica that starts while the main installation is unreachable
-  applies the configuration (source `stored`) and hands the format table to the link (`Link.UseStoredFormats`), so that its own answers
-  take each format's error shape and a declared read route with a body is forwarded (R-BAS-095); with none, a forged one or one whose
+  applies the configuration (source `stored`) and hands the format table to the link (`Link.UseStartFormats`), so that its own answers
+  take each format's error shape and a declared read route with a body is a read (R-BAS-095); with none, a forged one or one whose
   configuration or format table `Validate` refuses it keeps `settings.Builtin` (source `builtin`), the Internet preset in Enforce with every
-  switch off, and no format table, and answers in problem details (H-2359). The first handshake replaces either.
+  switch off, and hands the link `settings.BuiltinFormats`, the handshake's table of its own release (Q-BAS-577). The first handshake replaces
+  either.
+- **The built-in format table** is `internal/bastion/settings/builtin_formats.json`, embedded: the Bastion imports no format, so
+  `internal/tools/bastionformats` writes it from `v1.BastionFormatTable(formats.List())`. After a change of a format's routes or
+  `catalog.BastionFacts`, run `go generate ./internal/bastion/settings`; `make generate-check` and
+  `TestR_BAS_095_TheBuiltInFormatTableIsTheHandshakesOfThisRelease` fail until it is written.
 - **Metrics.** `quader_bastion_configuration_revision`, `quader_bastion_configuration_source{source}` and `quader_bastion_deployments`.
 - **The edge figure** is a chart-managed section of the file, `bastion.edge_limit` (`enabled`, `requests_per_second`, `connections`), which
   `mainclient.Options.EdgeLimit` sends with every handshake in `Quader-Bastion-Edge-Limit` (Q-BAS-447).

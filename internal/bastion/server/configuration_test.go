@@ -2,6 +2,8 @@ package server
 
 import (
 	"context"
+	"io"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -13,7 +15,7 @@ import (
 // TestR_BAS_093_ARestartDuringAnOutageAppliesTheStoredConfiguration: a replica stores the configuration it applied in its
 // cache backend; restarted while the main installation cannot be reached it applies that one, the slots of the main
 // installation's figures among it, before its first handshake (Q-BAS-327); a replica of an empty volume applies the built-in
-// one. A cache volume of a few files, two starts.
+// one and the built-in format table (Q-BAS-577). A cache volume of a few files, three starts.
 func TestR_BAS_093_ARestartDuringAnOutageAppliesTheStoredConfiguration(t *testing.T) {
 	main := maintest.New(t)
 	main.SetConfiguration(func(c *iface.Configuration) {
@@ -56,9 +58,26 @@ func TestR_BAS_093_ARestartDuringAnOutageAppliesTheStoredConfiguration(t *testin
 		!strings.Contains(body, `quader_bastion_main_budget{class="anonymous"} 16`) {
 		t.Errorf("a replica of an empty volume:\n%s", grepLines(body, "quader_bastion_configuration"))
 	}
-	if status, h, _ := get(t, "http://"+fresh.ClientAddr().String()+"/api/npm/web/npm-all/lodash"); status != 503 ||
-		h.Get("Content-Type") != "application/problem+json" {
-		t.Errorf("a replica of an empty volume answers npm: %d %q", status, h.Get("Content-Type"))
+	// It starts with the built-in format table of this release (Q-BAS-577): npm's 503 is npm's shape, and npm's bulk audit is a read
+	// route with a body, unavailable while the main installation is, never refused as a write.
+	if status, h, b := get(t, "http://"+fresh.ClientAddr().String()+"/api/npm/web/npm-all/lodash"); status != 503 ||
+		h.Get("Content-Type") != "application/json" || !strings.Contains(b, `"code":"unavailable"`) {
+		t.Errorf("a replica of an empty volume answers npm: %d %q %s", status, h.Get("Content-Type"), b)
+	}
+	req, err := http.NewRequest(http.MethodPost, "http://"+fresh.ClientAddr().String()+"/api/npm/web/npm-all/-/npm/v1/security/advisories/bulk",
+		strings.NewReader(`{}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Host = "packages.example.com"
+	resp, err := (&http.Client{Timeout: 5 * time.Second}).Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	if resp.StatusCode != 503 || !strings.Contains(string(b), `"code":"unavailable"`) {
+		t.Errorf("a replica of an empty volume answers npm's bulk audit: %d %s", resp.StatusCode, b)
 	}
 }
 

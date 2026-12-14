@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastion/maintest"
+	"github.com/guided-traffic/quader/internal/bastion/settings"
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -188,6 +189,24 @@ func TestR_BAS_057_TheHandshakeCarriesTheFormatTable(t *testing.T) {
 			t.Fatalf("%d %s", w.Code, w.Body)
 		}
 	})
+}
+
+// TestR_BAS_095_TheBuiltInFormatTableIsTheHandshakesOfThisRelease: the format table a Bastion replica of this release starts with when
+// it holds no stored one (settings.BuiltinFormats, Q-BAS-577) is the table this release's handshake sends, npm's audits and Hugging
+// Face's paths-info among its read routes with a body. `go generate ./internal/bastion/settings` writes it again after a format changed.
+func TestR_BAS_095_TheBuiltInFormatTableIsTheHandshakesOfThisRelease(t *testing.T) {
+	want := BastionFormatTable(formats.List())
+	if got := settings.BuiltinFormats(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("internal/bastion/settings/builtin_formats.json is not this release's table: run go generate ./internal/bastion/settings\n got %+v\nwant %+v", got, want)
+	}
+	for id, path := range map[string]string{
+		"npm":         "/api/npm/web/npm-all/-/npm/v1/security/advisories/bulk",
+		"huggingface": "/api/huggingface/ml/hf-all/api/models/org/name/paths-info/main",
+	} {
+		if !want.Lookup(id).ReadsWithBody(http.MethodPost, path) {
+			t.Errorf("%s: POST %s is no read route with a body", id, path)
+		}
+	}
 }
 
 // patStore knows one personal access token of one user, by its string and by the SHA-256 a registry token binds.

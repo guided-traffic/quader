@@ -752,7 +752,7 @@ that no mechanism of the Bastion holds, because the chart leaves it to the clust
 are recorded on this page as well, each with the package whose mechanism has it: H-2280 to H-2283, H-2285, H-2289 to H-2297,
 H-2349 to H-2351, H-2355 (H-2291 and H-2349 are E13's, built; H-2281 to H-2283 and H-2355 E8's, live; H-2354 is closed by Q-BAS-552); so are the gaps of the public catalogue's wire (W-35, interface version 8),
 H-2305 to H-2307, of its builder (W-35's P6), H-2308 to H-2314, of the catalogue at the Bastion (W-35's P7), H-2315 to H-2321, of the web interface (W-35's P9), H-2324 to H-2327, with its generic files (W-35's P9d), H-2328 (closed on 2026-12-04), of what the web interface shows (W-35's P12), H-2330, and of its search engines (W-35's P10), H-2334 to H-2337; so are the gaps of the packages built since: H-2356
-(E9a), H-2359 (E15), H-2360 and H-2361 (E10), H-2362 (E11), H-2323 (W-35's P8 with E17), H-2370 (E19), H-2582 (W82-E);
+(E9a), H-2359 (E15, closed on 2026-12-14 by H-3678's built-in table), H-2360 and H-2361 (E10), H-2362 (E11), H-2323 (W-35's P8 with E17), H-2370 (E19), H-2582 (W82-E);
 and of a registration the configuration declares (R-BAS-127), H-2366 and H-2367; and of the documentation of the web interface (W-35's
 P11), H-2338 and H-2339; and of what a Bastion may distribute (R-BAS-134, W-41's B1), H-2445; and of the mark that keeps a Bastion off the main installation's Valkey (R-BAS-136), H-2451
 and H-2452; and of the Bastion's own Valkey (R-BAS-034, Bastion Valkey P3), H-2453; and of the deployments' share of a registration's
@@ -1128,15 +1128,15 @@ Stage: R-BAS-095, kit check 19 (package E15). Subject: a client feature through 
 `readWithBody` answers `403 read_only` at the Bastion. Kit check 19 holds the routes a format declares; a client that uses a route the
 format does not have reaches nothing either way.
 
-### H-2359 · A replica that has never stored a configuration answers in problem details until its first handshake
+### H-3678 · A replica without a stored format table knows its own release's formats until its first handshake
 
-Stage: the Bastion's own answers (R-BAS-029, R-BAS-095). Subject: what a client prints while a replica has never reached the main
-installation, readability only. Live for a replica without a stored configuration (R-BAS-093): its first start, an empty volume, a forged
-or refused object. A replica that has one applies the format table stored with it and answers in each format's shape from its start
-(`settings.Holder.LoadStored`, `link.Link.UseStoredFormats`). Without it, its `503 unavailable` and a write's `403 read_only` are problem
-details on every family but `/v2/`, which npm and ansible-galaxy print without the detail, and a read route with a body is refused
-`403 read_only`, since no format has declared one yet. The status and `Retry-After` of the `503` are right. What makes it real: a new
-Bastion that starts while the main installation is unreachable.
+Stage: the Bastion's own answers before the first handshake (R-BAS-095, Q-BAS-577). Subject: what a client prints while a replica has never
+reached the main installation, readability only. Live for a replica without a stored configuration (its first start, an empty volume, a
+forged or refused object) in front of a main installation of another release. It starts with the format table built into its binary; a
+format only the main installation's release has is answered in problem details and its read routes with a body are refused `403 read_only`,
+and a format whose shape changed between the releases takes the old shape. Nothing is forwarded on the table's word before the first
+handshake: the link is not reachable until then. Same release, or a stored table: no gap. Closes H-2359, whose replica answered every
+format in problem details. What makes it real: a new Bastion of another release that starts while the main installation is unreachable.
 
 ### H-2294 · A Bastion's answers still tell that an installation stands behind it
 

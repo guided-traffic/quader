@@ -1070,8 +1070,10 @@ and writes its row there.
    `ErrorShape.Valid`, raising `InterfaceVersion`), its reader in `errs.ReadShape` and its case in
    [engine/shape.go](../../internal/bastion/engine/shape.go). Nothing in `internal/bastion/**` or `cmd/quader-bastion` imports a format's
    package: `CheckBastionBinary` of the archtest names the chain if anything does, whatever the format
-   ([bastion.md](bastion.md#what-to-have-in-your-head-first)).
-   **Held:** `CheckBastionBinary`, `TestR_BAS_050_EveryFormatsReadRoutesReachTheReadFlow`; the shape by `Register` (a shape outside
+   ([bastion.md](bastion.md#what-to-have-in-your-head-first)); the Bastion's built-in format table is data, written by
+   `go generate ./internal/bastion/settings` (part of `make generate`).
+   **Held:** `CheckBastionBinary`, `TestR_BAS_050_EveryFormatsReadRoutesReachTheReadFlow`,
+   `TestR_BAS_095_TheBuiltInFormatTableIsTheHandshakesOfThisRelease`; the shape by `Register` (a shape outside
    `catalog.ErrorShapes`), kit check 19 (`WriteError` read by `errs.ReadShape`) and `TestR_BAS_095_TheBastionRendersEveryFormatsErrorShape`
    (every declared shape is a constant of the interface, and `writeShaped` renders it as `errs.ReadShape` reads it).
 9. The lists of the screens. In [web/src](../../web/src) every table and switch over a format's key is typed by the API's enum of

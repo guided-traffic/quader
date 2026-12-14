@@ -1,0 +1,183 @@
+[
+  {
+    "id": "ansible",
+    "registryRoot": false,
+    "replayHeaders": [],
+    "rateLimitedStatus": 503,
+    "retryAfterMaxSeconds": 30,
+    "boundPrefixes": [],
+    "errorShape": "galaxy",
+    "readWithBody": []
+  },
+  {
+    "id": "clamav",
+    "registryRoot": false,
+    "replayHeaders": [],
+    "rateLimitedStatus": 503,
+    "retryAfterMaxSeconds": 0,
+    "boundPrefixes": [],
+    "errorShape": "problem",
+    "readWithBody": []
+  },
+  {
+    "id": "deb",
+    "registryRoot": false,
+    "replayHeaders": [],
+    "rateLimitedStatus": 429,
+    "retryAfterMaxSeconds": 0,
+    "boundPrefixes": [],
+    "errorShape": "problem",
+    "readWithBody": []
+  },
+  {
+    "id": "go",
+    "registryRoot": false,
+    "replayHeaders": [],
+    "rateLimitedStatus": 429,
+    "retryAfterMaxSeconds": 0,
+    "boundPrefixes": [],
+    "errorShape": "text",
+    "readWithBody": []
+  },
+  {
+    "id": "helm",
+    "registryRoot": false,
+    "replayHeaders": [],
+    "rateLimitedStatus": 429,
+    "retryAfterMaxSeconds": 0,
+    "boundPrefixes": [],
+    "errorShape": "npm",
+    "readWithBody": []
+  },
+  {
+    "id": "huggingface",
+    "registryRoot": false,
+    "replayHeaders": [
+      "X-Error-Code",
+      "X-Error-Message",
+      "X-Linked-Etag",
+      "X-Linked-Size",
+      "X-Repo-Commit",
+      "X-Xet-Hash"
+    ],
+    "rateLimitedStatus": 429,
+    "retryAfterMaxSeconds": 0,
+    "boundPrefixes": [],
+    "errorShape": "npm",
+    "readWithBody": [
+      {
+        "method": "POST",
+        "path": "/api/huggingface/{project}/{repo}/api/models/{name}/paths-info/{rev}"
+      },
+      {
+        "method": "POST",
+        "path": "/api/huggingface/{project}/{repo}/api/models/{org}/{name}/paths-info/{rev}"
+      }
+    ]
+  },
+  {
+    "id": "maven",
+    "registryRoot": false,
+    "replayHeaders": [],
+    "rateLimitedStatus": 429,
+    "retryAfterMaxSeconds": 0,
+    "boundPrefixes": [],
+    "errorShape": "text",
+    "readWithBody": []
+  },
+  {
+    "id": "npm",
+    "registryRoot": false,
+    "replayHeaders": [
+      "Npm-Notice"
+    ],
+    "rateLimitedStatus": 429,
+    "retryAfterMaxSeconds": 0,
+    "boundPrefixes": [],
+    "errorShape": "npm",
+    "readWithBody": [
+      {
+        "method": "POST",
+        "path": "/api/npm/{project}/{repo}/-/npm/v1/security/advisories/bulk"
+      },
+      {
+        "method": "POST",
+        "path": "/api/npm/{project}/{repo}/-/npm/v1/security/audits"
+      },
+      {
+        "method": "POST",
+        "path": "/api/npm/{project}/{repo}/-/npm/v1/security/audits/quick"
+      }
+    ]
+  },
+  {
+    "id": "nuget",
+    "registryRoot": false,
+    "replayHeaders": [
+      "X-Nuget-Warning"
+    ],
+    "rateLimitedStatus": 429,
+    "retryAfterMaxSeconds": 30,
+    "boundPrefixes": [],
+    "errorShape": "text",
+    "readWithBody": []
+  },
+  {
+    "id": "oci",
+    "registryRoot": true,
+    "replayHeaders": [
+      "Docker-Content-Digest",
+      "Docker-Distribution-Api-Version",
+      "Oci-Filters-Applied",
+      "Link"
+    ],
+    "rateLimitedStatus": 429,
+    "retryAfterMaxSeconds": 0,
+    "boundPrefixes": [
+      "/v2/"
+    ],
+    "errorShape": "distribution",
+    "readWithBody": [
+      {
+        "method": "POST",
+        "path": "/v2/_token"
+      }
+    ]
+  },
+  {
+    "id": "ollama",
+    "registryRoot": false,
+    "replayHeaders": [
+      "Docker-Content-Digest"
+    ],
+    "rateLimitedStatus": 429,
+    "retryAfterMaxSeconds": 0,
+    "boundPrefixes": [
+      "/v2/"
+    ],
+    "errorShape": "distribution",
+    "readWithBody": []
+  },
+  {
+    "id": "pypi",
+    "registryRoot": false,
+    "replayHeaders": [],
+    "rateLimitedStatus": 429,
+    "retryAfterMaxSeconds": 0,
+    "boundPrefixes": [],
+    "errorShape": "text",
+    "readWithBody": []
+  },
+  {
+    "id": "terraform",
+    "registryRoot": false,
+    "replayHeaders": [],
+    "rateLimitedStatus": 429,
+    "retryAfterMaxSeconds": 0,
+    "boundPrefixes": [
+      "/.well-known/terraform.json"
+    ],
+    "errorShape": "problem",
+    "readWithBody": []
+  }
+]
