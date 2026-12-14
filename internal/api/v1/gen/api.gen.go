@@ -20950,6 +20950,34 @@ type NpmSettingsDistTagStrategy string
 // NpmSettingsLatestStrategy Virtual repositories (R-NPM-031). How `latest` is merged.
 type NpmSettingsLatestStrategy string
 
+// NpmVersion defines model for NpmVersion.
+type NpmVersion struct {
+	// Integrity The SHA-512 of the tarball as npm's `integrity` writes it, `sha512-<base64>`.
+	Integrity string `json:"integrity"`
+
+	// Name The package name.
+	Name string `json:"name"`
+
+	// PublishedAt When the version was published; for a version a remote cached, the upstream's time.
+	PublishedAt time.Time `json:"publishedAt"`
+
+	// PublishedBy The name the version's `_npmUser` carries (for a local publish the publishing principal's name); `null` when it carries none.
+	PublishedBy *string `json:"publishedBy"`
+
+	// Repository The repository that stores the version, `<projectKey>/<repoKey>`; for a virtual repository the member that answers.
+	Repository string `json:"repository"`
+
+	// Sha256 The SHA-256 of the tarball, lower-case hexadecimal.
+	Sha256 string `json:"sha256"`
+
+	// Shasum The SHA-1 of the tarball, lower-case hexadecimal, as npm's `shasum`.
+	Shasum string `json:"shasum"`
+
+	// Size The tarball's size in bytes.
+	Size    int64  `json:"size"`
+	Version string `json:"version"`
+}
+
 // NugetSettings The settings of the NuGet format, the `nuget` member of a repository document (R-REPO-004). The document
 // of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_NugetSettingsSchemaEqualsTheOpenAPIMember`
 // fails on any difference between the two. A setting that does not apply to the class of the repository
@@ -36078,6 +36106,9 @@ type ServerInterface interface {
 	// MoveRepository Move a repository to another project
 	// (POST /api/v1/projects/{projectKey}/repositories/{repoKey}/move)
 	MoveRepository(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey)
+	// GetNpmVersion Look up the checksums and the publisher of one version of an npm package
+	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/npm/packages/{packageName}/versions/{version})
+	GetNpmVersion(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey, packageName string, version string)
 	// GetOllamaRemoteKey Get the public key of an Ollama remote
 	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/ollama/remote-key)
 	GetOllamaRemoteKey(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey)
@@ -53115,6 +53146,59 @@ func (siw *ServerInterfaceWrapper) MoveRepository(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// GetNpmVersion operation middleware
+func (siw *ServerInterfaceWrapper) GetNpmVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey RepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "packageName" -------------
+	var packageName string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "packageName", r.PathValue("packageName"), &packageName, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "packageName", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "version" -------------
+	var version string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "version", r.PathValue("version"), &version, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNpmVersion(w, r, projectKey, repoKey, packageName, version)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetOllamaRemoteKey operation middleware
 func (siw *ServerInterfaceWrapper) GetOllamaRemoteKey(w http.ResponseWriter, r *http.Request) {
 
@@ -65808,6 +65892,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/ansible/imports/{taskId}", wrapper.GetAnsibleImportTask)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/ansible/collections/{collection}/versions/{version}/signatures", wrapper.AddAnsibleVersionSignature)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/ansible/collections/{collection}/versions/{version}/signatures/{fingerprint}", wrapper.RemoveAnsibleVersionSignature)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/npm/packages/{packageName}/versions/{version}", wrapper.GetNpmVersion)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/search/suggestions", wrapper.GetSearchSuggestions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/search/documentation", wrapper.SearchDocumentation)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/search/items", wrapper.SearchItems)

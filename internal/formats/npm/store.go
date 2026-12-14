@@ -141,4 +141,11 @@ type Store interface {
 	// repository; a name the repository no longer finds is absent.
 	SearchHits(ctx context.Context, repoID int64, remote bool, names []string) ([]rows.SearchHit, error)
 	// <<< FC-1 npm-search
+
+	// >>> FC-3 npm-lookup
+
+	// StoredVersions reads, outside a transaction and in one statement, the version in each of the repositories that stores it live with
+	// its tarball (R-NPM-039, Q-NPM-104): one row per such repository, in no order; a repository that does not is absent.
+	StoredVersions(ctx context.Context, repoIDs []int64, name, version string) ([]rows.StoredVersion, error)
+	// <<< FC-3 npm-lookup
 }

@@ -351,6 +351,9 @@ type Options struct {
 	// AnsibleHost returns the Host of the management operations a format decides, through which a signature posted to a virtual
 	// repository is decided as a publish through it (ansible_signatures.go, R-SIG-031); nil, or a nil Host, answers such a post 503.
 	AnsibleHost func() formats.Host
+	// NPMHost returns the Host of the management operations a format decides, through which the build tool's lookup of an npm version
+	// is decided for the caller (npm_versions.go, R-NPM-039); nil, or a nil Host, answers the lookup 503.
+	NPMHost func() formats.Host
 	// AnsibleDocsReads counts the three documentation operations in quader_ansible_docs_read_total (R-ANS-045); nil counts nothing.
 	AnsibleDocsReads DocsReadCounter
 	// DebContents is the Debian data port's reads of what the reader of a package file's data archive kept (deb_contents.go,

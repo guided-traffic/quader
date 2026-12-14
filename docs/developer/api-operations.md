@@ -508,6 +508,12 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/ansible/collections/{collection}/versions/{version}/signatures` | `addAnsibleVersionSignature` | action `deploy` on `path.projectKey`/`path.repoKey`; add a detached signature to a version of a local Ansible Galaxy repository |
 | `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/ansible/collections/{collection}/versions/{version}/signatures/{fingerprint}` | `removeAnsibleVersionSignature` | action `delete` on `path.projectKey`/`path.repoKey`; remove a signature of a version of a local Ansible Galaxy repository |
 
+**npm** (the build tool's lookup of one version, [formats/npm.md](../spec/formats/npm.md) R-NPM-039)
+
+| Method and path | Operation | Permission |
+|---|---|---|
+| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/npm/packages/{packageName}/versions/{version}` | `getNpmVersion` | action `read` on `path.projectKey`/`path.repoKey`; the package's, decided per member through a virtual repository |
+
 **upstream** (the well-known repositories of the built-in project `upstream`, R-API-083; a caller without the read capability gets 403 on the list and on an item, Q-API-362)
 
 | Method and path | Operation | Permission |

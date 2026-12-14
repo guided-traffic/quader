@@ -384,3 +384,13 @@ type SearchHit struct {
 	Publisher                  string
 	Maintainers                []string
 }
+
+// StoredVersion is what the build tool's lookup answers of a version one repository stores (R-NPM-039): the digests and the size of the
+// stored tarball, the time the version was published and the name its manifest's _npmUser carries ("" for none).
+type StoredVersion struct {
+	RepoID               int64
+	SHA256, SHA512, SHA1 []byte
+	Size                 int64
+	PublishedAt          time.Time
+	PublishedBy          string
+}

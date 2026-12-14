@@ -10579,6 +10579,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/npm/packages/{packageName}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
+                repoKey: components["parameters"]["RepoKey"];
+                /** @description The package name as one path segment, percent-encoded (`@acme%2Fui`). */
+                packageName: string;
+                /** @description The version as npm writes it (`1.2.0`). */
+                version: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Look up the checksums and the publisher of one version of an npm package
+         * @description The build tool's lookup of one version (R-NPM-039, Q-NPM-104): the SHA-512 as npm writes it (`integrity`), the SHA-1
+         *     (`shasum`) and the SHA-256 of the stored tarball, its size, the time it was published and the name its manifest's `_npmUser`
+         *     carries. A local repository answers what it holds, a remote what it has cached; neither asks an upstream, so a version a remote has
+         *     not cached answers `404`. A virtual repository answers from the member it would serve the version's tarball from among those
+         *     that store it (local members before remote ones, each in member order, as the caller may read them and as the members' delivery
+         *     rules allow), and `repository` names that member, which may be a repository of the project `upstream` (R-REPO-071). Needs `read`
+         *     on the package; a repository the caller may not see answers `404` as an unknown one, and a version the caller may not read
+         *     answers `404` as one that does not exist. A repository of another format answers `405 not_applicable`.
+         */
+        get: operations["getNpmVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/search/suggestions": {
         parameters: {
             query?: never;
@@ -25628,6 +25664,31 @@ export interface components {
             fingerprint: string;
             /** @description The armored signature as it was posted. */
             signature: string;
+        };
+        NpmVersion: {
+            /** @description The repository that stores the version, `<projectKey>/<repoKey>`; for a virtual repository the member that answers. */
+            repository: string;
+            /** @description The package name. */
+            name: string;
+            version: string;
+            /** @description The SHA-512 of the tarball as npm's `integrity` writes it, `sha512-<base64>`. */
+            integrity: string;
+            /** @description The SHA-1 of the tarball, lower-case hexadecimal, as npm's `shasum`. */
+            shasum: string;
+            /** @description The SHA-256 of the tarball, lower-case hexadecimal. */
+            sha256: string;
+            /**
+             * Format: int64
+             * @description The tarball's size in bytes.
+             */
+            size: number;
+            /**
+             * Format: date-time
+             * @description When the version was published; for a version a remote cached, the upstream's time.
+             */
+            publishedAt: string;
+            /** @description The name the version's `_npmUser` carries (for a local publish the publishing principal's name); `null` when it carries none. */
+            publishedBy: string | null;
         };
         /**
          * @description The settings of the Debian (APT) format, the `deb` member of a repository document (R-REPO-004, R-DEB-008, R-DEB-024). The
@@ -49345,6 +49406,63 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             /** @description The repository is not a local Ansible Galaxy repository (`not_applicable`). */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getNpmVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
+                repoKey: components["parameters"]["RepoKey"];
+                /** @description The package name as one path segment, percent-encoded (`@acme%2Fui`). */
+                packageName: string;
+                /** @description The version as npm writes it (`1.2.0`). */
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "repository": "web/npm-local",
+                     *       "name": "@acme/ui",
+                     *       "version": "1.2.0",
+                     *       "integrity": "sha512-+um47n0W2ZNnU625fXiS/EzkgXls9oWOu6Qwkv8HtSisU5ukXh+IRNd1ScC/mQhTFRhGSq8KcKqfOqNXUEyJ3A==",
+                     *       "shasum": "c18e614f71d51fcdff2eedccc67b65ad2e41fda3",
+                     *       "sha256": "d5a86fccc544337a4b960d3aa969a7d226aefa6f65c7663d449bf473c6830e54",
+                     *       "size": 48213,
+                     *       "publishedAt": "2026-12-02T09:41:07Z",
+                     *       "publishedBy": "alice"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["NpmVersion"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The repository is no npm repository (`not_applicable`). */
             405: {
                 headers: {
                     [name: string]: unknown;

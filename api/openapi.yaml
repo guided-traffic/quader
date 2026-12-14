@@ -132,6 +132,8 @@ tags:
     description: The Ollama format's management operations - the own key of a remote repository.
   - name: ansible
     description: The Ansible Galaxy format's management operations - the token of the screens' publish, import tasks and tombstones (F0).
+  - name: npm
+    description: The npm format's management operations - the build tool's lookup of one version.
   # <<< M1 repository
   #
   # >>> upstream
@@ -26382,6 +26384,81 @@ paths:
         "503":
           $ref: "#/components/responses/Unavailable"
   # <<< F0 ansible
+  # >>> FC-3 npm
+  /api/v1/projects/{projectKey}/repositories/{repoKey}/npm/packages/{packageName}/versions/{version}:
+    parameters:
+      - $ref: "#/components/parameters/ProjectKey"
+      - $ref: "#/components/parameters/RepoKey"
+      - name: packageName
+        in: path
+        required: true
+        description: The package name as one path segment, percent-encoded (`@acme%2Fui`).
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 214
+      - name: version
+        in: path
+        required: true
+        description: The version as npm writes it (`1.2.0`).
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 256
+    get:
+      operationId: getNpmVersion
+      tags: [npm]
+      summary: Look up the checksums and the publisher of one version of an npm package
+      description: |
+        The build tool's lookup of one version (R-NPM-039, Q-NPM-104): the SHA-512 as npm writes it (`integrity`), the SHA-1
+        (`shasum`) and the SHA-256 of the stored tarball, its size, the time it was published and the name its manifest's `_npmUser`
+        carries. A local repository answers what it holds, a remote what it has cached; neither asks an upstream, so a version a remote has
+        not cached answers `404`. A virtual repository answers from the member it would serve the version's tarball from among those
+        that store it (local members before remote ones, each in member order, as the caller may read them and as the members' delivery
+        rules allow), and `repository` names that member, which may be a repository of the project `upstream` (R-REPO-071). Needs `read`
+        on the package; a repository the caller may not see answers `404` as an unknown one, and a version the caller may not read
+        answers `404` as one that does not exist. A repository of another format answers `405 not_applicable`.
+      x-quader-permission:
+        action: read
+        repository: path.repoKey
+        project: path.projectKey
+        package: path.packageName
+      responses:
+        "200":
+          description: The version.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NpmVersion"
+              example:
+                repository: web/npm-local
+                name: "@acme/ui"
+                version: 1.2.0
+                integrity: sha512-+um47n0W2ZNnU625fXiS/EzkgXls9oWOu6Qwkv8HtSisU5ukXh+IRNd1ScC/mQhTFRhGSq8KcKqfOqNXUEyJ3A==
+                shasum: c18e614f71d51fcdff2eedccc67b65ad2e41fda3
+                sha256: d5a86fccc544337a4b960d3aa969a7d226aefa6f65c7663d449bf473c6830e54
+                size: 48213
+                publishedAt: "2026-12-02T09:41:07Z"
+                publishedBy: alice
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "405":
+          description: The repository is no npm repository (`not_applicable`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  # <<< FC-3 npm
   # >>> T-22 search
   /api/v1/search/suggestions:
     get:
@@ -51051,6 +51128,40 @@ components:
           type: string
           description: The armored signature as it was posted.
     # <<< F0 ansible
+    # >>> FC-3 npm
+    NpmVersion:
+      type: object
+      required: [repository, name, version, integrity, shasum, sha256, size, publishedAt, publishedBy]
+      properties:
+        repository:
+          type: string
+          description: The repository that stores the version, `<projectKey>/<repoKey>`; for a virtual repository the member that answers.
+        name:
+          type: string
+          description: The package name.
+        version:
+          type: string
+        integrity:
+          type: string
+          description: The SHA-512 of the tarball as npm's `integrity` writes it, `sha512-<base64>`.
+        shasum:
+          type: string
+          description: The SHA-1 of the tarball, lower-case hexadecimal, as npm's `shasum`.
+        sha256:
+          type: string
+          description: The SHA-256 of the tarball, lower-case hexadecimal.
+        size:
+          type: integer
+          format: int64
+          description: The tarball's size in bytes.
+        publishedAt:
+          type: string
+          format: date-time
+          description: When the version was published; for a version a remote cached, the upstream's time.
+        publishedBy:
+          type: [string, "null"]
+          description: The name the version's `_npmUser` carries (for a local publish the publishing principal's name); `null` when it carries none.
+    # <<< FC-3 npm
     # >>> T-17 deb
     DebSettings:
       type: object

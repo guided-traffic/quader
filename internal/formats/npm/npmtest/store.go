@@ -96,6 +96,8 @@ type Store struct {
 	// SearchQueries counts the calls of Search (R-NPM-037).
 	SearchQueries int
 	audit         AuditFacts
+	// stored are the versions the lookup reads (SetStored), by repo/name/version.
+	stored map[string]rows.StoredVersion
 }
 
 // New creates an empty store.

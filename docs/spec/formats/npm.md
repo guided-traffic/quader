@@ -1,8 +1,8 @@
 # npm registry
 
 Status: built, except R-NPM-022 (trusted
-publishing), R-NPM-034 (the external dependency rewrite), R-NPM-035 (the recalculation of npm metadata) and
-R-NPM-039 (the build-tool lookup); R-NPM-037 (search, built on 2026-12-13), R-NPM-049 (the upstream catalogue and the delivery rules of a remote,
+publishing), R-NPM-034 (the external dependency rewrite) and R-NPM-035 (the recalculation of npm metadata); R-NPM-039 (the
+build-tool lookup, built on 2026-12-14), R-NPM-037 (search, built on 2026-12-13), R-NPM-049 (the upstream catalogue and the delivery rules of a remote,
 [remote-curation.md](../remote-curation.md)) and R-NPM-036 (a deploy of a tarball without the npm client, through `/files/` and the
 screen's **Upload package**) are built
 
@@ -2265,12 +2265,24 @@ set to `forward`; the criteria of mode `local` are those of
 ### R-NPM-039 · Build-tool integration surface
 Priority: **P1** · Covers: PKG-NPM-055
 
-Quader ships no wrapper around npm, pnpm or Yarn. Build tooling uses the native clients plus one
-read-only lookup for per-dependency checksums:
+Built on 2026-12-14: [npm_versions.go](../../../internal/api/v1/npm_versions.go) (the operation),
+[lookup.go](../../../internal/formats/npm/lookup.go) (the members and the caller's read) and
+[npm_lookup.sql](../../../internal/meta/postgres/queries/npm_lookup.sql) (the stored version); what it answers from is
+[Q-NPM-104](#q-npm-104--the-build-tools-lookup-answers-from-what-the-repositories-store).
+
+Quader ships no wrapper around npm, pnpm or Yarn. Build tooling uses the native clients plus one read-only lookup for per-dependency
+checksums, a format operation of the management API (`getNpmVersion`):
 
 | Method | Path | Response | Permission |
 |---|---|---|---|
-| GET | `/api/v1/npm/{projectKey}/{repoKey}/packages/{name}/versions/{version}` | 200 `{"repository": "npm-local", "name": "@acme/ui", "version": "1.2.0", "integrity": "sha512-…", "shasum": "…", "sha256": "…", "size": 48213, "publishedAt": "…", "publishedBy": "alice"}`; for a virtual, `repository` is the key of the member whose entry wins, a repository of the same project | `read` |
+| GET | `/api/v1/projects/{projectKey}/repositories/{repoKey}/npm/packages/{packageName}/versions/{version}` | 200 `{"repository": "web/npm-local", "name": "@acme/ui", "version": "1.2.0", "integrity": "sha512-…", "shasum": "…", "sha256": "…", "size": 48213, "publishedAt": "…", "publishedBy": "alice"}` | `read` on the package |
+
+- `packageName` is one path segment, percent-encoded (`@acme%2Fui`), as the other package operations take it.
+- The digests and the size are the stored tarball's; `publishedBy` is the name the manifest's `_npmUser` carries, `null` for none.
+- A virtual repository answers from the member it would serve the tarball from among those that store it, and `repository` names
+  that member, which may be a repository of the project `upstream` (R-REPO-071).
+- A repository the caller may not see answers 404 as an unknown one, a version it may not read as one that does not exist; a
+  repository of another format answers 405 `not_applicable`.
 
 The snippets of R-NPM-041 are available through the client setup API of
 [api-and-ui.md](../api-and-ui.md). Recording build metadata itself belongs to the build-metadata
@@ -2280,6 +2292,7 @@ Acceptance criteria:
 
 - For every entry of a `package-lock.json` resolved through `npm-all`, the lookup returns a SHA-512
   equal to the lockfile's `integrity`.
+- A version `npm-remote` has not cached answers 404 through `npm-all`, and the upstream is not asked.
 
 ## Clients
 
@@ -5655,6 +5668,23 @@ the same tarball would have moved.
 | (c) The copier reads the repository row by the target's id through its data port | No contract change | A second read of what the platform holds already, and a copier per format reading repository rows |
 
 **Choice:** (a). **Applied in the spec:** R-NPM-008; [storage.md](../storage.md) R-STOR-019.
+
+### Q-NPM-104 · The build tool's lookup answers from what the repositories store
+
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects.
+
+Context: R-NPM-039 names the answer of the lookup and leaves open where a remote's and a virtual's answer comes from. `sha256` and `size`
+exist only for bytes Quader holds; a remote's stored document lists versions it never fetched, with the upstream's `integrity` only.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Answer what is stored: a local version, a version a remote cached; through a virtual repository the first member that stores it, local members before remote ones, each in member order, after the plan of the tarball (patterns, claims, pin rules, the caller's read) and a remote's delivery rules (chosen)** | Every member of the answer is known; the member is the one the tarball's download comes from (R-REPO-019 step 6); a management read asks no upstream and fills no cache | A version resolved but not cached (a remote with `storeArtifacts: false`) answers 404 |
+| (b) Answer a listed but uncached version with the upstream's `integrity` and `shasum`, `sha256` and `size` null | Answers more versions | Half an answer from bytes Quader never checked; the winner of an uncached tier depends on the upstream's document of the moment |
+| (c) Fetch the tarball on the lookup | Always a full answer | A read of the management API that fills caches and needs the populate right; the role `api` asks no upstream (R-ARCH-001) |
+
+**Choice:** (a). The digests are the stored blob's, so a cached version answers before its row of R-NPM-050 is written.
+**Rationale:** a build records what it installed, and what it installed through Quader is stored; (b) and (c) answer what was not
+installed. **Applied in the spec:** R-NPM-039. Code: `LookupVersion` in `internal/formats/npm/lookup.go`.
 
 ## What this does not cover
 

@@ -2,7 +2,7 @@
 
 Status: built (M2): the publish, the unpublish and the dist-tags of a local npm repository with the immutability of a version number and
 its tombstones, the remote class with its document checks, takedown marks and tarball digests, the merge of a virtual repository, the
-audit forward of R-NPM-038, the search of R-NPM-037, and the journal entry a restore replays. The local audit (mode `local`, M4b) is on
+audit forward of R-NPM-038, the search of R-NPM-037, the build tool's lookup of R-NPM-039, and the journal entry a restore replays. The local audit (mode `local`, M4b) is on
 [vulnerability-scanning.md](vulnerability-scanning.md#client-audits), the mirror passes of a remote (phase 6b) on [mirror.md](mirror.md).
 Not built: the trusted-publishing exchange of R-NPM-022. A deprecation is set by `npm deprecate` (R-NPM-018) or the management operation of
 R-API-085 ([below](#deprecation)). The registry signatures, the keys and the
@@ -333,6 +333,15 @@ flowchart LR
   ([H-3531](../spec/formats/npm.md#h-3531--a-search-whose-hits-are-decided-name-by-name-reads-at-most-50000-matches)); only a local
   repository the caller reads whole, without a view or patterns, is counted and paged by the database.
 - The answer carries `Cache-Control: no-store`: it is per caller.
+
+## The build tool's lookup
+
+`GET /api/v1/projects/{p}/repositories/{r}/npm/packages/{name}/versions/{version}`
+([R-NPM-039](../spec/formats/npm.md#r-npm-039--build-tool-integration-surface), [lookup.go](../../internal/formats/npm/lookup.go)) needs
+`read` on the package before the repository is looked up, so an invisible repository answers as an unknown one. It then decides as the
+tarball's download does: the virtual repository's plan of the tarball (patterns, claims, pin rules, the members the caller reads), the
+read scope per member and a remote's delivery rules. A version that fails any of them answers the same 404 as one that does not exist,
+and `repository` names only a member the caller may read. It reads stored rows only: no upstream request, no cache fill.
 
 ## What the audit trail and the journal record
 

@@ -682,6 +682,19 @@ The Ansible Galaxy format's management operations - the token of the screens' pu
 
 </details>
 
+## `npm`
+
+The npm format's management operations - the build tool's lookup of one version.
+
+<details>
+<summary>1 operation</summary>
+
+| Summary | Operation | Permission |
+|---|---|---|
+| Look up the checksums and the publisher of one version of an npm package | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/npm/packages/{packageName}/versions/{version}` | `read` on the repository |
+
+</details>
+
 ## `upstream`
 
 The well-known repositories of the built-in project `upstream`: one remote repository per upstream preset of the format catalog and the system repositories of the product's own work. An administrator switches each on and off, sets its level, overrides its address and stores an account; the repository document takes the settings that narrow what it serves.
