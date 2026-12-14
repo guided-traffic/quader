@@ -638,11 +638,14 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 ## 3 · Findings of tests and CI
 
 - **Test and Release 49267125431** (7586f53b6, 2026-12-14) passed every job and released v0.295.0, which the owner's installation runs
-  (its node `k8s-main-delta` NotReady, its pods there held in Terminating, their replicas up on the other nodes). The lint's lost
-  runners have their cause: this run's `Code Linting` peaked at 10,220 MiB of its small runner pod's 10,240 MiB on 8 to 9 cores, because
-  golangci-lint takes the node's 32 cores as its concurrency, not `GOMAXPROCS`, and holds that many packages' analyses at once. Since
-  chain 11 the Makefile passes `GOMAXPROCS` (8 in the pipeline) as `--concurrency`
-  ([build-and-test.md](../developer/build-and-test.md#the-cap-of-the-cores)).
+  (its node `k8s-main-delta` NotReady, its pods there held in Terminating, their replicas up on the other nodes). Its `Code Linting`
+  peaked at 10,220 MiB of its small runner pod's 10,240 MiB.
+- **Test and Release 49277950023** (f41676b18, 2026-12-14) released nothing: `Code Linting` sat at its pod's limit from its twelfth
+  minute (9,811 MiB resident in the runner container, the kubelet's figure) and was cancelled at its 25 minutes. Chain 11 had passed
+  `GOMAXPROCS` (8) to golangci-lint as `--concurrency`, which did not help: the cause of the lost and timed-out lint runs is golangci-lint's
+  heap, whose live part stays near 4 GB but which grows to twice that at Go's default `GOGC`, 10.5 GB resident on the development
+  machine. Since chain 12 `make lint` runs it with `GOMEMLIMIT=7GiB`: 7.5 GB resident on the same cache misses, 49 s against 38 s
+  ([build-and-test.md](../developer/build-and-test.md#the-lints-memory)).
 - **Test and Release 49258955412** (12ebb0d64, 2026-12-14) released nothing; three jobs failed. `Code Linting` lost its small runner
   again after 22 minutes, the second time since flux-runner 88a6df1: reproducible, so every release waits for it; the runner pod was
   deleted about twelve minutes into the job, its cause not yet seen (the next lint pod's memory and exit reason are being recorded).
