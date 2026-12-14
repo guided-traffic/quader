@@ -1,7 +1,7 @@
 # Formats completion · every begun format built whole
 
-> **State (2026-12-14):** being built; what has landed is recorded in [open.md](../open.md) §1 item 5. The owner kept Q-NPM-68 (a), so
-> FC-6 is not built, and chose Q-HA-72 (b), which added FC-43. **As planned on 2026-12-13:** forty packages, one of them (FC-6) only on the owner's answer; 76 builder-days
+> **State (2026-12-14):** being built; what has landed is recorded in [open.md](../open.md) §1 item 5. The owner chose Q-NPM-68 (d) on
+> 2026-12-14 (a refusal at once, after keeping (a) the same morning) and Q-HA-72 (b), which added FC-43; both landed on 2026-12-14. **As planned on 2026-12-13:** forty packages, one of them (FC-6) only on the owner's answer; 76 builder-days
 > without it: 65.5 build what a spec page requires or a builder found missing, 10.5 build what a Deferred row or a decision of
 > the development agent left for later and whose reason no longer holds (marked **B**). Hugging Face is 32 of them, L3 29, its first
 > package a spec package. Four builders finish in about 19 days. FC-9 and FC-22 went to FU-8 on 2026-12-13 and
@@ -58,7 +58,7 @@ or a reference server's source on 2026-12-13; **[V-doc]** read in an upstream's 
 | The build tool's checksum lookup | R-NPM-039 P1; no route, no test names it [V]. Its path `/api/v1/npm/{p}/{r}/…` breaks the convention of format operations, `/api/v1/projects/{p}/repositories/{r}/<format>/…` ([openapi.yaml](../../../api/openapi.yaml): Terraform's signing keys, Ansible's tombstones) [V] | FC-3 |
 | External dependency rewrite | R-NPM-034 P1; `-/external/…` answers through `handleDeferred` [V] | FC-4 |
 | Trusted publishing | R-NPM-022 P1; `-/npm/v1/oidc/token/exchange/…` answers through `handleDeferred` [V]; "The keys of the trusted publishing exchange (R-NPM-022) arrive with their requirement" ([config/npm.go](../../../internal/config/npm.go)) [V]; the path is classed as an exchange path already ([surface.go](../../../internal/httpserver/surface.go) line 52, [auth/stage.go](../../../internal/auth/stage.go) lines 979, 1026) [V] | FC-5 |
-| pnpm 11 and 12 unpublish through a virtual repository | [Q-NPM-68](../../spec/formats/npm.md): the owner chose (a) on 2026-10-31, "to be examined more thoroughly in M6"; Q-NPM-49 point 5 | the [question](#questions-for-the-owner); FC-6 on (c) |
+| pnpm 11 and 12 unpublish through a virtual repository | [Q-NPM-68](../../spec/formats/npm.md): the owner chose (a) on 2026-10-31, "to be examined more thoroughly in M6"; Q-NPM-49 point 5 | FC-6, built on the owner's (d) of 2026-12-14 |
 | R-NPM-036 (deploy without the client), R-NPM-038 (audit forwarding) | built ([deploy.go](../../../internal/formats/npm/deploy.go), [routes.go](../../../internal/formats/npm/routes.go) lines 93 to 98) [V]; FULL.md M6 still lists the upload without a client | — (FULL.md's to correct) |
 | Copier | — | M8-2 |
 
@@ -184,7 +184,7 @@ Four builders, no two in one file at once. FC-10 is a spec package written by a 
 | Builder | Days 0 to about 10 | Then, to about 19 |
 |---|---|---|
 | Planner | FC-10 (0 to 2.5) | — |
-| A (npm, then Hugging Face's screens) | FC-1 (0 to 3), FC-3 (3 to 4), FC-2 (4 to 6.5), FC-5 (6.5 to 9.5) | FC-4 (9.5 to 12.5), FC-23 (12.5 to 14), FC-19 (14 to 17), FC-43 (17 to 18.5; FC-6 not built, the owner kept (a)) |
+| A (npm, then Hugging Face's screens) | FC-1 (0 to 3), FC-3 (3 to 4), FC-2 (4 to 6.5), FC-5 (6.5 to 9.5) | FC-4 (9.5 to 12.5), FC-23 (12.5 to 14), FC-19 (14 to 17), FC-6 and FC-43 (landed 2026-12-14) |
 | B (Hugging Face's core) | FC-21 (0 to 1.5), FC-26 (1.5 to 2.5), FC-11 (2.5 to 5.5), FC-12 (5.5 to 8.5), FC-13 (8.5 to 11) | FC-15 (11 to 14), FC-20 (14 to 16), FC-30 (16 to 19) |
 | C (NuGet, Terraform, Hugging Face's reads and virtual) | FC-7 (0 to 2.5), FC-8 (2.5 to 4), FC-24 (4 to 5.5), FC-25 (5.5 to 7), FC-16 (7 to 9) | FC-17 (9 to 11.5), FC-18 (11.5 to 14), FC-28 (14 to 16), FC-29 (16 to 18.5) |
 | D (the small ones, Xet's leaf, generic, Terraform) | FC-33, FC-37, FC-38, FC-39, FC-35 (0 to 2.5), FC-14 (2.5 to 5.5), FC-36 (5.5 to 7.5), FC-40 (7.5 to 8.5), FC-34 (8.5 to 9.5) | FC-41 (9.5 to 12.5), FC-42 (12.5 to 14), FC-27 (14 to 15.5), FC-31 (15.5 to 18.5), FC-32 (once the platform's search is ready) |
@@ -305,16 +305,6 @@ packages and a deleted pod against the test rules (FC-2).
 
 ## Questions for the owner
 
-### pnpm 11 and 12 unpublish through a virtual repository (Q-NPM-68, examined again as he asked)
-
-He chose (a) on 2026-10-31 and asked for it to be examined more thoroughly in M6. What was found: the stale-write check need not be
-weakened to let pnpm 11 and 12 unpublish through a virtual repository, which was the cost of (b).
-
-| Option | What it means | For | Against | Cost [I] |
-|---|---|---|---|---|
-| (a) As today: pnpm 11 and 12 unpublish at the deployment target | the guide says so | nothing to build | a pnpm 11 or 12 user who unpublishes through the virtual waits about 70 s for a `409` | 0 |
-| (b) The virtual accepts its synthetic `_rev` for packages only the target holds | Q-NPM-68's (b) | pnpm unpublishes through the virtual | weakens R-NPM-009's check for those packages | about 1 day |
-| **(c) The virtual's `_rev` carries the target's `rev_seq` and a hash of the merge (recommended)** | a write through the virtual is accepted while the target's `rev_seq` and the merge are unchanged; removing a version only another member holds answers 400 (R-NPM-017) | pnpm unpublishes through the virtual, and the check stays exact: any change of the target moves `rev_seq`, any change of another member moves the hash | a `_rev` of a new shape (pre-alpha: nothing to keep) | 1 day (FC-6) |
-
-**Recommendation: (c).** It removes the one case where a supported client fails through a virtual repository, at the cost of a day, and
-keeps R-NPM-009's guarantee whole, which (b) gave up.
+None open. Q-NPM-68, the one question of this plan, the owner answered on 2026-12-14 with (d): a write through a virtual repository
+that carries the merge's synthetic `_rev` is refused at once with a status pnpm does not retry, naming the deployment target
+([npm.md](../../spec/formats/npm.md), FC-6).

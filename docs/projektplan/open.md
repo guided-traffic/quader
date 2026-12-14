@@ -469,8 +469,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    **Client certificates** (R-UI-034); no alert rule ships for the expiry gauge, the manual gives the PromQL; the Terraform provider has no
    `headers` (no write-only argument inside a list of objects).
    **The owner answered the open questions on 2026-12-14** (asked one at a time): Q-HF-78 (a), every file of a commit is an item of
-   its version, gross counted per commit (FC-11 starts); Q-NPM-68 stays (a), "Wie heute ist denke ich erstmal okay." (FC-6 not
-   built); H-3590 (a), a client certificate stores the hosts it may be presented to (RS-26, with RS-3's rest); Q-HA-72 (b), `packages`
+   its version, gross counted per commit (FC-11 starts); Q-NPM-68 stays (a), "Wie heute ist denke ich erstmal okay.", and asked again
+   the same day (d), "Sofort klare Ablehnung" (FC-6); H-3590 (a), a client certificate stores the hosts it may be presented to (RS-26, with RS-3's rest); Q-HA-72 (b), `packages`
    serves npm's exchange below a registry URL on every edge, the regular-expression rule goes (FC-43); the small runner class runs its
    Docker containers in the pod's budget with two CPUs requested (flux-runner 88a6df1, [decisions.md](decisions.md#2026-12-14--the-small-runners-docker-containers-in-the-pods-budget)).
    FC-4, RS-11, FC-41, FC-42, RS-21 and RS-22 landed the same day. FC-4: a virtual npm repository rewrites tarball-URL dependencies to
@@ -503,6 +503,18 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    digest matches, and stores nothing; a format opts in by its descriptor's `PassThrough` and kit check 32, a repository whose malware
    or signature gate needs a stored copy refuses it at save (R-REPO-044, Q-REPO-595 to Q-REPO-597, Q-UI-2114, ADR-528, H-3610,
    H-3611). What they left is in §2.
+   RS-12, FC-6, FC-43 and FC-12 landed the same day. RS-12: a file is deployed from content Quader stores without its bytes
+   (`Quader-Deploy-By-Checksum: ?1` with a SHA-256 `Repr-Digest` and an empty body, or transparently on `Expect: 100-continue`;
+   `404 content_not_found` alike for content unknown and unreadable), and the file search takes `property=key=value`, at most ten
+   pairs, with a **Property** field in the Files search (R-STOR-008, R-API-026, R-API-028, R-UI-015, Q-STOR-783 to Q-STOR-785,
+   Q-API-559, Q-UI-2116, H-3613, H-3614). FC-6: pnpm's unpublish or deprecation through a virtual repository is refused at once with
+   `400 npm_virtual_rev` naming the deployment target, the merge's `_rev` recognised by its form `0-<hex>` (R-NPM-009, Q-NPM-68 (d));
+   FC-43: `packages` serves npm's exchange below a registry URL on every edge, the regular-expression edge rule is gone, every path
+   `Prefix` again (R-HA-037, R-NPM-022, Q-HA-72 (b), ADR-155 amended, Q-HA-553 superseded, H-3591 closed). FC-12: Hugging Face's
+   local class takes `create_repo`, `delete_repo`, preupload, the NDJSON commit with `parentCommit` (`412` when stale), branches and
+   tags from its clients, kept and LFS files linked by digest through the new `Ingestor.Stored` (R-HF-021 to R-HF-026, R-HF-036,
+   Q-HF-92 to Q-HF-95, H-3617 to H-3619, ADR-532; contract version stays 24). The collapse test of the `e2e (npm)` set counts only a
+   lock the flight adds (§3). What they left is in §2.
 
 ## 2 · Open work
 
@@ -521,6 +533,16 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
     `delete_repo`, `model_exists`) and decides folder entries in a local recursive tree if a client needs them; FC-19 corrects
     `content-shape.ts`, which still says a Hugging Face repository is a remote alone. The creation form preselects Local for Hugging
     Face as for every format with a local class; the chooser offers the repository set first.
+- **What RS-12, FC-6, FC-43 and FC-12 left** (their builders, 2026-12-14):
+  - FC-18 adds the shadow check of R-REPO-048 to `create_repo` with its audit event (H-3617, dormant until the class virtual); FC-13
+    makes `storedLFS` of `commit.go` look for the caller's own finished upload of the model first. Accepted: a model whose `main`
+    named an empty commit comes back from the trash without `main` (H-3618); a commit's regular files count about 2.3 times toward
+    staged bytes while it runs (H-3619). Not measured: the lookup by SHA-256 has no index; the journal replay of Hugging Face's side
+    tables after a restore was not checked.
+  - Deploy by checksum's integration test starts a stack of its own (3.1 s in `files`; inside `TestR_STOR_020`'s stack it would cost
+    about 0.4 s). The property filter's query plan is not measured; the empty "no file has the property" text is not rendered.
+  - The manual has no page on npm trusted publishing (a short how-to with a GitLab pipeline). pnpm printing the `400` body of FC-6 is
+    read in its source, not run.
 - **FC-41's two findings** (the builder of FC-41, 2026-12-14): the web capabilities give Maven's cleanup `lines: false` while the
   server accepts release-line conditions for Maven, and the generic module layout inherits it; the **Module layout** select is about
   450 px wide for "None" and "Maven 2 layout" (the shared schema form's select width; whether other formats' selects share it is not
@@ -566,8 +588,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   Ansible's documentation search needs too (the builder of TF-PDOC, 2026-12-11).
 - **A compressed joblib file is judged by ClamAV alone**: the model check reads no zlib, gzip or lzma joblib container (the builder of
   MAL-MC2, 2026-12-11).
-- **The Bastion names and dates no commit of a Hugging Face model**: its version list carries no `committedAt` and no refs, so its
-  list opens on Fetched; a package of its own (the builder of HF-SORT, 2026-12-12).
 - **A Rekor v2 log entry carries an inclusion proof and no promise, and the upload's check refuses it as `log_entry_invalid`**
   (PY-P5, 2026-12-12: an inclusion proof signs no time, so the check takes the time from the promise): once publishers' attestations
   carry such entries, a signed timestamp (RFC 3161) is the time source to accept beside the promise (the builder of PY-P5's
@@ -582,6 +602,16 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **Test and Release 49248946080** (30a13b3da, 2026-12-14) released nothing: `Code Linting`, which gates, ended after 22 minutes with
+  "The self-hosted runner lost communication with the server" on a small runner, the first lint after flux-runner 88a6df1 (its
+  `make lint` took 11 to 17 minutes on the three runs before); the pod's events had expired when looked at, so the cause is not
+  verified; an out-of-memory kill under the pod's 10 GiB limit is the suspicion to check if it recurs. `integration (shard b)`:
+  `transfer`'s validation case sent `"generic":{}`, refused no more since FC-41 gave generic settings; FC-11's 994dafea8 sends a
+  settings that is no object (chain 9). `e2e (npm)`: trusted publishing passed with chain 8's fixture; `TestNPMCollapse` E2.9 saw
+  the advisory locks fall from 1 to 0 while the flight ran, a lease given up, which the check took for a finding by comparing for
+  equality; it flags only a transaction held across the wait or a lock the flight adds (chain 10). Chain 9's gate saw `proxy`
+  `TestCollapse` count 2 upstream GETs once under the machine's full load (four builders, renders, integration); three runs alone
+  passed; not reproduced, watched in CI.
 - **Test and Release 49239408281** (e14629171, 2026-12-14) released nothing: `unit tests` failed, so Semantic Release skipped; three
   causes, none a flake. `unit tests`: `TestR_ARCH_024_AStepThatDoesNotReturnSaysWhichAreaItIsIn` saw a third warning after the step had
   returned, a tick of `watchStep`'s watcher that raced the close; the stop now waits for the watcher (4d0c8fb1f, reproduced with
