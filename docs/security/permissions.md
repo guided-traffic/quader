@@ -648,10 +648,6 @@ its owner reads them (Q-AUTHZ-163, Q-AUTHZ-164). Live today for every such token
 
 All of this stays inside the owner's own rights; the bound is the owner, the lifetime of the token (30 days by default on the setup page), and the administrators who edit the members. A scope by class or glob never lifts.
 
-### H-327 · The walk over nested virtual repositories has no visited set
-
-`Index.reaches` and `anonReadsAllMembers` ([decide.go](../../internal/authz/decide.go)) walk members recursively with a depth bound of 16 and no visited set. Dormant today: a virtual repository cannot contain another one ([members.go](../../internal/repository/members.go) refuses it). Before nested virtual repositories (R-REPO-018) arrive, the walk needs a visited set or a precomputed member closure, and `Addressed` (`formats.Request.Addressed()`) must stay the outermost repository, because the scope lift names the repository the client addressed.
-
 ### H-335 · A NuGet search by a caller with row-level grants scans up to 200,000 matches per request
 
 Narrowed on 2026-12-03 (Q-API-489). The scan of a caller whose read of a NuGet repository is narrowed row by row, or of a repository with

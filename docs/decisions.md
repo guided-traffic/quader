@@ -16342,10 +16342,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-291 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+295 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 291 questions</summary>
+<summary>Q-REPO: 295 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16640,6 +16640,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-584](spec/repositories-and-proxy.md#q-repo-584--a-sensitive-headers-value-is-kept-under-the-headers-name) | A sensitive header's value is kept under the header's name | Decided by the development agent on 2026-12-14 (RS-3) | (a) The pointer `/remote/headers/<name in lower case>/value`; names are unique case-insensitively | — |
 | [Q-REPO-585](spec/repositories-and-proxy.md#q-repo-585--a-handshake-the-upstream-ends-is-upstream_tls_failed-and-does-not-count-toward-the-circuit) | A handshake the upstream ends is `upstream_tls_failed` and does not count toward the circuit | Decided by the development agent on 2026-12-14 (RS-3) | (a) Any TLS alert from the upstream is `502 upstream_tls_failed`, also in the upstream test, and does not count toward the circuit | [ADR-518](#adr-518--a-named-client-certificate-is-read-from-the-replicas-snapshot-at-the-handshake) |
 | [Q-REPO-586](spec/repositories-and-proxy.md#q-repo-586--an-owner-keeps-the-client-certificate-an-administrator-chose-and-names-none) | An Owner keeps the client certificate an administrator chose and names none | Decided by the development agent on 2026-12-14 (RS-3) | (a) Such an Owner names none (`null`); one an administrator chose stays while `url`, the `sendCredentials` hosts and `forwardAuthOnRedirect` stay, otherwise `422 outbound_path_restricted` | [ADR-518](#adr-518--a-named-client-certificate-is-read-from-the-replicas-snapshot-at-the-handshake) |
+| [Q-REPO-587](spec/repositories-and-proxy.md#q-repo-587--a-deploy-target-stays-a-direct-local-member) | A deploy target stays a direct local member | Decided by the development agent on 2026-12-14 (RS-11) | (a) A local repository among the direct members | — |
+| [Q-REPO-588](spec/repositories-and-proxy.md#q-repo-588--a-request-passes-every-virtual-repository-on-its-members-chain) | A request passes every virtual repository on its member's chain | Decided by the development agent on 2026-12-14 (RS-11) | (a) The routing applies, per effective member, the patterns and pin rules of each virtual repository on its chain, and the grant index the gate of each | — |
+| [Q-REPO-589](spec/repositories-and-proxy.md#q-repo-589--the-exposure-check-of-a-first-publish-and-its-confirmation-follow-the-effective-members) | The exposure check of a first publish and its confirmation follow the effective members | Decided by the development agent on 2026-12-14 (RS-11) | (a) The basis holds, per virtual repository that reaches the local one, its effective members, the nested repositories on the way and their versions; a membership save locks the effective members of itself, of every repository above it and of the virtual members it names, in one statement | — |
+| [Q-REPO-590](spec/repositories-and-proxy.md#q-repo-590--listedby-counts-the-virtual-repositories-that-reach-a-repository-through-nested-ones) | listedBy counts the virtual repositories that reach a repository through nested ones | Decided by the development agent on 2026-12-14 (RS-11) | (a) Every virtual repository that reaches the repository through member lists, nested ones included, or names it in a pin rule | — |
 
 </details>
 
@@ -18455,10 +18459,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-239 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+240 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 239 questions</summary>
+<summary>Q-VULN: 240 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18701,6 +18705,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-367](spec/vulnerability-scanning.md#q-vuln-367--an-image-whose-scan-delay-ends-while-the-run-ends-wakes-the-next-run-at-once) | An image whose scan delay ends while the run ends wakes the next run at once | Decided by the development agent on 2026-12-13 | (a) The second statement reads the rows the first takes once their delay ends: `pending`, no code or `blobs_pending`, of a repository that is active and enabled; a row whose delay ended reports a wait of 0 | — |
 | [Q-VULN-369](spec/vulnerability-scanning.md#q-vuln-369--a-copied-version-is-evaluated-in-the-target-as-a-publish-there-is) | A copied version is evaluated in the target as a publish there is | Decided by the development agent on 2026-12-13 in building package M8-4 | (a) The evaluation's hook `OnItemsCopied` evaluates each copied item in the target, after the format's hook, with the trigger `publish` | [ADR-489](#adr-489--a-copy-is-judged-by-the-target-and-the-contract-carries-what-the-target-needs-to-judge-it) |
 | [Q-VULN-370](spec/vulnerability-scanning.md#q-vuln-370--nuget-registration-entries-carry-quaders-advisories-where-the-repository-serves-quaders-vulnerability-information) | NuGet registration entries carry Quader's advisories where the repository serves Quader's vulnerability information | Decided by the development agent on 2026-12-14 in building package FC-8 | (a) Quader's list decides where the mode resolves to `local` and the NuGet data is complete, in place of the upstream's; internal names list none | — |
+| [Q-VULN-371](spec/vulnerability-scanning.md#q-vuln-371--a-client-audit-through-a-virtual-repository-honours-the-claims-of-the-local-repositories-it-reaches-through-nested-ones) | A client audit through a virtual repository honours the claims of the local repositories it reaches through nested ones | Decided by the development agent on 2026-12-14 in building package RS-11 | (a) The local effective members, nested ones' included | — |
 
 </details>
 <!-- coverage-gen:end decisions -->

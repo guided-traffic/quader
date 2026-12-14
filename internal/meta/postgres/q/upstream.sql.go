@@ -42,12 +42,14 @@ func (q *Queries) ClearUpstreamRetired(ctx context.Context, repositoryID int64) 
 }
 
 const countUpstreamListedBy = `-- name: CountUpstreamListedBy :many
-WITH m AS (
-    SELECT DISTINCT l.virtual_id, l.member_id
-      FROM (SELECT virtual_id, member_id FROM virtual_members
-            UNION ALL
-            SELECT virtual_id, member_id FROM virtual_pin_members) l
-      JOIN upstream_repository u ON u.repository_id = l.member_id
+WITH RECURSIVE l(virtual_id, member_id) AS (
+    SELECT v.virtual_id, v.member_id FROM virtual_members v JOIN upstream_repository u ON u.repository_id = v.member_id
+  UNION
+    SELECT p.virtual_id, p.member_id FROM virtual_pin_members p JOIN upstream_repository u ON u.repository_id = p.member_id
+  UNION
+    SELECT m.virtual_id, l.member_id FROM virtual_members m JOIN l ON l.virtual_id = m.member_id
+), m AS (
+    SELECT DISTINCT virtual_id, member_id FROM l
 ), named AS (
     SELECT m.member_id, v.project_id, (p.key || '/' || v.key) AS name,
            row_number() OVER (PARTITION BY m.member_id ORDER BY p.key COLLATE "C", v.key COLLATE "C") AS n
@@ -68,9 +70,11 @@ type CountUpstreamListedByRow struct {
 	FirstNames       []string
 }
 
-// For each repository of the project, the number of virtual repositories whose member lists or pin rules name it, the number of
-// their projects, and the qualified names of the first shown_names of them in byte order (R-REPO-073 listedBy, listedByProjects and
-// the list's listedByNames, Q-API-363): what the admin list's status hint names (R-UI-187). A repository nothing names has no row.
+// For each repository of the project, the number of virtual repositories that list it as a member, directly or through nested
+// virtual repositories (R-REPO-018), or name it in a pin rule, the number of their projects, and the qualified names of the first
+// shown_names of them in byte order (R-REPO-073 listedBy, listedByProjects and the list's listedByNames, Q-API-363, Q-REPO-590):
+// what the admin list's status hint names (R-UI-187). A repository nothing names has no row. The recursion keeps each pair once
+// (UNION), so it ends also on a cycle, which a save refuses.
 func (q *Queries) CountUpstreamListedBy(ctx context.Context, shownNames int32) ([]CountUpstreamListedByRow, error) {
 	rows, err := q.db.Query(ctx, countUpstreamListedBy, shownNames)
 	if err != nil {
@@ -291,21 +295,24 @@ func (q *Queries) SetUpstreamRetired(ctx context.Context, repositoryID int64) er
 }
 
 const upstreamListedByNames = `-- name: UpstreamListedByNames :many
-SELECT l.project_key::text AS project_key, l.repository_key::text AS repository_key
-  FROM (SELECT DISTINCT p.key AS project_key, v.key AS repository_key
-          FROM (SELECT virtual_id, member_id FROM virtual_members
-                UNION ALL
-                SELECT virtual_id, member_id FROM virtual_pin_members) m
-          JOIN repositories v ON v.id = m.virtual_id
-          JOIN project p ON p.id = v.project_id
-         WHERE m.member_id = $1::bigint) l
- ORDER BY l.project_key COLLATE "C", l.repository_key COLLATE "C"
- LIMIT $2::int
+WITH RECURSIVE l(virtual_id) AS (
+    SELECT virtual_id FROM virtual_members WHERE member_id = $2::bigint
+  UNION
+    SELECT virtual_id FROM virtual_pin_members WHERE member_id = $2::bigint
+  UNION
+    SELECT m.virtual_id FROM virtual_members m JOIN l ON l.virtual_id = m.member_id
+)
+SELECT p.key::text AS project_key, v.key::text AS repository_key
+  FROM l
+  JOIN repositories v ON v.id = l.virtual_id
+  JOIN project p ON p.id = v.project_id
+ ORDER BY p.key COLLATE "C", v.key COLLATE "C"
+ LIMIT $1::int
 `
 
 type UpstreamListedByNamesParams struct {
-	RepositoryID int64
 	RowLimit     int32
+	RepositoryID int64
 }
 
 type UpstreamListedByNamesRow struct {
@@ -313,10 +320,11 @@ type UpstreamListedByNamesRow struct {
 	RepositoryKey string
 }
 
-// The virtual repositories whose member lists or pin rules name a repository, by qualified name in byte order, at most limit of
-// them (repository.disabled's listedBy, R-REPO-068, Q-REPO-383).
+// The virtual repositories that list a repository as a member, directly or through nested virtual repositories (R-REPO-018), or
+// name it in a pin rule, by qualified name in byte order, at most limit of them (repository.disabled's listedBy, R-REPO-068,
+// Q-REPO-383, Q-REPO-590).
 func (q *Queries) UpstreamListedByNames(ctx context.Context, arg UpstreamListedByNamesParams) ([]UpstreamListedByNamesRow, error) {
-	rows, err := q.db.Query(ctx, upstreamListedByNames, arg.RepositoryID, arg.RowLimit)
+	rows, err := q.db.Query(ctx, upstreamListedByNames, arg.RowLimit, arg.RepositoryID)
 	if err != nil {
 		return nil, err
 	}

@@ -40,7 +40,7 @@ func (s *Service) resolveVirtual(ctx context.Context, qs *q.Queries, v *validati
 		return nil, nil
 	}
 	vs := d.Virtual
-	byRef, err := lockMembers(ctx, qs, project, d)
+	byRef, err := lockMembers(ctx, qs, project, id, d)
 	if err != nil {
 		return nil, err
 	}
@@ -104,8 +104,11 @@ func (s *Service) resolveVirtual(ctx context.Context, qs *q.Queries, v *validati
 
 // lockMembers locks the repositories a virtual document names, its members, its deploy target and its pin members, FOR SHARE in
 // one statement and in id order, and returns their rows by the member's written form: the bare key for a repository of project,
-// upstream/<key> for a repository of the built-in project (MemberRef). A name the document rules refuse is not looked up.
-func lockMembers(ctx context.Context, qs *q.Queries, project string, d *Document) (map[string]q.LockRepositoriesByKeysRow, error) {
+// upstream/<key> for a repository of the built-in project (MemberRef). A name the document rules refuse is not looked up. The
+// statement locks as well, and returns under no key, the effective members of the virtual repository self (0 on a create), of
+// every virtual repository that contains it and of every virtual repository the document names (R-REPO-018, Q-REPO-589): a save
+// can change what each of those resolves, and a first publish into one of them confirms its exposure under its row.
+func lockMembers(ctx context.Context, qs *q.Queries, project string, self int64, d *Document) (map[string]q.LockRepositoriesByKeysRow, error) {
 	vs := d.Virtual
 	var keys, upstreamKeys []string
 	add := func(k string) {
@@ -131,16 +134,19 @@ func lockMembers(ctx context.Context, qs *q.Queries, project string, d *Document
 		}
 	}
 	byRef := map[string]q.LockRepositoriesByKeysRow{}
-	if len(keys)+len(upstreamKeys) == 0 {
+	if len(keys)+len(upstreamKeys) == 0 && self == 0 {
 		return byRef, nil
 	}
 	rows, err := qs.LockRepositoriesByKeys(ctx, q.LockRepositoriesByKeysParams{
-		UpstreamProject: wellknown.ProjectKey, Project: project, Keys: keys, UpstreamKeys: upstreamKeys,
+		Self: self, UpstreamProject: wellknown.ProjectKey, Project: project, Keys: keys, UpstreamKeys: upstreamKeys,
 	})
 	if err != nil {
 		return nil, err
 	}
 	for _, r := range rows {
+		if !r.Named {
+			continue
+		}
 		ref := r.Key
 		if r.Upstream && !wellknown.IsProject(project) {
 			ref = MemberRef(project, qname.Repo{Project: wellknown.ProjectKey, Key: r.Key})

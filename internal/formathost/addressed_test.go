@@ -64,23 +64,26 @@ func TestR_AUTHZ_013_AMemberRequestCarriesTheOutermostAddressedKeyIntoBothCoordi
 	}
 }
 
-// TestR_AUTHZ_013_TheOutermostAddressedKeyIsKeptOnADerivedRequest: a request derived from a derived
-// request keeps the key the client named, not the intermediate repository.
+// TestR_AUTHZ_013_TheOutermostAddressedKeyIsKeptOnADerivedRequest: a member reached through a nested virtual
+// repository is a member of the outer one (R-REPO-018), and its request keeps the key the client named, not
+// the intermediate repository.
 func TestR_AUTHZ_013_TheOutermostAddressedKeyIsKeptOnADerivedRequest(t *testing.T) {
 	leaf := vt.RemoteRepo(3, "leaf")
 	inner := vt.VirtualRepo(8, "inner", 60, nil, leaf)
 	outer := vt.VirtualRepo(9, "outer", 60, nil, inner)
 	rq := virtualRequest(t, outer)
-	m1, err := rq.Member(&outer.Members()[0])
+	if ms := outer.Members(); len(ms) != 1 || ms[0].Name != qr("leaf") {
+		t.Fatalf("members of outer = %v, want the leaf in place of inner", ms)
+	}
+	m, err := rq.Member(&outer.Members()[0])
 	if err != nil {
 		t.Fatal(err)
 	}
-	m2, err := m1.Member(&m1.Repo.Members()[0])
-	if err != nil {
-		t.Fatal(err)
+	if m.Repo.Name != qr("leaf") || m.Addressed() != qr("outer") {
+		t.Fatalf("leaf request on %q addressed %q, want addressed outer", m.Repo.Name, m.Addressed())
 	}
-	if m2.Repo.Name != qr("leaf") || m2.Addressed() != qr("outer") {
-		t.Fatalf("leaf request on %q addressed %q, want addressed outer", m2.Repo.Name, m2.Addressed())
+	if _, err := rq.Member(&inner); err == nil {
+		t.Fatal("the nested virtual repository was given the standing of a member")
 	}
 }
 

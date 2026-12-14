@@ -513,7 +513,7 @@ func (e *Engine) scopeAdmitsThrough(st *evalState, a Action, r *repoInfo, repoLe
 		return false
 	}
 	v := st.idx.repo(c.Addressed)
-	if v == nil || v.Class != repository.Virtual || !st.idx.reaches(v, r.Name, 0) {
+	if v == nil || v.Class != repository.Virtual || !st.idx.reaches(v, r.Name) {
 		return false
 	}
 	sc := st.sub.Scope
@@ -534,26 +534,25 @@ func (e *Engine) scopeAdmitsThrough(st *evalState, a Action, r *repoInfo, repoLe
 }
 
 // reaches reports whether the virtual repository v resolves through the repository
-// key, as a member or through nested virtual repositories (R-AUTHZ-009 rule 2). The
-// deploy target is a member, so it needs no case of its own.
-func (idx *Index) reaches(v *repoInfo, key qname.Repo, depth int) bool {
-	if depth > 16 {
-		return false
-	}
-	for _, m := range v.members {
-		if m == key {
-			return true
-		}
-		if n := idx.repo(m); n != nil && n.Class == repository.Virtual && idx.reaches(n, key, depth+1) {
-			return true
-		}
-	}
-	return false
+// key, as a member or through nested virtual repositories (R-AUTHZ-009 rule 2,
+// R-REPO-018): the walk is computed once per index with a visited set (linkChains), and a
+// disabled nested virtual repository is not entered, as the routing does not enter it.
+// The deploy target is a member, so it needs no case of its own.
+func (idx *Index) reaches(v *repoInfo, key qname.Repo) bool {
+	return slices.Contains(v.members, key) || v.below[key]
 }
 
 // evaluate is `Decide` of R-AUTHZ-015 on a given index.
 func (e *Engine) evaluate(idx *Index, sub Subject, c Coordinate) Decision {
 	return e.evaluateWith(idx, sub, nil, c)
+}
+
+// stateOr is st, or the state derived from the index and the subject when st is nil.
+func (e *Engine) stateOr(idx *Index, sub Subject, st *evalState) *evalState {
+	if st != nil {
+		return st
+	}
+	return e.newEvalState(idx, sub)
 }
 
 // evaluateWith is evaluate with the state a caller derived from the same index and subject already; nil derives it. A
@@ -599,8 +598,9 @@ func (e *Engine) evaluateWith(idx *Index, sub Subject, st *evalState, c Coordina
 		st.tracer().anonymousVirtual(ReasonAnonymousPartialVirtual)
 		return deny(DenyUnauthenticated, ReasonAnonymousPartialVirtual, Read)
 	}
-	if st == nil {
-		st = e.newEvalState(idx, sub)
+	st = e.stateOr(idx, sub, st)
+	if d, refused := e.nestedGateRefuses(idx, st, sub, c, epoch); refused {
+		return d
 	}
 
 	target := r
@@ -669,6 +669,36 @@ func (e *Engine) evaluateWith(idx *Index, sub Subject, st *evalState, c Coordina
 		reason = ReasonAllowGrant
 	}
 	return Decision{Outcome: Allow, Reason: reason, Epoch: epoch, Target: targetOf(c), Sources: dedupStrings(sources)}
+}
+
+// nestedGateRefuses applies the gate of every nested virtual repository on the path from the addressed virtual repository to the
+// repository decided (R-AUTHZ-009 rule 2: nested virtual repositories apply rule 1 at each level; repositories-and-proxy.md
+// R-REPO-018): each is asked for read with the request's kind, through the addressed repository, as the gate of rule 1 asks it. The
+// first that refuses decides, with the reason of a refused gate, so a member the resolver asks through it is skipped silently and a
+// member addressed through it (a Debian index's gate) is refused as at the gate. A repository reached without a nested virtual
+// repository, or not reached at all, is decided as before.
+func (e *Engine) nestedGateRefuses(idx *Index, st *evalState, sub Subject, c Coordinate, epoch int64) (Decision, bool) {
+	if c.Addressed.IsZero() || c.Addressed == c.Repository {
+		return Decision{}, false
+	}
+	v := idx.repo(c.Addressed)
+	if v == nil || len(v.chains) == 0 {
+		return Decision{}, false
+	}
+	for _, k := range v.chains[c.Repository] {
+		n := idx.repo(k)
+		if n == nil {
+			return e.refusal(sub, c, nil, ReasonVirtualGate, Read, epoch), true
+		}
+		st.trace.mute(true)
+		ok, _, _ := e.allowedAction(st, Read, n, Coordinate{Repository: k, Addressed: c.Addressed, Kind: c.Kind})
+		st.trace.mute(false)
+		if !ok {
+			st.trace.gate(ResultDeny, ReasonVirtualGate)
+			return e.refusal(sub, c, n, ReasonVirtualGate, Read, epoch), true
+		}
+	}
+	return Decision{}, false
 }
 
 // decideFixed decides a subject that a fixed rule decides alone, and reports false for every other subject: a system subject by its

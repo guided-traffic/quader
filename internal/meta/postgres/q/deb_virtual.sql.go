@@ -431,11 +431,17 @@ func (q *Queries) DebVirtualsDue(ctx context.Context) ([]int64, error) {
 }
 
 const debVirtualsOfMember = `-- name: DebVirtualsOfMember :many
-SELECT vm.virtual_id FROM virtual_members vm JOIN repositories v ON v.id = vm.virtual_id
- WHERE vm.member_id = $1::bigint AND v.format = 'deb' ORDER BY vm.virtual_id
+WITH RECURSIVE up(id) AS (
+    SELECT vm.virtual_id FROM virtual_members vm WHERE vm.member_id = $1::bigint
+  UNION
+    SELECT vm.virtual_id FROM virtual_members vm JOIN up ON up.id = vm.member_id
+)
+SELECT v.id AS virtual_id FROM up JOIN repositories v ON v.id = up.id WHERE v.format = 'deb' ORDER BY v.id
 `
 
-// The virtual Debian repositories that list a repository as a member.
+// The virtual Debian repositories that contain a repository, directly or through nested virtual repositories (R-REPO-018): each
+// merges its effective members, so a change of the repository is due in every one of them. The recursion keeps each repository once
+// (UNION), so it ends also on a cycle, which a save refuses.
 func (q *Queries) DebVirtualsOfMember(ctx context.Context, memberID int64) ([]int64, error) {
 	rows, err := q.db.Query(ctx, debVirtualsOfMember, memberID)
 	if err != nil {

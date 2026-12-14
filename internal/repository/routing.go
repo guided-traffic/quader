@@ -238,11 +238,14 @@ func routeOf(cat *catalog.Registry, idx *claimIndex, nameOf func(int64) qname.Re
 	for _, m := range virtual.virt.members {
 		// A placeholder is dropped as disabled (R-REPO-072); the reason it would have had besides says whether it would have
 		// been asked for the request had it been active.
+		chain := virtual.virt.chainOf(m.Name)
 		why := ""
 		switch {
-		case !admits(m, info, req), unfoldable && m.Class == Remote:
+		case !admits(m, info, req), unfoldable && m.Class == Remote, !chainAdmits(chain, info, req):
 			why = DropNotAdmitted
-		case pinned && !pin.names(MemberRef(virtual.Name.Project, m.Name)):
+		case pinned && !pin.names(MemberRef(virtual.Name.Project, nextOnChain(chain, m))) && !pin.names(MemberRef(virtual.Name.Project, m.Name)):
+			why = DropPinnedOut
+		case !unfoldable && chainPinsOut(chain, m, name):
 			why = DropPinnedOut
 		case claimed != nil && !claimedBy(claimed, m.rid):
 			why = DropClaimedElsewhere
@@ -255,6 +258,51 @@ func routeOf(cat *catalog.Registry, idx *claimIndex, nameOf func(int64) qname.Re
 		sort.SliceStable(out.Members, func(i, j int) bool { return out.Members[i].PriorityMember && !out.Members[j].PriorityMember })
 	}
 	return out
+}
+
+// A member reached through nested virtual repositories (R-REPO-018) takes part only if each of them does (Q-REPO-588): a nested one
+// that is disabled or being deleted is not expanded at all (virtualState.link), each one's patterns admit the request, and the pin
+// rule each one has for the name, if any, lists the next repository on the chain or the member itself. A pin rule restricts the
+// subtree of its own virtual repository only; the claims are those in effect in the requested one, over its effective members.
+
+// chainAdmits reports whether the patterns of every virtual repository on a member's chain admit the request.
+func chainAdmits(chain []Repository, info catalog.Entry, req RouteRequest) bool {
+	for _, c := range chain {
+		if !admits(c, info, req) {
+			return false
+		}
+	}
+	return true
+}
+
+// nextOnChain is the repository a member is reached through from the virtual repository above chain[0]: the first nested virtual
+// repository, or the member itself when it is a direct member.
+func nextOnChain(chain []Repository, m Repository) qname.Repo {
+	if len(chain) > 0 {
+		return chain[0].Name
+	}
+	return m.Name
+}
+
+// chainPinsOut reports whether the pin rule a nested virtual repository on the chain has for the folded name leaves the member out:
+// it lists neither the next repository on the chain nor the member.
+func chainPinsOut(chain []Repository, m Repository, name string) bool {
+	if name == "" {
+		return false
+	}
+	for i, c := range chain {
+		if c.virt == nil {
+			continue
+		}
+		pin, ok := c.virt.pins.best(name)
+		if !ok {
+			continue
+		}
+		if !pin.names(MemberRef(c.Name.Project, nextOnChain(chain[i+1:], m))) && !pin.names(MemberRef(c.Name.Project, m.Name)) {
+			return true
+		}
+	}
+	return false
 }
 
 // place puts a member into the route: dropped as disabled when it takes no part, and then a placeholder when why is empty, the
@@ -279,8 +327,11 @@ func (out *Route) place(m Repository, why string) {
 func routeAnyFormat(cat *catalog.Registry, info catalog.Entry, virtual Repository, req RouteRequest) Route {
 	out := Route{Dropped: map[qname.Repo]string{}, Admitted: admits(virtual, info, req)}
 	for _, m := range virtual.virt.members {
+		// A nested virtual repository is of the requested one's format (R-REPO-018), so its patterns decide the request as the
+		// requested one's do.
+		chain := virtual.virt.chainOf(m.Name)
 		why := ""
-		if !memberAdmits(cat, m, req) {
+		if !memberAdmits(cat, m, req) || !chainAdmits(chain, info, req) {
 			why = DropNotAdmitted
 		}
 		out.place(m, why)
@@ -380,8 +431,15 @@ func remoteRefused(cat *catalog.Registry, idx *claimIndex, remote Repository, na
 		return false
 	}
 	if via != nil && via.virt != nil {
-		if pin, ok := via.virt.pins.best(name); ok && pin.names(MemberRef(via.Name.Project, remote.Name)) {
-			return false
+		// A pin rule that lists the remote repository itself, of the requested virtual repository or of a nested one on the remote's
+		// chain (R-REPO-018), lifts the refusal; one that lists a nested virtual repository does not name the remote.
+		for _, w := range slices.Concat([]Repository{*via}, via.virt.chainOf(remote.Name)) {
+			if w.virt == nil {
+				continue
+			}
+			if pin, ok := w.virt.pins.best(name); ok && pin.names(MemberRef(w.Name.Project, remote.Name)) {
+				return false
+			}
 		}
 	}
 	return true
@@ -486,19 +544,27 @@ type Exposure struct {
 }
 
 // ShadowBasis is what the shadowing check of a first publish read (R-REPO-048) and what moves its exposure set: the virtual
-// repositories that listed the local repository in the replica's snapshot, each with the ids of its members; for each of them with a
-// remote member, the configuration versions of the virtual repository (its patterns, pin rules and switch), of the local repository
-// (its patterns) and of every remote member (its patterns and its switch, R-REPO-068, placeholders included); and the claims of other
-// repositories that decided the name in such a virtual repository and so kept it from the remote members. The check runs before the
-// publish's transaction, so a change of any of these can commit in between, unseen by the check, while the change's own check
-// (Q-REPO-502) does not see the uncommitted package. The pre-commit step of the publish therefore reads them again after it holds
-// the repository's row (Routing.AutoClaim) and refuses the publish when one moved (Q-ARCH-1118). A version moves with every write of a
-// repository's configuration, also one that changes nothing of the routing, which then refuses a publish that need not be. The zero
-// value is a check that read no virtual repository, as one that never ran.
+// repositories that contained the local repository in the replica's snapshot, directly or through nested virtual repositories
+// (R-REPO-018), each with its effective members and the virtual repositories nested below it; for each of them with a remote member,
+// the configuration versions of the virtual repository and of those nested below it (their patterns, pin rules, members and
+// switches), of the local repository (its patterns) and of every remote member (its patterns and its switch, R-REPO-068, placeholders
+// included); and the claims of other repositories that decided the name in such a virtual repository and so kept it from the remote
+// members. The check runs before the publish's transaction, so a change of any of these can commit in between, unseen by the check,
+// while the change's own check (Q-REPO-502) does not see the uncommitted package. The pre-commit step of the publish therefore reads
+// them again after it holds the repository's row (Routing.AutoClaim) and refuses the publish when one moved (Q-ARCH-1118,
+// Q-REPO-589). A version moves with every write of a repository's configuration, also one that changes nothing of the routing, which
+// then refuses a publish that need not be. The zero value is a check that read no virtual repository, as one that never ran.
 type ShadowBasis struct {
-	virtuals map[int64][]int64
+	virtuals map[int64]membership
 	versions map[int64]int64
 	claims   []basisClaim
+}
+
+// membership is a virtual repository that contains a repository, as a basis reads it: the ids of its effective members and of the
+// virtual repositories nested below it, each in id order.
+type membership struct {
+	members []int64
+	nested  []int64
 }
 
 // basisClaim is a claim of another repository that decided a name in a virtual repository with a remote member.
@@ -509,12 +575,13 @@ type basisClaim struct {
 }
 
 // shadowBasisOf is the basis of a check of the local repository rid on the snapshot: its memberships and, for every virtual
-// repository among them with a remote member, the versions of that repository, of rid and of the remote members. A member the
-// snapshot lacks records no version, so the step refuses rather than confirm what the check could not read.
+// repository among them with a remote member, the versions of that repository, of those nested below it, of rid and of the remote
+// members. A repository the snapshot lacks records no version, so the step refuses rather than confirm what the check could not
+// read.
 func shadowBasisOf(snap *snapshot, rid int64) ShadowBasis {
 	b := ShadowBasis{virtuals: snap.memberships[rid]}
-	for vid, members := range b.virtuals {
-		remotes := slices.DeleteFunc(slices.Clone(members), func(id int64) bool {
+	for vid, ms := range b.virtuals {
+		remotes := slices.DeleteFunc(slices.Clone(ms.members), func(id int64) bool {
 			r, ok := snap.byID(id)
 			return !ok || r.Class != Remote
 		})
@@ -524,7 +591,7 @@ func shadowBasisOf(snap *snapshot, rid int64) ShadowBasis {
 		if b.versions == nil {
 			b.versions = map[int64]int64{}
 		}
-		for _, id := range append(remotes, vid, rid) {
+		for _, id := range slices.Concat(remotes, ms.nested, []int64{vid, rid}) {
 			if r, ok := snap.byID(id); ok {
 				b.versions[id] = r.Version
 			}
@@ -539,24 +606,49 @@ func (b ShadowBasis) versionIs(id, v int64) bool {
 	return ok && got == v
 }
 
-// membershipsOf indexes the member rows of the virtual repositories by member: for each listed repository, the virtual
-// repositories that list it, each with the ids of all its members in id order.
-func membershipsOf(rels map[int64]*virtualRel) map[int64]map[int64][]int64 {
-	out := map[int64]map[int64][]int64{}
-	for vid, rel := range rels {
-		if rel == nil || len(rel.members) == 0 {
+// membershipsOf indexes the member rows of the virtual repositories by effective member (R-REPO-018): for each local or remote
+// repository, the virtual repositories that contain it, directly or through nested virtual repositories, each with its effective
+// members and the virtual repositories nested below it. The class of a member comes from rows; one the rows lack counts as local or
+// remote, so a basis read across a create the snapshot missed differs from the rows read again and refuses (MembershipsOfMember).
+func membershipsOf(rels map[int64]*virtualRel, rows []q.Repository) map[int64]map[int64]membership {
+	virtual := map[int64]bool{}
+	for _, r := range rows {
+		virtual[r.ID] = Class(r.Class) == Virtual
+	}
+	out := map[int64]map[int64]membership{}
+	for vid := range rels {
+		var ms membership
+		seen := map[int64]bool{vid: true}
+		var walk func(id int64)
+		walk = func(id int64) {
+			rel := rels[id]
+			if rel == nil {
+				return
+			}
+			for _, m := range rel.members {
+				if seen[m.id] {
+					continue
+				}
+				seen[m.id] = true
+				if virtual[m.id] {
+					ms.nested = append(ms.nested, m.id)
+					walk(m.id)
+					continue
+				}
+				ms.members = append(ms.members, m.id)
+			}
+		}
+		walk(vid)
+		if len(ms.members) == 0 {
 			continue
 		}
-		ids := make([]int64, 0, len(rel.members))
-		for _, m := range rel.members {
-			ids = append(ids, m.id)
-		}
-		slices.Sort(ids)
-		for _, id := range ids {
+		slices.Sort(ms.members)
+		slices.Sort(ms.nested)
+		for _, id := range ms.members {
 			if out[id] == nil {
-				out[id] = map[int64][]int64{}
+				out[id] = map[int64]membership{}
 			}
-			out[id][vid] = ids
+			out[id][vid] = ms
 		}
 	}
 	return out
@@ -596,8 +688,14 @@ func (c *committedExposure) confirms(ctx context.Context, b ShadowBasis) (bool, 
 		if !r.HasRemote {
 			continue
 		}
-		if members, ok := b.virtuals[r.VirtualID]; !ok || !slices.Equal(members, r.Members) || !b.versionIs(r.VirtualID, r.VirtualVersion) {
+		ms, ok := b.virtuals[r.VirtualID]
+		if !ok || !slices.Equal(ms.members, r.Members) || !slices.Equal(ms.nested, r.Nested) || !b.versionIs(r.VirtualID, r.VirtualVersion) {
 			return false, nil
+		}
+		for i, id := range r.Nested {
+			if !b.versionIs(id, r.NestedVersions[i]) {
+				return false, nil
+			}
 		}
 		remotes = append(remotes, r.Remotes...)
 	}
@@ -677,8 +775,9 @@ func (c *committedExposure) claimsHeld(ctx context.Context, claims []basisClaim)
 // for the name on stored configuration only, keep together with local. A pin
 // rule of V that selects the name must name both, and where a claim in effect in
 // V covers the name no remote member is consulted, so nothing is shadowed. An
-// empty set lets the publish proceed without an upstream request. Nested virtual
-// repositories (R-REPO-018) are not expanded. The basis is what the set was read
+// empty set lets the publish proceed without an upstream request. V is also a
+// virtual repository that reaches local through nested virtual repositories, and
+// its remote members are its effective ones (R-REPO-018). The basis is what the set was read
 // from (ShadowBasis), which the publish hands to AutoClaim. The claims of a
 // repository being deleted count as gone: routing keeps them until the deletion
 // job removes the row (Q-REPO-106), and the set is what the name meets from then

@@ -131,8 +131,9 @@ func (r ClaimRule) Claim(ctx context.Context, format, name string) (claimRepo st
 }
 
 // Reach is what a client audit through one repository honours of the claims (R-VULN-010, Q-VULN-301): the local repositories
-// whose claims make a name internal for that audit. It holds the audited repository when it is local, the local members of a
-// virtual one, and nothing for a remote; a holder that sets matchPublicAdvisories always is left out, as for [ClaimRule.Claim].
+// whose claims make a name internal for that audit. It holds the audited repository when it is local, the local effective members
+// of a virtual one (those of nested virtual repositories included, Q-VULN-371), and nothing for a remote; a holder that sets
+// matchPublicAdvisories always is left out, as for [ClaimRule.Claim].
 // Through a remote, or a virtual repository without the claiming member, a name means the public package a client fetches
 // there, so the public advisories apply.
 type Reach struct {
@@ -168,7 +169,8 @@ func (r ClaimRule) Reach(ctx context.Context, format string, through qname.Repo)
 	case repository.Local:
 		candidates = []repository.Repository{repo}
 	case repository.Virtual:
-		// Members are local or remote: the routing leaves a virtual member out until its resolution (R-REPO-018) is built.
+		// The effective members: the local and remote repositories the member list expands into, a nested virtual repository's own
+		// members in its place (R-REPO-018, Q-VULN-371), so a claim of a local repository reached through one makes its names internal.
 		candidates = repo.Members()
 	}
 	out := Reach{holders: map[string]bool{}}

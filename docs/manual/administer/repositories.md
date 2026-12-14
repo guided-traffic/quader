@@ -24,7 +24,7 @@ Classes, keys and addresses: [Repositories](../use/repositories.md). A remote's 
 **Repository set**, the first choice, adds a remote and a virtual repository over the local one (`<format>-local`, `-remote`,
 `-virtual`).
 
-Everything else waits in the closed **Advanced settings**, each field showing its default. A key is unique in its project and stays
+Everything else waits in the closed **Advanced settings**, defaults filled in. A key is unique in its project and stays
 taken until a deleted repository is gone; `batch-create`, `batch-update`, `batch-get`, `batch-delete` and `quick-setup`
 are reserved.
 
@@ -62,8 +62,8 @@ Each format's settings: [npm](../formats/npm.md#settings), [NuGet](../formats/nu
 ![The members of a virtual npm repository: the repositories available, the members in their resolution order and the deployment target](../shots/virtual-members.light.png)
 
 A virtual repository asks its members, repositories of its project and format, in order; the first answer wins. A virtual
-member serves nothing yet.
-**Default deployment target** names the local member that takes a publish; **None** makes it read-only. **Explain a path** shows what each member does with a path.
+member's members stand in its place, under its rules.
+**Default deployment target** names the local member that takes a publish; **None** makes it read-only. **Explain a path** shows each member's answer to a path.
 
 A member may also be a registry of the project Upstream, written `upstream/<key>`.
 One an administrator has not switched on stays in the list as a placeholder and is skipped:

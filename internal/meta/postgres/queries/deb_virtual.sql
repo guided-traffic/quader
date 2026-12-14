@@ -27,9 +27,15 @@ UPDATE deb_suites SET inputs = sqlc.arg(inputs)::jsonb, checked_at = to_timestam
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND suite = sqlc.arg(suite)::text;
 
 -- name: DebVirtualsOfMember :many
--- The virtual Debian repositories that list a repository as a member.
-SELECT vm.virtual_id FROM virtual_members vm JOIN repositories v ON v.id = vm.virtual_id
- WHERE vm.member_id = sqlc.arg(member_id)::bigint AND v.format = 'deb' ORDER BY vm.virtual_id;
+-- The virtual Debian repositories that contain a repository, directly or through nested virtual repositories (R-REPO-018): each
+-- merges its effective members, so a change of the repository is due in every one of them. The recursion keeps each repository once
+-- (UNION), so it ends also on a cycle, which a save refuses.
+WITH RECURSIVE up(id) AS (
+    SELECT vm.virtual_id FROM virtual_members vm WHERE vm.member_id = sqlc.arg(member_id)::bigint
+  UNION
+    SELECT vm.virtual_id FROM virtual_members vm JOIN up ON up.id = vm.member_id
+)
+SELECT v.id AS virtual_id FROM up JOIN repositories v ON v.id = up.id WHERE v.format = 'deb' ORDER BY v.id;
 
 -- name: DebVirtualRepositories :many
 -- Every virtual Debian repository, for a change of a global claim (R-REPO-023), which is in effect in each.

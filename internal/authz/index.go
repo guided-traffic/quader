@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -92,6 +93,14 @@ type repoInfo struct {
 	// of its deploy target (R-AUTHZ-009).
 	members      []qname.Repo
 	deployTarget qname.Repo
+	// chains holds, for a virtual repository with a virtual member, the nested virtual repositories each of its effective members is
+	// reached through, outermost first, by the member's key (repositories-and-proxy.md R-REPO-018): the depth-first expansion of the
+	// repository's own resolution, each repository at its first occurrence, so the gate of each is decided on the path the resolver
+	// takes (rule 2: rule 1 at each level). A direct member and a repository of a virtual repository without virtual members have none.
+	chains map[qname.Repo][]qname.Repo
+	// below holds, for a virtual repository with a virtual member, every repository it reaches through nested virtual repositories:
+	// the nested ones that take part and their members, computed once with chains, each repository visited once. Index.reaches reads it.
+	below map[qname.Repo]bool
 	// cacheFill is the cacheFillAction of a remote repository.
 	cacheFill string
 	// disabled is the repository's switch; the fixed rule of a system subject (system.go) and the reach (reach.go) read it.
@@ -353,6 +362,7 @@ func BuildIndex(s *Snapshot, reg *catalog.Registry, log *slog.Logger) *Index {
 	}
 	b.addProjects(s.Projects, s.ProjectMembers)
 	b.addRepositories(s.Repositories, s.VirtualMembers, s.DeployTargets)
+	b.linkChains()
 	b.x.byID = b.byID
 	b.x.ciActive = activeCIMappings(s.CIMappings)
 	b.x.exposure = buildExposure(s.Exposure, b.byID, b.reg, log)
@@ -489,6 +499,45 @@ func (b *builder) addRepositories(rows []q.AuthzBuildRepositoriesRow, members []
 		b.x.repos[info.Name] = info
 		b.byID[r.ID] = info
 		b.list = append(b.list, info)
+	}
+}
+
+// linkChains computes the chains of every virtual repository with a virtual member (repoInfo.chains): depth-first in member order,
+// a nested virtual repository's members in its place, each repository at its first occurrence and each virtual repository entered
+// once, so a stored cycle, which a save refuses, ends the walk.
+func (b *builder) linkChains() {
+	for _, v := range b.list {
+		if v.Class != repository.Virtual || !slices.ContainsFunc(v.members, func(k qname.Repo) bool {
+			m := b.x.repos[k]
+			return m != nil && m.Class == repository.Virtual
+		}) {
+			continue
+		}
+		v.chains, v.below = map[qname.Repo][]qname.Repo{}, map[qname.Repo]bool{}
+		seen := map[qname.Repo]bool{v.Name: true}
+		var walk func(r *repoInfo, chain []qname.Repo)
+		walk = func(r *repoInfo, chain []qname.Repo) {
+			for _, k := range r.members {
+				if seen[k] {
+					continue
+				}
+				seen[k] = true
+				v.below[k] = true
+				m := b.x.repos[k]
+				if m != nil && m.Class == repository.Virtual {
+					// A disabled nested virtual repository is not expanded, as the repository snapshot does not expand it
+					// (R-REPO-018, Q-REPO-588): a repository below it that the list reaches again is reached on that path.
+					if !m.disabled {
+						walk(m, append(slices.Clip(chain), k))
+					}
+					continue
+				}
+				if len(chain) > 0 {
+					v.chains[k] = slices.Clone(chain)
+				}
+			}
+		}
+		walk(v, nil)
 	}
 }
 

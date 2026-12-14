@@ -1347,7 +1347,10 @@ Priority: **P2** · Covers: PKG-DEB-023
   merged, when any has one, so a frozen upstream suite expires for the virtual repository's clients as it would for the
   upstream's: Quader re-signs no staleness into a fresh signature.
 - **Members** are local and remote Debian repositories of the project (R-REPO-017); a remote member without `deb.upstreamKeys` is
-  refused (422 `deb_member_unverified`, R-DEB-020). Nested virtual repositories wait for R-REPO-018.
+  refused (422 `deb_member_unverified`, R-DEB-020). A nested Debian virtual repository's members are merged in its place
+  ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-018), and the index of every virtual repository above a member
+  is built again when the member or a nested repository on the way changes (`debRepositoryHook` of
+  [wire_deb_virtual.go](../../../internal/app/wire_deb_virtual.go)).
 - **Architecture `all`** (Q-DEB-110). The merged `binary-all` index is the merge of the members' `binary-all` indexes. The merged index of an
   architecture is the merge, per member and in member order, of the member's index of that architecture and then its `binary-all`; a
   package that both list (Debian and Ubuntu list `all` packages in both) is kept once. An upstream that keeps its `all` packages in
@@ -2213,7 +2216,7 @@ the hook deletes the version once (a later file of the same version finds it gon
 | `Valid-Until` on Quader's own releases | P2 | With a periodic re-signing ([H-624](#h-624--quaders-own-release-files-carry-no-valid-until)). |
 | Signing keys in an external key service | P2 | A key management service or an HSM that signs without handing out the key (Q-DEB-9). |
 | Copy and move of Debian packages | P1 | With R-STOR-019: the coordinates travel with the file. |
-| Debian on endpoints with exposure rules, in nested virtual repositories | P2 | Q-DEB-26; nested virtual repositories with R-REPO-018. Through the Bastion: *superseded on 2026-11-22*, [bastion.md](../bastion.md#r-bas-055--debian-through-a-bastion) R-BAS-055 (MVP; built). |
+| Debian on endpoints with exposure rules | P2 | Q-DEB-26. Through the Bastion: *superseded on 2026-11-22*, [bastion.md](../bastion.md#r-bas-055--debian-through-a-bastion) R-BAS-055 (MVP; built). |
 
 ## Security notes
 

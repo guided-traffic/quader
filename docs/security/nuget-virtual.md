@@ -92,20 +92,6 @@ only where its handler calls the filter
 ([H-345](endpoints-and-exposure.md#h-345--the-rank-of-a-nuget-search-result-can-follow-the-id-casing-of-a-hidden-version)); a format that reads a member
 without `rq.Member` ([H-329](repository-model.md#h-329--a-format-that-reads-a-member-without-rqmember-skips-the-per-member-read-check)).
 
-### H-351 · The merged search and registration of a NuGet virtual repository look only at its direct members
-
-Stage: the members a NuGet virtual repository asks ([search_virtual.go](../../internal/formats/nuget/search_virtual.go) `memberPatterns`,
-[virtual_remote.go](../../internal/formats/nuget/virtual_remote.go) `memberRequest`, used by the merged registration and by `searchRemoteMember`).
-
-Subject: a virtual repository whose effective member list holds a member reached through a nested virtual repository (R-REPO-018).
-
-Dormant: nested virtual repositories are not built and the configuration refuses a virtual repository as a member, so every planned member is a direct
-one. Both functions find a planned member among `rq.Repo.Members()`, the direct members of the addressed repository, and answer an internal error (500)
-for one that is not there; the patterns of a nested virtual repository on the member's chain are not read either. Once R-REPO-018 is built, a member
-reached through a nested virtual repository would make the merged search and registration answer 500, and a remote member reached that way would reach
-the engine's remote (`proxy.NewRemote`) without the chain's patterns. What makes it real: building R-REPO-018 without walking the chain here; the fix
-reads the member and every virtual repository on its chain from the plan.
-
 ### H-352 · A remote member the caller may not fill drops cached versions whose registration page was never stored
 
 Stage: the merge of a remote member's registration for a caller who may not fill the remote ([virtual_remote.go](../../internal/formats/nuget/virtual_remote.go)

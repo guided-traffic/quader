@@ -173,8 +173,9 @@ func (f *Format) runVirtualSearch(ctx context.Context, rq *formats.Request, st S
 }
 
 // memberPatterns returns, for each planned member, the test of the include and exclude
-// patterns that apply to the IDs it contributes: the member's own and the virtual
-// repository's, nil when neither restricts (R-REPO-005, Q-NUGET-77). A search has no name, so
+// patterns that apply to the IDs it contributes: the member's own, the virtual
+// repository's and those of each nested virtual repository the member is reached
+// through, nil when none restricts (R-REPO-005, Q-NUGET-77, R-REPO-018). A search has no name, so
 // the plan did not apply them. The patterns are read from the virtual repository's own member
 // list; a planned member that is not on it is a fault of the plan.
 func memberPatterns(rq *formats.Request, plan *formats.VirtualPlan) (map[string]admission, error) {
@@ -184,7 +185,11 @@ func memberPatterns(rq *formats.Request, plan *formats.VirtualPlan) (map[string]
 		found := false
 		for j := range all {
 			if all[j].Name == m.Member.Name {
-				out[m.Member.Name.String()], found = patternsOf(&all[j], rq.Repo), true
+				repos := []patterned{&all[j], rq.Repo}
+				for _, c := range rq.Repo.Through(m.Member.Name) {
+					repos = append(repos, &c)
+				}
+				out[m.Member.Name.String()], found = patternsOf(repos...), true
 				break
 			}
 		}

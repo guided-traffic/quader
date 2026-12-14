@@ -149,19 +149,26 @@ func searchMembers(ctx context.Context, rq *formats.Request) ([]searchMember, er
 	return out, nil
 }
 
-// memberOf finds a member of the virtual repository by key among its members and theirs, breadth first and at most 16 levels deep,
-// and returns its include and exclude patterns and its npm.serveRemovedVersions; a key it does not find admits nothing.
+// memberOf finds an effective member of the virtual repository by key and returns the include and exclude patterns that apply to
+// the names it supplies, its own and those of each nested virtual repository it is reached through (R-REPO-018), and its
+// npm.serveRemovedVersions; a key it does not find admits nothing.
 func memberOf(rq *formats.Request, key qname.Repo) (admits func(name string, isPath bool) bool, servesRemoved bool) {
-	level := rq.Repo.Members()
-	for depth := 0; len(level) > 0 && depth <= 16; depth++ {
-		next := level[:0:0]
-		for i := range level {
-			if level[i].Name == key {
-				return level[i].Admits, settingsOf(level[i].Config).ServeRemovedVersions
-			}
-			next = append(next, level[i].Members()...)
+	for _, m := range rq.Repo.Members() {
+		if m.Name != key {
+			continue
 		}
-		level = next
+		through := rq.Repo.Through(key)
+		return func(name string, isPath bool) bool {
+			if !m.Admits(name, isPath) {
+				return false
+			}
+			for _, c := range through {
+				if !c.Admits(name, isPath) {
+					return false
+				}
+			}
+			return true
+		}, settingsOf(m.Config).ServeRemovedVersions
 	}
 	return func(string, bool) bool { return false }, false
 }

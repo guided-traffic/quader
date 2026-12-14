@@ -67,16 +67,12 @@ func (f *routeFixture) claim(repoKey, pattern, scope string) {
 func (f *routeFixture) virtual(key, format string, memberKeys []string, rules []PinRule, opts ...repoOpt) Repository {
 	f.t.Helper()
 	v := f.repo(key, Virtual, format, opts...)
-	st := &virtualState{
-		settings:  VirtualSettings{Members: memberKeys, Pinning: Pinning{Rules: rules}},
-		memberIDs: map[int64]bool{},
-	}
+	st := &virtualState{settings: VirtualSettings{Members: memberKeys, Pinning: Pinning{Rules: rules}}}
 	for _, k := range memberKeys {
-		m := f.repos[k]
-		st.members = append(st.members, m)
-		st.memberIDs[m.rid] = true
+		st.direct = append(st.direct, f.repos[k])
 	}
 	st.pins = newPinIndex(f.cat, format, rules, slog.New(slog.DiscardHandler), key)
+	st.link(v.Name)
 	v.virt = st
 	f.repos[key] = v
 	return v

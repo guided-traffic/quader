@@ -89,15 +89,19 @@ SELECT upstream_repository_purge(sqlc.arg(repository_id)::bigint);
 DELETE FROM upstream_repository WHERE repository_id = sqlc.arg(repository_id)::bigint;
 
 -- name: CountUpstreamListedBy :many
--- For each repository of the project, the number of virtual repositories whose member lists or pin rules name it, the number of
--- their projects, and the qualified names of the first shown_names of them in byte order (R-REPO-073 listedBy, listedByProjects and
--- the list's listedByNames, Q-API-363): what the admin list's status hint names (R-UI-187). A repository nothing names has no row.
-WITH m AS (
-    SELECT DISTINCT l.virtual_id, l.member_id
-      FROM (SELECT virtual_id, member_id FROM virtual_members
-            UNION ALL
-            SELECT virtual_id, member_id FROM virtual_pin_members) l
-      JOIN upstream_repository u ON u.repository_id = l.member_id
+-- For each repository of the project, the number of virtual repositories that list it as a member, directly or through nested
+-- virtual repositories (R-REPO-018), or name it in a pin rule, the number of their projects, and the qualified names of the first
+-- shown_names of them in byte order (R-REPO-073 listedBy, listedByProjects and the list's listedByNames, Q-API-363, Q-REPO-590):
+-- what the admin list's status hint names (R-UI-187). A repository nothing names has no row. The recursion keeps each pair once
+-- (UNION), so it ends also on a cycle, which a save refuses.
+WITH RECURSIVE l(virtual_id, member_id) AS (
+    SELECT v.virtual_id, v.member_id FROM virtual_members v JOIN upstream_repository u ON u.repository_id = v.member_id
+  UNION
+    SELECT p.virtual_id, p.member_id FROM virtual_pin_members p JOIN upstream_repository u ON u.repository_id = p.member_id
+  UNION
+    SELECT m.virtual_id, l.member_id FROM virtual_members m JOIN l ON l.virtual_id = m.member_id
+), m AS (
+    SELECT DISTINCT virtual_id, member_id FROM l
 ), named AS (
     SELECT m.member_id, v.project_id, (p.key || '/' || v.key) AS name,
            row_number() OVER (PARTITION BY m.member_id ORDER BY p.key COLLATE "C", v.key COLLATE "C") AS n
@@ -129,15 +133,19 @@ SELECT u.repository_id::bigint AS repository_id,
  WHERE ru.repo_id IS NOT NULL OR d.repo_id IS NOT NULL;
 
 -- name: UpstreamListedByNames :many
--- The virtual repositories whose member lists or pin rules name a repository, by qualified name in byte order, at most limit of
--- them (repository.disabled's listedBy, R-REPO-068, Q-REPO-383).
-SELECT l.project_key::text AS project_key, l.repository_key::text AS repository_key
-  FROM (SELECT DISTINCT p.key AS project_key, v.key AS repository_key
-          FROM (SELECT virtual_id, member_id FROM virtual_members
-                UNION ALL
-                SELECT virtual_id, member_id FROM virtual_pin_members) m
-          JOIN repositories v ON v.id = m.virtual_id
-          JOIN project p ON p.id = v.project_id
-         WHERE m.member_id = sqlc.arg(repository_id)::bigint) l
- ORDER BY l.project_key COLLATE "C", l.repository_key COLLATE "C"
+-- The virtual repositories that list a repository as a member, directly or through nested virtual repositories (R-REPO-018), or
+-- name it in a pin rule, by qualified name in byte order, at most limit of them (repository.disabled's listedBy, R-REPO-068,
+-- Q-REPO-383, Q-REPO-590).
+WITH RECURSIVE l(virtual_id) AS (
+    SELECT virtual_id FROM virtual_members WHERE member_id = sqlc.arg(repository_id)::bigint
+  UNION
+    SELECT virtual_id FROM virtual_pin_members WHERE member_id = sqlc.arg(repository_id)::bigint
+  UNION
+    SELECT m.virtual_id FROM virtual_members m JOIN l ON l.virtual_id = m.member_id
+)
+SELECT p.key::text AS project_key, v.key::text AS repository_key
+  FROM l
+  JOIN repositories v ON v.id = l.virtual_id
+  JOIN project p ON p.id = v.project_id
+ ORDER BY p.key COLLATE "C", v.key COLLATE "C"
  LIMIT sqlc.arg(row_limit)::int;

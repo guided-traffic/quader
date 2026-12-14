@@ -227,8 +227,8 @@ func applyPresetSettings(info catalog.Entry, d *Document) {
 	member.write(&d.Settings, remarshalMember(have, member.read(&d.Settings)))
 }
 
-// listedBy returns the qualified names of the virtual repositories whose member lists or pin rules name the repository, at most
-// 100, and their number (R-REPO-068, Q-REPO-383).
+// listedBy returns the qualified names of the virtual repositories that reach the repository through their member lists (nested ones
+// included) or name it in their pin rules, at most 100, and their number (R-REPO-068, Q-REPO-383, Q-REPO-590).
 func listedBy(ctx context.Context, tx meta.Tx, id int64) ([]string, int, error) {
 	qs, err := queries(tx)
 	if err != nil {

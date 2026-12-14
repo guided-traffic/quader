@@ -183,7 +183,7 @@ func (idx *Index) addressedReaches(addressed, key qname.Repo) bool {
 		return true
 	}
 	v := idx.repo(addressed)
-	return v != nil && v.Class == repository.Virtual && idx.reaches(v, key, 0)
+	return v != nil && v.Class == repository.Virtual && idx.reaches(v, key)
 }
 
 // exposesEverything reports whether the ceiling of the endpoint admits every

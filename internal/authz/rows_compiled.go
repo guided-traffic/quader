@@ -184,7 +184,7 @@ func (c rowCompiler) scope() factor {
 		return f
 	}
 	v := c.s.idx.repo(addressed)
-	if v == nil || v.Class != repository.Virtual || !c.s.idx.reaches(v, c.r.Name, 0) {
+	if v == nil || v.Class != repository.Virtual || !c.s.idx.reaches(v, c.r.Name) {
 		return f
 	}
 	name := v.Name.String()

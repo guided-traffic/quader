@@ -1,8 +1,7 @@
 # Repositories and pull-through proxy
 
-Status: built, except R-REPO-018's resolution (a request does not yet go through a nested virtual repository; its model is built),
-R-REPO-044 (pass-through mode), R-REPO-046's removal of unused metadata
-entries (H-2583; its cached files go) and the rebuild of npm's and NuGet's derived rows of R-REPO-016, all P1.
+Status: built, except R-REPO-044 (pass-through mode), R-REPO-046's removal of unused metadata entries (H-2583; its cached files
+go) and the rebuild of npm's and NuGet's derived rows of R-REPO-016, all P1.
 
 This page specifies Quader's repository model and the management API around it: the configuration
 document of a repository, keys and addresses, validation, create, read, update, list and delete. It
@@ -1166,7 +1165,7 @@ Priority: **MVP** · Covers: REPO-033
 | Member (`virtual.…`) | Meaning | Default (proposed) | Constraint |
 |---|---|---|---|
 | `members` | Ordered member keys: bare keys of the virtual repository's project, and `upstream/<key>` for a repository of the project `upstream` (R-REPO-071) | `[]` (warning `no_members`) | ≤ `repositories.max_virtual_members`; same format (any format for a format whose protocol is `/files/`, Q-REPO-543); no duplicates |
-| `deployTarget` | R-REPO-021 | `null` | local repository in the effective member list |
+| `deployTarget` | R-REPO-021 | `null` | a local repository among the direct members ([Q-REPO-587](#q-repo-587--a-deploy-target-stays-a-direct-local-member)) |
 | `mergedMetadataTtlSeconds` | R-REPO-020 | `7200` | 0–86400 |
 | `pinning` | R-REPO-023 | `{"rules": []}` | R-REPO-023 |
 | `effectiveMembers` | R-REPO-018, read-only | — | — |
@@ -1244,14 +1243,23 @@ Built: the model (package RS-10): a virtual member of the own format, `virtual.e
 `virtual_cycle` and `virtual_too_deep`, `repositories.max_virtual_depth` and the lock; the member picker offers virtual repositories
 (R-UI-022). Code: [effective.go](../../internal/repository/effective.go), `checkMember` of
 [members.go](../../internal/repository/members.go), the queries `ListVirtualEdgesBelow` and `ListVirtualEdgesAbove` of
-[virtual.sql](../../internal/meta/postgres/queries/virtual.sql). Not built: the resolution through a nested virtual repository (the
-last bullet below). Until it is, these readers read the flat member list, and the routing skips a virtual member, so nothing is
-served through one unchecked ([Q-REPO-583](#q-repo-583--membership-saves-take-the-lock-first-and-a-request-skips-a-virtual-member-until-the-resolution-is-built)):
-`linkVirtual` of [virtual.go](../../internal/repository/virtual.go), `ExposureSet` of
-[routing.go](../../internal/repository/routing.go), the vulnerability scope
-([scope.go](../../internal/vuln/evaluate/scope.go)), and the queries of `claims.sql`, `signature_trust.sql`, `upstream.sql`,
-`project.sql`, `bastion_feed.sql`, `bastion_downloads.sql` and `deb_virtual.sql`. The grant index already reaches through nested
-virtual repositories ([R-AUTHZ-009](authorization.md)). A deploy target is a direct local member, as before.
+[virtual.sql](../../internal/meta/postgres/queries/virtual.sql). The resolution (package RS-11): a request goes through a nested
+virtual repository under the rules of each one on the way
+([Q-REPO-588](#q-repo-588--a-request-passes-every-virtual-repository-on-its-members-chain)), the deploy target stays a direct local
+member ([Q-REPO-587](#q-repo-587--a-deploy-target-stays-a-direct-local-member)), and every reader of `virtual_members` reads the
+effective list. A reader that runs per request reads the expansion the snapshot computes once per change; a reader that runs in a
+write's transaction, or asks for the virtual repositories above one repository, asks PostgreSQL with a recursive query:
+
+| Reader | Reads the effective list by | Code |
+|---|---|---|
+| The routing with its pins and claims, `KeepsAway`, the engine's plan, every format's member list (`Repository.Members()`, `Through`), the vulnerability scope ([vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-371), the exposure set of a first publish | the snapshot's expansion in Go | `virtualState.link` and `linkVirtual` of [virtual.go](../../internal/repository/virtual.go), `routeOf` of [routing.go](../../internal/repository/routing.go), `keptFromMember` of [withheld.go](../../internal/repository/withheld.go) |
+| The gate at each level and the reach of the scope lift ([R-AUTHZ-009](authorization.md)) | the grant index's expansion in Go | `linkChains` of [index.go](../../internal/authz/index.go), `nestedGateRefuses` and `reaches` of [decide.go](../../internal/authz/decide.go) |
+| The shadowing basis and its confirmation ([Q-REPO-589](#q-repo-589--the-exposure-check-of-a-first-publish-and-its-confirmation-follow-the-effective-members)), a claim's conflict, the row locks of a save, `listedBy` ([Q-REPO-590](#q-repo-590--listedby-counts-the-virtual-repositories-that-reach-a-repository-through-nested-ones)), the Debian index of every virtual repository above a member | a recursive query | `MembershipsOfMember` and `ListOtherClaims` of [claims.sql](../../internal/meta/postgres/queries/claims.sql), `LockRepositoriesByKeys` of [virtual.sql](../../internal/meta/postgres/queries/virtual.sql), `CountUpstreamListedBy` and `UpstreamListedByNames` of [upstream.sql](../../internal/meta/postgres/queries/upstream.sql), `DebVirtualsOfMember` of [deb_virtual.sql](../../internal/meta/postgres/queries/deb_virtual.sql) |
+| The references of a project and the projects a signature key reaches | unchanged: a nested virtual repository is of the same project, so what it reaches is a member of a virtual repository of that project already | `project.sql`, `signature_trust.sql` |
+| The Bastion's feed and its served stamp | recursive before | `bastion_feed.sql`, `bastion_downloads.sql` |
+
+The format kit holds every format with a virtual adapter to it: a virtual repository nested in another resolves as the flat list of
+its members (check 5, [architecture.md](architecture.md) R-ARCH-010).
 
 ```mermaid
 flowchart LR
@@ -1286,7 +1294,10 @@ with the code at the top and `errors[]` at `/virtual/members/<i>` ([Q-API-554](a
   every virtual repository on the member's chain admits it (R-REPO-005) and the caller passes each
   one's gate ([R-AUTHZ-009](authorization.md)); each virtual repository's pin rules restrict its own
   subtree (R-REPO-023). Deploy targets and merged-metadata periods of nested virtual repositories
-  are ignored; those of the requested virtual repository apply.
+  are ignored; those of the requested virtual repository apply. A nested virtual repository that is disabled or being deleted is
+  not expanded; a repository below it that the list reaches elsewhere is resolved there
+  ([Q-REPO-588](#q-repo-588--a-request-passes-every-virtual-repository-on-its-members-chain)). The deploy target is a local
+  repository among the direct members ([Q-REPO-587](#q-repo-587--a-deploy-target-stays-a-direct-local-member)).
 
 Configuration:
 
@@ -1921,8 +1932,10 @@ before the operation's transaction. No database transaction is held open during 
   lock. A concurrent first publish of the same name can at worst make the check run once more than
   needed; an uncommitted publish never causes it to be skipped.
 - What the check read is confirmed when the publish commits, also with `autoClaim: false`, after L's row is held: the virtual
-  repositories with a remote member that list L, each with its members and its configuration version, L's version, each remote
-  member's version, and the claims of other repositories that decided n in them, by repositories that are not being deleted. Every
+  repositories with a remote member that reach L, directly or through nested virtual repositories, each with its effective members,
+  the nested repositories on the way and the configuration versions of all of them
+  ([Q-REPO-589](#q-repo-589--the-exposure-check-of-a-first-publish-and-its-confirmation-follow-the-effective-members)), L's version,
+  each remote member's version, and the claims of other repositories that decided n in them, by repositories that are not being deleted. Every
   change of these, the delete of such a claim's repository included, is ordered with that step (Q-ARCH-1118, Q-REPO-530): a change that committed before it answers the publish `503 shadow_check_unavailable` with `Retry-After: 1`, and
   nothing is stored; the next attempt is checked on the new configuration. A change that comes after waits for the commit and is
   asked (below). A claim of L that covers n when the step runs approves the publish, as it would have before the check. A
@@ -2243,8 +2256,10 @@ repository of another project) holds `wellknown.Kind` and `wellknown.State`, der
   repository that lists it ([H-1052](../security/visibility.md#h-1052--a-technical-token-or-a-private-cis-token-reads-every-internal-repository-not-only-what-it-was-made-for)). A retired repository is not switched on (409
   `upstream_retired`); a system repository has no state (409 `managed_by_product`).
 - **Switching off** sets `disabled: true` and records `repository.updated` and `repository.disabled`, both with `reason:
-  switched_off`; `repository.disabled` carries `listedBy`, the qualified names of the virtual repositories whose member lists or pin
-  rules name the repository (at most 100, and their number), and its journal entry (R-AUTHZ-031, Q-AUTHZ-238), so a restore keeps it
+  switched_off`; `repository.disabled` carries `listedBy`, the qualified names of the virtual repositories that reach the repository
+  through their member lists, nested virtual repositories included, or name it in their pin rules
+  ([Q-REPO-590](#q-repo-590--listedby-counts-the-virtual-repositories-that-reach-a-repository-through-nested-ones)) (at most 100,
+  and their number), and its journal entry (R-AUTHZ-031, Q-AUTHZ-238), so a restore keeps it
   off ([Q-REPO-383](#q-repo-383--switching-off-writes-repositorydisabled-with-the-virtual-repositories-that-list-it-and-no-virtual-repository-records-a-narrowing)).
   The virtual repositories that list it change nothing and record nothing; from the next request they skip it as a placeholder.
 - **Switch all on** (`switchOnAllUpstreamRepositories`): in one transaction, every preset repository that is neither `active` nor
@@ -2659,8 +2674,9 @@ in the OpenAPI document under the tag `upstream`, listed in [api-and-ui.md](api-
   ([operations-and-observability.md](operations-and-observability.md) R-OPS-051), on every answer but `listUpstreamRepositories`, `null`
   when none of them is the repository's. `accountRaisesLimit` is true while the preset whose address the repository has says that its
   vendor allows a caller with an account more requests (Docker Hub alone) and the repository sends no credential
-  ([api-and-ui.md](api-and-ui.md) Q-UI-1160); `listedBy` is the number of virtual repositories whose member lists or pin rules
-  name it and `listedByProjects` the number of their projects, on every item; `listedByNames` names them by qualified name in byte
+  ([api-and-ui.md](api-and-ui.md) Q-UI-1160); `listedBy` is the number of virtual repositories that reach it through their member
+  lists, nested ones included, or name it in their pin rules (Q-REPO-590), and `listedByProjects` the number of their projects, on
+  every item; `listedByNames` names them by qualified name in byte
   order, at most 100, and the first three on `listUpstreamRepositories` (the item above is that of `getUpstreamRepository`), and
   `listedBy` minus their number is the number of the others
   ([api-and-ui.md](api-and-ui.md) [Q-API-363](api-and-ui.md#q-api-363--the-item-counts-the-listing-virtual-repositories-and-their-projects-and-an-answer-about-one-repository-names-them)).
@@ -12620,7 +12636,8 @@ is stored and shown but resolves nothing.
 | (c) Route through a virtual member with the flat list's rules | Members work at once | An inner virtual repository's patterns, gate and pins would not hold (R-REPO-018's last bullet) |
 
 **Choice:** (a). An update reads the class before it locks the row; a repository deleted and created again as a virtual one in
-between is caught after the row lock, which takes the lock then.
+between is caught after the row lock, which takes the lock then. The routing's skip of a virtual member ended with the resolution
+(RS-11, [Q-REPO-588](#q-repo-588--a-request-passes-every-virtual-repository-on-its-members-chain)).
 **Applied in the spec:** R-REPO-018.
 
 ### Q-REPO-584 · A sensitive header's value is kept under the header's name
@@ -12674,6 +12691,91 @@ URL.
 
 **Choice:** (a). Custom headers are the repository's own values, given by whoever writes it, and follow the credential rule of
 R-REPO-039. **Applied in the spec:** R-REPO-034.
+
+### Q-REPO-587 · A deploy target stays a direct local member
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-11) — selected from the options below; it stands until the owner
+objects. Built: `resolveVirtual` of [members.go](../../internal/repository/members.go), `linkVirtual` of
+[virtual.go](../../internal/repository/virtual.go).
+
+Context: R-REPO-017 said a deploy target is a local repository "in the effective member list". With nesting, that list holds the
+local repositories of nested virtual repositories, which other people manage.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A local repository among the direct members (chosen) | What a client publishes to is named in the repository's own list; a save of a nested repository by someone else cannot take the target away | A local repository wanted as target and reached through a nested one is listed once more, directly |
+| (b) Any local repository of the effective list | No extra entry | A save of the nested repository removes the target silently; the save that breaks it is not the one that set it, and nothing refuses it |
+
+**Choice:** (a). The extra list entry resolves the same: the expansion keeps the first occurrence of a repository.
+**Applied in the spec:** R-REPO-017, R-REPO-018.
+
+### Q-REPO-588 · A request passes every virtual repository on its member's chain
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-11) — selected from the options below; it stands until the owner
+objects. Built: `virtualState.link` and `Through` of [virtual.go](../../internal/repository/virtual.go), `routeOf`, `routeAnyFormat`,
+`chainAdmits`, `chainPinsOut` and `remoteRefused` of [routing.go](../../internal/repository/routing.go), `keptFromMember` of
+[withheld.go](../../internal/repository/withheld.go), `linkChains`, `nestedGateRefuses` and `reaches` of
+[authz](../../internal/authz/decide.go).
+
+Context: R-REPO-018's last bullet asks that a nested virtual repository keep its rules for its subtree. A repository reached through
+nested virtual repositories has a chain of them (the first occurrence's), and the rules of each must hold.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The routing applies, per effective member, the patterns and pin rules of each virtual repository on its chain, and the grant index the gate of each (chosen) | One expansion per snapshot; a pin rule of the requested repository names a nested one or a member below it; each rule decides only its own subtree | The chain is carried per member |
+| (b) Resolve a nested virtual repository as a request of its own and merge its answer | Its rules hold by construction | A merge of merges; the requested repository's pins, claims and tiers could not order the members below; one document per level in the merged-metadata cache |
+
+**Choice:** (a). A member takes part only if every virtual repository on its chain admits the request by its patterns; the pin rule
+the requested repository has for the name admits it when the rule lists the first nested repository on the chain or the member
+itself, and a nested repository's rule when it lists the next repository on the chain or the member; pins only restrict. The claims
+are those in effect in the requested repository over its effective members. A remote reached through a nested repository is
+refused a globally claimed name unless a pin rule on the way names the remote itself. A nested virtual repository that is disabled
+or being deleted is not expanded at all, so a repository below it that the list reaches elsewhere is resolved there;
+`virtual.effectiveMembers` still lists the stored expansion, as it lists a disabled direct member that step 2 of R-REPO-019 drops,
+so such a repository shows at its first place there and resolves at its later one. The grant index
+asks each nested repository's gate on the path of the first occurrence (R-AUTHZ-009 rule 2), computes the reach of the scope lift
+once per index with a visited set, and `KeepsAway`, which a search or a list of a whole virtual repository asks per name, holds the
+exclude patterns and pin rules on the chain as the routing does.
+**Applied in the spec:** R-REPO-018.
+
+### Q-REPO-589 · The exposure check of a first publish and its confirmation follow the effective members
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-11) — selected from the options below; it stands until the owner
+objects. Built: `ExposureSet`, `ShadowBasis`, `membershipsOf` and `confirms` of [routing.go](../../internal/repository/routing.go),
+`containing` of [reader.go](../../internal/repository/reader.go), `lockMembers` of [members.go](../../internal/repository/members.go),
+`MembershipsOfMember` of [claims.sql](../../internal/meta/postgres/queries/claims.sql), `LockRepositoriesByKeys` of
+[virtual.sql](../../internal/meta/postgres/queries/virtual.sql).
+
+Context: a first publish confirms, before its commit, that the virtual repositories its exposure was computed for are unchanged
+(R-REPO-048, Q-ARCH-1118). Through nesting, a save of a nested repository changes what an outer one exposes without touching the
+outer one's row.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The basis holds, per virtual repository that reaches the local one, its effective members, the nested repositories on the way and their versions; a membership save locks the effective members of itself, of every repository above it and of the virtual members it names, in one statement (chosen) | A save of a nested repository bumps its version, which the outer one's basis holds; the publish's lock and the save's share lock meet on the local repository's row as for a direct member | A recursive query per publish and per save |
+| (b) Lock the whole graph of the format on every membership save | Simple | Every save of the format waits for every publish |
+
+**Choice:** (a). The snapshot's `containing` is transitive: a local repository maps to every virtual repository that reaches it, a
+nested one to every virtual repository above it.
+**Applied in the spec:** R-REPO-018, R-REPO-048.
+
+### Q-REPO-590 · listedBy counts the virtual repositories that reach a repository through nested ones
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-11) — selected from the options below; it stands until the owner
+objects. Built: `CountUpstreamListedBy` and `UpstreamListedByNames` of
+[upstream.sql](../../internal/meta/postgres/queries/upstream.sql).
+
+Context: `listedBy` tells an administrator who loses a repository of `upstream` when it is switched off (R-REPO-068, R-REPO-073).
+Through nesting, an outer virtual repository loses it as well.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every virtual repository that reaches the repository through member lists, nested ones included, or names it in a pin rule (chosen) | The count is everyone a switch-off affects | A recursive query per item |
+| (b) Only the repositories whose own list or pin rules name it | One join | An outer repository that loses the registry is not told |
+
+**Choice:** (a).
+**Applied in the spec:** R-REPO-068, R-REPO-073, [api-and-ui.md](api-and-ui.md) (the item's `listedBy`),
+[operations-and-observability.md](operations-and-observability.md) (`repository.disabled`).
 
 ## What this does not cover
 

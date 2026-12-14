@@ -68,14 +68,15 @@ type snapshot struct {
 	list   []Repository
 	// >>> M2 virtual
 
-	// keys maps a repository id to its key; containing maps the id of a local or
-	// remote repository to the virtual repositories that list it as a member.
+	// keys maps a repository id to its key; containing maps the id of a repository to the virtual repositories that contain it:
+	// for a local or remote repository those whose effective members it is among, for a virtual repository those it is nested in,
+	// directly or deeper (R-REPO-018).
 	keys       map[int64]qname.Repo
 	containing map[int64][]Repository
-	// memberships maps the id of a repository to the virtual repositories whose rows list it, each with the ids of all its
-	// listed members in id order: the rows as read, also those linkVirtual leaves out, so that the pre-commit step of a
-	// first publish compares them with the same rows read again (ShadowBasis).
-	memberships map[int64]map[int64][]int64
+	// memberships maps the id of a repository to the virtual repositories that contain it, each with its effective members and
+	// the virtual repositories nested below it: the rows as read, also those linkVirtual leaves out, so that the pre-commit step
+	// of a first publish compares them with the same rows read again (ShadowBasis).
+	memberships map[int64]map[int64]membership
 
 	// <<< M2 virtual
 }
@@ -268,15 +269,23 @@ func buildSnapshot(sr snapshotRows, cat *catalog.Registry, log *slog.Logger) (*s
 	linkVirtual(repos, sr.rels, cat, log)
 	s := &snapshot{
 		byName: make(map[qname.Repo]Repository, len(rows)), list: make([]Repository, 0, len(rows)),
-		keys: make(map[int64]qname.Repo, len(rows)), containing: map[int64][]Repository{}, memberships: membershipsOf(sr.rels),
+		keys: make(map[int64]qname.Repo, len(rows)), containing: map[int64][]Repository{}, memberships: membershipsOf(sr.rels, rows),
 	}
 	for _, repo := range repos {
 		s.byName[repo.Name] = repo
 		s.list = append(s.list, repo)
 		s.keys[repo.rid] = repo.Name
-		if repo.virt != nil {
-			for _, m := range repo.virt.members {
-				s.containing[m.rid] = append(s.containing[m.rid], repo)
+		if repo.virt == nil {
+			continue
+		}
+		nested := map[int64]bool{}
+		for _, m := range repo.virt.members {
+			s.containing[m.rid] = append(s.containing[m.rid], repo)
+			for _, c := range repo.virt.chainOf(m.Name) {
+				if !nested[c.rid] {
+					nested[c.rid] = true
+					s.containing[c.rid] = append(s.containing[c.rid], repo)
+				}
 			}
 		}
 	}

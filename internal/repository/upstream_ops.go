@@ -40,8 +40,8 @@ type UpstreamItem struct {
 	Clients *UpstreamClients
 	Address UpstreamAddress
 	Account UpstreamAccount
-	// ListedBy is the number of virtual repositories whose member lists or pin rules name the repository, ListedByProjects the number
-	// of their projects.
+	// ListedBy is the number of virtual repositories that reach the repository through their member lists (nested ones included) or
+	// name it in their pin rules (Q-REPO-590), ListedByProjects the number of their projects.
 	ListedBy         int
 	ListedByProjects int
 	// ListedByNames is the qualified names of those virtual repositories, in byte order: at most 100 in the item about one repository,

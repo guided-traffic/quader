@@ -97,15 +97,39 @@ SELECT p.virtual_id, p.position, p.member_id,
 -- Q-REPO-234); upstream says which project a row is of, and upstream_kind,
 -- switched_on_before and retired are the row of upstream_repository a state is
 -- derived from (Q-REPO-375), empty and false for a repository of the own project.
+-- The same statement takes the effective members of the saved virtual repository
+-- self (0 on a create), of every virtual repository that contains it and of every
+-- virtual repository it names, as the stored rows hold them (R-REPO-018): a first
+-- publish into one of them holds its row FOR NO KEY UPDATE while it confirms its
+-- exposure, so it waits for the save or the save for it (Q-ARCH-1118, Q-REPO-589).
+-- named is false for such a row (an empty key list is NULL, so it is coalesced). The caller holds the lock of virtual membership,
+-- so the member rows the recursion reads do not change before the commit.
+WITH RECURSIVE up(id) AS (
+    SELECT sqlc.arg(self)::bigint
+  UNION
+    SELECT m.virtual_id FROM virtual_members m JOIN up ON up.id = m.member_id
+), down(id) AS (
+    SELECT id FROM up
+  UNION
+    SELECT r.id
+      FROM repositories r
+      JOIN project p ON p.id = r.project_id
+     WHERE r.class = 'virtual' AND p.key = sqlc.arg(project)::text AND r.key = ANY(sqlc.arg(keys)::text[])
+  UNION
+    SELECT m.member_id FROM down JOIN virtual_members m ON m.virtual_id = down.id
+)
 SELECT r.id, r.key, (p.key = sqlc.arg(upstream_project)::text)::boolean AS upstream, r.class, r.format, r.lifecycle, r.config,
        COALESCE(u.kind, '')::text AS upstream_kind,
        (u.first_switched_on_at IS NOT NULL)::boolean AS switched_on_before,
-       (u.retired_at IS NOT NULL)::boolean AS retired
+       (u.retired_at IS NOT NULL)::boolean AS retired,
+       COALESCE((p.key = sqlc.arg(project)::text AND r.key = ANY(sqlc.arg(keys)::text[]))
+        OR (p.key = sqlc.arg(upstream_project)::text AND r.key = ANY(sqlc.arg(upstream_keys)::text[])), false)::boolean AS named
   FROM repositories r
   JOIN project p ON p.id = r.project_id
   LEFT JOIN upstream_repository u ON u.repository_id = r.id
  WHERE (p.key = sqlc.arg(project)::text AND r.key = ANY(sqlc.arg(keys)::text[]))
     OR (p.key = sqlc.arg(upstream_project)::text AND r.key = ANY(sqlc.arg(upstream_keys)::text[]))
+    OR (r.class <> 'virtual' AND r.id IN (SELECT id FROM down))
  ORDER BY r.id
    FOR SHARE OF r;
 

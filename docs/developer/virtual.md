@@ -14,8 +14,7 @@ claims API, the detach of R-REPO-013, the grant index reading the members from t
 tiers of an artifact, the merged-metadata cache, the shadowing check, the deploy target and the explanation API, the binding of the
 proxy engine to the engine's `Remotes` seam ([below](#binding-the-proxy-engine)), and npm as the first format with package names and a
 virtual class ([npm.md](npm.md#remote-and-virtual-repositories)), and the model of nested virtual repositories (R-REPO-018,
-[below](#nested-virtual-repositories)). What does not exist yet: the resolution through a nested virtual repository; routing leaves a
-virtual member out until it does. The engine's own tests use a format registered in a test
+[below](#nested-virtual-repositories)) with its resolution. The engine's own tests use a format registered in a test
 catalog and the fakes of [virtualtest](../../internal/virtual/virtualtest/); npm's virtual class is tested in
 [test/integration/npm](../../test/integration/npm/).
 
@@ -81,9 +80,31 @@ sequenceDiagram
 ```
 
 `virtual.effectiveMembers` is computed on every read, never stored (Q-REPO-582): `stored` reads it with `effectiveMembers`, `List`
-from the rows it holds (`graphOfRels`). `linkVirtual` leaves a virtual member out of the routing view, so the readers of the flat list
-(the routing, the vulnerability scope and the query files R-REPO-018's Built line names) see a nested virtual repository as serving
-nothing until its resolution is built.
+from the rows it holds (`graphOfRels`).
+
+The resolution reads the same expansion from the snapshot. `linkVirtual` links every virtual repository's direct members first and
+then expands each (`virtualState.link`): `Members()` is the flat list of local and remote repositories, and `chainOf` the nested
+virtual repositories each was reached through. A nested repository that is disabled or being deleted is not entered. Everything that
+asks `Members()` (the engine's plan, every format, the vulnerability scope) therefore sees no nested repository; what has to apply
+the chain's rules reads the chain:
+
+```mermaid
+flowchart LR
+  snap["linkVirtual: direct, then link()"] --> eff["Members(): flat list"]
+  snap --> chain["chainOf(member) / Through(member)"]
+  chain --> route["routeOf: chainAdmits, chainPinsOut, remoteRefused"]
+  chain --> keeps["keptFromMember: exclude patterns, pin rules"]
+  chain --> fmt["npm and NuGet search: patterns on the chain"]
+  idx["authz linkChains"] --> gate["nestedGateRefuses: read on each nested repository"]
+  idx --> reach["reaches: below, computed once"]
+```
+
+The grant index computes its own chains from its rows (`linkChains` of [index.go](../../internal/authz/index.go)), the same walk,
+so the gate of each nested repository is asked on the path the routing takes. The readers that run in a transaction ask PostgreSQL
+with recursive queries: `MembershipsOfMember` (the shadowing basis and its confirmation, Q-REPO-589), `ListOtherClaims`,
+`LockRepositoriesByKeys` (a save locks the effective members of itself, of every repository above it and of the virtual members it
+names), `CountUpstreamListedBy` and `UpstreamListedByNames` (Q-REPO-590) and `DebVirtualsOfMember`. R-REPO-018's Built line has the
+table of every reader.
 
 ## Change areas and caches
 
@@ -94,8 +115,9 @@ nothing until its resolution is built.
 | Claims | `Service.PutClaims`, `Routing.AutoClaim`, the delete job (when the row of a repository with claims goes) | `claims` | the claim index (`claims` cache, `cache.Registry`), filled under the fill rule of R-ARCH-018 |
 | A detach | `detachReferences` in the transaction that marks the repository for deletion | `repo_config` (one event per virtual repository) and `claims` | as above |
 
-The snapshot carries, per virtual repository, the resolved member `Repository` values in list order, the deploy target and
-the pin index; per repository `keys` (id to key) and `containing` (member id to its virtual repositories). The claim index is a
+The snapshot carries, per virtual repository, the direct member `Repository` values in list order, the effective members with
+their chains, the deploy target and the pin index; per repository `keys` (id to key) and `containing` (the id of a repository to
+every virtual repository that reaches it, through nested ones included). The claim index is a
 second cache because a claim write is frequent (every first publish) and must not rebuild the snapshot. It holds ids only, and
 `Route` resolves them through the snapshot of the same call. Both work without Valkey: the PostgreSQL change log carries every
 change within `cluster.epoch_poll_interval` (tested with two in-process replicas and no Valkey client in
@@ -298,7 +320,11 @@ last transaction notifies `claims` when the repository had any, so every replica
 | [placeholder_test.go](../../internal/repository/placeholder_test.go) | R-REPO-071 and R-REPO-072 as tables, no database, under 1 s: how a member is written, the document rules of `upstream/<key>`, `checkMember` per state, kind and format, the placeholders of a route under patterns, pin rules and claims, a pin rule naming `upstream/npmjs`, the sentences, the journal's qualified name |
 | [virtual_members_test.go](../../test/integration/upstream/virtual_members_test.go) | the integration area `upstream`, one test of about 3 s with the test upstream of `test/npmstub` and the issuer double of `test/oidcstub`, documents of the corpus (about 1 KiB): a create with `member_inactive`, the refused qualified names, the guard AI006, the 404 with the sentence and the explanation, the switch-on, the rows 1, 3, 5, 7 and 8 of R-AUTHZ-041 with a CI token, also one whose job requested the scope `read:web/npm-all`, a service account's token and an external user's token, the journal replay of a removed member, a move with the member |
 | [effective_test.go](../../internal/repository/effective_test.go) | R-REPO-018 on in-memory graphs, no database, about 0.3 s: the expansion with its chains, the first occurrence, a cycle that ends the walk, the cycle and depth faults of a member list (above, below, the limit 1), a write's `effectiveMembers` ignored |
-| [virtual/nested_test.go](../../test/integration/virtual/nested_test.go) | the integration area `virtual`, about 0.6 s, six repositories and no content: R-REPO-018's two acceptance cases, `effectiveMembers` with the chain, `virtual_cycle` at its member, and two concurrent saves of two replicas held behind the lock that together close a cycle, exactly one committed |
+| [virtual/nested_test.go](../../test/integration/virtual/nested_test.go) | the integration area `virtual`, about 0.8 s, up to six repositories and one published version of a few hundred bytes: R-REPO-018's two acceptance cases, `effectiveMembers` with the chain, `virtual_cycle` at its member, two concurrent saves of two replicas held behind the lock that together close a cycle, exactly one committed; the inner repository's exclude pattern and pin rule through the outer one, and a version reached through it served merged |
+| [routing_nested_test.go](../../internal/repository/routing_nested_test.go) | the routing and `KeepsAway` through a nested virtual repository (Q-REPO-588) on the in-memory snapshot, microseconds: the effective order, the inner patterns and pins, outer pins naming the nested repository or a member below, a disabled nested repository not expanded, claims, the remote refusal |
+| [nested_gate_test.go](../../internal/authz/nested_gate_test.go), [e13_test.go](../../test/integration/authz/e13_test.go) | the gate at each level (R-AUTHZ-009 rule 2) and the reach computed once, in memory; the same gate against PostgreSQL in the area `authz` (about 2 s for the whole test) |
+| [postgres/nested_virtual_test.go](../../test/integration/postgres/nested_virtual_test.go) | the recursive queries of R-REPO-018's Built line against a nested fixture in one rolled-back transaction, about 1.6 s, no content |
+| [formattest/checks_nested.go](../../internal/formats/formattest/checks_nested.go) | check 5's nested case, every format with a virtual adapter: the flat member list and the same merged answer through a nested repository, milliseconds a format |
 | [virtual_test.go](../../test/integration/repository/virtual_test.go) | members and deploy target against PostgreSQL, order change on two replicas within 2 s without Valkey, detach, pin rules, warnings |
 | [journal_replay_test.go](../../internal/repository/journal_replay_test.go), [journal_narrowed_test.go](../../test/integration/repository/journal_narrowed_test.go), [journal_repository_narrowing_test.go](../../test/integration/backup/journal_repository_narrowing_test.go) | the narrowings and claims of R-REPO-061: the comparison of an update, the strict reader, the writer's transaction, the replay of each step into a restored copy, the fail-closed cases |
 | [claims_test.go](../../test/integration/repository/claims_test.go), [claims_http_test.go](../../test/integration/repository/claims_http_test.go) | claims service and API (428, 412, global permission), the auto claim and its skip rule, two replicas, the exposure set, the delete job |

@@ -231,6 +231,23 @@ func (e *Engine) reachVirtual(c *reachCtx, v *repoInfo) ReachResult {
 	}
 	artGate := e.evaluate(idx, sub, Coordinate{Repository: v.Name, Kind: KindArtifact, Actions: []Action{Read}})
 	all, any := true, false
+	// Each repository is judged once, at its first occurrence, as the resolution expands the members (R-REPO-018): a repository two
+	// nested virtual repositories list is not walked twice.
+	seen := map[qname.Repo]bool{v.Name: true}
+	// pass marks the subtree of a nested virtual repository whose gate refuses as seen: the resolution reaches those repositories
+	// through it first and refuses them there (Engine.nestedGateRefuses), wherever the list names them again.
+	var pass func(r *repoInfo, depth int)
+	pass = func(r *repoInfo, depth int) {
+		for _, mk := range r.members {
+			if seen[mk] || depth > maxReachDepth {
+				continue
+			}
+			seen[mk] = true
+			if m := idx.repo(mk); m != nil && m.Class == repository.Virtual && !m.disabled {
+				pass(m, depth+1)
+			}
+		}
+	}
 	var walk func(r *repoInfo, depth int)
 	walk = func(r *repoInfo, depth int) {
 		if depth > maxReachDepth {
@@ -238,6 +255,10 @@ func (e *Engine) reachVirtual(c *reachCtx, v *repoInfo) ReachResult {
 			return
 		}
 		for _, mk := range r.members {
+			if seen[mk] {
+				continue
+			}
+			seen[mk] = true
 			m := idx.repo(mk)
 			switch {
 			case m != nil && !m.distributedThrough(sub.Bastion):
@@ -254,6 +275,7 @@ func (e *Engine) reachVirtual(c *reachCtx, v *repoInfo) ReachResult {
 				nested := Coordinate{Repository: m.Name, Kind: KindMetadata, Actions: []Action{Read}, Addressed: v.Name}
 				if e.evaluate(idx, sub, nested).Outcome != Allow {
 					all = false
+					pass(m, depth+1)
 					continue
 				}
 				nested.Kind = KindArtifact

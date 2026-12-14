@@ -1240,7 +1240,11 @@ Priority: **MVP** · Covers: IAM-024, PKG-NPM-042, PKG-NPM-045, PKG-NUGET-027
 2. **Reads are decided per member.** During resolution (R-REPO-019 in
    [repositories-and-proxy.md](repositories-and-proxy.md)), a member is consulted only if the
    subject holds `read` on the member for that coordinate. Members the subject cannot read are
-   skipped silently. Nested virtual repositories (P1) apply rule 1 at each level.
+   skipped silently. Nested virtual repositories (P1) apply rule 1 at each level: a member reached through nested virtual
+   repositories is consulted only if the subject holds `read` on each of them as a read through the addressed repository, on the
+   path of the member's first occurrence in the expansion (built: `nestedGateRefuses` of [decide.go](../../internal/authz/decide.go)
+   over the chains of [index.go](../../internal/authz/index.go);
+   [repositories-and-proxy.md](repositories-and-proxy.md#q-repo-588--a-request-passes-every-virtual-repository-on-its-members-chain) Q-REPO-588).
    A token scope that admits `read` on the virtual repository admits these member reads for the
    request that went through it (R-AUTHZ-013, Q-AUTHZ-163). A member of the project `upstream` is decided the same way, on its
    own level and the grants that name it (R-AUTHZ-041).

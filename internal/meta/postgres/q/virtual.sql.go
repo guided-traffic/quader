@@ -517,15 +517,32 @@ func (q *Queries) ListVirtualPinRules(ctx context.Context, ids []int64) ([]Virtu
 }
 
 const lockRepositoriesByKeys = `-- name: LockRepositoriesByKeys :many
+WITH RECURSIVE up(id) AS (
+    SELECT $5::bigint
+  UNION
+    SELECT m.virtual_id FROM virtual_members m JOIN up ON up.id = m.member_id
+), down(id) AS (
+    SELECT id FROM up
+  UNION
+    SELECT r.id
+      FROM repositories r
+      JOIN project p ON p.id = r.project_id
+     WHERE r.class = 'virtual' AND p.key = $2::text AND r.key = ANY($3::text[])
+  UNION
+    SELECT m.member_id FROM down JOIN virtual_members m ON m.virtual_id = down.id
+)
 SELECT r.id, r.key, (p.key = $1::text)::boolean AS upstream, r.class, r.format, r.lifecycle, r.config,
        COALESCE(u.kind, '')::text AS upstream_kind,
        (u.first_switched_on_at IS NOT NULL)::boolean AS switched_on_before,
-       (u.retired_at IS NOT NULL)::boolean AS retired
+       (u.retired_at IS NOT NULL)::boolean AS retired,
+       COALESCE((p.key = $2::text AND r.key = ANY($3::text[]))
+        OR (p.key = $1::text AND r.key = ANY($4::text[])), false)::boolean AS named
   FROM repositories r
   JOIN project p ON p.id = r.project_id
   LEFT JOIN upstream_repository u ON u.repository_id = r.id
  WHERE (p.key = $2::text AND r.key = ANY($3::text[]))
     OR (p.key = $1::text AND r.key = ANY($4::text[]))
+    OR (r.class <> 'virtual' AND r.id IN (SELECT id FROM down))
  ORDER BY r.id
    FOR SHARE OF r
 `
@@ -535,6 +552,7 @@ type LockRepositoriesByKeysParams struct {
 	Project         string
 	Keys            []string
 	UpstreamKeys    []string
+	Self            int64
 }
 
 type LockRepositoriesByKeysRow struct {
@@ -548,6 +566,7 @@ type LockRepositoriesByKeysRow struct {
 	UpstreamKind     string
 	SwitchedOnBefore bool
 	Retired          bool
+	Named            bool
 }
 
 // Resolves the repositories a virtual repository names and keeps the rows from
@@ -559,12 +578,20 @@ type LockRepositoriesByKeysRow struct {
 // Q-REPO-234); upstream says which project a row is of, and upstream_kind,
 // switched_on_before and retired are the row of upstream_repository a state is
 // derived from (Q-REPO-375), empty and false for a repository of the own project.
+// The same statement takes the effective members of the saved virtual repository
+// self (0 on a create), of every virtual repository that contains it and of every
+// virtual repository it names, as the stored rows hold them (R-REPO-018): a first
+// publish into one of them holds its row FOR NO KEY UPDATE while it confirms its
+// exposure, so it waits for the save or the save for it (Q-ARCH-1118, Q-REPO-589).
+// named is false for such a row (an empty key list is NULL, so it is coalesced). The caller holds the lock of virtual membership,
+// so the member rows the recursion reads do not change before the commit.
 func (q *Queries) LockRepositoriesByKeys(ctx context.Context, arg LockRepositoriesByKeysParams) ([]LockRepositoriesByKeysRow, error) {
 	rows, err := q.db.Query(ctx, lockRepositoriesByKeys,
 		arg.UpstreamProject,
 		arg.Project,
 		arg.Keys,
 		arg.UpstreamKeys,
+		arg.Self,
 	)
 	if err != nil {
 		return nil, err
@@ -584,6 +611,7 @@ func (q *Queries) LockRepositoriesByKeys(ctx context.Context, arg LockRepositori
 			&i.UpstreamKind,
 			&i.SwitchedOnBefore,
 			&i.Retired,
+			&i.Named,
 		); err != nil {
 			return nil, err
 		}

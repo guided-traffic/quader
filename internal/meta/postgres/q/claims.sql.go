@@ -508,13 +508,19 @@ func (q *Queries) ListNamespaceClaims(ctx context.Context) ([]ListNamespaceClaim
 }
 
 const listOtherClaims = `-- name: ListOtherClaims :many
+WITH RECURSIVE up(virtual_id) AS (
+    SELECT m.virtual_id FROM virtual_members m WHERE m.member_id = $1::bigint
+  UNION
+    SELECT m.virtual_id FROM virtual_members m JOIN up ON up.virtual_id = m.member_id
+), down(id) AS (
+    SELECT u.virtual_id FROM up u JOIN repositories v ON v.id = u.virtual_id AND v.format = $2::text
+  UNION
+    SELECT m.member_id FROM down d JOIN virtual_members m ON m.virtual_id = d.id
+), sharing AS (
+    SELECT d.id AS member_id FROM down d
+)
 SELECT c.repo_id, r.key AS repo_key, c.pattern, c.scope,
-       EXISTS (SELECT 1
-                 FROM virtual_members a
-                 JOIN virtual_members b ON b.virtual_id = a.virtual_id
-                 JOIN repositories v ON v.id = a.virtual_id
-                WHERE a.member_id = c.repo_id AND b.member_id = $1::bigint
-                  AND v.format = $2::text) AS shares_virtual,
+       (c.repo_id IN (SELECT s.member_id FROM sharing s))::boolean AS shares_virtual,
        EXISTS (SELECT 1
                  FROM virtual_members m
                  JOIN repositories v ON v.id = m.virtual_id
@@ -548,7 +554,9 @@ type ListOtherClaimsRow struct {
 // format, routes by no claim (Q-REPO-543) and counts for neither. A repository being
 // deleted is left out: its claims keep routing until the deletion job removes the
 // row (Q-REPO-106), but they decide no new claim, as they decide no shadowing check
-// (Q-REPO-530). R-REPO-023, R-REPO-048.
+// (Q-REPO-530). Two repositories share a virtual repository also when one or both are reached through nested virtual repositories
+// (R-REPO-018): sharing holds the effective members of every virtual repository of the format that contains the repository.
+// R-REPO-023, R-REPO-048.
 func (q *Queries) ListOtherClaims(ctx context.Context, arg ListOtherClaimsParams) ([]ListOtherClaimsRow, error) {
 	rows, err := q.db.Query(ctx, listOtherClaims, arg.RepoID, arg.Format)
 	if err != nil {
@@ -673,17 +681,34 @@ func (q *Queries) LockRepositoryForClaims(ctx context.Context, arg LockRepositor
 }
 
 const membershipsOfMember = `-- name: MembershipsOfMember :many
-SELECT m.virtual_id, v.config_version AS virtual_version,
-       array_agg(o.member_id ORDER BY o.member_id)::bigint[] AS members, bool_or(r.class = 'remote')::boolean AS has_remote,
-       COALESCE(array_agg(o.member_id ORDER BY o.member_id) FILTER (WHERE r.class = 'remote'), '{}')::bigint[] AS remotes
-  FROM virtual_members m
-  JOIN repositories l ON l.id = m.member_id
-  JOIN repositories v ON v.id = m.virtual_id AND v.format = l.format
-  JOIN virtual_members o ON o.virtual_id = m.virtual_id
-  JOIN repositories r ON r.id = o.member_id
- WHERE m.member_id = $1::bigint
- GROUP BY m.virtual_id, v.config_version
- ORDER BY m.virtual_id
+WITH RECURSIVE up(virtual_id) AS (
+    SELECT m.virtual_id FROM virtual_members m WHERE m.member_id = $1::bigint
+  UNION
+    SELECT m.virtual_id FROM virtual_members m JOIN up ON up.virtual_id = m.member_id
+), down(root, id) AS (
+    SELECT u.virtual_id, u.virtual_id FROM up u
+  UNION
+    SELECT d.root, m.member_id
+      FROM down d
+      JOIN virtual_members m ON m.virtual_id = d.id
+      JOIN repositories r ON r.id = m.member_id AND r.class = 'virtual'
+), below AS (
+    SELECT DISTINCT d.root, m.member_id, (r.class = 'remote') AS remote
+      FROM down d
+      JOIN virtual_members m ON m.virtual_id = d.id
+      JOIN repositories r ON r.id = m.member_id AND r.class <> 'virtual'
+)
+SELECT v.id AS virtual_id, v.config_version AS virtual_version,
+       ARRAY(SELECT b.member_id FROM below b WHERE b.root = v.id ORDER BY b.member_id)::bigint[] AS members,
+       EXISTS (SELECT 1 FROM below b WHERE b.root = v.id AND b.remote)::boolean AS has_remote,
+       ARRAY(SELECT b.member_id FROM below b WHERE b.root = v.id AND b.remote ORDER BY b.member_id)::bigint[] AS remotes,
+       ARRAY(SELECT d.id FROM down d WHERE d.root = v.id AND d.id <> v.id ORDER BY d.id)::bigint[] AS nested,
+       ARRAY(SELECT n.config_version FROM down d JOIN repositories n ON n.id = d.id
+              WHERE d.root = v.id AND d.id <> v.id ORDER BY d.id)::bigint[] AS nested_versions
+  FROM up u
+  JOIN repositories v ON v.id = u.virtual_id
+  JOIN repositories l ON l.id = $1::bigint AND l.format = v.format
+ ORDER BY v.id
 `
 
 type MembershipsOfMemberRow struct {
@@ -692,14 +717,18 @@ type MembershipsOfMemberRow struct {
 	Members        []int64
 	HasRemote      bool
 	Remotes        []int64
+	Nested         []int64
+	NestedVersions []int64
 }
 
-// The virtual repositories of the repository's format that list the repository, each with its configuration version, the ids of its
-// members in id order, whether one of them is remote and the ids of the remote ones: what the auto claim's membership and the
-// shadowing check's exposure set are read from (R-REPO-023, R-REPO-048). A virtual repository of another format (the files protocol's,
-// Q-REPO-543) routes by no claim and shadows nothing, so it is left out. The pre-commit step of a first publish reads it after it holds
-// the repository's row, which every change of a member list and every update of a virtual repository that lists it waits for
-// (Q-ARCH-1118).
+// The virtual repositories of the repository's format that contain the repository, directly or through nested virtual repositories
+// (R-REPO-018), each with its configuration version, its effective members (the local and remote repositories below it) in id order,
+// whether one of them is remote, the ids of the remote ones, and the virtual repositories nested below it in id order with their
+// configuration versions: what the auto claim's membership and the shadowing check's exposure set are read from (R-REPO-023,
+// R-REPO-048). A virtual repository of another format (the files protocol's, Q-REPO-543) routes by no claim and shadows nothing, so
+// it is left out. The recursion keeps each pair once (UNION), so it ends also on a cycle, which a save refuses. The pre-commit step
+// of a first publish reads it after it holds the repository's row, which every save of a virtual repository that contains it waits
+// for (lockEffective, Q-ARCH-1118, Q-REPO-589).
 func (q *Queries) MembershipsOfMember(ctx context.Context, repoID int64) ([]MembershipsOfMemberRow, error) {
 	rows, err := q.db.Query(ctx, membershipsOfMember, repoID)
 	if err != nil {
@@ -715,6 +744,8 @@ func (q *Queries) MembershipsOfMember(ctx context.Context, repoID int64) ([]Memb
 			&i.Members,
 			&i.HasRemote,
 			&i.Remotes,
+			&i.Nested,
+			&i.NestedVersions,
 		); err != nil {
 			return nil, err
 		}

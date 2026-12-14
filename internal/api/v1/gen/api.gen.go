@@ -28507,7 +28507,8 @@ type UpstreamReadmeState string
 // `[state, address, account]` while they are on, its address being empty and its account `none`). `clients` is the switch
 // **ClamAV definition updates** of `clamav` (R-REPO-075, Q-API-382), `null` for every other repository. `visibility` is the one
 // level of both parts. `listedBy` is the number of virtual
-// repositories whose member lists or pin rules name the repository and `listedByProjects` the number of their projects;
+// repositories that reach the repository through their member lists, nested virtual repositories included, or name it in
+// their pin rules (Q-REPO-590), and `listedByProjects` the number of their projects;
 // `listedByNames` names them, the first three on the answer of `listUpstreamRepositories` (Q-API-363). `storedFiles` and
 // `storedBytes` are what the repository holds, a remote's cache: the list's column Size shows `storedBytes`, and its status column
 // says from both that a switched-off remote still takes storage (R-UI-187). `bastions` are the Bastions that
@@ -28558,7 +28559,7 @@ type UpstreamRepository struct {
 	// Kind `preset`: a repository of an upstream preset of the format catalog; `system`: a repository of Quader's own work (R-REPO-066).
 	Kind UpstreamRepositoryKind `json:"kind"`
 
-	// ListedBy The number of virtual repositories whose member lists or pin rules name the repository.
+	// ListedBy The number of virtual repositories that reach the repository through their member lists, nested ones included, or name it in their pin rules.
 	ListedBy int `json:"listedBy"`
 
 	// ListedByNames The qualified names (`<project>/<key>`) of those virtual repositories in byte order, at most 100, and at most the first three

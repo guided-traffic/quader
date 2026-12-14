@@ -332,8 +332,9 @@ func readableNames(ctx context.Context, rq *formats.Request, fw *auditForwarder)
 	return func(n string) bool { return scope.MayRead(key, n, "") }, nil
 }
 
-// admitted says whether the include and exclude patterns of the forwarding remote and of
-// the requesting virtual repository admit a name (R-REPO-005), and whether the forwarding
+// admitted says whether the include and exclude patterns of the forwarding remote, of
+// the requesting virtual repository and of each nested virtual repository the remote is
+// reached through admit a name (R-REPO-005, R-REPO-018), and whether the forwarding
 // remote's delivery rules deliver some version of it: a remote has rules where it had
 // patterns, and never asks its upstream about a name they do not deliver (remote-curation.md
 // R-CUR-002). A name they refuse is one the remote does not proxy, whatever it fetched
@@ -342,7 +343,15 @@ func admitted(rq *formats.Request, fw *auditForwarder, n string) bool {
 	if set := formats.Delivery(fw.rq); set != nil && !set.Package(n).Delivered {
 		return false
 	}
-	return fw.rq.Repo.Admits(n, false) && (fw.virtualID == 0 || rq.Repo.Admits(n, false))
+	if !fw.rq.Repo.Admits(n, false) || fw.virtualID != 0 && !rq.Repo.Admits(n, false) {
+		return false
+	}
+	for _, c := range rq.Repo.Through(fw.rq.Repo.Name) {
+		if !c.Admits(n, false) {
+			return false
+		}
+	}
+	return true
 }
 
 // readAuditBody reads an audit body within its bounds (Q-NPM-64): maxBody bytes as sent,

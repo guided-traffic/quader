@@ -82,6 +82,10 @@ func (r debVirtualRepos) Virtual(ctx context.Context, id int64) (debdata.Virtual
 		return debdata.VirtualRepo{}, false, err
 	}
 	fp := "v" + strconv.FormatInt(repo.Version, 10) + "|" + claims
+	// A nested virtual repository's patterns, pin rules and switch decide the merge as well (R-REPO-018).
+	for _, n := range repo.Nested() {
+		fp += "|n:" + n.Name.Key + ":" + strconv.FormatInt(n.Version, 10)
+	}
 	for _, m := range route.Members {
 		vm := debdata.VirtualMember{
 			ID: m.NumericID(), Key: m.Name.Key, Name: repository.MemberRef(repo.Name.Project, m.Name), Class: string(m.Class),
@@ -143,7 +147,8 @@ func (m debMemberIndexes) Open(ctx context.Context, repo items.RepoRef, path str
 
 // debRepositoryHook enqueues the builds a change of a repository calls for, in the transaction of the change and without delay
 // (R-DEB-026): the change of a virtual repository (its members, pin rules or settings), and the change of a member, which can change what
-// the virtual repositories that list it may merge (its patterns, its upstream keys).
+// the virtual repositories that list it may merge (its patterns, its upstream keys). A virtual repository that contains the changed one
+// through nested virtual repositories merges its effective members (R-REPO-018), so it is built as well.
 type debRepositoryHook struct{}
 
 var _ repository.Hooks = debRepositoryHook{}
@@ -154,12 +159,12 @@ func (debRepositoryHook) OnUpdated(ctx context.Context, tx meta.Tx, _ repository
 	if after.Format != string(debformat.ID) || st == nil {
 		return nil
 	}
-	ids := []int64{after.NumericID()}
-	if after.Class != repository.Virtual {
-		var err error
-		if ids, err = st.VirtualsOfMember(ctx, after.NumericID()); err != nil {
-			return err
-		}
+	ids, err := st.VirtualsOfMember(ctx, after.NumericID())
+	if err != nil {
+		return err
+	}
+	if after.Class == repository.Virtual {
+		ids = append([]int64{after.NumericID()}, ids...)
 	}
 	for _, id := range ids {
 		if err := st.EnqueueBuild(ctx, tx, id, 0); err != nil {

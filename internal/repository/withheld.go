@@ -102,13 +102,32 @@ func keptFromMember(rt *Routing, idx *claimIndex, via *Repository, member Reposi
 			return true
 		}
 	}
-	for _, rule := range via.virt.pins.rules {
-		if slices.Contains(rule.Members, MemberRef(via.Name.Project, member.Name)) {
+	// The exclude patterns of every nested virtual repository on the member's chain keep a name and its stems from the member as the
+	// member's own do (R-REPO-018, Q-REPO-588).
+	chain := via.virt.chainOf(member.Name)
+	if info, ok := rt.cat.Lookup(member.Format); ok && info.PatternSubject == SubjectName {
+		for _, c := range chain {
+			if c.adm.excludes(name) || c.adm.hasStem(stems) {
+				return true
+			}
+		}
+	}
+	// The pin rules of the virtual repository and of every nested one on the member's chain: a rule that lists neither the next
+	// repository on the chain nor the member keeps its stems from the member.
+	path := slices.Concat([]Repository{*via}, chain)
+	for i, w := range path {
+		if w.virt == nil {
 			continue
 		}
-		for _, raw := range rule.Packages {
-			if folded, ok := rt.cat.NormalizeName(via.Format, raw); ok && patternHasStem(folded, stems) {
-				return true
+		next := nextOnChain(path[i+1:], member)
+		for _, rule := range w.virt.pins.rules {
+			if slices.Contains(rule.Members, MemberRef(w.Name.Project, next)) || slices.Contains(rule.Members, MemberRef(w.Name.Project, member.Name)) {
+				continue
+			}
+			for _, raw := range rule.Packages {
+				if folded, ok := rt.cat.NormalizeName(w.Format, raw); ok && patternHasStem(folded, stems) {
+					return true
+				}
 			}
 		}
 	}

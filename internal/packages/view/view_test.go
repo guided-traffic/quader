@@ -58,7 +58,7 @@ var testIDs = map[string]string{
 }
 
 func repoOf(key string, class repository.Class) repository.Repository {
-	return repository.Repository{ID: testIDs[key], Name: qr(key), Class: class, Format: "npm"}
+	return repository.Repository{ID: testIDs[key], Name: qr(key), Class: class, Format: "npm", Lifecycle: repository.Active}
 }
 
 // idOf is the database ID of a test repository.

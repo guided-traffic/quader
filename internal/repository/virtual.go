@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // The virtual repository (R-REPO-017): its settings, how the relational part of
@@ -120,12 +121,65 @@ type storedVirtual struct {
 // carries. It is immutable once the snapshot is built.
 type virtualState struct {
 	settings VirtualSettings
-	// members are the member repositories in list order; nil in a repository that
-	// did not come from the snapshot.
+	// direct are the members as the list names them, virtual ones included, in list order; members are the effective members
+	// (R-REPO-018): the local and remote repositories the list expands into, depth-first, each at its first occurrence, and chains
+	// holds, by the name of an effective member reached through nested virtual repositories, those virtual repositories, outermost
+	// first. All three are nil in a repository that did not come from the snapshot.
+	direct    []Repository
 	members   []Repository
 	memberIDs map[int64]bool
+	chains    map[qname.Repo][]Repository
 	target    *Repository
 	pins      *pinIndex
+}
+
+// link expands the direct members into the effective members and their chains (R-REPO-018), the way memberGraph.expand does from
+// the rows: depth-first in list order, a nested virtual repository's own members in its place, each repository at its first
+// occurrence and each virtual repository entered once, so a stored cycle, which a save refuses, ends the walk. A nested virtual
+// repository that takes no part (disabled or being deleted) is not entered: its subtree is not resolved through it, and a repository
+// of that subtree the list reaches elsewhere is an effective member there (Q-REPO-588). A nested virtual repository's direct
+// members are read through its own state, which the snapshot links before any expansion (linkVirtual).
+func (st *virtualState) link(self qname.Repo) {
+	st.members, st.memberIDs, st.chains = nil, map[int64]bool{}, nil
+	seen := map[qname.Repo]bool{self: true}
+	var walk func(direct []Repository, chain []Repository)
+	walk = func(direct []Repository, chain []Repository) {
+		for _, m := range direct {
+			if seen[m.Name] {
+				continue
+			}
+			seen[m.Name] = true
+			if m.Class == Virtual {
+				if m.virt != nil && m.TakesPart() {
+					walk(m.virt.direct, append(slices.Clip(chain), m))
+				}
+				continue
+			}
+			st.members = append(st.members, m)
+			st.memberIDs[m.rid] = true
+			if len(chain) > 0 {
+				if st.chains == nil {
+					st.chains = map[qname.Repo][]Repository{}
+				}
+				st.chains[m.Name] = slices.Clone(chain)
+			}
+		}
+	}
+	walk(st.direct, nil)
+}
+
+// chainOf is the nested virtual repositories an effective member is reached through, outermost first; nil for a direct member.
+func (st *virtualState) chainOf(member qname.Repo) []Repository { return st.chains[member] }
+
+// Through returns the nested virtual repositories an effective member of a virtual repository is reached through, outermost first
+// (R-REPO-018); nil for a direct member and for a repository of another class. A format that judges a member's names itself, without
+// the routing (a search, a list of every package), applies their include and exclude patterns as it applies the member's own
+// (Q-REPO-588).
+func (r Repository) Through(member qname.Repo) []Repository {
+	if r.virt == nil {
+		return nil
+	}
+	return slices.Clone(r.virt.chainOf(member))
 }
 
 // Virtual returns the virtual section of a virtual repository as the snapshot
@@ -138,15 +192,36 @@ func (r Repository) Virtual() (VirtualSettings, bool) {
 	return r.virt.settings.clone(), true
 }
 
-// Members returns the member repositories of a virtual repository in resolution
-// order, as the snapshot holds them (the list is shared: do not modify it). It is
-// empty for a repository of another class and for one that did not come from the
-// snapshot.
+// Members returns the effective members of a virtual repository in resolution order (R-REPO-018), as the snapshot holds them:
+// the local and remote repositories its member list expands into, a nested virtual repository's members in its place and never
+// the nested repository itself (the list is shared: do not modify it). It is empty for a repository of another class and for one
+// that did not come from the snapshot.
 func (r Repository) Members() []Repository {
 	if r.virt == nil {
 		return nil
 	}
 	return r.virt.members
+}
+
+// Nested returns the virtual repositories a virtual repository's effective members are reached through (R-REPO-018), each once, in
+// the order the expansion first meets them: what decides the resolution besides the repository itself and its effective members (their
+// patterns, pin rules and switches), for a fingerprint of the configuration a merge was built on. It is empty for a repository without
+// nested virtual members and for one of another class.
+func (r Repository) Nested() []Repository {
+	if r.virt == nil || len(r.virt.chains) == 0 {
+		return nil
+	}
+	var out []Repository
+	seen := map[qname.Repo]bool{}
+	for _, m := range r.virt.members {
+		for _, c := range r.virt.chainOf(m.Name) {
+			if !seen[c.Name] {
+				seen[c.Name] = true
+				out = append(out, c)
+			}
+		}
+	}
+	return out
 }
 
 // DeployTarget returns the deployment target of a virtual repository
@@ -356,41 +431,49 @@ func readSnapshotRows(ctx context.Context, qs *q.Queries) (snapshotRows, error) 
 }
 
 // linkVirtual gives every virtual repository of repos its routing view: the
-// resolved members in order, the deploy target and the pin index. A reference to
-// a repository that is not in the list is left out and logged, which only
-// removes a member (fail closed).
+// direct members, the effective members with their chains (R-REPO-018), the
+// deploy target and the pin index. A reference to a repository that is not in the
+// list is left out and logged, which only removes a member (fail closed). Every
+// virtual repository gets its state first and the members are expanded last, so
+// a nested virtual repository is read through the state it ends with.
 func linkVirtual(repos []Repository, rels map[int64]*virtualRel, cat *catalog.Registry, log *slog.Logger) {
 	byID := make(map[int64]int, len(repos))
 	for i, r := range repos {
 		byID[r.rid] = i
 	}
+	var virtuals []int
 	for i := range repos {
 		v := &repos[i]
 		if v.Class != Virtual || v.virt == nil {
 			continue
 		}
+		st := &virtualState{settings: rels[v.rid].settings(mergedTTLOfState(v.virt))}
+		st.pins = newPinIndex(cat, v.Format, st.settings.Pinning.Rules, log, v.Name.String())
+		v.virt = st
+		virtuals = append(virtuals, i)
+	}
+	for _, i := range virtuals {
+		v := &repos[i]
 		rel := rels[v.rid]
-		st := &virtualState{settings: rel.settings(mergedTTLOfState(v.virt)), memberIDs: map[int64]bool{}}
+		if rel == nil {
+			continue
+		}
 		for _, m := range rel.members {
 			j, ok := byID[m.id]
 			if !ok {
 				log.Warn("repository: a virtual repository names a member that is not in the snapshot yet", "virtual", v.Name.String(), "member", m.key)
 				continue
 			}
-			if repos[j].Class == Virtual {
-				// A nested virtual member is not resolved yet (R-REPO-018): it takes no part in routing until resolution reads the
-				// effective members, so nothing is served through it unchecked (fail closed, Q-REPO-583).
-				continue
-			}
-			st.members = append(st.members, repos[j])
-			st.memberIDs[m.id] = true
-			if rel.target != nil && rel.target.id == m.id {
+			v.virt.direct = append(v.virt.direct, repos[j])
+			// The deploy target is a direct local member of the repository itself (Q-REPO-587).
+			if rel.target != nil && rel.target.id == m.id && repos[j].Class == Local {
 				t := repos[j]
-				st.target = &t
+				v.virt.target = &t
 			}
 		}
-		st.pins = newPinIndex(cat, v.Format, st.settings.Pinning.Rules, log, v.Name.String())
-		v.virt = st
+	}
+	for _, i := range virtuals {
+		repos[i].virt.link(repos[i].Name)
 	}
 }
 

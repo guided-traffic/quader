@@ -148,6 +148,6 @@ download block work as for every format ([Vulnerabilities](../security/vulnerabi
 ## Not available
 
 - Source packages cannot be uploaded; `deb-src` works through a remote. No `dput`, `.udeb` or debug-symbol packages.
-- No nested virtual repositories, snapshots, copies between repositories, or mirror of a flat repository.
+- No snapshots, copies between repositories, or mirror of a flat repository.
 - No `Valid-Until` in Quader's releases, no external key service.
 - An endpoint with exposure rules serves no Debian repository; a Bastion does.
