@@ -14414,10 +14414,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-477 questions on [spec/bastion.md](spec/bastion.md).
+478 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 477 questions</summary>
+<summary>Q-BAS: 478 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14897,6 +14897,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-570](spec/bastion.md#q-bas-570--a-bastion-serves-a-xet-read-the-main-installation-answers-the-token-and-the-reconstruction-the-bastion-synthesizes-the-xorbs-from-the-file-it-keeps) | A Bastion serves a Xet read: the main installation answers the token and the reconstruction, the Bastion synthesizes the xorbs from the file it keeps | Decided by the development agent on 2026-12-14, building package FC-45 | (a) The token route and the reconstructions are forwarded; the main installation verifies, counts and renders each xorb's link on the Bastion's host with its own grant. The Bastion accepts the Xet token on the Xet read paths by its form, its claim `x` and its expiry, and keeps none of its answers. A xorb's `GET` asks for the source; the main installation answers the stored file, which the Bastion keeps as one artifact and synthesizes every xorb from | [ADR-554](#adr-554--the-format-contract-gains-a-bastions-ask-for-the-stored-file-a-volatile-answer-is-computed-from) |
 | [Q-BAS-571](spec/bastion.md#q-bas-571--a-xet-upload-through-a-bastion-is-refused-at-its-first-request-the-write-tokens) | A Xet upload through a Bastion is refused at its first request, the write token's | Decided by the development agent on 2026-12-14, building package FC-45 | (b) The main installation's backstop refuses a forwarded `GET` or `HEAD` of a route whose kind writes (`Upload`, `Delete`, `Admin`) with `403 read_only` | — |
 | [Q-BAS-572](spec/bastion.md#q-bas-572--a-xorb-leaves-the-bastion-unverified-and-without-a-withheld-tail) | A xorb leaves the Bastion unverified and without a withheld tail | Decided by the development agent on 2026-12-14, building package FC-45 | (a) A xorb's bytes leave as they arrive, from a running fill and from a passed-through body; a kept entry was verified when it was committed | — |
+| [Q-BAS-573](spec/bastion.md#q-bas-573--the-request-to-the-main-installation-is-the-fills-from-the-moment-its-answer-is-in) | The request to the main installation is the fill's from the moment its answer is in | Decided by the development agent on 2026-12-14, building package RS-37 | (b) The answer is the fill's from the moment it is in: a handover or a `200` to a `GET` of an artifact or shared document is kept from the client right after the answer arrives; the fill takes it, and what is passed through after all is bound to the client again | — |
 | [Q-BAS-574](spec/bastion.md#q-bas-574--the-builder-asks-for-a-versions-documentation-tree-only-where-the-version-announces-it) | The builder asks for a version's documentation tree only where the version announces it | Decided by the development agent on 2026-12-14, building package RS-35 | (a) The version's `metadata.docs` | — |
 
 </details>

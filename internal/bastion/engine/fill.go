@@ -288,19 +288,32 @@ func (e *engine) fillSpool(q *rq, resp *mainclient.Response, pre []byte, sha str
 		e.passThroughRest(q, resp, pre, resp.Body, class)
 		return
 	}
+	// The fill takes over the request to the main installation, the response and the flight.
+	end, ok := func() {}, true
+	if q.hold != nil {
+		end, ok = q.hold.take()
+	}
+	if !ok {
+		e.abandonFill(q, fill, end)
+		return
+	}
 	r := e.newFillRun(q, resp, fill, sha, size, sent, kind)
 	r.pacing.set(resp.Pacing)
-	// The fill takes over the response, the request to the main installation and the flight.
 	body := resp.Body
 	if len(pre) > 0 {
 		body = readCloser{Reader: io.MultiReader(bytes.NewReader(pre), resp.Body), Closer: resp.Body}
 	}
 	resp.Body = http.NoBody
-	end := func() {}
-	if q.hold != nil {
-		end, _ = q.hold.take()
-	}
 	e.runFill(q, r, body, end)
+}
+
+// abandonFill ends a fill whose request to its source ended before the fill could take it (mainHold.take): its client went away
+// before the answer was in, or a hard disable cut it (Q-BAS-573). Nothing is spooled or kept, and the caller is answered as for
+// a request to the main installation that ended (nobody, when the caller is gone); the next request fetches again.
+func (e *engine) abandonFill(q *rq, fill *cache.Fill, end func()) {
+	end()
+	fill.Abort()
+	e.mainError(q, context.Cause(q.hold.ctx))
 }
 
 // newFillRun prepares the fill of an answer: the headers a caller served from the spool receives, its validator and date,

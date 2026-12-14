@@ -65,8 +65,9 @@ func (e *engine) send(q *rq, kind mainclient.Kind, validator string, bl *baselin
 // request once the answer is handled.
 func (e *engine) ask(q *rq, kind mainclient.Kind, validator string, bl *baseline) (*mainclient.Response, time.Time, func(), error) {
 	sent := e.now()
-	// The request to the main installation does not end with the client: an artifact fill reads on at the
-	// main installation's speed when the client is slow or gone (Q-BAS-123). Everything else ends with the client.
+	// The request to the main installation ends with the client until its answer is in. An answer a fill may take is the fill's
+	// from then on: the fill reads on at the main installation's speed when the client is slow or gone (Q-BAS-123), also when the
+	// client leaves before the fill has started (Q-BAS-573). Every other answer ends with the client.
 	hold := e.newHold(q.ctx())
 	q.hold = hold
 	q.offer = e.offerFor(q, kind, bl)
@@ -78,6 +79,9 @@ func (e *engine) ask(q *rq, kind mainclient.Kind, validator string, bl *baseline
 	if err != nil {
 		hold.release()
 		return nil, sent, nil, err
+	}
+	if q.fillable(resp) {
+		hold.keep()
 	}
 	charge := func() {}
 	if q.asGet {
@@ -100,43 +104,99 @@ func (q *rq) sentMethod() string {
 	return q.r.Method
 }
 
-// mainHold is the context of a request to the main installation: it ends with the client's request unless a
-// fill takes it over.
+// fillable reports whether process may give an answer to a fill: a handover, or a 200 to a GET of an artifact or a shared
+// document (R-BAS-021, R-BAS-074). What process passes through of these after all binds the request to the client again
+// (passThrough).
+func (q *rq) fillable(resp *mainclient.Response) bool {
+	if !resp.Marked {
+		return false
+	}
+	switch resp.Marking.Class {
+	case iface.ClassHandover:
+		return true
+	case iface.ClassArtifact, iface.ClassShared:
+		return !q.passOnly && resp.Status == http.StatusOK && q.sentMethod() == http.MethodGet
+	}
+	return false
+}
+
+// mainHold is the context of a request to the main installation (Q-BAS-123, Q-BAS-573). It ends with the client's request
+// while the answer is awaited; an answer a fill may take is kept from the client (keep) until a fill takes it (take) or the
+// request ends (release); a hard disable ends it whoever holds it (R-BAS-133).
 type mainHold struct {
 	ctx    context.Context
 	cancel context.CancelFunc
-	stop   func() bool
+	client context.Context
 	mu     sync.Mutex
+	// unbind ends the client's binding; nil while the client's going away does not end the request.
+	unbind func() bool
 	taken  bool
+	ended  bool
 }
 
 // newHold binds the request to the main installation to the client's request and to the next hard disable, which also ends the
 // fill that took it over (R-BAS-133).
 func (e *engine) newHold(client context.Context) *mainHold {
 	ctx, cancel := context.WithCancel(context.WithoutCancel(client))
-	stopClient := context.AfterFunc(client, cancel)
 	stopCut := context.AfterFunc(e.op.current(), cancel)
-	return &mainHold{ctx: ctx, cancel: func() { stopCut(); cancel() }, stop: stopClient}
+	h := &mainHold{ctx: ctx, cancel: func() { stopCut(); cancel() }, client: client}
+	h.unbind = context.AfterFunc(client, h.cancel)
+	return h
 }
 
-// release ends the request to the main installation with the client's, unless a fill took it over.
+// keep ends the client's binding once the answer is in and a fill may take it. A client that went away while the answer was
+// still awaited has ended the request already; keep makes that visible to take at once.
+func (h *mainHold) keep() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.detach()
+}
+
+// detach ends the client's binding; the caller holds h.mu.
+func (h *mainHold) detach() {
+	if h.unbind != nil && !h.unbind() {
+		h.cancel() // the client went away first: the request is ended, or is being ended by the binding
+	}
+	h.unbind = nil
+}
+
+// follow binds a kept request to the client again: its answer is passed through, and nothing reads it once the client is gone.
+func (h *mainHold) follow() {
+	if h == nil {
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.taken || h.ended || h.unbind != nil {
+		return
+	}
+	h.unbind = context.AfterFunc(h.client, h.cancel)
+}
+
+// release ends the request to the main installation once the request that sent it is done, unless a fill took it over.
 func (h *mainHold) release() {
 	h.mu.Lock()
-	taken := h.taken
-	h.mu.Unlock()
-	if !taken {
-		h.stop()
-		h.cancel()
+	defer h.mu.Unlock()
+	if h.taken {
+		return
 	}
+	h.ended = true
+	if h.unbind != nil {
+		h.unbind()
+		h.unbind = nil
+	}
+	h.cancel()
 }
 
-// take gives the request to the main installation to a fill: the client going away no longer cancels it. The
-// returned function ends it. ok is false when the client went away before: the request is cancelled already.
+// take gives the request to the main installation to a fill: the client going away no longer ends it, and the returned function
+// does. ok is false when the request has ended already: its client went away before the answer was in, or a hard disable cut it.
+// A hard disable that comes while take runs may be reported as ok; it still ends the fill's source.
 func (h *mainHold) take() (end func(), ok bool) {
 	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.detach()
 	h.taken = true
-	h.mu.Unlock()
-	return h.cancel, h.stop()
+	return h.cancel, h.ctx.Err() == nil
 }
 
 // stripRequest are the request headers that are never forwarded (R-BAS-021): the cookie, the forwarded-for
@@ -296,6 +356,7 @@ func (e *engine) putURL(q *rq, sent time.Time, allowed bool, ref *refusal) {
 // passThrough replays the main installation's response to the caller: its status, headers and body, without
 // the headers of the interface (R-BAS-021). pre holds bytes already read from the body.
 func (e *engine) passThrough(q *rq, resp *mainclient.Response, pre []byte, class, result string) {
+	q.hold.follow() // a kept answer no fill took ends with the client again
 	if q.xorb != nil && class == metrics.ClassArtifact && resp.Status == http.StatusOK && q.r.Method == http.MethodGet {
 		// The source of a xorb the cache took no fill of: the xorb is synthesized from the body (Q-BAS-570).
 		e.passXorb(q, resp, pre)

@@ -1430,7 +1430,11 @@ and the Bastion keeps what may be kept (owner, Q-BAS-7):
   transfer is aborted and nothing is kept. The spooling does not wait for the caller
   ([Q-BAS-123](#q-bas-123--the-fill-reads-the-main-installation-at-its-own-speed-and-no-client-holds-a-slot-or-a-waiter)): the fill reads the
   main installation's body into the spool at the main installation's speed and frees the budget slot when the body ends, and the
-  caller is served from the spool at its own speed. A fill goes on when its caller goes away, so the next request is a hit. A spool that
+  caller is served from the spool at its own speed. The request to the main installation is the fill's from the moment its answer is in,
+  so a fill goes on when its caller goes away, also before the fill has started, and the next request is a hit; a caller that goes away while
+  the answer is awaited ends the request, and nothing is kept (*amended on 2026-12-14 by RS-37,*
+  [Q-BAS-573](#q-bas-573--the-request-to-the-main-installation-is-the-fills-from-the-moment-its-answer-is-in); unit
+  `TestR_BAS_021_R_BAS_025_AClientThatLeavesWhileTheAnswerIsHandledLeavesTheFill`). A spool that
   cannot take the bytes cuts the transfer; the bytes are never passed on unverified. A document is kept once it has arrived whole. An artifact without `Content-Length`
   or above `bastion.cache.max_object_bytes` is passed through and not kept. A document above 64 MiB is spooled like an artifact
   when its strong `ETag` is a content address and it is within `max_object_bytes` and `documents_max_bytes`, and passed through otherwise
@@ -18389,6 +18393,40 @@ Context: an artifact a Bastion fills reaches a caller with the last 64 KiB of it
 
 **Choice:** (a). A fill that fails drops the entry; the next xorb is fetched again. **Applied in the spec:** R-BAS-054.
 
+### Q-BAS-573 · The request to the main installation is the fill's from the moment its answer is in
+
+Status: **Decided by the development agent** on 2026-12-14, building package RS-37 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-BAS-021, R-BAS-025, [Q-BAS-123](#q-bas-123--the-fill-reads-the-main-installation-at-its-own-speed-and-no-client-holds-a-slot-or-a-waiter).
+The request to the main installation ended with the client's until the fill took it over, and the fill took it only after the engine had
+handled the answer: the answers written to the shared state (a Valkey round trip each), the spool file created. A client that left in
+that window ended the request; the fill read a cut body, failed, and the next request fetched the file again. No wrong byte could result
+(the commit checks the SHA-256), but on a slow or loaded Bastion one impatient client lost a large file's fill.
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant B as Bastion (mainHold)
+  participant M as Main installation
+  B->>M: request, ends with the client
+  M-->>B: answer headers
+  Note over B: fillable: kept from the client (keep)
+  C--xB: goes away
+  B->>B: fill takes the request (take), reads to the end
+  Note over B: passed through instead: bound to the client again (follow)
+```
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The fill takes the request when it starts, as built | The client ends the request until the spool exists | No change | The window above, as long as the shared state's writes take |
+| (b) The answer is the fill's from the moment it is in: a handover or a `200` to a `GET` of an artifact or shared document is kept from the client right after the answer arrives; the fill takes it, and what is passed through after all is bound to the client again (chosen) | The client ends the request only while the answer is awaited | The window is the instant between the transport's answer and the engine's next statement; a request that ended there is reported by the take, which starts no fill; every other answer ends with its client as before | A shared document within the memory bound is read whole and kept when its client left after the answer |
+| (c) The client never ends the request before the answer; at the answer a fillable one is filled and any other ended | No window at all | Every fill whose answer arrives is kept | A client that left still holds its slot until the main installation answers, up to `bastion.main.response_header_timeout`, also for a search or a refusal nobody reads |
+
+**Choice:** (b). It closes the window without holding a slot for a client that is gone, and keeps a hard disable cutting the request and
+the fill at every step (R-BAS-133). **Applied in the spec:** R-BAS-021; code: `engine.mainHold` (`keep`, `take`, `follow`), `rq.fillable`,
+`engine.abandonFill`.
+
 ### Q-BAS-574 · The builder asks for a version's documentation tree only where the version announces it
 
 Status: **Decided by the development agent** on 2026-12-14, building package RS-35 — selected from the options below; it stands until the
@@ -18903,7 +18941,7 @@ and one connection per slot.
 
 Stage: R-BAS-021, `engine.fillRun`. Subject: a slot of the budget, the spool, and the main installation's bandwidth.
 
-Live on every Bastion. The fill of an artifact is independent of the client that started it, so a client that asks for a cold object and disconnects leaves a fill that reads the whole object and commits it,
+Live on every Bastion. The fill of an artifact is independent of the client that started it from the moment the main installation's answer is in (Q-BAS-573), so a client that asks for a cold object and disconnects leaves a fill that reads the whole object and commits it,
 which is what makes the next request a hit. An attacker who sends cold requests for distinct large objects and disconnects makes the Bastion fetch them. What bounds it: the per-address request and miss limits, the concurrency budget (a
 fill holds a slot until its body ends), `bastion.cache.max_object_bytes` and a main installation that sends no byte for 60 s is abandoned. What makes it real: an attacker below the limits who names objects
 that exist, from many addresses.

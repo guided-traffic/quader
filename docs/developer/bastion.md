@@ -672,14 +672,26 @@ the bytes are read by `Open` (verified while served, the last 64 KiB held back, 
 **Fill** (R-BAS-021, [Q-BAS-123](../spec/bastion.md#q-bas-123--the-fill-reads-the-main-installation-at-its-own-speed-and-no-client-holds-a-slot-or-a-waiter)): `cache.NewFill`
 spools the body below the volume or the pod's temporary directory. `fillArtifact` takes over three things from the request and hands them to `fillRun.run`, a goroutine of the
 engine (`background`; in the request while the engine drains): the body of the response (the slot of the budget is freed when it ends), the context of the request to the
-main installation (`mainHold`: `forward` builds it detached from the client's, and it ends with the client's unless the fill took it over) and the end of the flight of the collapsed
+main installation (`mainHold`, below) and the end of the flight of the collapsed
 fetch (`handle`: the waiters wake at the commit and not when the leader's client is done). `run` reads at the main installation's speed, with a 60 s stall bound, writes the spool,
 checks the length and `Fill.Commit` checks the SHA-256 against the content address of the `ETag`, writes the entry, and then `fillOK`; a mismatch, a wrong length or a spool that
 cannot take the bytes is `fillFailed` and keeps nothing. The client of the request is served by `follow` from the spool at its own pace: everything but the last 64 KiB while the
 fill runs, the rest at `fillOK`, a cut connection (`http.ErrAbortHandler`) at `fillFailed`. A request with `Range` or a conditional header waits for the end (`waitFill`) and is
 answered from the committed fill (`Fill.Keep` leaves the spool readable, so a backend that refuses the commit does not fail the request, R-BAS-030). The spool file is removed when the
 goroutine and the follower have both let go (a reference count). A fill goes on when its client has left (H-472). The withheld tail towards the client is the engine's; the verification,
-the commit and the entry are the cache's. The body of a **pass-through** (`passThrough`) cannot be spooled and holds its slot at the client's pace: each chunk has a write deadline of 10 s
+the commit and the entry are the cache's.
+
+`mainHold` ([forward.go](../../internal/bastion/engine/forward.go), [Q-BAS-573](../spec/bastion.md#q-bas-573--the-request-to-the-main-installation-is-the-fills-from-the-moment-its-answer-is-in))
+decides who ends the request to the main installation; a hard disable ends it in every state (R-BAS-133):
+
+| State | Entered by | Ended by |
+|---|---|---|
+| awaiting the answer | `ask` (`newHold`) | the client's going away, `release` |
+| kept | `keep` in `ask`, for an answer `rq.fillable` names (a handover, a `200` to a `GET` of an artifact or shared document) | `release` at the request's end |
+| bound again | `follow` in `passThrough`: a kept answer no fill took | the client's going away, `release` |
+| taken | `take` in `fillSpool` and `onHandover`; `ok == false` (ended already) starts no fill (`abandonFill`) | the fill's `end` |
+
+The body of a **pass-through** (`passThrough`) cannot be spooled and holds its slot at the client's pace: each chunk has a write deadline of 10 s
 and after 30 s the average must reach 64 KiB per second (`tooSlow`), or the transfer is cut (H-471). The bounds are fields of `engine` set from the constants in
 [engine.go](../../internal/bastion/engine/engine.go) (`collapseWait`, `fillStall`, `paceGrace`, `paceMinRate`, `paceChunk`), so a test shortens them.
 

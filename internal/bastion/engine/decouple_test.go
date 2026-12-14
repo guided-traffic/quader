@@ -3,15 +3,19 @@ package engine
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/bastion/mainclient"
+	"github.com/guided-traffic/quader/internal/bastion/shared"
 )
 
 // gatedBody serves its bytes up to a point, waits for the gate and serves the rest.
@@ -149,5 +153,171 @@ func TestR_BAS_025_AWaiterThatWaitsTooLongForTheLeaderAnswers503WithRetryAfter(t
 	}
 	if n := s.main.count(); n != 1 {
 		t.Fatalf("%d requests to the main installation, want 1", n)
+	}
+}
+
+// hookedAnswers is the shared answer store with a hook on the write of a URL answer: the write the engine makes between the main
+// installation's answer and the fill's start (putURL), a round trip to Valkey on a Bastion that shares its state.
+type hookedAnswers struct {
+	shared.AnswerStore
+	onURL func()
+}
+
+func (a *hookedAnswers) Put(ctx context.Context, kind shared.AnswerKind, key string, record []byte, ttl time.Duration) error {
+	if kind == shared.AnswerURL && a.onURL != nil {
+		a.onURL()
+	}
+	return a.AnswerStore.Put(ctx, kind, key, record, ttl)
+}
+
+// TestR_BAS_021_R_BAS_025_AClientThatLeavesWhileTheAnswerIsHandledLeavesTheFill: the request to the main installation is the
+// fill's from the moment its answer is in, not from the moment the fill starts. A client that goes away while the engine still
+// handles the answer (here during the write of its URL answer to the shared state, before the spool exists) leaves a fill that
+// reads the body to its end and commits it; the next request is a hit.
+func TestR_BAS_021_R_BAS_025_AClientThatLeavesWhileTheAnswerIsHandledLeavesTheFill(t *testing.T) {
+	clock := &testClock{t: epoch}
+	st := shared.NewLocal(1, clock.now)
+	hooked := &hookedAnswers{AnswerStore: st.Answers}
+	st.Answers, st.Shared = hooked, func() bool { return true }
+	s := newSiteHarness(t, options{clock: clock, state: st})
+	body := payload(8 << 10)
+	gb := newGatedBody(body, 4<<10)
+	s.site.artifacts[tgz] = body
+	viaSite := s.main.doFn
+	var once sync.Once
+	s.main.doFn = func(f mainclient.Forward) (*mainclient.Response, error) {
+		r, err := viaSite(f)
+		if err == nil && r.Marking.Class == "artifact" && f.IfNoneMatch == "" {
+			once.Do(func() { r.Body = gb })
+		}
+		return r, err
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	left := make(chan struct{})
+	var leave sync.Once
+	hooked.onURL = func() { leave.Do(func() { cancel(); close(left) }) } // the client goes away in the window
+	req := httptest.NewRequest(http.MethodGet, "https://packages.example.com"+tgz, nil).WithContext(ctx)
+	req.RemoteAddr = "203.0.113.7:4711"
+	req.Header.Set("Authorization", bearer(s.full))
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		s.e.ServeHTTP(httptest.NewRecorder(), req)
+	}()
+	select {
+	case <-left:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the engine wrote no URL answer between the main installation's answer and the fill")
+	}
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the request did not end with its client")
+	}
+	if s.cache.entryCount() != 0 {
+		t.Fatal("the entry exists before the body ended")
+	}
+	close(gb.gate)
+	eventuallyTrue(t, 10*time.Second, "the fill to commit after its client left before it started", func() bool { return s.cache.entryCount() == 1 })
+	before := s.main.count()
+	w := s.get(tgz, "Authorization", bearer(s.full))
+	if w.Code != 200 || !bytes.Equal(w.Body.Bytes(), body) {
+		t.Fatalf("the next request: %d, %d bytes", w.Code, w.Body.Len())
+	}
+	if s.main.count() != before {
+		t.Fatal("the next request went to the main installation: the fill was lost with its client")
+	}
+}
+
+// TestR_BAS_021_AClientThatLeavesBeforeTheAnswerIsInStartsNoFill: a client that goes away while the answer is still awaited ends
+// the request to the main installation; when the answer arrives all the same, the fill that would take it starts nothing. No
+// spool file is left, the body (which holds the budget slot) is closed, nothing is kept, and the next request fetches again.
+func TestR_BAS_021_AClientThatLeavesBeforeTheAnswerIsInStartsNoFill(t *testing.T) {
+	s := newSiteHarness(t, options{})
+	body := payload(4 << 10)
+	gb := newGatedBody(body, 1<<10)
+	s.site.artifacts[tgz] = body
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	viaSite := s.main.doFn
+	var once sync.Once
+	s.main.doFn = func(f mainclient.Forward) (*mainclient.Response, error) {
+		r, err := viaSite(f)
+		if err == nil && r.Marking.Class == "artifact" && f.IfNoneMatch == "" {
+			once.Do(func() { r.Body = gb; cancel() }) // the client goes away as the answer arrives
+		}
+		return r, err
+	}
+	req := httptest.NewRequest(http.MethodGet, "https://packages.example.com"+tgz, nil).WithContext(ctx)
+	req.RemoteAddr = "203.0.113.7:4711"
+	req.Header.Set("Authorization", bearer(s.full))
+	s.e.ServeHTTP(httptest.NewRecorder(), req)
+	select {
+	case <-gb.closed:
+	default:
+		t.Fatal("the body of the answer, which holds the budget slot, was not closed")
+	}
+	var spooled []string
+	_ = filepath.WalkDir(s.cache.dir, func(p string, d os.DirEntry, err error) error {
+		if err == nil && strings.HasPrefix(d.Name(), "fill-") {
+			spooled = append(spooled, p)
+		}
+		return nil
+	})
+	if len(spooled) != 0 || s.cache.entryCount() != 0 {
+		t.Fatalf("spool files %v and %d entries after a fill that never started", spooled, s.cache.entryCount())
+	}
+	before := s.main.count()
+	w := s.get(tgz, "Authorization", bearer(s.full))
+	if w.Code != 200 || !bytes.Equal(w.Body.Bytes(), body) {
+		t.Fatalf("the next request: %d, %d bytes", w.Code, w.Body.Len())
+	}
+	if s.main.count() == before {
+		t.Fatal("the next request was served without the main installation: something was kept of a fill that never started")
+	}
+}
+
+// TestR_BAS_025_AnArtifactAnswerPassedThroughEndsWithItsClient: an answer a fill could have taken but that is passed through (here
+// an artifact above max_object_bytes) is bound to its client again: a client that goes away mid-body ends the request to the main
+// installation and closes the body that holds the budget slot, as for every other pass-through.
+func TestR_BAS_025_AnArtifactAnswerPassedThroughEndsWithItsClient(t *testing.T) {
+	s := newSiteHarness(t, options{cfg: []func(*configT){func(c *configT) { c.Bastion.Cache.MaxObjectBytes = 2048 }}})
+	body := payload(4 << 10)
+	gb := newGatedBody(body, 1<<10)
+	s.site.artifacts[tgz] = body
+	viaSite := s.main.doFn
+	s.main.doFn = func(f mainclient.Forward) (*mainclient.Response, error) {
+		r, err := viaSite(f)
+		if err == nil && r.Marking.Class == "artifact" {
+			r.Body = gb
+		}
+		return r, err
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	req := httptest.NewRequest(http.MethodGet, "https://packages.example.com"+tgz, nil).WithContext(ctx)
+	req.RemoteAddr = "203.0.113.7:4711"
+	req.Header.Set("Authorization", bearer(s.full))
+	client := &firstWrite{ResponseRecorder: httptest.NewRecorder(), wrote: make(chan struct{})}
+	done := make(chan any, 1)
+	go func() {
+		defer func() { done <- recover() }() // the cut pass-through panics with http.ErrAbortHandler, which net/http recovers
+		s.e.ServeHTTP(client, req)
+	}()
+	<-client.wrote // the pass-through streams the first KiB and waits for the rest
+	cancel()
+	select {
+	case v := <-done:
+		if err, ok := v.(error); v != nil && (!ok || !errors.Is(err, http.ErrAbortHandler)) {
+			panic(v)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the pass-through did not end with its client")
+	}
+	select {
+	case <-gb.closed:
+	default:
+		t.Fatal("the body of the pass-through, which holds the budget slot, was not closed")
 	}
 }

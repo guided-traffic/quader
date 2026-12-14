@@ -133,7 +133,11 @@ func (e *engine) onHandover(q *rq, resp *mainclient.Response, sent time.Time) {
 		e.fallback(q, h.Connection, errors.New("the spool of fills cannot take the blob now"), false)
 		return
 	}
-	end, _ := q.hold.take()
+	end, ok := q.hold.take()
+	if !ok {
+		e.abandonFill(q, fill, end)
+		return
+	}
 	readCtx, readCancel := context.WithCancel(q.hold.ctx)
 	rd, err := e.d.Handover.Open(readCtx, *h)
 	if err != nil {
