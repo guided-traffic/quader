@@ -79,7 +79,7 @@ func TestR_GO_009_TheNewestVersionMarksRetractedVersionsAndTheDeprecatedModule(t
 
 	full := describe(t, h, lib, formats.ViewSummary|formats.ViewDetails|formats.ViewReadme, nil, "v1.0.0")["v1.0.0"]
 	md := full.Metadata
-	held, _, _ := st.Version(context.Background(), nil, 0, lib, "v1.0.0")
+	held, _, _ := st.Version(context.Background(), nil, 1, lib, "v1.0.0")
 	wantRequires := []rows.Require{{Path: "golang.org/x/text", Version: "v0.3.0"}, {Path: "golang.org/x/mod", Version: "v0.43.0", Indirect: true}}
 	switch {
 	case md[memberKind] != kindModule || md[memberModule] != (moduleView{Path: lib, Version: "v1.0.0", Go: "1.24"}):

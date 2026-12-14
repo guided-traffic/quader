@@ -17,12 +17,13 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/go/rows"
 )
 
-// twin is the in-memory twin of the data port: the rows of gomod_versions by module and version, the published events, the records of
-// the checksum database, its tree heads and its tiles.
+// twin is the in-memory twin of the data port: the rows of gomod_versions by repository, module and version, the published events, the
+// records of the checksum database, its tree heads and its tiles. One twin may serve several repositories, as the data port does (check
+// 31's copy).
 type twin struct {
 	mu        sync.Mutex
-	versions  map[[2]string]rows.Version
-	order     [][2]string
+	versions  map[vkey]rows.Version
+	order     []vkey
 	published []rows.Published
 	facts     map[int64]rows.Facts
 	sums      map[[2]string]rows.SumRecord
@@ -32,8 +33,26 @@ type twin struct {
 
 var _ Store = (*twin)(nil)
 
+// vkey is the key of a version's row: the repository, the module path and the version.
+type vkey struct {
+	repo            int64
+	module, version string
+}
+
+// row finds the row of a module version in any repository, a live one first, for the reads of the facts that know a version by its id
+// alone.
+func (t *twin) row(module, version string) rows.Version {
+	var out rows.Version
+	for _, k := range t.order {
+		if v := t.versions[k]; k.module == module && k.version == version && (out.State != rows.StateLive) {
+			out = v
+		}
+	}
+	return out
+}
+
 func newTwin() *twin {
-	return &twin{versions: map[[2]string]rows.Version{}, sums: map[[2]string]rows.SumRecord{}, heads: map[string][]byte{}, tiles: memTiles{m: map[string][]byte{}}}
+	return &twin{versions: map[vkey]rows.Version{}, sums: map[[2]string]rows.SumRecord{}, heads: map[string][]byte{}, tiles: memTiles{m: map[string][]byte{}}}
 }
 
 func (t *twin) SumRecord(_ context.Context, _ int64, module, version string) (rows.SumRecord, bool, error) {
@@ -93,21 +112,21 @@ func (c *memTiles) Put(key string, data []byte) {
 	c.m[key] = bytes.Clone(data)
 }
 
-func (t *twin) Version(_ context.Context, _ formats.Tx, _ int64, module, version string) (rows.Version, bool, error) {
+func (t *twin) Version(_ context.Context, _ formats.Tx, repoID int64, module, version string) (rows.Version, bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	v, ok := t.versions[[2]string{module, version}]
+	v, ok := t.versions[vkey{repoID, module, version}]
 	return v, ok, nil
 }
 
 func (t *twin) LockFolded(context.Context, formats.Tx, int64, string) error { return nil }
 
-func (t *twin) Confused(_ context.Context, _ formats.Tx, _ int64, module, folded string) (string, bool, error) {
+func (t *twin) Confused(_ context.Context, _ formats.Tx, repoID int64, module, folded string) (string, bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	for _, k := range t.order {
 		v := t.versions[k]
-		if v.Folded == folded && v.Module != module && v.State == rows.StateLive {
+		if k.repo == repoID && v.Folded == folded && v.Module != module && v.State == rows.StateLive {
 			return v.Module, true, nil
 		}
 	}
@@ -117,17 +136,31 @@ func (t *twin) Confused(_ context.Context, _ formats.Tx, _ int64, module, folded
 func (t *twin) PutVersion(_ context.Context, _ formats.Tx, v rows.Version) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	k := [2]string{v.Module, v.Version}
+	k := vkey{v.RepoID, v.Module, v.Version}
 	v.State, v.PublishedAt = rows.StateLive, time.Date(2026, 12, 1, 0, 0, len(t.order), 0, time.UTC)
 	t.versions[k] = v
 	t.order = append(t.order, k)
 	return nil
 }
 
-func (t *twin) RemoveVersion(_ context.Context, _ formats.Tx, _ int64, module, version, state string) (bool, error) {
+func (t *twin) CopyVersion(_ context.Context, _ formats.Tx, fromRepoID, toRepoID int64, module, version string) (bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	k := [2]string{module, version}
+	v, ok := t.versions[vkey{fromRepoID, module, version}]
+	if !ok || v.State != rows.StateLive {
+		return false, nil
+	}
+	k := vkey{toRepoID, module, version}
+	v.RepoID, v.PublishedAt = toRepoID, time.Date(2026, 12, 1, 0, 0, len(t.order), 0, time.UTC)
+	t.versions[k] = v
+	t.order = append(t.order, k)
+	return true, nil
+}
+
+func (t *twin) RemoveVersion(_ context.Context, _ formats.Tx, repoID int64, module, version, state string) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	k := vkey{repoID, module, version}
 	v, ok := t.versions[k]
 	if !ok || v.State == rows.StateDeleted {
 		return false, nil
@@ -137,10 +170,10 @@ func (t *twin) RemoveVersion(_ context.Context, _ formats.Tx, _ int64, module, v
 	return true, nil
 }
 
-func (t *twin) RestoreVersion(_ context.Context, _ formats.Tx, _ int64, module, version string) (bool, error) {
+func (t *twin) RestoreVersion(_ context.Context, _ formats.Tx, repoID int64, module, version string) (bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	k := [2]string{module, version}
+	k := vkey{repoID, module, version}
 	v, ok := t.versions[k]
 	if !ok || v.State != rows.StateTrashed {
 		return false, nil
@@ -150,14 +183,14 @@ func (t *twin) RestoreVersion(_ context.Context, _ formats.Tx, _ int64, module, 
 	return true, nil
 }
 
-func (t *twin) StoredVersions(_ context.Context, _ int64, module string, limit int) ([]string, error) {
+func (t *twin) StoredVersions(_ context.Context, repoID int64, module string, limit int) ([]string, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	var out []string
 	for i := len(t.order) - 1; i >= 0 && len(out) < limit; i-- {
 		k := t.order[i]
-		if k[0] == module && t.versions[k].State == rows.StateLive && !slices.Contains(out, k[1]) {
-			out = append(out, k[1])
+		if k.repo == repoID && k.module == module && t.versions[k].State == rows.StateLive && !slices.Contains(out, k.version) {
+			out = append(out, k.version)
 		}
 	}
 	return out, nil
@@ -200,7 +233,7 @@ func (t *twin) ViewVersions(_ context.Context, ids []int64, readme bool) (map[in
 		if err != nil {
 			return nil, err
 		}
-		r := t.versions[[2]string{fx.Module, fx.Version}].Readme
+		r := t.row(fx.Module, fx.Version).Readme
 		if !readme {
 			r.Text = nil
 		}
@@ -221,7 +254,7 @@ func (t *twin) ViewMarks(_ context.Context, ids []int64) ([]rows.Mark, error) {
 	var out []rows.Mark
 	packages := map[string]int64{}
 	for id, fx := range t.facts {
-		if modules[fx.Module] && t.versions[[2]string{fx.Module, fx.Version}].State == rows.StateLive {
+		if modules[fx.Module] && t.row(fx.Module, fx.Version).State == rows.StateLive {
 			if packages[fx.Module] == 0 {
 				packages[fx.Module] = int64(len(packages) + 1)
 			}
@@ -238,7 +271,7 @@ func (t *twin) ViewDeprecated(context.Context, []string, int) ([]int64, error) {
 	defer t.mu.Unlock()
 	var out []int64
 	for id, fx := range t.facts {
-		if fx.Deprecated != "" && t.versions[[2]string{fx.Module, fx.Version}].State == rows.StateLive {
+		if fx.Deprecated != "" && t.row(fx.Module, fx.Version).State == rows.StateLive {
 			out = append(out, id)
 		}
 	}

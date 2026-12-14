@@ -27,8 +27,8 @@ type modCommit struct{ up *upload }
 // and then the lock of its path's case fold, so that the checks after them run alone among the commits that could break them: the
 // version once and the path's case (another publish may have taken either meanwhile). It creates the version (claiming the module for
 // its first one), sets the zip's properties and records the version's row and package.published. The .mod joins its version. Anything
-// else is refused: a module enters a Go repository through its publish, the deploy through /files/ included, and a file that reached
-// it any other way would be one no list names.
+// else is refused: a module enters a Go repository through its publish, the deploy through /files/ included, or a copy, which writes its
+// rows in OnItemsCopied (copy.go, R-GO-009); a file that reached it any other way would be one no list names.
 func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	if c.Origin == formats.OriginFill && c.Repo.Class == formats.Remote {
 		return f.commitFill(ctx, tx, c)
@@ -46,8 +46,8 @@ func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEv
 		return c.Packages.SetProperties(ctx, c.Item, map[string]string{"go.module": p.up.in.module(), "go.version": p.up.in.version()})
 	}
 	return errs.E(errs.Conflict, errs.CodeConflict,
-		"A module reaches a Go repository through its publish (PUT of the zip) or a deploy through /files/; a copy, a move or a write "+
-			"of a derived file is not accepted.")
+		"A module reaches a Go repository through its publish (PUT of the zip), a deploy through /files/ or a copy of its version; a "+
+			"write of another kind is not accepted.")
 }
 
 func (f *Format) commitZip(ctx context.Context, tx formats.Tx, c formats.CommitEvent, p *upload) error {
@@ -65,7 +65,7 @@ func (f *Format) commitZip(ctx context.Context, tx formats.Tx, c formats.CommitE
 	if err := st.LockFolded(ctx, tx, c.Repo.ID, folded); err != nil {
 		return err
 	}
-	repeat, err := admissible(ctx, st, tx, c.Repo.ID, in)
+	repeat, err := in.admit(ctx, st, tx, c.Repo.ID)
 	switch {
 	case err != nil:
 		return err

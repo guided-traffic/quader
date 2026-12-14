@@ -1,0 +1,141 @@
+package gomod
+
+import (
+	"context"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/go/modpath"
+	"github.com/guided-traffic/quader/internal/formats/go/rows"
+)
+
+var _ formats.ItemsCopier = (*Format)(nil)
+
+// OnItemsCopied implements formats.ItemsCopier (R-GO-009, storage.md R-STOR-019, Q-GO-40): a module version copied into a local Go
+// repository is stored there as a publish of the same files stores it, in the copy's transaction. The platform has linked the zip and
+// the .mod to the source's blobs at their own paths; the copier writes the target's rows and decides what a publish decides:
+//
+//   - under the module's lock and the lock of its path's fold: the version once by its two h1: hashes (R-GO-007), the same hashes being
+//     the same version again and a tombstone taking back its own files only, and a path that differs from a held module's only by case
+//     (Q-GO-2), by the publish's own check;
+//   - the module's ownership and, for its first version, the auto claim, as the caller of the copy (storage.md Q-STOR-762);
+//   - the version with the zip as its lead and the .mod linked to it, the row of gomod_versions copied from the source's (both h1:
+//     hashes, the facts, the README), and package.published with the source repository.
+//
+// The bytes do not change, so every go.sum line a consumer holds for the version names the target's files too. The .info names the time
+// the target took the version, as a publish's does (R-GO-008); the target, a local repository, relays no checksum database and keeps no
+// record of one (Q-GO-41). A remote's version whose .mod or .zip its cache lacks is refused (go_not_cached). A move leaves the source the
+// version's tombstone (OnItemsRemoved, reason move).
+func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.CopyEvent) error {
+	if e.Version == "" {
+		return nil
+	}
+	st, err := portOf(e.Data)
+	if err != nil {
+		return err
+	}
+	module, ver := e.TargetPackage, e.TargetVersion
+	zip, mod := copiedFiles(e)
+	if zip == nil || mod == nil {
+		missing := ".zip"
+		if mod == nil {
+			missing = ".mod"
+		}
+		return errs.E(errs.Conflict, errs.CodeGoNotCached,
+			"The source has not cached the "+missing+" of "+module+" "+ver+"; a version is copied with its .zip and its .mod: download it through the remote first.")
+	}
+	// The package row lock first and the lock of the fold after it, in every hook: no two transactions wait on each other in a circle.
+	pkg, _, err := e.Packages.EnsureLocked(ctx, e.Target, module, module)
+	if err != nil {
+		return err
+	}
+	if err := st.LockFolded(ctx, tx, e.Target.ID, modpath.Fold(module)); err != nil {
+		return err
+	}
+	src, found, err := st.Version(ctx, tx, e.Source.ID, e.Package, e.Version)
+	if err != nil {
+		return err
+	}
+	if !found || src.State != rows.StateLive {
+		return errs.E(errs.Conflict, errs.CodeConflict, e.Package+" "+e.Version+" is not described in the source; it is not copied.")
+	}
+	repeat, err := admissible(ctx, st, tx, e.Target.ID, module, ver, src.ZipHash, src.ModHash)
+	switch {
+	case err != nil:
+		return err
+	case repeat:
+		// The target holds the version with the same h1: hashes: the same copy again changes nothing.
+		return nil
+	}
+	return storeCopied(ctx, tx, st, e, pkg, src, zip, mod)
+}
+
+// storeCopied writes the target's rows of a new version, as commitZip writes those of a publish.
+func storeCopied(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEvent, pkg formats.PackageRef, src rows.Version, zip, mod *formats.CopiedItem) error {
+	module, ver := e.TargetPackage, e.TargetVersion
+	live, err := e.Packages.Versions(ctx, pkg)
+	if err != nil {
+		return err
+	}
+	for _, v := range live {
+		if v.Version == ver {
+			return versionExists(module, ver)
+		}
+	}
+	first := len(live) == 0
+	target := formats.Target{Package: module, Version: ver, Path: zip.Target.Path, Actions: []formats.Action{formats.ActionDeploy}}
+	if err := e.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: first}); err != nil {
+		return err
+	}
+	claim := ""
+	if first {
+		res, err := e.Packages.AutoClaim(ctx, module)
+		if err != nil {
+			return err
+		}
+		claim = res.String()
+	}
+	facts := e.SourceVersion.Attributes
+	id, err := e.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
+		Version: ver, DisplayVersion: ver, LeadItem: &zip.Target, Attributes: facts, CreatedBy: e.Actor,
+	})
+	if err != nil {
+		return err
+	}
+	if err := e.Packages.LinkItem(ctx, mod.Target, id, false); err != nil {
+		return err
+	}
+	// The modules the version requires are who it depends on (R-GO-020, R-API-086).
+	if err := st.PutVersionFacts(ctx, tx, int64(id), facts); err != nil {
+		return err
+	}
+	found, err := st.CopyVersion(ctx, tx, e.Source.ID, e.Target.ID, e.Package, e.Version)
+	if err != nil {
+		return err
+	}
+	if !found {
+		return errs.E(errs.Conflict, errs.CodeConflict, e.Package+" "+e.Version+" is not described in the source; it is not copied.")
+	}
+	return st.RecordPublished(ctx, tx, rows.Published{
+		RepoKey: e.Target.Name.String(), Module: module, Version: ver, Path: zip.Target.Path, ModPath: mod.Target.Path,
+		SHA256: sum32(zip.SHA256), Size: zip.Size, ZipHash: src.ZipHash, ModHash: src.ModHash, Actor: e.Actor, Claim: claim,
+		CopiedFrom: e.Source.Name.String(),
+	})
+}
+
+// copiedFiles picks a unit's zip and .mod of the version by their target paths.
+func copiedFiles(e formats.CopyEvent) (zip, mod *formats.CopiedItem) {
+	for i, it := range e.Items {
+		c, ok := parse(it.Target.Path)
+		if !ok || !c.canonical() || c.module != e.TargetPackage || c.version != e.TargetVersion {
+			continue
+		}
+		switch c.kind {
+		case kindZip:
+			zip = &e.Items[i]
+		case kindMod:
+			mod = &e.Items[i]
+		}
+	}
+	return zip, mod
+}

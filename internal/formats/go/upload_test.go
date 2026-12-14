@@ -67,7 +67,7 @@ func TestR_GO_006_WhatTheGoCommandLeavesOutIsLeftOutOfThePublish(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	row, _, _ := twinOf(h).Version(context.Background(), nil, 0, mod, v)
+	row, _, _ := twinOf(h).Version(context.Background(), nil, 1, mod, v)
 	if row.ZipHash != m.ZipHash || row.ModHash != m.ModHash {
 		t.Errorf("the version's hashes %s %s are not the stored zip's %s %s", row.ZipHash, row.ModHash, m.ZipHash, m.ModHash)
 	}
@@ -106,8 +106,8 @@ func TestR_GO_007_AVersionIsTakenByItsHashesInEveryState(t *testing.T) {
 		{rows.StateDeleted, other, false, "deleted"},
 	} {
 		st := newTwin()
-		st.versions[[2]string{mod, v}] = rows.Version{Module: mod, Folded: mod, Version: v, ZipHash: held.m.ZipHash, ModHash: held.m.ModHash, State: c.state}
-		repeat, err := admissible(context.Background(), st, nil, 1, c.in)
+		st.versions[vkey{1, mod, v}] = rows.Version{RepoID: 1, Module: mod, Folded: mod, Version: v, ZipHash: held.m.ZipHash, ModHash: held.m.ModHash, State: c.state}
+		repeat, err := c.in.admit(context.Background(), st, nil, 1)
 		e, isErr := errs.As(err)
 		switch {
 		case c.word == "" && err != nil:

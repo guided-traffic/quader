@@ -22,6 +22,10 @@ type Store interface {
 	Confused(ctx context.Context, tx formats.Tx, repoID int64, module, folded string) (held string, found bool, err error)
 	// PutVersion records a stored version as live in tx; a tombstone of the version becomes live with the new row's facts.
 	PutVersion(ctx context.Context, tx formats.Tx, v rows.Version) error
+	// CopyVersion records in tx, under the repository toRepoID, the live row of a version the repository fromRepoID holds, its two h1:
+	// hashes, facts and README (R-GO-009, Q-GO-40): a copy's row; a tombstone of the version in the target becomes live with it. found is
+	// false when the source holds no live row of the version, and then nothing is written.
+	CopyVersion(ctx context.Context, tx formats.Tx, fromRepoID, toRepoID int64, module, version string) (found bool, err error)
 	// RemoveVersion moves a version's row in tx to state, rows.StateTrashed or rows.StateDeleted (R-GO-009): a tombstone keeps the
 	// version's hashes, and a row that is one already stays one. found is false for a version without a row or one deleted before.
 	RemoveVersion(ctx context.Context, tx formats.Tx, repoID int64, module, version, state string) (found bool, err error)

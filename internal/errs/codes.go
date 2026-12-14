@@ -1106,6 +1106,9 @@ const (
 	CodeGoVersionExists = "go_version_exists"
 	// CodeGoPathConfused: go_path_confused (Conflict), a module path that differs from a held module's only by case (Q-GO-2).
 	CodeGoPathConfused = "go_path_confused"
+	// CodeGoNotCached: go_not_cached (Conflict), a copy of a module version from a remote repository whose cache holds its .mod or its
+	// .zip but not both (R-GO-009, Q-GO-40).
+	CodeGoNotCached = "go_not_cached"
 )
 
 // Codes of the Maven format (formats/maven.md R-MVN-005 to R-MVN-008). A deploy answers each as one line of text, "<code>: <detail>"
@@ -1638,6 +1641,7 @@ var registry = []CodeInfo{
 	{CodeInvalidModule, Invalid, "Invalid module", "The module path, the version, the zip or its go.mod is not one the go command takes: a path or a version it refuses or that is not canonical, a file outside <module>@<version>/, two names equal under case folding, a link, a file beyond its bound, or a go.mod that does not name the module. The detail names the file and the rule. Nothing was stored."},
 	{CodeGoVersionExists, Conflict, "Go module version exists", "The module version is published with other files, is in the trash, or was published with other files and deleted. A published version is never replaced, since every go.sum that uses it pins its h1: hashes: publish a new version."},
 	{CodeGoPathConfused, Conflict, "Module path differs only by case", "The repository holds a module whose path differs from the publish's only by case. A module path is its identity, case and all, and two paths a person reads as one are refused: publish under the held module's path."},
+	{CodeGoNotCached, Conflict, "Go module version not cached", "The remote repository the module version is copied from has cached its .mod or its .zip, not both: the go command fetches a version's .mod alone to resolve the module graph. Download the version through the remote first (go mod download <module>@<version>), or copy it from a repository that holds it whole."},
 	{CodeMavenFileExists, Conflict, "Maven file exists", "The file is stored with other bytes, or was stored with other bytes and removed. A release file never changes, since every client keeps it for good once it read it, and neither does a snapshot build's file: deploy a new version or a new build."},
 	{CodePOMCoordinates, Conflict, "POM coordinates differ from the path", "The groupId, artifactId and version of the POM, its parent's applied, are not those of the path it is deployed to; the detail names both. Deploy the POM at its own coordinates."},
 	{CodeInvalidPOM, Invalid, "Invalid POM", "The POM is not one Quader reads: not the XML of a project, an element of its coordinates or its parent given twice, a coordinate missing, or a property reference the POM alone does not resolve. Nothing was stored."},

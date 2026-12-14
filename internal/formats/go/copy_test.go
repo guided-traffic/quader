@@ -1,0 +1,153 @@
+package gomod
+
+import (
+	"bytes"
+	"context"
+	"io"
+	"net/http"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/go/rows"
+)
+
+// copyPair is a source and a target repository over one data port, as the platform's two repositories share it.
+func copyPair() (src, dst *formattest.Host) {
+	o := hostOptions()
+	src = formattest.NewHost(New(), o)
+	o.RepoKey, o.RepoID, o.FirstID = "go-release", 2, 1<<20
+	return src, formattest.NewHost(New(), o)
+}
+
+// copyModule copies the version v of module from src into dst as the platform does: the zip and, unless zipOnly, the .mod are linked at
+// their own paths in dst on the same bytes (Unchanged where dst holds those bytes there, Replaced where it held others), then
+// OnItemsCopied runs in dst's transaction for the copy's caller.
+func copyModule(t *testing.T, src, dst *formattest.Host, module, v string, zipOnly bool) error {
+	t.Helper()
+	ctx := context.Background()
+	sp, sv, ok := src.VersionRows(module, v)
+	if !ok {
+		t.Fatalf("the source holds no %s %s", module, v)
+	}
+	ev := formats.CopyEvent{
+		Source: src.Ref(), Target: dst.Ref(), Package: module, Version: v, TargetPackage: module, TargetVersion: v,
+		SourcePackage: sp, SourceVersion: sv, Actor: "alice", Data: dst.FormatData(ID),
+	}
+	zp, _ := ZipPath(module, v)
+	mp, _ := ModPath(module, v)
+	paths := []string{zp, mp}
+	if zipOnly {
+		paths = paths[:1]
+	}
+	for _, p := range paths {
+		it, ok, err := src.Items().Stat(ctx, src.Ref(), formats.Path{Path: p})
+		if err != nil || !ok {
+			t.Fatalf("the source's %s: %v %v", p, ok, err)
+		}
+		rc, err := src.Items().Open(ctx, it)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := io.ReadAll(rc)
+		_ = rc.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		ci := formats.CopiedItem{Source: it.Ref, Version: it.Version, SHA256: it.Digests.SHA256, Size: it.Size}
+		held, ok, err := dst.Items().Stat(ctx, dst.Ref(), formats.Path{Path: p})
+		switch {
+		case err != nil:
+			t.Fatal(err)
+		case ok && bytes.Equal(held.Digests.SHA256, it.Digests.SHA256):
+			ci.Target, ci.Unchanged = held.Ref, true
+		case ok:
+			ci.Replaced, ci.Target = held.Digests.SHA256, dst.PutItem(p, it.MediaType, data)
+		default:
+			ci.Target = dst.PutItem(p, it.MediaType, data)
+		}
+		ev.Items = append(ev.Items, ci)
+	}
+	rq, err := dst.NewRequest(ctx, http.MethodPut, zp, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dst.Write(ctx, rq, func(tx formats.Tx, w formats.PackageWriter) error {
+		ev.Packages = w
+		return New().OnItemsCopied(ctx, tx, ev)
+	})
+}
+
+// TestR_GO_009_ACopyIsDecidedAsAPublishOfTheSameFiles: a module version copied into another repository is listed and served there with
+// the source's h1: hashes, so a go.sum line made against the source holds, and package.published names the source; the same copy again
+// changes nothing; a version the target holds with other files is refused (go_version_exists); a remote's version whose .mod is not
+// cached is refused (go_not_cached); and after a move the version comes back into the source by its tombstone (R-GO-007, Q-GO-40,
+// Q-GO-41). Milliseconds; module zips of a few hundred bytes.
+func TestR_GO_009_ACopyIsDecidedAsAPublishOfTheSameFiles(t *testing.T) {
+	const mod = "git.example.com/acme/lib"
+	ctx := context.Background()
+	src, dst := copyPair()
+	for _, v := range []string{"v1.0.0", "v1.1.0", "v1.2.0"} {
+		if err := publish(mod, v)(src); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tw := twinOf(dst)
+	published := len(tw.published)
+	if err := copyModule(t, src, dst, mod, "v1.0.0", false); err != nil {
+		t.Fatalf("the copy into an empty repository: %v", err)
+	}
+	from, _, _ := tw.Version(ctx, nil, 1, mod, "v1.0.0")
+	to, found, _ := tw.Version(ctx, nil, 2, mod, "v1.0.0")
+	if !found || to.State != rows.StateLive || to.ZipHash != from.ZipHash || to.ModHash != from.ModHash {
+		t.Fatalf("the target's row %+v, want live with the source's hashes %s %s", to, from.ZipHash, from.ModHash)
+	}
+	if r, err := dst.Serve(ctx, http.MethodGet, mod+"/@v/list", nil, false); err != nil || r.Code != http.StatusOK || r.Body.String() != "v1.0.0\n" {
+		t.Fatalf("the target's list: %v %d %q", err, r.Code, r.Body.String())
+	}
+	mp, _ := ModPath(mod, "v1.0.0")
+	if r, err := dst.Serve(ctx, http.MethodGet, mp, nil, false); err != nil || r.Code != http.StatusOK {
+		t.Fatalf("the target's .mod: %v %d", err, r.Code)
+	}
+	if got := tw.published[published:]; len(got) != 1 || got[0].CopiedFrom != src.Ref().Name.String() || got[0].ZipHash != from.ZipHash {
+		t.Fatalf("package.published of the copy: %+v", got)
+	}
+	if err := copyModule(t, src, dst, mod, "v1.0.0", false); err != nil || len(tw.published) != published+1 {
+		t.Fatalf("the same copy again: %v, %d events", err, len(tw.published)-published)
+	}
+
+	if r, err := put(dst, mod, "v1.1.0", moduleZip(mod, "v1.1.0", "other files", nil)); err != nil || r.Code != http.StatusCreated {
+		t.Fatalf("the target's own v1.1.0: %v %d", err, r.Code)
+	}
+	if err := copyModule(t, src, dst, mod, "v1.1.0", false); !hasCode(err, errs.CodeGoVersionExists) {
+		t.Fatalf("a version the target holds with other files: %v", err)
+	}
+	if err := copyModule(t, src, dst, mod, "v1.2.0", true); !hasCode(err, errs.CodeGoNotCached) {
+		t.Fatalf("a version without its .mod: %v", err)
+	}
+
+	// A move: the source's removal (reason move) leaves the tombstone, which takes the same files back.
+	zp, _ := ZipPath(mod, "v1.0.0")
+	rq, err := src.NewRequest(ctx, http.MethodGet, zp, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := src.Remove(ctx, rq, "move", zp); err != nil {
+		t.Fatal(err)
+	}
+	if row, _, _ := tw.Version(ctx, nil, 1, mod, "v1.0.0"); row.State != rows.StateDeleted {
+		t.Fatalf("the moved version's row in the source is %q, want its tombstone", row.State)
+	}
+	if err := copyModule(t, dst, src, mod, "v1.0.0", false); err != nil {
+		t.Fatalf("the move back: %v", err)
+	}
+	if _, _, ok := src.VersionRows(mod, "v1.0.0"); !ok {
+		t.Fatal("the move back stored no version")
+	}
+}
+
+func hasCode(err error, code string) bool {
+	e, ok := errs.As(err)
+	return ok && e.Code == code
+}

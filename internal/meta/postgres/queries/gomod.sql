@@ -1,5 +1,5 @@
 -- The statements of the Go data port (internal/formatdata/go; formats/go.md R-GO-005, R-GO-007, R-GO-009, R-GO-010, Q-GO-2): the row of
--- a module version a publish or a remote's fill writes, the checks of a version and of a path's case under the lock of the path's fold, a
+-- a module version a publish, a copy or a remote's fill writes, the checks of a version and of a path's case under the lock of the path's fold, a
 -- module's stored versions, the row's move to the trash or to its tombstone and back, and the purge of a remote's rows. The module path is as written; its fold and the canonical version are
 -- built by the format.
 
@@ -29,6 +29,21 @@ INSERT INTO gomod_versions (repo_id, module, module_folded, version, zip_hash, m
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(module)::text, sqlc.arg(module_folded)::text, sqlc.arg(version)::text,
         sqlc.arg(zip_hash)::text, sqlc.arg(mod_hash)::text, sqlc.arg(facts)::jsonb, sqlc.arg(readme_name)::text,
         sqlc.arg(readme)::bytea, sqlc.arg(readme_cut)::boolean)
+ON CONFLICT (repo_id, module, version) DO UPDATE
+   SET module_folded = EXCLUDED.module_folded, zip_hash = EXCLUDED.zip_hash, mod_hash = EXCLUDED.mod_hash, facts = EXCLUDED.facts,
+       readme_name = EXCLUDED.readme_name, readme = EXCLUDED.readme, readme_cut = EXCLUDED.readme_cut, published_at = now(),
+       state = 'live', removed_at = NULL;
+
+-- name: GomodCopyVersion :execrows
+-- Records a version a copy stored in the target repository (R-GO-009, Q-GO-40): the source's live row, its two h1: hashes, its facts
+-- and its README, under the target; a tombstone of the version in the target holds the same hashes (the format checked them under the
+-- module's lock) and becomes live again. No row is written when the source holds no live row of the version.
+INSERT INTO gomod_versions (repo_id, module, module_folded, version, zip_hash, mod_hash, facts, readme_name, readme, readme_cut)
+SELECT sqlc.arg(to_repo_id)::bigint, s.module, s.module_folded, s.version, s.zip_hash, s.mod_hash, s.facts, s.readme_name, s.readme,
+       s.readme_cut
+FROM gomod_versions s
+WHERE s.repo_id = sqlc.arg(from_repo_id)::bigint AND s.module = sqlc.arg(module)::text AND s.version = sqlc.arg(version)::text
+  AND s.state = 'live'
 ON CONFLICT (repo_id, module, version) DO UPDATE
    SET module_folded = EXCLUDED.module_folded, zip_hash = EXCLUDED.zip_hash, mod_hash = EXCLUDED.mod_hash, facts = EXCLUDED.facts,
        readme_name = EXCLUDED.readme_name, readme = EXCLUDED.readme, readme_cut = EXCLUDED.readme_cut, published_at = now(),

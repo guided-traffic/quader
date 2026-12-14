@@ -197,7 +197,7 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, module, v str
 		return outcome{}, err
 	}
 	o := outcome{module: module, version: v, leftOut: in.m.LeftOut()}
-	if o.repeat, err = admissible(ctx, st, nil, repo.ID, in); err != nil || o.repeat {
+	if o.repeat, err = in.admit(ctx, st, nil, repo.ID); err != nil || o.repeat {
 		return o, err
 	}
 	shadow, skipped, err := shadowCheck(ctx, rq, module, len(live))
@@ -218,7 +218,7 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, module, v str
 	if err != nil {
 		// A version another publish stored meanwhile is the rule of R-GO-007, not the 403 the item store gives a path that holds other
 		// content; the same files are a repeat.
-		repeat, terr := admissible(ctx, st, nil, repo.ID, in)
+		repeat, terr := in.admit(ctx, st, nil, repo.ID)
 		switch {
 		case terr != nil:
 			return outcome{}, terr
@@ -317,38 +317,44 @@ func modFacts(module, v string, g *gomodfile.File, zipHash, modHash string) ([]b
 	return json.Marshal(fx)
 }
 
-// admissible applies R-GO-007 and Q-GO-2 to a version before it is stored. A version the repository never took passes; a live one with
-// the same h1: hashes is a repeat; a live one with other files, one in the trash and a tombstone of other files are 409; so is a module
-// path that differs from one with a live version only by case.
-func admissible(ctx context.Context, st Store, tx formats.Tx, repoID int64, in *incoming) (repeat bool, err error) {
-	row, found, err := st.Version(ctx, tx, repoID, in.module(), in.version())
+// admissible applies R-GO-007 and Q-GO-2 to the version version of module, whose files and .mod have the h1: hashes zipHash and
+// modHash, before a publish or a copy stores it. A version the repository never took passes; a live one with the same h1: hashes is a
+// repeat; a live one with other files, one in the trash and a tombstone of other files are 409; so is a module path that differs from
+// one with a live version only by case.
+func admissible(ctx context.Context, st Store, tx formats.Tx, repoID int64, module, version, zipHash, modHash string) (repeat bool, err error) {
+	row, found, err := st.Version(ctx, tx, repoID, module, version)
 	if err != nil {
 		return false, err
 	}
 	if found {
-		same := row.ZipHash == in.m.ZipHash && row.ModHash == in.m.ModHash
+		same := row.ZipHash == zipHash && row.ModHash == modHash
 		switch {
 		case row.State == rows.StateLive && same:
 			return true, nil
 		case row.State == rows.StateLive:
-			return false, versionExists(in.module(), in.version())
+			return false, versionExists(module, version)
 		case row.State == rows.StateTrashed:
 			return false, errs.E(errs.Conflict, errs.CodeGoVersionExists,
-				in.module()+" "+in.version()+" is in the trash; restore it, or publish a new version.")
+				module+" "+version+" is in the trash; restore it, or publish a new version.")
 		case !same:
 			return false, errs.E(errs.Conflict, errs.CodeGoVersionExists,
-				in.module()+" "+in.version()+" was published with other files and deleted; a deleted version comes back with its own files only. Publish a new version.")
+				module+" "+version+" was published with other files and deleted; a deleted version comes back with its own files only. Publish a new version.")
 		}
 	}
-	held, found, err := st.Confused(ctx, tx, repoID, in.module(), modpath.Fold(in.module()))
+	held, found, err := st.Confused(ctx, tx, repoID, module, modpath.Fold(module))
 	switch {
 	case err != nil:
 		return false, err
 	case found:
 		return false, errs.E(errs.Conflict, errs.CodeGoPathConfused,
-			"The repository holds the module "+held+", whose path differs from "+in.module()+" only by case; publish it as "+held+".")
+			"The repository holds the module "+held+", whose path differs from "+module+" only by case; publish it as "+held+".")
 	}
 	return false, nil
+}
+
+// admit is admissible for the version a publish read.
+func (in *incoming) admit(ctx context.Context, st Store, tx formats.Tx, repoID int64) (repeat bool, err error) {
+	return admissible(ctx, st, tx, repoID, in.module(), in.version(), in.m.ZipHash, in.m.ModHash)
 }
 
 func versionExists(module, v string) error {

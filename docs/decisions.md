@@ -7784,7 +7784,7 @@ client: the private key would leave the data port, which opens it for one signat
 ([Q-STOR-741](spec/storage.md#q-stor-741--a-copied-items-format-rows-are-written-by-the-targets-format-from-the-sources-rows-decided-there-as-a-publish),
 [Q-STOR-742](spec/storage.md#q-stor-742--a-copy-or-a-move-in-a-format-with-package-names-takes-whole-versions)) — it stands until the
 owner objects. Built in part: the two interfaces, `Descriptor.NoCopy` with every format's reason, kit check 31 and the R-ARCH-008 tables
-(package M8-P3); npm's copier (package M8-2); NuGet's copier (package M8-3); OCI's copier and closure (package M8-4, ADR-489); Terraform's copier (package M8-11); Ollama's copier and closure (package M8-12); Helm's copier (package M8-7); `Register`'s requirement (M8-P6 of [m8-plan.md](projektplan/plans/m8-plan.md)) and the other
+(package M8-P3); npm's copier (package M8-2); NuGet's copier (package M8-3); OCI's copier and closure (package M8-4, ADR-489); Terraform's copier (package M8-11); Ollama's copier and closure (package M8-12); Helm's copier (package M8-7); Go's copier (package M8-8); `Register`'s requirement (M8-P6 of [m8-plan.md](projektplan/plans/m8-plan.md)) and the other
 formats' copiers are not built.
 
 **Context.** R-STOR-019 promised format hooks for a copy that the contract does not have: the item store's hooks are `OnCommit` and
@@ -14519,10 +14519,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GO
 
-35 questions on [spec/formats/go.md](spec/formats/go.md).
+37 questions on [spec/formats/go.md](spec/formats/go.md).
 
 <details>
-<summary>Q-GO: 35 questions</summary>
+<summary>Q-GO: 37 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14561,6 +14561,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GO-37](spec/formats/go.md#q-go-37--the-publish-by-curl-is-a-snippet-of-the-client-go-not-a-client-of-its-own) | The publish by curl is a snippet of the client `go`, not a client of its own | Decided by the development agent on 2026-12-13 while building GO-9 | (a) The publish (`git archive`, `curl`) is the publish snippet of `go` | — |
 | [Q-GO-38](spec/formats/go.md#q-go-38--the-screens-upload-reads-the-module-and-the-version-from-the-zip) | The screen's upload reads the module and the version from the zip | Decided by the development agent on 2026-12-13 while building GO-9 | (a) The browser reads the first entry's folder and puts the zip at its path; a zip it cannot read goes to `module.zip`, whose `400` names the path, once more | — |
 | [Q-GO-39](spec/formats/go.md#q-go-39--the-hint-to-gonosumdb-reaches-only-a-caller-who-may-read-the-module) | The hint to GONOSUMDB reaches only a caller who may read the module | Decided by the development agent on 2026-12-13 while building FU-7 | (a) The hint for a caller who may read the module in a local member that holds it, or in any local member where none holds it (a claim or a pattern alone); every other caller reads `errs.NotFoundBecause` | — |
+| [Q-GO-40](spec/formats/go.md#q-go-40--a-copied-version-is-decided-as-a-publish-of-the-same-hashes-and-its-row-is-copied) | A copied version is decided as a publish of the same hashes, and its row is copied | Decided by the development agent on 2026-12-14 | (a) The copier runs the publish's checks with the source row's hashes and copies the row by SQL (`GomodCopyVersion`); a version is copied with both files, else `go_not_cached` | — |
+| [Q-GO-41](spec/formats/go.md#q-go-41--a-copied-version-carries-no-checksum-database-record-and-the-target-relays-none) | A copied version carries no checksum database record, and the target relays none | Decided by the development agent on 2026-12-14 | (a) The target answers as every local repository: no record copied, `sumdb/…` `404`; the go command checks the database itself, or the path is in `GONOSUMDB` | — |
 
 </details>
 

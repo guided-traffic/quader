@@ -41,8 +41,9 @@ type Readme struct {
 	Cut  bool
 }
 
-// Published is the event package.published of a publish that stored a module version (R-GO-006): the zip, the folders and files left
-// out of it, the auto claim's outcome and the shadowing check's for the module's first version.
+// Published is the event package.published of a publish or a copy that stored a module version (R-GO-006, R-GO-009): the zip, the
+// folders and files left out of it, the auto claim's outcome and the shadowing check's for the module's first version, and the
+// repository a copy took it from.
 type Published struct {
 	RepoKey string
 	Module  string
@@ -62,6 +63,8 @@ type Published struct {
 	// virtual repository and its remote member whose module the publish shadows (R-REPO-048).
 	ShadowUndetermined bool
 	Shadowed           []ShadowPair
+	// CopiedFrom is the source repository ("<project>/<key>") of a version a copy stored, "" for a publish.
+	CopiedFrom string
 }
 
 // ShadowPair names a virtual repository and its remote member, both "<project>/<key>".

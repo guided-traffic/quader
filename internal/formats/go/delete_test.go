@@ -35,11 +35,11 @@ func TestR_GO_009_TheTrashTakesTheModAndItsRestoreBringsBothBack(t *testing.T) {
 	}
 	held := map[string]rows.Version{}
 	for _, v := range []string{"v1.0.0", "v1.1.0"} {
-		held[v], _, _ = st.Version(ctx, nil, 0, mod, v)
+		held[v], _, _ = st.Version(ctx, nil, 1, mod, v)
 	}
 	row := func(v, state string, modStored bool) {
 		t.Helper()
-		got, found, _ := st.Version(ctx, nil, 0, mod, v)
+		got, found, _ := st.Version(ctx, nil, 1, mod, v)
 		if !found || got.State != state || got.ZipHash != held[v].ZipHash || got.ModHash != held[v].ModHash {
 			t.Fatalf("the row of %s is %+v, want %s with the hashes %s %s", v, got, state, held[v].ZipHash, held[v].ModHash)
 		}

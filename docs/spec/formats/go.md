@@ -352,7 +352,10 @@ Status: **Partly built** (GO-3): the delete, its cascade, the tombstone and the 
 (GO-7): [view.go](../../../internal/formats/go/view.go) reads them with the summary, `DeprecatedVersions` answers the package list's filter
 ([queries/gomod_view.sql](../../../internal/meta/postgres/queries/gomod_view.sql)); unit
 `TestR_GO_009_TheNewestVersionMarksRetractedVersionsAndTheDeprecatedModule`, integration
-`TestR_GO_021_AnEndpointServesOnlyTheVersionsItsRuleAdmits/R_GO_009_…`.
+`TestR_GO_021_AnEndpointServesOnlyTheVersionsItsRuleAdmits/R_GO_009_…`. The copy and the move are built (M8-8): `OnItemsCopied` of
+[copy.go](../../../internal/formats/go/copy.go) and the query `GomodCopyVersion` of
+[gomod.sql](../../../internal/meta/postgres/queries/gomod.sql); unit `TestR_GO_009_ACopyIsDecidedAsAPublishOfTheSameFiles`, the kit's
+check 31, integration `TestR_GO_009_ACopiedVersionKeepsItsHashesAndTheTargetRelaysNoChecksumDatabase`.
 
 | Removal (items API, `/files/`, a cleanup rule, a move) | The `.zip` | The `.mod` | The version's row (`gomod_versions`) |
 |---|---|---|---|
@@ -375,6 +378,24 @@ Status: **Partly built** (GO-3): the delete, its cascade, the tombstone and the 
   version inside one of its `retract` intervals is `yanked` with the rationale as its `reason` (at most 512 characters), and its details
   name the retracting version (`retractedBy`). `GET /api/v1/packages?deprecated=true` keeps a module whose latest visible version's own
   `go.mod` deprecates it. The deprecation and yank operations answer `409 not_applicable`: the format has no `Deprecator` and no `Yanker`.
+- **A copy is a publish of the same files** ([storage.md](../storage.md) R-STOR-019,
+  [Q-GO-40](#q-go-40--a-copied-version-is-decided-as-a-publish-of-the-same-hashes-and-its-row-is-copied)). The copy of a version into a
+  local repository brings the `.zip` and the `.mod`; the target's row holds the source's two `h1:` hashes, facts and README, so every
+  `go.sum` line for the version holds for the target too. `.info` names the time the target took the version, as a publish's does.
+  `package.published` names the source as `copiedFrom`. The target relays no checksum database and copies no record of one
+  ([Q-GO-41](#q-go-41--a-copied-version-carries-no-checksum-database-record-and-the-target-relays-none), H-3545).
+
+  | Target holds | Outcome |
+  |---|---|
+  | the version, same hashes | `unchanged`, nothing written |
+  | the version, other files, or its tombstone of other hashes | `go_version_exists`, also with `overwrite` |
+  | a module path that differs only by case | `go_path_confused` (Q-GO-2) |
+  | the module, owned by another | `package_owned_by_other_owner` (R-AUTHZ-018) |
+  | nothing of the path | the first version, auto-claimed for the copy's caller (R-REPO-023) |
+  | — (the source is a remote that cached only the `.zip` or only the `.mod`) | `go_not_cached` |
+
+  A **move** is the copy and the source's permanent removal: the source keeps the version's tombstone, which takes back only the same
+  files (R-GO-007).
 
 Acceptance criteria:
 
@@ -383,6 +404,9 @@ Acceptance criteria:
   marks `v1.0.0` in the package API (GO-7).
 - Unit (`go`, the in-memory host until the platform's trash exists): the trash takes the `.mod` and moves the row, the restore brings both
   back.
+- Integration (`golocal`): a version copied into a second local repository is listed there, serves the source's `.mod` and `.zip` byte for
+  byte and holds the source's hashes; the target answers `sumdb/…/supported` `404`; a moved version leaves the source a tombstone that
+  refuses other files.
 
 ## The remote class
 
@@ -592,7 +616,7 @@ so a go command behind Quader would need a connection to sum.golang.org of its o
   `checksumDatabase` names it; a virtual one of whose remote members does) and a query of the database's `latest` that no cache answers
   goes through (Q-GO-31): the caller may fill that remote (`cacheFillAction`, R-AUTHZ-008, the engine's populate check, decided without an
   audit event) and the database answers; else `404`, and the go command connects to the database itself. A local repository answers
-  every `sumdb/…` path `404`.
+  every `sumdb/…` path `404`, the versions it took by a copy included (Q-GO-41).
 - **`latest`, `lookup/<emodule>@<version>`, `tile/<H>/<L>/<K>[.p/<W>]`, `tile/<H>/data/<K>[.p/<W>]`** are passed to the database's URL
   by `RemoteFetcher.Query` (`Volatile`, bounded by `MaxDocumentBytes`), kept per replica 60 s (`latest`) and one hour (the rest, the
   engine's bound); the database's `404` and `410` answer `404`, a failure answers `502`. Nothing is stored. A virtual sends them
@@ -869,7 +893,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 | Tier | Cases | Data | Seconds [I] |
 |---|---|---|---|
 | Unit and kit | paths, versions, the zip rules against x/mod's, `h1:`, `go.mod` facts, the hint, the snippets, the range grammar, the extractor; the kit's checks | strings and zips of a few hundred bytes built in the test | about 5 |
-| Integration `golocal` | R-GO-002, R-GO-005 to R-GO-009, R-GO-021 | zips of 200 to 600 bytes built in the test | about 6 |
+| Integration `golocal` | R-GO-002, R-GO-005 to R-GO-009 (the copy's SQL included), R-GO-021 | zips of 200 to 600 bytes built in the test | about 12 |
 | Integration `goremote` | R-GO-010 to R-GO-014 | the counting stub `test/gostub` with modules of one file and a test checksum database of x/mod's `sumdb.TestServer` | about 8 |
 | Integration `govirtual` | R-GO-013 (the shadowing check), R-GO-014 (the virtual's relay), R-GO-015, R-GO-016 | the same | about 4 |
 | e2e `e2e (go)` | two cases, one per thing the go command does differently (R-GO-017) | the `go` of the runner; two modules of one file; the stub as upstream | the step about 40 s (26 to 46 locally [V]); the leg about 8 runner-minutes |
@@ -1435,6 +1459,42 @@ missing or hidden resource (R-AUTHZ-016).
 
 **Choice:** (a). **Applied in the spec:** R-GO-014.
 
+### Q-GO-40 · A copied version is decided as a publish of the same hashes, and its row is copied
+
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built
+(package M8-8).
+
+Context: R-STOR-019 has the target's format decide a copied version as a publish of the same bytes without reading a byte (storage.md
+Q-STOR-741). A publish decides a version by its two `h1:` hashes (R-GO-007) and stores them with the `go.mod` facts and the README in
+`gomod_versions` [V, `commitZip` of [hooks.go](../../../internal/formats/go/hooks.go)]. A remote stores the `.mod` and the `.zip` as a
+client fetches each; the go command fetches a version's `.mod` alone to resolve the module graph [V-doc, Go Modules Reference].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The copier runs the publish's checks with the source row's hashes and copies the row by SQL (`GomodCopyVersion`); a version is copied with both files, else `go_not_cached` (chosen) | No byte read; the same version once, tombstones and case by the publish's code; the target serves what the source served | A remote's version whose `.zip` no client fetched is copied only after a download through the remote |
+| (b) Read the zip again and run the publish's pass | The zip checked again | Reads every byte, which R-STOR-019 rules out |
+| (c) Copy what the source holds, a `.mod` alone included | Nothing refused | A version without a zip in a local repository, which a publish cannot make and `@v/list` would list |
+
+**Choice:** (a). `.info` names the target's time: the source's would say the version arrived before the repository held it. A move leaves
+the source a tombstone, as any permanent removal. **Applied in the spec:** R-GO-009.
+
+### Q-GO-41 · A copied version carries no checksum database record, and the target relays none
+
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built
+(package M8-8).
+
+Context: a remote records what the checksum database answered for each version it stored (R-GO-012, `gomod_sumdb_records`, migration
+00258); a local repository answers every `sumdb/…` path `404` (R-GO-014), and a virtual's relay refuses a module any local member holds
+(Q-GO-35). A copy's bytes are the source's, so the database's line for the version names the target's files too.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The target answers as every local repository: no record copied, `sumdb/…` `404`; the go command checks the database itself, or the path is in `GONOSUMDB` (chosen) | One rule for a local repository; the client verifies what it always verified, against the same hashes | Through a virtual over the target, the copied public module counts as private (H-3545) |
+| (b) Copy the source's record into the target | The screens show the remote's verdict | A local repository has no record table and no relay; a verdict of another repository's fetch shown as the target's |
+| (c) A local repository relays the database for the versions it copied from a verified remote | The relay through a virtual keeps working | A relay rule per version, and a local repository that sends lookups out |
+
+**Choice:** (a). **Applied in the spec:** R-GO-009, R-GO-014.
+
 ## What this does not cover
 
 ### H-3380 · A module the checksum database lacks is stored unverified
@@ -1510,3 +1570,11 @@ different versions. Live since GO-7, where the newest version the caller may rea
 the repository does not hold, or the caller may not read, is not shown, while the go command, which reads `@latest`'s `go.mod`, honours
 it. What makes it real: a retracted version fetched through a remote that never stored the retracting one, or a reader whose patterns
 leave out the newest version.
+
+### H-3545 · A public module copied into a local repository is private to a virtual's relay
+
+Component: the copy (R-GO-009, Q-GO-41) and a virtual's relay (R-GO-014, Q-GO-35). Subject: a public module version promoted from a
+remote into a local repository that is a member of a virtual. Live since M8-8. The relay refuses a lookup of a module any local member
+holds, so through the virtual the go command's check of that module answers `404`: a client that reaches no internet and has no
+`GONOSUMDB` entry for the path fails, though the database knows the version. What makes it real: a promotion of public modules into a
+local member of the virtual the clients use. A relay that sends a lookup for a version whose hashes a remote verified would close it.
