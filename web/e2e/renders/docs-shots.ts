@@ -351,7 +351,7 @@ export function maskAria(snapshot: string, shot?: Pick<DocsShot, 'maskNumbers' |
     .replace(/\b(?:yesterday|today|tomorrow|just now)\b/gi, '<time>')
     .replace(/\b(?:last|next|this) (?:week|month|quarter|year)\b/g, '<time>')
     .replace(/\bnow\b/g, '<time>');
-  return oneTime((shot?.maskNumbers ? masked.replace(/\d[\d,.]*/g, '<n>').replace(/<n> (?:[KMGT]i?)?B\b/g, '<n> <unit>') : masked).trimEnd() + '\n');
+  return oneTime((shot?.maskNumbers ? masked.replace(/\d[\d,.]*/g, '<n>').replace(/<n> (?:[kKMGT]i?)?B\b/g, '<n> <unit>') : masked).trimEnd() + '\n');
 }
 
 /**

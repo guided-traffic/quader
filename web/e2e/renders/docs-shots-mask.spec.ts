@@ -33,3 +33,9 @@ test('R-UI-276 a bare digest is masked, a number of twelve digits or more is not
 test('R-UI-276 a hex word shorter than twelve and a word with a letter beyond f stay', () => {
   expect(maskAria('- text: abcdef01234 abcdef0123456g')).toBe('- text: abcdef01234 abcdef0123456g\n');
 });
+
+test('R-UI-276 with numbers masked, every size unit is one unit, the SI kilobyte included', () => {
+  expect(maskAria('- row "From the cache per hour 12.4 kB of 3 MB 980 B of 2 GiB"', { maskNumbers: true })).toBe(
+    '- row "From the cache per hour <n> <unit> of <n> <unit> <n> <unit> of <n> <unit>"\n',
+  );
+});
