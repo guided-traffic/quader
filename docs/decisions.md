@@ -18099,10 +18099,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1055 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1056 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1055 questions</summary>
+<summary>Q-UI: 1056 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19161,6 +19161,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2129](spec/api-and-ui.md#q-ui-2129--the-render-seed-seeds-a-cleanup-rule-again-when-it-no-longer-stands-as-seeded) | The render seed seeds a cleanup rule again when it no longer stands as seeded | Decided by the development agent on 2026-12-14 (RS-24) | (a) A found rule is kept only with one run, the seed's, started today, and its next scheduled run more than six hours ahead; any other is deleted (its marks with it) and seeded again | — |
 | [Q-UI-2132](spec/api-and-ui.md#q-ui-2132--the-approval-page-of-a-terraform-login-names-the-host-and-opens-the-loopback-when-approved) | The approval page of a Terraform login names the host and opens the loopback when approved | Decided by the development agent on 2026-12-14 (FC-30) | (a) "Approve Terraform login" with the facts Host, Started from, Started, Waits until; the access as one line; approving opens the redirect in the same tab, which `loopbackRedirect` accepts only for `http` on `localhost`, `127.0.0.1` or `[::1]` | — |
 | [Q-UI-2133](spec/api-and-ui.md#q-ui-2133--a-terraform-logins-token-is-listed-as-a-terraform-login-on-its-time) | A Terraform login's token is listed as a Terraform login on its time | Decided by the development agent on 2026-12-14 (FC-30) | (a) **Terraform login on <time>** from `createdVia: terraform-login` | — |
+| [Q-UI-2134](spec/api-and-ui.md#q-ui-2134--the-first-chip-always-stands-squeezed-where-it-does-not-fit-whole) | The first chip always stands, squeezed where it does not fit whole | Decided by the development agent on 2026-12-14 | (a) The first chip always stands; where it does not fit whole it takes the room left and its value ends in an ellipsis, its whole text the tooltip | — |
 
 </details>
 
