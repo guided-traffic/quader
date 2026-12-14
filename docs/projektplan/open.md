@@ -326,8 +326,15 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    counts as private to the checksum relay (H-3545); a Helm chart copied from a remote without its `.prov` arrives unsigned (H-3546); an
    Ansible version copied from a remote takes no upstream signature along (H-3548) and shows its documentation after the target's reindex
    (H-3547); a refused Debian unit can leave a spurious index build (`pendingRaises` survives the savepoint); a copied Terraform version
-   whose row is lost cannot be reindexed (H-3549); `package.published` details are not held to the event's schema. **Next of M8:** M8-P6
-   (`Register`'s requirement), then H-3538 with these leftovers.
+   whose row is lost cannot be reindexed (H-3549); `package.published` details are not held to the event's schema. M8-P5 landed on
+   2026-12-14: the repository's **Trash can** page (More actions), the administrators' `/admin/trash` with **Empty trash can**, and
+   Settings › Storage › Trash; one row per deletion named by what was deleted (an image by its tag, Q-API-540), its files with their
+   checksums in the details, a restore's reason and **Restore and replace** in the row, a restore job's progress live; the delete dialog
+   says how long a deletion is kept; `GET /api/v1/trash-can/settings` for every signed-in caller (Q-API-539, Q-UI-2085, Q-UI-2086). What
+   it left: a user whose `deploy` covers one folder gets no menu item and no **Restore** though the server allows it (H-3551, with H-3537:
+   a permission check "anywhere in this repository"); files after the eighth of a deletion are only counted (H-3552); the storage page's
+   capacity section resets unsaved edits on every live refresh (older than M8-P5). **Next of M8:** M8-P6 (`Register`'s requirement) with
+   H-3538, then these leftovers.
 5. **What is begun, built whole; what is left, worked off** (the owner, 2026-12-13, [decisions.md](decisions.md#2026-12-13--this-session-completes-what-is-begun-no-new-registry)): no format of block D is
    begun. Planned on 2026-12-13 in two plans: [formats-completion-plan.md](plans/formats-completion-plan.md) (every begun format
    whole, Hugging Face's L3 included: 40 packages FC-1 to FC-42, 76 builder-days, FC-6 only on the owner's answer to Q-NPM-68, §4) and
