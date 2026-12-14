@@ -13149,10 +13149,10 @@ export interface paths {
         };
         /**
          * List what a cleanup run did to each version
-         * @description The versions (or files) a run selected, marked, unmarked, removed, found no longer matching or failed on, in their order, kept for
-         *     `cleanup.item_detail_retention` (R-STOR-042), and one row `skipped` per repository the run did not judge, with the reason in
-         *     `message` (a Bastion that distributes it leaves its downloads unknown to `notDownloadedForDays`, bastion.md R-BAS-140); `status`
-         *     filters. Permission as for the run.
+         * @description The versions (or files) a run selected, marked, unmarked, removed, found no longer matching, failed on or matched but kept, in
+         *     their order, kept for `cleanup.item_detail_retention` (R-STOR-042); a `kept` row names in `reasons` every protection that kept it
+         *     (Q-STOR-790). One row `skipped` per repository the run did not judge, with the reason in `message` (a Bastion that distributes it
+         *     leaves its downloads unknown to `notDownloadedForDays`, bastion.md R-BAS-140); `status` filters. Permission as for the run.
          */
         get: operations["listCleanupRunItems"];
         put?: never;
@@ -29006,6 +29006,8 @@ export interface components {
             /** @description Marks an execution found the rule no longer selects; their versions stay. */
             unmatched: number;
             failed: number;
+            /** @description Versions the rule matched and a protection kept (Q-STOR-790): the items of the status `kept`, which say why. No bound of the run counts them. */
+            kept: number;
             /** @description The logical size of what the run selected, marked or removed. */
             bytes: number;
             /** @description Of it, the content no other item holds, which collection frees after storage.gc.grace_period. */
@@ -29028,6 +29030,10 @@ export interface components {
             items: components["schemas"]["CleanupRunItem"][];
             /** @description It selected more units than `items` names. */
             more: boolean;
+            /** @description The units it matched and a protection kept (Q-STOR-790). */
+            kept: number;
+            /** @description The first units it matched and kept, each with the status `kept` and its reasons. */
+            keptItems: components["schemas"]["CleanupRunItem"][];
             /** @description Why it stopped early (`max_run_duration`, `max_versions_per_run`); null for a complete preview. */
             error: components["schemas"]["CleanupRunError"] | null;
             warnings: components["schemas"]["CleanupWarning"][];
@@ -29043,10 +29049,10 @@ export interface components {
             version: string;
             path: string;
             /**
-             * @description `skipped` is a repository the run did not judge (R-BAS-140): package, version and path are empty, message says why.
+             * @description `skipped` is a repository the run did not judge (R-BAS-140): package, version and path are empty, message says why. `kept` is a version the rule matched and a protection kept: `reasons` says which; a marked one lost its mark, which `message` says.
              * @enum {string}
              */
-            status: "selected" | "marked" | "unmarked" | "removed" | "unmatched" | "failed" | "skipped";
+            status: "selected" | "marked" | "unmarked" | "removed" | "unmatched" | "failed" | "skipped" | "kept";
             sizeBytes: number;
             bytesFreed: number;
             /** Format: date-time */
@@ -29054,6 +29060,18 @@ export interface components {
             /** Format: date-time */
             lastDownloadedAt: string | null;
             message: string | null;
+            /** @description Why a `kept` item was kept, the core's reasons first; empty for every other status. */
+            reasons: components["schemas"]["CleanupKeptReason"][];
+        };
+        /** @description Why a cleanup run kept a version its rule matched (storage.md R-STOR-038, Q-STOR-790). */
+        CleanupKeptReason: {
+            /**
+             * @description `latest` the package's latest version; `exception` a person kept it against the rule; `withheld` the format withholds it (a restore's replay); the format's protections: `dist-tag` an npm dist-tag names it, `suite-newest` it is the newest a Debian suite lists, `ref` a Hugging Face branch, tag or revision names the commit.
+             * @enum {string}
+             */
+            kind: "latest" | "exception" | "withheld" | "dist-tag" | "suite-newest" | "ref";
+            /** @description The instance of the format's protection (the dist-tag `next`, the suite, component and architecture `bookworm/main/amd64`, the ref `main`); empty for the core's kinds. */
+            detail: string;
         };
         CleanupRunItemPage: {
             items: components["schemas"]["CleanupRunItem"][];
@@ -55768,7 +55786,7 @@ export interface operations {
     listCleanupRunItems: {
         parameters: {
             query?: {
-                status?: "selected" | "marked" | "unmarked" | "removed" | "unmatched" | "failed" | "skipped";
+                status?: "selected" | "marked" | "unmarked" | "removed" | "unmatched" | "failed" | "skipped" | "kept";
                 /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
                 limit?: components["parameters"]["Limit"];
                 /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */

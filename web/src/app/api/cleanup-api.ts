@@ -16,8 +16,11 @@ export type CleanupExecute = Schema<'CleanupExecute'>;
 export type CleanupRun = Schema<'CleanupRun'>;
 export type CleanupRunStatus = CleanupRun['status'];
 export type CleanupRunKind = CleanupRun['kind'];
-/** A version (or a file) a run selected, marked, removed or found no longer matching (R-STOR-042). */
+/** A version (or a file) a run selected, marked, removed, found no longer matching or kept (R-STOR-042). */
 export type CleanupRunItem = Schema<'CleanupRunItem'>;
+export type CleanupRunItemStatus = CleanupRunItem['status'];
+/** Why a run kept a version its rule matched (Q-STOR-790): the kind of the protection and, for a format's, its detail. */
+export type CleanupKeptReason = Schema<'CleanupKeptReason'>;
 /** The answer of Disable all: the rules disabled and the open runs stopped (R-API-043). */
 export type CleanupRulesDisabled = Schema<'CleanupRulesDisabled'>;
 /** What an unsaved rule would select now (Q-STOR-554): the counts, the bytes, its first 20 units and its warnings; nothing is stored. */
@@ -83,8 +86,12 @@ export abstract class CleanupApi {
   /** Every run of every scope (the administrator), newest first. */
   abstract allRuns(): Promise<readonly CleanupRun[]>;
   abstract getRun(runId: string): Promise<CleanupRun>;
-  /** A page of a run's items in their order. */
-  abstract runItems(runId: string, limit: number): Promise<{ readonly items: readonly CleanupRunItem[]; readonly more: boolean }>;
+  /** A page of a run's items in their order, of one status when given (`kept`: the versions it kept, with why). */
+  abstract runItems(
+    runId: string,
+    limit: number,
+    status?: CleanupRunItemStatus,
+  ): Promise<{ readonly items: readonly CleanupRunItem[]; readonly more: boolean }>;
   abstract stop(runId: string): Promise<CleanupRun>;
   /** Keep: removes the mark and keeps the version against its rule (`delete` on the version). */
   abstract keep(markId: string): Promise<void>;
@@ -165,8 +172,13 @@ export class HttpCleanupApi extends CleanupApi {
     return (await this.client.getJson<CleanupRun>(`/api/v1/cleanup-runs/${seg(runId)}`)).body;
   }
 
-  async runItems(runId: string, limit: number): Promise<{ readonly items: readonly CleanupRunItem[]; readonly more: boolean }> {
-    const page = (await this.client.getJson<Paged<CleanupRunItem>>(`/api/v1/cleanup-runs/${seg(runId)}/items`, { params: { limit } })).body;
+  async runItems(
+    runId: string,
+    limit: number,
+    status?: CleanupRunItemStatus,
+  ): Promise<{ readonly items: readonly CleanupRunItem[]; readonly more: boolean }> {
+    const params = status ? { limit, status } : { limit };
+    const page = (await this.client.getJson<Paged<CleanupRunItem>>(`/api/v1/cleanup-runs/${seg(runId)}/items`, { params })).body;
     return { items: page.items, more: page.nextCursor !== null };
   }
 

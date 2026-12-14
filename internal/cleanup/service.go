@@ -650,7 +650,7 @@ func (s *Service) runEvent(ctx context.Context, tx meta.Tx, c Caller, typ string
 	d := map[string]any{
 		"run": run.ID, "kind": run.Kind, "status": run.Status, "errorCode": run.ErrorCode,
 		"evaluated": run.Evaluated, "selected": run.Selected, "marked": run.Marked, "unmarked": run.Unmarked, "removed": run.Removed,
-		"unmatched": run.Unmatched, "failed": run.Failed, "bytes": run.Bytes, "bytesFreed": run.BytesFreed,
+		"unmatched": run.Unmatched, "failed": run.Failed, "kept": run.Kept, "bytes": run.Bytes, "bytesFreed": run.BytesFreed,
 	}
 	return s.event(ctx, tx, c, typ, r, d)
 }

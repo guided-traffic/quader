@@ -136,11 +136,12 @@ func num(v any) int64 {
 	return int64(f)
 }
 
-// TestR_STOR_041_PreviewMarkKeepExecute: one rule of a repository through its whole life. A preview selects and changes nothing; a run
-// marks; a version's reads carry the mark; Keep removes it and the next run does not mark it again; a version downloaded after its mark
-// is no longer selected and loses its mark at the execution, which deletes only what is still marked and selected, through npm's own
-// removal (the package document no longer lists it); the latest version is never touched. Integration, about 4 s, 5 npm versions of a
-// few hundred bytes.
+// TestR_STOR_041_PreviewMarkKeepExecute: one rule of a repository through its whole life. A preview selects and changes nothing, and
+// names the latest it matched but kept with both reasons, stored as the run's kept items and the report's cell (R-STOR-042, Q-STOR-790);
+// a run marks; a version's reads carry the mark; Keep removes it and the next run does not mark it again but names it kept for its
+// exception; a version downloaded after its mark is no longer selected and loses its mark at the execution, which deletes only what is
+// still marked and selected, through npm's own removal (the package document no longer lists it); the latest version is never touched.
+// Integration, about 4 s, 5 npm versions of a few hundred bytes.
 func TestR_STOR_041_PreviewMarkKeepExecute(t *testing.T) {
 	e := newEnv(t)
 	for i, v := range []string{"1.0.0", "1.1.0", "1.2.0", "1.3.0", "2.0.0"} {
@@ -160,17 +161,23 @@ func TestR_STOR_041_PreviewMarkKeepExecute(t *testing.T) {
 		}
 	})
 
-	t.Run("a preview selects every version but the latest and changes nothing", func(t *testing.T) {
+	t.Run("a preview selects every version but the latest, names why it kept the latest, and changes nothing", func(t *testing.T) {
 		run := e.must(e.do("POST", rules+"/old-ones/runs", e.tokMaint, map[string]any{"dryRun": true}), 202)
 		run = e.waitRun(run["id"].(string))
-		if run["status"] != "completed" || num(run["selected"]) != 4 || num(run["bytes"]) <= 0 || num(run["marked"]) != 0 {
+		if run["status"] != "completed" || num(run["selected"]) != 4 || num(run["bytes"]) <= 0 || num(run["marked"]) != 0 || num(run["kept"]) != 1 {
 			t.Fatalf("%v", run)
 		}
 		if got := e.versions("@acme/w"); len(got) != 5 {
 			t.Fatalf("a preview removed %v", got)
 		}
+		kept := e.must(e.do("GET", "/api/v1/cleanup-runs/"+run["id"].(string)+"/items?status=kept", e.tokMaint, nil), 200)["items"].([]any)
+		if len(kept) != 1 || kept[0].(map[string]any)["version"] != "2.0.0" ||
+			fmt.Sprint(kept[0].(map[string]any)["reasons"]) != "[map[detail: kind:latest] map[detail:latest kind:dist-tag]]" {
+			t.Fatalf("the kept items: %v", kept)
+		}
 		report := e.do("GET", "/api/v1/cleanup-runs/"+run["id"].(string)+"/report", e.tokMaint, nil)
-		if report.Status != 200 || strings.Count(string(report.Body), "\r\n") != 5 || !strings.Contains(string(report.Body), "it/npm-ci,@acme/w,1.0.0") {
+		if report.Status != 200 || strings.Count(string(report.Body), "\r\n") != 6 || !strings.Contains(string(report.Body), "it/npm-ci,@acme/w,1.0.0") ||
+			!strings.Contains(string(report.Body), ",kept,") || !strings.Contains(string(report.Body), ",latest; dist-tag latest\r\n") {
 			t.Fatalf("report %d:\n%s", report.Status, report.Body)
 		}
 	})
@@ -183,7 +190,8 @@ func TestR_STOR_041_PreviewMarkKeepExecute(t *testing.T) {
 		}
 		p := e.must(e.do("POST", rules+"/preview", e.tokMaint, body), 200)
 		items, _ := p["items"].([]any)
-		if p["status"] != "completed" || num(p["selected"]) != 4 || num(p["bytes"]) <= 0 || len(items) != 4 || p["more"] != false || p["error"] != nil {
+		if p["status"] != "completed" || num(p["selected"]) != 4 || num(p["bytes"]) <= 0 || len(items) != 4 || p["more"] != false || p["error"] != nil ||
+			num(p["kept"]) != 1 || len(p["keptItems"].([]any)) != 1 {
 			t.Fatalf("%v", p)
 		}
 		var got []string
@@ -228,8 +236,12 @@ func TestR_STOR_041_PreviewMarkKeepExecute(t *testing.T) {
 		}
 		e.must(e.do("POST", "/api/v1/cleanup-marks/"+keep+"/keep", e.tokMaint, nil), 200)
 		run = e.must(e.do("POST", rules+"/old-ones/runs", e.tokMaint, nil), 202)
-		if run = e.waitRun(run["id"].(string)); num(run["marked"]) != 0 || num(run["selected"]) != 3 {
+		if run = e.waitRun(run["id"].(string)); num(run["marked"]) != 0 || num(run["selected"]) != 3 || num(run["kept"]) != 2 {
 			t.Fatalf("the kept version was selected again: %v", run)
+		}
+		kept := e.must(e.do("GET", "/api/v1/cleanup-runs/"+run["id"].(string)+"/items?status=kept", e.tokMaint, nil), 200)["items"].([]any)
+		if why := fmt.Sprint(kept); !strings.Contains(why, "version:1.0.0") || !strings.Contains(why, "kind:exception") {
+			t.Fatalf("the exception is not named: %v", kept)
 		}
 		ex := e.must(e.do("GET", rules+"/old-ones/exceptions", e.tokMaint, nil), 200)["items"].([]any)
 		if len(ex) != 1 || ex[0].(map[string]any)["version"] != "1.0.0" {

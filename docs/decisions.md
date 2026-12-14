@@ -13384,10 +13384,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-228 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+229 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 228 questions</summary>
+<summary>Q-API: 229 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13619,6 +13619,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-568](spec/api-and-ui.md#q-api-568--the-package-search-finds-a-version-by-its-wiki-text-for-a-reader-of-that-wiki-ranked-below-every-other-match) | The package search finds a version by its wiki text for a reader of that wiki, ranked below every other match | Decided by the development agent on 2026-12-14 (RS-30) | (a) An optional hook per format; the view keeps a found version while `MayReadWiki` says yes for it in the repository whose row it is, and ranks it −1 | [ADR-555](#adr-555--the-format-contract-gains-the-package-search-over-wiki-text) |
 | [Q-API-569](spec/api-and-ui.md#q-api-569--a-suggestion-found-by-a-versions-wiki-text-ranks-below-every-match-of-a-name) | A suggestion found by a version's wiki text ranks below every match of a name | Decided by the development agent on 2026-12-14 (RS-30) | (a) Rung D after statements A to C while they leave room: at most 200 versions per format with the hook, one lookup, each kept while `MayReadWiki` says yes, rank 5 | [ADR-555](#adr-555--the-format-contract-gains-the-package-search-over-wiki-text) |
 | [Q-API-570](spec/api-and-ui.md#q-api-570--the-description-search-is-held-to-the-artifacts-on-the-in-memory-port-and-on-the-statement) | The description search is held to the artifacts on the in-memory port and on the statement | Decided by the development agent on 2026-12-14 (RS-32) | (a) One case per format in the area `search`, PostgreSQL alone, the version written by the data port | — |
+| [Q-API-571](spec/api-and-ui.md#q-api-571--a-kept-versions-reasons-are-a-closed-list-of-kinds-with-a-detail-on-every-item) | A kept version's reasons are a closed list of kinds with a detail, on every item | Decided by the development agent on 2026-12-14 (RS-40) | (a) `CleanupRunItem.reasons`, an array always present (empty on a row that is not `kept`), of `{kind, detail}` with `kind` an enum of the core's and the formats' kinds; `CleanupRun.kept`; the unsaved preview's `kept` and `keptItems` (at most 20) beside its `items` | — |
 
 </details>
 
@@ -17626,10 +17627,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-347 questions on [spec/storage.md](spec/storage.md).
+349 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 347 questions</summary>
+<summary>Q-STOR: 349 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17980,6 +17981,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-786](spec/storage.md#q-stor-786--the-operator-check-ends-a-connection-that-proves-unreachable) | The operator check ends a connection that proves unreachable | Decided by the development agent on 2026-12-14 (RS-27) | (a) End the connection's checks after three copies in a row whose every attempt found the store unreachable (refused, DNS, no route, a timeout); report it `unreachable` with the copies not checked, no error of the run, exit `75` | — |
 | [Q-STOR-787](spec/storage.md#q-stor-787--a-formats-hook-drops-the-rows-of-the-documents-the-cache-cleanup-removes) | A format's hook drops the rows of the documents the cache cleanup removes | Decided by the development agent on 2026-12-14 (RS-28) | (a) An optional interface of the remote adapter, called once per batch of at most 500 entries of one repository in the transaction that deletes them, keyed by canonical path and variant; `Descriptor.DocumentRows` states it and kit check 34 holds the two to each other | [ADR-551](#adr-551--the-format-contract-gains-the-hook-that-drops-the-rows-of-a-removed-document) |
 | [Q-STOR-788](spec/storage.md#q-stor-788--what-a-format-keeps-of-a-removed-documents-rows) | What a format keeps of a removed document's rows | Decided by the development agent on 2026-12-14 (RS-28) | (a) for each. | [ADR-551](#adr-551--the-format-contract-gains-the-hook-that-drops-the-rows-of-a-removed-document) |
+| [Q-STOR-790](spec/storage.md#q-stor-790--a-run-names-every-version-its-rule-matched-and-a-protection-kept-with-each-protection) | A run names every version its rule matched and a protection kept, with each protection | Decided by the development agent on 2026-12-14 (RS-40) | (a) A version is *matched* when every condition and pattern selects it (the newest N of `keepNewest` are not); a matched version a protection holds is a row `kept` with every reason, in every kind of run; a mark whose version is kept goes, as `kept` instead of `unmatched` or `unmarked` | [ADR-331](#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules), [ADR-499](#adr-499--a-branch-or-tag-a-hugging-face-remote-stores-protects-its-commit-from-a-cleanup-rule) |
+| [Q-STOR-791](spec/storage.md#q-stor-791--a-withheld-version-is-matched-in-the-order-of-every-version-of-its-package) | A withheld version is matched in the order of every version of its package | Decided by the development agent on 2026-12-14 (RS-40) | (a) Match it in the order of every version, the withheld included; the live versions' selection stays the order of the live ones alone | — |
 
 </details>
 
@@ -18114,10 +18117,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1056 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1057 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1056 questions</summary>
+<summary>Q-UI: 1057 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19177,6 +19180,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2132](spec/api-and-ui.md#q-ui-2132--the-approval-page-of-a-terraform-login-names-the-host-and-opens-the-loopback-when-approved) | The approval page of a Terraform login names the host and opens the loopback when approved | Decided by the development agent on 2026-12-14 (FC-30) | (a) "Approve Terraform login" with the facts Host, Started from, Started, Waits until; the access as one line; approving opens the redirect in the same tab, which `loopbackRedirect` accepts only for `http` on `localhost`, `127.0.0.1` or `[::1]` | — |
 | [Q-UI-2133](spec/api-and-ui.md#q-ui-2133--a-terraform-logins-token-is-listed-as-a-terraform-login-on-its-time) | A Terraform login's token is listed as a Terraform login on its time | Decided by the development agent on 2026-12-14 (FC-30) | (a) **Terraform login on <time>** from `createdVia: terraform-login` | — |
 | [Q-UI-2134](spec/api-and-ui.md#q-ui-2134--the-first-chip-always-stands-squeezed-where-it-does-not-fit-whole) | The first chip always stands, squeezed where it does not fit whole | Decided by the development agent on 2026-12-14 | (a) The first chip always stands; where it does not fit whole it takes the room left and its value ends in an ellipsis, its whole text the tooltip | — |
+| [Q-UI-2136](spec/api-and-ui.md#q-ui-2136--a-runs-kept-versions-are-a-count-in-its-outcome-and-a-fold-in-its-details) | A run's kept versions are a count in its outcome and a fold in its details | Decided by the development agent on 2026-12-14 (RS-40) under the owner's rules "simple by default, details on demand" (2026-11-12) and "a hash is a detail" (2026-12-11) | (a) The count in the run's outcome; **Details**, the one word of every finished run on the rule's page (R-UI-163), opens its section (the newest preview opens by itself) with what it did, its skipped repositories, its report and the fold "N versions kept" over one row per kept version and its reasons | — |
 
 </details>
 

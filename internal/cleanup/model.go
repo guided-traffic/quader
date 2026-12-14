@@ -76,7 +76,33 @@ const (
 	// ItemSkipped is a repository the run did not judge, one row per repository with the reason (R-BAS-140): a Bastion that
 	// distributes it leaves its downloads unknown to "not downloaded for N days".
 	ItemSkipped = "skipped"
+	// ItemKept is a version the rule matched and a protection kept, with every reason that kept it (Q-STOR-790).
+	ItemKept = "kept"
 )
+
+// Reason is why a run kept a version its rule matched (storage.md R-STOR-042, Q-STOR-790): Kind names the protection, Detail the
+// instance of it a person reads (the dist-tag `next`, the suite `bookworm/main/amd64`, the ref `main`). The core's kinds carry no
+// detail; a format's are its formats.Protection as it names them.
+type Reason struct {
+	Kind   string `json:"kind"`
+	Detail string `json:"detail,omitempty"`
+}
+
+// The kinds of a [Reason] the core gives, whatever the format.
+const (
+	// ReasonLatest: the version is its package's latest.
+	ReasonLatest = "latest"
+	// ReasonException: a person kept the version against the rule (R-STOR-041).
+	ReasonException = "exception"
+	// ReasonWithheld: the format withholds the version (a restore's replay, R-HA-054); it is the administrator's.
+	ReasonWithheld = "withheld"
+)
+
+// Held is a unit a rule matched and kept, with every reason that kept it: the core's first, then the format's.
+type Held struct {
+	Unit
+	Reasons []Reason
+}
 
 // The scopes of a rule.
 const (
@@ -268,13 +294,15 @@ func SnapshotOf(r Rule) Snapshot {
 
 // Counters are what a run counted.
 type Counters struct {
-	Evaluated  int64 `json:"evaluated"`
-	Selected   int64 `json:"selected"`
-	Marked     int64 `json:"marked"`
-	Unmarked   int64 `json:"unmarked"`
-	Removed    int64 `json:"removed"`
-	Unmatched  int64 `json:"unmatched"`
-	Failed     int64 `json:"failed"`
+	Evaluated int64 `json:"evaluated"`
+	Selected  int64 `json:"selected"`
+	Marked    int64 `json:"marked"`
+	Unmarked  int64 `json:"unmarked"`
+	Removed   int64 `json:"removed"`
+	Unmatched int64 `json:"unmatched"`
+	Failed    int64 `json:"failed"`
+	// Kept counts the versions the rule matched and a protection kept: the items of the status kept.
+	Kept       int64 `json:"kept"`
 	Bytes      int64 `json:"bytes"`
 	BytesFreed int64 `json:"bytes_freed"`
 }
@@ -327,6 +355,8 @@ type RunItem struct {
 	LastDownloadAt *time.Time `json:"last_download_at"`
 	Status         string     `json:"status"`
 	Message        *string    `json:"message"`
+	// Reasons are why a kept item was kept; none for every other status.
+	Reasons []Reason `json:"reasons"`
 }
 
 // Mark is a version or file a rule marked for a scheduled deletion.

@@ -1765,6 +1765,36 @@ func (e CleanupExecuteMode) Valid() bool {
 	}
 }
 
+// Defines values for CleanupKeptReasonKind.
+const (
+	CleanupKeptReasonKindDistTag     CleanupKeptReasonKind = "dist-tag"
+	CleanupKeptReasonKindException   CleanupKeptReasonKind = "exception"
+	CleanupKeptReasonKindLatest      CleanupKeptReasonKind = "latest"
+	CleanupKeptReasonKindRef         CleanupKeptReasonKind = "ref"
+	CleanupKeptReasonKindSuiteNewest CleanupKeptReasonKind = "suite-newest"
+	CleanupKeptReasonKindWithheld    CleanupKeptReasonKind = "withheld"
+)
+
+// Valid indicates whether the value is a known member of the CleanupKeptReasonKind enum.
+func (e CleanupKeptReasonKind) Valid() bool {
+	switch e {
+	case CleanupKeptReasonKindDistTag:
+		return true
+	case CleanupKeptReasonKindException:
+		return true
+	case CleanupKeptReasonKindLatest:
+		return true
+	case CleanupKeptReasonKindRef:
+		return true
+	case CleanupKeptReasonKindSuiteNewest:
+		return true
+	case CleanupKeptReasonKindWithheld:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CleanupRuleAction.
 const (
 	CleanupRuleActionDelete   CleanupRuleAction = "delete"
@@ -1951,6 +1981,7 @@ func (e CleanupRunTrigger) Valid() bool {
 // Defines values for CleanupRunItemStatus.
 const (
 	CleanupRunItemStatusFailed    CleanupRunItemStatus = "failed"
+	CleanupRunItemStatusKept      CleanupRunItemStatus = "kept"
 	CleanupRunItemStatusMarked    CleanupRunItemStatus = "marked"
 	CleanupRunItemStatusRemoved   CleanupRunItemStatus = "removed"
 	CleanupRunItemStatusSelected  CleanupRunItemStatus = "selected"
@@ -1963,6 +1994,8 @@ const (
 func (e CleanupRunItemStatus) Valid() bool {
 	switch e {
 	case CleanupRunItemStatusFailed:
+		return true
+	case CleanupRunItemStatusKept:
 		return true
 	case CleanupRunItemStatusMarked:
 		return true
@@ -11575,6 +11608,7 @@ func (e GetCiSnippetParamsFormat) Valid() bool {
 // Defines values for ListCleanupRunItemsParamsStatus.
 const (
 	ListCleanupRunItemsParamsStatusFailed    ListCleanupRunItemsParamsStatus = "failed"
+	ListCleanupRunItemsParamsStatusKept      ListCleanupRunItemsParamsStatus = "kept"
 	ListCleanupRunItemsParamsStatusMarked    ListCleanupRunItemsParamsStatus = "marked"
 	ListCleanupRunItemsParamsStatusRemoved   ListCleanupRunItemsParamsStatus = "removed"
 	ListCleanupRunItemsParamsStatusSelected  ListCleanupRunItemsParamsStatus = "selected"
@@ -11587,6 +11621,8 @@ const (
 func (e ListCleanupRunItemsParamsStatus) Valid() bool {
 	switch e {
 	case ListCleanupRunItemsParamsStatusFailed:
+		return true
+	case ListCleanupRunItemsParamsStatusKept:
 		return true
 	case ListCleanupRunItemsParamsStatusMarked:
 		return true
@@ -16767,6 +16803,12 @@ type CleanupDraftPreview struct {
 	// Items The first units it selected, in the order a run records them, each with the status `selected`.
 	Items []CleanupRunItem `json:"items"`
 
+	// Kept The units it matched and a protection kept (Q-STOR-790).
+	Kept int `json:"kept"`
+
+	// KeptItems The first units it matched and kept, each with the status `kept` and its reasons.
+	KeptItems []CleanupRunItem `json:"keptItems"`
+
 	// More It selected more units than `items` names.
 	More     bool                      `json:"more"`
 	Selected int                       `json:"selected"`
@@ -16811,6 +16853,18 @@ type CleanupExecuteMode string
 type CleanupKept struct {
 	ExceptionId openapi_types.UUID `json:"exceptionId"`
 }
+
+// CleanupKeptReason Why a cleanup run kept a version its rule matched (storage.md R-STOR-038, Q-STOR-790).
+type CleanupKeptReason struct {
+	// Detail The instance of the format's protection (the dist-tag `next`, the suite, component and architecture `bookworm/main/amd64`, the ref `main`); empty for the core's kinds.
+	Detail string `json:"detail"`
+
+	// Kind `latest` the package's latest version; `exception` a person kept it against the rule; `withheld` the format withholds it (a restore's replay); the format's protections: `dist-tag` an npm dist-tag names it, `suite-newest` it is the newest a Debian suite lists, `ref` a Hugging Face branch, tag or revision names the commit.
+	Kind CleanupKeptReasonKind `json:"kind"`
+}
+
+// CleanupKeptReasonKind `latest` the package's latest version; `exception` a person kept it against the rule; `withheld` the format withholds it (a restore's replay); the format's protections: `dist-tag` an npm dist-tag names it, `suite-newest` it is the newest a Debian suite lists, `ref` a Hugging Face branch, tag or revision names the commit.
+type CleanupKeptReasonKind string
 
 // CleanupMark defines model for CleanupMark.
 type CleanupMark struct {
@@ -16940,11 +16994,14 @@ type CleanupRun struct {
 	Failed     int                `json:"failed"`
 	FinishedAt *time.Time         `json:"finishedAt"`
 	Id         openapi_types.UUID `json:"id"`
-	Kind       CleanupRunKind     `json:"kind"`
-	Marked     int                `json:"marked"`
-	QueuedAt   time.Time          `json:"queuedAt"`
-	Removed    int                `json:"removed"`
-	Repository *string            `json:"repository"`
+
+	// Kept Versions the rule matched and a protection kept (Q-STOR-790): the items of the status `kept`, which say why. No bound of the run counts them.
+	Kept       int            `json:"kept"`
+	Kind       CleanupRunKind `json:"kind"`
+	Marked     int            `json:"marked"`
+	QueuedAt   time.Time      `json:"queuedAt"`
+	Removed    int            `json:"removed"`
+	Repository *string        `json:"repository"`
 
 	// Rule The rule as the run ran it.
 	Rule map[string]interface{} `json:"rule"`
@@ -16996,16 +17053,19 @@ type CleanupRunItem struct {
 	Message          *string    `json:"message"`
 	Package          string     `json:"package"`
 	Path             string     `json:"path"`
-	Repository       string     `json:"repository"`
-	Seq              int        `json:"seq"`
-	SizeBytes        int        `json:"sizeBytes"`
 
-	// Status `skipped` is a repository the run did not judge (R-BAS-140): package, version and path are empty, message says why.
+	// Reasons Why a `kept` item was kept, the core's reasons first; empty for every other status.
+	Reasons    []CleanupKeptReason `json:"reasons"`
+	Repository string              `json:"repository"`
+	Seq        int                 `json:"seq"`
+	SizeBytes  int                 `json:"sizeBytes"`
+
+	// Status `skipped` is a repository the run did not judge (R-BAS-140): package, version and path are empty, message says why. `kept` is a version the rule matched and a protection kept: `reasons` says which; a marked one lost its mark, which `message` says.
 	Status  CleanupRunItemStatus `json:"status"`
 	Version string               `json:"version"`
 }
 
-// CleanupRunItemStatus `skipped` is a repository the run did not judge (R-BAS-140): package, version and path are empty, message says why.
+// CleanupRunItemStatus `skipped` is a repository the run did not judge (R-BAS-140): package, version and path are empty, message says why. `kept` is a version the rule matched and a protection kept: `reasons` says which; a marked one lost its mark, which `message` says.
 type CleanupRunItemStatus string
 
 // CleanupRunItemPage defines model for CleanupRunItemPage.

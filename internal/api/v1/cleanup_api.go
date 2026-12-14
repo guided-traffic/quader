@@ -201,6 +201,7 @@ type cleanupRunRep struct {
 	Removed    int64          `json:"removed"`
 	Unmatched  int64          `json:"unmatched"`
 	Failed     int64          `json:"failed"`
+	Kept       int64          `json:"kept"`
 	Bytes      int64          `json:"bytes"`
 	BytesFreed int64          `json:"bytesFreed"`
 	Error      *cleanupRunErr `json:"error"`
@@ -225,8 +226,8 @@ func (s *Server) cleanupRunRep(ctx context.Context, run cleanup.Run) cleanupRunR
 	out := cleanupRunRep{
 		ID: run.ID, RuleID: run.RuleID, RuleKey: run.RuleKey, Scope: run.Scope, Kind: run.Kind, Trigger: run.Trigger, Status: run.Status,
 		QueuedAt: run.QueuedAt, StartedAt: run.StartedAt, FinishedAt: run.FinishedAt, Evaluated: run.Evaluated, Selected: run.Selected,
-		Marked: run.Marked, Unmarked: run.Unmarked, Removed: run.Removed, Unmatched: run.Unmatched, Failed: run.Failed, Bytes: run.Bytes,
-		BytesFreed: run.BytesFreed, Rule: run.Snapshot,
+		Marked: run.Marked, Unmarked: run.Unmarked, Removed: run.Removed, Unmatched: run.Unmatched, Failed: run.Failed, Kept: run.Kept,
+		Bytes: run.Bytes, BytesFreed: run.BytesFreed, Rule: run.Snapshot,
 	}
 	if run.RepoID != nil {
 		out.Repository = cleanupRepoName(ctx, rd, *run.RepoID)
@@ -875,6 +876,27 @@ type cleanupRunItemRep struct {
 	CreatedAt        *time.Time `json:"createdAt"`
 	LastDownloadedAt *time.Time `json:"lastDownloadedAt"`
 	Message          *string    `json:"message"`
+	// Reasons are why a kept item was kept (Q-STOR-790); empty for every other status.
+	Reasons []cleanupReasonRep `json:"reasons"`
+}
+
+// cleanupReasonRep is a CleanupKeptReason.
+type cleanupReasonRep struct {
+	Kind   string `json:"kind"`
+	Detail string `json:"detail"`
+}
+
+// cleanupItemRep is a run's item as the API answers it.
+func cleanupItemRep(it cleanup.RunItem) cleanupRunItemRep {
+	out := cleanupRunItemRep{
+		Seq: it.Seq, Repository: it.Repository, Package: it.Package, Version: it.Version, Path: it.Path, Status: it.Status,
+		SizeBytes: it.Size, BytesFreed: it.BytesFreed, CreatedAt: it.CreatedAt, LastDownloadedAt: it.LastDownloadAt, Message: it.Message,
+		Reasons: make([]cleanupReasonRep, len(it.Reasons)),
+	}
+	for i, r := range it.Reasons {
+		out.Reasons[i] = cleanupReasonRep{Kind: r.Kind, Detail: r.Detail}
+	}
+	return out
 }
 
 // ListCleanupRunItems implements GET /api/v1/cleanup-runs/{runId}/items.
@@ -903,12 +925,7 @@ func (s *Server) ListCleanupRunItems(w http.ResponseWriter, r *http.Request, run
 		return
 	}
 	page := NewPage(lq, items, func(it cleanup.RunItem) []string { return []string{strconv.FormatInt(it.Seq, 10)} })
-	WritePage(w, r, MapPage(page, func(it cleanup.RunItem) cleanupRunItemRep {
-		return cleanupRunItemRep{
-			Seq: it.Seq, Repository: it.Repository, Package: it.Package, Version: it.Version, Path: it.Path, Status: it.Status,
-			SizeBytes: it.Size, BytesFreed: it.BytesFreed, CreatedAt: it.CreatedAt, LastDownloadedAt: it.LastDownloadAt, Message: it.Message,
-		}
-	}))
+	WritePage(w, r, MapPage(page, cleanupItemRep))
 }
 
 // GetCleanupRunReport implements GET /api/v1/cleanup-runs/{runId}/report: the run's items as CSV, streamed.
@@ -1053,6 +1070,8 @@ type cleanupDraftPreviewRep struct {
 	BytesFreed int64               `json:"bytesFreed"`
 	Items      []cleanupRunItemRep `json:"items"`
 	More       bool                `json:"more"`
+	Kept       int64               `json:"kept"`
+	KeptItems  []cleanupRunItemRep `json:"keptItems"`
 	Error      *cleanupRunErr      `json:"error"`
 	Warnings   []cleanupWarningRep `json:"warnings"`
 }
@@ -1072,15 +1091,21 @@ func (s *Server) cleanupPreviewDraft(w http.ResponseWriter, r *http.Request, t c
 		httpserver.Problem(w, r, err)
 		return
 	}
+	writeJSON(w, r, http.StatusOK, cleanupDraftRep(p))
+}
+
+// cleanupDraftRep is the answer of an unsaved rule's preview: its counts, its first selected and its first kept units, its warnings.
+func cleanupDraftRep(p cleanup.DraftPreview) cleanupDraftPreviewRep {
 	out := cleanupDraftPreviewRep{
 		Status: p.Status, Evaluated: p.Evaluated, Selected: p.Selected, Bytes: p.Bytes, BytesFreed: p.BytesFreed, More: p.More,
-		Items: make([]cleanupRunItemRep, 0, len(p.Items)), Warnings: make([]cleanupWarningRep, 0, len(p.Warnings)),
+		Kept: p.Kept, Items: make([]cleanupRunItemRep, 0, len(p.Items)), KeptItems: make([]cleanupRunItemRep, 0, len(p.KeptItems)),
+		Warnings: make([]cleanupWarningRep, 0, len(p.Warnings)),
 	}
 	for _, it := range p.Items {
-		out.Items = append(out.Items, cleanupRunItemRep{
-			Seq: it.Seq, Repository: it.Repository, Package: it.Package, Version: it.Version, Path: it.Path, Status: it.Status,
-			SizeBytes: it.Size, BytesFreed: it.BytesFreed, CreatedAt: it.CreatedAt, LastDownloadedAt: it.LastDownloadAt, Message: it.Message,
-		})
+		out.Items = append(out.Items, cleanupItemRep(it))
+	}
+	for _, it := range p.KeptItems {
+		out.KeptItems = append(out.KeptItems, cleanupItemRep(it))
 	}
 	for _, wr := range p.Warnings {
 		out.Warnings = append(out.Warnings, cleanupWarningRep{Code: wr.Code, Detail: wr.Detail})
@@ -1088,7 +1113,7 @@ func (s *Server) cleanupPreviewDraft(w http.ResponseWriter, r *http.Request, t c
 	if p.Code != "" {
 		out.Error = &cleanupRunErr{Code: p.Code, Detail: p.Detail}
 	}
-	writeJSON(w, r, http.StatusOK, out)
+	return out
 }
 
 // PreviewRepositoryCleanupRule implements POST …/cleanup-rules/preview: what an unsaved rule of the repository would select. It needs

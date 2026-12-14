@@ -7224,7 +7224,9 @@ Priority: **P1** · Covers: RET-003, RET-004, RET-005, RET-006, RET-007, RET-008
   through its optional `formats.CleanupProtector` (npm's dist-tag targets, Debian's newest per suite, package W82-B; the commits a
   Hugging Face remote's branches and tags name, [ADR-499](../decisions.md#adr-499--a-branch-or-tag-a-hugging-face-remote-stores-protects-its-commit-from-a-cleanup-rule)); the versions the
   format withholds (a restore's replay, R-HA-054, `ViewAdapter.Withheld`); the versions a person kept against the rule (R-STOR-041).
-  No protection by signature, vulnerability or malware state is built: the owner named none.
+  No protection by signature, vulnerability or malware state is built: the owner named none. A version the rule matches and a
+  protection keeps is named in the run's items with every protection that holds it (R-STOR-042,
+  [Q-STOR-790](#q-stor-790--a-run-names-every-version-its-rule-matched-and-a-protection-kept-with-each-protection)).
 - **Removal.** A version is removed in a transaction that locks its package's row (`SELECT … FOR UPDATE`, the writers' order) and
   evaluates the package again on what is committed then: a newer version pushed meanwhile becomes the latest, a download flushed
   meanwhile counts. The format's protections are asked before the selection and again after the lock: a writer of the package (a
@@ -7322,13 +7324,16 @@ Priority: **P1** · Covers: RET-014, RET-015, RET-016, RET-017
 - **Marks.** An apply of a `schedule` rule marks what it selects (a row of `cleanup_marks` per rule and version, one per run event
   `cleanup.version.marked` per batch) with the time it is executed: none (the button), the one-time rule's `execute.at`, or
   `execute.afterDays` after the mark. A version marked already keeps its first mark; a marked version of a package the run evaluated
-  that the rule no longer selects loses its mark (`unmarked`).
+  that the rule no longer matches loses its mark (`unmarked`), and one it matches but a protection now keeps loses it too (`kept`, with
+  the reasons and the message "Its scheduled deletion was removed.").
 - **Keep.** `POST /api/v1/cleanup-marks/{markId}/keep` (`delete` on the version) removes the mark and records an exception of the
   version for that rule: the rule never marks or deletes it again until the exception is removed (`cleanup.version.kept`,
   `cleanup.exception.removed`).
 - **Execution.** The button executes every mark of the rule; the dispatch executes the marks whose time came. Every marked version is
-  evaluated again against the rule and the protections, in the removal's transaction (R-STOR-038): one the rule no longer selects
-  loses its mark and stays (`unmatched`, "no longer matches" in the report). An execution only ever deletes less than the marks said.
+  evaluated again against the rule and the protections, in the removal's transaction (R-STOR-038): one the rule no longer matches
+  loses its mark and stays (`unmatched`, "no longer matches" in the report); one it matches but a protection keeps (a dist-tag set on
+  it since the mark, or it became the latest) loses its mark and stays as `kept` with the
+  reasons. An execution only ever deletes less than the marks said.
 - **Stop.** `POST …/stop` ends a queued run `stopped` at once and tells a running one, which ends `stopped` before its next batch on
   whichever worker runs it.
 - **Disable all.** `POST /api/v1/cleanup-rules/disable-all` disables every enabled rule and stops every open run, in one transaction
@@ -7366,16 +7371,42 @@ Priority: **P1** · Covers: RET-020, RET-021
 
 - A run's row keeps the rule as it ran, its kind, trigger, the person who asked, its status (`queued`, `running`, `stopping`,
   `completed`, `completed-with-errors`, `stopped`, `stopped-limit`, `failed`), its times, its error code and detail, and the counts
-  `evaluated`, `selected`, `marked`, `unmarked`, `removed`, `unmatched`, `failed`, `bytes` (logical size) and `bytesFreed` (of it, the
-  content no other item held, which collection frees after its grace).
-- Each version a run selected, marked, unmarked, removed, found no longer matching or failed on is a row of `cleanup_run_items`
-  (repository, package, version, path, size, bytes freed, created, last download, status, message), kept for
+  `evaluated`, `selected`, `marked`, `unmarked`, `removed`, `unmatched`, `kept`, `failed`, `bytes` (logical size) and `bytesFreed` (of
+  it, the content no other item held, which collection frees after its grace).
+- Each version a run selected, marked, unmarked, removed, found no longer matching, kept or failed on is a row of `cleanup_run_items`
+  (repository, package, version, path, size, bytes freed, created, last download, status, message, reasons), kept for
   `cleanup.item_detail_retention`; the runs for `cleanup.history_retention`. The dispatch removes both in bounded batches. A repository
   the run did not judge is one row with the status `skipped`, an empty package, version and path, and the reason in the message: a
   Bastion that distributes it left its downloads unknown to `notDownloadedForDays` ([bastion.md](bastion.md) R-BAS-140; migration
   `00205_bastion_served` adds the status); it counts in none of the run's counts.
+- **Kept versions.** A version the rule's conditions and patterns match (the newest N of `keepNewest` are not matched) and a protection
+  of R-STOR-038 holds is a row with the status `kept`, in a preview as in an apply or an execution, and counts in `kept`
+  ([Q-STOR-790](#q-stor-790--a-run-names-every-version-its-rule-matched-and-a-protection-kept-with-each-protection)). Its `reasons` name
+  every protection that holds it, the core's first (`latest`, `exception`, `withheld`), then the format's sorted by kind and detail:
+
+  | Kind | Detail (example) | Who keeps it |
+  |---|---|---|
+  | `latest` | – | the package's latest version (R-STOR-038) |
+  | `exception` | – | a person's **Keep** against this rule (R-STOR-041) |
+  | `withheld` | – | a version the format withholds after a restore's replay (R-HA-054); matched in the order of every version, the withheld included ([Q-STOR-791](#q-stor-791--a-withheld-version-is-matched-in-the-order-of-every-version-of-its-package)) |
+  | `dist-tag` | `next` | an npm dist-tag names it |
+  | `suite-newest` | `bookworm/main/amd64` | the newest version a Debian suite lists for a component and an architecture |
+  | `ref` | `main` | a branch, a tag or a named revision of a Hugging Face remote names the commit |
+
+  `kept` rows are not counted by `cleanup.max_versions_per_run`; they are bounded by the versions the run evaluates. A preview of an
+  unsaved rule (Q-STOR-554) answers its first 20 kept versions apart from its first 20 selected ones.
+
+  ```mermaid
+  flowchart LR
+      V[a version of the package] --> M{conditions and patterns match?}
+      M -- no --> N[no row]
+      M -- yes --> P{a protection holds?}
+      P -- no --> S[selected · marked · removed]
+      P -- yes --> K["kept, with reasons"]
+  ```
 - The report `GET /api/v1/cleanup-runs/{runId}/report` is the run's items as CSV (RFC 4180, UTF-8, a header and one row per item),
-  read from those rows while they are kept ([Q-STOR-549](#q-stor-549--the-report-is-read-from-the-runs-items)).
+  read from those rows while they are kept ([Q-STOR-549](#q-stor-549--the-report-is-read-from-the-runs-items)); its last column
+  `reasons` holds a kept row's reasons as `kind detail` joined by `; ` (`latest; dist-tag latest`).
 - Metrics: `quader_cleanup_runs_total{outcome}`, `quader_cleanup_versions_removed_total`, `quader_cleanup_bytes_freed_total`,
   `quader_cleanup_versions_marked` (gauge, set by the dispatch).
 
@@ -7386,18 +7417,26 @@ CREATE TABLE cleanup_runs (
     kind text NOT NULL, trigger text NOT NULL, triggered_by uuid NULL, status text NOT NULL, job_id uuid NULL,
     queued_at timestamptz NOT NULL, started_at timestamptz NULL, finished_at timestamptz NULL,
     evaluated bigint, selected bigint, marked bigint, unmarked bigint, removed bigint, unmatched bigint, failed bigint,
-    bytes bigint, bytes_freed bigint, error_code text NULL, error_detail text NULL
+    bytes bigint, bytes_freed bigint, error_code text NULL, error_detail text NULL,
+    kept bigint NOT NULL DEFAULT 0                -- 00274_cleanup_kept
 );
 CREATE TABLE cleanup_run_items (
     run_id uuid NOT NULL REFERENCES cleanup_runs (id) ON DELETE CASCADE, seq bigint,
     repo_id bigint, repository text, package text, version text, path text, version_id bigint NULL, item_id bigint NULL,
-    size bigint, bytes_freed bigint, created_at timestamptz NULL, last_download_at timestamptz NULL, status text, message text NULL
+    size bigint, bytes_freed bigint, created_at timestamptz NULL, last_download_at timestamptz NULL, status text, message text NULL,
+    reasons jsonb NULL                            -- 00274_cleanup_kept: [{"kind": "dist-tag", "detail": "next"}] on a kept row
 );
 ```
 
 Acceptance criteria (built, test/integration/cleanup):
 
 - After a preview that selects four versions, the report is a header and four rows, and every version is still stored.
+- A preview names the latest version it matched as `kept` with the reasons `latest` and `dist-tag latest`, in its items and its report;
+  after **Keep** the next run names the kept version with `exception` (`TestR_STOR_041_PreviewMarkKeepExecute`).
+- Every reason kind is named in a preview, an apply and an execution; a withheld version the rule matches is `kept` as `withheld` and
+  changes no other version's selection; a module's file carries its version's reasons
+  (`TestR_STOR_042_*` of [kept_test.go](../../internal/cleanup/kept_test.go), milliseconds); the API's items and the unsaved preview
+  answer the reasons as `CleanupKeptReason` declares (`TestR_STOR_042_ARunsKeptItemsSayWhyAsTheAPIDeclares`).
 
 ## Build cleanup, caps and the remote-cache expiry
 
@@ -14484,6 +14523,47 @@ What the rows mean for a file the remote holds decides what stays.
 
 **Choice:** (a) for each. A Debian release record whose document's entry is gone is no longer used to read an index: the parse fetches the
 release again first, since the indexes an old record names may be gone from the upstream. **Applied in the spec:** R-STOR-045.
+
+### Q-STOR-790 · A run names every version its rule matched and a protection kept, with each protection
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-40) — selected from the options below; it stands until the owner
+objects. Built: `eval.Package`, `eval.Files` and `eval.Withheld` of [select.go](../../internal/cleanup/select.go), `keptRows` and
+`candidates` of [run.go](../../internal/cleanup/run.go), `Protected` of [wire_cleanup.go](../../internal/app/wire_cleanup.go),
+migration `00274_cleanup_kept`.
+
+Context: FC-21 left open that no run said why a version stayed. The format's `CleanupProtector` already answered a kind and a detail
+(ADR-331, ADR-499), and the wiring dropped both to a yes or no. A person who sees `1.0.0` survive a rule cannot tell a dist-tag from the
+latest from their own **Keep**.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A version is *matched* when every condition and pattern selects it (the newest N of `keepNewest` are not); a matched version a protection holds is a row `kept` with every reason, in every kind of run; a mark whose version is kept goes, as `kept` instead of `unmatched` or `unmarked` (chosen) | One status beside `selected`, `marked`, `unmatched` | The report says exactly what the rule would have taken and why it did not; a preview shows what the next execution keeps; `keepNewest`'s versions are what the rule says, not a protection | The format is asked whenever the rule matches a version of the package, not only when it selects one: more calls of `Protected` on a package all of whose matched versions are protected |
+| (b) A row for every version a protection holds, matched or not | — | Simplest | Every latest version of every package in the scope is a row of every run; the report drowns the rule's work |
+| (c) The reason as text in `message` | No column | No migration | The screen and the API cannot name a kind in the reader's language; one row can hold two reasons only as prose |
+| (d) Keep `unmatched` for an execution's mark a protection now holds | — | No change to the execution | "no longer matches" is false: the rule matches it, a dist-tag keeps it |
+
+**Choice:** (a). The reasons are a JSON array of `{kind, detail}` on the row (`reasons jsonb`), the core's first (`latest`,
+`exception`, `withheld`), the format's after, sorted by kind and detail and without duplicates, so a version two suites keep reads the
+same in every run. `kept` rows count in `kept` and not in the run's bound (`cleanup.max_versions_per_run` counts what is removed or
+marked); a run writes at most one kept row per version it evaluates. **Applied in the spec:** R-STOR-038, R-STOR-041, R-STOR-042;
+[api-and-ui.md](api-and-ui.md) R-API-043, R-UI-282.
+
+### Q-STOR-791 · A withheld version is matched in the order of every version of its package
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-40) — selected from the options below; it stands until the owner
+objects. Built: `eval.Withheld` of [select.go](../../internal/cleanup/select.go).
+
+Context: a version a restore's replay withheld (R-HA-054) is not among what the format serves, so the live selection never saw it.
+To name it as `kept` the engine needs to know whether the rule matches it, and `keepNewest` and the release lines depend on the order it
+is ranked in.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Match it in the order of every version, the withheld included; the live versions' selection stays the order of the live ones alone (chosen) | Says what the rule would do once the version is served again; nothing the live selection removes changes | A version's rank in this check and in the live selection differ by the withheld versions above it |
+| (b) Match it in the live order, as if it were one of them | One order | A withheld version would shift the live versions' ranks |
+| (c) Name no withheld version | Nothing to decide | A person cannot tell why a version the rule's conditions fit was not removed |
+
+**Choice:** (a). **Applied in the spec:** R-STOR-042.
 
 ## What this does not cover
 

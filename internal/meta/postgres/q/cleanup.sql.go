@@ -1299,12 +1299,12 @@ func (q *Queries) CleanupRunInsert(ctx context.Context, arg CleanupRunInsertPara
 
 const cleanupRunItemsInsert = `-- name: CleanupRunItemsInsert :exec
 INSERT INTO cleanup_run_items (run_id, repo_id, repository, package, version, path, version_id, item_id, size, bytes_freed, created_at,
-                               last_download_at, status, message)
+                               last_download_at, status, message, reasons)
 SELECT $1::text::uuid, (d ->> 'repoId')::bigint, d ->> 'repository', d ->> 'package', d ->> 'version', d ->> 'path',
        NULLIF((d ->> 'versionId')::bigint, 0), NULLIF((d ->> 'itemId')::bigint, 0), (d ->> 'size')::bigint, (d ->> 'bytesFreed')::bigint,
        CASE WHEN (d ->> 'createdUs')::bigint = 0 THEN NULL ELSE to_timestamp((d ->> 'createdUs')::bigint / 1000000.0) END,
        CASE WHEN (d ->> 'lastDownloadUs')::bigint = 0 THEN NULL ELSE to_timestamp((d ->> 'lastDownloadUs')::bigint / 1000000.0) END,
-       d ->> 'status', NULLIF(d ->> 'message', '')
+       d ->> 'status', NULLIF(d ->> 'message', ''), d -> 'reasons'
   FROM jsonb_array_elements($2::text::jsonb) AS d
 `
 
@@ -1313,7 +1313,7 @@ type CleanupRunItemsInsertParams struct {
 	Items string
 }
 
-// What a batch did, a JSON array of the items' members.
+// What a batch did, a JSON array of the items' members; reasons only for a kept unit.
 func (q *Queries) CleanupRunItemsInsert(ctx context.Context, arg CleanupRunItemsInsertParams) error {
 	_, err := q.db.Exec(ctx, cleanupRunItemsInsert, arg.RunID, arg.Items)
 	return err
@@ -1412,8 +1412,9 @@ const cleanupRunProgress = `-- name: CleanupRunProgress :exec
 UPDATE cleanup_runs
    SET evaluated = $1::bigint, selected = $2::bigint, marked = $3::bigint,
        unmarked = $4::bigint, removed = $5::bigint, unmatched = $6::bigint,
-       failed = $7::bigint, bytes = $8::bigint, bytes_freed = $9::bigint
- WHERE id = $10::text::uuid
+       failed = $7::bigint, kept = $8::bigint, bytes = $9::bigint,
+       bytes_freed = $10::bigint
+ WHERE id = $11::text::uuid
 `
 
 type CleanupRunProgressParams struct {
@@ -1424,6 +1425,7 @@ type CleanupRunProgressParams struct {
 	Removed    int64
 	Unmatched  int64
 	Failed     int64
+	Kept       int64
 	Bytes      int64
 	BytesFreed int64
 	ID         string
@@ -1439,6 +1441,7 @@ func (q *Queries) CleanupRunProgress(ctx context.Context, arg CleanupRunProgress
 		arg.Removed,
 		arg.Unmatched,
 		arg.Failed,
+		arg.Kept,
 		arg.Bytes,
 		arg.BytesFreed,
 		arg.ID,

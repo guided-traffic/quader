@@ -148,7 +148,8 @@ UPDATE cleanup_runs
 UPDATE cleanup_runs
    SET evaluated = sqlc.arg(evaluated)::bigint, selected = sqlc.arg(selected)::bigint, marked = sqlc.arg(marked)::bigint,
        unmarked = sqlc.arg(unmarked)::bigint, removed = sqlc.arg(removed)::bigint, unmatched = sqlc.arg(unmatched)::bigint,
-       failed = sqlc.arg(failed)::bigint, bytes = sqlc.arg(bytes)::bigint, bytes_freed = sqlc.arg(bytes_freed)::bigint
+       failed = sqlc.arg(failed)::bigint, kept = sqlc.arg(kept)::bigint, bytes = sqlc.arg(bytes)::bigint,
+       bytes_freed = sqlc.arg(bytes_freed)::bigint
  WHERE id = sqlc.arg(id)::text::uuid;
 
 -- name: CleanupRunFinish :many
@@ -205,14 +206,14 @@ DELETE FROM cleanup_run_items
                           LIMIT sqlc.arg(max_rows)::int);
 
 -- name: CleanupRunItemsInsert :exec
--- What a batch did, a JSON array of the items' members.
+-- What a batch did, a JSON array of the items' members; reasons only for a kept unit.
 INSERT INTO cleanup_run_items (run_id, repo_id, repository, package, version, path, version_id, item_id, size, bytes_freed, created_at,
-                               last_download_at, status, message)
+                               last_download_at, status, message, reasons)
 SELECT sqlc.arg(run_id)::text::uuid, (d ->> 'repoId')::bigint, d ->> 'repository', d ->> 'package', d ->> 'version', d ->> 'path',
        NULLIF((d ->> 'versionId')::bigint, 0), NULLIF((d ->> 'itemId')::bigint, 0), (d ->> 'size')::bigint, (d ->> 'bytesFreed')::bigint,
        CASE WHEN (d ->> 'createdUs')::bigint = 0 THEN NULL ELSE to_timestamp((d ->> 'createdUs')::bigint / 1000000.0) END,
        CASE WHEN (d ->> 'lastDownloadUs')::bigint = 0 THEN NULL ELSE to_timestamp((d ->> 'lastDownloadUs')::bigint / 1000000.0) END,
-       d ->> 'status', NULLIF(d ->> 'message', '')
+       d ->> 'status', NULLIF(d ->> 'message', ''), d -> 'reasons'
   FROM jsonb_array_elements(sqlc.arg(items)::text::jsonb) AS d;
 
 -- name: CleanupRunItemsPage :many

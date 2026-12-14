@@ -21,10 +21,11 @@ type Format interface {
 	// VersionLine is formats.VersionLiner's answer for a normalized version: its major, minor and patch numbers (decimal, without
 	// leading zeros) and its line; ok is false for a string in no release line, which neither condition of release lines selects.
 	VersionLine(version string) (major, minor, patch, line string, ok bool)
-	// Protected returns the versions of one package (normalized name) of the repository the format never lets a rule remove
-	// (formats.CleanupProtector): npm's dist-tag targets, Debian's newest per suite. The engine asks it before it selects and again
-	// after it took the package's row lock.
-	Protected(ctx context.Context, repo repository.Repository, name string) (map[string]bool, error)
+	// Protected returns the versions of one package (normalized name) of the repository the format never lets a rule remove, each with
+	// why (formats.CleanupProtector): npm's dist-tag targets, Debian's newest per suite, the commits of a Hugging Face remote's refs. A
+	// version absent from the answer, or with no reason, is not protected. The engine asks it when the rule matches a version of the
+	// package and again after it took the package's row lock.
+	Protected(ctx context.Context, repo repository.Repository, name string) (map[string][]Reason, error)
 	// Withheld returns the ids of the versions of the repository the format does not serve (ViewAdapter.Withheld): a version a
 	// restore's replay withheld is the administrator's (R-HA-054), never a rule's candidate.
 	Withheld(ctx context.Context, repo string) (map[int64]bool, error)
@@ -60,7 +61,7 @@ func (NoFormat) VersionLine(string) (major, minor, patch, line string, ok bool) 
 }
 
 // Protected implements [Format].
-func (NoFormat) Protected(context.Context, repository.Repository, string) (map[string]bool, error) {
+func (NoFormat) Protected(context.Context, repository.Repository, string) (map[string][]Reason, error) {
 	return nil, nil
 }
 
@@ -166,37 +167,45 @@ func (e eval) dateConditions(u Unit, file bool) bool {
 	return e.m.packages.Admits(u.Package) && e.m.versions.Admits(u.Version)
 }
 
-// Files selects of files (a format whose unit is the file) the ones the rule selects, keeping their order. kept are the ids a person
-// kept against the rule. In a repository read as modules, a file is selected when its version was ([eval.Modules]) and the rule's
-// paths admit it; the conditions were decided on the version, and the file carries its module and version.
-func (e eval) Files(units []Unit, kept map[int64]bool) []Unit {
-	var out []Unit
+// Files selects of files (a format whose unit is the file) the ones the rule selects, keeping their order, and returns the files it
+// matched but kept with why. kept are the ids a person kept against the rule. In a repository read as modules, a file is matched when
+// its version was ([eval.Modules]) and the rule's paths admit it; the conditions were decided on the version, the version's reasons
+// (its module's latest) are the file's, and the file carries its module and version.
+func (e eval) Files(units []Unit, kept map[int64]bool) (sel []Unit, held []Held) {
 	for _, u := range units {
-		if kept[u.id()] {
-			continue
-		}
+		var why []Reason
 		if e.mods != nil {
 			module, version, ok := e.mods.m.Module(u.Path)
-			if ok && e.mods.sel[moduleVersion{module, version}] && e.m.paths.Admits(u.Path) {
-				u.Package, u.Version = module, version
-				out = append(out, u)
+			mv := moduleVersion{module, version}
+			if !ok || !e.mods.matched[mv] || !e.m.paths.Admits(u.Path) {
+				continue
 			}
+			u.Package, u.Version = module, version
+			why = append(why, e.mods.held[mv]...)
+		} else if !e.dateConditions(u, true) {
 			continue
 		}
-		if e.dateConditions(u, true) {
-			out = append(out, u)
+		if kept[u.id()] {
+			why = append(why, Reason{Kind: ReasonException})
 		}
+		if len(why) > 0 {
+			held = append(held, Held{Unit: u, Reasons: why})
+			continue
+		}
+		sel = append(sel, u)
 	}
-	return out
+	return sel, held
 }
 
 // moduleVersion is a version of a module.
 type moduleVersion struct{ module, version string }
 
-// moduleSel is what a rule selects of a repository read as modules: the versions, decided once at the run's start.
+// moduleSel is what a rule matches of a repository read as modules: the versions, decided once at the run's start, and why it keeps
+// the ones a protection holds.
 type moduleSel struct {
-	m   Modules
-	sel map[moduleVersion]bool
+	m       Modules
+	matched map[moduleVersion]bool
+	held    map[moduleVersion][]Reason
 }
 
 // moduleVersions gathers files into one unit per version of a module: its sort key and pre-release flag, its creation the earliest of
@@ -249,10 +258,15 @@ func (e eval) Modules(g *moduleVersions) *moduleSel {
 		byModule[u.Package] = append(byModule[u.Package], *u)
 	}
 	e.fmt = moduleLines{g.m}
-	out := &moduleSel{m: g.m, sel: map[moduleVersion]bool{}}
+	out := &moduleSel{m: g.m, matched: map[moduleVersion]bool{}, held: map[moduleVersion][]Reason{}}
 	for _, units := range byModule {
-		for _, u := range e.Package(units, nil, nil) {
-			out.sel[moduleVersion{u.Package, u.Version}] = true
+		sel, held := e.Package(units, nil, nil)
+		for _, u := range sel {
+			out.matched[moduleVersion{u.Package, u.Version}] = true
+		}
+		for _, h := range held {
+			mv := moduleVersion{h.Package, h.Version}
+			out.matched[mv], out.held[mv] = true, h.Reasons
 		}
 	}
 	return out
@@ -266,7 +280,7 @@ func (l moduleLines) VersionLine(v string) (major, minor, patch, line string, ok
 	return l.m.VersionLine(v)
 }
 
-func (moduleLines) Protected(context.Context, repository.Repository, string) (map[string]bool, error) {
+func (moduleLines) Protected(context.Context, repository.Repository, string) (map[string][]Reason, error) {
 	return nil, nil
 }
 func (moduleLines) Withheld(context.Context, string) (map[int64]bool, error) { return nil, nil }
@@ -320,30 +334,62 @@ type line struct {
 	name                string
 }
 
-// Package selects of the live versions of one package (none withheld) the ones the rule selects, newest first. protected are the
-// versions the format protects (by version), kept the ids a person kept against the rule. The latest version, the newest N of
-// KeepNewest, the protected and the kept are never selected.
-func (e eval) Package(units []Unit, protected map[string]bool, kept map[int64]bool) []Unit {
-	ordered := order(units)
-	never := map[int64]bool{latest(ordered): true}
-	for i, u := range ordered {
-		if i < e.cond.KeepNewest || protected[u.Version] || kept[u.id()] {
-			never[u.id()] = true
-		}
-	}
+// matched is what the rule's conditions and patterns select of a package's versions (in [order]) before any protection: every given
+// condition holds, and the version is not among the newest N of keepNewest.
+func (e eval) matched(ordered []Unit) []Unit {
 	var lineSel map[int64]bool
 	if e.cond.lines() {
 		lineSel = e.lineSelection(ordered)
 	}
 	var out []Unit
-	for _, u := range ordered {
-		if never[u.id()] || !e.dateConditions(u, false) {
-			continue
-		}
-		if lineSel != nil && !lineSel[u.id()] {
+	for i, u := range ordered {
+		if i < e.cond.KeepNewest || !e.dateConditions(u, false) || (lineSel != nil && !lineSel[u.id()]) {
 			continue
 		}
 		out = append(out, u)
+	}
+	return out
+}
+
+// Package selects of the live versions of one package (none withheld) the ones the rule selects, newest first, and returns the
+// versions it matched but kept with why (Q-STOR-790). protected are the reasons the format protects versions by (by version), kept
+// the ids a person kept against the rule. The latest version, the protected and the kept are never selected; the newest N of
+// keepNewest are not matched at all.
+func (e eval) Package(units []Unit, protected map[string][]Reason, kept map[int64]bool) (sel []Unit, held []Held) {
+	ordered := order(units)
+	top := latest(ordered)
+	for _, u := range e.matched(ordered) {
+		var why []Reason
+		if u.id() == top {
+			why = append(why, Reason{Kind: ReasonLatest})
+		}
+		if kept[u.id()] {
+			why = append(why, Reason{Kind: ReasonException})
+		}
+		why = append(why, protected[u.Version]...)
+		if len(why) > 0 {
+			held = append(held, Held{Unit: u, Reasons: why})
+			continue
+		}
+		sel = append(sel, u)
+	}
+	return sel, held
+}
+
+// Withheld returns the withheld versions of one package the rule matches, each held for being withheld (and for a person's exception
+// and the format's protections that name it too). A withheld version has no place among what the format serves, so it is matched in the
+// order of every version of the package, the withheld included (Q-STOR-791); the live versions' selection is [eval.Package]'s alone.
+func (e eval) Withheld(units []Unit, withheld map[int64]bool, protected map[string][]Reason, kept map[int64]bool) []Held {
+	var out []Held
+	for _, u := range e.matched(order(units)) {
+		if !withheld[u.VersionID] {
+			continue
+		}
+		why := []Reason{{Kind: ReasonWithheld}}
+		if kept[u.id()] {
+			why = append(why, Reason{Kind: ReasonException})
+		}
+		out = append(out, Held{Unit: u, Reasons: append(why, protected[u.Version]...)})
 	}
 	return out
 }

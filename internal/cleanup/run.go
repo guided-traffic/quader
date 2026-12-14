@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -219,7 +220,8 @@ func (x *executor) progress(ctx context.Context) {
 	err := x.s.inTx(ctx, func(_ meta.Tx, qs *q.Queries) error {
 		return qs.CleanupRunProgress(ctx, q.CleanupRunProgressParams{
 			ID: x.run.ID, Evaluated: c.Evaluated, Selected: c.Selected, Marked: c.Marked,
-			Unmarked: c.Unmarked, Removed: c.Removed, Unmatched: c.Unmatched, Failed: c.Failed, Bytes: c.Bytes, BytesFreed: c.BytesFreed,
+			Unmarked: c.Unmarked, Removed: c.Removed, Unmatched: c.Unmatched, Failed: c.Failed, Kept: c.Kept, Bytes: c.Bytes,
+			BytesFreed: c.BytesFreed,
 		})
 	})
 	if err != nil {
@@ -300,6 +302,8 @@ type itemRow struct {
 	LastDownloadUs int64  `json:"lastDownloadUs"`
 	Status         string `json:"status"`
 	Message        string `json:"message"`
+	// Reasons are why a kept unit was kept (ItemKept), none for another status.
+	Reasons []Reason `json:"reasons,omitempty"`
 }
 
 func rowOf(repo repository.Repository, u Unit, freed int64, status, msg string) itemRow {
@@ -314,6 +318,33 @@ func rowOf(repo repository.Repository, u Unit, freed int64, status, msg string) 
 		r.Package = u.Path
 	}
 	return r
+}
+
+// keptMessage is what the row of a kept unit says when the run removed its mark: the rule matches it, a protection keeps it, and a
+// mark would delete it once the protection ends.
+const keptMessage = "Its scheduled deletion was removed."
+
+// keptRows are the rows of held units; marked are the ids whose marks the run removes with them.
+func keptRows(repo repository.Repository, held []Held, marked map[int64]bool) []itemRow {
+	rows := make([]itemRow, len(held))
+	for i, h := range held {
+		msg := ""
+		if marked[h.id()] {
+			msg = keptMessage
+		}
+		rows[i] = rowOf(repo, h.Unit, 0, ItemKept, msg)
+		rows[i].Reasons = h.Reasons
+	}
+	return rows
+}
+
+// heldUnits are the units of held ones.
+func heldUnits(held []Held) []Unit {
+	out := make([]Unit, len(held))
+	for i, h := range held {
+		out[i] = h.Unit
+	}
+	return out
 }
 
 func insertItems(ctx context.Context, qs *q.Queries, runID string, rows []itemRow) error {
@@ -391,11 +422,12 @@ func (x *executor) due(executeUs int64) bool {
 	return x.all || (executeUs != 0 && executeUs <= x.s.o.Now().UnixMicro())
 }
 
-// candidates narrows a selection for an execution to the units it executes: the marks that are due. unmatched are the due marks the
-// rule no longer selects: their marks go ("no longer matches").
-func (x *executor) candidates(sel []Unit, all []Unit, st ruleState) (keep, unmatched []Unit) {
+// candidates narrows a selection for an execution to the units it executes: the marks that are due. held keeps of the units the rule
+// matched but kept those whose mark is due: their marks go and they stay (kept). unmatched are the due marks the rule no longer matches:
+// their marks go ("no longer matches").
+func (x *executor) candidates(sel []Unit, held []Held, all []Unit, st ruleState) (keep []Unit, keptDue []Held, unmatched []Unit) {
 	if x.run.Kind != KindExecute {
-		return sel, nil
+		return sel, held, nil
 	}
 	in := map[int64]bool{}
 	for _, u := range sel {
@@ -404,12 +436,18 @@ func (x *executor) candidates(sel []Unit, all []Unit, st ruleState) (keep, unmat
 		}
 		in[u.id()] = true
 	}
+	for _, h := range held {
+		if us, ok := st.marked[h.id()]; ok && x.due(us) {
+			keptDue = append(keptDue, h)
+		}
+		in[h.id()] = true
+	}
 	for _, u := range all {
 		if us, ok := st.marked[u.id()]; ok && x.due(us) && !in[u.id()] {
 			unmatched = append(unmatched, u)
 		}
 	}
-	return keep, unmatched
+	return keep, keptDue, unmatched
 }
 
 // versions runs the rule over the packages of a repository whose unit is the version.
@@ -461,27 +499,41 @@ func (x *executor) versions(ctx context.Context, repo repository.Repository, f F
 	}
 }
 
-// selection evaluates one package of a page: its units without the withheld, what the rule selects of them (with the format's
-// protections where it selects anything), and for an execution the due marks it no longer selects.
-func (x *executor) selection(ctx context.Context, repo repository.Repository, f Format, units []Unit, withheld map[int64]bool, st ruleState) (sel, unmatched, live []Unit, err error) {
+// selection evaluates one package of a page: its units without the withheld, what the rule selects of them and what it matched but
+// kept, with the format's protections where it matches anything (Q-STOR-790), and for an execution the due marks it no longer matches.
+func (x *executor) selection(ctx context.Context, repo repository.Repository, f Format, units []Unit, withheld map[int64]bool, st ruleState) (sel []Unit, held []Held, unmatched, live []Unit, err error) {
+	sel, held, live = x.ev.evaluate(units, withheld, nil, st.kept)
+	if len(units) == 0 || len(sel)+len(held) == 0 {
+		sel, held, unmatched = x.candidates(sel, held, live, st)
+		return sel, held, unmatched, live, nil
+	}
+	prot, err := f.Protected(ctx, repo, units[0].Package)
+	if err != nil {
+		return nil, nil, nil, nil, err
+	}
+	sel, held, live = x.ev.evaluate(units, withheld, prot, st.kept)
+	sel, held, unmatched = x.candidates(sel, held, live, st)
+	return sel, held, unmatched, live, nil
+}
+
+// evaluate decides one package's units: the live ones (none withheld), what the rule selects of them, and what it matched but kept,
+// the withheld it matches among them.
+func (e eval) evaluate(units []Unit, withheld map[int64]bool, prot map[string][]Reason, kept map[int64]bool) (sel []Unit, held []Held, live []Unit) {
+	var hidden bool
 	for _, u := range units {
-		if !withheld[u.VersionID] {
-			live = append(live, u)
+		if withheld[u.VersionID] {
+			hidden = true
+			continue
 		}
+		live = append(live, u)
 	}
-	if len(live) == 0 {
-		return nil, nil, nil, nil
+	if len(live) > 0 {
+		sel, held = e.Package(live, prot, kept)
 	}
-	sel = x.ev.Package(live, nil, st.kept)
-	if len(sel) > 0 {
-		prot, err := f.Protected(ctx, repo, live[0].Package)
-		if err != nil {
-			return nil, nil, nil, err
-		}
-		sel = x.ev.Package(live, prot, st.kept)
+	if hidden {
+		held = append(held, e.Withheld(units, withheld, prot, kept)...)
 	}
-	sel, unmatched = x.candidates(sel, live, st)
-	return sel, unmatched, live, nil
+	return sel, held, live
 }
 
 // versionPage evaluates and acts on one page of packages.
@@ -506,46 +558,83 @@ func (x *executor) versionPage(ctx context.Context, repo repository.Repository, 
 		return
 	}
 	var picked, unselected []Unit
+	var held, keptOnly []Held
+	defer func() { x.keep(ctx, repo, keptOnly) }()
 	for _, id := range pkgs {
-		sel, um, live, err := x.selection(ctx, repo, f, byPkg[id], withheld, st)
+		sel, h, um, live, err := x.selection(ctx, repo, f, byPkg[id], withheld, st)
 		if err != nil {
 			x.fail(err)
 			return
 		}
 		x.c.Evaluated += int64(len(live))
 		if x.deletes() {
-			if len(sel) > 0 || len(um) > 0 {
+			// A package with something to remove, or with due marks to drop, is decided again under its lock, which records what it
+			// keeps; one that only keeps is recorded from this evaluation.
+			if len(sel) > 0 || len(um) > 0 || (x.run.Kind == KindExecute && len(h) > 0) {
 				x.removePackage(ctx, repo, f, id, withheld)
 				if !x.check(ctx) {
 					return
 				}
+				continue
 			}
+			keptOnly = append(keptOnly, h...)
 			continue
 		}
 		picked = append(picked, sel...)
+		held = append(held, h...)
 		if x.marks() {
-			in := map[int64]bool{}
-			for _, u := range sel {
-				in[u.id()] = true
-			}
-			for _, u := range live {
-				if _, m := st.marked[u.id()]; m && !in[u.id()] {
-					unselected = append(unselected, u)
-				}
-			}
+			unselected = append(unselected, unselectedOf(live, sel, h, st)...)
 		}
 	}
 	if b := x.budget(); len(picked) > b {
 		picked = picked[:b]
 	}
-	if len(picked) == 0 && len(unselected) == 0 {
+	if len(picked) == 0 && len(unselected) == 0 && len(held) == 0 {
 		return
 	}
 	if x.marks() {
-		x.mark(ctx, repo, picked, unselected, st)
+		x.mark(ctx, repo, picked, unselected, held, st)
 		return
 	}
-	x.preview(ctx, repo, picked)
+	x.preview(ctx, repo, picked, held)
+}
+
+// unselectedOf are the marked units the rule no longer matches: their marks go (unmarked). A marked unit it matches but keeps loses its
+// mark as a kept one.
+func unselectedOf(all, sel []Unit, held []Held, st ruleState) []Unit {
+	in := map[int64]bool{}
+	for _, u := range sel {
+		in[u.id()] = true
+	}
+	for _, h := range held {
+		in[h.id()] = true
+	}
+	var out []Unit
+	for _, u := range all {
+		if _, m := st.marked[u.id()]; m && !in[u.id()] {
+			out = append(out, u)
+		}
+	}
+	return out
+}
+
+// keep records units the rule matched and kept, outside a removal (a run that removes elsewhere, and keeps here).
+func (x *executor) keep(ctx context.Context, repo repository.Repository, held []Held) {
+	if len(held) == 0 || x.err != nil || ctx.Err() != nil {
+		return
+	}
+	err := x.s.inTx(ctx, func(_ meta.Tx, qs *q.Queries) error {
+		if rows := keptRows(repo, held, nil); x.draft != nil {
+			x.draft.add(rows)
+		} else if err := insertItems(ctx, qs, x.run.ID, rows); err != nil {
+			return err
+		}
+		x.c.Kept += int64(len(held))
+		return nil
+	})
+	if err != nil {
+		x.fail(err)
+	}
 }
 
 // freed reads what the removal of units frees, by unit id.
@@ -573,8 +662,8 @@ func freed(ctx context.Context, qs *q.Queries, us []Unit) (map[int64]int64, erro
 	return out, nil
 }
 
-// preview records what the rule selects, nothing changed.
-func (x *executor) preview(ctx context.Context, repo repository.Repository, picked []Unit) {
+// preview records what the rule selects and what it matched but kept, nothing changed.
+func (x *executor) preview(ctx context.Context, repo repository.Repository, picked []Unit, held []Held) {
 	err := x.s.inTx(ctx, func(_ meta.Tx, qs *q.Queries) error {
 		fr, err := freed(ctx, qs, picked)
 		if err != nil {
@@ -587,12 +676,14 @@ func (x *executor) preview(ctx context.Context, repo repository.Repository, pick
 			bytes += u.Size
 			free += fr[u.id()]
 		}
+		rows = append(rows, keptRows(repo, held, nil)...)
 		if x.draft != nil {
 			x.draft.add(rows)
 		} else if err := insertItems(ctx, qs, x.run.ID, rows); err != nil {
 			return err
 		}
 		x.c.Selected += int64(len(picked))
+		x.c.Kept += int64(len(held))
 		x.c.Bytes += bytes
 		x.c.BytesFreed += free
 		return nil
@@ -622,9 +713,9 @@ type markRow struct {
 	ExecuteUs int64  `json:"executeUs"`
 }
 
-// mark marks what the rule selects and removes the marks of what it no longer selects, in one transaction with the run's items and
-// the event cleanup.version.marked.
-func (x *executor) mark(ctx context.Context, repo repository.Repository, picked, unselected []Unit, st ruleState) {
+// mark marks what the rule selects and removes the marks of what it no longer selects and of what it matched but keeps, in one
+// transaction with the run's items and the event cleanup.version.marked.
+func (x *executor) mark(ctx context.Context, repo repository.Repository, picked, unselected []Unit, held []Held, st ruleState) {
 	err := x.s.inTx(ctx, func(tx meta.Tx, qs *q.Queries) error {
 		fr, err := freed(ctx, qs, picked)
 		if err != nil {
@@ -654,15 +745,24 @@ func (x *executor) mark(ctx context.Context, repo repository.Repository, picked,
 				return err
 			}
 		}
-		if len(unselected) > 0 {
-			vs, fs := unitIDs(unselected)
+		heldMarked := map[int64]bool{}
+		drop := append([]Unit(nil), unselected...)
+		for _, h := range held {
+			if _, m := st.marked[h.id()]; m {
+				heldMarked[h.id()] = true
+				drop = append(drop, h.Unit)
+			}
+		}
+		if len(drop) > 0 {
+			vs, fs := unitIDs(drop)
 			if _, err := qs.CleanupMarksDeleteUnits(ctx, q.CleanupMarksDeleteUnitsParams{RuleID: x.ruleID, VersionIds: vs, ItemIds: fs}); err != nil {
 				return err
 			}
-			for _, u := range unselected {
-				rows = append(rows, rowOf(repo, u, 0, ItemUnmarked, "The rule no longer selects it."))
-			}
 		}
+		for _, u := range unselected {
+			rows = append(rows, rowOf(repo, u, 0, ItemUnmarked, "The rule no longer selects it."))
+		}
+		rows = append(rows, keptRows(repo, held, heldMarked)...)
 		if err := insertItems(ctx, qs, x.run.ID, rows); err != nil {
 			return err
 		}
@@ -675,6 +775,7 @@ func (x *executor) mark(ctx context.Context, repo repository.Repository, picked,
 		x.c.Selected += int64(len(picked))
 		x.c.Marked += int64(len(marks))
 		x.c.Unmarked += int64(len(unselected))
+		x.c.Kept += int64(len(held))
 		x.c.Bytes += bytes
 		x.c.BytesFreed += free
 		return nil
@@ -760,31 +861,27 @@ func (x *executor) removeIn(ctx context.Context, repo repository.Repository, f F
 		if err != nil {
 			return err
 		}
-		var live []Unit
-		for _, u := range versionUnits(rows)[pkgID] {
-			if !withheld[u.VersionID] {
-				live = append(live, u)
-			}
-		}
-		if len(live) == 0 {
+		units := versionUnits(rows)[pkgID]
+		if len(units) == 0 {
 			return nil
 		}
-		prot, err := f.Protected(ctx, repo, live[0].Package)
+		prot, err := f.Protected(ctx, repo, units[0].Package)
 		if err != nil {
 			return err
 		}
-		st, err := x.stateOf(ctx, qs, live)
+		st, err := x.stateOf(ctx, qs, units)
 		if err != nil {
 			return err
 		}
-		sel, unmatched := x.candidates(x.ev.Package(live, prot, st.kept), live, st)
+		sel, held, live := x.ev.evaluate(units, withheld, prot, st.kept)
+		sel, held, unmatched := x.candidates(sel, held, live, st)
 		if only != nil {
-			sel, unmatched = narrow(sel, only), narrow(unmatched, only)
+			sel, held, unmatched = narrow(sel, only), narrowHeld(held, only), narrow(unmatched, only)
 		}
 		if b := x.budget(); len(sel) > b {
 			sel = sel[:b]
 		}
-		return x.removeUnits(ctx, tx, qs, rm, repo, sel, unmatched)
+		return x.removeUnits(ctx, tx, qs, rm, repo, sel, unmatched, held)
 	})
 }
 
@@ -798,9 +895,20 @@ func narrow(us []Unit, only map[int64]bool) []Unit {
 	return out
 }
 
-// removeUnits removes the selected units through the item store in tx, drops the marks of the unmatched and records both.
-func (x *executor) removeUnits(ctx context.Context, tx meta.Tx, qs *q.Queries, rm Remover, repo repository.Repository, sel, unmatched []Unit) error {
-	if len(sel) == 0 && len(unmatched) == 0 {
+func narrowHeld(hs []Held, only map[int64]bool) []Held {
+	var out []Held
+	for _, h := range hs {
+		if only[h.id()] {
+			out = append(out, h)
+		}
+	}
+	return out
+}
+
+// removeUnits removes the selected units through the item store in tx, drops the marks of the unmatched and, in an execution, of the
+// held ones, and records all three.
+func (x *executor) removeUnits(ctx context.Context, tx meta.Tx, qs *q.Queries, rm Remover, repo repository.Repository, sel, unmatched []Unit, held []Held) error {
+	if len(sel) == 0 && len(unmatched) == 0 && len(held) == 0 {
 		return nil
 	}
 	var rows []itemRow
@@ -831,21 +939,32 @@ func (x *executor) removeUnits(ctx context.Context, tx meta.Tx, qs *q.Queries, r
 			free += fr[u.id()]
 		}
 	}
-	if len(unmatched) > 0 {
-		vs, fs := unitIDs(unmatched)
+	// An execution's held units are due marks: they go with the unmatched ones'.
+	drop := append([]Unit(nil), unmatched...)
+	heldMarked := map[int64]bool{}
+	if x.run.Kind == KindExecute {
+		for _, h := range held {
+			heldMarked[h.id()] = true
+		}
+		drop = append(drop, heldUnits(held)...)
+	}
+	if len(drop) > 0 {
+		vs, fs := unitIDs(drop)
 		if _, err := qs.CleanupMarksDeleteUnits(ctx, q.CleanupMarksDeleteUnitsParams{RuleID: x.ruleID, VersionIds: vs, ItemIds: fs}); err != nil {
 			return err
 		}
-		for _, u := range unmatched {
-			rows = append(rows, rowOf(repo, u, 0, ItemUnmatched, "The rule no longer selects it: its mark went, it stays."))
-		}
 	}
+	for _, u := range unmatched {
+		rows = append(rows, rowOf(repo, u, 0, ItemUnmatched, "The rule no longer selects it: its mark went, it stays."))
+	}
+	rows = append(rows, keptRows(repo, held, heldMarked)...)
 	if err := insertItems(ctx, qs, x.run.ID, rows); err != nil {
 		return err
 	}
 	x.c.Selected += int64(len(sel))
 	x.c.Removed += int64(len(sel))
 	x.c.Unmatched += int64(len(unmatched))
+	x.c.Kept += int64(len(held))
 	x.c.Bytes += bytes
 	x.c.BytesFreed += free
 	if m := x.s.o.Metrics.Removed; m != nil && len(sel) > 0 {
@@ -981,7 +1100,8 @@ func (x *executor) moduleFiles(ctx context.Context, repo repository.Repository, 
 // filePage evaluates and acts on one page of files.
 func (x *executor) filePage(ctx context.Context, repo repository.Repository, units []Unit, st ruleState) {
 	x.c.Evaluated += int64(len(units))
-	sel, unmatched := x.candidates(x.ev.Files(units, st.kept), units, st)
+	sel, held := x.ev.Files(units, st.kept)
+	sel, held, _ = x.candidates(sel, held, units, st)
 	if b := x.budget(); len(sel) > b {
 		sel = sel[:b]
 	}
@@ -1006,11 +1126,12 @@ func (x *executor) filePage(ctx context.Context, repo repository.Repository, uni
 			if err != nil {
 				return err
 			}
-			s2, u2 := x.candidates(x.ev.Files(now, st2.kept), now, st2)
+			s2, h2 := x.ev.Files(now, st2.kept)
+			s2, h2, u2 := x.candidates(s2, h2, now, st2)
 			if b := x.budget(); len(s2) > b {
 				s2 = s2[:b]
 			}
-			return x.removeUnits(ctx, tx, qs, rm, repo, s2, u2)
+			return x.removeUnits(ctx, tx, qs, rm, repo, s2, u2, h2)
 		})
 		if err != nil && ctx.Err() == nil {
 			x.failed(ctx, repo, sel, err)
@@ -1018,23 +1139,13 @@ func (x *executor) filePage(ctx context.Context, repo repository.Repository, uni
 			x.fail(err)
 		}
 	case x.marks():
-		in := map[int64]bool{}
-		for _, u := range sel {
-			in[u.id()] = true
-		}
-		var unselected []Unit
-		for _, u := range units {
-			if _, m := st.marked[u.id()]; m && !in[u.id()] {
-				unselected = append(unselected, u)
-			}
-		}
-		if len(sel) > 0 || len(unselected) > 0 {
-			x.mark(ctx, repo, sel, unselected, st)
+		unselected := unselectedOf(units, sel, held, st)
+		if len(sel) > 0 || len(unselected) > 0 || len(held) > 0 {
+			x.mark(ctx, repo, sel, unselected, held, st)
 		}
 	default:
-		_ = unmatched
-		if len(sel) > 0 {
-			x.preview(ctx, repo, sel)
+		if len(sel) > 0 || len(held) > 0 {
+			x.preview(ctx, repo, sel, held)
 		}
 	}
 }
@@ -1045,7 +1156,8 @@ func (s *Service) finish(ctx context.Context, run Run, status, code, detail stri
 	err := s.inTx(ctx, func(tx meta.Tx, qs *q.Queries) error {
 		if err := qs.CleanupRunProgress(ctx, q.CleanupRunProgressParams{
 			ID: run.ID, Evaluated: c.Evaluated, Selected: c.Selected, Marked: c.Marked,
-			Unmarked: c.Unmarked, Removed: c.Removed, Unmatched: c.Unmatched, Failed: c.Failed, Bytes: c.Bytes, BytesFreed: c.BytesFreed,
+			Unmarked: c.Unmarked, Removed: c.Removed, Unmatched: c.Unmatched, Failed: c.Failed, Kept: c.Kept, Bytes: c.Bytes,
+			BytesFreed: c.BytesFreed,
 		}); err != nil {
 			return err
 		}
@@ -1073,7 +1185,7 @@ func (s *Service) finish(ctx context.Context, run Run, status, code, detail stri
 
 // Report writes a run's items as CSV rows (R-STOR-042): RFC 4180, UTF-8, a header and one row per item, as long as the items are kept.
 func (s *Service) Report(ctx context.Context, runID string, write func(row []string) error) error {
-	if err := write([]string{"repository", "package", "version", "path", "status", "size", "bytesFreed", "created", "lastDownload", "message"}); err != nil {
+	if err := write([]string{"repository", "package", "version", "path", "status", "size", "bytesFreed", "created", "lastDownload", "message", "reasons"}); err != nil {
 		return err
 	}
 	var after int64
@@ -1085,7 +1197,7 @@ func (s *Service) Report(ctx context.Context, runID string, write func(row []str
 		for _, it := range page {
 			row := []string{
 				it.Repository, it.Package, it.Version, it.Path, it.Status, strconv.FormatInt(it.Size, 10),
-				strconv.FormatInt(it.BytesFreed, 10), timeText(it.CreatedAt), timeText(it.LastDownloadAt), "",
+				strconv.FormatInt(it.BytesFreed, 10), timeText(it.CreatedAt), timeText(it.LastDownloadAt), "", reasonsText(it.Reasons),
 			}
 			if it.Message != nil {
 				row[9] = *it.Message
@@ -1099,6 +1211,19 @@ func (s *Service) Report(ctx context.Context, runID string, write func(row []str
 			return nil
 		}
 	}
+}
+
+// reasonsText is a kept item's reasons in one cell of the report: each its kind and, where it has one, its detail, joined by "; "
+// (`latest; dist-tag latest`, `suite-newest bookworm/main/amd64`).
+func reasonsText(rs []Reason) string {
+	parts := make([]string, len(rs))
+	for i, r := range rs {
+		parts[i] = r.Kind
+		if r.Detail != "" {
+			parts[i] += " " + r.Detail
+		}
+	}
+	return strings.Join(parts, "; ")
 }
 
 func timeText(t *time.Time) string {

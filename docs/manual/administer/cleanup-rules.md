@@ -23,12 +23,13 @@ and the ClamAV definitions have no major and minor order, a generic repository h
 
 ![The editor of a new rule for an npm repository](../shots/cleanup-editor.light.png)
 
-**Preview** shows how many versions the rule would hit, their size and the first of them, without changing anything. A rule that deletes
-asks with these numbers before it is saved.
+**Preview** shows how many versions the rule would hit, their size and the first of them, without changing anything, and how many it would
+keep and why. A rule that deletes asks with these numbers before it is saved.
 
 ## What always stays
 
 The newest version of every package, a version an npm tag names, the newest version of each Debian suite, and a version someone kept.
+A Hugging Face remote keeps every commit a branch or tag names, and a version withheld since a restore waits for an administrator.
 On a local repository a deleted version goes to the trash can and is removed for good after its retention (14 days by default).
 On a remote repository a deleted version is fetched again on the next request, unless the upstream no longer has it.
 
@@ -38,7 +39,19 @@ A scheduled version shows **Deletion scheduled** on its package's version list a
 the mark and keeps the version against that rule; the rule's page lists the kept versions, each removable. **Delete scheduled versions now** on
 the rule's page deletes the rest; each is checked again first, and one downloaded since stays.
 
-Every run is listed with its counts and a **Report (CSV)** of what it selected, scheduled or deleted. **Disable all** under **Admin area ›
+Every run is listed with its counts and a **Report (CSV)** of what it selected, scheduled, deleted or kept. A version the rule matched
+but one of the protections above keeps is counted as kept; **Details** of a run lists them behind **N versions kept**, each with why:
+
+| Shown | Why it stays |
+|---|---|
+| The latest version of its package | the newest version of the package |
+| Kept against this rule by a person | someone chose **Keep** |
+| Withheld since a restore, for an administrator to decide | a restore withheld it |
+| Named by the npm tag `next` | an npm tag names it |
+| The newest version in `bookworm/main/amd64` | a Debian suite lists it as its newest |
+| Named by the branch or tag `main` | a Hugging Face remote's branch or tag names the commit |
+
+A version that was scheduled and is kept by the time it is due loses its scheduled deletion. **Disable all** under **Admin area ›
 Settings › Cleanup rules** disables every rule and stops every open run at once: a waiting run ends at once, a running one before its next
 batch.
 

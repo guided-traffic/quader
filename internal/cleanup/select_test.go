@@ -28,7 +28,7 @@ func (semverLines) VersionLine(v string) (major, minor, patch, line string, ok b
 	return parts[0], parts[1], parts[2], variant, true
 }
 
-func (semverLines) Protected(context.Context, repository.Repository, string) (map[string]bool, error) {
+func (semverLines) Protected(context.Context, repository.Repository, string) (map[string][]Reason, error) {
 	return nil, nil
 }
 func (semverLines) Withheld(context.Context, string) (map[int64]bool, error) { return nil, nil }
@@ -97,6 +97,9 @@ func pkg(specs ...string) []Unit {
 	return out
 }
 
+// sel is the selection of an evaluation, without what it held.
+func sel[T any](us []Unit, _ T) []Unit { return us }
+
 func versions(us []Unit) []string {
 	out := []string{}
 	for _, u := range us {
@@ -123,7 +126,7 @@ func TestR_STOR_038_TheConditionsCombineWithAndAndTheLatestStays(t *testing.T) {
 	for _, c := range []struct {
 		name      string
 		cond      Conditions
-		protected map[string]bool
+		protected map[string][]Reason
 		kept      map[int64]bool
 		want      []string
 	}{
@@ -150,14 +153,14 @@ func TestR_STOR_038_TheConditionsCombineWithAndAndTheLatestStays(t *testing.T) {
 		{
 			"a version the format protects stays",
 			Conditions{OlderThanDays: 1},
-			map[string]bool{"1.2.0": true},
+			map[string][]Reason{"1.2.0": {{Kind: "dist-tag", Detail: "next"}}},
 			nil,
 			[]string{"1.0.0", "1.1.0", "1.3.0", "1.4.0"},
 		},
 		{"a version a person kept stays", Conditions{OlderThanDays: 1}, nil, map[int64]bool{1: true}, []string{"1.1.0", "1.2.0", "1.3.0", "1.4.0"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			got := versions(mustEval(t, Spec{Conditions: c.cond}).Package(w, c.protected, c.kept))
+			got := versions(sel(mustEval(t, Spec{Conditions: c.cond}).Package(w, c.protected, c.kept)))
 			if !slices.Equal(got, c.want) {
 				t.Fatalf("got %v, want %v", got, c.want)
 			}
@@ -190,7 +193,7 @@ func TestR_STOR_038_ReleaseLinesAndPrereleases(t *testing.T) {
 		{"pre-releases only: the release candidate is not the latest (2.1.1 is) and goes", Conditions{PrereleasesOnly: true}, []string{"3.0.0-rc.1"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			got := versions(mustEval(t, Spec{Conditions: c.cond}).Package(v, nil, nil))
+			got := versions(sel(mustEval(t, Spec{Conditions: c.cond}).Package(v, nil, nil)))
 			want := append([]string(nil), c.want...)
 			slices.Sort(want)
 			if !slices.Equal(got, want) {
@@ -203,7 +206,7 @@ func TestR_STOR_038_ReleaseLinesAndPrereleases(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := e.Package(v, nil, nil); len(got) != 0 {
+		if got, held := e.Package(v, nil, nil); len(got)+len(held) != 0 {
 			t.Fatalf("%v", versions(got))
 		}
 	})
@@ -214,15 +217,15 @@ func TestR_STOR_038_ReleaseLinesAndPrereleases(t *testing.T) {
 func TestR_STOR_038_PatternsAndOrder(t *testing.T) {
 	v := pkg("1.0.0-ci.1@30", "1.0.0-ci.2@20", "1.0.0@20", "1.1.0@5")
 	e := mustEval(t, Spec{Conditions: Conditions{OlderThanDays: 10}, Versions: Patterns{Include: []string{"*-ci.*"}, Exclude: []string{"1.0.0-ci.2"}}})
-	if got := versions(e.Package(v, nil, nil)); !slices.Equal(got, []string{"1.0.0-ci.1"}) {
+	if got := versions(sel(e.Package(v, nil, nil))); !slices.Equal(got, []string{"1.0.0-ci.1"}) {
 		t.Fatalf("versions: %v", got)
 	}
 	e = mustEval(t, Spec{Conditions: Conditions{OlderThanDays: 10}, Packages: Patterns{Exclude: []string{"@acme/*"}}})
-	if got := e.Package(v, nil, nil); len(got) != 0 {
+	if got, held := e.Package(v, nil, nil); len(got)+len(held) != 0 {
 		t.Fatalf("an excluded package: %v", versions(got))
 	}
 	tags := pkg("main@30", "dev@10", "sha-1@20")
-	got := versions(mustEval(t, Spec{Conditions: Conditions{KeepNewest: 1}}).Package(tags, nil, nil))
+	got := versions(sel(mustEval(t, Spec{Conditions: Conditions{KeepNewest: 1}}).Package(tags, nil, nil)))
 	if !slices.Equal(got, []string{"main", "sha-1"}) {
 		t.Fatalf("tags that are no versions: %v (dev is the newest and stays)", got)
 	}
@@ -242,9 +245,12 @@ func TestR_STOR_039_FilesAreTheirOwnUnits(t *testing.T) {
 		{ItemID: 4, Path: "builds/4/app.tar", Created: now.Add(-40 * 24 * time.Hour)},
 	}
 	e := mustEval(t, Spec{Conditions: Conditions{NotDownloadedForDays: 30}, Paths: Patterns{Include: []string{"builds/**"}}})
-	got := e.Files(files, map[int64]bool{4: true})
+	got, held := e.Files(files, map[int64]bool{4: true})
 	if len(got) != 1 || got[0].ItemID != 1 {
 		t.Fatalf("%v", got)
+	}
+	if len(held) != 1 || held[0].ItemID != 4 || !slices.Equal(held[0].Reasons, []Reason{{Kind: ReasonException}}) {
+		t.Fatalf("the kept file is held for its exception: %+v", held)
 	}
 }
 
@@ -259,7 +265,8 @@ func TestR_STOR_041_AnExecutionDeletesOnlyWhatIsStillMarkedAndSelected(t *testin
 		2: now.Add(-time.Hour).UnixMicro(), // due, downloaded yesterday: no longer matches
 		3: now.Add(time.Hour).UnixMicro(),  // not due yet
 	}}
-	sel, unmatched := x.candidates(x.ev.Package(v, nil, st.kept), v, st)
+	s, h := x.ev.Package(v, nil, st.kept)
+	sel, _, unmatched := x.candidates(s, h, v, st)
 	if got := versions(sel); !slices.Equal(got, []string{"1.0.0"}) {
 		t.Fatalf("executed %v", got)
 	}
@@ -267,7 +274,7 @@ func TestR_STOR_041_AnExecutionDeletesOnlyWhatIsStillMarkedAndSelected(t *testin
 		t.Fatalf("unmatched %v", got)
 	}
 	x.all = true // the button: every mark, its time or not
-	sel, _ = x.candidates(x.ev.Package(v, nil, st.kept), v, st)
+	sel, _, _ = x.candidates(s, h, v, st)
 	if got := versions(sel); !slices.Equal(got, []string{"1.0.0", "1.2.0"}) {
 		t.Fatalf("the button executed %v", got)
 	}
@@ -339,11 +346,11 @@ func TestR_GENERIC_012_AModuleLayoutGivesFilesTheVersionsOfTheirModules(t *testi
 			g := newModuleVersions(pathModules{})
 			g.add(stored)
 			e.mods = e.Modules(g)
-			got := paths(e.Files(append(append([]Unit(nil), stored...), late), nil))
+			got := paths(sel(e.Files(append(append([]Unit(nil), stored...), late), nil)))
 			if !slices.Equal(got, c.want) {
 				t.Fatalf("selected %v, want %v", got, c.want)
 			}
-			if kept := e.Files(stored, map[int64]bool{100: true}); slices.ContainsFunc(kept, func(u Unit) bool { return u.ItemID == 100 }) {
+			if kept, _ := e.Files(stored, map[int64]bool{100: true}); slices.ContainsFunc(kept, func(u Unit) bool { return u.ItemID == 100 }) {
 				t.Fatal("a file a person kept was selected")
 			}
 		})

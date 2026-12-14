@@ -25,6 +25,9 @@ flowchart LR
   the files of the selected versions.
 - **A rule never removes the package's latest version**, a version its format protects, one the format withholds, or one a person
   kept. Everything else is the conditions' (AND) and the patterns'.
+- **Matched, then selected or kept** (Q-STOR-790): `eval.matched` is what the conditions and patterns pick (the newest N of
+  `keepNewest` are not matched); `eval.Package` splits it into the selection and the `Held` units with their `Reason`s. Every run writes
+  a held unit as a `kept` item with its reasons and counts it in `kept`; a marking run and an execution drop its mark.
 - **Every removal is evaluated twice**: on the page the run read, then again in the transaction that holds the package's row, with the
   format's protections read again after the lock. An execution of marks removes only marked units the rule still selects.
 - **Runs are rows, jobs only carry them.** A run gets its job only when a slot under `cleanup.max_concurrent_runs` is free; the start
@@ -47,6 +50,7 @@ flowchart LR
 | [internal/cleanup/dispatch.go](../../internal/cleanup/dispatch.go) | The task `cleanup-dispatch`: lost runs, due rules, due marks, waiting runs, the history's retention, the gauge |
 | [internal/meta/postgres/queries/cleanup.sql](../../internal/meta/postgres/queries/cleanup.sql) | Every statement; rows go out as JSON documents |
 | [internal/meta/postgres/migrations/00204_cleanup_rules.sql](../../internal/meta/postgres/migrations/00204_cleanup_rules.sql) | `cleanup_rules`, `cleanup_runs`, `cleanup_run_items`, `cleanup_marks`, `cleanup_exceptions`, `cleanup_run_gate` |
+| [internal/meta/postgres/migrations/00274_cleanup_kept.sql](../../internal/meta/postgres/migrations/00274_cleanup_kept.sql) | the run's count `kept`, an item's `reasons`, the item status `kept` |
 | [internal/api/v1/cleanup_api.go](../../internal/api/v1/cleanup_api.go) | The operations of the tag `cleanup`, their permission decisions, the member `cleanup` of a version's reads |
 | [internal/app/wire_cleanup.go](../../internal/app/wire_cleanup.go) | The engine built at its first use, the bridge to the formats, the job kind and the task, the metrics |
 | [internal/config/cleanup.go](../../internal/config/cleanup.go) | The keys `cleanup.*` |
@@ -62,13 +66,15 @@ flowchart LR
    to the next repository.
 3. Per repository it reads the format's withheld versions once, then pages of packages (`cleanup.batch_size`; an execution pages the
    packages of its due marks). Before every page `check` reads the run's status, the deletion pause (a run that removes) and the bounds.
-4. Per package: the units without the withheld, the rule's selection without protections, and only when it selects anything the
-   format's protections and the selection again. A preview records the selected units; a marking run writes marks and drops the marks
-   of units no longer selected, one transaction and one `cleanup.version.marked` per page; a removing run calls `removePackage`.
+4. Per package: the units without the withheld, the rule's selection without protections, and only when it matches anything the
+   format's protections (with their reasons) and the selection again; the withheld units it matches are held as `withheld`
+   (`eval.Withheld`, Q-STOR-791). A preview records the selected and the kept units; a marking run writes marks and drops the marks of
+   units no longer selected or now kept, one transaction and one `cleanup.version.marked` per page; a removing run calls
+   `removePackage`.
 5. `removePackage`: a transaction locks the package's row, reads its units and the rule's exceptions and marks again, asks the format's
    protections again, selects, and removes the selected units' files through `items.Store.RemoveIn` as `system:cleanup`; an execution
-   drops the marks of units no longer selected (`unmatched`). A failure is tried again unit by unit; a unit that fails alone is a
-   `failed` item.
+   drops the marks of units the rule no longer matches (`unmatched`) and of those a protection now keeps (`kept`). A failure is tried
+   again unit by unit; a unit that fails alone is a `failed` item.
 6. `finish` writes the counters and the status, records `cleanup.run.finished` and starts the next waiting run. A release for a drain
    leaves the run `running` for the next worker; a lost worker's run is failed `worker_lost` by the dispatch.
 
@@ -77,7 +83,10 @@ flowchart LR
 The engine asks a format through its port `cleanup.Format`; [wire_cleanup.go](../../internal/app/wire_cleanup.go) builds it from the
 format contract's optional `formats.VersionLiner` (release lines) and `formats.CleanupProtector` (protected versions), both found by
 `CapabilitiesOf` ([internal/formats/cleanup.go](../../internal/formats/cleanup.go), package W82-B), and from the view adapter's
-`Withheld`. A format without a `VersionLiner` has the two conditions of release lines refused with the contract's `NoVersionLine`
+`Withheld`. A protector's `formats.Protection` (kind and detail) becomes a `cleanup.Reason`, sorted by kind and detail without
+duplicates; a new kind is added to the enum of `CleanupKeptReason` in [api/openapi.yaml](../../api/openapi.yaml) and worded in
+`keptReasonText` ([cleanup-model.ts](../../web/src/app/features/cleanup/cleanup-model.ts)), and
+`TestR_STOR_042_ARunsKeptItemsSayWhyAsTheAPIDeclares` fails until the enum has it. A format without a `VersionLiner` has the two conditions of release lines refused with the contract's `NoVersionLine`
 sentence (`422 not_applicable`); without a protector it protects nothing of its own. `Modules(repo)` is the format's `formats.ModuleLayouter` read on the repository's
 document, nil for none.
 
@@ -86,8 +95,9 @@ document, nil for none.
 | Test | Tier | Time | Data |
 |---|---|---|---|
 | [select_test.go](../../internal/cleanup/select_test.go): each condition, their AND, the latest, keep newest, protected and kept versions, release lines per line, patterns, the order of unranked strings, files, the versions of modules (`TestR_GENERIC_012_*`), the execution's re-check | unit | milliseconds | none |
+| [kept_test.go](../../internal/cleanup/kept_test.go): a kept version of every reason kind in a preview, an apply and an execution; a withheld version matched in the order of all; a module's file with its version's reasons; the unsaved preview's kept sample (`TestR_STOR_042_*`) | unit | milliseconds | none |
 | [validate_test.go](../../internal/cleanup/validate_test.go): the defaults, the required condition, schedules, executions per lifetime, conditions per format, scopes, the reserved key, the remote warning | unit | milliseconds | none |
-| [test/integration/cleanup](../../test/integration/cleanup): preview, mark, the badge, Keep, the execution with a download since; a deleting rule, a mark whose time came through the dispatch, the gate at one run, a generic repository, one in the Maven 2 layout (keep the newest two, the latest-version lookup), an instance-wide rule, disable-all with a queued and a running run | integration | about 20 s with two replica starts | 11 npm versions and 11 files of a few hundred bytes at most |
+| [test/integration/cleanup](../../test/integration/cleanup): preview, mark, the badge, Keep, the execution with a download since; a deleting rule, a mark whose time came through the dispatch, the gate at one run, a generic repository, one in the Maven 2 layout (keep the newest two, the latest-version lookup), an instance-wide rule, disable-all with a queued and a running run; the kept latest version with its reasons in the items and the report, the exception after Keep | integration | about 25 s with two replica starts | 11 npm versions and 11 files of a few hundred bytes at most |
 
 ## The screens
 

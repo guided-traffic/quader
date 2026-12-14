@@ -3916,8 +3916,10 @@ ones under `/api/v1/cleanup-rules` (list, create, read, replace, delete, `…/pr
 preview, `…/execute`, `…/marks`, `…/exceptions`), `POST /api/v1/cleanup-rules/disable-all`, the runs under `/api/v1/cleanup-runs`
 (list, read, `…/items`, `…/report` as `text/csv`, `…/stop`) and `POST /api/v1/cleanup-marks/{markId}/keep`. A rule is enabled and
 disabled by its member `enabled` in a replace. `disable-all` also stops every open run, each as its own `…/stop` would, and answers
-both counts (the owner, 2026-12-07: "R-API-043: Option A"; R-STOR-041). Built ([cleanup_api.go](../../internal/api/v1/cleanup_api.go),
-tag `cleanup`).
+both counts (the owner, 2026-12-07: "R-API-043: Option A"; R-STOR-041). A run, its items and the preview of an unsaved rule name the
+versions the rule matched but kept: the count `kept`, the item status `kept` (`…/items?status=kept`) with its `reasons`, and the
+preview's `keptItems` ([Q-API-571](#q-api-571--a-kept-versions-reasons-are-a-closed-list-of-kinds-with-a-detail-on-every-item)).
+Built ([cleanup_api.go](../../internal/api/v1/cleanup_api.go), tag `cleanup`).
 
 Not built: the rules of build records, which wait for the build records of R-STOR-043.
 
@@ -14548,8 +14550,15 @@ description are **Advanced settings**, every help is behind its info sign.
   ([Q-UI-1703](#q-ui-1703--the-editor-previews-the-rule-its-form-says-through-the-engines-preview-of-an-unsaved-rule)); a rule that deletes
   asks with the preview's numbers before it is saved enabled.
 - **A rule's page**: the rule in sentences, **Preview**, **Run now** (a rule that deletes asks with its preview's numbers), the scheduled
-  versions with **Keep** and **Delete scheduled versions now** (asking with their count), the runs with their report and **Stop**, the kept
-  versions with **Remove**, **Edit**, **Disable** or **Enable**, **Delete rule**.
+  versions with **Keep** and **Delete scheduled versions now** (asking with their count), the runs with **Details** (which holds the
+  report) and **Stop**, the kept versions with **Remove**, **Edit**, **Disable** or **Enable**, **Delete rule**.
+- **What a run kept** ([storage.md](storage.md) R-STOR-042): a run's outcome counts the versions it kept ("4 versions deleted · 2
+  versions kept"); **Details** of a run, and the newest preview by itself, show what it did, its report and, behind the fold "2 versions
+  kept", one row per kept version, named by its package and version (a model's commit by its branches and tags, never its hash,
+  R-UI-283) with why in the reader's words: "The latest version of its package", "Kept against this rule by a person", "Withheld since
+  a restore, for an administrator to decide", "Named by the npm tag next", "The newest version in bookworm/main/amd64", "Named by the
+  branch or tag main". The editor's preview has the same fold for its first 20
+  ([Q-UI-2136](#q-ui-2136--a-runs-kept-versions-are-a-count-in-its-outcome-and-a-fold-in-its-details)).
 - **The badge Deletion scheduled** with the time of the deletion on every format's version list, opened item and version page, its tooltip
   naming the rule and when it was scheduled; **Keep** beside it for a reader who may delete the version (`CLEANUP_KEEP_ACT`).
 - **Admin area › Cleanup rules** (the system role `admin`): the instance-wide rules, **Disable all** asking first, the runs of every rule.
@@ -14566,12 +14575,15 @@ Built: [features/cleanup](../../web/src/app/features/cleanup), [cleanup-badge.ts
 [untagged-images-section.ts](../../web/src/app/features/settings/storage/untagged-images-section.ts),
 [inherited-setting.ts](../../web/src/app/features/repositories/inherited-setting.ts). Tests: [cleanup.spec.ts](../../web/src/app/features/cleanup/cleanup.spec.ts),
 [cleanup-model.spec.ts](../../web/src/app/features/cleanup/cleanup-model.spec.ts). Rendered ([cleanup.ts](../../web/e2e/renders/cleanup.ts)):
-`cleanup-tab-*`, `cleanup-rule-*`, `cleanup-editor-*`, `cleanup-admin*`, `cleanup-badge-*`.
+`cleanup-tab-*`, `cleanup-rule-*`, `cleanup-editor-*`, `cleanup-admin*`, `cleanup-badge-*`; the state `cleanup-run-kept`
+([cleanup.states.spec.ts](../../web/src/app/features/cleanup/cleanup.states.spec.ts)) holds a kept version of every reason kind.
 
 Acceptance criteria:
 
 - Rendered: the tab of npm, OCI and Debian with rules, marks and runs; a rule with its preview; the editor of npm, Debian and a remote, and the
   admin area's; the badge on npm, OCI and Debian; both languages.
+- A run's details name each kept version by its version and why; a model's commit by its refs, no hash (`cleanup.spec.ts`, the state
+  `cleanup-run-kept`).
 
 ### R-UI-283 · A hash is a detail
 Priority: **P1** · Covers: quader-only
@@ -23783,6 +23795,21 @@ not run, and the Ansible port's search answered nothing.
 **Choice:** (a). A new format whose `Find` reads a table adds its case; a format whose `Find` matches nothing (Hugging Face, Terraform)
 adds none. NuGet's twin searches on the kit's host too (*amended on 2026-12-14 by RS-33*): its rows carry the host's version ids and
 check 15 binds the repository (`TestR_API_029_Check15HoldsNuGetsDescriptionSearch`). **Applied in the spec:** R-API-029; [visibility.md](../security/visibility.md) (H-3656 closed on 2026-12-14).
+
+### Q-API-571 · A kept version's reasons are a closed list of kinds with a detail, on every item
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-40) — selected from the options below; it stands until the owner
+objects. Built: `cleanupItemRep` and `cleanupDraftRep` of [cleanup_api.go](../../internal/api/v1/cleanup_api.go), the schema
+`CleanupKeptReason` of [openapi.yaml](../../api/openapi.yaml). The engine's side is [storage.md](storage.md) Q-STOR-790.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `CleanupRunItem.reasons`, an array always present (empty on a row that is not `kept`), of `{kind, detail}` with `kind` an enum of the core's and the formats' kinds; `CleanupRun.kept`; the unsaved preview's `kept` and `keptItems` (at most 20) beside its `items` (chosen) | One shape for every row | A client switches on a closed set and words it in its language; `?status=kept` reads them with the existing filter; the preview's selected sample is not crowded out by kept rows | A new format's kind is a change of the enum, held to `formats.Protected*` by a test |
+| (b) `kind` a free string | — | A format adds a kind without the spec | A client cannot know what it has to word |
+| (c) The reasons only in the CSV report | No change to the JSON | — | The screen has to parse CSV to show them |
+
+**Choice:** (a). `TestR_STOR_042_ARunsKeptItemsSayWhyAsTheAPIDeclares` validates the answers against the schemas and holds the enum to the
+core's kinds and every `formats.Protected*` constant. **Applied in the spec:** R-API-043.
 
 ### Q-API-275 · A package in a repository read in part is decided on its document
 
@@ -38059,6 +38086,26 @@ objects. R-UI-282, R-UI-213.
 A package page reads its versions again only when its summary changes (a version added, removed or downloaded). A mark changes no summary.
 The page now reads them every minute while a version carries a mark (its **Keep** and its deletion show) and every fifth minute otherwise (a
 mark a run set shows): one request per 500 versions every five minutes for a page that is seen.
+
+### Q-UI-2136 · A run's kept versions are a count in its outcome and a fold in its details
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-40) under the owner's rules "simple by default, details on demand"
+(2026-11-12) and "a hash is a detail" (2026-12-11); it stands until the owner objects. R-UI-282. Built: `CleanupKept` and `CleanupRuns`
+of [cleanup-tables.ts](../../web/src/app/features/cleanup/cleanup-tables.ts), `readDetail` of
+[cleanup-rule-page.ts](../../web/src/app/features/cleanup/cleanup-rule-page.ts), `keptReasonText` and `itemVersion` of
+[cleanup-model.ts](../../web/src/app/features/cleanup/cleanup-model.ts).
+
+Context: a rule's page showed the first versions of its newest preview only; a run had no details, and nothing said what a run kept.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The count in the run's outcome; **Details**, the one word of every finished run on the rule's page (R-UI-163), opens its section (the newest preview opens by itself) with what it did, its skipped repositories, its report and the fold "N versions kept" over one row per kept version and its reasons (chosen) | The plain reader sees a number; who asks why opens one fold; every run, not only the preview | The report is one click further on the rule's page than on the tab |
+| (b) Every kept version in the table of what the run did, with a column **Why kept** | One table | A run that keeps more than it removes buries its removals; an empty column on most rows |
+| (c) A page of its own per run | Room for long reports | A second place for what the rule's page already shows; the CSV report covers the long case |
+
+**Choice:** (a). A kept version is named by its package and version; a model's commit, whose version is its hash, by the refs its reasons
+name ("main, v2.0-release-candidate"), else by its date, never by the hash (R-UI-283). The fold reads the first 20; the report lists every
+one with its reasons.
 ### Q-UI-1708 · A list shows Vulnerabilities and Malware scan apart where it has the room and joined where it has not, each line naming its subject
 
 Status: **Decided by the owner on 2026-12-06**, in two answers. First, on the column **Security** of the Upstream registries' packages

@@ -782,6 +782,7 @@ type CleanupRun struct {
 	BytesFreed   int64
 	ErrorCode    pgtype.Text
 	ErrorDetail  pgtype.Text
+	Kept         int64
 }
 
 type CleanupRunGate struct {
@@ -804,6 +805,7 @@ type CleanupRunItem struct {
 	LastDownloadAt pgtype.Timestamptz
 	Status         string
 	Message        pgtype.Text
+	Reasons        json.RawMessage
 }
 
 type CliLogin struct {

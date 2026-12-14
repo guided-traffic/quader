@@ -64,6 +64,7 @@ export function cleanupRun(over: Partial<CleanupRun> = {}): CleanupRun {
     removed: 0,
     unmatched: 0,
     failed: 0,
+    kept: 0,
     bytes: 3_145_728,
     bytesFreed: 2_097_152,
     error: null,
@@ -97,6 +98,7 @@ export function cleanupRunItem(over: Partial<CleanupRunItem> = {}): CleanupRunIt
     createdAt: '2026-03-01T10:00:00Z',
     lastDownloadedAt: null,
     message: null,
+    reasons: [],
     ...over,
   };
 }
@@ -190,15 +192,18 @@ export class FakeCleanupApi extends CleanupApi {
   async previewDraft(_: CleanupScope, input: CleanupRuleInput): Promise<CleanupDraftPreview> {
     this.calls.push({ op: 'previewDraft', key: input.key, body: input });
     this.fail();
-    const items = this.items.slice(0, 20);
+    const selected = this.items.filter((i) => i.status !== 'kept');
+    const kept = this.items.filter((i) => i.status === 'kept');
     return {
       status: 'completed',
       evaluated: 10,
-      selected: this.items.length,
-      bytes: this.items.reduce((n, i) => n + i.sizeBytes, 0),
-      bytesFreed: this.items.reduce((n, i) => n + i.bytesFreed, 0),
-      items,
-      more: this.items.length > 20,
+      selected: selected.length,
+      bytes: selected.reduce((n, i) => n + i.sizeBytes, 0),
+      bytesFreed: selected.reduce((n, i) => n + i.bytesFreed, 0),
+      items: selected.slice(0, 20),
+      more: selected.length > 20,
+      kept: kept.length,
+      keptItems: kept.slice(0, 20),
       error: null,
       warnings: [],
       ...this.draftAnswer,
@@ -245,8 +250,9 @@ export class FakeCleanupApi extends CleanupApi {
     return r;
   }
 
-  async runItems(_: string, limit: number): Promise<{ readonly items: readonly CleanupRunItem[]; readonly more: boolean }> {
-    return { items: this.items.slice(0, limit), more: this.items.length > limit };
+  async runItems(_: string, limit: number, status?: CleanupRunItem['status']): Promise<{ readonly items: readonly CleanupRunItem[]; readonly more: boolean }> {
+    const of = status ? this.items.filter((i) => i.status === status) : this.items;
+    return { items: of.slice(0, limit), more: of.length > limit };
   }
 
   async stop(runId: string): Promise<CleanupRun> {

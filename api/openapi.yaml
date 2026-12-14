@@ -32817,10 +32817,10 @@ paths:
       tags: [cleanup]
       summary: List what a cleanup run did to each version
       description: |
-        The versions (or files) a run selected, marked, unmarked, removed, found no longer matching or failed on, in their order, kept for
-        `cleanup.item_detail_retention` (R-STOR-042), and one row `skipped` per repository the run did not judge, with the reason in
-        `message` (a Bastion that distributes it leaves its downloads unknown to `notDownloadedForDays`, bastion.md R-BAS-140); `status`
-        filters. Permission as for the run.
+        The versions (or files) a run selected, marked, unmarked, removed, found no longer matching, failed on or matched but kept, in
+        their order, kept for `cleanup.item_detail_retention` (R-STOR-042); a `kept` row names in `reasons` every protection that kept it
+        (Q-STOR-790). One row `skipped` per repository the run did not judge, with the reason in `message` (a Bastion that distributes it
+        leaves its downloads unknown to `notDownloadedForDays`, bastion.md R-BAS-140); `status` filters. Permission as for the run.
       x-quader-permission:
         authenticated: true
       parameters:
@@ -32828,7 +32828,7 @@ paths:
           in: query
           schema:
             type: string
-            enum: [selected, marked, unmarked, removed, unmatched, failed, skipped]
+            enum: [selected, marked, unmarked, removed, unmatched, failed, skipped, kept]
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
       responses:
@@ -56531,7 +56531,7 @@ components:
       type: object
       additionalProperties: false
       required: [id, ruleId, ruleKey, scope, repository, kind, trigger, status, queuedAt, startedAt, finishedAt, evaluated, selected, marked,
-                 unmarked, removed, unmatched, failed, bytes, bytesFreed, error, rule]
+                 unmarked, removed, unmatched, failed, kept, bytes, bytesFreed, error, rule]
       properties:
         id:
           type: string
@@ -56580,6 +56580,11 @@ components:
           description: Marks an execution found the rule no longer selects; their versions stay.
         failed:
           type: integer
+        kept:
+          type: integer
+          description: >-
+            Versions the rule matched and a protection kept (Q-STOR-790): the items of the status `kept`, which say why. No bound of the run
+            counts them.
         bytes:
           type: integer
           description: The logical size of what the run selected, marked or removed.
@@ -56596,7 +56601,7 @@ components:
     CleanupDraftPreview:
       type: object
       additionalProperties: false
-      required: [status, evaluated, selected, bytes, bytesFreed, items, more, error, warnings]
+      required: [status, evaluated, selected, bytes, bytesFreed, items, more, kept, keptItems, error, warnings]
       description: What an unsaved rule would select now (Q-STOR-554); nothing is stored.
       properties:
         status:
@@ -56621,6 +56626,15 @@ components:
         more:
           type: boolean
           description: It selected more units than `items` names.
+        kept:
+          type: integer
+          description: The units it matched and a protection kept (Q-STOR-790).
+        keptItems:
+          type: array
+          maxItems: 20
+          description: The first units it matched and kept, each with the status `kept` and its reasons.
+          items:
+            $ref: "#/components/schemas/CleanupRunItem"
         error:
           oneOf:
             - $ref: "#/components/schemas/CleanupRunError"
@@ -56643,7 +56657,7 @@ components:
     CleanupRunItem:
       type: object
       additionalProperties: false
-      required: [seq, repository, package, version, path, status, sizeBytes, bytesFreed, createdAt, lastDownloadedAt, message]
+      required: [seq, repository, package, version, path, status, sizeBytes, bytesFreed, createdAt, lastDownloadedAt, message, reasons]
       properties:
         seq:
           type: integer
@@ -56657,8 +56671,10 @@ components:
           type: string
         status:
           type: string
-          enum: [selected, marked, unmarked, removed, unmatched, failed, skipped]
-          description: "`skipped` is a repository the run did not judge (R-BAS-140): package, version and path are empty, message says why."
+          enum: [selected, marked, unmarked, removed, unmatched, failed, skipped, kept]
+          description: >-
+            `skipped` is a repository the run did not judge (R-BAS-140): package, version and path are empty, message says why. `kept` is a
+            version the rule matched and a protection kept: `reasons` says which; a marked one lost its mark, which `message` says.
         sizeBytes:
           type: integer
         bytesFreed:
@@ -56671,6 +56687,29 @@ components:
           format: date-time
         message:
           type: [string, "null"]
+        reasons:
+          type: array
+          description: Why a `kept` item was kept, the core's reasons first; empty for every other status.
+          items:
+            $ref: "#/components/schemas/CleanupKeptReason"
+    CleanupKeptReason:
+      type: object
+      additionalProperties: false
+      required: [kind, detail]
+      description: Why a cleanup run kept a version its rule matched (storage.md R-STOR-038, Q-STOR-790).
+      properties:
+        kind:
+          type: string
+          enum: [latest, exception, withheld, dist-tag, suite-newest, ref]
+          description: >-
+            `latest` the package's latest version; `exception` a person kept it against the rule; `withheld` the format withholds it (a
+            restore's replay); the format's protections: `dist-tag` an npm dist-tag names it, `suite-newest` it is the newest a Debian suite
+            lists, `ref` a Hugging Face branch, tag or revision names the commit.
+        detail:
+          type: string
+          description: >-
+            The instance of the format's protection (the dist-tag `next`, the suite, component and architecture `bookworm/main/amd64`, the
+            ref `main`); empty for the core's kinds.
     CleanupRunItemPage:
       type: object
       required: [items, nextCursor]

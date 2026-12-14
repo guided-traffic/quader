@@ -16,56 +16,72 @@ const previewBound = 20 * time.Second
 // draftKey stands for the key of an unsaved rule whose editor has no key yet: a preview selects the same without one.
 const draftKey = "unsaved-rule"
 
-// draftSink is what an unsaved rule's preview collects in memory: its first items and whether it selected more.
+// draftSink is what an unsaved rule's preview collects in memory: its first selected items and whether it selected more, and its first
+// kept items (Q-STOR-790), whose count is the counters'.
 type draftSink struct {
 	items []RunItem
 	more  bool
+	kept  []RunItem
 }
 
 func (d *draftSink) add(rows []itemRow) {
 	for _, r := range rows {
-		if len(d.items) == PreviewItems {
-			d.more = true
-			return
+		list := &d.items
+		if r.Status == ItemKept {
+			list = &d.kept
 		}
-		it := RunItem{
-			Seq: int64(len(d.items) + 1), RepoID: r.RepoID, Repository: r.Repository, Package: r.Package, Version: r.Version, Path: r.Path,
-			Size: r.Size, BytesFreed: r.BytesFreed, Status: r.Status,
+		if len(*list) == PreviewItems {
+			if r.Status != ItemKept {
+				d.more = true
+			}
+			continue
 		}
-		if r.Message != "" {
-			m := r.Message
-			it.Message = &m
-		}
-		if r.VersionID != 0 {
-			id := r.VersionID
-			it.VersionID = &id
-		}
-		if r.ItemID != 0 {
-			id := r.ItemID
-			it.ItemID = &id
-		}
-		if r.CreatedUs != 0 {
-			at := time.UnixMicro(r.CreatedUs).UTC()
-			it.CreatedAt = &at
-		}
-		if r.LastDownloadUs != 0 {
-			at := time.UnixMicro(r.LastDownloadUs).UTC()
-			it.LastDownloadAt = &at
-		}
-		d.items = append(d.items, it)
+		*list = append(*list, itemOf(r, int64(len(*list)+1)))
 	}
 }
 
+// itemOf is a row as a run's item reads, numbered seq.
+func itemOf(r itemRow, seq int64) RunItem {
+	it := RunItem{
+		Seq: seq, RepoID: r.RepoID, Repository: r.Repository, Package: r.Package, Version: r.Version, Path: r.Path,
+		Size: r.Size, BytesFreed: r.BytesFreed, Status: r.Status, Reasons: r.Reasons,
+	}
+	if r.Message != "" {
+		m := r.Message
+		it.Message = &m
+	}
+	if r.VersionID != 0 {
+		id := r.VersionID
+		it.VersionID = &id
+	}
+	if r.ItemID != 0 {
+		id := r.ItemID
+		it.ItemID = &id
+	}
+	if r.CreatedUs != 0 {
+		at := time.UnixMicro(r.CreatedUs).UTC()
+		it.CreatedAt = &at
+	}
+	if r.LastDownloadUs != 0 {
+		at := time.UnixMicro(r.LastDownloadUs).UTC()
+		it.LastDownloadAt = &at
+	}
+	return it
+}
+
 // DraftPreview is what the preview of an unsaved rule answers: the counters a stored preview's run holds, its first items, whether it
-// selected more, its status (completed, or stopped at a limit with the code and detail of a run), and the rule's warnings.
+// selected more, its first kept items with their reasons, its status (completed, or stopped at a limit with the code and detail of a
+// run), and the rule's warnings.
 type DraftPreview struct {
 	Counters
-	Items    []RunItem
-	More     bool
-	Status   string
-	Code     string
-	Detail   string
-	Warnings []Warning
+	Items []RunItem
+	More  bool
+	// KeptItems are its first kept units with their reasons; Counters.Kept counts them all.
+	KeptItems []RunItem
+	Status    string
+	Code      string
+	Detail    string
+	Warnings  []Warning
 }
 
 // PreviewDraft previews a rule that is not stored (Q-STOR-554): the input a create takes, validated as a create validates it, evaluated
@@ -103,6 +119,6 @@ func (s *Service) PreviewDraft(ctx context.Context, t Target, in Input) (DraftPr
 	}
 	status, code, detail := x.outcome()
 	return DraftPreview{
-		Counters: x.c, Items: x.draft.items, More: x.draft.more, Status: status, Code: code, Detail: detail, Warnings: Warnings(r, t.Repo),
+		Counters: x.c, Items: x.draft.items, More: x.draft.more, KeptItems: x.draft.kept, Status: status, Code: code, Detail: detail, Warnings: Warnings(r, t.Repo),
 	}, nil
 }

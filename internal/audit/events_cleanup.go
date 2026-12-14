@@ -48,7 +48,7 @@ func init() {
 	run := `{"type":"object","properties":{` + key + `,` + scope + `,"run":{"type":"string"},` +
 		`"kind":{"type":"string","enum":["preview","apply","execute"]},"status":{"type":"string"},"errorCode":{"type":["string","null"]},` +
 		`"evaluated":` + count + `,"selected":` + count + `,"marked":` + count + `,"unmarked":` + count + `,"removed":` + count + `,` +
-		`"unmatched":` + count + `,"failed":` + count + `,"bytes":` + count + `,"bytesFreed":` + count + `},` +
+		`"unmatched":` + count + `,"failed":` + count + `,"kept":` + count + `,"bytes":` + count + `,"bytesFreed":` + count + `},` +
 		`"required":["key","scope","run","kind"],"additionalProperties":false}`
 	for _, n := range []string{EventCleanupRunStarted, EventCleanupRunStopped, EventCleanupRunFinished, EventCleanupMarksExecuted} {
 		Register(EventType{Name: n, Category: CategoryContent, Mode: Transactional, Schema: run})
