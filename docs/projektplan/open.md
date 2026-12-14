@@ -421,7 +421,20 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    source; Q-MVN-49, H-3474 closed); a Debian remote's settings remove its upstream keys after a confirmation (R-DEB-020, Q-UI-2097); an
    OCI virtual behind an endpoint with a tag range is run through in the `oci` area (R-OCI-057); PyPI's removals take no removal locker,
    since its fill and copy lock an item row before the package row (Q-PYPI-60; Q-HELM-29's reasoning corrected). What they left: no
-   integration step for the Debian removal (a PATCH of `null`, a mirror's `422`), for the next package in that area.
+   integration step for the Debian removal (a PATCH of `null`, a mirror's `422`), for the next package in that area. FC-14 landed the same
+   day: the leaf `internal/formats/huggingface/xet/` reads Xet's chunks (schemes 0 to 2, LZ4 by `github.com/pierrec/lz4/v4`, BSD), xorbs
+   and shards within their bounds and writes scheme-0 chunks, with fixtures recorded once with hf_xet 1.8.2 against a local stub
+   (`hack/xet-fixtures/`; R-HF-032, Q-HF-84); hf_xet uploads xorbs and shards without their footers. Left for FC-15: a shard's length
+   charged to the request's work memory. FC-24 and FC-25 landed the same day: a Terraform virtual serves a module archive from the member
+   whose download answer named it (`?qdr_member=`, Q-TF-87, H-3049 closed); a remote's upstream signature of `SHA256SUMS` is a
+   signature of the role `registry`, checked with the keys of the stored download answer, listed in the panel and judged by the gate, so a
+   remote with `onlyVerified` serves a provider only once it is released (R-TF-016, Q-SIG-499, H-3041 closed, H-3583); the restore runbook
+   says to repeat every key promotion made after the backup (H-3044 closed). What they left: whether OpenTofu and Terraform keep the
+   archive's query (the `terraform` e2e set shows it); a remote's provider zip gets no receipt attestation (R-SIG-044 names every zip).
+   RS-14 landed the same day: `POST /api/v1/system/caches/flush` empties every in-process cache on every replica through the area `cache`
+   and invalidates every remote's misses, no Valkey key (R-OPS-047, Q-OPS-483, Q-OPS-484, Q-API-553); a remote's or virtual's settings
+   carry **Cache** with **Invalidate cache**, everything by default, prefix and scope under **Advanced** (R-UI-011, Q-UI-2098, Q-UI-2099:
+   no button for the installation-wide flush). What it left: the manual's repository pages stand at their word limit.
 
 ## 2 · Open work
 
@@ -440,19 +453,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   that scroll sideways were not reproduced: at 1,024 px and wider they are the designed tables of the reference
   (`docs-reference div.table-wrap`), the rest are tables and tab strips at 390 px; in German an npm version's download buttons wrap
   (derived, older than FU-7) (the builder of FU-7, 2026-12-13).
-- **A client case with an altered stored object** (Q-TF-38): built when the client-digest declaration of the zip route is built; until
-  then an altered `SHA256SUMS.sig` is cut off by Quader's own download check before a client sees it.
-- **A remote's provider version keeps its upstream's signature only as a fingerprint**
-  ([H-3041](../security/terraform.md#h-3041--the-upstreams-signature-of-a-remotes-version-is-not-kept-as-a-signature-of-the-role-registry)):
-  attaching it as a signature of the role `registry` (signatures.md R-SIG-002) would show it in the panel and let the signature gate
-  judge it (the builder of TF-6, 2026-12-11).
-- **A restore of a backup older than a promotion brings the retired key back as primary**
-  ([H-3044](../security/terraform.md#h-3044--a-restore-of-a-backup-older-than-a-promotion-brings-the-retired-key-back-as-primary)):
-  the operator's restore runbook should say to repeat the rotation (the builder of TF-9, 2026-12-11).
 
-- **A cleanup rule may remove the commit a stored branch or tag of a Hugging Face remote names**: the format has no
-  `CleanupProtector`; one needs the stored refs through the data port and a new kind of protection, a contract change with its ADR. The
-  remote fetches such a commit again (the builder of HF-12, 2026-12-11).
 - **The format kit does not tell a probe of one file apart** from a probe of a whole version (the builder of HF-12, 2026-12-11).
 - **A file that starts like a pickle is walked as one** (`0x80` and a protocol 0 to 5): no model file and clean for ClamAV, it ends
   `unscannable` `model_unreadable` and is refused under the switch; how often that happens is to be measured on a real artifact corpus
@@ -464,10 +465,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   ([H-3048](../security/terraform.md#h-3048--without-a-claim-a-later-publish-into-an-earlier-member-changes-a-module-versions-bytes-through-a-virtual-repository)):
   without a claim it changes the module's bytes behind that version number, and a module has no lock-file entry that would catch it;
   auto claim stays on by default (the builder of TF-8, 2026-12-11).
-- **A virtual repository over two remote members may serve a module archive from the later member's cache**
-  ([H-3049](../security/terraform.md#h-3049--over-two-remote-members-a-module-versions-archive-can-come-from-the-later-members-cache)):
-  serve the archive from the member whose download answer named it, by the plan or by the member in the archive URL; a Q-TF decision
-  (the builder of TF-8b, 2026-12-11).
 - **A GitHub source with a subdirectory** (`git::https://github.com/<o>/<r>//<dir>?ref=…`) is passed through, not stored
   ([Q-TF-60](../spec/formats/terraform.md#q-tf-60--only-a-github-repository-at-one-ref-with-nothing-else-in-its-address-is-translated)):
   keeping the subdirectory in the stored archive's answer would cover the common layout of module monorepos (the builder of TF-7,
@@ -498,6 +495,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **The German render of a PyPI package's versions stacks at 1,024 px** (`package-pypi-versions`, chain 4's gate, twice): the render
+  seed caches acme-client in `pypi-docs-cache` too, so the table has its **Repositories** column, and with the German security cell
+  ("Schwachstellen-Advisories nicht importiert") it no longer fits at 1,024 px. Not chain 4's change; the English render fits. To fix in
+  the table's layout, not in the seed.
 - **Test and Release 49208844260** (2b8e1341b, 2026-12-14) released v0.291.0; one job that does not gate failed, no flake:
   `integration (shard a)`, `TestR_REPO_016_ReindexWithoutAJobBuiltIndexAnswers405` of `debkeys` took an npm repository as one without a
   reindex, which FC-2 gave npm; the test takes a generic repository now (chain 5). FC-2's gate ran npm's areas, not `debkeys`.
