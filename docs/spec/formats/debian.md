@@ -1020,7 +1020,8 @@ Priority: **P2** · Covers: PKG-DEB-021
   archive keyring holds 9 certificates in 75,839 bytes, verified), checked on save: a block that does not parse, holds secret key
   material, or holds a revoked, expired or non-signing key or an RSA key below 2048 bits answers 422 `invalid_value` with the
   reason. The repository document lists them read-only in `deb.upstreamKeyList`, each with its fingerprint, its user ID and its
-  creation time ([api-and-ui.md](../api-and-ui.md) Q-UI-2064).
+  creation time ([api-and-ui.md](../api-and-ui.md) Q-UI-2064). `deb.upstreamKeys: null` removes them; the remote's settings offer it as
+  **Remove the keys**, asked first with every key named ([api-and-ui.md](../api-and-ui.md) Q-UI-2097).
 - **With keys**, a release document is stored only when at least one of its signatures verifies with a key of the set that is
   valid **now** (not expired, not revoked) and was valid at the signature's creation time, whose creation time lies before the
   signature's, with a signature creation time no more than 10 minutes after the PostgreSQL time, and a hash of SHA-256 or

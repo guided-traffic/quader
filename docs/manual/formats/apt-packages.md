@@ -124,9 +124,9 @@ A remote offers **Debian** (the default), **Debian security updates**, **Ubuntu*
 gpg --no-default-keyring --keyring /usr/share/keyrings/example-archive-keyring.gpg --export --armor > archive.asc   # example: the archive's keyring
 ```
 
-Each stored key is named by its user ID and created date; a new block replaces all of them.
+Stored keys are named by user ID and created date; a new block replaces them, **Remove the keys** removes them.
 
-![Settings of a Debian remote: Upstream keys, each key named by its user ID and created date, the fold Replace the keys](../shots/deb-remote-keys.light.png)
+![Settings of a Debian remote: Upstream keys, each key named by its user ID and created date, Remove the keys and the fold Replace the keys](../shots/deb-remote-keys.light.png)
 
 Compare each key's fingerprint, behind its button, with the archive's. When the archive adds a signing key, replace the keys with its new keyring first: a release no key verifies answers `502`. The cache periods are 600 seconds for metadata and 300 for "not found".
 

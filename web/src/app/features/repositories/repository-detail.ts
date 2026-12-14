@@ -76,6 +76,8 @@ import { SettingSchema, errorTarget, settingNodes } from './settings-schema';
 
 /** The member of a remote Debian repository's settings that holds its upstream keys as one armored block. */
 const DEB_KEYS = 'upstreamKeys';
+/** The read-only list the server derives from them (Q-UI-2064). */
+const DEB_KEY_LIST = 'upstreamKeyList';
 import { upstreamDefaultsOf, withoutPackageNames } from './upstream-model';
 import { UpstreamSettings, upstreamPointerLabel, upstreamTarget } from './upstream-settings';
 import { MemberChange, VirtualMembers } from './virtual-members';
@@ -551,6 +553,73 @@ export class RepositoryDetail implements HasUnsavedChanges {
       const value = text.trim() !== '' ? text : stored;
       if (value === undefined) delete formatMember[DEB_KEYS];
       else formatMember[DEB_KEYS] = value;
+      return { ...f, formatMember };
+    });
+  }
+
+  /** Remove the keys runs (Q-UI-2097). */
+  protected readonly debKeysRemoving = signal(false);
+  /**
+   * **Remove the keys** asks first, naming the keys and what the remote does without them, then patches `deb.upstreamKeys: null` with the
+   * loaded `ETag` at once (R-DEB-020, Q-UI-2097). The patch carries that member alone: the other unsaved edits stay, a typed replacement
+   * goes. A refusal (a mirror or a virtual's member needs keys) stands in the section's summary; a 412 asks again with the stored state.
+   */
+  protected async removeDebKeys(): Promise<void> {
+    const keys = this.debKeys();
+    if (!this.stored() || this.debKeysRemoving() || keys.length === 0) return;
+    const unnamed = $localize`:@@archive-keys.no-user-id:Key without a user ID`;
+    const answer = await this.confirm.ask({
+      title: $localize`:@@deb.upstream-keys.remove-title:Remove the upstream keys of ${this.ref()}:key:?`,
+      lines: [
+        $localize`:@@deb.upstream-keys.remove-text:The remote then stores what its upstream sends without checking its signature, and apt verifies it with the keys of each machine. A remote without keys cannot be a mirror or a member of a virtual repository.`,
+      ],
+      items: keys.map((k) => (k.userId.trim() === '' ? unnamed : k.userId)),
+      confirmLabel: $localize`:@@deb.upstream-keys.remove-confirm:Remove the keys`,
+    });
+    if (answer === null) return;
+    this.debKeysRemoving.set(true);
+    this.failure.set(null);
+    try {
+      await this.sendDebKeysRemoval(this.etag);
+    } catch (e) {
+      const error = asApiError(e);
+      try {
+        if (error.status !== 412) throw error;
+        // The stored document changed meanwhile: the confirmed removal is written over it, or kept when the keys are gone already.
+        const theirs = await this.api.get(this.ref());
+        if (isConsumerView(theirs.value)) throw error;
+        if (formOf(theirs.value).formatMember[DEB_KEYS] == null) this.takeStoredDebKeys(theirs.value, theirs.etag);
+        else await this.sendDebKeysRemoval(theirs.etag);
+      } catch (again) {
+        this.failure.set({ section: 'format', error: asApiError(again) });
+      }
+    } finally {
+      this.debKeysRemoving.set(false);
+    }
+  }
+
+  private async sendDebKeysRemoval(etag: string): Promise<void> {
+    const saved = await this.api.patch(this.ref(), { [this.member().name]: { [DEB_KEYS]: null } }, etag);
+    this.takeStoredDebKeys(saved.value, saved.etag);
+    this.warnings.set((saved.value.warnings ?? []).map((w) => repositoryWarningText(w)));
+    this.notifier.status($localize`:@@deb.upstream-keys.removed:Upstream keys removed.`);
+  }
+
+  /**
+   * After the removal the keys and their list follow the store: a replacement typed before it goes first, so a section without another
+   * edit takes the stored one whole; every other unsaved edit stays, and the list is never written back.
+   */
+  private takeStoredDebKeys(value: Repository, etag: string): void {
+    this.replaceDebKeys('');
+    this.takeStored(value, etag);
+    const stored = formOf(value).formatMember;
+    this.form.update((f) => {
+      if (!f) return f;
+      const formatMember = { ...f.formatMember };
+      for (const k of [DEB_KEYS, DEB_KEY_LIST]) {
+        if (stored[k] === undefined) delete formatMember[k];
+        else formatMember[k] = stored[k];
+      }
       return { ...f, formatMember };
     });
   }

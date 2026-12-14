@@ -47,4 +47,6 @@
       - button "Fingerprints of Debian Stable Release Key (13/trixie) <debian-release@lists.debian.org>"
       - text: Created
       - time: <time>
+  - paragraph:
+    - button "Remove the keys"
   - button "Replace the keys"

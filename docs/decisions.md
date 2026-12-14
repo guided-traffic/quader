@@ -17293,10 +17293,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1035 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1036 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1035 questions</summary>
+<summary>Q-UI: 1036 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18335,6 +18335,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2094](spec/api-and-ui.md#q-ui-2094--the-section-offline-is-a-check-box-and-a-reason-confirmed-only-when-it-stops-the-remotes) | The section Offline is a check box and a reason, confirmed only when it stops the remotes | Decided by the development agent on 2026-12-14 (RS-2) | (a) A status line (**Off** neutral, **On** and **On, by the Helm configuration** as warnings), when and by whom it was switched on, a check box and an optional reason for the holder of `settings:write`, **Save changes**; a confirmation only when the save stops the remotes; read again every slow live interval | — |
 | [Q-UI-2095](spec/api-and-ui.md#q-ui-2095--the-chooser-offers-the-repository-set-first-and-the-set-has-its-own-form) | The chooser offers the repository set first, and the set has its own form | Decided by the development agent on 2026-12-14 (RS-8) | (a) The chooser asks **What to create** first, **Repository set** chosen; a tile leads to `…/new/{format}/set`, a page titled "New <format> repository set"; **One repository** (`?kind=one`) leads to the single form | — |
 | [Q-UI-2096](spec/api-and-ui.md#q-ui-2096--a-created-set-opens-the-setup-page-of-its-virtual-repository) | A created set opens the setup page of its virtual repository | Decided by the development agent on 2026-12-14 (RS-8) | (a) The virtual repository's **Set up client** page, with a message naming the three keys | — |
+| [Q-UI-2097](spec/api-and-ui.md#q-ui-2097--remove-the-keys-of-a-debian-remote-is-asked-and-sent-at-once) | Remove the keys of a Debian remote is asked and sent at once | Decided by the development agent on 2026-12-14 (FC-38) | (a) A button **Remove the keys** under the list; a confirmation that names every key and what the remote does without them; then the patch `deb.upstreamKeys: null` alone with the loaded `ETag`, `[quaderBusy]` while it runs | — |
 
 </details>
 

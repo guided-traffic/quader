@@ -489,6 +489,8 @@
                     [error]="debKeysError()"
                     [replacement]="debKeysReplacement()"
                     (replacementChange)="replaceDebKeys($event)"
+                    [removing]="debKeysRemoving()"
+                    (remove)="removeDebKeys()"
                   />
                 }
               </fieldset>

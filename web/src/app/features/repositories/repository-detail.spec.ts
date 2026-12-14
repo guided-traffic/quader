@@ -513,6 +513,64 @@ describe('Repository edit form', () => {
       expect(fake.patches[0]?.patch).toEqual({ deb: { upstreamKeys: 'NEW BLOCK' } });
     });
 
+    it('R-DEB-020 Remove the keys asks first naming every key, then patches upstreamKeys null at once; a typed replacement goes, a refusal stands in the section', async () => {
+      const r = await openDeb('remote', { upstreamKeys: 'BLOCK', upstreamKeyList: KEYS });
+      await openTab(r, 'Debian (APT)');
+      const fake = r.get(RepositoriesApi) as FakeRepositoriesApi;
+      const section = r.root.querySelector<HTMLElement>('[data-testid="deb-upstream-keys"]')!;
+      type(r.root.querySelector<HTMLTextAreaElement>('#f-deb-upstreamKeys')!, 'NEW BLOCK');
+      await settle(r.fixture);
+      const removeButton = button(section, 'Remove the keys');
+      expect(removeButton.classList).toContain('btn-danger');
+      const dialog = async () => {
+        button(section, 'Remove the keys').click();
+        await settle(r.fixture);
+        return r.root.ownerDocument.body.querySelector<HTMLElement>('[role="dialog"]')!;
+      };
+      // Cancel sends nothing.
+      let d = await dialog();
+      expect(text(d)).toContain('Remove the upstream keys of web/deb-remote?');
+      expect(text(d)).toContain('stores what its upstream sends without checking its signature');
+      expect([...d.querySelectorAll('.items li')].map((li) => text(li))).toEqual([
+        'Debian Archive Automatic Signing Key (12/bookworm) <ftpmaster@debian.org>',
+        'Key without a user ID',
+      ]);
+      button(d, 'Cancel').click();
+      await settle(r.fixture);
+      expect(fake.patches).toEqual([]);
+      // A mirror needs keys: the server's refusal stands in the section, and nothing changes.
+      const patch = fake.patch.bind(fake);
+      fake.patch = async () => {
+        throw new ApiError(
+          422,
+          { code: 'validation_failed', errors: [{ pointer: '/deb/upstreamKeys', code: 'deb_upstream_keys_required', detail: 'A mirror needs upstream keys.' }] },
+          null,
+        );
+      };
+      d = await dialog();
+      button(d, 'Remove the keys').click();
+      await settle(r.fixture);
+      const form = section.closest('form')!;
+      expect(form.querySelector('[role="alert"]')).not.toBeNull();
+      expect(section.querySelectorAll('[data-testid="archive-keys"] li').length).toBe(2);
+      // Confirmed, the removal is sent alone; the server derives the empty list from the removed block.
+      fake.patch = patch;
+      fake.beforePatch = () => {
+        const i = fake.repositories.findIndex((x) => x.key === 'deb-remote');
+        fake.repositories[i] = { ...fake.repositories[i]!, deb: { upstreamKeys: 'BLOCK', upstreamKeyList: [] } as never };
+        fake.beforePatch = null;
+      };
+      d = await dialog();
+      button(d, 'Remove the keys').click();
+      await settle(r.fixture);
+      expect(fake.patches.map((p) => p.patch)).toEqual([{ deb: { upstreamKeys: null } }]);
+      expect(text(section)).toContain('No key is stored.');
+      expect([...section.querySelectorAll('button')].some((b) => text(b) === 'Remove the keys')).toBe(false);
+      expect(r.root.querySelector<HTMLTextAreaElement>('#f-deb-upstreamKeys')!.value).toBe('');
+      expect(saveButton(r.root, 'Debian (APT)').disabled).toBe(true);
+      await expectAccessible(r.root);
+    });
+
     it('R-DEB-020 the read-only list of keys is never written back: changing another setting patches that setting only', async () => {
       const r = await openDeb('remote', { upstreamKeys: 'BLOCK', upstreamKeyList: KEYS });
       await openTab(r, 'Mirror');

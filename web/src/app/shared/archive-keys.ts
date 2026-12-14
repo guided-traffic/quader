@@ -15,7 +15,8 @@ export interface ArchiveKey {
  * The keys an APT archive is verified with (R-DEB-020, Q-UI-2064): each named by what a person recognises, its user ID and the date it
  * was created, its fingerprint a detail behind the button at the end of its name (R-UI-283), to compare with what the archive publishes.
  * A keyring of a thousand lines is a few lines here. **Replace the keys** takes a new armored block where the reader may change them; an
- * empty field keeps the keys. The field is the caller's (`replacement`), with the id an error summary links to (`fieldId`).
+ * empty field keeps the keys. The field is the caller's (`replacement`), with the id an error summary links to (`fieldId`); what the
+ * caller projects stands between the keys and the fold.
  */
 @Component({
   selector: 'quader-archive-keys',
@@ -41,6 +42,8 @@ export interface ArchiveKey {
         }
       </ul>
     }
+    <!-- What the caller does with the keys besides replacing them (a Debian remote's Remove the keys). -->
+    <ng-content />
     @if (replaceable()) {
       <quader-disclosure [inline]="true" i18n-heading="@@wellknown.keys.replace" heading="Replace the keys" [(expanded)]="open">
         <div class="field">

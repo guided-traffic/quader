@@ -1593,7 +1593,8 @@ async function* remoteSections(page: Page): AsyncGenerator<string> {
 
 /**
  * A Debian remote's settings (R-DEB-030, Q-UI-2064): after the sections of remoteSections, the upstream keys with **Replace the keys**
- * open, its field empty. The preset's keyring is the archive's real one, so the list is as long as Debian's.
+ * open, its field empty, and the question of **Remove the keys**, which names every key (Q-UI-2097); it is cancelled. The preset's
+ * keyring is the archive's real one, so the list is as long as Debian's.
  */
 async function* debRemoteKeys(page: Page): AsyncGenerator<string> {
   for await (const step of remoteSections(page)) yield step;
@@ -1602,6 +1603,12 @@ async function* debRemoteKeys(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main [data-testid="deb-upstream-keys"] textarea')).toBeVisible();
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   yield 'keys-replace';
+  await page.locator('main [data-testid="deb-upstream-keys"] .remove button').click();
+  const dialog = page.locator('.cdk-overlay-container [role="dialog"]');
+  await expect(dialog.locator('.items li').first()).toBeVisible();
+  yield 'keys-remove';
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
 }
 
 /**

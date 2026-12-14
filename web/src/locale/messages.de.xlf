@@ -101927,5 +101927,50 @@
         <target>Hier wird noch nichts gezeigt.</target>
       </segment>
     </unit>
+    <unit id="deb.upstream-keys.remove">
+      <notes>
+        <note category="location">src/app/features/repositories/deb-upstream-keys.ts:33,35</note>
+      </notes>
+      <segment>
+        <source> Remove the keys </source>
+        <target> Schlüssel entfernen </target>
+      </segment>
+    </unit>
+    <unit id="deb.upstream-keys.remove-title">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-detail.ts:572</note>
+      </notes>
+      <segment>
+        <source>Remove the upstream keys of <ph id="0" equiv="key" disp="this.ref()"/>?</source>
+        <target>Upstream-Schlüssel von <ph id="0" equiv="key" disp="this.ref()"/> entfernen?</target>
+      </segment>
+    </unit>
+    <unit id="deb.upstream-keys.remove-text">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-detail.ts:574</note>
+      </notes>
+      <segment>
+        <source>The remote then stores what its upstream sends without checking its signature, and apt verifies it with the keys of each machine. A remote without keys cannot be a mirror or a member of a virtual repository.</source>
+        <target>Das Remote-Repository speichert dann, was sein Upstream sendet, ohne dessen Signatur zu prüfen, und apt prüft es mit den Schlüsseln jedes Rechners. Ein Remote-Repository ohne Schlüssel kann kein Mirror und kein Mitglied eines virtuellen Repositorys sein.</target>
+      </segment>
+    </unit>
+    <unit id="deb.upstream-keys.remove-confirm">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-detail.ts:577</note>
+      </notes>
+      <segment>
+        <source>Remove the keys</source>
+        <target>Schlüssel entfernen</target>
+      </segment>
+    </unit>
+    <unit id="deb.upstream-keys.removed">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-detail.ts:605</note>
+      </notes>
+      <segment>
+        <source>Upstream keys removed.</source>
+        <target>Upstream-Schlüssel entfernt.</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

@@ -39528,7 +39528,7 @@ not by its armored text or its fingerprint (R-UI-283).
 
 | Option | For | Against |
 |---|---|---|
-| (a) One row per key, named by its user ID and its creation date, the fingerprint behind its button with a copy action; **Replace the keys** opens an empty field for a new block; the stored value stays the block (chosen) | The words a person recognises; the block never fills the page; the same component on the remote and on the upstream registry | Removing every key is no longer a step on the screen (the API's `deb.upstreamKeys: null`) |
+| (a) One row per key, named by its user ID and its creation date, the fingerprint behind its button with a copy action; **Replace the keys** opens an empty field for a new block; the stored value stays the block (chosen) | The words a person recognises; the block never fills the page; the same component on the remote and on the upstream registry | Removing every key needs an act of its own, **Remove the keys** ([Q-UI-2097](#q-ui-2097--remove-the-keys-of-a-debian-remote-is-asked-and-sent-at-once)) |
 | (b) The text area, closed under a disclosure, beside the fingerprints | No new member | The block is still the thing shown, and the keys are still named by fingerprints |
 | (c) One key per row with its own remove and add | Fine-grained changes | A keyring is published and replaced as a whole by its archive; a per-key edit invites a partial keyring |
 
@@ -39904,6 +39904,26 @@ virtual one's address.
 | (c) The repository list | Shows the three | No next step |
 
 **Choice:** (a). **Applied in the spec:** R-UI-023.
+
+### Q-UI-2097 · Remove the keys of a Debian remote is asked and sent at once
+
+Status: **Decided by the development agent** on 2026-12-14 (FC-38) — selected from the options below; it stands until the owner
+objects. Built: `removeDebKeys` of [repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts), the button of
+[deb-upstream-keys.ts](../../web/src/app/features/repositories/deb-upstream-keys.ts) between the keys and **Replace the keys**
+(`<ng-content>` of [archive-keys.ts](../../web/src/app/shared/archive-keys.ts)); web unit `R-DEB-020 Remove the keys asks first …` of
+`repository-detail.spec.ts`; render `repository-settings-deb-remote`, step `keys-remove`.
+
+Context: Q-UI-2064 listed a remote's keys and left their removal to the API's `deb.upstreamKeys: null`. Without keys the remote stores
+what its upstream sends unchecked (R-DEB-020), a step a person takes on purpose. **Replace the keys** is a field saved with the section.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A button **Remove the keys** under the list; a confirmation that names every key and what the remote does without them; then the patch `deb.upstreamKeys: null` alone with the loaded `ETag`, `[quaderBusy]` while it runs (chosen) | A destructive act asks first and says what it removes; other unsaved edits of the section stay; a mirror's or a virtual member's `422` stands in the section at once | One write beside the section's **Save changes** |
+| (b) A check box "Remove every key" saved with the section | One save for the section | A destructive change waits unseen for a later save, and its confirmation would come at the save, far from the act |
+| (c) An emptied **Replace the keys** field removes them | No new control | Empty keeps the keys today (Q-UI-2064); one field meaning both invites a removal by mistake |
+
+**Choice:** (a). A replacement typed before the removal goes with it; the list follows the store. **Applied in the spec:**
+[formats/debian.md](formats/debian.md) R-DEB-020.
 
 ## What this does not cover
 

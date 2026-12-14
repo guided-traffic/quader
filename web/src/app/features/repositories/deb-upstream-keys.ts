@@ -1,16 +1,18 @@
-import { ChangeDetectionStrategy, Component, input, model, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, model, output, signal } from '@angular/core';
 import { ArchiveKey, ArchiveKeys } from '../../shared/archive-keys';
+import { Busy } from '../../shared/ui/busy';
 
 /**
  * The upstream keys of a remote Debian repository in its format's section (R-DEB-020, Q-UI-2064): the keys the stored block holds, each
  * by its user ID and the date it was created with its fingerprint behind a button (`deb.upstreamKeyList`, which the server derives from
- * the block), and **Replace the keys** with a field for a new armored block. The block itself, a keyring of a thousand lines for Debian's
- * archive, is never shown: it stays the value the remote verifies with. The label and the description are the settings schema's.
+ * the block), **Remove the keys**, which the page asks about first and sends at once (Q-UI-2097), and **Replace the keys** with a field
+ * for a new armored block. The block itself, a keyring of a thousand lines for Debian's archive, is never shown: it stays the value the
+ * remote verifies with. The label and the description are the settings schema's.
  */
 @Component({
   selector: 'quader-deb-upstream-keys',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ArchiveKeys],
+  imports: [ArchiveKeys, Busy],
   template: `
     <div class="field" role="group" [attr.aria-labelledby]="fieldId() + '-label'" data-testid="deb-upstream-keys">
       <span class="field-label" [id]="fieldId() + '-label'">{{ label() }}</span>
@@ -24,12 +26,23 @@ import { ArchiveKey, ArchiveKeys } from '../../shared/archive-keys';
         [error]="error()"
         [(replacement)]="replacement"
         [(open)]="open"
-      />
+      >
+        @if (canChange() && keys().length > 0) {
+          <p class="remove">
+            <button class="btn btn-danger" type="button" [disabled]="removing()" [quaderBusy]="removing()" (click)="remove.emit()" i18n="@@deb.upstream-keys.remove">
+              Remove the keys
+            </button>
+          </p>
+        }
+      </quader-archive-keys>
     </div>
   `,
   styles: `
     :host {
       display: block;
+    }
+    .remove {
+      margin: 0 0 var(--quader-space-2);
     }
   `,
 })
@@ -46,6 +59,10 @@ export class DebUpstreamKeys {
   readonly error = input<string | null>(null);
   /** The armored block that replaces the keys when the section is saved; empty keeps them. */
   readonly replacement = model('');
+  /** The removal of every key runs (`[quaderBusy]`). */
+  readonly removing = input(false);
+  /** **Remove the keys** was pressed; the page asks and sends. */
+  readonly remove = output<void>();
   /** The fold Replace the keys is open. */
   protected readonly open = signal(false);
 }
