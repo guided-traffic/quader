@@ -114,11 +114,15 @@ func (f *Format) handleUnpublishTarball(ctx context.Context, rq *formats.Request
 // versions to remove among those the document holds. A request whose rev is not the
 // current one still succeeds when it removes nothing (R-NPM-009): npm retries a
 // request whose answer was lost, and the retry carries the revision of the attempt
-// that already committed.
+// that already committed. The revision of a virtual repository's merged document is
+// refused before (Q-NPM-68 (d)).
 func (f *Format) unpublish(ctx context.Context, rq *formats.Request, w http.ResponseWriter, n name.Name, rev string,
 	pick func(live []rows.LiveVersion) ([]string, error),
 ) error {
 	if err := rq.Host.Authorize(ctx, rq, documentTarget(n, "", formats.ActionDelete)); err != nil {
+		return err
+	}
+	if err := refuseMergedRev(rq, rev); err != nil {
 		return err
 	}
 	st, repo, err := f.writeTarget(ctx, rq, n)

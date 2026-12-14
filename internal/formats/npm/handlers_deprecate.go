@@ -20,13 +20,17 @@ import (
 // versions is applied, every other field of the body is ignored; a version the body does not name, the caller may not read
 // or the package does not hold stays as it is. The changed versions are written in one transaction through the store write of
 // the management operation (Format.Deprecate): one revision, an npm.deprecate event per version. A body without versions is
-// npm owner's partial update, which Quader does not take (PKG-NPM-022).
+// npm owner's partial update, which Quader does not take (PKG-NPM-022). A body whose _rev is a virtual repository's merged
+// document's is refused before anything is read (Q-NPM-68 (d)).
 func (f *Format) metadataUpdate(ctx context.Context, rq *formats.Request, w http.ResponseWriter, n name.Name, env *publish.Envelope) error {
 	if len(env.Versions) == 0 {
 		return manifest.BadPublish("maintainer lists are not supported; ownership is managed in Quader")
 	}
 	want, err := deprecationsOfBody(env.Versions)
 	if err != nil {
+		return err
+	}
+	if err := refuseMergedRev(rq, env.Rev); err != nil {
 		return err
 	}
 	st, repo, err := f.writeTarget(ctx, rq, n)

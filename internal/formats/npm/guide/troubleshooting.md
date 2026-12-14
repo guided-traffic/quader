@@ -6,6 +6,7 @@ Every error answer of the repository carries a JSON body with `error`, `message`
 | 400 | `npm_bad_publish` | The publish request or its tarball is malformed or ambiguous: a second `package.json`, a link that leaves the package, data after the archive | Publish with an unmodified client from the package directory |
 | 400 | `npm_manifest_mismatch` | The manifest of the request and the `package.json` in the tarball disagree on dependencies, binaries, engines or install scripts | Publish with an unmodified client from the package directory |
 | 400 | `npm_invalid_tag` | A dist-tag named like a version range (`1.x`), a tag on a version the package does not have, or the removal of `latest` | Use another tag name; move `latest` instead of removing it |
+| 400 | `npm_virtual_rev` | pnpm 11 or 12 unpublished or deprecated through a virtual repository, sending back the merged document's revision | Run the command against the deployment target the message names (`--registry`) |
 | 401 | `credentials_required` | The request carries no credential, and the repository is not open to anonymous readers | Set `{{.TokenEnvVar}}` in the environment the client runs in; check that the credential line names this repository's address with its trailing slash; Yarn Classic needs `always-auth=true`, Yarn Berry `npmAlwaysAuth: true` |
 | 401 | `invalid_token` | The token is malformed, unknown, expired or revoked; Quader does not say which | Create a new token |
 | 401 | `invalid_credentials` | A login with a user name and a password got a password that is no valid Quader token (`use an access token as password`) | Type a token as the password, or log in through the browser |
@@ -24,7 +25,7 @@ Every error answer of the repository carries a JSON body with `error`, `message`
 | 405 | `no_deploy_target` | A write to a virtual repository without a deployment target | Publish to one of its local members |
 | 409 | `npm_version_exists` | The version exists already | Publish a new version |
 | 409 | `npm_version_unpublished` | The version was unpublished, and its number is never accepted again | Publish a new version |
-| 409 | `npm_stale_rev` | Another change reached the package between your client's read and its write; pnpm 11 and 12 also get it when they unpublish through a virtual repository | Run the command again; with pnpm, unpublish at the deployment target |
+| 409 | `npm_stale_rev` | Another change reached the package between your client's read and its write | Run the command again |
 | 409 | `conflict` | The tarball does not match the integrity or the shasum the publish request announces | Publish again with an unmodified client |
 | 413 | `npm_too_large` | The tarball, its unpacked size, its number of files, its `package.json` or an audit request is larger than the limit | Make the package smaller (the `files` list of `package.json` decides what is packed); ask an administrator about the limits |
 | 422 | `validation_failed` | Not an answer of the npm protocol: the management API (the UI and `/api/v1/…`) answers it when a field of a request is invalid, for example a repository setting | The answer names the field |

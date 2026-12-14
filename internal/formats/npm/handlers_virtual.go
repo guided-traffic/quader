@@ -41,7 +41,7 @@ func (f *Format) virtualSource(ctx context.Context, rq *formats.Request, n name.
 		form: fm, ref: ref, kind: "virtual", servingKey: rq.Repo.Name, repoID: rq.RepoRef().ID,
 		content: hex.EncodeToString(m.MergeFingerprint[:]) + externalFingerprint(external), status: m.CacheStatus,
 		bytes: func(context.Context) ([]byte, error) { return bytes, nil },
-		rev:   "1-" + hex.EncodeToString(m.MergeFingerprint[:16]),
+		rev:   MergedRev(m.MergeFingerprint),
 	}, nil
 }
 

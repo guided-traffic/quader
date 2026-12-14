@@ -85,6 +85,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `npm_invalid_tag` | **Invalid npm dist-tag.** A dist-tag is 1 to 128 characters, starts with a letter or digit and is not a valid SemVer range; the version of a tag must be a live version. |
 | `npm_invalid_version` | **Invalid npm version.** The version is not a canonical SemVer 2.0.0 version without build metadata. |
 | `npm_manifest_mismatch` | **npm manifest mismatch.** The manifest of the request and the package.json in the tarball disagree on name, version or an install-relevant field. |
+| `npm_virtual_rev` | **npm revision of a virtual repository.** The write sent back the revision of a virtual repository's merged document, which takes no write; the message names the deployment target to run the command against. |
 | `nuget_invalid_id` | **Invalid NuGet package ID.** The package ID breaks the rules of R-NUGET-003: its length, its characters or its shape. |
 | `nuget_invalid_package` | **Invalid NuGet package.** The .nupkg is not a package Quader accepts: not a ZIP archive, a name or entry the archive rules refuse, a missing or repeated .nuspec at the root, a limit of nuget.archive exceeded, or a .nuspec that is not well-formed or declares a DOCTYPE. The detail names the rule. |
 | `nuget_invalid_version` | **Invalid NuGet version.** The version is not a NuGet version Quader accepts: one to four numeric parts, an optional pre-release and build metadata, at most 255 bytes as given and normalized. |

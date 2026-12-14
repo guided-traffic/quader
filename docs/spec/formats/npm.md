@@ -752,9 +752,12 @@ Priority: **MVP** · Covers: PKG-NPM-057
   whatever its wiki answer: it sends the document back, and a document without them would drop the README. A read-modify-write client (`npm deprecate`,
   `npm unpublish`) may send its read and its write to different replicas; both see the same
   `packages.rev_seq`, because neither reads it from a replica's memory (INV-18).
-- Remote documents carry the upstream's `_rev` if any; virtual documents carry a synthetic `_rev`
-  derived from the merge fingerprint of R-NPM-013, so every replica gives one merged document the
-  same `_rev`. Neither can be written through.
+- Remote documents carry the upstream's `_rev` if any; virtual documents carry the synthetic `_rev`
+  `0-<first 32 hex characters of the merge fingerprint of R-NPM-013>`, so every replica gives one merged document the
+  same `_rev`. Neither can be written through. `rev_seq` starts at 1, so no local revision starts with `0-`: a write through a
+  virtual repository whose `{rev}` or body `_rev` has that form answers **400 `npm_virtual_rev`** at once, before the
+  transaction, with the deployment target's registry address in the message, instead of the 409 below (Q-NPM-68 (d)). Every other
+  revision keeps the exact check; a virtual repository without a deployment target keeps its 405 `no_deploy_target`.
 
 Acceptance criteria:
 
@@ -1110,7 +1113,7 @@ maps to three operations. Each needs `delete` and ownership (R-AUTHZ-007) and th
 
 | Method | Path | Body | Effect | Response |
 |---|---|---|---|---|
-| PUT | `{name}/-rev/{rev}` | full document without the versions to remove | Each live version absent from `versions` is deleted through [storage.md](../storage.md) R-STOR-018 (to the trash can from P1, permanently in the MVP) and tombstoned | 200 `{"ok": true, "rev": "<new rev>"}`; 400 if `versions` is missing or names a version Quader does not hold; 403 when the caller may not delete the tarball or the provenance bundle path of a removed version (Q-NPM-83); 409 stale rev, unless the request changes nothing (R-NPM-009) |
+| PUT | `{name}/-rev/{rev}` | full document without the versions to remove | Each live version absent from `versions` is deleted through [storage.md](../storage.md) R-STOR-018 (to the trash can from P1, permanently in the MVP) and tombstoned | 200 `{"ok": true, "rev": "<new rev>"}`; 400 if `versions` is missing or names a version Quader does not hold, or `npm_virtual_rev` for a merged document's `{rev}` (R-NPM-009); 403 when the caller may not delete the tarball or the provenance bundle path of a removed version (Q-NPM-83); 409 stale rev, unless the request changes nothing (R-NPM-009) |
 | DELETE | `{name}/-/{file}.tgz/-rev/{rev}` | — | No-op for a version already removed by the `PUT` (npm sends it next); the revision is not compared (Q-NPM-30) | 200; 400 `npm_bad_publish` if the version is still live |
 | DELETE | `{name}/-rev/{rev}` | — | Every live version deleted and tombstoned; the dist-tags follow R-NPM-016, so none is left when no version stays | 200; 403 as for the `PUT`; 409 stale rev, unless every version is already removed (R-NPM-009) |
 
@@ -1133,9 +1136,8 @@ maps to three operations. Each needs `delete` and ownership (R-AUTHZ-007) and th
   [repositories-and-proxy.md](../repositories-and-proxy.md). Virtual repositories route to the
   deployment target (R-NPM-029). No time window applies.
 - pnpm 11 and 12 unpublish at the deployment target, not through a virtual repository: they send
-  back the merged document's `_rev`, which the write refuses with 409 `npm_stale_rev` (R-NPM-009),
-  and retry for about 70 seconds. npm and pnpm 10 unpublish through the virtual repository
-  (Q-NPM-49 point 5, Q-NPM-68).
+  back the merged document's `_rev`, which the write refuses at once with 400 `npm_virtual_rev` and the target's registry
+  address (R-NPM-009). npm and pnpm 10 unpublish through the virtual repository (Q-NPM-49 point 5, Q-NPM-68).
 
 Acceptance criteria:
 
@@ -1157,7 +1159,8 @@ as `PUT {name}` without a `.tgz` attachment, with `versions[v].deprecated` set
   or a missing key on a deprecated version, clears it). Versions absent from the body and all other
   fields are left unchanged.
 - If the body carries `_rev`, it MUST equal the current revision (409 otherwise), unless the
-  request changes nothing (R-NPM-009).
+  request changes nothing (R-NPM-009); a merged document's `_rev` sent through a virtual repository answers 400
+  `npm_virtual_rev` at once, as pnpm 11 and 12 send it (R-NPM-009, Q-NPM-68 (d)).
 - Messages are at most 1,024 characters (400 beyond).
 - Permission per R-AUTHZ-007: `deploy` and ownership (Q-NPM-9). Virtual repositories route
   to the deployment target; remote repositories answer 405.
@@ -5050,32 +5053,45 @@ Context: the format registered its clients as "npm", "pnpm", "Yarn" and "Yarn Cl
 
 ### Q-NPM-68 · pnpm 11 and 12 unpublish at the deployment target, not through a virtual repository
 
-Status: **Decided by the owner on 2026-10-31** — option (a), to be examined more thoroughly in M6. Examined again in the formats plan
-(FC-6, a virtual's `_rev` carrying the target's `rev_seq`), and confirmed by the owner on 2026-12-14: "Wie heute ist denke ich erstmal
-okay." (a) stands; FC-6 is not built.
+Status: **Decided by the owner on 2026-12-14** — option (d): "(d) Sofort klare Ablehnung". He had chosen (a) on 2026-10-31, to be
+examined more thoroughly in M6, and kept it earlier the same day when the formats plan (FC-6) examined it again ("Wie heute ist denke
+ich erstmal okay."). FC-6 built (d).
 
 Context: Q-NPM-49 point 5: pnpm 11 and 12 read the package with a plain `GET` and send its `_rev` back in
-`PUT {name}/-rev/{rev}`. Through a virtual repository that `_rev` is the merge's synthetic one, which R-NPM-009 does not accept
-for a write, so the unpublish answers 409 `npm_stale_rev` and pnpm retries it for about 70 seconds. npm and pnpm 10 use
-`?write=true`, which returns the deployment target's own `_rev` (R-NPM-029), and unpublish through the virtual repository.
-Q-NPM-49 left the question open for the owner. npm's guide already tells pnpm users of a virtual repository to unpublish at the
-deployment target ([maintain.md](../../../internal/formats/npm/guide/maintain.md)), and the matrix runs these two rows'
-unpublish at `npm-local`.
+`PUT {name}/-rev/{rev}` (unpublish of versions), `DELETE {name}/-rev/{rev}` (of the package) and the body of `PUT {name}` (deprecate).
+Through a virtual repository that `_rev` is the merge's synthetic one, which R-NPM-009 does not accept for a write. npm and pnpm 10 use
+`?write=true`, which returns the deployment target's own `_rev` (R-NPM-029), and work through the virtual repository. Read on
+2026-12-14 in pnpm 11.28.9 (`registry-access/commands/lib/unpublish.js`, `network/fetch/lib/fetch.js`) and pnpm 12.16.1 (Rust:
+`cli_args/unpublish.rs`, `cli_args/deprecate/registry.rs`, `network/src/retry.rs`) [V-code]:
+
+| | pnpm 11 | pnpm 12 |
+|---|---|---|
+| Retried statuses | 408, 409, 420, 429, 5xx, after 10 s and 60 s | 408, 429, 5xx, after 10 s and 60 s |
+| What the user sees of a refusal | 401: the login or one-time-password path; 403: "You do not have permission to unpublish this package" without the body; `DELETE` of the package with 405: a fixed "cannot be completely unpublished" text; any other status: `Failed to unpublish package: <status> <reason>. <body>` | the same, but 403 prints the body too |
+
+So a 409 cost a pnpm 11 user about 70 seconds and pnpm 12 nothing, and 400 ends both at once with the message shown: pnpm prints the
+whole JSON body, `{"error": "…", "message": "…", "code": "npm_virtual_rev"}`, whose text names the virtual repository and ends "Run the
+command again with --registry https://quader.example.com/api/npm/web/npm-local/, its deployment target."
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Document it as it is: pnpm 11 and 12 unpublish at the deployment target (chosen) | R-NPM-017, the guide, the matrix | The revision rule of R-NPM-009 stays as it is; the guide and the matrix already say and do this | A pnpm 11 or 12 user who unpublishes through the virtual repository waits 70 seconds for a 409 |
-| (b) A `-rev` write through a virtual repository accepts the merge's `_rev` for packages only the deployment target holds | The virtual repository maps its synthetic `_rev` to the target's | pnpm 11 and 12 unpublish through the virtual repository | Weakens the stale-write check of R-NPM-009 for those packages; needs a rule for versions only a remote member holds, which the `PUT` names and R-NPM-017 answers with 400 |
+| (a) Document it as it is: pnpm 11 and 12 unpublish at the deployment target | R-NPM-017, the guide, the matrix | The revision rule of R-NPM-009 stays as it is | A pnpm 11 user who unpublishes through the virtual repository waits 70 seconds for a 409 that says "read it again with ?write=true", which pnpm cannot do |
+| (b) A `-rev` write through a virtual repository accepts the merge's `_rev` for packages only the deployment target holds | The virtual repository maps its synthetic `_rev` to the target's | pnpm 11 and 12 unpublish through the virtual repository | Weakens the stale-write check of R-NPM-009 for those packages; needs a rule for versions only a remote member holds |
+| (c) The virtual's `_rev` carries the target's `rev_seq` and a hash of the merge | A write through the virtual is accepted while both hold | pnpm unpublishes through the virtual, the check stays exact | A `_rev` of a new shape and a day's work for one client's command |
+| **(d) The rule of (a), with an immediate clear refusal (chosen)** | The merged document's `_rev` has a form no local revision has (`0-…`, `rev_seq` starts at 1); a write through a virtual repository that carries it answers 400 `npm_virtual_rev` before the transaction, naming the deployment target's registry address | No wait; the message says where the command works; R-NPM-009 stays exact for every other revision | pnpm 11 and 12 still cannot unpublish or deprecate through the virtual repository |
 
-**Choice:** (a). [FULL.md](../../projektplan/FULL.md#m6--npm-and-nuget-completion) M6 carries the follow-up: whether a write
-through a virtual repository may accept the merge's `_rev` for packages only the deployment target holds.
+**Choice:** (d) The rule of (a) with an immediate clear refusal, the owner's. The refusal covers every write that compares a revision: both unpublish routes and the deprecation's body
+`_rev`, which pnpm 11 and 12 fill the same way. A write addressed to a local repository with such a revision keeps the 409 of the exact
+check, and a virtual repository without a deployment target its 405 `no_deploy_target`. On an endpoint with exposure rules the message
+names no repository (R-EP-018); on a host bound to the virtual repository it names the target's key.
 
-**Rationale:** the owner's decision: documented as it is now, to be examined more thoroughly later. The development agent
-records no revisit condition beyond the M6 item; the scope is the owner's.
-
-**Applied in the spec:** R-NPM-017 (the pnpm bullet), R-NPM-041 (the `npm.maintain` row), Q-NPM-49 (the open sentence);
-[FULL.md](../../projektplan/FULL.md) M6; [e2e.md](../../developer/e2e.md#findings-of-the-npm-tests). The guide text needed no
-change.
+**Applied in the spec:** R-NPM-009 (the form of the synthetic `_rev` and the refusal), R-NPM-017 (the table and the pnpm bullet),
+R-NPM-018 (the body's `_rev`), R-NPM-041 (the `npm.maintain` row), Q-NPM-49 (the open sentence);
+[e2e.md](../../developer/e2e.md#findings-of-the-npm-tests). Code: `refuseMergedRev`, `MergedRev` of
+[rev.go](../../../internal/formats/npm/rev.go), the guide's [maintain.md](../../../internal/formats/npm/guide/maintain.md) and
+[troubleshooting.md](../../../internal/formats/npm/guide/troubleshooting.md); tests `TestR_NPM_009_TheMergedRevisionIsRecognisedByItsForm`
+(unit) and `TestR_NPM_009_TheMergedRevisionIsRefusedAtOnceThroughAVirtualRepository` (integration `npm`). The matrix still runs these
+two rows' unpublish and deprecation at `npm-local`.
 
 ### Q-NPM-69 · An npm mirror discovers through the public registry's replication service, and by exact names elsewhere
 

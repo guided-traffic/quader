@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/npmstub"
 	"github.com/guided-traffic/quader/test/npmstub/corpus"
 )
@@ -261,5 +262,42 @@ func TestR_NPM_029_WritesThroughAVirtualRepositoryActOnItsDeploymentTarget(t *te
 	}
 	if n := r.st.Number(`SELECT count(*) FROM packages p JOIN repositories r ON r.id = p.repo_id WHERE p.name = 'x'`); n != 0 {
 		t.Errorf("%d packages stored by a write to a repository without a target", n)
+	}
+}
+
+// TestR_NPM_009_TheMergedRevisionIsRefusedAtOnceThroughAVirtualRepository: pnpm 11 and 12 read a package with a plain GET and send
+// its _rev back; through a virtual repository that is the merge's synthetic one, which no write can match. The unpublish (PUT and
+// DELETE) and the deprecation answer 400 npm_virtual_rev at once, a status neither client retries, with the deployment target's
+// registry address, and change nothing (Q-NPM-68 (d)). The target's own _rev through the virtual repository is TestR_NPM_029's.
+func TestR_NPM_009_TheMergedRevisionIsRefusedAtOnceThroughAVirtualRepository(t *testing.T) {
+	r := newRemoteEnv(t, remoteOptions{})
+	rep := r.start(1)[0]
+	for _, v := range []string{"1.0.0", "1.1.0"} {
+		r.publishTo(rep, rAll, r.tokA, pkg{Name: "@acme/pn", Version: v})
+	}
+	doc := document(t, r.get(rep, rAll, "@acme%2fpn", r.tokA, "Accept", "application/json"))
+	rev, _ := doc["_rev"].(string)
+	if !strings.HasPrefix(rev, "0-") {
+		t.Fatalf("the merged document's _rev is %q", rev)
+	}
+	refused := func(what string, a testenv.Answer) {
+		t.Helper()
+		if a.Status != http.StatusBadRequest || !strings.Contains(string(a.Body), `"code":"npm_virtual_rev"`) ||
+			!strings.Contains(string(a.Body), "--registry http://quader.test/api/npm/it/"+rLocal+"/") {
+			t.Errorf("%s: %d %s", what, a.Status, a.Body)
+		}
+	}
+	delete(doc["versions"].(map[string]any), "1.1.0")
+	refused("unpublish of a version", r.st.Do(rep, http.MethodPut, "/api/npm/it/"+rAll+"/@acme%2fpn/-rev/"+rev, r.tokA, doc))
+	refused("unpublish of the package", r.st.Do(rep, http.MethodDelete, "/api/npm/it/"+rAll+"/@acme%2fpn/-rev/"+rev, r.tokA, nil))
+	dep := document(t, r.get(rep, rAll, "@acme%2fpn", r.tokA, "Accept", "application/json"))
+	dep["versions"].(map[string]any)["1.0.0"].(map[string]any)["deprecated"] = "use 1.1.0"
+	refused("deprecate", r.send(rep, http.MethodPut, rAll, "@acme%2fpn", r.tokA, dep))
+	if n := r.versions(rLocal, "@acme/pn"); n != 2 {
+		t.Errorf("%d versions after the refusals", n)
+	}
+	// The same revision at the target itself is only stale: the exact check of R-NPM-009 answers.
+	if a := r.st.Do(rep, http.MethodPut, "/api/npm/it/"+rLocal+"/@acme%2fpn/-rev/"+rev, r.tokA, doc); a.Status != http.StatusConflict {
+		t.Errorf("the merged revision at the target: %d %s", a.Status, a.Body)
 	}
 }

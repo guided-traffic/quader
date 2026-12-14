@@ -245,7 +245,7 @@ func TestR_NPM_030_AVirtualDocumentIsRewrittenAfterTheMergeForTheVirtualReposito
 	if strings.Contains(r.Body.String(), "registry.example.org") || strings.Contains(r.Body.String(), "urn:quader") {
 		t.Errorf("a member's address leaked: %s", r.Body)
 	}
-	if !strings.Contains(r.Body.String(), `"_rev":"1-07`) {
+	if !strings.Contains(r.Body.String(), `"_rev":"0-07`) {
 		t.Errorf("no synthetic _rev from the merge fingerprint: %s", r.Body)
 	}
 	if len(res.paths) != 1 || res.paths[0] != "lodash full lodash" {
