@@ -16,6 +16,9 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/npm"
+	"github.com/guided-traffic/quader/internal/formats/nuget"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -123,6 +126,8 @@ func remoteConfig() string {
 // the NuGet filler names 0 to 999. A package row is what a push writes: the name is the format's canonical name, which for
 // NuGet is the lower-cased ID (R-NUGET-003, as the push's EnsureLocked(lowerID, declaredID) stores it), and the display name
 // is the name as declared. The NuGet adapter lower-cases an advisory's name the same way, so the 1,000 NuGet packages match.
+// A version row carries what the host's package writer stores with it (R-API-029): the sort key and the pre-release answer of
+// the format's view adapter (seedVersions).
 func (in *installation) seed() {
 	st := in.st
 	pkgs := func(repo, prefix string, from, to int) {
@@ -134,8 +139,25 @@ func (in *installation) seed() {
 	pkgs(repoNPMLocal, "quader-test-filler-", 0, npmPackages/2)
 	pkgs(repoNPMRemote, "quader-test-filler-", npmPackages/2, npmPackages)
 	pkgs(repoNuGet, "Quader.Test.Filler", 0, nugetPackages)
-	st.Exec(`INSERT INTO package_versions (package_id, version, display_version)
-		SELECT p.id, '1.' || v || '.0', '1.' || v || '.0' FROM packages p, generate_series(0, $1::int) v`, versionsPerPkg-1)
+	for _, f := range []formats.Format{npm.New(), nuget.New()} {
+		vs, keys, pre := seedVersions(f.View())
+		st.Exec(`INSERT INTO package_versions (package_id, version, display_version, sort_key, prerelease)
+			SELECT p.id, v.version, v.version, v.sort_key, v.prerelease
+			  FROM packages p JOIN repositories r ON r.id = p.repo_id,
+			       unnest($2::text[], $3::bytea[], $4::boolean[]) AS v(version, sort_key, prerelease)
+			 WHERE r.format = $1`, string(f.Descriptor().ID), vs, keys, pre)
+	}
+}
+
+// seedVersions are the versions every seeded package of a format has, 1.0.0 to 1.<versionsPerPkg-1>.0, with the sort key and the
+// pre-release answer the host's package writer stores for each (formathost's versionOrder: the view adapter's SortKey and
+// Prerelease), so the rows follow the format's encoding instead of a copy of it.
+func seedVersions(view formats.ViewAdapter) (versions []string, keys [][]byte, pre []bool) {
+	for v := range versionsPerPkg {
+		s := "1." + strconv.Itoa(v) + ".0"
+		versions, keys, pre = append(versions, s), append(keys, view.SortKey(s)), append(pre, view.Prerelease(s))
+	}
+	return versions, keys, pre
 }
 
 // web and worker start the replicas of the run. A web replica counts the transactions of its requests (in.requests).

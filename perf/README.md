@@ -21,7 +21,8 @@ perf/
 ## The vulnerability scanning run
 
 [vuln](vuln) is a Go test package (build tag `integration`) that measures the scenarios V-1 to V-9 of R-VULN-028. It seeds 100,000
-stored versions in SQL (90,000 npm in 9,000 packages across `npm-local` and `npm-remote`, 10,000 NuGet in `nuget-local`), starts the
+stored versions in SQL (90,000 npm in 9,000 packages across `npm-local` and `npm-remote`, 10,000 NuGet in `nuget-local`), each with the
+sort key and pre-release answer of its format's view adapter as the host's package writer stores them (R-API-029), starts the
 test advisory source ([test/osvstub](../test/osvstub)) with 231,000 npm and 7,400 NuGet records, which are the frozen dumps (the
 generator is deterministic), and runs one `web` and one `worker` replica of the composition root against the integration stack. The
 package names are those of the filler records, a NuGet package's name its lower-cased ID and its display name the declared ID, as

@@ -4,6 +4,7 @@ package vulnperf
 
 import (
 	"encoding/json"
+	"strconv"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats/npm"
@@ -30,6 +31,14 @@ func TestR_VULN_028_TheSeededInstallation(t *testing.T) {
 		if got := n(`SELECT count(*) FROM packages p JOIN repositories r ON r.id = p.repo_id WHERE r.key = $1`, repo); got != 4500 {
 			t.Errorf("%s has %d packages, want 4500", repo, got)
 		}
+	}
+
+	// Every version row is keyed as the host's package writer keys it (R-API-029), so the reads that order by the stored key
+	// take 1.<versionsPerPkg-1>.0 as every package's latest version, a release.
+	last := "1." + strconv.Itoa(versionsPerPkg-1) + ".0"
+	if got := n(`SELECT count(*) FROM (SELECT DISTINCT ON (package_id) version, prerelease FROM package_versions
+		ORDER BY package_id, sort_key DESC) l WHERE l.version = $1 AND NOT l.prerelease`, last); got != npmPackages+nugetPackages {
+		t.Errorf("%d packages have %s as their highest sort key, a release, want %d", got, last, npmPackages+nugetPackages)
 	}
 
 	// The dumps: the filler of every ecosystem besides the fixture, NuGet's lowered to its size.
