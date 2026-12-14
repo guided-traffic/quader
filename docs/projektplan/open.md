@@ -554,6 +554,15 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    `hf_xet` uploads into a local repository: the Xet token gains its write half, the CAS routes hold an upload's xorbs as upload
    sessions of one group, and a shard's files are reassembled into sessions the commit takes (R-HF-029 to R-HF-031, R-STOR-011,
    R-STOR-117, Q-HF-107 to Q-HF-109, ADR-541; H-3635 to H-3637, H-3646). What they left is in §2.
+   RS-18 and FC-20 landed the same day. RS-18: a database ahead of its bucket answers `503`, never `404`, for a local download (the
+   lag window's integration case in `files`); the cross-site failover measured once with two kind clusters: RTO 30 to 34 s, the
+   database's RPO 0 (R-HA-026, Q-HA-559 to Q-HA-561, H-3644). FC-20: the set `huggingface` gains one case of five steps with `hf`:
+   an upload by the LFS batch and one by Xet, a branch and a tag, a 2 MiB read by Xet and a read through a virtual repository; every
+   step passed against the server as it stood (R-HF-039, R-HF-026, R-HF-028, R-HF-030, R-HF-034, R-HF-035; about 11 s locally).
+   RS-24 landed the same day: the shot `upstream-registries` had never been compared by any render (its screen's walk never took
+   the state the shot names), so a render now fails for a docs shot of its screen whose state it never compares; the cleanup seed
+   repairs a rule a reused instance's schedule ran; the members screen's renders open the remove dialog; a byte count is no longer
+   masked as a digest (R-UI-276, Q-UI-2128, Q-UI-2129). The gate's purge before every render run can go now (§3).
 
 ## 2 · Open work
 
@@ -651,6 +660,15 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   HF-LATEST, 2026-12-11).
 
 ## 3 · Findings of tests and CI
+
+- **Chain 12 (`e6032ba64`, run 49287101728, 2026-12-14):** Semantic Release released v0.296.0 (FC-13, FC-27, RS-17, RS-16 and the
+  lint's heap limit); Code Linting's pod peaked at 7,618 MiB and passed. **Chain 13's gate:** `chart-test` failed in
+  `TestShutdownBudgetDerivation` once RS-6's handler timeout check met it: the test validated the packages pod's configuration
+  without the pod's role, so the check of the roles that serve `/api/v1/` held `api.handler_timeout` (30 s) to the 10 s the
+  packages grace period leaves. The replica itself never makes that check (`serve --role packages`); the test now validates as the
+  pod's role.
+- **The gate's purge before the renders** (`hack/lander/gate.sh`, about 2 min a gate) was there for `cleanup-tab`'s drift on a
+  reused instance; RS-24's seed repairs that drift, so the purge is to be dropped once a gate on a reused instance passes without it.
 
 - **Test and Release 49267125431** (7586f53b6, 2026-12-14) passed every job and released v0.295.0, which the owner's installation runs
   (its node `k8s-main-delta` NotReady, its pods there held in Terminating, their replicas up on the other nodes). Its `Code Linting`
