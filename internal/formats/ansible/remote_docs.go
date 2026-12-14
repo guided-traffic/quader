@@ -99,17 +99,33 @@ func roleHostAllowed(patterns []string, rawURL string) bool {
 	return hostListed(patterns, host)
 }
 
-// collectionHostAllowed reports whether the archive of a collection may be fetched from the host of u: the upstream's own host or one
-// of the repository's extraHosts (R-ANS-017). The scheme must be http or https.
+// collectionHostAllowed reports whether the archive or the documentation of a collection version may be fetched from u, by the rule the
+// engine's client applies at the fetch (R-ANS-017, Q-ANS-164): http or https, never http under an https upstream; the upstream's origin,
+// its host name at its effective port, where the default port of each scheme stands for none; or a host of the repository's extraHosts
+// at any port.
 func collectionHostAllowed(patterns []string, upstream, u *url.URL) bool {
 	if u.Scheme != "http" && u.Scheme != "https" || u.Hostname() == "" || u.User != nil {
 		return false
 	}
+	if upstream.Scheme == "https" && u.Scheme != "https" {
+		return false
+	}
 	host := strings.ToLower(u.Hostname())
-	if host == strings.ToLower(upstream.Hostname()) {
+	if host == strings.ToLower(upstream.Hostname()) && effectivePort(u) == effectivePort(upstream) {
 		return true
 	}
 	return hostListed(patterns, host)
+}
+
+// effectivePort is the port of u, with "" for the default port of its scheme (443 of https, 80 of http), so that an http upstream's
+// archive may move to https on the same host.
+func effectivePort(u *url.URL) string {
+	switch p := u.Port(); {
+	case u.Scheme == "https" && p == "443", u.Scheme == "http" && p == "80":
+		return ""
+	default:
+		return p
+	}
 }
 
 // roleVersionsPage is a parsed page of a role's version list: the generic object (every member of the upstream's page that quader

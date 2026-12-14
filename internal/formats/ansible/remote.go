@@ -239,15 +239,16 @@ func (remoteAdapter) checkVersion(rc formats.RemoteContext, hosts []string, doc 
 	u.User, u.Fragment, u.RawFragment = nil, "", ""
 	if !collectionHostAllowed(hosts, rc.Upstream, u) {
 		return nil, rows.Announced{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed,
-			"The version document names its archive on the host "+u.Hostname()+", which is neither the upstream's nor in the extra hosts of the repository.")
+			"The version document names its archive at "+u.Scheme+"://"+u.Host+", which is neither the upstream's origin nor a host in the extra hosts of the repository.")
 	}
 	maps := []formats.URLMapping{{Path: formats.Path{Path: ArtifactPath(t.ns, t.name, t.version)}, Upstream: u.String()}}
 	return maps, announcedOf(t.ns, t.name, t.version, v.SHA256, v.Size, v.RequiresAnsible), nil
 }
 
 // docsAddress is the address of the documentation of a version: the href of its version document plus "docs-blob/" (R-ANS-035). It is
-// used only when the address is on the upstream's host or an extra host and its path ends in /versions/<version>/docs-blob/; the engine
-// takes it from the URL map in place of the address it derives, so the request never names it.
+// used only when collectionHostAllowed takes the address (the upstream's origin or an extra host) and its path ends in
+// /versions/<version>/docs-blob/; the engine takes it from the URL map in place of the address it derives, so the request never names
+// it.
 func docsAddress(rc formats.RemoteContext, hosts []string, doc []byte, t target) (string, bool) {
 	href := galaxydoc.UpstreamHref(doc)
 	if href == "" {
@@ -259,7 +260,7 @@ func docsAddress(rc formats.RemoteContext, hosts []string, doc []byte, t target)
 	}
 	u := rc.Upstream.ResolveReference(ref)
 	u.User, u.Fragment, u.RawFragment, u.RawQuery = nil, "", "", ""
-	if u.Scheme != "http" && u.Scheme != "https" || !collectionHostAllowed(hosts, rc.Upstream, u) {
+	if !collectionHostAllowed(hosts, rc.Upstream, u) {
 		return "", false
 	}
 	base := strings.TrimSuffix(u.Path, "/")

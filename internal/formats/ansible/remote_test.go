@@ -149,6 +149,49 @@ func TestR_ANS_017_AVersionDocumentIsCheckedBeforeItIsStored(t *testing.T) {
 	}
 }
 
+// TestR_ANS_017_AnArchiveAddressIsTheUpstreamsOriginOrAnExtraHost: a version document's archive address is taken on the upstream's
+// origin, its scheme (or https under http), host and effective port, or on an extra host at any port, never http under https; any other
+// address refuses the document whole, as the engine's client would refuse its fetch (Q-ANS-164). Microseconds, no data.
+func TestR_ANS_017_AnArchiveAddressIsTheUpstreamsOriginOrAnExtraHost(t *testing.T) {
+	a := remoteAdapter{f: New()}
+	tgt := target{kind: kindVersion, ns: "acme", name: "tools", version: "1.0.0"}
+	hosts := []string{"cdn.example"}
+	for _, c := range []struct {
+		upstream, download string
+		ok                 bool
+	}{
+		{"https://galaxy.example/api/", "https://galaxy.example/x.tar.gz", true},
+		{"https://galaxy.example/api/", "https://galaxy.example:443/x.tar.gz", true}, // the default port written out
+		{"https://galaxy.example:443/api/", "https://galaxy.example/x.tar.gz", true},
+		{"https://galaxy.example/api/", "https://GALAXY.example/x.tar.gz", true},
+		{"https://galaxy.example/api/", "https://galaxy.example:8443/x.tar.gz", false}, // the upstream's host at another port
+		{"https://galaxy.example:8443/api/", "https://galaxy.example/x.tar.gz", false},
+		{"https://galaxy.example/api/", "http://galaxy.example/x.tar.gz", false}, // http under https
+		{"https://galaxy.example/api/", "http://galaxy.example:443/x.tar.gz", false},
+		{"http://galaxy.example/api/", "http://galaxy.example/x.tar.gz", true},
+		{"http://galaxy.example/api/", "https://galaxy.example/x.tar.gz", true}, // https under http, each at its default port
+		{"http://galaxy.example/api/", "https://galaxy.example:8443/x.tar.gz", false},
+		{"http://galaxy.example:8080/api/", "http://galaxy.example:8080/x.tar.gz", true},
+		{"http://galaxy.example:8080/api/", "http://galaxy.example/x.tar.gz", false},
+		{"https://[2001:db8::1]:8443/api/", "https://[2001:db8::1]:8443/x.tar.gz", true}, // an IPv6 host
+		{"https://[2001:db8::1]:8443/api/", "https://[2001:db8::1]/x.tar.gz", false},
+		{"https://[2001:db8::1]/api/", "https://[2001:db8::1]:443/x.tar.gz", true},
+		{"https://[2001:db8::1]/api/", "https://[2001:db8::2]/x.tar.gz", false},
+		{"https://galaxy.example/api/", "https://cdn.example:8443/x.tar.gz", true}, // an extra host at any port
+		{"https://galaxy.example/api/", "http://cdn.example/x.tar.gz", false},
+		{"http://galaxy.example/api/", "http://cdn.example:8080/x.tar.gz", true},
+	} {
+		rc := formats.RemoteContext{Upstream: upstreamRoot(t, c.upstream)}
+		_, _, err := a.checkVersion(rc, hosts, versionDoc("acme", "tools", "1.0.0", c.download), tgt)
+		switch {
+		case c.ok && err != nil:
+			t.Errorf("under %s, %s was refused: %v", c.upstream, c.download, err)
+		case !c.ok && errs.KindOf(err) != errs.UpstreamFailed:
+			t.Errorf("under %s, %s: %v, want the document refused", c.upstream, c.download, err)
+		}
+	}
+}
+
 func TestR_ANS_017_ACollectionDocumentMustBeThePathsCollection(t *testing.T) {
 	a := remoteAdapter{f: New()}
 	tgt := target{kind: kindCollection, ns: "acme", name: "tools"}

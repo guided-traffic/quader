@@ -13401,10 +13401,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 <!-- coverage-gen:begin decisions -->
 ### Q-ANS
 
-124 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
+125 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-ANS: 124 questions</summary>
+<summary>Q-ANS: 125 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13532,6 +13532,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-161](spec/formats/ansible.md#q-ans-161--galaxys-patch-of-the-collection-document-is-r-api-085s-deprecation-answered-with-the-document) | Galaxy's PATCH of the collection document is R-API-085's deprecation, answered with the document | Decided by the development agent on 2026-12-14 | (a). | — |
 | [Q-ANS-162](spec/formats/ansible.md#q-ans-162--the-cache-cleanup-takes-the-rows-a-removed-galaxy-document-wrote-but-what-a-cached-archive-needs) | The cache cleanup takes the rows a removed Galaxy document wrote, but what a cached archive needs | Decided by the development agent on 2026-12-14 | (a). | — |
 | [Q-ANS-163](spec/formats/ansible.md#q-ans-163--a-remotes-docs-blob-validator-is-its-stored-documents-digest) | A remote's `docs-blob/` validator is its stored document's digest | Decided by the development agent on 2026-12-14 | (a). | — |
+| [Q-ANS-164](spec/formats/ansible.md#q-ans-164--an-archive-address-is-checked-by-the-rule-the-fetch-applies) | An archive address is checked by the rule the fetch applies | Decided by the development agent on 2026-12-15 | (a). | — |
 
 </details>
 

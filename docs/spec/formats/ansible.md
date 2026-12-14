@@ -719,8 +719,9 @@ Priority: **P1** · Covers: PKG-ANSIBLE-008, PKG-ANSIBLE-009
   the repository's address, `metadata.contents` and the members `manifest`, `files`, `git_url`, `git_commit_sha` are dropped (Q-ANS-10); the documentation is fetched
   separately (R-ANS-035); all
   other fields pass unchanged, `signatures` included. The URL a rewritten `download_url` maps back to is recorded as the URL
-  map row of the archive path when the version document is parsed (R-REPO-043): the upstream's own `download_url`, host-checked
-  against the upstream origin and `extraHosts`; a version document of collection A cannot map the path of collection B.
+  map row of the archive path when the version document is parsed (R-REPO-043): the upstream's own `download_url`, on the upstream's
+  origin or an `extraHosts` host by the rule the fetch applies ([Q-ANS-164](#q-ans-164--an-archive-address-is-checked-by-the-rule-the-fetch-applies)); any
+  other address refuses the document whole (502). A version document of collection A cannot map the path of collection B.
 - **Parse on fill.** `PrepareFill` validates a version document (the identity in the URL equals the document's `namespace.name`,
   `collection.name` and `version`, the `artifact.sha256` is 64 hex characters, `download_url` is an `https` or `http` URL) before
   anything is stored; a document that fails is 502 and keeps the previous entry. `OnFill` records `ansible_upstream_versions` (R-ANS-018).
@@ -4670,6 +4671,34 @@ stored document's digest and read the body only for a full answer (`remoteReply`
 [handlers_docs.go](../../../internal/formats/ansible/handlers_docs.go), `StoredDocsTag` of
 [galaxydoc/docs.go](../../../internal/formats/ansible/galaxydoc/docs.go). Test:
 `TestR_ANS_035_ARemotesDocumentationIsRevalidatedFromItsStoredDocumentsDigest` (unit, milliseconds, a stored document of 150 bytes).
+
+
+### Q-ANS-164 · An archive address is checked by the rule the fetch applies
+
+Status: **Decided by the development agent on 2026-12-15** (package SW-10, [H-2471](../../security/ansible-remote.md#where-an-address-comes-from) closed) —
+selected from the options below; it stands until the owner objects. **Built.** R-ANS-017, R-ANS-035.
+
+Context: a version document names its archive (`download_url`) and its documentation (`href`). The format compared host names only, so an
+address on the upstream's host at another port, or `http` under an `https` upstream, was stored with its URL-map row, and the engine's client
+(`Client.Allowed`) refused only the fetch: a version was listed whose archive was never fetched.
+
+| Address under the upstream `https://galaxy.example/api/` | Taken |
+|---|---|
+| `https://galaxy.example/…`, `https://galaxy.example:443/…` | yes: the origin, the default port written out or not |
+| `https://galaxy.example:8443/…` | no: another port |
+| `http://galaxy.example/…` | no: `http` under `https` |
+| `https://cdn.example:8443/…` with `cdn.example` in `extraHosts` | yes: an extra host at any port |
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The rule of the fetch: the origin's host at its effective port, `https` under `http` too, an extra host at any port, never `http` under `https` (chosen)** | What is stored is what can be fetched; one rule at both places | The format restates the engine's rule |
+| (b) Scheme, host and port all equal | Strictest | Refuses an `http` upstream's archive on `https`, which the fetch takes |
+| (c) As before, host names only | No change | A version listed whose archive is never fetched (H-2471) |
+
+**Choice:** (a). A version document that names another address is refused whole (502) and the previous entry stays; a documentation `href`
+outside the rule is not used and the address is derived. **Applied:** `collectionHostAllowed` of
+[remote_docs.go](../../../internal/formats/ansible/remote_docs.go). Test: `TestR_ANS_017_AnArchiveAddressIsTheUpstreamsOriginOrAnExtraHost`
+(unit, microseconds).
 
 ## What this does not cover
 

@@ -26,10 +26,10 @@ host or a URL a client sent.
 | 5 | The credential of the remote goes to the origin and to the `extraHosts` entries with `sendCredentials`, and nowhere else | the client's hop policy | the request carries no `Authorization` to a host the remote does not send it to |
 
 The address of an archive is the `download_url` of its version document, kept as a URL-map row (R-REPO-043) only for the archive of the
-document's own collection and version, and only when its host name is the upstream's or an `extraHosts` entry: a version document that names
-its archive on another host is refused whole (502). The format compares host names only, so an address on such a host at another port, or
-over `http` under an `https` upstream, is stored; the engine's check at the fetch (step 4) refuses `http` under `https` and the upstream's host
-at another port, so no request is sent and no credential leaves ([H-2471](#h-2471--an-archive-or-documentation-address-at-another-port-or-over-http-is-stored-and-refused-only-at-the-fetch)). An `extraHosts` entry matches a host name at any port, here and at the fetch.
+document's own collection and version, and only on an address step 4 would let the fetch reach: the upstream's host at its effective port, or
+an `extraHosts` host at any port, and never `http` under an `https` upstream. A version document that names any other address is refused
+whole (502), and a documentation `href` outside the rule is not used
+([Q-ANS-164](../spec/formats/ansible.md#q-ans-164--an-archive-address-is-checked-by-the-rule-the-fetch-applies), H-2471 closed on 2026-12-15).
 
 ## What is read of an upstream document
 
@@ -156,12 +156,3 @@ Stage: the data port queues `proxy.upstream_digest_changed` (an asynchronous eve
 Live today, with a narrow effect. A fill whose transaction fails afterwards has queued the event already, and the fill is repeated by the next
 request, which queues it again; the audit trail may name a changed digest twice. It never hides one. Closing it moves the event to a hook that runs
 after the commit, which the contract's `OnFill` does not offer.
-
-### H-2471 · An archive or documentation address at another port or over http is stored and refused only at the fetch
-
-Stage: `collectionHostAllowed` of [remote_docs.go](../../internal/formats/ansible/remote_docs.go), used for a version document's
-`download_url` (`checkVersion`) and its documentation's `href` (`docsAddress`). Subject: the versions and documentation of an Ansible
-remote. Live. The format compares host names only, so a version document naming the upstream's host at another port, or `http` under an
-`https` upstream, is stored with its URL-map row instead of being refused whole as an address on another host is; the engine's
-`Client.Allowed` refuses the fetch, so no request leaves and the credential stays. What a client meets: a version listed whose archive or
-documentation is never fetched. What makes it real: an upstream, or whoever changes its documents, naming such an address.
