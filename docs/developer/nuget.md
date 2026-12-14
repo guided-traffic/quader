@@ -146,7 +146,8 @@ upstream): the push, the fill, search and the merge of stored rows; [view_store_
 
 R-NUGET-024, Q-NUGET-135 to Q-NUGET-137. `GET` and `HEAD` of `v3/flatcontainer/{id}/{version}/icon`, `…/license` and `…/readme` are served by
 `handleEmbedded` ([handlers_embedded.go](../../internal/formats/nuget/handlers_embedded.go)). Nothing is extracted at a push or a fill: the file is read out
-of the stored `.nupkg` when a client asks for it.
+of the stored `.nupkg` when a client asks for it. The push, the fill and the reindex only check the icon and the licence file against the limits and
+keep the verdict in the metadata (`embeddedWithinLimits`, Q-NUGET-194), so the documents link only a file the route would serve.
 
 | Step | Where |
 |---|---|
@@ -156,7 +157,8 @@ of the stored `.nupkg` when a client asks for it.
 | `If-None-Match` against the `ETag` `"<sha256 of the .nupkg>.<file>"`: a `304` without an object read | `embeddedIn` |
 | The bytes, with ranged reads through `nupkg.Open` (at most 1 MiB), then the media type: PNG or JPEG by content for the icon, UTF-8 for the others | `EmbeddedReader.EmbeddedFile` (the view's `readme` reads through it too), `embeddedMediaType` |
 | A virtual repository: the members of the `.nupkg`'s plan in resolution order; a miss or a failure goes on, a check's refusal ends the walk | `virtualEmbedded` |
-| The links: `iconUrl` and `licenseUrl` of the registration and the search when the `.nuspec` names the file (`rows.EmbeddedOf`, `rows.EmbeddedURL`), the service index's `ReadmeUriTemplate/6.13.0` in every class | [registration.go](../../internal/formats/nuget/registration/registration.go) `entry`, [search/document.go](../../internal/formats/nuget/search/document.go) `Render`, [index.go](../../internal/formats/nuget/index.go) |
+| The verdict: the icon and the licence file read once at the reading of the package (a push, a fill, the reindex) with the route's bounds and media types | `withinLimits` of [publish.go](../../internal/formats/nuget/publish.go), `embeddedMediaType` |
+| The links: `iconUrl` and `licenseUrl` of the registration and the search for a file the verdict says is within its limits (`rows.LinkedOf`, `rows.EmbeddedURL`), the service index's `ReadmeUriTemplate/6.13.0` in every class | [registration.go](../../internal/formats/nuget/registration/registration.go) `entry`, [search/document.go](../../internal/formats/nuget/search/document.go) `Render`, [index.go](../../internal/formats/nuget/index.go) |
 
 The twin (`nugettest`) answers `EmbeddedNames` from the metadata it recorded and `EmbeddedFile` from the packages a test put with `PutPackage`;
 `PackageReads` counts the reads, so a test shows that a 404 or a `304` read nothing. The routes are `Metadata` routes: an embedded file is no download

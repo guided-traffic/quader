@@ -27,6 +27,8 @@ type incoming struct {
 	version             version.Version
 	// lowerVersion is the URL form, the identity of the version.
 	lowerVersion string
+	// within says which of the icon and the license file the .nuspec names are within R-NUGET-024's limits; nil when it names neither.
+	within *rows.WithinLimits
 }
 
 // nupkgPath and nuspecPath are the canonical paths of the lead item and of the generated
@@ -82,9 +84,61 @@ func readLocal(ctx context.Context, ra io.ReaderAt, size int64, lim nupkg.Limits
 			}
 		}
 	}
+	within, err := withinLimits(ctx, res)
+	if err != nil {
+		return nil, err
+	}
 	return &incoming{
-		result: res, meta: m, declaredID: m.ID, lowerID: id.Lower(m.ID), version: v, lowerVersion: v.URLForm(),
+		result: res, meta: m, declaredID: m.ID, lowerID: id.Lower(m.ID), version: v, lowerVersion: v.URLForm(), within: within,
 	}, nil
+}
+
+// withinLimits reads the icon and the license file the .nuspec names out of the package being read, as the flat container reads them
+// (R-NUGET-024): at most 1 MiB, an icon PNG or JPEG by its bytes, a license UTF-8 text. A file outside them, or one the package does not
+// hold, is false and the package is still accepted; the registration and the search link only a file found within (H-1681 closed). Nil
+// when the .nuspec names neither. Only a failure to read the bytes (a cancelled context, an object store that fails) is an error.
+func withinLimits(ctx context.Context, res *nupkg.Result) (*rows.WithinLimits, error) {
+	m := res.Metadata
+	names := rows.Embedded{Icon: strings.TrimSpace(m.Icon)}
+	if l := m.License; l != nil && l.Type == "file" {
+		names.License = strings.TrimSpace(l.Value)
+	}
+	if names.Icon == "" && names.License == "" {
+		return nil, nil
+	}
+	var out rows.WithinLimits
+	for _, f := range []struct {
+		file string
+		ok   *bool
+	}{{"icon", &out.Icon}, {"license", &out.License}} {
+		path := names.Path(f.file)
+		if path == "" {
+			continue
+		}
+		ok, err := embeddedWithin(ctx, res.Archive, f.file, path)
+		if err != nil {
+			return nil, err
+		}
+		*f.ok = ok
+	}
+	return &out, nil
+}
+
+// embeddedWithin reads one embedded file at most maxEmbedded bytes and says whether the flat container would serve it.
+func embeddedWithin(ctx context.Context, a *nupkg.Archive, file, path string) (bool, error) {
+	e, ok := a.Lookup(path)
+	if !ok || e.Dir || e.Size > maxEmbedded {
+		return false, nil
+	}
+	body, err := a.Read(ctx, e, maxEmbedded)
+	if err != nil {
+		if nupkg.IsRefusal(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	_, ok = embeddedMediaType(file, body)
+	return ok, nil
 }
 
 // errSymbolPackage is the cause of the refusal of a symbol package on the package road.
@@ -129,6 +183,7 @@ func (in *incoming) metadataJSON() ([]byte, error) {
 	if in.result != nil && in.result.Archive != nil {
 		out.Contents = nupkg.ContentsOf(in.result.Archive.Entries(), in.lowerID)
 	}
+	out.EmbeddedWithinLimits = in.within
 	return json.Marshal(out)
 }
 

@@ -585,6 +585,7 @@ Metadata extracted from the `.nuspec` into `nuget_version.metadata`:
 | `dependencyGroups` | `dependencies/group` with `targetFramework` (verbatim) and each `dependency` `id` and `version` (verbatim range); a flat `dependencies` list becomes one group without `targetFramework` | registration |
 | `packageTypes` | `packageTypes/packageType` `name` and `version`; none declared means `Dependency` | search filter, symbol checks |
 | `contents` | not of the `.nuspec`: what the archive's file list says, `frameworks`, `build`, `analyzers`, `scripts` (at most 20 names each) and `more`, read at ingestion and at a remote's fill (R-NUGET-038, R-NUGET-039) | UI |
+| `embeddedWithinLimits` | not of the `.nuspec`: `icon` and `license`, whether the file the `.nuspec` names is within R-NUGET-024's limits, read at ingestion and at a remote's fill; absent when it names neither (Q-NUGET-194) | registration, search |
 | `deprecation` | not of the `.nuspec`: `reasons`, `message`, `alternatePackage` (`id`, `range`), set through the management operation or taken from a remote's upstream registration (R-NUGET-036) | registration, search, UI |
 
 Storage layout. Canonical paths inside a NuGet repository, as seen through `/files/<projectKey>/<repoKey>/`;
@@ -2146,7 +2147,10 @@ Packages may embed an icon, a license file and a README
   reads: the end record, the central directory and the entry. No file is extracted at ingestion and none is stored as an item
   ([Q-NUGET-135](#q-nuget-135--an-embedded-file-is-read-out-of-the-stored-package-when-a-client-asks-for-it)). Limits: icon at most
   1 MiB and JPEG or PNG by content; license and README at most 1 MiB of UTF-8 text. A file outside the limits, and one the package
-  does not hold, is answered as one the package does not embed (404); the package is still accepted.
+  does not hold, is answered as one the package does not embed (404); the package is still accepted. The reading of a package (a push,
+  a remote's fill, the re-parse of R-NUGET-025) checks the icon and the license file against these limits and keeps the verdict in
+  `nuget_version.metadata` (`embeddedWithinLimits`,
+  [Q-NUGET-194](#q-nuget-194--the-reading-of-a-package-checks-the-limits-of-its-icon-and-its-license-file-and-the-documents-link-only-a-file-within-them)).
 - Endpoints, permission `read` on the ID, `GET` and `HEAD`: `<feed>/flatcontainer/{lower_id}/{lower_version}/icon`
   (`image/png` or `image/jpeg`), `…/license` (`text/plain; charset=utf-8`), `…/readme`
   (`text/markdown; charset=utf-8`); 404 when the package embeds none. Each answer carries a strong `ETag` of the package's
@@ -2163,7 +2167,8 @@ Packages may embed an icon, a license file and a README
   [signatures.md](../signatures.md) R-SIG-064) and serves nothing they hold back, with their answer, before a byte of the package is
   read (Q-NUGET-136).
 - Emitted URLs: `iconUrl` and `licenseUrl` in registration and search point at these endpoints when
-  the `.nuspec` names the file (an `icon`, a `license` of type `file`), in place of the legacy addresses the `.nuspec` may carry; the
+  the `.nuspec` names the file (an `icon`, a `license` of type `file`) and the verdict says it is within its limits, in place of the
+  legacy addresses the `.nuspec` may carry; a file outside them, and a version without a verdict, keeps the legacy address; the
   service index of every class lists `ReadmeUriTemplate/6.13.0` with the `readme` template. Clients probe that template for every
   package they show, so the 404 path MUST be answered from PostgreSQL without touching object storage: what the `.nuspec` names is
   read from `nuget_version.metadata` in one statement (`NuGetEmbeddedNames`), and a version that names none of the asked file is a 404
@@ -2185,9 +2190,13 @@ Acceptance criteria:
   media types and headers, `HEAD`, a `304`; a 404 for a version that embeds none without a read of the object store; a file outside
   the limits; the refusal of a check of the `.nupkg`; the links in registration, search and service index; a remote's cached and
   uncached version; the walk of a virtual repository (`TestR_NUGET_024_*` in
-  [embedded_test.go](../../../internal/formats/nuget/embedded_test.go)); the kit's content cases `embedded icon`, `embedded license`
-  and `embedded readme`. Integration (`nuget`, about a second): the three files through the PostgreSQL store and the object store,
-  local and through a virtual repository (`TestR_NUGET_024_TheEmbeddedFilesThroughTheDataPort`).
+  [embedded_test.go](../../../internal/formats/nuget/embedded_test.go)); the verdict of the reading (a PNG, a JPEG, a GIF, a PNG of
+  1 MiB and one a byte over, a license that is no UTF-8 text, `TestR_NUGET_024_TheReadingOfAPackageChecksTheLimitsOfItsEmbeddedFiles`)
+  and the links of the registration and the search with and without it (`TestR_NUGET_024_TheCatalogEntryLinksAnEmbeddedFileOnlyWithinItsLimits`,
+  `TestR_NUGET_024_AResultLinksAnEmbeddedFileOnlyWithinItsLimits`); the kit's content cases `embedded icon`, `embedded license`
+  and `embedded readme`. Integration (`nuget`, about a second each): the three files through the PostgreSQL store and the object store,
+  local and through a virtual repository (`TestR_NUGET_024_TheEmbeddedFilesThroughTheDataPort`); an icon above 1 MiB not linked by the
+  registration and the search after its push (`TestR_NUGET_024_AnIconOutsideItsLimitsIsNotLinked`).
 - `curl -I <feed>/flatcontainer/acme.widgets/1.5.0/readme` returns `text/markdown` with
   `Content-Security-Policy: sandbox; default-src 'none'` and
   `Cross-Origin-Resource-Policy: same-site`; for a package without README it returns 404.
@@ -2208,7 +2217,8 @@ on a local repository, two parts in this order:
    It reads every live version's `.nupkg` again with the reader of a push (R-NUGET-005 steps 1 to 4: the archive's end record,
    central directory and `.nuspec`, by ranged reads from object storage, never a spool of the whole package), within the replica's
    `nuget.archive` bounds, and compares what it read with the row. Where they differ it rewrites `declared_id`, `original_version`,
-   `sort_key`, `is_prerelease`, `is_semver2`, `package_types`, `metadata` (the `.nuspec`'s members and the file list's `contents`),
+   `sort_key`, `is_prerelease`, `is_semver2`, `package_types`, `metadata` (the `.nuspec`'s members, the file list's `contents` and the
+   embedded files' `embeddedWithinLimits`),
    `search_doc` and `search_fields` of `nuget_version`, and the dependency and runtime rows the metadata gives (R-API-086, R-VULN-038).
    It keeps the listing state, the publish time, the origin, the download counts and the deprecation member of R-NUGET-036 (the one
    the row holds when the rewrite commits). A package whose ID or version no longer reads as the row's, or that the reader refuses
@@ -5979,7 +5989,7 @@ object store.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Read the file out of the stored `.nupkg` per request through the one reader of a stored package (`nupkg.Open` in the data port), what the `.nuspec` names from `nuget_version.metadata`; no item (chosen) | One statement names the file or answers the 404; the end record, the central directory and the entry are three ranged reads | One reader for the view and the route; nothing to extract at a push, a cache fill, a copy or a restore, no reindex step, no item rows to keep in step with the package; a remote's cached package and a local one are read alike | Up to three ranged reads of the object store per served file (a `304` and a 404 cost none); a file outside the limits is known only when it is read, so its URL is emitted and answers 404 (H-1681) |
+| (a) Read the file out of the stored `.nupkg` per request through the one reader of a stored package (`nupkg.Open` in the data port), what the `.nuspec` names from `nuget_version.metadata`; no item (chosen) | One statement names the file or answers the 404; the end record, the central directory and the entry are three ranged reads | One reader for the view and the route; nothing to extract at a push, a cache fill, a copy or a restore, no reindex step, no item rows to keep in step with the package; a remote's cached package and a local one are read alike | Up to three ranged reads of the object store per served file (a `304` and a 404 cost none); a file outside the limits is known only when it is read, so its URL is emitted and answers 404 (H-1681, closed by Q-NUGET-194: the reading of the package checks the limits) |
 | (b) Generated items written at ingestion and by the reindex, as R-NUGET-024 said | The route serves an item | Served like a `.nuspec`, with the item's validators | A second writer of package-derived bytes in the push and the fill transactions; a reindex for every package stored before; the items must follow every removal, trash and restore of the package |
 | (c) A cache of extracted files per replica | (a) with the bytes kept in memory | Fewer object reads for a hot icon | A memory budget for package content beside the rendition cache, for files a client caches itself under the `ETag` |
 
@@ -6710,6 +6720,42 @@ so a name never points at two pages. **Applied in the spec:** R-NUGET-023. Code:
 `concatVulnIndexes` of [vuln_upstream.go](../../../internal/formats/nuget/vuln_upstream.go). Test:
 `TestR_NUGET_023_AVirtualRenamesAndBoundsItsMembersPages`.
 
+### Q-NUGET-194 · The reading of a package checks the limits of its icon and its license file, and the documents link only a file within them
+
+Status: **Decided by the development agent** on 2026-12-15 (package SW-11, H-1681 closed) — selected from the options below; it stands
+until the owner objects. **Built.**
+
+Context: R-NUGET-024 emits no URL for an embedded file outside its limits, but the registration and the search linked every icon and
+license file the `.nuspec` named, and the link of a GIF or a file above 1 MiB answered 404 (Q-NUGET-135 reads the file only when a client
+asks). The push, a remote's fill and the reindex hold the package's archive open already. A version stored before has no verdict.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The reading of the package reads the icon and the license file the `.nuspec` names with the route's bound and media types and keeps `embeddedWithinLimits` (`icon`, `license`) in `nuget_version.metadata`; the documents link a file only where it says within; a version without it links neither (chosen)** | No column and no migration: the member sits beside `contents`, which the same reading writes; the re-parse of R-NUGET-025 compares and rewrites it, so the reindex gives a local repository's older versions their verdict; no read of the object store at a document | Up to 2 MiB more read into memory per push of a package that names both files; an older version shows no icon in a client until its repository is reindexed, and a remote's until it is fetched anew (H-2891) |
+| (b) As (a), and a version without a verdict links as before | Older versions keep their icons | Their links still answer 404 for a file outside the limits: the gap stays for every version stored before |
+| (c) The first read of a document checks the files of a version without a verdict and writes it | Every version gets a verdict without a reindex | Object store reads and a write inside a read of a registration, per version on its page |
+
+**Choice:** (a). **Rationale:** what R-NUGET-024 promises holds for every link emitted, and the one path that fixes older rows exists
+already (the reindex). The verdict uses the route's bound (1 MiB) and `embeddedMediaType`; the reading's archive is opened with the
+repository's `nuget.archive` bounds, so a repository that tightens `max_compression_ratio` may judge a highly compressible file outside
+that the route, reading with the defaults, would serve: the link is then left out, never emitted for a file that answers 404. The README is
+not checked: no document links it per version.
+
+```mermaid
+flowchart LR
+  R[push, fill, reindex] -->|reads icon and license, at most 1 MiB| V{within limits?}
+  V -->|yes| T[embeddedWithinLimits: true]
+  V -->|no| F[embeddedWithinLimits: false]
+  T --> L[registration and search link the flat container]
+  F --> N[no link, the legacy address stays]
+```
+
+**Applied in the spec:** R-NUGET-024, R-NUGET-005's metadata table, R-NUGET-025. Code: `withinLimits` of
+[publish.go](../../../internal/formats/nuget/publish.go), `LinkedOf` of [embedded.go](../../../internal/formats/nuget/rows/embedded.go).
+Tests: `TestR_NUGET_024_TheReadingOfAPackageChecksTheLimitsOfItsEmbeddedFiles`,
+`TestR_NUGET_024_TheCatalogEntryLinksAnEmbeddedFileOnlyWithinItsLimits`, `TestR_NUGET_024_AResultLinksAnEmbeddedFileOnlyWithinItsLimits`
+(unit, milliseconds), `TestR_NUGET_024_AnIconOutsideItsLimitsIsNotLinked` (`nuget`, under a second).
+
 ## What this does not cover
 
 ### H-2891 · A reader fix does not reach a remote's cached NuGet packages
@@ -6729,6 +6775,11 @@ repository whose member holding the version is a remote that has not cached it; 
 Quader before installing one.
 
 ### H-1681 · A link to an embedded file outside its limits answers 404
+
+**Closed on 2026-12-15** by SW-11: the reading of a package checks the icon and the license file against their limits and the documents
+link only a file within them ([Q-NUGET-194](#q-nuget-194--the-reading-of-a-package-checks-the-limits-of-its-icon-and-its-license-file-and-the-documents-link-only-a-file-within-them)).
+The remainder: a version stored before the check links neither file until the reindex re-reads it (a local repository) or the remote
+fetches it anew after its deletion (H-2891).
 
 The registration and the search link an icon and a license file when the `.nuspec` names one (R-NUGET-024); whether the file is within
 its limits (1 MiB, PNG or JPEG by content, UTF-8 text) is known only when it is read (Q-NUGET-135), so a package whose icon is a GIF or

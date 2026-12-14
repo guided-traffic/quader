@@ -3,6 +3,7 @@
 package nuget
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -38,5 +39,48 @@ func TestR_NUGET_024_TheEmbeddedFilesThroughTheDataPort(t *testing.T) {
 		if a := e.st.Do(r, "GET", "/api/nuget/it/"+repo+"/v3/flatcontainer/acme.plain/1.0.0/readme", e.tokReader, nil); a.Status != 404 {
 			t.Errorf("%s: the README of a package that embeds none: %d, want 404", repo, a.Status)
 		}
+	}
+}
+
+// TestR_NUGET_024_AnIconOutsideItsLimitsIsNotLinked: a pushed package whose icon is larger than 1 MiB keeps the verdict of its push in
+// the version's row, so the registration and the search link its license file at the flat container and leave its icon out, and the
+// icon's route answers 404 (H-1681). The icon is 1 MiB and one byte of one letter, a few kilobytes deflated; about two seconds.
+func TestR_NUGET_024_AnIconOutsideItsLimitsIsNotLinked(t *testing.T) {
+	e := newWriteEnv(t)
+	r := e.replica("web-a")
+	e.mustPush(r, "nuget-local", e.tokDev, nupkg(t, pkgSpec{
+		id: "Acme.Large", version: "1.0.0",
+		metadata: `<icon>icon.png</icon><license type="file">LICENSE.txt</license>`,
+		entries:  map[string]string{"icon.png": "\x89PNG\r\n\x1a\n" + strings.Repeat("a", 1<<20-7), "LICENSE.txt": "MIT\n"},
+	}))
+	var reg struct {
+		Items []struct {
+			Items []struct {
+				CatalogEntry struct {
+					IconURL    string `json:"iconUrl"`
+					LicenseURL string `json:"licenseUrl"`
+				} `json:"catalogEntry"`
+			} `json:"items"`
+		} `json:"items"`
+	}
+	jsonOf(t, e.st.Do(r, "GET", "/api/nuget/it/nuget-local/v3/registration-semver2/acme.large/index.json", e.tokReader, nil), &reg)
+	if len(reg.Items) != 1 || len(reg.Items[0].Items) != 1 {
+		t.Fatalf("registration %+v", reg)
+	}
+	if c := reg.Items[0].Items[0].CatalogEntry; c.IconURL != "" || !strings.HasSuffix(c.LicenseURL, "/flatcontainer/acme.large/1.0.0/license") {
+		t.Errorf("the catalog entry links the icon %q and the license %q", c.IconURL, c.LicenseURL)
+	}
+	var search struct {
+		Data []struct {
+			IconURL    string `json:"iconUrl"`
+			LicenseURL string `json:"licenseUrl"`
+		} `json:"data"`
+	}
+	jsonOf(t, e.st.Do(r, "GET", "/api/nuget/it/nuget-local/v3/search?q=acme.large", e.tokReader, nil), &search)
+	if len(search.Data) != 1 || search.Data[0].IconURL != "" || !strings.HasSuffix(search.Data[0].LicenseURL, "/flatcontainer/acme.large/1.0.0/license") {
+		t.Errorf("search %+v", search.Data)
+	}
+	if a := e.st.Do(r, "GET", "/api/nuget/it/nuget-local/v3/flatcontainer/acme.large/1.0.0/icon", e.tokReader, nil); a.Status != 404 {
+		t.Errorf("the icon outside its limits: %d, want 404", a.Status)
 	}
 }

@@ -174,8 +174,12 @@ func readCached(ctx context.Context, sp formats.Spooled, lim nupkg.Limits) (*inc
 	if err != nil {
 		return nil, err
 	}
+	within, err := withinLimits(ctx, res)
+	if err != nil {
+		return nil, err
+	}
 	return &incoming{
-		result: res, meta: m, declaredID: m.ID, lowerID: id.Lower(m.ID), version: v, lowerVersion: v.URLForm(),
+		result: res, meta: m, declaredID: m.ID, lowerID: id.Lower(m.ID), version: v, lowerVersion: v.URLForm(), within: within,
 	}, nil
 }
 

@@ -45,6 +45,10 @@ type Metadata struct {
 	// of its central directory at ingestion and at a remote's fill. Absent for a version stored before the reader existed, which shows
 	// none of these facts (no data migration path before the first stable release).
 	Contents *Contents `json:"contents,omitempty"`
+	// EmbeddedWithinLimits is not of the .nuspec: which of the icon and the license file the .nuspec names are within R-NUGET-024's
+	// limits, read out of the package at ingestion, at a remote's fill and by the reindex. Absent when the .nuspec names neither, and
+	// for a version stored before the check existed, which links neither (Q-NUGET-194).
+	EmbeddedWithinLimits *WithinLimits `json:"embeddedWithinLimits,omitempty"`
 }
 
 // Contents is what the file list of a package says: the target frameworks its folders name (lower-cased, as NuGet spells a folder),

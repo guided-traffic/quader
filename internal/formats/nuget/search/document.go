@@ -153,8 +153,8 @@ func Render(feed string, semVer2 bool, total int, hits []rows.SearchHit) ([]byte
 			PackageTypes: md.typeNames(h.Latest.PackageTypes),
 			Versions:     make([]versionRef, 0, len(h.Listed)),
 		}
-		// A file the latest version embeds is linked at the feed's own flat container (R-NUGET-024).
-		emb := rows.EmbeddedOf(h.Latest.Metadata)
+		// A file the latest version embeds within its limits is linked at the feed's own flat container (R-NUGET-024).
+		emb := rows.LinkedOf(h.Latest.Metadata)
 		if emb.Icon != "" {
 			r.IconURL = rows.EmbeddedURL(feed, h.LowerID, h.Latest.LowerVersion, "icon")
 		}

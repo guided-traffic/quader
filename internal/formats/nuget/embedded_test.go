@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"math/rand/v2"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -12,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/nuget/nugettest"
+	"github.com/guided-traffic/quader/internal/formats/nuget/nupkg"
 	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
 	"github.com/guided-traffic/quader/internal/formats/nuget/version"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -250,5 +253,75 @@ func TestR_NUGET_024_AVirtualServesTheFilesOfTheFirstMemberThatHoldsThePackage(t
 		if len(checked) != 1 || checked[0] != "holder" {
 			t.Errorf("refuse %v: the checks were asked of %v, want the member that holds the package alone", refuse, checked)
 		}
+	}
+}
+
+// incompressible is a file of n bytes that begins with the given signature and deflates by almost nothing, as a real picture does, so
+// that the reader's ratio bound does not decide a test of the size bound.
+func incompressible(sig []byte, n int) []byte {
+	b := make([]byte, n)
+	r := rand.New(rand.NewChaCha8([32]byte{24}))
+	for i := range b {
+		b[i] = byte(r.Uint32())
+	}
+	copy(b, sig)
+	return b
+}
+
+// TestR_NUGET_024_TheReadingOfAPackageChecksTheLimitsOfItsEmbeddedFiles: the reading of a push, of a remote's fill and of the reindex
+// reads the icon and the license file the .nuspec names out of the package and keeps in the version's metadata which are within
+// R-NUGET-024's limits (H-1681). A file outside them is no refusal of the package. Archives of bytes; the two size cases 1 MiB each.
+func TestR_NUGET_024_TheReadingOfAPackageChecksTheLimitsOfItsEmbeddedFiles(t *testing.T) {
+	const iconAndLicense = `<icon>icon.png</icon><license type="file">LICENSE.txt</license>`
+	for _, c := range []struct {
+		name string
+		opts []pkgOpt
+		want *rows.WithinLimits
+	}{
+		{
+			"a PNG and a text",
+			[]pkgOpt{withMetadata(iconAndLicense), withEntry("icon.png", tinyPNG), withEntry("LICENSE.txt", licenseText)},
+			&rows.WithinLimits{Icon: true, License: true},
+		},
+		{
+			"a JPEG",
+			[]pkgOpt{withMetadata(`<icon>icon.jpg</icon>`), withEntry("icon.jpg", []byte("\xff\xd8\xff\xe0-jpeg"))},
+			&rows.WithinLimits{Icon: true},
+		},
+		{"a GIF", []pkgOpt{withMetadata(`<icon>icon.gif</icon>`), withEntry("icon.gif", []byte("GIF89a-test"))}, &rows.WithinLimits{}},
+		{
+			"a PNG of the bound",
+			[]pkgOpt{withMetadata(`<icon>icon.png</icon>`), withEntry("icon.png", incompressible(tinyPNG, maxEmbedded))},
+			&rows.WithinLimits{Icon: true},
+		},
+		{"a PNG one byte over the bound", []pkgOpt{
+			withMetadata(`<icon>icon.png</icon>`),
+			withEntry("icon.png", incompressible(tinyPNG, maxEmbedded+1)),
+		}, &rows.WithinLimits{}},
+		{"a license that is no UTF-8 text", []pkgOpt{
+			withMetadata(iconAndLicense), withEntry("icon.png", tinyPNG),
+			withEntry("LICENSE.txt", []byte{0xff, 0xfe, 'M', 'I', 'T'}),
+		}, &rows.WithinLimits{Icon: true}},
+		{"a license the package does not hold", []pkgOpt{withMetadata(`<license type="file">LICENSE.txt</license>`)}, &rows.WithinLimits{}},
+		{"a license expression", []pkgOpt{withMetadata(`<license type="expression">MIT</license>`)}, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			pkg := buildNupkg(t, "Acme.Widgets", "1.2.3", c.opts...)
+			in, err := readLocal(context.Background(), bytes.NewReader(pkg), int64(len(pkg)), nupkg.Limits{})
+			if err != nil {
+				t.Fatalf("the package is refused: %v", err)
+			}
+			raw, err := in.metadataJSON()
+			if err != nil {
+				t.Fatal(err)
+			}
+			var m rows.Metadata
+			if err := json.Unmarshal(raw, &m); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(m.EmbeddedWithinLimits, c.want) {
+				t.Errorf("embeddedWithinLimits %+v, want %+v (%s)", m.EmbeddedWithinLimits, c.want, raw)
+			}
+		})
 	}
 }
