@@ -1258,6 +1258,36 @@ tests:
       - {eval_time: 120m, alertname: QuaderTLSCertificateExpiring, exp_alerts: []}
       - {eval_time: 120m, alertname: QuaderTLSCertificateExpired, exp_alerts: []}
 
+  # --- QuaderClientCertificateExpiring (R-REPO-034, Q-OPS-485) ------------------------------------------------------
+  # Two replicas export the same certificate, which ends at 1,000,000 s (11.6 days after the test's start); "old" has ended at 600 s; "fresh"
+  # has 104 days left. One alert per name, for the one that ends soon and the one that has ended.
+  - name: QuaderClientCertificateExpiring fires an hour after a client certificate has less than 14 days left or has ended, once per name
+    interval: 1m
+    input_series:
+      - {series: 'quader_client_certificate_expiry_timestamp_seconds{namespace="default",name="partner-mtls",pod="p1"}', values: '1000000x200'}
+      - {series: 'quader_client_certificate_expiry_timestamp_seconds{namespace="default",name="partner-mtls",pod="p2"}', values: '1000000x200'}
+      - {series: 'quader_client_certificate_expiry_timestamp_seconds{namespace="default",name="old",pod="p1"}', values: '600x200'}
+      - {series: 'quader_client_certificate_expiry_timestamp_seconds{namespace="default",name="fresh",pod="p1"}', values: '9000000x200'}
+    alert_rule_test:
+      - {eval_time: 30m, alertname: QuaderClientCertificateExpiring, exp_alerts: []}
+      - eval_time: 70m
+        alertname: QuaderClientCertificateExpiring
+        exp_alerts:
+          - exp_labels: {severity: warning, name: old}
+            exp_annotations:
+              summary: "The client certificate old for upstreams ends within 14 days or has ended."
+              description: "The remote repositories that name it present it to their upstreams, which refuse it once it has ended (502 upstream_tls_failed, R-REPO-034, Q-OPS-485). A certificate is never changed; store the renewed one under a new name in Admin area › Settings › Client certificates, choose it in each remote repository the old one's page lists, then delete the old one."
+          - exp_labels: {severity: warning, name: partner-mtls}
+            exp_annotations:
+              summary: "The client certificate partner-mtls for upstreams ends within 14 days or has ended."
+              description: "The remote repositories that name it present it to their upstreams, which refuse it once it has ended (502 upstream_tls_failed, R-REPO-034, Q-OPS-485). A certificate is never changed; store the renewed one under a new name in Admin area › Settings › Client certificates, choose it in each remote repository the old one's page lists, then delete the old one."
+  - name: QuaderClientCertificateExpiring is quiet while every client certificate has more than 14 days left, and without a certificate
+    interval: 1m
+    input_series:
+      - {series: 'quader_client_certificate_expiry_timestamp_seconds{namespace="default",name="fresh",pod="p1"}', values: '9000000x200'}
+    alert_rule_test:
+      - {eval_time: 120m, alertname: QuaderClientCertificateExpiring, exp_alerts: []}
+
   # The last run ended at 1000 s: older than 172800 s from 2897 minutes on, and the alert holds an hour first.
   - name: "QuaderGCStale fires when the last successful run is older than two days for an hour, and stays silent without a series"
     interval: 1m

@@ -18,12 +18,12 @@ kubectl -n quader port-forward pod/quader-api-6f7c9d-x2k8p 8081:8081 &
 curl -sk "https://localhost:8081/readyz?verbose=1" | jq .
 ```
 
-Do not restart Quader for an outage of a dependency: readiness returns by itself, and a restart only drops the caches.
+Do not restart Quader when a dependency fails: readiness returns by itself; a restart only drops the caches.
 
 ## Alerts
 
-Severity **C** is critical, **W** a warning. Where the cause is the platform, hand over to its team; where the platform is sound and the
-alert stays, give the maintainers the alert, `/readyz?verbose=1` and the replica's log.
+Severity **C** is critical, **W** a warning. A cause in the platform goes to its team; otherwise give the maintainers the alert,
+`/readyz?verbose=1` and the replica's log.
 
 ### Replicas, jobs and PostgreSQL
 
@@ -80,12 +80,13 @@ counts the refusals. Free space in the store or raise its quota.
 
 ### TLS certificates
 
-Quader re-reads every certificate and keeps the old one in service when a new file does not load; it serves an expired one too.
+Quader re-reads every certificate, keeps the old one when a new file does not load, and serves an expired one too.
 
 | Alert | Sev. | Means | Do |
 |---|---|---|---|
 | `QuaderTLSCertificateExpiring` | W | A certificate or CA file ends within 14 days | [Rotate a listener certificate](tls-and-certificates.md#rotate-a-listener-certificate); a rising `quader_tls_reload_errors_total` names the file that did not load |
 | `QuaderTLSCertificateExpired` | C | It has ended and is still served | Renew it at once; the issuer, the Secret, a mount with `subPath` (never updated) |
+| `QuaderClientCertificateExpiring` | W | An upstream's client certificate ends within 14 days or has ended | Store a renewed one under a new name, switch the remotes to it ([Client certificates](../administer/client-certificates.md#watch-the-expiry)) |
 
 ### Backup and the revocation journal
 
@@ -161,8 +162,8 @@ The alerts of the chart `quader-bastion` are in [Run a Bastion](../bastion/run-a
 
 ## An image scanner that does not answer
 
-The worker calls a pod of `vuln-scanner-<tool>` per image; the pod pulls the image and the advisory database from the scan listener of
-the `packages` pods, both over mutual TLS. A scan put off spends no attempt and is tried again after a minute.
+The worker calls a `vuln-scanner-<tool>` pod per image, which pulls the image and the advisory database from the scan listener of the
+`packages` pods over mutual TLS. A postponed scan is retried after a minute, spending no attempt.
 `quader_vuln_image_scans_total` counts the codes:
 
 | Code | Cause | Do |
@@ -201,4 +202,4 @@ A certificate refused on a link must list `TLS Web Client Authentication` beside
 | A `gc` job counts `refused`, or the log warns of a refused delete | An Object Lock retention or a bucket policy denies the delete; the warning names connection and key | Grant the delete, or let the retention end. Each run retries; no upload waits for it |
 | A mirror shows **Waiting** or a pass hangs | A rate limit, or the queue `mirror` is not claimed | **Run a pass now**, **Pause**; cancel a hanging `mirror-pass` job on the Jobs tab |
 
-A failed upgrade is in [Upgrade](upgrades.md). Quader holds no Kubernetes permissions: every step that changes the platform is yours.
+Failed upgrades: [Upgrade](upgrades.md). Quader holds no Kubernetes permissions: every platform change is yours.

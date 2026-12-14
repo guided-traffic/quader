@@ -1670,7 +1670,7 @@ HTTP duration histograms use the buckets 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.
 | `quader_outbound_requests_total` | counter | `kind` (purpose), `code` | Requests sent to other systems, by purpose and result code (Q-OPS-26) |
 | `quader_outbound_egress_denied_total` | counter | `kind` (purpose) | Connections refused by the egress address policy ([security/egress.md](../security/egress.md)) |
 | `quader_tls_certificate_expiry_timestamp_seconds` | gauge | `kind` (`listener`, `client` for the pair a process presents on a link between Quader's pods, `database`, `valkey`, `objectstore`, `outbound`), `listener` (`client`, `client:<endpoint>`, `ops`; on a link, at both of its ends, the unit or listener it reaches: `vuln-scanner-trivy`, `malware-scanner-clamav` or `scan`, [architecture.md](architecture.md) R-ARCH-038, [ha-and-helm.md](ha-and-helm.md#q-ha-373--every-name-an-operator-or-an-auditor-reads-of-a-scanner-unit-carries-its-tool) Q-HA-373; empty for another outgoing connection), `name` (the configured file) | notAfter of the served leaf of a pair, or the earliest of a CA bundle ([security/transport-encryption.md](../security/transport-encryption.md)) |
-| `quader_client_certificate_expiry_timestamp_seconds` | gauge | `name` (the client certificate's name) | notAfter of the leaf of a named client certificate for upstreams; a deleted certificate's series goes ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-034) |
+| `quader_client_certificate_expiry_timestamp_seconds` | gauge | `name` (the client certificate's name) | notAfter of the leaf of a named client certificate for upstreams; a deleted certificate's series goes ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-034); the chart's `QuaderClientCertificateExpiring` reads it ([Q-OPS-485](#q-ops-485--one-alert-warns-of-a-client-certificate-14-days-before-its-end-and-after-it)) |
 | `quader_tls_reloads_total` | counter | `kind`, `listener`, `name` | Changed TLS material that loaded and replaced the previous one; the first load is not counted |
 | `quader_tls_reload_errors_total` | counter | `kind`, `listener`, `name` | TLS material that did not load; counted once per distinct content, exported at 0 from the start |
 | `quader_endpoint_listener_up` | gauge | `endpoint` | 1 while this replica's listener of the endpoint accepts connections ([endpoints.md](endpoints.md) R-EP-009) |
@@ -8403,6 +8403,25 @@ R-OPS-047 inserts one invalidation of scope `negative` for every remote reposito
 `system.caches_flushed` is. A remote that is being deleted gets no row. **Applied in the spec:** R-OPS-047 (Built). Code:
 `InvalidateNegativeEverywhereTx` of [service.go](../../internal/proxy/invalidation/service.go), `InvalidationInsertNegativeAll` of
 [invalidation.sql](../../internal/meta/postgres/queries/invalidation.sql).
+
+### Q-OPS-485 · One alert warns of a client certificate 14 days before its end and after it
+
+Status: **Decided by the development agent** on 2026-12-14, building package RS-26; it stands until the owner objects.
+
+`quader_client_certificate_expiry_timestamp_seconds{name}` is exported by every replica with the snapshot of the client certificates
+(R-REPO-034); the manual gave a PromQL line and the chart shipped no rule. A TLS certificate has two alerts, a warning and a critical
+(R-HA-045's table).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) One warning `QuaderClientCertificateExpiring`: `min by (name) (…) - time() < 14 * 86400` for 1 h, one alert per name, always rendered (chosen) | Fires 14 days ahead and stays while the certificate has ended | One rule; a remote whose upstream refuses an ended certificate fails with `502 upstream_tls_failed` on its own, which the repository shows, so a second, critical page adds nothing a reader can act on sooner | An ended certificate is a warning, not a critical |
+| (b) A warning and a critical `…Expired`, as for TLS | Two severities | An ended TLS certificate of a listener breaks every client; an ended client certificate breaks the remotes that name it, and the repositories say so |
+| (c) Rendered only while a certificate exists | — | The chart cannot know; a rule without series stays silent anyway |
+
+**Choice:** (a). `min by (name)` folds the replicas' series; a deleted certificate's series goes, so its alert ends. The annotation says the
+rotation: store the renewed certificate under a new name, choose it in the remotes its page lists, delete the old one (Q-API-556).
+**Applied in the spec:** [ha-and-helm.md](ha-and-helm.md) R-HA-045 (the table's row). Code: [_rules.tpl](../../deploy/helm/quader/templates/_rules.tpl),
+the rule tests of [rules_test.yaml](../../deploy/helm/quader/tests/rules_test.yaml).
 
 ## What this does not cover
 
