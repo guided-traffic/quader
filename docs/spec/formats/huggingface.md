@@ -1087,6 +1087,17 @@ session through `UploadSessions.PartSize` (R-STOR-117), the URLs' grants through
 
 Acceptance criteria: unit: each row of the table, both spellings of `hash_algo`; the integration case is R-HF-028's.
 
+Measured once on a batch of 1,000 objects, three rounds each (the integration stack, 2026-12-14, Apple M1 Ultra with 20 cores, a shared
+machine at a load average of 17 to 30; the statements counted per request by the replica's tracer, the time at the client):
+
+| The batch | Statements | Time |
+|---|---|---|
+| 1,000 objects not stored | 2,002: `UploadFindDeclared` and `HuggingFaceLocalFileBySHA256` per object, `HuggingFaceLocalModelExists` and `QuotaAdmission` once | 3.1 s, 3.8 s, 5.3 s |
+| 1,000 files of the model | 3,001: those two and `GetLiveItem` per object, the model's check once | 7.7 s, 9.6 s, 9.9 s |
+
+The read check of each file costs no statement (its grants are cached). It needs work: the statements grow with the objects, one round
+trip each, so a full batch holds its request for seconds; two or three lookups for the whole batch would make it constant.
+
 ### R-HF-028 · LFS transfers into an upload session
 Priority: **P2** · Covers: PKG-HF-005
 
