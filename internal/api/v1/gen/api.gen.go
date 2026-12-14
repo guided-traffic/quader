@@ -27255,7 +27255,7 @@ type TrashOperation struct {
 	// Items The files the deletion still holds in the trash can.
 	Items int64 `json:"items"`
 
-	// Package The package where the deletion's files are one version's.
+	// Package The package the deletion's files belong to, when they are all one package's (Q-API-540): an image's manifest and its tag are the image's.
 	Package *string `json:"package"`
 
 	// Path The path the deletion named.
@@ -27267,7 +27267,9 @@ type TrashOperation struct {
 
 	// TrashedBy The principal that deleted, `<kind>:<name>`; `null` for none.
 	TrashedBy *string `json:"trashedBy"`
-	Version   *string `json:"version"`
+
+	// Version The version the deletion's files are, when they are one version's (Q-API-540): a file that names no version, such as an image's manifest beside its tag, takes the version of the files beside it; two versions leave it empty.
+	Version *string `json:"version"`
 }
 
 // TrashOperationCause A person's delete, the content an overwrite replaced, or a cleanup rule's removal.
@@ -36709,6 +36711,9 @@ type ServerInterface interface {
 	// RestoreTrash Restore files from the trash can
 	// (POST /api/v1/trash-can/restorations)
 	RestoreTrash(w http.ResponseWriter, r *http.Request)
+	// GetTrashSettings Read whether a deletion goes to the trash can
+	// (GET /api/v1/trash-can/settings)
+	GetTrashSettings(w http.ResponseWriter, r *http.Request)
 	// ListUpstreamRepositories List the well-known repositories of the project upstream
 	// (GET /api/v1/upstream-repositories)
 	ListUpstreamRepositories(w http.ResponseWriter, r *http.Request)
@@ -62250,6 +62255,20 @@ func (siw *ServerInterfaceWrapper) RestoreTrash(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// GetTrashSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetTrashSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTrashSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListUpstreamRepositories operation middleware
 func (siw *ServerInterfaceWrapper) ListUpstreamRepositories(w http.ResponseWriter, r *http.Request) {
 
@@ -65599,6 +65618,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/trash-can/items", wrapper.ListTrashItems)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/trash-can/restorations", wrapper.RestoreTrash)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/trash-can/purge", wrapper.PurgeTrash)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/trash-can/settings", wrapper.GetTrashSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/endpoints", wrapper.ListEndpoints)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/endpoints/{endpoint}", wrapper.GetEndpoint)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/endpoints/{endpoint}/exposure-rules", wrapper.ListExposureRules)

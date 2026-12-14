@@ -14,9 +14,12 @@ import (
 const addToTrashOperation = `-- name: AddToTrashOperation :exec
 UPDATE trash_operations
    SET package = CASE WHEN items = 0 THEN $1::text
-                      WHEN package = $1::text AND version = $2::text THEN package ELSE '' END,
+                      WHEN package <> '' AND package = $1::text
+                       AND (version = $2::text OR version = '' OR $2::text = '') THEN package ELSE '' END,
        version = CASE WHEN items = 0 THEN $2::text
-                      WHEN package = $1::text AND version = $2::text THEN version ELSE '' END,
+                      WHEN package <> '' AND package = $1::text
+                       AND (version = $2::text OR version = '' OR $2::text = '')
+                      THEN CASE WHEN version = '' THEN $2::text ELSE version END ELSE '' END,
        items = items + $3::bigint, bytes = bytes + $4::bigint
  WHERE id = $5::text::uuid
 `
@@ -30,7 +33,9 @@ type AddToTrashOperationParams struct {
 }
 
 // Files trashed in an operation: their count and bytes are added, and its package and version stay only while every file is the one
-// version's (pkg and ver are the batch's one version, ” where the batch's files are not one version's).
+// package's and names no other version (pkg and ver are the batch's, Store.unitOf: ” for a version where the batch's files name none,
+// both ” where they are not one package's or name two versions). A batch that names no version takes the operation's, and the first
+// batch that names one gives it (an image's manifest, then its tag; Q-API-540).
 func (q *Queries) AddToTrashOperation(ctx context.Context, arg AddToTrashOperationParams) error {
 	_, err := q.db.Exec(ctx, addToTrashOperation,
 		arg.Pkg,

@@ -34,7 +34,7 @@ A file's page shows its path, **Download**, **Delete** if you may, **Size**, **M
 
 The browser computes each file's SHA-256 and Quader checks it on arrival. It uploads files up to [`ui.deploy.max_upload_bytes`](../reference/configuration.md#ui); clients take files up to [`storage.upload.max_size`](../reference/configuration.md#storage). The repository's include and exclude patterns, which match paths, can refuse one.
 
-**New folder** takes a name; `2026/q4` creates the folders in between. Deleting asks first, and a folder of more than 100 items asks you to type its name. Deleting is final; a very large folder is deleted by a background job, and the folder above shows its progress.
+**New folder** takes a name; `2026/q4` creates the folders in between. Deleting asks first, and a folder of more than 100 items asks you to type its name. The question says where the files go: to the [trash can](../use/trash-can.md), restorable for the days an administrator set (14 by default), or deleted for good when the trash can is off. A very large folder is deleted by a background job, and the folder above shows its progress.
 
 ## Copy and move
 

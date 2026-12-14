@@ -110,6 +110,7 @@ import { badgeHead, formsHead, headLoading, longReadmeHead, manyVersionsHead, ro
 import { deprecatedCollection, deprecationActs } from './deprecations';
 import { yankActs, yankRefused, yankedNpm, yankedVersions } from './yanks';
 import { fileMove, folderCopy, imageCopy, versionCopy } from './copies';
+import { adminTrash, imageTrash, repositoryTrash } from './trash';
 import { pypiProject, pypiRepos } from './pypi';
 import { helmChart, helmRepos, helmSigned } from './helm';
 import { goDeprecated, goModule, goRepos, moduleZip } from './go';
@@ -1026,7 +1027,7 @@ async function* fileView(page: Page): AsyncGenerator<string> {
   const remove = page.locator('.file-actions').getByRole('button', { name: ui('files.delete', locale) });
   if ((await remove.count()) === 0) return;
   await remove.click();
-  await expect(page.getByRole('dialog')).toContainText(ui('files.delete.file', locale));
+  await expect(page.getByRole('dialog')).toContainText('README.md');
   yield 'delete';
   await page.getByRole('dialog').getByRole('button', { name: ui('confirm.cancel', locale) }).click();
 }
@@ -5020,6 +5021,11 @@ export const screens: readonly Screen[] = [
     only: narrowAndWide,
     states: overlays('advanced', 'report'),
   },
+  // The trash can (R-UI-014, Q-UI-2076, trash.ts): a repository's with a folder and a taken path, a row's details and the restore that
+  // meets the taken path; the images' with an image named by its tag and its checksums; the admin area's with Empty trash can.
+  { id: 'trash-repository', path: `${P}/repositories/assets/trash`, kinds: ['power'], walk: repositoryTrash, de: true, tables: 'quader-trash-list' },
+  { id: 'trash-image', path: `${P}/repositories/images/trash`, kinds: ['power'], walk: imageTrash, de: true, tables: 'quader-trash-list' },
+  { id: 'trash-admin', path: '/ui/admin/trash', kinds: ['admin'], walk: adminTrash, de: true, tables: 'quader-trash-list', states: { empty: { widths: narrowAndWide, dark: [1440] } } },
   { id: 'package-deb', path: pkg(O, debPackage), kinds: all, de: ['plain'], tables: versionList },
   // The cleanup rules (storage.md R-STOR-037 to R-STOR-042, the owner's #82): a repository's tab Cleanup with its rules, scheduled
   // deletions and runs; a rule's page with the question of Delete scheduled versions now, and one with its preview; the editor of npm, of

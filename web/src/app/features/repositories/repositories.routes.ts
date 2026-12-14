@@ -117,6 +117,13 @@ export const PROJECT_REPOSITORIES_ROUTES: Routes = [
         loadComponent: () => import('../setup/client-setup').then((m) => m.ClientSetupPage),
       },
       {
+        // The trash can of the repository (R-UI-014, Q-UI-516): its deletions, restored or deleted permanently; the path filter is a
+        // query parameter.
+        path: 'trash',
+        title: $localize`:@@route.repositories.trash.title:Trash can`,
+        loadComponent: () => import('./trash/repository-trash').then((m) => m.RepositoryTrash),
+      },
+      {
         path: 'settings',
         title: $localize`:@@route.repositories.settings.title:Settings`,
         loadComponent: () => import('./repository-detail').then((m) => m.RepositoryDetail),

@@ -233,6 +233,9 @@ export const NAV_AREAS: readonly NavArea[] = [
               // >>> M4b vulnerabilities
               { route: '/admin/advisory-sources', icon: 'rss_feed', label: $localize`:@@nav.advisory-sources:Advisory sources`, capability: 'settings:read' },
               // <<< M4b vulnerabilities
+              // Every repository's deletions and Empty trash can (api-and-ui.md R-UI-014, Q-UI-516): what the installation holds, not a
+              // setting; the system role admin's.
+              { route: '/admin/trash', icon: 'delete', label: $localize`:@@nav.trash:Trash can`, capability: 'settings:read', role: 'admin' },
             ],
           },
           // One group for what the administrator configures at runtime, a page per topic (Q-UI-326).

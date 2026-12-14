@@ -6,6 +6,7 @@ import { provideExplainFakes } from './fakes-explain';
 import { providePropertiesFakes } from './fakes-properties';
 import { provideOutboundProxiesFakes } from './fakes-outbound-proxies';
 import { provideCopyFakes } from './fakes-copy';
+import { provideTrashFakes } from './fakes-trash';
 import { Provider } from '@angular/core';
 import { provideViewReads } from '../providers';
 import { LegalApi, LegalPages } from '../legal-api';
@@ -700,5 +701,6 @@ export function provideFakeApis(): Provider[] {
     ...providePropertiesFakes(),
     ...provideOutboundProxiesFakes(),
     ...provideCopyFakes(),
+    ...provideTrashFakes(),
   ];
 }

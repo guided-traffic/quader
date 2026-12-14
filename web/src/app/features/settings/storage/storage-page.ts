@@ -20,6 +20,7 @@ import { PageHeader } from '../../../shared/ui/page-header';
 import { Tooltip } from '../../../shared/ui/tooltip';
 import { AvailabilitySection } from './availability-section';
 import { CapacitySection } from './capacity-section';
+import { TrashSection } from './trash-section';
 import { DAMAGED_SHOWN, DamagedBlobs } from './damaged-blobs';
 import { ConnectionsSection } from './connections-section';
 import { DeletionsSection } from './deletions-section';
@@ -65,6 +66,7 @@ export function periodOf(value: string | undefined): StoragePeriod {
     RouterLink,
     AvailabilitySection,
     CapacitySection,
+    TrashSection,
     UntaggedImagesSection,
     Busy,
     ConnectionsSection,

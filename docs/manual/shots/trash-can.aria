@@ -1,0 +1,59 @@
+- heading "Trash can" [level=1]
+- paragraph: What was deleted in assets, kept for <time> before it is removed for good.
+- search "Folder or path":
+  - searchbox "Folder or path"
+- table "Deletions of this repository":
+  - caption: Deletions of this repository
+  - rowgroup:
+    - row "Deleted item Deleted Size Kept for Actions":
+      - columnheader "Deleted item"
+      - columnheader "Deleted"
+      - columnheader "Size"
+      - columnheader "Kept for"
+      - columnheader "Actions"
+  - rowgroup:
+    - row "Details of guides/brand-guide.pdf guides/brand-guide.pdf <time> Deleted by priya 27 B <days> more days Restore guides/brand-guide.pdf More actions for guides/brand-guide.pdf":
+      - rowheader "Details of guides/brand-guide.pdf guides/brand-guide.pdf":
+        - button "Details of guides/brand-guide.pdf"
+        - text: guides/brand-guide.pdf
+      - cell "<time> Deleted by priya":
+        - time: <time>
+        - text: Deleted by priya
+      - cell "27 B"
+      - cell "<days> more days":
+        - time: <days> more days
+      - cell "Restore guides/brand-guide.pdf More actions for guides/brand-guide.pdf":
+        - button "Restore guides/brand-guide.pdf"
+        - button "More actions for guides/brand-guide.pdf"
+    - row:
+      - cell
+    - row "Details of archive/2.3 archive/2.3 2 files <time> Deleted by priya 82 B <days> more days Restore archive/2.3 More actions for archive/2.3":
+      - rowheader "Details of archive/2.3 archive/2.3 2 files":
+        - button "Details of archive/2.3"
+        - text: archive/2.3 2 files
+      - cell "<time> Deleted by priya":
+        - time: <time>
+        - text: Deleted by priya
+      - cell "82 B"
+      - cell "<days> more days":
+        - time: <days> more days
+      - cell "Restore archive/2.3 More actions for archive/2.3":
+        - button "Restore archive/2.3"
+        - button "More actions for archive/2.3"
+    - row:
+      - cell
+    - row "Details of downloads/portal-setup/portal-setup-2.4.1.msi downloads/portal-setup/portal-setup-2.4.1.msi <time> Deleted by priya 22 B <days> more days Restore downloads/portal-setup/portal-setup-2.4.1.msi More actions for downloads/portal-setup/portal-setup-2.4.1.msi":
+      - rowheader "Details of downloads/portal-setup/portal-setup-2.4.1.msi downloads/portal-setup/portal-setup-2.4.1.msi":
+        - button "Details of downloads/portal-setup/portal-setup-2.4.1.msi"
+        - text: downloads/portal-setup/portal-setup-2.4.1.msi
+      - cell "<time> Deleted by priya":
+        - time: <time>
+        - text: Deleted by priya
+      - cell "22 B"
+      - cell "<days> more days":
+        - time: <days> more days
+      - cell "Restore downloads/portal-setup/portal-setup-2.4.1.msi More actions for downloads/portal-setup/portal-setup-2.4.1.msi":
+        - button "Restore downloads/portal-setup/portal-setup-2.4.1.msi"
+        - button "More actions for downloads/portal-setup/portal-setup-2.4.1.msi"
+    - row:
+      - cell

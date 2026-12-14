@@ -43,7 +43,7 @@
       @if (canConfigure()) {
         <a class="btn btn-default" [routerLink]="settingsLink()" i18n="@@repo.content.settings">Settings</a>
       }
-      @if (offersFiles() || (scanned() && r.class !== 'virtual' && canReadFindings())) {
+      @if (offersFiles() || trashOffered() || (scanned() && r.class !== 'virtual' && canReadFindings())) {
         <button class="btn btn-default btn-icon" type="button" [attr.aria-label]="actionsLabel" [cdkMenuTriggerFor]="moreMenu">
           <span class="material-icons" aria-hidden="true">more_vert</span>
         </button>
@@ -54,6 +54,10 @@
             }
             @if (scanned() && r.class !== 'virtual' && canReadFindings()) {
               <a class="menu-item" cdkMenuItem [routerLink]="['/projects', project(), 'vulnerabilities']" [queryParams]="{ repository: ref() }" i18n="@@repo.action.vulnerabilities">Vulnerabilities</a>
+            }
+            @if (trashOffered()) {
+              <!-- The repository's deletions (R-UI-014, Q-UI-516), for whoever may restore them. -->
+              <a class="menu-item" cdkMenuItem data-testid="repo-trash" [routerLink]="['/projects', project(), 'repositories', key(), 'trash']" i18n="@@repo.action.trash">Trash can</a>
             }
           </div>
         </ng-template>

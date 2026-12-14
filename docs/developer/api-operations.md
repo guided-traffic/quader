@@ -655,6 +655,7 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `DELETE /api/v1/trash-can/items` | `deleteTrashItems` | authenticated; `delete` or `manage` on every entry's path, else 403 and nothing removed |
 | `POST /api/v1/trash-can/restorations` | `restoreTrash` | authenticated; `deploy` and `delete` on every entry's path, else 403 and nothing restored |
 | `POST /api/v1/trash-can/purge` | `purgeTrash` | role `admin` |
+| `GET /api/v1/trash-can/settings` | `getTrashSettings` | authenticated; the installation's two trash settings, the same for every caller (Q-API-539) |
 
 **endpoints**
 

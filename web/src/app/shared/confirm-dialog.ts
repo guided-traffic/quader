@@ -12,6 +12,8 @@ export interface ConfirmData {
   readonly confirmLabel: string;
   /** The user must type this exactly before the action is enabled (R-UI-011, R-UI-020). */
   readonly typeToConfirm?: string;
+  /** The label above the field of `typeToConfirm`, where what is typed is no name (the word `empty`); "Type the name to confirm" by default. */
+  readonly typeLabel?: string;
   /** An optional choice, e.g. "detach"; its answer comes back as `checked`. */
   readonly choice?: string;
   /** Whether the choice starts ticked; default false. */
@@ -44,8 +46,14 @@ export interface ConfirmResult {
       }
       @if (data.typeToConfirm; as expected) {
         <div class="field">
-          <label class="field-label" for="confirm-name" i18n="@@confirm.type-name">
-            Type the name to confirm
+          <label class="field-label" for="confirm-name">
+            @if (data.typeLabel; as label) {
+              {{ label }}
+            } @else {
+              <ng-container i18n="@@confirm.type-name">
+                Type the name to confirm
+              </ng-container>
+            }
           </label>
           <code translate="no">{{ expected }}</code>
           <input

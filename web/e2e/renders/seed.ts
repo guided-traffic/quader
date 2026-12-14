@@ -1868,7 +1868,7 @@ async function publishProvider(ctx: APIRequestContext, auth: Record<string, stri
  * config and the manifest it always had; the others' configs carry the commit as a label, so each is a manifest of its own. A few
  * hundred bytes per image.
  */
-async function pushImage(ctx: APIRequestContext, edge: string, pat: string, image: (typeof images)[number]): Promise<void> {
+export async function pushImage(ctx: APIRequestContext, edge: string, pat: string, image: (typeof images)[number]): Promise<void> {
   const repo = `${image.project}/${image.repo}/${image.name}`;
   const bearer = await registryToken(ctx, edge, pat, repo);
   const auth = { Authorization: `Bearer ${bearer}` };

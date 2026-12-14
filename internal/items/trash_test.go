@@ -72,7 +72,8 @@ func TestR_STOR_022_ADeletionWritesItsOperationWithItsFirstTrashedFile(t *testin
 }
 
 // TestR_STOR_022_AnOperationNamesTheOneVersionItsFilesBelongTo: Q-STOR-748: the package and version of a deletion are kept only
-// while every trashed file is the same version's.
+// while every trashed file is the same package's and names no other version; a file of the package that names none (an image's manifest)
+// takes the version its siblings name (Q-API-540), so an image's deletion is named by its tag.
 func TestR_STOR_022_AnOperationNamesTheOneVersionItsFilesBelongTo(t *testing.T) {
 	s := &Store{units: func(_, p string) DownloadUnit {
 		switch p {
@@ -80,6 +81,12 @@ func TestR_STOR_022_AnOperationNamesTheOneVersionItsFilesBelongTo(t *testing.T) 
 			return DownloadUnit{Package: "app", Version: "1.0"}
 		case "app/2.0/app-2.0.jar":
 			return DownloadUnit{Package: "app", Version: "2.0"}
+		case "app/_manifests/sha256:ab":
+			return DownloadUnit{Package: "app"}
+		case "app/_tags/latest":
+			return DownloadUnit{Package: "app", Version: "latest"}
+		case "app/_tags/1.4":
+			return DownloadUnit{Package: "app", Version: "1.4"}
 		}
 		return DownloadUnit{}
 	}}
@@ -90,6 +97,10 @@ func TestR_STOR_022_AnOperationNamesTheOneVersionItsFilesBelongTo(t *testing.T) 
 		{[]string{"app/1.0/app-1.0.jar", "app/1.0/app-1.0.pom"}, "app", "1.0"},
 		{[]string{"app/1.0/app-1.0.jar", "app/2.0/app-2.0.jar"}, "", ""},
 		{[]string{"app/1.0/app-1.0.jar", "readme.txt"}, "", ""},
+		{[]string{"app/_manifests/sha256:ab", "app/_tags/latest"}, "app", "latest"},
+		{[]string{"app/_manifests/sha256:ab"}, "app", ""},
+		{[]string{"app/_manifests/sha256:ab", "app/_tags/latest", "app/_tags/1.4"}, "", ""},
+		{[]string{"app/_manifests/sha256:ab", "app/1.0/app-1.0.jar"}, "app", "1.0"},
 		{nil, "", ""},
 	} {
 		if pkg, ver := s.unitOf("maven", c.paths); pkg != c.pkg || ver != c.ver {

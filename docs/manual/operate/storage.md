@@ -5,7 +5,7 @@ See whether every blob survives the loss of a store, what Quader encrypts, how s
 The connections are configuration, `config.storage.connections` ([Configuration keys](../reference/configuration.md#storage)); the page
 shows them and changes none. Its acts (**Count now**, **Run the reconciliation now**, **Scrub now**, **Check again**, **Acknowledge**)
 delete nothing and are audited; **Resume deletions** ends a [deletion pause](#deletions-paused). Adding, draining and removing a
-connection: [Maintenance](maintenance.md#object-store-connections).
+connection: [Maintenance](maintenance.md#object-store-connections). **Trash**: [Trash can](../use/trash-can.md#settings-and-the-whole-installation).
 
 ## The summary
 

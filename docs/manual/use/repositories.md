@@ -78,7 +78,7 @@ it or its project holds 80 % of its quota ([Storage quotas](../administer/storag
 |---|---|
 | **Set up client** | The address and your client's configuration; not on a disabled or a system repository |
 | **Settings** | The repository's settings, or its facts if you may use it but not read its configuration |
-| **More actions** | **Files**, the raw files ([Files](../formats/files.md)), and **Vulnerabilities** |
+| **More actions** | **Files**, the raw files ([Files](../formats/files.md)), **Vulnerabilities**, and in a local repository the [**Trash can**](trash-can.md) |
 | The list | **Images**, **Packages** or **Files** with a filter; a row opens on its ten newest versions, highest first, and **All N versions** |
 | The terminal sign (**Pull**, **Install**), **Download** | The command for that version, a tab per client, without credentials ([The command of a version](packages.md#the-command-of-a-version)) |
 | **Upstream**, **Downloads** | A remote's tabs: what the upstream offers and what this repository delivers ([Curating a remote repository](../security/remote-curation.md)) |

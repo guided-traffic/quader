@@ -41,6 +41,7 @@ import { seedSizes } from './sizes';
 import { seedCleanup } from './cleanup';
 import { seedProperties } from './properties';
 import { seedOutboundProxies } from './outbound-proxies';
+import { seedTrash } from './trash';
 import { clearStorageQuotas, seedStorageQuotas } from './quotas';
 import { seedNames } from './names';
 import { seedOwners } from './owners';
@@ -252,6 +253,8 @@ async function publishAsPowerUser(browser: Browser): Promise<LinkDownloads> {
       await seedUsedBy(context.request, edge, value);
       linkDownloads = await seedFileLinks(context.request, value, api);
       await seedOllamaKeys(api);
+      // After the content: the deletions of the trash can's renders (trash.ts).
+      await seedTrash(context.request, edge, value);
     } finally {
       await expectStatus(await api.delete(`/api/v1/tokens/${token.id}`), [204, 404], 'revoke the seed token');
     }

@@ -10,6 +10,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/items"
@@ -308,4 +309,20 @@ func (s *Server) PurgeTrash(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	edge.WriteJob(w, r, job.JobID, items.TrashPurgeJobKind, job.JobState)
+}
+
+// GetTrashSettings implements GET /api/v1/trash-can/settings (Q-API-539): the trash member of the storage settings for every signed-in
+// caller, so that a delete dialog says whether its deletion goes to the trash can and for how long. It answers no ETag: it is no
+// document a caller writes back.
+func (s *Server) GetTrashSettings(w http.ResponseWriter, r *http.Request) {
+	store, err := s.storageSettingsStore()
+	var st items.StorageSettings
+	if err == nil {
+		st, err = store.StorageSettings(r.Context())
+	}
+	if err != nil {
+		httpserver.Problem(w, r, errs.Wrap(err, "api.getTrashSettings"))
+		return
+	}
+	writeJSON(w, r, http.StatusOK, gen.StorageTrashSettings{Enabled: st.Trash.Enabled, RetentionDays: st.Trash.RetentionDays})
 }

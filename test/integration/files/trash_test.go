@@ -135,6 +135,11 @@ func TestR_STOR_022_ADeletionGoesToTheTrash(t *testing.T) {
 		if len(web.rec.ofType("storage.trash.changed")) != 1 {
 			t.Error("storage.trash.changed was not recorded")
 		}
+		// A signed-in caller without settings:read reads what its delete dialog says (Q-API-539).
+		e.user("plain")
+		if res := web.get("plain", "/api/v1/trash-can/settings"); res.status != http.StatusOK || strings.TrimSpace(res.text()) != `{"enabled":false,"retentionDays":0}` {
+			t.Errorf("the trash settings for a plain user: %d %s", res.status, res.body)
+		}
 	})
 
 	t.Run("R-STOR-022 with the trash can off a delete removes for good", func(t *testing.T) {

@@ -12575,10 +12575,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-204 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+206 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 204 questions</summary>
+<summary>Q-API: 206 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12784,6 +12784,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-536](spec/api-and-ui.md#q-api-536--an-outbound-proxy-is-read-alone-and-changed-with-if-match) | An outbound proxy is read alone and changed with `If-Match` | Decided by the development agent on 2026-12-14 (RS-1) | (a) `GET …/{name}` with `ETag`; `PATCH` requires `If-Match` (`428` without, `412` stale); `DELETE` honours it when sent | — |
 | [Q-API-537](spec/api-and-ui.md#q-api-537--a-scope-another-proxy-holds-is-409-proxy_default_taken-naming-that-proxy) | A scope another proxy holds is `409 proxy_default_taken`, naming that proxy | Decided by the development agent on 2026-12-14 (RS-1) | (a) `409 proxy_default_taken` with the member `defaults` (scope → the proxy that holds it); the write moves nothing | — |
 | [Q-API-538](spec/api-and-ui.md#q-api-538--a-ci-provisioning-token-reads-the-outbound-proxies-and-does-not-write-them) | A CI provisioning token reads the outbound proxies and does not write them | Decided by the development agent on 2026-12-14 (RS-1) | (a) Reads admitted, writes listed in Q-AUTHZ-448's guard | — |
+| [Q-API-539](spec/api-and-ui.md#q-api-539--every-signed-in-caller-reads-the-trashs-two-settings) | Every signed-in caller reads the trash's two settings | Decided by the development agent on 2026-12-14 (package M8-P5) | (a) `GET /api/v1/trash-can/settings` for every signed-in caller: `{"enabled", "retentionDays"}` and nothing else | — |
+| [Q-API-540](spec/api-and-ui.md#q-api-540--an-images-deletion-is-named-by-its-tag) | An image's deletion is named by its tag | Decided by the development agent on 2026-12-14 (package M8-P5) | (a) The files of one package: a file that names no version takes the version of the files beside it; two versions leave the version empty, two packages both | — |
 | [Q-API-542](spec/api-and-ui.md#q-api-542--a-refused-batch-points-into-every-refused-entry) | A refused batch points into every refused entry | Decided by the development agent on 2026-12-14 (RS-7) | (a) The status and code of the first refused entry; `errors` holds the field errors of every refused entry below `/repositories/<i>` (`/updates/<i>`), and a refusal without a field error names the entry itself with its code and detail | [ADR-500](#adr-500--a-batch-runs-its-entries-as-savepoints-of-the-requests-transaction) |
 | [Q-API-543](spec/api-and-ui.md#q-api-543--ifmatch-of-a-batch-entry-is-the-config_version-or-the-etag-of-a-read) | `ifMatch` of a batch entry is the config_version or the ETag of a read | Decided by the development agent on 2026-12-14 (RS-7) | (a) A string: `*`, the version as digits, or an entity tag as the read's `ETag` carries it; batch-get answers `configVersions` beside the documents | — |
 
@@ -17134,10 +17136,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1026 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1028 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1026 questions</summary>
+<summary>Q-UI: 1028 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18167,6 +18169,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2082](spec/api-and-ui.md#q-ui-2082--copy-to-is-offered-to-every-signed-in-reader-and-the-dialog-finds-the-targets) | Copy to… is offered to every signed-in reader, and the dialog finds the targets | Decided by the development agent on 2026-12-13 | (a) **Copy to…** for a signed-in caller where the page is readable, in a repository that is not virtual, disabled or a system repository; **Move to…** also needs `delete` on a local repository; the dialog reads the repositories and asks the batched check of R-UI-005 once, and says so when no target is left | — |
 | [Q-UI-2083](spec/api-and-ui.md#q-ui-2083--the-target-is-another-repository-until-the-caller-chooses-and-the-browse-shows-eight-folders) | The target is another repository until the caller chooses, and the browse shows eight folders | Decided by the development agent on 2026-12-13 | (a) The field holds the first local target that is not the source's own repository, not a virtual one whose deployment target may be the source (H-3536); the source's stays first in the list for a copy within it; the browse shows the first eight folders of a page and says when more are there, the path field reaching the others; the source's own place is refused before the server is asked | — |
 | [Q-UI-2084](spec/api-and-ui.md#q-ui-2084--copy-to-stands-in-the-version-menu-of-the-main-installation-not-in-the-shared-view) | Copy to… stands in the version menu of the main installation, not in the shared view | Decided by the development agent on 2026-12-13 | (a) **Copy to…** first in the version's menu of the main installation's page, above the deprecation's and the yank's acts | — |
+| [Q-UI-2085](spec/api-and-ui.md#q-ui-2085--trash-can-in-a-repositorys-menu-is-decided-on-the-repositorys-root) | Trash can in a repository's menu is decided on the repository's root | Decided by the development agent on 2026-12-14 | (a) `deploy` or `manage` at the repository's root, one batched check (R-UI-005); the page's **Restore** for `deploy` and `delete` there, **Delete permanently** for `delete` or `manage` | — |
+| [Q-UI-2086](spec/api-and-ui.md#q-ui-2086--a-deletions-details-show-its-first-eight-files-and-count-the-rest) | A deletion's details show its first eight files and count the rest | Decided by the development agent on 2026-12-14 | (a) The first eight files with their sizes and checksums, then "and N more files" | — |
 
 </details>
 

@@ -122,6 +122,7 @@ describe('Admin area › Settings › Storage (R-UI-262)', () => {
       'Integrity',
       'Problems',
       'Capacity',
+      'Trash',
       'Download links',
       'Untagged images',
     ]);

@@ -187,7 +187,8 @@ var ownerRightsReads = map[string]string{
 	// >>> M8-P2 trash can
 	"listTrashOperations": "each deletion decided on its path (deploy or manage) through the decision point with the scope (R-STOR-022, " +
 		"R-STOR-023); nothing of the caller's account",
-	"listTrashItems": "as listTrashOperations, on each entry's path",
+	"listTrashItems":   "as listTrashOperations, on each entry's path",
+	"getTrashSettings": "the installation's two trash settings, the same for every caller (Q-API-539); nothing of the caller's account",
 	// <<< M8-P2 trash can
 	// The cleanup rules (cleanup_api.go): manage on the repository, or the role admin for a run of no repository's rule, through the
 	// decision point with the scope; nothing of the caller's account.

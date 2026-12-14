@@ -15955,6 +15955,36 @@ paths:
           $ref: "#/components/responses/Internal"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /api/v1/trash-can/settings:
+    get:
+      operationId: getTrashSettings
+      tags: [trash-can]
+      summary: Read whether a deletion goes to the trash can
+      description: |
+        The trash can's two settings as a deletion meets them (storage.md R-STOR-022, Q-API-539): whether a deletion in a local
+        repository goes to its trash can, and the days it stays there. Read by every signed-in caller, so that a delete dialog says
+        where the deletion goes; changed only through `PUT /api/v1/settings/storage`. A remote's cache and a virtual repository
+        never trash (Q-STOR-745).
+      x-quader-permission:
+        authenticated: true
+      responses:
+        "200":
+          description: The trash can's settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StorageTrashSettings"
+              example:
+                enabled: true
+                retentionDays: 14
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   # <<< M8-P2 trash can
   #
   # >>> M1 endpoints
@@ -33787,9 +33817,14 @@ components:
           description: A person's delete, the content an overwrite replaced, or a cleanup rule's removal.
         package:
           type: [string, "null"]
-          description: The package where the deletion's files are one version's.
+          description: >-
+            The package the deletion's files belong to, when they are all one package's (Q-API-540): an image's manifest and
+            its tag are the image's.
         version:
           type: [string, "null"]
+          description: >-
+            The version the deletion's files are, when they are one version's (Q-API-540): a file that names no version, such as
+            an image's manifest beside its tag, takes the version of the files beside it; two versions leave it empty.
         items:
           type: integer
           format: int64

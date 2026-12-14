@@ -6,9 +6,9 @@ R-API-027 (copy, move, trash can), R-API-028 (`property`; the search itself is b
 (format helper operations), R-API-041 (webhooks), R-API-042 (build information), R-API-043 (the cleanup rules of build records; the
 cleanup rules' operations are built), R-API-044 (configuration as code), R-API-045 (diagnostics),
 R-API-048 (the owners on the package page; the operations are built), R-UI-002 (the session expiry warning), R-UI-008 (images
-embedded in a README), R-UI-011 (the control that invalidates a cache), R-UI-013 (copy and move dialog), R-UI-014 (trash can), R-UI-023
+embedded in a README), R-UI-011 (the control that invalidates a cache), R-UI-013 (copy and move dialog), R-UI-023
 (quick setup), R-UI-028 (the explainer's entry points in a file's Details, the no-access state and the claim tester), R-UI-032 (the page
-`/admin/settings/sign-in`), R-UI-034 (trash can and offline mode in the storage settings), R-UI-039 (webhooks) and R-UI-040 (builds); the
+`/admin/settings/sign-in`), R-UI-034 (offline mode in the storage settings), R-UI-039 (webhooks) and R-UI-040 (builds); the
 decision blocks record the state at the time of their decision.
 
 This page specifies Quader's management HTTP API and the Angular UI built on it. Part A fixes the
@@ -1623,7 +1623,7 @@ Priority: **P1** · Covers: API-023, API-024, API-111
 Built: the copy, the move and the version's copy (package M8-P3) in [copy_api.go](../../internal/api/v1/copy_api.go) (`200` with
 the result, `202` with the job above `storage.delete.max_sync_items` items), and the trash can's routes (package M8-P2) in
 [trash_api.go](../../internal/api/v1/trash_api.go): the restore answers `200` with the result or `202` with the job `trash-restore`, the
-purge `202` with the job `trash-purge`; a selection names exactly one of a deletion, entry ids and a repository's path, else
+purge `202` with the job `trash-purge`, the settings' read (package M8-P5, Q-API-539) the trash's two settings; a selection names exactly one of a deletion, entry ids and a repository's path, else
 `400 malformed_request`.
 
 Owned by [storage.md](storage.md):
@@ -1638,6 +1638,7 @@ Owned by [storage.md](storage.md):
 | POST | `/api/v1/trash-can/restorations` | Restore a deletion, entries or a source path, where they were | `deploy` and `delete` on every entry's path |
 | DELETE | `/api/v1/trash-can/items` | Purge a deletion or entries | `delete` or `manage` on the original path |
 | POST | `/api/v1/trash-can/purge` | Empty the trash can; 202 | `admin` |
+| GET | `/api/v1/trash-can/settings` | Whether the trash can is on and for how many days, for the delete dialog (Q-API-539) | signed in |
 
 Acceptance criteria:
 
@@ -4452,7 +4453,7 @@ selected tab live in query parameters; a version of a package is an object with 
 | `/projects/{project}/repositories/{key}/cleanup`, `/projects/{project}/repositories/{key}/cleanup/new`, `/projects/{project}/repositories/{key}/cleanup/{rule}`, `/projects/{project}/repositories/{key}/cleanup/{rule}/edit` | The tab Cleanup of a local or remote repository for a holder of `manage` (a repository without it for its reader leads to its content), the editor of a new rule, a rule's page and its editor | R-UI-282 |
 | `/projects/{project}/repositories/{key}/setup` (`?client=&bastion=`) | Set up client: the snippets and the guide of the repository | R-UI-120 |
 | `/projects/{project}/repositories/{key}/files/{path…}` | A folder or a file of the repository; `…/files` alone is the root | R-UI-010 |
-| `/projects/{project}/repositories/{key}/trash` | Trash can of the repository (P1, specified, not built) | R-UI-014 |
+| `/projects/{project}/repositories/{key}/trash` | Trash can of the repository | R-UI-014 |
 | `/projects/{project}/repositories/{key}/settings` | Settings of the repository | R-UI-020 |
 | `/projects/{project}/repositories/{key}/service-accounts/{name}` | A service account of the repository: the page of every service account, with the repository ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-046) | R-UI-181 |
 | `/projects/{project}/members`, `/projects/{project}/settings` | Members and roles, settings of the project | R-UI-041 |
@@ -4467,7 +4468,7 @@ selected tab live in query parameters; a version of a package is an object with 
 | `/security/malware` | **Malware** under Security audit: the blobs the malware scanning refuses, their repositories, the release ([malware-scanning.md](malware-scanning.md) R-MAL-025, [Q-UI-1005](#q-ui-1005--malware-and-signatures-are-entries-of-their-own-under-security-audit)) | R-MAL-025 |
 | `/security/signatures` | **Signatures** under Security audit: the invalid signatures and those of blocked signers ([signatures.md](signatures.md) R-SIG-038, Q-UI-1005) | R-UI-168, R-SIG-038 |
 | `/security/audit` | **Audit log** under Security audit, for the holder of `audit:read`: the screen of `/admin/audit` under a second entry | R-UI-037, R-UI-168 |
-| `/admin/trash` | Trash can of the installation, for administrators (P1, specified, not built) | R-UI-014 |
+| `/admin/trash` | Trash can of the installation, for administrators | R-UI-014 |
 | `/builds`, `/builds/{build}`, `/builds/{build}/{number}` | Builds (P1, specified, not built) | R-UI-040 |
 | `/ci`, `/ci/test`, `/ci/mappings/new`, `/ci/mappings/{mapping}` (`?issuer=&delegation=`) | CI mappings of a delegate: its delegations with their mappings, the mapping editor and the claim tester of a delegation's tier ([Q-UI-1860](#q-ui-1860--a-delegate-finds-its-ci-mappings-under-your-work)) | R-UI-035, [ci-federation.md](ci-federation.md) R-CI-023 |
 | `/guides`, `/guides/{format}` | Guides: the formats as tiles, the repositories of one format | R-UI-124 |
@@ -5190,8 +5191,8 @@ Priority: **MVP** · Covers: UI-012, UI-016
 - What the caller may do is one batched check at the page's path (R-UI-005: `deploy`, `overwrite`, `delete`), cached by the session.
   A disabled repository offers no operation. Every action is a button with a visible label; none is reached through right-click alone.
 - Deleting a file asks for confirmation naming the path. Deleting a folder shows the number of items; above 100 items the user
-  types the folder name to confirm. When the trash can is enabled (R-UI-014, not built), the dialog says the items go there for
-  the retention period; today it says they are deleted for good. After a delete the page shows the folder above; a folder delete
+  types the folder name to confirm. Where the trash can applies (enabled, a local repository), the dialog says the items go there and
+  for how many days they can be restored; elsewhere it says they are deleted for good (R-UI-014). After a delete the page shows the folder above; a folder delete
   that runs as a job shows the job's progress there (R-UI-042), and the list reloads when the job has ended.
 
 Acceptance criteria:
@@ -5299,26 +5300,70 @@ the versions of the result; the renders `copy-folder`, `copy-file-move`, `copy-n
 ### R-UI-014 · Trash can
 Priority: **P1** · Covers: UI-018
 
-Not built (package M8-P5 of [m8-plan.md](../projektplan/plans/m8-plan.md)): the trash can of R-STOR-022 and R-STOR-023 does not exist yet; a
-delete is final, and the delete dialog says so. When it is built, it lives here
+Built (package M8-P5) in [trash-list.ts](../../web/src/app/features/repositories/trash/trash-list.ts),
+[repository-trash.ts](../../web/src/app/features/repositories/trash/repository-trash.ts),
+[admin-trash.ts](../../web/src/app/features/repositories/trash/admin-trash.ts) and
+[trash-model.ts](../../web/src/app/features/repositories/trash/trash-model.ts), over R-STOR-023's routes and
+`GET /api/v1/trash-can/settings` ([Q-API-539](#q-api-539--every-signed-in-caller-reads-the-trashs-two-settings)); the settings' section in
+[trash-section.ts](../../web/src/app/features/settings/storage/trash-section.ts)
 ([Q-UI-516](#q-ui-516--the-trash-can-of-a-repository-is-a-page-of-the-repository-the-installations-is-the-administrators),
-[Q-UI-2076](#q-ui-2076--the-trash-can-lists-one-row-per-deletion-named-by-what-was-deleted)):
+[Q-UI-2076](#q-ui-2076--the-trash-can-lists-one-row-per-deletion-named-by-what-was-deleted),
+[Q-UI-2085](#q-ui-2085--trash-can-in-a-repositorys-menu-is-decided-on-the-repositorys-root),
+[Q-UI-2086](#q-ui-2086--a-deletions-details-show-its-first-eight-files-and-count-the-rest)).
 
-- Each repository has its trash can as a page of the repository, `/projects/{project}/repositories/{key}/trash`, reached from **Trash
-  can** in the header's menu, which is shown only to a caller who sees entries there (the visibility rule of R-STOR-022: `deploy` or
-  `manage` on the original path). A plain reader never sees it.
-- Table: one row per deletion, named by what was deleted (a version, "lib 4.3", or the path the person named), deletion time and
-  actor, size, time until purge; a filter by path; the files, with their hashes, in the row's details. **Restore** brings the deletion
-  back where it was ([storage.md](storage.md) Q-STOR-747) and offers **Restore and replace** for a path another file holds
-  (`/api/v1/trash-can/restorations`); **Delete permanently** with confirmation.
-- The delete dialog says "goes to the trash can, restorable for N days" where the trash applies, and "is deleted for good" where it
-  does not.
-- The installation's trash can across every repository is a page of the admin area, `/admin/trash`, for administrators, with
-  **Empty trash can**, which requires typing `empty`.
+```mermaid
+flowchart LR
+  M["Trash can in the header's menu<br/>(deploy or manage at the root)"] --> P["…/repositories/{key}/trash"]
+  A["admin area: Trash can"] --> AP["/admin/trash<br/>Empty trash can (type empty)"]
+  P --> L["one row per deletion"]
+  AP --> L
+  L -- "Restore" --> R{"restored whole?"}
+  R -- yes --> G["row goes; status"]
+  R -- "a path another file holds" --> RR["reason in the row;<br/>Restore and replace"]
+  L -- "Delete permanently (asks)" --> X["removed for good"]
+```
+
+- Each local repository has its trash can as a page of the repository, `/projects/{project}/repositories/{key}/trash`, titled
+  **Trash can**, reached from **Trash can** in the header's menu. The menu item stands for a signed-in caller who holds `deploy` or
+  `manage` at the repository's root (Q-UI-2085); a plain reader, a remote, a virtual and a system repository never show it. The page's
+  description says what the trash does there: kept for N days, until the next cleanup (`retentionDays` 0), or switched off.
+- Table (R-UI-215: the list grows the page; R-UI-217: its load shows the spinner): one row per deletion, named by what was deleted (the
+  version, "lib 4.3", or for an image its tag, "app latest", [Q-API-540](#q-api-540--an-images-deletion-is-named-by-its-tag); else the
+  path the person named; a digest path only in words, "Manifest of image app"), then who deleted, replaced or which cleanup rule removed
+  it, when, the size and the files' count, and the days it is still kept. **Folder or path** filters by the path's prefix (`?path=`).
+  The admin page adds the column **Repository**.
+- A row's details (the chevron): the path the deletion named where the name is a version's, the time it is kept until, and its first
+  eight files with their sizes; each file's SHA-256 stands behind **Checksums**, with a copy action (R-UI-283), never as a name
+  (Q-UI-2086).
+- **Restore** brings the deletion back where it was ([storage.md](storage.md) Q-STOR-747). A whole restore removes the row and says so; a
+  restore that left files behind says how many and why in the row, one sentence per reason; for a path another file holds, the row offers
+  **Restore and replace** (`overwrite: true`), which sends the occupant to the trash can. A restore above the synchronous bound shows its
+  job in the row (R-UI-042), and the list reads itself again fast while it runs (R-UI-213). **Restore** is offered to a caller holding
+  `deploy` and `delete` at the root, **Delete permanently** to one holding `delete` or `manage`; the server decides per path (Q-STOR-768).
+- **Delete permanently**, in the row's menu (R-UI-163: one word act per row), asks, naming the deletion and its files' count, and
+  removes it for good.
+- The delete dialog (R-UI-011) says "goes to the trash can and can be restored for N days", "goes to the trash can until the next
+  cleanup", or "is deleted for good" where the trash does not apply (switched off, or a repository that is not local).
+- The installation's trash can across every repository is a page of the admin area, `/admin/trash`, **Trash can** in the admin
+  navigation's group **System** for administrators (what the installation holds, not a setting), with **Empty trash can**, which
+  requires typing `empty` and runs the job `trash-purge` with its progress on the page.
+- Settings › Storage has the section **Trash**: **Keep deletions in the trash can** (on by default) and **Keep for (days)** with 14 as
+  the value in the field, 0 to 365, saved with the capacity's levels as read and the document's `If-Match` (R-STOR-022).
+
+Tests: web unit `trash.spec.ts` (10 cases: the list, the details, an image named by its tag, a restore, a taken path and **Restore and replace**, a restore's job,
+**Delete permanently**, a caller without delete, the trash switched off, the admin page with **Empty trash can**), `trash-model.spec.ts`
+(5 cases: the name, the days, the cause, the restore's outcome, the delete dialog's sentence), `trash-section.spec.ts` (2 cases) and
+the delete dialog's sentences in `repository-files.spec.ts`, together about 1.5 s with in-memory fakes of a few kilobytes; the renders
+`trash-repository` (with the states `details` and `restore-taken`), `trash-image` and `trash-admin` (`empty`) over a seed of three
+deletions of a few dozen bytes each ([trash.ts](../../web/e2e/renders/trash.ts)), the delete dialogs of `files-file` and `files-folder`,
+and the section in `admin-settings-storage`.
 
 Acceptance criteria:
 
 - A deleted file appears in its repository's trash can and downloads again after restore.
+- An image deleted with its tag is listed as "app latest", never by its digest; its manifest's SHA-256 is in the row's details.
+- A restore of a file whose path another file holds now says so in the row and offers **Restore and replace**, which restores it and
+  sends the other file to the trash can.
 
 ### R-UI-015 · Search
 Priority: **P1** · Covers: UI-019, UI-020, SRCH-048, SRCH-058
@@ -6319,6 +6364,8 @@ storage settings of [storage.md](storage.md)) and the global offline mode of
 outbound proxies and client certificates ([repositories-and-proxy.md](repositories-and-proxy.md)).
 The UI-only limits (`ui.deploy.max_upload_bytes`, `ui.browser.page_size`) are shown read-only.
 
+Built of it: the trash can's two settings, the section **Trash** after **Capacity** (package M8-P5, R-UI-014).
+
 Acceptance criteria:
 
 - With offline mode on, `npm view` of an uncached public package through `npm-remote` fails while
@@ -6335,8 +6382,8 @@ default, the minimum size, the link's life and the public host behind a disclosu
 - **Where** ([Q-UI-950](#q-ui-950--the-switch-is-the-first-section-of-the-storage-settings-page)). `/admin/settings/storage`, the page of
   R-UI-034, the fifth of the group **Settings** after **Signatures**; its title **Storage**. Since 2026-11-26 the page is R-UI-262's page
   of the stored content, and this section is its last, unchanged in content
-  ([Q-UI-1590](#q-ui-1590--the-section-download-links-moves-unchanged)); the sections of R-UI-034 (trash can, offline mode) join it
-  when they are built. The holder of `settings:read` sees it, the holder of
+  ([Q-UI-1590](#q-ui-1590--the-section-download-links-moves-unchanged)); R-UI-034's section **Trash** stands after **Capacity** (R-UI-014),
+  offline mode joins when it is built. The holder of `settings:read` sees it, the holder of
   `settings:write` changes it; every other caller has no entry.
 - **The section Download links**, open, one column (R-UI-087's form; R-UI-085's widths). The plain path is the state, the connections
   that serve links and the switch; everything else is behind **Details**
@@ -23057,6 +23104,45 @@ only as its `ETag` (with an activity suffix, R-API-012), and the repository docu
 **Choice:** (a). Another value is `422` at `/updates/<i>/ifMatch`, a missing one `428`. **Applied in the spec:**
 [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-014.
 
+### Q-API-539 · Every signed-in caller reads the trash's two settings
+
+Status: **Decided by the development agent** on 2026-12-14 (package M8-P5) — selected from the options below; it stands until the owner
+objects. Built: `GetTrashSettings` of [trash_api.go](../../internal/api/v1/trash_api.go), `GET /api/v1/trash-can/settings`.
+
+Context: the delete dialog says whether a deletion goes to the trash can and for how many days (R-UI-014). Whoever may delete reads it;
+the two values live in the storage settings, which `GET /api/v1/settings/storage` returns to the holder of `settings:read` only, with
+the capacity's levels and states.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `GET /api/v1/trash-can/settings` for every signed-in caller: `{"enabled", "retentionDays"}` and nothing else (chosen) | The dialog says the truth to every caller who may delete; nothing of the capacity or the stores is shown | One route more |
+| (b) Open `GET /api/v1/settings/storage` to every signed-in caller | No new route | Shows the capacity's levels and state to every account |
+| (c) The dialog says "goes to the trash can" without the days | No read | A caller cannot tell a trash switched off from one of 0 days |
+
+**Choice:** (a). The answer is the same for every caller and names nothing of the caller's account (`owner_rights_test.go`); an anonymous
+caller gets `401`, since an anonymous reader deletes nothing. **Applied in the spec:** R-API-027 (the table), R-UI-014;
+[storage.md](storage.md) R-STOR-023 (the table).
+
+### Q-API-540 · An image's deletion is named by its tag
+
+Status: **Decided by the development agent** on 2026-12-14 (package M8-P5) — selected from the options below; it stands until the owner
+objects. Built: `unitOf` of [items/trash.go](../../internal/items/trash.go) and `AddToTrashOperation` of
+[trash.sql](../../internal/meta/postgres/queries/trash.sql).
+
+Context: a deletion's `package` and `version` were set only when every file named the same version. OCI's manifest
+(`app/_manifests/sha256:<hex>`) names the image and no version; its tag (`app/_tags/latest`) names the version. An image deleted with its
+tag therefore had neither, and the trash can could name it only by a digest path, against R-UI-283.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The files of one package: a file that names no version takes the version of the files beside it; two versions leave the version empty, two packages both (chosen) | "app latest" for an image with its tag, "app" for a manifest alone; one rule for every format, in the store and in the merge of a cascade | A file of no version is counted to its neighbours' version |
+| (b) The UI names an image from its paths | No server change | Every client repeats the format's layout; the API's `package` stays empty |
+| (c) A format hook names the deletion | Exact per format | A new hook for what the units already say |
+
+**Choice:** (a). **Applied in the spec:** R-UI-014; the descriptions of `TrashOperation.package` and `.version` in `api/openapi.yaml`;
+[storage.md](storage.md) R-STOR-023 (the table). Tests: unit `TestR_STOR_022_AnOperationNamesTheOneVersionItsFilesBelongTo` (`internal/items`,
+four OCI cases), integration `TestR_OCI_033_ARestoreFromTheTrashReplaysAfterItsDeletion` (`ocilocal`, the operation reads "app latest").
+
 ### Q-API-275 · A package in a repository read in part is decided on its document
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
@@ -23605,8 +23691,9 @@ known place.
 
 ### Q-UI-516 · The trash can of a repository is a page of the repository; the installation's is the administrator's
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Not built:
-the trash can of R-STOR-022 and R-STOR-023 does not exist.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Built
+(package M8-P5, R-UI-014): [repository-trash.ts](../../web/src/app/features/repositories/trash/repository-trash.ts) and
+[admin-trash.ts](../../web/src/app/features/repositories/trash/admin-trash.ts).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -39295,8 +39382,8 @@ a format whose files differ by more than their platform declares its keys the sa
 
 ### Q-UI-2076 · The trash can lists one row per deletion, named by what was deleted
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Not
-built (package M8-P5 of [m8-plan.md](../projektplan/plans/m8-plan.md)).
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
+(package M8-P5, R-UI-014): [trash-list.ts](../../web/src/app/features/repositories/trash/trash-list.ts).
 
 Context: R-UI-014's table listed paths with the deletion's time and actor. One deletion of a version is many items (an OCI image's
 manifests and blobs are named `_blobs/sha256:<hex>`), so a table of paths names rows by hashes, against R-UI-283, and a restore of one
@@ -39462,6 +39549,41 @@ from the main installation's page through its menu.
 | (b) A button in the shared view's head | Visible at once | The view would need the copy API, which the Bastion has not |
 
 **Choice:** (a). **Rationale:** the menu is where the version's acts are; the plain reader's head stays as it was.
+
+### Q-UI-2085 · Trash can in a repository's menu is decided on the repository's root
+
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built
+(package M8-P5, R-UI-014): `seesTrash` of [repository-content.ts](../../web/src/app/features/repositories/content/repository-content.ts),
+`can` of [repository-trash.ts](../../web/src/app/features/repositories/trash/repository-trash.ts).
+
+Context: Q-UI-516 shows **Trash can** to a caller who sees entries there, and R-STOR-022 decides that per path: `deploy` or `manage` on
+the path a deletion named. Whether a caller sees any entry is known only after the list is read.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `deploy` or `manage` at the repository's root, one batched check (R-UI-005); the page's **Restore** for `deploy` and `delete` there, **Delete permanently** for `delete` or `manage` (chosen) | One check the header makes already; a plain reader never sees the item; the server still decides each path (Q-STOR-768) | A holder of `deploy` on a folder alone has no menu item and reaches the page by its address ([H-3551](#h-3551--a-holder-of-deploy-on-a-folder-alone-has-no-trash-can-in-the-menu)) |
+| (b) Read the trash can's first page when the header loads, show the item when it has a row | Exact | A request on every repository page for an item most callers never use; an empty trash hides the page that says the trash is on |
+| (c) Every signed-in caller | No check | A reader sees an item that leads to an empty page |
+
+**Choice:** (a). **Rationale:** the root's permissions are the ones the header reads already, and a person who may publish into the
+whole repository is the one who restores there.
+
+### Q-UI-2086 · A deletion's details show its first eight files and count the rest
+
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built
+(package M8-P5, R-UI-014): `DETAIL_FILES` of [trash-list.ts](../../web/src/app/features/repositories/trash/trash-list.ts).
+
+Context: a deletion is restored or removed whole (Q-UI-2076), so its files confirm what it is; they are not a selection. A folder's
+deletion holds hundreds of files, an image's a manifest and its blobs. R-UI-215 allows no list that scrolls in a row.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The first eight files with their sizes and checksums, then "and N more files" (chosen) | One request of eight entries; the row stays short; the hashes stay details (R-UI-283) | File nine and after are not shown in the browser ([H-3552](#h-3552--a-deletions-files-after-the-eighth-are-only-counted)) |
+| (b) Every file | Complete | A row of hundreds of lines; a read of every page when the chevron opens |
+| (c) A pager in the row | Complete | A list with its own pages inside a list with its own pages |
+
+**Choice:** (a). **Rationale:** the person decides on the deletion's name, its size and its count, which the row shows; the files are
+the proof of what it holds.
 
 ## What this does not cover
 
@@ -40034,3 +40156,21 @@ the source at `releases/1.0`) is not offered that repository, although a copy in
 the source's path and not on the folder chosen later sees the target and is refused per file by the dry run, which decides. Live for path
 grants on generic targets only; a target of the source's format takes the source's path, so the check is exact there. What makes it
 closed: a check of `deploy` anywhere in a repository, which R-UI-005 has not.
+
+### H-3551 · A holder of deploy on a folder alone has no Trash can in the menu
+
+Stage: R-UI-014, `seesTrash` of [repository-content.ts](../../web/src/app/features/repositories/content/repository-content.ts)
+([Q-UI-2085](#q-ui-2085--trash-can-in-a-repositorys-menu-is-decided-on-the-repositorys-root)). The header asks `deploy` and `manage` at
+the repository's root. A caller whose `deploy` covers only a folder (a grant on `drops/**`) sees the deletions there through the API
+(R-STOR-022's per-path visibility) and on `…/trash` when the address is typed, but has no menu item that leads there; the page then
+offers no **Restore**, because the root's check answers no, while the server would restore what that folder held. Live for path grants
+in generic and Maven repositories; a grant on the whole repository is exact. What makes it closed: a check of `deploy` anywhere in a
+repository, which R-UI-005 has not (the same gap as H-3537).
+
+### H-3552 · A deletion's files after the eighth are only counted
+
+Stage: R-UI-014, the row's details of [trash-list.ts](../../web/src/app/features/repositories/trash/trash-list.ts)
+([Q-UI-2086](#q-ui-2086--a-deletions-details-show-its-first-eight-files-and-count-the-rest)). The details read the deletion's first eight
+entries and say "and N more files". The ninth and later files, with their checksums, are listed only by
+`GET /api/v1/trash-can/items?operationId=…`. Live for every deletion of more than eight files (a folder, an image with its blobs). What
+makes it closed: a page of one deletion's files, linked from the count.

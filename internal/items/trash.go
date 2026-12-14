@@ -203,21 +203,24 @@ func (o *trashOp) ensure(ctx context.Context, qs *q.Queries) error {
 	return nil
 }
 
-// unitOf is the one version the trashed files belong to, ("", "") where they are not one version's (Q-STOR-748): the name a deletion
-// is listed by.
+// unitOf is the package and the one version the trashed files belong to (Q-STOR-748, Q-API-540): the name a deletion is listed by.
+// A file of the package that names no version (an image's manifest or layer) belongs to the version its siblings name, so an image's
+// deletion is named by its tag and never by a digest; files of two packages or two versions name none, ("", "").
 func (s *Store) unitOf(format string, paths []string) (pkg, version string) {
 	if s.units == nil || len(paths) == 0 {
 		return "", ""
 	}
 	for i, p := range paths {
 		u := s.units(format, p)
-		if u.Package == "" || u.Version == "" {
+		switch {
+		case u.Package == "" || (i > 0 && u.Package != pkg):
+			return "", ""
+		case u.Version != "" && version != "" && u.Version != version:
 			return "", ""
 		}
-		if i == 0 {
-			pkg, version = u.Package, u.Version
-		} else if u.Package != pkg || u.Version != version {
-			return "", ""
+		pkg = u.Package
+		if u.Version != "" {
+			version = u.Version
 		}
 	}
 	return pkg, version

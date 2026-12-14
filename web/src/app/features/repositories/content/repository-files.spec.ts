@@ -244,6 +244,8 @@ describe('The files of a repository', () => {
     button(body, /Delete folder/).click();
     await settle(fixture);
     expect(text(body)).toContain('more than 100 items');
+    // A local repository's deletion goes to its trash can while it is on (R-UI-014, Q-UI-2076).
+    expect(text(body)).toContain('They go to the trash can and can be restored for 14 days.');
     expect(confirmButton(body).disabled).toBe(true);
     type(body.querySelector<HTMLInputElement>('#confirm-name')!, 'releases');
     await settle(fixture);
@@ -254,12 +256,13 @@ describe('The files of a repository', () => {
     expect(text(root)).toContain('Deleting');
   });
 
-  it('R-UI-011 deleting a file asks naming its path and leads to its folder', async () => {
+  it('R-UI-011 R-UI-014 deleting a file asks naming its path, says where it goes, and leads to its folder', async () => {
     const { root, fixture, files, router } = await open('generic-local', 'releases/1.0/app.zip');
     button(root, /^\s*delete\s*Delete\s*$/).click();
     await settle(fixture);
     const body = root.ownerDocument.body;
     expect(text(body)).toContain('Delete releases/1.0/app.zip?');
+    expect(text(body)).toContain('The file goes to the trash can and can be restored for 14 days.');
     expect(body.querySelector('#confirm-name')).toBeNull();
     confirmButton(body).click();
     await settle(fixture);

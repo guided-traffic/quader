@@ -169,6 +169,17 @@
     />
   </div>
 
+  <!-- The trash can (storage.md R-STOR-022, Q-STOR-749): whether a deletion is kept and for how many days, in the same document. -->
+  <div id="trash" class="page-section links-section">
+    <quader-storage-trash
+      [settings]="capacity()"
+      [etag]="capacityEtag()"
+      [failure]="capacityFailure()"
+      (saved)="capacityResource.set($event)"
+      (retry)="capacityResource.reload()"
+    />
+  </div>
+
   <div class="page-section links-section">
     <quader-storage-download-links (settingsChange)="links.set($event)" />
   </div>

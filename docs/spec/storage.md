@@ -2945,7 +2945,7 @@ rule's removal trash in a local repository ([trash.go](../../internal/items/tras
 every collection run ([gc.go](../../internal/blob/gc.go)); the settings member with the document's revision and `If-Match`
 ([storage_settings_api.go](../../internal/api/v1/storage_settings_api.go)); trashed bytes in `repository_usage`; the SQL rule
 ([sqlrules.go](../../internal/archtest/sqlrules.go)). The listing, the restore and the permanent removal are R-STOR-023's (package M8-P2);
-not built: the screens (M8-P5). The formats' half of Q-STOR-744 is built
+the screens and the section **Trash** of the storage settings are [api-and-ui.md](api-and-ui.md) R-UI-014 (package M8-P5). The formats' half of Q-STOR-744 is built
 (package M8-1): the six formats that cascade do so on every reason, and OCI's sweeps count what the trash holds as live.
 
 ```mermaid
@@ -3032,7 +3032,7 @@ Acceptance criteria:
 ### R-STOR-023 · Restore and permanent removal from the trash can
 Priority: **P1** · Covers: ART-037, ART-038
 
-Status: **Built** (package M8-P2), except the screens (M8-P5): the item store's units, restore and removal
+Status: **Built** (package M8-P2; the screens of [api-and-ui.md](api-and-ui.md) R-UI-014 in package M8-P5): the item store's units, restore and removal
 ([restore.go](../../internal/items/restore.go)), the decisions and the job `trash-restore` ([files/trash.go](../../internal/files/trash.go)), the
 routes ([trash_api.go](../../internal/api/v1/trash_api.go)) and the job `trash-purge`. `OnItemsRestored` runs in npm, NuGet, Debian, Terraform,
 PyPI, Helm, Go, Maven, Ansible, OCI and Ollama; OCI and Ollama journal the restore
@@ -3053,11 +3053,12 @@ flowchart LR
 
 | Method | Path | Body / parameters | Result | Permission |
 |---|---|---|---|---|
-| `GET` | `/api/v1/trash-can/operations` | `repository`, `path` (prefix), `cursor`, `limit` | deletions `{id, repository, path, cause, package, version, items, bytes, trashedAt, trashedBy, expiresAt}`; `package` and `version` where the items are one version's | visibility rule of R-STOR-022, on the path the deletion named (Q-STOR-768) |
+| `GET` | `/api/v1/trash-can/operations` | `repository`, `path` (prefix), `cursor`, `limit` | deletions `{id, repository, path, cause, package, version, items, bytes, trashedAt, trashedBy, expiresAt}`; `package` where the items are one package's, `version` where they are one version's, a file that names no version (an image's manifest) taking its neighbours' ([api-and-ui.md](api-and-ui.md) Q-API-540) | visibility rule of R-STOR-022, on the path the deletion named (Q-STOR-768) |
 | `GET` | `/api/v1/trash-can/items` | `operationId` or `repository` + `path` (prefix), `cursor`, `limit` | entries `{id, repository, path, kind, size, sha256, trashedAt, trashedBy, operationId, expiresAt}` | visibility rule of R-STOR-022 |
 | `POST` | `/api/v1/trash-can/restorations` | `{"operationId": "…"}` or `{"ids": [..]}` or `{"source": {"repository": "web/generic-local", "path": "…"}}`; `"overwrite": false` | `200 {"restored": n, "skipped": n, "messages": [..]}`; `202` with job URL above `storage.delete.max_sync_items` | `deploy` and `delete` on each item's original path |
 | `DELETE` | `/api/v1/trash-can/items` | `operationId`, `ids` or `repository` + `path` | `204` | `delete` or `manage` on the original path |
 | `POST` | `/api/v1/trash-can/purge` | — | `202` | system administrator |
+| `GET` | `/api/v1/trash-can/settings` | — | `{"enabled": true, "retentionDays": 14}`, the two settings of R-STOR-022 | signed in ([api-and-ui.md](api-and-ui.md) Q-API-539) |
 
 - A restore brings each entry back where it was, never elsewhere
   ([Q-STOR-747](#q-stor-747--a-restore-brings-an-entry-back-where-it-was)): a restore to another place is a restore and then a move

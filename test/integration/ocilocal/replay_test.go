@@ -283,6 +283,10 @@ func TestR_OCI_033_ARestoreFromTheTrashReplaysAfterItsDeletion(t *testing.T) {
 		t.Fatalf("DELETE: %d %s", a.Status, a.Body)
 	}
 	op := e.st.Text(`SELECT id::text FROM trash_operations WHERE repo_id = $1`, e.repoID(repoLocal))
+	// The deletion named the manifest by its digest; it is listed by its image and the tag it took along (Q-API-540, R-UI-283).
+	if name := e.st.Text(`SELECT package || ' ' || version FROM trash_operations WHERE repo_id = $1`, e.repoID(repoLocal)); name != "app latest" {
+		t.Errorf("the deletion is named %q, want app latest", name)
+	}
 	a := e.st.Do(e.r, "POST", "/api/v1/trash-can/restorations", e.tokAdmin, map[string]any{"operationId": op})
 	var res struct{ Restored, Skipped int }
 	if a.Status != 200 || json.Unmarshal(a.Body, &res) != nil || res.Restored == 0 || res.Skipped != 0 {

@@ -226,6 +226,15 @@ export const docsShots: readonly DocsShot[] = [
   // Cleanup rules (docs/manual/administer/cleanup-rules.md): a repository's tab Cleanup with its rules, scheduled versions and runs, and the
   // editor of a new rule.
   { id: 'cleanup-tab', screen: 'cleanup-tab-npm', kind: 'power', state: '', region: 'main quader-repository-cleanup' },
+  {
+    id: 'trash-can',
+    screen: 'trash-repository',
+    kind: 'power',
+    state: '',
+    region: 'main quader-repository-trash',
+    // The days a deletion is still kept count down from the seed's run (R-UI-014).
+    masks: [[/\b\d+\s+more days?\b/g, '<days> more days']],
+  },
   { id: 'cleanup-editor', screen: 'cleanup-editor-npm', kind: 'power', state: '', region: 'main form.cleanup-editor' },
   { id: 'admin-dashboard', screen: 'admin-dashboard', kind: 'admin', state: '', region: 'main quader-dashboard', maskNumbers: true, masks: [SCRUB_STATE] },
   // Bastion (docs/manual/bastion/): the card of a healthy registration opened, the section Limits of one that warns, the row of the

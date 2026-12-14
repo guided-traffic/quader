@@ -1,0 +1,125 @@
+import { createHash } from 'node:crypto';
+import { APIRequestContext, Page, expect } from '@playwright/test';
+import { expectStatus, mainProject, patient, pushImage } from './seed';
+
+/*
+ * The trash can (api-and-ui.md R-UI-014, Q-UI-2076): three deletions of the power user in the main project, made through the API with
+ * the seed's token. In `assets`, a folder of two files (`archive/2.3`) and a file whose path another file holds now
+ * (`guides/brand-guide.pdf`: uploaded, deleted, uploaded again with other bytes), so that its restore meets the taken path; in `images`,
+ * an image deleted with its tag (`portal/legacy:0.9.0`), named by its tag (Q-API-540). A few dozen bytes each. A run of the seed that
+ * finds a deletion in the trash can leaves it as it is; one that finds it gone (restored, or purged after 14 days) makes it again.
+ * The walks restore only the taken path, which the server skips, so a walk changes nothing.
+ */
+
+export const trashSeed = {
+  generic: 'assets',
+  folder: 'archive/2.3',
+  folderFiles: ['fonts-2.3.0.zip', 'icons-2.3.0.zip'],
+  taken: 'guides/brand-guide.pdf',
+  images: 'images',
+  image: 'portal/legacy',
+  tag: '0.9.0',
+} as const;
+
+const filePath = (repo: string, path: string): string => `/files/${mainProject}/${repo}/${path.split('/').map(encodeURIComponent).join('/')}`;
+
+interface Deletion {
+  readonly path: string;
+  readonly package: string | null;
+  readonly version: string | null;
+}
+
+/** Whether the trash can holds a deletion at the path in the repository that `is` takes for the seed's. */
+async function inTrash(ctx: APIRequestContext, auth: Record<string, string>, repo: string, path: string, is: (d: Deletion) => boolean): Promise<boolean> {
+  const q = new URLSearchParams({ repository: `${mainProject}/${repo}`, path });
+  const res = await patient(() => ctx.get(`/api/v1/trash-can/operations?${q}`, { headers: auth }));
+  await expectStatus(res, [200], `trash can of ${repo} at ${path}`);
+  return ((await res.json()) as { items: Deletion[] }).items.some(is);
+}
+
+async function upload(ctx: APIRequestContext, auth: Record<string, string>, repo: string, path: string, content: string): Promise<void> {
+  const res = await patient(() =>
+    ctx.put(filePath(repo, path), { data: Buffer.from(content), headers: { ...auth, 'Content-Type': 'application/octet-stream' } }),
+  );
+  await expectStatus(res, [200, 201], `upload ${repo}/${path}`);
+}
+
+async function remove(ctx: APIRequestContext, auth: Record<string, string>, repo: string, path: string): Promise<void> {
+  await expectStatus(await patient(() => ctx.delete(filePath(repo, path), { headers: auth })), [204], `delete ${repo}/${path}`);
+}
+
+export async function seedTrash(ctx: APIRequestContext, edge: string, token: string): Promise<void> {
+  const auth = { Authorization: `Bearer ${token}` };
+  const s = trashSeed;
+  if (!(await inTrash(ctx, auth, s.generic, s.folder, (d) => d.path === s.folder))) {
+    for (const f of s.folderFiles) await upload(ctx, auth, s.generic, `${s.folder}/${f}`, `${f} of the design system 2.3\n`);
+    await remove(ctx, auth, s.generic, `${s.folder}/`);
+  }
+  if (!(await inTrash(ctx, auth, s.generic, s.taken, (d) => d.path === s.taken))) {
+    const live = await patient(() => ctx.head(filePath(s.generic, s.taken), { headers: auth }));
+    if (live.status() !== 200) await upload(ctx, auth, s.generic, s.taken, 'Brand guide, first edition\n');
+    await remove(ctx, auth, s.generic, s.taken);
+    await upload(ctx, auth, s.generic, s.taken, 'Brand guide, second edition\n');
+  }
+  // The image's deletion named its manifest's path; it is known by the package and the version it names (Q-API-540).
+  if (!(await inTrash(ctx, auth, s.images, s.image, (d) => d.package === s.image && d.version === s.tag))) {
+    await pushImage(ctx, edge, token, { project: mainProject, repo: s.images, name: s.image, images: [[s.tag]] });
+    const tags = await patient(() => ctx.get(filePath(s.images, `${s.image}/_tags/${s.tag}`), { headers: auth }));
+    await expectStatus(tags, [200], `the tag ${s.image}:${s.tag}`);
+    // A tag's item holds the bytes of the manifest it points at (formats/oci paths.go TagPath).
+    const digest = `sha256:${createHash('sha256').update(await tags.body()).digest('hex')}`;
+    // The manifest's deletion takes its tag into the same deletion (formats/oci.md, storage.md Q-STOR-744).
+    await remove(ctx, auth, s.images, `${s.image}/_manifests/${digest}`);
+  }
+}
+
+const row = (page: Page, name: string) =>
+  page
+    .locator('main [data-testid="trash-row"]')
+    .filter({ has: page.locator('.name', { hasText: new RegExp(`^${name}$`) }) })
+    .first();
+
+/** The rows of the list as they open. */
+async function listed(page: Page, name: string): Promise<void> {
+  await expect(row(page, name)).toBeVisible();
+  await page.waitForLoadState('networkidle');
+}
+
+/** A row's details opened, with its files read. */
+async function details(page: Page, name: string): Promise<void> {
+  await row(page, name).locator('[data-testid="trash-row-toggle"]').click();
+  await expect(page.locator('main [data-testid="trash-details"] ul.files li').first()).toBeVisible();
+}
+
+/** The repository's trash can with the folder and the taken path; the folder's details; the restore of the taken path, refused. */
+export async function* repositoryTrash(page: Page): AsyncGenerator<string> {
+  await listed(page, trashSeed.folder);
+  await expect(row(page, trashSeed.taken)).toBeVisible();
+  yield '';
+  await details(page, trashSeed.folder);
+  yield 'details';
+  await row(page, trashSeed.taken).locator('[data-testid="trash-restore"]').click();
+  await expect(page.locator('main [data-testid="trash-answer"] [data-testid="trash-replace"]')).toBeVisible();
+  yield 'restore-taken';
+}
+
+/** The images' trash can: the image named by its tag, then its details with the manifest's checksums open. */
+export async function* imageTrash(page: Page): AsyncGenerator<string> {
+  const name = `${trashSeed.image} ${trashSeed.tag}`;
+  await listed(page, name);
+  yield '';
+  await details(page, name);
+  await page.locator('main [data-testid="trash-details"] quader-hash-details button').first().click();
+  await expect(page.locator('.cdk-overlay-container .hash-facts code').first()).toBeVisible();
+  yield 'details';
+}
+
+/** The admin area's trash can of every repository, then the question of Empty trash can, cancelled. */
+export async function* adminTrash(page: Page): AsyncGenerator<string> {
+  await listed(page, trashSeed.folder);
+  yield '';
+  await page.locator('main [data-testid="trash-empty"]').click();
+  await expect(page.locator('.quader-dialog input')).toBeVisible();
+  yield 'empty';
+  await page.keyboard.press('Escape');
+}

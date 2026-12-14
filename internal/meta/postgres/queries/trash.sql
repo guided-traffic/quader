@@ -29,12 +29,17 @@ ON CONFLICT (id) DO NOTHING;
 
 -- name: AddToTrashOperation :exec
 -- Files trashed in an operation: their count and bytes are added, and its package and version stay only while every file is the one
--- version's (pkg and ver are the batch's one version, '' where the batch's files are not one version's).
+-- package's and names no other version (pkg and ver are the batch's, Store.unitOf: '' for a version where the batch's files name none,
+-- both '' where they are not one package's or name two versions). A batch that names no version takes the operation's, and the first
+-- batch that names one gives it (an image's manifest, then its tag; Q-API-540).
 UPDATE trash_operations
    SET package = CASE WHEN items = 0 THEN sqlc.arg(pkg)::text
-                      WHEN package = sqlc.arg(pkg)::text AND version = sqlc.arg(ver)::text THEN package ELSE '' END,
+                      WHEN package <> '' AND package = sqlc.arg(pkg)::text
+                       AND (version = sqlc.arg(ver)::text OR version = '' OR sqlc.arg(ver)::text = '') THEN package ELSE '' END,
        version = CASE WHEN items = 0 THEN sqlc.arg(ver)::text
-                      WHEN package = sqlc.arg(pkg)::text AND version = sqlc.arg(ver)::text THEN version ELSE '' END,
+                      WHEN package <> '' AND package = sqlc.arg(pkg)::text
+                       AND (version = sqlc.arg(ver)::text OR version = '' OR sqlc.arg(ver)::text = '')
+                      THEN CASE WHEN version = '' THEN sqlc.arg(ver)::text ELSE version END ELSE '' END,
        items = items + sqlc.arg(n)::bigint, bytes = bytes + sqlc.arg(bytes)::bigint
  WHERE id = sqlc.arg(id)::text::uuid;
 

@@ -347,16 +347,35 @@ uses the operations of this page and nothing else:
 | Decides which operations to offer | `POST /api/v1/authz/check` (`deploy`, `overwrite`, `delete` at the path, through `SessionStore.check`) | `allowed` and `permissions` in repository-content.ts |
 | Uploads and creates a folder | `PUT …/content/<path>` and `PUT …/content/<path>/`, the content routes above | [upload-dialog.ts](../../web/src/app/features/repositories/content/upload-dialog.ts), [folder-dialog.ts](../../web/src/app/features/repositories/content/folder-dialog.ts), through [files-api.ts](../../web/src/app/api/files-api.ts) |
 | Downloads | a navigation to the item's `contentUrl` (the `downloadUrl` when a replica sent none) | repository-file.ts |
-| Deletes a file or a folder | `DELETE …/items?path=` (204, or 202 with the `items-delete` job, whose progress the page shows) after counting the folder with `…/children?recursive=true` | `remove` in repository-content.ts |
+| Deletes a file or a folder | `DELETE …/items?path=` (204, or 202 with the `items-delete` job, whose progress the page shows) after counting the folder with `…/children?recursive=true` and, in a local repository, reading `GET /api/v1/trash-can/settings` for the dialog's sentence | `remove` in repository-content.ts |
 
 | Copies or moves a file or a folder | `POST /api/v1/content/copy` or `/move` (200 with the result, 202 with the `items-copy` or `items-move` job), after `GET /api/v1/repositories` and `/api/v1/formats` for the targets, `POST /api/v1/authz/check` (`deploy` on each) and `…/children` of the target's folder | [copy-dialog.ts](../../web/src/app/features/repositories/content/copy-dialog.ts) with [copy-model.ts](../../web/src/app/features/repositories/content/copy-model.ts), through [copy-api.ts](../../web/src/app/api/copy-api.ts); `copy` in repository-content.ts |
 
 The dialog of a copy ([R-UI-013](../spec/api-and-ui.md#r-ui-013--copy-and-move-dialog)) takes generic repositories as targets of files
 and repositories of the source's format as targets of whole versions, where the format list says `copies`; the result's `versions` is its
 report in such a format ([Q-STOR-766](../spec/storage.md#q-stor-766--a-copys-result-names-each-version-it-took-or-refused)). A version's
-**Copy to…** opens the same dialog from [package-version.ts](../../web/src/app/features/packages/package-version.ts). The trash can has
-no page: its operations ([R-STOR-022, R-STOR-023](../spec/storage.md#r-stor-022--trash-can)) are not built; its place is decided in
-[R-UI-014](../spec/api-and-ui.md#r-ui-014--trash-can).
+**Copy to…** opens the same dialog from [package-version.ts](../../web/src/app/features/packages/package-version.ts).
+
+The trash can ([R-UI-014](../spec/api-and-ui.md#r-ui-014--trash-can)) lives in
+[features/repositories/trash/](../../web/src/app/features/repositories/trash/), over [trash-api.ts](../../web/src/app/api/trash-api.ts):
+
+| File | Responsibility |
+|---|---|
+| [trash-list.ts](../../web/src/app/features/repositories/trash/trash-list.ts) | the table of deletions, one repository's or every one's; a row's details, **Restore**, **Restore and replace**, **Delete permanently**, the restore's job; reads itself again (`live()`) |
+| [repository-trash.ts](../../web/src/app/features/repositories/trash/repository-trash.ts) | `…/repositories/{key}/trash`: the description from `GET /api/v1/trash-can/settings`, the path filter, the root's permissions |
+| [admin-trash.ts](../../web/src/app/features/repositories/trash/admin-trash.ts) | `/admin/trash`: every repository's deletions and **Empty trash can** (`POST /api/v1/trash-can/purge`) |
+| [trash-model.ts](../../web/src/app/features/repositories/trash/trash-model.ts) | a deletion's name, the days kept, the cause, a restore's outcome and refusals, and the delete dialog's sentence (`deleteFate`), which `remove` in repository-content.ts uses |
+
+```mermaid
+flowchart LR
+  RC["repository-content.ts<br/>menu: Trash can; delete dialog"] --> TS["GET /trash-can/settings"]
+  RT["repository-trash.ts"] --> TL["trash-list.ts"]
+  AT["admin-trash.ts"] --> TL
+  TL --> OPS["GET /trash-can/operations, /items"]
+  TL --> RES["POST /trash-can/restorations"]
+  TL --> DEL["DELETE /trash-can/items"]
+  AT --> PUR["POST /trash-can/purge"]
+```
 
 ## What the generic layer needs of the decision point
 

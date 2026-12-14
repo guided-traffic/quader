@@ -249,6 +249,12 @@ export const routes: Routes = [
             loadChildren: () => import('./features/cleanup/cleanup.routes').then((m) => m.ADMIN_CLEANUP_ROUTES),
           },
           {
+            // Every repository's trash can, for the system administrator (R-UI-014, Q-UI-516), with Empty trash can.
+            path: 'trash',
+            title: $localize`:@@route.trash.admin.title:Trash can`,
+            loadComponent: () => import('./features/repositories/trash/admin-trash').then((m) => m.AdminTrash),
+          },
+          {
             path: 'settings',
             data: wrapper($localize`:@@nav.settings:Settings`),
             loadChildren: () =>

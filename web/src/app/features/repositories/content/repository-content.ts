@@ -68,6 +68,8 @@ import { HelmUploadData, HelmUploadDialog } from './helm-upload-dialog';
 import { GoUploadData, GoUploadDialog } from './go-upload-dialog';
 import { PypiUploadData, PypiUploadDialog } from './pypi-upload-dialog';
 import { CopyDialog, CopyDialogData, CopyDialogResult } from './copy-dialog';
+import { TrashApi, TrashSettings } from '../../../api/trash-api';
+import { deleteFate, trashApplies } from '../trash/trash-model';
 import { OllamaRemoteKeyBlock } from '../ollama-remote-key';
 import { TerraformSigningKeys } from '../terraform-signing-keys';
 import { withoutPackageNames } from '../upstream-model';
@@ -126,6 +128,7 @@ export const TYPE_TO_CONFIRM_ABOVE = 100;
 export class RepositoryContent {
   private readonly api = inject(RepositoriesApi);
   private readonly files = inject(FilesApi);
+  private readonly trash = inject(TrashApi);
   private readonly router = inject(Router);
   private readonly session = inject(SessionStore);
   private readonly notifier = inject(Notifier);
@@ -329,6 +332,29 @@ export class RepositoryContent {
       }
     },
   });
+  /**
+   * **Trash can** in the header's menu (R-UI-014, Q-UI-516): a local repository that is no system repository, for whoever sees deletions
+   * there, a holder of `deploy` or `manage` (the visibility rule of R-STOR-022). A plain reader never sees it.
+   */
+  private readonly seesTrash = resource({
+    params: () => {
+      const r = this.repository();
+      return this.session.state() === 'authenticated' && r?.class === 'local' && !this.systemRepo() ? this.ref() : null;
+    },
+    loader: async ({ params }) => {
+      if (!params) return false;
+      try {
+        const [deploy, manage] = await this.session.check([
+          { repository: params, action: 'deploy' },
+          { repository: params, action: 'manage' },
+        ]);
+        return !!deploy || !!manage;
+      } catch {
+        return false;
+      }
+    },
+  });
+  protected readonly trashOffered = computed(() => valueOf(this.seesTrash) ?? false);
   /** Whether the panel of the Terraform signing keys offers their rotation (formats/terraform.md R-TF-021): the holder of `manage`. */
   protected readonly managesKeys = computed(() => valueOf(this.manages) ?? false);
   protected readonly cleanupTab = computed(() => {
@@ -676,23 +702,33 @@ export class RepositoryContent {
     this.actionFailure.set(null);
     const lines: string[] = [];
     let typeToConfirm: string | undefined;
+    let trash: TrashSettings | null;
+    try {
+      // Where the deletion goes (R-UI-014, Q-UI-2076): a local repository's trash can while it is on, else away for good.
+      trash = this.repository()?.class === 'local' ? await this.trash.settings() : null;
+      if (!trashApplies(trash, this.repository()?.class)) trash = null;
+    } catch (e) {
+      this.actionFailure.set(asApiError(e));
+      return;
+    }
     if (item.kind === 'folder') {
       try {
         const { count, capped } = await this.files.countBelow(repo, path, TYPE_TO_CONFIRM_ABOVE);
         lines.push(
           capped
-            ? $localize`:@@files.delete.folder-many:The folder holds more than ${TYPE_TO_CONFIRM_ABOVE}:limit:\u00a0items. They are deleted for good.`
+            ? $localize`:@@files.delete.folder-many-count:The folder holds more than ${TYPE_TO_CONFIRM_ABOVE}:limit:\u00a0items.`
             : count === 1
-              ? $localize`:@@files.delete.folder-one:The folder holds 1\u00a0item. It is deleted for good.`
-              : $localize`:@@files.delete.folder:The folder holds ${count}:count:\u00a0items. They are deleted for good.`,
+              ? $localize`:@@files.delete.folder-one-count:The folder holds 1\u00a0item.`
+              : $localize`:@@files.delete.folder-count:The folder holds ${count}:count:\u00a0items.`,
         );
+        lines.push(deleteFate(count === 1 && !capped ? 'item' : 'items', trash));
         if (capped) typeToConfirm = nameOf(path);
       } catch (e) {
         this.actionFailure.set(asApiError(e));
         return;
       }
     } else {
-      lines.push($localize`:@@files.delete.file:The file is deleted for good.`);
+      lines.push(deleteFate('file', trash));
     }
     const answer = await this.confirm.ask({
       title: $localize`:@@files.delete.title:Delete ${path}:path:?`,
