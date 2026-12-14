@@ -1973,7 +1973,8 @@ on:
 - The server never fills a token. With `credentials=placeholder` snippets contain the placeholder
   `{{token}}`, replaced in the browser (R-UI-016); with `credentials=env` they hold the
   environment-variable reference of the client's syntax (`${QUADER_TOKEN}` for npm and Yarn,
-  `%QUADER_TOKEN%` for `nuget.config` and cmd, `$env:QUADER_TOKEN` for PowerShell, Q-API-187); with `credentials=none` they hold no authentication line (an
+  `%QUADER_TOKEN%` for `nuget.config` and cmd, `$env:QUADER_TOKEN` for PowerShell, `${env.QUADER_TOKEN}` for Maven's `settings.xml`,
+  Q-API-187); with `credentials=none` they hold no authentication line (an
   anonymous caller, and the install command panel of R-UI-009): the API drops the line that holds the token's reference, and a template
   whose shape differs without a credential branches on `SetupData.Anonymous`, which is set for this mode alone (wget's function of
   [formats/generic.md](formats/generic.md) Q-GENERIC-14). A snippet that holds nothing but white space once its template ran and its
@@ -17512,9 +17513,11 @@ Context: the API rewrote one literal, `${QUADER_TOKEN}`, by the credential mode.
 | (b) The API chooses the syntax by the template's language | One literal | Fewer constants | A `nuget.config` is `xml` and a Windows batch file is `cmd`; a language does not say who expands; the mapping hides in the API |
 | (c) A template function `{{tokenRef}}` | The template calls the API | Explicit | A template would execute with a function that returns what the API then rewrites, and the kit could no longer read the template text for a credential |
 
-**Choice:** (a). The kit (check 8) does not count any of the three as a credential; `placeholder` writes `{{token}}` for each.
+**Choice:** (a). The kit (check 8) does not count any of them as a credential; `placeholder` writes `{{token}}` for each. A fourth,
+`SetupTokenRefProp` (`${env.QUADER_TOKEN}`), followed for Maven's `settings.xml`, which Maven 4 expands from its properties alone
+([formats/maven.md](formats/maven.md#q-mvn-49--settingsxml-names-the-token-as-the-property-envquader_token) Q-MVN-49).
 
-**Rationale:** the literal in the template text is what the kit scans. The development agent revisits this when a client needs a fourth syntax.
+**Rationale:** the literal in the template text is what the kit scans.
 
 **Applied in the spec:** R-API-030. Code: `internal/formats/setup.go`, `internal/api/v1/setup_snippets.go` (`applyCredentials`), `internal/formats/formattest/checks.go`. Tests: `TestR_API_030_EachShellGetsTheTokenReferenceItExpands`, kit check 8 cases in `kit_test.go`.
 

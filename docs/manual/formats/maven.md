@@ -32,7 +32,7 @@ it. The guide below the snippets gives the Kotlin DSL, the `<dependency>` block 
     <server>
       <id>quader</id>
       <username>quader</username>
-      <password>${QUADER_TOKEN}</password>
+      <password>${env.QUADER_TOKEN}</password>
     </server>
   </servers>
   <!-- the profile with the repository at https://quader.example.com/api/maven/web/maven-local/, snapshots on -->

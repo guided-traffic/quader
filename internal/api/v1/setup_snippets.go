@@ -347,18 +347,24 @@ func hostname(u string) string {
 	return p.Hostname()
 }
 
+// envTokenRefs pairs each spelling of the token reference with the reference of a
+// variable in the syntax of its shell or file, which the client expands itself
+// (Q-API-187; Maven's property `env.<variable>`, formats/maven.md Q-MVN-49).
+func envTokenRefs(variable string) []string {
+	return []string{
+		formats.SetupTokenRef, "${" + variable + "}",
+		formats.SetupTokenRefWin, "%" + variable + "%",
+		formats.SetupTokenRefPS, "$env:" + variable,
+		formats.SetupTokenRefProp, "${env." + variable + "}",
+	}
+}
+
 // applyCredentials rewrites the token reference of a rendered snippet by the
 // credential mode.
 func applyCredentials(content string, in setupInput) string {
 	switch in.Credentials {
 	case credEnv:
-		// Each spelling becomes the reference of the same variable in the syntax of
-		// its shell or file (Q-API-187): the client expands it itself.
-		return strings.NewReplacer(
-			formats.SetupTokenRef, "${"+in.TokenEnvVar+"}",
-			formats.SetupTokenRefWin, "%"+in.TokenEnvVar+"%",
-			formats.SetupTokenRefPS, "$env:"+in.TokenEnvVar,
-		).Replace(content)
+		return strings.NewReplacer(envTokenRefs(in.TokenEnvVar)...).Replace(content)
 	case credNone:
 		lines := strings.SplitAfter(content, "\n")
 		kept := lines[:0]
@@ -371,6 +377,7 @@ func applyCredentials(content string, in setupInput) string {
 	}
 	return strings.NewReplacer(
 		formats.SetupTokenRef, tokenPlaceholder, formats.SetupTokenRefWin, tokenPlaceholder, formats.SetupTokenRefPS, tokenPlaceholder,
+		formats.SetupTokenRefProp, tokenPlaceholder,
 	).Replace(content)
 }
 
@@ -490,8 +497,9 @@ func snippetMarks(content string, t formats.SetupTemplate, in setupInput) []snip
 	var cands []snippetMark
 	switch in.Credentials {
 	case credEnv:
-		for _, ref := range []string{"${" + in.TokenEnvVar + "}", "%" + in.TokenEnvVar + "%", "$env:" + in.TokenEnvVar} {
-			cands = append(cands, snippetMark{Text: ref, Kind: markToken})
+		refs := envTokenRefs(in.TokenEnvVar)
+		for i := 1; i < len(refs); i += 2 {
+			cands = append(cands, snippetMark{Text: refs[i], Kind: markToken})
 		}
 	case credPlaceholder:
 		cands = append(cands, snippetMark{Text: tokenPlaceholder, Kind: markToken})

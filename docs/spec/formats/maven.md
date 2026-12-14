@@ -650,7 +650,7 @@ Status: **Built** (MVN-2): Basic credentials with any user name, and a `401` wit
 (MVN-10) are R-MVN-020's.
 
 - Maven and Gradle send Basic credentials: any user name and a token as the password (R-AUTH-001). The setup reads the token from the
-  environment variable `QUADER_TOKEN` (Maven, `${QUADER_TOKEN}` in `settings.xml`) or from `~/.gradle/gradle.properties` (Gradle), never
+  environment variable `QUADER_TOKEN` (Maven, `${env.QUADER_TOKEN}` in `settings.xml`) or from `~/.gradle/gradle.properties` (Gradle), never
   from the POM or a build file ([Q-MVN-45](#q-mvn-45--one-credential-named-quader-the-token-from-the-environment)).
 - A read an anonymous caller may not make answers `401` with `WWW-Authenticate: Basic realm="Quader"`, so Maven retries with its
   credentials; a repository that hides its existence answers `404` and Maven never retries (H-3416).
@@ -688,7 +688,7 @@ filled in ([Q-MVN-45](#q-mvn-45--one-credential-named-quader-the-token-from-the-
 
 | Client | Configure | Install | Publish (local, virtual) |
 |---|---|---|---|
-| `maven` | `~/.m2/settings.xml`: a `<server>` `quader` with `${QUADER_TOKEN}`; for a remote and a virtual a `<mirror>` of `*`; a profile with the repository and plugin repository, snapshots on | `mvn dependency:get -Dartifact=<groupId>:<artifactId>:<version>` | `distributionManagement` with `<repository>` and `<snapshotRepository>` `quader` |
+| `maven` | `~/.m2/settings.xml`: a `<server>` `quader` with `${env.QUADER_TOKEN}` ([Q-MVN-49](#q-mvn-49--settingsxml-names-the-token-as-the-property-envquader_token)); for a remote and a virtual a `<mirror>` of `*`; a profile with the repository and plugin repository, snapshots on | `mvn dependency:get -Dartifact=<groupId>:<artifactId>:<version>` | `distributionManagement` with `<repository>` and `<snapshotRepository>` `quader` |
 | `gradle` | the token into `~/.gradle/gradle.properties` (`quaderUsername`, `quaderPassword`, the file the reader's alone); `repositories { maven { name = 'quader'; url = …; credentials(PasswordCredentials) } }` in `build.gradle` | `implementation '<groupId>:<artifactId>:<version>'` | `plugins { id 'maven-publish' }`, `publishing { publications { … } repositories { maven { … } } }` |
 
 - **The local class** gets the profile without the mirror: a build still reads Maven Central beside it. A remote and a virtual mirror
@@ -1551,14 +1551,13 @@ installation's host has a dot, so this is the dev cluster's alone.
 Status: **Decided by the development agent** on 2026-12-13 while building MVN-10 — selected from the options below; it stands until the
 owner objects.
 
-Context: R-MVN-020 named the `<server>` by the repository's key and the token `${env.QUADER_TOKEN}`. The setup's token reference is the
-shell's `${QUADER_TOKEN}`, which the API rewrites for each credential mode (R-API-030); a second reference for Maven would change the
-frozen format contract. A virtual's reader deploys to its deploy target, another key.
+Context: R-MVN-020 named the `<server>` by the repository's key and the token `${env.QUADER_TOKEN}`. The API rewrites the setup's token
+reference for each credential mode (R-API-030). A virtual's reader deploys to its deploy target, another key.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The id `quader` in the server, the mirror, the profile and `distributionManagement`; `${QUADER_TOKEN}` in `settings.xml`; Gradle's `quaderPassword` in `~/.gradle/gradle.properties` (chosen) | One server block serves a read through a virtual and a deploy to its member; Maven 3 expands `${NAME}` from the environment as `${env.NAME}` (its settings builder asks the environment for both, read in 3.9.16's classes) [V]; the API's credential modes work unchanged | Two Quader installations in one `settings.xml` need a second id by hand; Maven 4's expansion of a bare name is not verified (H-3474) |
-| (b) The repository's key as the id, `${env.QUADER_TOKEN}` | The spec's first wording | A new token reference in the contract; a virtual's reader needs two server blocks |
+| (a) The id `quader` in the server, the mirror, the profile and `distributionManagement`; the token from the environment in `settings.xml` (spelled `${env.QUADER_TOKEN}`, [Q-MVN-49](#q-mvn-49--settingsxml-names-the-token-as-the-property-envquader_token)); Gradle's `quaderPassword` in `~/.gradle/gradle.properties` (chosen) | One server block serves a read through a virtual and a deploy to its member; the API's credential modes work unchanged | Two Quader installations in one `settings.xml` need a second id by hand |
+| (b) The repository's key as the id, `${env.QUADER_TOKEN}` | The spec's first wording | A virtual's reader needs two server blocks |
 | (c) The token typed into `settings.xml` | Works with every Maven | A token in a file a person shares and commits |
 
 **Choice:** (a). **Applied in the spec:** R-MVN-018, R-MVN-020.
@@ -1609,6 +1608,27 @@ the source's uploader never wrote there.
 | (b) The source build's uploader | The build's history | Names a person who may not be a member of the target and did nothing there |
 
 **Choice:** (a). **Applied in the spec:** R-MVN-025.
+
+### Q-MVN-49 · `settings.xml` names the token as the property `env.QUADER_TOKEN`
+
+Status: **Decided by the development agent** on 2026-12-14 while building FC-37 — selected from the options below; it stands until the
+owner objects.
+
+Context: the snippet wrote `<password>${QUADER_TOKEN}</password>`. Read on 2026-12-14 in Maven's source [V-code]: Maven 3.9's settings
+builder adds plexus' `EnvarBasedValueSource`, which resolves a name with or without `env.`; Maven 4 (`maven-4.0.0-rc-7` and `master`)
+interpolates `settings.xml` in `org.apache.maven.impl.DefaultSettingsBuilder` from the CLI's effective properties alone, where
+`EnvironmentUtils.addEnvVars` puts each variable under `env.<name>`, and leaves a placeholder it cannot resolve as text. A bare
+`${QUADER_TOKEN}` reaches the server literally and is answered `401`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A fourth spelling of the token reference, `SetupTokenRefProp` = `${env.QUADER_TOKEN}`, which the API rewrites by the credential mode like the others (chosen) | Maven 3 and 4 expand it; `credentials=env` with another variable, `placeholder` and `none` work unchanged; the kit reads it as a reference | One more literal in the format contract |
+| (b) The template writes `${env.QUADER_TOKEN}` as plain text | No contract change | The API would not rewrite it: another variable's name, the placeholder and `none` would leave a reference the reader did not ask for |
+| (c) Keep `${QUADER_TOKEN}` and tell a Maven 4 user to edit the file | Nothing changes | Every Maven 4 build gets `401` from the snippet as shown |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-018, R-MVN-020, R-API-030 ([Q-API-187](../api-and-ui.md#q-api-187--the-token-reference-has-one-spelling-per-shell)).
+Code: `SetupTokenRefProp` of [setup.go](../../../internal/formats/setup.go), `applyCredentials` of [setup_snippets.go](../../../internal/api/v1/setup_snippets.go);
+units `TestR_MVN_020_TheSnippetsOfEveryClass`, `TestR_API_030_EachShellGetsTheTokenReferenceItExpands`.
 
 ## What this does not cover
 
@@ -1760,10 +1780,3 @@ Subject: `mvn <prefix>:<goal>` through an endpoint whose rule names packages (`o
 document `org/acme/maven-metadata.xml` is decided as the package `org:acme`, which the rule does not name, so it answers `404` and Maven
 finds no prefix; a plugin named by its coordinates resolves. What makes it real: a plugin of the exposed group run by its prefix; a rule
 by paths (`org/acme/**`) serves the group's document with its admitted plugins.
-
-### H-3474 · Maven 4 may not expand the token's bare variable in `settings.xml`
-
-Component: the setup's `settings.xml` ([Q-MVN-45](#q-mvn-45--one-credential-named-quader-the-token-from-the-environment)). Subject: a reader
-on Maven 4 with the snippet's `<password>${QUADER_TOKEN}</password>`. Live since MVN-10, not verified: Maven 3.9's settings builder
-resolves a bare name from the environment; Maven 4's new interpolator is not read, and if it expands only `${env.…}` it sends the literal
-text and gets `401`. What makes it real: Maven 4 as the build's Maven; writing `${env.QUADER_TOKEN}` by hand works in both.

@@ -2669,7 +2669,7 @@ type GuideSection struct {
 	Title    string  // the heading, plain text
 	Classes  []Class // the classes the section is written for; empty is every class
 	Clients  []string // the clients it is written for; empty is every client
-	Markdown string  // text/template over GuideData; the only credential it may spell is a token reference: SetupTokenRef, SetupTokenRefWin or SetupTokenRefPS
+	Markdown string  // text/template over GuideData; the only credential it may spell is a token reference: SetupTokenRef, SetupTokenRefWin, SetupTokenRefPS or SetupTokenRefProp
 }
 
 // AppliesTo reports whether the section is written for a class and a client ("" for no client).

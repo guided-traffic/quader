@@ -33,16 +33,16 @@ const loginUser = "quader"
 const exampleArtifact = "org.acme:http-client"
 
 // The parts of settings.xml (R-MVN-020). The server block is left out for an anonymous reader alone: Maven sends it only after a `401`
-// (R-MVN-018), so a repository open to anonymous readers is read without it and deployed to with it. The password is the shell's
-// spelling of the token's variable, which Maven 3 expands from the environment in settings.xml as it expands `${env.…}` (its
-// settings builder asks the environment for a name with or without `env.`, read in Maven 3.9.16's classes; Q-MVN-45).
+// (R-MVN-018), so a repository open to anonymous readers is read without it and deployed to with it. The password is the token's
+// variable as the property `env.QUADER_TOKEN`: Maven 4 interpolates settings.xml from its properties alone, where the environment
+// stands under `env.`, and leaves a bare `${QUADER_TOKEN}` as text; Maven 3 expands both (Q-MVN-49).
 const (
 	settingsHead = `<settings>
 {{if not .Anonymous}}  <servers>
     <server>
       <id>` + credentialID + `</id>
       <username>` + loginUser + `</username>
-      <password>` + formats.SetupTokenRef + `</password>
+      <password>` + formats.SetupTokenRefProp + `</password>
     </server>
   </servers>
 {{end}}`

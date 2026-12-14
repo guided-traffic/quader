@@ -72,7 +72,7 @@ type GuideSection struct {
 	Clients []string
 	// Markdown is text/template over [GuideData]. Like a setup template it never
 	// receives a token: the one credential it may spell is a reference
-	// ([SetupTokenRef], [SetupTokenRefWin], [SetupTokenRefPS]), which the API rewrites
+	// ([SetupTokenRefs]), which the API rewrites
 	// by the reader's credential mode, and a line holding it is dropped for an anonymous reader. A section that renders to
 	// white space only is left out.
 	Markdown string

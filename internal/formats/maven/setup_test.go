@@ -49,7 +49,8 @@ type mavenSettings struct {
 }
 
 // TestR_MVN_020_TheSnippetsOfEveryClass renders the snippets a repository of each class shows against R-MVN-020 (Q-MVN-45): settings.xml
-// is XML Maven reads, with one server `quader` whose password is the token's reference; a remote and a virtual mirror every repository to
+// is XML Maven reads, with one server `quader` whose password is the token's reference as Maven 4 expands it, `${env.QUADER_TOKEN}`
+// (Q-MVN-49); a remote and a virtual mirror every repository to
 // the URL, a local adds itself in an active profile beside Maven Central, each with snapshots on; distributionManagement and Gradle's
 // publication only where a deploy lands; an anonymous reader's snippets name no credential. Strings, milliseconds.
 func TestR_MVN_020_TheSnippetsOfEveryClass(t *testing.T) {
@@ -71,7 +72,7 @@ func TestR_MVN_020_TheSnippetsOfEveryClass(t *testing.T) {
 			if err := xml.Unmarshal([]byte(got[settingsID]), &s); err != nil {
 				t.Fatalf("%s, anonymous %v: settings.xml is no XML: %v\n%s", class, d.Anonymous, err, got[settingsID])
 			}
-			if d.Anonymous != (len(s.Servers) == 0) || (!d.Anonymous && (s.Servers[0].ID != "quader" || s.Servers[0].Password != formats.SetupTokenRef)) {
+			if d.Anonymous != (len(s.Servers) == 0) || (!d.Anonymous && (s.Servers[0].ID != "quader" || s.Servers[0].Password != formats.SetupTokenRefProp)) {
 				t.Errorf("%s, anonymous %v: servers %+v, want one server quader with the token's reference unless anonymous", class, d.Anonymous, s.Servers)
 			}
 			wantMirror := class != formats.Local
@@ -90,7 +91,7 @@ func TestR_MVN_020_TheSnippetsOfEveryClass(t *testing.T) {
 				t.Errorf("%s: distributionManagement\n%s\nwants the snapshots at the same URL and server", class, got["maven.pom.publish"])
 			}
 			for id, text := range got {
-				if d.Anonymous && (strings.Contains(text, formats.SetupTokenRef) || strings.Contains(text, "PasswordCredentials")) {
+				if d.Anonymous && (strings.Contains(text, formats.SetupTokenRef) || strings.Contains(text, formats.SetupTokenRefProp) || strings.Contains(text, "PasswordCredentials")) {
 					t.Errorf("%s: %s names a credential for an anonymous reader:\n%s", class, id, text)
 				}
 			}

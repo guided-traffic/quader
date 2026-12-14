@@ -15484,10 +15484,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MVN
 
-46 questions on [spec/formats/maven.md](spec/formats/maven.md).
+47 questions on [spec/formats/maven.md](spec/formats/maven.md).
 
 <details>
-<summary>Q-MVN: 46 questions</summary>
+<summary>Q-MVN: 47 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15533,10 +15533,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MVN-41](spec/formats/maven.md#q-mvn-41--a-rules-range-is-mavens-ranges-a-plain-version-is-none) | A rule's range is Maven's ranges; a plain version is none | Decided by the development agent on 2026-12-13 while building MVN-8 | (a) One or more ranges joined by commas, each bound a version; a plain version refused | — |
 | [Q-MVN-42](spec/formats/maven.md#q-mvn-42--on-an-endpoint-a-groups-document-is-decided-as-its-folders-artifact) | On an endpoint, a group's document is decided as its folder's artifact | Decided by the development agent on 2026-12-13 while building MVN-8 | (a) As `Classify` names it; the plugins then filtered one by one | — |
 | [Q-MVN-43](spec/formats/maven.md#q-mvn-43--the-dev-edge-answers-a-handshake-without-sni-with-its-own-certificate) | The dev edge answers a handshake without SNI with its own certificate | Decided by the development agent on 2026-12-13 while building MVN-11 | (a) `--default-ssl-certificate=<namespace>/quader-edge-tls` on the dev cluster's HAProxy Ingress | — |
-| [Q-MVN-45](spec/formats/maven.md#q-mvn-45--one-credential-named-quader-the-token-from-the-environment) | One credential named `quader`, the token from the environment | Decided by the development agent on 2026-12-13 while building MVN-10 | (a) The id `quader` in the server, the mirror, the profile and `distributionManagement`; `${QUADER_TOKEN}` in `settings.xml`; Gradle's `quaderPassword` in `~/.gradle/gradle.properties` | — |
+| [Q-MVN-45](spec/formats/maven.md#q-mvn-45--one-credential-named-quader-the-token-from-the-environment) | One credential named `quader`, the token from the environment | Decided by the development agent on 2026-12-13 while building MVN-10 | (a) The id `quader` in the server, the mirror, the profile and `distributionManagement`; the token from the environment in `settings.xml` (spelled `${env.QUADER_TOKEN}`, [Q-MVN-49](spec/formats/maven.md#q-mvn-49--settingsxml-names-the-token-as-the-property-envquader_token)); Gradle's `quaderPassword` in `~/.gradle/gradle.properties` | — |
 | [Q-MVN-46](spec/formats/maven.md#q-mvn-46--a-file-is-named-by-its-coordinates-a-build-by-its-number-and-time) | A file is named by its coordinates, a build by its number and time | Decided by the development agent on 2026-12-13 while building MVN-10 | (a) A file by `<artifactId>-<version>[-<classifier>].<extension>`, its kind in words (POM, JAR, Sources, Javadoc, Gradle module metadata); a build as "Build 12, built …"; the stamp, the stored name and the SHA-256 in the details with a copy action | — |
 | [Q-MVN-47](spec/formats/maven.md#q-mvn-47--a-copy-into-a-version-the-target-holds-adds-the-files-it-lacks) | A copy into a version the target holds adds the files it lacks | Decided by the development agent on 2026-12-14 while building M8-5 | (a) The files the target lacks join its version as a deploy of them joins it; the same files again change nothing; a path with other bytes refuses the version with `maven_file_exists` | — |
 | [Q-MVN-48](spec/formats/maven.md#q-mvn-48--a-copied-build-is-the-copys-callers) | A copied build is the copy's caller's | Decided by the development agent on 2026-12-14 while building M8-5 | (a) The copy's caller, the stamp's time unchanged | — |
+| [Q-MVN-49](spec/formats/maven.md#q-mvn-49--settingsxml-names-the-token-as-the-property-envquader_token) | `settings.xml` names the token as the property `env.QUADER_TOKEN` | Decided by the development agent on 2026-12-14 while building FC-37 | (a) A fourth spelling of the token reference, `SetupTokenRefProp` = `${env.QUADER_TOKEN}`, which the API rewrites by the credential mode like the others | — |
 
 </details>
 

@@ -84,7 +84,8 @@ func TestR_MVN_020_AnElementOfSettingsXMLIsNoReadersPart(t *testing.T) {
 		}
 		return byID(ss)["maven.configure.settings"]
 	}
-	token := snippetMark{Text: "${QUADER_TOKEN}", Kind: markToken}
+	// The token as Maven 4 expands it, the property env.QUADER_TOKEN (Q-MVN-49).
+	token := snippetMark{Text: "${env.QUADER_TOKEN}", Kind: markToken}
 	if got := render("https://quader.example.com/api/maven/web/maven-local/").Marks; !reflect.DeepEqual(got, []snippetMark{token}) {
 		t.Errorf("a repository's settings.xml: marks %+v, want the token alone", got)
 	}

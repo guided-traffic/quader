@@ -8,7 +8,8 @@ import (
 )
 
 // nugetTemplates are the shapes NuGet needs and npm does not: a token reference in
-// the syntax of Windows and of PowerShell, and a version the client takes as an option.
+// the syntax of Windows and of PowerShell, and a version the client takes as an option;
+// beside them the property spelling of Maven's settings.xml.
 func nugetTemplates() []formats.SetupTemplate {
 	return []formats.SetupTemplate{
 		{
@@ -17,6 +18,7 @@ func nugetTemplates() []formats.SetupTemplate {
 		},
 		{ID: "n.ps.configure", Client: "n", Section: "configure", Lang: "powershell", Template: `$h = @{ Authorization = "Bearer ` + formats.SetupTokenRefPS + `" }` + "\n"},
 		{ID: "n.sh.configure", Client: "n", Section: "configure", Lang: "shell", Template: `curl -H "Authorization: Bearer ` + formats.SetupTokenRef + `" x` + "\n"},
+		{ID: "n.props.configure", Client: "n", Section: "configure", Lang: "xml", Template: "<server>\n<v>" + formats.SetupTokenRefProp + "</v>\n</server>\n"},
 		{ID: "n.install", Client: "n", Section: "install", Lang: "shell", Template: "dotnet add package " + formats.SetupPackageRef + "\n", VersionSpec: " --version " + formats.SetupVersionRef},
 		{ID: "n.ps.install", Client: "n", Section: "install", Lang: "powershell", Template: "Install-Package " + formats.SetupPackageRef + "\n", VersionSpec: " -RequiredVersion " + formats.SetupVersionRef},
 		{ID: "n.cmd.install", Client: "n", Section: "install", Lang: "cmd", Template: "nuget install " + formats.SetupPackageRef + "\n", VersionSpec: " -Version " + formats.SetupVersionRef},
@@ -42,16 +44,19 @@ func TestR_API_030_EachShellGetsTheTokenReferenceItExpands(t *testing.T) {
 			"n.configure.config": `<add key="Username" value="" />` + "\n" + `<add key="ClearTextPassword" value="%MY_TOKEN%" />` + "\n",
 			"n.configure.ps":     `$h = @{ Authorization = "Bearer $env:MY_TOKEN" }` + "\n",
 			"n.configure.sh":     `curl -H "Authorization: Bearer ${MY_TOKEN}" x` + "\n",
+			"n.configure.props":  "<server>\n<v>${env.MY_TOKEN}</v>\n</server>\n",
 		}},
 		{credPlaceholder, map[string]string{
 			"n.configure.config": `<add key="Username" value="" />` + "\n" + `<add key="ClearTextPassword" value="{{token}}" />` + "\n",
 			"n.configure.ps":     `$h = @{ Authorization = "Bearer {{token}}" }` + "\n",
 			"n.configure.sh":     `curl -H "Authorization: Bearer {{token}}" x` + "\n",
+			"n.configure.props":  "<server>\n<v>{{token}}</v>\n</server>\n",
 		}},
 		{credNone, map[string]string{
 			"n.configure.config": `<add key="Username" value="" />` + "\n",
 			"n.configure.ps":     "",
 			"n.configure.sh":     "",
+			"n.configure.props":  "<server>\n</server>\n",
 		}},
 	} {
 		in.Credentials = tc.mode

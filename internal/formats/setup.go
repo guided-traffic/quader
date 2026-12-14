@@ -45,9 +45,8 @@ type SetupTemplate struct {
 	// registryhost gives the host and port an image reference starts with, the part of ImagePrefix before its first slash, for a
 	// client that signs in to a registry host and not to a path (Helm's `helm registry login`, formats/oci.md R-OCI-042).
 	//
-	// The credential is one of the literals [SetupTokenRef], [SetupTokenRefWin] and
-	// [SetupTokenRefPS], the one the syntax of the file or shell the template writes
-	// expands, and the placeholder of the package to install is [SetupPackageRef].
+	// The credential is one of the literals of [SetupTokenRefs], the one the syntax of
+	// the file or shell the template writes expands, and the placeholder of the package to install is [SetupPackageRef].
 	// The API rewrites them after the template ran, by the credential mode of the
 	// request and by the package asked for, so that no template implements the three
 	// modes or the quoting.
@@ -124,10 +123,17 @@ const SetupTokenRefWin = "%QUADER_TOKEN%" //nolint:gosec // a reference to an en
 // rewrites it like [SetupTokenRef], to "$env:<variable>" for credentials=env.
 const SetupTokenRefPS = "$env:QUADER_TOKEN" //nolint:gosec // a reference to an environment variable, not a credential
 
+// SetupTokenRefProp is the reference to the token in a file that expands properties
+// and knows an environment variable only as the property "env.<variable>": Maven's
+// settings.xml, where Maven 4 leaves a bare "${NAME}" as text (formats/maven.md
+// Q-MVN-49). The API rewrites it like [SetupTokenRef], to "${env.<variable>}" for
+// credentials=env.
+const SetupTokenRefProp = "${env.QUADER_TOKEN}" //nolint:gosec // a reference to an environment variable, not a credential
+
 // SetupTokenRefs are all the spellings of the token reference, in the order the API
 // looks for them. A template spells exactly one per credential line.
 func SetupTokenRefs() []string {
-	return []string{SetupTokenRef, SetupTokenRefWin, SetupTokenRefPS}
+	return []string{SetupTokenRef, SetupTokenRefWin, SetupTokenRefPS, SetupTokenRefProp}
 }
 
 // SetupVersionRef stands for the version in [SetupTemplate.VersionSpec].

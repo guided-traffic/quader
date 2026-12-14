@@ -28,7 +28,7 @@
     - text: settings.xml
     - button "Download settings.xml": Download
     - button "Copy snippet"
-    - text: "<settings> <servers> <server> <id>quader</id> <username>quader</username> <password>${QUADER_TOKEN}</password> </server> </servers> <profiles> <profile> <id>quader</id> <repositories> <repository> <id>quader</id> <url>https://localhost:<port>/api/maven/platform/maven-local/</url> <snapshots><enabled>true</enabled></snapshots> </repository> </repositories> <pluginRepositories> <pluginRepository> <id>quader</id> <url>https://localhost:<port>/api/maven/platform/maven-local/</url> <snapshots><enabled>true</enabled></snapshots> </pluginRepository> </pluginRepositories> </profile> </profiles> <activeProfiles> <activeProfile>quader</activeProfile> </activeProfiles> </settings>"
+    - text: "<settings> <servers> <server> <id>quader</id> <username>quader</username> <password>${env.QUADER_TOKEN}</password> </server> </servers> <profiles> <profile> <id>quader</id> <repositories> <repository> <id>quader</id> <url>https://localhost:<port>/api/maven/platform/maven-local/</url> <snapshots><enabled>true</enabled></snapshots> </repository> </repositories> <pluginRepositories> <pluginRepository> <id>quader</id> <url>https://localhost:<port>/api/maven/platform/maven-local/</url> <snapshots><enabled>true</enabled></snapshots> </pluginRepository> </pluginRepositories> </profile> </profiles> <activeProfiles> <activeProfile>quader</activeProfile> </activeProfiles> </settings>"
 - region "Install":
   - heading "Install" [level=2]
   - paragraph:
