@@ -155,6 +155,27 @@ func (q *Queries) InvalidationInsert(ctx context.Context, arg InvalidationInsert
 	return i, err
 }
 
+const invalidationInsertNegativeAll = `-- name: InvalidationInsertNegativeAll :one
+WITH added AS (
+    INSERT INTO remote_cache_invalidations (repo_id, prefix, scope, created_at, created_by)
+    SELECT r.id, '', 'negative', clock_timestamp(), NULLIF($1::text, '')::uuid
+      FROM repositories r
+     WHERE r.class = 'remote' AND r.lifecycle = 'active'
+    RETURNING 1
+)
+SELECT count(*)::bigint FROM added
+`
+
+// The negative part of the installation-wide cache flush (R-OPS-047): one row of
+// scope negative for the whole of every remote repository that is not being
+// deleted, created as InvalidationInsert creates one. Answers the number of rows.
+func (q *Queries) InvalidationInsertNegativeAll(ctx context.Context, createdBy string) (int64, error) {
+	row := q.db.QueryRow(ctx, invalidationInsertNegativeAll, createdBy)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const invalidationListAll = `-- name: InvalidationListAll :many
 SELECT id, repo_id, prefix, scope, (extract(epoch FROM created_at) * 1000000)::bigint AS created_us
   FROM remote_cache_invalidations

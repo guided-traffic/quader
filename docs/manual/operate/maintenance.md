@@ -1,6 +1,7 @@
 # Maintenance and scaling
 
-Announce work with a banner or read-only mode, drain nodes and scale the roles safely, and add or remove object-store connections.
+Announce work with a banner or read-only mode, flush the caches, drain nodes and scale the roles safely, and add or remove object-store
+connections.
 
 ## Banner, maintenance mode and time format
 
@@ -21,6 +22,23 @@ replica enforces the mode within a poll of the change log.
 In read-only mode downloads, sign-in, tokens, sessions, the CI token exchange and the switch itself keep working. The scheduler starts no
 garbage collection, OCI sweep, invalidation fold or cleanup policy; running ones finish. The banner cannot change while the mode is on.
 A backup taken in read-only mode restores in read-only mode. The section **Visibility** is in [Permissions](../administer/permissions.md#visibility-levels).
+
+## Flush every cache
+
+After a direct repair of the database or while you suspect a cache, an instance administrator drops every cache through the API:
+
+```sh
+curl -X POST -H "Authorization: Bearer $TOKEN" https://quader.example.com/api/v1/system/caches/flush   # example
+# {"inProcess":true,"negativeRepositories":12}
+```
+
+| Body member | Default | Does |
+|---|---|---|
+| `inProcess` | `true` | Every replica empties its in-process caches within `cluster.epoch_poll_interval` plus 1 s; counted as `quader_cache_flushes_total{reason="admin"}` |
+| `negative` | `true` | The cached misses of every remote repository count as expired |
+
+Quader deletes no Valkey key and no cached file; the replicas refill from PostgreSQL, so expect a short rise in database load. The flush
+works in read-only mode and is audited as `system.caches_flushed`.
 
 ## Shutdown and node drains
 

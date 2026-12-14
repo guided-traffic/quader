@@ -258,6 +258,7 @@ export const REGISTERED_AUDIT_ACTIONS: readonly string[] = [
   'system.backup.failed',
   'system.backup.target_adopted',
   'system.banner_changed',
+  'system.caches_flushed',
   'system.deletions_paused',
   'system.deletions_resumed',
   'system.job.cancelled',

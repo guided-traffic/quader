@@ -12705,10 +12705,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-211 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+212 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 211 questions</summary>
+<summary>Q-API: 212 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12923,6 +12923,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-550](spec/api-and-ui.md#q-api-550--the-repository-list-names-a-virtuals-deployment-target-to-who-may-deploy-through-it) | The repository list names a virtual's deployment target to who may deploy through it | Decided by the development agent on 2026-12-14 (M8-L2) | (a) `deployTarget` on the summary, for the virtuals of a page whose target the caller may deploy to, one batched check per page | — |
 | [Q-API-551](spec/api-and-ui.md#q-api-551--the-offline-switch-answers-its-own-state-and-the-configurations-apart) | The offline switch answers its own state and the configuration's apart | Decided by the development agent on 2026-12-14 (RS-2) | (a) `enabled` is the row, `fromConfiguration` the answering replica's key; `enabled: true` is accepted while configured, `enabled: false` is `409 offline_by_configuration` | [ADR-509](#adr-509--the-global-offline-switch-is-a-row-every-replica-holds-in-memory) |
 | [Q-API-552](spec/api-and-ui.md#q-api-552--a-refused-part-of-a-quick-setup-is-named-by-its-part) | A refused part of a quick setup is named by its part | Decided by the development agent on 2026-12-14 (RS-8) | (a) The pointer of a part's field below the part (`/remote/remote/url`, `/virtual/key`); a taken key is `409 already_exists` with `/<part>/key`; the detail names the refused parts | [ADR-512](#adr-512--a-quick-setup-runs-the-three-creates-as-the-parts-of-one-batch) |
+| [Q-API-553](spec/api-and-ui.md#q-api-553--the-cache-flushs-body-is-optional-and-one-that-drops-nothing-is-refused) | The cache flush's body is optional, and one that drops nothing is refused | Decided by the development agent on 2026-12-14, building package RS-14 | (a) An optional body `{inProcess, negative}`, both `true` by default; a body that sets both `false` answers `422` at both fields | — |
 
 </details>
 
@@ -16043,10 +16044,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OPS
 
-137 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
+139 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
 
 <details>
-<summary>Q-OPS: 137 questions</summary>
+<summary>Q-OPS: 139 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16187,6 +16188,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OPS-480](spec/operations-and-observability.md#q-ops-480--a-grants-signature-is-redacted-by-a-fixed-rule) | A grant's signature is redacted by a fixed rule | Decided by the development agent on 2026-12-10, building package TF-2 | (a) A fixed pattern of the scrubber, beside the token pattern | — |
 | [Q-OPS-481](spec/operations-and-observability.md#q-ops-481--the-registry-of-log-components-is-every-name-the-code-logs-under) | The registry of log components is every name the code logs under | Decided by the development agent on 2026-12-14, building package RS-13 | (c) Every name the code logs under, in one list an archtest holds | [ADR-502](#adr-502--a-log-level-override-is-stored-once-and-every-replica-applies-and-reverts-it-itself) |
 | [Q-OPS-482](spec/operations-and-observability.md#q-ops-482--the-override-travels-in-the-area-cache-and-its-expiry-is-the-databases-time) | The override travels in the area `cache`, and its expiry is the database's time | Decided by the development agent on 2026-12-14, building package RS-13 | (a) The area `cache` with the kind `log_levels`, the database's clock, a follower per replica | [ADR-502](#adr-502--a-log-level-override-is-stored-once-and-every-replica-applies-and-reverts-it-itself) |
+| [Q-OPS-483](spec/operations-and-observability.md#q-ops-483--a-flush-entry-carries-an-id-and-a-resynchronised-area-cache-flushes-every-cache) | A flush entry carries an ID, and a resynchronised area `cache` flushes every cache | Decided by the development agent on 2026-12-14, building package RS-14 | (a) An ID per flush, a listener beside the registry | — |
+| [Q-OPS-484](spec/operations-and-observability.md#q-ops-484--the-negative-part-is-one-statement-and-one-reload-not-a-change-per-repository) | The negative part is one statement and one reload, not a change per repository | Decided by the development agent on 2026-12-14, building package RS-14 | (a) One `INSERT … SELECT` and one change `{"k":"reload"}` | — |
 
 </details>
 
@@ -17297,10 +17300,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1036 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1038 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1036 questions</summary>
+<summary>Q-UI: 1038 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18340,6 +18343,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2095](spec/api-and-ui.md#q-ui-2095--the-chooser-offers-the-repository-set-first-and-the-set-has-its-own-form) | The chooser offers the repository set first, and the set has its own form | Decided by the development agent on 2026-12-14 (RS-8) | (a) The chooser asks **What to create** first, **Repository set** chosen; a tile leads to `…/new/{format}/set`, a page titled "New <format> repository set"; **One repository** (`?kind=one`) leads to the single form | — |
 | [Q-UI-2096](spec/api-and-ui.md#q-ui-2096--a-created-set-opens-the-setup-page-of-its-virtual-repository) | A created set opens the setup page of its virtual repository | Decided by the development agent on 2026-12-14 (RS-8) | (a) The virtual repository's **Set up client** page, with a message naming the three keys | — |
 | [Q-UI-2097](spec/api-and-ui.md#q-ui-2097--remove-the-keys-of-a-debian-remote-is-asked-and-sent-at-once) | Remove the keys of a Debian remote is asked and sent at once | Decided by the development agent on 2026-12-14 (FC-38) | (a) A button **Remove the keys** under the list; a confirmation that names every key and what the remote does without them; then the patch `deb.upstreamKeys: null` alone with the loaded `ETag`, `[quaderBusy]` while it runs | — |
+| [Q-UI-2098](spec/api-and-ui.md#q-ui-2098--invalidate-cache-is-a-closed-section-of-the-settings-and-its-question-invalidates-everything-unless-advanced-says-otherwise) | Invalidate cache is a closed section of the settings, and its question invalidates everything unless Advanced says otherwise | Decided by the development agent on 2026-12-14, building package RS-14 | (a) A closed section **Cache** with one button; the question invalidates the whole repository, metadata and misses (`all`); path prefix and scope under **Advanced** in the question | — |
+| [Q-UI-2099](spec/api-and-ui.md#q-ui-2099--no-screen-offers-the-installation-wide-cache-flush) | No screen offers the installation-wide cache flush | Decided by the development agent on 2026-12-14, building package RS-14 | (a); a screen follows when the owner asks for one. | — |
 
 </details>
 

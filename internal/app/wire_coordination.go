@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/observability/health"
 	"github.com/guided-traffic/quader/internal/secrets"
+	"github.com/guided-traffic/quader/internal/sysstate"
 )
 
 // closer adapts a type with Close to a Component.
@@ -70,6 +71,8 @@ func (a *App) wireCoordination(ctx context.Context, keys keysArea, pg postgresAr
 		return coordArea{}, err
 	}
 	changes.AddListener(caches)
+	// The installation-wide cache flush empties every cache of the registry on its entry in the area cache (R-OPS-047).
+	changes.AddListener(sysstate.NewFlushListener(caches))
 	if err := a.startComponent(ctx, changes); err != nil {
 		return coordArea{}, err
 	}

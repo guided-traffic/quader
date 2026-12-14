@@ -264,6 +264,10 @@ type Options struct {
 	// Deletions is the deletion pause (system_deletions_api.go, ha-and-helm.md R-HA-025); nil answers its operations with 503.
 	Deletions DeletionPause
 
+	// CacheFlush is the installation-wide cache flush (system_caches_api.go, operations-and-observability.md R-OPS-047); nil answers
+	// it with 503.
+	CacheFlush CacheFlusher
+
 	// Storage holds the list of damaged blobs and the recheck of one blob (storage_damaged_api.go, storage.md R-STOR-027).
 	Storage StorageServices
 

@@ -101982,5 +101982,203 @@
         <target>Hier wird noch nichts gezeigt.</target>
       </segment>
     </unit>
+    <unit id="audit.action.system.caches_flushed">
+      <notes>
+        <note category="location">src/app/features/audit/audit-labels.ts:527</note>
+      </notes>
+      <segment>
+        <source>Caches of the installation flushed</source>
+        <target>Caches der Installation geleert</target>
+      </segment>
+    </unit>
+    <unit id="repo.cache.invalidate.prefix">
+      <notes>
+        <note category="location">src/app/features/repositories/remote-cache.ts:240,241</note>
+      </notes>
+      <segment>
+        <source>Path prefix</source>
+        <target>Pfadpräfix</target>
+      </segment>
+    </unit>
+    <unit id="repo.cache.invalidate.prefix-hint">
+      <notes>
+        <note category="location">src/app/features/repositories/remote-cache.ts:242,244</note>
+      </notes>
+      <segment>
+        <source>Empty for the whole repository. A path or package name as whole segments: @acme covers @acme/util, not @acmecorp/util.</source>
+        <target>Leer für das ganze Repository. Ein Pfad oder Paketname in ganzen Segmenten: @acme umfasst @acme/util, nicht @acmecorp/util.</target>
+      </segment>
+    </unit>
+    <unit id="repo.cache.invalidate.scope">
+      <notes>
+        <note category="location">src/app/features/repositories/remote-cache.ts:250,252</note>
+      </notes>
+      <segment>
+        <source>What is invalidated</source>
+        <target>Was invalidiert wird</target>
+      </segment>
+    </unit>
+    <unit id="repo.cache.invalidate.cancel">
+      <notes>
+        <note category="location">src/app/features/repositories/remote-cache.ts:258,259</note>
+      </notes>
+      <segment>
+        <source>Cancel</source>
+        <target>Abbrechen</target>
+      </segment>
+    </unit>
+    <unit id="repo.cache.invalidate.confirm">
+      <notes>
+        <note category="location">src/app/features/repositories/remote-cache.ts:260,263</note>
+      </notes>
+      <segment>
+        <source> Invalidate cache </source>
+        <target>Cache invalidieren</target>
+      </segment>
+    </unit>
+    <unit id="repo.cache.invalidate.title">
+      <notes>
+        <note category="location">src/app/features/repositories/remote-cache.ts:280</note>
+      </notes>
+      <segment>
+        <source>Invalidate the cache of <ph id="0" equiv="key" disp="this.data.ref"/>?</source>
+        <target>Cache von <ph id="0" equiv="key" disp="this.data.ref"/> invalidieren?</target>
+      </segment>
+    </unit>
+    <unit id="repo.cache.invalidate.virtual-line">
+      <notes>
+        <note category="location">src/app/features/repositories/remote-cache.ts:282</note>
+      </notes>
+      <segment>
+        <source>The next request for each package merges its metadata from the members again. The members&apos; own caches are not touched.</source>
+        <target>Die nächste Anfrage nach jedem Paket führt seine Metadaten erneut aus den Mitgliedern zusammen. Die Caches der Mitglieder bleiben unberührt.</target>
+      </segment>
+    </unit>
+    <unit id="repo.cache.invalidate.line">
+      <notes>
+        <note category="location">src/app/features/repositories/remote-cache.ts:283</note>
+      </notes>
+      <segment>
+        <source>The next request for each package asks the upstream again. Cached files stay, and while the upstream cannot be reached the cached copy is still served.</source>
+        <target>Die nächste Anfrage nach jedem Paket fragt den Upstream erneut. Dateien im Cache bleiben erhalten, und solange der Upstream nicht erreichbar ist, wird weiter die Kopie aus dem Cache ausgeliefert.</target>
+      </segment>
+    </unit>
+    <unit id="repo.cache.invalidate.scope-all">
+      <notes>
+        <note category="location">src/app/features/repositories/remote-cache.ts:285</note>
+      </notes>
+      <segment>
+        <source>Metadata and misses</source>
+        <target>Metadaten und Fehltreffer</target>
+      </segment>
+    </unit>
+    <unit id="repo.cache.invalidate.scope-metadata">
+      <notes>
+        <note category="location">src/app/features/repositories/remote-cache.ts:286</note>
+      </notes>
+      <segment>
+        <source>Metadata only: package lists and versions</source>
+        <target>Nur Metadaten: Paketlisten und Versionen</target>
+      </segment>
+    </unit>
+    <unit id="repo.cache.invalidate.scope-negative">
+      <notes>
+        <note category="location">src/app/features/repositories/remote-cache.ts:287</note>
+      </notes>
+      <segment>
+        <source>Misses only: what the upstream did not have</source>
+        <target>Nur Fehltreffer: was der Upstream nicht hatte</target>
+      </segment>
+    </unit>
+    <unit id="repo.cache.invalidate.heading">
+      <notes>
+        <note category="location">src/app/features/repositories/remote-cache.ts:325,326</note>
+      </notes>
+      <segment>
+        <source>Cache</source>
+        <target>Cache</target>
+      </segment>
+    </unit>
+    <unit id="repo.cache.invalidate.action">
+      <notes>
+        <note category="location">src/app/features/repositories/remote-cache.ts:328,330</note>
+      </notes>
+      <segment>
+        <source> Invalidate cache </source>
+        <target>Cache invalidieren</target>
+      </segment>
+    </unit>
+    <unit id="repo.cache.invalidate.virtual-hint">
+      <notes>
+        <note category="location">src/app/features/repositories/remote-cache.ts:350</note>
+      </notes>
+      <segment>
+        <source>Merge the metadata from the members again.</source>
+        <target>Die Metadaten erneut aus den Mitgliedern zusammenführen.</target>
+      </segment>
+    </unit>
+    <unit id="repo.cache.invalidate.hint">
+      <notes>
+        <note category="location">src/app/features/repositories/remote-cache.ts:351</note>
+      </notes>
+      <segment>
+        <source>Ask the upstream again for what the repository cached.</source>
+        <target>Den Upstream erneut nach dem fragen, was das Repository im Cache hält.</target>
+      </segment>
+    </unit>
+    <unit id="repo.cache.invalidate.virtual-intro">
+      <notes>
+        <note category="location">src/app/features/repositories/remote-cache.ts:355</note>
+      </notes>
+      <segment>
+        <source>Quader keeps the metadata it merged from the members. Invalidate it when a client should see a member&apos;s change at once.</source>
+        <target>Quader behält die aus den Mitgliedern zusammengeführten Metadaten. Invalidieren Sie sie, wenn ein Client die Änderung eines Mitglieds sofort sehen soll.</target>
+      </segment>
+    </unit>
+    <unit id="repo.cache.invalidate.intro">
+      <notes>
+        <note category="location">src/app/features/repositories/remote-cache.ts:356</note>
+      </notes>
+      <segment>
+        <source>Quader keeps what the upstream answered (package lists, versions, and the packages it did not have) for the repository&apos;s cache period. Invalidate the cache when the upstream changed and clients should see it now.</source>
+        <target>Quader behält, was der Upstream geantwortet hat (Paketlisten, Versionen und die Pakete, die er nicht hatte), für die Cache-Dauer des Repositorys. Invalidieren Sie den Cache, wenn sich der Upstream geändert hat und Clients das jetzt sehen sollen.</target>
+      </segment>
+    </unit>
+    <unit id="repo.cache.invalidate.virtual-done">
+      <notes>
+        <note category="location">src/app/features/repositories/remote-cache.ts:371</note>
+      </notes>
+      <segment>
+        <source>The merged metadata is invalidated.</source>
+        <target>Die zusammengeführten Metadaten sind invalidiert.</target>
+      </segment>
+    </unit>
+    <unit id="repo.cache.invalidate.done-one">
+      <notes>
+        <note category="location">src/app/features/repositories/remote-cache.ts:372</note>
+      </notes>
+      <segment>
+        <source>The cache is invalidated: 1 cached metadata entry asks the upstream again.</source>
+        <target>Der Cache ist invalidiert: 1 Metadateneintrag im Cache fragt den Upstream erneut.</target>
+      </segment>
+    </unit>
+    <unit id="repo.cache.invalidate.done">
+      <notes>
+        <note category="location">src/app/features/repositories/remote-cache.ts:374</note>
+      </notes>
+      <segment>
+        <source>The cache is invalidated: <ph id="0" equiv="count" disp="formatCount(covered, this.locale)"/> cached metadata entries ask the upstream again.</source>
+        <target>Der Cache ist invalidiert: <ph id="0" equiv="count" disp="formatCount(covered, this.locale)"/> Metadateneinträge im Cache fragen den Upstream erneut.</target>
+      </segment>
+    </unit>
+    <unit id="repo.cache.invalidate.done-none">
+      <notes>
+        <note category="location">src/app/features/repositories/remote-cache.ts:376</note>
+      </notes>
+      <segment>
+        <source>The cache is invalidated.</source>
+        <target>Der Cache ist invalidiert.</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

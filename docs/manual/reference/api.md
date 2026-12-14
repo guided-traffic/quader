@@ -20,7 +20,7 @@ The paths are below `/api/v1/`, the raw transfer of files below `/files/`. The O
 Liveness of the API, build facts, installation facts and the replica registry.
 
 <details>
-<summary>36 operations</summary>
+<summary>37 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -42,6 +42,7 @@ Liveness of the API, build facts, installation facts and the replica registry.
 | The log levels and the temporary override | `GET` `/api/v1/system/log-levels` | `settings:read` |
 | Raise or lower log levels for a while | `PUT` `/api/v1/system/log-levels/override` | `settings:write` |
 | End the log-level override | `DELETE` `/api/v1/system/log-levels/override` | `settings:write` |
+| Flush every cache of the installation | `POST` `/api/v1/system/caches/flush` | Administrator |
 | The scanner replicas and the kinds of scanner | `GET` `/api/v1/system/scanners` | `settings:read` |
 | The schema migrations and the background data migrations | `GET` `/api/v1/system/migrations` | `settings:read` |
 | The counts and the stored content of the installation | `GET` `/api/v1/system/overview` | `settings:read` |

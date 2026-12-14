@@ -16,6 +16,7 @@ import { Job, JobFilters, JobReference, JobsApi, Task } from '../jobs-api';
 import { Page, PageFetcher } from '../pagination';
 import { ApiError } from '../problem';
 import {
+  CacheInvalidation,
   DeleteOutcome,
   FormatDescriptor,
   MirrorStatus,
@@ -992,6 +993,17 @@ export class FakeRepositoriesApi extends RepositoriesApi {
     this.cacheDeletes.push(key);
     if (this.deleteCacheError) throw this.deleteCacheError;
     return this.deleteCacheResult;
+  }
+
+  /** The invalidations a test asked for; set `invalidateCacheError` to make the next one fail, `invalidated` for the count it answers. */
+  cacheInvalidations: { ref: string; body: CacheInvalidation }[] = [];
+  invalidateCacheError: ApiError | null = null;
+  invalidated = 0;
+
+  override async invalidateCache(ref: string, body: CacheInvalidation): Promise<number> {
+    this.cacheInvalidations.push({ ref, body });
+    if (this.invalidateCacheError) throw this.invalidateCacheError;
+    return this.invalidated;
   }
 
   /** The answers of `GET …/resolution`; `resolutionFor` decides per repository and path, the default lists every member as a hit. */

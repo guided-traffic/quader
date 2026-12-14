@@ -19,6 +19,19 @@ VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(prefix)::text, sqlc.arg(scope)::text
         NULLIF(sqlc.arg(created_by)::text, '')::uuid)
 RETURNING id, (extract(epoch FROM created_at) * 1000000)::bigint AS created_us;
 
+-- name: InvalidationInsertNegativeAll :one
+-- The negative part of the installation-wide cache flush (R-OPS-047): one row of
+-- scope negative for the whole of every remote repository that is not being
+-- deleted, created as InvalidationInsert creates one. Answers the number of rows.
+WITH added AS (
+    INSERT INTO remote_cache_invalidations (repo_id, prefix, scope, created_at, created_by)
+    SELECT r.id, '', 'negative', clock_timestamp(), NULLIF(sqlc.arg(created_by)::text, '')::uuid
+      FROM repositories r
+     WHERE r.class = 'remote' AND r.lifecycle = 'active'
+    RETURNING 1
+)
+SELECT count(*)::bigint FROM added;
+
 -- name: InvalidationCountCovered :one
 -- The covered metadata entries, the count of the answer of the invalidate call.
 -- Index-only on the partial index of metadata entries for the whole repository,

@@ -129,6 +129,23 @@ func (s *Service) InvalidateTx(ctx context.Context, tx meta.Tx, c repository.Cal
 	return s.add(ctx, tx, c, repo, id, prefix, scope)
 }
 
+// InvalidateNegativeEverywhereTx makes the cached misses of every remote repository count as expired, in the transaction of the
+// caller: the negative part of the installation-wide cache flush (R-OPS-047). One statement inserts a row of scope negative with an
+// empty prefix for every remote repository that is not being deleted, and one change of the kind reload makes every replica read the
+// rows again (Q-OPS-484). It records no repository.cache_invalidated: the caller records its own event. actorID is the principal
+// recorded as the rows' creator; it returns the number of repositories.
+func (s *Service) InvalidateNegativeEverywhereTx(ctx context.Context, tx meta.Tx, actorID string) (int64, error) {
+	qs, err := queries(tx)
+	if err != nil {
+		return 0, err
+	}
+	n, err := qs.InvalidationInsertNegativeAll(ctx, principal.IDOrEmpty(actorID))
+	if err != nil || n == 0 {
+		return n, err
+	}
+	return n, s.o.Notifier.Notify(tx, cluster.AreaCacheInvalidation, PayloadVersion, Payload{Kind: KindReload})
+}
+
 // add inserts the row, counts the covered entries, records the change in the area
 // cache_invalidation and the audit event, in tx.
 func (s *Service) add(ctx context.Context, tx meta.Tx, c repository.Caller, repo repository.Repository, id int64, prefix, scope string) (int64, error) {

@@ -281,6 +281,15 @@ func TestSetReload(t *testing.T) {
 			t.Error("the row applied during the reload was lost")
 		}
 	})
+	t.Run("R-OPS-047 the reload kind of the installation-wide flush reloads every repository", func(t *testing.T) {
+		db := []row{{id: 1, repoID: 1, prefix: "", scope: ScopeNegative, createdUs: us(100)}}
+		s, _ := newTestSet(t, &db)
+		raw, _ := json.Marshal(Payload{Kind: KindReload})
+		s.ApplyChange(cluster.AreaCacheInvalidation, PayloadVersion, raw)
+		if all, _ := s.takePending(); !all {
+			t.Error("no full reload is pending")
+		}
+	})
 	t.Run("FlushArea reloads every repository", func(t *testing.T) {
 		db := []row{{id: 1, repoID: 1, prefix: "", scope: ScopeAll, createdUs: us(100)}}
 		s, _ := newTestSet(t, &db)

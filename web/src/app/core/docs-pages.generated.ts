@@ -497,6 +497,7 @@ export interface DocPages {
   'operate/audit-log': 'one-act-one-row' | 'read-the-log' | 'what-is-recorded-and-for-how-long';
   'operate/maintenance':
     | 'banner-maintenance-mode-and-time-format'
+    | 'flush-every-cache'
     | 'leave-a-provider'
     | 'object-store-connections'
     | 'scale-the-roles'

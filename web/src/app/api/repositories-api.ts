@@ -19,6 +19,9 @@ export type MirrorStatus = Schema<'MirrorStatus'>;
 export type MirrorState = MirrorStatus['state'];
 export type UpstreamTestResult = Schema<'UpstreamTestResult'>;
 export type RepositoryResolution = Schema<'RepositoryResolution'>;
+/** The body of a cache invalidation: an absent path is the whole repository, an absent scope `metadata` (R-API-024). */
+export type CacheInvalidation = Partial<Schema<'CacheInvalidateRequest'>>;
+export type CacheScope = Schema<'CacheInvalidateRequest'>['scope'];
 /** A finding of a write that did not block it (`Repository.warnings`); the screen says it by its code (R-UI-214). */
 export type RepositoryWarning = Schema<'RepositoryWarning'>;
 /** A well-known public registry of a format, one of its `upstreamPresets` (R-REPO-062). */
@@ -150,6 +153,11 @@ export abstract class RepositoriesApi {
   abstract runMirror(ref: string, full: boolean, idempotencyKey: string): Promise<JobReference>;
   /** `DELETE …/repositories/{key}/cache`: deletes the cache of a disabled remote repository; the job that was queued (Q-REPO-505). */
   abstract deleteCache(ref: string, idempotencyKey: string): Promise<JobReference>;
+  /**
+   * `POST …/repositories/{key}/cache/invalidate`: makes a remote's cached metadata, misses or both under a path prefix, or a virtual's
+   * merged metadata, count as expired (R-OPS-021, R-UI-011); the number of cached metadata entries it covers.
+   */
+  abstract invalidateCache(ref: string, body: CacheInvalidation): Promise<number>;
   /** `GET …/repositories/{key}/resolution?path=`: how a virtual repository resolves a client path, member by member (R-REPO-019). */
   abstract resolution(ref: string, path: string): Promise<RepositoryResolution>;
   /** `POST /api/v1/projects/{project}/upstream-tests`: probes an unsaved `remote` section (R-REPO-024, R-REPO-064). */
@@ -252,6 +260,10 @@ export class HttpRepositoriesApi extends RepositoriesApi {
   async deleteCache(ref: string, idempotencyKey: string): Promise<JobReference> {
     const r = await this.client.delete<{ job: JobReference }>(`${repositoryUrl(ref)}/cache`, { idempotencyKey });
     return r.body.job;
+  }
+
+  async invalidateCache(ref: string, body: CacheInvalidation): Promise<number> {
+    return (await this.client.post<{ invalidated: number }>(`${repositoryUrl(ref)}/cache/invalidate`, body)).body.invalidated;
   }
 
   async resolution(ref: string, path: string): Promise<RepositoryResolution> {

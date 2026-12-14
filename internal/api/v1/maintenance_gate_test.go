@@ -30,6 +30,8 @@ var maintenanceAllowed = []string{
 	"putLogLevelOverride", "deleteLogLevelOverride",
 	// R-REPO-031: the global offline switch is an incident's lever, which does not wait for the maintenance to end.
 	"putProxyOffline",
+	// R-OPS-047: the flush of every cache changes no stored data and is a diagnosis as well.
+	"flushCaches",
 }
 
 func TestR_OPS_024_OperationsAllowedInMaintenanceMode(t *testing.T) {

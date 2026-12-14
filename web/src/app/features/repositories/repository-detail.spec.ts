@@ -254,7 +254,7 @@ describe('Repository edit form', () => {
     await expectAccessible(r.root);
   });
 
-  it('R-UI-087 R-REPO-056 a holder of manage finds the mirror\'s status with Run a pass now under the consumer view; a pull-through remote and a reader show none', async () => {
+  it('R-UI-087 R-REPO-056 a holder of manage finds the mirror\'s status with Run a pass now under the consumer view; a pull-through remote shows only Cache, a reader nothing', async () => {
     const consumerOf = (manage: boolean, mode: 'mirror' | 'pullThrough' = 'mirror') =>
       renderScreen(RepositoryDetail, {
         inputs: { project: 'web', key: 'npm-remote' },
@@ -269,7 +269,7 @@ describe('Repository edit form', () => {
         },
       });
     const manager = await consumerOf(true);
-    expect(sectionHeadings(manager.root)).toEqual(['Mirror']);
+    expect(sectionHeadings(manager.root)).toEqual(['Mirror', 'Cache']);
     await openSection(manager.fixture, manager.root, 'Mirror');
     expect(text(manager.root)).toContain('Mirror status');
     expect(() => button(manager.root, 'Pause')).toThrow();
@@ -280,7 +280,7 @@ describe('Repository edit form', () => {
     await expectAccessible(manager.root);
 
     const pullThrough = await consumerOf(true, 'pullThrough');
-    expect(sectionHeadings(pullThrough.root)).toEqual([]);
+    expect(sectionHeadings(pullThrough.root)).toEqual(['Cache']);
     const reader = await consumerOf(false);
     expect(sectionHeadings(reader.root)).toEqual([]);
     expect((reader.get(RepositoriesApi) as FakeRepositoriesApi).mirrorStatusCalls).toBe(0);

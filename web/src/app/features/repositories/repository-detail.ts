@@ -51,7 +51,7 @@ import { AnsibleTombstones } from './ansible-tombstones';
 import { DebIndexStatePanel } from './deb-index-state';
 import { NuGetReindexPanel } from './nuget-reindex';
 import { NpmReindexPanel } from './npm-reindex';
-import { RemoteCacheSection } from './remote-cache';
+import { RemoteCacheInvalidation, RemoteCacheSection } from './remote-cache';
 import { DebSigningKeys } from './deb-signing-keys';
 import { DebUpstreamKeys } from './deb-upstream-keys';
 import { FormatSettings, formatPartNodes } from './format-settings';
@@ -154,6 +154,7 @@ type LazySection = 'deb-keys' | 'deb-index' | 'ansible-imports' | 'ansible-tombs
     RepositoryVulnerabilitiesSection,
     RepositoryNamesSection,
     RemoteCacheSection,
+    RemoteCacheInvalidation,
     RepositorySignaturesSection,
     RepositoryVisibilityBlock,
     DistributionMark,
@@ -403,6 +404,14 @@ export class RepositoryDetail implements HasUnsavedChanges {
   protected readonly npmReindexNote = computed(() =>
     this.npmReindexRunning() && !this.npmReindexOpen() ? $localize`:@@repo.settings.npm-reindex-running:Reading the packages again` : '',
   );
+  /**
+   * **Invalidate cache** of a remote or virtual repository while it serves (R-UI-011, Q-UI-2098), in the settings for whoever may manage
+   * it or, for a holder of `manage`, the consumer view: a disabled repository offers no operation.
+   */
+  protected readonly cacheInvalidationSection = computed(() => {
+    const repo = this.stored() ?? this.consumer();
+    return (repo?.class === 'remote' || repo?.class === 'virtual') && !repo.disabled;
+  });
   /** The tombstones: a local Ansible Galaxy repository (R-ANS-012, R-ANS-026), in the settings or the consumer view as the keys. */
   protected readonly ansibleTombstonesSection = computed(() => {
     const repo = this.stored() ?? this.consumer();
@@ -425,6 +434,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
       this.debSection() ||
       this.nugetReindexSection() ||
       this.npmReindexSection() ||
+      this.cacheInvalidationSection() ||
       this.ansibleTombstonesSection() ||
       this.mirrorCapable() ||
       this.namesSection()
@@ -466,6 +476,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
           (this.debSection() ||
             this.nugetReindexSection() ||
             this.npmReindexSection() ||
+            this.cacheInvalidationSection() ||
             this.ansibleTombstonesSection() ||
             this.consumerMirrorShown() ||
             this.namesSection())) ||

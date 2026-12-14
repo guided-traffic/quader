@@ -1,17 +1,22 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, LOCALE_ID, booleanAttribute, computed, inject, input, resource, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import { newIdempotencyKey } from '../../api/client';
 import { Job, JobReference } from '../../api/jobs-api';
 import { ApiError } from '../../api/problem';
-import { RepositoriesApi, repoRef } from '../../api/repositories-api';
+import { CacheInvalidation, CacheScope, RepositoriesApi, repoRef } from '../../api/repositories-api';
 import { StorageQuotaApi } from '../../api/storage-quota-api';
 import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
+import { SelectField, SelectOption, TextField } from '../../shared/access/fields';
 import { Confirm } from '../../shared/confirm-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
+import { fieldErrorAt } from '../../shared/field-errors';
+import { formatCount } from '../../shared/format-count';
 import { JobProgress } from '../../shared/job-progress';
 import { asApiError, valueOf } from '../../shared/paged-resource';
 import { Busy } from '../../shared/ui/busy';
+import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle, QuaderDialog } from '../../shared/ui/dialog';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { formatSize } from '../packages/format-size';
 import { MemberState } from '../upstream/upstream-words';
@@ -199,5 +204,175 @@ export class RemoteCacheSection {
     } else {
       this.notifier.alert($localize`:@@repo.cache.stopped:The cache deletion stopped before its end. What is left stays in the cache.`);
     }
+  }
+}
+
+/** What the dialog of **Invalidate cache** is about: the repository and whether it is virtual, whose cache is merged metadata only. */
+export interface CacheInvalidateData {
+  readonly ref: string;
+  readonly virtual: boolean;
+}
+
+/**
+ * The dialog of **Invalidate cache** (R-UI-011, Q-UI-2098): the question says what happens and what stays; the path prefix, and on a
+ * remote what is invalidated, wait under **Advanced**, with the whole repository and both kinds of entry as the values in their fields.
+ * It requests `POST …/cache/invalidate` itself, keeps a refusal in place (a bad prefix at its field) and closes with the count of the
+ * cached metadata entries the invalidation covers.
+ */
+@Component({
+  selector: 'quader-cache-invalidate-dialog',
+  imports: [Busy, DialogClose, DialogTitle, Disclosure, ErrorNotice, SelectField, TextField],
+  template: `
+    <h2 quaderDialogTitle>{{ title }}</h2>
+    <form (submit)="submit($event)" novalidate>
+      <div class="dialog-body">
+        <p>{{ line }}</p>
+        @if (failure(); as f) {
+          @if (!prefixError()) {
+            <quader-error-notice [error]="f" />
+          }
+        }
+        <quader-disclosure [inline]="true" i18n-heading="@@repo.detail.advanced" heading="Advanced" [(expanded)]="advanced">
+          <quader-text-field
+            width="name"
+            name="prefix"
+            i18n-label="@@repo.cache.invalidate.prefix"
+            label="Path prefix"
+            i18n-hint="@@repo.cache.invalidate.prefix-hint"
+            hint="Empty for the whole repository. A path or package name as whole segments: @acme covers @acme/util, not @acmecorp/util."
+            [(value)]="prefix"
+            [error]="prefixError()"
+          />
+          @if (!data.virtual) {
+            <quader-select-field
+              name="scope"
+              i18n-label="@@repo.cache.invalidate.scope"
+              label="What is invalidated"
+              [options]="scopes"
+              [(value)]="scope"
+            />
+          }
+        </quader-disclosure>
+      </div>
+      <div class="dialog-actions">
+        <button class="btn btn-tertiary" type="button" quaderDialogClose cdkFocusInitial i18n="@@repo.cache.invalidate.cancel">Cancel</button>
+        <button class="btn btn-confirm" type="submit" [disabled]="busy()" [quaderBusy]="busy()" i18n="@@repo.cache.invalidate.confirm">
+          Invalidate cache
+        </button>
+      </div>
+    </form>
+  `,
+  styles: `
+    p {
+      margin-block: 0 var(--quader-space-3);
+    }
+    quader-error-notice {
+      display: block;
+      margin-block-end: var(--quader-space-3);
+    }
+  `,
+})
+export class CacheInvalidateDialog {
+  protected readonly data = inject<CacheInvalidateData>(DIALOG_DATA);
+  private readonly ref = inject<DialogRef<number>>(DialogRef);
+  private readonly repositories = inject(RepositoriesApi);
+
+  protected readonly title = $localize`:@@repo.cache.invalidate.title:Invalidate the cache of ${this.data.ref}:key:?`;
+  protected readonly line = this.data.virtual
+    ? $localize`:@@repo.cache.invalidate.virtual-line:The next request for each package merges its metadata from the members again. The members' own caches are not touched.`
+    : $localize`:@@repo.cache.invalidate.line:The next request for each package asks the upstream again. Cached files stay, and while the upstream cannot be reached the cached copy is still served.`;
+  protected readonly scopes: readonly SelectOption[] = [
+    { value: 'all', label: $localize`:@@repo.cache.invalidate.scope-all:Metadata and misses` },
+    { value: 'metadata', label: $localize`:@@repo.cache.invalidate.scope-metadata:Metadata only: package lists and versions` },
+    { value: 'negative', label: $localize`:@@repo.cache.invalidate.scope-negative:Misses only: what the upstream did not have` },
+  ];
+  protected readonly prefix = signal('');
+  protected readonly scope = signal<string>('all');
+  protected readonly advanced = signal(false);
+  protected readonly busy = signal(false);
+  protected readonly failure = signal<ApiError | null>(null);
+  protected readonly prefixError = computed(() => fieldErrorAt(this.failure(), '/path'));
+
+  protected async submit(event: Event): Promise<void> {
+    event.preventDefault();
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.failure.set(null);
+    try {
+      const path = this.prefix().trim();
+      const body: CacheInvalidation = this.data.virtual ? { path } : { path, scope: this.scope() as CacheScope };
+      this.ref.close(await this.repositories.invalidateCache(this.data.ref, body));
+    } catch (e) {
+      const error = asApiError(e);
+      this.failure.set(error);
+      if (fieldErrorAt(error, '/path')) this.advanced.set(true);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+}
+
+/**
+ * **Invalidate cache** of a remote or virtual repository (R-UI-011, R-OPS-021, Q-UI-2098): a closed section of its settings, a detail
+ * and never a step of a flow, for whoever may manage the repository; the parent places it only while the repository serves. The button
+ * opens [CacheInvalidateDialog]; once it closed with a count, a status line says what happened. Nothing on the page shows the cache, so
+ * nothing needs reading again.
+ */
+@Component({
+  selector: 'quader-remote-cache-invalidation',
+  imports: [Disclosure],
+  template: `
+    <quader-disclosure i18n-heading="@@repo.cache.invalidate.heading" heading="Cache" [hint]="hint()">
+      <p class="hint">{{ intro() }}</p>
+      <button class="btn btn-default" type="button" (click)="open()" data-testid="cache-invalidate" i18n="@@repo.cache.invalidate.action">
+        Invalidate cache
+      </button>
+    </quader-disclosure>
+  `,
+  styles: `
+    .hint {
+      margin-block: 0 var(--quader-space-3);
+    }
+  `,
+})
+export class RemoteCacheInvalidation {
+  private readonly dialog = inject(QuaderDialog);
+  private readonly notifier = inject(Notifier);
+  private readonly locale = inject(LOCALE_ID);
+
+  readonly project = input.required<string>();
+  readonly repository = input.required<string>();
+  /** A virtual repository, whose cache is the metadata merged from its members. */
+  readonly virtual = input(false, { transform: booleanAttribute });
+
+  protected readonly hint = computed(() =>
+    this.virtual()
+      ? $localize`:@@repo.cache.invalidate.virtual-hint:Merge the metadata from the members again.`
+      : $localize`:@@repo.cache.invalidate.hint:Ask the upstream again for what the repository cached.`,
+  );
+  protected readonly intro = computed(() =>
+    this.virtual()
+      ? $localize`:@@repo.cache.invalidate.virtual-intro:Quader keeps the metadata it merged from the members. Invalidate it when a client should see a member's change at once.`
+      : $localize`:@@repo.cache.invalidate.intro:Quader keeps what the upstream answered (package lists, versions, and the packages it did not have) for the repository's cache period. Invalidate the cache when the upstream changed and clients should see it now.`,
+  );
+
+  protected async open(): Promise<void> {
+    const ref = this.dialog.open<CacheInvalidateDialog, CacheInvalidateData, number>(CacheInvalidateDialog, {
+      data: { ref: repoRef(this.project(), this.repository()), virtual: this.virtual() },
+      width: '36rem',
+    });
+    const covered = await firstValueFrom(ref.closed);
+    if (covered === undefined) return;
+    this.notifier.status(this.done(covered));
+  }
+
+  /** What the status line says: the merged metadata, or the count of cached metadata entries the invalidation covers. */
+  private done(covered: number): string {
+    if (this.virtual()) return $localize`:@@repo.cache.invalidate.virtual-done:The merged metadata is invalidated.`;
+    if (covered === 1) return $localize`:@@repo.cache.invalidate.done-one:The cache is invalidated: 1\u00a0cached metadata entry asks the upstream again.`;
+    if (covered > 1) {
+      return $localize`:@@repo.cache.invalidate.done:The cache is invalidated: ${formatCount(covered, this.locale)}:count:\u00a0cached metadata entries ask the upstream again.`;
+    }
+    return $localize`:@@repo.cache.invalidate.done-none:The cache is invalidated.`;
   }
 }

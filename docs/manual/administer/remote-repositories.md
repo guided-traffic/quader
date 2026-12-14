@@ -4,8 +4,7 @@ Point a remote repository at its upstream, test the connection, tune its cache, 
 
 ![The upstream of a new OCI remote: the well-known registries, the installation's own, and GitLab chosen with an account](../shots/remote-upstream-test.light.png)
 
-A remote repository serves what its cache holds and fetches the rest from its upstream when a client first asks. Background work fills
-the same cache ahead of the clients.
+A remote repository serves its cache and fetches the rest from its upstream when a client first asks; background work prefills it.
 
 **What the upstream deletes stays served.** A version or package the upstream removes keeps being served and listed from the cache, so
 builds that pinned it keep working; what was never cached answers `404`. A Debian remote keeps the upstream's signed indexes, so a
@@ -27,7 +26,7 @@ flowchart TD
 
 ## The upstream of a remote repository
 
-**Who:** the project's Owner, and holders of `repositories:write-config`; the mirror's mode and bounds need `repositories:write-config`
+**Who:** the project's Owner, and holders of `repositories:write-config`
 **Formats:** npm, NuGet, OCI, Debian, Ansible Galaxy
 
 The group **Upstream** of the creation form, and the open section of the settings page:
@@ -47,6 +46,7 @@ cache periods start at the format's values, which the format pages name.
 **The password is write-only.** It is sealed when saved and never shown again: leave the field empty to keep it, type one to replace
 it, or tick **Remove the stored password**. A new URL or receiving host needs it typed again; for a new URL the field's hint says so.
 A change of the URL, the hosts or the credential discards the cached metadata and the remembered misses; stored files stay.
+**Invalidate cache** (section **Cache**, `manage`) does this by hand, narrowed in **Advanced** to a path prefix, metadata or misses.
 
 **A password from a mounted file.** Through the API, a holder of `repositories:write-config` may name a file the operator mounted,
 `{"secretRef": {"file": "partner.example/token"}}` *(example)*, instead of a value ([Configure](../operate/configuration.md#mounted-secrets-of-remote-repositories)).
@@ -58,7 +58,7 @@ A file it cannot use is a warning above the repository's settings with the repli
 ## Test connection
 
 **Test connection** sends the section as it stands, saved or not, with the password you typed, never the stored one. The answer says
-in words whether the upstream answered and whether it accepted the credentials, then the HTTP status, the duration, the certificate and
+whether the upstream answered and accepted the credentials, then the HTTP status, the duration, the certificate and
 a failure's code (`dns_error`, `tls_untrusted`, `egress_denied`, `foreign_host_denied`). **Technical details** hold the upstream's own
 answer. Each person has 60 tests, refilled at 60 an hour; above that the test answers `429` with the time to wait.
 

@@ -234,6 +234,8 @@ func (s *Set) ApplyChange(area string, _ int, payload json.RawMessage) {
 		s.requestReload(p.Repo)
 	case KindVirtual:
 		// The merged entries of a virtual repository are the business of its cache.
+	case KindReload:
+		s.requestReload(0)
 	default:
 		s.requestReload(0)
 	}

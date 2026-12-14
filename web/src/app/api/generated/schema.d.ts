@@ -348,6 +348,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system/caches/flush": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Flush every cache of the installation
+         * @description Drops every cache that could hold a wrong answer, on every replica (R-OPS-047): after a direct database repair, while a cache
+         *     bug is suspected, or after a path that let someone write into Valkey was closed. `inProcess` (default `true`) writes a flush
+         *     entry to the change area `cache`: every `web` and `worker` replica empties every registered in-process cache within
+         *     `cluster.epoch_poll_interval` plus 1 s, with or without Valkey, and counts `quader_cache_flushes_total{reason="admin"}`.
+         *     `negative` (default `true`) records, in the same transaction, an invalidation of scope `negative` for the whole of every remote
+         *     repository: readers ignore every cached miss written before it, and its key expires on its own. No Valkey key is deleted; flight
+         *     locks, rate-limit counters, stored metadata and cached files are not touched. The cost: every replica refills its caches from
+         *     PostgreSQL, as after a start. The body is optional; a body with both members `false` answers `422 validation_failed`. A
+         *     synchronous action, not a task. Writes `system.caches_flushed`. Allowed in read-only maintenance mode.
+         */
+        post: operations["flushCaches"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/system/scanners": {
         parameters: {
             query?: never;
@@ -13188,6 +13216,28 @@ export interface components {
             orphans: number;
             /** Format: int64 */
             orphanBytes: number;
+        };
+        /** @description What the installation-wide cache flush drops (R-OPS-047); an absent member is `true`. */
+        CacheFlushRequest: {
+            /**
+             * @description Empty every registered in-process cache on every `web` and `worker` replica.
+             * @default true
+             */
+            inProcess: boolean;
+            /**
+             * @description Make the cached misses of every remote repository count as expired; their keys in Valkey stay and expire on their own.
+             * @default true
+             */
+            negative: boolean;
+        };
+        CacheFlushResult: {
+            /** @description Whether the in-process caches are flushed. */
+            inProcess: boolean;
+            /**
+             * Format: int64
+             * @description The remote repositories whose cached misses now count as expired; 0 when `negative` was `false`.
+             */
+            negativeRepositories: number;
         };
         DeletionsResumed: {
             /** @description True when this call ended a pause; false when none was set. */
@@ -29242,6 +29292,51 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    flushCaches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                /**
+                 * @example {
+                 *       "inProcess": true,
+                 *       "negative": true
+                 *     }
+                 */
+                "application/json": components["schemas"]["CacheFlushRequest"];
+            };
+        };
+        responses: {
+            /** @description The flush is recorded; the answering replica has emptied its caches. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "inProcess": true,
+                     *       "negativeRepositories": 12
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CacheFlushResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

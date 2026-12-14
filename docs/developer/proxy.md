@@ -313,6 +313,7 @@ prefix is base64url because the payload is limited to 1 KiB and `json.Marshal` w
 | `add` | `Invalidate` on a remote repository | applies the row from the payload, without a query; applying twice changes nothing |
 | `del` | the fold task, after it deleted rows | reloads that repository's rows from PostgreSQL |
 | `virt` | `Invalidate` on a virtual repository | ignores it |
+| `reload` | `InvalidateNegativeEverywhereTx`, the negative part of `POST /api/v1/system/caches/flush` (R-OPS-047, [Q-OPS-484](../spec/operations-and-observability.md#q-ops-484--the-negative-part-is-one-statement-and-one-reload-not-a-change-per-repository)), after one `INSERT … SELECT` wrote a `negative` row for every active remote | reloads every repository |
 | unknown, or unreadable | a newer build | reloads every repository |
 
 The poll applies a change within `cluster.epoch_poll_interval`; the Valkey message is an early eviction

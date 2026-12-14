@@ -5,7 +5,7 @@ R-API-027 (copy, move, trash can), R-API-028 (`property`; the search itself is b
 (format helper operations), R-API-041 (webhooks), R-API-042 (build information), R-API-043 (the cleanup rules of build records; the
 cleanup rules' operations are built), R-API-044 (configuration as code), R-API-045 (the support bundles of the diagnostics),
 R-API-048 (the owners on the package page; the operations are built), R-UI-002 (the session expiry warning), R-UI-008 (images
-embedded in a README), R-UI-011 (the control that invalidates a cache), R-UI-013 (copy and move dialog), R-UI-028 (the explainer's entry points in a file's Details, the no-access state and the claim tester), R-UI-032 (the page
+embedded in a README), R-UI-013 (copy and move dialog), R-UI-028 (the explainer's entry points in a file's Details, the no-access state and the claim tester), R-UI-032 (the page
 `/admin/settings/sign-in`), R-UI-034 (the UI-only limits shown read-only, the link to client certificates), R-UI-039 (webhooks) and R-UI-040 (builds); the
 decision blocks record the state at the time of their decision.
 
@@ -5194,7 +5194,7 @@ Priority: **MVP** · Covers: UI-012, UI-016
 | Copy, move | File, folder (not the root), a version | **Copy to…** and **Move to…** in the menu of the file's page and of the folder; **Copy to…** in a version's menu (R-UI-013) | R-API-027 | P1 (built) |
 | Edit properties | File, folder | the file's Details | `annotate` | P1 (not built) |
 | Reindex | Repository | its settings (R-UI-087) | `manage` | P1 (built for Debian, **Rebuild all indexes**; the API also rebuilds Ansible, the other formats answer `405`) |
-| Invalidate cache (scope metadata, negative or all, R-API-024) | Remote or virtual repository | its settings | `manage` | MVP (no control yet) |
+| Invalidate cache (scope metadata, negative or all, R-API-024) | A remote or virtual repository that serves | its settings, a closed section **Cache**; path prefix and scope under **Advanced** in the question ([Q-UI-2098](#q-ui-2098--invalidate-cache-is-a-closed-section-of-the-settings-and-its-question-invalidates-everything-unless-advanced-says-otherwise)) | `manage` | MVP (built) |
 | Delete cache ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-045, Q-REPO-505) | A disabled remote repository | a well-known registry's page while it is off (R-UI-188); a remote's settings under **Advanced**, alone there for a holder who may not change them and on a well-known registry (R-UI-087); with a question | `delete` | P1 (built) |
 
 - What the caller may do is one batched check at the page's path (R-UI-005: `deploy`, `overwrite`, `delete`), cached by the session.
@@ -23323,6 +23323,25 @@ other settings reads are.
 **Choice:** (a). **Applied in the spec:** [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-031,
 [authorization.md](authorization.md) Q-AUTHZ-448's list.
 
+### Q-API-553 · The cache flush's body is optional, and one that drops nothing is refused
+
+Status: **Decided by the development agent** on 2026-12-14, building package RS-14 — selected from the options below; it stands until
+the owner objects. Built: `FlushCaches` of [system_caches_api.go](../../internal/api/v1/system_caches_api.go), `Flush` of
+[cache_flush.go](../../internal/sysstate/cache_flush.go).
+
+Context: R-OPS-047 names two parts of `POST /api/v1/system/caches/flush`, the in-process caches of every replica and the negative entries
+of every remote. An operator usually wants both; a diagnosis may want only one.
+
+| Option | For | Against |
+|---|---|---|
+| (a) An optional body `{inProcess, negative}`, both `true` by default; a body that sets both `false` answers `422` at both fields (chosen) | `curl -X POST` with no body does what R-OPS-047 says; one part alone stays possible; a request that would change nothing and still write an audit event is refused | Two members to document |
+| (b) No body, always both | Simplest | No way to empty the replicas' caches without asking every remote's upstream again |
+| (c) Two operations | Each does one thing | Two audit events and two calls for the usual case |
+
+**Choice:** (a). The answer counts what was done: `inProcess` and `negativeRepositories`, the number of remote repositories whose
+negative entries were invalidated. **Applied in the spec:** R-API-024's table;
+[operations-and-observability.md](operations-and-observability.md) R-OPS-047.
+
 ### Q-API-275 · A package in a repository read in part is decided on its document
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
@@ -39924,6 +39943,42 @@ what its upstream sends unchecked (R-DEB-020), a step a person takes on purpose.
 
 **Choice:** (a). A replacement typed before the removal goes with it; the list follows the store. **Applied in the spec:**
 [formats/debian.md](formats/debian.md) R-DEB-020.
+
+### Q-UI-2098 · Invalidate cache is a closed section of the settings, and its question invalidates everything unless Advanced says otherwise
+
+Status: **Decided by the development agent** on 2026-12-14, building package RS-14 — selected from the options below; it stands until
+the owner objects. Built: `RemoteCacheInvalidation` and `CacheInvalidateDialog` of
+[remote-cache.ts](../../web/src/app/features/repositories/remote-cache.ts), `cacheInvalidationSection` of
+[repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts).
+
+Context: R-UI-011 offers **Invalidate cache** on a remote or virtual repository's settings. `POST …/cache/invalidate` takes a path prefix
+and a scope (`metadata` by default); the product rule keeps what only an expert needs out of the main form.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A closed section **Cache** with one button; the question invalidates the whole repository, metadata and misses (`all`); path prefix and scope under **Advanced** in the question (chosen) | One click and a confirmation for the usual wish, "ask the upstream again"; a miss a user waits on is gone too; the expert finds both fields | A wider invalidation than the API's default |
+| (b) The same, with the API's default `metadata` | Matches the API | A package the upstream just published stays a miss for its negative TTL, the case a user most often invalidates for |
+| (c) Prefix and scope in the main section | Visible at once | Two expert fields in the plain path |
+
+**Choice:** (a). A virtual repository has no scope to choose (its merged metadata is all it holds) and gets the prefix alone; a disabled
+repository offers no control, as its operation refuses. The answer is shown as a status line that counts the entries. **Applied in the
+spec:** R-UI-011's table.
+
+### Q-UI-2099 · No screen offers the installation-wide cache flush
+
+Status: **Decided by the development agent** on 2026-12-14, building package RS-14 — selected from the options below; it stands until
+the owner objects.
+
+Context: R-OPS-047 adds `POST /api/v1/system/caches/flush`. No screen of this page names it; the maintenance screens are the admin
+area's system pages.
+
+| Option | For | Against |
+|---|---|---|
+| (a) API only, documented in the manual's maintenance page (chosen) | The flush is a tool of an operator during a diagnosis, who has `curl` at hand; nothing in the plain path; no screen the spec did not ask for | An administrator without a shell needs the API reference |
+| (b) A button on the admin area's system page | One click | A destructive-looking action beside the read-only system view, which every replica's caches refill a second later anyway |
+
+**Choice:** (a); a screen follows when the owner asks for one. **Applied in the spec:**
+[operations-and-observability.md](operations-and-observability.md) R-OPS-047.
 
 ## What this does not cover
 

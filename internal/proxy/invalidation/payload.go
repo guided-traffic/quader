@@ -22,6 +22,10 @@ const (
 	// KindVirtual announces the invalidation of a virtual repository: the merged
 	// entries under the prefix are dropped (R-REPO-020). No row exists.
 	KindVirtual = "virt"
+	// KindReload announces rows of several repositories inserted at once, the negative
+	// part of the installation-wide cache flush (R-OPS-047, Q-OPS-484): every replica
+	// reads every row again instead of receiving one payload per repository.
+	KindReload = "reload"
 )
 
 // Payload is the change payload of the area cache_invalidation. The prefix travels

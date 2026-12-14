@@ -15064,6 +15064,24 @@ type CacheEntryPage struct {
 	NextCursor *string      `json:"nextCursor"`
 }
 
+// CacheFlushRequest What the installation-wide cache flush drops (R-OPS-047); an absent member is `true`.
+type CacheFlushRequest struct {
+	// InProcess Empty every registered in-process cache on every `web` and `worker` replica.
+	InProcess *bool `json:"inProcess,omitempty"`
+
+	// Negative Make the cached misses of every remote repository count as expired; their keys in Valkey stay and expire on their own.
+	Negative *bool `json:"negative,omitempty"`
+}
+
+// CacheFlushResult defines model for CacheFlushResult.
+type CacheFlushResult struct {
+	// InProcess Whether the in-process caches are flushed.
+	InProcess bool `json:"inProcess"`
+
+	// NegativeRepositories The remote repositories whose cached misses now count as expired; 0 when `negative` was `false`.
+	NegativeRepositories int64 `json:"negativeRepositories"`
+}
+
 // CacheInvalidateRequest defines model for CacheInvalidateRequest.
 type CacheInvalidateRequest struct {
 	// Path A canonical path or package name prefix of whole segments; empty is the whole repository.
@@ -34606,6 +34624,9 @@ type AcknowledgeStorageFindingJSONRequestBody = StorageFindingAcknowledgeInput
 // PutSystemBannerJSONRequestBody defines body for PutSystemBanner for application/json ContentType.
 type PutSystemBannerJSONRequestBody = BannerInput
 
+// FlushCachesJSONRequestBody defines body for FlushCaches for application/json ContentType.
+type FlushCachesJSONRequestBody = CacheFlushRequest
+
 // PutLogLevelOverrideJSONRequestBody defines body for PutLogLevelOverride for application/json ContentType.
 type PutLogLevelOverrideJSONRequestBody = LogLevelOverrideInput
 
@@ -37216,6 +37237,9 @@ type ServerInterface interface {
 	// PutSystemBanner Set the system banner
 	// (PUT /api/v1/system/banner)
 	PutSystemBanner(w http.ResponseWriter, r *http.Request)
+	// FlushCaches Flush every cache of the installation
+	// (POST /api/v1/system/caches/flush)
+	FlushCaches(w http.ResponseWriter, r *http.Request)
 	// GetEncryptionStatus Status of the stored-secret key ring
 	// (GET /api/v1/system/encryption)
 	GetEncryptionStatus(w http.ResponseWriter, r *http.Request)
@@ -61977,6 +62001,20 @@ func (siw *ServerInterfaceWrapper) PutSystemBanner(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// FlushCaches operation middleware
+func (siw *ServerInterfaceWrapper) FlushCaches(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FlushCaches(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetEncryptionStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetEncryptionStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -66479,6 +66517,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/log-levels", wrapper.GetLogLevels)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/system/log-levels/override", wrapper.DeleteLogLevelOverride)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/system/log-levels/override", wrapper.PutLogLevelOverride)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/system/caches/flush", wrapper.FlushCaches)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/scanners", wrapper.ListScanners)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/migrations", wrapper.GetMigrationStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/overview", wrapper.GetSystemOverview)

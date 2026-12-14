@@ -818,6 +818,8 @@ func (a *App) apiOptions(doc *v1.Document, bastion v1.BastionServices, legal *le
 		Logging: a.tele.logging, Locks: a.lockReader(),
 		// The deletion pause, seen and ended on Settings › Storage (R-HA-025, wire_deletions.go).
 		Deletions: a.deletionsAPI(),
+		// The installation-wide cache flush (wire_invalidation.go, R-OPS-047).
+		CacheFlush: a.cacheFlushAPI(),
 		// The download limits and the usage overview (wire_limits.go).
 		Limits: a.limitsAPI(),
 		// The download queue of the remote repositories (wire_remote_downloads.go).

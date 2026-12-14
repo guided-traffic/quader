@@ -2,8 +2,8 @@
 
 Status: built, except R-OPS-022 (metadata reindex: the endpoint of [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-016
 rebuilds only a job-built index; npm's and NuGet's rebuild, `mode` and the dry run are not built), R-OPS-027 (support bundle), R-OPS-029 to R-OPS-032 (configuration as code), R-OPS-033 (outgoing mail),
-R-OPS-034 (the table of content types; the headers of a raw download are built), R-OPS-035 to R-OPS-044 (the event outbox and
-webhooks) and R-OPS-047 (installation-wide cache flush), all P1. Of the maintenance tasks of R-OPS-019,
+R-OPS-034 (the table of content types; the headers of a raw download are built) and R-OPS-035 to R-OPS-044 (the event outbox and
+webhooks), all P1. Of the maintenance tasks of R-OPS-019,
 `webhook-retention` and `support-bundle-expiry` are not built.
 
 This page specifies how Quader is run, watched and automated from outside. It covers:
@@ -3452,6 +3452,21 @@ closed a path that let someone write into Valkey (H-49). It never deletes Valkey
   flush. After the flush, `npm view left-pad --registry …/web/npm-remote/` reaches the upstream, and
   `valkey-cli EXISTS` still finds the key: Quader deleted nothing in Valkey.
 - `MONITOR` on the Valkey primary during the flush shows no `SCAN`, `KEYS` or `DEL`.
+
+Built: the flush entry `{"kind":"flush","id":…}` in the area `cache`, applied once per replica by the `FlushListener` of
+[cache_flush.go](../../internal/sysstate/cache_flush.go) ([Q-OPS-483](#q-ops-483--a-flush-entry-carries-an-id-and-a-resynchronised-area-cache-flushes-every-cache)),
+and the negative part as one statement and one change of the kind `reload`
+([Q-OPS-484](#q-ops-484--the-negative-part-is-one-statement-and-one-reload-not-a-change-per-repository)); the body is optional and one
+that drops nothing answers `422` ([Q-API-553](api-and-ui.md#q-api-553--the-cache-flushs-body-is-optional-and-one-that-drops-nothing-is-refused)),
+and no screen offers it ([Q-UI-2099](api-and-ui.md#q-ui-2099--no-screen-offers-the-installation-wide-cache-flush)). Tests:
+`TestR_OPS_047_AFlushEntryEmptiesEveryCacheOnce` and `TestR_OPS_047_TheFlushWritesWhatItIsAskedInOneTransaction`
+([cache_flush_test.go](../../internal/sysstate/cache_flush_test.go)), the operation `TestR_OPS_047_TheCacheFlushOperation`
+([system_caches_api_test.go](../../internal/api/v1/system_caches_api_test.go)); a cached miss gone on two replicas, each counting
+`reason="admin"`, with its key still in Valkey, `TestR_OPS_047_TheFlushReachesEveryReplica`
+([test/integration/proxy](../../test/integration/proxy/cache_flush_test.go)); the role `api` against PostgreSQL,
+`TestR_OPS_047_CacheFlushOnTheRoleAPI` ([test/integration/api](../../test/integration/api/cache_flush_test.go)). The criteria's five
+replicas with Valkey stopped and `MONITOR` are not run: the propagation is the change log's, tested in
+[test/integration/coordination](../../test/integration/coordination/), and the code issues no Valkey command.
 
 ### R-OPS-022 · Metadata reindex
 Priority: **P1** · Covers: API-041, OPS-070
@@ -8354,6 +8369,39 @@ minute. **Applied in the spec:** R-OPS-012 (propagation), the area table of [arc
 [log_levels.go](../../internal/sysstate/log_levels.go), `ApplyOverride` of [logger.go](../../internal/observability/logger.go),
 [wire_log_levels.go](../../internal/app/wire_log_levels.go). ADR:
 [ADR-502](../decisions.md#adr-502--a-log-level-override-is-stored-once-and-every-replica-applies-and-reverts-it-itself).
+
+### Q-OPS-483 · A flush entry carries an ID, and a resynchronised area `cache` flushes every cache
+
+Status: **Decided by the development agent** on 2026-12-14, building package RS-14; it stands until the owner objects.
+
+R-OPS-047 writes a flush entry to the area `cache`. A replica applies every change of an area up to three times (its own commit, the
+Valkey message, the poll), and a poll that resynchronises an area skips what lies in the gap.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) An ID per flush, a listener beside the registry (chosen) | `{"kind":"flush","id":"<random>"}`; the `FlushListener` remembers the last 16 IDs and calls `Registry.FlushAll("admin")` once per ID; a resynchronised area `cache` (a gap, an unknown payload version, an epoch that went backwards) flushes every cache with that reason | One flush, one count per cache on every replica; a skipped entry is not lost | 16 IDs held per replica |
+| (b) No ID | Every arrival flushes | Simpler | `quader_cache_flushes_total{reason="admin"}` counts two or three per flush, and a cache filled between arrivals is emptied again |
+| (c) A change area of its own | A migration seeds its epoch | The area says what it carries | A migration for what the area `cache` was registered for (R-ARCH-018) |
+
+**Choice:** (a). The cache package stays a leaf: the listener lives in [cache_flush.go](../../internal/sysstate/cache_flush.go), which
+owns the other kinds of the area. **Applied in the spec:** R-OPS-047 (Built). Code: [wire_coordination.go](../../internal/app/wire_coordination.go).
+
+### Q-OPS-484 · The negative part is one statement and one reload, not a change per repository
+
+Status: **Decided by the development agent** on 2026-12-14, building package RS-14; it stands until the owner objects.
+
+R-OPS-047 inserts one invalidation of scope `negative` for every remote repository in one transaction. The payload of
+`cache_invalidation` carries one row ([Q-OPS-154](#q-ops-154--the-change-payload-of-cache_invalidation-carries-the-whole-row)).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) One `INSERT … SELECT` and one change `{"k":"reload"}` (chosen) | Every replica's set reads every row again, as after a gap | One statement and one change whatever the number of remotes | The rows are in force once the reload ran, milliseconds after the change |
+| (b) One insert and one change `add` per repository | The rows travel in the payloads | No query on the replicas | With 500 remotes 500 statements, 500 changes and 500 Valkey messages in one transaction |
+
+**Choice:** (a). The rows are counted in the answer; no `repository.cache_invalidated` is written, the flush's
+`system.caches_flushed` is. A remote that is being deleted gets no row. **Applied in the spec:** R-OPS-047 (Built). Code:
+`InvalidateNegativeEverywhereTx` of [service.go](../../internal/proxy/invalidation/service.go), `InvalidationInsertNegativeAll` of
+[invalidation.sql](../../internal/meta/postgres/queries/invalidation.sql).
 
 ## What this does not cover
 

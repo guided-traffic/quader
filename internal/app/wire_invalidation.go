@@ -6,6 +6,7 @@ import (
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/proxy/invalidation"
+	"github.com/guided-traffic/quader/internal/sysstate"
 )
 
 // AreaInvalidation is the cache invalidation of remote repositories.
@@ -82,6 +83,21 @@ func (a *App) cacheAPI() v1.CacheServices {
 	}
 	out.Authz = a.decider()
 	return out
+}
+
+// cacheFlushAPI is the installation-wide cache flush behind POST /api/v1/system/caches/flush (R-OPS-047): the flush entry in the area
+// cache and the negative invalidations of every remote repository; nil on a replica without the database or the service, which answers
+// 503.
+func (a *App) cacheFlushAPI() v1.CacheFlusher {
+	in, inv := part[infra](a.parts), part[invalidationArea](a.parts)
+	if in.db == nil || in.changes == nil || inv.svc == nil {
+		return nil
+	}
+	f, err := sysstate.NewCacheFlush(sysstate.CacheFlushOptions{Runner: in.db, Notifier: in.changes, Negatives: inv.svc, Recorder: in.rec})
+	if err != nil {
+		return nil
+	}
+	return f
 }
 
 // registerInvalidationJobs registers the fold task (R-REPO-045). The handler finds

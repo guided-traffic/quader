@@ -289,7 +289,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `system`
 
 <details>
-<summary>44 events</summary>
+<summary>45 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
@@ -316,6 +316,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `system.backup.failed` | with the change | `backupId`, `code` |
 | `system.backup.target_adopted` | with the change | `previousIncarnation` |
 | `system.banner_changed` | with the change | `changes` |
+| `system.caches_flushed` | with the change | `inProcess`, `negativeRepositories` |
 | `system.deletions_paused` | with the change | `reason` |
 | `system.deletions_resumed` | with the change | `pausedAt`, `reason` |
 | `system.job.cancelled` | with the change | `jobId`, `kind` |
