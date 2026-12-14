@@ -114,6 +114,7 @@ publish-npm:
       printf 'Authorization: Bearer %s\n' "$QUADER_TOKEN" | curl -sS -X DELETE -H @- "$QUADER_URL/api/v1/tokens/current"
 ```
 
+- npm 11, pnpm 11 and 12 and Yarn 4 publish without this script: [trusted publishing](npm-trusted-publishing.md).
 - A job's own `id_tokens` replaces those of `default:`. The ID token serves the whole job: single use is off.
 - GitLab 18.4 or later: an older one sends no `job_project_id` and gets `required_claim_missing`. A fork's merge request pipeline
   gets no token (`fork_pipeline_refused`).

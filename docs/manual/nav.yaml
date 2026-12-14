@@ -26,6 +26,7 @@ sections:
       - { id: usage-and-limits, kind: task }
       - { id: ci-pipelines, kind: task }
       - { id: ci-jobs, kind: task }
+      - { id: npm-trusted-publishing, kind: task }
 
   - id: formats
     title: Formats

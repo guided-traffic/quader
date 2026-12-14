@@ -91,6 +91,12 @@ export interface DocPages {
     | 'the-exchange'
     | 'use-the-token'
     | 'when-the-exchange-is-refused';
+  'use/npm-trusted-publishing':
+    | 'how-it-works'
+    | 'pnpm-and-yarn'
+    | 'the-gitlab-job'
+    | 'what-the-trust-takes'
+    | 'when-the-publish-is-refused';
   'formats/client-setup':
     | 'addresses'
     | 'install-through-a-bastion'

@@ -54,6 +54,7 @@ npm search <words> [scope:<scope>] [keywords:<k1,k2>]   # pnpm search; Yarn has 
 ```
 
 Installing needs read, publishing and dist-tags deploy, unpublishing delete ([Permissions](../administer/permissions.md)); through a virtual repository you also need read on the members you install from.
+A GitLab job publishes without a stored token by [trusted publishing](../use/npm-trusted-publishing.md).
 
 | Class | What a client meets |
 |---|---|
