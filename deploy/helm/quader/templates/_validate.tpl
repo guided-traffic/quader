@@ -276,6 +276,9 @@ fullnameOverride that fit. A name that carries a value of the installation (a po
 {{- fail (printf "quader: gateway.create.listeners entry %s is HTTPS without tls.certificateRefs: the Gateway terminates TLS with a Secret the chart does not create; name an existing one, or the one cert-manager issues through gateway.create.annotations (example: tls: {certificateRefs: [{name: quader-tls}]})" $l.name) -}}
 {{- end -}}
 {{- end -}}
+{{- if not (include "quader.gatewayRouteListeners" . | fromYamlArray) -}}
+{{- fail "quader: gateway.create.listeners has no HTTPS listener: the HTTPRoute attaches only to the Gateway's HTTPS listeners, so Quader is never served in plain text (Q-HA-562); add an HTTPS listener, or, where a load balancer in front of the Gateway ends TLS, set gateway.create.routeHTTPListeners: true" -}}
+{{- end -}}
 {{- end -}}
 {{- $reqMs := int (include "quader.gatewayDurationMs" $v.gateway.timeouts.request) -}}
 {{- $backMs := int (include "quader.gatewayDurationMs" $v.gateway.timeouts.backendRequest) -}}

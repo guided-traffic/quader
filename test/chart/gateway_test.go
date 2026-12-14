@@ -209,8 +209,9 @@ func TestR_HA_038_GatewayAPIExposure(t *testing.T) {
 func gatewayCreateSet() string { return filepath.Join(chartDir, "ci", "gateway-create.yaml") }
 
 // TestR_HA_053_ChartCreatedGateway (R-HA-053): gateway.create.enabled renders the Gateway <fullname>-gateway of the class with the
-// listeners of the values, as an ordinary object of the release that helm uninstall removes, and attaches the HTTPRoute to it
-// before gateway.parentRefs; the chart creates no TLS Secret; the values are checked before anything is created.
+// listeners of the values, as an ordinary object of the release that helm uninstall removes, and attaches the HTTPRoute to its HTTPS
+// listeners by sectionName before gateway.parentRefs, to an HTTP listener only with gateway.create.routeHTTPListeners; the chart
+// creates no TLS Secret; the values are checked before anything is created.
 func TestR_HA_053_ChartCreatedGateway(t *testing.T) {
 	t.Parallel()
 	t.Run("no Gateway without gateway.create", func(t *testing.T) {
@@ -260,8 +261,32 @@ func TestR_HA_053_ChartCreatedGateway(t *testing.T) {
 	t.Run("the HTTPRoute attaches to the Gateway of the release first, then to gateway.parentRefs", func(t *testing.T) {
 		t.Parallel()
 		pr := list(find(docs, "HTTPRoute", "quader"), "spec", "parentRefs")
-		if len(pr) != 2 || str(pr[0], "name") != "quader-gateway" || at(pr[0], "namespace") != nil || str(pr[1], "name") != "shared" {
+		if len(pr) != 2 || str(pr[0], "name") != "quader-gateway" || str(pr[0], "sectionName") != "https" || at(pr[0], "namespace") != nil ||
+			str(pr[1], "name") != "shared" {
 			t.Errorf("parentRefs = %v", pr)
+		}
+	})
+
+	// An HTTP listener beside the HTTPS one, as an operator adds it for a redirect.
+	plain := []string{"gateway.create.listeners[1].name=http", "gateway.create.listeners[1].protocol=HTTP", "gateway.create.listeners[1].port=80"}
+	t.Run("an HTTP listener of the Gateway does not carry the route, so Quader is never served there in plain text", func(t *testing.T) {
+		t.Parallel()
+		_, d := render(t, []string{gatewayCreateSet()}, plain...)
+		if ls := list(find(d, "Gateway", "quader-gateway"), "spec", "listeners"); len(ls) != 2 {
+			t.Fatalf("listeners = %v", ls)
+		}
+		pr := list(find(d, "HTTPRoute", "quader"), "spec", "parentRefs")
+		if len(pr) != 2 || str(pr[0], "sectionName") != "https" || str(pr[1], "name") != "shared" {
+			t.Errorf("parentRefs = %v, want the HTTPS listener of quader-gateway and shared alone", pr)
+		}
+	})
+
+	t.Run("with gateway.create.routeHTTPListeners the route attaches to the HTTP listener too", func(t *testing.T) {
+		t.Parallel()
+		_, d := render(t, []string{gatewayCreateSet()}, append(plain, "gateway.create.routeHTTPListeners=true")...)
+		pr := list(find(d, "HTTPRoute", "quader"), "spec", "parentRefs")
+		if len(pr) != 3 || str(pr[0], "sectionName") != "https" || str(pr[1], "name") != "quader-gateway" || str(pr[1], "sectionName") != "http" {
+			t.Errorf("parentRefs = %v, want both listeners of quader-gateway, then shared", pr)
 		}
 	})
 
@@ -292,6 +317,8 @@ func TestR_HA_053_ChartCreatedGateway(t *testing.T) {
 		renderFails(t, []string{gatewayCreateSet()}, []string{"gateway.create.listeners[1].name=https", "gateway.create.listeners[1].protocol=HTTP", "gateway.create.listeners[1].port=80"},
 			"names the listener https twice")
 		renderFails(t, []string{gatewayCreateSet()}, []string{"gateway.create.listeners[0].port=0"}, "/gateway/create/listeners/0/port")
+		renderFails(t, []string{gatewayCreateSet()}, []string{"gateway.create.listeners[0].protocol=HTTP", "gateway.create.listeners[0].port=80", "gateway.create.listeners[0].tls=null"},
+			"gateway.create.listeners has no HTTPS listener", "gateway.create.routeHTTPListeners")
 	})
 }
 

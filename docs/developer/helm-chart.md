@@ -640,7 +640,7 @@ tests in `chart_test.go` assert both, row by row.
 | `restore.enabled` without `restore.backupId` (its form is the command's to check); with a replica count above 0 or an autoscaler on any role, pool or endpoint pool | implemented, naming `restore.enabled` and the value; the replica minimums do not apply meanwhile (Q-HA-148) |
 | a chart-managed key of the backup set inside `config` (`backup.manual_run`, `backup.target.ca_file`, the three credential files) | implemented |
 | pooler (`session_host`, control endpoint), `contentOrigin` | with those features |
-| `gateway.create.enabled` without `gateway.enabled` or the `Gateway` kind, without `gatewayClassName` or `listeners`, with two listeners of one name or an `HTTPS` listener without `tls.certificateRefs`; `service.loadBalancerSourceRanges` without `type: LoadBalancer`, `service.externalTrafficPolicy` with `ClusterIP`, `SingleStack` with two `ipFamilies`; a grace period below the drain delay + 15 s + a `preStop` sleep | implemented |
+| `gateway.create.enabled` without `gateway.enabled` or the `Gateway` kind, without `gatewayClassName` or `listeners`, with two listeners of one name, an `HTTPS` listener without `tls.certificateRefs`, or no listener the route attaches to (no `HTTPS` one without `routeHTTPListeners`); `service.loadBalancerSourceRanges` without `type: LoadBalancer`, `service.externalTrafficPolicy` with `ClusterIP`, `SingleStack` with two `ipFamilies`; a grace period below the drain delay + 15 s + a `preStop` sleep | implemented |
 | `gateway.enabled` without the Gateway API (`.Capabilities` lacks `gateway.networking.k8s.io/v1/HTTPRoute`; with `helm template` pass `--api-versions gateway.networking.k8s.io/v1/HTTPRoute`), without `gateway.parentRefs`, or with `gateway.timeouts.backendRequest` above `gateway.timeouts.request` (a request timeout of `0s` is no timeout and exceeds nothing); `metrics.serviceMonitor.namespace` other than the release namespace while `tls.enabled` (the CA Secret is read from the ServiceMonitor's namespace) | implemented; a timeout that is no Gateway API duration is the schema's |
 | a `ReadWriteMany` spool, `--set ingress.path=…`, any unknown key | schema |
 
@@ -649,7 +649,7 @@ tests in `chart_test.go` assert both, row by row.
 ## The HTTPRoute
 
 `gateway.enabled` renders one HTTPRoute `<fullname>` ([httproute.yaml](../../deploy/helm/quader/templates/httproute.yaml), R-HA-038) for the
-default endpoint: its parents (the Gateway of the release first, then `gateway.parentRefs`), `hostnames` (default the host of `config.server.base_url`), and one rule per row of
+default endpoint: its parents (the Gateway of the release first, by `sectionName` to each `HTTPS` listener and to an `HTTP` one only with `gateway.create.routeHTTPListeners`, then `gateway.parentRefs`), `hostnames` (default the host of `config.server.base_url`), and one rule per row of
 `quader.edgeRules`, the table the Ingress reads, each a `PathPrefix` match to the Service of its role on `service.port`, with
 `gateway.timeouts` and `gateway.filters` on every rule and `gateway.extraRules` appended.
 The Ingress and the HTTPRoute may run together. The BackendTLSPolicies are `tls.backendTLSPolicy`'s and do not depend on `gateway.enabled`.

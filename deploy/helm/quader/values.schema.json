@@ -4858,6 +4858,9 @@
               "additionalProperties": {
                 "type": "string"
               }
+            },
+            "routeHTTPListeners": {
+              "type": "boolean"
             }
           }
         }

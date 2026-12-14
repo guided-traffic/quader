@@ -15316,10 +15316,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HA
 
-289 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
+290 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
 
 <details>
-<summary>Q-HA: 289 questions</summary>
+<summary>Q-HA: 290 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15612,6 +15612,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-559](spec/ha-and-helm.md#q-ha-559--the-cross-site-drill-is-a-measurement-the-lag-window-a-test-in-process) | The cross-site drill is a measurement, the lag window a test in process | Decided by the development agent | (a) The lag window as an integration test, the drill run once as a measurement whose numbers stand in R-HA-026 | — |
 | [Q-HA-560](spec/ha-and-helm.md#q-ha-560--the-recovery-sites-release-runs-no-migration-job-while-its-database-is-a-replica) | The recovery site's release runs no migration Job while its database is a replica | Decided by the development agent | (a) `migrations.mode: disabled` in the recovery site's values until the failover's post-restore upgrade, which turns it back on | — |
 | [Q-HA-561](spec/ha-and-helm.md#q-ha-561--the-recovery-sites-release-leaves-the-lost-sites-connection-out-until-that-site-is-back) | The recovery site's release leaves the lost site's connection out until that site is back | Decided by the development agent | (a) The recovery release lists its own connections alone; the lost site's comes back into the values when its site does | — |
+| [Q-HA-562](spec/ha-and-helm.md#q-ha-562--the-route-attaches-to-the-https-listeners-of-the-charts-gateway-alone) | The route attaches to the HTTPS listeners of the chart's Gateway alone | Decided by the development agent on 2026-12-14 | (a) The route attaches by `sectionName` to each `HTTPS` listener; to `HTTP` listeners too only with `gateway.create.routeHTTPListeners: true`; listeners none of which it attaches to are refused | — |
 
 </details>
 

@@ -1,7 +1,8 @@
 {{- if .Values.gateway.enabled }}
 {{- /*
 The Gateway API edge of the default endpoint (R-HA-038): one HTTPRoute attached to the Gateway of gateway.create
-(R-HA-053) when the chart creates one, and to gateway.parentRefs (a platform-owned Gateway), with one rule per row of the path table of the Ingress
+(R-HA-053) when the chart creates one, by sectionName to each of its HTTPS listeners (its HTTP listeners too only with
+gateway.create.routeHTTPListeners, Q-HA-562), and to gateway.parentRefs (a platform-owned Gateway), with one rule per row of the path table of the Ingress
 (templates/_edge.tpl: PathPrefix matches by whole path elements, the longest wins), each to the Service of
 its role on the port http, with the timeouts and filters of the values on every rule. The rules are fixed,
 not values; gateway.extraRules are appended after them. Ingress and HTTPRoute may run side by side. The
@@ -29,7 +30,10 @@ metadata:
 spec:
   parentRefs:
     {{- if $gw.create.enabled }}
-    - name: {{ include "quader.fullname" . }}-gateway
+    {{- range $l := include "quader.gatewayRouteListeners" . | fromYamlArray }}
+    - name: {{ include "quader.fullname" $ }}-gateway
+      sectionName: {{ $l | quote }}
+    {{- end }}
     {{- end }}
     {{- with $gw.parentRefs }}
     {{- toYaml . | nindent 4 }}

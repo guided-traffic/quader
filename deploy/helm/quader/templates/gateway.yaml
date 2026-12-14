@@ -2,7 +2,8 @@
 {{- /*
 The Gateway of the release (R-HA-053), for a single-tenant cluster: <fullname>-gateway (the suffix keeps it apart from the Services
 some implementations create under the Gateway's name), of gateway.create.gatewayClassName, with the listeners of the values as
-given. The HTTPRoute attaches to it (templates/httproute.yaml). The chart creates no TLS Secret: a listener's certificateRefs name an
+given. The HTTPRoute attaches to its HTTPS listeners by sectionName, to its HTTP listeners only with
+gateway.create.routeHTTPListeners (templates/httproute.yaml, Q-HA-562). The chart creates no TLS Secret: a listener's certificateRefs name an
 existing Secret, or one cert-manager's Gateway support issues from gateway.create.annotations. An ordinary object of the release, so
 helm uninstall removes it. The values are checked in templates/_validate.tpl.
 */ -}}

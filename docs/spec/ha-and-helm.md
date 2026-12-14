@@ -5629,6 +5629,7 @@ gateway:
     gatewayClassName: ""                # example: envoy-gateway
     listeners: []                       # example: [{name: https, protocol: HTTPS, port: 443, tls: {certificateRefs: [{name: quader-tls}]}}]
     annotations: {}                     # example: {cert-manager.io/cluster-issuer: letsencrypt}
+    routeHTTPListeners: false           # the route attaches to the HTTPS listeners alone (Q-HA-562)
 
 endpoints: {}                           # only the default endpoint; every key in endpoints.md
 
@@ -6198,15 +6199,17 @@ the Gateway on kind is not built ([Q-HA-558](#q-ha-558--the-charts-edge-and-exte
 
 - `gateway.create.enabled: true` renders a Gateway named `<fullname>-gateway` with
   `gateway.create.gatewayClassName`, `gateway.create.listeners` (rendered with `tpl`) and `gateway.create.annotations`, and attaches the
-  HTTPRoute of R-HA-038 to it, before any entry of `gateway.parentRefs` ([Q-HA-556](#q-ha-556--the-httproute-attaches-to-the-gateway-of-the-release-and-to-gatewayparentrefs)).
+  HTTPRoute of R-HA-038 to it, before any entry of `gateway.parentRefs` ([Q-HA-556](#q-ha-556--the-httproute-attaches-to-the-gateway-of-the-release-and-to-gatewayparentrefs)),
+  by `sectionName` to each `HTTPS` listener; to an `HTTP` listener only with `gateway.create.routeHTTPListeners: true`, for a load
+  balancer that ends TLS in front of the Gateway ([Q-HA-562](#q-ha-562--the-route-attaches-to-the-https-listeners-of-the-charts-gateway-alone)).
   The suffix avoids clashes with Services that some implementations create. It is meant for single-tenant clusters; shared clusters
   attach to a platform-owned Gateway. It is an ordinary object of the release, so `helm uninstall` removes it.
 - The chart does not create a TLS Secret for the listener. Certificates come from an existing Secret
-  or from cert-manager's Gateway support, which reads its issuer from `gateway.create.annotations`. A listener of protocol `HTTP`
-  serves Quader in plain text ([H-3634](../security/transport-encryption.md#h-3634--an-http-listener-of-the-charts-gateway-serves-quader-in-plain-text)).
+  or from cert-manager's Gateway support, which reads its issuer from `gateway.create.annotations`. An `HTTP` listener stays free for
+  the operator's redirect route (`extraObjects`).
 - Refused at render time (R-HA-029): `gateway.create.enabled` without `gateway.enabled`, a cluster without the `Gateway` kind, an
-  empty `gatewayClassName` or `listeners`, two listeners of one name, and an `HTTPS` listener without `tls.certificateRefs` (or
-  `tls.options`).
+  empty `gatewayClassName` or `listeners`, two listeners of one name, an `HTTPS` listener without `tls.certificateRefs` (or
+  `tls.options`), and listeners none of which the route attaches to.
 
 Acceptance criteria: with Envoy Gateway in kind and `gateway.create.enabled: true`, R-HA-038's
 criteria pass through the chart-created Gateway, and `helm uninstall` removes it.
@@ -13985,6 +13988,24 @@ lost site's connection left out, the same step took 8.9 s and 10.5 s (runs 2 and
 | (c) verify ends a connection's checks once it proves unreachable | A change of `storage verify` | Both lists work | A change of R-STOR-058 for a case (a) avoids; open as a recommendation |
 
 **Choice:** (a). **Applied in the spec:** R-HA-026 (topology). **Built:** the drill's values ([up.sh](../../hack/dr-drill/up.sh)).
+
+### Q-HA-562 · The route attaches to the HTTPS listeners of the chart's Gateway alone
+
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects.
+
+Context: the HTTPRoute attached to the chart's Gateway as a whole, so an `HTTP` listener served Quader in plain text, bearer tokens,
+Basic credentials and session cookies included. An `HTTP` listener has two uses: a redirect to HTTPS, and TLS ended by a load
+balancer in front of the Gateway.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The route attaches by `sectionName` to each `HTTPS` listener; to `HTTP` listeners too only with `gateway.create.routeHTTPListeners: true`; listeners none of which it attaches to are refused (chosen) | An `HTTP` listener carries only what the operator attaches, a redirect route | Both uses work; plain text needs one value that says why | One value more |
+| (b) An `HTTP` listener refused unless a value allows it | The route still attaches to the whole Gateway | One check | The value that allows the redirect's listener also puts Quader on it in plain text |
+| (c) The chart renders the redirect route itself | — | One step less for the operator | A route the chart owns for a policy that is the operator's; nothing it does that `extraObjects` cannot |
+
+**Choice:** (a). **Applied in the spec:** R-HA-053. **Built:** `quader.gatewayRouteListeners` of
+[_edge.tpl](../../deploy/helm/quader/templates/_edge.tpl), [httproute.yaml](../../deploy/helm/quader/templates/httproute.yaml),
+[_validate.tpl](../../deploy/helm/quader/templates/_validate.tpl), `TestR_HA_053_ChartCreatedGateway`. Closes H-3634.
 
 ## What this does not cover
 

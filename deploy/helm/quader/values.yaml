@@ -1053,6 +1053,7 @@ gateway:
     gatewayClassName: ""                # required with enabled; example: envoy-gateway
     listeners: []                       # required with enabled; the chart creates no TLS Secret; example: [{name: https, protocol: HTTPS, port: 443, tls: {certificateRefs: [{name: quader-tls}]}}]
     annotations: {}                     # example: {cert-manager.io/cluster-issuer: letsencrypt} (cert-manager issues the Secret of each listener's certificateRefs)
+    routeHTTPListeners: false           # the HTTPRoute attaches to the HTTPS listeners by sectionName, an HTTP listener stays free for a redirect; true attaches it to the HTTP listeners too, only where a load balancer in front of the Gateway ends TLS
 
 # ── Endpoints (docs/spec/endpoints.md) ──────────────────────────
 # Further client entry points, each with its own listener port, Service, Ingress, NetworkPolicy,

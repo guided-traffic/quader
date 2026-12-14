@@ -64,3 +64,21 @@ http for the default endpoint and the endpoint's port number for a further one.
 {{- end -}}
 {{- toYaml (uniq $out) -}}
 {{- end -}}
+
+{{/*
+The listeners of the Gateway of the release (R-HA-053) that the HTTPRoute attaches to, by name, as a YAML list: every HTTPS listener,
+and every HTTP listener only with gateway.create.routeHTTPListeners, which a load balancer that ends TLS in front of the Gateway needs
+(Q-HA-562). An HTTP listener is otherwise left to a redirect route of the operator's, so Quader is never served in plain text there.
+The listeners are rendered with tpl, as gateway.yaml renders them. Argument: the root context.
+*/}}
+{{- define "quader.gatewayRouteListeners" -}}
+{{- $c := .Values.gateway.create -}}
+{{- $out := list -}}
+{{- range $l := include "quader.extension" (dict "root" . "value" $c.listeners) | fromYamlArray -}}
+{{- $p := toString $l.protocol -}}
+{{- if or (eq $p "HTTPS") (and (eq $p "HTTP") $c.routeHTTPListeners) -}}
+{{- $out = append $out (toString $l.name) -}}
+{{- end -}}
+{{- end -}}
+{{- toYaml $out -}}
+{{- end -}}

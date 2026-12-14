@@ -936,7 +936,7 @@ No egress value exists: the chart renders no egress rule and no policy for pods 
 </details>
 
 <details>
-<summary>Exposure · 37 values</summary>
+<summary>Exposure · 38 values</summary>
 
 | Value | Default and description |
 |---|---|
@@ -977,6 +977,7 @@ No egress value exists: the chart renders no egress rule and no policy for pods 
 | `gateway.create.gatewayClassName` | `""`; required with enabled; example: envoy-gateway |
 | `gateway.create.listeners` | `[]`; required with enabled; the chart creates no TLS Secret; example: \[{name: https, protocol: HTTPS, port: 443, tls: {certificateRefs: \[{name: quader-tls}\]}}\] |
 | `gateway.create.annotations` | `{}`; example: {cert-manager.io/cluster-issuer: letsencrypt} (cert-manager issues the Secret of each listener's certificateRefs) |
+| `gateway.create.routeHTTPListeners` | `false`; the HTTPRoute attaches to the HTTPS listeners by sectionName, an HTTP listener stays free for a redirect; true attaches it to the HTTP listeners too, only where a load balancer in front of the Gateway ends TLS |
 
 </details>
 
