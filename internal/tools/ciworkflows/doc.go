@@ -22,4 +22,7 @@
 //
 // The release image's build context keeps every committed file a stage of the Containerfile reads: .dockerignore is applied with
 // Docker's own matcher to git ls-files (R-ARCH-003, docs/developer/releasing.md).
+//
+// No file under .github calls the GitHub CLI, which the runners' image does not have; the API is called with curl
+// (docs/developer/releasing.md, job vuln-perf).
 package ciworkflows

@@ -971,7 +971,9 @@ Job `vuln-perf` runs, after `latency` and every kind leg ([Q-ARCH-325](../spec/a
 integration stack with `QUADER_PERF_GATE=1`: it seeds 100,000 stored versions in SQL, imports the 231,000-record npm dump of the test advisory source,
 evaluates, and measures; it uploads `perf-vuln.json`, the `go test -json` stream and, when the run failed, the replicas' whole logs
 (`perf-vuln-logs/`) as `vuln-perf` (30 days) and, when a scenario is above its target or the run fails, opens an issue that lists the misses
-(the job has `issues: write`, no other job has). A scenario that did not finish is listed as `not finished`, and a scenario that needs it
+(the job has `issues: write`, no other job has) through the REST API with `curl`: the runners' image has no `gh`, and a `gh` call left
+every miss from 2026-12-10 to 2026-12-14 without an issue (`TestNothingUnderGithubCallsTheGitHubCLI` of
+[internal/tools/ciworkflows](../../internal/tools/ciworkflows/ghcli_test.go) fails on one). A scenario that did not finish is listed as `not finished`, and a scenario that needs it
 as `not measured` (V-2 and V-9 need V-1, V-3 to V-8 need V-1 and V-2; [perf/README.md](../../perf/README.md#reading-a-run)). It is the only job of the workflow that
 opens an issue ([Q-VULN-57](../spec/vulnerability-scanning.md#q-vuln-57--the-performance-run-is-a-test-package-on-the-integration-stack-gated-and-reported-by-the-nightly-workflow)).
 

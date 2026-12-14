@@ -849,8 +849,10 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+      # The runners' image has no gh (it is the owner's and not changed for this): the issue is created through the REST API.
       - name: Open a regression issue (a miss or a failed run)
         if: failure() && steps.run.outcome == 'failure'
+        timeout-minutes: 3
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -874,7 +876,12 @@ jobs:
               cat .out/neighbours.md
             fi
           } > "$body"
-          gh issue create --title "Performance regression: vulnerability scanning (R-VULN-028), run ${GITHUB_RUN_ID}" --body-file "$body"
+          jq -n --arg title "Performance regression: vulnerability scanning (R-VULN-028), run ${GITHUB_RUN_ID}" --rawfile body "$body" \
+            '{title: $title, body: $body}' > .out/vuln-perf-issue.json
+          curl -fsS --connect-timeout 10 --max-time 60 --retry 3 -X POST -o .out/vuln-perf-issue-answer.json \
+            -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" -H "Authorization: Bearer ${GH_TOKEN}" \
+            --data-binary @.out/vuln-perf-issue.json "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/issues"
+          jq -r '"opened " + .html_url' .out/vuln-perf-issue-answer.json
 
       - name: Container logs (failure only)
         if: failure() && steps.leg.outputs.run == 'true'
