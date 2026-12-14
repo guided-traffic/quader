@@ -476,6 +476,7 @@ behind it. Specified in R-REPO-054, R-REPO-055 and R-REPO-057; the decisions are
 | `vulnerability_blocked`, `vulnerability_data_missing` | `*mirror.RefusedError{blocked}` | counts it, next item |
 | `populate_not_permitted` | `*mirror.RefusedError{populate_denied}` | counts it, next item |
 | a not-found or forbidden answer of the format's `BeforeArtifact` | `*mirror.RefusedError{gate_refused}` | counts it, next item |
+| (before the engine) the path breaks the rules of a client's path (`repository.CheckPath`, R-ARCH-005, Q-REPO-602) | `*mirror.RefusedError{invalid_path}` | counts it, next item |
 | (before the engine) the repository's patterns do not admit the item's name or path, or, for a pass, the delivery rules do not deliver its version (`MirrorHost.admitted`, Q-REPO-365, R-CUR-017; a row of the download queue stores what the rules do not deliver for examination, Q-CUR-147) | `*mirror.RefusedError{not_admitted}` | counts it, next item |
 | `not_cached_offline` (the repository is offline) | the error as it is: a failure of the item with its own code | stops the pass as offline |
 | `shutting_down` (the shutdown cancelled the request) | wraps `mirror.ErrShuttingDown` | stops, writes nothing |

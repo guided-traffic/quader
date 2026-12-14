@@ -17016,10 +17016,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-303 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+304 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 303 questions</summary>
+<summary>Q-REPO: 304 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17326,6 +17326,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-598](spec/repositories-and-proxy.md#q-repo-598--a-write-that-turns-pass-through-on-is-refused-under-the-installations-switch) | A write that turns pass-through on is refused under the installation's switch | Decided by the development agent on 2026-12-14, building package RS-23 | (a) A create or an update that sets `cache.storeArtifacts` to `false` where it was not is refused with `422 not_applicable` at `/remote/cache/storeArtifacts` while `malware.enabled` is on and the switch lets only checked artifacts be downloaded; a write that keeps a stored `false` is not | — |
 | [Q-REPO-600](spec/repositories-and-proxy.md#q-repo-600--the-cleanup-counts-a-documents-period-from-its-recorded-use-plus-the-records-lag) | The cleanup counts a document's period from its recorded use plus the record's lag | Decided by the development agent on 2026-12-14 (RS-5) | (a) The job removes an entry whose recorded use is older than the period plus 61 minutes | — |
 | [Q-REPO-601](spec/repositories-and-proxy.md#q-repo-601--the-systems-work-is-no-use-of-a-document) | The system's work is no use of a document | Decided by the development agent on 2026-12-14 (RS-5) | (a) Only a client's request is a use; a background request is none | — |
+| [Q-REPO-602](spec/repositories-and-proxy.md#q-repo-602--a-background-fill-refuses-a-path-that-breaks-the-rules-of-a-clients-path-as-invalid_path) | A background fill refuses a path that breaks the rules of a client's path as `invalid_path` | Decided by the development agent on 2026-12-14 (package FC-50) | (a) A reason of its own, `invalid_path`, the code `CheckPath` answers a client with | — |
 
 </details>
 

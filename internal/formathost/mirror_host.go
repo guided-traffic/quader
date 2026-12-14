@@ -223,7 +223,7 @@ func (m *MirrorHost) fillPath(ctx context.Context, repo repository.Repository, p
 	// The path comes from the upstream's index, not from a client: it is held to the rules of a client's path (R-ARCH-005), so no
 	// traversal and no name that displays in another order than its characters have is stored.
 	if err := repository.CheckPath(p.Path); err != nil {
-		return filled{}, refused(mirror.RefusedPatterns, err)
+		return filled{}, refused(mirror.RefusedInvalidPath, err)
 	}
 	bf, ok := backgroundFrom(ctx)
 	if !ok || bf.h != m.h {

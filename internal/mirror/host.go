@@ -143,8 +143,11 @@ const (
 	// RefusedPopulate: the populate check refuses the fill (R-AUTHZ-008).
 	RefusedPopulate = "populate_denied"
 	// RefusedPatterns: the repository's include and exclude patterns do not admit the artifact's package or path (R-REPO-005): a
-	// background fill keeps them as a client's fetch does (R-REPO-065); or the path breaks the rules of a client's path (R-ARCH-005).
+	// background fill keeps them as a client's fetch does (R-REPO-065).
 	RefusedPatterns = "not_admitted"
+	// RefusedInvalidPath: the path breaks the rules of a client's path (R-ARCH-005), the code a client's request with it is answered
+	// (repositories-and-proxy.md Q-REPO-602).
+	RefusedInvalidPath = "invalid_path"
 )
 
 // ErrShuttingDown is wrapped by the error of a background request that the process's shutdown cancelled: the pass stops

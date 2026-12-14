@@ -5279,7 +5279,8 @@ Priority: **MVP** · Covers: API-082, API-083
   Owner keeps it as stored, in either mode, like `remote.mirror` (the format's defaults on a create), and a write that changes
   it answers 422 `mirror_restricted` at `/<format>/mirror` (Q-OCI-22, Q-REPO-295).
 - A path a pass takes from the upstream's index keeps the rules of a client's path ([architecture.md](architecture.md) R-ARCH-005)
-  before anything is fetched; one that breaks them is refused as `not_admitted` and stored nowhere.
+  before anything is fetched; one that breaks them is refused as `invalid_path`, the code a client meets for it, and stored nowhere
+  ([Q-REPO-602](#q-repo-602--a-background-fill-refuses-a-path-that-breaks-the-rules-of-a-clients-path-as-invalid_path)).
 - The well-known upstream of a format needs a bound before a mirror of it is accepted (R-REPO-052, 422 `mirror_unbounded`); its url
   carries no query, as no remote's url does (R-REPO-024, Q-REPO-195).
 
@@ -13029,6 +13030,25 @@ stored, never checked, and never served. The settings page already holds the box
 
 **Choice:** (a). The page reads the switch the same way: the box is read-only under it only while the scanning is on.
 **Applied in the spec:** R-REPO-024 (the refusals), R-REPO-044, Q-REPO-595.
+
+### Q-REPO-602 · A background fill refuses a path that breaks the rules of a client's path as `invalid_path`
+
+Status: **Decided by the development agent** on 2026-12-14 (package FC-50) — selected from the options below; it stands until the owner
+objects. Built: `mirror.RefusedInvalidPath`, `fillPath` of [mirror_host.go](../../internal/formathost/mirror_host.go). Test:
+`TestR_ARCH_005_AMirrorPathKeepsTheRulesOfAClientsPath` (unit).
+
+Context: `fillPath` holds every path a background fill takes from an upstream to `repository.CheckPath` (R-ARCH-005, R-REPO-050) and
+refused one that breaks it with the reason of the patterns, `not_admitted`. A Debian parse that asked a path with a `.` segment
+therefore read "background fill refused: not_admitted" in its job and looked like an admission problem ([formats/debian.md](formats/debian.md)
+Q-DEB-162). No metric carries a refusal's reason (Q-REPO-185); the job's error and the failure of a download-queue row do.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A reason of its own, `invalid_path`, the code `CheckPath` answers a client with (chosen) | The refusal names the rule it broke, in the client's word; the cause it keeps carries the same code | One more reason |
+| (b) `not_admitted` as before | No new reason | Names the patterns for a path no pattern decided |
+| (c) A `*mirror.PermanentError` | The package fails with the cause | A path no client could ask for fails a whole package where a refused item is skipped |
+
+**Choice:** (a). **Applied in the spec:** R-REPO-050.
 
 ## What this does not cover
 
