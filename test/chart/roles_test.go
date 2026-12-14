@@ -693,3 +693,48 @@ func notesOf(t *testing.T, files []string, sets ...string) string {
 	}
 	return out
 }
+
+// TestR_API_017_TheChartRefusesAHandlerTimeoutTheAPIRoleWouldRefuse: the render refuses what quader serve refuses at the start of a role
+// that serves /api/v1/ (validateHandlerTimeout, Q-API-565): config.api.handler_timeout above config.server.shutdown_timeout, or, without
+// one, above the API role's grace period less a preStop sleep, the drain delay and the 5 s margin, for the main Deployment and an api pool
+// alike; an equal bound fits, and the packages role is not held to it. Chart render, seven renders, about a second.
+func TestR_API_017_TheChartRefusesAHandlerTimeoutTheAPIRoleWouldRefuse(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		sets []string
+		want []string
+	}{
+		{
+			"a grace period that leaves less than the default bound",
+			[]string{"api.terminationGracePeriodSeconds=30"},
+			[]string{"config.api.handler_timeout (30s)", "shutdown timeout of api (20 s", "api.terminationGracePeriodSeconds"},
+		},
+		{
+			"a preStop sleep that takes the room",
+			[]string{"api.terminationGracePeriodSeconds=45", "lifecycle.preStop.sleep.seconds=10"},
+			[]string{"config.api.handler_timeout", "shutdown timeout of api (25 s", "preStop sleep of lifecycle 10 s"},
+		},
+		{
+			"a bound above the shutdown timeout set",
+			[]string{"config.server.shutdown_timeout=20s"},
+			[]string{"config.api.handler_timeout (30s) exceeds config.server.shutdown_timeout (20s)"},
+		},
+		{
+			"an api pool with a short grace period",
+			[]string{"api.pools[0].name=a", "api.pools[0].paths={/ui/x}", "api.pools[0].terminationGracePeriodSeconds=30"},
+			[]string{"config.api.handler_timeout", "shutdown timeout of api.pools[a]"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			renderFails(t, required(), tc.sets, tc.want...)
+		})
+	}
+	t.Run("an equal bound, a lowered bound and a short grace period of the packages role render", func(t *testing.T) {
+		t.Parallel()
+		render(t, required(), "api.terminationGracePeriodSeconds=40")
+		render(t, required(), "api.terminationGracePeriodSeconds=30", "config.api.handler_timeout=20s")
+		render(t, required(), "packages.terminationGracePeriodSeconds=30")
+	})
+}

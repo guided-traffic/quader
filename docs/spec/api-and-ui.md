@@ -1045,7 +1045,8 @@ Priority: **MVP** · Covers: quader-only
   later dropped; an answer whose status line left in time is not cut (Q-API-561). Server-wide timeouts are owned by
   [architecture.md](architecture.md). A role that serves `/api/v1/` refuses to start with a bound above `server.shutdown_timeout`, set
   or derived from the grace period (110 s with the chart's defaults, R-HA-011 in [ha-and-helm.md](ha-and-helm.md)), naming both keys,
-  so a node drain never cuts a management request that keeps its bound (Q-API-565). An operation whose data decides its time declares
+  so a node drain never cuts a management request that keeps its bound (Q-API-565); the chart refuses the same values at render time,
+  for every Deployment of the role `api`. An operation whose data decides its time declares
   `x-quader-duration` in the document and is exempt (Q-API-562); R-API-051 states how each kind survives a drain:
 
   | `x-quader-duration` | Operations | A drain |
@@ -23604,7 +23605,8 @@ shapes.
 ### Q-API-565 · The handler timeout may not exceed the shutdown timeout it has to fit in
 
 Status: **Decided by the development agent** on 2026-12-14 (RS-6) — selected from the options below; it stands until the owner
-objects. Built: `validateHandlerTimeout` of [finalize.go](../../internal/config/finalize.go). R-API-017.
+objects. Built: `validateHandlerTimeout` of [finalize.go](../../internal/config/finalize.go), and at the chart's render
+[_validate_roles.tpl](../../deploy/helm/quader/templates/_validate_roles.tpl) (`TestR_API_017_TheChartRefusesAHandlerTimeoutTheAPIRoleWouldRefuse`). R-API-017.
 
 Context: at a drain, a request that started before the listeners stopped gets `server.shutdown_timeout` to end; its own bound,
 `api.handler_timeout` (30 s), ends it within that only if the bound is no longer. The timeout is set, derived from a known grace period

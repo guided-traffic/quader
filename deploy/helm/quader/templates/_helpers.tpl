@@ -200,6 +200,18 @@ Seconds of a duration made of whole hours, minutes and seconds (1h30m, 90s, 5s).
 {{- add (mul $h 3600) (mul $m 60) $sec -}}
 {{- end -}}
 
+{{/*
+A duration of the configuration in milliseconds, for the checks that compare durations the binary compares (R-HA-029): a sequence of
+whole h, m, s and ms terms ("30s", "1m30s", "1500ms"). Argument: dict "key" <the value's name> "value" <the duration>.
+*/}}
+{{- define "quader.durationMs" -}}
+{{- $s := toString .value | trim -}}
+{{- if not (regexMatch "^([0-9]+(h|ms|m|s))+$" $s) -}}
+{{- fail (printf "quader: %s %q is not a duration of whole hours, minutes, seconds and milliseconds (for example 30s, 1m30s or 1500ms)" .key $s) -}}
+{{- end -}}
+{{- include "quader.gatewayDurationMs" $s -}}
+{{- end -}}
+
 {{/* The size of the spool volume of a role. Argument: dict "root" . "role" "packages", optionally "r" with
 the effective values of a Deployment (a pool passes its own). */}}
 {{- define "quader.spoolSize" -}}

@@ -11,6 +11,10 @@ root context.
 
 {{- $drain := include "quader.seconds" (dig "health" "shutdown_drain_delay" "5s" $cfg) | int64 -}}
 {{- $preStop := include "quader.preStopSleep" . | int64 -}}
+{{- $handlerTimeout := dig "api" "handler_timeout" "30s" $cfg -}}
+{{- $handlerMs := include "quader.durationMs" (dict "key" "config.api.handler_timeout" "value" $handlerTimeout) | int64 -}}
+{{- $shutdownTimeout := dig "server" "shutdown_timeout" "0s" $cfg -}}
+{{- $shutdownMs := include "quader.durationMs" (dict "key" "config.server.shutdown_timeout" "value" $shutdownTimeout) | int64 -}}
 {{- $upload := include "quader.bytes" (dig "storage" "upload" "max_size" "10GiB" $cfg) | int64 -}}
 {{- /* The UI's content route admits up to ui.deploy.max_upload_bytes, or storage.upload.max_size when that is 0 (Q-UI-106). */ -}}
 {{- $uiBound := dig "ui" "deploy" "max_upload_bytes" 104857600 $cfg -}}
@@ -47,6 +51,16 @@ root context.
 {{- end -}}
 {{- else if lt (int64 $r.terminationGracePeriodSeconds) (add $drain 15) -}}
 {{- fail (printf "quader: %s.terminationGracePeriodSeconds (%v) must be at least config.health.shutdown_drain_delay + 15 s (%d s)" $u.key $r.terminationGracePeriodSeconds (add $drain 15)) -}}
+{{- end -}}
+{{- /* The check of quader serve on a role that serves /api/v1/ (R-API-017, Q-API-565), at render time: the handler timeout fits in the
+shutdown timeout, set or derived from the grace period less the preStop sleep, the drain delay and the 5 s margin (R-HA-011). */ -}}
+{{- if eq $u.role "api" -}}
+{{- $derivedMs := mul (sub (sub (sub (int64 $r.terminationGracePeriodSeconds) $preStop) $drain) 5) 1000 -}}
+{{- if and (gt $shutdownMs 0) (gt $handlerMs $shutdownMs) -}}
+{{- fail (printf "quader: config.api.handler_timeout (%s) exceeds config.server.shutdown_timeout (%s): a drain would cut a management request that its own bound still lets run, and the pods of %s would refuse to start; lower config.api.handler_timeout or raise config.server.shutdown_timeout (R-API-017)" $handlerTimeout $shutdownTimeout $u.key) -}}
+{{- else if and (eq $shutdownMs 0) (gt $handlerMs $derivedMs) -}}
+{{- fail (printf "quader: config.api.handler_timeout (%s) exceeds the shutdown timeout of %s (%d s: terminationGracePeriodSeconds %v less the preStop sleep of lifecycle %d s, config.health.shutdown_drain_delay %d s and the 5 s margin): a drain would cut a management request that its own bound still lets run, and its pods would refuse to start; lower config.api.handler_timeout or raise %s.terminationGracePeriodSeconds (R-API-017)" $handlerTimeout $u.key (div $derivedMs 1000) $r.terminationGracePeriodSeconds $preStop $drain $u.key) -}}
+{{- end -}}
 {{- end -}}
 {{- with $r.autoscaling -}}
 {{- if .enabled -}}
