@@ -16,18 +16,25 @@ type TokenExplained interface {
 	Explained(ctx context.Context, id string) (token.Info, bool, error)
 }
 
+// GroupReader reads a group by its name, with its switch that marks its members external ([principal.Manager.GetGroup]).
+type GroupReader interface {
+	GetGroup(ctx context.Context, name string) (principal.Group, error)
+}
+
 // ExplainResolver resolves who a decision explanation is about (authz R-AUTHZ-024): a principal by its reference, or a token by its ID
 // with its owner as the principal is now. It reads what a request's authentication reads, without a secret: the principal, its groups
-// and its external status from the principal cache (R-AUTH-023), and the token's row from PostgreSQL. It decides nothing; the
-// decision point builds the subject from the answer and decides on it. *ExplainResolver implements [authz.WhoResolver].
+// and its external status from the principal cache (R-AUTH-023), a group's switch that marks its members external, and the token's row
+// from PostgreSQL. It decides nothing; the decision point builds the subject from the answer and decides on it. *ExplainResolver
+// implements [authz.WhoResolver].
 type ExplainResolver struct {
 	principals principal.Store
+	groups     GroupReader
 	tokens     TokenExplained
 }
 
 // NewExplainResolver creates the resolver.
-func NewExplainResolver(principals principal.Store, tokens TokenExplained) *ExplainResolver {
-	return &ExplainResolver{principals: principals, tokens: tokens}
+func NewExplainResolver(principals principal.Store, groups GroupReader, tokens TokenExplained) *ExplainResolver {
+	return &ExplainResolver{principals: principals, groups: groups, tokens: tokens}
 }
 
 // Principal implements [authz.WhoResolver]: a reference that names no principal is 422 unknown_principal at /principal.
@@ -77,10 +84,22 @@ func (r *ExplainResolver) Token(ctx context.Context, id string) (authz.Who, erro
 	return w, nil
 }
 
-// who is the principal with its groups now; a CI mapping is no group's member.
+// who is the principal with its groups now; a CI mapping is no group's member. A group is external where its switch marks its
+// members external (R-AUTH-044, authz Q-AUTHZ-451), so that its explanation answers for a member as the member's own does.
 func (r *ExplainResolver) who(ctx context.Context, p principal.Principal) (authz.Who, error) {
 	w := authz.Who{Kind: p.Kind, ID: p.ID, Name: p.Name, Active: p.Status == principal.StatusActive, External: p.External}
-	if p.Kind == principal.KindCI || p.Kind == principal.KindGroup {
+	switch p.Kind {
+	case principal.KindCI:
+		return w, nil
+	case principal.KindGroup:
+		if r.groups == nil {
+			return authz.Who{}, unavailable(errors.New("auth: the explanation of a group needs the group reader"))
+		}
+		g, err := r.groups.GetGroup(ctx, p.Name)
+		if err != nil {
+			return authz.Who{}, unavailable(err)
+		}
+		w.External = g.MembersExternal
 		return w, nil
 	}
 	groups, err := r.principals.Groups(ctx, p.ID)

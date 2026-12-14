@@ -513,6 +513,35 @@ func TestR_AUTHZ_024_ExplainSources(t *testing.T) {
 	})
 }
 
+// TestR_AUTHZ_024_AGroupThatMarksItsMembersExternalIsExplainedForAnExternalMember: the explanation of `group:<name>` answers for a
+// member as the member's own request is decided (Q-AUTHZ-451): a group whose switch marks its members external (R-AUTH-044) reads no
+// repository of the level internal and its subject is not internal, while a group without the switch reads it. Unit tier, the fixture
+// and a fake resolver, < 50 ms.
+func TestR_AUTHZ_024_AGroupThatMarksItsMembersExternalIsExplainedForAnExternalMember(t *testing.T) {
+	e := newTestEngine(t, explainFixture().levels("npm-loose", "internal", "internal"), func(o *Options) { o.Ceiling = exposureCeiling() })
+	o, err := NewOwnership(OwnershipOptions{Engine: e})
+	if err != nil {
+		t.Fatal(err)
+	}
+	who := &fakeWho{t: t, principals: map[string]Who{
+		"group:team-web":  {Kind: principal.KindGroup, ID: idWeb, Name: "team-web", Active: true},
+		"group:suppliers": {Kind: principal.KindGroup, ID: "group-suppliers", Name: "suppliers", Active: true, External: true},
+	}}
+	for _, tc := range []struct {
+		group    string
+		internal bool
+	}{{"group:team-web", true}, {"group:suppliers", false}} {
+		x := explainOf(t, o, e.Index(), auditSub, ExplainQuery{Principal: tc.group, Repository: qr("npm-loose"), Actions: []Action{Read}}, who)
+		if x.Subject.Internal != tc.internal || (x.Decision.Outcome == Allow) != tc.internal {
+			t.Errorf("%s: subject internal %v, decision %+v; want internal and a read %v", tc.group, x.Subject.Internal, x.Decision, tc.internal)
+		}
+		s := stepOf(x, CheckLevel, Read)
+		if s == nil || (s.Result == ResultAllow) != tc.internal {
+			t.Errorf("%s: the level's step %+v", tc.group, s)
+		}
+	}
+}
+
 // TestR_AUTHZ_024_ExplainGate: who may ask about whom (Q-AUTHZ-401). Every signed-in caller explains itself and its own tokens (a
 // narrowed token only itself); another principal needs policies:read and identities:read, refused before the reference is resolved;
 // another's token needs tokens:read as well, and a caller without it gets the same 403 for a foreign token and for one that does not

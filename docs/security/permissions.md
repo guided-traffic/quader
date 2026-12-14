@@ -562,8 +562,6 @@ The gaps of the spec pages whose mechanism this page describes:
   repository has no reservation, and a reservation does not reach beyond its repository.
 - [H-22](../spec/authorization.md#h-22--no-two-person-rule-for-permission-changes): no two-person rule for permission changes.
 - [H-45](../spec/api-and-ui.md#h-45--hiding-unauthorized-resources-is-not-timing-safe): hiding unauthorized resources is not timing-safe.
-- [H-2740](../spec/authorization.md#h-2740--the-explanation-of-a-group-answers-for-a-member-that-is-not-external): the explanation of
-  a group that marks its members external reports the level `internal` as read; it widens the answer, never a request.
 
 ### H-102 · A caller that decides several coordinates without `Begin` can straddle an index swap
 

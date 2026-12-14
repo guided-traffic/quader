@@ -8290,7 +8290,7 @@ the trace must be the evaluator's own.
 | The shadowing check | Stated, never probed: it may ask an upstream (R-REPO-048), and an explanation contacts none |
 | The populate check | Named for a read of a remote repository; it decides no asked action. An endpoint's `cache_fill` is not read: a question with an endpoint is answered as on one that fills caches |
 | An endpoint | Optional; without one no exposure is applied and the answer says so (`coordinate.endpoint: null`); an endpoint the configuration does not hold is 422 |
-| A group | What membership in the group gives: its grants, its project role and its system roles, as a member that is no external user; the level `internal` is reported for such a member (H-2740) |
+| A group | What membership in the group gives: its grants, its project role and its system roles, for a member that is external where the group marks its members external (R-AUTH-044, [Q-AUTHZ-451](#q-authz-451--a-group-is-explained-for-an-external-member-where-it-marks-its-members-external)), so the level `internal` reads only for a group without the switch |
 | A CI mapping without a token | Its policy grants, directly and through its groups, are definite; an inline grant whose selectors or patterns render from a job's claims is a `conditional` source, and a refused action it may give is `conditional`. A publish under a `bind_project` grant claims for the job's project, which only a token names: a refusal for that alone is `conditional` |
 | A principal or a token without a working credential | A disabled or locked principal, a revoked or expired token: status 401 with the one step that says so |
 | The words of a step | Each step carries a short English sentence (`detail`) besides its codes, for a copy as text and a client without the screens |
@@ -8302,7 +8302,9 @@ the trace must be the evaluator's own.
 (`Ownership.Explain`), [explain_subject.go](../../internal/auth/explain_subject.go) (`auth.ExplainResolver`),
 [authz_explain_api.go](../../internal/api/v1/authz_explain_api.go). Tests: `TestR_AUTHZ_024_ExplainTheWorkedTrace`,
 `TestR_AUTHZ_024_TheExplanationIsTheDecision`, `TestR_AUTHZ_024_ExplainOwnership`, `TestR_AUTHZ_024_ExplainSources`,
-`TestR_AUTHZ_024_ExplainGate`, `TestR_AUTHZ_024_TheExplanationTakesOneQuestion` (unit) and the subtests R-AUTHZ-024 of
+`TestR_AUTHZ_024_ExplainGate`, `TestR_AUTHZ_024_TheExplanationTakesOneQuestion`,
+`TestR_AUTHZ_024_AGroupThatMarksItsMembersExternalIsExplainedForAnExternalMember`,
+`TestR_AUTHZ_024_TheExplanationResolvesAGroupWithItsSwitchOfExternalMembers` (unit) and the subtests R-AUTHZ-024 of
 `TestR_CI_015_APackageIsBoundToTheProjectThatFirstPublishesIt` (integration, ci: `explainACIToken`).
 
 ### Q-AUTHZ-401 · Who may ask an explanation about whom
@@ -8733,6 +8735,22 @@ the owner objects.
 
 **Applied in the spec:** [ci-federation.md](ci-federation.md) R-CI-040.
 
+### Q-AUTHZ-451 · A group is explained for an external member where it marks its members external
+
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner objects.
+Q-AUTHZ-400 explained `group:<name>` on a subject whose one group is the group and which was internal, so a group whose switch marks its
+members external (R-AUTH-044) reported that the level `internal` reads for a member, which no member's own request is given.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The resolver reads the group's switch and the subject is external where it is on (chosen) | One field read with the group | The answer is the decision a member's request gets; the switch is read when asked, as a request reads it | One more read of the group |
+| (b) Keep the internal subject and say in the answer that a member may be external | A note | No code | The trace's steps still say `internal` reads; a reader trusts the steps |
+| (c) Answer both, for an internal and an external member | Two traces | Complete | A member of a group with the switch is never internal; the second trace is of no one |
+
+**Choice:** (a). A member's own explanation (`user:<name>`) is unchanged. **Applied in the spec:** Q-AUTHZ-400 (the row "A group").
+Code: `Who.subject` of [explain_service.go](../../internal/authz/explain_service.go), `ExplainResolver.who` of
+[explain_subject.go](../../internal/auth/explain_subject.go).
+
 ## What this does not cover
 
 ### H-21 · A generic repository has no reservation, and a reservation is per repository
@@ -8804,15 +8822,6 @@ A writing CI inline grant with `ownership: bind_project` claims a name for the j
 R-CI-015), which is no principal: the effective read (R-AUTHZ-024) lists the mapping, but its `publish` is `owner` only where the
 mapping itself owns the name. Where a project identity owns it, the mapping reads `not-owner`, although the jobs of that one project
 may publish. Live for every name a CI pipeline published under `bind_project`; the name's `ownership.owners` names the identity.
-
-### H-2740 · The explanation of a group answers for a member that is not external
-
-Stage: R-AUTHZ-024's explanation of a principal `group:<name>` (Q-AUTHZ-400). Subject: a group whose switch marks its members
-external (R-AUTH-044). The explanation decides on a subject whose one group is the group, which is internal, so it reports that the
-level `internal` reads for a member; a member of such a group is external and reads no `internal` level. Live for every group that
-marks its members external and every repository whose level is `internal`. The error widens what the answer says, never what a
-request may do: the decision of a member's own request is made on its own subject, and the explanation of the member (`user:<name>`)
-says `internal: false`.
 
 ### H-3010 · A narrowed choice is bound by the project of the path
 

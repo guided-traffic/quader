@@ -107,7 +107,7 @@ func TestR_AUTHZ_030_ATechnicalTokenReadsAsExternalWhileItsIssuerIs(t *testing.T
 		if err != nil || !sub.External || sub.Internal() {
 			t.Errorf("re-check external=%v internal=%v, %v", sub.External, sub.Internal(), err)
 		}
-		who, err := NewExplainResolver(store, explainedTokens{info: info}).Token(ctx, info.ID)
+		who, err := NewExplainResolver(store, nil, explainedTokens{info: info}).Token(ctx, info.ID)
 		if err != nil || !who.External {
 			t.Errorf("explanation external=%v, %v", who.External, err)
 		}

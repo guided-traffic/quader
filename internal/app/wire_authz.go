@@ -145,8 +145,13 @@ func (a *App) authzServices() v1.AuthzServices {
 	az := part[authzArea](a.parts)
 	out := v1.AuthzServices{Policies: az.service, Engine: az.engine, Owners: part[ownershipArea](a.parts).service, Projects: az.projects, Visibility: az.visibility}
 	if id := part[identityArea](a.parts); id.principals != nil && id.tokens != nil {
-		// The decision explanation resolves a principal or a token as the authentication stage reads them (R-AUTHZ-024).
-		out.Explain = auth.NewExplainResolver(id.principals, id.tokens)
+		// The decision explanation resolves a principal or a token as the authentication stage reads them (R-AUTHZ-024), and a
+		// group with its switch that marks its members external (Q-AUTHZ-451).
+		var groups auth.GroupReader
+		if id.manager != nil {
+			groups = id.manager
+		}
+		out.Explain = auth.NewExplainResolver(id.principals, groups, id.tokens)
 	}
 	return out
 }

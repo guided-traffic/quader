@@ -36,7 +36,8 @@ type Who struct {
 	ID, Name string
 	// Active is false for a principal that is disabled or locked: it holds no working credential.
 	Active bool
-	// Groups and External are the principal's groups and external status now (R-AUTH-044), as the principal cache holds them.
+	// Groups and External are the principal's groups and external status now (R-AUTH-044), as the principal cache holds them; for a
+	// group, External is its switch that marks its members external.
 	Groups   []principal.GroupRef
 	External bool
 	// Token is the token explained; nil for a principal.
@@ -237,14 +238,14 @@ func (o *Ownership) tokenSubject(ctx context.Context, idx *Index, caller Subject
 }
 
 // subject is the subject of the principal or token: a user, the break-glass administrator, a service account or a CI token as it
-// would authenticate now; a group as a user with no ID of its own whose one group it is; a CI mapping by its principal (its grants are
-// added by mappingOf). A subject with an endpoint is taken to be on one that fills caches: the explanation does not read an
+// would authenticate now; a group as a user with no ID of its own whose one group it is, external where the group marks its members
+// external (R-AUTH-044, Q-AUTHZ-451), as each member then is; a CI mapping by its principal (its grants are added by mappingOf). A subject with an endpoint is taken to be on one that fills caches: the explanation does not read an
 // endpoint's cache_fill (the populate step says so).
 func (w Who) subject(endpoint string) Subject {
 	s := Subject{Kind: w.Kind, ID: w.ID, Name: w.Name, Groups: slices.Clone(w.Groups), External: w.External, Endpoint: endpoint, CacheFill: endpoint != ""}
 	switch w.Kind {
 	case principal.KindGroup:
-		s = Subject{Kind: principal.KindUser, Groups: []principal.GroupRef{{ID: w.ID, Name: w.Name}}, Endpoint: endpoint, CacheFill: endpoint != ""}
+		s = Subject{Kind: principal.KindUser, Groups: []principal.GroupRef{{ID: w.ID, Name: w.Name}}, External: w.External, Endpoint: endpoint, CacheFill: endpoint != ""}
 	case principal.KindCI:
 		s.Groups, s.Mappings = nil, []string{"ci:" + w.Name}
 	}

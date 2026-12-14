@@ -14134,10 +14134,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTHZ
 
-182 questions on [spec/authorization.md](spec/authorization.md).
+183 questions on [spec/authorization.md](spec/authorization.md).
 
 <details>
-<summary>Q-AUTHZ: 182 questions</summary>
+<summary>Q-AUTHZ: 183 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14323,6 +14323,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-448](spec/authorization.md#q-authz-448--the-guard-is-a-list-of-operations-and-a-check-of-the-principal-a-write-changes) | The guard is a list of operations and a check of the principal a write changes | Decided by the development agent on 2026-12-10 in building Q-AUTHZ-446 | (a) A list of operations that never declare `x-quader-ci: provisioning`, held by a unit test, and a check in the identity services for the principal a system role is bound to | — |
 | [Q-AUTHZ-449](spec/authorization.md#q-authz-449--the-job-on-an-event-is-what-the-tokens-bundle-recorded-without-a-run-url) | The job on an event is what the token's bundle recorded, without a run URL | Decided by the development agent on 2026-12-10 in building Q-AUTHZ-447 | (a) `actor.ci`: `issuer`, `repositoryId`, `repositoryPath`, `ref`, `environment`, `pipelineId`, `jobId`, `triggeredBy` from the bundle, no run URL | — |
 | [Q-AUTHZ-450](spec/authorization.md#q-authz-450--a-narrowed-choice-is-bound-at-the-gate-by-the-project-an-operation-names) | A narrowed choice is bound at the gate by the project an operation names | Decided by the development agent on 2026-12-10 in building Q-AUTHZ-445 | (a) The gate reads the path's `projectKey`; an operation without one answers 403 but `getVersion`, `getJob` and `createProject`; `createProject` and `moveRepository` check the project their body names | [ADR-342](#adr-342--a-pipeline-an-administrator-chooses-provisions-with-a-fixed-bundle-of-capabilities-behind-a-declared-gate) |
+| [Q-AUTHZ-451](spec/authorization.md#q-authz-451--a-group-is-explained-for-an-external-member-where-it-marks-its-members-external) | A group is explained for an external member where it marks its members external | Decided by the development agent on 2026-12-14 | (a) The resolver reads the group's switch and the subject is external where it is on | — |
 
 </details>
 
