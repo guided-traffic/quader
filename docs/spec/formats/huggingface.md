@@ -1119,7 +1119,9 @@ cores, a shared machine at a load average of 39 to 48; the statements counted pe
 | 1,000 files of the model | 3,001: those two and `GetLiveItem` per object, the model's check once | 21.2 s, 21.9 s, 12.8 s | 3: the two lookups and the model's check | 0.30 s, 0.31 s, 0.69 s |
 
 The counts leave out the token's and the system state's cache refreshes that fell into a round (3 statements each). The read check of each
-file costs no statement (its grants are cached).
+file costs no statement (its grants are cached). The lookup reads the model's commits by their unique index and each commit's listing by its primary key, so its read is the model's
+file rows, never a table's; an index on `sha256` stays out, measured with the plans beside the statement in
+[huggingface_local.sql](../../../internal/meta/postgres/queries/huggingface_local.sql).
 
 ### R-HF-028 · LFS transfers into an upload session
 Priority: **P2** · Covers: PKG-HF-005

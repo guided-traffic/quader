@@ -241,7 +241,9 @@ type HuggingFaceLocalFilesBySHA256Row struct {
 // an LFS batch skips and a commit's lfsFile takes from what the model stores (R-HF-027, R-HF-025, Q-HF-75). One statement for the whole
 // list: the model's commits come by the unique index of (repo_id, model, commit_id), their files by their version, and each file's item by
 // items_live_path at prefix || commit || '/' || path (huggingface.FilePath, prefix "models/{id}/"), a live file. Of several files of
-// one SHA-256 the newest commit's is taken.
+// one SHA-256 the newest commit's is taken. Measured (2026-12-14, 11,600 file rows, 51,000 versions; a model of 200 commits of 20 files):
+// no scan of a table; the read is the model's 4,000 file rows, filtered (top node Unique, cost 1,273, 3.8 ms custom and 9 ms generic for
+// 100 sums). No index on sha256: with one, the planner chose in one of two measured states a merge join of 7 million rows (1.4 s).
 func (q *Queries) HuggingFaceLocalFilesBySHA256(ctx context.Context, arg HuggingFaceLocalFilesBySHA256Params) ([]HuggingFaceLocalFilesBySHA256Row, error) {
 	rows, err := q.db.Query(ctx, huggingFaceLocalFilesBySHA256,
 		arg.Prefix,

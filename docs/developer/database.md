@@ -953,7 +953,8 @@ transaction: `CREATE INDEX CONCURRENTLY items_child_folders ON items (repo_id, p
 IS NULL`. It serves `files=false` of the children listing ([storage.md](../spec/storage.md) R-STOR-017, Q-STOR-780), which the copy
 dialog's browse asks: `ListChildFoldersDirect` of [files.sql](../../internal/meta/postgres/queries/files.sql) writes `kind = 'folder'`
 out instead of switching a filter by a parameter, so that a prepared statement's generic plan still matches the partial index; with a
-parameter it would fall back to `items_children` and every file of the level. A file's write pays no entry.
+parameter it would fall back to `items_children` and every file of the level. A file's write pays no entry. Measured on a stack of 4,500
+files in 320 folders: the custom and the generic plan both read `items_child_folders` alone (the comment of the statement).
 
 
 ## The global offline switch (00265)
