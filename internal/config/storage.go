@@ -127,7 +127,7 @@ type StorageS3HTTP struct {
 	IdleTransferTimeout   time.Duration `yaml:"idle_transfer_timeout" default:"60s"`
 	ReceiveWindow         ByteSize      `yaml:"receive_window" default:"256KiB" validate:"min=16KiB,max=1GiB" doc:"HTTP/2 only: how far the store may send ahead of what Quader has read of one object; it bounds what a slow download holds (Q-ARCH-241). The transport's own default is 4 MiB."`
 	ProxyURL              string        `yaml:"proxy_url" default:"" doc:"Empty means the environment."`
-	ProxyCredentialsFile  string        `yaml:"proxy_credentials_file" default:"" secret:"file"`
+	ProxyCredentialsFile  string        `yaml:"proxy_credentials_file" default:"" secret:"file" doc:"One line user:password, sent as Proxy-Authorization: Basic to proxy_url alone and read again within a second of a change (R-STOR-034). Needs proxy_url."`
 	NoProxy               string        `yaml:"no_proxy" default:""`
 }
 
@@ -534,6 +534,9 @@ func (s *Storage) finalizeEndpoints(sources map[string]Source) {
 func (s *Storage) validateObjectStore(r *Report) {
 	o := s.ObjectStore
 	rejectUserinfo(r, "object_store.http.proxy_url", o.HTTP.ProxyURL, "storage.object_store.http.proxy_credentials_file")
+	if o.HTTP.ProxyCredentialsFile != "" && o.HTTP.ProxyURL == "" {
+		r.Add("object_store.http.proxy_credentials_file", "needs object_store.http.proxy_url: the credential is never sent to a proxy of the environment")
+	}
 	if o.Multipart.PartSize > o.Multipart.Threshold {
 		r.Add("object_store.multipart.part_size", "must not exceed object_store.multipart.threshold")
 	}

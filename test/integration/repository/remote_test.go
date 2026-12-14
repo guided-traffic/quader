@@ -310,12 +310,30 @@ func TestRemoteSettings(t *testing.T) {
 		}
 	})
 
-	t.Run("R-REPO-008 the P1 members are refused until they are built", func(t *testing.T) {
-		_, err := r.svc.Create(ctx, caller, "it", []byte(`{"key":"npm-p1","class":"remote","format":"npmlike","remote":{"url":"https://r.example/","headers":[{"name":"X-Api-Key","value":{"value":"k"},"sensitive":true}],"clientCertificate":"mtls"}}`))
+	t.Run("R-REPO-034 R-REPO-036 a remote names a client certificate that exists and seals a sensitive header", func(t *testing.T) {
+		doc := `{"key":"npm-mtls","class":"remote","format":"npmlike","remote":{"url":"https://r.example/","clientCertificate":"partner",` +
+			`"headers":[{"name":"X-Tenant","value":"team-a"},{"name":"X-Api-Key","value":{"value":"k-` + "123" + `"},"sensitive":true}]}}`
+		_, err := r.svc.Create(ctx, caller, "it", []byte(doc))
 		wantCode(t, err, 422, errs.CodeValidation)
-		got := fieldCodes(t, err)
-		if got["/remote/headers"] != errs.CodeNotApplicable || got["/remote/clientCertificate"] != errs.CodeNotApplicable {
+		if got := fieldCodes(t, err); got["/remote/clientCertificate"] != "unknown_reference" {
 			t.Fatalf("fields = %v", got)
+		}
+		e.exec(`INSERT INTO client_certificates (name, certificate_pem, private_key, subject, issuer, not_before, not_after, sha256_fingerprint)
+		        VALUES ('partner', 'x', 'v1:k:x', 'CN=a', 'CN=b', now(), now() + interval '1 day', repeat('a', 64))`)
+		if _, err := r.svc.Create(ctx, caller, "it", []byte(doc)); err != nil {
+			t.Fatal(err)
+		}
+		got, err := r.svc.Get(ctx, qr("npm-mtls"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s := string(got.Document.Remote); !strings.Contains(s, `"clientCertificate":"partner"`) ||
+			!strings.Contains(s, `{"name":"X-Api-Key","value":{"set":true},"sensitive":true}`) || strings.Contains(s, "k-123") {
+			t.Fatalf("remote = %s", s)
+		}
+		if n := e.scalar(`SELECT count(*) FROM repository_secrets s JOIN repositories r ON r.id = s.repo_id
+		                   WHERE r.key = 'npm-mtls' AND s.field = '/remote/headers/x-api-key/value' AND s.sealed LIKE 'v1:%'`); n != 1 {
+			t.Fatalf("sealed header rows = %d", n)
 		}
 	})
 }

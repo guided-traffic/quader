@@ -203,9 +203,15 @@ rotated CA applies to the next connection without a restart (R-ARCH-035). A `ca_
 configuration error naming the key. `Client.HTTPClient()` is the client the store is reached with; a caller that
 fetches a presigned URL itself (the conformance check) uses it, so the fetch trusts the same CA.
 
+The proxy's credential, `storage.object_store.http.proxy_credentials_file` (R-STOR-034), is one line `user:password` that
+[proxy_credentials.go](../../internal/blob/s3/proxy_credentials.go) reads again at most once a second (`fileReread`), so a rotated
+Secret applies without a restart. `factoryClient` hands it to the outbound layer as `outbound.Proxy.Credential`, which sends it as
+`Proxy-Authorization: Basic` to the proxy alone, on the `CONNECT` of an `https` store and on a plain request to an `http` one. A
+file without `proxy_url` is refused at construction and in the configuration's validation (Q-STOR-782); an unreadable or malformed
+file fails the request, never sends it without the credential.
+
 Gaps against the specification, all visible at construction (nothing is silently ignored):
 
-- `storage.object_store.http.proxy_credentials_file`: `NewFromFactory` refuses it. `outbound.WithProxyURL` sends only the user information of the proxy URL, which the configuration forbids (R-OPS-013: URL keys carry no credentials), and a file read once would not follow a rotation. Use a proxy that authenticates by source address until the outbound layer takes a re-read proxy credential.
 - `http.max_connections`, `tls_handshake_timeout`, `idle_conn_timeout`: the outbound factory has
   no options for them, so its defaults apply (`proxy_url` and `no_proxy` as host patterns are passed through; CIDR
   patterns in `no_proxy` are not).

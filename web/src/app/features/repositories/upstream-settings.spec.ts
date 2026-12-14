@@ -88,6 +88,8 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
         downloadOnProbe: true,
         limits: { maxArtifactBytes: null },
         outboundProxy: { mode: 'default', name: null },
+        clientCertificate: null,
+        headers: [],
       });
     });
 
@@ -151,6 +153,8 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
         privateAddresses: null,
         proxyMode: 'default',
         proxyName: '',
+        clientCertificate: '',
+        headers: [],
       });
       const reference = { ...repo, remote: { ...repo.remote, password: { secretRef: { file: 'registry.npmjs.org/npm-token' } } } } as unknown as Repository;
       expect(formOf(reference).upstream.passwordStored).toBe('reference');
@@ -673,6 +677,45 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
       expect(read.disabled).toBe(true);
       expect(read.value).toBe('named:partner');
       expect(text(owner.root.querySelector('#d-remote-outboundProxy')!)).toContain('Only an administrator who may change the settings of every repository chooses another.');
+    });
+
+    it('R-REPO-034 R-REPO-036 Upstream details holds the client certificate at None and the custom headers; a sensitive value is write-only', async () => {
+      const open = (capabilities: readonly string[], upstream = initialUpstream(NPM)) =>
+        renderScreen(UpstreamSettings, { inputs: { form: { ...EMPTY_FORM, upstream }, format: NPM, project: 'web' }, capabilities });
+      const admin = await open(['repositories:write-config', 'settings:read']);
+      const select = control(admin.root, 'f-remote-clientCertificate') as unknown as HTMLSelectElement;
+      expect(admin.root.querySelector('.upstream-details #f-remote-clientCertificate')).not.toBeNull();
+      expect([...select.options].map((o) => o.text.trim())).toEqual(['None', 'partner-mtls']);
+      expect(created(admin, NPM)).not.toHaveProperty('clientCertificate');
+      expect(created(admin, NPM)).not.toHaveProperty('headers');
+      select.value = 'partner-mtls';
+      select.dispatchEvent(new Event('change'));
+      button(admin.root, 'Add header').click();
+      await settle(admin.fixture);
+      type(control(admin.root, 'f-remote-headers-0-name'), 'X-Api-Key');
+      type(control(admin.root, 'f-remote-headers-0-value'), 'k-1');
+      control(admin.root, 'f-remote-headers-0-sensitive').click();
+      await settle(admin.fixture);
+      expect(control(admin.root, 'f-remote-headers-0-value').type).toBe('password');
+      expect(created(admin, NPM)['clientCertificate']).toBe('partner-mtls');
+      expect(created(admin, NPM)['headers']).toEqual([{ name: 'X-Api-Key', value: { value: 'k-1' }, sensitive: true }]);
+      await expectAccessible(admin.root);
+
+      // A stored sensitive value is kept with {"set": true} and left out of an unsaved test; the settings page names both members always.
+      const stored = up({ headers: [{ name: 'X-Api-Key', value: '', sensitive: true, stored: true }, { name: 'X-Tenant', value: 'a', sensitive: false, stored: false }] });
+      expect(upstreamOf(stored, defaults, 'structural')['headers']).toEqual([
+        { name: 'X-Api-Key', value: { set: true }, sensitive: true },
+        { name: 'X-Tenant', value: 'a' },
+      ]);
+      expect(upstreamOf(up({}), defaults, 'structural')['clientCertificate']).toBeNull();
+      expect(upstreamTestBody(stored, NPM).remote['headers']).toEqual([{ name: 'X-Tenant', value: 'a' }]);
+      const repo = { key: 'm', class: 'remote', format: 'npm', remote: { url: 'https://r.example/', clientCertificate: 'partner-mtls', headers: [{ name: 'X-Api-Key', value: { set: true }, sensitive: true }] } };
+      expect(formOf(repo as unknown as Repository).upstream.headers).toEqual([{ name: 'X-Api-Key', value: '', sensitive: true, stored: true }]);
+
+      const owner = await open([], { ...initialUpstream(NPM), clientCertificate: 'partner-mtls' });
+      const read = control(owner.root, 'f-remote-clientCertificate') as unknown as HTMLSelectElement;
+      expect(read.disabled).toBe(true);
+      expect(read.value).toBe('partner-mtls');
     });
 
     it('R-UI-082 R-REPO-065 Upstream details holds the background download, checked; unchecked it is written as off, a stored off reads back', async () => {

@@ -2540,6 +2540,25 @@ type RemoteExtraHost struct {
 	SendCredentials *bool `json:"sendCredentials,omitempty"`
 }
 
+// RemoteHeader A custom upstream request header of a remote repository (R-REPO-036).
+type RemoteHeader struct {
+	Name string `json:"name"`
+
+	// Sensitive The value is a credential, sealed at once and never returned (R-REPO-033).
+	Sensitive *bool `json:"sensitive,omitempty"`
+
+	// Value The value, a string; a secret field when `sensitive`.
+	Value RemoteHeader_Value `json:"value"`
+}
+
+// RemoteHeaderValue0 defines model for RemoteHeader.Value.0.
+type RemoteHeaderValue0 = string
+
+// RemoteHeader_Value The value, a string; a secret field when `sensitive`.
+type RemoteHeader_Value struct {
+	union json.RawMessage
+}
+
 // RemoteSettings The `remote` section of a remote repository (R-REPO-024). Every member is returned, the
 // defaults of the format applied. Omitted members of a request take their defaults. The password
 // is a secret field: it is never returned (R-REPO-033).
@@ -2571,7 +2590,10 @@ type RemoteSettings struct {
 	} `json:"cache,omitempty"`
 	CacheFillAction *RemoteSettingsCacheFillAction `json:"cacheFillAction,omitempty"`
 
-	// ClientCertificate A named client certificate (R-REPO-034, P1). A value is refused with `not_applicable` until it is built.
+	// ClientCertificate A client certificate of Settings › Client certificates (R-REPO-034), presented on the TLS connections to the upstream's
+	// origin and the hosts that receive the credentials; `422 unknown_reference` for a name no certificate has. An Owner without
+	// `repositories:write-config` names none and keeps the one an administrator chose while `url`, the `sendCredentials` hosts
+	// and `forwardAuthOnRedirect` stay, otherwise `422 outbound_path_restricted` (Q-REPO-586).
 	ClientCertificate *string `json:"clientCertificate,omitempty"`
 	ConnectTimeoutMs  *int    `json:"connectTimeoutMs,omitempty"`
 
@@ -2594,8 +2616,14 @@ type RemoteSettings struct {
 	// `sendCredentials` never carries them.
 	ForwardAuthOnRedirect *bool `json:"forwardAuthOnRedirect,omitempty"`
 
-	// Headers Custom request headers (R-REPO-036, P1). A non-empty list is refused with `not_applicable` until it is built.
-	Headers   *[]map[string]interface{} `json:"headers,omitempty"`
+	// Headers Custom request headers (R-REPO-036), sent where the credentials go: the upstream's origin and the `sendCredentials` hosts,
+	// other origins of a redirect only with `forwardAuthOnRedirect`. A name is an RFC 9110 token, at most once per list; `Host`,
+	// `Content-Length`, `Transfer-Encoding`, `Connection`, `Upgrade`, `TE`, `Trailer`, `Keep-Alive`, `Proxy-Authorization`,
+	// `Proxy-Connection` and `Cookie` are refused, `Authorization` is accepted with `authMode: none` only and then sensitive;
+	// each a `422 invalid_header`. A value holds no CR, LF or NUL and is at most 8 KiB. A sensitive value is a secret field: sent
+	// as `{"value": …}` or `{"secretRef": …}`, read as `{"set": true}` or the reference; `{"set": true}` keeps the stored value
+	// of the header of the same name (Q-REPO-584).
+	Headers   *[]RemoteHeader `json:"headers,omitempty"`
 	Integrity *struct {
 		AllowedContentTypes         *[]string `json:"allowedContentTypes,omitempty"`
 		BlockUnexpectedContentTypes *bool     `json:"blockUnexpectedContentTypes,omitempty"`
@@ -3609,6 +3637,68 @@ func (t CiProvisioning_Projects) MarshalJSON() ([]byte, error) {
 }
 
 func (t *CiProvisioning_Projects) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsRemoteHeaderValue0 returns the union data inside the RemoteHeader_Value as a RemoteHeaderValue0
+func (t RemoteHeader_Value) AsRemoteHeaderValue0() (RemoteHeaderValue0, error) {
+	var body RemoteHeaderValue0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromRemoteHeaderValue0 overwrites any union data inside the RemoteHeader_Value as the provided RemoteHeaderValue0
+func (t *RemoteHeader_Value) FromRemoteHeaderValue0(v RemoteHeaderValue0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeRemoteHeaderValue0 performs a merge with any union data inside the RemoteHeader_Value, using the provided RemoteHeaderValue0
+func (t *RemoteHeader_Value) MergeRemoteHeaderValue0(v RemoteHeaderValue0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsSecretField returns the union data inside the RemoteHeader_Value as a SecretField
+func (t RemoteHeader_Value) AsSecretField() (SecretField, error) {
+	var body SecretField
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromSecretField overwrites any union data inside the RemoteHeader_Value as the provided SecretField
+func (t *RemoteHeader_Value) FromSecretField(v SecretField) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeSecretField performs a merge with any union data inside the RemoteHeader_Value, using the provided SecretField
+func (t *RemoteHeader_Value) MergeSecretField(v SecretField) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t RemoteHeader_Value) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *RemoteHeader_Value) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }

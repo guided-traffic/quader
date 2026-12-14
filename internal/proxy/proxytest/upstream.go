@@ -57,6 +57,10 @@ type Seen struct {
 	Authorization         string
 	Host                  string
 	At                    time.Time
+	// Header holds the request's headers; ClientCertificate is the subject of the client certificate the handshake presented, "" for
+	// none.
+	Header            http.Header
+	ClientCertificate string
 }
 
 // Upstream is a counting TLS upstream. Requests for a path without a route are 404.
@@ -75,9 +79,19 @@ type Upstream struct {
 // NewUpstream starts an upstream that is closed with the test.
 func NewUpstream(t testing.TB) *Upstream {
 	t.Helper()
+	return NewUpstreamTLS(t, nil)
+}
+
+// NewUpstreamTLS is NewUpstream whose server TLS configuration tune changes before it starts, such as one that requires a client
+// certificate (repositories-and-proxy.md R-REPO-034).
+func NewUpstreamTLS(t testing.TB, tune func(*tls.Config)) *Upstream {
+	t.Helper()
 	u := &Upstream{routes: map[string]*Route{}, failed: map[string]int{}}
 	u.Server = httptest.NewUnstartedServer(http.HandlerFunc(u.serve))
 	u.TLS = &tls.Config{Certificates: []tls.Certificate{certificate(t)}, MinVersion: tls.VersionTLS12}
+	if tune != nil {
+		tune(u.TLS)
+	}
 	u.StartTLS()
 	t.Cleanup(u.Close)
 	return u
@@ -186,11 +200,16 @@ func (u *Upstream) Reset() {
 
 func (u *Upstream) serve(w http.ResponseWriter, r *http.Request) {
 	u.total.Add(1)
+	client := ""
+	if r.TLS != nil && len(r.TLS.PeerCertificates) > 0 {
+		client = r.TLS.PeerCertificates[0].Subject.String()
+	}
 	u.mu.Lock()
 	u.seen = append(u.seen, Seen{
 		Method: r.Method, Path: r.URL.Path, RawPath: r.URL.EscapedPath(),
 		Conditional: r.Header.Get("If-None-Match") != "" || r.Header.Get("If-Modified-Since") != "",
 		IfNoneMatch: r.Header.Get("If-None-Match"), Authorization: r.Header.Get("Authorization"), Host: r.Host, At: time.Now(),
+		Header: r.Header.Clone(), ClientCertificate: client,
 	})
 	rt := u.routes[r.URL.Path]
 	if rt == nil {

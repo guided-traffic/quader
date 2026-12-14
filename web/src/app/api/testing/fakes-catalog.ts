@@ -1196,6 +1196,7 @@ export function sampleUpstreamTestResult(over: Partial<UpstreamTestResult> = {})
     durationMs: 184,
     tls: { peerSubject: 'CN=registry.npmjs.org', notAfter: '2027-03-01T00:00:00Z' },
     outboundProxy: null,
+    clientCertificate: null,
     sourceAddress: null,
     tokenService: null,
     body: null,

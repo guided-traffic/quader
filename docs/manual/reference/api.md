@@ -20,7 +20,7 @@ The paths are below `/api/v1/`, the raw transfer of files below `/files/`. The O
 Liveness of the API, build facts, installation facts and the replica registry.
 
 <details>
-<summary>37 operations</summary>
+<summary>40 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -55,6 +55,9 @@ Liveness of the API, build facts, installation facts and the replica registry.
 | Read an outbound proxy | `GET` `/api/v1/system/outbound-proxies/{name}` | `settings:read` |
 | Change an outbound proxy | `PATCH` `/api/v1/system/outbound-proxies/{name}` | `settings:write` |
 | Delete an outbound proxy | `DELETE` `/api/v1/system/outbound-proxies/{name}` | `settings:write` |
+| List the client certificates | `GET` `/api/v1/system/client-certificates` | `settings:read` |
+| Store a client certificate | `POST` `/api/v1/system/client-certificates` | `settings:write` |
+| Delete a client certificate | `DELETE` `/api/v1/system/client-certificates/{name}` | `settings:write` |
 | Status of the stored-secret key ring | `GET` `/api/v1/system/encryption` | `settings:read` |
 | Read the imprint and the privacy notice | `GET` `/api/v1/legal` | Anyone |
 | List backup runs | `GET` `/api/v1/system/backups` | `settings:read` |

@@ -5334,6 +5334,7 @@
                 },
                 "proxy_credentials_file": {
                   "default": "",
+                  "description": "One line user:password, sent as Proxy-Authorization: Basic to proxy_url alone and read again within a second of a change (R-STOR-034). Needs proxy_url.",
                   "type": "string",
                   "x-quader-env": "QUADER_STORAGE_OBJECT_STORE_HTTP_PROXY_CREDENTIALS_FILE",
                   "x-quader-secret": "file-only"

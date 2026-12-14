@@ -145,10 +145,12 @@ IPv6 addresses are refused before it is consulted, so an allow entry cannot open
 A remote repository's credential goes to the upstream origin and to the hosts of `extraHosts` entries with `sendCredentials: true`, and
 to other origins of a redirect chain only with `forwardAuthOnRedirect` ([R-REPO-033](../spec/repositories-and-proxy.md),
 [R-REPO-039](../spec/repositories-and-proxy.md), Q-ARCH-199). The rule is enforced in the client's round tripper, once per request and
-per redirect hop ([hop.go](../../internal/outbound/hop.go), `CredentialPolicy`), not by the caller. Today the rows apply to the credential
-only: a client certificate (R-REPO-034) and custom headers (R-REPO-036) are refused by the configuration with `422 not_applicable`
-([validate_remote.go](../../internal/repository/validate_remote.go)), so no remote has one; the columns for them state what the policy
-would do with them:
+per redirect hop ([hop.go](../../internal/outbound/hop.go), `CredentialPolicy`), not by the caller. The custom headers of R-REPO-036
+travel with the credential, a sensitive value read from its sealed row on every request
+([secret.go](../../internal/proxy/upstream/secret.go)). The client certificate of R-REPO-034 is decided at the TLS handshake: the policy
+as `ClientCertPolicy` marks the request, and the factory's `GetClientCertificate` asks the replica's snapshot for the named certificate
+only where the mark allows it ([certificates.go](../../internal/outbound/certificates.go)). A connection keeps what its handshake decided
+([H-3589](#h-3589--a-pooled-connection-keeps-the-client-certificate-decision-of-the-request-that-opened-it)):
 
 | Request | Credentials and custom headers | Client certificate |
 |---|---|---|
@@ -231,15 +233,15 @@ applies these:
 
 | Request | Allowed host | Credentials, custom headers, client certificate |
 |---|---|---|
-| to the upstream origin | yes | as for a client: the credential sent (custom headers and a client certificate cannot be configured) |
+| to the upstream origin | yes | as for a client: the credential and custom headers sent, the client certificate presented |
 | to a host of `extraHosts` | yes | as for a client: sent only with `sendCredentials` |
 | to a host the lister names for this upstream (`MirrorHosts`, for example npm's replication host of the public registry), or a catalogue host of the preset | yes, by host name, and never over `http` while the upstream is `https`; a redirect only to the same host name | **never**: not even when an `extraHosts` entry with `sendCredentials` matches the host |
 | to any other host | no: `502 foreign_host_denied`, nothing is sent | n/a |
 
 The check of the host is [Client.AllowedMirror](../../internal/proxy/upstream/client.go), before the request takes its slot. The
 refusal of the credential for a discovery host is a mark on the request's context
-([outbound.WithoutCredentials](../../internal/outbound/hop.go)): the credential policy removes the credential (and would remove custom
-headers and withhold a client certificate, which no remote can configure today) on every hop of a marked request, so a redirect from the
+([outbound.WithoutCredentials](../../internal/outbound/hop.go)): the credential policy removes the credential and the custom headers, and withholds the client certificate at the handshake, on every
+hop of a marked request, so a redirect from the
 discovery host keeps the mark. A second mark ([outbound.WithSameHostRedirects](../../internal/outbound/hop.go)) refuses a redirect to
 another host name before it is sent (`502 foreign_host_denied`): the host was checked, its redirect target would not be. A format
 sets the `Accept` header and nothing else (`Upstream.Get` takes no other header), and the policy removes any `Authorization` header on
@@ -288,6 +290,8 @@ The gaps of the spec pages whose mechanism this page describes:
 - [H-971](#h-971--the-upstream-test-tells-its-caller-whether-a-credential-is-accepted-from-quaders-address): the upstream test tells its caller whether a credential is accepted, from Quader's address.
 - [H-3534](#h-3534--a-password-to-an-http-proxy-crosses-the-network-in-clear): a password to an `http://` proxy crosses the network in clear.
 - [H-3535](#h-3535--a-replica-uses-the-proxies-it-read-until-the-change-reaches-it): a replica uses the proxies it read until the change reaches it.
+- [H-3589](#h-3589--a-pooled-connection-keeps-the-client-certificate-decision-of-the-request-that-opened-it): a pooled connection keeps the client certificate decision of the request that opened it.
+- [H-3590](#h-3590--a-repository-administrator-uses-any-stored-client-certificate-for-an-upstream-of-their-choice): a repository administrator uses any stored client certificate for an upstream of their choice.
 
 ### H-1023 · An address override of a well-known repository moves every project's traffic to a host of the administrator's choice
 
@@ -429,3 +433,36 @@ and its next read of the table.
   it cannot, and logs each failed read.
 - What makes it real: an administrator who removes a proxy because it is compromised; requests in that window still go through it.
   Proxy-side: revoke the account on the proxy itself, which ends it at once.
+
+### H-3589 · A pooled connection keeps the client certificate decision of the request that opened it
+
+Stage: the TLS handshake of a remote's client with a client certificate (`namedCertGetter` of
+[certificates.go](../../internal/outbound/certificates.go)). Subject: the requests that reuse a kept-alive connection.
+
+- **What holds.** Go's transport keeps idle connections per proxy, scheme and address, not per request, and asks for a client
+  certificate only during the handshake. Every remote has a client of its own, so no connection crosses repositories, and a deleted or
+  changed certificate is never presented to a new handshake.
+- **Live, narrow:** a mirror with a client certificate whose lister names a discovery host that an `extraHosts` entry with
+  `sendCredentials` also matches. A client request opens the connection with the certificate; a discovery request that reuses it is seen by
+  the host under the certificate's identity, against the table above. The reverse also holds: a connection opened by a discovery request
+  carries no certificate, and a host that checks the certificate per request answers the client requests on it as anonymous.
+- **Dormant** for redirects: a host that a redirect hop may get the certificate on (a `sendCredentials` match, or `forwardAuthOnRedirect`)
+  got it on the hop that opened the connection already.
+- What ends it: a pool per decision (a second transport for the requests that must not present it). Not built; not verified by a test.
+
+### H-3590 · A repository administrator uses any stored client certificate for an upstream of their choice
+
+Stage: the reference check of `remote.clientCertificate` (`checkClientCertificate` of
+[outbound_proxy.go](../../internal/repository/outbound_proxy.go)) and the upstream test of an unsaved section. Subject: the identity a
+client certificate stands for, issued to the installation by a partner.
+
+- **Live** wherever the role `repository-admin` is held by someone who is not an administrator: storing a certificate needs
+  `settings:write`, but naming one in a remote needs `repositories:write-config` only, and the check asks only whether the name exists.
+  The holder names the certificate in a remote of any project, or in the unsaved upstream test, with any URL on any host that trusts
+  the certificate's issuer, and reads what that host gives the installation's identity into a repository whose readers they choose. The
+  key itself never leaves Quader: TLS binds the certificate's signature to the handshake, so a host of the holder's choosing cannot pass
+  the identity on. A project's Owner cannot (Q-REPO-586).
+- What makes it real: a partner whose upstream trusts the certificate for more than the remotes the administrator meant it for, and a
+  repository administrator who should not speak for the installation to that partner. What would end it: the hosts or repositories a
+  certificate may be used for, stored with it. Not built.
+

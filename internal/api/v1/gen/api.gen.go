@@ -9865,6 +9865,7 @@ const (
 	UpstreamTestResultErrorCodeTlsUntrusted              UpstreamTestResultErrorCode = "tls_untrusted"
 	UpstreamTestResultErrorCodeTooManyRedirects          UpstreamTestResultErrorCode = "too_many_redirects"
 	UpstreamTestResultErrorCodeUpstreamSecretUnavailable UpstreamTestResultErrorCode = "upstream_secret_unavailable"
+	UpstreamTestResultErrorCodeUpstreamTlsFailed         UpstreamTestResultErrorCode = "upstream_tls_failed"
 )
 
 // Valid indicates whether the value is a known member of the UpstreamTestResultErrorCode enum.
@@ -9895,6 +9896,8 @@ func (e UpstreamTestResultErrorCode) Valid() bool {
 	case UpstreamTestResultErrorCodeTooManyRedirects:
 		return true
 	case UpstreamTestResultErrorCodeUpstreamSecretUnavailable:
+		return true
+	case UpstreamTestResultErrorCodeUpstreamTlsFailed:
 		return true
 	default:
 		return false
@@ -16986,6 +16989,43 @@ type CliLoginApproval struct {
 	TtlSeconds *int `json:"ttlSeconds,omitempty"`
 }
 
+// ClientCertificate A named client certificate (R-REPO-034); never its private key.
+type ClientCertificate struct {
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Fingerprint The SHA-256 of the leaf's DER form, 64 lower-case hex digits.
+	Fingerprint string `json:"fingerprint"`
+
+	// Issuer The issuer of the leaf certificate.
+	Issuer string `json:"issuer"`
+	Name   string `json:"name"`
+
+	// NotAfter The end of the leaf's validity, which the gauge `quader_client_certificate_expiry_timestamp_seconds` exports.
+	NotAfter  time.Time `json:"notAfter"`
+	NotBefore time.Time `json:"notBefore"`
+
+	// Repositories The remote repositories whose `clientCertificate` names it, `<projectKey>/<repoKey>`, in byte order.
+	Repositories []string `json:"repositories"`
+
+	// Subject The subject of the leaf certificate, as an RFC 2253 distinguished name.
+	Subject string `json:"subject"`
+}
+
+// ClientCertificateInput A new client certificate (R-REPO-034).
+type ClientCertificateInput struct {
+	Name string `json:"name"`
+
+	// Pem The PEM bundle of the chain, the leaf first, and the unencrypted private key; sealed at once.
+	Pem struct {
+		Value *string `json:"value,omitempty"`
+	} `json:"pem"`
+}
+
+// ClientCertificateList defines model for ClientCertificateList.
+type ClientCertificateList struct {
+	Items []ClientCertificate `json:"items"`
+}
+
 // ClientSetup defines model for ClientSetup.
 type ClientSetup struct {
 	Client      string                 `json:"client"`
@@ -23913,6 +23953,25 @@ type RemoteExtraHost struct {
 // RemoteFormatName The formats whose classes contain `remote`. The create form offers these for a remote repository.
 type RemoteFormatName string
 
+// RemoteHeader A custom upstream request header of a remote repository (R-REPO-036).
+type RemoteHeader struct {
+	Name string `json:"name"`
+
+	// Sensitive The value is a credential, sealed at once and never returned (R-REPO-033).
+	Sensitive *bool `json:"sensitive,omitempty"`
+
+	// Value The value, a string; a secret field when `sensitive`.
+	Value RemoteHeader_Value `json:"value"`
+}
+
+// RemoteHeaderValue0 defines model for RemoteHeader.Value.0.
+type RemoteHeaderValue0 = string
+
+// RemoteHeader_Value The value, a string; a secret field when `sensitive`.
+type RemoteHeader_Value struct {
+	union json.RawMessage
+}
+
 // RemoteSettings The `remote` section of a remote repository (R-REPO-024). Every member is returned, the
 // defaults of the format applied. Omitted members of a request take their defaults. The password
 // is a secret field: it is never returned (R-REPO-033).
@@ -23944,7 +24003,10 @@ type RemoteSettings struct {
 	} `json:"cache,omitempty"`
 	CacheFillAction *RemoteSettingsCacheFillAction `json:"cacheFillAction,omitempty"`
 
-	// ClientCertificate A named client certificate (R-REPO-034, P1). A value is refused with `not_applicable` until it is built.
+	// ClientCertificate A client certificate of Settings › Client certificates (R-REPO-034), presented on the TLS connections to the upstream's
+	// origin and the hosts that receive the credentials; `422 unknown_reference` for a name no certificate has. An Owner without
+	// `repositories:write-config` names none and keeps the one an administrator chose while `url`, the `sendCredentials` hosts
+	// and `forwardAuthOnRedirect` stay, otherwise `422 outbound_path_restricted` (Q-REPO-586).
 	ClientCertificate *string `json:"clientCertificate,omitempty"`
 	ConnectTimeoutMs  *int    `json:"connectTimeoutMs,omitempty"`
 
@@ -23967,8 +24029,14 @@ type RemoteSettings struct {
 	// `sendCredentials` never carries them.
 	ForwardAuthOnRedirect *bool `json:"forwardAuthOnRedirect,omitempty"`
 
-	// Headers Custom request headers (R-REPO-036, P1). A non-empty list is refused with `not_applicable` until it is built.
-	Headers   *[]map[string]interface{} `json:"headers,omitempty"`
+	// Headers Custom request headers (R-REPO-036), sent where the credentials go: the upstream's origin and the `sendCredentials` hosts,
+	// other origins of a redirect only with `forwardAuthOnRedirect`. A name is an RFC 9110 token, at most once per list; `Host`,
+	// `Content-Length`, `Transfer-Encoding`, `Connection`, `Upgrade`, `TE`, `Trailer`, `Keep-Alive`, `Proxy-Authorization`,
+	// `Proxy-Connection` and `Cookie` are refused, `Authorization` is accepted with `authMode: none` only and then sensitive;
+	// each a `422 invalid_header`. A value holds no CR, LF or NUL and is at most 8 KiB. A sensitive value is a secret field: sent
+	// as `{"value": …}` or `{"secretRef": …}`, read as `{"set": true}` or the reference; `{"set": true}` keeps the stored value
+	// of the header of the same name (Q-REPO-584).
+	Headers   *[]RemoteHeader `json:"headers,omitempty"`
 	Integrity *struct {
 		AllowedContentTypes         *[]string `json:"allowedContentTypes,omitempty"`
 		BlockUnexpectedContentTypes *bool     `json:"blockUnexpectedContentTypes,omitempty"`
@@ -28808,6 +28876,12 @@ type UpstreamTestResult struct {
 		Text        string `json:"text"`
 	} `json:"body"`
 
+	// ClientCertificate The client certificate the probe presented (R-REPO-034): the name of `remote.clientCertificate` and its leaf's subject; `null` when it presented none, also when the upstream asked for no certificate.
+	ClientCertificate *struct {
+		Name    string `json:"name"`
+		Subject string `json:"subject"`
+	} `json:"clientCertificate"`
+
 	// Credential How the probe carried the repository's credential; `none` when it carried none. Never the credential itself.
 	Credential UpstreamTestResultCredential `json:"credential"`
 	DurationMs int64                        `json:"durationMs"`
@@ -33537,6 +33611,12 @@ type ListBackupVerificationsParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// CreateClientCertificateParams defines parameters for CreateClientCertificate.
+type CreateClientCertificateParams struct {
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // ListJobsParams defines parameters for ListJobs.
 type ListJobsParams struct {
 	// Kind Repeat the parameter to select several kinds.
@@ -34662,6 +34742,9 @@ type PutSystemBannerJSONRequestBody = BannerInput
 // FlushCachesJSONRequestBody defines body for FlushCaches for application/json ContentType.
 type FlushCachesJSONRequestBody = CacheFlushRequest
 
+// CreateClientCertificateJSONRequestBody defines body for CreateClientCertificate for application/json ContentType.
+type CreateClientCertificateJSONRequestBody = ClientCertificateInput
+
 // PutLogLevelOverrideJSONRequestBody defines body for PutLogLevelOverride for application/json ContentType.
 type PutLogLevelOverrideJSONRequestBody = LogLevelOverrideInput
 
@@ -35368,6 +35451,68 @@ func (t PropertiesPatch_AdditionalProperties) MarshalJSON() ([]byte, error) {
 }
 
 func (t *PropertiesPatch_AdditionalProperties) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsRemoteHeaderValue0 returns the union data inside the RemoteHeader_Value as a RemoteHeaderValue0
+func (t RemoteHeader_Value) AsRemoteHeaderValue0() (RemoteHeaderValue0, error) {
+	var body RemoteHeaderValue0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromRemoteHeaderValue0 overwrites any union data inside the RemoteHeader_Value as the provided RemoteHeaderValue0
+func (t *RemoteHeader_Value) FromRemoteHeaderValue0(v RemoteHeaderValue0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeRemoteHeaderValue0 performs a merge with any union data inside the RemoteHeader_Value, using the provided RemoteHeaderValue0
+func (t *RemoteHeader_Value) MergeRemoteHeaderValue0(v RemoteHeaderValue0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsSecretField returns the union data inside the RemoteHeader_Value as a SecretField
+func (t RemoteHeader_Value) AsSecretField() (SecretField, error) {
+	var body SecretField
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromSecretField overwrites any union data inside the RemoteHeader_Value as the provided SecretField
+func (t *RemoteHeader_Value) FromSecretField(v SecretField) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeSecretField performs a merge with any union data inside the RemoteHeader_Value, using the provided SecretField
+func (t *RemoteHeader_Value) MergeSecretField(v SecretField) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t RemoteHeader_Value) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *RemoteHeader_Value) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }
@@ -37275,6 +37420,15 @@ type ServerInterface interface {
 	// FlushCaches Flush every cache of the installation
 	// (POST /api/v1/system/caches/flush)
 	FlushCaches(w http.ResponseWriter, r *http.Request)
+	// ListClientCertificates List the client certificates
+	// (GET /api/v1/system/client-certificates)
+	ListClientCertificates(w http.ResponseWriter, r *http.Request)
+	// CreateClientCertificate Store a client certificate
+	// (POST /api/v1/system/client-certificates)
+	CreateClientCertificate(w http.ResponseWriter, r *http.Request, params CreateClientCertificateParams)
+	// DeleteClientCertificate Delete a client certificate
+	// (DELETE /api/v1/system/client-certificates/{name})
+	DeleteClientCertificate(w http.ResponseWriter, r *http.Request, name string)
 	// GetEncryptionStatus Status of the stored-secret key ring
 	// (GET /api/v1/system/encryption)
 	GetEncryptionStatus(w http.ResponseWriter, r *http.Request)
@@ -62050,6 +62204,87 @@ func (siw *ServerInterfaceWrapper) FlushCaches(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// ListClientCertificates operation middleware
+func (siw *ServerInterfaceWrapper) ListClientCertificates(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListClientCertificates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateClientCertificate operation middleware
+func (siw *ServerInterfaceWrapper) CreateClientCertificate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateClientCertificateParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateClientCertificate(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteClientCertificate operation middleware
+func (siw *ServerInterfaceWrapper) DeleteClientCertificate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteClientCertificate(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetEncryptionStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetEncryptionStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -66587,6 +66822,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/system/outbound-proxies/{name}", wrapper.DeleteOutboundProxy)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/outbound-proxies/{name}", wrapper.GetOutboundProxy)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/system/outbound-proxies/{name}", wrapper.UpdateOutboundProxy)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/client-certificates", wrapper.ListClientCertificates)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/system/client-certificates", wrapper.CreateClientCertificate)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/system/client-certificates/{name}", wrapper.DeleteClientCertificate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/encryption", wrapper.GetEncryptionStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/users", wrapper.ListUsers)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/users", wrapper.CreateUser)

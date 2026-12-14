@@ -8681,7 +8681,9 @@ issuers (`createCiIssuer`, `testCiIssuer`, `replaceCiIssuer`, `deleteCiIssuer`, 
 [ci-federation.md](ci-federation.md) R-CI-041), the authorization and malware settings (`updateAuthSettings`,
 `updateMalwareSettings`), the named outbound proxies (`createOutboundProxy`, `updateOutboundProxy`, `deleteOutboundProxy`, which
 pick the path of every remote's and every system request,
-[Q-API-538](api-and-ui.md#q-api-538--a-ci-provisioning-token-reads-the-outbound-proxies-and-does-not-write-them)), and the operator's levers, which run or start work on the installation instead of changing its
+[Q-API-538](api-and-ui.md#q-api-538--a-ci-provisioning-token-reads-the-outbound-proxies-and-does-not-write-them)), the client
+certificates for upstreams (`createClientCertificate`, `deleteClientCertificate`, a private key every remote that names it presents,
+[Q-API-555](api-and-ui.md#q-api-555--a-ci-provisioning-token-reads-the-client-certificates-and-does-not-write-them)), and the operator's levers, which run or start work on the installation instead of changing its
 configuration: a maintenance task (`runTask`, every task: garbage collection, `gc-full`, `secrets-reencrypt` and the rest), the
 maintenance mode (`putSystemMaintenance`), the log-level override (`putLogLevelOverride`, `deleteLogLevelOverride`,
 [Q-API-544](api-and-ui.md#q-api-544--the-log-level-override-is-written-with-settingswrite-and-never-by-a-ci-token)), the global

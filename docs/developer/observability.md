@@ -309,6 +309,10 @@ The trust stores report `quader_tls_certificate_expiry_timestamp_seconds`, `quad
 gets `outbound.WithTLSMetrics`; reload errors are logged through `outbound.WithLogger`. The families and their labels
 are on [tls.md](tls.md#metrics).
 
+The named client certificates for upstreams report `quader_client_certificate_expiry_timestamp_seconds{name}`, the leaf's notAfter,
+set by every replica's snapshot ([internal/clientcerts/snapshot.go](../../internal/clientcerts/snapshot.go)) on each reload; a
+deleted certificate's series is removed (R-REPO-034).
+
 Build one client per purpose or per remote repository and keep it: a client owns a connection pool.
 `outbound.NewDialer` and the alias `outbound.Dialer` serve drivers (PostgreSQL, Valkey) that need a socket
 dialer, so no other package names the dial calls.

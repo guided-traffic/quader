@@ -2927,6 +2927,126 @@ paths:
           $ref: "#/components/responses/Internal"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /api/v1/system/client-certificates:
+    get:
+      operationId: listClientCertificates
+      tags: [system]
+      summary: List the client certificates
+      description: |
+        Every named client certificate of the installation by name (repositories-and-proxy.md R-REPO-034): the subject and issuer
+        of its leaf, its validity, the SHA-256 fingerprint of the leaf and the remote repositories that name it. The private key is
+        never returned. Needs `settings:read`.
+      x-quader-ci: provisioning
+      x-quader-permission:
+        permission: settings:read
+      responses:
+        "200":
+          description: The certificates.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientCertificateList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    post:
+      operationId: createClientCertificate
+      tags: [system]
+      summary: Store a client certificate
+      description: |
+        Stores a named client certificate (R-REPO-034): a name of 1 to 64 lower-case letters, digits, dots, hyphens and underscores,
+        and one PEM bundle of at most 64 KiB with the certificate chain, the leaf first, at most 10 certificates, and its unencrypted
+        private key (PKCS #8, PKCS #1 or SEC 1). The key is sealed at once and never returned. A password-protected key answers
+        `422 encrypted_key_unsupported`, a key that is not the leaf's `422 key_mismatch`, a bundle without a readable chain or key
+        `422 validation_failed` with `invalid_certificate` at `/pem/value`; a name a certificate has `409 already_exists`. There is no
+        change: a renewed certificate is stored under a new name and chosen in the repositories. Every replica presents it within
+        2 s. Writes `client_certificate.created`. Needs `settings:write`.
+      x-quader-permission:
+        permission: settings:write
+      x-quader-idempotency-key: optional
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClientCertificateInput"
+            example:
+              name: partner-mtls
+              pem: {value: "-----BEGIN CERTIFICATE-----\n…\n-----END CERTIFICATE-----\n-----BEGIN PRIVATE KEY-----\n…\n-----END PRIVATE KEY-----\n"}
+      responses:
+        "201":
+          description: The certificate.
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientCertificate"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/system/client-certificates/{name}:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        description: The certificate's name.
+        schema:
+          type: string
+    delete:
+      operationId: deleteClientCertificate
+      tags: [system]
+      summary: Delete a client certificate
+      description: |
+        Deletes the certificate (R-REPO-034). A certificate a remote repository names answers `409 certificate_in_use`, whose member
+        `repositories` names them: choose another certificate in their settings first. Writes `client_certificate.deleted`. Needs
+        `settings:write`.
+      x-quader-permission:
+        permission: settings:write
+      responses:
+        "204":
+          description: The certificate is deleted.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /api/v1/system/encryption:
     get:
       operationId: getEncryptionStatus
@@ -18973,7 +19093,7 @@ paths:
         network and the credentials that real fetches use (R-REPO-024). The answer is always `200`
         and carries the test's `verdict` (Q-REPO-488), which a reader says as it is: an upstream that
         cannot be reached is a result with `reachable: false` and the reason in
-        `error` (`dns_error`, `connection_refused`, `connect_timeout`, `timeout`, `tls_untrusted`, `egress_denied`,
+        `error` (`dns_error`, `connection_refused`, `connect_timeout`, `timeout`, `tls_untrusted`, `upstream_tls_failed`, `egress_denied`,
         `source_network_unavailable`, `upstream_secret_unavailable`, `too_many_redirects`,
         `insecure_redirect`, `request_failed`). A repository in offline mode, and any repository while
         `proxy.global_offline` is on, is not contacted (`offline`). The test reads and writes no
@@ -19012,6 +19132,7 @@ paths:
                 durationMs: 184
                 tls: {peerSubject: CN=registry.npmjs.org, notAfter: "2027-03-01T00:00:00Z"}
                 outboundProxy: null
+                clientCertificate: null
                 sourceAddress: null
                 tokenService: null
                 body: null
@@ -42210,6 +42331,65 @@ components:
           items:
             type: string
             enum: [repositories, system]
+    ClientCertificate:
+      type: object
+      description: A named client certificate (R-REPO-034); never its private key.
+      required: [name, subject, issuer, notBefore, notAfter, fingerprint, repositories, createdAt]
+      properties:
+        name:
+          type: string
+        subject:
+          type: string
+          description: The subject of the leaf certificate, as an RFC 2253 distinguished name.
+        issuer:
+          type: string
+          description: The issuer of the leaf certificate.
+        notBefore:
+          type: string
+          format: date-time
+        notAfter:
+          type: string
+          format: date-time
+          description: The end of the leaf's validity, which the gauge `quader_client_certificate_expiry_timestamp_seconds` exports.
+        fingerprint:
+          type: string
+          description: The SHA-256 of the leaf's DER form, 64 lower-case hex digits.
+        repositories:
+          type: array
+          description: The remote repositories whose `clientCertificate` names it, `<projectKey>/<repoKey>`, in byte order.
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+    ClientCertificateList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClientCertificate"
+    ClientCertificateInput:
+      type: object
+      additionalProperties: false
+      description: A new client certificate (R-REPO-034).
+      required: [name, pem]
+      properties:
+        name:
+          type: string
+          pattern: "^[a-z0-9][a-z0-9._-]{0,63}$"
+        pem:
+          type: object
+          additionalProperties: false
+          required: [value]
+          description: The PEM bundle of the chain, the leaf first, and the unencrypted private key; sealed at once.
+          properties:
+            value:
+              type: string
+              writeOnly: true
+              minLength: 1
+              maxLength: 65536
     PropertySetList:
       type: object
       required: [items]
@@ -44445,15 +44625,27 @@ components:
             `ansible.authUrl` as they were: otherwise 422 `secret_value_required` at `/remote/password`, for every writer (Q-REPO-503).
         clientCertificate:
           type: [string, "null"]
-          maxLength: 128
-          description: A named client certificate (R-REPO-034, P1). A value is refused with `not_applicable` until it is built.
+          pattern: "^[a-z0-9][a-z0-9._-]{0,63}$"
+          default: null
+          description: |
+            A client certificate of Settings › Client certificates (R-REPO-034), presented on the TLS connections to the upstream's
+            origin and the hosts that receive the credentials; `422 unknown_reference` for a name no certificate has. An Owner without
+            `repositories:write-config` names none and keeps the one an administrator chose while `url`, the `sendCredentials` hosts
+            and `forwardAuthOnRedirect` stay, otherwise `422 outbound_path_restricted` (Q-REPO-586).
         headers:
           type: array
           maxItems: 32
-          description: Custom request headers (R-REPO-036, P1). A non-empty list is refused with `not_applicable` until it is built.
+          default: []
+          description: |
+            Custom request headers (R-REPO-036), sent where the credentials go: the upstream's origin and the `sendCredentials` hosts,
+            other origins of a redirect only with `forwardAuthOnRedirect`. A name is an RFC 9110 token, at most once per list; `Host`,
+            `Content-Length`, `Transfer-Encoding`, `Connection`, `Upgrade`, `TE`, `Trailer`, `Keep-Alive`, `Proxy-Authorization`,
+            `Proxy-Connection` and `Cookie` are refused, `Authorization` is accepted with `authMode: none` only and then sensitive;
+            each a `422 invalid_header`. A value holds no CR, LF or NUL and is at most 8 KiB. A sensitive value is a secret field: sent
+            as `{"value": …}` or `{"secretRef": …}`, read as `{"set": true}` or the reference; `{"set": true}` keeps the stored value
+            of the header of the same name (Q-REPO-584).
           items:
-            type: object
-            additionalProperties: true
+            $ref: "#/components/schemas/RemoteHeader"
         forwardAuthOnRedirect:
           type: boolean
           default: false
@@ -44663,6 +44855,27 @@ components:
         set:
           type: boolean
           enum: [true]
+    RemoteHeader:
+      type: object
+      additionalProperties: false
+      required: [name, value]
+      description: A custom upstream request header of a remote repository (R-REPO-036).
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 256
+          pattern: "^[!#$%&'*+.^_`|~0-9A-Za-z-]+$"
+        value:
+          description: The value, a string; a secret field when `sensitive`.
+          oneOf:
+            - type: string
+              maxLength: 8192
+            - $ref: "#/components/schemas/SecretField"
+        sensitive:
+          type: boolean
+          default: false
+          description: The value is a credential, sealed at once and never returned (R-REPO-033).
     SecretReference:
       type: object
       additionalProperties: false
@@ -44707,7 +44920,7 @@ components:
         `422 not_applicable` at `/path`. The verdict is the same table's, about the file named.
     UpstreamTestResult:
       type: object
-      required: [verdict, probeUrl, credential, reachable, httpStatus, authenticated, durationMs, tls, outboundProxy, sourceAddress, tokenService, body, hint, error]
+      required: [verdict, probeUrl, credential, reachable, httpStatus, authenticated, durationMs, tls, clientCertificate, outboundProxy, sourceAddress, tokenService, body, hint, error]
       properties:
         verdict:
           type: string
@@ -44770,6 +44983,17 @@ components:
             notAfter:
               type: string
               format: date-time
+        clientCertificate:
+          type: [object, "null"]
+          description: >-
+            The client certificate the probe presented (R-REPO-034): the name of `remote.clientCertificate` and its leaf's subject;
+            `null` when it presented none, also when the upstream asked for no certificate.
+          required: [name, subject]
+          properties:
+            name:
+              type: string
+            subject:
+              type: string
         outboundProxy:
           type: [string, "null"]
           description: The named outbound proxy the request went through (R-REPO-037); `null` for none and for the environment's proxy, which has no name.
@@ -44876,6 +45100,7 @@ components:
                 - connect_timeout
                 - timeout
                 - tls_untrusted
+                - upstream_tls_failed
                 - egress_denied
                 - source_network_unavailable
                 - upstream_secret_unavailable

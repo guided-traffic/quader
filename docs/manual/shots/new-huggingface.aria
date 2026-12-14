@@ -40,3 +40,12 @@
     - option "Installation default" [selected]
     - option "No proxy"
   - paragraph: The installation default is the proxy an administrator set for remote repositories, or none. Only an administrator who may change the settings of every repository chooses another.
+  - text: Client certificate
+  - combobox "Client certificate" [disabled]:
+    - option "None" [selected]
+  - paragraph: Presented to an upstream that asks who connects (mutual TLS). Only an administrator who may change the settings of every repository chooses one.
+  - group "Custom headers":
+    - text: Custom headers
+    - paragraph: Sent with every request to the upstream and to the hosts that receive the credential.
+    - paragraph: No custom header.
+    - button "Add header"

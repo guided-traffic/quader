@@ -1174,6 +1174,63 @@ export interface paths {
         patch: operations["updateOutboundProxy"];
         trace?: never;
     };
+    "/api/v1/system/client-certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the client certificates
+         * @description Every named client certificate of the installation by name (repositories-and-proxy.md R-REPO-034): the subject and issuer
+         *     of its leaf, its validity, the SHA-256 fingerprint of the leaf and the remote repositories that name it. The private key is
+         *     never returned. Needs `settings:read`.
+         */
+        get: operations["listClientCertificates"];
+        put?: never;
+        /**
+         * Store a client certificate
+         * @description Stores a named client certificate (R-REPO-034): a name of 1 to 64 lower-case letters, digits, dots, hyphens and underscores,
+         *     and one PEM bundle of at most 64 KiB with the certificate chain, the leaf first, at most 10 certificates, and its unencrypted
+         *     private key (PKCS #8, PKCS #1 or SEC 1). The key is sealed at once and never returned. A password-protected key answers
+         *     `422 encrypted_key_unsupported`, a key that is not the leaf's `422 key_mismatch`, a bundle without a readable chain or key
+         *     `422 validation_failed` with `invalid_certificate` at `/pem/value`; a name a certificate has `409 already_exists`. There is no
+         *     change: a renewed certificate is stored under a new name and chosen in the repositories. Every replica presents it within
+         *     2 s. Writes `client_certificate.created`. Needs `settings:write`.
+         */
+        post: operations["createClientCertificate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/client-certificates/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The certificate's name. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a client certificate
+         * @description Deletes the certificate (R-REPO-034). A certificate a remote repository names answers `409 certificate_in_use`, whose member
+         *     `repositories` names them: choose another certificate in their settings first. Writes `client_certificate.deleted`. Needs
+         *     `settings:write`.
+         */
+        delete: operations["deleteClientCertificate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/system/encryption": {
         parameters: {
             query?: never;
@@ -7067,7 +7124,7 @@ export interface paths {
          *     network and the credentials that real fetches use (R-REPO-024). The answer is always `200`
          *     and carries the test's `verdict` (Q-REPO-488), which a reader says as it is: an upstream that
          *     cannot be reached is a result with `reachable: false` and the reason in
-         *     `error` (`dns_error`, `connection_refused`, `connect_timeout`, `timeout`, `tls_untrusted`, `egress_denied`,
+         *     `error` (`dns_error`, `connection_refused`, `connect_timeout`, `timeout`, `tls_untrusted`, `upstream_tls_failed`, `egress_denied`,
          *     `source_network_unavailable`, `upstream_secret_unavailable`, `too_many_redirects`,
          *     `insecure_redirect`, `request_failed`). A repository in offline mode, and any repository while
          *     `proxy.global_offline` is on, is not contacted (`offline`). The test reads and writes no
@@ -19464,6 +19521,38 @@ export interface components {
             bypassHosts?: string[];
             defaultScopes?: ("repositories" | "system")[];
         };
+        /** @description A named client certificate (R-REPO-034); never its private key. */
+        ClientCertificate: {
+            name: string;
+            /** @description The subject of the leaf certificate, as an RFC 2253 distinguished name. */
+            subject: string;
+            /** @description The issuer of the leaf certificate. */
+            issuer: string;
+            /** Format: date-time */
+            notBefore: string;
+            /**
+             * Format: date-time
+             * @description The end of the leaf's validity, which the gauge `quader_client_certificate_expiry_timestamp_seconds` exports.
+             */
+            notAfter: string;
+            /** @description The SHA-256 of the leaf's DER form, 64 lower-case hex digits. */
+            fingerprint: string;
+            /** @description The remote repositories whose `clientCertificate` names it, `<projectKey>/<repoKey>`, in byte order. */
+            repositories: string[];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ClientCertificateList: {
+            items: components["schemas"]["ClientCertificate"][];
+        };
+        /** @description A new client certificate (R-REPO-034). */
+        ClientCertificateInput: {
+            name: string;
+            /** @description The PEM bundle of the chain, the leaf first, and the unencrypted private key; sealed at once. */
+            pem: {
+                value: string;
+            };
+        };
         PropertySetList: {
             items: components["schemas"]["PropertySet"][];
         };
@@ -20898,12 +20987,25 @@ export interface components {
              *     `ansible.authUrl` as they were: otherwise 422 `secret_value_required` at `/remote/password`, for every writer (Q-REPO-503).
              */
             password?: components["schemas"]["SecretField"] | null;
-            /** @description A named client certificate (R-REPO-034, P1). A value is refused with `not_applicable` until it is built. */
-            clientCertificate?: string | null;
-            /** @description Custom request headers (R-REPO-036, P1). A non-empty list is refused with `not_applicable` until it is built. */
-            headers?: {
-                [key: string]: unknown;
-            }[];
+            /**
+             * @description A client certificate of Settings › Client certificates (R-REPO-034), presented on the TLS connections to the upstream's
+             *     origin and the hosts that receive the credentials; `422 unknown_reference` for a name no certificate has. An Owner without
+             *     `repositories:write-config` names none and keeps the one an administrator chose while `url`, the `sendCredentials` hosts
+             *     and `forwardAuthOnRedirect` stay, otherwise `422 outbound_path_restricted` (Q-REPO-586).
+             * @default null
+             */
+            clientCertificate: string | null;
+            /**
+             * @description Custom request headers (R-REPO-036), sent where the credentials go: the upstream's origin and the `sendCredentials` hosts,
+             *     other origins of a redirect only with `forwardAuthOnRedirect`. A name is an RFC 9110 token, at most once per list; `Host`,
+             *     `Content-Length`, `Transfer-Encoding`, `Connection`, `Upgrade`, `TE`, `Trailer`, `Keep-Alive`, `Proxy-Authorization`,
+             *     `Proxy-Connection` and `Cookie` are refused, `Authorization` is accepted with `authMode: none` only and then sensitive;
+             *     each a `422 invalid_header`. A value holds no CR, LF or NUL and is at most 8 KiB. A sensitive value is a secret field: sent
+             *     as `{"value": …}` or `{"secretRef": …}`, read as `{"set": true}` or the reference; `{"set": true}` keeps the stored value
+             *     of the header of the same name (Q-REPO-584).
+             * @default []
+             */
+            headers: components["schemas"]["RemoteHeader"][];
             /**
              * @description Also send the credentials to the other origins of a redirect chain (R-REPO-039). The first
              *     request to a host that is neither the upstream nor an `extraHosts` entry with
@@ -21056,6 +21158,17 @@ export interface components {
             /** @enum {boolean} */
             set?: true;
         };
+        /** @description A custom upstream request header of a remote repository (R-REPO-036). */
+        RemoteHeader: {
+            name: string;
+            /** @description The value, a string; a secret field when `sensitive`. */
+            value: string | components["schemas"]["SecretField"];
+            /**
+             * @description The value is a credential, sealed at once and never returned (R-REPO-033).
+             * @default false
+             */
+            sensitive: boolean;
+        };
         /**
          * @description A file under `config_as_code.secrets_dir`, written `<domain>/<name>`: the folder is a host name in lower case or an
          *     IP address, and the value goes only to that host and the hosts below it on a label boundary, at every hop (Q-REPO-493).
@@ -21118,6 +21231,11 @@ export interface components {
                 /** Format: date-time */
                 notAfter: string;
             } | null;
+            /** @description The client certificate the probe presented (R-REPO-034): the name of `remote.clientCertificate` and its leaf's subject; `null` when it presented none, also when the upstream asked for no certificate. */
+            clientCertificate: {
+                name: string;
+                subject: string;
+            } | null;
             /** @description The named outbound proxy the request went through (R-REPO-037); `null` for none and for the environment's proxy, which has no name. */
             outboundProxy: string | null;
             /** @description The local address the probing replica bound, when the repository has a `sourceNetwork`. */
@@ -21175,7 +21293,7 @@ export interface components {
             } | null;
             error: {
                 /** @enum {string} */
-                code: "dns_error" | "connection_refused" | "connect_timeout" | "timeout" | "tls_untrusted" | "egress_denied" | "source_network_unavailable" | "upstream_secret_unavailable" | "offline" | "too_many_redirects" | "insecure_redirect" | "request_failed" | "foreign_host_denied";
+                code: "dns_error" | "connection_refused" | "connect_timeout" | "timeout" | "tls_untrusted" | "upstream_tls_failed" | "egress_denied" | "source_network_unavailable" | "upstream_secret_unavailable" | "offline" | "too_many_redirects" | "insecure_redirect" | "request_failed" | "foreign_host_denied";
                 message: string;
             } | null;
         };
@@ -30953,6 +31071,105 @@ export interface operations {
             415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listClientCertificates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The certificates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientCertificateList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    createClientCertificate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "partner-mtls",
+                 *       "pem": {
+                 *         "value": "-----BEGIN CERTIFICATE-----\n…\n-----END CERTIFICATE-----\n-----BEGIN PRIVATE KEY-----\n…\n-----END PRIVATE KEY-----\n"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ClientCertificateInput"];
+            };
+        };
+        responses: {
+            /** @description The certificate. */
+            201: {
+                headers: {
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientCertificate"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deleteClientCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The certificate's name. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The certificate is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -43678,6 +43895,7 @@ export interface operations {
                      *         "notAfter": "2027-03-01T00:00:00Z"
                      *       },
                      *       "outboundProxy": null,
+                     *       "clientCertificate": null,
                      *       "sourceAddress": null,
                      *       "tokenService": null,
                      *       "body": null,

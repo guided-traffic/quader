@@ -20,6 +20,7 @@ import { RepositoryForm } from './repository-model';
 import {
   UpstreamAuthMode,
   UpstreamForm,
+  UpstreamHeader,
   UpstreamHost,
   credentialHosts,
   effectiveUrl,
@@ -35,6 +36,7 @@ import { controlIdOf, numberOrText } from './settings-schema';
 import { UpstreamTestResultView } from './upstream-test-result';
 import { Loading } from '../../shared/ui/loading';
 import { Busy } from '../../shared/ui/busy';
+import { ClientCertificatesApi } from '../../api/client-certificates-api';
 import { OutboundProxiesApi } from '../../api/outbound-proxies-api';
 import { valueOf } from '../../shared/paged-resource';
 
@@ -55,6 +57,8 @@ const MEMBER_POINTERS = [
   '/remote/downloadOnProbe',
   '/remote/privateAddresses',
   '/remote/outboundProxy',
+  '/remote/clientCertificate',
+  '/remote/headers',
 ];
 
 /** The pointers whose controls sit in the region Upstream details: an error at one of them opens it (R-UI-083). */
@@ -66,6 +70,8 @@ const DETAIL_POINTERS = [
   '/remote/downloadOnProbe',
   '/remote/privateAddresses',
   '/remote/outboundProxy',
+  '/remote/clientCertificate',
+  '/remote/headers',
 ];
 
 /**
@@ -105,6 +111,8 @@ export function upstreamPointerLabel(pointer: string): string | null {
   }
   if (pointer.startsWith('/remote/privateAddresses')) return $localize`:@@upstream.private-addresses:Reach private addresses`;
   if (pointer.startsWith('/remote/outboundProxy')) return $localize`:@@upstream.proxy:Outbound proxy`;
+  if (pointer.startsWith('/remote/clientCertificate')) return $localize`:@@upstream.client-certificate:Client certificate`;
+  if (pointer.startsWith('/remote/headers')) return $localize`:@@upstream.headers:Custom headers`;
   return $localize`:@@upstream.heading:Upstream`;
 }
 
@@ -702,6 +710,103 @@ export function upstreamAuthLabel(mode: string): string {
             }
           </div>
 
+          <!-- Who Quader says it is to the upstream: the client certificate and the custom headers, one group, so that the manual's
+               picture of them is one element (docs-shots.ts, remote-client-certificate). -->
+          <div class="upstream-grid upstream-identity">
+            <!-- The client certificate (R-REPO-034, Q-UI-2103): none as the value in the field, or a certificate of Settings › Client
+                 certificates; read-only, with who may set it, for an Owner without repositories:write-config (Q-REPO-586). -->
+            <div class="field">
+              <label class="field-label" for="f-remote-clientCertificate" i18n="@@upstream.client-certificate">Client certificate</label>
+              <div class="inline-fields">
+                <select
+                  id="f-remote-clientCertificate"
+                  class="select-input certificate-choice"
+                  [disabled]="proxyRestricted()"
+                  [attr.aria-invalid]="invalid('/remote/clientCertificate')"
+                  aria-describedby="d-remote-clientCertificate"
+                  (change)="set({ clientCertificate: $any($event.target).value })"
+                >
+                  @for (o of certificateOptions(); track o.value) {
+                    <option [value]="o.value" [selected]="o.value === upstream().clientCertificate">{{ o.label }}</option>
+                  }
+                </select>
+              </div>
+              <p id="d-remote-clientCertificate" class="hint">
+                <ng-container i18n="@@upstream.client-certificate.hint">Presented to an upstream that asks who connects (mutual TLS).</ng-container>
+                @if (proxyRestricted()) {
+                  &ngsp;<ng-container i18n="@@upstream.client-certificate.restricted">Only an administrator who may change the settings of every repository chooses one.</ng-container>
+                } @else if (canListProxies()) {
+                  &ngsp;<a routerLink="/admin/settings/client-certificates" i18n="@@upstream.client-certificate.manage">Client certificates</a>
+                }
+              </p>
+              @for (e of problems('/remote/clientCertificate'); track $index) {
+                <p class="field-error">{{ message(e) }}</p>
+              }
+            </div>
+
+            <!-- The custom headers (R-REPO-036): sent where the credential goes; a sensitive value is write-only, a stored one kept while
+                 nothing is typed. -->
+            <div class="field" role="group" aria-labelledby="upstream-headers-label" [id]="headersId">
+              <span id="upstream-headers-label" class="field-label" i18n="@@upstream.headers">Custom headers</span>
+              <p class="hint" i18n="@@upstream.headers.hint">Sent with every request to the upstream and to the hosts that receive the credential.</p>
+              @for (h of upstream().headers; track $index; let i = $index) {
+                <div class="header-row">
+                  <label class="visually-hidden" [for]="'f-remote-headers-' + i + '-name'" i18n="@@upstream.headers.name">Header name</label>
+                  <input
+                    class="text-input field-w-bytes"
+                    type="text"
+                    autocomplete="off"
+                    spellcheck="false"
+                    translate="no"
+                    [placeholder]="headerNamePlaceholder"
+                    [id]="'f-remote-headers-' + i + '-name'"
+                    [value]="h.name"
+                    [attr.aria-invalid]="invalid('/remote/headers/' + i + '/name')"
+                    (input)="setHeader(i, { name: $any($event.target).value })"
+                  />
+                  <label class="visually-hidden" [for]="'f-remote-headers-' + i + '-value'" i18n="@@upstream.headers.value">Header value</label>
+                  <input
+                    class="text-input field-w-bytes"
+                    autocomplete="off"
+                    spellcheck="false"
+                    translate="no"
+                    [type]="h.sensitive ? 'password' : 'text'"
+                    [placeholder]="h.sensitive && h.stored ? storedPlaceholder : ''"
+                    [id]="'f-remote-headers-' + i + '-value'"
+                    [value]="h.value"
+                    [attr.aria-invalid]="invalid('/remote/headers/' + i + '/value')"
+                    (input)="setHeader(i, { value: $any($event.target).value })"
+                  />
+                  <label class="check-row" [for]="'f-remote-headers-' + i + '-sensitive'">
+                    <input
+                      type="checkbox"
+                      [id]="'f-remote-headers-' + i + '-sensitive'"
+                      [checked]="h.sensitive"
+                      (change)="setHeader(i, { sensitive: $any($event.target).checked, stored: false })"
+                    />
+                    <span i18n="@@upstream.headers.sensitive">Sensitive</span>
+                  </label>
+                  <button class="btn btn-tertiary" type="button" (click)="removeHeader(i)">
+                    <ng-container i18n="@@upstream.headers.remove">Remove</ng-container><span class="visually-hidden">&ngsp;{{ h.name }}</span>
+                  </button>
+                </div>
+                @for (e of headerProblems(i); track $index) {
+                  <p class="field-error">{{ message(e) }}</p>
+                }
+              } @empty {
+                <p class="hint" i18n="@@upstream.headers.none">No custom header.</p>
+              }
+              <div>
+                <button class="btn btn-default" type="button" (click)="addHeader()">
+                  <ng-container i18n="@@upstream.headers.add">Add header</ng-container>
+                </button>
+              </div>
+              @for (e of problems('/remote/headers'); track $index) {
+                <p class="field-error">{{ message(e) }}</p>
+              }
+            </div>
+          </div>
+
           @if (edit()) {
             <div class="field">
               <label class="check-row" for="f-remote-availability-mode">
@@ -738,6 +843,14 @@ export function upstreamAuthLabel(mode: string): string {
       gap: var(--quader-space-2);
     }
     .unused-choice,
+    .header-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--quader-space-2);
+      margin-block-end: var(--quader-space-2);
+    }
+    .certificate-choice,
     .proxy-choice {
       inline-size: auto;
       max-inline-size: 100%;
@@ -840,6 +953,7 @@ export function upstreamAuthLabel(mode: string): string {
 export class UpstreamSettings {
   private readonly api = inject(RepositoriesApi);
   private readonly proxiesApi = inject(OutboundProxiesApi);
+  private readonly certificatesApi = inject(ClientCertificatesApi);
   private readonly locale = inject(LOCALE_ID);
   private readonly session = inject(SessionStore);
 
@@ -1028,6 +1142,38 @@ export class UpstreamSettings {
       ...names.sort().map((n) => ({ value: `named:${n}`, label: n })),
     ];
   });
+
+  /** The client certificates are read with settings:read, by who may choose one; anyone else sees the stored name alone. */
+  private readonly certificates = resource({
+    params: () => (this.canListProxies() ? true : undefined),
+    loader: () => this.certificatesApi.list(),
+  });
+  protected readonly certificateOptions = computed(() => {
+    const names = (valueOf(this.certificates) ?? []).map((c) => c.name);
+    const stored = this.upstream().clientCertificate;
+    if (stored !== '' && !names.includes(stored)) names.push(stored);
+    return [{ value: '', label: $localize`:@@upstream.client-certificate.none:None` }, ...names.sort().map((n) => ({ value: n, label: n }))];
+  });
+  protected readonly headersId = controlIdOf('/remote/headers');
+  protected readonly headerNamePlaceholder = 'X-Api-Key';
+  protected readonly storedPlaceholder = $localize`:@@upstream.headers.stored:Stored; type to replace`;
+
+  protected setHeader(i: number, change: Partial<UpstreamHeader>): void {
+    this.set({ headers: this.upstream().headers.map((h, j) => (j === i ? { ...h, ...change } : h)) });
+  }
+
+  protected removeHeader(i: number): void {
+    this.set({ headers: this.upstream().headers.filter((_, j) => j !== i) });
+  }
+
+  protected addHeader(): void {
+    this.set({ headers: [...this.upstream().headers, { name: '', value: '', sensitive: false, stored: false }] });
+  }
+
+  /** The problems the server names at a header's name and value. */
+  protected headerProblems(i: number): readonly FieldProblem[] {
+    return [...this.problems(`/remote/headers/${i}/name`), ...this.problems(`/remote/headers/${i}/value`)];
+  }
 
   protected chooseProxy(value: string): void {
     if (value.startsWith('named:')) this.set({ proxyMode: 'named', proxyName: value.slice('named:'.length) });

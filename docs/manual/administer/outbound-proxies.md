@@ -11,7 +11,7 @@ named proxies per repository.
 | A remote repository with a named proxy | That proxy |
 | A remote repository with **No proxy** | None |
 | Vulnerability data, the sign-in keys of identity providers and CI systems, everything else | The default for **Everything else** |
-| The object store | Its own proxy of the configuration (`storage.object_store.http.proxy_url`), never one of these |
+| The object store | Its own proxy of the configuration (`storage.object_store.http.proxy_url`, with `proxy_credentials_file` for its user and password), never one of these |
 
 Where a scope has no default, Quader connects directly, or through `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` of its pods when
 `proxy.outbound.proxy_from_environment` is on. A change reaches every replica within seconds, without a restart.
@@ -77,4 +77,4 @@ While the Helm configuration sets `proxy.global_offline: true`, the section says
 ([Configuration](../reference/configuration.md)). Scripts use `PUT /api/v1/system/proxy-offline` with `If-Match`
 ([API](../reference/api.md)).
 
-See also: [Remote repositories](remote-repositories.md), [Security overview](../operate/security-overview.md).
+See also: [Remote repositories](remote-repositories.md), [Client certificates](client-certificates.md), [Security overview](../operate/security-overview.md).

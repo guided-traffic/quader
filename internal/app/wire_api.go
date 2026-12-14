@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/scrub"
+	"github.com/guided-traffic/quader/internal/clientcerts"
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/filelinks"
@@ -269,7 +270,7 @@ type resealDeps struct {
 // every value of the sealed-column registry that is not under the active key. The
 // sealed columns are the repository secrets, the private keys of the Debian and the Terraform signing keys and of the Ollama remotes, the uploaded keys of the signing identity, the links to
 // stored files (storage.md R-STOR-112), the keys of the break-glass password fingerprints (Q-AUTH-610) and of the declared accounts'
-// fingerprints (Q-REPO-495), the passwords of the named outbound proxies (R-REPO-037), and the storage keys with the open upload sessions' data keys (wire_storage_keys.go): the job walks each in batches
+// fingerprints (Q-REPO-495), the passwords of the named outbound proxies (R-REPO-037), the keys of the client certificates (R-REPO-034), and the storage keys with the open upload sessions' data keys (wire_storage_keys.go): the job walks each in batches
 // of one transaction each and fails when a value could not be opened (a key the
 // ring lacks, a moved or damaged value); a column registered later without a walk
 // of its own fails the job permanently and names it. The handler finds the
@@ -284,6 +285,7 @@ func (a *App) registerSecretsReencrypt(r *jobs.Registry) {
 					c != terraformdata.SigningKeys.String() && c != ollamadata.RemoteKeys.String() && c != signingkey.Column().String() &&
 					c != filelinks.SealedColumn().String() && c != oidc.FingerprintKeyColumn().String() &&
 					c != repository.FingerprintKeyColumn().String() && c != outboundproxies.PasswordColumn.String() &&
+					c != clientcerts.KeyColumn.String() &&
 					!slices.Contains(storageKeyColumns(), c) {
 					return jobs.Permanent(fmt.Errorf("re-encryption of %s is not implemented yet", col))
 				}
@@ -355,6 +357,14 @@ func (a *App) registerSecretsReencrypt(r *jobs.Registry) {
 			res.Resealed += proxies.Resealed
 			res.Current += proxies.Current
 			res.Failed += proxies.Failed
+			// The private keys of the named client certificates (repositories-and-proxy.md R-REPO-034).
+			certs, err := clientcerts.Reseal(ctx, d.db, d.ring, 0)
+			if err != nil {
+				return err
+			}
+			res.Resealed += certs.Resealed
+			res.Current += certs.Current
+			res.Failed += certs.Failed
 			// The storage keys and the open sessions' data keys (storage.md R-STOR-084 step 3).
 			skeys, err := resealStorageKeys(ctx, d)
 			if err != nil {

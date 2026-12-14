@@ -61,11 +61,9 @@ var _ object.Store = (*Client)(nil)
 // start is a configuration error.
 //
 // Three HTTP settings need options the factory does not have yet
-// (max_connections, tls_handshake_timeout, idle_conn_timeout use its defaults),
-// and proxy_credentials_file needs a credential the proxy hook
-// can re-read; a proxy_credentials_file is refused rather than ignored: until
-// the outbound layer takes a proxy credential, use a proxy that authenticates by
-// address.
+// (max_connections, tls_handshake_timeout, idle_conn_timeout use its defaults).
+// The proxy's credential, proxy_credentials_file, is read again at use and sent
+// to the proxy alone (R-STOR-034).
 func NewFromFactory(ctx context.Context, cfg config.StorageS3, f *outbound.Factory, opts ...Option) (*Client, error) {
 	hc, err := factoryClient(cfg, f)
 	if err != nil {
@@ -106,8 +104,8 @@ func factoryClient(cfg config.StorageS3, f *outbound.Factory) (*http.Client, err
 		}
 		opts = append(opts, outbound.WithRootCAs(trust))
 	}
-	if cfg.HTTP.ProxyCredentialsFile != "" {
-		return nil, fmt.Errorf("%s is not supported yet: the outbound layer cannot send a proxy credential read from a file; use a proxy that authenticates by source address", cfg.HTTPSetting("proxy_credentials_file"))
+	if cfg.HTTP.ProxyCredentialsFile != "" && cfg.HTTP.ProxyURL == "" {
+		return nil, fmt.Errorf("%s needs %s: the credential is for the proxy named there, not for one of the environment", cfg.HTTPSetting("proxy_credentials_file"), cfg.HTTPSetting("proxy_url"))
 	}
 	opts = append(opts,
 		outbound.WithConnectTimeout(cfg.HTTP.DialTimeout),
@@ -125,7 +123,11 @@ func factoryClient(cfg config.StorageS3, f *outbound.Factory) (*http.Client, err
 				bypass = append(bypass, h)
 			}
 		}
-		opts = append(opts, outbound.WithProxyURL(u, bypass...))
+		p := outbound.Proxy{URL: u, Bypass: bypass}
+		if f := cfg.HTTP.ProxyCredentialsFile; f != "" {
+			p.Credential = newProxyCredentials(f).get
+		}
+		opts = append(opts, outbound.WithProxy(p))
 	}
 	return f.Client(outbound.PurposeObjectStore, opts...), nil
 }

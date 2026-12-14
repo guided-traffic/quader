@@ -42,6 +42,7 @@ const (
 	codeInvalidSecret        = "invalid_secret"
 	codeUnknownReference     = "unknown_reference"
 	fieldRemotePassword      = "/remote/password"
+	fieldRemoteHeaders       = "/remote/headers"
 )
 
 var (
@@ -65,9 +66,20 @@ const (
 // JSON, which holds only the marker or the reference.
 type pendingSecret struct {
 	field string
-	op    secretOp
-	value observability.Secret
-	ref   SecretRef
+	// pointer is where the field stands in the document, for an error; "" is field itself. A sensitive header's row follows its
+	// name (Header.Field) and its errors its place (/remote/headers/<i>/value).
+	pointer string
+	op      secretOp
+	value   observability.Secret
+	ref     SecretRef
+}
+
+// at is the JSON pointer of the field in the document.
+func (p pendingSecret) at() string {
+	if p.pointer != "" {
+		return p.pointer
+	}
+	return p.field
 }
 
 // validateRemote validates the `remote` section of a remote repository against the
@@ -155,8 +167,6 @@ func (r *remoteResolver) resolve(in remoteInput) RemoteSettings {
 	s := RemoteSettings{
 		AuthMode:              stringOr(in.AuthMode, AuthNone),
 		Username:              stringOr(in.Username, ""),
-		ClientCertificate:     in.ClientCertificate,
-		Headers:               in.Headers,
 		ForwardAuthOnRedirect: boolOr(in.ForwardAuthOnRedirect, false),
 		OutboundProxy:         OutboundProxy{Mode: ProxyDefault},
 		ConnectTimeoutMs:      intOr(in.ConnectTimeoutMs, 10000),
@@ -164,17 +174,10 @@ func (r *remoteResolver) resolve(in remoteInput) RemoteSettings {
 		CacheFillAction:       stringOr(in.CacheFillAction, FillRead),
 		DownloadOnProbe:       boolOr(in.DownloadOnProbe, true),
 	}
-	if s.Headers == nil {
-		s.Headers = []Header{}
-	}
 	r.url(&s, in)
 	r.credentials(&s, in)
-	if s.ClientCertificate != nil {
-		r.notApplicable("/remote/clientCertificate", "client certificates for upstreams are not available yet (R-REPO-034)")
-	}
-	if len(s.Headers) > 0 {
-		r.notApplicable("/remote/headers", "custom upstream request headers are not available yet (R-REPO-036)")
-	}
+	r.clientCertificate(&s, in)
+	r.headers(&s, in)
 	r.proxy(&s, in)
 	r.rng("/remote/connectTimeoutMs", s.ConnectTimeoutMs, 1000, 120000)
 	r.rng("/remote/readTimeoutMs", s.ReadTimeoutMs, 1000, 600000)
@@ -317,7 +320,7 @@ func (r *remoteResolver) credentials(s *RemoteSettings, in remoteInput) {
 			break
 		}
 		ref := *f.Ref
-		r.bound(s, ref)
+		r.bound(s, ref, fieldRemotePassword+"/secretRef")
 		s.Password = &SecretField{Ref: &ref}
 		r.pending = append(r.pending, pendingSecret{field: fieldRemotePassword, op: secretReference, ref: ref})
 	case f.Set:
@@ -330,8 +333,7 @@ func (r *remoteResolver) credentials(s *RemoteSettings, in remoteInput) {
 
 // bound refuses a reference whose folder does not bind every host the credential goes to by the hop policy (Q-REPO-493): the
 // upstream's host and the extraHosts entries with sendCredentials. A redirect target is checked at the hop, where it is known.
-func (r *remoteResolver) bound(s *RemoteSettings, ref SecretRef) {
-	const pointer = fieldRemotePassword + "/secretRef"
+func (r *remoteResolver) bound(s *RemoteSettings, ref SecretRef, pointer string) {
 	rule := "is bound to the domain " + ref.Domain() + " by its folder and goes only to that host or one below it"
 	if u, err := url.Parse(s.URL); err == nil && s.URL != "" && !ref.BindsHost(u.Hostname()) {
 		r.v.add(pointer, codeInvalidSecret, "the reference "+ref.File+" "+rule+"; the upstream host "+u.Hostname()+" is neither")

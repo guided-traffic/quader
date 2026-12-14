@@ -128,6 +128,7 @@ type Factory struct {
 	tlsMetrics  *tlsfiles.Metrics
 	version     string
 	proxies     proxySourceHolder // UseProxies
+	certs       certSourceHolder  // UseCertificates
 	scrub       *observability.Scrubber
 
 	requests *prometheus.CounterVec
@@ -216,6 +217,8 @@ type clientSettings struct {
 	named          string // WithNamedProxy
 	direct         bool
 	clientCert     []tls.Certificate
+	namedCert      string // WithNamedClientCertificate
+	fixedProxy     *Proxy // WithProxy
 	egress         bool
 	logAttrs       []slog.Attr
 	trust          *tlsfiles.Reloader // WithRootCAs; nil means the factory's
@@ -272,6 +275,11 @@ func WithProxyURL(proxyURL *url.URL, bypassHosts ...string) ClientOption {
 		}
 	}
 }
+
+// WithProxy sends the client's requests through p, except to the hosts its bypass patterns match: a proxy of the operator's
+// configuration, such as the object store's storage.object_store.http (storage.md R-STOR-034). Its credential (Proxy.Credential or
+// Proxy.Username and Proxy.Password) is read at every request and goes as Proxy-Authorization: Basic to the proxy alone.
+func WithProxy(p Proxy) ClientOption { return func(s *clientSettings) { s.fixedProxy = &p } }
 
 // WithStreamReceiveWindow bounds what an HTTP/2 server may send on one stream
 // ahead of the reader, which is what a response body read slowly holds in
@@ -422,8 +430,15 @@ func (f *Factory) transport(purpose string, s clientSettings, roots *x509.CertPo
 		tr.TLSClientConfig.Certificates = nil
 		tr.TLSClientConfig.GetClientCertificate = certGetter(s.clientCert)
 	}
+	if s.namedCert != "" {
+		tr.TLSClientConfig.Certificates = nil
+		tr.TLSClientConfig.GetClientCertificate = f.namedCertGetter(s.namedCert)
+	}
 	var proxy func(*http.Request) (*url.URL, error)
 	switch {
+	case s.fixedProxy != nil:
+		p := *s.fixedProxy
+		proxy = func(r *http.Request) (*url.URL, error) { return use(r, p, seen) }
 	case s.proxy != nil:
 		proxy = s.proxy
 	case !s.direct:

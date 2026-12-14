@@ -187,6 +187,15 @@ func init() {
 	RegisterArea(Area{Name: AreaOutboundProxies, Owner: "R-REPO-037", Class: ChangeArea, PayloadVersion: 1})
 }
 
+// AreaClientCertificates carries a write of the named client certificates (repositories-and-proxy.md R-REPO-034): every replica reads
+// the table into its snapshot again, from which the TLS handshake of a remote repository picks the certificate it names, so a
+// certificate stored or deleted takes effect on every replica within the propagation bound of R-ARCH-018.
+const AreaClientCertificates = "client_certificates"
+
+func init() {
+	RegisterArea(Area{Name: AreaClientCertificates, Owner: "R-REPO-034", Class: ChangeArea, PayloadVersion: 1})
+}
+
 // AreaOCITombstones carries a write or a removal of a withheld mark of an OCI manifest (formats/oci.md R-OCI-033, Q-OCI-278): the
 // journal replay that withholds a manifest and the reinstate command. Every replica reads its set of image names with a mark again,
 // which decides whether a blob read names its references to the item lookup. The payload is {"repository": <id>, "name": "<image name>"}.

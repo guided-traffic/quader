@@ -366,8 +366,6 @@ func TestRemoteWarnings(t *testing.T) {
 
 func TestRemoteNotApplicable(t *testing.T) {
 	for _, c := range []struct{ pointer, remote string }{
-		{"/remote/headers", `{"headers":[{"name":"X-Api-Key","value":{"value":"k"},"sensitive":true}]}`},
-		{"/remote/clientCertificate", `{"clientCertificate":"partner-mtls"}`},
 		{"/remote/cache/storeArtifacts", `{"cache":{"storeArtifacts":false}}`},
 	} {
 		t.Run("R-REPO-008 "+c.pointer+" is refused until it is built", func(t *testing.T) {

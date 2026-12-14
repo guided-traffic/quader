@@ -145,6 +145,13 @@ function upstreamFormOf(repo: Repository): UpstreamForm {
     privateAddresses: r.privateAddresses ?? null,
     proxyMode: (r.outboundProxy?.mode as UpstreamForm['proxyMode'] | undefined) ?? 'default',
     proxyName: r.outboundProxy?.name ?? '',
+    clientCertificate: r.clientCertificate ?? '',
+    headers: (r.headers ?? []).map((h) => ({
+      name: h.name,
+      value: typeof h.value === 'string' ? h.value : '',
+      sensitive: h.sensitive ?? false,
+      stored: typeof h.value === 'object' && h.value !== null,
+    })),
   };
 }
 

@@ -1,7 +1,7 @@
 # Storage
 
-Status: built, except R-STOR-008 (deploy by checksum: `storage.deploy_by_checksum` is read by nothing), R-STOR-043 (build cleanup) and
-R-STOR-034's `proxy_credentials_file`, which a replica refuses at start. R-STOR-029's quotas and capacity guard are built, and with
+Status: built, except R-STOR-008 (deploy by checksum: `storage.deploy_by_checksum` is read by nothing) and R-STOR-043 (build cleanup).
+R-STOR-029's quotas and capacity guard are built, and with
 them the member `quota` of the storage summary (Q-STOR-370). The cleanup rules (R-STOR-037
 to R-STOR-042) and the unused remote-cache expiry (R-STOR-045, its cached files; the metadata entries are H-2583) are built; there are no
 repository caps beside them, a rule's `keepNewest` bounds what a repository keeps
@@ -4138,6 +4138,21 @@ Acceptance criteria:
 ### R-STOR-034 · Outbound proxy for object-store traffic
 Priority: **P1** · Covers: STOR-025
 
+Built: the proxy, `no_proxy` and the credential file (package RS-3). Code: `factoryClient` of
+[blob/s3/client.go](../../internal/blob/s3/client.go), [proxy_credentials.go](../../internal/blob/s3/proxy_credentials.go), the
+chart's `secrets.objectStoreProxy` ([ha-and-helm.md](ha-and-helm.md) R-HA-031). The file is read again at most once a second, so a
+rotated Secret applies without a restart; its credential is sent as `Proxy-Authorization: Basic` to the proxy only, through the
+outbound layer's proxy of a request (`outbound.Proxy.Credential`), and never to the store. A credential file needs a `proxy_url`
+([Q-STOR-782](#q-stor-782--a-proxy-credential-file-needs-proxy_url)).
+
+```mermaid
+flowchart LR
+  Secret["Secret (key credentials)"] -->|mounted| File["/var/run/secrets/quader/object-store-proxy/credentials"]
+  File -->|read, at most 1/s| S3["S3 client of a connection"]
+  S3 -->|"CONNECT + Proxy-Authorization"| Proxy["proxy_url"]
+  Proxy --> Store["Object store"]
+```
+
 - `storage.object_store.http.proxy_url` sets an HTTP(S) proxy for the S3 and STS traffic of every connection only; credentials, when
   needed, are read from `storage.object_store.http.proxy_credentials_file` (`user:password`), never inline. `storage.object_store.http.no_proxy` is a
   comma-separated list of host names, domain suffixes (`.example.com`) and CIDR ranges.
@@ -4153,7 +4168,7 @@ storage:
   object_store:
     http:
       proxy_url: ""                  # default (proposed): empty = environment
-      proxy_credentials_file: ""     # example: /var/run/secrets/quader-proxy/credentials
+      proxy_credentials_file: ""     # example: /var/run/secrets/quader/object-store-proxy/credentials (the chart's mount)
       no_proxy: ""                   # example: .svc.cluster.local,10.0.0.0/8
 ```
 
@@ -8672,8 +8687,8 @@ are applied rather than defaulted.
 **Revisited in M0 (2026-10-29):** the outbound layer gained the trust store of a single client
 (`outbound.TrustStore`), so `storage.s3.ca_file` is supported and replaces the system roots for the object-store client,
 reloaded like every other bundle ([blob/s3/client.go](../../internal/blob/s3/client.go)). The option (c) reasoning holds
-for `proxy_credentials_file`, which is still refused with an error naming the reason, and for the timeouts and the
-connection limit, which still take the factory's defaults.
+for the timeouts and the connection limit, which still take the factory's defaults. `proxy_credentials_file` is read since package
+RS-3 (R-STOR-034).
 
 **Applied in the spec:** R-STOR-033 names the metric label `operation` (replacing `op`, Q-OPS-26) in its metrics line,
 and the acceptance criterion of R-STOR-005 that reads the same counter uses `operation` too; no other requirement text changed
@@ -14240,6 +14255,22 @@ was there.
 | (c) The dialog reads pages until it has eight folders | No server change | A thousand rows read to show none; an unbounded number of requests in the worst case |
 
 **Choice:** (a). **Rationale:** the filter is the listing's own, and the index makes it cost the folders it answers.
+
+### Q-STOR-782 · A proxy credential file needs `proxy_url`
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-3) — selected from the options below; it stands until the owner
+objects. Built: `validateObjectStore` of [config/storage.go](../../internal/config/storage.go), `factoryClient` of
+[blob/s3/client.go](../../internal/blob/s3/client.go), the chart's `_validate.tpl`.
+
+Context: with an empty `proxy_url` the environment's `HTTPS_PROXY` applies (R-STOR-034). A credential file beside it would send the
+proxy's password to whatever proxy the environment of the pod names.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `proxy_credentials_file` without `proxy_url` is a configuration error, in the configuration's validation, at the client's construction and in the chart's render (chosen) | The credential goes to the proxy the operator wrote down, never to one an environment variable picks | An operator who uses `HTTPS_PROXY` writes its URL a second time |
+| (b) Send it to the environment's proxy | One line less | A changed environment variable hands the credential to another host |
+
+**Choice:** (a). **Applied in the spec:** R-STOR-034; [ha-and-helm.md](ha-and-helm.md) (`secrets.objectStoreProxy`).
 
 ## What this does not cover
 

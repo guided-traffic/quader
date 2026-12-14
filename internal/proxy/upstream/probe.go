@@ -42,6 +42,9 @@ const (
 	CodeSourceNetwork     = errs.CodeSourceNetworkUnavailable
 	CodeSecretUnavailable = errs.CodeUpstreamSecretUnavailable
 	CodeForeignHostDenied = errs.CodeForeignHostDenied
+	// CodeTLSFailed is an upstream that ended the TLS handshake with an alert: one that requires a client certificate the repository
+	// does not present, or refuses the one it presents (R-REPO-034).
+	CodeTLSFailed = errs.CodeUpstreamTLSFailed
 )
 
 const (
@@ -82,6 +85,8 @@ func Classify(err error) string {
 		return CodeDNSError
 	case errors.As(err, &verify), errors.As(err, &unk), errors.As(err, &host), errors.As(err, &inval):
 		return CodeTLSUntrusted
+	case tlsAlert(err):
+		return CodeTLSFailed
 	case errors.Is(err, syscall.ECONNREFUSED):
 		return CodeConnectionRefused
 	case connectTimeout(err):
@@ -102,6 +107,21 @@ func connectTimeout(err error) bool {
 		}
 		if op.Op == "dial" {
 			return op.Timeout()
+		}
+		err = op.Err
+	}
+}
+
+// tlsAlert reports a TLS alert the upstream sent, which crypto/tls returns as a *net.OpError of the operation "remote error": a
+// handshake the server ended, for a client certificate it requires and did not get or does not accept among other reasons.
+func tlsAlert(err error) bool {
+	for {
+		var op *net.OpError
+		if !errors.As(err, &op) {
+			return false
+		}
+		if op.Op == "remote error" {
+			return true
 		}
 		err = op.Err
 	}
@@ -145,6 +165,8 @@ func probeError(err error, target *url.URL) *repository.UpstreamTestError {
 		msg = "The upstream redirected from https to http, which Quader refuses."
 	case CodeSecretUnavailable:
 		msg = "The credential of the repository cannot be unsealed or resolved on this replica."
+	case CodeTLSFailed:
+		msg = "The TLS handshake with " + host + " was ended by the upstream (" + innermost(err) + "): it may require a client certificate the repository does not present, or refuse the one it presents."
 	default:
 		msg = "The request failed: " + innermost(err)
 	}
@@ -189,7 +211,7 @@ func (c *Clients) TestUnsaved(ctx context.Context, p repository.UnsavedProbe) re
 	if res, off := c.offline(p.Settings); off {
 		return res
 	}
-	cl, err := c.Ephemeral("upstream-test", p.Settings, p.Password)
+	cl, err := c.ephemeral("upstream-test", p.Settings, p.Password, p.Headers)
 	if err != nil {
 		return failed(probeError(err, mustParse(p.Settings.URL)))
 	}
@@ -275,6 +297,8 @@ func (c *Clients) probe(ctx context.Context, cl *Client, format, file string) re
 	ctx = outbound.WithCall(ctx, outbound.Call{Repo: cl.key, FlightRole: probeFlightRole})
 	via := &outbound.ProxyNote{}
 	ctx = outbound.WithProxyNote(ctx, via)
+	presented := &outbound.CertificateNote{}
+	ctx = outbound.WithCertificateNote(ctx, presented)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target.String(), nil)
 	if err != nil {
 		return failed(&repository.UpstreamTestError{Code: CodeRequestFailed, Message: "The probe request cannot be built from the upstream URL."})
@@ -293,6 +317,9 @@ func (c *Clients) probe(ctx context.Context, cl *Client, format, file string) re
 	}
 	if name := via.Name(); name != "" {
 		res.OutboundProxy = &name
+	}
+	if sub := presented.Subject(); sub != "" && s.ClientCertificate != nil {
+		res.ClientCertificate = &repository.UpstreamClientCertificate{Name: *s.ClientCertificate, Subject: sub}
 	}
 	if err != nil {
 		res.Error = probeError(err, target)

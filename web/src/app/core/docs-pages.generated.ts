@@ -342,6 +342,10 @@ export interface DocPages {
     | 'the-settings-page'
     | 'what-the-proxy-does-not-change'
     | 'what-uses-which-proxy';
+  'administer/client-certificates':
+    | 'a-remote-repositorys-certificate-and-headers'
+    | 'the-settings-page'
+    | 'watch-the-expiry';
   'administer/import':
     | 'before-you-start'
     | 'run-it'

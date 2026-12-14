@@ -33,6 +33,7 @@ const W = {
   duration: $localize`:@@upstream.test.duration:Duration`,
   certificate: $localize`:@@upstream.test.tls:Certificate`,
   proxy: $localize`:@@upstream.test.fact.proxy:Outbound proxy`,
+  clientCertificate: $localize`:@@upstream.test.fact.certificate:Client certificate`,
   source: $localize`:@@upstream.test.fact.source:Source address`,
   reason: $localize`:@@upstream.test.error:Reason`,
   code: $localize`:@@failure.code:Code`,
@@ -129,6 +130,8 @@ export function upstreamTestFacts(r: UpstreamTestResult, at: Date, locale: strin
     });
   }
   if (r.outboundProxy) facts.push({ label: W.proxy, value: r.outboundProxy, code: true });
+  // The certificate the handshake presented (R-REPO-034): its name, and its subject as the upstream sees it.
+  if (r.clientCertificate) facts.push({ label: W.clientCertificate, value: r.clientCertificate.name, code: true, note: r.clientCertificate.subject });
   if (r.sourceAddress) facts.push({ label: W.source, value: r.sourceAddress, code: true });
   if (r.hint) facts.push({ label: W.serverNote, value: r.hint.message, english: true });
   if (r.error) {

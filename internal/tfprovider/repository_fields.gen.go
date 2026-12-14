@@ -2,7 +2,7 @@
 
 package tfprovider
 
-// Free-form members without an attribute: /remote/headers.
+// Members without an attribute (free-form, or a list of objects with a secret): /remote/headers.
 
 // The constraints of Repository.key and Repository.class.
 const (
@@ -678,8 +678,8 @@ func repositoryFields() []field {
 					name:        "client_certificate",
 					json:        "clientCertificate",
 					kind:        kindString,
-					description: "A named client certificate (R-REPO-034, P1). A value is refused with `not_applicable` until it is built.",
-					maxLength:   128,
+					description: "A client certificate of Settings › Client certificates (R-REPO-034), presented on the TLS connections to the upstream's origin and the hosts that receive the credentials; `422 unknown_reference` for a name no certificate has. An Owner without `repositories:write-config` names none and keeps the one an administrator chose while `url`, the `sendCredentials` hosts and `forwardAuthOnRedirect` stay, otherwise `422 outbound_path_restricted` (Q-REPO-586).",
+					pattern:     "^[a-z0-9][a-z0-9._-]{0,63}$",
 				},
 				{
 					name: "connect_timeout_ms",

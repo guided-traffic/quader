@@ -181,6 +181,7 @@ export const REACHED: UpstreamTestResult = {
   durationMs: 84,
   tls: { peerSubject: 'CN=registry-1.docker.io', notAfter: '2027-05-01T00:00:00Z' },
   outboundProxy: null,
+  clientCertificate: null,
   sourceAddress: null,
   tokenService: null,
   body: null,

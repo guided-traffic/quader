@@ -221,6 +221,16 @@ func TestStorageConnectionUserinfo(t *testing.T) {
 	})
 }
 
+func TestR_STOR_034_TheProxyCredentialFileNeedsAProxyURL(t *testing.T) {
+	base := "storage:\n  connections:\n    - {bucket: a}\n  object_store:\n    http:\n      proxy_credentials_file: /var/run/secrets/quader/object-store-proxy/credentials\n"
+	if _, err := loadConnections(t, base); err == nil || !strings.Contains(err.Error(), "storage.object_store.http.proxy_credentials_file") {
+		t.Fatalf("a credential file without proxy_url: %v", err)
+	}
+	if _, err := loadConnections(t, base+"      proxy_url: http://proxy.example:3128\n"); err != nil {
+		t.Fatalf("with proxy_url: %v", err)
+	}
+}
+
 func TestStorageEndpointScheme(t *testing.T) {
 	t.Run("R-STOR-030 an endpoint with a scheme and the empty endpoint are left alone, a host means https", func(t *testing.T) {
 		for in, want := range map[string]string{"": "", "http://s3.local:9000": "http://s3.local:9000", "https://s3.example.com": "https://s3.example.com", "s3.example.com:9000": "https://s3.example.com:9000"} {

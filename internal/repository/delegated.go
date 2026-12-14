@@ -26,6 +26,8 @@ import (
 //   - outboundProxy.mode direct or named (with its name), a sourceNetwork and privateAddresses true (formats/generic.md R-GENERIC-033) are an
 //     administrator's: a project administrator sets the defaults, or keeps the stored values while the url and the
 //     extra hosts stay;
+//   - a clientCertificate (R-REPO-034) is the installation's credential: an Owner names none, and keeps the one an administrator
+//     chose while the hosts the credentials go to stay (Q-REPO-586);
 //   - the mirror mode is an administrator's: an Owner keeps remote.mode
 //     and remote.mirror as stored, changes paused, or turns the mode back to
 //     pullThrough (Q-REPO-142, validate_mirror.go); while the stored mode is mirror and
@@ -73,7 +75,7 @@ const credentialMoves = "the write changes where the stored credential goes (url
 func checkKeptCredential(v *validation, pending []pendingSecret, moves bool) {
 	for _, p := range pending {
 		if p.op == secretKeep && moves {
-			v.add(p.field, errs.CodeSecretValueRequired, credentialMoves)
+			v.add(p.at(), errs.CodeSecretValueRequired, credentialMoves)
 		}
 	}
 }
@@ -85,16 +87,20 @@ func checkDelegatedRemote(v *validation, stored, next *RemoteSettings, pending [
 	for _, p := range pending {
 		switch {
 		case p.op == secretReference && !holdsReference(stored, p.ref):
-			v.add(p.field+"/secretRef", errs.CodeSecretValueRequired,
+			v.add(p.at()+"/secretRef", errs.CodeSecretValueRequired,
 				"an Owner gives the secret as a value: a secretRef names a secret of the installation, and only the reference the repository holds may be sent back unchanged")
 		case p.op != secretSeal && moves:
-			v.add(p.field, errs.CodeSecretValueRequired, credentialMoves)
+			v.add(p.at(), errs.CodeSecretValueRequired, credentialMoves)
 		}
 	}
 	pathMoves := stored == nil || pathHostsWiden(*stored, *next)
 	if m := next.OutboundProxy.Mode; m != ProxyDefault && (pathMoves || stored.OutboundProxy.Mode != m || !sameProxyName(stored.OutboundProxy, next.OutboundProxy)) {
 		v.add("/remote/outboundProxy/mode", errs.CodeOutboundPathRestricted,
 			"a repository of a project takes the installation's outbound proxy (mode default); a mode or a named proxy an administrator of Quader set stays only while url and extraHosts stay")
+	}
+	if cc := next.ClientCertificate; cc != nil && (moves || stored == nil || stored.ClientCertificate == nil || *stored.ClientCertificate != *cc) {
+		v.add("/remote/clientCertificate", errs.CodeOutboundPathRestricted,
+			"a repository of a project presents no client certificate (null): a certificate is the installation's credential; one an administrator of Quader chose stays only while the hosts its credentials go to stay (Q-REPO-586)")
 	}
 	if sn := next.SourceNetwork; sn != nil && (pathMoves || stored.SourceNetwork == nil || *stored.SourceNetwork != *sn) {
 		v.add("/remote/sourceNetwork", errs.CodeOutboundPathRestricted,

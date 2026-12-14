@@ -72,6 +72,25 @@ export interface UpstreamForm {
    */
   readonly proxyMode: UpstreamProxyMode;
   readonly proxyName: string;
+  /**
+   * `remote.clientCertificate` (R-REPO-034): the name of an administrator's client certificate, '' for none. Only a holder of
+   * `repositories:write-config` chooses another than the stored one (Q-REPO-586).
+   */
+  readonly clientCertificate: string;
+  /** `remote.headers` (R-REPO-036), in their order. */
+  readonly headers: readonly UpstreamHeader[];
+}
+
+/**
+ * One entry of `remote.headers` (R-REPO-036): a header sent with every request where the credential goes. A sensitive value is
+ * write-only: `value` holds only what the user typed in this session and `stored` that the document holds a sealed value or a reference,
+ * which a save keeps with `{"set": true}` while nothing is typed.
+ */
+export interface UpstreamHeader {
+  readonly name: string;
+  readonly value: string;
+  readonly sensitive: boolean;
+  readonly stored: boolean;
 }
 
 /** The modes of `remote.outboundProxy.mode`. */
@@ -95,6 +114,8 @@ export const EMPTY_UPSTREAM: UpstreamForm = {
   privateAddresses: null,
   proxyMode: 'default',
   proxyName: '',
+  clientCertificate: '',
+  headers: [],
 };
 
 /**
@@ -319,7 +340,18 @@ export function upstreamOf(
   if (form.proxyMode !== 'default' || write === 'structural') {
     out['outboundProxy'] = { mode: form.proxyMode, name: form.proxyMode === 'named' ? form.proxyName : null };
   }
+  // None by default (R-REPO-034, R-REPO-036): a create writes the certificate and the headers only when there are some, the settings
+  // page always, so that the merge patch removes a stored name (null) and replaces the list whole.
+  if (form.clientCertificate !== '' || write === 'structural') out['clientCertificate'] = form.clientCertificate === '' ? null : form.clientCertificate;
+  if (form.headers.length > 0 || write === 'structural') out['headers'] = form.headers.map(headerJson);
   return out;
+}
+
+/** A header as `remote.headers` takes it: a sensitive value typed as `{"value": ...}`, a stored one kept as `{"set": true}`. */
+function headerJson(h: UpstreamHeader): JsonObject {
+  const name = h.name.trim();
+  if (!h.sensitive) return { name, value: h.value };
+  return { name, value: h.value === '' && h.stored ? { set: true } : { value: h.value }, sensitive: true };
 }
 
 /**
@@ -342,6 +374,14 @@ export function upstreamTestBody(
   const proxy = remote['outboundProxy'] as JsonObject | undefined;
   if (proxy?.['mode'] === 'default') delete remote['outboundProxy'];
   else if (proxy && proxy['name'] === null) delete proxy['name'];
+  // A stored sensitive header's value is no part of an unsaved test, as a stored password is not (R-REPO-024): the header goes without it.
+  const headers = remote['headers'] as JsonObject[] | undefined;
+  if (headers) {
+    const sent = headers.filter((h) => !(typeof h['value'] === 'object' && h['value'] !== null && 'set' in h['value']));
+    if (sent.length > 0) remote['headers'] = sent;
+    else delete remote['headers'];
+  }
+  if (remote['clientCertificate'] === null) delete remote['clientCertificate'];
   // What a probe starts and how large a file may be are no part of the connection the test checks.
   delete remote['downloadOnProbe'];
   delete remote['limits'];

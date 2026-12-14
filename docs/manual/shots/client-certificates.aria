@@ -1,0 +1,37 @@
+- heading "Client certificates" [level=1]
+- paragraph: The certificates a remote repository can present to an upstream that asks who connects. Each remote names its own in its upstream details.
+- link "New client certificate":
+  - /url: /ui/admin/settings/client-certificates/new
+- table "Client certificates":
+  - caption: Client certificates
+  - rowgroup:
+    - row "Name Valid until Repositories About the column Repositories":
+      - columnheader "Name"
+      - columnheader "Valid until"
+      - columnheader "Repositories About the column Repositories":
+        - text: Repositories
+        - button "About the column Repositories"
+  - rowgroup:
+    - row "legacy-partner <time> expired 0":
+      - rowheader "legacy-partner":
+        - link "legacy-partner":
+          - /url: /ui/admin/settings/client-certificates/legacy-partner
+      - cell "<time> expired":
+        - time: <time>
+        - text: expired
+      - cell "0"
+    - row "build-cache-mtls <time> expires <time> 1":
+      - rowheader "build-cache-mtls":
+        - link "build-cache-mtls":
+          - /url: /ui/admin/settings/client-certificates/build-cache-mtls
+      - cell "<time> expires <time>":
+        - time: <time>
+        - text: expires <time>
+      - cell "1"
+    - row "partner-mtls <time> 2":
+      - rowheader "partner-mtls":
+        - link "partner-mtls":
+          - /url: /ui/admin/settings/client-certificates/partner-mtls
+      - cell "<time>":
+        - time: <time>
+      - cell "2"

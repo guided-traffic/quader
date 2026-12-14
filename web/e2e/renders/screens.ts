@@ -105,6 +105,7 @@ import {
   versionProperties,
   virtualProperties,
 } from './properties';
+import { certificateList, certificatePage, partnerCertificate, remoteCertificate } from './client-certificates';
 import { gatewayProxy, proxyEditor, proxyList } from './outbound-proxies';
 import { badgeHead, formsHead, headLoading, longReadmeHead, manyVersionsHead, rowCommand, rowCommandFromList, threeRepositoriesHead, versionHead } from './version-heads';
 import { deprecatedCollection, deprecationActs } from './deprecations';
@@ -2862,6 +2863,7 @@ function testAnswer(over: Partial<Schema<'UpstreamTestResult'>>): Schema<'Upstre
     durationMs: 212,
     tls: { peerSubject: 'CN=registry.example.com', notAfter: '2027-03-01T00:00:00Z' },
     outboundProxy: null,
+    clientCertificate: null,
     sourceAddress: null,
     tokenService: null,
     body: null,
@@ -5845,6 +5847,7 @@ export const screens: readonly Screen[] = [
   // The settings page of each class, standard sections open and every detail opened in a second picture (R-UI-087).
   { id: 'repository-settings-npm-local', path: `${P}/repositories/npm-internal/settings`, kinds: all, walk: allSections },
   { id: 'repository-settings-npm-remote', path: `${P}/repositories/npmjs/settings`, kinds: all, walk: remoteSections, de: admins },
+  { id: 'repository-settings-npm-remote-mtls', path: `${P}/repositories/npmjs/settings`, kinds: admins, walk: remoteCertificate, de: true },
   {
     id: 'repository-settings-npm-mirror-unbounded',
     path: `${P}/repositories/npmjs/settings`,
@@ -6230,6 +6233,10 @@ export const screens: readonly Screen[] = [
   { id: 'admin-outbound-proxy-editor', path: `/ui/admin/settings/outbound-proxies/${gatewayProxy}`, kinds: admins, walk: proxyEditor, de: true },
   { id: 'admin-outbound-proxy-new', path: '/ui/admin/settings/outbound-proxies/new', kinds: admins, de: true },
   { id: 'admin-outbound-proxies-read', path: '/ui/admin/settings/outbound-proxies', kinds: ['auditor'] },
+  { id: 'admin-client-certificates', path: '/ui/admin/settings/client-certificates', kinds: admins, walk: certificateList, de: true },
+  { id: 'admin-client-certificate', path: `/ui/admin/settings/client-certificates/${partnerCertificate}`, kinds: admins, walk: certificatePage, de: true },
+  { id: 'admin-client-certificate-new', path: '/ui/admin/settings/client-certificates/new', kinds: admins, de: true },
+  { id: 'admin-client-certificates-read', path: '/ui/admin/settings/client-certificates', kinds: ['auditor'], walk: certificateList },
   { id: 'admin-settings-storage', path: '/ui/admin/settings/storage', kinds: admins, walk: storagePage, de: true },
   { id: 'admin-settings-storage-links', path: '/ui/admin/settings/storage', kinds: admins, de: true, walk: storageSettings },
   { id: 'admin-settings-storage-read', path: '/ui/admin/settings/storage', kinds: ['auditor'], de: true },

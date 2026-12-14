@@ -278,6 +278,13 @@ export const NAV_AREAS: readonly NavArea[] = [
                 label: $localize`:@@nav.settings.outbound-proxies:Outbound proxies`,
                 capability: 'settings:read',
               },
+              // Beside Outbound proxies (repositories-and-proxy.md R-REPO-034, Q-UI-2102): the client certificates for upstreams.
+              {
+                route: '/admin/settings/client-certificates',
+                icon: 'badge',
+                label: $localize`:@@nav.settings.client-certificates:Client certificates`,
+                capability: 'settings:read',
+              },
               // After Storage (storage.md R-STOR-021, Q-UI-1842): the property sets, read with repositories:read-config.
               {
                 route: '/admin/settings/property-sets',

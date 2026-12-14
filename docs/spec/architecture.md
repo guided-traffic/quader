@@ -8397,7 +8397,7 @@ Context: milestone M2 adds the remote cache, the virtual repositories with claim
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: three sketches reach beyond M2. `package_owner.ci_issuer_id` ([authorization.md](authorization.md) R-AUTHZ-018) references `ci_issuers`, a table of M4 (R-CI-002). `npm_packages.search_vector` (R-NPM-006, R-NPM-024) serves the search of R-NPM-037, which is P1. The tables `remote_references`, `client_certificates`, `outbound_proxies` and `proxy_offline_switch` belong to P1 requirements (R-REPO-031, R-REPO-034, R-REPO-037); `outbound_proxies` came with R-REPO-037 (migration 00262), `proxy_offline_switch` with R-REPO-031 (migration 00265), without `remote_references` ([Q-REPO-571](repositories-and-proxy.md#q-repo-571--a-proxys-references-are-read-from-the-repository-documents)).
+Context: three sketches reach beyond M2. `package_owner.ci_issuer_id` ([authorization.md](authorization.md) R-AUTHZ-018) references `ci_issuers`, a table of M4 (R-CI-002). `npm_packages.search_vector` (R-NPM-006, R-NPM-024) serves the search of R-NPM-037, which is P1. The tables `remote_references`, `client_certificates`, `outbound_proxies` and `proxy_offline_switch` belong to P1 requirements (R-REPO-031, R-REPO-034, R-REPO-037); `outbound_proxies` came with R-REPO-037 (migration 00262), `proxy_offline_switch` with R-REPO-031 (migration 00265), `client_certificates` with R-REPO-034 (migration 00266), without `remote_references` ([Q-REPO-571](repositories-and-proxy.md#q-repo-571--a-proxys-references-are-read-from-the-repository-documents)).
 
 | Option | What it means | For | Against |
 |---|---|---|---|

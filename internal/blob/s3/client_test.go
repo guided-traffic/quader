@@ -613,13 +613,61 @@ func TestConfiguration(t *testing.T) {
 			t.Fatalf("got %v", err)
 		}
 	})
-	t.Run("R-STOR-033 a proxy credentials file is refused until the outbound layer can send it, not ignored", func(t *testing.T) {
+	t.Run("R-STOR-034 a proxy credentials file without a proxy_url is refused, not sent to the environment's proxy", func(t *testing.T) {
 		cfg := base(t)
 		cfg.HTTP.ProxyCredentialsFile = "/etc/quader/proxy-credentials"
 		if _, err := s3.NewFromFactory(context.Background(), cfg, hc()); err == nil || !strings.Contains(err.Error(), "storage.object_store.http.proxy_credentials_file") {
 			t.Fatalf("got %v", err)
 		}
 	})
+}
+
+// TestR_STOR_034_TheProxyCredentialFileReachesTheProxy: with proxy_url and proxy_credentials_file, every S3 request goes through the
+// proxy with the file's user:password as Proxy-Authorization: Basic, and the store never sees it.
+func TestR_STOR_034_TheProxyCredentialFileReachesTheProxy(t *testing.T) {
+	var mu sync.Mutex
+	var auths, leaked []string
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		auths = append(auths, r.Header.Get("Proxy-Authorization"))
+		mu.Unlock()
+		out := r.Clone(r.Context())
+		out.RequestURI = ""
+		out.Header.Del("Proxy-Authorization")
+		resp, err := http.DefaultTransport.RoundTrip(out)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadGateway)
+			return
+		}
+		defer func() { _ = resp.Body.Close() }()
+		for k, vs := range resp.Header {
+			w.Header()[k] = vs
+		}
+		w.WriteHeader(resp.StatusCode)
+		_, _ = io.Copy(w, resp.Body)
+	}))
+	t.Cleanup(proxy.Close)
+	file := filepath.Join(t.TempDir(), "credentials")
+	if err := os.WriteFile(file, []byte("quader:pa:ss\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	e := newEnv(t, func(c *config.StorageS3) { c.HTTP.ProxyURL, c.HTTP.ProxyCredentialsFile = proxy.URL, file })
+	if err := put(e.client, "quader/sha256/aa/bb/x", []byte("abc"), object.Checksum{}); err != nil {
+		t.Fatal(err)
+	}
+	e.fake.mu.Lock()
+	for _, r := range e.fake.requests {
+		if v := r.Header.Get("Proxy-Authorization"); v != "" {
+			leaked = append(leaked, v)
+		}
+	}
+	e.fake.mu.Unlock()
+	mu.Lock()
+	defer mu.Unlock()
+	want := "Basic " + base64.StdEncoding.EncodeToString([]byte("quader:pa:ss"))
+	if len(auths) == 0 || auths[0] != want || len(leaked) != 0 {
+		t.Fatalf("the proxy saw %q, the store %q; want %q at the proxy alone", auths, leaked, want)
+	}
 }
 
 // TestR_STOR_072_TheLink: a link is signed for GET with the query parameters of Signature Version 4, carries its life, the three

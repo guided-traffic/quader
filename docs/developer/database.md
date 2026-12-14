@@ -963,6 +963,17 @@ one row of `proxy_offline_switch` (`enabled`, `reason` of at most 500 characters
 ([tables_proxy_offline.go](../../internal/meta/postgres/tables_proxy_offline.go)), `revision` registered as a revision column. A change
 notes the existing area `upstream_state` with `{"offline": …}`; [internal/proxy/offline](../../internal/proxy/offline/offline.go) is the
 one door to it ([proxy_offline.sql](../../internal/meta/postgres/queries/proxy_offline.sql)).
+
+## The client certificates for upstreams (00266)
+
+[00266_client_certificates](../../internal/meta/postgres/migrations/00266_client_certificates.sql) is an expand step of R-REPO-034: the
+table `client_certificates` of R-REPO-034's sketch (name, the chain as PEM, the private key sealed, the leaf's subject, issuer, validity
+and SHA-256 fingerprint, who and when) of export class `data`
+([tables_client_certificates.go](../../internal/meta/postgres/tables_client_certificates.go)); `private_key` is registered as a sealed
+column (re-sealed by `secrets-reencrypt`), and the change area `client_certificates` starts with an epoch row. The repositories that
+name a certificate are read from the repository documents (`remote.clientCertificate`), as a proxy's references are
+([client_certificates.sql](../../internal/meta/postgres/queries/client_certificates.sql)).
+
 ## A remote npm version's repository (00252)
 
 [00252_npm_remote_repository](../../internal/meta/postgres/migrations/00252_npm_remote_repository.sql) is an expand step of R-SIG-084:

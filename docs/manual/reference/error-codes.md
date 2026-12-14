@@ -245,7 +245,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>116 codes</summary>
+<summary>117 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -264,6 +264,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `block_exists` | **Signer already blocked.** A block of this signer exists. Lift it first to block it with another reason. |
 | `break_glass_immutable` | **The local administrator is immutable.** The local administrator cannot be deleted or renamed through the API; it is set in the Helm configuration. |
 | `cache_delete_running` | **Cache deletion running.** A deletion of the repository's cache is queued or running; the extension job names it. Wait for it to end, or read its job. |
+| `certificate_in_use` | **Client certificate in use.** Remote repositories name the client certificate; the member repositories names them. Choose another certificate in their settings first. |
 | `checksum_mismatch` | **Checksum mismatch.** A checksum declared for a file differs from the digest Quader computed of its content; the members path, algorithm, declared and computed name the file and both digests. A checksum file uploaded after its file is not stored; one uploaded before its file refuses that file's upload, and nothing is stored. Correct the checksum or the file and upload again. |
 | `ci_provider_app_only` | **Connect through the app.** The provider connection has an app registration: connect through it instead of pasting a token. |
 | `ci_provider_token_only` | **Connect with a token.** The provider connection has no app registration: paste a token with read access instead. |
@@ -451,11 +452,13 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `deb_mirror_suites_required` | **Mirror suites required.** A remote Debian repository in mode mirror names the suites to mirror in deb.mirror.suites. |
 | `deb_unsupported_compression` | **Unsupported control archive compression.** The control archive is compressed with a method other than none, gzip, xz or zstd. |
 | `deb_upstream_keys_required` | **Upstream keys required.** A mirror, and a remote that is a member of a virtual repository, needs deb.upstreamKeys. |
+| `encrypted_key_unsupported` | **Encrypted key not supported.** The private key of the client certificate is protected by a password; upload it unencrypted (PKCS #8, PKCS #1 or SEC 1). Quader seals it at once. |
 | `export_too_large` | **Export too large.** The export would exceed vulnerabilities.export.max\_rows; narrow the filter. |
 | `idempotency_key_reused` | **Idempotency key reused.** The Idempotency-Key was used before with another method, route or body. Use a new key for a different request. |
 | `invalid_name` | **Invalid name.** The name is not a package name of the repository's format. Write it as the format's clients name it; a pattern belongs in a section rule. |
 | `invalid_query` | **Invalid search text.** The search text is shorter than two characters or longer than 512 characters. |
 | `invalid_version` | **Invalid version.** The version is not one the repository's format can read. Write it as the format's clients name it; a range is not a version. |
+| `key_mismatch` | **Key does not match.** The private key of the upload is not the key of its leaf certificate, the first certificate of the bundle. |
 | `not_a_package` | **Not a package.** The format refuses content that is not one of its packages: a deploy of another file than a package, or a copy from a repository of another format than the generic one or the target's own. |
 | `pick_not_supported` | **Cannot be picked.** The tokens of the issuer's CI system carry no claim for what was picked, so it cannot become a pin. |
 | `principal_not_allowed` | **Principal not allowed.** A Bastion registration holds no grant, role, ownership or group membership: it owns Bastion tokens only. Nor can anonymous or authenticated be named in a policy, a role binding, a membership or an owner record: a visibility level opens content to everyone or to every internal user. |
@@ -547,7 +550,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 502 Bad Gateway
 
 <details>
-<summary>33 codes</summary>
+<summary>34 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -582,6 +585,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `upstream_loop` | **Upstream loop.** The request came back to a remote repository of the installation that sent it: the url of a remote repository leads back to a remote of this installation, directly or through other installations, or the request passed more than 8 installations. Nothing is fetched; the repository's administrator corrects the url. A remote whose url is a local repository of the same installation is served. |
 | `upstream_package_mismatch` | **Upstream served another package.** The upstream answered a package request with a package file that declares another package or version: a NuGet .nupkg whose ID or version is not the one asked for (or whose archive Quader's reader refuses, so that they cannot be checked), or a Debian package file whose control data names another package or version than the signed index that lists it. Nothing is stored. |
 | `upstream_secret_unavailable` | **Upstream secret unavailable.** A secret of the remote repository's upstream configuration cannot be unsealed or resolved on this replica, for example a reference to a file that is missing or a sealed value that was copied from another row. Other repositories are unaffected; the repository's administrator re-enters the secret or fixes the reference. A file that cannot be used is also found after start without a request: the repository's settings name the replica, and quader\_remote\_secret\_unresolved{repo} is 1. |
+| `upstream_tls_failed` | **Upstream TLS handshake failed.** The upstream ended the TLS handshake with an alert, for example because it requires a client certificate the repository does not present or does not accept the one it presents. |
 | `upstream_unexpected_status` | **Unexpected upstream status.** The upstream answered with a status Quader does not act on (another 4xx, or a 3xx without a followable target). Nothing is cached and the circuit is not counted. |
 | `upstream_unreachable` | **Upstream unreachable.** The connection to the upstream failed (connection, DNS or TLS handshake failure). A stored copy, if any, is served instead of this error. |
 

@@ -1254,6 +1254,8 @@ func TestClassify(t *testing.T) {
 		"timeout":                     context.DeadlineExceeded,
 		"request_failed":              io.ErrUnexpectedEOF,
 		"connect_timeout":             dialTimeout(t),
+		// R-REPO-034: the upstream refused the handshake with an alert, such as a client certificate it does not accept.
+		"upstream_tls_failed": &net.OpError{Op: "remote error", Err: errors.New("tls: bad certificate")},
 	}
 	// R-REPO-029 (Q-REPO-499): a dial to the outbound proxy that timed out is a connect timeout too; a dial error that is no timeout
 	// is not.

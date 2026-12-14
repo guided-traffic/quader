@@ -40,6 +40,9 @@ type Proxy struct {
 	Password func() (observability.Secret, error)
 	// Bypass are the host patterns (path.Match syntax, compared in lower case, "*.corp.example") whose hosts are reached directly.
 	Bypass []string
+	// Credential, when set, returns the user and the password in place of Username and Password: both read together from one file
+	// (the object store's proxy_credentials_file, storage.md R-STOR-034). An error fails the request, as Password's.
+	Credential func() (string, observability.Secret, error)
 }
 
 // Bypasses reports whether host is reached without the proxy.
@@ -59,6 +62,15 @@ func (p Proxy) address() (*url.URL, error) {
 		return nil, fmt.Errorf("the outbound proxy %s cannot be used on this replica: its stored definition does not load", p.Name)
 	}
 	u := *p.URL
+	if p.Credential != nil {
+		user, pw, err := p.Credential()
+		if err != nil {
+			return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamSecretUnavailable,
+				"The credential of the outbound proxy "+u.Host+" cannot be read on this replica.", errs.WithCause(err))
+		}
+		u.User = url.UserPassword(user, pw.Reveal())
+		return &u, nil
+	}
 	if p.Username == "" && p.Password == nil {
 		return &u, nil
 	}

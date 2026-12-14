@@ -726,6 +726,12 @@ secrets:
   #      existingSecret: ""             # example: quader-s3-versions
   #      accessKeyIdKey: access-key-id
   #      secretAccessKeyKey: secret-access-key
+  # The credential of the object store's proxy, config.storage.object_store.http.proxy_url (storage.md R-STOR-034): one line
+  # user:password, which every pod that opens a connection sends to that proxy alone as Proxy-Authorization: Basic. Mounted at
+  # /var/run/secrets/quader/object-store-proxy/credentials; a rotated Secret applies within a second of the file changing.
+  objectStoreProxy:
+    existingSecret: ""                  # empty = a proxy without authentication, or none; example: quader-s3-proxy
+    key: credentials
   valkey:
     existingSecret: ""                  # required; example: quader-valkey
     usernameKey: username               # empty = the "default" user, the file is not mounted

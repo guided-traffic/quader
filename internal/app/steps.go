@@ -202,6 +202,7 @@ func wiringSteps() []step {
 		newStep(AreaInfra, everyRole, (*App).wireInfra),
 		newStep(AreaKeyRing, everyRole, (*App).wireKeyRing),
 		newStep(AreaOutboundProxies, everyRole, (*App).wireOutboundProxies),
+		newStep(AreaClientCertificates, everyRole, (*App).wireClientCertificates),
 		newStep(AreaLogLevels, everyRole, (*App).wireLogLevels),
 		newStep(AreaFormatPorts, everyRole, (*App).wireFormatPorts),
 		newStep(AreaExposure, everyRole, (*App).wireExposure),

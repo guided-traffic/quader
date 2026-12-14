@@ -235,7 +235,7 @@ Read-Only:
 - `availability` (Attributes) (see [below for nested schema](#nestedatt--repository--remote--availability))
 - `cache` (Attributes) (see [below for nested schema](#nestedatt--repository--remote--cache))
 - `cache_fill_action` (String)
-- `client_certificate` (String) A named client certificate (R-REPO-034, P1). A value is refused with `not_applicable` until it is built.
+- `client_certificate` (String) A client certificate of Settings › Client certificates (R-REPO-034), presented on the TLS connections to the upstream's origin and the hosts that receive the credentials; `422 unknown_reference` for a name no certificate has. An Owner without `repositories:write-config` names none and keeps the one an administrator chose while `url`, the `sendCredentials` hosts and `forwardAuthOnRedirect` stay, otherwise `422 outbound_path_restricted` (Q-REPO-586).
 - `connect_timeout_ms` (Number)
 - `delivery` (Attributes) The delivery mode and the switches of the curation of a remote repository (`remote.delivery`, remote-curation.md R-CUR-001, R-CUR-020): configuration, which `repositories:write-config` and the project's Owner set. The rules themselves are written through `…/delivery-rules`. (see [below for nested schema](#nestedatt--repository--remote--delivery))
 - `download_on_probe` (Boolean) A request that names exactly one version or file without fetching its content (the manifest of an OCI tag, an npm version document, a HEAD of a file) starts the download of that version's content in the background, charged to the caller's upstream budget (R-REPO-065, usage-and-limits.md R-LIM-037). `false` for an upstream that counts every request it answers.

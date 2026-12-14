@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/buildinfo"
+	"github.com/guided-traffic/quader/internal/clientcerts"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/filelinks"
 	"github.com/guided-traffic/quader/internal/files"
@@ -225,6 +226,9 @@ type Options struct {
 	// OutboundProxies is the store of the named outbound proxies (outbound_proxies_api.go, repositories-and-proxy.md R-REPO-037);
 	// nil answers their operations with 503.
 	OutboundProxies *outboundproxies.Store
+	// ClientCertificates is the store of the named client certificates (client_certificates_api.go, repositories-and-proxy.md
+	// R-REPO-034); nil answers their operations with 503.
+	ClientCertificates *clientcerts.Store
 	// ProxyOffline is the global offline switch of remote repositories (system_proxy_offline_api.go, repositories-and-proxy.md
 	// R-REPO-031); nil answers its operations with 503.
 	ProxyOffline *offline.Switch

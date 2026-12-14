@@ -51,6 +51,8 @@ var provisioningGuard = map[string]string{
 	"createOutboundProxy":                          "routes the installation's outbound traffic and holds a proxy's credential",
 	"updateOutboundProxy":                          "routes the installation's outbound traffic and holds a proxy's credential",
 	"deleteOutboundProxy":                          "routes the installation's outbound traffic",
+	"createClientCertificate":                      "stores a private key every remote that names it presents to its upstream",
+	"deleteClientCertificate":                      "removes a credential remotes present to their upstreams",
 	// The operator's levers (Q-AUTHZ-448): they run or start work on the installation instead of changing its configuration.
 	"runTask":                   "starts a maintenance task: garbage collection, gc-full, secrets-reencrypt, every other one",
 	"putSystemMaintenance":      "puts the installation into maintenance or takes it out",

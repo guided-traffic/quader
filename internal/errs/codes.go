@@ -952,6 +952,18 @@ const (
 	CodeProxyInUse = "proxy_in_use"
 	// CodeProxyDefaultTaken: proxy_default_taken (Conflict), a scope another outbound proxy is the default for (R-REPO-037).
 	CodeProxyDefaultTaken = "proxy_default_taken"
+	// CodeCertificateInUse: certificate_in_use (Conflict), a client certificate that a remote repository names
+	// (repositories-and-proxy.md R-REPO-034).
+	CodeCertificateInUse = "certificate_in_use"
+	// CodeEncryptedKeyUnsupported: encrypted_key_unsupported (Unprocessable), a client certificate whose private key is protected by a
+	// password (R-REPO-034).
+	CodeEncryptedKeyUnsupported = "encrypted_key_unsupported"
+	// CodeKeyMismatch: key_mismatch (Unprocessable), a client certificate whose private key is not the key of its leaf certificate
+	// (R-REPO-034).
+	CodeKeyMismatch = "key_mismatch"
+	// CodeUpstreamTLSFailed: upstream_tls_failed (UpstreamFailed), an upstream that ended the TLS handshake with an alert, such as
+	// one that requires a client certificate the repository does not present (R-REPO-034).
+	CodeUpstreamTLSFailed = "upstream_tls_failed"
 	// CodeOfflineByConfiguration: offline_by_configuration (Conflict), the runtime offline switch turned off while proxy.global_offline
 	// is on in the configuration, which the API cannot lift (repositories-and-proxy.md R-REPO-031).
 	CodeOfflineByConfiguration = "offline_by_configuration"
@@ -1586,6 +1598,10 @@ var registry = []CodeInfo{
 	{CodeProxyInUse, Conflict, "Outbound proxy in use", "Remote repositories name the outbound proxy; the member repositories names them. Choose another proxy in their settings first."},
 	{CodeOfflineByConfiguration, Conflict, "Offline by the configuration", "proxy.global_offline is on in the configuration, so no remote repository contacts its upstream whatever the runtime switch says; the API cannot switch it off. Remove the key from the configuration first."},
 	{CodeProxyDefaultTaken, Conflict, "Default already taken", "Another outbound proxy is the default for a scope the request names; the member defaults names it per scope. Take the default from it first."},
+	{CodeCertificateInUse, Conflict, "Client certificate in use", "Remote repositories name the client certificate; the member repositories names them. Choose another certificate in their settings first."},
+	{CodeEncryptedKeyUnsupported, Unprocessable, "Encrypted key not supported", "The private key of the client certificate is protected by a password; upload it unencrypted (PKCS #8, PKCS #1 or SEC 1). Quader seals it at once."},
+	{CodeKeyMismatch, Unprocessable, "Key does not match", "The private key of the upload is not the key of its leaf certificate, the first certificate of the bundle."},
+	{CodeUpstreamTLSFailed, UpstreamFailed, "Upstream TLS handshake failed", "The upstream ended the TLS handshake with an alert, for example because it requires a client certificate the repository does not present or does not accept the one it presents."},
 	{CodeSignatureInvalid, Unprocessable, "Signature invalid", "The posted signature is no OpenPGP signature within the bounds, names no issuer fingerprint, or does not match the content it signs."},
 	{CodeSignatureLimitReached, Conflict, "Signature limit reached", "The version holds 16 signatures, the most it takes; remove one first."},
 	{CodeReindexRunning, Conflict, "Reindex running", "A rebuild of the repository's derived metadata is queued or running; the detail names the job."},

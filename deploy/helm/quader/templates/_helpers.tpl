@@ -268,6 +268,9 @@ keys win; setting one inside config is refused by quader.validate.
 {{- $_ := set $managed "valkey" $vk -}}
 {{- /* The object-store connections (R-HA-072): the whole list, each element with its id and the *_file keys of its entry of secrets.storageConnections and of trustedCA.useForObjectStore (templates/_storage.tpl). */ -}}
 {{- $_ := set (get $managed "storage") "connections" (include "quader.storageConnectionsConfig" . | fromYamlArray) -}}
+{{- if $s.objectStoreProxy.existingSecret -}}
+{{- $_ := set (get $managed "storage") "object_store" (dict "http" (dict "proxy_credentials_file" "/var/run/secrets/quader/object-store-proxy/credentials")) -}}
+{{- end -}}
 {{- if eq (dig "metrics" "auth" "" .Values.config) "static" -}}
 {{- $_ := set $managed "metrics" (dict "bearer_token_file" "/var/run/secrets/quader/metrics/token") -}}
 {{- end -}}

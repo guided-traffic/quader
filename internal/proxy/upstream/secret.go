@@ -94,18 +94,33 @@ func newRefSecret(ref repository.SecretRef, res resolver, now func() time.Time) 
 // to a domain (Q-REPO-493). A host outside the domain is a 502 upstream_secret_unavailable that names the host; the domain and the
 // reference are for the log.
 func (c *credential) binding(repo string) func(u *url.URL) error {
-	if c == nil || c.mode == repository.AuthNone || c.secret == nil || c.secret.ref == nil {
+	if c == nil {
 		return nil
 	}
-	ref := *c.secret.ref
-	return func(u *url.URL) error {
-		if ref.BindsHost(u.Hostname()) {
-			return nil
+	var refs []repository.SecretRef
+	if c.mode != repository.AuthNone && c.secret != nil && c.secret.ref != nil {
+		refs = append(refs, *c.secret.ref)
+	}
+	// A sensitive header read from a reference is bound the same way (R-REPO-036): it goes where the credential goes.
+	for _, h := range c.custom {
+		if h.secret != nil && h.secret.ref != nil {
+			refs = append(refs, *h.secret.ref)
 		}
-		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamSecretUnavailable,
-			"The upstream credential of the repository "+repo+" is bound to a domain the host "+u.Hostname()+
-				" is not in, so Quader did not send the request there.",
-			errs.WithCause(fmt.Errorf("the reference %s goes only to %s and the hosts below it", ref.File, ref.Domain())))
+	}
+	if len(refs) == 0 {
+		return nil
+	}
+	return func(u *url.URL) error {
+		for _, ref := range refs {
+			if ref.BindsHost(u.Hostname()) {
+				continue
+			}
+			return errs.E(errs.UpstreamFailed, errs.CodeUpstreamSecretUnavailable,
+				"The upstream credential of the repository "+repo+" is bound to a domain the host "+u.Hostname()+
+					" is not in, so Quader did not send the request there.",
+				errs.WithCause(fmt.Errorf("the reference %s goes only to %s and the hosts below it", ref.File, ref.Domain())))
+		}
+		return nil
 	}
 }
 
@@ -157,6 +172,15 @@ type credential struct {
 	// user is the username read from a file of a declared account (R-REPO-077); nil takes username.
 	user   *secretValue
 	secret *secretValue // nil when no password is configured
+	// custom are the custom headers of the repository (R-REPO-036), which go where the credential goes.
+	custom []customHeader
+}
+
+// customHeader is one custom header: a fixed value, or a sensitive one read from its secret.
+type customHeader struct {
+	name   string
+	value  string
+	secret *secretValue // nil for a header that is not sensitive
 }
 
 // check reports why the credential cannot be used now: the failure of
@@ -165,7 +189,11 @@ func (c *credential) check(repo string) error {
 	if c == nil {
 		return nil
 	}
-	for _, v := range []*secretValue{c.user, c.secret} {
+	vals := []*secretValue{c.user, c.secret}
+	for _, h := range c.custom {
+		vals = append(vals, h.secret)
+	}
+	for _, v := range vals {
 		if v == nil {
 			continue
 		}
@@ -176,12 +204,29 @@ func (c *credential) check(repo string) error {
 	return nil
 }
 
-// headers returns the Authorization header of the current secret; none for
-// authMode none, or while a secret cannot be resolved (check has failed the
-// request before it gets here).
+// headers returns the custom headers and the Authorization header of the current secret, none for authMode none; nothing while a
+// secret cannot be resolved (check has failed the request before it gets here).
 func (c *credential) headers() http.Header {
-	if c == nil || c.mode == repository.AuthNone {
+	if c == nil {
 		return nil
+	}
+	h := http.Header{}
+	for _, ch := range c.custom {
+		v := ch.value
+		if ch.secret != nil {
+			s, err := ch.secret.get()
+			if err != nil {
+				return nil
+			}
+			v = s.Reveal()
+		}
+		h.Add(ch.name, v)
+	}
+	if c.mode == repository.AuthNone {
+		if len(h) == 0 {
+			return nil
+		}
+		return h
 	}
 	var pw string
 	if c.secret != nil {
@@ -199,7 +244,6 @@ func (c *credential) headers() http.Header {
 		}
 		username = v.Reveal()
 	}
-	h := http.Header{}
 	switch c.mode {
 	case repository.AuthBasic:
 		h.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte(username+":"+pw)))

@@ -7632,6 +7632,48 @@ the client's to work out, and a refused key would be named by index. Three singl
 [Q-REPO-580](spec/repositories-and-proxy.md#q-repo-580--a-quick-setup-is-one-format-with-the-three-keys-suggested);
 [api-and-ui.md](spec/api-and-ui.md) R-API-023, R-UI-023.
 
+### ADR-518 · A named client certificate is read from the replica's snapshot at the handshake
+
+**Status:** Decided by the development agent on 2026-12-14 while building R-REPO-034 (package RS-3) — it stands until the owner
+objects. Built: [internal/clientcerts](../internal/clientcerts/), [internal/outbound/certificates.go](../internal/outbound/certificates.go).
+
+**Context.** A remote repository names a client certificate that an administrator stores (R-REPO-034). The key is a secret field
+(R-REPO-033), every replica must present a newly stored certificate within the bound of a change area, the expiry must be exported,
+and the certificate must reach only the hosts the credential goes to (R-REPO-039). A remote's outbound client is built once per
+`config_version` and kept.
+
+**Decision.**
+
+- **A table, sealed, never changed.** `client_certificates` keeps the chain as PEM, the leaf's facts and the key sealed under the
+  certificate's name. An upload is parsed once (`ParseBundle`: chain order, an unencrypted PKCS #8, PKCS #1 or SEC 1 key that matches
+  the leaf); there is no update, a renewal is a new name
+  ([Q-API-556](spec/api-and-ui.md#q-api-556--a-client-certificate-is-stored-and-deleted-never-changed-and-its-bundle-is-bounded-as-a-ca-bundle)).
+- **A snapshot per replica.** Every replica reads the table at start and again on the change area `client_certificates`, opens each key
+  into a `tls.Certificate` and sets `quader_client_certificate_expiry_timestamp_seconds{name}` from the same rows; a failed reload keeps
+  the last snapshot.
+- **A source, asked at the handshake.** The factory holds a `CertificateSource` (`UseCertificates`). `WithNamedClientCertificate(name)`
+  sets the transport's `GetClientCertificate`, which asks the source only when the server requests a certificate and only where the
+  remote's `CredentialPolicy` (as `ClientCertPolicy`) allows it for the request's host. A name the source does not hold fails the
+  request with `upstream_secret_unavailable`; it is never sent without the certificate.
+- **The reference.** A repository write checks that the name exists in its transaction, holding the row (`FOR KEY SHARE`); a delete reads
+  the repositories that name it and answers `409 certificate_in_use`, as for the outbound proxies (ADR-490).
+
+**Consequences.** The remote's client is not rebuilt when a certificate is stored; the next handshake takes it. The key lives opened in
+the memory of every replica that sends remote requests, like a named proxy's password. A connection keeps the decision of the handshake
+that opened it ([security/egress.md](security/egress.md#h-3589--a-pooled-connection-keeps-the-client-certificate-decision-of-the-request-that-opened-it)),
+and naming a certificate needs `repositories:write-config`, not `settings:write`
+([security/egress.md](security/egress.md#h-3590--a-repository-administrator-uses-any-stored-client-certificate-for-an-upstream-of-their-choice)).
+
+**Alternatives considered.** The certificate in the repository document as a secret field: the same key pasted into every remote, no
+expiry overview, and a rotation touches every repository. A certificate loaded into the client when it is built: a stored certificate
+would wait for the next `config_version`, and a missing one would fail the build instead of the request.
+
+**Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-034,
+[Q-REPO-585](spec/repositories-and-proxy.md#q-repo-585--a-handshake-the-upstream-ends-is-upstream_tls_failed-and-does-not-count-toward-the-circuit),
+[Q-REPO-586](spec/repositories-and-proxy.md#q-repo-586--an-owner-keeps-the-client-certificate-an-administrator-chose-and-names-none);
+[api-and-ui.md](spec/api-and-ui.md) [Q-API-555](spec/api-and-ui.md#q-api-555--a-ci-provisioning-token-reads-the-client-certificates-and-does-not-write-them),
+[Q-UI-2102](spec/api-and-ui.md#q-ui-2102--the-client-certificates-are-a-page-of-settings-beside-the-outbound-proxies-listed-by-name-and-expiry).
+
 ## Storage
 
 ### ADR-041 · The database row decides whether a blob exists
@@ -12706,10 +12748,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-213 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+215 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 213 questions</summary>
+<summary>Q-API: 215 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12926,6 +12968,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-552](spec/api-and-ui.md#q-api-552--a-refused-part-of-a-quick-setup-is-named-by-its-part) | A refused part of a quick setup is named by its part | Decided by the development agent on 2026-12-14 (RS-8) | (a) The pointer of a part's field below the part (`/remote/remote/url`, `/virtual/key`); a taken key is `409 already_exists` with `/<part>/key`; the detail names the refused parts | [ADR-512](#adr-512--a-quick-setup-runs-the-three-creates-as-the-parts-of-one-batch) |
 | [Q-API-553](spec/api-and-ui.md#q-api-553--the-cache-flushs-body-is-optional-and-one-that-drops-nothing-is-refused) | The cache flush's body is optional, and one that drops nothing is refused | Decided by the development agent on 2026-12-14, building package RS-14 | (a) An optional body `{inProcess, negative}`, both `true` by default; a body that sets both `false` answers `422` at both fields | — |
 | [Q-API-554](spec/api-and-ui.md#q-api-554--a-nesting-refusal-names-its-code-at-the-top-and-the-member-in-errors) | A nesting refusal names its code at the top and the member in `errors[]` | Decided by the development agent on 2026-12-14 (RS-10) | (a) The problem's `code` is `virtual_cycle` or `virtual_too_deep`, and `errors[]` holds that code at `/virtual/members/<i>` for each member that causes it | — |
+| [Q-API-555](spec/api-and-ui.md#q-api-555--a-ci-provisioning-token-reads-the-client-certificates-and-does-not-write-them) | A CI provisioning token reads the client certificates and does not write them | Decided by the development agent on 2026-12-14 (RS-3) | (a), as for the outbound proxies (Q-API-538). | [ADR-518](#adr-518--a-named-client-certificate-is-read-from-the-replicas-snapshot-at-the-handshake) |
+| [Q-API-556](spec/api-and-ui.md#q-api-556--a-client-certificate-is-stored-and-deleted-never-changed-and-its-bundle-is-bounded-as-a-ca-bundle) | A client certificate is stored and deleted, never changed, and its bundle is bounded as a CA bundle | Decided by the development agent on 2026-12-14 (RS-3) | (a) No change operation; a renewed certificate is stored under a new name and chosen in the repositories, then the old one deleted; the bundle at most 64 KiB and 10 certificates, refused at `/pem/value` | [ADR-518](#adr-518--a-named-client-certificate-is-read-from-the-replicas-snapshot-at-the-handshake) |
 
 </details>
 
@@ -16259,10 +16303,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-288 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+291 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 288 questions</summary>
+<summary>Q-REPO: 291 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16554,6 +16598,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-581](spec/repositories-and-proxy.md#q-repo-581--the-depth-counts-the-virtual-repositories-on-the-longest-chain-through-the-saved-one) | The depth counts the virtual repositories on the longest chain through the saved one | Decided by the development agent on 2026-12-14 (RS-10) | (a), default 5, at most 16, the depth authorization follows virtual members to (`maxReachDepth` of [reach.go](../internal/authz/reach.go)). | — |
 | [Q-REPO-582](spec/repositories-and-proxy.md#q-repo-582--the-effective-members-are-computed-on-read-and-list-local-and-remote-repositories-only) | The effective members are computed on read and list local and remote repositories only | Decided by the development agent on 2026-12-14 (RS-10) | (a) Computed on every read from `virtual_members`, never stored | — |
 | [Q-REPO-583](spec/repositories-and-proxy.md#q-repo-583--membership-saves-take-the-lock-first-and-a-request-skips-a-virtual-member-until-the-resolution-is-built) | Membership saves take the lock first, and a request skips a virtual member until the resolution is built | Decided by the development agent on 2026-12-14 (RS-10) | (a) Every create and update of a virtual repository takes the lock before it locks a repository row; routing skips a virtual member | — |
+| [Q-REPO-584](spec/repositories-and-proxy.md#q-repo-584--a-sensitive-headers-value-is-kept-under-the-headers-name) | A sensitive header's value is kept under the header's name | Decided by the development agent on 2026-12-14 (RS-3) | (a) The pointer `/remote/headers/<name in lower case>/value`; names are unique case-insensitively | — |
+| [Q-REPO-585](spec/repositories-and-proxy.md#q-repo-585--a-handshake-the-upstream-ends-is-upstream_tls_failed-and-does-not-count-toward-the-circuit) | A handshake the upstream ends is `upstream_tls_failed` and does not count toward the circuit | Decided by the development agent on 2026-12-14 (RS-3) | (a) Any TLS alert from the upstream is `502 upstream_tls_failed`, also in the upstream test, and does not count toward the circuit | [ADR-518](#adr-518--a-named-client-certificate-is-read-from-the-replicas-snapshot-at-the-handshake) |
+| [Q-REPO-586](spec/repositories-and-proxy.md#q-repo-586--an-owner-keeps-the-client-certificate-an-administrator-chose-and-names-none) | An Owner keeps the client certificate an administrator chose and names none | Decided by the development agent on 2026-12-14 (RS-3) | (a) Such an Owner names none (`null`); one an administrator chose stays while `url`, the `sendCredentials` hosts and `forwardAuthOnRedirect` stay, otherwise `422 outbound_path_restricted` | [ADR-518](#adr-518--a-named-client-certificate-is-read-from-the-replicas-snapshot-at-the-handshake) |
 
 </details>
 
@@ -16842,10 +16889,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-340 questions on [spec/storage.md](spec/storage.md).
+341 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 340 questions</summary>
+<summary>Q-STOR: 341 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17189,6 +17236,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-778](spec/storage.md#q-stor-778--a-move-leaves-what-a-kept-version-names-and-a-sources-refusal-refuses-its-unit) | A move leaves what a kept version names, and a source's refusal refuses its unit | Decided by the development agent on 2026-12-14 (package M8-L1) | (b), with (a) for what is left. | [ADR-506](#adr-506--a-move-leaves-in-the-source-what-a-kept-version-names) |
 | [Q-STOR-779](spec/storage.md#q-stor-779--a-signature-attachment-whose-carrier-is-in-the-trash-counts-nowhere-until-the-restore) | A signature attachment whose carrier is in the trash counts nowhere until the restore | Decided by the development agent on 2026-12-14 | (a) Each reader skips an attachment whose carrier item is trashed, by the predicate the queries write for every item (`NOT EXISTS … trashed_at IS NOT NULL`) | — |
 | [Q-STOR-780](spec/storage.md#q-stor-780--a-listing-of-folders-alone-is-a-filter-of-the-children-listing) | A listing of folders alone is a filter of the children listing | Decided by the development agent on 2026-12-14 (M8-L2) | (a) `files=false` on `GET …/children`, beside `folders=false`, a level read by a partial index of untrashed folders in a statement of its own, so that a prepared statement's generic plan still uses it | — |
+| [Q-STOR-782](spec/storage.md#q-stor-782--a-proxy-credential-file-needs-proxy_url) | A proxy credential file needs `proxy_url` | Decided by the development agent on 2026-12-14 (RS-3) | (a) `proxy_credentials_file` without `proxy_url` is a configuration error, in the configuration's validation, at the client's construction and in the chart's render | — |
 
 </details>
 
@@ -17312,10 +17360,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1042 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1044 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1042 questions</summary>
+<summary>Q-UI: 1044 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18358,6 +18406,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2098](spec/api-and-ui.md#q-ui-2098--invalidate-cache-is-a-closed-section-of-the-settings-and-its-question-invalidates-everything-unless-advanced-says-otherwise) | Invalidate cache is a closed section of the settings, and its question invalidates everything unless Advanced says otherwise | Decided by the development agent on 2026-12-14, building package RS-14 | (a) A closed section **Cache** with one button; the question invalidates the whole repository, metadata and misses (`all`); path prefix and scope under **Advanced** in the question | — |
 | [Q-UI-2099](spec/api-and-ui.md#q-ui-2099--no-screen-offers-the-installation-wide-cache-flush) | No screen offers the installation-wide cache flush | Decided by the development agent on 2026-12-14, building package RS-14 | (a); a screen follows when the owner asks for one. | — |
 | [Q-UI-2101](spec/api-and-ui.md#q-ui-2101--the-picker-offers-the-virtual-repositories-of-the-format-that-do-not-contain-this-one) | The picker offers the virtual repositories of the format that do not contain this one | Decided by the development agent on 2026-12-14 (RS-10) | (a) The full view of the project's virtual repositories of the format; a virtual repository from which this one is reached is left out | — |
+| [Q-UI-2102](spec/api-and-ui.md#q-ui-2102--the-client-certificates-are-a-page-of-settings-beside-the-outbound-proxies-listed-by-name-and-expiry) | The client certificates are a page of Settings beside the outbound proxies, listed by name and expiry | Decided by the development agent on 2026-12-14 (RS-3) | (a) **Client certificates** in the group Settings after **Outbound proxies**: a list of name, **Valid until** with a mark when expired or within 14 days (the signing certificates' bound, R-SIG-056), and how many repositories name it; **New client certificate** asks a name and the PEM bundle (pasted or read from a file); a certificate's page shows subject, issuer and validity, the fingerprint under **Details** with a copy action, **Used by** and **Delete** | [ADR-518](#adr-518--a-named-client-certificate-is-read-from-the-replicas-snapshot-at-the-handshake) |
+| [Q-UI-2103](spec/api-and-ui.md#q-ui-2103--a-remotes-client-certificate-and-custom-headers-stand-under-upstream-details) | A remote's client certificate and custom headers stand under Upstream details | Decided by the development agent on 2026-12-14 (RS-3) | (a) In the closed region **Upstream details**, after **Outbound proxy**: a select **Client certificate** with **None** as its value and the stored names; **Custom headers** as rows of name, value and **Sensitive**, a sensitive value a password field that keeps the stored value until it is typed again; the certificate read-only with the reason for an Owner without `repositories:write-config` (Q-REPO-586) | — |
 | [Q-UI-2104](spec/api-and-ui.md#q-ui-2104--the-warning-before-the-session-ends-stands-five-minutes-before-its-end-confirmed-by-whoami) | The warning before the session ends stands five minutes before its end, confirmed by whoami | Decided by the development agent on 2026-12-14 (RS-20) | (a) A non-modal dialog at the top end under the top bar, five minutes before the end: the end's time, **Not now**, **Sign in again** (the sign-in with the screen as `returnTo`); `whoami` read again before it shows and at the end, and only while the tab is seen | — |
 | [Q-UI-2105](spec/api-and-ui.md#q-ui-2105--the-sign-in-protection-is-part-of-the-authentication-settings-no-page-sign-in) | The sign-in protection is part of the authentication settings, no page Sign-in | Decided by the development agent on 2026-12-14 (RS-20) | (a); the route `/admin/settings/sign-in` is gone from R-UI-003's table. | — |
 | [Q-UI-2106](spec/api-and-ui.md#q-ui-2106--a-versions-cell-says-a-verified-signatures-scope-under-the-version-not-on-its-badge) | A version's cell says a verified signature's scope under the version, not on its badge | Decided by the development agent on 2026-12-14 (RS-20) | (a) In a version's cell the badge says **Verified**; "public" or "internal" is the line under the version, as "signer not trusted" is (Q-UI-1076) | — |

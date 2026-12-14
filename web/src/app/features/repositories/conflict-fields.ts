@@ -116,6 +116,10 @@ export function repositoryConflictFields(nodes: readonly SettingNode[]): (pointe
         };
       case '/remote/outboundProxy':
         return { label: $localize`:@@upstream.proxy:Outbound proxy`, show: (v) => upstreamProxyLabel(v as { mode?: string; name?: string | null } | null) };
+      case '/remote/clientCertificate':
+        return { label: $localize`:@@upstream.client-certificate:Client certificate`, show: (v) => (v ? String(v) : $localize`:@@upstream.client-certificate.none:None`) };
+      case '/remote/headers':
+        return { label: $localize`:@@upstream.headers:Custom headers`, secret: true };
       case '/remote/mode':
         return { label: $localize`:@@mirror.field.mode:Mode`, show: (v) => remoteModeLabel(String(v)) };
       case '/remote/mirror/discovery':

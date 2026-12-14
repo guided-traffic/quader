@@ -383,6 +383,10 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.remote.rule.deleted:Delivery rule of a remote repository removed`;
     case 'remote.rule.updated':
       return $localize`:@@audit.action.remote.rule.updated:Delivery rule of a remote repository changed`;
+    case 'client_certificate.created':
+      return $localize`:@@audit.action.client_certificate.created:Client certificate stored`;
+    case 'client_certificate.deleted':
+      return $localize`:@@audit.action.client_certificate.deleted:Client certificate deleted`;
     case 'outbound_proxy.created':
       return $localize`:@@audit.action.outbound_proxy.created:Outbound proxy created`;
     case 'outbound_proxy.deleted':

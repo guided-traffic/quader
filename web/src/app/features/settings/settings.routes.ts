@@ -5,7 +5,7 @@ import { unsavedChangesGuard } from '../../shared/unsaved-guard';
  * The group Settings of the admin area (Q-UI-326): General (R-UI-033) first, where `/admin/settings` leads, then Authentication
  * (R-UI-031), then Malware scanning (R-MAL-023, Q-UI-870), whose entry the side bar shows while the scanning is on, Vulnerability
  * scanning (R-VULN-053), Signatures
- * (R-SIG-036), Storage (R-UI-262, with its section Download links of R-UI-200), Outbound proxies (Q-UI-2080) and Property sets
+ * (R-SIG-036), Storage (R-UI-262, with its section Download links of R-UI-200), Outbound proxies (Q-UI-2080), Client certificates (Q-UI-2102) and Property sets
  * (Q-UI-1842). The other P1 pages join the
  * group when they are built.
  */
@@ -66,6 +66,30 @@ export const SETTINGS_ROUTES: Routes = [
         title: (route) => route.paramMap.get('name') ?? '',
         loadComponent: () => import('./outbound-proxy-editor').then((m) => m.OutboundProxyEditor),
         canDeactivate: [unsavedChangesGuard],
+      },
+    ],
+  },
+  {
+    // Beside Outbound proxies (repositories-and-proxy.md R-REPO-034, Q-UI-2102): the client certificates for upstreams, and a
+    // certificate's page (Q-UI-2103). A route without a component of its own, so that the trail reads Settings / Client certificates / <name>.
+    path: 'client-certificates',
+    title: $localize`:@@route.settings.client-certificates.title:Client certificates`,
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () => import('./client-certificates-page').then((m) => m.ClientCertificatesPage),
+      },
+      {
+        path: 'new',
+        title: $localize`:@@route.settings.client-certificates.new.title:New client certificate`,
+        loadComponent: () => import('./client-certificates-editor').then((m) => m.ClientCertificatesEditor),
+        canDeactivate: [unsavedChangesGuard],
+      },
+      {
+        path: ':name',
+        title: (route) => route.paramMap.get('name') ?? '',
+        loadComponent: () => import('./client-certificates-editor').then((m) => m.ClientCertificatesEditor),
       },
     ],
   },

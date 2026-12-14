@@ -119,12 +119,18 @@ replica becomes ready degraded after `valkey.startup_answer_timeout` ([Q-HA-331]
 `storage.connections[].ca_file` when it is set; that file is the whole trust store of the client, neither the system roots nor
 `proxy.outbound.tls.ca_files` are added, and it is reloaded like any other bundle. Without `ca_file` the client uses the
 outbound factory's trust store ([outbound/factory.go](../../internal/outbound/factory.go), `Client`), so a bundle in
-`proxy.outbound.tls.ca_files` also vouches for the object store. A proxy credential file is refused rather than ignored (`storage.object_store.http.proxy_credentials_file`).
+`proxy.outbound.tls.ca_files` also vouches for the object store. The proxy's credential file (`storage.object_store.http.proxy_credentials_file`, R-STOR-034) is read again at most once a second
+and sent to `proxy_url` alone; to an `http://` proxy it crosses the network in clear, as a named proxy's password does
+([H-3534](egress.md#h-3534--a-password-to-an-http-proxy-crosses-the-network-in-clear)).
 
 **Outbound HTTP** ([outbound/trust.go](../../internal/outbound/trust.go), [outbound/factory.go](../../internal/outbound/factory.go)).
 `proxy.outbound.tls.use_system_roots` (default `true`) and `ca_files` form the trust store; `min_version` is `1.2`
 (default) or `1.3`. A client rebuilds its transport at most every 10 s after a change of the store
 (`DefaultTrustCheckEvery`), so a rotated bundle applies to the next connection after that check.
+A remote repository that names a client certificate (R-REPO-034) presents it when the upstream asks for one: the chain and the
+key come from the replica's snapshot of `client_certificates` at each handshake, so a stored certificate applies to the next handshake
+within 2 s; a handshake the upstream ends with an alert answers `502 upstream_tls_failed` and does not count toward the circuit
+([repositories-and-proxy.md](../spec/repositories-and-proxy.md#q-repo-585--a-handshake-the-upstream-ends-is-upstream_tls_failed-and-does-not-count-toward-the-circuit)).
 
 ## What the chart renders
 

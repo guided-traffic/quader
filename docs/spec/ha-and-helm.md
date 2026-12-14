@@ -5291,6 +5291,9 @@ secrets:
   #    ca: {existingSecret: "", key: ca.crt}               # the connection's ca_file, also in the backup pods; empty = the outbound trust store, or trustedCA with useForObjectStore
   #    backupSource: {existingSecret: "", accessKeyIdKey: access-key-id, secretAccessKeyKey: secret-access-key}   # backup pods only; read-only login, its element of backup.source.connections; required with credentials_source static while backup.enabled (R-BAK-030)
   #    journalReader: {existingSecret: "", accessKeyIdKey: access-key-id, secretAccessKeyKey: secret-access-key}  # post-restore and restore Jobs only; lists object versions (R-HA-023), its element of the credentials file; required in the entry of every connection without drain with journalCredentials.source static (Q-HA-399)
+  objectStoreProxy:                     # the credential of config.storage.object_store.http.proxy_url, one line user:password (storage.md R-STOR-034); /var/run/secrets/quader/object-store-proxy/ in every pod that opens a connection
+    existingSecret: ""                  # empty = a proxy without authentication, or none; refused without proxy_url; example: quader-s3-proxy
+    key: credentials
   valkey:
     existingSecret: ""                  # required; example: quader-valkey
     usernameKey: username               # a missing key = the "default" user

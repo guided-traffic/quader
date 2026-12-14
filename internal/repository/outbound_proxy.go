@@ -6,13 +6,38 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
-// checkReferences checks what a write's document names in other tables: the signature anchors (R-SIG-061) and the outbound proxy
-// (R-REPO-037). cur is the stored document of an update, nil on a create.
+// checkReferences checks what a write's document names in other tables: the signature anchors (R-SIG-061), the outbound proxy
+// (R-REPO-037) and the client certificate (R-REPO-034). cur is the stored document of an update, nil on a create.
 func checkReferences(ctx context.Context, qs *q.Queries, v *validation, project string, cur, d *Document) error {
 	if err := checkSignatureAnchors(ctx, qs, v, project, cur, d); err != nil {
 		return err
 	}
-	return checkOutboundProxy(ctx, qs, v, d)
+	if err := checkOutboundProxy(ctx, qs, v, d); err != nil {
+		return err
+	}
+	return checkClientCertificate(ctx, qs, v, d)
+}
+
+// checkClientCertificate refuses a remote section that names a client certificate no row has (422 unknown_reference at
+// /remote/clientCertificate, R-REPO-034), in the write's transaction, and holds the row (FOR KEY SHARE) until the write commits, as
+// checkOutboundProxy holds a proxy's: a delete of the certificate either sees this write's document or finds the name in use.
+func checkClientCertificate(ctx context.Context, qs *q.Queries, v *validation, d *Document) error {
+	if d.Class != Remote {
+		return nil
+	}
+	s, err := parseStoredRemote(d.Remote)
+	if err != nil || s.ClientCertificate == nil {
+		return nil //nolint:nilerr // a section that does not read is refused by its validation
+	}
+	name := *s.ClientCertificate
+	rows, err := qs.ShareClientCertificate(ctx, name)
+	if err != nil {
+		return err
+	}
+	if len(rows) == 0 {
+		v.add("/remote/clientCertificate", codeUnknownReference, "no client certificate is named "+quoteName(name)+": an administrator stores it under Settings › Client certificates")
+	}
+	return nil
 }
 
 // checkOutboundProxy refuses a remote section that names an outbound proxy no definition has (422 unknown_reference at

@@ -105,6 +105,8 @@ export const REGISTERED_AUDIT_ACTIONS: readonly string[] = [
   'cli_login.approved',
   'cli_login.denied',
   'cli_login.poll_refused',
+  'client_certificate.created',
+  'client_certificate.deleted',
   'deb.coordinates.changed',
   'deb.coordinates.removed',
   'deb.package.deleted',

@@ -82,11 +82,24 @@ func textual(contentType string) bool {
 // credentialValues are the values of the repository's credential as they could stand in an answer: the Authorization header, its
 // token or Base64 part, and a Basic credential's password. Empty without a credential.
 func (c *Client) credentialValues() []string {
-	h := c.cred.headers().Get("Authorization")
-	if h == "" {
+	if c.cred == nil {
 		return nil
 	}
-	out := []string{h}
+	var out []string
+	// The values of the sensitive custom headers (R-REPO-036) are credentials too.
+	all := c.cred.headers()
+	for _, ch := range c.cred.custom {
+		if ch.secret != nil && !strings.EqualFold(ch.name, "Authorization") {
+			if v := all.Get(ch.name); v != "" {
+				out = append(out, v)
+			}
+		}
+	}
+	h := all.Get("Authorization")
+	if h == "" {
+		return out
+	}
+	out = append(out, h)
 	scheme, v, _ := strings.Cut(h, " ")
 	if v == "" {
 		return out

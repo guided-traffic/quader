@@ -267,8 +267,12 @@ fullnameOverride that fit. A name that carries a value of the installation (a po
 {{- end -}}
 {{- end -}}
 
+{{- if and $v.secrets.objectStoreProxy.existingSecret (not (dig "storage" "object_store" "http" "proxy_url" "" $cfg)) -}}
+{{- fail "quader: secrets.objectStoreProxy needs config.storage.object_store.http.proxy_url: the credential goes to that proxy alone (example: http://egress.corp.example:3128)" -}}
+{{- end -}}
+
 {{- /* Keys the chart manages (R-HA-030): setting one inside config is refused. The *_file keys of a connection's element are checked per element in quader.validateStorage. */ -}}
-{{- $managedPaths := list "storage.spool.dir" "database.username_file" "database.password_file" "database.ssl_root_cert_file" "database.ssl_cert_file" "database.ssl_key_file" "valkey.username_file" "valkey.password_file" "valkey.sentinel.username_file" "valkey.sentinel.password_file" "valkey.tls.ca_file" "valkey.tls.cert_file" "valkey.tls.key_file" "metrics.bearer_token_file" "auth.break_glass.password_file" "secrets.encryption_key_files" "secrets.active_key_id" "server.endpoints" "backup.manual_run" "backup.source" "backup.target.ca_file" "backup.target.credentials.access_key_id_file" "backup.target.credentials.secret_access_key_file" "backup.target.credentials.session_token_file" -}}
+{{- $managedPaths := list "storage.spool.dir" "database.username_file" "database.password_file" "database.ssl_root_cert_file" "database.ssl_cert_file" "database.ssl_key_file" "valkey.username_file" "valkey.password_file" "valkey.sentinel.username_file" "valkey.sentinel.password_file" "valkey.tls.ca_file" "valkey.tls.cert_file" "valkey.tls.key_file" "metrics.bearer_token_file" "auth.break_glass.password_file" "secrets.encryption_key_files" "secrets.active_key_id" "server.endpoints" "backup.manual_run" "backup.source" "backup.target.ca_file" "backup.target.credentials.access_key_id_file" "backup.target.credentials.secret_access_key_file" "backup.target.credentials.session_token_file" "storage.object_store.http.proxy_credentials_file" -}}
 {{- if $t.enabled -}}
 {{- $managedPaths = concat $managedPaths (list "server.tls" "server.ops_tls") -}}
 {{- end -}}

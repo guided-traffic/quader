@@ -49,6 +49,9 @@ type UpstreamTestResult struct {
 	DurationMs    int64 `json:"durationMs"`
 	// TLS describes the certificate the upstream presented; nil over plain http.
 	TLS *UpstreamTLS `json:"tls"`
+	// ClientCertificate is the client certificate the probe presented (R-REPO-034); nil for none, also when the upstream asked for
+	// none.
+	ClientCertificate *UpstreamClientCertificate `json:"clientCertificate"`
 	// OutboundProxy names the named outbound proxy the request went through (R-REPO-037); nil for none and for the proxy of
 	// proxy_from_environment, which has no name.
 	OutboundProxy *string `json:"outboundProxy"`
@@ -108,6 +111,12 @@ type UpstreamTokenService struct {
 	HTTPStatus *int `json:"httpStatus"`
 }
 
+// UpstreamClientCertificate names the client certificate a probe presented and its leaf's subject.
+type UpstreamClientCertificate struct {
+	Name    string `json:"name"`
+	Subject string `json:"subject"`
+}
+
 // UpstreamTLS is the leaf certificate of the upstream.
 type UpstreamTLS struct {
 	PeerSubject string    `json:"peerSubject"`
@@ -117,7 +126,7 @@ type UpstreamTLS struct {
 // UpstreamTestError is why no response came, or why the probe was not sent. Code
 // is one of the stable codes of internal/proxy/upstream (dns_error,
 // connection_refused, connect_timeout, timeout, tls_untrusted, egress_denied,
-// source_network_unavailable, upstream_secret_unavailable, offline,
+// source_network_unavailable, upstream_secret_unavailable, upstream_tls_failed, offline,
 // too_many_redirects, insecure_redirect, request_failed, foreign_host_denied).
 type UpstreamTestError struct {
 	Code    string `json:"code"`
@@ -133,7 +142,10 @@ type UnsavedProbe struct {
 	Format   string
 	Settings RemoteSettings
 	Password *observability.Secret
-	Path     string
+	// Headers are the values of the sensitive headers given inline, by Header.Field; a reference in the settings is resolved like a
+	// saved one.
+	Headers HeaderValues
+	Path    string
 }
 
 // MaxProbePathBytes bounds the file an upstream test of a format without package names asks (Q-REPO-546).
@@ -252,12 +264,17 @@ func (s *Service) UpstreamTestUnsaved(ctx context.Context, c Caller, body []byte
 		probe.Path = path
 	}
 	for _, ps := range d.pending {
-		switch ps.op {
-		case secretSeal:
+		switch {
+		case ps.op == secretSeal && ps.field == fieldRemotePassword:
 			val := ps.value
 			probe.Password = &val
-		case secretKeep:
-			v.add(ps.field, codeInvalidSecret, `{"set": true} refers to a stored value, and an unsaved section has none`)
+		case ps.op == secretSeal:
+			if probe.Headers == nil {
+				probe.Headers = HeaderValues{}
+			}
+			probe.Headers[ps.field] = ps.value
+		case ps.op == secretKeep:
+			v.add(ps.at(), codeInvalidSecret, `{"set": true} refers to a stored value, and an unsaved section has none`)
 		}
 	}
 	if err := v.err(); err != nil {

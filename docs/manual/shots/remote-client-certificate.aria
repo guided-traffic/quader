@@ -1,0 +1,35 @@
+- text: Client certificate
+- combobox "Client certificate":
+  - option "None"
+  - option "build-cache-mtls"
+  - option "legacy-partner"
+  - option "partner-mtls" [selected]
+- paragraph:
+  - text: Presented to an upstream that asks who connects (mutual TLS).
+  - link "Client certificates":
+    - /url: /ui/admin/settings/client-certificates
+- group "Custom headers":
+  - text: Custom headers
+  - paragraph: Sent with every request to the upstream and to the hosts that receive the credential.
+  - text: Header name
+  - textbox "Header name":
+    - /placeholder: X-Api-Key
+    - text: X-Tenant
+  - text: Header value
+  - textbox "Header value":
+    - /placeholder: ""
+    - text: web-frontend
+  - checkbox "Sensitive"
+  - text: Sensitive
+  - button "Remove X-Tenant"
+  - text: Header name
+  - textbox "Header name":
+    - /placeholder: X-Api-Key
+    - text: X-Api-Key
+  - text: Header value
+  - textbox "Header value":
+    - /placeholder: Stored; type to replace
+  - checkbox "Sensitive" [checked]
+  - text: Sensitive
+  - button "Remove X-Api-Key"
+  - button "Add header"

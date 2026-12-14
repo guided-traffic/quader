@@ -3305,6 +3305,20 @@
         "s3": {
           "description": "Removed: the Secret of a connection is the entry of secrets.storageConnections with its connectionId (existingSecret, accessKeyIdKey, secretAccessKeyKey, bucketKey, regionKey, endpointKey; R-HA-072). The templates refuse this key and name the new ones."
         },
+        "objectStoreProxy": {
+          "description": "The Secret of the object store's proxy credential (storage.md R-STOR-034): one line user:password; needs config.storage.object_store.http.proxy_url.",
+          "type": "object",
+          "properties": {
+            "existingSecret": {
+              "type": "string"
+            },
+            "key": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        },
         "valkey": {
           "type": "object",
           "properties": {

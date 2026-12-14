@@ -315,6 +315,11 @@ func (c *Clients) retireAll() {
 // is the inline secret of the request; a reference in the settings is resolved
 // like a saved one. The caller closes it.
 func (c *Clients) Ephemeral(key string, s repository.RemoteSettings, password *observability.Secret) (*Client, error) {
+	return c.ephemeral(key, s, password, nil)
+}
+
+// ephemeral is [Clients.Ephemeral] with the inline values of sensitive headers, by repository.Header.Field.
+func (c *Clients) ephemeral(key string, s repository.RemoteSettings, password *observability.Secret, values repository.HeaderValues) (*Client, error) {
 	var sec *secretValue
 	switch {
 	case password != nil:
@@ -322,7 +327,23 @@ func (c *Clients) Ephemeral(key string, s repository.RemoteSettings, password *o
 	case s.Password != nil && s.Password.Ref != nil:
 		sec = newRefSecret(*s.Password.Ref, c.res, c.o.Now)
 	}
-	return c.build(key, s, sec, nil)
+	custom := make([]customHeader, 0, len(s.Headers))
+	for _, h := range s.Headers {
+		ch := customHeader{name: h.Name, value: h.Value}
+		switch {
+		case !h.Sensitive:
+		case h.Secret != nil && h.Secret.Ref != nil:
+			ch.secret = newRefSecret(*h.Secret.Ref, c.res, c.o.Now)
+		default:
+			v, ok := values[h.Field()]
+			if !ok {
+				return nil, secretUnavailable(key, errors.New("the sensitive header "+h.Name+" has no value in the request"))
+			}
+			ch.secret = newFixedSecret(v)
+		}
+		custom = append(custom, ch)
+	}
+	return c.build(key, s, sec, nil, custom)
 }
 
 // buildSaved resolves the secrets of the stored rows and builds the client. A repository of the project upstream whose key the
@@ -330,28 +351,67 @@ func (c *Clients) Ephemeral(key string, s repository.RemoteSettings, password *o
 func (c *Clients) buildSaved(ctx context.Context, id int64, r repository.Repository, s repository.RemoteSettings) (*Client, error) {
 	key := r.Name.String()
 	if a, ok := c.o.Accounts.For(r.Name.Project, r.Name.Key); ok {
-		return c.buildConfigured(id, r, a, s)
+		return c.buildConfigured(ctx, id, r, a, s)
 	}
-	var sec *secretValue
-	if s.AuthMode != repository.AuthNone && s.Password != nil {
-		rows, err := c.o.Store.Secrets(ctx, id)
+	needPassword := s.AuthMode != repository.AuthNone && s.Password != nil
+	var rows []repository.StoredSecret
+	if needPassword || hasSensitiveHeader(s) {
+		var err error
+		rows, err = c.o.Store.Secrets(ctx, id)
 		if err != nil {
 			return nil, fmt.Errorf("upstream: read the secrets of repository %q: %w", key, err)
 		}
-		sec, err = c.secretOf(id, key, rows)
+	}
+	var sec *secretValue
+	if needPassword {
+		var err error
+		sec, err = c.secretOf(id, key, rows, "/remote/password")
 		if err != nil {
 			c.o.Log.Warn("upstream: a secret of the repository cannot be resolved; its fetches fail until it can",
 				"repo", key, "field", "/remote/password", "error", err)
 			return nil, secretUnavailable(key, err)
 		}
 	}
-	return c.build(key, s, sec, nil)
+	custom, err := c.customHeaders(id, key, s, rows)
+	if err != nil {
+		return nil, err
+	}
+	return c.build(key, s, sec, nil, custom)
+}
+
+// hasSensitiveHeader reports whether a custom header of the settings is a secret field.
+func hasSensitiveHeader(s repository.RemoteSettings) bool {
+	for _, h := range s.Headers {
+		if h.Sensitive {
+			return true
+		}
+	}
+	return false
+}
+
+// customHeaders are the custom headers of a saved repository (R-REPO-036), a sensitive value unsealed or resolved from its row.
+func (c *Clients) customHeaders(id int64, key string, s repository.RemoteSettings, rows []repository.StoredSecret) ([]customHeader, error) {
+	out := make([]customHeader, 0, len(s.Headers))
+	for _, h := range s.Headers {
+		ch := customHeader{name: h.Name, value: h.Value}
+		if h.Sensitive {
+			sec, err := c.secretOf(id, key, rows, h.Field())
+			if err != nil {
+				c.o.Log.Warn("upstream: a secret of the repository cannot be resolved; its fetches fail until it can",
+					"repo", key, "field", h.Field(), "error", err)
+				return nil, secretUnavailable(key, err)
+			}
+			ch.secret = sec
+		}
+		out = append(out, ch)
+	}
+	return out, nil
 }
 
 // buildConfigured builds the client of a declared account: the settings' authMode is the declaration's, and the username and the
 // password are files read again after RefreshInterval, so a rotated Secret takes effect without a new configuration version. A file
 // that cannot be read fails the build with 502 upstream_secret_unavailable; the log names the file's path and never its content.
-func (c *Clients) buildConfigured(id int64, r repository.Repository, a repository.ConfiguredAccount, s repository.RemoteSettings) (*Client, error) {
+func (c *Clients) buildConfigured(ctx context.Context, id int64, r repository.Repository, a repository.ConfiguredAccount, s repository.RemoteSettings) (*Client, error) {
 	key := r.Name.String()
 	s.AuthMode, s.Username, s.Password = a.AuthMode, "", nil
 	var user *secretValue
@@ -369,7 +429,18 @@ func (c *Clients) buildConfigured(id int64, r repository.Repository, a repositor
 			return nil, secretUnavailable(key, err)
 		}
 	}
-	return c.build(key, s, sec, user)
+	var rows []repository.StoredSecret
+	if hasSensitiveHeader(s) {
+		var err error
+		if rows, err = c.o.Store.Secrets(ctx, id); err != nil {
+			return nil, fmt.Errorf("upstream: read the secrets of repository %q: %w", key, err)
+		}
+	}
+	custom, err := c.customHeaders(id, key, s, rows)
+	if err != nil {
+		return nil, err
+	}
+	return c.build(key, s, sec, user, custom)
 }
 
 // seen is the hook that hands a value read from a file of a declared account to the audit trail's ledger; nil without one.
@@ -381,9 +452,8 @@ func (c *Clients) seen(id int64, r repository.Repository, a repository.Configure
 	return func(v observability.Secret) { c.o.Credentials.Seen(f, v) }
 }
 
-// secretOf picks the password row and unseals or resolves it.
-func (c *Clients) secretOf(id int64, key string, rows []repository.StoredSecret) (*secretValue, error) {
-	const field = "/remote/password"
+// secretOf picks the row of a secret field and unseals or resolves it.
+func (c *Clients) secretOf(id int64, key string, rows []repository.StoredSecret, field string) (*secretValue, error) {
 	for _, r := range rows {
 		if r.Field != field {
 			continue
@@ -404,11 +474,11 @@ func (c *Clients) secretOf(id int64, key string, rows []repository.StoredSecret)
 		}
 		return newFixedSecret(v), nil
 	}
-	return nil, errors.New("the repository has no stored value for its password")
+	return nil, errors.New("the repository has no stored value for " + field)
 }
 
 // build applies the settings to an outbound client. user is the username from a declared account's file, nil for the settings'.
-func (c *Clients) build(key string, s repository.RemoteSettings, sec, user *secretValue) (*Client, error) {
+func (c *Clients) build(key string, s repository.RemoteSettings, sec, user *secretValue, custom []customHeader) (*Client, error) {
 	origin, err := url.Parse(s.URL)
 	if err != nil {
 		return nil, fmt.Errorf("upstream: the url of repository %q: %w", key, err)
@@ -416,7 +486,7 @@ func (c *Clients) build(key string, s repository.RemoteSettings, sec, user *secr
 	if origin.Host == "" {
 		return nil, fmt.Errorf("upstream: the url of repository %q has no host", key)
 	}
-	cred := &credential{mode: s.AuthMode, username: s.Username, user: user, secret: sec}
+	cred := &credential{mode: s.AuthMode, username: s.Username, user: user, secret: sec, custom: custom}
 	policy := &outbound.CredentialPolicy{
 		Origin: origin, ForwardOnRedirect: s.ForwardAuthOnRedirect, Headers: cred.headers,
 		Bound: cred.binding(key),
@@ -447,6 +517,11 @@ func (c *Clients) build(key string, s repository.RemoteSettings, sec, user *secr
 		}
 		if s.PrivateAddressesDenied() {
 			o = append(o, outbound.WithoutPrivateAddresses())
+		}
+		// The client certificate is taken from the replica's snapshot at every handshake (R-REPO-034) and presented where the hop
+		// policy sends the credentials.
+		if s.ClientCertificate != nil {
+			o = append(o, outbound.WithNamedClientCertificate(*s.ClientCertificate))
 		}
 		return o
 	}

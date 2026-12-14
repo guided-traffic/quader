@@ -223,6 +223,10 @@ export const docsShots: readonly DocsShot[] = [
   // Outbound proxies (docs/manual/administer/outbound-proxies.md): the list with both defaults set, and the editor of a proxy with its details open.
   { id: 'outbound-proxies', screen: 'admin-outbound-proxies', kind: 'admin', state: 'defaults', region: 'main quader-outbound-proxies-page' },
   { id: 'outbound-proxy-editor', screen: 'admin-outbound-proxy-editor', kind: 'admin', state: '', region: 'main form.proxy-editor' },
+  // Client certificates (docs/manual/administer/client-certificates.md): the list with a certificate that ended and one that ends soon, and a
+  // remote's Upstream details naming one and sending custom headers.
+  { id: 'client-certificates', screen: 'admin-client-certificates', kind: 'admin', state: 'list', region: 'main quader-client-certificates-page' },
+  { id: 'remote-client-certificate', screen: 'repository-settings-npm-remote-mtls', kind: 'admin', state: 'mtls', region: 'main quader-upstream-settings .upstream-identity' },
   // Cleanup rules (docs/manual/administer/cleanup-rules.md): a repository's tab Cleanup with its rules, scheduled versions and runs, and the
   // editor of a new rule.
   { id: 'cleanup-tab', screen: 'cleanup-tab-npm', kind: 'power', state: '', region: 'main quader-repository-cleanup' },

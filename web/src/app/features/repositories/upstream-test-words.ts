@@ -79,6 +79,8 @@ export function upstreamTestErrorText(code: UpstreamTestErrorCode): string {
       return $localize`:@@upstream.test.error.timeout:The upstream did not answer in time.`;
     case 'tls_untrusted':
       return $localize`:@@upstream.test.error.tls:The upstream's certificate is not trusted by this installation.`;
+    case 'upstream_tls_failed':
+      return $localize`:@@upstream.test.error.tls-failed:The upstream refused the encrypted connection, such as for a missing or unknown client certificate.`;
     case 'egress_denied':
       return $localize`:@@upstream.test.error.egress:This installation does not allow connections to the upstream's address.`;
     case 'source_network_unavailable':

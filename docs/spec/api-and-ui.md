@@ -1036,7 +1036,7 @@ Priority: **MVP** · Covers: quader-only
   | A pattern of packages or paths, a glob | 1,024 |
   | A URL | 2,048 |
   | A path in a repository | 4,096 |
-  | Key material | the material's own bound: a CA bundle 64 KiB, OpenPGP certificates 256 KiB, one PEM key 16 KiB, a CI subject token 64 KiB |
+  | Key material | the material's own bound: a CA bundle 64 KiB, a client certificate's bundle with its key 64 KiB (Q-API-556), OpenPGP certificates 256 KiB, one PEM key 16 KiB, a CI subject token 64 KiB |
 
   `TestR_API_017_every_request_string_is_bounded` walks every request body of the document and fails on a string member without one.
 - A synchronous `/api/v1/` handler MUST finish within 30 seconds; work that can take longer is a
@@ -4528,6 +4528,7 @@ selected tab live in query parameters; a version of a package is an object with 
 | `/admin/system`, `/admin/system/jobs`, `/admin/system/backups` | System status and its tabs: jobs and backups (the tab Storage moved to Settings › Storage, ADR-316) | R-UI-038, R-UI-048, R-UI-164 |
 | `/admin/settings` (leads to `general`), `/admin/settings/general`, `/admin/settings/auth`, `/admin/settings/storage` | The group Settings: General, Authentication with the sign-in protection of R-UI-032 (Q-UI-326, [Q-UI-2105](#q-ui-2105--the-sign-in-protection-is-part-of-the-authentication-settings-no-page-sign-in)); Storage, the page of the stored content with its section **Download links** (R-UI-262, R-UI-200) | R-UI-031 to R-UI-034, R-UI-200, R-UI-262 |
 | `/admin/settings/outbound-proxies`, `/admin/settings/outbound-proxies/new`, `/admin/settings/outbound-proxies/{name}` | Outbound proxies of the group Settings: the list and a proxy's page ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-037, Q-UI-2080, Q-UI-2081) | R-REPO-037 |
+| `/admin/settings/client-certificates`, `/admin/settings/client-certificates/new`, `/admin/settings/client-certificates/{name}` | Client certificates of the group Settings: the list by name and expiry date, the upload and a certificate's page ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-034, Q-UI-2102, Q-UI-2103) | R-REPO-034 |
 | `/admin/settings/property-sets`, `/admin/settings/property-sets/new`, `/admin/settings/property-sets/{name}` | Property sets of the group Settings: the list and a set's page ([storage.md](storage.md) R-STOR-021, Q-UI-1842) | R-STOR-021 |
 | `/admin/cleanup`, `/admin/cleanup/new`, `/admin/cleanup/{rule}`, `/admin/cleanup/{rule}/edit` | Cleanup rules of the group Settings (the role `admin`): the instance-wide rules and every run, the editor, a rule's page | R-UI-282 |
 | `/admin/settings/malware` | The group Settings: Malware scanning, the switch **Only checked artifacts can be downloaded**, the backlog, the scanners and the signature database ([malware-scanning.md](malware-scanning.md) R-MAL-023) | R-MAL-023 |
@@ -23390,6 +23391,40 @@ member, and the member editor marks the member a 422 points at (R-UI-022).
 answered there, as for `reserved_name` (R-API-004).
 **Applied in the spec:** [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-018.
 
+### Q-API-555 · A CI provisioning token reads the client certificates and does not write them
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-3) — selected from the options below; it stands until the owner
+objects. Built: `x-quader-ci: provisioning` on `listClientCertificates` only; the guard list of
+`internal/api/v1/ci_provisioning_test.go`.
+
+Context: a provisioning token holds `settings:write` ([authorization.md](authorization.md) Q-AUTHZ-445). A client certificate is a
+private key every remote that names it presents: an identity a partner issued to the installation.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The list admitted, create and delete in Q-AUTHZ-448's guard (chosen) | A pipeline that writes a remote sees which names exist; a pipeline that runs by mistake or by a hostile change cannot store a key or take one away from the remotes that present it | A pipeline does not rotate certificates |
+| (b) Everything admitted as configuration | One rule | A deleted certificate stops every remote that names it, with no repository write to review |
+
+**Choice:** (a), as for the outbound proxies (Q-API-538). **Applied in the spec:** [authorization.md](authorization.md) Q-AUTHZ-448.
+
+### Q-API-556 · A client certificate is stored and deleted, never changed, and its bundle is bounded as a CA bundle
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-3) — selected from the options below; it stands until the owner
+objects. Built: `MaxPEMBytes` and `MaxChain` of [parse.go](../../internal/clientcerts/parse.go), the three operations of
+[client_certificates_api.go](../../internal/api/v1/client_certificates_api.go).
+
+Context: R-REPO-034 names a list, a create and a delete. R-API-017 bounds key material by the material's own bound and names no bound
+for a chain with its key.
+
+| Option | For | Against |
+|---|---|---|
+| (a) No change operation; a renewed certificate is stored under a new name and chosen in the repositories, then the old one deleted; the bundle at most 64 KiB and 10 certificates, refused at `/pem/value` (chosen) | A repository never presents a certificate that changed under its name unseen; the delete's `409 certificate_in_use` lists who still names the old one; 64 KiB holds a leaf, intermediates and a 4096-bit RSA key many times over | A rotation is two writes and a change of every remote |
+| (b) `PUT …/{name}` replaces chain and key | One write rotates every remote | A wrong upload breaks every remote at once; the audit event says less about which identity was presented when |
+| (c) 16 KiB, one PEM key's bound | Smaller | A chain of three RSA-4096 certificates and its key comes close to it |
+
+**Choice:** (a). The list answers every certificate in one page, ordered by name; an installation keeps a handful. **Applied in the
+spec:** R-API-017's key material row; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-034.
+
 ### Q-API-275 · A package in a repository read in part is decided on its document
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
@@ -40119,6 +40154,35 @@ Measured at the columns' least:
 **Choice:** (a). **Rationale:** Q-UI-1076 already parts a state whose words are too long for the cell, and the version's cell already
 shows such a note on its own line; the badge in the version's header, a file's page and the details keep the whole words.
 **Applied in the spec:** R-UI-110, H-2173, [signatures.md](signatures.md) (the badge).
+
+### Q-UI-2102 · The client certificates are a page of Settings beside the outbound proxies, listed by name and expiry
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-3) — selected from the options below; it stands until the owner
+objects. Built: [client-certificates-page.ts](../../web/src/app/features/settings/client-certificates-page.ts),
+[client-certificates-editor.ts](../../web/src/app/features/settings/client-certificates-editor.ts).
+
+| Option | For | Against |
+|---|---|---|
+| (a) **Client certificates** in the group Settings after **Outbound proxies**: a list of name, **Valid until** with a mark when expired or within 14 days (the signing certificates' bound, R-SIG-056), and how many repositories name it; **New client certificate** asks a name and the PEM bundle (pasted or read from a file); a certificate's page shows subject, issuer and validity, the fingerprint under **Details** with a copy action, **Used by** and **Delete** (chosen) | What breaks an upstream, the expiry, is what the list shows; the fingerprint stays a detail (R-UI-283); both connection settings of the installation stand together | The issuer is read on the certificate's page only |
+| (b) A field of the remote that takes a PEM | Nothing to name | The same key pasted into every remote; no expiry overview; a private key in a repository's form |
+
+**Choice:** (a). A certificate that repositories name is not deleted before they choose another (`409 certificate_in_use`); the page
+names them. **Applied in the spec:** R-UI-003's route map; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-034.
+
+### Q-UI-2103 · A remote's client certificate and custom headers stand under Upstream details
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-3) — selected from the options below; it stands until the owner
+objects. Built: the fields **Client certificate** and **Custom headers** of
+[upstream-settings.ts](../../web/src/app/features/repositories/upstream-settings.ts).
+
+| Option | For | Against |
+|---|---|---|
+| (a) In the closed region **Upstream details**, after **Outbound proxy**: a select **Client certificate** with **None** as its value and the stored names; **Custom headers** as rows of name, value and **Sensitive**, a sensitive value a password field that keeps the stored value until it is typed again; the certificate read-only with the reason for an Owner without `repositories:write-config` (Q-REPO-586) (chosen) | A plain user never meets either; a default is a value in the field; a kept secret is sent back as `{"set": true}` | The names are read with `settings:read`; a chooser without it sees the stored name alone |
+| (b) A step of the creation flow | Visible | Settings only an expert needs in the plain path, against the product rule |
+
+**Choice:** (a). The upstream test reports the certificate it presented (**Client certificate** among Q-UI-346's facts), and a
+refused handshake reads as such (`upstream_tls_failed`). **Applied in the spec:**
+[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-034, R-REPO-036.
 
 ## What this does not cover
 

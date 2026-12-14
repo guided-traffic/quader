@@ -609,7 +609,7 @@ Every kind of pod (api, packages, worker, vuln-scanner-grype or vuln-scanner-tri
 </details>
 
 <details>
-<summary>Existing Secrets (the chart never creates one) · 46 values</summary>
+<summary>Existing Secrets (the chart never creates one) · 49 values</summary>
 
 | Value | Default and description |
 |---|---|
@@ -628,6 +628,9 @@ Every kind of pod (api, packages, worker, vuln-scanner-grype or vuln-scanner-tri
 | `secrets.databaseClientCert.certKey` | `tls.crt` |
 | `secrets.databaseClientCert.keyKey` | `tls.key` |
 | `secrets.storageConnections` | `[]`; The Secrets of the object-store connections: one entry per connection of config.storage.connections that needs one, by its id. Each field mounts a projection of its Secret at /var/run/secrets/quader/s3-\<id\>\[-location\|-ca\|-backup\|-journal\]/ in the pods that read it and sets the element's \*\_file keys, which config must then not set. no Secret: workload identity, the bucket in config; example: |
+| `secrets.objectStoreProxy` | The credential of the object store's proxy, config.storage.object\_store.http.proxy\_url: one line user:password, which every pod that opens a connection sends to that proxy alone as Proxy-Authorization: Basic. Mounted at /var/run/secrets/quader/object-store-proxy/credentials; a rotated Secret applies within a second of the file changing. |
+| `secrets.objectStoreProxy.existingSecret` | `""`; empty = a proxy without authentication, or none; example: quader-s3-proxy |
+| `secrets.objectStoreProxy.key` | `credentials` |
 | `secrets.valkey.existingSecret` | `""`; required; example: quader-valkey |
 | `secrets.valkey.usernameKey` | `username`; empty = the "default" user, the file is not mounted |
 | `secrets.valkey.passwordKey` | `password` |

@@ -154,6 +154,11 @@ The Secret mounts of the connections in the shape of quader.secretMounts (templa
 {{- $out = append $out (dict "name" (printf "%s-journal" $name) "secret" $jr "path" (printf "%s-journal" $dir) "items" (list (dict "key" (dig "journalReader" "accessKeyIdKey" "" $e | default "access-key-id") "path" "access-key-id") (dict "key" (dig "journalReader" "secretAccessKeyKey" "" $e | default "secret-access-key") "path" "secret-access-key"))) -}}
 {{- end -}}
 {{- end -}}
+{{- /* The credential of the object store's proxy (storage.md R-STOR-034): every pod that opens a connection sends through it. */ -}}
+{{- $px := $root.Values.secrets.objectStoreProxy -}}
+{{- if and $reads $px.existingSecret -}}
+{{- $out = append $out (dict "name" "object-store-proxy" "secret" $px.existingSecret "path" "/var/run/secrets/quader/object-store-proxy" "items" (list (dict "key" ($px.key | default "credentials") "path" "credentials"))) -}}
+{{- end -}}
 {{- toYaml $out -}}
 {{- end -}}
 

@@ -19,7 +19,7 @@ func TestR_REPO_024_AnUpstreamsErrorAnswerIsShownWithoutTheCredential(t *testing
 		case strings.HasPrefix(r.URL.Path, "/echo/"):
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 			w.WriteHeader(http.StatusInternalServerError)
-			_, _ = w.Write([]byte("upstream failed; you sent Authorization: " + r.Header.Get("Authorization")))
+			_, _ = w.Write([]byte("upstream failed; you sent Authorization: " + r.Header.Get("Authorization") + " and X-Api-Key: " + r.Header.Get("X-Api-Key")))
 		case strings.HasPrefix(r.URL.Path, "/long/"):
 			w.Header().Set("Content-Type", "text/html")
 			w.WriteHeader(http.StatusNotFound)
@@ -44,6 +44,20 @@ func TestR_REPO_024_AnUpstreamsErrorAnswerIsShownWithoutTheCredential(t *testing
 	}
 	if b, _ := json.Marshal(res); strings.Contains(string(b), "s3cr3t") || strings.Contains(string(b), "sig=abc") {
 		t.Fatalf("the result carries the credential or the query: %s", b)
+	}
+
+	// R-REPO-036: the value of a sensitive custom header is a credential too.
+	field := repository.HeaderField("X-Api-Key")
+	sealed, err := repository.SealSecret(f.ring, 184, field, "k3y-v4lue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.store.set(184, repository.StoredSecret{Field: field, Sealed: sealed})
+	s := settings(srv.URL+"/echo/", repository.AuthNone)
+	s.Headers = []repository.Header{{Name: "X-Api-Key", Sensitive: true, Secret: &repository.SecretField{Set: true}}}
+	res = f.clients.TestSaved(t.Context(), repo(184, "echo-header", 1), s, "")
+	if res.Body == nil || strings.Contains(res.Body.Text, "k3y-v4lue") || !strings.Contains(res.Body.Text, "X-Api-Key: "+redacted) {
+		t.Fatalf("a sensitive header's value in the answer: %+v", res.Body)
 	}
 
 	res = f.clients.TestSaved(t.Context(), repo(182, "long", 1), settings(srv.URL+"/long/", repository.AuthNone), "")

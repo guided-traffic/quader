@@ -7,6 +7,7 @@ import (
 	"net/netip"
 	"net/url"
 	"reflect"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -68,9 +69,9 @@ type RemoteSettings struct {
 	// Password is nil when unset. In the stored form it is {"set": true} or a
 	// reference; the value of a request that carries one is only in Value.
 	Password *SecretField `json:"password"`
-	// ClientCertificate and Headers arrive with R-REPO-034 and R-REPO-036 (P1); a
-	// document that sets them is refused with not_applicable until then.
-	ClientCertificate     *string         `json:"clientCertificate"`
+	// ClientCertificate names a client certificate of Settings › Client certificates (R-REPO-034); nil for none.
+	ClientCertificate *string `json:"clientCertificate"`
+	// Headers are the custom request headers of the upstream (R-REPO-036), in the order given.
 	Headers               []Header        `json:"headers"`
 	ForwardAuthOnRedirect bool            `json:"forwardAuthOnRedirect"`
 	OutboundProxy         OutboundProxy   `json:"outboundProxy"`
@@ -202,12 +203,75 @@ type ExtraHost struct {
 	SendCredentials bool   `json:"sendCredentials"`
 }
 
-// Header is a custom upstream request header (R-REPO-036, P1). The member exists
-// so that a document naming headers is read strictly and refused with a reason.
+// Header is a custom upstream request header of the stored section (R-REPO-036). The value of a header that is not sensitive is
+// stored as it is; a sensitive one is a secret field (R-REPO-033) whose value is in repository_secrets under [Header.Field], and the
+// section holds {"set": true} or the reference.
 type Header struct {
+	Name string
+	// Value is the value of a header that is not sensitive.
+	Value string
+	// Secret is the value of a sensitive header: the marker or the reference.
+	Secret    *SecretField
+	Sensitive bool
+}
+
+// headerJSON is the JSON form of a header: value is a string, or a secret field when sensitive.
+type headerJSON struct {
 	Name      string          `json:"name"`
 	Value     json.RawMessage `json:"value"`
 	Sensitive bool            `json:"sensitive"`
+}
+
+// MarshalJSON writes the stored and the returned form: a sensitive value is never written.
+func (h Header) MarshalJSON() ([]byte, error) {
+	var v any = h.Value
+	if h.Sensitive {
+		f := SecretField{Set: true}
+		if h.Secret != nil {
+			f = *h.Secret
+		}
+		v = f
+	}
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(headerJSON{Name: h.Name, Value: raw, Sensitive: h.Sensitive})
+}
+
+// UnmarshalJSON reads the stored form.
+func (h *Header) UnmarshalJSON(b []byte) error {
+	var w headerJSON
+	if err := json.Unmarshal(b, &w); err != nil {
+		return err
+	}
+	*h = Header{Name: w.Name, Sensitive: w.Sensitive}
+	if w.Sensitive {
+		var f SecretField
+		if err := json.Unmarshal(w.Value, &f); err != nil {
+			return err
+		}
+		h.Secret = &f
+		return nil
+	}
+	return json.Unmarshal(w.Value, &h.Value)
+}
+
+// Field is the key of a sensitive header's row in repository_secrets: /remote/headers/<name in lower case>/value. The row follows the
+// header's name, not its place in the list, so a reordered list sent back with {"set": true} keeps every value with its header
+// (Q-REPO-584); a name holds no "/" (an RFC 9110 token), and "~" is escaped as in a JSON pointer.
+func (h Header) Field() string { return HeaderField(h.Name) }
+
+// HeaderField is [Header.Field] of a header's name.
+func HeaderField(name string) string {
+	return fieldRemoteHeaders + "/" + strings.ReplaceAll(strings.ToLower(name), "~", "~0") + "/value"
+}
+
+// headerInput is the request form of a header: the value is read by the validation, as a string or a secret field.
+type headerInput struct {
+	Name      *string         `json:"name"`
+	Value     json.RawMessage `json:"value"`
+	Sensitive *bool           `json:"sensitive"`
 }
 
 // OutboundProxy selects the outbound proxy of the repository (R-REPO-037): default
@@ -313,7 +377,7 @@ type remoteInput struct {
 	Username              *string               `json:"username"`
 	Password              *SecretField          `json:"password"`
 	ClientCertificate     *string               `json:"clientCertificate"`
-	Headers               []Header              `json:"headers"`
+	Headers               []headerInput         `json:"headers"`
 	ForwardAuthOnRedirect *bool                 `json:"forwardAuthOnRedirect"`
 	OutboundProxy         *outboundProxyInput   `json:"outboundProxy"`
 	ConnectTimeoutMs      *int                  `json:"connectTimeoutMs"`

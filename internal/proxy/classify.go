@@ -170,6 +170,10 @@ func (e *Engine) classifyTransport(rem Remote, target *url.URL, err error, idle 
 	case upstream.CodeTLSUntrusted:
 		return failure{event: "tls", err: errs.E(errs.UpstreamFailed, errs.CodeTLSUntrusted,
 			"The certificate of "+host+" is not trusted.")}
+	case upstream.CodeTLSFailed:
+		// A refused handshake is the configuration of the client certificate, not an outage: it does not count toward the circuit.
+		return failure{err: errs.E(errs.UpstreamFailed, errs.CodeUpstreamTLSFailed,
+			"The upstream of "+rem.Repo.Name.String()+" ended the TLS handshake; it may require a client certificate the repository does not present.")}
 	case upstream.CodeTooManyRedirects:
 		return failure{err: errs.E(errs.UpstreamFailed, errs.CodeTooManyRedirects, "The upstream redirected more often than proxy.max_redirects allows.")}
 	case upstream.CodeInsecureRedirect:

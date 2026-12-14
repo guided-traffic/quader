@@ -829,6 +829,19 @@ type CliLogin struct {
 	ExpiresAt          pgtype.Timestamptz
 }
 
+type ClientCertificate struct {
+	Name              string
+	CertificatePem    string
+	PrivateKey        string
+	Subject           string
+	Issuer            string
+	NotBefore         pgtype.Timestamptz
+	NotAfter          pgtype.Timestamptz
+	Sha256Fingerprint string
+	CreatedAt         pgtype.Timestamptz
+	CreatedBy         pgtype.UUID
+}
+
 type ClusterChange struct {
 	Area      string
 	Epoch     int64

@@ -80,6 +80,7 @@ sections:
       - { id: remote-downloads, kind: task }
       - { id: upstream-registries, kind: task }
       - { id: outbound-proxies, kind: task }
+      - { id: client-certificates, kind: task }
       - { id: import, kind: runbook }
       - { id: download-limits, kind: task }
       - { id: download-links, kind: task }

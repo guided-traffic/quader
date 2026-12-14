@@ -1,9 +1,8 @@
 # Repositories and pull-through proxy
 
 Status: built, except R-REPO-018's resolution (a request does not yet go through a nested virtual repository; its model is built),
-R-REPO-034 (client certificates for upstreams), R-REPO-044 (pass-through mode), R-REPO-046's removal of unused metadata
-entries (H-2583; its cached files go), the rebuild of npm's and NuGet's derived rows of R-REPO-016
-and R-REPO-036 (custom upstream headers), all P1.
+R-REPO-044 (pass-through mode), R-REPO-046's removal of unused metadata
+entries (H-2583; its cached files go) and the rebuild of npm's and NuGet's derived rows of R-REPO-016, all P1.
 
 This page specifies Quader's repository model and the management API around it: the configuration
 document of a repository, keys and addresses, validation, create, read, update, list and delete. It
@@ -2797,8 +2796,7 @@ R-CUR-017). Clients cannot deploy into it. Every setting below is a member of th
   request omitted it, and a read returns exactly that. `password` reads `null`, `{"set": true}` or its
   reference (R-REPO-033); `sourceNetwork` reads as the network (`10.99.0.77/24` is stored as
   `10.99.0.0/24`).
-- Until their requirements are built, `clientCertificate` (R-REPO-034), `headers` (R-REPO-036)
-  and `cache.storeArtifacts: false` (R-REPO-044) are refused
+- Until its requirement is built, `cache.storeArtifacts: false` (R-REPO-044) is refused
   with 422 `not_applicable`: a setting that is accepted and not enforced would leave the operator believing it is in effect.
   `cache.unusedRetentionHours` above 0 is built (R-REPO-046) and saved with the warning `unused_cache_removed`.
   `outboundProxy.mode: direct` is built and means no proxy (Q-REPO-91); `named` takes a proxy of R-REPO-037.
@@ -4167,6 +4165,32 @@ Acceptance criteria:
 ### R-REPO-034 · Client TLS certificates for upstreams
 Priority: **P1** · Covers: RMT-007
 
+Built: the table, the API, the handshake of the outbound factory, the expiry gauge and the screen **Client certificates** (package
+RS-3). Code: [internal/clientcerts](../../internal/clientcerts/),
+[client_certificates_api.go](../../internal/api/v1/client_certificates_api.go), `WithNamedClientCertificate` of
+[internal/outbound/certificates.go](../../internal/outbound/certificates.go), `checkClientCertificate` of
+[internal/repository/outbound_proxy.go](../../internal/repository/outbound_proxy.go)
+([ADR-518](../decisions.md#adr-518--a-named-client-certificate-is-read-from-the-replicas-snapshot-at-the-handshake)).
+
+```mermaid
+sequenceDiagram
+  participant A as Administrator
+  participant API as client-certificates API
+  participant DB as client_certificates
+  participant S as Snapshot (every replica)
+  participant F as Outbound factory
+  participant U as Upstream
+  A->>API: POST name + PEM bundle
+  API->>DB: chain, facts, key sealed
+  DB-->>S: change area client_certificates
+  S->>S: open key, set expiry gauge
+  F->>U: TLS handshake of a remote naming it
+  U-->>F: CertificateRequest
+  F->>S: Certificate(name)
+  S-->>F: chain + key
+  F->>U: client certificate (origin and credential hosts only)
+```
+
 - The system keeps named client certificates: a PEM bundle with the certificate chain and an
   unencrypted private key (PKCS #8, PKCS #1 or SEC 1). Password-protected keys are refused with 422
   `encrypted_key_unsupported`, a key that does not match the leaf certificate with 422
@@ -4248,6 +4272,12 @@ Acceptance criteria:
 
 ### R-REPO-036 · Custom upstream request headers
 Priority: **P1** · Covers: RMT-009
+
+Built: the member `headers`, its validation and sealing, and the client that sends them (package RS-3). Code: `checkHeaders` of
+[validate_headers.go](../../internal/repository/validate_headers.go), `Header` of
+[remote.go](../../internal/repository/remote.go), the header round tripper of
+[internal/proxy/upstream/secret.go](../../internal/proxy/upstream/secret.go). A sensitive value's row is keyed by the header's name in
+lower case ([Q-REPO-584](#q-repo-584--a-sensitive-headers-value-is-kept-under-the-headers-name)).
 
 - `headers` is a list of `{"name", "value", "sensitive"}` sent on every request to the upstream
   origin. Names MUST be RFC 9110 tokens; values MUST NOT contain CR, LF or NUL; at most 32 headers of
@@ -12592,6 +12622,58 @@ is stored and shown but resolves nothing.
 **Choice:** (a). An update reads the class before it locks the row; a repository deleted and created again as a virtual one in
 between is caught after the row lock, which takes the lock then.
 **Applied in the spec:** R-REPO-018.
+
+### Q-REPO-584 · A sensitive header's value is kept under the header's name
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-3) — selected from the options below; it stands until the owner
+objects. Built: `Header.Field` and `HeaderField` of [remote.go](../../internal/repository/remote.go), the header rows of
+[secrets_store.go](../../internal/repository/secrets_store.go).
+
+Context: a sensitive value is a secret field (R-REPO-033), a row of `repository_secrets` keyed by a field pointer. A header list is
+read back with `{"set": true}` for every sensitive value and sent again, perhaps reordered or with a row removed in the middle.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The pointer `/remote/headers/<name in lower case>/value`; names are unique case-insensitively (chosen) | A reordered or shortened list keeps every value with its header; HTTP names are case-insensitive anyway | The pointer is not the JSON pointer of the list element |
+| (b) `/remote/headers/<index>/value` | A plain JSON pointer | Removing the first header hands its value to the next one: a credential sent under another name |
+
+**Choice:** (a). A name given twice answers `422 invalid_header`; a renamed header has no stored value to keep, and `{"set": true}` under the new
+name answers `422 invalid_secret`.
+**Applied in the spec:** R-REPO-036.
+
+### Q-REPO-585 · A handshake the upstream ends is `upstream_tls_failed` and does not count toward the circuit
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-3) — selected from the options below; it stands until the owner
+objects. Built: `tlsAlert` of [probe.go](../../internal/proxy/upstream/probe.go), `classifyTransport` of
+[classify.go](../../internal/proxy/classify.go).
+
+Context: an upstream that requires a client certificate ends the handshake with a TLS alert (crypto/tls returns a `*net.OpError` of the
+operation `remote error`). Before, that read as a plain request failure, which counts toward the circuit (R-REPO-029).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Any TLS alert from the upstream is `502 upstream_tls_failed`, also in the upstream test, and does not count toward the circuit (chosen) | The acceptance criterion's code; a refused certificate is the repository's configuration, which an open circuit would only hide behind `upstream_unavailable` | An upstream that ends handshakes for another reason (a protocol version) reads the same code, with the alert's text in the message |
+| (b) Only the alerts `certificate_required` and `bad_certificate` | Exact | TLS 1.2 servers send `handshake_failure` for a missing certificate, so the code would depend on the server's TLS version |
+
+**Choice:** (a). The message names the alert. **Applied in the spec:** R-REPO-034.
+
+### Q-REPO-586 · An Owner keeps the client certificate an administrator chose and names none
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-3) — selected from the options below; it stands until the owner
+objects. Built: `checkDelegatedRemote` of [delegated.go](../../internal/repository/delegated.go); the field of
+[upstream-settings.ts](../../web/src/app/features/repositories/upstream-settings.ts) is read-only for such an Owner.
+
+Context: a client certificate is the installation's credential, stored by `settings:write`. An Owner of a project without
+`repositories:write-config` may write its remote repository (Q-AUTHZ-173). The certificate would then go wherever the Owner points the
+URL.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Such an Owner names none (`null`); one an administrator chose stays while `url`, the `sendCredentials` hosts and `forwardAuthOnRedirect` stay, otherwise `422 outbound_path_restricted` (chosen) | The rule of a stored credential (Q-REPO-128, Q-REPO-503): the certificate never reaches a host the administrator did not choose | The Owner asks an administrator for a certificate |
+| (b) Any Owner names any certificate | Self-service | A partner's certificate presented to any host a project points at: the partner's identity lent to every project |
+
+**Choice:** (a). Custom headers are the repository's own values, given by whoever writes it, and follow the credential rule of
+R-REPO-039. **Applied in the spec:** R-REPO-034.
 
 ## What this does not cover
 

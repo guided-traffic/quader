@@ -933,7 +933,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `storage.object_store.http.idle_transfer_timeout` `QUADER_STORAGE_OBJECT_STORE_HTTP_IDLE_TRANSFER_TIMEOUT` | duration; default `1m` |  |
 | `storage.object_store.http.max_connections` `QUADER_STORAGE_OBJECT_STORE_HTTP_MAX_CONNECTIONS` | integer, at least 1; default `256` | Per connection and replica. |
 | `storage.object_store.http.no_proxy` `QUADER_STORAGE_OBJECT_STORE_HTTP_NO_PROXY` | string; default `""` |  |
-| `storage.object_store.http.proxy_credentials_file` `QUADER_STORAGE_OBJECT_STORE_HTTP_PROXY_CREDENTIALS_FILE` | path of a secret file; default `""` |  |
+| `storage.object_store.http.proxy_credentials_file` `QUADER_STORAGE_OBJECT_STORE_HTTP_PROXY_CREDENTIALS_FILE` | path of a secret file; default `""` | One line user:password, sent as Proxy-Authorization: Basic to proxy\_url alone and read again within a second of a change. Needs proxy\_url. |
 | `storage.object_store.http.proxy_url` `QUADER_STORAGE_OBJECT_STORE_HTTP_PROXY_URL` | string; default `""` | Empty means the environment. |
 | `storage.object_store.http.receive_window` `QUADER_STORAGE_OBJECT_STORE_HTTP_RECEIVE_WINDOW` | size, 16KiB to 1GiB; default `256KiB` | HTTP/2 only: how far the store may send ahead of what Quader has read of one object; it bounds what a slow download holds. The transport's own default is 4 MiB. |
 | `storage.object_store.http.response_header_timeout` `QUADER_STORAGE_OBJECT_STORE_HTTP_RESPONSE_HEADER_TIMEOUT` | duration, at least 1s; default `30s` |  |

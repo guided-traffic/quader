@@ -94,6 +94,8 @@ to `outbound.Factory.Client(PurposeRemote, …)`:
 | `outboundProxy.mode: direct` | `WithDirect` |
 | `privateAddresses: false` (a format without package names, `RemoteSettings.PrivateAddressesDenied`) | `WithoutPrivateAddresses`: the private ranges are refused beside the address policy, `allow_cidrs` does not lift it (R-GENERIC-033) |
 | `url`, `extraHosts[].sendCredentials`, `forwardAuthOnRedirect`, the credential | `WithHopPolicy(&outbound.CredentialPolicy{Origin, SendCredentials, ForwardOnRedirect, Headers})` |
+| `clientCertificate` (R-REPO-034) | `WithNamedClientCertificate(name)`: the factory asks its `CertificateSource` (the replica's snapshot of [internal/clientcerts](../../internal/clientcerts/)) at each handshake the server asks a certificate in; the `CredentialPolicy` as `ClientCertPolicy` withholds it from hosts the credential does not go to; a name the snapshot lacks fails the request (`upstream_secret_unavailable`) |
+| `headers` (R-REPO-036) | the custom headers of the credential (`customHeader`, [secret.go](../../internal/proxy/upstream/secret.go)), a sensitive value read from its secret row on every request, sent by the same `CredentialPolicy.Headers` |
 | the repository's qualified name (`<projectKey>/<repoKey>`) | `WithLogAttrs(repo)` |
 
 The credential reaches the wire only through `CredentialPolicy.Headers`, which reads the current secret on every request. Nothing that builds

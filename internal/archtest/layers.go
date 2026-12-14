@@ -366,6 +366,9 @@ func layerTable() []layerRule {
 		// The named outbound proxies (repositories-and-proxy.md R-REPO-037): the store, the API's operations and the replica's
 		// snapshot the outbound factory asks per request.
 		{"internal/outboundproxies", layerDomain},
+		// The named client certificates (repositories-and-proxy.md R-REPO-034): the store, the API's operations and the replica's
+		// snapshot the TLS handshake of a remote repository asks.
+		{"internal/clientcerts", layerDomain},
 		// The malware scanning (malware-scanning.md): the verdicts, releases, the switch and the gate's decision at the root, the
 		// store of the malware_* tables below it. The item store carries a verdict and the format host decides on it.
 		{"internal/malware", layerDomain},
