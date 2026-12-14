@@ -275,7 +275,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    seconds (planned 1,557 → 1,387 s, the slowest about 60 s sooner, derived), an integration stack schedules no advisory sync (a new
    worker's first 6 s: 29 → 8 WARN or ERROR lines; Q-ARCH-1277), and the kit's time bounds run in `build-no-node` behind its build
    (the unit job 47–60 s shorter, derived; Q-ARCH-1278). Next: whether `OSV_MODE=off`, still set by 50 areas, also stops the
-   advisory lookup at a store; if not, it goes from the lists, if so, its reason stands at Q-ARCH-1277.
+   advisory lookup at a store; if not, it goes from the lists, if so, its reason stands at Q-ARCH-1277. The release job stays
+   self-hosted (the owner, 2026-12-14: "A").
 4. **M8 · copy, move, the trash can and promotion** (the owner's choice of 2026-12-12, [decisions.md](decisions.md#2026-12-12--promotion-is-built-with-m8s-copy-and-move)):
    planned on 2026-12-13 ([m8-plan.md](plans/m8-plan.md): eighteen packages, 39 builder-days, no question for the owner; Q-STOR-741 to
    Q-STOR-750, Q-UI-2076, Q-UI-2077, ADR-480, ADR-481). Two lanes: A M8-1 (the formats cascade on every reason, before the trash), M8-P1
@@ -642,7 +643,19 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    RS-38 landed the same day without a change of the product: Hugging Face journals neither a removal nor a restore, so a replay
    withholds nothing a restore brought back (held by `TestR_HF_025_…`); its lookup by SHA-256 and `ListChildFoldersDirect` read
    indexes (plans beside the statements). It found H-3665: seven formats journal no removal, so a backup older than a removal
-   serves the removed artifact again (SW-3).
+   serves the removed artifact again (SW-3). FC-54, RS-41, RS-40 and RS-39 landed the same day. FC-54: the handler bound starts before
+   a Debian index state's wait, and both were 30 s, so a wait that ran to its maximum was always cut off with `503 handler_timeout`
+   (chain 19's red `e2e (deb)`); `Bound` hands its cut to the handler as a context value and the wait ends before it with the state
+   it reached (Q-DEB-167, R-DEB-014, R-API-017). RS-41: a remote's block keeps a namespace it covers whole from the upstream in
+   search, level listings (answered from what is stored) and site links (H-2470, H-2469, H-3485 closed; Q-CUR-278, Q-CUR-279); the
+   explanation of an external-marking group answers for an external member (H-2740 closed, Q-AUTHZ-451); H-3669 new: a lookup by
+   exact name still sends a blocked name. RS-40: a cleanup run's preview and report name every version its rule matched but kept,
+   with the reason and its detail (latest, exception, withheld, a dist-tag, a suite's newest, a ref), counted in `kept` (migration
+   00274; Q-STOR-790, Q-STOR-791, Q-API-571, Q-UI-2136). RS-39: a crafted pickle held a scan slot 20 to 38 minutes, past the call's
+   16-minute deadline, while the next upload waited; the walk now reads at most 2^27 opcodes of a blob and ends `past_bound`, the
+   worst case measured 30 s, a weights pickle about 10 GB/s as before (Q-MAL-160, Q-MAL-161, ADR-563; H-3666 stays: a row keeps its
+   slot until its walk ends). SW-2: a `/files/` read of a package-format virtual repository serves the file its members store, each
+   member decided as a read through the virtual repository, a remote member from what it stores only (H-3234 closed, Q-STOR-795).
 6. **The agent harness, from the next session on** (the owner, 2026-12-14: "Es soll also ausgearbeitet aber nicht bearbeitet
    werden"): planned in [agent-plan.md](plans/agent-plan.md) with his thirteen decisions: a chat in Quader's UI on the model endpoint
    the instance administrator enters, which reads, navigates and fills every view and form while the user's click saves; the manual's
@@ -656,7 +669,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    eight questions decided by the development agent, one for the owner (H-2883, §4). RS-38 to RS-41 and UT-14 run beside it (RS-41
    is the sweep's first: a namespace block that still told the upstream the namespace, and the effective read's explanation of an
    external-marking group). **How a slot is filled:** the sweep's packages in its table's order, each once the package its row names
-   has landed; two packages that own the same files never at once.
+   has landed; two packages that own the same files never at once. In work on 2026-12-14: SW-1, SW-3, SW-12, SW-22; SW-2 landed;
+   then the table's order.
 
 ## 2 · Open work
 
@@ -719,8 +733,18 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **A file that starts like a pickle is walked as one** (`0x80` and a protocol 0 to 5): no model file and clean for ClamAV, it ends
   `unscannable` `model_unreadable` and is refused under the switch; how often that happens is to be measured on a real artifact corpus
   before the recognition is tightened (the builder of HF-6, 2026-12-11).
-- **The model check holds a scanner slot on the call path until its walk ends**: a slow walk of a large pickle holds it; to be measured
-  with one real file of several GB, as is the walk's throughput (the builder of HF-6, 2026-12-11).
+- **What FC-54, RS-41, RS-40 and RS-39 left** (their builders, 2026-12-14):
+  - `deb.index_wait_max` stays 30 s, so with the default handler bound a wait ends at about 27 s; accepted, the doc tag states it.
+  - A site link loses its search text on every remote that can protect a term (Q-CUR-279); accepted until someone asks for a
+    per-term check. The screen shows neither the search's nor the level's withheld note: SW-20.
+  - A cleanup run now asks the format's protector for every package whose versions the rule matches, not only those it selects
+    (derived, not measured): to be measured on a large npm or Debian repository before the first stable release. Kept rows are not
+    capped by `cleanup.max_versions_per_run`; the renders never open the kept fold (the state `cleanup-run-kept` does).
+  - The opcode bound refuses (`model_unreadable`) a legitimate data pickle of more than about 134 million objects while the switch
+    "Only checked artifacts can be downloaded" is on; whether such pickles occur is to be seen on real artifacts.
+  - SW-2 left untested, read in the code: a `/files/` read of a virtual through a Bastion, the signature gate's member list, the
+    malware switch of the virtual and a remote member's delivery rules through it. A package-format virtual's folder listing still
+    shows its own items only (Q-STOR-719 kept: a merged listing would hide a Debian virtual's generated index; SW-15 adds why).
 
 - **Owner's decision: a publish into an earlier member of a virtual repository under a version a later member already serves**
   ([H-3048](../security/terraform.md#h-3048--without-a-claim-a-later-publish-into-an-earlier-member-changes-a-module-versions-bytes-through-a-virtual-repository)):
@@ -776,8 +800,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   in chain 19's gate); alone it passed with every state of its screen (83 of 83). Taken for the load.
 - **Chain 19's run (b74e1a28a, 2026-12-14):** `e2e (deb)` failed in `TestDebRotation`, Debian 13 with an imported next key whose
   only self-signature is fresh: the test's read of the index state (`GET …/deb/index`) answered `503 handler_timeout` after 30 s.
-  A read of a state should not wait that long; whether it waits for the index build's lock is FC-54's first question. Parts 4 to 6
-  of the screens failed on the squeezed chip that chain 20's check fix answers.
+  The handler bound cut a wait that ran to its maximum (the product's; FC-54 fixed it in chain 22). Parts 4 to 6 of the screens
+  failed on the squeezed chip that chain 20's check fix answers.
 - **`TestDrainResumesFromCursor` (`coordination`) failed once at a machine load of about 45** (UT-14's run, 2026-12-14): after
   `stop()` the job was still `running`; alone 3 of 3 green. Watched; an entry of its own if CI shows it.
 - **Chain 18 was pushed with `TestR_DEB_022_APackageFileFetchedAfterItsIndexRowsWentIsVerified` failing** (FC-48's case, 2 of
@@ -1025,7 +1049,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 4 · Waiting for the owner
 
-Two questions wait since 2026-12-14 (H-3649 and H-2883, below); the owner answered every other on 2026-12-14 (§1 item 5).
+No question waits: the owner answered the three of 2026-12-14 the same evening (H-2883 "Option b", the release job "A", H-3649
+"Option a"; [decisions.md](decisions.md)). He is back for questions on 2026-12-15; a question found before then is written here.
 
 Decisions to present, one at a time ([rules.md](rules.md#5--decisions-and-the-owners-answers)), after deciding by his rules
 whatever they already answer (his answers of 2026-12-09: [decisions.md](decisions.md#2026-12-09--the-security-gaps-of-2026-12-01-are-to-be-closed-and-the-open-questions-of-his-installation)): none open since his answers
@@ -1042,21 +1067,9 @@ Acts only he can do:
   mapping that grants `deploy` on it to the release job of `build.yml` on a `v*` tag (the conditions are in
   [releasing.md](../developer/releasing.md#secrets-and-settings)). The issuer can come from his Helm values, which the lander prepares
   in his Flux checkout on his word.
-- **What a copy restored from a backup does with the source's Quader tokens** ([H-2883](../security/backup-and-restore.md#h-2883--a-copy-restored-from-a-backup-accepts-the-originals-quader-tokens),
-  the sweep, 2026-12-14): today it accepts every personal, service-account, CI and Bastion token the backup holds, one revoked at the
-  source after the snapshot included. To decide: end them always (a disaster-recovery restore re-issues every client's token), keep
-  them always (a staging copy accepts the production's tokens), or decide by the base URL, keep for a restore in place and end for a
-  copy under another one, with a flag of the restore for the exception (the development agent's recommendation).
-- **Where Semantic Release runs** (UT-14, 2026-12-14): half of the time from a push to its release is waiting for a runner of the
-  small pool (992–1,151 s of 1,842–1,935 s). Running the release job on a GitHub-hosted runner (free for a public repository) would
-  save its own 197–582 s of waiting; the jobs it waits for stay self-hosted. A decision of where the release's credentials run,
-  to present after H-2883.
 - **His installation trusts the whole pod network as proxies** (the sweep, 2026-12-14): `server.trusted_proxies` is
   `10.252.0.0/16`, so any pod of the cluster sets the client address Quader records and rate-limits by
   ([H-2349](../security/bastion.md#h-2349--a-bastions-network-that-servertrusted_proxies-covers-is-trusted-for-every-request-and-only-logged)); a narrower range needs fixed addresses of the ingress controller. For his information.
-- **A Bastion keeps nothing of a Xet-read file with the defaults** (H-3649, the builder of FC-45, 2026-12-14): a Bastion keeps a file
-  up to `max_object_bytes` (2 GiB), and Xet reads a file only above `huggingface.xet_read_threshold` (50 GB), so every Xet-read file
-  passes through xorb by xorb. To decide: a sizing note for Hugging Face in the Bastion chart, or a lower default threshold.
 - **A Hugging Face account for one live probe, from 2026-12-21** (the owner, 2026-12-14: "Account bekommst du erst ab 21.12. … Das
   besorge ich dir dann"). Until then nothing asks for it. On that day, one probe of the answers the spec marks [NV]
   ([formats/huggingface.md](../spec/formats/huggingface.md), the list under its research table), each written back as `[V-live <date>]`

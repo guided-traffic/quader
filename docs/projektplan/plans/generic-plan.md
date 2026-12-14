@@ -61,7 +61,7 @@ flowchart TB
 | Catalog PKG-GENERIC-007: a setting "Retrieve SHA-256 from the upstream" | a companion `.sha256` is a file the remote fetches | narrowed: R-GENERIC-025 answers the companion file; R-GENERIC-013 keeps the header case (P2) |
 | Catalog PKG-GENERIC-008: members "local, remote, virtual" | `checkMember` refuses a virtual member until R-REPO-018 [V] | unchanged: local and remote members |
 | R-GENERIC-009 (before): `metadataTtlSeconds` answers `422 not_applicable` | a format without the period stores `0` (`ptrOr` of [validate_remote.go](../../../internal/repository/validate_remote.go)) [V] | corrected: the platform's rule, no field |
-| R-STOR-012: a `/files/` read "resolves the item (virtual and remote resolution)" | `Stat` reads the addressed repository's own items [V] | generic through its route; every other format's virtual is the live gap H-3234 |
+| R-STOR-012: a `/files/` read "resolves the item (virtual and remote resolution)" | `Stat` reads the addressed repository's own items [V] | generic through its route; every other format's virtual through its members since SW-2 (2026-12-14, Q-STOR-795) |
 | R-STOR-017: virtual repositories "list the merged view defined in repositories-and-proxy.md" | no page defines it; `Children` lists own items [V] | defined for a `/files/` virtual (Q-STOR-719) |
 | R-REPO-065, R-OPS-049, R-SIG-026: "generic: no class remote" | — | rows written (Q-GENERIC-26, Q-GENERIC-35) |
 

@@ -5,6 +5,16 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-14 · A restored copy keeps the source's tokens; the release job stays self-hosted; a Bastion's sizing for Hugging Face
+
+Three questions of the sweep (open.md §1 item 7), answered by the owner the same evening, one at a time:
+
+| Question | His answer | What follows |
+|---|---|---|
+| What a copy restored from a backup does with the source's Quader tokens ([H-2883](../security/backup-and-restore.md#h-2883--a-copy-restored-from-a-backup-accepts-the-originals-quader-tokens)): end them, keep them, or decide by the base URL | "Option b": keep them, always | no change of the product; the gap stays as the accepted rest of a copy the source's callers reach; SW-22 writes the decision into the backup spec and the manual |
+| Where Semantic Release runs: self-hosted (half of a release's time is waiting for a runner), on a GitHub-hosted runner, or a reserved self-hosted runner | "A": it stays self-hosted | nothing changes |
+| What a Bastion keeps of a large Hugging Face file ([H-3649](../security/bastion.md#h-3649--a-xet-read-file-above-the-bastions-largest-object-is-read-from-the-main-installation-for-every-xorb)): a sizing note, a lower Xet threshold, or a cache by xorb | "Option a": a sizing note; the defaults stay | SW-22: the chart's values and the manual say which three values to raise for models, Xet-read files included |
+
 ## 2026-12-14 · The agent harness, worked out for the next session
 
 The owner asked to be interviewed about an agent harness for Quader and quader-docs and to agree the approach before anything is
