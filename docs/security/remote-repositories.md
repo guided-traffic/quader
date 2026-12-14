@@ -6,8 +6,8 @@ the populate check per request. Not built, and refused with `422 not_applicable`
 accepted without being enforced ([validate_remote.go](../../internal/repository/validate_remote.go)): the pass-through mode
 (`cache.storeArtifacts: false`, R-REPO-044), the cleanup of unused cache content (`cache.unusedRetentionHours` above 0, R-REPO-046),
 client certificates (R-REPO-034), custom upstream headers (R-REPO-036) and named outbound proxies (`outboundProxy.mode: named`, R-REPO-037).
-The runtime switch of the global offline mode
-(`/api/v1/system/proxy-offline`, R-REPO-031) is not built; the configuration key `proxy.global_offline` is.
+The global offline mode (R-REPO-031) is the configuration key `proxy.global_offline` or the runtime switch of
+`/api/v1/system/proxy-offline` ([internal/proxy/offline](../../internal/proxy/offline/offline.go)).
 
 This page describes what the engine lets a caller, an upstream and a writer of Valkey make Quader do: when Quader asks an upstream, what it
 stores of the answer, what it remembers as missing, how concurrent requests share one fetch, what a failing or offline upstream costs, and
@@ -51,7 +51,7 @@ A request for an artifact passes these checks in this order before anything is s
 | 4 | a stored artifact, or a fresh document that no invalidation covers | served from the cache; a stored artifact is served through the format's serve check and the verdict of the scanning |
 | gone | the package is marked gone upstream and the entry is not stored (a stored document of it is served as stored) | `404`; the mark heals when the package document has no valid negative entry and the upstream serves it again (`goneGate`) |
 | 5 | the cache view `<key>~cache`, or `Cache-Control: only-if-cached` | the stored entry, else `404`, or `504 not_cached_only_if_cached` |
-| 6 | `availability.mode: offline`, or `proxy.global_offline` | the stored entry (an expired document as stale), else `404 not_cached_offline` |
+| 6 | `availability.mode: offline`, or the global offline mode | the stored entry (an expired document as stale), else `404 not_cached_offline` |
 | 7 | the circuit is open | a stored document as stale within `cache.maxStaleSeconds`, else `503 upstream_assumed_offline` with `Retry-After` |
 | 8 | a valid negative entry | `404`; its `Cache-Status: quader; hit; detail=negative` goes to the log only, as every `404`'s ([Q-ARCH-1254](../spec/architecture.md#q-arch-1254--no-404-carries-cache-status)) |
 | 9 | the populate check ([R-AUTHZ-008](../spec/authorization.md#r-authz-008--remote-repositories-who-may-populate-the-cache)) | a stored document as stale, else `403 populate_not_permitted`, audited as `deny.populate`; no negative entry is written |
@@ -213,9 +213,23 @@ and `proxy.tls_untrusted`, at most once a minute per repository, kind and host (
   `TestR_ARCH_013_AFailingSearchHostOpensTheCircuitOfTheSearchesAlone`).
 - **While it is open** an uncached path answers `503 upstream_assumed_offline` with `Retry-After`, and a stored document is served stale within
   `cache.maxStaleSeconds`.
-- **Offline.** With `availability.mode: offline` or `proxy.global_offline`, no request of the repository reaches its upstream, the format's
+- **Offline.** With `availability.mode: offline` or the global offline mode, no request of the repository reaches its upstream, the format's
   exchanges included (`ErrOffline`): stored entries are served whatever their age, an uncached path answers `404 not_cached_offline`
-  ([engine.go](../../internal/proxy/engine.go) `offline`).
+  ([engine.go](../../internal/proxy/engine.go) `offline`). The global mode is on when `proxy.global_offline` is true or the runtime
+  switch is on; the configuration's key wins, so the API cannot turn it off (`409 offline_by_configuration`). The switch is written by
+  the holder of `settings:write`, never by a CI token, also in read-only maintenance; each replica holds it in memory and reads it again
+  on the note its change writes into the PostgreSQL change log, so it holds within the poll also without Valkey. Switching it on is
+  journaled and comes back after a restore ([backup-and-restore.md](backup-and-restore.md)); the mirror engine and the upstream test
+  stop with it.
+
+```mermaid
+flowchart LR
+  K["proxy.global_offline (configuration)"] --> On{"global offline"}
+  S["proxy_offline_switch (runtime, PUT with If-Match)"] --> On
+  On --> E["proxy engine: cache or 404 not_cached_offline"]
+  On --> M["mirror engine: pass ends offline"]
+  On --> T["upstream test: offline, nothing sent"]
+```
 - **Lost content.** A cached item whose object is missing or damaged is a miss that is filled again; a request that cannot fill it gets
   `503 content_unavailable`, never the `404` of an uncached item (Q-REPO-202 to Q-REPO-205, [lost.go](../../internal/proxy/lost.go)).
 
@@ -348,6 +362,8 @@ freshness without a body or makes the engine fetch ([Q-OCI-81](../spec/formats/o
 - [H-613](#h-613--one-upstream-can-evict-the-tokens-of-other-repositories-from-a-replicas-cache): the token cache is shared, with no cap per repository.
 - [H-970](#h-970--a-presets-credential-host-is-fixed-in-the-repository-when-it-is-created): a preset's credential host is copied into a repository when it is created, and a later correction of the preset does not reach it.
 - [H-569](backup-and-restore.md#h-569--upstream-storage-and-format-settings-of-a-repository-come-back-with-a-restore): a restore brings back the upstream URL, the credential's hosts, the integrity settings and the offline mode of the restore point.
+- [H-3573](#h-3573--a-fetch-already-running-when-the-offline-switch-turns-on-completes): a fetch that is already running when the global offline switch turns on completes.
+- [H-3574](#h-3574--the-offline-switch-stops-the-remotes-not-the-installations-other-outbound-clients): the global offline switch stops the remotes, not the installation's other outbound clients.
 
 ### H-610 · A hostile upstream can direct the credential to every `sendCredentials` host
 
@@ -468,3 +484,29 @@ own request; when the remote's `url` names a remote of that installation, it ans
 request joined to the flight gets, and the circuit counts it as a failure of that path, once until a success (Q-REPO-498): opening the
 circuit takes `failureThreshold` distinct paths, as for any caller who may populate. A caller who sends the mark of the installation it
 calls only has its own fetch refused, before it joins a flight. The caller gains no read and no write.
+
+### H-3573 · A fetch already running when the offline switch turns on completes
+
+Component: the offline check of the proxy engine ([engine.go](../../internal/proxy/engine.go) `offline`) and of the mirror engine
+([pass.go](../../internal/mirror/pass.go)), asked when a request or a pass decides to fetch.
+
+Subject: the upstream an operator cuts off in an incident, and the content stored from it.
+
+Live today. The switch is read when a request decides; a fetch, a metadata refresh or a mirror's item already sent finishes and
+stores what it receives, and a replica follows only within the change log's poll (`cluster.epoch_poll_interval`, 1 s by default).
+What makes it real: a compromised upstream that answers a request sent in the second before the switch took hold. The integrity
+checks of the page still apply to that answer; the operator removes what was stored with the cache's invalidation.
+
+### H-3574 · The offline switch stops the remotes, not the installation's other outbound clients
+
+Component: `globalOffline` of [wire_keys.go](../../internal/app/wire_keys.go), handed to the proxy engine, the mirror engine and the
+upstream test only.
+
+Subject: the installation's outbound requests that are no remote repository's: the advisory sources of the vulnerability scanning
+(`vuln_source`), a CI issuer's keys (`ci_provider`), the OIDC discovery and its keys, the signature trust roots.
+
+Live today, for every installation that uses one of them. R-REPO-031 calls the switch the kill switch of upstream traffic; it stops
+what remote repositories fetch, not those clients, which keep their own settings. What makes it real: an operator who expects the
+switch to cut every connection Quader opens, for example in an incident of the network rather than of a registry; the egress
+policy of [egress.md](egress.md) is the place that stops every client.
+

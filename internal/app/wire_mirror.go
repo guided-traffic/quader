@@ -67,7 +67,7 @@ func (a *App) wireMirror(_ context.Context, in infra, repo repositoryArea) (mirr
 		o := mirror.Options{
 			Store: store, Repos: repo.reader, Host: a.mirrorHost(), Queue: in.queue, Audit: in.rec, Metrics: m, Holder: a.id.UID,
 			Share:         proxy.BackgroundShare,
-			GlobalOffline: func() bool { return a.cfg.Proxy.GlobalOffline }, Log: a.log,
+			GlobalOffline: a.globalOffline(in), Log: a.log,
 		}
 		if svc := a.quotaService(); svc != nil { // the project's quota and the capacity guard's warning level (R-STOR-029)
 			o.Bounds = backgroundBounds{svc}

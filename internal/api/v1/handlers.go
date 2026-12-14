@@ -26,6 +26,7 @@ import (
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/outboundproxies"
 	"github.com/guided-traffic/quader/internal/properties/sets"
+	"github.com/guided-traffic/quader/internal/proxy/offline"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/quota"
 	"github.com/guided-traffic/quader/internal/statusbadge"
@@ -224,6 +225,9 @@ type Options struct {
 	// OutboundProxies is the store of the named outbound proxies (outbound_proxies_api.go, repositories-and-proxy.md R-REPO-037);
 	// nil answers their operations with 503.
 	OutboundProxies *outboundproxies.Store
+	// ProxyOffline is the global offline switch of remote repositories (system_proxy_offline_api.go, repositories-and-proxy.md
+	// R-REPO-031); nil answers its operations with 503.
+	ProxyOffline *offline.Switch
 	// <<< T-24 rules
 	// >>> T-24 requests
 	// DeliveryRequests holds the services of the requests for an allow and of the discard of what was fetched for examination

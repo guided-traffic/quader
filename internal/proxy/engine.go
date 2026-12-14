@@ -127,8 +127,9 @@ type Options struct {
 	// R-REPO-040: the replicas of packages, web and all, their pools included, and
 	// not those of api or worker (Q-ARCH-297); cluster.FillCount.Get. Nil is 1.
 	Replicas func() int
-	// GlobalOffline says that every remote repository is offline (R-REPO-031); nil
-	// reads proxy.global_offline.
+	// GlobalOffline says that every remote repository is offline (R-REPO-031): the
+	// configuration's key or the runtime switch (offline.Switch.On), or read-only
+	// maintenance without cache filling (R-OPS-024); nil reads proxy.global_offline.
 	GlobalOffline func() bool
 	Audit         audit.Recorder
 	Config        config.Proxy

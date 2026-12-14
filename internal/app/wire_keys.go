@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/outbound"
+	"github.com/guided-traffic/quader/internal/proxy/offline"
 	"github.com/guided-traffic/quader/internal/secrets"
 	"github.com/guided-traffic/quader/internal/sysstate"
 )
@@ -35,7 +36,7 @@ func (a *App) wireKeys(context.Context) (keysArea, error) {
 
 // wireInfra bundles the results of the infrastructure steps into the one value
 // the domain steps take. A member that is nil stops the start-up naming it.
-func (a *App) wireInfra(_ context.Context, keys keysArea, pg postgresArea, au auditArea, bl blobArea, co coordArea) (infra, error) {
+func (a *App) wireInfra(ctx context.Context, keys keysArea, pg postgresArea, au auditArea, bl blobArea, co coordArea) (infra, error) {
 	in := infra{
 		db: pg.db, facts: pg.facts, changes: co.changes, caches: co.caches, signals: co.signals, queue: co.queue,
 		blobs: bl.store, vk: co.vk, ring: keys.ring, out: keys.out, rec: au.rec,
@@ -51,6 +52,15 @@ func (a *App) wireInfra(_ context.Context, keys keysArea, pg postgresArea, au au
 		DB: in.db, Notifier: in.changes, Recorder: in.rec, Cache: in.caches, Fresh: in.changes, Bound: a.cfg.Auth.RevocationBound,
 		LogOverrideMax: a.cfg.Log.OverrideMaxDuration,
 	})
+	// The global offline switch is read before any area that contacts an upstream is built: a replica that cannot read it does not
+	// start (R-REPO-031).
+	in.offline = offline.New(offline.Options{
+		DB: in.db, Changes: in.changes, Audit: in.rec, Caches: in.caches, Configured: a.cfg.Proxy.GlobalOffline,
+		Log: a.log.With("component", "proxy"),
+	})
+	if err := a.startComponent(ctx, in.offline); err != nil {
+		return infra{}, err
+	}
 	// The exported accessors of the replica (Blobs, Queue, Caches, Changes, Signals)
 	// and the scheduler's read-only check read these; wireInfra is their only writer.
 	a.mu.Lock()
@@ -75,11 +85,21 @@ func (a *App) readOnlyMode(ctx context.Context) (readOnly, known bool) {
 	return err == nil && m.ReadOnly(), true
 }
 
-// offlineForMaintenance is proxy.Options.GlobalOffline: the configured global offline mode, or read-only maintenance mode with
+// globalOffline is the global offline mode as the mirror passes and the upstream test ask it: the configuration's key or the runtime
+// switch (R-REPO-031). A replica built without the switch (a unit test's infra) has the configuration's key alone.
+func (a *App) globalOffline(in infra) func() bool {
+	if in.offline == nil {
+		return func() bool { return a.cfg.Proxy.GlobalOffline }
+	}
+	return in.offline.On
+}
+
+// offlineForMaintenance is proxy.Options.GlobalOffline: the global offline mode (globalOffline), or read-only maintenance mode with
 // cache filling switched off (R-OPS-024: "remote repositories serve only what they already cache, as in global offline mode").
-func (a *App) offlineForMaintenance(sys *sysstate.Store) func() bool {
+func (a *App) offlineForMaintenance(in infra) func() bool {
+	global, sys := a.globalOffline(in), in.sys
 	return func() bool {
-		if a.cfg.Proxy.GlobalOffline {
+		if global() {
 			return true
 		}
 		if sys == nil {

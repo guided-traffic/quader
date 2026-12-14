@@ -955,6 +955,14 @@ dialog's browse asks: `ListChildFoldersDirect` of [files.sql](../../internal/met
 out instead of switching a filter by a parameter, so that a prepared statement's generic plan still matches the partial index; with a
 parameter it would fall back to `items_children` and every file of the level. A file's write pays no entry.
 
+
+## The global offline switch (00265)
+
+[00265_proxy_offline_switch](../../internal/meta/postgres/migrations/00265_proxy_offline_switch.sql) is an expand step of R-REPO-031: the
+one row of `proxy_offline_switch` (`enabled`, `reason` of at most 500 characters, `revision`, who and when) of export class `data`
+([tables_proxy_offline.go](../../internal/meta/postgres/tables_proxy_offline.go)), `revision` registered as a revision column. A change
+notes the existing area `upstream_state` with `{"offline": …}`; [internal/proxy/offline](../../internal/proxy/offline/offline.go) is the
+one door to it ([proxy_offline.sql](../../internal/meta/postgres/queries/proxy_offline.sql)).
 ## A remote npm version's repository (00252)
 
 [00252_npm_remote_repository](../../internal/meta/postgres/migrations/00252_npm_remote_repository.sql) is an expand step of R-SIG-084:

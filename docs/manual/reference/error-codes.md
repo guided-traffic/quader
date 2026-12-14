@@ -245,7 +245,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>115 codes</summary>
+<summary>116 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -321,6 +321,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `nuget_version_reserved` | **NuGet version reserved.** A restore of a backup reserved the number of this version for the package that was published after the backup's snapshot. Only that package, byte for byte, is accepted; any other build needs a new version. |
 | `oci_not_cached` | **OCI image not cached.** The remote repository the image is copied from has not cached every item the image needs: a platform's manifest, a layer or a signature no client pulled through it. Pull the image through the remote first, or copy it from a repository that holds it whole. |
 | `offline` | **Repository offline.** The remote repository is offline (its own mode or the global switch): the upstream catalogue sends no request to its upstream. A document the repository has stored is still shown. |
+| `offline_by_configuration` | **Offline by the configuration.** proxy.global\_offline is on in the configuration, so no remote repository contacts its upstream whatever the runtime switch says; the API cannot switch it off. Remove the key from the configuration first. |
 | `ollama_not_cached` | **Ollama model not cached.** The remote repository the tag is copied from has not cached every item the model needs: a list's child, a config or a layer no client pulled through it. Pull the tag through the remote first, or copy it from a repository that holds it whole. |
 | `ollama_referenced` | **Ollama blob or model referenced.** The blob or the model is named by a manifest of the same model that stays; delete the tag or the list that names it first. |
 | `path_conflict` | **Path conflict.** A path names a file or a folder, never both: the deploy would put a file below an existing file, or a file or folder where the other kind exists. |

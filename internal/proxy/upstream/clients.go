@@ -57,6 +57,9 @@ type Options struct {
 	Catalog *catalog.Registry
 	// Proxy supplies proxy.max_redirects and proxy.global_offline.
 	Proxy config.Proxy
+	// Offline reports the global offline mode, the configuration's key or the runtime switch (R-REPO-031): offline.Switch.On. Nil
+	// reads proxy.global_offline alone.
+	Offline func() bool
 	// SecretsDir is config_as_code.secrets_dir.
 	SecretsDir string
 	// Accounts are the accounts of the project upstream the replica's configuration declares (R-REPO-077): a repository with an entry

@@ -1,6 +1,7 @@
 import { Injectable, Provider } from '@angular/core';
 import { ApiError } from '../problem';
 import { OciInstanceSettings, OciSettingsApi } from '../oci-settings-api';
+import { LoadedProxyOffline, ProxyOfflineApi, ProxyOfflineSwitch, ProxyOfflineSwitchInput } from '../proxy-offline-api';
 import { LoadedStorageSettings, StorageSettings, StorageSettingsApi } from '../storage-settings-api';
 import { Page, PageFetcher } from '../pagination';
 import {
@@ -351,6 +352,7 @@ export function provideStorageFakes(): Provider[] {
     { provide: StorageApi, useClass: FakeStorageApi },
     { provide: OciSettingsApi, useClass: FakeOciSettingsApi },
     { provide: StorageSettingsApi, useClass: FakeStorageSettingsApi },
+    { provide: ProxyOfflineApi, useClass: FakeProxyOfflineApi },
   ];
 }
 
@@ -412,5 +414,33 @@ export class FakeOciSettingsApi extends OciSettingsApi {
     }
     this.current = { ...this.current, untaggedManifestRetentionDays: days };
     return this.current;
+  }
+}
+
+/**
+ * The global offline switch in memory (repositories-and-proxy.md R-REPO-031): off, not set by the configuration; every write is recorded
+ * with its `If-Match` and raises the revision.
+ */
+@Injectable()
+export class FakeProxyOfflineApi extends ProxyOfflineApi {
+  current: ProxyOfflineSwitch = { enabled: false, fromConfiguration: false, reason: '', changedAt: SAMPLE_SUMMARY_AT, changedBy: null };
+  revision = 1;
+  failure: ApiError | null = null;
+  readonly puts: { input: ProxyOfflineSwitchInput; etag: string }[] = [];
+
+  async get(): Promise<LoadedProxyOffline> {
+    return { state: this.current, etag: `"${this.revision}"` };
+  }
+
+  async put(input: ProxyOfflineSwitchInput, etag: string): Promise<LoadedProxyOffline> {
+    this.puts.push({ input, etag });
+    const f = this.failure;
+    if (f) {
+      this.failure = null;
+      throw f;
+    }
+    this.current = { ...this.current, enabled: input.enabled, reason: input.reason ?? '', changedAt: SAMPLE_SUMMARY_AT, changedBy: 'user:ada' };
+    this.revision++;
+    return this.get();
   }
 }

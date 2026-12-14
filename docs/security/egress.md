@@ -261,7 +261,7 @@ operation needs `repositories:write-config`, or the Owner role in the project th
 its project and key, so an Owner tests only the repositories of its project. The unsaved test of an Owner without the capability takes no
 `secretRef`, no `sourceNetwork`, no `outboundProxy.mode` but `default` and no `privateAddresses` but `false` (Q-REPO-127, [Q-REPO-128](../spec/repositories-and-proxy.md#q-repo-128--a-project-administrators-remote-repository-takes-the-installations-outbound-path)),
 so it reaches the network through the installation's path and sends no secret of the installation. A repository in offline mode, and every
-repository while `proxy.global_offline` is on, is not contacted. `Client.Allowed` ([client.go](../../internal/proxy/upstream/client.go)) refuses a URL taken from upstream metadata whose host is
+repository while the global offline mode is on (`proxy.global_offline` or the runtime switch, R-REPO-031), is not contacted. `Client.Allowed` ([client.go](../../internal/proxy/upstream/client.go)) refuses a URL taken from upstream metadata whose host is
 neither the upstream's nor in `extraHosts` (`502 foreign_host_denied`), and one that leaves an `https` upstream for `http` (`502
 insecure_redirect`, as a redirect to `http` is refused), before any address is resolved (Q-ARCH-224).
 

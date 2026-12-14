@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/panics"
+	"github.com/guided-traffic/quader/internal/proxy/offline"
 )
 
 // CacheState is the name of the registered cache of the per-repository state: the
@@ -123,8 +124,12 @@ func (e *Engine) publishUp(repoID int64, st *repoState) {
 // reload runs in the background so that the poll that delivered the change never
 // waits for the database, and it sets the gauge of repositories no request has
 // touched since (quader_remote_upstream_up must follow the circuit within the
-// change-log bound whether or not traffic arrives).
+// change-log bound whether or not traffic arrives). A note of the global offline
+// switch (R-REPO-031) is the switch's own business and changes no repository's state.
 func (e *Engine) onStateChange(c *cache.Cache[int64, *repoState], _ string, _ int, payload json.RawMessage) {
+	if offline.IsSwitchChange(payload) {
+		return
+	}
 	var p statePayload
 	if err := json.Unmarshal(payload, &p); err != nil || p.Repo == 0 {
 		c.Flush(cache.ReasonChange)

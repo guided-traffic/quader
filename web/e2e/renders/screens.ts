@@ -1696,6 +1696,46 @@ async function* storageCapacity(page: Page): AsyncGenerator<string> {
 }
 
 /**
+ * The section Offline on Settings › Storage (R-UI-034, R-REPO-031, Q-UI-2094): as the profile runs it, off; the check box ticked with a
+ * reason and the confirmation Save changes asks before every remote stops; then on, switched by an administrator with the reason; and on by
+ * the configuration, which offers no switch. The states after the first are the real answer changed in the browser; nothing is saved.
+ */
+async function* storageOffline(page: Page): AsyncGenerator<string> {
+  const url = '**/api/v1/system/proxy-offline';
+  const section = page.locator('main quader-storage-offline');
+  // The next width walks the same page: the last width's answer goes first, and the page is read as the profile runs it.
+  await page.unroute(url);
+  await page.reload();
+  await expect(section.locator('[data-testid="offline-enabled"]')).toBeVisible();
+  await section.scrollIntoViewIfNeeded();
+  yield 'off';
+  await section.locator('[data-testid="offline-enabled"] input').check();
+  await section.locator('input[name="offline-reason"]').fill('Upstream incident 2026-12-14: registry.npmjs.org serves altered tarballs');
+  await section.locator('button[type="submit"]').click();
+  const dialog = page.locator('quader-confirm-dialog');
+  await expect(dialog.locator('.dialog-actions .btn-confirm')).toBeVisible();
+  yield 'confirm';
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  const on = (body: Schema<'ProxyOfflineSwitch'>): Schema<'ProxyOfflineSwitch'> => ({
+    ...body,
+    enabled: true,
+    fromConfiguration: false,
+    reason: 'Upstream incident 2026-12-14: registry.npmjs.org serves altered tarballs',
+    changedAt: new Date(Date.now() - 42 * 60_000).toISOString(),
+    changedBy: 'user:admin',
+  });
+  await answerWith<'ProxyOfflineSwitch'>(page, url, on);
+  await expect(section.locator('[data-testid="offline-changed"]')).toBeVisible();
+  await section.scrollIntoViewIfNeeded();
+  yield 'on';
+  await answerWith<'ProxyOfflineSwitch'>(page, url, (body) => ({ ...body, enabled: false, fromConfiguration: true, reason: '' }));
+  await expect(section.locator('[data-testid="offline-enabled"]')).toHaveCount(0);
+  await section.scrollIntoViewIfNeeded();
+  yield 'configuration';
+}
+
+/**
  * A mirror's pass stopped by a storage bound (R-REPO-052, storage.md R-STOR-029): the project's storage quota, then the installation's
  * capacity guard at its warning level, each in the state's sentence and the facts of the bound. The answer of the status is changed in the
  * browser; nothing is saved.
@@ -6101,6 +6141,8 @@ export const screens: readonly Screen[] = [
   { id: 'admin-settings-storage-read', path: '/ui/admin/settings/storage', kinds: ['auditor'], de: true },
   // The capacity guard (storage.md R-STOR-029, W68-B): unset, set, nearly full with the administrators' notice, full, declared.
   { id: 'admin-settings-storage-capacity', path: '/ui/admin/settings/storage', kinds: admins, walk: storageCapacity, de: true },
+  // The global offline mode (R-UI-034, Q-UI-2094): off, the confirmation, on with its reason, on by the configuration.
+  { id: 'admin-settings-storage-offline', path: '/ui/admin/settings/storage', kinds: admins, walk: storageOffline, de: true },
   // <<< download-links
   { id: 'admin-settings-signatures-read', path: '/ui/admin/settings/signatures', kinds: ['auditor'] },
   // The section Signing identity in each state of R-SIG-056: with the controls of security-settings:write, and read-only.

@@ -20,7 +20,7 @@ The paths are below `/api/v1/`, the raw transfer of files below `/files/`. The O
 Liveness of the API, build facts, installation facts and the replica registry.
 
 <details>
-<summary>34 operations</summary>
+<summary>36 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -32,6 +32,8 @@ Liveness of the API, build facts, installation facts and the replica registry.
 | Switch the maintenance mode | `PUT` `/api/v1/system/maintenance` | `settings:write` |
 | The deletion pause | `GET` `/api/v1/system/maintenance/deletions` | `settings:read` |
 | Resume deletions | `POST` `/api/v1/system/maintenance/deletions/resume` | Administrator |
+| The global offline mode of remote repositories | `GET` `/api/v1/system/proxy-offline` | `settings:read` |
+| Switch the global offline mode on or off | `PUT` `/api/v1/system/proxy-offline` | `settings:write` |
 | The installation's default form of a time | `GET` `/api/v1/system/time-format` | Anyone |
 | Set the installation's default form of a time | `PUT` `/api/v1/system/time-format` | `settings:write` |
 | Installation facts | `GET` `/api/v1/system/info` | `settings:read` |

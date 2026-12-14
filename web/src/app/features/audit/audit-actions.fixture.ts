@@ -179,6 +179,7 @@ export const REGISTERED_AUDIT_ACTIONS: readonly string[] = [
   'property_set.repositories_changed',
   'property_set.updated',
   'proxy.egress_denied',
+  'proxy.global_offline_changed',
   'proxy.integrity_mismatch',
   'proxy.tls_untrusted',
   'proxy.upstream_digest_changed',

@@ -7566,6 +7566,43 @@ what an earlier entry of the batch changes.
 [Q-REPO-574](spec/repositories-and-proxy.md#q-repo-574--the-entries-of-a-batch-run-in-savepoints-of-one-transaction);
 [api-and-ui.md](spec/api-and-ui.md) R-API-023.
 
+### ADR-509 · The global offline switch is a row every replica holds in memory
+
+**Status:** Decided by the development agent on 2026-12-14 while building R-REPO-031 (package RS-2) — it stands until the owner
+objects. Built: [internal/proxy/offline/offline.go](../internal/proxy/offline/offline.go),
+[system_proxy_offline_api.go](../internal/api/v1/system_proxy_offline_api.go), `globalOffline` of
+[internal/app/wire_keys.go](../internal/app/wire_keys.go).
+
+**Context.** R-REPO-031 adds a runtime switch beside the configuration key `proxy.global_offline`: an incident's kill switch that
+every replica must follow within 2 s, with or without Valkey, and that the configuration's key overrides. The check runs on every
+remote request, in the mirror engine and in the upstream test.
+
+**Decision.**
+
+- **One row.** `proxy_offline_switch` holds `enabled`, the reason, the revision (the `ETag`) and who changed it when. A change locks the
+  row, checks `If-Match`, writes, notes the existing change area `upstream_state` with `{"offline": …}` and records
+  `proxy.global_offline_changed`, in one transaction.
+- **A copy per replica.** `offline.Switch` reads the row at start (a failed read fails the start), on its note, on a flush and every
+  minute, into an atomic flag. `On` is the key or the flag; it is the one function the proxy engine, the mirror engine and the upstream
+  test are given.
+- **The key wins.** Turning the row off while the key is true answers `409 offline_by_configuration`; turning it on is accepted, so it
+  holds once the key is removed.
+- **Switching on survives a restore.** The event is journaled when it turns the switch on, and the replay turns it on again.
+
+**Consequences.** One migration, no new change area and no new role step. The repository state of `upstream_state` ignores the
+switch's notes. A replica follows within the change log's poll; a failing reload keeps its last state, warned in its log. A fetch
+already sent completes (H-3573), and the installation's other outbound clients are not stopped (H-3574).
+
+**Alternatives considered.** A row read on every remote request: a database round trip on the hot path. A Valkey key: R-REPO-031
+forbids a bound that depends on Valkey. A change area of its own: a migration of `cluster_epoch` for a row that `upstream_state`
+already carries to every replica. Journaling both directions: the replay of a switch-off could end a second incident unnoticed.
+
+**Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-031,
+[Q-REPO-577](spec/repositories-and-proxy.md#q-repo-577--every-replica-holds-the-switch-in-memory-and-follows-upstream_state),
+[Q-REPO-578](spec/repositories-and-proxy.md#q-repo-578--switching-on-is-journaled-switching-off-is-not);
+[api-and-ui.md](spec/api-and-ui.md) R-UI-034,
+[Q-API-551](spec/api-and-ui.md#q-api-551--the-offline-switch-answers-its-own-state-and-the-configurations-apart).
+
 ## Storage
 
 ### ADR-041 · The database row decides whether a blob exists
@@ -12639,10 +12676,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-209 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+210 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 209 questions</summary>
+<summary>Q-API: 210 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12855,6 +12892,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-544](spec/api-and-ui.md#q-api-544--the-log-level-override-is-written-with-settingswrite-and-never-by-a-ci-token) | The log-level override is written with `settings:write` and never by a CI token | Decided by the development agent on 2026-12-14 (RS-13) | (a) `settings:write`, the writes in Q-AUTHZ-448's guard, the reads admitted | [ADR-502](#adr-502--a-log-level-override-is-stored-once-and-every-replica-applies-and-reverts-it-itself) |
 | [Q-API-549](spec/api-and-ui.md#q-api-549--anywhere-in-this-repository-is-the-check-without-package-and-path) | "Anywhere in this repository" is the check without package and path | Decided by the development agent on 2026-12-14 (M8-L2) | (a) The existing check without package and path, written into R-AUTHZ-023 | — |
 | [Q-API-550](spec/api-and-ui.md#q-api-550--the-repository-list-names-a-virtuals-deployment-target-to-who-may-deploy-through-it) | The repository list names a virtual's deployment target to who may deploy through it | Decided by the development agent on 2026-12-14 (M8-L2) | (a) `deployTarget` on the summary, for the virtuals of a page whose target the caller may deploy to, one batched check per page | — |
+| [Q-API-551](spec/api-and-ui.md#q-api-551--the-offline-switch-answers-its-own-state-and-the-configurations-apart) | The offline switch answers its own state and the configuration's apart | Decided by the development agent on 2026-12-14 (RS-2) | (a) `enabled` is the row, `fromConfiguration` the answering replica's key; `enabled: true` is accepted while configured, `enabled: false` is `409 offline_by_configuration` | [ADR-509](#adr-509--the-global-offline-switch-is-a-row-every-replica-holds-in-memory) |
 
 </details>
 
@@ -16176,10 +16214,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-281 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+283 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 281 questions</summary>
+<summary>Q-REPO: 283 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16464,6 +16502,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-574](spec/repositories-and-proxy.md#q-repo-574--the-entries-of-a-batch-run-in-savepoints-of-one-transaction) | The entries of a batch run in savepoints of one transaction | Decided by the development agent on 2026-12-14 (RS-7) | (a) One transaction, each entry in a savepoint; a refused entry rolls back to its savepoint with its hooks, the next entry runs, any refusal fails the batch | [ADR-500](#adr-500--a-batch-runs-its-entries-as-savepoints-of-the-requests-transaction) |
 | [Q-REPO-575](spec/repositories-and-proxy.md#q-repo-575--a-batch-confirms-the-shadowing-of-each-entry-under-its-key) | A batch confirms the shadowing of each entry under its key | Decided by the development agent on 2026-12-14 (RS-7) | (a) `confirmShadowing` is an object, by repository key, of the confirmations; an entry's `shadowing_unconfirmed` ends the batch at once with its own problem and a pointer to the entry | — |
 | [Q-REPO-576](spec/repositories-and-proxy.md#q-repo-576--a-batch-delete-answers-one-result-per-key) | A batch-delete answers one result per key | Decided by the development agent on 2026-12-14 (RS-7) | (a) One transaction, each key in a savepoint; 202 with `{"key", "status", "job"}`, `{"key", "status": 204}` or `{"key", "status", "problem"}` per key, also when every key was refused | — |
+| [Q-REPO-577](spec/repositories-and-proxy.md#q-repo-577--every-replica-holds-the-switch-in-memory-and-follows-upstream_state) | Every replica holds the switch in memory and follows `upstream_state` | Decided by the development agent on 2026-12-14 (RS-2) | (a) An atomic copy per replica, read at start (a failed first read fails the start), reloaded on a note `{"offline": …}` of `upstream_state`, on a cache flush and every minute | [ADR-509](#adr-509--the-global-offline-switch-is-a-row-every-replica-holds-in-memory) |
+| [Q-REPO-578](spec/repositories-and-proxy.md#q-repo-578--switching-on-is-journaled-switching-off-is-not) | Switching on is journaled, switching off is not | Decided by the development agent on 2026-12-14 (RS-2) | (a) The change that turns it on writes a journal entry; the replay turns it on again with the entry's reason, nothing if it is already on | [ADR-509](#adr-509--the-global-offline-switch-is-a-row-every-replica-holds-in-memory) |
 
 </details>
 
@@ -17220,10 +17260,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1032 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1033 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1032 questions</summary>
+<summary>Q-UI: 1033 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18259,6 +18299,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2089](spec/api-and-ui.md#q-ui-2089--the-projects-dialog-says-what-the-pipeline-administers-instead-of-asking) | The project's dialog says what the pipeline administers instead of asking | Decided by the development agent on 2026-12-14 | (a) The same dialog; in a project the fieldset gives way to one line that names the project and says it acts with the Owner's role | — |
 | [Q-UI-2090](spec/api-and-ui.md#q-ui-2090--every-refusal-code-of-a-copy-has-its-own-sentence-held-to-the-apis-list) | Every refusal code of a copy has its own sentence, held to the API's list | Decided by the development agent on 2026-12-14 (M8-L2) | (a) A closed enum `CopyCode` on the copy report's codes; the dialog's map typed `Record<CopyCode, string>`; a Go test that every code a copier or the copy service refuses with is listed | — |
 | [Q-UI-2091](spec/api-and-ui.md#q-ui-2091--a-deletions-files-after-the-eighth-are-a-page-of-the-trash-can) | A deletion's files after the eighth are a page of the trash can | Decided by the development agent on 2026-12-14 (M8-L2) | (a) A page of the repository's trash can, `…/trash/{id}`, headed by the deletion's name, every file with **Load more**; the count links there; the deletion read by `operationId` on the list of deletions | — |
+| [Q-UI-2094](spec/api-and-ui.md#q-ui-2094--the-section-offline-is-a-check-box-and-a-reason-confirmed-only-when-it-stops-the-remotes) | The section Offline is a check box and a reason, confirmed only when it stops the remotes | Decided by the development agent on 2026-12-14 (RS-2) | (a) A status line (**Off** neutral, **On** and **On, by the Helm configuration** as warnings), when and by whom it was switched on, a check box and an optional reason for the holder of `settings:write`, **Save changes**; a confirmation only when the save stops the remotes; read again every slow live interval | — |
 
 </details>
 

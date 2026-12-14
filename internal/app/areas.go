@@ -28,6 +28,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/internal/project"
+	"github.com/guided-traffic/quader/internal/proxy/offline"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/scim"
 	"github.com/guided-traffic/quader/internal/secrets"
@@ -103,6 +104,9 @@ type infra struct {
 	rec     audit.Recorder
 	// sys is the banner and the read-only maintenance mode (R-OPS-024, R-OPS-025), the one store every enforcement point asks.
 	sys *sysstate.Store
+	// offline is the global offline mode of remote repositories, the configuration's key and the runtime switch (R-REPO-031), which
+	// the remote engine, the mirror passes and the upstream test ask per request.
+	offline *offline.Switch
 }
 
 // The results of the domain steps. A member is nil only in a type that a role

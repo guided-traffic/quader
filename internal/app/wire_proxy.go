@@ -35,7 +35,7 @@ func (a *App) wireProxy(ctx context.Context, in infra, repo repositoryArea, inv 
 	}
 	clients, err := upstream.New(upstream.Options{
 		Factory: in.out, Store: repository.NewSecretStore(in.db), Ring: in.ring, Caches: in.caches,
-		Proxy: a.cfg.Proxy, SecretsDir: a.cfg.ConfigAsCode.SecretsDir, SafetyTTL: a.cfg.Cache.SnapshotSafetyTTL,
+		Proxy: a.cfg.Proxy, Offline: a.globalOffline(in), SecretsDir: a.cfg.ConfigAsCode.SecretsDir, SafetyTTL: a.cfg.Cache.SnapshotSafetyTTL,
 		Accounts: configuredAccounts(a.cfg),
 		// A declared account's rotation in the audit trail (R-REPO-077, Q-REPO-495).
 		Credentials: repository.NewCredentialLedger(in.db, in.ring, in.rec, a.log.With("component", "proxy")),

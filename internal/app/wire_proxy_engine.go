@@ -57,7 +57,7 @@ func (a *App) wireProxyEngine(ctx context.Context, in infra, px proxyArea, inv i
 		Changes: in.changes, Clients: px.clients, Invalid: inv.set, Caches: in.caches,
 		Replicas: fill.Get, Audit: in.rec, Config: a.cfg.Proxy, Enforce: vz.enforcer, SafetyTTL: a.cfg.Cache.SnapshotSafetyTTL,
 		Metrics: a.tele.metrics.Registry(), Log: a.log.With("component", "proxy"),
-		Detach: httpserver.WithoutTicket, GlobalOffline: a.offlineForMaintenance(in.sys), Limits: dl.engine,
+		Detach: httpserver.WithoutTicket, GlobalOffline: a.offlineForMaintenance(in), Limits: dl.engine,
 		// A client's failed fetch is a row of the repository's download queue (remote-curation.md Q-CUR-19).
 		ClientFailures: clientFailures{a},
 		// Every download of an artifact's body from an upstream is reported to the process's tracker (R-OPS-049).

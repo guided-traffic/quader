@@ -341,6 +341,8 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.package.published:Package version published`;
     case 'proxy.egress_denied':
       return $localize`:@@audit.action.proxy.egress_denied:Upstream address blocked by the egress rules`;
+    case 'proxy.global_offline_changed':
+      return $localize`:@@audit.action.proxy.global_offline_changed:Global offline mode changed`;
     case 'proxy.integrity_mismatch':
       return $localize`:@@audit.action.proxy.integrity_mismatch:Upstream file failed its integrity check`;
     case 'proxy.tls_untrusted':

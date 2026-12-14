@@ -2,7 +2,7 @@
 
 Status: built, except R-REPO-015 (quick setup), R-REPO-018 (nested virtual
 repositories), R-REPO-034 (client certificates for upstreams), R-REPO-044 (pass-through mode), R-REPO-046's removal of unused metadata
-entries (H-2583; its cached files go), the rebuild of npm's and NuGet's derived rows of R-REPO-016, the runtime switch of R-REPO-031
+entries (H-2583; its cached files go), the rebuild of npm's and NuGet's derived rows of R-REPO-016
 and R-REPO-036 (custom upstream headers), all P1.
 
 This page specifies Quader's repository model and the management API around it: the configuration
@@ -3836,6 +3836,27 @@ Acceptance criteria:
 ### R-REPO-031 · Global offline switch
 Priority: **P1** · Covers: RMT-031
 
+Built: the configuration key, and the runtime switch with its table, its API and the section **Offline** of Settings › Storage
+(package RS-2, [api-and-ui.md](api-and-ui.md) R-UI-034). Code: [internal/proxy/offline](../../internal/proxy/offline/),
+[system_proxy_offline_api.go](../../internal/api/v1/system_proxy_offline_api.go), `globalOffline` of
+[wire_keys.go](../../internal/app/wire_keys.go), which the proxy engine, the mirror engine and the upstream test ask
+([Q-REPO-577](#q-repo-577--every-replica-holds-the-switch-in-memory-and-follows-upstream_state),
+[Q-REPO-578](#q-repo-578--switching-on-is-journaled-switching-off-is-not), [Q-API-551](api-and-ui.md#q-api-551--the-offline-switch-answers-its-own-state-and-the-configurations-apart)).
+
+```mermaid
+sequenceDiagram
+  participant A as Administrator
+  participant R1 as Replica 1
+  participant PG as PostgreSQL
+  participant R2 as Replica 2
+  A->>R1: PUT /api/v1/system/proxy-offline (If-Match)
+  R1->>PG: UPDATE proxy_offline_switch, Notify upstream_state {"offline": true}, audit
+  R1-->>A: 200, new ETag
+  R2->>PG: change-log poll (cluster.epoch_poll_interval)
+  R2->>PG: read proxy_offline_switch
+  Note over R2: every remote answers from its cache or 404 not_cached_offline
+```
+
 - A system-wide switch MUST put every remote repository into the behavior of R-REPO-030, whatever its
   own mode. It is effective when either the configuration key `proxy.global_offline` is true or the
   runtime switch is on; the configuration key cannot be overridden through the API.
@@ -3856,16 +3877,16 @@ Priority: **P1** · Covers: RMT-031
 | `GET /api/v1/system/proxy-offline` | — | `{"enabled": false, "fromConfiguration": false, "reason": "", "changedAt": …, "changedBy": …}`, `ETag: "<revision>"` | `settings:read` |
 | `PUT /api/v1/system/proxy-offline` | `{"enabled": true, "reason": "upstream incident 2026-10-28"}`, `If-Match` required | 200 with the new `ETag`; 409 `offline_by_configuration`; 412 `precondition_failed`; 428 `precondition_required`; audit `proxy.global_offline_changed` | `settings:write` |
 
-Data model (one row; it arrives with this requirement):
+Data model (one row, migration `00265_proxy_offline_switch`):
 
 ```sql
 CREATE TABLE proxy_offline_switch (
   singleton  boolean     PRIMARY KEY DEFAULT true CHECK (singleton),
   enabled    boolean     NOT NULL DEFAULT false,
-  reason     text        NOT NULL DEFAULT '',
-  revision   bigint      NOT NULL DEFAULT 1,      -- ETag (R-API-012); revision column (R-BAK-022)
-  updated_at timestamptz NOT NULL DEFAULT now(),  -- changedAt
-  updated_by uuid                                 -- changedBy
+  reason     text        NOT NULL DEFAULT '' CHECK (char_length(reason) <= 500),
+  revision   bigint      NOT NULL DEFAULT 1 CHECK (revision >= 1),  -- ETag (R-API-012); revision column (R-BAK-022)
+  updated_at timestamptz NOT NULL DEFAULT now(),                    -- changedAt
+  updated_by uuid        NULL REFERENCES principal(id) ON DELETE SET NULL  -- changedBy
 );
 ```
 
@@ -3878,7 +3899,7 @@ Configuration:
 
 ```yaml
 proxy:
-  global_offline: false  # default (proposed)
+  global_offline: false  # default
 ```
 
 Acceptance criteria:
@@ -3890,6 +3911,9 @@ Acceptance criteria:
   stays on; the same `PUT` without `If-Match` answers 428.
 - With `proxy.global_offline: true` in the configuration, a `PUT` with `enabled: false` and the
   current `If-Match` returns 409 `offline_by_configuration`.
+
+The first two are `TestR_REPO_031_TheRuntimeSwitchStopsEveryReplicaWithinThePoll` (integration, two replicas of a generic remote,
+the integration stack's Valkey running); the third `TestR_REPO_031_TheConfigurationWins` (unit).
 
 ### R-REPO-032 · Cache view and cached content
 Priority: **MVP** · Covers: RMT-003
@@ -6000,8 +6024,10 @@ MVP and P1 entries of the covered catalog pages that this page does not specify:
   (R-REPO-041). TLS verification cannot be switched off per repository (R-REPO-035).
 - **Cache poisoning through `Host`:** rewriting uses the configured base URLs at serve time
   (R-REPO-043).
-- **Kill switch:** the global offline switch stops all upstream traffic within seconds (R-REPO-031),
-  also while Valkey is unavailable, because it travels through the PostgreSQL change log.
+- **Kill switch:** the global offline switch stops the upstream traffic of every remote repository and mirror within seconds
+  (R-REPO-031), also while Valkey is unavailable, because it travels through the PostgreSQL change log. The installation's other
+  outbound clients are not stopped
+  ([H-3574](../security/remote-repositories.md#h-3574--the-offline-switch-stops-the-remotes-not-the-installations-other-outbound-clients)).
 - **Valkey grants nothing on this page.** The proxy reads negative entries and flight locks from
   Valkey. A negative entry can only make a remote path answer 404, and a flight lock can only delay
   a fetch or a metadata refresh until `proxy.fetch_wait_timeout_seconds`, after which the replica
@@ -12385,6 +12411,45 @@ answers 202 with the job of a local or remote repository and 204 for a virtual o
 
 **Choice:** (a). An error that is no refusal of a key (the database) fails the batch. Like the single delete it removes the items
 for good and bypasses the trash can ([storage.md](storage.md) R-STOR-018). **Applied in the spec:** R-REPO-014.
+
+### Q-REPO-577 · Every replica holds the switch in memory and follows `upstream_state`
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-2) — selected from the options below; it stands until the owner
+objects. Built: `Switch` of [offline.go](../../internal/proxy/offline/offline.go)
+([ADR-509](../decisions.md#adr-509--the-global-offline-switch-is-a-row-every-replica-holds-in-memory)).
+
+Context: R-REPO-031 asks that every replica follows within 2 s, with or without Valkey, and the offline check runs on every remote
+request.
+
+| Option | For | Against |
+|---|---|---|
+| (a) An atomic copy per replica, read at start (a failed first read fails the start), reloaded on a note `{"offline": …}` of `upstream_state`, on a cache flush and every minute (chosen) | The check is a memory read; the change log's poll bounds the delay; a lost note is repaired within a minute | A replica whose reload fails keeps the last state it read until the next one succeeds |
+| (b) A read of the row on every remote request | Always current | A database round trip on every remote request, also on a cache hit's freshness check |
+| (c) A Valkey key | Fast | R-REPO-031 forbids a bound that depends on Valkey |
+
+A note of the switch carries `{"offline": …}` and the repository state of `upstream_state` (circuits, gone marks) ignores it, so
+neither reloads for the other. The reason is at most 500 characters.
+
+**Choice:** (a). **Applied in the spec:** R-REPO-031.
+
+### Q-REPO-578 · Switching on is journaled, switching off is not
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-2) — selected from the options below; it stands until the owner
+objects. Built: `proxy.global_offline_changed` with `JournalRevocation` and `EntryOptional`, the journal handler `replaySwitchOn` of
+[offline.go](../../internal/proxy/offline/offline.go).
+
+Context: a restore returns the database to its snapshot. A switch turned on after the snapshot, in an incident, would be off
+again on the restored installation ([backup-and-restore.md](backup-and-restore.md), the revocation journal of
+[ha-and-helm.md](ha-and-helm.md) R-HA-054).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The change that turns it on writes a journal entry; the replay turns it on again with the entry's reason, nothing if it is already on (chosen) | An incident's kill switch survives a restore; the operator turns it off when the incident is over | The restored switch shows no `changedBy` (the principal may not exist in the snapshot) |
+| (b) Both directions journaled | The last state is restored | Turning off is the end of an incident; replaying it could end a second one unnoticed |
+| (c) Not journaled | Nothing new | A restore silently lets every remote fetch from an upstream an operator had cut off |
+
+**Choice:** (a). The Bastion classifies the event as no feed entry (it never contacts an upstream). **Applied in the spec:**
+R-REPO-031.
 
 ## What this does not cover
 

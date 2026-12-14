@@ -23414,6 +23414,32 @@ type PropertySetList struct {
 	Items []PropertySet `json:"items"`
 }
 
+// ProxyOfflineSwitch defines model for ProxyOfflineSwitch.
+type ProxyOfflineSwitch struct {
+	// ChangedAt When the switch was changed last.
+	ChangedAt time.Time `json:"changedAt"`
+
+	// ChangedBy `<kind>:<name>` of the principal who changed the switch last; null for none and for the journal's replay after a restore.
+	ChangedBy *string `json:"changedBy"`
+
+	// Enabled The runtime switch. The mode is on while it or `fromConfiguration` is.
+	Enabled bool `json:"enabled"`
+
+	// FromConfiguration Whether `proxy.global_offline` is on in the answering replica's configuration; the runtime switch cannot lift it.
+	FromConfiguration bool `json:"fromConfiguration"`
+
+	// Reason The reason of the last change, as the administrator wrote it; empty for none.
+	Reason string `json:"reason"`
+}
+
+// ProxyOfflineSwitchInput defines model for ProxyOfflineSwitchInput.
+type ProxyOfflineSwitchInput struct {
+	Enabled bool `json:"enabled"`
+
+	// Reason Why; empty when left out.
+	Reason *string `json:"reason,omitempty"`
+}
+
 // PublicObjects The projects and the repositories whose artifacts are `public`, at most 100 of each in key order (R-API-056).
 type PublicObjects struct {
 	Projects []string `json:"projects"`
@@ -33447,6 +33473,12 @@ type UpdateOutboundProxyParams struct {
 	IfMatch IfMatch `json:"If-Match"`
 }
 
+// PutProxyOfflineParams defines parameters for PutProxyOffline.
+type PutProxyOfflineParams struct {
+	// IfMatch The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
+	IfMatch IfMatch `json:"If-Match"`
+}
+
 // ListTasksParams defines parameters for ListTasks.
 type ListTasksParams struct {
 	// Limit Page size, 1 to `api.page_size_max` (R-API-010).
@@ -34523,6 +34555,9 @@ type CreateOutboundProxyJSONRequestBody = OutboundProxyInput
 
 // UpdateOutboundProxyApplicationMergePatchPlusJSONRequestBody defines body for UpdateOutboundProxy for application/merge-patch+json ContentType.
 type UpdateOutboundProxyApplicationMergePatchPlusJSONRequestBody = OutboundProxyPatch
+
+// PutProxyOfflineJSONRequestBody defines body for PutProxyOffline for application/json ContentType.
+type PutProxyOfflineJSONRequestBody = ProxyOfflineSwitchInput
 
 // RunTaskJSONRequestBody defines body for RunTask for application/json ContentType.
 type RunTaskJSONRequestBody = TaskRunRequest
@@ -37179,6 +37214,12 @@ type ServerInterface interface {
 	// GetPing Check that this replica is ready to take work
 	// (GET /api/v1/system/ping)
 	GetPing(w http.ResponseWriter, r *http.Request)
+	// GetProxyOffline The global offline mode of remote repositories
+	// (GET /api/v1/system/proxy-offline)
+	GetProxyOffline(w http.ResponseWriter, r *http.Request)
+	// PutProxyOffline Switch the global offline mode on or off
+	// (PUT /api/v1/system/proxy-offline)
+	PutProxyOffline(w http.ResponseWriter, r *http.Request, params PutProxyOfflineParams)
 	// ListReplicas The replica registry
 	// (GET /api/v1/system/replicas)
 	ListReplicas(w http.ResponseWriter, r *http.Request)
@@ -62344,6 +62385,65 @@ func (siw *ServerInterfaceWrapper) GetPing(w http.ResponseWriter, r *http.Reques
 	handler.ServeHTTP(w, r)
 }
 
+// GetProxyOffline operation middleware
+func (siw *ServerInterfaceWrapper) GetProxyOffline(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProxyOffline(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutProxyOffline operation middleware
+func (siw *ServerInterfaceWrapper) PutProxyOffline(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PutProxyOfflineParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutProxyOffline(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListReplicas operation middleware
 func (siw *ServerInterfaceWrapper) ListReplicas(w http.ResponseWriter, r *http.Request) {
 
@@ -66254,6 +66354,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/system/maintenance", wrapper.PutSystemMaintenance)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/maintenance/deletions", wrapper.GetDeletionPause)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/system/maintenance/deletions/resume", wrapper.ResumeDeletions)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/proxy-offline", wrapper.GetProxyOffline)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/system/proxy-offline", wrapper.PutProxyOffline)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/time-format", wrapper.GetSystemTimeFormat)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/system/time-format", wrapper.PutSystemTimeFormat)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/info", wrapper.GetSystemInfo)

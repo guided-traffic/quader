@@ -198,12 +198,14 @@ func (c *Clients) TestUnsaved(ctx context.Context, p repository.UnsavedProbe) re
 }
 
 // offline answers for a repository whose upstream traffic is stopped: the mode
-// offline of the repository or the global switch of the configuration (R-REPO-030,
-// R-REPO-031). The probe is upstream traffic, so none is sent.
+// offline of the repository or the global offline mode, by the configuration or the
+// runtime switch (R-REPO-030, R-REPO-031). The probe is upstream traffic, so none is sent.
 func (c *Clients) offline(s repository.RemoteSettings) (repository.UpstreamTestResult, bool) {
 	switch {
 	case c.o.Proxy.GlobalOffline:
 		return failed(&repository.UpstreamTestError{Code: CodeOffline, Message: "proxy.global_offline is on: no remote repository contacts its upstream."}), true
+	case c.o.Offline != nil && c.o.Offline():
+		return failed(&repository.UpstreamTestError{Code: CodeOffline, Message: "The global offline mode is on: no remote repository contacts its upstream."}), true
 	case s.Availability.Mode == repository.AvailabilityOffline:
 		return failed(&repository.UpstreamTestError{Code: CodeOffline, Message: "The repository is offline: set availability.mode to online to test the upstream."}), true
 	}

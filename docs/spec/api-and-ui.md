@@ -8,7 +8,7 @@ cleanup rules' operations are built), R-API-044 (configuration as code), R-API-0
 R-API-048 (the owners on the package page; the operations are built), R-UI-002 (the session expiry warning), R-UI-008 (images
 embedded in a README), R-UI-011 (the control that invalidates a cache), R-UI-013 (copy and move dialog), R-UI-023
 (quick setup), R-UI-028 (the explainer's entry points in a file's Details, the no-access state and the claim tester), R-UI-032 (the page
-`/admin/settings/sign-in`), R-UI-034 (offline mode in the storage settings), R-UI-039 (webhooks) and R-UI-040 (builds); the
+`/admin/settings/sign-in`), R-UI-034 (the UI-only limits shown read-only, the link to client certificates), R-UI-039 (webhooks) and R-UI-040 (builds); the
 decision blocks record the state at the time of their decision.
 
 This page specifies Quader's management HTTP API and the Angular UI built on it. Part A fixes the
@@ -6391,12 +6391,17 @@ storage settings of [storage.md](storage.md)) and the global offline mode of
 outbound proxies and client certificates ([repositories-and-proxy.md](repositories-and-proxy.md)).
 The UI-only limits (`ui.deploy.max_upload_bytes`, `ui.browser.page_size`) are shown read-only.
 
-Built of it: the trash can's two settings, the section **Trash** after **Capacity** (package M8-P5, R-UI-014).
+Built of it: the trash can's two settings, the section **Trash** after **Capacity** (package M8-P5, R-UI-014); the global offline
+mode, the section **Offline** after **Trash** (package RS-2,
+[offline-section.ts](../../web/src/app/features/settings/storage/offline-section.ts),
+[Q-UI-2094](#q-ui-2094--the-section-offline-is-a-check-box-and-a-reason-confirmed-only-when-it-stops-the-remotes)).
 
 Acceptance criteria:
 
 - With offline mode on, `npm view` of an uncached public package through `npm-remote` fails while
-  cached packages still install.
+  cached packages still install. Shown once, without a format's client, by the generic remote's
+  `TestR_REPO_031_TheRuntimeSwitchStopsEveryReplicaWithinThePoll`: the cached file is served, the uncached one answers
+  `404 not_cached_offline` and the upstream is not asked.
 
 ### R-UI-200 · Admin area › Settings › Storage: the section Download links
 Priority: **P1** · Covers: STOR-032, STOR-033
@@ -6410,7 +6415,7 @@ default, the minimum size, the link's life and the public host behind a disclosu
   R-UI-034, the fifth of the group **Settings** after **Signatures**; its title **Storage**. Since 2026-11-26 the page is R-UI-262's page
   of the stored content, and this section is its last, unchanged in content
   ([Q-UI-1590](#q-ui-1590--the-section-download-links-moves-unchanged)); R-UI-034's section **Trash** stands after **Capacity** (R-UI-014),
-  offline mode joins when it is built. The holder of `settings:read` sees it, the holder of
+  its section **Offline** after **Trash**. The holder of `settings:read` sees it, the holder of
   `settings:write` changes it; every other caller has no entry.
 - **The section Download links**, open, one column (R-UI-087's form; R-UI-085's widths). The plain path is the state, the connections
   that serve links and the switch; everything else is behind **Details**
@@ -23245,6 +23250,29 @@ which may be the source. The summary did not name that target, and the configura
 
 **Choice:** (a). **Applied in the spec:** [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-012.
 
+### Q-API-551 · The offline switch answers its own state and the configuration's apart
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-2) — selected from the options below; it stands until the owner
+objects. Built: `getProxyOffline` and `putProxyOffline` of [system_proxy_offline_api.go](../../internal/api/v1/system_proxy_offline_api.go),
+the schemas `ProxyOfflineSwitch` and `ProxyOfflineSwitchInput`; `x-quader-ci: provisioning` on the read, `putProxyOffline` in the
+guard list of `internal/api/v1/ci_provisioning_test.go` and in `maintenanceAllowed` of `internal/api/v1/maintenance_gate_test.go`.
+
+Context: R-REPO-031 has two switches, the configuration's `proxy.global_offline` and the stored row, and the configuration's wins.
+A replica reads its own configuration; the row is the installation's.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `enabled` is the row, `fromConfiguration` the answering replica's key; `enabled: true` is accepted while configured, `enabled: false` is `409 offline_by_configuration` (chosen) | The page shows both and why the switch cannot be turned off; the row is ready when the key is removed | Two members for one effect |
+| (b) One member `enabled`, the two switches or-ed | One member | A `PUT enabled: false` that answers 200 and changes nothing; the reader cannot tell which switch holds |
+| (c) `enabled: true` refused too while configured | Fewer states | An operator who wants the row on before removing the key cannot |
+
+`PUT` is allowed in read-only maintenance (stopping upstream traffic is the incident lever an operator needs then; it writes no
+artifact) and is never admitted on a CI token: a pipeline cannot cut every remote off. The read is admitted for provisioning, as the
+other settings reads are.
+
+**Choice:** (a). **Applied in the spec:** [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-031,
+[authorization.md](authorization.md) Q-AUTHZ-448's list.
+
 ### Q-API-275 · A package in a repository read in part is decided on its document
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
@@ -39771,6 +39799,27 @@ and asks that it link to the whole. The page needs the deletion's name, which on
 
 **Choice:** (a). The admin area's rows link to the page of the deletion's repository, as their repository column does. **Applied in
 the spec:** R-UI-014; [storage.md](storage.md) R-STOR-023's list of deletions.
+
+### Q-UI-2094 · The section Offline is a check box and a reason, confirmed only when it stops the remotes
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-2) — selected from the options below; it stands until the owner
+objects. Built (R-UI-034): [offline-section.ts](../../web/src/app/features/settings/storage/offline-section.ts), its own section
+after **Trash** on `/admin/settings/storage`.
+
+Context: R-UI-034 asks for a confirmation that every remote repository stops fetching. The configuration's switch cannot be turned
+off from the page (Q-API-551); another replica's or another administrator's change must show without a reload (R-UI-213).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A status line (**Off** neutral, **On** and **On, by the Helm configuration** as warnings), when and by whom it was switched on, a check box and an optional reason for the holder of `settings:write`, **Save changes**; a confirmation only when the save stops the remotes; read again every slow live interval (chosen) | The plain path is one box; the reason tells the next administrator why; resuming needs no second question | A check box plus a save is two acts for one switch |
+| (b) A toggle that saves at once, confirmed both ways | One act | A reason cannot go with it; resuming asks a question nobody needs |
+| (c) A button **Stop remote repositories** / **Resume** | Says what it does | Two labels for one state; the reason needs a dialog of its own |
+
+While the configuration's switch is on, the section states it and offers no form; a reader without `settings:write` sees the state
+and the reason. A `412` or `409` on save shows the failure and reads the state again, so nobody overwrites a change made meanwhile.
+
+**Choice:** (a). **Rationale:** the switch is an incident lever: what it stops and why must be readable at once, and the one
+dangerous direction asks first.
 
 ## What this does not cover
 

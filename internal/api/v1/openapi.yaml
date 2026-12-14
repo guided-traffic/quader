@@ -550,6 +550,99 @@ paths:
           $ref: "#/components/responses/Internal"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /api/v1/system/proxy-offline:
+    get:
+      operationId: getProxyOffline
+      tags: [system]
+      summary: The global offline mode of remote repositories
+      description: |
+        The runtime switch of the global offline mode (R-REPO-031) with its reason, its last change and its `ETag`, and whether the
+        configuration key `proxy.global_offline` of the answering replica is on (`fromConfiguration`). While either is on, no remote
+        repository contacts its upstream: stored entries are served, a miss answers `404 not_cached_offline` (R-REPO-030). Read from
+        PostgreSQL (R-API-052).
+      x-quader-ci: provisioning
+      x-quader-permission:
+        permission: settings:read
+      responses:
+        "200":
+          description: The switch.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProxyOfflineSwitch"
+              example: {enabled: true, fromConfiguration: false, reason: "upstream incident 2026-10-28", changedAt: "2026-10-28T09:12:00Z", changedBy: "user:ada"}
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    put:
+      operationId: putProxyOffline
+      tags: [system]
+      summary: Switch the global offline mode on or off
+      description: |
+        Sets the runtime switch and its reason (R-REPO-031); `If-Match` is required, `*` is the deliberate blind write of a script
+        that switches the mode on in an incident. Every replica stops contacting upstreams within `cluster.epoch_poll_interval` plus
+        1 s, also while Valkey is stopped. `enabled: false` while `proxy.global_offline` is on in the configuration answers
+        `409 offline_by_configuration`: the configuration's key cannot be lifted at run time. A reason longer than 500 characters
+        answers `422 too_long`. A change writes `proxy.global_offline_changed`; switching on carries the journal entry, so a restore
+        to an earlier point switches the mode on again (Q-REPO-578). Setting what is stored changes nothing, writes no event and keeps
+        the `ETag`. Allowed in read-only maintenance mode, because an incident does not wait for it to end.
+      x-quader-maintenance: allowed
+      x-quader-permission:
+        permission: settings:write
+      x-quader-if-match: required
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProxyOfflineSwitchInput"
+            example: {enabled: true, reason: "upstream incident 2026-10-28"}
+      responses:
+        "200":
+          description: The switch after the change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProxyOfflineSwitch"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /api/v1/system/time-format:
     get:
       operationId: getSystemTimeFormat
@@ -32977,6 +33070,39 @@ components:
           type: string
           maxLength: 2000
           description: Required while the banner is enabled.
+    ProxyOfflineSwitch:
+      type: object
+      required: [enabled, fromConfiguration, reason, changedAt, changedBy]
+      additionalProperties: false
+      properties:
+        enabled:
+          type: boolean
+          description: The runtime switch. The mode is on while it or `fromConfiguration` is.
+        fromConfiguration:
+          type: boolean
+          description: Whether `proxy.global_offline` is on in the answering replica's configuration; the runtime switch cannot lift it.
+        reason:
+          type: string
+          maxLength: 500
+          description: The reason of the last change, as the administrator wrote it; empty for none.
+        changedAt:
+          type: string
+          format: date-time
+          description: When the switch was changed last.
+        changedBy:
+          type: [string, "null"]
+          description: "`<kind>:<name>` of the principal who changed the switch last; null for none and for the journal's replay after a restore."
+    ProxyOfflineSwitchInput:
+      type: object
+      required: [enabled]
+      additionalProperties: false
+      properties:
+        enabled:
+          type: boolean
+        reason:
+          type: string
+          maxLength: 500
+          description: Why; empty when left out.
     MaintenanceMode:
       type: object
       required: [mode, cacheFill]

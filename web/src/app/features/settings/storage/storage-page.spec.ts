@@ -123,6 +123,7 @@ describe('Admin area › Settings › Storage (R-UI-262)', () => {
       'Problems',
       'Capacity',
       'Trash',
+      'Offline',
       'Download links',
       'Untagged images',
     ]);

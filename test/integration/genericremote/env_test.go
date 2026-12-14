@@ -177,11 +177,16 @@ func (e *tenv) repo(key string, cache, override map[string]any) {
 // start starts the replica of the role all, which also runs the jobs of the background downloads; the repositories are created first.
 func (e *tenv) start() {
 	e.t.Helper()
+	e.r = e.st.Start(e.t, testenv.ReplicaOptions{Name: "all-1", Role: "all", DialOverride: e.dial(), Env: []string{"QUADER_JOBS_POLL_INTERVAL=200ms"}})
+}
+
+// dial sends the stub's host names to the loopback address it listens on.
+func (e *tenv) dial() map[string]string {
 	dial := map[string]string{}
 	for _, h := range []string{filesHost, assetsHost} {
 		dial[net.JoinHostPort(h, e.stub.port)] = net.JoinHostPort("127.0.0.1", e.stub.port)
 	}
-	e.r = e.st.Start(e.t, testenv.ReplicaOptions{Name: "all-1", Role: "all", DialOverride: dial, Env: []string{"QUADER_JOBS_POLL_INTERVAL=200ms"}})
+	return dial
 }
 
 // do is a client's request for an escaped path of a repository, as the administrator.

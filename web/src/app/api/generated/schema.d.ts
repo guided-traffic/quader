@@ -163,6 +163,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system/proxy-offline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The global offline mode of remote repositories
+         * @description The runtime switch of the global offline mode (R-REPO-031) with its reason, its last change and its `ETag`, and whether the
+         *     configuration key `proxy.global_offline` of the answering replica is on (`fromConfiguration`). While either is on, no remote
+         *     repository contacts its upstream: stored entries are served, a miss answers `404 not_cached_offline` (R-REPO-030). Read from
+         *     PostgreSQL (R-API-052).
+         */
+        get: operations["getProxyOffline"];
+        /**
+         * Switch the global offline mode on or off
+         * @description Sets the runtime switch and its reason (R-REPO-031); `If-Match` is required, `*` is the deliberate blind write of a script
+         *     that switches the mode on in an incident. Every replica stops contacting upstreams within `cluster.epoch_poll_interval` plus
+         *     1 s, also while Valkey is stopped. `enabled: false` while `proxy.global_offline` is on in the configuration answers
+         *     `409 offline_by_configuration`: the configuration's key cannot be lifted at run time. A reason longer than 500 characters
+         *     answers `422 too_long`. A change writes `proxy.global_offline_changed`; switching on carries the journal entry, so a restore
+         *     to an earlier point switches the mode on again (Q-REPO-578). Setting what is stored changes nothing, writes no event and keeps
+         *     the `ETag`. Allowed in read-only maintenance mode, because an incident does not wait for it to end.
+         */
+        put: operations["putProxyOffline"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/system/time-format": {
         parameters: {
             query?: never;
@@ -13061,6 +13094,26 @@ export interface components {
             title?: string;
             /** @description Required while the banner is enabled. */
             message?: string;
+        };
+        ProxyOfflineSwitch: {
+            /** @description The runtime switch. The mode is on while it or `fromConfiguration` is. */
+            enabled: boolean;
+            /** @description Whether `proxy.global_offline` is on in the answering replica's configuration; the runtime switch cannot lift it. */
+            fromConfiguration: boolean;
+            /** @description The reason of the last change, as the administrator wrote it; empty for none. */
+            reason: string;
+            /**
+             * Format: date-time
+             * @description When the switch was changed last.
+             */
+            changedAt: string;
+            /** @description `<kind>:<name>` of the principal who changed the switch last; null for none and for the journal's replay after a restore. */
+            changedBy: string | null;
+        };
+        ProxyOfflineSwitchInput: {
+            enabled: boolean;
+            /** @description Why; empty when left out. */
+            reason?: string;
         };
         MaintenanceMode: {
             /** @enum {string} */
@@ -28793,6 +28846,87 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getProxyOffline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switch. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "enabled": true,
+                     *       "fromConfiguration": false,
+                     *       "reason": "upstream incident 2026-10-28",
+                     *       "changedAt": "2026-10-28T09:12:00Z",
+                     *       "changedBy": "user:ada"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ProxyOfflineSwitch"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    putProxyOffline: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012). */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "enabled": true,
+                 *       "reason": "upstream incident 2026-10-28"
+                 *     }
+                 */
+                "application/json": components["schemas"]["ProxyOfflineSwitchInput"];
+            };
+        };
+        responses: {
+            /** @description The switch after the change. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProxyOfflineSwitch"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

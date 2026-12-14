@@ -16,6 +16,10 @@ package audit
 // to the recorder like any event, which records nothing for this mode, and the
 // outbox of R-OPS-035 takes it from there when that is built.
 
+// proxy.global_offline_changed is transactional: the transaction that turns the runtime offline switch on or off writes it
+// (R-REPO-031). Its details are from, to and the reason; switching on carries the journal entry, so that a restore to an earlier
+// point switches the mode on again (Q-REPO-578), and switching off carries none (an optional entry).
+
 // Names of the proxy events, for the producers.
 const (
 	EventProxyUpstreamGone          = "proxy.upstream_gone"
@@ -24,9 +28,15 @@ const (
 	EventProxyTLSUntrusted          = "proxy.tls_untrusted"
 	EventProxyEgressDenied          = "proxy.egress_denied"
 	EventArtifactCached             = "artifact.cached"
+	EventProxyGlobalOfflineChanged  = "proxy.global_offline_changed"
 )
 
 func init() {
+	Register(EventType{
+		Name: EventProxyGlobalOfflineChanged, Category: CategoryConfig, Mode: Transactional, Journal: JournalRevocation, Entry: EntryOptional,
+		Schema: `{"type":"object","properties":{"from":{"type":"boolean"},"to":{"type":"boolean"},"reason":{"type":"string","maxLength":500}},` +
+			`"required":["from","to","reason"],"additionalProperties":false}`,
+	})
 	Register(EventType{
 		Name: EventProxyUpstreamGone, Category: CategoryRepository, Mode: Transactional,
 		Schema: `{"type":"object","properties":{` +

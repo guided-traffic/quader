@@ -106,6 +106,9 @@ var sharedTypes = map[string]bool{
 	// The switch of the signed links of the object store is journaled when it is switched off and not when it is switched on
 	// (storage.md R-STOR-014).
 	"storage.download_links.changed": true,
+	// The global offline switch of remote repositories is journaled when it is switched on and not when it is switched off
+	// (repositories-and-proxy.md Q-REPO-578).
+	"proxy.global_offline_changed": true,
 	// A Bastion registration's change is journaled when it removed networks its Bastion connects from, and no other (R-BAS-017).
 	"bastion.updated": true,
 }

@@ -28,6 +28,8 @@ var maintenanceAllowed = []string{
 	"authorizeDevice", "exchangeDeviceCode", "verifyDeviceCode", "approveCliLogin", "denyCliLogin",
 	// R-OPS-024: the log-level override is a diagnosis the read-only mode needs most (R-OPS-012).
 	"putLogLevelOverride", "deleteLogLevelOverride",
+	// R-REPO-031: the global offline switch is an incident's lever, which does not wait for the maintenance to end.
+	"putProxyOffline",
 }
 
 func TestR_OPS_024_OperationsAllowedInMaintenanceMode(t *testing.T) {

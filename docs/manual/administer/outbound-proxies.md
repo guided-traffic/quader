@@ -57,4 +57,24 @@ Quader checks the address a request goes to before it hands the request to a pro
 `proxy.outbound.address_policy.deny_cidrs` stays refused through a proxy too. An `https` upstream is reached through a tunnel
 (`CONNECT`), so the proxy sees the host and port, not the request.
 
+## Stop every remote at once
+
+In an incident, such as a compromised upstream, stop every remote repository from contacting its upstream with one switch. Stored
+content stays served; anything else answers `404 not_cached_offline`, mirrors fetch nothing and **Test connection** answers offline.
+Vulnerability data and the sign-in keys of identity providers and CI systems are still fetched.
+
+**Who:** holders of `settings:read` see the state; `settings:write` switches it, also in read-only maintenance, never with a CI token
+**Where:** **Admin area › Settings › Storage**, the section **Offline**
+
+| Part | What it does |
+|---|---|
+| Status | **Off**, **On**, or **On, by the Helm configuration**; when on, when and by whom it was switched on |
+| **Stop every remote repository from contacting its upstream** | Off by default; saving it on asks for confirmation first |
+| **Reason** | Optional, at most 500 characters; shown on the page and in the audit log |
+
+Every replica follows within two seconds. Switching on is kept through a restore of a backup; switch it off when the incident is over.
+While the Helm configuration sets `proxy.global_offline: true`, the section says so and offers no switch: the configuration wins
+([Configuration](../reference/configuration.md)). Scripts use `PUT /api/v1/system/proxy-offline` with `If-Match`
+([API](../reference/api.md)).
+
 See also: [Remote repositories](remote-repositories.md), [Security overview](../operate/security-overview.md).

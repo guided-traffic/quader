@@ -59,6 +59,7 @@ var provisioningGuard = map[string]string{
 	"acknowledgeStorageFinding": "settles a storage finding, the operator's triage",
 	"putLogLevelOverride":       "raises or lowers what every replica logs, the operator's diagnosis (R-OPS-012)",
 	"deleteLogLevelOverride":    "ends the operator's log-level override (R-OPS-012)",
+	"putProxyOffline":           "stops or resumes every remote repository's upstream traffic, the operator's incident lever (R-REPO-031)",
 }
 
 // provisioningExtra are the operations a provisioning token is admitted on whose permission is no capability of the bundle.

@@ -1881,6 +1881,15 @@ type PropertySetRepository struct {
 	RepoID  int64
 }
 
+type ProxyOfflineSwitch struct {
+	Singleton bool
+	Enabled   bool
+	Reason    string
+	Revision  int64
+	UpdatedAt pgtype.Timestamptz
+	UpdatedBy pgtype.UUID
+}
+
 type PypiFile struct {
 	RepoID             int64
 	Project            string

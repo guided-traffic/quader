@@ -21,6 +21,7 @@ import { Tooltip } from '../../../shared/ui/tooltip';
 import { AvailabilitySection } from './availability-section';
 import { CapacitySection } from './capacity-section';
 import { TrashSection } from './trash-section';
+import { OfflineSection } from './offline-section';
 import { DAMAGED_SHOWN, DamagedBlobs } from './damaged-blobs';
 import { ConnectionsSection } from './connections-section';
 import { DeletionsSection } from './deletions-section';
@@ -67,6 +68,7 @@ export function periodOf(value: string | undefined): StoragePeriod {
     AvailabilitySection,
     CapacitySection,
     TrashSection,
+    OfflineSection,
     UntaggedImagesSection,
     Busy,
     ConnectionsSection,

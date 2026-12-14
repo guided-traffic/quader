@@ -334,6 +334,7 @@ export interface DocPages {
     | 'who-reads-a-registry';
   'administer/outbound-proxies':
     | 'a-remote-repositorys-proxy'
+    | 'stop-every-remote-at-once'
     | 'the-settings-page'
     | 'what-the-proxy-does-not-change'
     | 'what-uses-which-proxy';

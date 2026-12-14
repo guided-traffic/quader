@@ -167,7 +167,8 @@ R-REPO-064 (Q-REPO-325): `bearerParams` reads the realm and the service, `Client
 `authMode: basic` with a credential, one `GET` of the realm with the `service` and no `scope` goes out with the hop policy's Basic header;
 `tokenVerdict` reads `200` with a token as accepted, `401` and `403` as refused, anything else as `request_failed`, and keeps no token.
 `tokenService` names the realm's host in every answer with a challenge. The messages are built from the code and the host, never from the
-error text of the request, which repeats the URL. An offline repository and `proxy.global_offline` are not contacted. The test touches no
+error text of the request, which repeats the URL. An offline repository and the global offline mode (the key or the runtime switch,
+`Options.Offline`) are not contacted. The test touches no
 circuit state: this package has no handle on it.
 
 Every result leaves through `concluded` of [verdict.go](../../internal/proxy/upstream/verdict.go), which sets `verdict` from the result and
@@ -433,7 +434,8 @@ flowchart TD
 | [exchange.go](../../internal/proxy/exchange.go) | `Exchange`: one request of a format outside the cache, through the repository's client, without slot or circuit (Q-NPM-62) |
 | [query.go](../../internal/proxy/query.go) | `Query`: the pass-through of a `Volatile` request under slot, circuit and egress rules, the registered cache `proxy_query_results`, the in-process collapse of identical queries (Q-ARCH-270) |
 | [querycircuit.go](../../internal/proxy/querycircuit.go) | the circuit of a remote's pass-through queries, per replica in memory: distinct URLs, at most 100 keys, a probe after the period; the repository's circuit is only read (Q-REPO-498) |
-| [state.go](../../internal/proxy/state.go) | the per-repository state cache (circuit, gone documents), the probe slot, `markGone` |
+| [state.go](../../internal/proxy/state.go) | the per-repository state cache (circuit, gone documents), the probe slot, `markGone`; a note of the offline switch (`offline.IsSwitchChange`) is not its |
+| [offline/offline.go](../../internal/proxy/offline/offline.go) | the global offline switch of R-REPO-031: `Switch` (`On` = the key or the row, an atomic copy per replica reloaded on its note of `upstream_state`, on a flush and every minute), `Set` (`If-Match`, the note, `proxy.global_offline_changed`, the journal entry when it switches on), the replay of that entry; `globalOffline` of [wire_keys.go](../../internal/app/wire_keys.go) hands `On` to the engine, the mirror engine and the upstream test |
 | [negative.go](../../internal/proxy/negative.go) | the negative L1 and its readers' validation (R-REPO-028) |
 | [staged.go](../../internal/proxy/staged.go) | the staged fill (R-STOR-118): `Stager` (the replica's `*uploads.Service`), `stages` (above one part, and no fill hook that reads the body: `StagedFill`), `ingest`, `commitStaged` (the item commit on the staged blob, the session's end in its transaction) |
 | [staged_bound.go](../../internal/proxy/staged_bound.go) | the bound on staged fills (R-STOR-118, Q-STOR-716): `stagedBound` (the replica's reserved bytes in total and per caller, `proxy.staged_fills`), `inStagedRoom` (reserve before the first byte, give back on every end), `stagedRefused` (503, `spool_busy` for a background request, 502 above the share; the counter and the log line) |

@@ -1,0 +1,88 @@
+package offline
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/journal"
+)
+
+// TestR_REPO_031_EitherSwitchPutsEveryRemoteOffline: the mode is on while the configuration's key or the runtime switch is; a nil
+// switch (a replica built without one) is off.
+func TestR_REPO_031_EitherSwitchPutsEveryRemoteOffline(t *testing.T) {
+	for _, c := range []struct {
+		configured, runtime, want bool
+	}{
+		{false, false, false},
+		{false, true, true},
+		{true, false, true},
+		{true, true, true},
+	} {
+		s := New(Options{Configured: c.configured})
+		s.apply(c.runtime)
+		if got := s.On(); got != c.want {
+			t.Errorf("configured %v, runtime %v: On() = %v, want %v", c.configured, c.runtime, got, c.want)
+		}
+		if s.Configured() != c.configured || s.Runtime() != c.runtime {
+			t.Errorf("configured %v, runtime %v: the parts read %v, %v", c.configured, c.runtime, s.Configured(), s.Runtime())
+		}
+	}
+	var none *Switch
+	if none.On() || none.Configured() {
+		t.Error("a nil switch is on")
+	}
+}
+
+// TestR_REPO_031_TheConfigurationWins: switching the runtime switch off while proxy.global_offline is on answers 409
+// offline_by_configuration before anything is read; switching on is taken, and so is anything without the key. A reason longer than
+// 500 characters is 422 too_long at /reason (Q-REPO-577).
+func TestR_REPO_031_TheConfigurationWins(t *testing.T) {
+	configured := New(Options{Configured: true})
+	err := configured.Check(Input{Enabled: false, Revision: errs.AnyRevision})
+	if e, ok := errs.As(err); !ok || e.Kind != errs.Conflict || e.Code != errs.CodeOfflineByConfiguration {
+		t.Fatalf("switching off under the configuration: %v, want 409 offline_by_configuration", err)
+	}
+	if err := configured.Check(Input{Enabled: true, Reason: "incident"}); err != nil {
+		t.Errorf("switching on under the configuration: %v", err)
+	}
+	plain := New(Options{})
+	if err := plain.Check(Input{Enabled: false}); err != nil {
+		t.Errorf("switching off without the configuration: %v", err)
+	}
+	if err := plain.Check(Input{Enabled: true, Reason: strings.Repeat("ü", MaxReasonRunes)}); err != nil {
+		t.Errorf("a reason of %d characters: %v", MaxReasonRunes, err)
+	}
+	err = plain.Check(Input{Enabled: true, Reason: strings.Repeat("a", MaxReasonRunes+1)})
+	if e, ok := errs.As(err); !ok || len(e.Fields) != 1 || e.Fields[0].Pointer != "/reason" || e.Fields[0].Code != "too_long" {
+		t.Errorf("a reason of %d characters: %v, want too_long at /reason", MaxReasonRunes+1, err)
+	}
+}
+
+// TestR_REPO_031_ANoteOfTheSwitchIsToldFromARepositorysState: the change area upstream_state carries both; the remote engine's state
+// cache leaves a note of the switch alone, and the switch reloads on its own notes only.
+func TestR_REPO_031_ANoteOfTheSwitchIsToldFromARepositorysState(t *testing.T) {
+	for payload, want := range map[string]bool{`{"offline":true}`: true, `{"offline":false}`: true, `{"r":42}`: false, `{}`: false, `[]`: false} {
+		if got := IsSwitchChange(json.RawMessage(payload)); got != want {
+			t.Errorf("IsSwitchChange(%s) = %v, want %v", payload, got, want)
+		}
+	}
+}
+
+// TestR_REPO_031_TheReplayRefusesAnEntryThatDidNotSwitchOn: the journal's replay takes only an entry that switched the mode on
+// (Q-REPO-578); anything else is malformed and changes nothing, before the database is touched.
+func TestR_REPO_031_TheReplayRefusesAnEntryThatDidNotSwitchOn(t *testing.T) {
+	if h, ok := journal.HandlerFor(audit.EventProxyGlobalOfflineChanged); !ok || h.Domain != "proxy" {
+		t.Fatalf("no replay handler of %s: %+v", audit.EventProxyGlobalOfflineChanged, h)
+	}
+	for _, entry := range []string{`{"enabled":false,"reason":""}`, `{"reason":"x"}`, `{"enabled":true,"reason":"` + strings.Repeat("a", MaxReasonRunes+1) + `"}`} {
+		o := journal.NewObject(journal.OutboxRow{ID: "0193b0a0-0000-7000-8000-000000000001", At: time.Unix(0, 0), Event: audit.EventProxyGlobalOfflineChanged, Entry: json.RawMessage(entry)})
+		res, err := replaySwitchOn(t.Context(), nil, journal.Env{}, o)
+		if err != nil || res.Outcome != journal.Skipped {
+			t.Errorf("%s: %+v, %v; want skipped as malformed", entry, res, err)
+		}
+	}
+}
