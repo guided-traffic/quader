@@ -18,8 +18,9 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/huggingface/rows"
 )
 
-// The fixture's upstream: one model of two commits, each of three files of a few bytes. Of each commit, config.json alone matches the
-// default downloadFiles, so the plan of a commit is that one file; README.md is in git as well, model.gguf in LFS.
+// The fixture's upstream: one model of two commits, each of four files of a few bytes. Of each commit, config.json and tokenizer.json
+// match the default downloadFiles, so the plan of a commit is two files and the kit's check of a probe of the version sees one that
+// leaves a file out (R-REPO-065); README.md is in git as well, model.gguf in LFS. A local repository's seeds write the first three.
 
 const (
 	hubURL    = "https://huggingface.co/"
@@ -88,9 +89,14 @@ func refsDocOf(main, tag string) []byte {
 		`"tags":[{"name":"v1.0","ref":"refs/tags/v1.0","targetCommit":"` + tag + `"}],"converts":[]}`)
 }
 
+// hubFiles are the files of a commit on the fixture's Hub: commitFiles and tokenizer.json, the second file of a probe's plan.
+func hubFiles(commit string) []testFile {
+	return append(commitFiles(commit), testFile{path: "tokenizer.json", data: []byte(`{"version":"1.0","commit":"` + commit[:8] + `"}`)})
+}
+
 // addCommit puts a commit's documents and files into m.
 func addCommit(m *formattest.MemRemote, id, commit string) {
-	files := commitFiles(commit)
+	files := hubFiles(commit)
 	m.Docs[RevisionInfoPath(id, commit)] = modelInfoDoc(id, commit)
 	m.Docs[ListingPath(id, commit)] = listingDoc(files)
 	for _, f := range files {

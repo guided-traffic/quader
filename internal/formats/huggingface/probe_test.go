@@ -25,14 +25,14 @@ func remoteHostOf(f Format, m *formattest.MemRemote, o formattest.HostOptions) *
 }
 
 // TestR_REPO_065_WhatAProbeOfHuggingFaceIs: a GET or HEAD of a model info, of the default revision or of a named one, tells the host of
-// a probe whose files are the files of the resolved commit that downloadFiles names; a HEAD of a file tells a probe of that one file; each
+// a probe whose files are the files of the resolved commit that downloadFiles names (config.json and tokenizer.json of the fixture); a HEAD of a file tells a probe of that one file; each
 // with the commit's model card last (Q-HF-47); the tree, the refs, paths-info and a GET of a file tell none, and neither does a model info
 // whose downloadFiles name nothing (R-HF-012). A repository whose downloadFiles names the weights probes those. Unit tier, milliseconds;
 // the fixture's files of a few dozen bytes.
 func TestR_REPO_065_WhatAProbeOfHuggingFaceIs(t *testing.T) {
 	cfg := func(c string) *formats.Probe {
 		return &formats.Probe{Name: testModel, Version: c, Files: []formats.Path{
-			{Path: FilePath(testModel, c, "config.json")}, {Path: FilePath(testModel, c, CardFile)},
+			{Path: FilePath(testModel, c, "config.json")}, {Path: FilePath(testModel, c, "tokenizer.json")}, {Path: FilePath(testModel, c, CardFile)},
 		}}
 	}
 	gguf := &formats.Probe{Name: testModel, Version: refusedCommit, Files: []formats.Path{
@@ -82,7 +82,9 @@ func TestR_REPO_065_WhatAProbeOfHuggingFaceIs(t *testing.T) {
 // R-REPO-065). Unit tier, milliseconds; the fixture's files of a few dozen bytes.
 func TestR_REPO_065_WhatAProbeOfHuggingFaceIsThroughAVirtualRepository(t *testing.T) {
 	cfg := &formats.Probe{Name: testModel, Version: keptCommit, Files: []formats.Path{
-		{Path: FilePath(testModel, keptCommit, "config.json")}, {Path: FilePath(testModel, keptCommit, CardFile)},
+		{Path: FilePath(testModel, keptCommit, "config.json")},
+		{Path: FilePath(testModel, keptCommit, "tokenizer.json")},
+		{Path: FilePath(testModel, keptCommit, CardFile)},
 	}}
 	gguf := &formats.Probe{Name: testModel, Version: keptCommit, Files: []formats.Path{
 		{Path: FilePath(testModel, keptCommit, "model.gguf")}, {Path: FilePath(testModel, keptCommit, CardFile)},
