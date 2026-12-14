@@ -502,6 +502,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **Test and Release 49216818622** (1047cc853, 2026-12-14) released v0.292.0; two jobs that do not gate failed, no flake.
+  `integration (shard a)`: the `debkeys` reindex case of 49208844260, fixed in chain 5. `integration (shard c)`:
+  `TestR_STOR_119_ANpmVersionIsCopiedDecidedAsAPublish` got `package_owned_by_other_owner`, a code of the ownership check (internal/authz)
+  that the closed `CopyCode` list lacked, as it lacked `name_reserved`; both listed and said in the dialog, the copiers' code check names
+  them (chain 6). Chain 4's gate had found the same for Terraform's `terraform_version_*`; the check reads one package, so a refusal of
+  another package is listed by hand.
 - **The German render of a PyPI package's versions stacks at 1,024 px** (`package-pypi-versions`, chain 4's gate, twice): the render
   seed caches acme-client in `pypi-docs-cache` too, so the table has its **Repositories** column, and with the German security cell
   ("Schwachstellen-Advisories nicht importiert") it no longer fits at 1,024 px. Not chain 4's change; the English render fits. To fix in
