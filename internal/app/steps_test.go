@@ -3,10 +3,12 @@ package app
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -329,4 +331,22 @@ func TestLateValue(t *testing.T) {
 			t.Fatalf("v = %d, %v", v, ok)
 		}
 	})
+}
+
+// TestR_ARCH_024_AStepThatDoesNotReturnSaysWhichAreaItIsIn: a start-up step that runs past the interval logs a warning naming its area at
+// every interval until it returns, and nothing after. Unit, about 60 ms, no data.
+func TestR_ARCH_024_AStepThatDoesNotReturnSaysWhichAreaItIsIn(t *testing.T) {
+	var buf syncBuffer
+	log := slog.New(slog.NewJSONHandler(&buf, nil))
+	stop := watchStep(log, "files", 10*time.Millisecond)
+	time.Sleep(35 * time.Millisecond)
+	stop()
+	n := strings.Count(buf.String(), `"area":"files"`)
+	if n < 2 || !strings.Contains(buf.String(), "a start-up step is still running") {
+		t.Fatalf("%d warnings naming the area: %s", n, buf.String())
+	}
+	time.Sleep(25 * time.Millisecond)
+	if after := strings.Count(buf.String(), `"area":"files"`); after != n {
+		t.Fatalf("%d warnings after the step returned, want %d", after, n)
+	}
 }

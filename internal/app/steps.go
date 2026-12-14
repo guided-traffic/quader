@@ -3,10 +3,12 @@ package app
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"reflect"
 	"slices"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/jobs"
 )
@@ -298,11 +300,40 @@ func planSteps(list []step, sub Subsystems, role string) ([]step, error) {
 // runSteps runs the planned steps in order. The first error stops the start-up.
 func (a *App) runSteps(ctx context.Context, w *wiring) error {
 	for _, s := range a.plan {
-		if err := s.run(ctx, a, w); err != nil {
+		stop := watchStep(a.log, s.area, stepWarnEvery)
+		err := s.run(ctx, a, w)
+		stop()
+		if err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// stepWarnEvery is how often a start-up step that has not returned says so (R-ARCH-024): the `startup` check only answers "starting",
+// so without it a replica that never becomes ready would not say which area it waits in.
+const stepWarnEvery = 30 * time.Second
+
+// watchStep logs a warning naming the area every interval while its step runs, and stops when the returned function is called.
+func watchStep(log *slog.Logger, area Area, every time.Duration) (stop func()) {
+	if log == nil {
+		return func() {}
+	}
+	done := make(chan struct{})
+	start := time.Now()
+	go func() {
+		t := time.NewTicker(every)
+		defer t.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-t.C:
+				log.Warn("a start-up step is still running", "area", string(area), "running", time.Since(start).Round(time.Second).String())
+			}
+		}
+	}()
+	return func() { close(done) }
 }
 
 // input is one value a wire function needs, named for the error.

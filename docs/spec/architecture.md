@@ -6040,7 +6040,9 @@ a step it runs needs: the missing prerequisite stops the start-up with an error 
 missing part and the role, instead of a replica that is ready and answers `503` on the routes of the
 area (Q-ARCH-209). Whether a prerequisite is reachable is a different matter: a database or an object
 store that cannot be reached yet is retried as steps 3 to 7 say; a part that the role's wiring does not
-provide at all is a defect and is refused before anything starts. On a role that serves the UI the area `ui-assets` publishes the
+provide at all is a defect and is refused before anything starts. A step that has not returned after 30 s logs the warning "a start-up
+step is still running" with its area, and again every 30 s until it returns: the `startup` check answers only `starting`, and the log
+names where a replica that never becomes ready waits. On a role that serves the UI the area `ui-assets` publishes the
 hashed files of the build to the shared asset store in step 8, before the listener opens, and waits for it at most a minute
 ([ha-and-helm.md](ha-and-helm.md) Q-HA-123).
 
