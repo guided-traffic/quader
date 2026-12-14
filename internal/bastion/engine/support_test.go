@@ -250,7 +250,42 @@ func (m *fakeMain) Do(ctx context.Context, f mainclient.Forward) (*mainclient.Re
 	if m.doFn == nil {
 		return nil, errors.New("no do handler")
 	}
-	return m.doFn(f)
+	r2, err := m.doFn(f)
+	if r2 != nil && r2.Body != nil {
+		r2.Body = boundBody(ctx, r2.Body)
+	}
+	return r2, err
+}
+
+// boundBody ends a response body with the context of its request, as the body of net/http's client does: a read after the end
+// fails with the context's error, and a read the body blocks in (a pipe a test holds) is released by closing the body. Without it
+// a fill whose request a hard disable or the engine's stop cancelled would read a held body for ever.
+func boundBody(ctx context.Context, body io.ReadCloser) io.ReadCloser {
+	b := &ctxBody{ctx: ctx, ReadCloser: body}
+	b.stop = context.AfterFunc(ctx, func() { _ = body.Close() })
+	return b
+}
+
+type ctxBody struct {
+	io.ReadCloser
+	ctx  context.Context
+	stop func() bool
+}
+
+func (b *ctxBody) Read(p []byte) (int, error) {
+	if err := b.ctx.Err(); err != nil {
+		return 0, err
+	}
+	n, err := b.ReadCloser.Read(p)
+	if err != nil && err != io.EOF && b.ctx.Err() != nil {
+		return n, b.ctx.Err()
+	}
+	return n, err
+}
+
+func (b *ctxBody) Close() error {
+	b.stop()
+	return b.ReadCloser.Close()
 }
 
 // resp builds a marked response.
@@ -598,7 +633,25 @@ func newHarness(t *testing.T, o options) *harness {
 	d.Link.SetSink(e.answers)
 	h.e = e
 	h.tick()
+	// The test ends with the engine's stop, which waits for the work its requests left in the background (a fill's commit and
+	// entry, a check): nothing writes into the cache's directory once the test returned and its removal began. Registered after
+	// that directory (testConfig), it runs before the directory is removed.
+	t.Cleanup(h.stop)
 	return h
+}
+
+// stopWithin bounds how long the stop of a harness's engine may wait for its background work before the test fails.
+const stopWithin = 30 * time.Second
+
+// stop drains the engine (R-BAS-043): it returns once every fill, refresh and check the test's requests started has ended. Work
+// that is still running after stopWithin fails the test, which left something blocked, instead of letting it write on.
+func (h *harness) stop() {
+	h.t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), stopWithin)
+	defer cancel()
+	if err := h.e.Drain(ctx); err != nil {
+		h.t.Errorf("the engine's background work still runs %s after the test: %v", stopWithin, err)
+	}
 }
 
 // tick runs one round of the link: a handshake when due and a feed poll.

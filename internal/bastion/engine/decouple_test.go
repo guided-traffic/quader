@@ -40,6 +40,18 @@ func (g *gatedBody) Read(p []byte) (int, error) {
 
 func (g *gatedBody) Close() error { g.once.Do(func() { close(g.closed) }); return nil }
 
+// firstWrite is a recorder that tells when the first bytes of the body reach the client.
+type firstWrite struct {
+	*httptest.ResponseRecorder
+	once  sync.Once
+	wrote chan struct{}
+}
+
+func (w *firstWrite) Write(p []byte) (int, error) {
+	w.once.Do(func() { close(w.wrote) })
+	return w.ResponseRecorder.Write(p)
+}
+
 func eventuallyTrue(t *testing.T, within time.Duration, what string, cond func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(within)
@@ -74,12 +86,14 @@ func TestR_BAS_021_R_BAS_025_TheFillOutlivesTheClientThatStartedIt(t *testing.T)
 	req.RemoteAddr = "203.0.113.7:4711"
 	req.Header.Set("Authorization", bearer(s.full))
 	done := make(chan struct{})
+	client := &firstWrite{ResponseRecorder: httptest.NewRecorder(), wrote: make(chan struct{})}
 	go func() {
 		defer close(done)
-		s.e.ServeHTTP(httptest.NewRecorder(), req)
+		s.e.ServeHTTP(client, req)
 	}()
 	<-started
-	cancel() // the client goes away with 100 KiB of 300 read
+	<-client.wrote // the fill has taken over the request to the main installation and streams to the client
+	cancel()       // the client goes away with at most 100 KiB of 300 read
 	select {
 	case <-done:
 	case <-time.After(10 * time.Second):
