@@ -77,7 +77,7 @@ below (`remoteFacts`); it implements `ItemsRestorer`, `RawDeployer`, `ScreenPubl
 `VersionLiner` and `DependencyRanges` (R-PYPI-023), and on its remote adapter `Catalogue`, `VersionProber`, `FillInspector` and
 `DocumentNamedArtifacts` (PY-4), `MirrorLister` (PY-8), `ProbeHinter` (PY-7, [probe_hint.go](../../../internal/formats/pypi/probe_hint.go)),
 and the `VirtualAdapter` of [virtual.go](../../../internal/formats/pypi/virtual.go) (PY-5). Kit `TestR_PYPI_001_Conformance`;
-`TestR_API_079_…` holds `FetchAnyFile`. Not built: of the optional interfaces `RemovalLocker`.
+`TestR_API_079_…` holds `FetchAnyFile`. It implements no `RemovalLocker` ([Q-PYPI-60](#q-pypi-60--a-removal-takes-no-package-row-before-its-items)).
 
 The format `pypi` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V], after `ollama`) with this
 descriptor; `GET /api/v1/formats` returns it:
@@ -104,7 +104,7 @@ descriptor; `GET /api/v1/formats` returns it:
 | Bastion facts | error shape `text`; no route read with a body | R-PYPI-024 |
 | `DataPort`, `NotifyAreas` | the format's store; `metadata_changed` | the side tables; a remote page replaced |
 
-- The format implements, of R-ARCH-008's tables, `ItemsRestorer`, `RemovalLocker`, `VulnerabilityAdapter`, `RawDeployer`,
+- The format implements, of R-ARCH-008's tables, `ItemsRestorer`, `VulnerabilityAdapter`, `RawDeployer`,
   `ScreenPublisher`, `VersionLiner`, `DependencyRanges` and the new `Yanker` (R-PYPI-012, [architecture.md](../architecture.md) Q-ARCH-1178); on its remote adapter `Catalogue`, `VersionProber`,
   `MirrorLister`, `ProbeHinter` and the new `DocumentNamedArtifacts` (R-PYPI-013, [repositories-and-proxy.md](../repositories-and-proxy.md)
   Q-REPO-552). It implements no `Deprecator`: PyPI has no deprecation.
@@ -1791,6 +1791,33 @@ the target holds.
 | (c) The source's yank always replaces the target's | The source decides | A copy silently undoes the target's own yank |
 
 **Choice:** (a). **Applied in the spec:** R-PYPI-012, H-3543.
+
+### Q-PYPI-60 · A removal takes no package row before its items
+
+Status: **Decided by the development agent** on 2026-12-14 while building FC-35 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-PYPI-001 listed `RemovalLocker` as implemented, and it is not. `LockRemoval` takes a package row before the item store deletes
+the rows of a removal; OCI needs it because its push takes the package row first and then the rows of the layers it names. Read in the
+code on 2026-12-14, PyPI's order after M8-1's cascade:
+
+| Transaction | Order of its locks |
+|---|---|
+| Upload, `/files/` deploy (`commitFile`) | the file's new item row, the package row, the new rows of its companions; a live row at the path is never replaced (no overwrite) |
+| A remote's fill (`commitFill`) | the cached file's row, replaced in place on a refresh, then the package row |
+| A copy into the target (`OnItemsCopied`) | the target's rows, files before companions, an existing one kept or replaced, then the package row |
+| A restore (`OnItemsRestored`) | a removed occupant (a removal), the restored rows, then the package row |
+| A removal (`OnItemsRemoved`) | the rows it deletes, the package row, then the companions of its files (the cascade, local only) |
+| A yank | the package row alone |
+
+| Option | For | Against |
+|---|---|---|
+| (a) No `RemovalLocker`: a removal takes its items, then the package row, the order of every writer (chosen) | A fill, a copy and a restore that hold an existing row while they wait for the package row are waited on, not waited for; nothing to build | The cascade takes a companion after the package row: two removals of one project whose deletes lock a companion before its file would wait in a circle, which PostgreSQL detects and the retry of `InTx` repeats (40P01); every writer inserts a file before its companions, so a delete by id in index order locks the file first |
+| (b) `LockRemoval` takes the package rows of the removed files first | The order OCI and Go use; the cascade never meets a companion another removal holds | A fill refreshing a cached file and a copy keeping or replacing a target file hold that row while they wait for the package row, which the removal would then hold while it waits for the row: each a circle |
+
+**Choice:** (a). **Rationale:** a locker serves a format whose writers take the package row before existing item rows; PyPI's writers
+take them after, as [Q-HELM-29](helm.md#q-helm-29--a-removal-needs-no-removallocker) found for Helm. **Applied in the spec:** R-PYPI-001.
+Unit `TestR_PYPI_001_ARemovalTakesNoPackageRowBeforeItsItems`.
 
 ## What this does not cover
 

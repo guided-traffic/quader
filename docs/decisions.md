@@ -16191,10 +16191,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PYPI
 
-42 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
+43 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
 
 <details>
-<summary>Q-PYPI: 42 questions</summary>
+<summary>Q-PYPI: 43 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16240,6 +16240,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PYPI-57](spec/formats/pypi.md#q-pypi-57--a-listing-reads-the-list-again-for-each-page-of-names) | A listing reads the list again for each page of names | Decided by the development agent on 2026-12-12 | (a) Read the list for each page; the cursor is the page's last name, the admitted names sorted | — |
 | [Q-PYPI-58](spec/formats/pypi.md#q-pypi-58--a-copied-release-takes-the-companions-the-source-holds) | A copied release takes the companions the source holds | Decided by the development agent on 2026-12-14 while building M8-6 | (a) The closure names each companion the source holds; the target's row names the digest of a companion the copy brought, none of one it did not | [ADR-494](#adr-494--a-versions-companions-that-no-version-links-travel-in-the-formats-closure-and-a-format-states-whether-its-closure-renames) |
 | [Q-PYPI-59](spec/formats/pypi.md#q-pypi-59--a-yank-travels-with-a-new-version-a-held-version-keeps-its-own) | A yank travels with a new version; a held version keeps its own | Decided by the development agent on 2026-12-14 while building M8-6 | (a) A new version takes the source's yank and reason; a version the target holds keeps its own | — |
+| [Q-PYPI-60](spec/formats/pypi.md#q-pypi-60--a-removal-takes-no-package-row-before-its-items) | A removal takes no package row before its items | Decided by the development agent on 2026-12-14 while building FC-35 | (a) No `RemovalLocker`: a removal takes its items, then the package row, the order of every writer | — |
 
 </details>
 
