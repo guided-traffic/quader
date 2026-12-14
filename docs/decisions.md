@@ -15163,10 +15163,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-56 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+57 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 56 questions</summary>
+<summary>Q-HF: 57 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15226,6 +15226,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-81](spec/formats/huggingface.md#q-hf-81--what-l3-does-not-offer-pull-requests-git-copies-from-another-repository-the-cards-check) | What L3 does not offer: pull requests, git, copies from another repository, the card's check | Decided by the development agent on 2026-12-13 | (a) Not offered | — |
 | [Q-HF-82](spec/formats/huggingface.md#q-hf-82--a-cleanup-rule-keeps-the-commit-each-name-resolves-to-in-the-remotes-stored-documents) | A cleanup rule keeps the commit each name resolves to in the remote's stored documents | Decided by the development agent on 2026-12-14 | (a) The names of the stored documents, each at the commit its newest document names, as the model's page shows them | [ADR-499](#adr-499--a-branch-or-tag-a-hugging-face-remote-stores-protects-its-commit-from-a-cleanup-rule) |
 | [Q-HF-83](spec/formats/huggingface.md#q-hf-83--the-stored-refs-are-read-without-the-packages-lock-and-a-read-past-its-bounds-fails-the-run) | The stored refs are read without the package's lock, and a read past its bounds fails the run | Decided by the development agent on 2026-12-14 | (a) Read the documents as they are committed when the engine asks; a read past R-HF-014's bounds fails the call | [ADR-499](#adr-499--a-branch-or-tag-a-hugging-face-remote-stores-protects-its-commit-from-a-cleanup-rule) |
+| [Q-HF-84](spec/formats/huggingface.md#q-hf-84--the-lz4-frame-of-a-xet-chunk-is-decoded-by-pierreclz4v4) | The LZ4 frame of a Xet chunk is decoded by pierrec/lz4/v4 | Decided by the development agent on 2026-12-14 | (a) `github.com/pierrec/lz4/v4` v4.1.35 | — |
 
 </details>
 

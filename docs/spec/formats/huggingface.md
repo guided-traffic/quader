@@ -6,7 +6,7 @@ Status: L1 built (block L of [FULL.md](../../projektplan/FULL.md#l--local-llm-mo
 HF-5 the e2e leg with `hf` and llama.cpp and HF-7 the model card the same day. Each requirement names what is built. This page
 specifies phase L1: a remote repository of the Hub's read API for models, without Xet; what L1 needs of the platform is on the
 owning pages (R-REPO-078, R-STOR-114). L3 (R-HF-020 to R-HF-039, Q-HF-62 to Q-HF-81, specified on 2026-12-13 by package FC-10 of the
-formats completion plan, not built) adds the classes local and virtual: uploads by `hf upload` through the LFS batch or Xet, branches and
+formats completion plan; built of it: R-HF-032's codecs, FC-14, 2026-12-14) adds the classes local and virtual: uploads by `hf upload` through the LFS batch or Xet, branches and
 tags, removal, and Xet downloads of files above 50 GB. Datasets stay in [Deferred](#deferred).
 
 This page specifies how Quader serves the Hugging Face Hub's read API: the format `huggingface` for remote repositories of
@@ -129,6 +129,7 @@ Sources: `huggingface_hub` 2.7.0 (tag `v2.7.0`, commit b91bdbd, the version of t
 | Uploads: `GET v1/chunks/default/{hash}` (404 or any error: not found); `POST v1/xorb-grants/default/{hash}` (404: post the xorb itself); `POST v1/xorbs/default/{hash}` (`{was_inserted}`); `POST v2/shards` (404 or 501: v1); `POST v1/shards` (`{result, shard_hash?}`, no read timeout); every xorb is uploaded before the first shard | [V-code] xet-core `remote_client.rs`, `xet_data/src/processing/file_upload_session.rs` `finalize_inner` | R-HF-030, R-HF-031 |
 | After an upload the client keeps its shards for 21 days in a cache whose directory is keyed by the whole `casUrl`; a later upload to the same `casUrl` names a xorb found there without uploading it | [V-code] xet-core `xet_data/src/processing/configurations.rs` `compute_cache_path`, `metadata_shard/constants.rs` | Q-HF-64 |
 | A chunk's 8-byte header (version, compressed length, scheme 0 none / 1 LZ4 frame / 2 byte grouping and LZ4, uncompressed length); at most 128 KiB uncompressed; a xorb at most 8,192 chunks and 64 MiB; shards of about 64 MiB; a file entry's segments name a xorb and a chunk range; huggingface_hub always passes the SHA-256, so a shard carries the metadata extension | [V-code] xet-core `xet_core_structures/src/xorb_object/`, `metadata_shard/`; `_commit_api.py` `_sha256_arg` | R-HF-031, R-HF-032 |
+| An uploaded xorb is its chunks without the footer; an uploaded shard is its header (footer size 0), the file section and the CAS section, each closed by an entry of all-ones hash, without lookup tables or footer; a hash is four little-endian 64-bit words, spelled in hexadecimal word by word, most significant digit first | [V-code] xet-core 1.8.2 `xet_data/src/processing/file_upload_session.rs` (`from_xorb(…, false, …)`), `metadata_shard/shard_file_handle.rs` `read_shard_to_bytes_remove_footer`, `merklehash/data_hash.rs` `hex`; the recorded fixtures of R-HF-032 | R-HF-032 |
 | Downloads: huggingface_hub reads the first token from the headers `X-Xet-Cas-Url`, `X-Xet-Access-Token`, `X-Xet-Token-Expiration` at the `Link rel="xet-auth"` URL; hf_xet asks `v2/reconstructions/{id}`, then `v1` on 404 or 501, with a `Range` of the file; fetches each term's `url` without credential, one range per URL in v1; asks for new URLs on a 403; checks each term's uncompressed length and no hash of a chunk, a xorb or the file | [V-code] `utils/_xet.py`, `file_download.py`; xet-core `remote_client.rs` `get_file_term_data`, `xet_data/src/file_reconstruction/` | R-HF-033, R-HF-034 |
 | hf_xet retries a 5xx, 408 or 429 up to 5 times within 6 minutes, 3 s apart and growing | [V-code] xet-core `retry_wrapper.rs`, `xet_runtime/src/config/groups/client.rs` | R-HF-034 |
 | The batch reconstruction and `v2/file-chunk-hashes` are asked only by git_hf | [V-code] xet-core `git_hf/src/staging.rs` | R-HF-034 |
@@ -137,7 +138,7 @@ Sources: `huggingface_hub` 2.7.0 (tag `v2.7.0`, commit b91bdbd, the version of t
 
 Not verified, and to be proven by the package that builds the mechanism: the Hub's answer to a stale `parent_commit` (412 is
 Quader's); whether the Hub refuses a regular file above 10 MB in a commit; the Hub's Xet token lifetime; whether hf_xet retries a shard
-request cut by a dropped connection; the LZ4 module FC-14 adds and its licence.
+request cut by a dropped connection.
 
 </details>
 
@@ -1203,20 +1204,31 @@ mismatch, a reassembly cut and continued; the integration case is R-HF-030's.
 ### R-HF-032 · The codecs of Xet's objects
 Priority: **P2** · Covers: PKG-HF-015
 
-Status: **Not built** (package FC-14).
+Status: **Built** (FC-14): [internal/formats/huggingface/xet](../../../internal/formats/huggingface/xet); unit `TestR_HF_032_*` over the
+recorded fixtures ([testdata/README.md](../../../internal/formats/huggingface/xet/testdata/README.md)) and the fuzz targets
+`FuzzR_HF_032_ReadXorb`, `FuzzR_HF_032_ReadShard`. No route reads them yet (FC-15, FC-17).
 
 The leaf `internal/formats/huggingface/xet/` reads and writes, by xet-core 1.8.2's definitions [V-code]:
 
 | Object | Read | Written |
 |---|---|---|
 | chunk | the 8-byte header: version 0, compressed length (3 bytes, little-endian), scheme (0 none, 1 LZ4 frame, 2 byte grouping by 4 then LZ4 frame), uncompressed length (3 bytes); at most 128 KiB uncompressed and 256 KiB compressed | scheme 0 alone (R-HF-034) |
-| xorb | its chunks one after another up to its footer `XETBLOB`; at most 8,192 chunks and 64 MiB uncompressed | — |
-| shard | the header, the file entries (segments of xorb hash, flags, bytes, first and end chunk; verification entries; the SHA-256 extension) and the footer; the CAS section is skipped | — |
+| xorb | its chunks one after another up to its end, or up to a footer `XETBLOB`, which an upload does not carry; at most 8,192 chunks and 64 MiB uncompressed | — |
+| shard | the header (tag, version 2), the file entries (segments of xorb hash, flags, bytes, first and end chunk; verification entries; the SHA-256 extension) up to their closing entry; the CAS section is skipped; an upload carries no lookup tables or footer, and what follows the CAS section is not read | — |
+
+```
+xorb    [h c0][h c1] … [h cN] (XETBLOB footer, only on disk)     h: 8-byte header
+shard   header | file: header, segments, verification, SHA-256 | … | all-ones | CAS: header, entries | … | all-ones
+segment xorb hash, flags, bytes, chunks start to end (exclusive)
+```
 
 - Decoding is bounded by the headers: no chunk decompresses beyond its declared length, and a declared length above its bound refuses the
-  object (R-ARCH-028). No BLAKE3 and no content-defined chunker
-  ([Q-HF-67](#q-hf-67--xet-reads-serve-xorbs-synthesized-from-the-stored-file-without-a-chunk-index)); one Go module for the LZ4 frame,
-  chosen by FC-14 with its licence [NV].
+  object (R-ARCH-028). The shard's reader takes the caller's bound and trusts no count beyond the bytes left; it holds about the file
+  section it read. No BLAKE3 and no content-defined chunker
+  ([Q-HF-67](#q-hf-67--xet-reads-serve-xorbs-synthesized-from-the-stored-file-without-a-chunk-index)); the LZ4 frame is
+  `github.com/pierrec/lz4/v4`, BSD-3-Clause ([Q-HF-84](#q-hf-84--the-lz4-frame-of-a-xet-chunk-is-decoded-by-pierreclz4v4)).
+- A hash is four little-endian 64-bit words; its text, as a URL names a xorb, spells each word most significant digit first [V-code]. The
+  SHA-256 extension is held the same way: its text is the file's SHA-256.
 - Fixtures: a xorb and a shard of two small files, recorded once with hf_xet 1.8.2, under 200 KiB in `testdata/`.
 
 Acceptance criteria: unit (about 1 s): the fixtures read back to their files; a header above the bound, a cut chunk, scheme 3 and a
@@ -2312,6 +2324,24 @@ writes a model info or the refs as a cache entry, without the package's lock, an
 | (c) Past the bounds, protect nothing | — | The run goes on | It removes `main`'s commit of a model with many documents |
 
 **Choice:** (a). **Applied in the spec:** R-HF-004.
+
+### Q-HF-84 · The LZ4 frame of a Xet chunk is decoded by pierrec/lz4/v4
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-14) — selected from the options below; it stands until the owner
+objects.
+
+Schemes 1 and 2 store LZ4 frames as lz4_flex writes them [V-code]. The repository has no list of allowed licences; every module of the
+build is under Apache-2.0, MIT, BSD-2-Clause or BSD-3-Clause, one under MPL-2.0 ([signatures.md](../signatures.md)), and the image is built
+with `CGO_ENABLED=0`.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `github.com/pierrec/lz4/v4` v4.1.35 (chosen) | A Go LZ4 module without cgo | BSD-3-Clause (LZ4's own code BSD-2-Clause); no dependency of its own; the whole frame format: concatenated frames, linked blocks, checksums; assembly decoders for amd64 and arm64; fuzzed upstream | One module more; a crafted frame may declare 4 MiB blocks, which the decoder holds once per chunk |
+| (b) A frame decoder of Quader's own over the block format | No module | — | A second parser of a compression format to fuzz and keep right, for what (a) does |
+| (c) A cgo binding of liblz4 | The reference library | — | The image is built without cgo |
+
+**Choice:** (a). The reader copies the decoder's output into a buffer of the declared length and stops at the first byte past it.
+**Applied in the spec:** R-HF-032.
 
 ## What this does not cover
 

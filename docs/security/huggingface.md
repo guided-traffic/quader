@@ -1,8 +1,9 @@
 # Hugging Face: uploads into local and virtual repositories, the Xet token and the upload grants
 
 Status: specified, not built: [R-HF-020 to R-HF-039](../spec/formats/huggingface.md#r-hf-020--the-class-local-models-commits-branches-and-tags)
-(packages FC-11 to FC-20 of the formats completion plan). The remote class's read path is built; its notes are the spec page's
-[Security notes](../spec/formats/huggingface.md#security-notes).
+(packages FC-11 to FC-20 of the formats completion plan), but for the codecs of Xet's objects
+([R-HF-032](../spec/formats/huggingface.md#r-hf-032--the-codecs-of-xets-objects), built). The remote class's read path is built; its notes
+are the spec page's [Security notes](../spec/formats/huggingface.md#security-notes).
 
 Perspective: who may write a model into a local or virtual Hugging Face repository, which credential each request of an upload carries
 when the client sends its own to only some of them, what binds an upload to its principal and its model, what a caller never learns of
@@ -74,8 +75,10 @@ caller's own uploads. A caller with `deploy` in one place cannot test by hash wh
   only the caller's own file, which its SHA-256 refuses (Q-HF-66).
 - **The commit** takes an LFS file only from the caller's own assembled upload for that model or from the model's stored files
   (Q-HF-75); knowing a hash yields nothing.
-- **Untrusted input** is bounded before it is read: R-HF-038's table, a chunk's declared lengths before it is decompressed, the
-  staged bytes and open sessions per principal (R-STOR-117), fuzz targets over the NDJSON and shard readers (R-ARCH-028).
+- **Untrusted input** is bounded before it is read: R-HF-038's table; a chunk's declared lengths before it is decompressed, its LZ4
+  frame stopped at the first byte past them, a shard's counts never trusted beyond its bytes ([xet](../../internal/formats/huggingface/xet),
+  R-HF-032); the staged bytes and open sessions per principal (R-STOR-117); fuzz targets over the NDJSON, xorb and shard readers
+  (R-ARCH-028).
 
 ## Xet downloads
 
