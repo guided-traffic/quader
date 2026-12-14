@@ -19,7 +19,10 @@ flowchart LR
 
 ## What to know first
 
-- **A unit** is a version (`package_versions`) of a format with package names, or a file (`items`) of one without (generic).
+- **A unit** is a version (`package_versions`) of a format with package names, or a file (`items`) of one without (generic). A
+  repository's rule that names versions in a generic repository whose setting names a module layout (`Format.Modules`, R-GENERIC-012)
+  reads the files twice: `moduleFiles` gathers each module's versions and decides over them as over a package's, then `files` acts on
+  the files of the selected versions.
 - **A rule never removes the package's latest version**, a version its format protects, one the format withholds, or one a person
   kept. Everything else is the conditions' (AND) and the patterns'.
 - **Every removal is evaluated twice**: on the page the run read, then again in the transaction that holds the package's row, with the
@@ -75,15 +78,16 @@ The engine asks a format through its port `cleanup.Format`; [wire_cleanup.go](..
 format contract's optional `formats.VersionLiner` (release lines) and `formats.CleanupProtector` (protected versions), both found by
 `CapabilitiesOf` ([internal/formats/cleanup.go](../../internal/formats/cleanup.go), package W82-B), and from the view adapter's
 `Withheld`. A format without a `VersionLiner` has the two conditions of release lines refused with the contract's `NoVersionLine`
-sentence (`422 not_applicable`); without a protector it protects nothing of its own.
+sentence (`422 not_applicable`); without a protector it protects nothing of its own. `Modules(repo)` is the format's `formats.ModuleLayouter` read on the repository's
+document, nil for none.
 
 ## Tests
 
 | Test | Tier | Time | Data |
 |---|---|---|---|
-| [select_test.go](../../internal/cleanup/select_test.go): each condition, their AND, the latest, keep newest, protected and kept versions, release lines per line, patterns, the order of unranked strings, files, the execution's re-check | unit | milliseconds | none |
+| [select_test.go](../../internal/cleanup/select_test.go): each condition, their AND, the latest, keep newest, protected and kept versions, release lines per line, patterns, the order of unranked strings, files, the versions of modules (`TestR_GENERIC_012_*`), the execution's re-check | unit | milliseconds | none |
 | [validate_test.go](../../internal/cleanup/validate_test.go): the defaults, the required condition, schedules, executions per lifetime, conditions per format, scopes, the reserved key, the remote warning | unit | milliseconds | none |
-| [test/integration/cleanup](../../test/integration/cleanup): preview, mark, the badge, Keep, the execution with a download since; a deleting rule, a mark whose time came through the dispatch, the gate at one run, a generic repository, an instance-wide rule, disable-all with a queued and a running run | integration | about 20 s with two replica starts | 11 npm versions and 2 files of a few hundred bytes |
+| [test/integration/cleanup](../../test/integration/cleanup): preview, mark, the badge, Keep, the execution with a download since; a deleting rule, a mark whose time came through the dispatch, the gate at one run, a generic repository, one in the Maven 2 layout (keep the newest two, the latest-version lookup), an instance-wide rule, disable-all with a queued and a running run | integration | about 20 s with two replica starts | 11 npm versions and 11 files of a few hundred bytes at most |
 
 ## The screens
 

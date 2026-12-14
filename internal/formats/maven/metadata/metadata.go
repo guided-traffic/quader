@@ -20,8 +20,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/guided-traffic/quader/internal/formats/maven/layout"
-	"github.com/guided-traffic/quader/internal/formats/maven/version"
+	"github.com/guided-traffic/quader/internal/formats/maven2/layout"
+	"github.com/guided-traffic/quader/internal/formats/maven2/version"
 )
 
 // ModelVersion is the model version every document names.

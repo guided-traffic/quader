@@ -10924,6 +10924,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/generic/latest-version": {
+        parameters: {
+            query: {
+                /** @description The module as the repository's layout names it; for `maven`, `<groupId>:<artifactId>` (`org.acme:app`). */
+                module: string;
+            };
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
+                repoKey: components["parameters"]["RepoKey"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Look up the latest version of a module in a generic repository
+         * @description The latest version of a module in a generic local repository whose `generic.moduleLayout` names a layout (formats/generic.md
+         *     R-GENERIC-012): the highest release by the layout's order of versions (Maven Resolver's for `maven`), else the highest
+         *     pre-release, among the version folders that hold at least one file of the module the caller may read, as `/files/` would
+         *     serve it. A script fetches the module's file from `folder` below the repository's file URL. Needs `read` on the repository; a
+         *     module without such a version answers `404`, a `module` the layout does not read `400`. A repository of another format or
+         *     class, or one whose `generic.moduleLayout` is `none`, answers `405 not_applicable`.
+         */
+        get: operations["getGenericLatestVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/search/suggestions": {
         parameters: {
             query?: never;
@@ -19039,6 +19072,7 @@ export interface components {
             huggingface?: components["schemas"]["HuggingfaceSettings"];
             maven?: components["schemas"]["MavenSettings"];
             go?: components["schemas"]["GoSettings"];
+            generic?: components["schemas"]["GenericSettings"];
             vulnerabilities?: components["schemas"]["VulnerabilitySettings"];
             malware?: components["schemas"]["RepositoryMalwareSettings"];
             signatures?: components["schemas"]["RepositorySignatureSettings"];
@@ -26173,6 +26207,23 @@ export interface components {
              */
             privatePaths: string;
         };
+        /**
+         * @description The settings of the generic format, the `generic` member of a repository document (R-REPO-004, formats/generic.md
+         *     R-GENERIC-012). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
+         *     `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. An omitted setting
+         *     takes its default.
+         */
+        GenericSettings: {
+            /**
+             * @description Local repositories (R-GENERIC-012). The layout by which a repository's paths name modules and versions: `maven` reads
+             *     `<group>/<artifact>/<version>/<artifact>-<version>[-<classifier>].<ext>` as the module `<groupId>:<artifactId>` at that
+             *     version, for a cleanup rule's conditions over versions and `GET …/generic/latest-version`. `none` identifies no module.
+             *     Files are stored and served the same either way.
+             * @default none
+             * @enum {string}
+             */
+            moduleLayout: "none" | "maven";
+        };
         /** @description The import task of a publish (R-ANS-009), final when it is created. */
         AnsibleImportTask: {
             /** Format: uuid */
@@ -26250,6 +26301,15 @@ export interface components {
             fingerprint: string;
             /** @description The armored signature as it was posted. */
             signature: string;
+        };
+        /** @description The latest version of a module in a generic repository (formats/generic.md R-GENERIC-012). */
+        GenericLatestVersion: {
+            /** @description The module as asked. */
+            module: string;
+            /** @description The highest release, else the highest pre-release, by the layout's order. */
+            version: string;
+            /** @description The version's folder below the repository's root, without a trailing slash. */
+            folder: string;
         };
         NpmVersion: {
             /** @description The repository that stores the version, `<projectKey>/<repoKey>`; for a virtual repository the member that answers. */
@@ -50643,6 +50703,57 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             /** @description The repository is no npm repository (`not_applicable`). */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getGenericLatestVersion: {
+        parameters: {
+            query: {
+                /** @description The module as the repository's layout names it; for `maven`, `<groupId>:<artifactId>` (`org.acme:app`). */
+                module: string;
+            };
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
+                repoKey: components["parameters"]["RepoKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The latest version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "module": "org.acme:app",
+                     *       "version": "2.1.0",
+                     *       "folder": "org/acme/app/2.1.0"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["GenericLatestVersion"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The repository identifies no modules (`not_applicable`). */
             405: {
                 headers: {
                     [name: string]: unknown;

@@ -147,10 +147,10 @@ func TestDocumentMembers(t *testing.T) {
 			t.Fatalf("err = %v", err)
 		}
 	})
-	t.Run("R-GENERIC-001 a generic member is an unknown member", func(t *testing.T) {
-		_, err := DecodeDocument([]byte(`{"key":"x1","class":"local","format":"generic","generic":{}}`))
-		if e, _ := errs.As(err); e == nil || e.Code != errs.CodeInvalid {
-			t.Fatalf("err = %v", err)
+	t.Run("R-GENERIC-012 the generic member is the format's settings member", func(t *testing.T) {
+		d, err := DecodeDocument([]byte(`{"key":"x1","class":"local","format":"generic","generic":{"moduleLayout":"maven"}}`))
+		if err != nil || string(d.Generic) != `{"moduleLayout":"maven"}` {
+			t.Fatalf("member = %s, err = %v", d.Generic, err)
 		}
 	})
 	t.Run("R-REPO-008 malformed JSON, wrong types, duplicates and trailing data are 400 malformed_request", func(t *testing.T) {

@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/formats/maven/layout"
+	"github.com/guided-traffic/quader/internal/formats/maven2/layout"
 )
 
 var update = flag.Bool("update", false, "write the golden documents of testdata/")

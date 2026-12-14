@@ -31,7 +31,7 @@ import (
 
 func TestMain(m *testing.M) { os.Exit(testenv.Main(m)) }
 
-// env is one installation with an npm repository and a generic one, a maintainer (manage, delete, deploy, read on both), a reader
+// env is one installation with an npm repository, a generic one and a generic one in the Maven 2 layout, a maintainer (manage, delete, deploy, read on both), a reader
 // (read only) and an administrator.
 type env struct {
 	t                       *testing.T
@@ -48,8 +48,10 @@ func newEnv(t *testing.T, extra ...string) *env {
 	st.Repository("npm-ci", "local", "npm", `{"local":{"packageOwnership":"off"}}`)
 	st.Repository("files", "local", "generic", "")
 	st.Repository("debs", "local", "deb", "")
-	st.Policy("maintainers", []string{"read", "deploy", "delete", "manage"}, []string{"npm-ci", "files", "debs"}, maint)
-	st.Policy("readers", []string{"read"}, []string{"npm-ci", "files"}, reader)
+	// A generic repository whose paths follow the Maven 2 layout (R-GENERIC-012).
+	st.Repository("tree", "local", "generic", `{"generic":{"moduleLayout":"maven"}}`)
+	st.Policy("maintainers", []string{"read", "deploy", "delete", "manage"}, []string{"npm-ci", "files", "debs", "tree"}, maint)
+	st.Policy("readers", []string{"read"}, []string{"npm-ci", "files", "tree"}, reader)
 	st.Bind("admin", admin)
 	e.tokMaint, e.tokRead, e.tokA = st.Token(maint, scope.Default()), st.Token(reader, scope.Default()), st.Token(admin, scope.Scope{Inherit: true, Admin: true})
 	// The dispatch runs only when a test asks for it (POST /api/v1/system/tasks/cleanup-dispatch/run), so that no minute of the scheduler
@@ -272,7 +274,8 @@ func TestR_STOR_041_PreviewMarkKeepExecute(t *testing.T) {
 // TestR_STOR_040_DeleteRulesTimesAndTheGate: a deleting rule removes in its run and keeps the newest N; a mark whose time came is
 // executed by the dispatch; a rule with an open run answers 409; with cleanup.max_concurrent_runs 1 a second rule's run waits queued
 // until the first ended; a generic repository's rule selects files, and a version condition there is refused; disable-all stops a
-// queued and a running run (R-API-043). Integration, about 7 s, 6 npm versions and 2 generic files of a few bytes.
+// queued and a running run (R-API-043); a generic repository in the Maven 2 layout has modules (R-GENERIC-012, mavenTree). Integration,
+// about 7 s, 6 npm versions and 11 generic files of a few bytes.
 func TestR_STOR_040_DeleteRulesTimesAndTheGate(t *testing.T) {
 	e := newEnv(t, "QUADER_CLEANUP_MAX_CONCURRENT_RUNS=1")
 	for i, v := range []string{"1.0.0", "1.1.0", "1.2.0", "1.3.0"} {
@@ -404,6 +407,8 @@ func TestR_STOR_040_DeleteRulesTimesAndTheGate(t *testing.T) {
 			t.Errorf("the removed file is not in the trash can (R-STOR-022): %d", n)
 		}
 	})
+
+	t.Run("R-GENERIC-012 a generic repository in the Maven 2 layout has the versions of its modules", e.mavenTree)
 
 	t.Run("an instance-wide rule is the administrator's; disable-all is reserved and disables every rule", func(t *testing.T) {
 		body := map[string]any{

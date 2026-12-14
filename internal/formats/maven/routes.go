@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/formats/maven/layout"
+	"github.com/guided-traffic/quader/internal/formats/maven2/layout"
 	"github.com/guided-traffic/quader/internal/sidecar"
 )
 

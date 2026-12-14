@@ -136,4 +136,6 @@ The link's random part is the secret, so it also works for a private repository,
 
 **Who:** the project's Owner, and holders of `repositories:write-config`
 
-A generic local repository has one setting of its own, **Unlisted** (above); a remote has **Reach private addresses** ([Generic remote and virtual repositories](files-remote-and-virtual.md#a-remote-of-an-http-server)); the settings every repository has are on [Managing repositories](../administer/repositories.md). On an endpoint with exposure rules, a file outside the exposed paths answers `404`, and uploads and deletes answer `403 endpoint_read_only`: upload through the installation's main address.
+A generic local repository has **Unlisted** and the advanced **Module layout**: with **Maven 2 layout**, a
+[cleanup rule](../administer/cleanup-rules.md) keeps each module's newest versions, and `…/generic/latest-version?module=org.acme:app`
+answers its latest. A remote has **Reach private addresses** ([Generic remote and virtual repositories](files-remote-and-virtual.md#a-remote-of-an-http-server)); every repository's settings are on [Managing repositories](../administer/repositories.md). Behind exposure rules, a file outside the exposed paths answers `404`, and uploads and deletes answer `403 endpoint_read_only`: upload through the installation's main address.

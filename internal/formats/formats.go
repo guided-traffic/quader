@@ -439,6 +439,10 @@ type Capabilities struct {
 	// CleanupProtector names the versions a cleanup rule never removes beyond the core's protections (ADR-331); nil for a format that
 	// protects none of its own.
 	CleanupProtector CleanupProtector
+	// ModuleLayout reads the layout a repository's setting names, by which the cleanup rules and the latest-version lookup identify
+	// modules in a format without package names (formats/generic.md R-GENERIC-012, ADR-523); nil for a format whose repositories name
+	// none.
+	ModuleLayout ModuleLayouter
 	// DependencyRanges reads a dependency's range as the format's client does (R-API-086, Q-API-490); nil for a format whose versions
 	// name no dependencies on its own packages, which has no "Used by".
 	DependencyRanges DependencyRanges
@@ -532,6 +536,9 @@ func CapabilitiesOf(f Format) Capabilities {
 	}
 	if cp, ok := f.(CleanupProtector); ok {
 		c.CleanupProtector = cp
+	}
+	if ml, ok := f.(ModuleLayouter); ok {
+		c.ModuleLayout = ml
 	}
 	if dr, ok := f.(DependencyRanges); ok {
 		c.DependencyRanges = dr
@@ -770,6 +777,10 @@ func checkView(f Format, d Descriptor) error {
 	}
 	if !d.PackageNames {
 		return fmt.Errorf("%q has a package view and no package names", d.ID)
+	}
+	// A module layout gives modules to a format without package names (R-GENERIC-012, ADR-523): a format with a view has its versions.
+	if CapabilitiesOf(f).ModuleLayout != nil {
+		return fmt.Errorf("%q has a package view and reads modules by a layout", d.ID)
 	}
 	if d.VersionFetch == FetchUndeclared || d.VersionFetch > FetchDocument {
 		return fmt.Errorf("%q has a package view and declares no VersionFetch", d.ID)

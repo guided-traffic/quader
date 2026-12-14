@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/formats/maven/layout"
 	"github.com/guided-traffic/quader/internal/formats/maven/rows"
+	"github.com/guided-traffic/quader/internal/formats/maven2/layout"
 )
 
 var _ formats.ItemsRestorer = (*Format)(nil)

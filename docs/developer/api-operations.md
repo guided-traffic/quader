@@ -529,6 +529,12 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 |---|---|---|
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/npm/packages/{packageName}/versions/{version}` | `getNpmVersion` | action `read` on `path.projectKey`/`path.repoKey`; the package's, decided per member through a virtual repository |
 
+**generic** (the latest version of a module in a repository whose module layout names a layout, [formats/generic.md](../spec/formats/generic.md) R-GENERIC-012)
+
+| Method and path | Operation | Permission |
+|---|---|---|
+| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/generic/latest-version` | `getGenericLatestVersion` | action `read` on `path.projectKey`/`path.repoKey`; a version folder counts only while the caller may read a file in it |
+
 **upstream** (the well-known repositories of the built-in project `upstream`, R-API-083; a caller without the read capability gets 403 on the list and on an item, Q-API-362)
 
 | Method and path | Operation | Permission |

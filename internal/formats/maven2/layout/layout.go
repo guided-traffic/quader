@@ -9,7 +9,8 @@
 //
 // The parse is exact: a path is read one way or refused, and Path.String writes it back as it came.
 //
-// It is a leaf: it imports the format's version leaf and the standard library only.
+// It is a leaf that names no format: it imports the version leaf beside it and the standard library only, so that the formats maven
+// and generic read a path one way (formats/generic.md R-GENERIC-012, ADR-523).
 package layout
 
 import (
@@ -20,7 +21,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/formats/maven/version"
+	"github.com/guided-traffic/quader/internal/formats/maven2/version"
 )
 
 // MaxSegmentBytes bounds a segment of a path: a folder or a file name (R-MVN-003).

@@ -241,6 +241,23 @@ func repositoryFields() []field {
 			},
 		},
 		{
+			name:        "generic",
+			json:        "generic",
+			kind:        kindObject,
+			block:       blockFormat,
+			description: "The settings of the generic format, the `generic` member of a repository document (R-REPO-004, formats/generic.md R-GENERIC-012). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. An omitted setting takes its default.",
+			fields: []field{
+				{
+					name:        "module_layout",
+					json:        "moduleLayout",
+					kind:        kindString,
+					description: "Local repositories (R-GENERIC-012). The layout by which a repository's paths name modules and versions: `maven` reads `<group>/<artifact>/<version>/<artifact>-<version>[-<classifier>].<ext>` as the module `<groupId>:<artifactId>` at that version, for a cleanup rule's conditions over versions and `GET …/generic/latest-version`. `none` identifies no module. Files are stored and served the same either way.",
+					def:         "\"none\"",
+					enum:        []string{"none", "maven"},
+				},
+			},
+		},
+		{
 			name:        "go",
 			json:        "go",
 			kind:        kindObject,

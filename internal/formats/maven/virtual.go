@@ -10,9 +10,9 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/formats/maven/layout"
 	"github.com/guided-traffic/quader/internal/formats/maven/metadata"
-	"github.com/guided-traffic/quader/internal/formats/maven/version"
+	"github.com/guided-traffic/quader/internal/formats/maven2/layout"
+	"github.com/guided-traffic/quader/internal/formats/maven2/version"
 )
 
 // The virtual class (formats/maven.md R-MVN-016, R-MVN-017). An artifact's document is merged by the core's merged-metadata cache: a

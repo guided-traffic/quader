@@ -23,7 +23,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
-	"github.com/guided-traffic/quader/internal/formats/maven/layout"
+	"github.com/guided-traffic/quader/internal/formats/maven2/layout"
 )
 
 // ID is the format name.

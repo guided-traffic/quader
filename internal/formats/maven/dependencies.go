@@ -4,7 +4,7 @@ import (
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/formats/maven/version"
+	"github.com/guided-traffic/quader/internal/formats/maven2/version"
 )
 
 var _ formats.DependencyRanges = (*Format)(nil)

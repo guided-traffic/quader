@@ -16,14 +16,34 @@ type fakeFormats struct{}
 func (fakeFormats) Known(f string) bool     { return f == "npm" || f == "deb" || f == "generic" }
 func (fakeFormats) Versioned(f string) bool { return f != "generic" }
 func (fakeFormats) For(f string) Format {
-	if f == "npm" {
+	switch f {
+	case "npm":
 		return semverLines{}
+	case "generic":
+		return genericModules{}
 	}
 	return NoFormat{}
 }
 
+// genericModules reads modules in a repository whose document names a module layout (R-GENERIC-012).
+type genericModules struct{ NoFormat }
+
+func (genericModules) Modules(r repository.Repository) Modules {
+	if strings.Contains(string(r.Config), `"moduleLayout":"maven"`) {
+		return pathModules{}
+	}
+	return nil
+}
+
 func repo(class repository.Class, format string) repository.Repository {
 	return repository.Repository{ID: "7", Name: qname.Repo{Project: "web", Key: "r"}, Class: class, Format: format}
+}
+
+// modulesRepo is a generic local repository whose module layout is maven.
+func modulesRepo() repository.Repository {
+	r := repo(repository.Local, "generic")
+	r.Config = []byte(`{"generic":{"moduleLayout":"maven"}}`)
+	return r
 }
 
 // fieldCodes are the pointers and codes of a validation's violations.
@@ -99,6 +119,23 @@ func TestR_STOR_037_ARuleIsValidatedInItsScope(t *testing.T) {
 			"keep the newest on files",
 			Target{Repo: repo(repository.Local, "generic")},
 			Input{Key: "old", Lifetime: Once, Spec: Spec{Conditions: Conditions{KeepNewest: 3}}},
+			"/spec/conditions/keepNewest=not_applicable",
+		},
+		{
+			"keep the newest, release lines and versions in a repository read as modules (R-GENERIC-012)",
+			Target{Repo: modulesRepo()},
+			Input{Key: "old", Lifetime: Once, Spec: Spec{
+				Conditions: Conditions{KeepNewest: 3, NotInCurrentMajor: true}, Versions: Patterns{Include: []string{"1.*"}},
+				Paths: Patterns{Exclude: []string{"**/*.pom"}},
+			}},
+			"",
+		},
+		{
+			"keep the newest in an instance-wide rule over generic repositories",
+			Target{},
+			Input{Key: "everywhere", Lifetime: Once, Spec: Spec{
+				Conditions: Conditions{KeepNewest: 3}, Formats: []string{"generic"}, Repositories: &Repositories{Include: []string{"*/*"}},
+			}},
 			"/spec/conditions/keepNewest=not_applicable",
 		},
 		{"a remote's cache (the owner's O2 b)", Target{Repo: repo(repository.Remote, "npm")}, Input{Key: "old", Lifetime: Once, Spec: cond}, ""},

@@ -7180,7 +7180,7 @@ What each format declares ([ADR-331](../decisions.md#adr-331--the-format-contrac
 | OCI | a tag with two or three numbers (`v1.2`, `1.25.3`); a variant suffix is its line (`1.25-alpine` in line `alpine`), a pre-release suffix (`-rc.1`) its release's line; `latest`, a single number (`20`, a date `20240315`) and four numbers have none and are never selected by the two conditions | – | the tag only; the manifest goes by the untagged retention after its window |
 | Debian | none: the upstream part is free text (`2024a`, a date `20230311`) | the newest version each suite lists per component and architecture (`all` a group of its own; local) | the package file of every architecture |
 | Maven | the leading numbers: major, minor, patch, each a dot-separated run of digits (`1.0.0.RELEASE` 1.0.0, `4.3-SNAPSHOT` 4.3.0); one line; `RELEASE`, `v1.0` have none ([formats/maven.md](formats/maven.md) R-MVN-004, R-MVN-025) | – | every file of the version, each build of a snapshot version included |
-| Generic | none: no versions (each file its own unit) | – | the file |
+| Generic | none: no versions (each file its own unit); in a local repository whose `generic.moduleLayout` is `maven`, a repository's own rule may name versions, and the module's versions have Maven's lines ([formats/generic.md](formats/generic.md) R-GENERIC-012) | – | the file; with a module layout, every file of the version |
 | ClamAV | none: a system repository takes no rule | – | – |
 | Hugging Face | none: a version is a commit | every commit a branch, a tag or a named revision of the remote's stored documents names, `main` included ([formats/huggingface.md](formats/huggingface.md) R-HF-004; remote) | every stored file of the commit |
 

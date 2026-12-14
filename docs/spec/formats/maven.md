@@ -161,7 +161,7 @@ Below `<repo>` (R-ARCH-005's route row; every path is the Maven 2 layout of R-MV
 Priority: **P1** · Covers: PKG-MAVEN-002, PKG-MAVEN-038
 
 Status: **Built**: the parse is built (MVN-1): `Parse`, `Path.String` (its inverse) and `ParseBuild` of
-[layout/layout.go](../../../internal/formats/maven/layout/layout.go); unit `TestR_MVN_003_*`. The rows, the properties and the `400` are
+[layout/layout.go](../../../internal/formats/maven2/layout/layout.go); unit `TestR_MVN_003_*`. The rows, the properties and the `400` are
 built (MVN-2): `properties` of [format.go](../../../internal/formats/maven/format.go) set by the deploy's hook
 ([hooks.go](../../../internal/formats/maven/hooks.go)), the `400 invalid_path` of [upload.go](../../../internal/formats/maven/upload.go);
 integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation` (its case "a path outside the layout is refused").
@@ -193,9 +193,9 @@ integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation` (its case "a path 
 Priority: **P1** · Covers: PKG-MAVEN-013
 
 Status: **Built**: the order is built (MVN-1): `Check`, `Base`, `IsSnapshot`, `IsPrerelease`, `Order`, `Compare` and `Sort` of
-[version/version.go](../../../internal/formats/maven/version/version.go), `SortKey` of
-[version/sortkey.go](../../../internal/formats/maven/version/sortkey.go), `ParseRange` and `ParseConstraint` of
-[version/ranges.go](../../../internal/formats/maven/version/ranges.go); unit `TestR_MVN_004_*` over 1,184 pairs of Maven's reference
+[version/version.go](../../../internal/formats/maven2/version/version.go), `SortKey` of
+[version/sortkey.go](../../../internal/formats/maven2/version/sortkey.go), `ParseRange` and `ParseConstraint` of
+[version/ranges.go](../../../internal/formats/maven2/version/ranges.go); unit `TestR_MVN_004_*` over 1,184 pairs of Maven's reference
 tests, and the port compared with Maven Resolver 2.0.27 itself on 205,984 comparisons without a difference [V, run on 2026-12-13]. The
 `400` is built (MVN-2): unit `TestR_MVN_006_APathOutsideTheLayoutIsRefused`. The lines are built (MVN-7): `VersionLine` of
 [cleanup.go](../../../internal/formats/maven/cleanup.go); kit check 11, unit `TestR_MVN_004_AVersionLineIsItsLeadingNumbers`.
@@ -203,7 +203,7 @@ tests, and the port compared with Maven Resolver 2.0.27 itself on 205,984 compar
 - **Order** is Maven Resolver's generic version scheme ([version order](https://maven.apache.org/pom.html#version-order-specification)):
   numbers compared as numbers, the qualifiers `alpha` < `beta` < `milestone` < `rc` = `cr` < `snapshot` < the release < `sp`, other
   qualifiers after them in lexical order, `a1`, `b1`, `m1` short forms, trailing zeros ignored (`1.0` = `1`). Two strings the order
-  makes equal are distinct versions ordered by their string (Q-MVN-4). A leaf `internal/formats/maven/version` holds it, with the
+  makes equal are distinct versions ordered by their string (Q-MVN-4). A leaf `internal/formats/maven2/version` holds it, with the
   reference vectors of Maven's own tests as the unit test.
 - **A pre-release** is a version with a qualifier the order places below the release (`alpha`, `beta`, `milestone`, `rc`, `cr`) and every
   snapshot version (`-SNAPSHOT`). The stored `Prerelease` answer feeds the cleanup's `prereleasesOnly` (R-STOR-038) and the exposure's

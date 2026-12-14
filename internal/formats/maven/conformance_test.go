@@ -9,7 +9,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
-	"github.com/guided-traffic/quader/internal/formats/maven/version"
+	"github.com/guided-traffic/quader/internal/formats/maven2/version"
 )
 
 // conformance is the fixture of the kit over the local class (R-MVN-001, R-MVN-002): a deploy goes through the PUT route into the

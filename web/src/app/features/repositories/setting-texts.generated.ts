@@ -80,6 +80,14 @@ export function settingTexts(): Readonly<Record<string, SettingTexts>> {
       title: $localize`:@@format-setting.deb.upstreamKeys.title:Upstream keys`,
       description: $localize`:@@format-setting.deb.upstreamKeys.description:The upstream's public signing keys, pasted as one armored OpenPGP block of up to 32\u00a0keys. With them Quader checks every release before storing it; a mirror and a member of a virtual repository need them.`,
     },
+    '/generic/moduleLayout': {
+      title: $localize`:@@format-setting.generic.moduleLayout.title:Module layout`,
+      description: $localize`:@@format-setting.generic.moduleLayout.description:Reads the module and its version from each path laid out as Maven 2\u00a0lays it out: the group's folders, the artifact, the version, then the file. Cleanup rules can then keep a module's newest versions and its latest version can be looked up; files are stored and served the same either way.`,
+      values: {
+        maven: $localize`:@@format-setting.generic.moduleLayout.value.maven:Maven 2\u00a0layout`,
+        none: $localize`:@@format-setting.generic.moduleLayout.value.none:None`,
+      },
+    },
     '/go/checksumDatabase': {
       title: $localize`:@@format-setting.go.checksumDatabase.title:Checksum database`,
       description: $localize`:@@format-setting.go.checksumDatabase.description:The checksum database a fetched module is checked against before it is stored, written as for GOSUMDB: the name of the public Go database, optionally followed by the address of a mirror, or another database's key followed by its address. Leave it empty to check nothing.`,

@@ -62,6 +62,14 @@ export function capsOf(format: string): ConditionCaps {
   return perFormat(CAPS, format, { versioned: true, lines: false, prereleases: true });
 }
 
+/**
+ * What a repository's own rule offers: its format's conditions, and in a generic repository whose module layout is `maven` the versions
+ * of its modules, as a Maven repository's (formats/generic.md R-GENERIC-012). Its unit stays the file: a run counts the files it takes.
+ */
+export function capsOfRepository(format: string, moduleLayout?: string | null): ConditionCaps {
+  return format === 'generic' && moduleLayout === 'maven' ? capsOf('maven') : capsOf(format);
+}
+
 /** What every one of several formats answers to: an instance-wide rule offers a condition only where each of its formats does. */
 export function capsOfAll(formats: readonly string[]): ConditionCaps {
   if (formats.length === 0) return { versioned: true, lines: true, prereleases: true };
@@ -355,8 +363,8 @@ export interface CleanupDraft {
  * package, executed by the button; the other figures stand in their fields for when a condition is ticked (older than 365 days, 14
  * days after being scheduled). An instance-wide rule reaches every local repository of npm.
  */
-export function newDraft(scope: CleanupScope, format: string | null): CleanupDraft {
-  const caps = format ? capsOf(format) : capsOfAll(['npm']);
+export function newDraft(scope: CleanupScope, format: string | null, moduleLayout?: string | null): CleanupDraft {
+  const caps = format ? capsOfRepository(format, moduleLayout) : capsOfAll(['npm']);
   return {
     key: '',
     description: '',

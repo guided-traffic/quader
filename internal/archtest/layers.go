@@ -11,7 +11,7 @@ import (
 type layer int
 
 const (
-	layerLeaf   layer = iota // config, errs, buildinfo, qname, observability, cache, meta, rowfilter, backup/tables, backup/target, tlsfiles, formats/catalog, wellknown, formats/untrusted, formats/versionkey, servefacts, formats/nuget/{id,version,nupkg,nuspec}, formats/deb/{control,debfile,version,index,archivekeys,advisorykey}, formats/oci/manifest, formats/chartarchive, formats/terraform/{version,moduledoc,providerdocs}, formats/pypi/{pep440,names,dist}, formats/helm/version, formats/go/{modpath,version,gomodfile,modzip}, formats/maven/{version,layout,pom,metadata,jar}, formats/<id>/rows, auth/scope, ci/{reason,claims,subject}, auth/jws, vuln/{advisory,match,osv,metrics,runtimeeol}, mirror/discover, docs/manual: usable from every layer
+	layerLeaf   layer = iota // config, errs, buildinfo, qname, observability, cache, meta, rowfilter, backup/tables, backup/target, tlsfiles, formats/catalog, wellknown, formats/untrusted, formats/versionkey, servefacts, formats/nuget/{id,version,nupkg,nuspec}, formats/deb/{control,debfile,version,index,archivekeys,advisorykey}, formats/oci/manifest, formats/chartarchive, formats/terraform/{version,moduledoc,providerdocs}, formats/pypi/{pep440,names,dist}, formats/helm/version, formats/go/{modpath,version,gomodfile,modzip}, formats/maven2/{version,layout}, formats/maven/{pom,metadata,jar}, formats/<id>/rows, auth/scope, ci/{reason,claims,subject}, auth/jws, vuln/{advisory,match,osv,metrics,runtimeeol}, mirror/discover, docs/manual: usable from every layer
 	layerInfra               // meta/postgres, blob, cluster, outbound, secrets
 	layerDomain              // repository, proxy, virtual, formatdata, authz, project, auth, jobs, audit, backup, manual, mirror, remotecuration/{rules/store,catalogue,queue,requests,retention}
 	layerEdge                // httpserver, api/v1, webui, formats
@@ -211,13 +211,16 @@ func layerTable() []layerRule {
 		{"internal/formats/go/version", layerLeaf},
 		{"internal/formats/go/gomodfile", layerLeaf},
 		{"internal/formats/go/modzip", layerLeaf},
-		// The Maven rule libraries import only internal/formats/versionkey, internal/formats/untrusted, the standard library and each
-		// other: Maven Resolver's version order, its ranges and their sort key (version), the Maven 2 layout's paths (layout), the
-		// POM's facts (pom), the computed maven-metadata.xml (metadata) and a JAR's plugin prefix and class-file version (jar). Leaves
-		// so that the format (edge), its data port and its vulnerability adapter read a path, a version and a POM one way
-		// (formats/maven.md R-MVN-003, R-MVN-004, R-MVN-007, R-MVN-010, R-MVN-023).
-		{"internal/formats/maven/version", layerLeaf},
-		{"internal/formats/maven/layout", layerLeaf},
+		// The rules of the Maven 2 layout import only internal/formats/versionkey, the standard library and each other: Maven
+		// Resolver's version order, its ranges and their sort key (version) and the layout's paths (layout). Leaves that name no
+		// format, so that the formats maven and generic read a path and a version one way (formats/maven.md R-MVN-003, R-MVN-004;
+		// formats/generic.md R-GENERIC-012, ADR-523).
+		{"internal/formats/maven2/version", layerLeaf},
+		{"internal/formats/maven2/layout", layerLeaf},
+		// The Maven rule libraries import only the Maven 2 layout's leaves, internal/formats/untrusted, the standard library and each
+		// other: the POM's facts (pom), the computed maven-metadata.xml (metadata) and a JAR's plugin prefix and class-file version
+		// (jar). Leaves so that the format (edge), its data port and its vulnerability adapter read a POM one way (formats/maven.md
+		// R-MVN-007, R-MVN-010, R-MVN-023).
 		{"internal/formats/maven/pom", layerLeaf},
 		{"internal/formats/maven/metadata", layerLeaf},
 		{"internal/formats/maven/jar", layerLeaf},

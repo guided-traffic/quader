@@ -18,7 +18,8 @@ Delete old versions by rules, once or on a schedule, at once or after a schedule
 | **Then** | **Schedule them for deletion** (deleted by the button, or at a time, or N days after being scheduled) or **Delete them at once** | scheduled, deleted by the button |
 
 **Advanced settings** holds package, version or path patterns and a description. A condition the format cannot answer is not offered: Debian
-and the ClamAV definitions have no major and minor order, a generic repository has files instead of versions.
+and the ClamAV definitions have no major and minor order, a generic repository has files instead of versions. A generic repository whose
+**Module layout** is the Maven 2 layout ([Generic files](../formats/files.md#settings)) has versions in its own rules.
 
 ![The editor of a new rule for an npm repository](../shots/cleanup-editor.light.png)
 

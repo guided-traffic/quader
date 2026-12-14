@@ -274,9 +274,12 @@ func (x *executor) exec(ctx context.Context) {
 		}
 		f := x.s.o.Formats.For(repo.Format)
 		x.ev.fmt = f
-		if x.s.o.Formats.Versioned(repo.Format) {
+		switch {
+		case x.s.o.Formats.Versioned(repo.Format):
 			x.versions(ctx, repo, f)
-		} else {
+		case x.snap.Spec.versions():
+			x.moduleFiles(ctx, repo, f)
+		default:
 			x.files(ctx, repo)
 		}
 	}
@@ -932,6 +935,47 @@ func (x *executor) files(ctx context.Context, repo repository.Repository) {
 			return
 		}
 	}
+}
+
+// moduleFiles runs a rule that names versions over a repository whose unit is the file and whose setting names a layout of modules
+// (R-GENERIC-012): a first pass over its files gathers the versions of each module and decides the rule over them, the second acts on
+// the files of the selected versions as files does. A file stored after the first pass belongs to no selected version and stays. A
+// repository that identifies no modules (its setting changed after the rule was saved) is noted as skipped: the rule's versions select
+// nothing there.
+func (x *executor) moduleFiles(ctx context.Context, repo repository.Repository, f Format) {
+	mods := f.Modules(repo)
+	if mods == nil {
+		x.skip(ctx, repo, "Not judged: the repository identifies no modules, so the rule's conditions and patterns of versions select "+
+			"nothing in it. They apply while its module layout names a layout.")
+		return
+	}
+	g := newModuleVersions(mods)
+	var after int64
+	for x.check(ctx) {
+		var units []Unit
+		err := x.s.inTx(ctx, func(_ meta.Tx, qs *q.Queries) error {
+			rows, err := qs.CleanupFileUnits(ctx, q.CleanupFileUnitsParams{RepoID: repo.NumericID(), AfterID: after, Ids: []int64{}, MaxRows: x.rows()})
+			if err == nil {
+				units = fileUnits(rows)
+			}
+			return err
+		})
+		if err != nil {
+			x.fail(err)
+			return
+		}
+		g.add(units)
+		if len(units) < int(x.rows()) {
+			break
+		}
+		after = units[len(units)-1].ItemID
+	}
+	if x.stop != "" || x.err != nil {
+		return
+	}
+	x.ev.mods = x.ev.Modules(g)
+	defer func() { x.ev.mods = nil }()
+	x.files(ctx, repo)
 }
 
 // filePage evaluates and acts on one page of files.

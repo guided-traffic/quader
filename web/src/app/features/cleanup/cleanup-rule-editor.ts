@@ -24,8 +24,8 @@ import {
   CleanupDraft,
   ConditionCaps,
   DraftField,
-  capsOf,
   capsOfAll,
+  capsOfRepository,
   draftOf,
   draftProblems,
   fieldOfPointer,
@@ -91,6 +91,11 @@ export class CleanupRuleEditor implements HasUnsavedChanges {
     loader: async ({ params }) => (params ? (await this.repositories.get(params)).value : null),
   });
   protected readonly format = computed(() => valueOf(this.repository)?.format ?? null);
+  /** A generic repository's module layout, which gives its own rules the versions of its modules (R-GENERIC-012). */
+  private readonly moduleLayout = computed(() => {
+    const r = valueOf(this.repository);
+    return r && 'generic' in r ? (r.generic?.moduleLayout ?? null) : null;
+  });
   protected readonly remote = computed(() => valueOf(this.repository)?.class === 'remote');
   /** The formats an instance-wide rule can reach: every format but the ClamAV definitions, a system repository's (Q-UI-1203). */
   protected readonly formats = resource({
@@ -114,7 +119,7 @@ export class CleanupRuleEditor implements HasUnsavedChanges {
   protected readonly caps = computed<ConditionCaps>(() => {
     if (this.scope().kind === 'instance') return capsOfAll(this.draft().formats);
     const f = this.format();
-    return f ? capsOf(f) : { versioned: true, lines: false, prereleases: false };
+    return f ? capsOfRepository(f, this.moduleLayout()) : { versioned: true, lines: false, prereleases: false };
   });
   protected readonly unit = computed(() => unitOf(this.scope().kind === 'instance' ? this.draft().formats : this.format() ? [this.format()!] : []));
 
@@ -240,7 +245,7 @@ export class CleanupRuleEditor implements HasUnsavedChanges {
       const scope = this.scope();
       if (this.isNew()) {
         if (scope.kind === 'repository' && !this.format()) return;
-        untracked(() => this.start(newDraft(scope, this.format())));
+        untracked(() => this.start(newDraft(scope, this.format(), this.moduleLayout())));
         return;
       }
       const l = valueOf(this.loaded);

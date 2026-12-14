@@ -28,6 +28,20 @@ type Format interface {
 	// Withheld returns the ids of the versions of the repository the format does not serve (ViewAdapter.Withheld): a version a
 	// restore's replay withheld is the administrator's (R-HA-054), never a rule's candidate.
 	Withheld(ctx context.Context, repo string) (map[int64]bool, error)
+	// Modules reads the modules and versions of a repository of a format whose unit is the file, when the repository's setting names
+	// a layout (formats.ModuleLayouter, formats/generic.md R-GENERIC-012); nil for a repository that identifies none.
+	Modules(repo repository.Repository) Modules
+}
+
+// Modules reads a repository's paths as the files of modules and their versions (formats.ModuleLayout): a rule that names a condition
+// or a pattern of versions selects the files of whole versions, each module's versions decided as a package's are.
+type Modules interface {
+	// Module is the module and version of a file's path; ok is false for a path outside the layout.
+	Module(path string) (module, version string, ok bool)
+	// Version is a version's sort key and whether it is a pre-release; ok is false for no version of the layout.
+	Version(version string) (sortKey []byte, prerelease, ok bool)
+	// VersionLine is the layout's release line of a version, as [Format.VersionLine].
+	VersionLine(version string) (major, minor, patch, line string, ok bool)
 }
 
 // NoFormat is the part of a format that has none of its own: no release lines (the two conditions refused), nothing protected,
@@ -52,6 +66,9 @@ func (NoFormat) Protected(context.Context, repository.Repository, string) (map[s
 
 // Withheld implements [Format].
 func (NoFormat) Withheld(context.Context, string) (map[int64]bool, error) { return nil, nil }
+
+// Modules implements [Format].
+func (NoFormat) Modules(repository.Repository) Modules { return nil }
 
 // Unit is one version of a package, or one file of a format whose unit is the file, with what the conditions read.
 type Unit struct {
@@ -107,6 +124,8 @@ type eval struct {
 	cond Conditions
 	m    matcher
 	fmt  Format
+	// mods is the selection of a repository whose files are read as modules' versions (R-GENERIC-012), nil for every other.
+	mods *moduleSel
 }
 
 func newEval(s Spec, f Format, now time.Time) (eval, error) {
@@ -148,16 +167,110 @@ func (e eval) dateConditions(u Unit, file bool) bool {
 }
 
 // Files selects of files (a format whose unit is the file) the ones the rule selects, keeping their order. kept are the ids a person
-// kept against the rule.
+// kept against the rule. In a repository read as modules, a file is selected when its version was ([eval.Modules]) and the rule's
+// paths admit it; the conditions were decided on the version, and the file carries its module and version.
 func (e eval) Files(units []Unit, kept map[int64]bool) []Unit {
 	var out []Unit
 	for _, u := range units {
-		if !kept[u.id()] && e.dateConditions(u, true) {
+		if kept[u.id()] {
+			continue
+		}
+		if e.mods != nil {
+			module, version, ok := e.mods.m.Module(u.Path)
+			if ok && e.mods.sel[moduleVersion{module, version}] && e.m.paths.Admits(u.Path) {
+				u.Package, u.Version = module, version
+				out = append(out, u)
+			}
+			continue
+		}
+		if e.dateConditions(u, true) {
 			out = append(out, u)
 		}
 	}
 	return out
 }
+
+// moduleVersion is a version of a module.
+type moduleVersion struct{ module, version string }
+
+// moduleSel is what a rule selects of a repository read as modules: the versions, decided once at the run's start.
+type moduleSel struct {
+	m   Modules
+	sel map[moduleVersion]bool
+}
+
+// moduleVersions gathers files into one unit per version of a module: its sort key and pre-release flag, its creation the earliest of
+// its files', its last download the latest, its size theirs together. A file outside the layout is no version's. ids numbers the
+// versions within the run; they leave no evaluation.
+type moduleVersions struct {
+	m     Modules
+	units map[moduleVersion]*Unit
+}
+
+func newModuleVersions(m Modules) *moduleVersions {
+	return &moduleVersions{m: m, units: map[moduleVersion]*Unit{}}
+}
+
+// add takes a page of files.
+func (g *moduleVersions) add(files []Unit) {
+	for _, f := range files {
+		module, version, ok := g.m.Module(f.Path)
+		if !ok {
+			continue
+		}
+		key, pre, ok := g.m.Version(version)
+		if !ok {
+			continue
+		}
+		mv := moduleVersion{module, version}
+		u := g.units[mv]
+		if u == nil {
+			g.units[mv] = &Unit{
+				VersionID: int64(len(g.units) + 1), Package: module, Version: version, SortKey: key, Prerelease: pre,
+				Created: f.Created, LastDownload: f.LastDownload, Size: f.Size,
+			}
+			continue
+		}
+		if f.Created.Before(u.Created) {
+			u.Created = f.Created
+		}
+		if f.LastDownload.After(u.LastDownload) {
+			u.LastDownload = f.LastDownload
+		}
+		u.Size += f.Size
+	}
+}
+
+// Modules decides the rule over the versions of each module as over a package's (the latest, the newest N, the release lines with the
+// layout's, pre-releases, the patterns and the dates of the version) and returns the selection Files reads.
+func (e eval) Modules(g *moduleVersions) *moduleSel {
+	byModule := map[string][]Unit{}
+	for _, u := range g.units {
+		byModule[u.Package] = append(byModule[u.Package], *u)
+	}
+	e.fmt = moduleLines{g.m}
+	out := &moduleSel{m: g.m, sel: map[moduleVersion]bool{}}
+	for _, units := range byModule {
+		for _, u := range e.Package(units, nil, nil) {
+			out.sel[moduleVersion{u.Package, u.Version}] = true
+		}
+	}
+	return out
+}
+
+// moduleLines is a format part whose release lines are a layout's.
+type moduleLines struct{ m Modules }
+
+func (moduleLines) Lines() (bool, string) { return true, "" }
+func (l moduleLines) VersionLine(v string) (major, minor, patch, line string, ok bool) {
+	return l.m.VersionLine(v)
+}
+
+func (moduleLines) Protected(context.Context, repository.Repository, string) (map[string]bool, error) {
+	return nil, nil
+}
+func (moduleLines) Withheld(context.Context, string) (map[int64]bool, error) { return nil, nil }
+func (l moduleLines) Modules(repository.Repository) Modules                  { return l.m }
 
 // order sorts the versions of a package newest first: the versions the format ranks by their key, then the strings it does not rank,
 // newest first by their time (api-and-ui.md Q-API-431).

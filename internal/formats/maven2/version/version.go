@@ -6,8 +6,9 @@
 // The order is a port of GenericVersion of Maven Resolver 2.0.27, the resolver of Maven 3.10.3 (maven-resolver-util,
 // org.eclipse.aether.util.version), and is held to it by the reference vectors of Maven's own tests (version_test.go).
 //
-// It is a leaf: it imports internal/formats/versionkey and the standard library only, so that the format, its data port and the
-// exposure rules order and range a version one way.
+// It is a leaf that names no format: it imports internal/formats/versionkey and the standard library only, so that the Maven format, its
+// data port, the exposure rules and a generic repository in the Maven 2 layout (formats/generic.md R-GENERIC-012) order and range a version
+// one way.
 package version
 
 import (
@@ -104,3 +105,35 @@ func Compare(a, b string) int {
 
 // Sort sorts versions oldest first by Compare.
 func Sort(vs []string) { slices.SortFunc(vs, Compare) }
+
+// Line reads a version for the cleanup rules (storage.md R-STOR-038, R-MVN-004, R-MVN-025): one line, its leading numbers as major,
+// minor and patch, each the digits of a dot-separated part up to the first other character (`4.3-SNAPSHOT` is 4, 3, 0; `1.0.0.RELEASE`
+// 1, 0, 0; `2.0-rc1` 2, 0, 0), a number it does not write "0", a leading zero dropped. A pre-release and a snapshot version are in the
+// numbers of the release they precede. A version that does not start with a number (`RELEASE`, `v1.0`) has no line.
+func Line(v string) (major, minor, patch, line string, ok bool) {
+	if Check(v) != nil {
+		return "", "", "", "", false
+	}
+	nums := [3]string{"0", "0", "0"}
+	rest := v
+	for i := range nums {
+		n := 0
+		for n < len(rest) && rest[n] >= '0' && rest[n] <= '9' {
+			n++
+		}
+		if n == 0 {
+			if i == 0 {
+				return "", "", "", "", false
+			}
+			break
+		}
+		if d := strings.TrimLeft(rest[:n], "0"); d != "" {
+			nums[i] = d
+		}
+		if n == len(rest) || rest[n] != '.' {
+			break
+		}
+		rest = rest[n+1:]
+	}
+	return nums[0], nums[1], nums[2], "", true
+}

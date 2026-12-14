@@ -615,6 +615,7 @@ export interface DocPages {
     | 'download-links'
     | 'endpoints'
     | 'files'
+    | 'generic'
     | 'groups'
     | 'items'
     | 'jobs'

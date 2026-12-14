@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/formats/maven/layout"
-	"github.com/guided-traffic/quader/internal/formats/maven/version"
+	"github.com/guided-traffic/quader/internal/formats/maven2/layout"
+	"github.com/guided-traffic/quader/internal/formats/maven2/version"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 

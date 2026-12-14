@@ -240,6 +240,9 @@ func formatAllowed() []string {
 		// The readers of a Helm chart, a leaf: the OCI format reads a chart's README and values with it and the Helm format its
 		// Chart.yaml, image list and provenance, each one reader of one untrusted form (architecture.md Q-ARCH-1195, Q-ARCH-1210).
 		"internal/formats/chartarchive",
+		// The rules of the Maven 2 layout, leaves: the Maven format reads its paths and versions with them, and a generic repository
+		// whose generic.moduleLayout is maven its modules (formats/generic.md R-GENERIC-012, ADR-523).
+		"internal/formats/maven2/version", "internal/formats/maven2/layout",
 	}
 }
 

@@ -4,7 +4,7 @@ import (
 	_ "embed" // the settings schema
 	"encoding/json"
 
-	"github.com/guided-traffic/quader/internal/formats/maven/version"
+	"github.com/guided-traffic/quader/internal/formats/maven2/version"
 )
 
 // settingsSchema is the JSON Schema 2020-12 of the maven member of a repository document: versionPolicy (R-MVN-005), and the sweep of

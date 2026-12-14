@@ -134,6 +134,8 @@ tags:
     description: The Ansible Galaxy format's management operations - the token of the screens' publish, import tasks and tombstones (F0).
   - name: npm
     description: The npm format's management operations - the build tool's lookup of one version.
+  - name: generic
+    description: The generic format's management operations - the latest version of a module in a repository whose paths follow a layout.
   # <<< M1 repository
   #
   # >>> upstream
@@ -27180,6 +27182,66 @@ paths:
         "503":
           $ref: "#/components/responses/Unavailable"
   # <<< FC-3 npm
+  # >>> FC-41 generic
+  /api/v1/projects/{projectKey}/repositories/{repoKey}/generic/latest-version:
+    parameters:
+      - $ref: "#/components/parameters/ProjectKey"
+      - $ref: "#/components/parameters/RepoKey"
+      - name: module
+        in: query
+        required: true
+        description: The module as the repository's layout names it; for `maven`, `<groupId>:<artifactId>` (`org.acme:app`).
+        schema:
+          type: string
+          minLength: 3
+          maxLength: 1024
+    get:
+      operationId: getGenericLatestVersion
+      tags: [generic]
+      summary: Look up the latest version of a module in a generic repository
+      description: |
+        The latest version of a module in a generic local repository whose `generic.moduleLayout` names a layout (formats/generic.md
+        R-GENERIC-012): the highest release by the layout's order of versions (Maven Resolver's for `maven`), else the highest
+        pre-release, among the version folders that hold at least one file of the module the caller may read, as `/files/` would
+        serve it. A script fetches the module's file from `folder` below the repository's file URL. Needs `read` on the repository; a
+        module without such a version answers `404`, a `module` the layout does not read `400`. A repository of another format or
+        class, or one whose `generic.moduleLayout` is `none`, answers `405 not_applicable`.
+      x-quader-permission:
+        action: read
+        repository: path.repoKey
+        project: path.projectKey
+      responses:
+        "200":
+          description: The latest version.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericLatestVersion"
+              example:
+                module: org.acme:app
+                version: 2.1.0
+                folder: org/acme/app/2.1.0
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "405":
+          description: The repository identifies no modules (`not_applicable`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  # <<< FC-41 generic
   # >>> T-22 search
   /api/v1/search/suggestions:
     get:
@@ -41563,6 +41625,8 @@ components:
           $ref: "#/components/schemas/MavenSettings"
         go:
           $ref: "#/components/schemas/GoSettings"
+        generic:
+          $ref: "#/components/schemas/GenericSettings"
         vulnerabilities:
           $ref: "#/components/schemas/VulnerabilitySettings"
         malware:
@@ -52175,6 +52239,24 @@ components:
             Remote repositories (R-GO-012, R-GO-014). Comma-separated module path prefixes, in the form of GONOSUMDB, that are never
             looked up in the checksum database: their versions are stored as not checked, and a lookup of one through the relay
             answers 404 without a request.
+    GenericSettings:
+      type: object
+      additionalProperties: false
+      description: |
+        The settings of the generic format, the `generic` member of a repository document (R-REPO-004, formats/generic.md
+        R-GENERIC-012). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
+        `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. An omitted setting
+        takes its default.
+      properties:
+        moduleLayout:
+          type: string
+          enum: [none, maven]
+          default: none
+          description: |
+            Local repositories (R-GENERIC-012). The layout by which a repository's paths name modules and versions: `maven` reads
+            `<group>/<artifact>/<version>/<artifact>-<version>[-<classifier>].<ext>` as the module `<groupId>:<artifactId>` at that
+            version, for a cleanup rule's conditions over versions and `GET …/generic/latest-version`. `none` identifies no module.
+            Files are stored and served the same either way.
     AnsibleImportTask:
       type: object
       required: [id, state, namespace, name, version, createdAt, finishedAt, error, messages]
@@ -52314,6 +52396,20 @@ components:
           description: The armored signature as it was posted.
     # <<< F0 ansible
     # >>> FC-3 npm
+    GenericLatestVersion:
+      type: object
+      description: The latest version of a module in a generic repository (formats/generic.md R-GENERIC-012).
+      required: [module, version, folder]
+      properties:
+        module:
+          type: string
+          description: The module as asked.
+        version:
+          type: string
+          description: The highest release, else the highest pre-release, by the layout's order.
+        folder:
+          type: string
+          description: The version's folder below the repository's root, without a trailing slash.
     NpmVersion:
       type: object
       required: [repository, name, version, integrity, shasum, sha256, size, publishedAt, publishedBy]

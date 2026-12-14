@@ -42,6 +42,7 @@ output "npm_members" {
 - `disabled` (Boolean)
 - `exclude_patterns` (List of String) Local and virtual repositories (R-REPO-005); a remote has none and answers `422 not_applicable` (R-CUR-002).
 - `format` (String) The format.
+- `generic` (Attributes) The settings of the generic format, the `generic` member of a repository document (R-REPO-004, formats/generic.md R-GENERIC-012). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. An omitted setting takes its default. (see [below for nested schema](#nestedatt--generic))
 - `go` (Attributes) The settings of the Go format, the `go` member of a repository document (R-REPO-004, formats/go.md R-GO-012). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. An omitted setting takes its default. (see [below for nested schema](#nestedatt--go))
 - `hide_existence` (String)
 - `huggingface` (Attributes) The settings of the Hugging Face format, the `huggingface` member of a repository document (R-REPO-004, formats/huggingface.md R-HF-012). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. The format has the remote class alone. An omitted setting takes its default. (see [below for nested schema](#nestedatt--huggingface))
@@ -97,6 +98,14 @@ Read-Only:
 - `suites` (List of String) Suites (below `dists/`) to mirror; required in mode `mirror` (`422 deb_mirror_suites_required`).
 - `translations` (List of String) Languages of `i18n/Translation-<language>` kept.
 
+
+
+<a id="nestedatt--generic"></a>
+### Nested Schema for `generic`
+
+Read-Only:
+
+- `module_layout` (String) Local repositories (R-GENERIC-012). The layout by which a repository's paths name modules and versions: `maven` reads `<group>/<artifact>/<version>/<artifact>-<version>[-<classifier>].<ext>` as the module `<groupId>:<artifactId>` at that version, for a cleanup rule's conditions over versions and `GET …/generic/latest-version`. `none` identifies no module. Files are stored and served the same either way.
 
 
 <a id="nestedatt--go"></a>

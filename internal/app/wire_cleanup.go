@@ -18,7 +18,7 @@ import (
 // in every role (a web replica answers the API and queues runs, a worker runs them); the job cleanup-run on the queue default, one
 // attempt; the task cleanup-dispatch on the queue dispatch (Q-ARCH-1106). The engine removes through the item store, which the files
 // area builds later, and asks the formats through the contract's optional VersionLiner and CleanupProtector (W82-B) and their view
-// adapters.
+// adapters, and reads the modules of a repository whose setting names a layout through formats.ModuleLayouter.
 
 // cleanupState is the App's part of the engine, built once.
 type cleanupState struct {
@@ -85,7 +85,7 @@ func (f cleanupFormats) Versioned(format string) bool {
 func (f cleanupFormats) For(format string) cleanup.Format {
 	caps := formats.CapabilitiesFor(formats.ID(format))
 	ports := part[formatPortsArea](f.a.parts)
-	out := cleanupFormat{liner: caps.VersionLine, protector: caps.CleanupProtector}
+	out := cleanupFormat{liner: caps.VersionLine, protector: caps.CleanupProtector, modules: caps.ModuleLayout}
 	if ports.bindings != nil {
 		out.ports = ports.bindings
 	}
@@ -103,6 +103,16 @@ type cleanupFormat struct {
 	protector formats.CleanupProtector
 	ports     formats.DataPorts
 	withheld  func(ctx context.Context, repos []string) ([]int64, error)
+	modules   formats.ModuleLayouter
+}
+
+// Modules is the layout of modules the repository's setting names (formats.ModuleLayouter, formats/generic.md R-GENERIC-012), nil for
+// none.
+func (f cleanupFormat) Modules(repo repository.Repository) cleanup.Modules {
+	if f.modules == nil {
+		return nil
+	}
+	return f.modules.ModuleLayout(repo.Config) // a nil layout converts to a nil Modules
 }
 
 // Lines answers the contract's refusal (formats.NoVersionLine) for a format without release lines.

@@ -3,6 +3,7 @@ import { cleanupRule, cleanupRun } from '../../api/testing/fakes-cleanup';
 import {
   capsOf,
   capsOfAll,
+  capsOfRepository,
   conditionTexts,
   draftOf,
   draftProblems,
@@ -26,6 +27,10 @@ describe('The cleanup rules in words and as a form (R-STOR-037, R-STOR-038)', ()
     // The owner's answer "a" to O3 of W-82: Debian has no release line, and no pre-releases.
     expect(capsOf('deb')).toEqual({ versioned: true, lines: false, prereleases: false });
     expect(capsOf('generic')).toEqual({ versioned: false, lines: false, prereleases: false });
+    // R-GENERIC-012: a generic repository in the Maven 2 layout offers its modules' versions as a Maven repository does.
+    expect(capsOfRepository('generic', 'maven')).toEqual(capsOf('maven'));
+    expect(capsOfRepository('generic', 'none')).toEqual(capsOf('generic'));
+    expect(capsOfRepository('npm', 'maven')).toEqual(capsOf('npm'));
     // A format the table does not know is offered no order condition.
     expect(capsOf('cargo').lines).toBe(false);
     expect(capsOfAll(['npm', 'deb'])).toEqual({ versioned: true, lines: false, prereleases: false });
@@ -68,6 +73,7 @@ describe('The cleanup rules in words and as a form (R-STOR-037, R-STOR-038)', ()
     });
     // A format without versions starts without Keep the newest.
     expect(newDraft(repo, 'generic').keepNewest).toBe(false);
+    expect(newDraft(repo, 'generic', 'maven').keepNewest).toBe(true);
   });
 
   it('R-STOR-038 sends only the conditions the format offers, and paths for a format of files', () => {

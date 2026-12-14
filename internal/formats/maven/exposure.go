@@ -4,7 +4,7 @@ import (
 	"fmt"
 
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/formats/maven/version"
+	"github.com/guided-traffic/quader/internal/formats/maven2/version"
 )
 
 // Maven on an endpoint with exposure rules (R-MVN-024, R-EP-018, Q-MVN-21): the rules narrow packages `groupId:artifactId`, the paths of

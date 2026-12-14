@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/formats/maven/layout"
 	"github.com/guided-traffic/quader/internal/formats/maven/rows"
-	"github.com/guided-traffic/quader/internal/formats/maven/version"
+	"github.com/guided-traffic/quader/internal/formats/maven2/layout"
+	"github.com/guided-traffic/quader/internal/formats/maven2/version"
 )
 
 // The package screens of the format (R-MVN-021, R-MVN-023): a version row is keyed by its version folder and ordered by Maven's order

@@ -117,6 +117,14 @@ func (c Conditions) any() bool {
 // lines reports whether a condition of release lines is given.
 func (c Conditions) lines() bool { return c.NotInCurrentMajor || c.OlderPatchOfOlderMinor }
 
+// versions reports whether the spec names a condition or a pattern over versions: in a repository read as modules (R-GENERIC-012) it
+// selects whole versions, and without modules it selects nothing.
+func (s Spec) versions() bool {
+	c := s.Conditions
+	return c.KeepNewest > 0 || c.lines() || c.PrereleasesOnly ||
+		len(s.Packages.Include)+len(s.Packages.Exclude)+len(s.Versions.Include)+len(s.Versions.Exclude) > 0
+}
+
 // Patterns are an include and an exclude list of one dimension: a unit matches when it matches an include pattern, if there is one,
 // and no exclude pattern. An exclude is the "protected" version or package of a rule.
 type Patterns struct {

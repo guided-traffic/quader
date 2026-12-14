@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/guided-traffic/quader/internal/formats/generic/settings.schema.json",
+  "title": "Generic repository settings",
+  "description": "The generic member of a repository document. A member lists the classes it applies to in x-quader-classes; a member of another class is refused as not applicable. An omitted setting takes its default.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "moduleLayout": {
+      "title": "Module layout",
+      "description": "Reads the module and its version from each path laid out as Maven 2 lays it out: the group's folders, the artifact, the version, then the file. Cleanup rules can then keep a module's newest versions and its latest version can be looked up; files are stored and served the same either way.",
+      "type": "string",
+      "enum": ["none", "maven"],
+      "default": "none",
+      "x-quader-enum-titles": {
+        "none": "None",
+        "maven": "Maven 2 layout"
+      },
+      "x-quader-classes": ["local"]
+    }
+  }
+}

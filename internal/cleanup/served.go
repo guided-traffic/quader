@@ -70,17 +70,22 @@ func (x *executor) skipServed(ctx context.Context, repo repository.Repository) b
 	if reason == "" {
 		return false
 	}
+	x.skip(ctx, repo, reason)
+	return true
+}
+
+// skip notes a repository the run does not judge as an item with the reason (ItemSkipped).
+func (x *executor) skip(ctx context.Context, repo repository.Repository, reason string) {
 	row := itemRow{RepoID: repo.NumericID(), Repository: repo.Name.String(), Status: ItemSkipped, Message: reason}
 	if x.draft != nil {
 		// An unsaved rule's preview names the skipped repository among its items, written nowhere (Q-STOR-554).
 		x.draft.add([]itemRow{row})
-		return true
+		return
 	}
 	if err := x.s.inTx(ctx, func(_ meta.Tx, qs *q.Queries) error {
 		return insertItems(ctx, qs, x.run.ID, []itemRow{row})
 	}); err != nil {
 		x.fail(err)
 	}
-	x.s.o.Log.Info("cleanup: a repository was not judged, a Bastion's downloads are not known", "run", x.run.ID, "repository", repo.Name.String(), "reason", reason)
-	return true
+	x.s.o.Log.Info("cleanup: a repository was not judged", "run", x.run.ID, "repository", repo.Name.String(), "reason", reason)
 }

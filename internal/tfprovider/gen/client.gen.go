@@ -330,6 +330,24 @@ func (e FormatNamespacesKind) Valid() bool {
 	}
 }
 
+// Defines values for GenericSettingsModuleLayout.
+const (
+	GenericSettingsModuleLayoutMaven GenericSettingsModuleLayout = "maven"
+	GenericSettingsModuleLayoutNone  GenericSettingsModuleLayout = "none"
+)
+
+// Valid indicates whether the value is a known member of the GenericSettingsModuleLayout enum.
+func (e GenericSettingsModuleLayout) Valid() bool {
+	switch e {
+	case GenericSettingsModuleLayoutMaven:
+		return true
+	case GenericSettingsModuleLayoutNone:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for JobErrorCode.
 const (
 	JobErrorCodeAttemptsExhausted JobErrorCode = "attempts_exhausted"
@@ -1792,6 +1810,24 @@ type FormatSignatureKind struct {
 	Role SignatureRole `json:"role"`
 }
 
+// GenericSettings The settings of the generic format, the `generic` member of a repository document (R-REPO-004, formats/generic.md
+// R-GENERIC-012). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
+// `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. An omitted setting
+// takes its default.
+type GenericSettings struct {
+	// ModuleLayout Local repositories (R-GENERIC-012). The layout by which a repository's paths name modules and versions: `maven` reads
+	// `<group>/<artifact>/<version>/<artifact>-<version>[-<classifier>].<ext>` as the module `<groupId>:<artifactId>` at that
+	// version, for a cleanup rule's conditions over versions and `GET …/generic/latest-version`. `none` identifies no module.
+	// Files are stored and served the same either way.
+	ModuleLayout *GenericSettingsModuleLayout `json:"moduleLayout,omitempty"`
+}
+
+// GenericSettingsModuleLayout Local repositories (R-GENERIC-012). The layout by which a repository's paths name modules and versions: `maven` reads
+// `<group>/<artifact>/<version>/<artifact>-<version>[-<classifier>].<ext>` as the module `<groupId>:<artifactId>` at that
+// version, for a cleanup rule's conditions over versions and `GET …/generic/latest-version`. `none` identifies no module.
+// Files are stored and served the same either way.
+type GenericSettingsModuleLayout string
+
 // GoSettings The settings of the Go format, the `go` member of a repository document (R-REPO-004, formats/go.md R-GO-012). The document
 // of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember`
 // fails on any difference between the two. An omitted setting takes its default.
@@ -2780,6 +2816,12 @@ type Repository struct {
 
 	// Format Fixed at creation; the names of `GET /api/v1/formats`.
 	Format string `json:"format"`
+
+	// Generic The settings of the generic format, the `generic` member of a repository document (R-REPO-004, formats/generic.md
+	// R-GENERIC-012). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
+	// `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. An omitted setting
+	// takes its default.
+	Generic *GenericSettings `json:"generic,omitempty"`
 
 	// Go The settings of the Go format, the `go` member of a repository document (R-REPO-004, formats/go.md R-GO-012). The document
 	// of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember`

@@ -32,6 +32,28 @@ func (semverLines) Protected(context.Context, repository.Repository, string) (ma
 	return nil, nil
 }
 func (semverLines) Withheld(context.Context, string) (map[int64]bool, error) { return nil, nil }
+func (semverLines) Modules(repository.Repository) Modules                    { return nil }
+
+// pathModules is a stand-in for a layout of modules (formats.ModuleLayout): "<module>/<version>/<file>", the version as semverLines
+// reads it; any other path is outside the layout.
+type pathModules struct{}
+
+func (pathModules) Module(p string) (string, string, bool) {
+	parts := strings.Split(p, "/")
+	if len(parts) != 3 || key(parts[1])[0] != 0x01 {
+		return "", "", false
+	}
+	return parts[0], parts[1], true
+}
+
+func (pathModules) Version(v string) ([]byte, bool, bool) {
+	k := key(v)
+	return k, strings.Contains(v, "-"), k[0] == 0x01
+}
+
+func (pathModules) VersionLine(v string) (major, minor, patch, line string, ok bool) {
+	return semverLines{}.VersionLine(v)
+}
 
 // key is a sort key in the order of the numbers of "a.b.c", a pre-release below its release; "" is no version.
 func key(v string) []byte {
@@ -248,5 +270,82 @@ func TestR_STOR_041_AnExecutionDeletesOnlyWhatIsStillMarkedAndSelected(t *testin
 	sel, _ = x.candidates(x.ev.Package(v, nil, st.kept), v, st)
 	if got := versions(sel); !slices.Equal(got, []string{"1.0.0", "1.2.0"}) {
 		t.Fatalf("the button executed %v", got)
+	}
+}
+
+// files builds files of a repository: "path@ageDays".
+func files(specs ...string) []Unit {
+	var out []Unit
+	for i, s := range specs {
+		p, age, _ := strings.Cut(s, "@")
+		a, _ := strconv.Atoi(age)
+		out = append(out, Unit{ItemID: int64(100 + i), Path: p, Size: 10, Created: now.Add(-time.Duration(a) * 24 * time.Hour)})
+	}
+	return out
+}
+
+func paths(us []Unit) []string {
+	out := []string{}
+	for _, u := range us {
+		out = append(out, u.Path+"="+u.Package+"@"+u.Version)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// TestR_GENERIC_012_AModuleLayoutGivesFilesTheVersionsOfTheirModules: in a repository read as modules, a rule decides over each
+// module's versions as over a package's (the latest stays, the newest N stay, release lines, pre-releases, patterns of versions and
+// the dates of the version, its earliest file) and selects every file of a selected version; a file outside the layout, and a file of a
+// version the first pass did not see, are never selected. Unit, milliseconds, no data.
+func TestR_GENERIC_012_AModuleLayoutGivesFilesTheVersionsOfTheirModules(t *testing.T) {
+	stored := files(
+		"app/1.0.0/app.jar@300", "app/1.0.0/app.pom@300", "app/1.1.0/app.jar@200", "app/2.0.0/app.jar@100",
+		"app/2.1.0-rc.1/app.jar@50", "app/2.1.0/app.jar@40", "lib/0.1.0/lib.jar@300", "notes/readme.txt@400",
+	)
+	late := files("app/0.9.0/app.jar@500")[0] // stored after the first pass
+	late.ItemID = 999
+	for _, c := range []struct {
+		name string
+		spec Spec
+		want []string
+	}{
+		{
+			"keep the newest two of each module, a pre-release among them",
+			Spec{Conditions: Conditions{KeepNewest: 2}},
+			[]string{"app/1.0.0/app.jar=app@1.0.0", "app/1.0.0/app.pom=app@1.0.0", "app/1.1.0/app.jar=app@1.1.0", "app/2.0.0/app.jar=app@2.0.0"},
+		},
+		{
+			"older than 150 days, decided on the version's earliest file; the latest of lib stays",
+			Spec{Conditions: Conditions{OlderThanDays: 150}, Packages: Patterns{Include: []string{"*"}}},
+			[]string{"app/1.0.0/app.jar=app@1.0.0", "app/1.0.0/app.pom=app@1.0.0", "app/1.1.0/app.jar=app@1.1.0"},
+		},
+		{"pre-releases only", Spec{Conditions: Conditions{PrereleasesOnly: true}}, []string{"app/2.1.0-rc.1/app.jar=app@2.1.0-rc.1"}},
+		{
+			"not in the current major, by the layout's lines",
+			Spec{Conditions: Conditions{NotInCurrentMajor: true}},
+			[]string{"app/1.0.0/app.jar=app@1.0.0", "app/1.0.0/app.pom=app@1.0.0", "app/1.1.0/app.jar=app@1.1.0"},
+		},
+		{
+			"a pattern of versions and one of paths",
+			Spec{Conditions: Conditions{KeepNewest: 1}, Versions: Patterns{Include: []string{"1.*"}}, Paths: Patterns{Exclude: []string{"**/*.pom"}}},
+			[]string{"app/1.0.0/app.jar=app@1.0.0", "app/1.1.0/app.jar=app@1.1.0"},
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			e, err := newEval(c.spec, NoFormat{}, now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			g := newModuleVersions(pathModules{})
+			g.add(stored)
+			e.mods = e.Modules(g)
+			got := paths(e.Files(append(append([]Unit(nil), stored...), late), nil))
+			if !slices.Equal(got, c.want) {
+				t.Fatalf("selected %v, want %v", got, c.want)
+			}
+			if kept := e.Files(stored, map[int64]bool{100: true}); slices.ContainsFunc(kept, func(u Unit) bool { return u.ItemID == 100 }) {
+				t.Fatal("a file a person kept was selected")
+			}
+		})
 	}
 }

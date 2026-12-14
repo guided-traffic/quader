@@ -124,6 +124,9 @@ version as its major, minor and patch (decimal digits without a leading zero) an
 for the conditions "not in the current major" and "older patch of an older minor"; a format without it (Debian, generic, ClamAV) refuses
 both with the one problem text `formats.NoVersionLine`, and `Validate` refuses it on a format without a view. `CleanupProtector.CleanupProtected`
 names the versions of one package a rule never removes beyond the core's protections, each with a `formats.Protection`.
+A format without package names may implement `ModuleLayouter` ([modulelayout.go](../../internal/formats/modulelayout.go), ADR-523): its
+`ModuleLayout(config)` returns the layout a repository's setting names, by which a repository's own rules name versions and the
+latest-version lookup ranks a module's (generic's `moduleLayout`, R-GENERIC-012); `Validate` refuses it on a format with a view.
 
 | Format | Version line (`VersionLine`) | Protection (`CleanupProtected`) | Files of a version |
 |---|---|---|---|

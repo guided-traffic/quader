@@ -7,8 +7,8 @@ delivery rules by path, R-GENERIC-024; the format registers the classes `local`,
 R-GENERIC-030, [virtual.go](../../../internal/formats/generic/virtual.go)); block B's F1 is built whole, with the screens, the setup and
 the guide of each class (GN-3: R-GENERIC-031, the screens of R-GENERIC-026, R-GENERIC-029 and R-GENERIC-033) and the test suites
 (R-GENERIC-032). R-GENERIC-011 is built: its first rule is R-GENERIC-004's, the copy and move of items of any format into a generic
-repository is M8-P3's. Not built: R-GENERIC-012, which waits for a second layout and until then has only the value `generic`;
-R-GENERIC-013's digest stated only in a header, specified when the requirement is scheduled; and the search by pattern and property, the
+repository is M8-P3's. R-GENERIC-012 is built (FC-41): a local repository reads modules by the Maven 2 layout its setting names. Not
+built: R-GENERIC-013's digest stated only in a header, specified when the requirement is scheduled; and the search by pattern and property, the
 copy, move and delete by pattern of R-GENERIC-015. R-GENERIC-014 asks for nothing beyond the local class's `PUT` and `GET`
 and has no test of its own.
 
@@ -128,7 +128,7 @@ Priority: **MVP** · Covers: PKG-GENERIC-001, PKG-GENERIC-005
 
 - The layout of the format is named `generic` and is flat: it defines no module information. The
   `layout` member of a repository reads `"generic"` and cannot be set otherwise (R-REPO-006); a
-  create that names another layout answers 422 `unsupported_layout`.
+  create that names another layout answers 422 `unsupported_layout`. Modules read by a layout are the setting of R-GENERIC-012.
 - For every `/files/` request on a generic repository the format produces the request descriptor of
   R-REPO-003 from the method and the canonical path:
 
@@ -286,6 +286,7 @@ Of the configuration document of R-REPO-004 a generic local repository uses:
 | `key`, `class`, `format`, `description`, `adminNotes`, `disabled`, `visibility` (the artifacts level; the format has no wiki content, [authorization.md](../authorization.md) R-AUTHZ-034), `hideExistence`, `includePatterns`, `excludePatterns` | yes | as on any repository |
 | `unlisted` | yes | R-GENERIC-018; absent is `false` |
 | `layout` | read-only | `generic` (R-GENERIC-003) |
+| `generic.moduleLayout` | yes, a detail | `none` *(default)* or `maven`: the layout the version cleanup and the latest-version lookup read modules by (R-GENERIC-012); a remote or virtual repository answers 422 `not_applicable` |
 | `priorityMember` | no | answers 422 `not_applicable` when `true` (no priority members for a format without package names) |
 | `local.packageOwnership`, `local.ownershipDomain`, `local.autoClaim` | no | 422 `not_applicable`: ownership and claims act on package names, and a generic item has none (R-AUTHZ-018) |
 | `storage` | yes | owned by [storage.md](../storage.md) |
@@ -1109,18 +1110,52 @@ Acceptance criteria:
 ### R-GENERIC-012 · Layout-based module identification
 Priority: **P1** · Covers: PKG-GENERIC-003
 
-A generic local repository can reference a named layout besides the flat one, for layout-based
-maintenance (latest-version lookup, version cleanup) on content that follows it. The layout
-decides nothing about storage or resolution; version-oriented functions work only on content that
-happens to follow the referenced layout. The layouts and their `layout` setting arrive with the
-families that bring them (a Maven 2 layout with the Maven family, R-REPO-006); until then the only
-value is `generic` (R-GENERIC-003).
+Status: **Built** (FC-41): `ModuleLayout` of [modulelayout.go](../../../internal/formats/generic/modulelayout.go) (the contract's
+`formats.ModuleLayouter`, [ADR-523](../../decisions.md#adr-523--a-format-without-package-names-reads-modules-by-a-layout-its-repositorys-setting-names)),
+`moduleFiles` of [cleanup/run.go](../../../internal/cleanup/run.go), [generic_latest.go](../../../internal/api/v1/generic_latest.go).
+
+A generic local repository can read modules and versions in its paths by a layout, for layout-based maintenance on content that
+follows it: the latest-version lookup and the version cleanup. `layout` stays `generic` (R-GENERIC-003, R-REPO-006); the layout is the
+detail setting `generic.moduleLayout` (Q-GENERIC-48), behind the advanced settings, never in the creation flow's plain path. It decides
+nothing about storage or resolution.
+
+| `generic.moduleLayout` | A path is a module's file when | Module, version |
+|---|---|---|
+| `none` (default) | never | – |
+| `maven` | the Maven 2 layout reads it as a release's or a snapshot build's file, its classifier, `.asc` or checksum file (`internal/formats/maven2/layout`, as the Maven format reads it, R-MVN-003); not a `maven-metadata.xml` or a base-version name | `<groupId>:<artifactId>`; the version folder, ordered by Maven Resolver's order, its pre-releases and lines as Maven's (R-MVN-004, R-MVN-025) |
+
+- **Version cleanup.** A rule of the repository itself may name versions: keep the newest N, the two conditions over release lines,
+  pre-releases only, and patterns of modules and versions, beside paths and the dates. Such a rule reads the repository's files twice:
+  the first pass gathers each module's versions (a version's creation is its earliest file's, its last download its latest file's) and
+  decides the rule over them as over a package's (R-STOR-038: the module's latest version and a version a person kept stay); the second
+  removes or marks every file of a selected version that the rule's paths admit. A file outside the layout and a file stored after the
+  first pass are never selected by it (H-3599). An instance-wide rule reaches every generic repository whatever its setting and still
+  takes files alone; a repository whose setting went back to `none` is noted `skipped` by its rules that name versions.
+- **Latest-version lookup.** `GET /api/v1/projects/{p}/repositories/{r}/generic/latest-version?module=<groupId>:<artifactId>` answers
+  the highest release, else the highest pre-release, among the module's version folders that hold a file of that module and version the
+  caller may read through `/files/` (Q-GENERIC-49). A script fetches its file from `folder`.
+
+```mermaid
+flowchart LR
+  F["files of the repository"] -->|"first pass: Module(path)"| V["versions per module:<br/>key, pre-release, dates"]
+  V -->|"the rule, as over a package"| S["selected versions"]
+  F -->|"second pass: file of a selected version<br/>and the rule's paths"| A["removed or marked"]
+```
 
 Acceptance criteria:
 
-- With a second layout available, a repository that names it identifies modules and versions in
-  its paths; a repository that keeps `generic` identifies none and version-oriented functions
-  return nothing for it.
+- The layout reads `org/acme/app/2.1.0/app-2.1.0-sources.jar.sha256` as `org.acme:app` at `2.1.0`, a snapshot build's file as its
+  snapshot version's, and no module in `org/acme/app/maven-metadata.xml` or `tools/linux/kubectl`; `none`, an absent member and a
+  repository of another class identify none (`TestR_GENERIC_012_TheMavenLayoutNamesModulesAndVersions`,
+  `TestR_GENERIC_012_TheLookupTriesReleasesBeforePreReleasesHighestFirst`).
+- A rule decides over a module's versions as over a package's and selects every file of a selected version, none outside the layout
+  (`TestR_GENERIC_012_AModuleLayoutGivesFilesTheVersionsOfTheirModules`); keep the newest N is refused on a repository with `none` and in
+  an instance-wide rule (`TestR_STOR_037_ARuleIsValidatedInItsScope`).
+- Through the stack, in a repository with `maven`: the lookup answers `1.10` above `1.9` and a snapshot to a reader, `404` for an
+  unknown module, `400` for a string that names none and `405 not_applicable` on a repository with `none`; a deleting rule
+  `keepNewest: 2` leaves the newest two versions of `org.acme:app`, the one version of `org.acme:lib`, a `maven-metadata.xml` and a file
+  outside the layout; a remote with the setting is refused `422 not_applicable` (TestR_STOR_040's subtest R-GENERIC-012 in
+  `test/integration/cleanup`).
 
 ## Workflows on generic content
 
@@ -1156,7 +1191,8 @@ generic-specific endpoint. A search that matches nothing returns an empty result
 ## Cleanup rules
 
 A generic repository has no versions: a cleanup rule ([storage.md](../storage.md) R-STOR-038, [ADR-331](../../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules)) selects each file as its own unit by age, downloads and path patterns,
-and refuses "keep the newest N" and the two conditions over a version line (`formats.NoVersionLine`).
+and refuses "keep the newest N" and the two conditions over a version line (`formats.NoVersionLine`). A local repository whose
+`generic.moduleLayout` names a layout gives its own rules the versions of its modules (R-GENERIC-012).
 
 ## Decisions
 
@@ -1845,6 +1881,39 @@ that would serve it means tier (c), a download of the file.
 
 **Choice:** (a). **Applied in the spec:** R-GENERIC-030.
 
+### Q-GENERIC-48 · A module layout is a detail setting of the generic format, and `layout` stays `generic`
+
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built
+(FC-41).
+
+Context: R-GENERIC-012 asked for a repository that "names a second layout"; R-REPO-006 makes `layout` read-only and equal to the
+format's, so a generic repository cannot name `maven` there [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) A setting `generic.moduleLayout` (`none`, `maven`) in the format's member, behind the advanced settings (chosen) | R-REPO-006 holds for every format; the format's settings schema gives the form, the validation and the class rule (`x-quader-classes`) without new code; a later layout is a value | A second word for "layout" on one format |
+| (b) A writable `layout` for the generic format alone | One word | Breaks R-REPO-006's rule for one format; `layout` would mean storage for every other format and only maintenance here |
+
+**Choice:** (a), local repositories only: a remote's cache and a virtual repository hold no module of their own a lookup or a rule
+should rank. **Applied in the spec:** R-GENERIC-003, R-GENERIC-008, R-GENERIC-012.
+
+### Q-GENERIC-49 · The latest-version lookup is a format operation that reads the module's folders as `/files/` lists them
+
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built
+(FC-41).
+
+Context: a script that fetches "the newest build" of a module from a generic repository needs its version before the path. A generic
+repository keeps no rows of modules or versions [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `GET …/generic/latest-version?module=` lists the module's version folders through the files service, tries them highest first and answers the first with a file of the module the caller may read (chosen) | No new table; the caller's reads and the repository's patterns decide exactly as at `/files/`; usually two listings of one level | A module with many empty or unreadable version folders costs a listing each |
+| (b) Module and version rows written at every deploy | One query | A write path, a migration and a reindex for a setting that can change after the files are stored |
+| (c) A token in the `/files/` path that resolves to the latest version | A script needs one request | A path that is no file breaks R-GENERIC-002's free-form paths and the checksum files beside it |
+
+**Choice:** (a). The latest is R-API-029's rule: the highest release, else the highest pre-release. **Applied in the spec:**
+R-GENERIC-012.
+
 ## What this does not cover
 
 ### H-131 · Generic content is served as stored, to whoever can read it
@@ -1902,3 +1971,12 @@ the badge of a fetched file, and the signature gate of a remote that requires a 
 detects `<file>.sig`, `.asc` or `.sigstore.json` when it stores it, and stores it only when a client asks for it; until then the file
 counts as unsigned, and a remote with the gate on refuses it. What makes it real: a generic remote with the signature gate, whose clients
 fetch the file before its signature.
+
+### H-3599 · Keep the newest N of a module counts the versions a run saw when it started
+
+Component: the version cleanup of a generic repository in a module layout (R-GENERIC-012, `moduleFiles` of
+[cleanup/run.go](../../../internal/cleanup/run.go)). Subject: the files of a module's older versions. Live since FC-41. A generic file has
+no package row whose lock would hold the module while a run removes, so the run decides the versions once, from its first pass: a file
+stored after it is never selected, but a version a person deletes meanwhile still counts among the newest N, so the module may be left
+with fewer than N versions. A `maven-metadata.xml` a client uploaded is no version's file and keeps naming a removed version. What
+makes it real: a person deleting a module's newest versions by hand while a rule that keeps the newest N runs.

@@ -6,9 +6,9 @@ import (
 	"slices"
 
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/formats/maven/layout"
 	"github.com/guided-traffic/quader/internal/formats/maven/pom"
 	"github.com/guided-traffic/quader/internal/formats/maven/rows"
+	"github.com/guided-traffic/quader/internal/formats/maven2/layout"
 )
 
 // A remote's file is recorded as a local's is (R-MVN-014): its row in maven_files, its build's row for a snapshot build, its version with

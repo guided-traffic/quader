@@ -54,6 +54,7 @@ formats.Capabilities: field DocumentRewriter DocumentRewriter
 formats.Capabilities: field ImageScanned ImageScanned
 formats.Capabilities: field ItemsCopier ItemsCopier
 formats.Capabilities: field ItemsRestorer ItemsRestorer
+formats.Capabilities: field ModuleLayout ModuleLayouter
 formats.Capabilities: field MoveKeeper MoveKeeper
 formats.Capabilities: field NameSpeller NameSpeller
 formats.Capabilities: field NameSpellingRewriter NameSpellingRewriter
@@ -395,6 +396,11 @@ formats.Merged: field CacheStatus string
 formats.Merged: field MergeFingerprint [32]byte
 formats.Merged: field Partial bool
 formats.MirrorLister: alias discover.Lister
+formats.ModuleLayout: method Folder(string) (string, bool)
+formats.ModuleLayout: method Module(string) (string, string, bool)
+formats.ModuleLayout: method Version(string) ([]byte, bool, bool)
+formats.ModuleLayout: method VersionLine(string) (string, string, string, string, bool)
+formats.ModuleLayouter: method ModuleLayout(json.RawMessage) ModuleLayout
 formats.MoveKeeper: method KeptByMove(context.Context, Tx, DataPorts, RepoRef, []string) ([]string, error)
 formats.NameQuery: field Name string
 formats.NameQuery: field Remote RepoRef

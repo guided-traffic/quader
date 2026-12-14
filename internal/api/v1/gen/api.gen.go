@@ -3751,6 +3751,24 @@ func (e FormatNamespacesKind) Valid() bool {
 	}
 }
 
+// Defines values for GenericSettingsModuleLayout.
+const (
+	GenericSettingsModuleLayoutMaven GenericSettingsModuleLayout = "maven"
+	GenericSettingsModuleLayoutNone  GenericSettingsModuleLayout = "none"
+)
+
+// Valid indicates whether the value is a known member of the GenericSettingsModuleLayout enum.
+func (e GenericSettingsModuleLayout) Valid() bool {
+	switch e {
+	case GenericSettingsModuleLayoutMaven:
+		return true
+	case GenericSettingsModuleLayoutNone:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GroupOrigin.
 const (
 	GroupOriginAdmin GroupOrigin = "admin"
@@ -19087,6 +19105,36 @@ type FormatSignatureKind struct {
 	Role SignatureRole `json:"role"`
 }
 
+// GenericLatestVersion The latest version of a module in a generic repository (formats/generic.md R-GENERIC-012).
+type GenericLatestVersion struct {
+	// Folder The version's folder below the repository's root, without a trailing slash.
+	Folder string `json:"folder"`
+
+	// Module The module as asked.
+	Module string `json:"module"`
+
+	// Version The highest release, else the highest pre-release, by the layout's order.
+	Version string `json:"version"`
+}
+
+// GenericSettings The settings of the generic format, the `generic` member of a repository document (R-REPO-004, formats/generic.md
+// R-GENERIC-012). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
+// `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. An omitted setting
+// takes its default.
+type GenericSettings struct {
+	// ModuleLayout Local repositories (R-GENERIC-012). The layout by which a repository's paths name modules and versions: `maven` reads
+	// `<group>/<artifact>/<version>/<artifact>-<version>[-<classifier>].<ext>` as the module `<groupId>:<artifactId>` at that
+	// version, for a cleanup rule's conditions over versions and `GET …/generic/latest-version`. `none` identifies no module.
+	// Files are stored and served the same either way.
+	ModuleLayout *GenericSettingsModuleLayout `json:"moduleLayout,omitempty"`
+}
+
+// GenericSettingsModuleLayout Local repositories (R-GENERIC-012). The layout by which a repository's paths name modules and versions: `maven` reads
+// `<group>/<artifact>/<version>/<artifact>-<version>[-<classifier>].<ext>` as the module `<groupId>:<artifactId>` at that
+// version, for a cleanup rule's conditions over versions and `GET …/generic/latest-version`. `none` identifies no module.
+// Files are stored and served the same either way.
+type GenericSettingsModuleLayout string
+
 // GoSettings The settings of the Go format, the `go` member of a repository document (R-REPO-004, formats/go.md R-GO-012). The document
 // of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember`
 // fails on any difference between the two. An omitted setting takes its default.
@@ -24293,6 +24341,12 @@ type Repository struct {
 
 	// Format Fixed at creation; the names of `GET /api/v1/formats`.
 	Format string `json:"format"`
+
+	// Generic The settings of the generic format, the `generic` member of a repository document (R-REPO-004, formats/generic.md
+	// R-GENERIC-012). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
+	// `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. An omitted setting
+	// takes its default.
+	Generic *GenericSettings `json:"generic,omitempty"`
 
 	// Go The settings of the Go format, the `go` member of a repository document (R-REPO-004, formats/go.md R-GO-012). The document
 	// of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember`
@@ -32635,6 +32689,12 @@ type DiscardExaminationsParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// GetGenericLatestVersionParams defines parameters for GetGenericLatestVersion.
+type GetGenericLatestVersionParams struct {
+	// Module The module as the repository's layout names it; for `maven`, `<groupId>:<artifactId>` (`org.acme:app`).
+	Module string `form:"module" json:"module"`
+}
+
 // GetRepositoryGuideParams defines parameters for GetRepositoryGuide.
 type GetRepositoryGuideParams struct {
 	// Client One of the format's `clients` (`GET /api/v1/formats`); another value answers `400 malformed_request`.
@@ -36860,6 +36920,9 @@ type ServerInterface interface {
 	// DiscardExaminations Discard what a remote stores and does not deliver
 	// (POST /api/v1/projects/{projectKey}/repositories/{repoKey}/examinations/discard)
 	DiscardExaminations(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, params DiscardExaminationsParams)
+	// GetGenericLatestVersion Look up the latest version of a module in a generic repository
+	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/generic/latest-version)
+	GetGenericLatestVersion(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey, params GetGenericLatestVersionParams)
 	// GetRepositoryGuide The guide of a repository for one client
 	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/guide)
 	GetRepositoryGuide(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, params GetRepositoryGuideParams)
@@ -53345,6 +53408,57 @@ func (siw *ServerInterfaceWrapper) DiscardExaminations(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// GetGenericLatestVersion operation middleware
+func (siw *ServerInterfaceWrapper) GetGenericLatestVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey RepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetGenericLatestVersionParams
+
+	// ------------- Required query parameter "module" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "module", r.URL.Query(), &params.Module, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "module"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "module", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetGenericLatestVersion(w, r, projectKey, repoKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetRepositoryGuide operation middleware
 func (siw *ServerInterfaceWrapper) GetRepositoryGuide(w http.ResponseWriter, r *http.Request) {
 
@@ -67270,6 +67384,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/ansible/collections/{collection}/versions/{version}/signatures", wrapper.AddAnsibleVersionSignature)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/ansible/collections/{collection}/versions/{version}/signatures/{fingerprint}", wrapper.RemoveAnsibleVersionSignature)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/npm/packages/{packageName}/versions/{version}", wrapper.GetNpmVersion)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/generic/latest-version", wrapper.GetGenericLatestVersion)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/search/suggestions", wrapper.GetSearchSuggestions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/search/documentation", wrapper.SearchDocumentation)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/search/items", wrapper.SearchItems)

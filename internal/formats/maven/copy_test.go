@@ -10,8 +10,8 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
-	"github.com/guided-traffic/quader/internal/formats/maven/layout"
 	"github.com/guided-traffic/quader/internal/formats/maven/rows"
+	"github.com/guided-traffic/quader/internal/formats/maven2/layout"
 )
 
 // copyHosts are a source and a target repository over one twin, as the platform's port serves every repository of the format.

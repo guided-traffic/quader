@@ -11211,6 +11211,40 @@ the form like `Template`, and the architecture test admits it as a template fiel
 **Spec:** [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md) R-VULN-009, Q-VULN-15, Q-VULN-23, Q-VULN-73;
 [spec/architecture.md](spec/architecture.md) R-ARCH-008; [spec/formats/generic.md](spec/formats/generic.md) Q-GENERIC-19.
 
+### ADR-523 · A format without package names reads modules by a layout its repository's setting names
+
+**Status:** Decided by the development agent on 2026-12-14 while building R-GENERIC-012 (package FC-41) — it stands until the owner
+objects. Built: `formats.ModuleLayouter` of [modulelayout.go](../internal/formats/modulelayout.go), its implementation in
+[generic/modulelayout.go](../internal/formats/generic/modulelayout.go), `Modules` of [cleanup/select.go](../internal/cleanup/select.go),
+the leaves `internal/formats/maven2/layout` and `internal/formats/maven2/version`.
+
+**Context.** R-GENERIC-012 lets a generic local repository identify modules and versions in paths that follow the Maven 2 layout, for
+the version cleanup and a latest-version lookup. The Maven format reads that layout with its leaves `maven/layout` and `maven/version`;
+a format imports only the allowed list and its own tree, never a sibling's (R-ARCH-008), and the cleanup engine names no format.
+
+**Decision.**
+
+- **An optional interface.** `formats.ModuleLayouter.ModuleLayout(config)` returns the layout a repository's document names, or nil:
+  `Module(path)`, `Version(v)` (sort key, pre-release), `VersionLine(v)`, `Folder(module)`. `Register` refuses it on a format with a
+  package view, whose versions are rows.
+- **The engine asks per repository.** `cleanup.Format.Modules(repo)`; a repository's rule that names versions in a repository with a
+  layout decides over each module's versions as over a package's, then acts on their files. The lookup reads the same interface.
+- **One reader of the layout.** The leaves move to `internal/formats/maven2/` (`layout`, `version`), name no format, and stand in the
+  formats' allowed list; the Maven format imports them from there, and `version.Line` is the version line of both formats.
+
+**Consequences.** Nothing is duplicated; a change of the layout's parse re-runs both formats' tests, as a change of `chartarchive` does
+(Q-ARCH-1195). A second layout is a value of the setting and a type of the format. The engine's first pass reads the repository's files
+once more (H-3599 names what it does not hold).
+
+**Alternatives considered.** A writable `layout` for one format: breaks R-REPO-006 (Q-GENERIC-48). A copy of the parse in the generic
+format: two readers of one path form that drift apart. The generic format importing Maven's leaves: the first import between two formats.
+Module rows written at deploy: a migration and a reindex for a setting that changes after the files are stored (Q-GENERIC-49).
+
+**Spec:** [formats/generic.md](spec/formats/generic.md) R-GENERIC-012,
+[Q-GENERIC-48](spec/formats/generic.md#q-generic-48--a-module-layout-is-a-detail-setting-of-the-generic-format-and-layout-stays-generic),
+[Q-GENERIC-49](spec/formats/generic.md#q-generic-49--the-latest-version-lookup-is-a-format-operation-that-reads-the-modules-folders-as-files-lists-them);
+[storage.md](spec/storage.md) R-STOR-038.
+
 ## Bastion
 
 ### ADR-142 · The Bastion: an internet-facing, read-only cache instance in the beta
@@ -13347,7 +13381,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1172](spec/architecture.md#q-arch-1172--a-format-whose-protocol-is-files-serves-its-remote-and-virtual-classes-through-routes-the-raw-handler-hands-over) | A format whose protocol is `/files/` serves its remote and virtual classes through routes the raw handler hands over | Decided by the development agent on 2026-12-12 | (a) The raw handler hands a file's `GET` and `HEAD` of a remote or virtual repository of such a format to the dispatcher, which serves the format's route | [ADR-410](#adr-410--a-format-whose-protocol-is-files-serves-its-remote-and-virtual-class-through-routes-the-raw-handler-hands-over) |
 | [Q-ARCH-1176](spec/architecture.md#q-arch-1176--a-format-may-keep-a-redirect-within-the-upstreams-origin-as-a-document) | A format may keep a redirect within the upstream's origin as a document | Decided by the development agent on 2026-12-12 | (a) An optional interface names the variant; the engine follows redirects within the origin alone for it and takes a foreign redirect as the answer | — |
 | [Q-ARCH-1178](spec/architecture.md#q-arch-1178--the-format-contract-gains-a-yank-and-artifacts-named-by-their-document) | The format contract gains a yank and artifacts named by their document | Decided by the development agent on 2026-12-12 | (a) Two optional interfaces, `Yanker` on the format (`ViewData.Yanked` for the read) and `DocumentNamedArtifacts` on the remote adapter, each an addition that keeps `ContractVersion` | [ADR-416](#adr-416--the-format-contract-gains-a-yank-and-artifacts-named-by-their-packages-document) |
-| [Q-ARCH-1195](spec/architecture.md#q-arch-1195--the-reader-of-a-chart-archive-is-one-leaf-that-the-oci-and-helm-formats-import) | The reader of a chart archive is one leaf that the OCI and Helm formats import | Decided by the development agent on 2026-12-12 | (a) The walk moves to a leaf `internal/formats/chartarchive`, listed in `formatAllowed()` and `layers.go`, extended to return `Chart.yaml` and `requirements.yaml`; both formats import it | — |
+| [Q-ARCH-1195](spec/architecture.md#q-arch-1195--the-reader-of-a-chart-archive-is-one-leaf-that-the-oci-and-helm-formats-import) | The reader of a chart archive is one leaf that the OCI and Helm formats import | Decided by the development agent on 2026-12-12 | (a) The walk moves to a leaf `internal/formats/chartarchive`, listed in `formatAllowed()` and `layers.go`, extended to return `Chart.yaml` and `requirements.yaml`; both formats import it | [ADR-523](#adr-523--a-format-without-package-names-reads-modules-by-a-layout-its-repositorys-setting-names) |
 | [Q-ARCH-1198](spec/architecture.md#q-arch-1198--the-bastions-integration-areas-run-in-shard-d) | The Bastion's integration areas run in shard d | Decided by the development agent | (a) The Bastion's areas (`bastion*`) to d | — |
 | [Q-ARCH-1210](spec/architecture.md#q-arch-1210--a-charts-image-list-and-provenance-readers-join-the-chart-leaf-both-formats-import) | A chart's image list and provenance readers join the chart leaf both formats import | Decided by the development agent on 2026-12-12 | (a) Both readers move into `internal/formats/chartarchive` | — |
 | [Q-ARCH-1219](spec/architecture.md#q-arch-1219--the-integration-shards-are-cut-by-the-seconds-their-areas-took-in-ci) | The integration shards are cut by the seconds their areas took in CI | Decided by the development agent on 2026-12-13 | (a), with the work done twice taken out: the run takes the binaries the build linked (`go test -o` with the build's flags, stripped, which `go test` does to a binary it only runs), the build runs while the stack starts, and the tests that run quader share one binary built beside the test binaries (`testenv.QuaderBinary`). | — |
@@ -14804,10 +14838,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GENERIC
 
-40 questions on [spec/formats/generic.md](spec/formats/generic.md).
+42 questions on [spec/formats/generic.md](spec/formats/generic.md).
 
 <details>
-<summary>Q-GENERIC: 40 questions</summary>
+<summary>Q-GENERIC: 42 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14851,6 +14885,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GENERIC-42](spec/formats/generic.md#q-generic-42--a-redirect-within-the-upstreams-origin-is-a-name-that-moves) | A redirect within the upstream's origin is a name that moves | Decided by the owner on 2026-12-12 | (b) A same-origin redirect is a name that moves | — |
 | [Q-GENERIC-46](spec/formats/generic.md#q-generic-46--a-remote-member-of-the-files-protocol-is-filled-by-its-formats-route) | A remote member of the `/files/` protocol is filled by its format's route | Decided by the development agent on 2026-12-12 | (a) The member format's own route serves the read, with a request made for the member | — |
 | [Q-GENERIC-47](spec/formats/generic.md#q-generic-47--a-checksum-file-through-the-virtual-does-not-fetch-its-file) | A checksum file through the virtual does not fetch its file | Decided by the development agent on 2026-12-12 | (a) Ask the generic remote members the caller may fill in member order for the checksum file itself; a miss passes on | — |
+| [Q-GENERIC-48](spec/formats/generic.md#q-generic-48--a-module-layout-is-a-detail-setting-of-the-generic-format-and-layout-stays-generic) | A module layout is a detail setting of the generic format, and `layout` stays `generic` | Decided by the development agent on 2026-12-14 | (a), local repositories only: a remote's cache and a virtual repository hold no module of their own a lookup or a rule should rank. | [ADR-523](#adr-523--a-format-without-package-names-reads-modules-by-a-layout-its-repositorys-setting-names) |
+| [Q-GENERIC-49](spec/formats/generic.md#q-generic-49--the-latest-version-lookup-is-a-format-operation-that-reads-the-modules-folders-as-files-lists-them) | The latest-version lookup is a format operation that reads the module's folders as `/files/` lists them | Decided by the development agent on 2026-12-14 | (a) `GET …/generic/latest-version?module=` lists the module's version folders through the files service, tries them highest first and answers the first with a file of the module the caller may read | [ADR-523](#adr-523--a-format-without-package-names-reads-modules-by-a-layout-its-repositorys-setting-names) |
 
 </details>
 

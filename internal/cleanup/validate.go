@@ -163,7 +163,10 @@ func validate(in Input, t Target, formats Formats, now time.Time, minInterval ti
 		return in, err
 	}
 	fe = append(fe, sc.violations...)
-	fe = append(fe, checkConditions(in.Spec, sc.formats, formats)...)
+	// A repository's rule on a repository read as modules (R-GENERIC-012) may name versions; an instance-wide rule reaches a format's
+	// repositories whatever their settings, so it may not.
+	modules := !t.Instance() && formats.Known(t.Repo.Format) && formats.For(t.Repo.Format).Modules(t.Repo) != nil
+	fe = append(fe, checkConditions(in.Spec, sc.formats, formats, modules)...)
 	if _, err := compile(in.Spec); err != nil {
 		add(fieldErr("/spec", errs.CodeInvalidPattern, err.Error()))
 	}
@@ -314,8 +317,9 @@ func selectorDetail(s string, err error) string {
 }
 
 // checkConditions checks the conditions against the formats the rule reaches: at least one condition; the conditions of versions only
-// where the unit is a version; the conditions of release lines only where every format ranks release lines.
-func checkConditions(s Spec, fmts []string, formats Formats) []errs.FieldError {
+// where the unit is a version, or in a repository read as modules (modules); the conditions of release lines only where every format
+// ranks release lines.
+func checkConditions(s Spec, fmts []string, formats Formats, modules bool) []errs.FieldError {
 	var fe []errs.FieldError
 	add := func(f errs.FieldError) { fe = append(fe, f) }
 	c := s.Conditions
@@ -340,6 +344,10 @@ func checkConditions(s Spec, fmts []string, formats Formats) []errs.FieldError {
 		if !formats.Known(f) {
 			continue
 		}
+		if !formats.Versioned(f) && modules {
+			// The layout ranks its versions in release lines (formats.ModuleLayout.VersionLine), and a file keeps its path.
+			continue
+		}
 		if !formats.Versioned(f) {
 			for _, x := range []struct {
 				on  bool
@@ -353,7 +361,8 @@ func checkConditions(s Spec, fmts []string, formats Formats) []errs.FieldError {
 				{len(s.Versions.Include)+len(s.Versions.Exclude) > 0, "/spec/versions"},
 			} {
 				if x.on {
-					add(fieldErr(x.ptr, errs.CodeNotApplicable, "The "+f+" format has no versions: each file is its own unit, selected by age, downloads and path."))
+					add(fieldErr(x.ptr, errs.CodeNotApplicable, "The "+f+" format has no versions: each file is its own unit, selected by age, downloads and path; "+
+						"a repository's own rule names versions only while its module layout names a layout."))
 				}
 			}
 			continue
