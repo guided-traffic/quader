@@ -1,6 +1,6 @@
 # Storage
 
-Status: built, except R-STOR-019 (copy and move), R-STOR-022 and R-STOR-023 (the trash can's screens), R-STOR-043 (build cleanup) and
+Status: built, except R-STOR-043 (build cleanup) and
 R-STOR-034's `proxy_credentials_file`, which a replica refuses at start. R-STOR-029's quotas and capacity guard are built, and with
 them the member `quota` of the storage summary (Q-STOR-370). The cleanup rules (R-STOR-037
 to R-STOR-042) and the unused remote-cache expiry (R-STOR-045, its cached files; the metadata entries are H-2583) are built; there are no
@@ -2571,8 +2571,8 @@ Acceptance criteria:
 ### R-STOR-019 · Copy and move
 Priority: **P1** · Covers: ART-032, ART-033, STOR-002
 
-Status: **Built in part** (package M8-P3 of [m8-plan.md](../projektplan/plans/m8-plan.md): the engine, the API, the jobs and generic;
-each format's copier M8-2 to M8-12, the trash can M8-P1).
+Status: **Built** (packages of [m8-plan.md](../projektplan/plans/m8-plan.md): the engine, the API, the jobs and generic M8-P3, each
+format's copier M8-2 to M8-12, the trash can M8-P1, the requirement of `Register` M8-P6, the dialog M8-P4).
 
 Built (package M8-P3): `Service.Copy` of [files/copy.go](../../internal/files/copy.go) resolves both repositories, decides the coarse `read`
 and `deploy`, picks the mode by the target's format (`copyMode`) and plans the units; `Store.Copy` of [items/copy.go](../../internal/items/copy.go)
@@ -2940,7 +2940,7 @@ Acceptance criteria:
 ### R-STOR-022 · Trash can
 Priority: **P1** · Covers: ART-036, RET-038
 
-Status: **Partly built** (package M8-P1, 2026-12-13): a person's delete, a format's protocol delete, a person's overwrite and a cleanup
+Status: **Built** (package M8-P1, 2026-12-13; its screens package M8-P5, 2026-12-14): a person's delete, a format's protocol delete, a person's overwrite and a cleanup
 rule's removal trash in a local repository ([trash.go](../../internal/items/trash.go)); one `trash_operations` row per deletion; the purge in
 every collection run ([gc.go](../../internal/blob/gc.go)); the settings member with the document's revision and `If-Match`
 ([storage_settings_api.go](../../internal/api/v1/storage_settings_api.go)); trashed bytes in `repository_usage`; the SQL rule

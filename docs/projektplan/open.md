@@ -333,8 +333,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    says how long a deletion is kept; `GET /api/v1/trash-can/settings` for every signed-in caller (Q-API-539, Q-UI-2085, Q-UI-2086). What
    it left: a user whose `deploy` covers one folder gets no menu item and no **Restore** though the server allows it (H-3551, with H-3537:
    a permission check "anywhere in this repository"); files after the eighth of a deletion are only counted (H-3552); the storage page's
-   capacity section resets unsaved edits on every live refresh (older than M8-P5). **Next of M8:** M8-P6 (`Register`'s requirement) with
-   H-3538, then these leftovers.
+   capacity section resets unsaved edits on every live refresh (older than M8-P5). M8-P6 landed on 2026-12-14: `Register` refuses a
+   format with package names and the class local that has neither a copier nor `NoCopy` (ADR-480 built, R-STOR-019 and R-STOR-119
+   built); a savepoint rewinds every transaction value a kept hook holds (`meta.Rewindable`, Q-STOR-776), which fixed Debian's spurious
+   index build and a skipped revision raise of the package writer after a refused unit; npm's and Debian's restores are journaled
+   (`npm.version.restored`, `deb.package.restored`, Q-STOR-777; H-3538 closed). What it left: kit check 31's branch for a format without
+   copier or reason is unreachable. **Next of M8:** one package of the leftovers named above (the Ollama and OCI move whose closure a kept
+   tag shares, the copy dialog's refusals, H-3545 to H-3549, H-3551, H-3552, `package.published`'s schema, check 31's dead branch).
 5. **What is begun, built whole; what is left, worked off** (the owner, 2026-12-13, [decisions.md](decisions.md#2026-12-13--this-session-completes-what-is-begun-no-new-registry)): no format of block D is
    begun. Planned on 2026-12-13 in two plans: [formats-completion-plan.md](plans/formats-completion-plan.md) (every begun format
    whole, Hugging Face's L3 included: 40 packages FC-1 to FC-42, 76 builder-days, FC-6 only on the owner's answer to Q-NPM-68, §4) and
@@ -370,7 +375,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    That case first ran in CI with this landing. RS-7 landed on 2026-12-14: `batch-create`, `batch-update`, `batch-get` and `batch-delete`
    under a project's repositories, each entry a savepoint of one transaction, a write batch all or nothing with every refused entry
    pointed at, `repositories.batch_limit` bounding the count (R-REPO-014, R-API-023, Q-REPO-574 to Q-REPO-576, Q-API-542, Q-API-543,
-   H-3555, H-3556, ADR-500).
+   H-3555, H-3556, ADR-500). FC-3 landed on 2026-12-14: `GET …/npm/packages/{packageName}/versions/{version}` answers a version's
+   checksums, size and publisher from what the repository stores, a virtual from the member the tarball would come from (R-NPM-039,
+   Q-NPM-104). FC-33 landed the same day: an Ansible collection's `highest_version` is its highest release, a pre-release only without one
+   (Q-ANS-158, H-1970 closed). RS-13 landed the same day: `GET /api/v1/system/locks` names each coordination lock's replica and class,
+   and `…/system/log-levels/override` raises log levels on every replica for a while, reverted by each replica's own timer (R-OPS-012,
+   R-OPS-026, R-API-045, Q-OPS-481, Q-OPS-482, Q-API-544, ADR-502); no screen, the spec names only operations.
 
 ## 2 · Open work
 
@@ -455,8 +465,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   item alone now. Part 6: the manual's shot `cleanup-tab` was stale against CI. Cause: the render seed starts the cleanup runs once per
   instance, so on an instance seeded the day before the runs' times show as dates, the time column is wider and the runs table stacks at
   1,024 px; CI seeds fresh every job and shows "Today …" unstacked. The shot of 3e842fcc4 was taken on such an instance; it is taken
-  again on a freshly seeded one. Open: a local render on an older instance still differs from CI wherever a seed's time decides a
-  layout; the lander's gate seeds as CI does or the seed's times stop depending on the instance's age (next small package).
+  again on a freshly seeded one, and the lander's gate removes its instance's data before it renders, as CI seeds (about two minutes).
 
 - **Test and Release 49182205359** (7b4d045ce, 2026-12-14) released v0.287.0; jobs that do not gate failed. `integration (shard c)`:
   `TestOCIConformance/local` failed ten specifications: since the trash can, a client's manifest `DELETE` keeps the manifest's rows in the
