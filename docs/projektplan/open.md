@@ -344,8 +344,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    H-3545 closed), a signature file in the trash no longer counts as attached (Q-STOR-779, H-3509 closed), an Ansible restore or copy
    reindexes only the archives without rows (Q-ANS-159, H-3505 narrowed), every format writes `package.published` in its one documented
    shape, kit check 31's dead branch is gone. Open with their reason: H-3546 (Helm: the copy reads no byte to ask for a `.prov`) and H-3549
-   (Terraform: a backup repairs what a lost row needs); H-3541 and H-3548 are fixable and are M8-L3's (running), with the per-unit refusal's
-   test. M8-L2 landed the same day: the copy dialog says why each item was refused, one sentence per code of a closed list `CopyCode` that a
+   (Terraform: a backup repairs what a lost row needs); M8-L3 landed the same day: an Ansible version copied from a remote keeps the
+   signatures its upstream published as the target's own rows (Q-ANS-160, H-3548 closed), a NuGet version copied from a remote gets its
+   `.nuspec` by the job `nuget-nuspec-extract` (Q-NUGET-193, H-3541 closed), and a move whose source removal still conflicts refuses only
+   that unit (tested). M8 is built whole; what stays open of it is H-3546 and H-3549 with their reasons. M8-L2 landed the same day: the copy dialog says why each item was refused, one sentence per code of a closed list `CopyCode` that a
    test holds to every copier's refusals (Q-UI-2090); targets of files are asked for `deploy` without a path, which the permission check
    already answers as "anywhere in this repository" (Q-API-549, H-3537 closed; H-3551 was no gap, Q-UI-2085 corrected); a virtual target
    that writes into the source is left out before the dry run (`deployTarget`, Q-API-550, H-3536 closed); a deletion's files have a page
@@ -475,6 +477,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   HF-LATEST, 2026-12-11).
 
 ## 3 · Findings of tests and CI
+
+- **Test and Release 49203235686** (474b04bd0, 2026-12-14) released; every job passed, the layout legs and e2e included, for the
+  first time this day.
 
 - **Test and Release 49196023122** (4882e01f6, 2026-12-14) released; jobs that do not gate failed, none a flake. `e2e (access-long)`
   and the yank screen of `UI layout checks` part 1: as in 49189960961, fixed with the next push. Part 4: the shot `cleanup-tab` read
