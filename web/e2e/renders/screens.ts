@@ -703,6 +703,57 @@ async function* goUpload(page: Page): AsyncGenerator<string> {
 }
 
 /**
+ * Upload package on a local Maven repository (formats/maven.md R-MVN-006, Q-MVN-50): the page with the act in the toolbar of its
+ * packages, the dialog with a project's `pom.xml` (its group from its parent), the JAR, the sources and a checksum file chosen and each
+ * file's path shown, the outcome of each (the walk answers the deploys, so the seed's repository stays as it is), and a POM without a group
+ * refused with the reason.
+ */
+async function* mavenUpload(page: Page): AsyncGenerator<string> {
+  const act = page.locator('quader-repository-items .files-actions button');
+  if ((await act.count()) === 0) return;
+  yield '';
+  await act.click();
+  const dialog = page.locator('quader-maven-upload-dialog');
+  await expect(dialog.locator('.target')).toBeVisible();
+  const [group, artifact] = mavenArtifact.name.split(':') as [string, string];
+  const version = '4.4.0';
+  const pom = (parent: string) =>
+    Buffer.from(`<project xmlns="http://maven.apache.org/POM/4.0.0">${parent}<artifactId>${artifact}</artifactId><version>${version}</version></project>`);
+  const jar = (name: string, size: number) => ({ name, mimeType: 'application/java-archive', buffer: Buffer.alloc(size, 1) });
+  await dialog.locator('input[type=file]').setInputFiles([
+    { name: 'pom.xml', mimeType: 'application/xml', buffer: pom(`<parent><groupId>${group}</groupId><artifactId>platform-parent</artifactId><version>12</version></parent>`) },
+    jar(`${artifact}-${version}.jar`, 48_213),
+    jar(`${artifact}-${version}-sources.jar`, 21_904),
+    { name: `${artifact}-${version}.jar.sha1`, mimeType: 'text/plain', buffer: Buffer.from('0'.repeat(40)) },
+  ]);
+  await expect(dialog.locator('[data-testid="maven-upload-coordinates"]')).toBeVisible();
+  yield 'upload';
+  const deploy = `**/files/${otherProject}/${mavenRepos.local}/**`;
+  const files = `/files/${otherProject}/${mavenRepos.local}/`;
+  await page.route(deploy, (r) => {
+    const url = new URL(r.request().url());
+    const path = url.pathname.slice(url.pathname.indexOf(files) + files.length);
+    return r.request().method() === 'PUT'
+      ? answer<'Item'>(r, uploadedItem(new URL(`/api/v1/projects/${otherProject}/repositories/${mavenRepos.local}/content/${path}`, url)), { status: 201 })
+      : r.fallback();
+  });
+  await dialog.locator('.dialog-actions .btn-confirm').click();
+  await expect(dialog.locator('a.btn-confirm')).toBeVisible();
+  yield 'completed';
+  await page.unroute(deploy);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await act.click();
+  await dialog.locator('input[type=file]').setInputFiles([
+    { name: 'pom.xml', mimeType: 'application/xml', buffer: pom('') },
+    jar(`${artifact}-${version}.jar`, 48_213),
+  ]);
+  await expect(dialog.locator('[data-testid="maven-upload-refusal"]')).toBeVisible();
+  yield 'refused';
+  await page.keyboard.press('Escape');
+}
+
+/**
  * A Go module version the remote checked against the checksum database (formats/go.md R-GO-012, R-GO-019): the seed's remote keeps the
  * team's modules from the public database, so its version is `Not checked`; the version's read is answered in the browser with the state
  * `Verified`, as a module of a public path stands.
@@ -4973,6 +5024,8 @@ export const screens: readonly Screen[] = [
   { id: 'repository-helm-upload', path: `${O}/repositories/${helmRepos.local}`, kinds: ['power'], walk: helmUpload, de: true },
   // Go's Upload module (formats/go.md R-GO-006): the zip of a tag, its module and version read from its prefix; the deploy answered by the walk.
   { id: 'repository-go-upload', path: `${O}/repositories/${goRepos.local}`, kinds: ['power'], walk: goUpload, de: true },
+  // Maven's Upload package (formats/maven.md R-MVN-006): a POM and its files, each file's path shown; the deploys answered by the walk.
+  { id: 'repository-maven-upload', path: `${O}/repositories/${mavenRepos.local}`, kinds: ['power'], walk: mavenUpload, de: true },
   // Debian's Upload package (R-DEB-006, Q-DEB-152): the real upload with the upload token, of a version the seed holds there already.
   { id: 'repository-deb-upload', path: `${O}/repositories/${longDebKey}`, kinds: ['power'], walk: debUpload, de: true },
   // A project's list of packages is a table from 1,024 px beside the side bar, in German too (the other project's, and this one's

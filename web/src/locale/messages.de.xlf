@@ -40079,6 +40079,416 @@
         <target>Der Upload wurde abgelehnt.</target>
       </segment>
     </unit>
+    <unit id="npm.upload.title">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:45,46</note>
+        <note category="location">src/app/features/repositories/content/npm-upload-dialog.ts:34,35</note>
+        <note category="location">src/app/features/repositories/content/pypi-upload-dialog.ts:32,33</note>
+      </notes>
+      <segment>
+        <source>Upload package</source>
+        <target>Paket hochladen</target>
+      </segment>
+    </unit>
+    <unit id="npm.upload.repository">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:48,49</note>
+        <note category="location">src/app/features/repositories/content/npm-upload-dialog.ts:37,38</note>
+        <note category="location">src/app/features/repositories/content/pypi-upload-dialog.ts:35,36</note>
+      </notes>
+      <segment>
+        <source>Repository</source>
+        <target>Repository</target>
+      </segment>
+    </unit>
+    <unit id="maven.upload.chosen">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:61,62</note>
+      </notes>
+      <segment>
+        <source>{VAR_PLURAL, plural, =1 {1 file chosen} other {<ph id="0" equiv="INTERPOLATION"/> files chosen}}</source>
+        <target>{VAR_PLURAL, plural, =1 {1 Datei ausgewählt} other {<ph id="0" equiv="INTERPOLATION"/> Dateien ausgewählt}}</target>
+      </segment>
+    </unit>
+    <unit id="maven.upload.choose-other">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:63,65</note>
+      </notes>
+      <segment>
+        <source>Choose other files</source>
+        <target>Andere Dateien auswählen</target>
+      </segment>
+    </unit>
+    <unit id="maven.upload.drop">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:66,67</note>
+      </notes>
+      <segment>
+        <source>Drop the POM and its files here, or</source>
+        <target>Legen Sie das POM und seine Dateien hier ab, oder</target>
+      </segment>
+    </unit>
+    <unit id="upload.choose">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:68,69</note>
+        <note category="location">src/app/features/repositories/content/upload-dialog.ts:72,74</note>
+      </notes>
+      <segment>
+        <source> Choose files </source>
+        <target>Dateien auswählen</target>
+      </segment>
+    </unit>
+    <unit id="maven.upload.package">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:87,88</note>
+      </notes>
+      <segment>
+        <source>Package</source>
+        <target>Paket</target>
+      </segment>
+    </unit>
+    <unit id="maven.upload.version">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:91,92</note>
+      </notes>
+      <segment>
+        <source>Version</source>
+        <target>Version</target>
+      </segment>
+    </unit>
+    <unit id="upload.caption">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:97,98</note>
+        <note category="location">src/app/features/repositories/content/upload-dialog.ts:100,101</note>
+      </notes>
+      <segment>
+        <source> Files to upload </source>
+        <target>Hochzuladende Dateien</target>
+      </segment>
+    </unit>
+    <unit id="maven.upload.col.path">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:101,102</note>
+      </notes>
+      <segment>
+        <source>Path</source>
+        <target>Pfad</target>
+      </segment>
+    </unit>
+    <unit id="upload.col.status">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:102,104</note>
+        <note category="location">src/app/features/repositories/content/upload-dialog.ts:105,107</note>
+      </notes>
+      <segment>
+        <source>Status</source>
+        <target>Status</target>
+      </segment>
+    </unit>
+    <unit id="maven.upload.from">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:117,118</note>
+      </notes>
+      <segment>
+        <source>from</source>
+        <target>aus</target>
+      </segment>
+    </unit>
+    <unit id="upload.state.queued">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:129,131</note>
+        <note category="location">src/app/features/repositories/content/upload-dialog.ts:116,118</note>
+      </notes>
+      <segment>
+        <source>waiting</source>
+        <target>wartet</target>
+      </segment>
+    </unit>
+    <unit id="upload.state.done">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:137,138</note>
+        <note category="location">src/app/features/repositories/content/upload-dialog.ts:131,132</note>
+      </notes>
+      <segment>
+        <source>uploaded</source>
+        <target>hochgeladen</target>
+      </segment>
+    </unit>
+    <unit id="maven.upload.state.unchanged">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:143,145</note>
+      </notes>
+      <segment>
+        <source>stored already</source>
+        <target>bereits gespeichert</target>
+      </segment>
+    </unit>
+    <unit id="maven.upload.state.held">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:147,149</note>
+      </notes>
+      <segment>
+        <source>not sent</source>
+        <target>nicht gesendet</target>
+      </segment>
+    </unit>
+    <unit id="failure.details">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:155,156</note>
+        <note category="location">src/app/features/repositories/content/upload-dialog.ts:143,144</note>
+        <note category="location">src/app/shared/failure-dialog.ts:43</note>
+      </notes>
+      <segment>
+        <source>Details</source>
+        <target>Details</target>
+      </segment>
+    </unit>
+    <unit id="maven.upload.hint">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:172,175</note>
+      </notes>
+      <segment>
+        <source> The POM and the files of one release version, as mvn package writes them into target/. Quader reads the coordinates from the POM and puts each file at its path. </source>
+        <target>Das POM und die Dateien einer Release-Version, wie mvn package sie in target/ schreibt. Quader liest die Koordinaten aus dem POM und legt jede Datei unter ihrem Pfad ab.</target>
+      </segment>
+    </unit>
+    <unit id="npm.upload.cancel">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:179,180</note>
+        <note category="location">src/app/features/repositories/content/npm-upload-dialog.ts:99,101</note>
+        <note category="location">src/app/features/repositories/content/pypi-upload-dialog.ts:89,91</note>
+      </notes>
+      <segment>
+        <source>Cancel upload</source>
+        <target>Upload abbrechen</target>
+      </segment>
+    </unit>
+    <unit id="npm.upload.close">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:181,182</note>
+        <note category="location">src/app/features/repositories/content/npm-upload-dialog.ts:95,96</note>
+        <note category="location">src/app/features/repositories/content/pypi-upload-dialog.ts:85,86</note>
+      </notes>
+      <segment>
+        <source>Close</source>
+        <target>Schließen</target>
+      </segment>
+    </unit>
+    <unit id="maven.upload.open">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:183,186</note>
+      </notes>
+      <segment>
+        <source>Open version</source>
+        <target>Version öffnen</target>
+      </segment>
+    </unit>
+    <unit id="npm.upload.cancel-dialog">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:186,188</note>
+        <note category="location">src/app/features/repositories/content/npm-upload-dialog.ts:101,104</note>
+        <note category="location">src/app/features/repositories/content/pypi-upload-dialog.ts:91,94</note>
+      </notes>
+      <segment>
+        <source>Cancel</source>
+        <target>Abbrechen</target>
+      </segment>
+    </unit>
+    <unit id="npm.upload.start">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:197,199</note>
+        <note category="location">src/app/features/repositories/content/npm-upload-dialog.ts:111,113</note>
+        <note category="location">src/app/features/repositories/content/pypi-upload-dialog.ts:101,103</note>
+      </notes>
+      <segment>
+        <source> Upload </source>
+        <target>Hochladen</target>
+      </segment>
+    </unit>
+    <unit id="upload.progress">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:315</note>
+        <note category="location">src/app/features/repositories/content/upload-dialog.ts:240</note>
+      </notes>
+      <segment>
+        <source>Upload progress</source>
+        <target>Fortschritt des Uploads</target>
+      </segment>
+    </unit>
+    <unit id="maven.upload.announce.refused">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:410</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="name" disp="row.file.name"/> was refused; the files after it were not sent.</source>
+        <target><ph id="0" equiv="name" disp="row.file.name"/> wurde abgelehnt; die Dateien danach wurden nicht gesendet.</target>
+      </segment>
+    </unit>
+    <unit id="maven.upload.announce.done">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:415</note>
+      </notes>
+      <segment>
+        <source>The files are uploaded.</source>
+        <target>Die Dateien sind hochgeladen.</target>
+      </segment>
+    </unit>
+    <unit id="maven.upload.pom.large">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-plan.ts:60</note>
+      </notes>
+      <segment>
+        <source>The POM is larger than 1 MiB.</source>
+        <target>Das POM ist größer als 1 MiB.</target>
+      </segment>
+    </unit>
+    <unit id="maven.upload.pom.encoding">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-plan.ts:65</note>
+      </notes>
+      <segment>
+        <source>The POM is declared <ph id="0" equiv="encoding" disp="declared"/>. Quader reads a POM in UTF-8, ISO-8859-1 or US-ASCII.</source>
+        <target>Das POM ist als <ph id="0" equiv="encoding" disp="declared"/> deklariert. Quader liest ein POM in UTF-8, ISO-8859-1 oder US-ASCII.</target>
+      </segment>
+    </unit>
+    <unit id="maven.upload.pom.doctype">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-plan.ts:73</note>
+      </notes>
+      <segment>
+        <source>The POM declares a document type, which Quader does not read.</source>
+        <target>Das POM deklariert einen Dokumenttyp, den Quader nicht liest.</target>
+      </segment>
+    </unit>
+    <unit id="maven.upload.pom.unreadable">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-plan.ts:76</note>
+      </notes>
+      <segment>
+        <source>The file is not the XML of a Maven project.</source>
+        <target>Die Datei ist kein XML eines Maven-Projekts.</target>
+      </segment>
+    </unit>
+    <unit id="maven.upload.pom.twice">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-plan.ts:79</note>
+        <note category="location">src/app/features/repositories/content/maven-upload-plan.ts:81</note>
+        <note category="location">src/app/features/repositories/content/maven-upload-plan.ts:83</note>
+      </notes>
+      <segment>
+        <source>The POM names its <ph id="0" equiv="element" disp="own.twice"/> twice.</source>
+        <target>Das POM gibt <ph id="0" equiv="element" disp="own.twice"/> zweimal an.</target>
+      </segment>
+    </unit>
+    <unit id="maven.upload.pom.no-artifact">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-plan.ts:106</note>
+      </notes>
+      <segment>
+        <source>The POM names no artifactId.</source>
+        <target>Das POM gibt keine artifactId an.</target>
+      </segment>
+    </unit>
+    <unit id="maven.upload.pom.missing">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-plan.ts:107</note>
+      </notes>
+      <segment>
+        <source>The POM names no <ph id="0" equiv="element" disp="name"/>, nor does its parent.</source>
+        <target>Weder das POM noch sein Parent gibt <ph id="0" equiv="element" disp="name"/> an.</target>
+      </segment>
+    </unit>
+    <unit id="maven.upload.pom.property">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-plan.ts:112</note>
+      </notes>
+      <segment>
+        <source>The POM itself does not resolve the property <ph id="0" equiv="property" disp="r.unresolved"/> of its <ph id="1" equiv="element" disp="name"/>.</source>
+        <target>Das POM selbst löst die Property <ph id="1" equiv="property" disp="r.unresolved"/> seines <ph id="0" equiv="element" disp="name"/> nicht auf.</target>
+      </segment>
+    </unit>
+    <unit id="maven.upload.pom.invalid">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-plan.ts:124</note>
+      </notes>
+      <segment>
+        <source>The POM&apos;s <ph id="0" equiv="element" disp="bad[0]"/> <ph id="1" equiv="value" disp="bad[1]"/> is not one a Maven path can hold.</source>
+        <target>Der Wert <ph id="1" equiv="value" disp="bad[1]"/> für <ph id="0" equiv="element" disp="bad[0]"/> im POM kann in keinem Maven-Pfad stehen.</target>
+      </segment>
+    </unit>
+    <unit id="maven.upload.pom.snapshot">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-plan.ts:127</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="version" disp="c.version"/> is a snapshot version. Its builds are numbered by mvn deploy or gradle publish; the screen uploads releases.</source>
+        <target><ph id="0" equiv="version" disp="c.version"/> ist eine Snapshot-Version. Ihre Builds nummeriert mvn deploy oder gradle publish; hier werden Releases hochgeladen.</target>
+      </segment>
+    </unit>
+    <unit id="maven.upload.pom.none">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-plan.ts:141</note>
+      </notes>
+      <segment>
+        <source>Add the POM: Quader reads the coordinates of every file from it.</source>
+        <target>Fügen Sie das POM hinzu: Quader liest daraus die Koordinaten jeder Datei.</target>
+      </segment>
+    </unit>
+    <unit id="maven.upload.pom.several">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-plan.ts:142</note>
+      </notes>
+      <segment>
+        <source>Several POMs are chosen. Upload one version at a time, with its one POM.</source>
+        <target>Mehrere POMs sind ausgewählt. Laden Sie eine Version nach der anderen hoch, jede mit ihrem einen POM.</target>
+      </segment>
+    </unit>
+    <unit id="maven.upload.skip.computed">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-plan.ts:154</note>
+      </notes>
+      <segment>
+        <source>Not sent: Quader computes checksums and maven-metadata.xml itself.</source>
+        <target>Nicht gesendet: Prüfsummen und maven-metadata.xml berechnet Quader selbst.</target>
+      </segment>
+    </unit>
+    <unit id="upload.too-large">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-plan.ts:158</note>
+        <note category="location">src/app/features/repositories/content/upload-dialog.ts:267</note>
+      </notes>
+      <segment>
+        <source>Larger than <ph id="0" equiv="limit" disp="Math.floor(UPLOAD_LIMIT_BYTES / 1048576)"/> MiB. Use a native client or curl for files this large.</source>
+        <target>Größer als <ph id="0" equiv="limit" disp="Math.floor(UPLOAD_LIMIT_BYTES / 1048576)"/> MiB. Nutzen Sie für so große Dateien einen nativen Client oder curl.</target>
+      </segment>
+    </unit>
+    <unit id="maven.upload.skip.foreign">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-plan.ts:162</note>
+      </notes>
+      <segment>
+        <source>Not sent: the name does not start with <ph id="0" equiv="prefix" disp="prefix"/>, so it is no file of this version.</source>
+        <target>Nicht gesendet: Der Name beginnt nicht mit <ph id="0" equiv="prefix" disp="prefix"/>, die Datei gehört also nicht zu dieser Version.</target>
+      </segment>
+    </unit>
+    <unit id="maven.upload.skip.name">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-plan.ts:164</note>
+      </notes>
+      <segment>
+        <source>Not sent: the name holds characters a Maven path does not take.</source>
+        <target>Nicht gesendet: Der Name enthält Zeichen, die ein Maven-Pfad nicht aufnimmt.</target>
+      </segment>
+    </unit>
+    <unit id="maven.upload.skip.twice">
+      <notes>
+        <note category="location">src/app/features/repositories/content/maven-upload-plan.ts:165</note>
+      </notes>
+      <segment>
+        <source>Not sent: another chosen file has this name.</source>
+        <target>Nicht gesendet: Eine andere ausgewählte Datei hat denselben Namen.</target>
+      </segment>
+    </unit>
     <unit id="files.media.text">
       <notes>
         <note category="location">src/app/features/repositories/content/media-type-words.ts:13</note>
@@ -40142,26 +40552,6 @@
         <target>tar-Archiv</target>
       </segment>
     </unit>
-    <unit id="npm.upload.title">
-      <notes>
-        <note category="location">src/app/features/repositories/content/npm-upload-dialog.ts:34,35</note>
-        <note category="location">src/app/features/repositories/content/pypi-upload-dialog.ts:32,33</note>
-      </notes>
-      <segment>
-        <source>Upload package</source>
-        <target>Paket hochladen</target>
-      </segment>
-    </unit>
-    <unit id="npm.upload.repository">
-      <notes>
-        <note category="location">src/app/features/repositories/content/npm-upload-dialog.ts:37,38</note>
-        <note category="location">src/app/features/repositories/content/pypi-upload-dialog.ts:35,36</note>
-      </notes>
-      <segment>
-        <source>Repository</source>
-        <target>Repository</target>
-      </segment>
-    </unit>
     <unit id="npm.upload.completed">
       <notes>
         <note category="location">src/app/features/repositories/content/npm-upload-dialog.ts:43</note>
@@ -40218,16 +40608,6 @@
         <target>Die .tgz, die npm pack erstellt. Quader liest den Namen und die Version aus ihrer package.json.</target>
       </segment>
     </unit>
-    <unit id="npm.upload.close">
-      <notes>
-        <note category="location">src/app/features/repositories/content/npm-upload-dialog.ts:95,96</note>
-        <note category="location">src/app/features/repositories/content/pypi-upload-dialog.ts:85,86</note>
-      </notes>
-      <segment>
-        <source>Close</source>
-        <target>Schließen</target>
-      </segment>
-    </unit>
     <unit id="npm.upload.open">
       <notes>
         <note category="location">src/app/features/repositories/content/npm-upload-dialog.ts:96,98</note>
@@ -40235,36 +40615,6 @@
       <segment>
         <source>Open version</source>
         <target>Version öffnen</target>
-      </segment>
-    </unit>
-    <unit id="npm.upload.cancel">
-      <notes>
-        <note category="location">src/app/features/repositories/content/npm-upload-dialog.ts:99,101</note>
-        <note category="location">src/app/features/repositories/content/pypi-upload-dialog.ts:89,91</note>
-      </notes>
-      <segment>
-        <source>Cancel upload</source>
-        <target>Upload abbrechen</target>
-      </segment>
-    </unit>
-    <unit id="npm.upload.cancel-dialog">
-      <notes>
-        <note category="location">src/app/features/repositories/content/npm-upload-dialog.ts:101,104</note>
-        <note category="location">src/app/features/repositories/content/pypi-upload-dialog.ts:91,94</note>
-      </notes>
-      <segment>
-        <source>Cancel</source>
-        <target>Abbrechen</target>
-      </segment>
-    </unit>
-    <unit id="npm.upload.start">
-      <notes>
-        <note category="location">src/app/features/repositories/content/npm-upload-dialog.ts:111,113</note>
-        <note category="location">src/app/features/repositories/content/pypi-upload-dialog.ts:101,103</note>
-      </notes>
-      <segment>
-        <source> Upload </source>
-        <target>Hochladen</target>
       </segment>
     </unit>
     <unit id="npm.upload.progress">
@@ -40705,7 +41055,7 @@
     </unit>
     <unit id="repo.content.sentence.remote">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:234</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:235</note>
       </notes>
       <segment>
         <source>A cache of another registry. It lists what clients have fetched through it.</source>
@@ -40714,7 +41064,7 @@
     </unit>
     <unit id="repo.content.sentence.virtual">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:236</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:237</note>
       </notes>
       <segment>
         <source>Combines other repositories behind one address. It lists what they resolve to.</source>
@@ -40723,7 +41073,7 @@
     </unit>
     <unit id="repo.content.sentence.local2">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:238</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:239</note>
       </notes>
       <segment>
         <source>Holds what is published to it.</source>
@@ -40732,7 +41082,7 @@
     </unit>
     <unit id="repo.badge.bound-host.tip">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:317</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:318</note>
       </notes>
       <segment>
         <source>Bound host: clients read this repository at the root of this host, without its project and key in the address.</source>
@@ -40741,7 +41091,7 @@
     </unit>
     <unit id="repo.badge.no-host.tip">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:318</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:319</note>
       </notes>
       <segment>
         <source>Terraform and OpenTofu read a registry only at the root of a host. An operator binds a host to this repository in the installation&apos;s endpoints; publishing works without one.</source>
@@ -40750,7 +41100,7 @@
     </unit>
     <unit id="repo.content.files-address">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:421</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:422</note>
       </notes>
       <segment>
         <source>Address for downloads by path (curl, wget)</source>
@@ -40759,7 +41109,7 @@
     </unit>
     <unit id="repo.content.copy-files-address">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:422</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:423</note>
       </notes>
       <segment>
         <source>Copy address for downloads by path</source>
@@ -40768,7 +41118,7 @@
     </unit>
     <unit id="repo.content.more">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:435</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:436</note>
       </notes>
       <segment>
         <source>More actions</source>
@@ -40777,7 +41127,7 @@
     </unit>
     <unit id="repo.content.upload-collection">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:546</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:547</note>
       </notes>
       <segment>
         <source>Upload collection</source>
@@ -40786,7 +41136,7 @@
     </unit>
     <unit id="repo.content.upload-chart">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:548</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:549</note>
       </notes>
       <segment>
         <source>Upload chart</source>
@@ -40795,7 +41145,7 @@
     </unit>
     <unit id="repo.content.upload-module">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:550</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:551</note>
       </notes>
       <segment>
         <source>Upload module</source>
@@ -40804,7 +41154,7 @@
     </unit>
     <unit id="repo.content.upload-package">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:551</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:552</note>
       </notes>
       <segment>
         <source>Upload package</source>
@@ -40813,7 +41163,7 @@
     </unit>
     <unit id="files.file-actions">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:591</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:594</note>
       </notes>
       <segment>
         <source>More actions for this file</source>
@@ -40822,7 +41172,7 @@
     </unit>
     <unit id="files.copy.pending">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:607</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:610</note>
       </notes>
       <segment>
         <source>The operation goes on in the background.</source>
@@ -40831,7 +41181,7 @@
     </unit>
     <unit id="files.moved">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:609</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:612</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="path"/> moved to <ph id="1" equiv="target" disp="to"/>.</source>
@@ -40840,7 +41190,7 @@
     </unit>
     <unit id="files.copied">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:612</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:615</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="path"/> copied to <ph id="1" equiv="target" disp="to"/>.</source>
@@ -40849,7 +41199,7 @@
     </unit>
     <unit id="files.delete.progress">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:622</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:625</note>
       </notes>
       <segment>
         <source>Deleting items</source>
@@ -40858,7 +41208,7 @@
     </unit>
     <unit id="files.delete.folder-many-count">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:719</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:722</note>
       </notes>
       <segment>
         <source>The folder holds more than <ph id="0" equiv="limit" disp="TYPE_TO_CONFIRM_ABOVE"/> items.</source>
@@ -40867,7 +41217,7 @@
     </unit>
     <unit id="files.delete.folder-one-count">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:721</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:724</note>
       </notes>
       <segment>
         <source>The folder holds 1 item.</source>
@@ -40876,7 +41226,7 @@
     </unit>
     <unit id="files.delete.folder-count">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:722</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:725</note>
       </notes>
       <segment>
         <source>The folder holds <ph id="0" equiv="count" disp="count"/> items.</source>
@@ -40885,7 +41235,7 @@
     </unit>
     <unit id="files.delete.title">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:734</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:737</note>
       </notes>
       <segment>
         <source>Delete <ph id="0" equiv="path" disp="path"/>?</source>
@@ -40894,7 +41244,7 @@
     </unit>
     <unit id="files.delete.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:736</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:739</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -40903,8 +41253,8 @@
     </unit>
     <unit id="files.deleted">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:744</note>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:754</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:747</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:757</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="path"/> deleted.</source>
@@ -40913,7 +41263,7 @@
     </unit>
     <unit id="files.delete.failed">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:755</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:758</note>
       </notes>
       <segment>
         <source>The deletion failed. Some items may be gone.</source>
@@ -41282,15 +41632,6 @@
         <target>Dateien hierher ziehen oder</target>
       </segment>
     </unit>
-    <unit id="upload.choose">
-      <notes>
-        <note category="location">src/app/features/repositories/content/upload-dialog.ts:72,74</note>
-      </notes>
-      <segment>
-        <source> Choose files </source>
-        <target>Dateien auswählen</target>
-      </segment>
-    </unit>
     <unit id="upload.overwrite">
       <notes>
         <note category="location">src/app/features/repositories/content/upload-dialog.ts:93,95</note>
@@ -41298,15 +41639,6 @@
       <segment>
         <source>Replace files that already exist</source>
         <target>Bereits vorhandene Dateien ersetzen</target>
-      </segment>
-    </unit>
-    <unit id="upload.caption">
-      <notes>
-        <note category="location">src/app/features/repositories/content/upload-dialog.ts:100,101</note>
-      </notes>
-      <segment>
-        <source> Files to upload </source>
-        <target>Hochzuladende Dateien</target>
       </segment>
     </unit>
     <unit id="upload.col.file">
@@ -41318,24 +41650,6 @@
         <target>Datei</target>
       </segment>
     </unit>
-    <unit id="upload.col.status">
-      <notes>
-        <note category="location">src/app/features/repositories/content/upload-dialog.ts:105,107</note>
-      </notes>
-      <segment>
-        <source>Status</source>
-        <target>Status</target>
-      </segment>
-    </unit>
-    <unit id="upload.state.queued">
-      <notes>
-        <note category="location">src/app/features/repositories/content/upload-dialog.ts:116,118</note>
-      </notes>
-      <segment>
-        <source>waiting</source>
-        <target>wartet</target>
-      </segment>
-    </unit>
     <unit id="upload.state.hashing">
       <notes>
         <note category="location">src/app/features/repositories/content/upload-dialog.ts:119,121</note>
@@ -41345,15 +41659,6 @@
         <target>Prüfsumme wird berechnet</target>
       </segment>
     </unit>
-    <unit id="upload.state.done">
-      <notes>
-        <note category="location">src/app/features/repositories/content/upload-dialog.ts:131,132</note>
-      </notes>
-      <segment>
-        <source>uploaded</source>
-        <target>hochgeladen</target>
-      </segment>
-    </unit>
     <unit id="upload.state.cancelled">
       <notes>
         <note category="location">src/app/features/repositories/content/upload-dialog.ts:135,137</note>
@@ -41361,16 +41666,6 @@
       <segment>
         <source>cancelled</source>
         <target>abgebrochen</target>
-      </segment>
-    </unit>
-    <unit id="failure.details">
-      <notes>
-        <note category="location">src/app/features/repositories/content/upload-dialog.ts:143,144</note>
-        <note category="location">src/app/shared/failure-dialog.ts:43</note>
-      </notes>
-      <segment>
-        <source>Details</source>
-        <target>Details</target>
       </segment>
     </unit>
     <unit id="upload.cancel">
@@ -41398,24 +41693,6 @@
       <segment>
         <source> Upload </source>
         <target>Hochladen</target>
-      </segment>
-    </unit>
-    <unit id="upload.progress">
-      <notes>
-        <note category="location">src/app/features/repositories/content/upload-dialog.ts:240</note>
-      </notes>
-      <segment>
-        <source>Upload progress</source>
-        <target>Fortschritt des Uploads</target>
-      </segment>
-    </unit>
-    <unit id="upload.too-large">
-      <notes>
-        <note category="location">src/app/features/repositories/content/upload-dialog.ts:267</note>
-      </notes>
-      <segment>
-        <source>Larger than <ph id="0" equiv="limit" disp="Math.floor(UPLOAD_LIMIT_BYTES / 1048576)"/> MiB. Use a native client or curl for files this large.</source>
-        <target>Größer als <ph id="0" equiv="limit" disp="Math.floor(UPLOAD_LIMIT_BYTES / 1048576)"/> MiB. Nutzen Sie für so große Dateien einen nativen Client oder curl.</target>
       </segment>
     </unit>
     <unit id="upload.announce.done">

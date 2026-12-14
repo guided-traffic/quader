@@ -68,6 +68,22 @@ with one click, Maven Central chosen; **Test connection** checks the address bef
 A release is deployed once: deploying other bytes to its file answers `maven_file_exists`. The same holds for a snapshot build's file;
 deploy a new build instead.
 
+## Upload from the page
+
+**Upload package** on a local repository's page takes the POM and the files of one release version, dropped together, such as `pom.xml`
+and the JARs `mvn package` writes into `target/`. Quader reads the coordinates from the POM, its parent's group and version included, and
+lists each file's path before anything is sent:
+
+| Chosen | Sent as |
+|---|---|
+| `pom.xml` or `http-client-4.4.0.pom` | `org/acme/http-client/4.4.0/http-client-4.4.0.pom` |
+| `http-client-4.4.0.jar`, `http-client-4.4.0-sources.jar` | the same name in that folder |
+| `….sha1`, `….md5`, `maven-metadata.xml` | not sent: Quader computes them |
+| a file whose name does not start with `http-client-4.4.0` | not sent |
+
+The POM goes first; a refused file stops the files after it, and each row says what became of its file. A snapshot version is deployed
+with `mvn deploy` or `gradle publish`, which number its builds.
+
 ## A version's page
 
 The POM's description stands under the title, its licence, homepage and source repository beside the version's facts.

@@ -104,12 +104,12 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 	// P2 entry BEYOND-022. F4's rest and F5 of formats/oci.md (R-OCI-053 to R-OCI-060) list the P1 entries PKG-DOCKER-029 and
 	// PKG-DOCKER-032 and the P2 entries PKG-DOCKER-036, PKG-OCI-015 and PKG-OCI-016. formats/go.md (R-GO-001 to R-GO-023, block B's
 	// F6) lists nine P1 entries of PKG-GO-* and the P2 entry PKG-GO-005. formats/maven.md (R-MVN-001 to R-MVN-026, block B's F7) lists
-	// the 23 P1 entries of PKG-MAVEN-* and the P2 entries PKG-MAVEN-013, PKG-MAVEN-024 and PKG-MAVEN-028. Hugging Face's L3
+	// the 23 P1 entries of PKG-MAVEN-* and the P2 entries PKG-MAVEN-008, PKG-MAVEN-013, PKG-MAVEN-024 and PKG-MAVEN-028. Hugging Face's L3
 	// (R-HF-020 to R-HF-039) lists the P2 entries PKG-HF-005, PKG-HF-014 and PKG-HF-015.
 	want := map[string][2]int{
 		prioMVP:   {395, 395},
 		prioP1:    {514, 421},
-		prioP2:    {884, 104},
+		prioP2:    {884, 105},
 		prioLater: {374, 4},
 		prioOut:   {72, 0},
 	}
@@ -131,11 +131,11 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		if got := len(m.Features); got != 2239 {
 			t.Errorf("catalog entries: got %d, want 2239", got)
 		}
-		if got := m.countSpecified(m.Features); got != 924 {
-			t.Errorf("listed entries: got %d, want 924", got)
+		if got := m.countSpecified(m.Features); got != 925 {
+			t.Errorf("listed entries: got %d, want 925", got)
 		}
-		if got := m.countOpen(m.Features); got != 1315 {
-			t.Errorf("not listed entries: got %d, want 1315", got)
+		if got := m.countOpen(m.Features); got != 1314 {
+			t.Errorf("not listed entries: got %d, want 1314", got)
 		}
 	})
 	t.Run("E0.8 requirement counts", func(t *testing.T) {

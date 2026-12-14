@@ -15,7 +15,7 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 924 specified, 1,315 open. 1,714 spec requirements:
+**Totals.** 2,239 catalog features on 60 pages: 925 specified, 1,314 open. 1,714 spec requirements:
 981 cover catalog features, 733 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
@@ -52,7 +52,7 @@ end](#requirements-that-cover-no-catalog-feature)).
 | [Docker image format](#docker-image-format-pkg-docker) | `PKG-DOCKER` | 52 | – | 36 | 16 |
 | [OCI images and artifacts](#oci-images-and-artifacts-pkg-oci) | `PKG-OCI` | 20 | – | 19 | 1 |
 | [Helm chart format](#helm-chart-format-pkg-helm) | `PKG-HELM` | 25 | – | 17 | 8 |
-| [Maven package format](#maven-package-format-pkg-maven) | `PKG-MAVEN` | 39 | – | 26 | 13 |
+| [Maven package format](#maven-package-format-pkg-maven) | `PKG-MAVEN` | 39 | – | 27 | 12 |
 | [PyPI package format](#pypi-package-format-pkg-pypi) | `PKG-PYPI` | 29 | – | 27 | 2 |
 | [Go modules format](#go-modules-format-pkg-go) | `PKG-GO` | 16 | – | 10 | 6 |
 | [Generic format](#generic-format-pkg-generic) | `PKG-GENERIC` | 11 | – | 11 | 0 |
@@ -2036,10 +2036,10 @@ Catalog page: [formats/helm.md](../features/formats/helm.md) · specified by pri
 
 ## Maven package format (PKG-MAVEN)
 
-Catalog page: [formats/maven.md](../features/formats/maven.md) · specified by priority: P1 23 of 23 · P2 3 of 15 · Later 0 of 1
+Catalog page: [formats/maven.md](../features/formats/maven.md) · specified by priority: P1 23 of 23 · P2 4 of 15 · Later 0 of 1
 
 <details>
-<summary>39 features: 26 specified, 13 open</summary>
+<summary>39 features: 27 specified, 12 open</summary>
 
 | ID | Feature | Priority | Status | Covered by |
 |---|---|---|---|---|
@@ -2050,7 +2050,7 @@ Catalog page: [formats/maven.md](../features/formats/maven.md) · specified by p
 | PKG-MAVEN-005 | POM consistency check | P1 | specified | [R-MVN-007](../spec/formats/maven.md) |
 | PKG-MAVEN-006 | Deployment checksum policy | P1 | specified | [R-MVN-012](../spec/formats/maven.md) |
 | PKG-MAVEN-007 | Checksum files next to artifacts | P1 | specified | [R-MVN-012](../spec/formats/maven.md), [R-MVN-022](../spec/formats/maven.md) |
-| PKG-MAVEN-008 | Deploy dialog for Maven artifacts | P2 | open | – |
+| PKG-MAVEN-008 | Deploy dialog for Maven artifacts | P2 | specified | [R-MVN-006](../spec/formats/maven.md) |
 | PKG-MAVEN-009 | Generate a POM for a stored JAR | P2 | open | – |
 | PKG-MAVEN-010 | Snapshot naming behavior | P1 | specified | [R-MVN-008](../spec/formats/maven.md) |
 | PKG-MAVEN-011 | Maximum unique snapshots | P1 | specified | [R-MVN-009](../spec/formats/maven.md), [R-MVN-025](../spec/formats/maven.md) |

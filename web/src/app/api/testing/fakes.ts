@@ -69,6 +69,7 @@ import { provideGoFakes } from './fakes-go';
 import { provideHelmFakes } from './fakes-helm';
 import { provideNpmFakes } from './fakes-npm';
 import { providePypiFakes } from './fakes-pypi';
+import { provideMavenFakes } from './fakes-maven';
 import { provideNuGetFakes } from './fakes-nuget';
 // <<< F0 ansible
 // >>> T17 deb
@@ -655,6 +656,7 @@ export function provideFakeApis(): Provider[] {
     ...provideHelmFakes(),
     ...provideGoFakes(),
     ...providePypiFakes(),
+    ...provideMavenFakes(),
     // <<< F0 ansible
     // >>> T17 deb
     ...provideDebFakes(),

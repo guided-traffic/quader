@@ -229,12 +229,15 @@ integration `TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploy
   other kind without asking its upstream; a virtual skips a member that does not take the kind of the path.
 
 ### R-MVN-006 · Deploy: one `PUT` per file
-Priority: **P1** · Covers: PKG-MAVEN-004, PKG-MAVEN-012
+Priority: **P1** · Covers: PKG-MAVEN-004, PKG-MAVEN-008, PKG-MAVEN-012
 
 Status: **Built** (MVN-2): [upload.go](../../../internal/formats/maven/upload.go), [hooks.go](../../../internal/formats/maven/hooks.go);
 integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation` of `mavenlocal` (its subtest "R-MVN-006 … a deploy by one PUT per file"), unit `TestR_MVN_006_*`. Matrix parameters are not taken (H-3428); a
-checksum file and a `maven-metadata.xml` through `/files/` answer `400 invalid_path` (H-3429). No screen uploads a Maven file: no package of the plan builds one, and a deploy is `mvn deploy`
-or `gradle publish` (R-MVN-020).
+checksum file and a `maven-metadata.xml` through `/files/` answer `400 invalid_path` (H-3429). The screen's upload is built (FC-36,
+[Q-MVN-50](#q-mvn-50--the-screens-upload-reads-the-pom-and-takes-a-release-version)):
+[maven-upload-dialog.ts](../../../web/src/app/features/repositories/content/maven-upload-dialog.ts),
+[maven-upload-plan.ts](../../../web/src/app/features/repositories/content/maven-upload-plan.ts), [maven-api.ts](../../../web/src/app/api/maven-api.ts);
+web unit `maven-upload-plan.spec.ts`, `maven-upload-dialog.spec.ts`, `maven-api.spec.ts`, render `repository-maven-upload`.
 
 ```mermaid
 flowchart LR
@@ -263,6 +266,13 @@ flowchart LR
   computed (R-MVN-010).
 - A file's checksum files are R-STOR-010's: after the file `201` or `409 checksum_mismatch`, before it pending (R-MVN-012).
 - A version row is written with its first file; the POM's facts fill it when the POM arrives (R-MVN-007).
+- **The screen's upload** (Q-MVN-50): **Upload package** of a local repository's content view, and of a virtual one's with a deployment
+  target, takes the POM and the files of one release version, chosen or dropped together. The screen reads the coordinates as R-MVN-007
+  does (the parent's group ID and version, `${…}` from the POM alone) and lists each file's path before anything is sent: the POM as
+  `<a>-<v>.pom` whatever its name, a file named `<a>-<v>.<ext>` or `<a>-<v>-<c>.<ext>` in the version's folder; a checksum file, a
+  `maven-metadata.xml` and a file of another name are listed as not sent, with the reason. No POM, several, one it cannot read and a
+  snapshot version are refused with the reason. Each file is one `PUT` through `/files/` with an upload token of its own (R-ANS-061's), the
+  POM first; the first refusal holds back the files after it, and each file's row says what became of it.
 
 ### R-MVN-007 · The POM and its consistency check
 Priority: **P1** · Covers: PKG-MAVEN-005
@@ -890,7 +900,7 @@ needs its own checksums trusted (Q-MVN-13); both are answered here and change no
 
 | Catalog ID | Priority | Note |
 |---|---|---|
-| PKG-MAVEN-008, PKG-MAVEN-009 | P2 | A deploy dialog that parses coordinates and a generated POM: the screen's upload of F7 takes a POM and its files; a JAR alone is deployed with `mvn deploy:deploy-file`. |
+| PKG-MAVEN-009 | P2 | A POM generated for a JAR alone, and coordinates typed or read from a file name (PKG-MAVEN-008's other options): the screen's upload takes a POM and its files (R-MVN-006, Q-MVN-50); a JAR alone is deployed with `mvn deploy:deploy-file`, which writes its POM. |
 | PKG-MAVEN-019, PKG-MAVEN-020 | P2 | Fetching a JAR when its POM is read, sources ahead, and browsing an upstream's folders: a probe's download and a mirror pass store a version's POM and main file (R-MVN-015). |
 | PKG-MAVEN-021 | P2 | An upstream that needs cookies and credentials on another host (H-3419). |
 | PKG-MAVEN-026 | P2 | Signing JARs on download: it would change bytes whose checksums and `.asc` a client checks. |
@@ -1629,6 +1639,24 @@ interpolates `settings.xml` in `org.apache.maven.impl.DefaultSettingsBuilder` fr
 **Choice:** (a). **Applied in the spec:** R-MVN-018, R-MVN-020, R-API-030 ([Q-API-187](../api-and-ui.md#q-api-187--the-token-reference-has-one-spelling-per-shell)).
 Code: `SetupTokenRefProp` of [setup.go](../../../internal/formats/setup.go), `applyCredentials` of [setup_snippets.go](../../../internal/api/v1/setup_snippets.go);
 units `TestR_MVN_020_TheSnippetsOfEveryClass`, `TestR_API_030_EachShellGetsTheTokenReferenceItExpands`.
+
+### Q-MVN-50 · The screen's upload reads the POM and takes a release version
+
+Status: **Decided by the development agent** on 2026-12-14 while building FC-36 — selected from the options below; it stands until the
+owner objects.
+
+Context: every other format with a local class has a screen upload (R-UI-067's plain path); a Maven version is several files whose paths
+follow from coordinates, and a snapshot build is named by a number the snapshot's document counts (Q-MVN-7).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The screen reads the coordinates from the POM, lists each file's path, sends each through `/files/`; a release version only, a snapshot refused with the reason (chosen) | Nothing to type: the POM is what Maven deploys and what the server checks (R-MVN-007); the server's checks stay the only ones | A snapshot from the screen needs `mvn deploy` |
+| (b) As (a), and a snapshot stamped by the screen: the time now, the number one above the newest build of the folder's listing | Snapshots from the screen too | The number comes from the snapshot's document, which the screens do not read (they build no protocol address); a virtual's listing is not its target's; a hand-made build becomes the one every `-SNAPSHOT` consumer resolves next |
+| (c) Coordinates typed or read from a file name, a POM generated where none is chosen (PKG-MAVEN-008, PKG-MAVEN-009) | A JAR alone can be uploaded | A form of four fields against R-UI-067; a generated POM declares no dependencies, so a build that resolves it misses them |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-006, the Deferred row of PKG-MAVEN-009.
+Code: `planUpload` and `readPom` of [maven-upload-plan.ts](../../../web/src/app/features/repositories/content/maven-upload-plan.ts),
+[maven-upload-dialog.ts](../../../web/src/app/features/repositories/content/maven-upload-dialog.ts).
 
 ## What this does not cover
 

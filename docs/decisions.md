@@ -15487,10 +15487,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MVN
 
-47 questions on [spec/formats/maven.md](spec/formats/maven.md).
+48 questions on [spec/formats/maven.md](spec/formats/maven.md).
 
 <details>
-<summary>Q-MVN: 47 questions</summary>
+<summary>Q-MVN: 48 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15541,6 +15541,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MVN-47](spec/formats/maven.md#q-mvn-47--a-copy-into-a-version-the-target-holds-adds-the-files-it-lacks) | A copy into a version the target holds adds the files it lacks | Decided by the development agent on 2026-12-14 while building M8-5 | (a) The files the target lacks join its version as a deploy of them joins it; the same files again change nothing; a path with other bytes refuses the version with `maven_file_exists` | — |
 | [Q-MVN-48](spec/formats/maven.md#q-mvn-48--a-copied-build-is-the-copys-callers) | A copied build is the copy's caller's | Decided by the development agent on 2026-12-14 while building M8-5 | (a) The copy's caller, the stamp's time unchanged | — |
 | [Q-MVN-49](spec/formats/maven.md#q-mvn-49--settingsxml-names-the-token-as-the-property-envquader_token) | `settings.xml` names the token as the property `env.QUADER_TOKEN` | Decided by the development agent on 2026-12-14 while building FC-37 | (a) A fourth spelling of the token reference, `SetupTokenRefProp` = `${env.QUADER_TOKEN}`, which the API rewrites by the credential mode like the others | — |
+| [Q-MVN-50](spec/formats/maven.md#q-mvn-50--the-screens-upload-reads-the-pom-and-takes-a-release-version) | The screen's upload reads the POM and takes a release version | Decided by the development agent on 2026-12-14 while building FC-36 | (a) The screen reads the coordinates from the POM, lists each file's path, sends each through `/files/`; a release version only, a snapshot refused with the reason | — |
 
 </details>
 

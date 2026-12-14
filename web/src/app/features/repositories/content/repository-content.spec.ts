@@ -595,6 +595,23 @@ describe('Repository content page', () => {
     expect(act((await go('remote')).root)).toEqual([]);
   });
 
+  it('R-MVN-006 a Maven repository offers Upload package in its toolbar to who may deploy, and opens its dialog', async () => {
+    const maven = (cls: RepoDoc['class'], deploy = true) =>
+      open({ key: `maven-${cls}`, project: 'web', class: cls, format: 'maven' }, ({ catalog, session }) => {
+        catalog.formatsResult = [GENERIC_FORMAT, PACKAGE_FORMAT, { ...PACKAGE_FORMAT, name: 'maven', displayName: 'Maven' }];
+        session.allow = (c) => deploy || c.action !== 'deploy';
+      });
+    const act = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement>('quader-repository-items .files-actions button')];
+    const r = await maven('local');
+    expect(act(r.root).map((b) => text(b))).toEqual(['upload Upload package']);
+    act(r.root)[0]!.click();
+    await settle(r.fixture);
+    expect(text(document.querySelector('quader-maven-upload-dialog .target')!)).toBe('web/maven-local');
+    // A reader and a remote repository have none.
+    expect(act((await maven('local', false)).root)).toEqual([]);
+    expect(act((await maven('remote')).root)).toEqual([]);
+  });
+
   it('R-UI-052 R-UI-144 an empty repository says how it is filled and offers the upload to who may upload; a disabled one offers nothing', async () => {
     const empty = async (disabled: boolean, deploy = true) => {
       const r = await renderScreen(RepositoryContent, {
