@@ -7,7 +7,7 @@ Cache models of the Hugging Face Hub for hf, huggingface_hub and llama.cpp, see 
 | Remote | the models of the Hub, or of a Hub-compatible upstream, each file checked against its commit's listing before it is kept | by the endpoint variable of the client: `HF_ENDPOINT` for `hf` and `huggingface_hub`, `MODEL_ENDPOINT` for llama.cpp |
 | Local | the models your clients commit, with their branches and tags | the same variables |
 
-A model is a package, each commit of it a version. A file of a local repository exists only in a commit: Quader refuses a file uploaded on its own and a copy into a local repository. The commit itself (`hf upload`, `create_repo`, branches and tags) is not taken yet: the client's write answers `501 Not Implemented` until a later release builds it.
+A model is a package, each commit of it a version. A file of a local repository exists only in a commit: Quader refuses a file uploaded on its own and a copy into a local repository. A client creates and deletes a model, commits to a branch, and creates and deletes branches and tags. A commit takes text files of up to 10,000,000 bytes inline. A larger or binary file travels by LFS or Xet, which a local repository does not take yet: its upload answers `501 Not Implemented` until a later release builds it.
 
 ## Create a repository
 
@@ -43,6 +43,27 @@ export MODEL_ENDPOINT=https://quader.example.com/api/huggingface/platform/hf-mod
 export HF_TOKEN="hf_$(printf %s "${QUADER_TOKEN}" | tr -d _)"
 llama-cli -hf Qwen/Qwen2.5-0.5B-Instruct-GGUF
 ```
+
+## Upload to a local repository
+
+Point `HF_ENDPOINT` at the local repository and use a Quader token with **deploy** on it; deleting a model, a branch or a tag needs **delete**.
+
+```sh
+# example: the local hf-local of the project platform
+export HF_ENDPOINT=https://quader.example.com/api/huggingface/platform/hf-local
+export HF_TOKEN="hf_$(printf %s "${QUADER_TOKEN}" | tr -d _)"
+hf repos create acme/tiny
+hf upload acme/tiny ./tiny-config
+hf repos tag create acme/tiny v1.0 -m "First release"
+```
+
+| Act | What Quader does |
+|---|---|
+| `hf repos create acme/tiny` | makes the model with a first commit on `main` that holds no file; a name without an organisation (`hf repos create tiny`) lands under your user name; a model that exists is left as it is |
+| `hf repos create … --private` | refused in a repository others read: who reads a model is the repository's members and visibility |
+| `hf upload` | one commit on the branch (`main` unless `--revision` names another), with the files that changed; Quader draws the commit's hash |
+| `hf repos branch create`, `hf repos tag create` | a branch from `main`, or from the revision `--revision` names; a tag on a branch. A branch and a tag never share a name, and `main` is not deleted |
+| `hf repos delete acme/tiny` | the model with every commit, branch and tag goes to the trash can in one operation. Restored, it comes back with its commits that hold files; a model created again under the same name since is not overwritten: the restore refuses it with `model_exists` |
 
 ## A model's commits and files
 

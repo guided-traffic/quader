@@ -118,12 +118,12 @@ func TestR_HF_020_LocalReadsAnswerFromTheCommitRows(t *testing.T) {
 }
 
 // TestR_HF_021_WriteRoutesServeTheClassLocalAndAnswer501: every write route of R-HF-021 serves the class local alone, so the dispatcher
-// answers it 405 on a remote; on a local repository each answers 501 until its package builds it, and 400 with create_pr; the Xet reads
-// and pages answer 404 EntryNotFound on every class; git's smart HTTP and other paths below a model's .git match no route (R-HF-021).
-// Unit tier, milliseconds, no data.
+// answers it 405 on a remote; on a local repository the LFS and Xet writes answer 501 until their packages build them, and every write
+// answers 400 with create_pr; the Xet reads and pages answer 404 EntryNotFound on every class; git's smart HTTP and other paths below a
+// model's .git match no route (R-HF-021). Unit tier, milliseconds, no data.
 func TestR_HF_021_WriteRoutesServeTheClassLocalAndAnswer501(t *testing.T) {
 	h := localHost(t)
-	writes := 0
+	writes, notBuilt := 0, 0
 	for _, rt := range (Format{}).Routes() {
 		write := rt.Kind == formats.Upload || rt.Kind == formats.Delete || rt.Kind == formats.Admin
 		if write != slices.Equal(rt.Classes, []formats.Class{formats.Local}) {
@@ -133,17 +133,16 @@ func TestR_HF_021_WriteRoutesServeTheClassLocalAndAnswer501(t *testing.T) {
 			continue
 		}
 		writes++
-		resp := get(t, h, rt.Method, rt.Examples[0])
-		if resp.Code != http.StatusNotImplemented {
-			t.Errorf("%s %s: %d %s, want 501", rt.Method, rt.Examples[0], resp.Code, resp.Body.String())
-		}
-		resp = get(t, h, rt.Method, rt.Examples[0]+"?create_pr=1")
+		resp := get(t, h, rt.Method, rt.Examples[0]+"?create_pr=1")
 		if resp.Code != http.StatusBadRequest {
 			t.Errorf("%s %s?create_pr=1: %d, want 400", rt.Method, rt.Examples[0], resp.Code)
 		}
+		if resp := get(t, h, rt.Method, rt.Examples[0]); resp.Code == http.StatusNotImplemented {
+			notBuilt++
+		}
 	}
-	if writes != 16 {
-		t.Errorf("%d write routes, R-HF-021 has 16", writes)
+	if writes != 16 || notBuilt != 7 {
+		t.Errorf("%d write routes of which %d answer 501, R-HF-021 has 16 and FC-12 builds 9 of them", writes, notBuilt)
 	}
 	remote := remoteHost(upstream(), formattest.HostOptions{})
 	for _, p := range []string{

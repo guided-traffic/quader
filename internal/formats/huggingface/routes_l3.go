@@ -11,7 +11,8 @@ import (
 )
 
 // The routes of the classes local and virtual (R-HF-021): every request huggingface_hub, hf_xet and huggingface.js send to write a
-// model, and the Xet reads and pages every class answers. The table is whole; a write the format does not build yet answers 501, and a
+// model, and the Xet reads and pages every class answers. The table is whole: create_repo, delete_repo, the card's check, preupload, the
+// commit and the names are built (repos.go, preupload.go, commit.go, refs_write.go); a write the format does not build yet answers 501, and a
 // Xet read or a page 404 EntryNotFound, which sends huggingface_hub to the plain download (R-HF-008). A write route serves the class
 // local alone: the dispatcher answers it 405 method_not_allowed on a remote, which is read-only.
 
@@ -66,46 +67,46 @@ func (f Format) l3Routes() []formats.Route {
 	return []formats.Route{
 		{
 			Name: RouteRepoCreate, Method: http.MethodPost, Template: "/api/repos/create", Examples: []string{"api/repos/create"},
-			Action: formats.ActionDeploy, Kind: formats.Upload, Classes: localOnly(), Handler: f.notBuilt,
+			Action: formats.ActionDeploy, Kind: formats.Upload, Classes: localOnly(), Handler: f.repoCreate,
 		},
 		{
 			Name: RouteRepoDelete, Method: http.MethodDelete, Template: "/api/repos/delete", Examples: []string{"api/repos/delete"},
-			Action: formats.ActionDelete, Kind: formats.Delete, Classes: localOnly(), Handler: f.notBuilt,
+			Action: formats.ActionDelete, Kind: formats.Delete, Classes: localOnly(), Handler: f.repoDelete,
 		},
 		{
 			Name: RouteValidateYAML, Method: http.MethodPost, Template: "/api/validate-yaml", Examples: []string{"api/validate-yaml"},
 			// A step of a commit (R-HF-025): a write's kind, so that a virtual sends it to its deployment target, with the action read.
-			Action: formats.ActionRead, Kind: formats.Upload, Classes: localOnly(), Handler: f.notBuilt,
+			Action: formats.ActionRead, Kind: formats.Upload, Classes: localOnly(), Handler: f.validateYAML,
 		},
 		{
 			Name: RoutePreupload, Method: http.MethodPost, Template: "/api/models/{model...}/preupload/{rev}",
 			Examples: []string{"api/models/acme/tiny/preupload/main"},
-			Action:   formats.ActionDeploy, Kind: formats.Upload, Classes: localOnly(), PackageParam: paramModel, Handler: f.notBuilt, Match: matchModel(opPreupload),
+			Action:   formats.ActionDeploy, Kind: formats.Upload, Classes: localOnly(), PackageParam: paramModel, Handler: f.preupload, Match: matchModel(opPreupload),
 		},
 		{
 			Name: RouteCommit, Method: http.MethodPost, Template: "/api/models/{model...}/commit/{rev}",
 			Examples: []string{"api/models/acme/tiny/commit/main"},
-			Action:   formats.ActionDeploy, Kind: formats.Upload, Classes: localOnly(), PackageParam: paramModel, Handler: f.notBuilt, Match: matchModel(opCommit),
+			Action:   formats.ActionDeploy, Kind: formats.Upload, Classes: localOnly(), PackageParam: paramModel, Handler: f.commit, Match: matchModel(opCommit),
 		},
 		{
 			Name: RouteBranchCreate, Method: http.MethodPost, Template: "/api/models/{model...}/branch/{rev}",
 			Examples: []string{"api/models/acme/tiny/branch/dev"},
-			Action:   formats.ActionDeploy, Kind: formats.Admin, Classes: localOnly(), PackageParam: paramModel, Handler: f.notBuilt, Match: matchModel(opBranch),
+			Action:   formats.ActionDeploy, Kind: formats.Admin, Classes: localOnly(), PackageParam: paramModel, Handler: f.branchCreate, Match: matchModel(opBranch),
 		},
 		{
 			Name: RouteBranchDelete, Method: http.MethodDelete, Template: "/api/models/{model...}/branch/{rev}",
 			Examples: []string{"api/models/acme/tiny/branch/dev"},
-			Action:   formats.ActionDelete, Kind: formats.Delete, Classes: localOnly(), PackageParam: paramModel, Handler: f.notBuilt, Match: matchModel(opBranch),
+			Action:   formats.ActionDelete, Kind: formats.Delete, Classes: localOnly(), PackageParam: paramModel, Handler: f.branchDelete, Match: matchModel(opBranch),
 		},
 		{
 			Name: RouteTagCreate, Method: http.MethodPost, Template: "/api/models/{model...}/tag/{rev}",
 			Examples: []string{"api/models/acme/tiny/tag/main"},
-			Action:   formats.ActionDeploy, Kind: formats.Admin, Classes: localOnly(), PackageParam: paramModel, Handler: f.notBuilt, Match: matchModel(opTag),
+			Action:   formats.ActionDeploy, Kind: formats.Admin, Classes: localOnly(), PackageParam: paramModel, Handler: f.tagCreate, Match: matchModel(opTag),
 		},
 		{
 			Name: RouteTagDelete, Method: http.MethodDelete, Template: "/api/models/{model...}/tag/{rev}",
 			Examples: []string{"api/models/acme/tiny/tag/v1.0"},
-			Action:   formats.ActionDelete, Kind: formats.Delete, Classes: localOnly(), PackageParam: paramModel, Handler: f.notBuilt, Match: matchModel(opTag),
+			Action:   formats.ActionDelete, Kind: formats.Delete, Classes: localOnly(), PackageParam: paramModel, Handler: f.tagDelete, Match: matchModel(opTag),
 		},
 		{
 			Name: RouteLFSBatch, Method: http.MethodPost, Template: "/{org}/{name}.git/info/lfs/objects/batch",

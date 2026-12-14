@@ -65,6 +65,8 @@ type versionAttributes struct {
 	Kind        string `json:"kind"`
 	StoredAs    string `json:"storedAs,omitempty"`
 	CommittedAt string `json:"committedAt,omitempty"`
+	// Root is the first commit of a local model the commit descends from (Q-HF-80): a model created again has another.
+	Root string `json:"root,omitempty"`
 }
 
 // OnItemsRemoved removes the commits of a local repository whose files a removal took (R-HF-036, onLocalItemsRemoved). A remote's file

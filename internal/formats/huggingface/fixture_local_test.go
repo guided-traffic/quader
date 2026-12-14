@@ -147,6 +147,26 @@ func (m *memStore) LocalRef(_ context.Context, _ int64, model, name string) (row
 	return rows.LocalRef{}, false, nil
 }
 
+func (m *memStore) LocalRefIn(ctx context.Context, _ formats.Tx, repoID int64, model, name string) (rows.LocalRef, bool, error) {
+	return m.LocalRef(ctx, repoID, model, name)
+}
+
+func (m *memStore) LocalFileBySHA256(_ context.Context, _ int64, model string, sum [32]byte) (string, string, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for v, c := range m.local().commits {
+		if _, live := m.liveCommit(v); !live || c.model != model {
+			continue
+		}
+		for _, f := range c.c.Files {
+			if f.SHA256 == sum {
+				return c.c.Commit, f.Path, true, nil
+			}
+		}
+	}
+	return "", "", false, nil
+}
+
 func (m *memStore) LocalRefs(_ context.Context, _ int64, model string) ([]rows.LocalRef, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

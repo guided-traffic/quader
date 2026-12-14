@@ -56,6 +56,17 @@ SELECT r.name::text AS name, r.kind, c.commit_id::text AS commit_id, r.version_i
    AND pv.trashed_at IS NULL
  LIMIT 1;
 
+-- name: HuggingFaceLocalFileBySHA256 :many
+-- A file of a live commit of a model by its SHA-256, with its commit: what a commit's lfsFile takes from what the model stores (R-HF-025,
+-- Q-HF-75). The model's commits come by the unique index of (repo_id, model, commit_id), their files by their version. At most one row.
+SELECT c.commit_id::text AS commit_id, f.path::text AS path
+  FROM huggingface_commits c
+  JOIN package_versions pv ON pv.id = c.version_id
+  JOIN huggingface_commit_files f ON f.version_id = c.version_id
+ WHERE c.repo_id = sqlc.arg(repo_id)::bigint AND c.model = sqlc.arg(model)::text AND f.sha256 = sqlc.arg(sha256)::bytea
+   AND pv.trashed_at IS NULL
+ LIMIT 1;
+
 -- name: HuggingFaceLocalModelExists :one
 -- Whether a model holds a live commit.
 SELECT EXISTS (

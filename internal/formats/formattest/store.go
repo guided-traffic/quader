@@ -925,6 +925,19 @@ func (i ingestor) Commit(ctx context.Context, rq *formats.Request, sp formats.Sp
 
 func (i ingestor) Close(formats.Spooled) {}
 
+// Stored is the spool of a live file of the Host's repository that its Items().Stat read: the in-memory Host holds the bytes and
+// spools them again, which a commit stores under the same content address as the production host's link of the blob.
+func (i ingestor) Stored(_ context.Context, _ *formats.Request, it formats.Item) (formats.Spooled, error) {
+	rec, ok := it.Handle.(*itemRec)
+	h := i.h
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if !ok || it.Folder || it.Ref.Repo.ID != h.ref.ID || rec.removed {
+		return nil, errs.E(errs.NotFound, errs.CodeNotFound, "The content is not stored.")
+	}
+	return Spool(append([]byte(nil), rec.data...)), nil
+}
+
 // Link commits an item with the content of the item named by from (the Host's own repository only), which the Host must hold live and the caller (HostOptions.Allow) may
 // read; anything else is errs.NotFound, as the production host answers (ADR-161). The commit is Commit's, hooks included.
 func (i ingestor) Link(ctx context.Context, rq *formats.Request, from formats.SourceRef, c formats.Commit) (formats.Committed, error) {

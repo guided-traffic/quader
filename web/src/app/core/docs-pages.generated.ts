@@ -152,7 +152,8 @@ export interface DocPages {
     | 'configure-the-client'
     | 'create-a-repository'
     | 'limits'
-    | 'the-model-card';
+    | 'the-model-card'
+    | 'upload-to-a-local-repository';
   'formats/ollama': 'a-models-page' | 'a-remotes-own-key' | 'configure-the-client';
   'formats/pypi':
     | 'a-versions-page'

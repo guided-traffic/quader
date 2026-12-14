@@ -5,6 +5,7 @@ import (
 	"crypto/sha1" //nolint:gosec // git's object ids of a commit's files
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -81,52 +82,114 @@ func onLocalCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) er
 	if err := checkLocalCommit(lc, s); err != nil {
 		return err
 	}
-	if slices.ContainsFunc(live, func(v formats.VersionRow) bool { return v.Version == s.commit }) {
-		return errs.E(errs.Conflict, errs.CodeConflict, "The model "+quote(s.id)+" already has the commit "+s.commit+".")
-	}
 	st, ok := c.Data.(Store)
 	if !ok || st == nil {
 		return errs.E(errs.Internal, errs.CodeInternal, "huggingface: no data port is bound")
 	}
 	if !seeded {
-		if err := claimCommit(ctx, c, s, len(live) == 0); err != nil {
+		if err := claimCommit(ctx, c.Packages, s.id, s.commit, c.Path.Path, len(live) == 0); err != nil {
 			return err
 		}
 	}
-	attrs, err := json.Marshal(versionAttributes{Kind: "commit", StoredAs: lc.Branch, CommittedAt: time.Now().UTC().Format(time.RFC3339)})
-	if err != nil {
-		return err
+	lead := c.Item
+	return recordLocalCommit(ctx, tx, localWrite{w: c.Packages, st: st, repo: c.Repo, pkg: pkg, live: live, actor: c.Actor}, s.id, lc, &lead)
+}
+
+// localWrite is what the transaction of a local commit, branch or tag holds: the writer, the port, the repository and the model's
+// package row, locked, with its live versions.
+type localWrite struct {
+	w     formats.PackageWriter
+	st    Store
+	repo  formats.RepoRef
+	pkg   formats.PackageRef
+	live  []formats.VersionRow
+	actor string
+}
+
+// errHeadMoved is the cause of the refusal of a commit whose branch moved since its listing was built: the commit route builds the
+// listing again on the new head, or answers 412 to a client that named the parent (R-HF-025, Q-HF-76).
+var errHeadMoved = errors.New("huggingface: the branch moved since the commit was built")
+
+// headMoved reports whether err is the refusal of a moved head.
+func headMoved(err error) bool { return errors.Is(err, errHeadMoved) }
+
+// recordLocalCommit records a commit in the transaction that holds its model's package row (R-HF-020): the branch must still name the
+// parent the listing was built on, which the lock keeps until the commit, so two commits on one branch never lose one; then the version
+// row (with lead, the commit's first file; nil for a commit that holds no file), the commit with its listing, the branch moved and the
+// package's revision raised. The version records the model's first commit as its root, which tells a model created again from the one
+// a restore brings back (Q-HF-80).
+func recordLocalCommit(ctx context.Context, tx formats.Tx, lw localWrite, id string, lc *LocalCommit, lead *formats.ItemRef) error {
+	if slices.ContainsFunc(lw.live, func(v formats.VersionRow) bool { return v.Version == lc.Commit }) {
+		return errs.E(errs.Conflict, errs.CodeConflict, "The model "+quote(id)+" already has the commit "+lc.Commit+".")
 	}
-	v, err := c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
-		Version: s.commit, DisplayVersion: s.commit, LeadItem: &c.Item, Attributes: attrs, CreatedBy: c.Actor,
+	head, found, err := lw.st.LocalRefIn(ctx, tx, lw.repo.ID, id, lc.Branch)
+	switch {
+	case err != nil:
+		return err
+	case found && head.Kind != rows.KindBranch:
+		return errs.E(errs.Invalid, errs.CodeInvalid, "The revision "+quote(lc.Branch)+" of "+quote(id)+" is a tag: a commit goes on a branch.")
+	case head.Commit != lc.Parent:
+		return errs.E(errs.PreconditionFailed, errs.CodePreconditionFailed,
+			"The branch "+quote(lc.Branch)+" of "+quote(id)+" moved to "+head.Commit+".", errs.WithCause(errHeadMoved))
+	}
+	attrs, err := json.Marshal(versionAttributes{
+		Kind: "commit", StoredAs: lc.Branch, CommittedAt: time.Now().UTC().Format(time.RFC3339), Root: rootOf(lw.live, lc),
 	})
 	if err != nil {
 		return err
 	}
-	if err := st.PutLocalCommit(ctx, tx, rows.NewLocalCommit{
-		RepoID: c.Repo.ID, VersionID: int64(v), Model: s.id, Commit: s.commit, Parent: lc.Parent,
+	v, err := lw.w.InsertVersion(ctx, lw.pkg, formats.NewVersion{
+		Version: lc.Commit, DisplayVersion: lc.Commit, LeadItem: lead, Attributes: attrs, CreatedBy: lw.actor,
+	})
+	if err != nil {
+		return err
+	}
+	if err := lw.st.PutLocalCommit(ctx, tx, rows.NewLocalCommit{
+		RepoID: lw.repo.ID, VersionID: int64(v), Model: id, Commit: lc.Commit, Parent: lc.Parent,
 		Summary: lc.Summary, Description: lc.Description, Files: lc.Files,
 	}); err != nil {
 		return err
 	}
-	if err := st.SetLocalRef(ctx, tx, c.Repo.ID, s.id, rows.LocalRef{Name: lc.Branch, Kind: rows.KindBranch, VersionID: int64(v)}); err != nil {
+	if err := lw.st.SetLocalRef(ctx, tx, lw.repo.ID, id, rows.LocalRef{Name: lc.Branch, Kind: rows.KindBranch, VersionID: int64(v)}); err != nil {
 		return err
 	}
-	_, _, err = c.Packages.BumpRevision(ctx, pkg)
+	_, _, err = lw.w.BumpRevision(ctx, lw.pkg)
 	return err
+}
+
+// rootOf is the model's first commit a new commit descends from: the commit itself for a first commit, its parent's root otherwise.
+func rootOf(live []formats.VersionRow, lc *LocalCommit) string {
+	if lc.Parent == "" {
+		return lc.Commit
+	}
+	for _, v := range live {
+		if v.Version == lc.Parent {
+			if r := attributesOf(v.Attributes).Root; r != "" {
+				return r
+			}
+		}
+	}
+	return lc.Parent
+}
+
+// attributesOf reads a version's attributes; what does not read is the zero value.
+func attributesOf(raw json.RawMessage) versionAttributes {
+	var a versionAttributes
+	_ = json.Unmarshal(raw, &a)
+	return a
 }
 
 // claimCommit decides the ownership of a commit's write (R-AUTHZ-018): the claim of the model as a publish, and the repository's auto claim
 // with the model's first commit.
-func claimCommit(ctx context.Context, c formats.CommitEvent, s stored, first bool) error {
-	target := formats.Target{Package: s.id, Version: s.commit, Path: c.Path.Path, Actions: []formats.Action{formats.ActionDeploy}}
-	if err := c.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: first}); err != nil {
+func claimCommit(ctx context.Context, w formats.PackageWriter, id, commit, path string, first bool) error {
+	target := formats.Target{Package: id, Version: commit, Path: path, Actions: []formats.Action{formats.ActionDeploy}}
+	if err := w.Claim(ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: first}); err != nil {
 		return err
 	}
 	if !first {
 		return nil
 	}
-	_, err := c.Packages.AutoClaim(ctx, s.id)
+	_, err := w.AutoClaim(ctx, id)
 	return err
 }
 

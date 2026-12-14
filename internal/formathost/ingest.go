@@ -102,6 +102,31 @@ func (i ingestor) Spool(ctx context.Context, rq *formats.Request, body io.Reader
 	return s, nil
 }
 
+// Stored implements [formats.Ingestor]: the digests of a live file of the request's repository, as Stat read them, stand for its
+// content (blob.Hashed). The blob is live while the file is, so the commit's link round finds its row and writes no object; a blob a
+// collection took meanwhile fails the commit, because a spool of digests has no bytes to write.
+func (i ingestor) Stored(ctx context.Context, rq *formats.Request, it formats.Item) (formats.Spooled, error) {
+	gone := errs.E(errs.NotFound, errs.CodeNotFound, "The content is not stored.")
+	hd, ok := it.Handle.(handle)
+	if !ok || it.Folder || it.Ref.Repo.ID != repoRef(*rq.Repo).ID || hd.it.Kind != items.KindFile || hd.it.ContentStatus != "ok" {
+		return nil, gone
+	}
+	st := stateOf(rq)
+	if st == nil {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "The request was not prepared by the format dispatcher.")
+	}
+	if err := i.h.admitQuota(ctx, rq, *rq.Repo, hd.it.Size); err != nil {
+		return nil, err
+	}
+	d := blob.Digests{SHA256: hd.it.Digest, Size: hd.it.Size}
+	copy(d.SHA1[:], hd.it.SHA1)
+	copy(d.MD5[:], hd.it.MD5)
+	copy(d.SHA512[:], hd.it.SHA512)
+	s := &spooled{s: blob.Hashed(d)}
+	st.track(s)
+	return s, nil
+}
+
 // Link implements [formats.Ingestor]: the commit of an item with the content of the item named by from, with no body (R-STOR-008).
 // The host resolves the source repository by its name, finds the item (through the members of a virtual repository, in order), and
 // checks it: a live file whose blob the store serves, with no download block of the vulnerability scanning, and readable by the

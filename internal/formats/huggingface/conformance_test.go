@@ -2,6 +2,7 @@ package huggingface
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -51,6 +52,92 @@ const (
 	notBuiltYet  = "a write the format does not build yet answers 501 and changes nothing (R-HF-021); its package adds the case"
 	notServedYet = "a Xet read or a page the format does not serve yet answers 404 EntryNotFound (R-HF-021, R-HF-008); its package adds the case"
 )
+
+// serveChange is a change case's request through the format's route: it fails unless the route answers 200.
+func serveChange(method, path, body string) func(ctx context.Context, h *formattest.Host) error {
+	return func(ctx context.Context, h *formattest.Host) error {
+		resp, err := h.Serve(ctx, method, path, strings.NewReader(body), false, func(r *http.Request) { r.ContentLength = int64(len(body)) })
+		if err != nil {
+			return err
+		}
+		if resp.Code != http.StatusOK {
+			return fmt.Errorf("%s %s: %d %s", method, path, resp.Code, resp.Body.String())
+		}
+		return nil
+	}
+}
+
+// localChanges are the changes of check 9 over a local repository: the ingest commit and the items' removal and restore, and every write
+// route the format builds (R-HF-022, R-HF-025, R-HF-026).
+func localChanges() []formattest.ChangeCase {
+	api := "api/models/" + testModel
+	seeded := seedLocal(testModel, keptCommit)
+	commitBody := `{"key":"header","value":{"summary":"Add a file"}}` + "\n" +
+		`{"key":"file","value":{"path":"notes.txt","content":"aGVsbG8=","encoding":"base64"}}` + "\n"
+	return []formattest.ChangeCase{
+		{Name: "a local commit (OnCommit)", Package: testModel, Do: func(ctx context.Context, h *formattest.Host) error {
+			return commitLocal(ctx, h, testModel, keptCommit, "", defaultRevision)
+		}},
+		{Name: "a local commit removed (OnItemsRemoved)", Package: testModel, Seed: seedLocal(testModel, keptCommit, refusedCommit), Do: func(ctx context.Context, h *formattest.Host) error {
+			var paths []string
+			for _, f := range commitFiles(keptCommit) {
+				paths = append(paths, FilePath(testModel, keptCommit, f.path))
+			}
+			return h.Remove(ctx, nil, "delete", paths...)
+		}},
+		{
+			Name: "a local commit restored from the trash (OnItemsRestored)", Package: testModel,
+			Seed: func(h *formattest.Host) error {
+				if err := seedLocal(testModel, keptCommit, refusedCommit)(h); err != nil {
+					return err
+				}
+				var paths []string
+				for _, f := range commitFiles(keptCommit) {
+					paths = append(paths, FilePath(testModel, keptCommit, f.path))
+				}
+				return h.Remove(ctxBackground(), nil, "trash", paths...)
+			},
+			Do: func(ctx context.Context, h *formattest.Host) error {
+				return h.Restore(ctx, nil, FilePath(testModel, keptCommit, commitFiles(keptCommit)[0].path))
+			},
+		},
+		{Name: "the next local commit (OnCommit)", Package: testModel, Seed: seeded, Do: func(ctx context.Context, h *formattest.Host) error {
+			return commitLocal(ctx, h, testModel, refusedCommit, keptCommit, defaultRevision)
+		}},
+		{
+			Name: "create_repo's first commit", Package: "acme/fresh",
+			Do: serveChange(http.MethodPost, "api/repos/create", `{"type":"model","name":"fresh","organization":"acme"}`),
+		},
+		{Name: "a commit through the commit route", Package: testModel, Seed: seeded, Do: serveChange(http.MethodPost, api+"/commit/main", commitBody)},
+		{Name: "a branch created", Package: testModel, Seed: seeded, Do: serveChange(http.MethodPost, api+"/branch/dev", `{}`)},
+		{
+			Name: "a branch deleted", Package: testModel,
+			Seed: func(h *formattest.Host) error {
+				if err := seeded(h); err != nil {
+					return err
+				}
+				return serveChange(http.MethodPost, api+"/branch/dev", `{}`)(ctxBackground(), h)
+			},
+			Do: serveChange(http.MethodDelete, api+"/branch/dev", ""),
+		},
+		{Name: "a tag created", Package: testModel, Seed: seeded, Do: serveChange(http.MethodPost, api+"/tag/main", `{"tag":"v2.0","message":"second"}`)},
+		{
+			Name: "a tag deleted", Package: testModel,
+			Seed: func(h *formattest.Host) error {
+				if err := seeded(h); err != nil {
+					return err
+				}
+				tagLocal(h, testModel, "v1.0", keptCommit)
+				return nil
+			},
+			Do: serveChange(http.MethodDelete, api+"/tag/v1.0", ""),
+		},
+		{
+			Name: "delete_repo", Package: testModel, Seed: seeded,
+			Do: serveChange(http.MethodDelete, "api/repos/delete", `{"type":"model","name":"tiny","organization":"acme"}`),
+		},
+	}
+}
 
 // localContent are the content cases of a local repository (R-HF-020): a model of two commits on main, the first tagged v1.0.
 func localContent(file func(commit, path string) string) []formattest.ContentCase {
@@ -150,26 +237,12 @@ func conformance() formattest.Fixture {
 			RouteModelPage: notServedYet, RouteCommitPage: notServedYet,
 		},
 		NoRevision: map[string]string{
-			RouteRepoCreate: notBuiltYet, RouteValidateYAML: notBuiltYet, RouteRepoDelete: notBuiltYet, RoutePreupload: notBuiltYet, RouteCommit: notBuiltYet,
-			RouteBranchCreate: notBuiltYet, RouteBranchDelete: notBuiltYet, RouteTagCreate: notBuiltYet, RouteTagDelete: notBuiltYet,
-			RouteLFSBatch: notBuiltYet, RouteLFSObject: notBuiltYet, RouteLFSComplete: notBuiltYet, RouteLFSVerify: notBuiltYet,
+			RoutePreupload:    "the preupload reads the branch's head and answers each file's upload mode, and writes nothing (R-HF-024)",
+			RouteValidateYAML: "the card's check before a commit (R-HF-025) reads and writes nothing",
+			RouteLFSBatch:     notBuiltYet, RouteLFSObject: notBuiltYet, RouteLFSComplete: notBuiltYet, RouteLFSVerify: notBuiltYet,
 			RouteXetWriteToken: notBuiltYet, RouteXetWriteGet: notBuiltYet, RouteXetWritePost: notBuiltYet,
 		},
-		Changes: []formattest.ChangeCase{
-			{Name: "a local commit (OnCommit)", Package: testModel, Do: func(ctx context.Context, h *formattest.Host) error {
-				return commitLocal(ctx, h, testModel, keptCommit, "", defaultRevision)
-			}},
-			{Name: "a local commit removed (OnItemsRemoved)", Package: testModel, Seed: seedLocal(testModel, keptCommit, refusedCommit), Do: func(ctx context.Context, h *formattest.Host) error {
-				var paths []string
-				for _, f := range commitFiles(keptCommit) {
-					paths = append(paths, FilePath(testModel, keptCommit, f.path))
-				}
-				return h.Remove(ctx, nil, "delete", paths...)
-			}},
-			{Name: "the next local commit (OnCommit)", Package: testModel, Seed: seedLocal(testModel, keptCommit), Do: func(ctx context.Context, h *formattest.Host) error {
-				return commitLocal(ctx, h, testModel, refusedCommit, keptCommit, defaultRevision)
-			}},
-		},
+		Changes: localChanges(),
 		View: &formattest.ViewFixture{
 			Versions: []string{keptCommit, otherCommit, refusedCommit}, Package: testModel,
 			NoPrereleases:  "a commit is no pre-release",

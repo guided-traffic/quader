@@ -1,11 +1,11 @@
 # Hugging Face: uploads into local and virtual repositories, the Xet token and the upload grants
 
-Status: specified, not built: [R-HF-020 to R-HF-039](../spec/formats/huggingface.md#r-hf-020--the-class-local-models-commits-branches-and-tags)
-(packages FC-11 to FC-20 of the formats completion plan), but for the codecs of Xet's objects
-([R-HF-032](../spec/formats/huggingface.md#r-hf-032--the-codecs-of-xets-objects), built) and the class local's read path (FC-11, built):
-a local repository answers its reads from its commits under the repository's members and visibility like every format, and every write
-route answers `501` to a caller who holds its action, `403` or `404` to one who does not, until its package builds it. The remote class's read path is built; its notes
-are the spec page's [Security notes](../spec/formats/huggingface.md#security-notes).
+Status: specified, built in part: [R-HF-020 to R-HF-039](../spec/formats/huggingface.md#r-hf-020--the-class-local-models-commits-branches-and-tags)
+(packages FC-11 to FC-20 of the formats completion plan). Built: the codecs of Xet's objects
+([R-HF-032](../spec/formats/huggingface.md#r-hf-032--the-codecs-of-xets-objects)), the class local's read path (FC-11), and its upload API
+(FC-12): `create_repo`, `delete_repo`, preupload, the commit with its regular files and with LFS files the model stores, branches and tags.
+The LFS and Xet writes answer `501` to a caller who holds their action, `403` or `404` to one who does not, until FC-13 and FC-15. The
+remote class's read path is built; its notes are the spec page's [Security notes](../spec/formats/huggingface.md#security-notes).
 
 Perspective: who may write a model into a local or virtual Hugging Face repository, which credential each request of an upload carries
 when the client sends its own to only some of them, what binds an upload to its principal and its model, what a caller never learns of
@@ -43,7 +43,8 @@ holds them.
   write.
 - Through a virtual repository a write is decided on its deployment target, as if addressed there (R-REPO-021).
 - The first create of a model ID that a remote member of a virtual repository serves needs `manage`: the shadowing check of R-REPO-048
-  refuses a `deploy` holder with 403 `shadows_remote_package` (R-HF-022).
+  refuses a `deploy` holder with 403 `shadows_remote_package` (R-HF-022). Not built while the format offers no class virtual
+  ([H-3617](#h-3617--the-first-create-of-a-model-runs-no-shadowing-check)).
 
 ## The three credentials of an upload
 
@@ -75,8 +76,9 @@ caller's own uploads. A caller with `deploy` in one place cannot test by hash wh
 - **Xet:** the shard's files are reassembled from the session's own xorbs alone, and each file's SHA-256 is compared with the shard's
   metadata extension and then with the commit's `oid`. The hashes a client names for xorbs and chunks are not checked; a wrong one spoils
   only the caller's own file, which its SHA-256 refuses (Q-HF-66).
-- **The commit** takes an LFS file only from the caller's own assembled upload for that model or from the model's stored files
-  (Q-HF-75); knowing a hash yields nothing.
+- **The commit** takes an LFS file only from the caller's own assembled upload for that model (FC-13) or from a file a live commit of
+  the model stores and the caller may read (Q-HF-75, Q-HF-65; built): to anyone else the hash answers as unknown, so knowing a hash yields
+  nothing and a commit is no test of what the model holds.
 - **Untrusted input** is bounded before it is read: R-HF-038's table; a chunk's declared lengths before it is decompressed, its LZ4
   frame stopped at the first byte past them, a shard's counts never trusted beyond its bytes ([xet](../../internal/formats/huggingface/xet),
   R-HF-032); the staged bytes and open sessions per principal (R-STOR-117); fuzz targets over the NDJSON, xorb and shard readers
@@ -96,6 +98,8 @@ narrows, alive 3,600 s. An expired grant answers 403, on which hf_xet asks for t
 - [H-3522](../spec/formats/huggingface.md#h-3522--a-xet-download-of-a-remotes-file-that-is-not-stored-fails-while-the-fetch-outlasts-the-clients-retries): a Xet download of a remote's file not yet stored can fail.
 - [H-3523](../spec/formats/huggingface.md#h-3523--a-local-models-gross-size-counts-an-unchanged-file-once-per-commit): the gross size counts an unchanged file once per commit.
 - [H-3524](../spec/formats/huggingface.md#h-3524--parallel-lfs-parts-are-taken-one-at-a-time): parallel LFS parts are taken one at a time.
+- [H-3618](../spec/formats/huggingface.md#h-3618--a-models-commits-that-hold-no-file-do-not-come-back-from-the-trash): a model's empty commits do not come back from the trash.
+- [H-3619](../spec/formats/huggingface.md#h-3619--a-commit-stages-its-regular-files-twice): a commit stages its regular files twice.
 
 ### H-3518 · An upload URL works for whoever holds it until its session ends
 
@@ -116,7 +120,15 @@ its revocation ends the link at once, and the link reads only what that token ma
 ### H-3520 · A model ID's first segment names no owner
 
 Component: the names of a local repository's models (R-HF-020, R-HF-022). Subject: a reader who trusts a model by its organisation's
-name. Dormant until FC-11 and FC-12 are built. In Quader the first segment of `{org}/{name}` is a name, not an account: whoever holds
+name. Live since FC-12 built `create_repo`. In Quader the first segment of `{org}/{name}` is a name, not an account: whoever holds
 `deploy` on the repository can create `google/{name}`, and the model's page shows the name as created. Only the repository's members
 decide who writes; no rule ties a first segment to a principal. What makes it real: a repository with many writers whose readers choose
 a model by its organisation's name.
+
+### H-3617 · The first create of a model runs no shadowing check
+
+Component: `create_repo` (R-HF-022), the first publish of a model ID (R-REPO-048). Subject: a `deploy` holder of a local repository that a
+virtual repository contains beside a remote member serving the same ID. The create claims the ID without asking whether a remote member
+serves it, so through the virtual the local model would replace the remote's for every client, without the `manage` R-REPO-048 asks.
+Dormant: the format offers no class virtual until FC-18 (R-HF-035), so no virtual repository can contain a local one beside a remote. What
+makes it real: FC-18 built without this check; it closes with the check in `create_repo`, the one first write of a model.

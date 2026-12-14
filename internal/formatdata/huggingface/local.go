@@ -139,6 +139,33 @@ func (s *Store) LocalRef(ctx context.Context, repoID int64, model, name string) 
 	return rows.LocalRef{Name: r.Name, Kind: r.Kind, Commit: r.CommitID, VersionID: r.VersionID, Message: r.Message, CreatedAt: r.CreatedAt.Time}, true, nil
 }
 
+// LocalRefIn implements the port.
+func (s *Store) LocalRefIn(ctx context.Context, tx meta.Tx, repoID int64, model, name string) (rows.LocalRef, bool, error) {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return rows.LocalRef{}, false, err
+	}
+	found, err := qs.HuggingFaceLocalRef(ctx, q.HuggingFaceLocalRefParams{RepoID: repoID, Model: model, Name: name})
+	if err != nil || len(found) == 0 {
+		return rows.LocalRef{}, false, wrap(err, "the name "+name+" of "+model)
+	}
+	r := found[0]
+	return rows.LocalRef{Name: r.Name, Kind: r.Kind, Commit: r.CommitID, VersionID: r.VersionID, Message: r.Message, CreatedAt: r.CreatedAt.Time}, true, nil
+}
+
+// LocalFileBySHA256 implements the port.
+func (s *Store) LocalFileBySHA256(ctx context.Context, repoID int64, model string, sum [32]byte) (string, string, bool, error) {
+	var found []q.HuggingFaceLocalFileBySHA256Row
+	err := s.inTx(ctx, func(qs *q.Queries) (err error) {
+		found, err = qs.HuggingFaceLocalFileBySHA256(ctx, q.HuggingFaceLocalFileBySHA256Params{RepoID: repoID, Model: model, Sha256: sum[:]})
+		return err
+	})
+	if err != nil || len(found) == 0 {
+		return "", "", false, wrap(err, "a file of "+model+" by its SHA-256")
+	}
+	return found[0].CommitID, found[0].Path, true, nil
+}
+
 // LocalRefs implements the port.
 func (s *Store) LocalRefs(ctx context.Context, repoID int64, model string) ([]rows.LocalRef, error) {
 	var found []q.HuggingFaceLocalRefsRow

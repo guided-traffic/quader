@@ -11297,6 +11297,35 @@ Module rows written at deploy: a migration and a reindex for a setting that chan
 [Q-GENERIC-49](spec/formats/generic.md#q-generic-49--the-latest-version-lookup-is-a-format-operation-that-reads-the-modules-folders-as-files-lists-them);
 [storage.md](spec/storage.md) R-STOR-038.
 
+### ADR-532 · A format commits a file its repository stores by the file's digests, without its bytes
+
+**Status:** Decided by the development agent on 2026-12-14 while building R-HF-025 (package FC-12) — it stands until the owner objects.
+An addition to the frozen format contract: `ContractVersion` stays 24. Built: `Ingestor.Stored` in
+[internal/formats/host.go](../internal/formats/host.go), [internal/formathost/ingest.go](../internal/formathost/ingest.go), the kit's twin.
+
+**Context.** A Hugging Face commit is one version whose items are every file of its listing
+([Q-HF-78](spec/formats/huggingface.md#q-hf-78--a-local-commits-files-are-items-of-the-commit)): most files are kept from the parent,
+and an `lfsFile` line may name a file the model already stores. The ingest commit takes a spool per item; `Ingestor.Link` takes a source
+by repository name and path, decides the caller's read of it and takes no companions, so a commit of 500 kept files would be 500 commits.
+Reading each kept file into a new spool copies bytes the store holds.
+
+**Decision.** `Ingestor.Stored(ctx, rq, it)` turns a live file of the request's repository, as `Items().Stat` read it, into a spool that
+carries only the blob's digests and size; `Commit` takes it as the lead or a companion and links the stored blob (R-STOR-005's
+deduplication) without writing a byte. The size is admitted against the repository's quota as for `Link`. It decides no read: the format
+decided it for the path (the Hugging Face commit asks read on a stored LFS file, Q-HF-75). An item of another repository, a folder and a
+file whose content is not intact are `errs.NotFound`.
+
+**Consequences.** A commit of a 10 GB model that changes its card writes the card's bytes alone, in one transaction with every kept file.
+The gross size still counts each kept file once per commit (H-3523). A blob the item names cannot be collected while the item lives, so
+the link finds it.
+
+**Alternatives considered.** `Link` with companions: a second source resolution per file and the read decision repeated for files of the
+model's own head. Reading each kept file into a spool: every commit copies the whole model. One item per distinct file: Q-HF-78's
+option (b), refused by the owner.
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-009 (the `Ingestor` paragraph); [formats/huggingface.md](spec/formats/huggingface.md)
+R-HF-025, Q-HF-78.
+
 ## Bastion
 
 ### ADR-142 · The Bastion: an internet-facing, read-only cache instance in the beta
@@ -15420,10 +15449,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-61 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+65 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 61 questions</summary>
+<summary>Q-HF: 65 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15474,10 +15503,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-72](spec/formats/huggingface.md#q-hf-72--preupload-sends-a-file-by-lfs-above-10-mb-or-when-its-sample-holds-a-nul-byte) | Preupload sends a file by LFS above 10 MB or when its sample holds a NUL byte | Decided by the development agent on 2026-12-13 | (a) LFS above 10,000,000 bytes or with a NUL byte in the sample | — |
 | [Q-HF-73](spec/formats/huggingface.md#q-hf-73--a-model-is-created-with-a-first-commit-on-main-that-holds-no-file-a-one-segment-name-lands-under-the-caller) | A model is created with a first commit on main that holds no file; a one-segment name lands under the caller | Decided by the development agent on 2026-12-13 | (a) An empty first commit; `{username}/{name}` for one segment; 409 with `url` | — |
 | [Q-HF-74](spec/formats/huggingface.md#q-hf-74--a-private-model-asked-of-a-repository-others-read-is-refused) | A private model asked of a repository others read is refused | Decided by the development agent on 2026-12-13 | (a) `private` on an internal or public repository answers 400; every other value is ignored | — |
-| [Q-HF-75](spec/formats/huggingface.md#q-hf-75--a-commit-takes-an-lfs-file-the-caller-uploaded-for-the-model-or-the-model-already-holds) | A commit takes an LFS file the caller uploaded for the model, or the model already holds | Decided by the development agent on 2026-12-13 | (a) The caller's own assembled upload for the model, or a file the model holds at any commit | — |
+| [Q-HF-75](spec/formats/huggingface.md#q-hf-75--a-commit-takes-an-lfs-file-the-caller-uploaded-for-the-model-or-the-model-already-holds) | A commit takes an LFS file the caller uploaded for the model, or the model already holds | Decided by the development agent on 2026-12-13 | (a) The caller's own assembled upload for the model, or a file the model holds at any commit | [ADR-532](#adr-532--a-format-commits-a-file-its-repository-stores-by-the-files-digests-without-its-bytes) |
 | [Q-HF-76](spec/formats/huggingface.md#q-hf-76--commit-ids-are-drawn-at-random-and-a-parent-commit-is-a-prefix-of-the-branchs-head) | Commit IDs are drawn at random, and a parent commit is a prefix of the branch's head | Decided by the development agent on 2026-12-13 | (a) 40 random hexadecimal characters; `parentCommit` of 5 to 40 characters compared as a prefix of the head, without case; another head 412 | — |
 | [Q-HF-77](spec/formats/huggingface.md#q-hf-77--branch-and-tag-names-read-one-way-main-stays-a-tag-does-not-move) | Branch and tag names read one way, main stays, a tag does not move | Decided by the development agent on 2026-12-13 | (a) R-HF-002's revision grammar, not 40 hexadecimal characters, not `refs/`; one name for one branch or tag; `main` kept; a tag never moves | — |
-| [Q-HF-78](spec/formats/huggingface.md#q-hf-78--a-local-commits-files-are-items-of-the-commit) | A local commit's files are items of the commit | Decided by the owner on 2026-12-14 | (a) Every file of a commit is an item of the commit's version; an unchanged file is linked again by its content address | — |
+| [Q-HF-78](spec/formats/huggingface.md#q-hf-78--a-local-commits-files-are-items-of-the-commit) | A local commit's files are items of the commit | Decided by the owner on 2026-12-14 | (a) Every file of a commit is an item of the commit's version; an unchanged file is linked again by its content address | [ADR-532](#adr-532--a-format-commits-a-file-its-repository-stores-by-the-files-digests-without-its-bytes) |
 | [Q-HF-79](spec/formats/huggingface.md#q-hf-79--a-virtual-resolves-a-model-to-one-member-writes-go-to-the-deployment-target-and-answer-with-the-virtuals-address) | A virtual resolves a model to one member, writes go to the deployment target and answer with the virtual's address | Decided by the development agent on 2026-12-13 | (a) One member per model and request | — |
 | [Q-HF-80](spec/formats/huggingface.md#q-hf-80--a-model-is-removed-to-the-trash-as-one-operation-a-commit-a-ref-names-is-not-removed-alone) | A model is removed to the trash as one operation; a commit a ref names is not removed alone | Decided by the development agent on 2026-12-13 | (a) A model's removal trashes everything in one operation; a commit a branch or tag names answers 409; a restore over a model created again answers 409 `model_exists` | — |
 | [Q-HF-81](spec/formats/huggingface.md#q-hf-81--what-l3-does-not-offer-pull-requests-git-copies-from-another-repository-the-cards-check) | What L3 does not offer: pull requests, git, copies from another repository, the card's check | Decided by the development agent on 2026-12-13 | (a) Not offered | — |
@@ -15488,6 +15517,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-87](spec/formats/huggingface.md#q-hf-87--a-file-of-a-local-repository-arrives-only-in-a-commit) | A file of a local repository arrives only in a commit | Decided by the development agent on 2026-12-14 | (a) The storage hook refuses a file that comes without its commit with 409; the commit route hands the commit to the first file's commit | — |
 | [Q-HF-88](spec/formats/huggingface.md#q-hf-88--a-route-of-l3-not-yet-built-answers-501-a-xet-read-or-a-page-404) | A route of L3 not yet built answers 501, a Xet read or a page 404 | Decided by the development agent on 2026-12-14 | (a) A write answers 501 once the caller holds the route's action on the model, `create_pr` 400 first; the Xet token, the Xet reads and the pages answer 404 `EntryNotFound` | — |
 | [Q-HF-91](spec/formats/huggingface.md#q-hf-91--the-bastions-list-of-a-models-commits-carries-their-refs-dates-and-declared-sizes) | The Bastion's list of a model's commits carries their refs, dates and declared sizes | Decided by the development agent on 2026-12-14 | (a) The builder reads every package's list with `include=refs` and `include=declaredSize`, as the main installation's model page asks | — |
+| [Q-HF-92](spec/formats/huggingface.md#q-hf-92--a-commit-that-holds-no-file-is-a-version-without-an-item-and-delete_repo-deletes-it-for-good) | A commit that holds no file is a version without an item, and delete_repo deletes it for good | Decided by the development agent on 2026-12-14 | (a) A version row without a lead item, written with its commit, its listing and the branch in one transaction of its own; `delete_repo` trashes the items and deletes the itemless versions | — |
+| [Q-HF-93](spec/formats/huggingface.md#q-hf-93--a-model-created-again-is-told-by-the-first-commit-of-its-history) | A model created again is told by the first commit of its history | Decided by the development agent on 2026-12-14 | (a) Every commit's version records `root`, the first commit of its model's history; a restored version whose root differs from a live one's refuses the restore | — |
+| [Q-HF-94](spec/formats/huggingface.md#q-hf-94--a-local-recursive-tree-lists-no-folder-entry) | A local recursive tree lists no folder entry | Decided by the development agent on 2026-12-14 | (a) The files alone, as FC-11 built | — |
+| [Q-HF-95](spec/formats/huggingface.md#q-hf-95--a-commit-without-parentcommit-is-built-again-on-a-moved-head-three-times-at-most) | A commit without parentCommit is built again on a moved head, three times at most | Decided by the development agent on 2026-12-14 | (a) A head that moved meanwhile refuses the transaction; without `parentCommit` the commit is built again on the new head, at most three times, then 412; with it, 412 at once | — |
 
 </details>
 

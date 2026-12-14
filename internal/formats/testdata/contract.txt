@@ -329,6 +329,7 @@ formats.Ingestor: method Commit(context.Context, *Request, Spooled, Commit) (Com
 formats.Ingestor: method DeclareChecksum(context.Context, *Request, Path, io.Reader) (bool, error)
 formats.Ingestor: method Link(context.Context, *Request, SourceRef, Commit) (Committed, error)
 formats.Ingestor: method Spool(context.Context, *Request, io.Reader, IngestOptions) (Spooled, error)
+formats.Ingestor: method Stored(context.Context, *Request, Item) (Spooled, error)
 formats.InspectInput: field Body Spooled
 formats.InspectInput: field Limits untrusted.Limits
 formats.InspectInput: field MediaType string

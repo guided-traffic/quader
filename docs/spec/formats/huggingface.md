@@ -804,12 +804,13 @@ Status: **Built** (FC-11): [local.go](../../../internal/formats/huggingface/loca
 `huggingface_commit_files` and `huggingface_refs` (migration 00268, each on the commit's version row, so a trashed version hides its
 commit, listing and names); unit `TestR_HF_020_LocalReadsAnswerFromTheCommitRows`, the kit with the class local, integration
 `TestR_HF_020_TheReadRoutesAnswerFromLocalCommits` ([huggingfacelocal](../../../test/integration/huggingfacelocal)). The commit route
-that writes a commit is FC-12's: it hands the files of a commit to one ingest commit, the first file carrying the commit
-(`huggingface.LocalCommit`), whose `OnCommit` raises the version, records the commit and its listing, moves the branch and decides the
-claim (R-AUTHZ-018); a file without a commit is refused 409
-([Q-HF-87](#q-hf-87--a-file-of-a-local-repository-arrives-only-in-a-commit)). The format declares `NoCopy` (Q-STOR-741): a copy into a
-local repository answers 422 `copy_not_supported`, because a model's file exists only in a commit its client made. Not built here: the
-first commit of `create_repo` that holds no file (FC-12), a model ID's `.git` rule (enforced by `create_repo`, FC-12).
+(R-HF-025, FC-12) hands the files of a commit to one ingest commit, the first file carrying the commit (`huggingface.LocalCommit`), whose
+`OnCommit` raises the version, records the commit and its listing, moves the branch and decides the claim (R-AUTHZ-018); a file without a
+commit is refused 409 ([Q-HF-87](#q-hf-87--a-file-of-a-local-repository-arrives-only-in-a-commit)). A commit that holds no file, the
+first commit of `create_repo` among them, is a version without an item
+([Q-HF-92](#q-hf-92--a-commit-that-holds-no-file-is-a-version-without-an-item-and-delete_repo-deletes-it-for-good)). The format declares
+`NoCopy` (Q-STOR-741): a copy into a local repository answers 422 `copy_not_supported`, because a model's file exists only in a commit its
+client made.
 
 A local repository holds the models its clients upload and serves them on L1's read routes. How an upload travels, in one picture:
 
@@ -843,7 +844,7 @@ flowchart LR
   | Route | The local answer |
   |---|---|
   | model info | `id`, `modelId`, `author` (the first segment), `sha`, `lastModified`, `createdAt`, `private` (the repository is not public), `disabled: false`, `gated: false`, `downloads: 0`, `likes: 0`, `tags: []`, `siblings` (`rfilename` each); the client's `ModelInfo` requires `id` alone [V-code] |
-  | tree, paths-info | L1's shape (R-HF-005), the files alone: a folder is derived where a non-recursive tree names it, and a recursive tree lists no folder entry, which needs a git tree's id. An LFS file's `oid` is the git blob SHA-1 of its pointer (`version https://git-lfs.github.com/spec/v1`, `oid sha256:<hex>`, `size <n>`, one per line), its `lfs` the SHA-256, the size and the pointer's size, as the Hub names them |
+  | tree, paths-info | L1's shape (R-HF-005), the files alone: a folder is derived where a non-recursive tree names it, and a recursive tree lists no folder entry, which needs a git tree's id ([Q-HF-94](#q-hf-94--a-local-recursive-tree-lists-no-folder-entry)). An LFS file's `oid` is the git blob SHA-1 of its pointer (`version https://git-lfs.github.com/spec/v1`, `oid sha256:<hex>`, `size <n>`, one per line), its `lfs` the SHA-256, the size and the pointer's size, as the Hub names them |
   | refs | `branches` and `tags` (`name`, `ref` as `refs/heads/…` or `refs/tags/…`, `targetCommit`), `converts: []`, and `pullRequests: []` with `include_prs=1` |
   | `HEAD`, `GET` of `resolve` | R-HF-006's headers from the listing; the stored item |
 
@@ -860,10 +861,11 @@ Acceptance criteria:
 ### R-HF-021 · The routes of the classes local and virtual
 Priority: **P2** · Covers: PKG-HF-005, PKG-HF-018
 
-Status: **Built** (FC-11): [routes_l3.go](../../../internal/formats/huggingface/routes_l3.go) declares every row; each write serves the
-class local alone and answers 501 until the package of its row builds it, `create_pr` 400; the Xet reads and the pages answer 404
-`EntryNotFound` until theirs ([Q-HF-88](#q-hf-88--a-route-of-l3-not-yet-built-answers-501-a-xet-read-or-a-page-404)); unit
-`TestR_HF_021_WriteRoutesServeTheClassLocalAndAnswer501` and the kit's route checks. The class virtual's half of each row comes with
+Status: **Built** (FC-11, FC-12): [routes_l3.go](../../../internal/formats/huggingface/routes_l3.go) declares every row; each write serves
+the class local alone, `create_pr` 400 on every one. FC-12 built the rows of R-HF-022 to R-HF-026; the LFS and Xet writes answer 501 until
+FC-13 and FC-15, the Xet reads and the pages 404 `EntryNotFound` until theirs
+([Q-HF-88](#q-hf-88--a-route-of-l3-not-yet-built-answers-501-a-xet-read-or-a-page-404)); unit
+`TestR_HF_021_WriteRoutesServeTheClassLocalAndAnswer501` and the kit's route checks, whose check 9 drives every built write. The class virtual's half of each row comes with
 R-HF-035 (FC-16).
 
 | Request (below `<repo URL>`) | Classes | Action | Requirement, package |
@@ -898,7 +900,12 @@ Acceptance criteria: the kit's route checks with examples per row; unit: a write
 ### R-HF-022 · `create_repo` and `delete_repo`
 Priority: **P2** · Covers: PKG-HF-005
 
-Status: **Not built** (package FC-12).
+Status: **Built** (FC-12): [repos.go](../../../internal/formats/huggingface/repos.go); unit `TestR_HF_022_CreateRepoAndDeleteRepo`,
+integration `TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes` ([huggingfacelocal](../../../test/integration/huggingfacelocal)). Two
+creates of one ID meet at the package row's lock, where the second finds the first's version and answers the 409. A create is audited by
+its write decision and its claim, since its first commit holds no file; a delete by the removal of each file. Not built: the shadowing
+check of the first create, which can refuse nothing while the format offers no class virtual
+([H-3617](../../security/huggingface.md#h-3617--the-first-create-of-a-model-runs-no-shadowing-check)).
 
 `POST api/repos/create` with `{"name", "organization", "type", "visibility"}`, all but `name` optional:
 
@@ -933,7 +940,8 @@ Acceptance criteria: unit: the ID's placement, the 409's body, the refusal of `p
 ### R-HF-023 · How a file is named in a commit: regular or LFS
 Priority: **P2** · Covers: PKG-HF-005
 
-Status: **Not built** (package FC-12).
+Status: **Built** (FC-12): `uploadMode` in [preupload.go](../../../internal/formats/huggingface/preupload.go); unit
+`TestR_HF_023_UploadModeOfAFile`. A regular file above 10,000,000 bytes in a commit answers 400 (R-HF-038).
 
 A file travels one of two ways, and the listing names it so (R-HF-005): **regular**, its content inline in the commit and its ETag the git
 blob SHA-1; **LFS**, uploaded before the commit by the LFS batch or Xet and its ETag the SHA-256. Quader decides it in the preupload's
@@ -957,7 +965,8 @@ Acceptance criteria: unit: the table, a sample with its only NUL at byte 511, a 
 ### R-HF-024 · Preupload
 Priority: **P2** · Covers: PKG-HF-005
 
-Status: **Not built** (package FC-12).
+Status: **Built** (FC-12): [preupload.go](../../../internal/formats/huggingface/preupload.go); unit
+`TestR_HF_024_PreuploadAnswersModesAndTheHeadsOIDs`, the integration case of R-HF-025.
 
 `POST api/models/{org}/{name}/preupload/{rev}` with `{"files": [{"path", "sample", "size"}], "gitIgnore", "gitAttributes"}` answers
 `{"files": [{"path", "uploadMode", "shouldIgnore", "oid"}]}`, every requested path in its order:
@@ -974,7 +983,15 @@ integration case of R-HF-025 runs through it.
 ### R-HF-025 · The commit
 Priority: **P2** · Covers: PKG-HF-005
 
-Status: **Not built** (package FC-12).
+Status: **Built** (FC-12), but for an `lfsFile` from an upload (FC-13): [commit.go](../../../internal/formats/huggingface/commit.go);
+unit `TestR_HF_025_CommitReaderHoldsTheBodyToItsForm`, `TestR_HF_025_CommitWritesOnTheBranchHead`, `TestR_HF_025_AMovedHeadAnswers412`,
+`FuzzR_HF_038_CommitReader`, the kit's check 9; integration `TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes`, its LFS file seeded
+through the item store. An `lfsFile` takes a file a live commit of the model stores and the caller may read (Q-HF-65): to anyone else the
+answer is the 400 of an unknown file. A file kept from the parent and an LFS file the model stores reach the commit by their digests, no
+byte copied ([ADR-532](../../decisions.md#adr-532--a-format-commits-a-file-its-repository-stores-by-the-files-digests-without-its-bytes)).
+The body is spooled whole before it is read, for the upload limit's 413
+([H-3619](#h-3619--a-commit-stages-its-regular-files-twice)); a commit without `parentCommit` whose branch moves meanwhile is built
+again on the new head ([Q-HF-95](#q-hf-95--a-commit-without-parentcommit-is-built-again-on-a-moved-head-three-times-at-most)).
 
 `POST api/models/{org}/{name}/commit/{rev}`, `Content-Type: application/x-ndjson`, one JSON object `{"key", "value"}` per line:
 
@@ -1014,7 +1031,8 @@ Acceptance criteria:
 ### R-HF-026 · Branches and tags
 Priority: **P2** · Covers: PKG-HF-005
 
-Status: **Not built** (package FC-12).
+Status: **Built** (FC-12), but for the e2e case (FC-20): [refs_write.go](../../../internal/formats/huggingface/refs_write.go); unit
+`TestR_HF_026_BranchesAndTagsAreCreatedAndDeleted`, the integration case of R-HF-025. A name's write is audited by its write decision.
 
 | Request | Answer |
 |---|---|
@@ -1336,11 +1354,15 @@ through the virtual lands in the target and its `commitUrl` names the virtual.
 ### R-HF-036 · Removal and the trash
 Priority: **P2** · Covers: PKG-HF-005
 
-Status: **Built in part** (FC-11): a commit's removal, its trash and its restore, the 409 for a commit a name names and for part of a
+Status: **Built** (FC-11, FC-12): a commit's removal, its trash and its restore, the 409 for a commit a name names and for part of a
 commit's files ([Q-HF-86](#q-hf-86--a-commits-files-are-removed-together)), and the cleanup protection of every named commit
 ([cleanup.go](../../../internal/formats/huggingface/cleanup.go)); unit `TestR_HF_036_ACommitIsRemovedWholeAndNotWhileNamed` and the
-kit's removal replay. Not built: `delete_repo` and its integration case, and the refusal `model_exists` of a restore over a model created
-again (FC-12).
+kit's removal replay (FC-11). `delete_repo` and `OnItemsRestored` in [repos.go](../../../internal/formats/huggingface/repos.go), which
+tells a model created again by the first commit of its history
+([Q-HF-93](#q-hf-93--a-model-created-again-is-told-by-the-first-commit-of-its-history)); unit
+`TestR_HF_036_RestoreOverARecreatedModelAnswersModelExists`, integration `TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes` (FC-12). A
+commit that holds no file has no item for the trash: `delete_repo` deletes it for good
+([H-3618](#h-3618--a-models-commits-that-hold-no-file-do-not-come-back-from-the-trash)).
 
 | What | How | The trash (R-STOR-022) |
 |---|---|---|
@@ -1350,7 +1372,8 @@ again (FC-12).
 | a file | `deletedFile`, `deletedFolder` in a commit | none: the new commit leaves it out, earlier commits keep it |
 
 - A trashed commit, its listing and its refs are invisible to every route; a restore brings them back with their items through
-  `OnItemsRestored` (R-STOR-023). A restore of a model whose ID was created again since answers 409 `model_exists` and restores nothing
+  `OnItemsRestored` (R-STOR-023). A restore of a model whose ID was created again since restores nothing and names `model_exists` for each
+of its files, the trash can's answer for a refused unit
   ([Q-HF-80](#q-hf-80--a-model-is-removed-to-the-trash-as-one-operation-a-commit-a-ref-names-is-not-removed-alone)).
 - A remote's cache bypasses the trash (Q-STOR-745).
 
@@ -1380,7 +1403,10 @@ class, a local model with two branches and a tag, the upload dialog, the setup.
 ### R-HF-038 · Limits for untrusted uploads
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (packages FC-12, FC-13, FC-15).
+Status: **Built in part** (FC-12): the rows of the bodies of `create_repo`, `delete_repo`, a branch and a tag, `validate-yaml`, preupload
+and the commit, in [commit.go](../../../internal/formats/huggingface/commit.go), [preupload.go](../../../internal/formats/huggingface/preupload.go)
+and [refs_write.go](../../../internal/formats/huggingface/refs_write.go); unit `TestR_HF_025_CommitReaderHoldsTheBodyToItsForm`,
+`TestR_HF_024_PreuploadAnswersModesAndTheHeadsOIDs`, `FuzzR_HF_038_CommitReader`. Not built: the LFS rows (FC-13), the Xet rows (FC-15).
 
 Every upload is untrusted input (R-ARCH-028):
 
@@ -2436,6 +2462,69 @@ target with the commit and a Bastion refuses it as a write.
 
 **Choice:** (a). **Applied in the spec:** R-HF-021.
 
+### Q-HF-92 · A commit that holds no file is a version without an item, and delete_repo deletes it for good
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-12) — selected from the options below; it stands until the owner
+objects.
+
+`create_repo`'s first commit holds no file (Q-HF-73), and a commit that deletes every file holds none either. Every other commit's
+version is made by the ingest commit of its first file.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A version row without a lead item, written with its commit, its listing and the branch in one transaction of its own; `delete_repo` trashes the items and deletes the itemless versions (chosen) | The ingest commit is for files; an empty commit needs none | Model info, refs and a branch work at once; no placeholder file in the tree | The trash holds items, so an empty commit does not come back with a restore ([H-3618](#h-3618--a-models-commits-that-hold-no-file-do-not-come-back-from-the-trash)) |
+| (b) A hidden placeholder item per empty commit | Every commit has a lead | The trash takes and restores it | A file no listing names, kept out of every read, count and quota by a rule of its own |
+| (c) An empty commit refused | — | Nothing to keep | `create_repo` has no commit to put `main` on (Q-HF-73) |
+
+**Choice:** (a). **Applied in the spec:** R-HF-020, R-HF-036.
+
+### Q-HF-93 · A model created again is told by the first commit of its history
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-12) — selected from the options below; it stands until the owner
+objects.
+
+A restore over a model whose ID was created again since answers `model_exists` (Q-HF-80). The restore sees versions: the restored ones
+and the live ones beside them.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Every commit's version records `root`, the first commit of its model's history; a restored version whose root differs from a live one's refuses the restore (chosen) | One attribute, written once | A restore of part of a model's commits beside the rest passes; one over a new history is refused, the empty first commit purged or not | — |
+| (b) Any live version refuses the restore | — | Nothing to record | A commit trashed alone (Q-HF-86) could never be restored while its model lives |
+| (c) A model generation counter in the side tables | — | Explicit | A column and a migration for what one attribute says |
+
+**Choice:** (a). **Applied in the spec:** R-HF-036.
+
+### Q-HF-94 · A local recursive tree lists no folder entry
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-12) — selected from the options below; it stands until the owner
+objects.
+
+The Hub's recursive tree lists a folder as an entry with a git tree's id. Quader keeps no git trees (Q-HF-76).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The files alone, as FC-11 built (chosen) | No folder entry in a recursive tree; a non-recursive tree derives its folders | No client of L3 needs them: `snapshot_download` keeps the files of the tree, `list_repo_files` (which `hf upload --delete` reads) too, and `hf upload` reads preupload's `oid` [V-code] `_snapshot_download.py`, `hf_api.py` | A client that counts folders sees none |
+| (b) Folder entries with an `oid` of Quader's own | The Hub's entry count | — | An `oid` that is no git tree's id, which no client can check |
+| (c) git tree ids computed per commit | The Hub's answer | — | git's object model for one field no client reads |
+
+**Choice:** (a). **Applied in the spec:** R-HF-020.
+
+### Q-HF-95 · A commit without parentCommit is built again on a moved head, three times at most
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-12) — selected from the options below; it stands until the owner
+objects.
+
+A commit's listing is built from the head before its transaction, which stores its new files; the transaction finds the head again under
+the model's lock.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A head that moved meanwhile refuses the transaction; without `parentCommit` the commit is built again on the new head, at most three times, then 412; with it, 412 at once (chosen) | Q-HF-76's "the head its transaction finds" | Two commits on one branch never lose one, and the listing is always the parent's | Under a burst of commits on one branch a commit can fail after three rounds |
+| (b) The listing built inside the transaction | — | No round | The new files' spools and the kept files' reads inside the model's lock, which holds every writer of the model |
+| (c) The last commit wins | — | Simple | A file one client committed silently leaves the branch |
+
+**Choice:** (a). **Applied in the spec:** R-HF-025.
+
 ## What this does not cover
 
 ### H-2921 · Files over 50 GB are out of reach for `huggingface_hub`
@@ -2541,3 +2630,20 @@ the upstream deleted, which a client had resolved by its model info, stays answe
 frees that commit. Live for a Hugging Face remote with a rule. What makes it real: a model whose branches the upstream rotates (a
 `preview` per week) read through the remote; the commits stay until a person deletes their files (R-STOR-018) or the remote's cache is
 emptied.
+
+### H-3618 · A model's commits that hold no file do not come back from the trash
+
+Stage: R-HF-036 ([Q-HF-92](#q-hf-92--a-commit-that-holds-no-file-is-a-version-without-an-item-and-delete_repo-deletes-it-for-good)).
+`delete_repo` trashes the model's files and deletes the commits that hold none, with the branches and tags on them. A restore brings back
+every commit that holds a file and the names on those; a model whose `main` named an empty commit (created and never uploaded to, or
+emptied by a commit) comes back without `main`, and its model info answers 404 `RevisionNotFound` until someone creates `main` from one of
+its commits (`hf repos branch create <model> main --revision <commit>`). Live since FC-12. What makes it real: a model emptied before it was
+deleted, then restored.
+
+### H-3619 · A commit stages its regular files twice
+
+Stage: R-HF-025. The commit's body is spooled whole for the upload limit's 413, and each regular file is spooled again from it, so a commit
+counts its regular files about 2.3 times (base64 and the copy) toward `storage.uploads.max_staged_bytes` (R-STOR-117) while it runs.
+Regular files are at most 10,000,000 bytes each, so a commit reaches the bound only with tens of thousands of them. Live since FC-12. What
+makes it real: one commit of very many text files beside other uploads near the bound; the uploader splits such a folder into several
+commits.

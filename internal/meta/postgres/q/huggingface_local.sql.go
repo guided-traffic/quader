@@ -123,6 +123,49 @@ func (q *Queries) HuggingFaceLocalCommit(ctx context.Context, arg HuggingFaceLoc
 	return items, nil
 }
 
+const huggingFaceLocalFileBySHA256 = `-- name: HuggingFaceLocalFileBySHA256 :many
+SELECT c.commit_id::text AS commit_id, f.path::text AS path
+  FROM huggingface_commits c
+  JOIN package_versions pv ON pv.id = c.version_id
+  JOIN huggingface_commit_files f ON f.version_id = c.version_id
+ WHERE c.repo_id = $1::bigint AND c.model = $2::text AND f.sha256 = $3::bytea
+   AND pv.trashed_at IS NULL
+ LIMIT 1
+`
+
+type HuggingFaceLocalFileBySHA256Params struct {
+	RepoID int64
+	Model  string
+	Sha256 []byte
+}
+
+type HuggingFaceLocalFileBySHA256Row struct {
+	CommitID string
+	Path     string
+}
+
+// A file of a live commit of a model by its SHA-256, with its commit: what a commit's lfsFile takes from what the model stores (R-HF-025,
+// Q-HF-75). The model's commits come by the unique index of (repo_id, model, commit_id), their files by their version. At most one row.
+func (q *Queries) HuggingFaceLocalFileBySHA256(ctx context.Context, arg HuggingFaceLocalFileBySHA256Params) ([]HuggingFaceLocalFileBySHA256Row, error) {
+	rows, err := q.db.Query(ctx, huggingFaceLocalFileBySHA256, arg.RepoID, arg.Model, arg.Sha256)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []HuggingFaceLocalFileBySHA256Row{}
+	for rows.Next() {
+		var i HuggingFaceLocalFileBySHA256Row
+		if err := rows.Scan(&i.CommitID, &i.Path); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const huggingFaceLocalFiles = `-- name: HuggingFaceLocalFiles :many
 SELECT path::text AS path, size, sha256, git_sha1
   FROM huggingface_commit_files

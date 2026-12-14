@@ -113,6 +113,12 @@ type Ingestor interface {
 	// (R-STOR-004): admission, single-pass digests, length and digest checks. The
 	// coarse check ran before; the body is not read earlier.
 	Spool(ctx context.Context, rq *Request, body io.Reader, o IngestOptions) (Spooled, error)
+	// Stored is the spool of the content of a live file of rq.Repo that Items().Stat read, without its body: the digests of the
+	// file's blob stand for the content, so that Commit links that blob as the lead or a companion and reads and writes no byte
+	// (R-STOR-005's deduplication; a Hugging Face commit keeps its parent's files so, formats/huggingface.md Q-HF-78). The caller
+	// decided what the file may be taken for. The host admits the size against the repository's quota as Link does (R-STOR-029). An
+	// item of another repository, a folder, and a file whose content is not intact are errs.NotFound (ADR-532).
+	Stored(ctx context.Context, rq *Request, it Item) (Spooled, error)
 	// Commit stores the spooled body: the blob, the item row, the hooks and the
 	// audit row in one transaction (items.Store.Commit with Origin Upload). It
 	// marks the request committing (R-ARCH-024 step 5). The format decided deploy

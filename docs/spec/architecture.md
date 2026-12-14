@@ -3386,6 +3386,12 @@ func (m *MemberRules) Refusal(rq *Request, name string) error
 // lead and the manifest item as its companion, or links the tag when the manifest is stored; a push by digest has the manifest as lead
 // (R-OCI-013).
 //
+// Ingestor.Stored(ctx, rq, it Item) (Spooled, error) is the spool of a live file of rq.Repo that Items().Stat read, without its body: its
+// digests and size, which Commit links to the stored blob without writing a byte (ADR-532). A Hugging Face commit hands every file it
+// keeps from its parent, and an LFS file the model stores, to its one commit this way (formats/huggingface.md Q-HF-78). The request's
+// quota admits the size as for Link (R-STOR-029); an item of another repository, a folder, and a file whose content is not intact are
+// errs.NotFound. It decides no read: the format has decided it for the path.
+//
 // ItemsEvent.Cascade(ctx, paths ...string) error removes the files at the paths of the event's repository in the transaction of the
 // event and runs OnItemsRemoved again for them, as the actor of the removal or as the system actor "removal" when the removal had no
 // request (a retention run, the purge of the trash, a job): the hook of an OCI manifest removes its tags and the manifests nobody else

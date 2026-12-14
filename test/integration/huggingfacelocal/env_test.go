@@ -2,11 +2,13 @@
 
 // Package huggingfacelocal tests the class local of the Hugging Face format against the integration stack (formats/huggingface.md
 // R-HF-020 to R-HF-036): commits seeded through the item store and the format's data port, as the commit route will write them, and read
-// through L1's routes, a branch, a tag and a commit each resolving at the request. The documents' shapes, the LFS pointer's oid, the 501
-// of the writes and the removal's refusals are the unit tests' and the kit's (internal/formats/huggingface).
+// through L1's routes, a branch, a tag and a commit each resolving at the request; and the write routes of L3 that FC-12 builds
+// (create_repo, preupload, the commit, branches and tags, delete_repo) over the stack's transaction. The documents' shapes, the LFS
+// pointer's oid, the 501 of the writes not built and the removal's refusals are the unit tests' and the kit's
+// (internal/formats/huggingface).
 //
-// What these tests do not prove, and who does: that hf uploads to a local repository, which the packages of L3 add (the commit route,
-// the LFS transfers, Xet).
+// What these tests do not prove, and who does: that hf uploads an LFS file or a Xet file to a local repository, which the packages of the
+// LFS transfers and of Xet add.
 package huggingfacelocal
 
 import (
@@ -44,12 +46,14 @@ const (
 // env is one installation with the local repository hf-local, a replica, a reader's token and the format's data port over the stack's
 // database.
 type env struct {
-	t     *testing.T
-	st    *testenv.Stack
-	r     *testenv.Replica
-	db    *postgres.DB
-	port  *hfdata.Store
-	token string
+	t      *testing.T
+	st     *testenv.Stack
+	r      *testenv.Replica
+	db     *postgres.DB
+	port   *hfdata.Store
+	token  string
+	writer string // bob's token: read, deploy and delete on hf-local
+	admin  string // an instance administrator's token, for the trash can's restore
 }
 
 func newEnv(t *testing.T) *env {
@@ -58,7 +62,14 @@ func newEnv(t *testing.T) *env {
 	st.Repository(repo, "local", "huggingface", "")
 	alice := st.User("alice")
 	st.Policy("hf-readers", []string{"read"}, []string{repo}, alice)
-	e := &env{t: t, st: st, token: st.Token(alice, scope.Default())}
+	bob := st.User("bob")
+	st.Policy("hf-writers", []string{"read", "deploy", "delete"}, []string{repo}, bob)
+	ops := st.User("ops")
+	st.Bind("admin", ops)
+	e := &env{
+		t: t, st: st, token: st.Token(alice, scope.Default()), writer: st.Token(bob, scope.Default()),
+		admin: st.Token(ops, scope.Scope{Inherit: true, Admin: true}),
+	}
 	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all"})
 	db, err := postgres.Open(context.Background(), st.DatabaseConfig(), "it-huggingfacelocal", "web", testenv.Quiet())
 	if err != nil {

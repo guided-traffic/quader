@@ -1,0 +1,153 @@
+//go:build integration
+
+package huggingfacelocal
+
+import (
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"net/http"
+	"strings"
+	"testing"
+)
+
+// ndjson is a commit's body as huggingface_hub writes it: one JSON object of a key and a value per line.
+func ndjson(lines ...string) []byte { return []byte(strings.Join(lines, "\n") + "\n") }
+
+// fileLine is a regular file's line of a commit.
+func fileLine(path, body string) string {
+	return `{"key":"file","value":{"path":"` + path + `","content":"` + base64.StdEncoding.EncodeToString([]byte(body)) + `","encoding":"base64"}}`
+}
+
+// TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes: a writer creates a model (409 with its URL the second time), asks the preupload,
+// passes the card's check, commits two regular files, commits again with an LFS file the model stores and a deleted file on the head it
+// names, while a stale parentCommit answers 412 and writes nothing; preupload then names the unchanged file's oid; a tag and a branch
+// from it are created and deleted, main is kept; a reader's commit is refused; delete_repo removes the model to the trash, its restore
+// brings back main at the last commit, and a restore once the ID was created again restores nothing and names model_exists (formats/huggingface.md
+// R-HF-022, R-HF-024, R-HF-025, R-HF-026, R-HF-036). Integration; files of a few dozen bytes, about 2 s beside the stack's start.
+func TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes(t *testing.T) {
+	e := newEnv(t)
+	do := func(method, path, token string, body any) (int, http.Header, string) {
+		t.Helper()
+		a := e.st.Do(e.r, method, base+path, token, body)
+		return a.Status, a.Header, string(a.Body)
+	}
+	api := "api/models/" + model
+	create := map[string]any{"name": "tiny", "organization": "acme"}
+	if status, _, body := do(http.MethodPost, "api/repos/create", e.writer, create); status != http.StatusOK || !strings.HasSuffix(body, base+model+`"}`) {
+		t.Fatalf("create_repo: %d %s", status, body)
+	}
+	if status, _, body := do(http.MethodPost, "api/repos/create", e.writer, create); status != http.StatusConflict || !strings.Contains(body, `"url":"`) {
+		t.Errorf("create_repo again: %d %s, want 409 with the url", status, body)
+	}
+	preupload := map[string]any{"files": []map[string]any{
+		{"path": "README.md", "sample": base64.StdEncoding.EncodeToString([]byte("# tiny\n")), "size": 7},
+		{"path": "model.gguf", "sample": base64.StdEncoding.EncodeToString([]byte{'G', 0}), "size": 17},
+	}}
+	if status, _, body := do(http.MethodPost, api+"/preupload/main", e.writer, preupload); status != http.StatusOK ||
+		body != `{"files":[{"path":"README.md","uploadMode":"regular","shouldIgnore":false},{"path":"model.gguf","uploadMode":"lfs","shouldIgnore":false}]}` {
+		t.Errorf("preupload of the new model: %d %s", status, body)
+	}
+	if status, _, body := do(http.MethodPost, "api/validate-yaml", e.writer, map[string]string{"content": "---\nlicense: mit\n---\n", "repoType": "model"}); status != http.StatusOK ||
+		body != `{"errors":[],"warnings":[]}` {
+		t.Errorf("validate-yaml: %d %s", status, body)
+	}
+	status, _, body := do(http.MethodPost, api+"/commit/main", e.writer, ndjson(
+		`{"key":"header","value":{"summary":"Add the card","description":""}}`, fileLine("README.md", "# tiny\n"), fileLine("config.json", `{"v":1}`)))
+	var c1 struct{ CommitOID, CommitURL string }
+	if status != http.StatusOK || json.Unmarshal([]byte(body), &c1) != nil || len(c1.CommitOID) != 40 || !strings.HasSuffix(c1.CommitURL, model+"/commit/"+c1.CommitOID) {
+		t.Fatalf("first commit: %d %s", status, body)
+	}
+
+	// The LFS upload is the LFS transfers' package: its commit is seeded through the item store, as the commit route writes it.
+	const seeded = "3333333333333333333333333333333333333333"
+	weights := "GGUF tiny weights"
+	e.commit(seeded, c1.CommitOID, "main", file{path: "README.md", body: "# tiny\n"}, file{path: "config.json", body: `{"v":1}`},
+		file{path: "model.gguf", body: weights, lfs: true})
+	sum := sha256.Sum256([]byte(weights))
+	if status, _, body = do(http.MethodPost, api+"/commit/main", e.writer, ndjson(
+		`{"key":"header","value":{"summary":"Stale","parentCommit":"`+c1.CommitOID+`"}}`, fileLine("x.txt", "x"))); status != http.StatusPreconditionFailed {
+		t.Errorf("a stale parentCommit: %d %s, want 412", status, body)
+	}
+	status, _, body = do(http.MethodPost, api+"/commit/main", e.writer, ndjson(
+		`{"key":"header","value":{"summary":"Copy the weights","parentCommit":"`+seeded[:7]+`"}}`,
+		`{"key":"lfsFile","value":{"path":"copy/model.gguf","algo":"sha256","oid":"`+hex.EncodeToString(sum[:])+`","size":17}}`,
+		`{"key":"deletedFile","value":{"path":"config.json"}}`))
+	var c2 struct{ CommitOID string }
+	if status != http.StatusOK || json.Unmarshal([]byte(body), &c2) != nil {
+		t.Fatalf("second commit: %d %s", status, body)
+	}
+	for path, want := range map[string]string{"copy/model.gguf": weights, "model.gguf": weights, "README.md": "# tiny\n"} {
+		if status, hdr, body := do(http.MethodGet, model+"/resolve/main/"+path, e.token, nil); status != http.StatusOK || body != want || hdr.Get("X-Repo-Commit") != c2.CommitOID {
+			t.Errorf("resolve %s: %d %s %q", path, status, hdr.Get("X-Repo-Commit"), body)
+		}
+	}
+	if status, _, _ := do(http.MethodGet, model+"/resolve/main/config.json", e.token, nil); status != http.StatusNotFound {
+		t.Errorf("the deleted file: %d, want 404", status)
+	}
+	if status, _, body = do(http.MethodPost, api+"/preupload/main", e.writer, preupload); status != http.StatusOK || !strings.Contains(body, `"oid":"`+hex.EncodeToString(sum[:])+`"`) ||
+		!strings.Contains(body, `{"path":"README.md","uploadMode":"regular","shouldIgnore":false,"oid":"`) {
+		t.Errorf("preupload names no oid of the head's files: %d %s", status, body)
+	}
+
+	for _, c := range []struct {
+		method, path string
+		body         any
+		want         int
+	}{
+		{http.MethodPost, api + "/tag/main", map[string]string{"tag": "v1.0", "message": "first"}, http.StatusOK},
+		{http.MethodPost, api + "/branch/dev", map[string]string{"startingPoint": "v1.0"}, http.StatusOK},
+		{http.MethodDelete, api + "/branch/main", nil, http.StatusConflict},
+	} {
+		if status, _, body := do(c.method, c.path, e.writer, c.body); status != c.want {
+			t.Errorf("%s %s: %d %s, want %d", c.method, c.path, status, body, c.want)
+		}
+	}
+	want := `{"branches":[{"name":"dev","ref":"refs/heads/dev","targetCommit":"` + c2.CommitOID + `"},{"name":"main","ref":"refs/heads/main","targetCommit":"` +
+		c2.CommitOID + `"}],"tags":[{"name":"v1.0","ref":"refs/tags/v1.0","targetCommit":"` + c2.CommitOID + `"}],"converts":[]}`
+	if status, _, body = do(http.MethodGet, api+"/refs", e.token, nil); body != want {
+		t.Errorf("refs: %d %s", status, body)
+	}
+	for _, p := range []string{api + "/tag/v1.0", api + "/branch/dev"} {
+		if status, _, body := do(http.MethodDelete, p, e.writer, nil); status != http.StatusOK {
+			t.Errorf("DELETE %s: %d %s", p, status, body)
+		}
+	}
+	if status, _, _ = do(http.MethodPost, api+"/commit/main", e.token, ndjson(`{"key":"header","value":{"summary":"Read only"}}`)); status != http.StatusForbidden {
+		t.Errorf("a reader's commit: %d, want 403", status)
+	}
+
+	trashed := func() string {
+		t.Helper()
+		if status, _, body := do(http.MethodDelete, "api/repos/delete", e.writer, create); status != http.StatusOK {
+			t.Fatalf("delete_repo: %d %s", status, body)
+		}
+		if status, hdr, _ := do(http.MethodGet, api, e.token, nil); status != http.StatusNotFound || hdr.Get("X-Error-Code") != "RepoNotFound" {
+			t.Errorf("model info after delete_repo: %d %s, want 404 RepoNotFound", status, hdr.Get("X-Error-Code"))
+		}
+		return e.st.Text(`SELECT t.id::text FROM trash_operations t JOIN repositories r ON r.id = t.repo_id WHERE r.key = $1
+			ORDER BY t.trashed_at DESC LIMIT 1`, repo)
+	}
+	restore := func(op string) (int, string) {
+		a := e.st.Do(e.r, http.MethodPost, "/api/v1/trash-can/restorations", e.admin, map[string]any{"operationId": op})
+		return a.Status, string(a.Body)
+	}
+	if status, body := restore(trashed()); status != http.StatusOK {
+		t.Fatalf("restore of the model: %d %s", status, body)
+	}
+	if status, _, body = do(http.MethodGet, api, e.token, nil); status != http.StatusOK || !strings.Contains(body, `"sha":"`+c2.CommitOID+`"`) {
+		t.Errorf("model info after the restore: %d %s", status, body)
+	}
+	op := trashed()
+	if status, _, body := do(http.MethodPost, "api/repos/create", e.writer, create); status != http.StatusOK {
+		t.Fatalf("create_repo after delete_repo: %d %s", status, body)
+	}
+	// The trash can answers a refused unit as a message of its own per file, with the hook's code, and restores none of it.
+	if status, body := restore(op); status != http.StatusOK || !strings.Contains(body, `"code":"model_exists"`) || !strings.Contains(body, `"restored":0`) {
+		t.Errorf("restore over the model created again: %d %s, want nothing restored, model_exists", status, body)
+	}
+	if status, _, body := do(http.MethodGet, api, e.token, nil); status != http.StatusOK || strings.Contains(body, c2.CommitOID) {
+		t.Errorf("model info of the model created again: %d %s", status, body)
+	}
+}
