@@ -89,3 +89,16 @@ type LocalRef struct {
 
 // MaxLocalRefs bounds the branches and tags of a model the routes read: the bound of a remote's refs (R-HF-016).
 const MaxLocalRefs = 10_000
+
+// Shadowed is a model's first create in a local repository that shadows a remote member's model in virtual repositories, on the
+// strength of manage (repositories-and-proxy.md R-REPO-048): the repository's key, the model, the actor's id and the pairs of a virtual
+// repository and its remote member that serves the model.
+type Shadowed struct {
+	RepoKey, Model, Actor string
+	Pairs                 []ShadowPair
+}
+
+// ShadowPair names a virtual repository and the remote member of it that serves the model.
+type ShadowPair struct {
+	Virtual, Remote string
+}

@@ -23,6 +23,8 @@ import (
 type memLocal struct {
 	commits map[int64]*memCommit // by version row
 	refs    map[string]rows.LocalRef
+	// shadowed are the events RecordShadowed recorded, in order.
+	shadowed []rows.Shadowed
 }
 
 type memCommit struct {
@@ -213,6 +215,13 @@ func (m *memStore) LiveVersionFiles(_ context.Context, _ formats.Tx, versionID i
 	}
 	slices.Sort(out)
 	return out[:min(len(out), max)], nil
+}
+
+func (m *memStore) RecordShadowed(_ context.Context, _ formats.Tx, s rows.Shadowed) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.local().shadowed = append(m.local().shadowed, s)
+	return nil
 }
 
 // localFiles are the files of a local commit of the fixture: config.json and README.md regular, model.gguf in LFS.

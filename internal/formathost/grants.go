@@ -66,13 +66,14 @@ func (g hostGrants) URL(rq *formats.Request, rawURL string) (string, error) {
 }
 
 // xetLink reports whether u may carry the grant of a Xet token's request on a route that declares formats.Route.XetToken (ADR-486): a
-// link below the request's own repository on the request's host. The format names the links; the grant names the Quader token the Xet
-// token narrows, which the link's route decides as that token's own request.
+// link below the repository the request addressed on the request's host, a virtual repository's when a member serves the request
+// (formats/huggingface.md R-HF-035). The format names the links; the grant names the Quader token the Xet token narrows, which the
+// link's route decides as that token's own request.
 func xetLink(rq *formats.Request, route formats.Route, u *url.URL) bool {
 	if !route.XetToken || rq.Repo == nil || rq.Host == nil {
 		return false
 	}
-	base, err := url.Parse(rq.Host.Links(rq).Repository())
+	base, err := url.Parse(rq.Host.Links(rq).Registry(rq.Addressed()))
 	return err == nil && base.Hostname() == u.Hostname() && strings.HasPrefix(u.EscapedPath(), base.EscapedPath())
 }
 

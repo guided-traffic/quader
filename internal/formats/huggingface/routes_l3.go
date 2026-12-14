@@ -14,7 +14,8 @@ import (
 // model, and the Xet reads and pages every class answers. The table is whole: create_repo, delete_repo, the card's check, preupload, the
 // commit, the names and LFS are built (repos.go, preupload.go, commit.go, refs_write.go, lfs.go); a write the format does not build yet
 // answers 501, and a Xet read or a page 404 EntryNotFound, which sends huggingface_hub to the plain download (R-HF-008). A write route
-// serves the class local alone: the dispatcher answers it 405 method_not_allowed on a remote, which is read-only.
+// declares the class local; Routes gives it the class virtual, which runs it on the deployment target (forVirtual, R-HF-035). The
+// dispatcher answers it 405 method_not_allowed on a remote, which is read-only.
 
 // The route names of R-HF-021.
 const (
@@ -61,7 +62,7 @@ const (
 	paramXetChunk = "n"
 )
 
-// localOnly are the classes of a write route.
+// localOnly are the classes a write route declares; Routes adds the class virtual (forVirtual).
 func localOnly() []formats.Class { return []formats.Class{formats.Local} }
 
 // l3Routes is the rest of R-HF-021's table: the reads of R-HF-003 are Routes' first rows.

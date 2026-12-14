@@ -15623,10 +15623,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-72 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+73 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 72 questions</summary>
+<summary>Q-HF: 73 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15702,6 +15702,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-101](spec/formats/huggingface.md#q-hf-101--a-xet-read-counts-one-download-at-the-reconstruction-of-the-files-first-byte) | A Xet read counts one download at the reconstruction of the file's first byte | Decided by the development agent on 2026-12-14 | (a) A reconstruction whose range starts at byte 0 counts one download of the stored file | [ADR-535](#adr-535--the-format-contract-carries-the-xet-token-and-a-ranged-read-of-a-stored-item) |
 | [Q-HF-102](spec/formats/huggingface.md#q-hf-102--an-lfs-objects-session-is-found-by-the-caller-the-model-and-the-sha-256) | An LFS object's session is found by the caller, the model and the SHA-256 | Decided by the development agent on 2026-12-14 | (a) The session declares the SHA-256 at its start; one live session per principal, addressed repository, model and SHA-256, found by that key | [ADR-537](#adr-537--an-upload-session-declares-its-blobs-sha-256-at-its-start-and-waits-assembled-for-the-commit-of-another-request) |
 | [Q-HF-103](spec/formats/huggingface.md#q-hf-103--an-lfs-parts-etag-names-the-part-not-its-bytes) | An LFS part's ETag names the part, not its bytes | Decided by the development agent on 2026-12-14 | (a) `"<oid>-<n>"` | — |
+| [Q-HF-112](spec/formats/huggingface.md#q-hf-112--a-write-through-a-virtual-runs-on-the-target-and-keeps-the-virtual-as-the-addressed-repository) | A write through a virtual runs on the target and keeps the virtual as the addressed repository | Decided by the development agent on 2026-12-14 | (a) The local handler on the target as a member of the virtual: `Request.Member`, the virtual stays the addressed repository | — |
 
 </details>
 

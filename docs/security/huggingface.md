@@ -5,7 +5,9 @@ Status: specified, built in part: [R-HF-020 to R-HF-039](../spec/formats/hugging
 ([R-HF-032](../spec/formats/huggingface.md#r-hf-032--the-codecs-of-xets-objects)), the class local's read path (FC-11), its upload API
 (FC-12): `create_repo`, `delete_repo`, preupload, the commit with its regular files and with LFS files the model stores, branches and tags;
 the LFS batch, its transfers into upload sessions under the upload grant and the commit of an uploaded LFS file (FC-13); and the Xet
-downloads of both classes ([R-HF-034](../spec/formats/huggingface.md#r-hf-034--a-stored-files-reconstruction), FC-16 and FC-17). The Xet
+downloads of both classes ([R-HF-034](../spec/formats/huggingface.md#r-hf-034--a-stored-files-reconstruction), FC-16 and FC-17); the class
+virtual with its writes on the deployment target and the shadowing check of the first create
+([R-HF-035](../spec/formats/huggingface.md#r-hf-035--the-class-virtual), FC-18). The Xet
 writes answer `501` to a caller who holds their action, `403` or `404` to one who does not, until FC-15. The
 remote class's read path is built; its notes are the spec page's [Security notes](../spec/formats/huggingface.md#security-notes).
 
@@ -43,10 +45,27 @@ holds them.
 
 - A model the caller may not read answers 404 `RepoNotFound`, as a model that does not exist (R-AUTHZ-016). A remote answers 405 to every
   write.
-- Through a virtual repository a write is decided on its deployment target, as if addressed there (R-REPO-021).
+- Through a virtual repository a write runs on its deployment target and is decided there, as if addressed there (R-REPO-021); without
+  a target it answers 405 `no_deploy_target`. The virtual stays the addressed repository
+  ([Q-HF-112](../spec/formats/huggingface.md#q-hf-112--a-write-through-a-virtual-runs-on-the-target-and-keeps-the-virtual-as-the-addressed-repository)):
+  the LFS URLs, their upload grants and the Xet token's `casUrl` name the virtual, a token scope must name the target for the write (the
+  lift of Q-AUTHZ-163 is a read's alone), and a Xet write session belongs to the target.
 - The first create of a model ID that a remote member of a virtual repository serves needs `manage`: the shadowing check of R-REPO-048
-  refuses a `deploy` holder with 403 `shadows_remote_package` (R-HF-022). Not built while the format offers no class virtual
-  ([H-3617](#h-3617--the-first-create-of-a-model-runs-no-shadowing-check)).
+  refuses a `deploy` holder with 403 `shadows_remote_package`, an undetermined check with 503 `shadow_check_unavailable`, and a `manage`
+  holder's create writes the security event `repository.remote_package_shadowed` in the commit's transaction (R-HF-022). H-3617 closed on
+  2026-12-14 with this check.
+
+```mermaid
+flowchart LR
+  D[deploy holder] -->|create a model a remote member serves| S{shadowing check}
+  M[manage holder] -->|the same create| S
+  S -->|deploy alone| X[403 shadows_remote_package, nothing stored]
+  S -->|manage| OK[first commit + repository.remote_package_shadowed, one transaction]
+  S -->|undetermined, deploy alone| U[503 Retry-After]
+```
+
+- Through a virtual a read resolves a model to one member (R-HF-035); the Xet read token and its links read that member's file, so a
+  read through the virtual never reaches further than the member's own read would.
 
 ## The three credentials of an upload
 
@@ -150,10 +169,11 @@ name. Live since FC-12 built `create_repo`. In Quader the first segment of `{org
 decide who writes; no rule ties a first segment to a principal. What makes it real: a repository with many writers whose readers choose
 a model by its organisation's name.
 
-### H-3617 · The first create of a model runs no shadowing check
+### H-3641 · A create on an undetermined shadowing check is not recorded
 
-Component: `create_repo` (R-HF-022), the first publish of a model ID (R-REPO-048). Subject: a `deploy` holder of a local repository that a
-virtual repository contains beside a remote member serving the same ID. The create claims the ID without asking whether a remote member
-serves it, so through the virtual the local model would replace the remote's for every client, without the `manage` R-REPO-048 asks.
-Dormant: the format offers no class virtual until FC-18 (R-HF-035), so no virtual repository can contain a local one beside a remote. What
-makes it real: FC-18 built without this check; it closes with the check in `create_repo`, the one first write of a model.
+Component: `create_repo` (R-HF-022), the outcome table of R-REPO-048. Subject: a `manage` holder who creates a model while a remote member
+of a virtual repository cannot be asked whether it serves the ID (its circuit open, a timeout, a 401 or 5xx of its upstream). R-REPO-048
+asks the publish's audit event to record `shadowCheck: undetermined`; a create writes no `package.published` (its first commit holds no
+file, R-HF-022), so the create proceeds and nothing says the check was not decided. Live since FC-18. The create itself is audited by its
+write decision and its claim; what is missing is only the mark that the remote was not asked. What makes it real: an auditor who looks
+for creates that may shadow a remote's model and trusts the absence of `repository.remote_package_shadowed`.

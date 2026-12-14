@@ -78,6 +78,9 @@ type LocalStore interface {
 	// LiveVersionFiles reads, in tx, the paths of the live files of a version row, at most max: what a removal of some of a commit's
 	// files leaves (R-HF-036).
 	LiveVersionFiles(ctx context.Context, tx formats.Tx, versionID int64, max int) ([]string, error)
+	// RecordShadowed records the security event repository.remote_package_shadowed of a model's first create that shadows a remote
+	// member's model on the strength of manage, in tx, the create's transaction (R-HF-022, R-REPO-048).
+	RecordShadowed(ctx context.Context, tx formats.Tx, s rows.Shadowed) error
 }
 
 // storeOf is the format's port among the bound ports.

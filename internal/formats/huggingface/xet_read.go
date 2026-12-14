@@ -94,9 +94,10 @@ func (f Format) writeXetSignals(rq *formats.Request, w http.ResponseWriter, id, 
 	h.Set("Link", "<"+repoURL(rq)+escapePath(apiModels+"/"+id+"/"+opXetReadToken+"/"+commit)+`>; rel="xet-auth"`)
 }
 
-// repoURL is the repository's URL with its trailing slash, the base of every URL the Xet routes hand out.
+// repoURL is the URL of the repository the client addressed with its trailing slash, the base of every URL the Xet routes hand out: a
+// virtual repository's through it, whichever member serves the model (R-HF-035).
 func repoURL(rq *formats.Request) string {
-	u := rq.Host.Links(rq).Repository()
+	u := rq.Host.Links(rq).Registry(rq.Addressed())
 	if !strings.HasSuffix(u, "/") {
 		u += "/"
 	}

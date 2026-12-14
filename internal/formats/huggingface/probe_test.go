@@ -75,3 +75,43 @@ func TestR_REPO_065_WhatAProbeOfHuggingFaceIs(t *testing.T) {
 		}
 	}
 }
+
+// TestR_REPO_065_WhatAProbeOfHuggingFaceIsThroughAVirtualRepository: through a virtual repository over a local and a remote member, a
+// model info and a HEAD of a file the remote member serves are probes, told to the host with the request of that remote member and with
+// the files of a request to the remote itself; a model the local member holds, a tree and a model no member holds are none (R-HF-035,
+// R-REPO-065). Unit tier, milliseconds; the fixture's files of a few dozen bytes.
+func TestR_REPO_065_WhatAProbeOfHuggingFaceIsThroughAVirtualRepository(t *testing.T) {
+	cfg := &formats.Probe{Name: testModel, Version: keptCommit, Files: []formats.Path{
+		{Path: FilePath(testModel, keptCommit, "config.json")}, {Path: FilePath(testModel, keptCommit, CardFile)},
+	}}
+	gguf := &formats.Probe{Name: testModel, Version: keptCommit, Files: []formats.Path{
+		{Path: FilePath(testModel, keptCommit, "model.gguf")}, {Path: FilePath(testModel, keptCommit, CardFile)},
+	}}
+	h, hub := virtualHost(t, virtualResolver{})
+	createThrough(t, h, otherModel)
+	for _, tc := range []struct {
+		method, path string
+		want         *formats.Probe
+	}{
+		{http.MethodGet, "api/models/" + testModel + "/revision/" + keptCommit, cfg},
+		{http.MethodHead, testModel + "/resolve/" + keptCommit + "/model.gguf", gguf},
+		{http.MethodGet, "api/models/" + otherModel, nil},
+		{http.MethodGet, "api/models/" + testModel + "/tree/main", nil},
+		{http.MethodGet, "api/models/acme/nowhere", nil},
+	} {
+		hub.Probes, hub.ProbedOn = nil, nil
+		resp, err := h.Serve(context.Background(), tc.method, tc.path, nil, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, on := hub.ProbesSeen(), hub.ProbedOnSeen()
+		switch {
+		case tc.want == nil && len(got) != 0:
+			t.Errorf("%s %s (%d) is no probe and told the host of %+v", tc.method, tc.path, resp.Code, got)
+		case tc.want != nil && (resp.Code != http.StatusOK || len(got) != 1 || !reflect.DeepEqual(got[0], *tc.want)):
+			t.Errorf("%s %s: %d %s, probes %+v, want %+v", tc.method, tc.path, resp.Code, resp.Body.String(), got, *tc.want)
+		case tc.want != nil && (on[0].Name != vRemote().Name || on[0].Class != formats.Remote):
+			t.Errorf("%s %s was told on %+v, want the remote member it/hf-hub", tc.method, tc.path, on[0])
+		}
+	}
+}

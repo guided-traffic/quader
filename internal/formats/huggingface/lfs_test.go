@@ -173,7 +173,7 @@ func lfsHost(t *testing.T) (*formattest.Host, *memUploads) {
 	t.Helper()
 	up := newMemUploads(1024, 64<<10)
 	h := formattest.NewHost(Format{}, formattest.HostOptions{
-		Class: formats.Local, Data: &memStore{}, Uploads: up, UploadGrants: testUploadGrants{exp: time.Now().Add(time.Hour)},
+		Class: formats.Local, Data: &memStore{}, Uploads: up, UploadGrants: testUploadGrants{exp: time.Now().Add(time.Hour)}, Resolver: proceedResolver{},
 	})
 	if err := seedLocal(testModel, keptCommit, refusedCommit)(h); err != nil {
 		t.Fatal(err)

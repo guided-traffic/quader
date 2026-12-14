@@ -6,6 +6,7 @@ Cache models of the Hugging Face Hub for hf, huggingface_hub and llama.cpp, see 
 |---|---|---|
 | Remote | the models of the Hub, or of a Hub-compatible upstream, each file checked against its commit's listing before it is kept | by the endpoint variable of the client: `HF_ENDPOINT` for `hf` and `huggingface_hub`, `MODEL_ENDPOINT` for llama.cpp |
 | Local | the models your clients commit, with their branches and tags | the same variables |
+| Virtual | its members' models at one address: each model from the one member that has it, an upload into its deploy target | the same variables |
 
 A model is a package, each commit of it a version. A file of a local repository exists only in a commit: Quader refuses a file uploaded on its own and a copy into a local repository. A client creates and deletes a model, commits to a branch, and creates and deletes branches and tags. A commit takes text files of up to 10,000,000 bytes inline. A larger or binary file travels by LFS or Xet, which a local repository does not take yet: its upload answers `501 Not Implemented` until a later release builds it.
 
@@ -64,6 +65,17 @@ hf repos tag create acme/tiny v1.0 -m "First release"
 | `hf upload` | one commit on the branch (`main` unless `--revision` names another), with the files that changed; Quader draws the commit's hash |
 | `hf repos branch create`, `hf repos tag create` | a branch from `main`, or from the revision `--revision` names; a tag on a branch. A branch and a tag never share a name, and `main` is not deleted |
 | `hf repos delete acme/tiny` | the model with every commit, branch and tag goes to the trash can in one operation. Restored, it comes back with its commits that hold files; a model created again under the same name since is not overwritten: the restore refuses it with `model_exists` |
+
+## Through a virtual repository
+
+A virtual repository answers each model from one member: a claim or pin rule first, then the first local member that holds it, then a
+remote member that keeps it, then a remote member whose upstream has it. Two members' commits are never mixed.
+
+With `HF_ENDPOINT` at the virtual repository the commands above upload into its deploy target, and every address the client gets back is
+the virtual repository's. Without a deploy target an upload answers `405 no_deploy_target`.
+
+Creating a model a remote member already serves hides the upstream's model for every client. **That needs manage**: with deploy alone
+`hf repos create` is refused with `shadows_remote_package`; with manage the audit log records the shadowed remote.
 
 ## A model's commits and files
 

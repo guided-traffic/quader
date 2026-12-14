@@ -296,9 +296,10 @@ func conformance() formattest.Fixture {
 		Actions: map[string]formattest.RouteAction{
 			RouteValidateYAML: {Own: formats.ActionRead, Why: "the card's check before a commit (R-HF-025) reads and writes nothing, and asks read on the repository"},
 		},
-		Probes: []string{"api/models/" + testModel, "api/models/" + testModel + "/revision/" + refusedCommit},
+		Probes:          []string{"api/models/" + testModel, "api/models/" + testModel + "/revision/" + refusedCommit},
+		NoLocalDocument: "the virtual handlers resolve a model to one member themselves and never ask Resolver.Metadata, so the merged-metadata cache keeps no Hugging Face document (R-HF-035)",
 		Skip: map[formattest.Check]string{
-			formattest.CheckMerge: "no virtual class (Q-HF-2)",
+			formattest.CheckMerge: "the virtual class serves every path from the one member a model resolves to and merges no document (R-HF-035, Q-HF-79)",
 			formattest.CheckWiki:  "no wiki content: the model card is a file of the commit",
 		},
 	}

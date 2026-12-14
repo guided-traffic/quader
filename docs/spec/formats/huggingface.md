@@ -154,20 +154,20 @@ with `huggingface` among `FormatName`, `LocalFormatName` and `RemoteFormatName` 
 ([huggingfaceremote](../../../test/integration/huggingfaceremote), HF-3); e2e
 `TestHuggingFace_R_HF_001_HfDownloadsAModelAndAFileAndAgainFromItsCache` (set `huggingface`, HF-5).
 
-Quader MUST offer the format `huggingface` with the classes `remote` and, from L3, `local` (Q-HF-1, Q-HF-2, R-HF-020). Its clients are `huggingface_hub` with everything
+Quader MUST offer the format `huggingface` with the classes `remote` and, from L3, `local` and `virtual` (Q-HF-1, Q-HF-2, R-HF-020, R-HF-035). Its clients are `huggingface_hub` with everything
 built on it (the CLI `hf`, transformers, diffusers, vLLM, SGLang, mlx_lm, TGI) and llama.cpp's `-hf`.
 
 | Fact | Value |
 |---|---|
 | ID, display name, layout | `huggingface`, `Hugging Face`, `huggingface` |
-| Classes | `remote`, `local` (R-HF-020, FC-11); `virtual` from L3 (R-HF-035; not built) |
+| Classes | `remote`, `local` (R-HF-020, FC-11), `virtual` (R-HF-035, FC-18) |
 | Protocol base path | `/api/huggingface/{project}/{key}/` |
 | Upstream presets ([R-REPO-062](../repositories-and-proxy.md#r-repo-062--upstream-presets-of-a-format)) | Hugging Face (`huggingface`, `https://huggingface.co/`, the default), no extra hosts: the CDN a download is redirected to receives no credential (R-REPO-039); the well-known repository `upstream/huggingface` follows (R-REPO-066) |
 | Upstream test | probe path empty: the upstream URL itself (Q-HF-3) |
 | Cache periods of a remote | metadata 600 s, not-found 300 s (Q-HF-5) |
 | Artifact limit of a new remote | `limits.maxArtifactBytes` 161,061,273,600 (150 GiB, Q-HF-68; 50,000,000,000 before R-HF-033, Q-HF-11) |
 | Pattern subject, package names | `name`: the model ID `{org}/{name}` (R-HF-002); normalization is the identity |
-| Priority members, pin rules, claims | none in L1; the virtual of L3 resolves a model by R-REPO-019 and R-REPO-023 (R-HF-035) |
+| Priority members, pin rules, claims | `pinsAndClaims`: a virtual resolves a model by R-REPO-019 and R-REPO-023 (R-HF-035); a local repository's first create of a model is the first publish of a name (R-HF-022, R-REPO-048) |
 | Package document | `api/models/{org}/{name}`, the model info |
 | `VerifyAnnouncedDigests`, `ChecksumAlwaysVerified`, `ChecksumRequireUnsupported` | `true`: a file's digest comes from its commit's listing, which its address names (Q-HF-9); a file in git announces no SHA-256 (Q-HF-34) |
 | `DownloadUnit` | `DownloadUnitVersion`: the files of one commit that one caller fetches at once (R-OPS-049) |
@@ -863,12 +863,12 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-HF-005, PKG-HF-018
 
 Status: **Built** (FC-11, FC-12, FC-13): [routes_l3.go](../../../internal/formats/huggingface/routes_l3.go) declares every row; each write
-serves the class local alone, `create_pr` 400 on every one. FC-12 built the rows of R-HF-022 to R-HF-026, FC-13 the LFS rows of R-HF-027 and
+declares the class local, to which `Routes` adds the class virtual (R-HF-035), `create_pr` 400 on every one. FC-12 built the rows of R-HF-022 to R-HF-026, FC-13 the LFS rows of R-HF-027 and
 R-HF-028; the Xet writes answer 501 until FC-15, the pages 404 `EntryNotFound` until theirs
 ([Q-HF-88](#q-hf-88--a-route-of-l3-not-yet-built-answers-501-a-xet-read-or-a-page-404)); the Xet token and the Xet reads answer since
 FC-17 (R-HF-029, R-HF-034); unit
-`TestR_HF_021_WriteRoutesServeTheClassLocalAndAnswer501` and the kit's route checks, whose check 9 drives every built write. The class virtual's half of each row comes with
-R-HF-035 (FC-16).
+`TestR_HF_021_WriteRoutesServeTheClassesLocalAndVirtualAndAnswer501` and the kit's route checks, whose check 9 drives every built write. The class virtual's half of each row
+is R-HF-035's (FC-18).
 
 | Request (below `<repo URL>`) | Classes | Action | Requirement, package |
 |---|---|---|---|
@@ -905,9 +905,12 @@ Priority: **P2** · Covers: PKG-HF-005
 Status: **Built** (FC-12): [repos.go](../../../internal/formats/huggingface/repos.go); unit `TestR_HF_022_CreateRepoAndDeleteRepo`,
 integration `TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes` ([huggingfacelocal](../../../test/integration/huggingfacelocal)). Two
 creates of one ID meet at the package row's lock, where the second finds the first's version and answers the 409. A create is audited by
-its write decision and its claim, since its first commit holds no file; a delete by the removal of each file. Not built: the shadowing
-check of the first create, which can refuse nothing while the format offers no class virtual
-([H-3617](../../security/huggingface.md#h-3617--the-first-create-of-a-model-runs-no-shadowing-check)).
+its write decision and its claim, since its first commit holds no file; a delete by the removal of each file. The shadowing check of the
+first create (FC-18): `shadowCheck` in [repos.go](../../../internal/formats/huggingface/repos.go), the event in
+[audit.go](../../../internal/formatdata/huggingface/audit.go); unit `TestR_HF_022_TheFirstCreateOfAModelIsCheckedForShadowing`,
+integration `TestR_HF_035_AVirtualRepositoryReadsAndWritesThroughItsMembers`
+([huggingfacevirtual](../../../test/integration/huggingfacevirtual)). A `manage` holder's create on an undetermined check is recorded
+nowhere ([H-3641](../../security/huggingface.md#h-3641--a-create-on-an-undetermined-shadowing-check-is-not-recorded)).
 
 `POST api/repos/create` with `{"name", "organization", "type", "visibility"}`, all but `name` optional:
 
@@ -1371,7 +1374,26 @@ Xet. This closes [H-2921](#h-2921--files-over-50-gb-are-out-of-reach-for-hugging
 ### R-HF-035 · The class virtual
 Priority: **P2** · Covers: PKG-HF-001, PKG-HF-014
 
-Status: **Not built** (package FC-18).
+Status: **Built** (FC-18): [virtual.go](../../../internal/formats/huggingface/virtual.go); `Routes` gives every write row of R-HF-021
+the class virtual and runs it on the deployment target (`onTarget`), every read route with a model resolves it to one member first
+(`throughMember`); the answer names the member in `Quader-Resolved-From` unless the endpoint's rules hide it. Unit
+`TestR_HF_035_AModelResolvesToOneMember`, `TestR_HF_035_AClaimThatPinsAModelToTheRemote`,
+`TestR_HF_035_AWriteThroughTheVirtualRunsOnTheDeploymentTarget`, `TestR_REPO_065_WhatAProbeOfHuggingFaceIsThroughAVirtualRepository`,
+`TestR_EP_023_AXetTokensRequestThroughAVirtualRepositoryGrantsLinksBelowIt`; integration
+`TestR_HF_035_AVirtualRepositoryReadsAndWritesThroughItsMembers` ([huggingfacevirtual](../../../test/integration/huggingfacevirtual)). A
+write keeps the virtual as the addressed repository
+([Q-HF-112](#q-hf-112--a-write-through-a-virtual-runs-on-the-target-and-keeps-the-virtual-as-the-addressed-repository)). The Xet write
+rows of FC-15 get the class and the target the same way, with no code of their own.
+
+```mermaid
+flowchart LR
+  C[client] -->|read| V[virtual]
+  C -->|write| V
+  V -->|claims, pins, then 1. local holds it| L[local member]
+  V -->|2. cache holds its document| R[remote member]
+  V -->|3. upstream has it| U[upstream of a remote]
+  V -->|write as if addressed to it| T[deployment target]
+```
 
 - **Reads** ([Q-HF-79](#q-hf-79--a-virtual-resolves-a-model-to-one-member-writes-go-to-the-deployment-target-and-answer-with-the-virtuals-address)):
   a model resolves to one member per request: R-REPO-019's members in order after claims and pin rules (R-REPO-023), the first that holds
@@ -1496,6 +1518,7 @@ With 25 formats nothing changes for another format: the cases stay in the format
 | Kit (`formattest.Run`, `FuzzMatch`) | the checks of R-ARCH-010 with the format's fixtures: routes, catalogue (check 22), held (check 24), error shape (check 19) | fixtures | 0.5 |
 | Unit and kit, the class local (FC-11) | R-HF-020's reads and digests, R-HF-021's write routes and their 501, R-HF-036's removal of a commit; the kit with the class local beside remote | the kit's twin; files of 2 to 127 bytes | under 0.1 [V] |
 | Integration (`test/integration/huggingfacelocal`) | R-HF-020: the read routes over two commits seeded through the item store and the data port, by branch, tag and commit | four files of a few dozen bytes | 3.4 to 6.8 for the package [V], weight 7 |
+| Unit and integration, the class virtual (FC-18; `test/integration/huggingfacevirtual`) | R-HF-035: the resolution over a local and a remote member, a pin to the remote, the writes on the target and their addresses, the probe; R-HF-022's shadowing check; over HTTP a commit through the virtual, a remote's model read through it, a create a remote serves refused to `deploy` and audited for `manage` | the kit's twin; files of a few bytes | unit under 10 ms; the package 3.7 [V], weight 5 |
 | Integration (`test/integration/huggingfaceremote`, shard c) | R-HF-001, R-HF-004 to R-HF-011, R-HF-018 against the stack and `hfstub` in process, a cleanup rule that keeps `main`'s commit | bytes to KB; one declared size of 49 GB, 128 KiB streamed | 80; 15 measured [V] |
 | e2e (`e2e (huggingface)`) | `hf download` (snapshot and one file, a second run from the client's cache), llama.cpp `-hf` of a GGUF, each on a private remote with the snippet's `HF_TOKEN` | four files of 1.5 KB, one GGUF of 112 bytes | the set 9 to 10 s, the step 1 to 2 minutes, the leg 3.8 to 4.7 minutes locally [V]; the leg about 9 minutes in CI and in the nightly [I] |
 | Renders | creation form, model page, version page with its card, setup | one model of three commits | 40 tests |
@@ -2667,6 +2690,22 @@ the session is assembled, decides what is stored.
 | (c) The object store's ETag of the part | S3's own | — | Part n of the object is not part n of the session's multipart upload, which cuts its own parts and tails (R-STOR-011) |
 
 **Choice:** (a). **Applied in the spec:** R-HF-028.
+
+### Q-HF-112 · A write through a virtual runs on the target and keeps the virtual as the addressed repository
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-18) — selected from the options below; it stands until the owner
+objects.
+
+Every answer of a write names the virtual's address (R-HF-035): `url`, `commitUrl`, the LFS URLs, the upload grants bound to them, and the
+Xet token's `casUrl`. Each is built from the request's addressed repository.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The local handler on the target as a member of the virtual: `Request.Member`, the virtual stays the addressed repository (chosen) | One wrapper around every write row (`onTarget`) | The URLs, grants and tokens name the virtual with no line in a handler; FC-13's and FC-15's rows serve through the virtual unchanged; a write is decided on the target as the dispatcher decided it, through the virtual's gate as a read through it is | A token scope must still name the target for the write: the lift of Q-AUTHZ-163 is a read's alone |
+| (b) `Request.WriteTarget`, as OCI and Ollama do | The target as if addressed directly | A read inside a write is decided on the target alone | Every handler that builds a URL, a grant or a token needs the virtual's key passed beside the request; FC-15's rows would need code of their own |
+| (c) A 307 to the target's address | No delegation | Nothing to build | The client parses the answers below the endpoint it was given [V-code], so it would build its next requests on the target's address |
+
+**Choice:** (a). **Applied in the spec:** R-HF-035.
 
 ## What this does not cover
 

@@ -234,8 +234,6 @@ func TestR_REPO_009_to_013_RepositoryLifecycle(t *testing.T) {
 		// A generic repository has settings since R-GENERIC-012, checked against the format's schema: a member that is no object is
 		// a violation of it.
 		problemOf(t, post(base(map[string]any{"generic": "maven"})), 422, "validation_failed")
-		// Hugging Face has the classes local and remote.
-		violation(t, post(base(map[string]any{"format": "huggingface", "class": "virtual"})), "unsupported_class")
 		violation(t, post(base(map[string]any{"format": "cobol"})), "unknown_format")
 		violation(t, post(base(map[string]any{"layout": "maven-2"})), "unsupported_layout")
 		problemOf(t, post(base(map[string]any{"key": "batch-create"})), 422, "reserved_name")

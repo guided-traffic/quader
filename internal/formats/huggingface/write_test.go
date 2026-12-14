@@ -179,7 +179,7 @@ func TestR_HF_024_PreuploadAnswersModesAndTheHeadsOIDs(t *testing.T) {
 			{Path: "new.bin", UploadMode: modeLFS}, {Path: "config.json", UploadMode: modeRegular}, {Path: "model.gguf", UploadMode: modeRegular},
 		}},
 	} {
-		h := formattest.NewHost(Format{}, formattest.HostOptions{Class: formats.Local, Data: &memStore{}, Allow: c.allow})
+		h := formattest.NewHost(Format{}, formattest.HostOptions{Class: formats.Local, Data: &memStore{}, Allow: c.allow, Resolver: proceedResolver{}})
 		if err := seedLocal(testModel, keptCommit, refusedCommit)(h); err != nil {
 			t.Fatal(err)
 		}
@@ -259,7 +259,9 @@ func TestR_HF_022_CreateRepoAndDeleteRepo(t *testing.T) {
 			t.Errorf("create %s: %d %s, want %d", body, resp.Code, resp.Body.String(), want)
 		}
 	}
-	signed := formattest.NewHost(Format{}, formattest.HostOptions{Class: formats.Local, Data: &memStore{}, Subject: authz.Subject{ID: "u1", Name: "alice"}})
+	signed := formattest.NewHost(Format{}, formattest.HostOptions{
+		Class: formats.Local, Data: &memStore{}, Subject: authz.Subject{ID: "u1", Name: "alice"}, Resolver: proceedResolver{},
+	})
 	signed.Repo().Visibility.Artifacts = levelPrivate
 	if resp := send(t, signed, http.MethodPost, "api/repos/create", `{"name":"mine","visibility":"private"}`); resp.Code != http.StatusOK ||
 		!strings.HasSuffix(resp.Body.String(), `alice/mine"}`) {

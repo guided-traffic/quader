@@ -13,7 +13,11 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/downloadgrant"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/huggingface"
+	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
+	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/secrets"
 )
 
@@ -177,5 +181,36 @@ func TestR_EP_023_ARegistryTokensRequestGetsAGrantOfItsRoutesLife(t *testing.T) 
 	}
 	if _, err := h.DownloadGrants().URL(at(registry(nil), declaring), "https://models.example.com/v2/library/other/blobs/sha256:0a"); err == nil {
 		t.Error("a registry token's request got a grant for another path")
+	}
+}
+
+// TestR_EP_023_AXetTokensRequestThroughAVirtualRepositoryGrantsLinksBelowIt: a Xet token's request that a member of a virtual
+// repository serves gets grants for the links below the virtual repository the client addressed, which the format names
+// (formats/huggingface.md R-HF-035, ADR-486); a link below the member, which the client never addressed, is the format's error.
+func TestR_EP_023_AXetTokensRequestThroughAVirtualRepositoryGrantsLinksBelowIt(t *testing.T) {
+	now := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
+	hf := huggingface.New()
+	h := &Host{o: Options{Grants: grantSigner(t, now), Formats: func(id string) (formats.Format, bool) { return hf, id == string(huggingface.ID) }}}
+	member := repository.Repository{ID: "10", Name: qname.Repo{Project: "team", Key: "hf-hub"}, Class: repository.Remote, Format: string(huggingface.ID)}
+	virtual := repository.Assemble(repository.Repository{
+		ID: "8", Name: qname.Repo{Project: "team", Key: "hf"}, Class: repository.Virtual, Format: string(huggingface.ID),
+	}, []repository.Repository{member}, nil, 0)
+	const commit = "7ae557604adf67be50417f59c2c2f167def9a775"
+	const cas = "https://quader.example.com/api/huggingface/team/hf/api/xet/read/acme/tiny/" + commit
+	p := tokenCaller(caller.MethodBearer, caller.TokenPAT, nil)
+	p.Credential.Registry = &caller.RegistryGrant{}
+	r := httptest.NewRequest("GET", "/api/huggingface/team/hf/api/xet/read/acme/tiny/"+commit+"/v1/reconstructions/"+strings.Repeat("a", 64), nil)
+	ctx := httpserver.WithResolved(caller.WithPrincipal(r.Context(), p), httpserver.RequestInfo{BaseURL: "https://quader.example.com"})
+	route := &formats.Route{XetToken: true, RegistryTokenGrant: true, DownloadGrant: true, DownloadGrantTTL: time.Hour}
+	rq := &formats.Request{Request: r.WithContext(ctx), Route: route, Repo: &virtual, Host: h}
+	mrq, err := rq.Member(&member)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := h.DownloadGrants().URL(mrq, cas+"/xorbs/"+strings.Repeat("b", 64)+"/0"); err != nil || !strings.Contains(got, downloadgrant.ParamExpires+"=") {
+		t.Errorf("a xorb link below the virtual repository: %q %v, want it granted", got, err)
+	}
+	if _, err := h.DownloadGrants().URL(mrq, "https://quader.example.com/api/huggingface/team/hf-hub/api/xet/read/acme/tiny/"+commit+"/xorbs/"+strings.Repeat("b", 64)+"/0"); err == nil {
+		t.Error("a link below the member, which the client never addressed, was granted")
 	}
 }

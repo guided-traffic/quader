@@ -56,6 +56,8 @@ type Store struct {
 	// docCache is the content of stored documents by their blob's digest: the summary of a page of models and the question of their
 	// latest commits read the same model infos and refs (Q-HF-54).
 	docCache *cache.Cache[[32]byte, []byte]
+	// audit records the port's security events (audit.go).
+	audit Audit
 }
 
 // New creates the store over the database. caches is the replica's registry, which holds the cache of listings; nil keeps none (an

@@ -257,7 +257,7 @@ func (m *memStore) Stored(ctx context.Context, _ int64, name string, limit int) 
 
 // hostOptions are the options of a kit host: the twin of the data port.
 func hostOptions() formattest.HostOptions {
-	return formattest.HostOptions{Data: &memStore{}, XetTokens: fixedXetTokens{}}
+	return formattest.HostOptions{Data: &memStore{}, XetTokens: fixedXetTokens{}, Resolver: proceedResolver{}}
 }
 
 // fixedXetTokens issues the one token of the fixture, as the composition root's issuer would for the caller (R-HF-029).

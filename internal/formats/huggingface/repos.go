@@ -85,8 +85,12 @@ func (f Format) repoCreate(ctx context.Context, rq *formats.Request, w http.Resp
 			return errs.E(errs.Invalid, errs.CodeInvalid, "Who reads a model is the repository's members and visibility, and this repository is "+
 				rq.Repo.Visibility.Artifacts+": a private model goes into a private repository.")
 		}
+		var shadowed []formats.ShadowPair
+		if shadowed, err = shadowCheck(ctx, rq, id); err != nil {
+			return err
+		}
 		lc := &LocalCommit{Commit: newCommitID(), Summary: firstSummary, Branch: defaultRevision}
-		err = writeEmptyCommit(ctx, rq, st, id, lc, true)
+		err = writeEmptyCommit(ctx, rq, st, id, lc, true, shadowed)
 	}
 	if exists || errors.Is(err, errModelExists) {
 		return writeJSON(w, http.StatusConflict, map[string]string{"error": "The model " + quote(id) + " exists already.", "url": url})
@@ -95,6 +99,25 @@ func (f Format) repoCreate(ctx context.Context, rq *formats.Request, w http.Resp
 		return err
 	}
 	return writeJSON(w, http.StatusOK, map[string]string{"url": url})
+}
+
+// shadowCheck is the shadowing check of a model's first create (R-HF-022, R-REPO-048), with no transaction open: where a remote member of
+// a virtual repository that holds the local one serves the model, a caller with deploy alone is refused 403 shadows_remote_package and a
+// caller with manage creates it, the pairs returned for the create's audit event; a check that cannot decide is 503
+// shadow_check_unavailable. A create through a virtual repository is checked for its deployment target (onTarget).
+func shadowCheck(ctx context.Context, rq *formats.Request, id string) ([]formats.ShadowPair, error) {
+	out, err := rq.Host.Resolver().ShadowCheck(ctx, rq, id)
+	if err != nil {
+		return nil, err
+	}
+	if !out.Proceed {
+		if out.Refusal != nil {
+			return nil, out.Refusal
+		}
+		return nil, errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable,
+			"Whether a remote repository serves the model "+quote(id)+" could not be determined; try again.", errs.WithRetryAfter(out.RetryAfter))
+	}
+	return out.Shadowed, nil
 }
 
 // levelPrivate is the visibility level of a repository only its members read (R-AUTHZ-033).

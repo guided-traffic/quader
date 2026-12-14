@@ -10539,18 +10539,19 @@ func (e VersionCleanupScope) Valid() bool {
 
 // Defines values for VirtualFormatName.
 const (
-	VirtualFormatNameAnsible   VirtualFormatName = "ansible"
-	VirtualFormatNameDeb       VirtualFormatName = "deb"
-	VirtualFormatNameGeneric   VirtualFormatName = "generic"
-	VirtualFormatNameGo        VirtualFormatName = "go"
-	VirtualFormatNameHelm      VirtualFormatName = "helm"
-	VirtualFormatNameMaven     VirtualFormatName = "maven"
-	VirtualFormatNameNpm       VirtualFormatName = "npm"
-	VirtualFormatNameNuget     VirtualFormatName = "nuget"
-	VirtualFormatNameOci       VirtualFormatName = "oci"
-	VirtualFormatNameOllama    VirtualFormatName = "ollama"
-	VirtualFormatNamePypi      VirtualFormatName = "pypi"
-	VirtualFormatNameTerraform VirtualFormatName = "terraform"
+	VirtualFormatNameAnsible     VirtualFormatName = "ansible"
+	VirtualFormatNameDeb         VirtualFormatName = "deb"
+	VirtualFormatNameGeneric     VirtualFormatName = "generic"
+	VirtualFormatNameGo          VirtualFormatName = "go"
+	VirtualFormatNameHelm        VirtualFormatName = "helm"
+	VirtualFormatNameHuggingface VirtualFormatName = "huggingface"
+	VirtualFormatNameMaven       VirtualFormatName = "maven"
+	VirtualFormatNameNpm         VirtualFormatName = "npm"
+	VirtualFormatNameNuget       VirtualFormatName = "nuget"
+	VirtualFormatNameOci         VirtualFormatName = "oci"
+	VirtualFormatNameOllama      VirtualFormatName = "ollama"
+	VirtualFormatNamePypi        VirtualFormatName = "pypi"
+	VirtualFormatNameTerraform   VirtualFormatName = "terraform"
 )
 
 // Valid indicates whether the value is a known member of the VirtualFormatName enum.
@@ -10565,6 +10566,8 @@ func (e VirtualFormatName) Valid() bool {
 	case VirtualFormatNameGo:
 		return true
 	case VirtualFormatNameHelm:
+		return true
+	case VirtualFormatNameHuggingface:
 		return true
 	case VirtualFormatNameMaven:
 		return true

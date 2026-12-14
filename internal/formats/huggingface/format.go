@@ -91,9 +91,12 @@ func (Format) Descriptor() formats.Descriptor {
 		Facts: catalog.Facts{
 			ID:          ID,
 			DisplayName: "Hugging Face",
-			// A remote of the Hub, and a local repository of the models its clients upload (R-HF-020). The class virtual, datasets
-			// and Xet come with their packages of L3 (Q-HF-2).
-			Classes: []formats.Class{formats.Local, formats.Remote},
+			// A remote of the Hub, a local repository of the models its clients upload (R-HF-020), and a virtual repository over
+			// both that resolves a model to one member (R-HF-035). Datasets come with their package of L3 (Q-HF-2).
+			Classes: []formats.Class{formats.Local, formats.Remote, formats.Virtual},
+			// A virtual repository resolves a model after its pin rules and claims, and a local repository's first create of a
+			// model is the first publish of a name (R-HF-022, R-HF-035, R-REPO-023, R-REPO-048).
+			PinsAndClaims: true,
 			// The Hub as the one-click upstream. No extra host: the CDN a download is redirected to receives no credential, and a
 			// redirect is followed to any host without one (R-REPO-039).
 			UpstreamPresets: []catalog.UpstreamPreset{
@@ -175,7 +178,7 @@ func (versionCanon) Canonical(v string) (string, bool) { return CommitOf(v) }
 func readAction() []formats.Action { return []formats.Action{formats.ActionRead} }
 
 // Routes are the requests of the Hub's read API that the clients send (R-HF-003), then the writes, Xet's routes and the pages of L3
-// (R-HF-021, routes_l3.go). A HEAD reaches the GET route of its path. Every other path matches none and answers 404 EntryNotFound
+// (R-HF-021, routes_l3.go), each given the class virtual (R-HF-035, virtual.go). A HEAD reaches the GET route of its path. Every other path matches none and answers 404 EntryNotFound
 // (R-HF-008). Every route reads a Quader token in the Hub's spelling too, the one form llama.cpp sends (R-HF-009, ADR-368).
 func (f Format) Routes() []formats.Route {
 	routes := []formats.Route{
@@ -215,6 +218,7 @@ func (f Format) Routes() []formats.Route {
 		},
 	}
 	routes = append(routes, f.l3Routes()...)
+	f.forVirtual(routes)
 	for i := range routes {
 		routes[i].HubTokenSpelling = true
 	}

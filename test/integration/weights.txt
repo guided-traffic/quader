@@ -37,6 +37,7 @@ helmremote 8
 helmvirtual 5
 huggingfacelocal 7
 huggingfaceremote 27
+huggingfacevirtual 5
 idapi 1
 identity 75
 importer 7

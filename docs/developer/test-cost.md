@@ -2414,7 +2414,7 @@ A local Hugging Face repository's commit rows, its read routes and the declared 
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
-| Unit, `internal/formats/huggingface` | `TestR_HF_020_LocalReadsAnswerFromTheCommitRows` (info, tree, paths-info, refs, `resolve` by branch, tag and commit, the git and LFS digests against `git hash-object`), `TestR_HF_021_WriteRoutesServeTheClassLocalAndAnswer501` (16 write routes, `create_pr`, the Xet reads and pages), `TestR_HF_036_ACommitIsRemovedWholeAndNotWhileNamed` | under 5 ms each; the package 0.35 s (0.26 to 0.45 s before) [V] | the kit's twin; files of 2 to 127 bytes | the job `unit tests`: nothing measurable |
+| Unit, `internal/formats/huggingface` | `TestR_HF_020_LocalReadsAnswerFromTheCommitRows` (info, tree, paths-info, refs, `resolve` by branch, tag and commit, the git and LFS digests against `git hash-object`), `TestR_HF_021_WriteRoutesServeTheClassesLocalAndVirtualAndAnswer501` (16 write routes, `create_pr`, the Xet reads and pages), `TestR_HF_036_ACommitIsRemovedWholeAndNotWhileNamed` | under 5 ms each; the package 0.35 s (0.26 to 0.45 s before) [V] | the kit's twin; files of 2 to 127 bytes | the job `unit tests`: nothing measurable |
 | Kit, `TestR_ARCH_010_Conformance` | the class local beside remote: 12 content cases, three change cases (a commit, its removal, the next commit), the write refusals | 0.10 s [V] | as above | nothing measurable |
 | Integration, `huggingfacelocal` | `TestR_HF_020_TheReadRoutesAnswerFromLocalCommits`: two commits seeded through the item store, a tag, every read route over HTTP | the package 3.4 and 6.8 s in two runs [V]; weight 7 s in `weights.txt` | four files of a few dozen bytes | its shard: about 7 s plus the package's share of the fixed cost (3.7 s per package, section 8.1) [I] |
 
@@ -2439,3 +2439,19 @@ file of 2 MiB is read by Xet.
 Each integration test waits 2.5 s for a token's expiry, the one way to see an expired grant against the stack. No e2e: what `hf` with
 hf_xet does with these answers is the client's own; the arithmetic and the bytes are proved at the unit tier and over HTTP in process.
 With 25 formats the cost stays the format's own.
+
+## 46. What the class virtual of Hugging Face adds (FC-18, 2026-12-14)
+
+The resolution of a model to one member, the writes on the deployment target and the shadowing check of `create_repo`. Measured on the
+development machine (`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/huggingface` | `TestR_HF_035_AModelResolvesToOneMember`, `TestR_HF_035_AClaimThatPinsAModelToTheRemote`, `TestR_HF_035_AWriteThroughTheVirtualRunsOnTheDeploymentTarget`, `TestR_HF_022_TheFirstCreateOfAModelIsCheckedForShadowing`, `TestR_REPO_065_WhatAProbeOfHuggingFaceIsThroughAVirtualRepository` | 0.00 s each; the package 0.9 to 1.1 s, beside other sessions' runs [V] | the kit's twin and its test upstream; empty commits | the job `unit tests`: nothing measurable |
+| Unit, `internal/formathost` | `TestR_EP_023_AXetTokensRequestThroughAVirtualRepositoryGrantsLinksBelowIt` | 0.00 s [V] | a token and a URL | nothing measurable |
+| Integration, `huggingfacevirtual` (new) | `TestR_HF_035_AVirtualRepositoryReadsAndWritesThroughItsMembers`: a commit through the virtual lands in the target and names the virtual, a remote member's model read through it, a create a remote serves refused to `deploy`, created and audited for `manage` | the test 2.73 s (the cases 0.07 to 0.30 s, the rest the stack's three repositories and the stub's start); the package 3.7 s; `make integration-run` 27 s with the stack's lock and build [V]; weight 5 s in `weights.txt` [I] | `hfstub` in process with its small corpus; one committed file of a few bytes | its shard: about 5 s plus the package's share of the fixed cost (3.7 s per package, section 8.1) [I] |
+
+The areas the change touched ran green beside it: `huggingfacelocal` 11.7 s, `huggingfaceremote` 44.6 s, `projects` 48.0 s, `transfer`
+39.5 s, `conventions` 1.2 s for the package [V]. No e2e: what a client does through a virtual is what it does against a local or remote
+repository, which the format's set shows; the routing is proved in process. With 25 formats the cost stays the format's own: one area of a
+few seconds and nothing in another format's leg.

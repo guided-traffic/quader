@@ -403,6 +403,11 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	if err != nil {
 		return nil, fmt.Errorf("formats: huggingface data port: %w", err)
 	}
+	// A model's first create that shadows a remote member's model is recorded in its transaction (formats/huggingface.md R-HF-022).
+	hf.Audited(hfdata.Audit{
+		Recorder: rec, Source: caller.SourceFrom,
+		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
+	})
 	// A push of a tag is recorded as package.published in its transaction (formats/ollama.md R-OLL-009).
 	// The Ollama port keeps the set of model names with a withheld mark as the OCI port does (R-OLL-020); a remote's own key is sealed
 	// with the stored-secret key ring (formats/ollama.md R-OLL-011).
