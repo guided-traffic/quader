@@ -14,20 +14,16 @@ import (
 	"testing"
 	"time"
 
-	v1 "github.com/guided-traffic/quader/internal/api/v1"
-	"github.com/guided-traffic/quader/internal/api/v1/apitest"
 	"github.com/guided-traffic/quader/internal/authz"
 )
 
-// TestR_STOR_008_DeployByChecksum drives both forms of a deploy by checksum through /files/ of a web replica with the real decision
-// point and object store (storage.md R-STOR-008, api-and-ui.md R-API-026): ci reads generic-a and deploys to generic-c, outsider
-// reads and deploys generic-b only. The content is 12 bytes.
-func TestR_STOR_008_DeployByChecksum(t *testing.T) {
-	e := newEnv(t)
-	e.breakGlass()
+// deployByChecksum drives both forms of a deploy by checksum through /files/ of a web replica with the real decision point and object
+// store (storage.md R-STOR-008, api-and-ui.md R-API-026), on the stack of TestR_STOR_020_ItemProperties: about 0.3 s there, 0.9 s on a
+// stack of its own (2026-12-14). Its repositories and users are its own, so nothing of the property cases reaches it: ci reads generic-a and
+// deploys to generic-c, outsider reads and deploys generic-b only. The content is 12 bytes.
+func deployByChecksum(t *testing.T, e *env, r *replica) {
 	e.user("ci")
 	e.user("outsider")
-	r := e.newReplica("a", replicaOpts{validate: apitest.New(t, v1.EmbeddedYAML())})
 	r.createRepository("generic-a", nil)
 	r.createRepository("generic-b", nil)
 	r.createRepository("generic-c", nil)

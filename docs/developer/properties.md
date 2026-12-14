@@ -73,7 +73,7 @@ npm tarball ([properties.ts](../../web/e2e/renders/properties.ts)).
 | Tier | What | Data | Time |
 |---|---|---|---|
 | unit `internal/properties` | key and value rules, reserved namespaces, merge patch, `keys`, header (with the fuzz seeds), matrix | strings | < 1 s |
-| integration `test/integration/files` `TestR_STOR_020_ItemProperties` | the API, `recursive` against bounds of 3 items and 5 values, reserved keys, deploy by header and matrix, `annotate` refused, a virtual repository's read and `405`, the property sets | three files of a few bytes | about 6 s |
+| integration `test/integration/files` `TestR_STOR_020_ItemProperties` | the API, `recursive` against bounds of 3 items and 5 values, reserved keys, deploy by header and matrix, `annotate` refused, a virtual repository's read and `405`, the property sets; on its stack the deploy by checksum ([files.md](files.md)) | three files of a few bytes | about 1 s |
 | web unit `features/properties`, `features/property-sets` | the rules and the merge patch, the block (own and reserved keys, no read while closed, no edit without `annotate`, the read through a virtual repository), the editor (a set's key with its default, a reserved key refused, the server's refusal, a folder's `recursive`), the sets' list, a set's page and a repository's section | fixtures | about 2 s |
 | dialog states `properties.states.spec.ts` | the editor of a file, of a folder, a reserved key and the server's refusal, at 390 and 1440 px | fixtures | about 7 s per language |
 | renders | `properties-file`, `-folder`, `-version`, `-virtual`, `admin-property-sets`, `admin-property-set-editor`, `repository-settings-property-sets` | the seed's two sets and three items | seven screens of the layout legs |

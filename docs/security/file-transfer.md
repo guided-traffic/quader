@@ -191,8 +191,8 @@ flowchart LR
   ([storage.md](../spec/storage.md) Q-STOR-783, `linkable` of [deploy_checksum.go](../../internal/files/deploy_checksum.go)). The link
   gives the caller nothing a download and an upload would not.
 - **One answer for every refusal.** Unknown content, content only unreadable files hold, content held back and a switched-off
-  installation answer the same `404 content_not_found` with the same body (Q-STOR-784, integration test
-  `TestR_STOR_008_DeployByChecksum`). The time differs (H-3613).
+  installation answer the same `404 content_not_found` with the same body (Q-STOR-784, the integration cases `deployByChecksum` of
+  `TestR_STOR_020_ItemProperties`). The time differs (H-3613).
 - **Only SHA-256 names content.** A `sha-512` member must match too; SHA-1 and MD5 are not looked up. The transparent form links only
   a body of the stored length (Q-STOR-785), so a request whose bytes differ from its digest gets its bytes' answer.
 - **The target is decided as for an upload.** `deploy` (and `overwrite`), the patterns, the format's rules, the upload limit and the

@@ -19,7 +19,8 @@ import (
 )
 
 // TestR_STOR_020_ItemProperties drives the properties of items, the properties at deploy and the property sets through the whole
-// chain of a web replica with the real decision point (storage.md R-STOR-009, R-STOR-020, R-STOR-021, api-and-ui.md R-API-026).
+// chain of a web replica with the real decision point (storage.md R-STOR-009, R-STOR-020, R-STOR-021, api-and-ui.md R-API-026), and
+// on the same stack the deploy by checksum, with repositories of its own (R-STOR-008, deployByChecksum).
 // The bounds are made small so that crossing them costs a handful of items: max_recursive_items 3, max_values_per_item 5. Every file
 // is a few bytes.
 func TestR_STOR_020_ItemProperties(t *testing.T) {
@@ -243,4 +244,6 @@ func TestR_STOR_020_ItemProperties(t *testing.T) {
 			}
 		}
 	})
+
+	deployByChecksum(t, e, r)
 }
