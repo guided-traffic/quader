@@ -5766,9 +5766,33 @@
         <source>Deleted storage objects restored</source>
       </segment>
     </unit>
-    <unit id="audit.action.system.task_triggered">
+    <unit id="audit.action.system.support_bundle_created">
       <notes>
         <note category="location">src/app/features/audit/audit-labels.ts:569</note>
+      </notes>
+      <segment>
+        <source>Support bundle created</source>
+      </segment>
+    </unit>
+    <unit id="audit.action.system.support_bundle_downloaded">
+      <notes>
+        <note category="location">src/app/features/audit/audit-labels.ts:571</note>
+      </notes>
+      <segment>
+        <source>Support bundle downloaded</source>
+      </segment>
+    </unit>
+    <unit id="audit.action.system.support_bundle_deleted">
+      <notes>
+        <note category="location">src/app/features/audit/audit-labels.ts:573</note>
+      </notes>
+      <segment>
+        <source>Support bundle deleted</source>
+      </segment>
+    </unit>
+    <unit id="audit.action.system.task_triggered">
+      <notes>
+        <note category="location">src/app/features/audit/audit-labels.ts:575</note>
       </notes>
       <segment>
         <source>Maintenance task started</source>
@@ -5776,7 +5800,7 @@
     </unit>
     <unit id="audit.action.token.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:571</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:577</note>
       </notes>
       <segment>
         <source>Token created</source>
@@ -5784,7 +5808,7 @@
     </unit>
     <unit id="audit.action.token.expiring">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:573</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:579</note>
       </notes>
       <segment>
         <source>Token about to expire</source>
@@ -5792,7 +5816,7 @@
     </unit>
     <unit id="audit.action.token.rejected">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:575</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:581</note>
       </notes>
       <segment>
         <source>Token rejected</source>
@@ -5800,7 +5824,7 @@
     </unit>
     <unit id="audit.action.token.revoked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:577</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:583</note>
       </notes>
       <segment>
         <source>Token revoked</source>
@@ -5808,7 +5832,7 @@
     </unit>
     <unit id="audit.action.token.rotated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:579</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:585</note>
       </notes>
       <segment>
         <source>Token rotated</source>
@@ -5816,7 +5840,7 @@
     </unit>
     <unit id="audit.action.user.avatar.removed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:581</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:587</note>
       </notes>
       <segment>
         <source>Avatar removed</source>
@@ -5824,7 +5848,7 @@
     </unit>
     <unit id="audit.action.user.avatar.set">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:583</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:589</note>
       </notes>
       <segment>
         <source>Avatar uploaded</source>
@@ -5832,7 +5856,7 @@
     </unit>
     <unit id="audit.action.user.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:585</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:591</note>
       </notes>
       <segment>
         <source>User created</source>
@@ -5840,7 +5864,7 @@
     </unit>
     <unit id="audit.action.user.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:587</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:593</note>
       </notes>
       <segment>
         <source>User deleted</source>
@@ -5848,7 +5872,7 @@
     </unit>
     <unit id="audit.action.user.external_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:589</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:595</note>
       </notes>
       <segment>
         <source>User&apos;s external flag changed</source>
@@ -5856,7 +5880,7 @@
     </unit>
     <unit id="audit.action.user.disabled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:591</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:597</note>
       </notes>
       <segment>
         <source>User disabled</source>
@@ -5864,7 +5888,7 @@
     </unit>
     <unit id="audit.action.user.dormancy_warning">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:593</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:599</note>
       </notes>
       <segment>
         <source>User close to dormancy</source>
@@ -5872,7 +5896,7 @@
     </unit>
     <unit id="audit.action.user.enabled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:595</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:601</note>
       </notes>
       <segment>
         <source>User enabled</source>
@@ -5880,7 +5904,7 @@
     </unit>
     <unit id="audit.action.user.groups.claim_missing">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:597</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:603</note>
       </notes>
       <segment>
         <source>Group claim missing at sign-in</source>
@@ -5888,7 +5912,7 @@
     </unit>
     <unit id="audit.action.user.groups.claim_returned">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:599</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:605</note>
       </notes>
       <segment>
         <source>Group claim back at sign-in</source>
@@ -5896,7 +5920,7 @@
     </unit>
     <unit id="audit.action.user.groups.result_skipped">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:601</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:607</note>
       </notes>
       <segment>
         <source>Invalid group name skipped at sign-in</source>
@@ -5904,7 +5928,7 @@
     </unit>
     <unit id="audit.action.user.groups.synced">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:603</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:609</note>
       </notes>
       <segment>
         <source>Group memberships synchronised</source>
@@ -5912,7 +5936,7 @@
     </unit>
     <unit id="audit.action.user.rename_conflict">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:605</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:611</note>
       </notes>
       <segment>
         <source>User rename conflict</source>
@@ -5920,7 +5944,7 @@
     </unit>
     <unit id="audit.action.user.renamed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:607</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:613</note>
       </notes>
       <segment>
         <source>User renamed</source>
@@ -5928,7 +5952,7 @@
     </unit>
     <unit id="audit.action.user.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:609</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:615</note>
       </notes>
       <segment>
         <source>User changed</source>
@@ -5936,7 +5960,7 @@
     </unit>
     <unit id="audit.action.vulnerability.advisory.kind_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:611</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:617</note>
       </notes>
       <segment>
         <source>Advisory kind changed</source>
@@ -5944,7 +5968,7 @@
     </unit>
     <unit id="audit.action.vulnerability.claimed_name_match">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:613</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:619</note>
       </notes>
       <segment>
         <source>Advisory matches a claimed package name</source>
@@ -5952,7 +5976,7 @@
     </unit>
     <unit id="audit.action.vulnerability.download_blocked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:615</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:621</note>
       </notes>
       <segment>
         <source>Download blocked by a finding</source>
@@ -5960,7 +5984,7 @@
     </unit>
     <unit id="audit.action.vulnerability.finding.reopened">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:617</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:623</note>
       </notes>
       <segment>
         <source>Finding reopened</source>
@@ -5968,7 +5992,7 @@
     </unit>
     <unit id="audit.action.vulnerability.finding.status_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:619</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:625</note>
       </notes>
       <segment>
         <source>Finding status changed</source>
@@ -5976,7 +6000,7 @@
     </unit>
     <unit id="audit.action.vulnerability.source.failed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:621</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:627</note>
       </notes>
       <segment>
         <source>Advisory sync failed</source>
@@ -5984,7 +6008,7 @@
     </unit>
     <unit id="audit.action.vulnerability.source.imported">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:623</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:629</note>
       </notes>
       <segment>
         <source>Advisory data imported</source>
@@ -5992,7 +6016,7 @@
     </unit>
     <unit id="audit.category.auth">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:655</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:661</note>
       </notes>
       <segment>
         <source>Authentication</source>
@@ -6000,7 +6024,7 @@
     </unit>
     <unit id="audit.category.token">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:657</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:663</note>
       </notes>
       <segment>
         <source>Tokens</source>
@@ -6008,7 +6032,7 @@
     </unit>
     <unit id="audit.category.identity">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:659</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:665</note>
       </notes>
       <segment>
         <source>Identities</source>
@@ -6016,7 +6040,7 @@
     </unit>
     <unit id="audit.category.authz">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:661</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:667</note>
       </notes>
       <segment>
         <source>Authorization</source>
@@ -6024,7 +6048,7 @@
     </unit>
     <unit id="audit.category.repository">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:663</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:669</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -6032,7 +6056,7 @@
     </unit>
     <unit id="audit.category.content">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:665</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:671</note>
       </notes>
       <segment>
         <source>Content</source>
@@ -6040,7 +6064,7 @@
     </unit>
     <unit id="audit.category.system">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:667</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:673</note>
       </notes>
       <segment>
         <source>System</source>
@@ -6048,7 +6072,7 @@
     </unit>
     <unit id="audit.category.config">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:669</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:675</note>
       </notes>
       <segment>
         <source>Configuration</source>
@@ -6056,7 +6080,7 @@
     </unit>
     <unit id="audit.category.webhook">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:671</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:677</note>
       </notes>
       <segment>
         <source>Webhooks</source>
@@ -6064,7 +6088,7 @@
     </unit>
     <unit id="audit.outcome.success">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:680</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:686</note>
       </notes>
       <segment>
         <source>Success</source>
@@ -6072,7 +6096,7 @@
     </unit>
     <unit id="audit.outcome.failure">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:682</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:688</note>
       </notes>
       <segment>
         <source>Failure</source>
@@ -6080,7 +6104,7 @@
     </unit>
     <unit id="audit.outcome.denied">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:684</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:690</note>
       </notes>
       <segment>
         <source>Denied</source>
@@ -6088,7 +6112,7 @@
     </unit>
     <unit id="audit.outcome.warning">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:686</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:692</note>
       </notes>
       <segment>
         <source>Warning</source>

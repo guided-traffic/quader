@@ -95,6 +95,33 @@ Rules for code:
 - Never log bodies or headers other than `User-Agent`, `Content-Type`, `Content-Length`, `Accept`.
 - Span attributes are scrubbed again right before export (`scrubExporter`), so a missed call site cannot leak.
 
+### Support bundles (R-OPS-027)
+
+[internal/support](../../internal/support) collects the diagnostics into one tar ([R-OPS-027](../spec/operations-and-observability.md)).
+
+```mermaid
+flowchart LR
+  API[POST support-bundles] -->|row, job, change of area support| PG[(PostgreSQL)]
+  PG -->|change| C[Collector on every replica]
+  C -->|replica part as blob, linked while collecting| PG
+  PG -->|job support-bundle-collect| J[Collection on a worker]
+  J -->|cluster part, then ready or partial at collect_until| PG
+  D[GET .../download] -->|MANIFEST.json + parts from the blob store| Admin
+```
+
+| File | Responsibility |
+|---|---|
+| [store.go](../../internal/support/store.go) | the one door to `support_bundle` and `support_bundle_part` (00269): create in one transaction, list, read, delete, expire, the link of a part |
+| [redact.go](../../internal/support/redact.go) | `Text` and `JSON`: the scrubber of R-OPS-013 plus the shapes of other systems' credentials, and whole values under a secret's name (Q-OPS-489) |
+| [params.go](../../internal/support/params.go), [archive.go](../../internal/support/archive.go) | the parameters and their bounds, the plans of the parts (every file `included`, `excluded`, `absent`, `failed`), the gzip-compressed tar of a part; every file passes `Text` or `JSON` but the two binary profiles |
+| [replica.go](../../internal/support/replica.go), [cluster.go](../../internal/support/cluster.go), [database.go](../../internal/support/database.go) | the writers of a replica's part (ring buffer, goroutine dumps, heap and CPU profiles, metrics, readiness, pools, Valkey) and of the cluster part (sources of [wire_support.go](../../internal/app/wire_support.go), the failed jobs, table sizes, sessions, `pg_stat_statements`) |
+| [collector.go](../../internal/support/collector.go) | the replica's component: hears the area `support` through a hook of the cache registry, captures and uploads its part before `collect_until`, abandons it at the drain |
+| [job.go](../../internal/support/job.go), [download.go](../../internal/support/download.go) | the job `support-bundle-collect` (cluster part, wait, `partial`), the task `support-bundle-expiry`, the tar download |
+
+A new source of a part is a file name in the plan of [params.go](../../internal/support/params.go) and a `Source` in
+[wire_support.go](../../internal/app/wire_support.go); its value goes through `partWriter.source`, so it is redacted and a failure marks
+the file `failed` instead of ending the part.
+
 ## Metrics
 
 `observability.NewMetrics(role, WithMetricsConfig(cfg.Metrics), WithEndpointNames(names...))` owns the registry; `role` is the `--role` name (`api`, `packages`, `worker`, `web`, `all`, Q-OPS-161) and is the value of `quader_build_info{role}` and of the `role` of every log record. It exposes the Go runtime

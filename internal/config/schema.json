@@ -5828,6 +5828,38 @@
       },
       "type": "object"
     },
+    "support": {
+      "additionalProperties": false,
+      "properties": {
+        "bundle_retention_days": {
+          "default": 7,
+          "description": "Days a support bundle is kept; the task support-bundle-expiry deletes it after that, and its blobs follow after the grace period of the garbage collection.",
+          "maximum": 90,
+          "minimum": 1,
+          "type": "integer",
+          "x-quader-env": "QUADER_SUPPORT_BUNDLE_RETENTION_DAYS"
+        },
+        "collect_timeout": {
+          "default": "2m",
+          "description": "How long the replicas have to write their parts of a support bundle; a bundle whose parts are not all written by then turns partial. It bounds the capture and upload of a replica's part as well.",
+          "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
+          "type": "string",
+          "x-quader-env": "QUADER_SUPPORT_COLLECT_TIMEOUT",
+          "x-quader-maximum": "30m",
+          "x-quader-minimum": "10s",
+          "x-quader-type": "duration"
+        },
+        "max_cpu_profile_seconds": {
+          "default": 60,
+          "description": "The longest CPU profile a support bundle may ask of each replica (include.cpuProfileSeconds); 0 refuses every CPU profile.",
+          "maximum": 600,
+          "minimum": 0,
+          "type": "integer",
+          "x-quader-env": "QUADER_SUPPORT_MAX_CPU_PROFILE_SECONDS"
+        }
+      },
+      "type": "object"
+    },
     "system": {
       "additionalProperties": false,
       "properties": {

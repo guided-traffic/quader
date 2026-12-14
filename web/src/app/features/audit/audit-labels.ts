@@ -565,6 +565,12 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.system.storage.keys_imported:Storage keys imported`;
     case 'system.storage.versions_restored':
       return $localize`:@@audit.action.system.storage.versions_restored:Deleted storage objects restored`;
+    case 'system.support_bundle_created':
+      return $localize`:@@audit.action.system.support_bundle_created:Support bundle created`;
+    case 'system.support_bundle_downloaded':
+      return $localize`:@@audit.action.system.support_bundle_downloaded:Support bundle downloaded`;
+    case 'system.support_bundle_deleted':
+      return $localize`:@@audit.action.system.support_bundle_deleted:Support bundle deleted`;
     case 'system.task_triggered':
       return $localize`:@@audit.action.system.task_triggered:Maintenance task started`;
     case 'token.created':

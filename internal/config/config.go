@@ -85,6 +85,9 @@ type Config struct {
 	// The content types of raw downloads (content_types.go, operations-and-observability.md R-OPS-034).
 	ContentTypes ContentTypes `yaml:"content_types"`
 
+	// The support bundles (support.go, operations-and-observability.md R-OPS-027).
+	Support Support `yaml:"support"`
+
 	// ConfigAsCode holds secrets_dir, which the secret references of M2 use.
 	ConfigAsCode AsCode `yaml:"config_as_code"`
 }

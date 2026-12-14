@@ -1003,6 +1003,19 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 
 </details>
 
+## `support`
+
+<details>
+<summary>3 keys</summary>
+
+| Key and variable | Type and default | Description |
+|---|---|---|
+| `support.bundle_retention_days` `QUADER_SUPPORT_BUNDLE_RETENTION_DAYS` | integer, 1 to 90; default `7` | Days a support bundle is kept; the task support-bundle-expiry deletes it after that, and its blobs follow after the grace period of the garbage collection. |
+| `support.collect_timeout` `QUADER_SUPPORT_COLLECT_TIMEOUT` | duration, 10s to 30m; default `2m` | How long the replicas have to write their parts of a support bundle; a bundle whose parts are not all written by then turns partial. It bounds the capture and upload of a replica's part as well. |
+| `support.max_cpu_profile_seconds` `QUADER_SUPPORT_MAX_CPU_PROFILE_SECONDS` | integer, 0 to 600; default `60` | The longest CPU profile a support bundle may ask of each replica (include.cpuProfileSeconds); 0 refuses every CPU profile. |
+
+</details>
+
 ## `system`
 
 <details>

@@ -376,6 +376,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system/support-bundles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the support bundles
+         * @description Every support bundle of the installation, newest first (R-OPS-027): its name, description, state (`collecting`, `ready`,
+         *     `partial` or `failed`), who created it and when, when it expires (`support.bundle_retention_days` after its creation) and the
+         *     bytes of its collected parts. An instance administrator's view.
+         */
+        get: operations["listSupportBundles"];
+        put?: never;
+        /**
+         * Collect a support bundle
+         * @description Starts a support bundle (R-OPS-027): in one transaction the bundle's row, which names one part `replica/<name>` per replica
+         *     the registry shows live, the collection job and the change of the area `support`. Every live `web` and `worker` replica then
+         *     writes its own part (ring-buffer logs, goroutine dumps, profiles, a metrics snapshot, readiness, pool statistics, its Valkey
+         *     client state), the job on a `worker` the part `cluster`; the bundle turns `ready` when every part is there, `partial` at
+         *     `support.collect_timeout`. An absent member of `include` takes the value of the example; `cpuProfileSeconds` is at most
+         *     `support.max_cpu_profile_seconds`. Everything a bundle holds passes the redaction of R-OPS-013; audit events, users, groups,
+         *     tokens, package content and request bodies are never included. Writes `system.support_bundle_created`. Allowed in read-only
+         *     maintenance mode.
+         */
+        post: operations["createSupportBundle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/support-bundles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of a support bundle (R-OPS-027). */
+                id: components["parameters"]["SupportBundleID"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a support bundle
+         * @description One support bundle (R-OPS-027) with its parameters and its part list: the part `cluster` and one part per replica that was
+         *     live at the creation, each `collected` (with its size, its SHA-256 and the files it holds), `pending` while the bundle collects
+         *     or `missing` once it ended without it. A file of a part is `included`, `excluded` by the parameters, `absent` with the reason
+         *     (the configuration export until configuration as code exists, `pg_stat_statements` where the extension is not installed) or
+         *     `failed`. An unknown ID answers `404`.
+         */
+        get: operations["getSupportBundle"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a support bundle
+         * @description Deletes the bundle and the references of its parts (R-OPS-027); garbage collection removes their blobs after its grace period.
+         *     A part a replica still writes is not linked any more. Writes `system.support_bundle_deleted`. An unknown ID answers `404`.
+         *     Allowed in read-only maintenance mode.
+         */
+        delete: operations["deleteSupportBundle"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/support-bundles/{id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of a support bundle (R-OPS-027). */
+                id: components["parameters"]["SupportBundleID"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Download a support bundle
+         * @description Streams the bundle as one uncompressed tar (R-OPS-027): `MANIFEST.json` first, which lists the bundle, every part with every
+         *     file and its state, and what a bundle never holds; then `cluster.tar.gz` and one `replica/<name>.tar.gz` per collected part,
+         *     each a gzip-compressed tar as the part was stored. Any replica that serves the API serves it, because the parts are blobs. A
+         *     bundle that still collects answers `409 support_bundle_collecting`; a `partial` or `failed` bundle is downloaded with the parts
+         *     it has. Writes `system.support_bundle_downloaded` before the first byte. The answer is not compressed: it is a tar, and its
+         *     parts are compressed already.
+         */
+        get: operations["downloadSupportBundle"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/system/scanners": {
         parameters: {
             query?: never;
@@ -13337,6 +13431,158 @@ export interface components {
              * @description The remote repositories whose cached misses now count as expired; 0 when `negative` was `false`.
              */
             negativeRepositories: number;
+        };
+        /**
+         * @description `collecting` until every part is there or `support.collect_timeout` passed, then `ready`, `partial` or `failed` (no part `cluster`).
+         * @enum {string}
+         */
+        SupportBundleState: "collecting" | "ready" | "partial" | "failed";
+        /**
+         * @description What a support bundle holds (R-OPS-027). In a request an absent member takes the default shown; the stored and answered
+         *     object has every member.
+         */
+        SupportBundleInclude: {
+            /**
+             * @description The part `cluster` holds the system information (R-OPS-004).
+             * @default true
+             */
+            systemInfo: boolean;
+            /**
+             * @description The part `cluster` holds the effective configuration with every secret redacted (R-OPS-028).
+             * @default true
+             */
+            effectiveConfig: boolean;
+            /**
+             * @description A configuration export without secrets (R-OPS-032); listed as absent until configuration as code exists.
+             * @default true
+             */
+            configExport: boolean;
+            /**
+             * @description Every replica's part holds its ring buffer of log records (R-OPS-009).
+             * @default true
+             */
+            logs: boolean;
+            /**
+             * @description The goroutine dumps every replica takes.
+             * @default 1
+             */
+            goroutineDumps: number;
+            /**
+             * @description The pause between two goroutine dumps, from `0s` to `10s`.
+             * @default 0s
+             */
+            goroutineDumpInterval: string;
+            /**
+             * @description Every replica's part holds a heap profile.
+             * @default true
+             */
+            heapProfile: boolean;
+            /**
+             * @description The seconds of a CPU profile every replica records, at most `support.max_cpu_profile_seconds`; 0 records none.
+             * @default 0
+             */
+            cpuProfileSeconds: number;
+            /**
+             * @description Every replica's part holds a snapshot of its metrics.
+             * @default true
+             */
+            metrics: boolean;
+            /**
+             * @description The part `cluster` holds the schema version, the table sizes and Quader's sessions.
+             * @default true
+             */
+            database: boolean;
+            /**
+             * @description The part `cluster` holds the top 20 statements of `pg_stat_statements` where that extension is installed.
+             * @default false
+             */
+            slowQueries: boolean;
+            /**
+             * @description The part `cluster` holds the tasks and the last 100 failed jobs.
+             * @default true
+             */
+            jobs: boolean;
+        };
+        /** @description A new support bundle (R-OPS-027). */
+        SupportBundleRequest: {
+            name: string;
+            description?: string;
+            include?: components["schemas"]["SupportBundleInclude"];
+        };
+        SupportBundleCreated: {
+            /** Format: uuid */
+            id: string;
+            job: components["schemas"]["JobReference"];
+        };
+        SupportBundleSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string;
+            state: components["schemas"]["SupportBundleState"];
+            /** Format: date-time */
+            createdAt: string;
+            /** @description The ID of the administrator who created the bundle. */
+            createdBy: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /**
+             * Format: int64
+             * @description The bytes of the collected parts.
+             */
+            sizeBytes: number;
+        };
+        SupportBundleList: {
+            items: components["schemas"]["SupportBundleSummary"][];
+        };
+        SupportBundle: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string;
+            state: components["schemas"]["SupportBundleState"];
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+            /**
+             * Format: date-time
+             * @description The deadline of the collection, `support.collect_timeout` after the creation; a bundle still collecting then turns `partial`.
+             */
+            collectUntil: string;
+            /**
+             * Format: date-time
+             * @description When the bundle turned `ready`, `partial` or `failed`; `null` while it collects.
+             */
+            completedAt: string | null;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            include: components["schemas"]["SupportBundleInclude"];
+            /** @description The part `cluster`, then one part per replica live at the creation. */
+            parts: components["schemas"]["SupportBundlePart"][];
+        };
+        SupportBundlePart: {
+            /** @description `cluster` or `replica/<name>`; in the download the file `<name>.tar.gz`. */
+            name: string;
+            /** @enum {string} */
+            state: "collected" | "pending" | "missing";
+            /** Format: int64 */
+            sizeBytes?: number;
+            /** @description The SHA-256 of the part's file, in hex. */
+            sha256?: string;
+            /** Format: date-time */
+            collectedAt?: string;
+            /** @description The files of a collected part; empty for a part that is not collected. */
+            items: components["schemas"]["SupportBundleItem"][];
+        };
+        SupportBundleItem: {
+            /** @description The file in the part, such as `logs.jsonl` or `effective-config.json`. */
+            name: string;
+            /** @enum {string} */
+            state: "included" | "excluded" | "absent" | "failed";
+            /** @description Why an item is absent or failed. */
+            reason?: string;
         };
         DeletionsResumed: {
             /** @description True when this call ended a pause; false when none was set. */
@@ -28906,6 +29152,8 @@ export interface components {
         /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
         IdempotencyKey: string;
         BackupRunId: string;
+        /** @description The ID of a support bundle (R-OPS-027). */
+        SupportBundleID: string;
         JobId: string;
         /** @description The server-generated package identifier (R-API-029). */
         PackageId: string;
@@ -29589,6 +29837,173 @@ export interface operations {
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listSupportBundles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bundles. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportBundleList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    createSupportBundle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "slow-npm-installs",
+                 *       "description": "Case 2026-10-28",
+                 *       "include": {
+                 *         "systemInfo": true,
+                 *         "effectiveConfig": true,
+                 *         "configExport": true,
+                 *         "logs": true,
+                 *         "goroutineDumps": 1,
+                 *         "goroutineDumpInterval": "0s",
+                 *         "heapProfile": true,
+                 *         "cpuProfileSeconds": 0,
+                 *         "metrics": true,
+                 *         "database": true,
+                 *         "slowQueries": false,
+                 *         "jobs": true
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["SupportBundleRequest"];
+            };
+        };
+        responses: {
+            /** @description The bundle collects; `job` is the collection job. */
+            202: {
+                headers: {
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportBundleCreated"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getSupportBundle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of a support bundle (R-OPS-027). */
+                id: components["parameters"]["SupportBundleID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bundle. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportBundle"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deleteSupportBundle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of a support bundle (R-OPS-027). */
+                id: components["parameters"]["SupportBundleID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bundle is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    downloadSupportBundle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of a support bundle (R-OPS-027). */
+                id: components["parameters"]["SupportBundleID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tar. */
+            200: {
+                headers: {
+                    /** @description `attachment; filename="support-bundle-<id>.tar"`. */
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/x-tar": string;
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

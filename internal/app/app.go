@@ -52,6 +52,7 @@ import (
 	"github.com/guided-traffic/quader/internal/remotecache"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/secrets"
+	"github.com/guided-traffic/quader/internal/support"
 	"github.com/guided-traffic/quader/internal/sysstate"
 	"github.com/guided-traffic/quader/internal/uploads"
 	"github.com/guided-traffic/quader/internal/webui"
@@ -210,9 +211,11 @@ type App struct {
 	// catalogue is the builder of the Bastions' public catalogues, the job bastion-catalogue's (wire_bastion_catalogue.go).
 	catalogue late[catalogueRuntime]
 	// badges is the store and the reader of the job status-badges (wire_status_badges.go).
-	badges   late[statusBadgeRuntime]
-	host     late[formats.Host]
-	ociSweep late[*ocidata.Sweeper]
+	badges late[statusBadgeRuntime]
+	// supportJob is the runtime of the support bundles' collection job and expiry task (wire_support.go).
+	supportJob late[support.Collection]
+	host       late[formats.Host]
+	ociSweep   late[*ocidata.Sweeper]
 	// mavenSweep is the sweeper of the task maven-sweep (wire_formats.go).
 	mavenSweep late[*mavendata.Sweeper]
 	// remoteCache is the cleaner of the task remote-cache-cleanup (wire_remote_cache.go).
@@ -824,6 +827,8 @@ func (a *App) apiOptions(doc *v1.Document, bastion v1.BastionServices, legal *le
 		Deletions: a.deletionsAPI(),
 		// The installation-wide cache flush (wire_invalidation.go, R-OPS-047).
 		CacheFlush: a.cacheFlushAPI(),
+		// The support bundles (wire_support.go, R-OPS-027).
+		SupportBundles: a.supportBundlesAPI(),
 		// The download limits and the usage overview (wire_limits.go).
 		Limits: a.limitsAPI(),
 		// The download queue of the remote repositories (wire_remote_downloads.go).

@@ -19,7 +19,7 @@ var registeredComponents = []string{
 	"outbound-proxies", "postgres", "property-sets", "proxy", "proxy-view", "quader-docs", "quota", "registry", "registry-token",
 	"remote-cache-cleanup", "remote-cache-delete", "remote-downloads", "repository", "restore-adopt", "restore-items", "routing",
 	"scan-listener", "scrub", "session", "shared", "signals", "signature-gate", "signatures-job", "signing", "storage-history",
-	"storage-reconcile", "tls", "token", "tokens", "tracing", "ui", "ui-assets", "uploads", "upstream-catalogue", "upstream-downloads",
+	"storage-reconcile", "support", "tls", "token", "tokens", "tracing", "ui", "ui-assets", "uploads", "upstream-catalogue", "upstream-downloads",
 	"usage-fold", "valkey", "virtual", "vuln-enforce", "vuln-evaluate", "vuln-grade", "vuln-images", "vulnerabilities",
 	// Computed at run time: the unit of the image scanner and its database loader (vuln.UnitScanner of the configured tool, the
 	// replicas of vuln-scanner-<tool>), and the upstream records of the outbound clients by purpose (componentOf in

@@ -475,3 +475,17 @@ func init() {
 }
 
 // <<< bastion distribution
+
+// >>> support
+
+// AreaSupport carries the creation of a support bundle (operations-and-observability.md R-OPS-027): every replica whose part the
+// bundle expects writes its own part of it, within cluster.epoch_poll_interval plus 1 s of the commit, and a replica whose poll
+// resynchronised the area looks up the bundles that still wait for its part. The payload is {"bundle": "<id>"}. Its cluster_epoch row
+// is seeded by 00269_support_bundles.
+const AreaSupport = "support"
+
+func init() {
+	RegisterArea(Area{Name: AreaSupport, Owner: "R-OPS-027", Class: ChangeArea, PayloadVersion: 1})
+}
+
+// <<< support

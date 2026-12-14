@@ -272,6 +272,10 @@ type Options struct {
 	// it with 503.
 	CacheFlush CacheFlusher
 
+	// SupportBundles are the support bundles (system_support_bundles_api.go, operations-and-observability.md R-OPS-027); nil answers
+	// their operations with 503.
+	SupportBundles SupportBundles
+
 	// Storage holds the list of damaged blobs and the recheck of one blob (storage_damaged_api.go, storage.md R-STOR-027).
 	Storage StorageServices
 

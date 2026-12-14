@@ -32,6 +32,8 @@ var maintenanceAllowed = []string{
 	"putProxyOffline",
 	// R-OPS-047: the flush of every cache changes no stored data and is a diagnosis as well.
 	"flushCaches",
+	// R-OPS-024: support bundles are a diagnosis too (R-OPS-027).
+	"createSupportBundle", "deleteSupportBundle",
 }
 
 func TestR_OPS_024_OperationsAllowedInMaintenanceMode(t *testing.T) {

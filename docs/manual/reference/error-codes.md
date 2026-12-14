@@ -248,7 +248,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>117 codes</summary>
+<summary>118 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -356,6 +356,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `signing_identity_pending` | **Signing key pending.** A signing key is pending: upload the certificate the CA issued for its request, or discard it first. |
 | `signing_key_in_use` | **Signing key in use.** The current or the announced signing identity has the same key: retiring this certificate would withdraw nothing. Replace the current identity with one of a new key first. |
 | `signing_no_pending_key` | **No signing key pending.** No signing key is pending: create a signing key first, then upload the certificate the CA issued for its request. |
+| `support_bundle_collecting` | **Support bundle still collecting.** The support bundle still waits for parts of its replicas; read it again and download it once its state is ready, partial or failed. |
 | `sync_cancelled` | **Sync run cancelled.** An operator cancelled the job of the sync run. It is not counted as a failure of the source; the records written before the cancel stay, and the next run of the ecosystem finishes their alias groups. |
 | `sync_running` | **Sync running.** The sync's previous run still has downloads that wait or run; the answer names it. Run it again once that run has ended. |
 | `technical_token_active` | **Technical token active.** The technical token has a live secret; rotate it instead of issuing a new one. |

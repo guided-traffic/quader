@@ -3390,6 +3390,9 @@ type RepoKey = string
 // SignatureAnchorId defines model for SignatureAnchorId.
 type SignatureAnchorId = string
 
+// SupportBundleID defines model for SupportBundleID.
+type SupportBundleID = openapi_types.UUID
+
 // TerraformFingerprint defines model for TerraformFingerprint.
 type TerraformFingerprint = string
 

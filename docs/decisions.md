@@ -13137,10 +13137,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-220 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+222 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 220 questions</summary>
+<summary>Q-API: 222 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13364,6 +13364,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-560](spec/api-and-ui.md#q-api-560--a-json-answer-is-gzip-compressed-from-1-kib-and-a-secrets-answer-is-found-by-a-mark-on-its-property-and-by-its-bytes) | A JSON answer is gzip-compressed from 1 KiB, and a secret's answer is found by a mark on its property and by its bytes | Decided by the development agent on 2026-12-14 (RS-15) | (a) gzip from 1 KiB on `application/json` and `+json`; `x-quader-secret: true` on the property that carries a secret, every operation whose success answer can reach it uncompressed; an unmarked answer that holds a token Quader issued (`qdr_`, its checksum) goes out plain and the replica logs the defect | [ADR-534](#adr-534--the-management-apis-answers-are-shaped-at-the-edge-by-marks-in-the-document) |
 | [Q-API-561](spec/api-and-ui.md#q-api-561--a-handler-past-its-bound-is-answered-503-handler_timeout-and-runs-on-alone) | A handler past its bound is answered `503 handler_timeout` and runs on alone | Decided by the development agent on 2026-12-14 (RS-15) | (a) The handler runs on a goroutine of its own; at the bound, if its status line is not out, the client gets `503 handler_timeout`, the handler's context is cancelled, its later writes and body reads are refused | [ADR-534](#adr-534--the-management-apis-answers-are-shaped-at-the-edge-by-marks-in-the-document) |
 | [Q-API-562](spec/api-and-ui.md#q-api-562--the-operations-whose-data-decides-their-time-declare-x-quader-duration) | The operations whose data decides their time declare `x-quader-duration` | Decided by the development agent on 2026-12-14 (RS-15) | (a) `x-quader-duration: transfer` on the exports and both content routes, `stream` on an operation that answers `text/event-stream` (the document refuses it elsewhere) | [ADR-534](#adr-534--the-management-apis-answers-are-shaped-at-the-edge-by-marks-in-the-document) |
+| [Q-API-563](spec/api-and-ui.md#q-api-563--the-support-bundles-download-is-a-transfer-and-no-secret) | The support bundle's download is a transfer and no secret | Decided by the development agent on 2026-12-14 (RS-16) | (a) `x-quader-duration: transfer`, no `x-quader-secret` | — |
+| [Q-API-564](spec/api-and-ui.md#q-api-564--a-bundle-names-its-parts-and-their-files-and-a-download-waits-for-the-collection) | A bundle names its parts and their files, and a download waits for the collection | Decided by the development agent on 2026-12-14 (RS-16) | (a) The part list is `cluster` and every expected `replica/<name>`, each `collected` (size, SHA-256, `collectedAt`, its files), `pending` or `missing`; every file is `included`, `excluded`, `absent` with a reason or `failed`; the `409` has its own code `support_bundle_collecting` | — |
 
 </details>
 
@@ -16523,10 +16525,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OPS
 
-142 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
+145 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
 
 <details>
-<summary>Q-OPS: 142 questions</summary>
+<summary>Q-OPS: 145 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16672,6 +16674,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OPS-485](spec/operations-and-observability.md#q-ops-485--one-alert-warns-of-a-client-certificate-14-days-before-its-end-and-after-it) | One alert warns of a client certificate 14 days before its end and after it | Decided by the development agent on 2026-12-14, building package RS-26 | (a) One warning `QuaderClientCertificateExpiring`: `min by (name) (…) - time() < 14 * 86400` for 1 h, one alert per name, always rendered | — |
 | [Q-OPS-486](spec/operations-and-observability.md#q-ops-486--the-table-of-content-types-holds-no-type-a-browser-renders-or-runs-and-no-hosts-list) | The table of content types holds no type a browser renders or runs, and no host's list | — | — | — |
 | [Q-OPS-487](spec/operations-and-observability.md#q-ops-487--a-stored-type-that-says-nothing-gives-way-to-the-table) | A stored type that says nothing gives way to the table | — | — | — |
+| [Q-OPS-489](spec/operations-and-observability.md#q-ops-489--a-bundle-redacts-a-value-by-what-it-is-besides-the-name-of-its-field) | A bundle redacts a value by what it is, besides the name of its field | Decided by the development agent on 2026-12-14, building package RS-16 | (a) Every file passes `support.Text` or `support.JSON` at the writer: the scrubber of R-OPS-013, plus the shapes of a credential of another system wherever it stands (a PEM private key, a JSON Web Token, an AWS or Google Cloud access key, a Hugging Face Hub token, a `password=`/`"secret": …` assignment in free text); in JSON a member under a secret's name loses its value whatever it is | — |
+| [Q-OPS-490](spec/operations-and-observability.md#q-ops-490--the-configuration-export-is-listed-as-absent-until-configuration-as-code-exists) | The configuration export is listed as absent until configuration as code exists | Decided by the development agent on 2026-12-14, building package RS-16 | (a) `config-export.json` stays in the part list, `absent` with the reason "configuration as code (R-OPS-032) is not built", and `configExport` stays a parameter | — |
+| [Q-OPS-491](spec/operations-and-observability.md#q-ops-491--one-stored-deadline-and-the-last-part-turns-the-bundle-ready) | One stored deadline, and the last part turns the bundle ready | Decided by the development agent on 2026-12-14, building package RS-16 | (a) `collect_until` written at the creation from `support.collect_timeout`; a part is linked only while the bundle collects, and the link of the last part turns it `ready` in the same transaction; the job turns it `partial` at `collect_until`, or `failed` when it could not write the part `cluster` by then | — |
 
 </details>
 

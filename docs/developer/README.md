@@ -256,6 +256,7 @@ quader/
 │   ├── secrets/              # key ring and sealed-column registry
 │   ├── scanreport/           # a scanner replica's report of itself: route, body, bounds, the sending loop (a leaf, R-OPS-048)
 │   ├── statusbadge/          # the status badges' pictures (a leaf) and their store/ (status-badges.md)
+│   ├── support/              # the support bundles (R-OPS-027): store, redaction by value, the parts, the replica's collector, job, download (observability.md)
 │   ├── vuln/                 # vulnerability scanning (contracts laid, vulnerabilities.md): the domain vocabulary and ports; advisory/, match/, osv/, metrics/ are leaves; store/, sync/, evaluate/, triage/, report/ are the work packages'
 │   ├── fills/                # the downloads from upstreams (upstream-downloads.md): tracker, speed window, publisher with its sweep, store
 │   ├── mirror/               # the mirror mode of remote repositories (mirror.md): the engine (dispatch, pass, fence, window, bounds, store, metrics) beside the names of its job kinds and queue; discover/ is the leaf contract a format's remote adapter implements

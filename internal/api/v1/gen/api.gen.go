@@ -8866,6 +8866,75 @@ func (e StorageSummaryRepositoryClass) Valid() bool {
 	}
 }
 
+// Defines values for SupportBundleItemState.
+const (
+	SupportBundleItemAbsent   SupportBundleItemState = "absent"
+	SupportBundleItemExcluded SupportBundleItemState = "excluded"
+	SupportBundleItemFailed   SupportBundleItemState = "failed"
+	SupportBundleItemIncluded SupportBundleItemState = "included"
+)
+
+// Valid indicates whether the value is a known member of the SupportBundleItemState enum.
+func (e SupportBundleItemState) Valid() bool {
+	switch e {
+	case SupportBundleItemAbsent:
+		return true
+	case SupportBundleItemExcluded:
+		return true
+	case SupportBundleItemFailed:
+		return true
+	case SupportBundleItemIncluded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SupportBundlePartState.
+const (
+	SupportBundlePartCollected SupportBundlePartState = "collected"
+	SupportBundlePartMissing   SupportBundlePartState = "missing"
+	SupportBundlePartPending   SupportBundlePartState = "pending"
+)
+
+// Valid indicates whether the value is a known member of the SupportBundlePartState enum.
+func (e SupportBundlePartState) Valid() bool {
+	switch e {
+	case SupportBundlePartCollected:
+		return true
+	case SupportBundlePartMissing:
+		return true
+	case SupportBundlePartPending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SupportBundleState.
+const (
+	SupportBundleCollecting SupportBundleState = "collecting"
+	SupportBundleFailed     SupportBundleState = "failed"
+	SupportBundlePartial    SupportBundleState = "partial"
+	SupportBundleReady      SupportBundleState = "ready"
+)
+
+// Valid indicates whether the value is a known member of the SupportBundleState enum.
+func (e SupportBundleState) Valid() bool {
+	switch e {
+	case SupportBundleCollecting:
+		return true
+	case SupportBundleFailed:
+		return true
+	case SupportBundlePartial:
+		return true
+	case SupportBundleReady:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SystemInfoAnsweredByRole.
 const (
 	SystemInfoAnsweredByRoleAll      SystemInfoAnsweredByRole = "all"
@@ -27379,6 +27448,146 @@ type StoredBackups struct {
 	RunId openapi_types.UUID `json:"runId"`
 }
 
+// SupportBundle defines model for SupportBundle.
+type SupportBundle struct {
+	// CollectUntil The deadline of the collection, `support.collect_timeout` after the creation; a bundle still collecting then turns `partial`.
+	CollectUntil time.Time `json:"collectUntil"`
+
+	// CompletedAt When the bundle turned `ready`, `partial` or `failed`; `null` while it collects.
+	CompletedAt *time.Time         `json:"completedAt"`
+	CreatedAt   time.Time          `json:"createdAt"`
+	CreatedBy   string             `json:"createdBy"`
+	Description string             `json:"description"`
+	ExpiresAt   time.Time          `json:"expiresAt"`
+	Id          openapi_types.UUID `json:"id"`
+
+	// Include What a support bundle holds (R-OPS-027). In a request an absent member takes the default shown; the stored and answered
+	// object has every member.
+	Include SupportBundleInclude `json:"include"`
+	Name    string               `json:"name"`
+
+	// Parts The part `cluster`, then one part per replica live at the creation.
+	Parts     []SupportBundlePart `json:"parts"`
+	SizeBytes int64               `json:"sizeBytes"`
+
+	// State `collecting` until every part is there or `support.collect_timeout` passed, then `ready`, `partial` or `failed` (no part `cluster`).
+	State SupportBundleState `json:"state"`
+}
+
+// SupportBundleCreated defines model for SupportBundleCreated.
+type SupportBundleCreated struct {
+	Id  openapi_types.UUID `json:"id"`
+	Job JobReference       `json:"job"`
+}
+
+// SupportBundleInclude What a support bundle holds (R-OPS-027). In a request an absent member takes the default shown; the stored and answered
+// object has every member.
+type SupportBundleInclude struct {
+	// ConfigExport A configuration export without secrets (R-OPS-032); listed as absent until configuration as code exists.
+	ConfigExport *bool `json:"configExport,omitempty"`
+
+	// CpuProfileSeconds The seconds of a CPU profile every replica records, at most `support.max_cpu_profile_seconds`; 0 records none.
+	CpuProfileSeconds *int `json:"cpuProfileSeconds,omitempty"`
+
+	// Database The part `cluster` holds the schema version, the table sizes and Quader's sessions.
+	Database *bool `json:"database,omitempty"`
+
+	// EffectiveConfig The part `cluster` holds the effective configuration with every secret redacted (R-OPS-028).
+	EffectiveConfig *bool `json:"effectiveConfig,omitempty"`
+
+	// GoroutineDumpInterval The pause between two goroutine dumps, from `0s` to `10s`.
+	GoroutineDumpInterval *string `json:"goroutineDumpInterval,omitempty"`
+
+	// GoroutineDumps The goroutine dumps every replica takes.
+	GoroutineDumps *int `json:"goroutineDumps,omitempty"`
+
+	// HeapProfile Every replica's part holds a heap profile.
+	HeapProfile *bool `json:"heapProfile,omitempty"`
+
+	// Jobs The part `cluster` holds the tasks and the last 100 failed jobs.
+	Jobs *bool `json:"jobs,omitempty"`
+
+	// Logs Every replica's part holds its ring buffer of log records (R-OPS-009).
+	Logs *bool `json:"logs,omitempty"`
+
+	// Metrics Every replica's part holds a snapshot of its metrics.
+	Metrics *bool `json:"metrics,omitempty"`
+
+	// SlowQueries The part `cluster` holds the top 20 statements of `pg_stat_statements` where that extension is installed.
+	SlowQueries *bool `json:"slowQueries,omitempty"`
+
+	// SystemInfo The part `cluster` holds the system information (R-OPS-004).
+	SystemInfo *bool `json:"systemInfo,omitempty"`
+}
+
+// SupportBundleItem defines model for SupportBundleItem.
+type SupportBundleItem struct {
+	// Name The file in the part, such as `logs.jsonl` or `effective-config.json`.
+	Name string `json:"name"`
+
+	// Reason Why an item is absent or failed.
+	Reason *string                `json:"reason,omitempty"`
+	State  SupportBundleItemState `json:"state"`
+}
+
+// SupportBundleItemState defines model for SupportBundleItem.State.
+type SupportBundleItemState string
+
+// SupportBundleList defines model for SupportBundleList.
+type SupportBundleList struct {
+	Items []SupportBundleSummary `json:"items"`
+}
+
+// SupportBundlePart defines model for SupportBundlePart.
+type SupportBundlePart struct {
+	CollectedAt *time.Time `json:"collectedAt,omitempty"`
+
+	// Items The files of a collected part; empty for a part that is not collected.
+	Items []SupportBundleItem `json:"items"`
+
+	// Name `cluster` or `replica/<name>`; in the download the file `<name>.tar.gz`.
+	Name string `json:"name"`
+
+	// Sha256 The SHA-256 of the part's file, in hex.
+	Sha256    *string                `json:"sha256,omitempty"`
+	SizeBytes *int64                 `json:"sizeBytes,omitempty"`
+	State     SupportBundlePartState `json:"state"`
+}
+
+// SupportBundlePartState defines model for SupportBundlePart.State.
+type SupportBundlePartState string
+
+// SupportBundleRequest A new support bundle (R-OPS-027).
+type SupportBundleRequest struct {
+	Description *string `json:"description,omitempty"`
+
+	// Include What a support bundle holds (R-OPS-027). In a request an absent member takes the default shown; the stored and answered
+	// object has every member.
+	Include *SupportBundleInclude `json:"include,omitempty"`
+	Name    string                `json:"name"`
+}
+
+// SupportBundleState `collecting` until every part is there or `support.collect_timeout` passed, then `ready`, `partial` or `failed` (no part `cluster`).
+type SupportBundleState string
+
+// SupportBundleSummary defines model for SupportBundleSummary.
+type SupportBundleSummary struct {
+	CreatedAt time.Time `json:"createdAt"`
+
+	// CreatedBy The ID of the administrator who created the bundle.
+	CreatedBy   string             `json:"createdBy"`
+	Description string             `json:"description"`
+	ExpiresAt   time.Time          `json:"expiresAt"`
+	Id          openapi_types.UUID `json:"id"`
+	Name        string             `json:"name"`
+
+	// SizeBytes The bytes of the collected parts.
+	SizeBytes int64 `json:"sizeBytes"`
+
+	// State `collecting` until every part is there or `support.collect_timeout` passed, then `ready`, `partial` or `failed` (no part `cluster`).
+	State SupportBundleState `json:"state"`
+}
+
 // SyncSettings The downloads a remote repository keeps in sync (`remote.syncs`, remote-curation.md R-CUR-020, R-CUR-027): configuration, which
 // `repositories:write-config` and the project's Owner set. The syncs themselves are set up through `…/download-syncs` by the
 // holders of `manage`.
@@ -30660,6 +30869,9 @@ type SignatureAnchorId = string
 
 // StoragePeriod defines model for StoragePeriod.
 type StoragePeriod string
+
+// SupportBundleID defines model for SupportBundleID.
+type SupportBundleID = openapi_types.UUID
 
 // TerraformFingerprint defines model for TerraformFingerprint.
 type TerraformFingerprint = string
@@ -34856,6 +35068,9 @@ type UpdateOutboundProxyApplicationMergePatchPlusJSONRequestBody = OutboundProxy
 // PutProxyOfflineJSONRequestBody defines body for PutProxyOffline for application/json ContentType.
 type PutProxyOfflineJSONRequestBody = ProxyOfflineSwitchInput
 
+// CreateSupportBundleJSONRequestBody defines body for CreateSupportBundle for application/json ContentType.
+type CreateSupportBundleJSONRequestBody = SupportBundleRequest
+
 // RunTaskJSONRequestBody defines body for RunTask for application/json ContentType.
 type RunTaskJSONRequestBody = TaskRunRequest
 
@@ -37609,6 +37824,21 @@ type ServerInterface interface {
 	// GetStorageConnection One object-store connection
 	// (GET /api/v1/system/storage-connections/{id})
 	GetStorageConnection(w http.ResponseWriter, r *http.Request, id string)
+	// ListSupportBundles List the support bundles
+	// (GET /api/v1/system/support-bundles)
+	ListSupportBundles(w http.ResponseWriter, r *http.Request)
+	// CreateSupportBundle Collect a support bundle
+	// (POST /api/v1/system/support-bundles)
+	CreateSupportBundle(w http.ResponseWriter, r *http.Request)
+	// DeleteSupportBundle Delete a support bundle
+	// (DELETE /api/v1/system/support-bundles/{id})
+	DeleteSupportBundle(w http.ResponseWriter, r *http.Request, id SupportBundleID)
+	// GetSupportBundle Read a support bundle
+	// (GET /api/v1/system/support-bundles/{id})
+	GetSupportBundle(w http.ResponseWriter, r *http.Request, id SupportBundleID)
+	// DownloadSupportBundle Download a support bundle
+	// (GET /api/v1/system/support-bundles/{id}/download)
+	DownloadSupportBundle(w http.ResponseWriter, r *http.Request, id SupportBundleID)
 	// ListTasks List the maintenance tasks
 	// (GET /api/v1/system/tasks)
 	ListTasks(w http.ResponseWriter, r *http.Request, params ListTasksParams)
@@ -63098,6 +63328,112 @@ func (siw *ServerInterfaceWrapper) GetStorageConnection(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// ListSupportBundles operation middleware
+func (siw *ServerInterfaceWrapper) ListSupportBundles(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSupportBundles(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateSupportBundle operation middleware
+func (siw *ServerInterfaceWrapper) CreateSupportBundle(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateSupportBundle(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteSupportBundle operation middleware
+func (siw *ServerInterfaceWrapper) DeleteSupportBundle(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id SupportBundleID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteSupportBundle(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSupportBundle operation middleware
+func (siw *ServerInterfaceWrapper) GetSupportBundle(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id SupportBundleID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSupportBundle(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DownloadSupportBundle operation middleware
+func (siw *ServerInterfaceWrapper) DownloadSupportBundle(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id SupportBundleID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DownloadSupportBundle(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListTasks operation middleware
 func (siw *ServerInterfaceWrapper) ListTasks(w http.ResponseWriter, r *http.Request) {
 
@@ -66951,6 +67287,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/system/log-levels/override", wrapper.DeleteLogLevelOverride)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/system/log-levels/override", wrapper.PutLogLevelOverride)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/system/caches/flush", wrapper.FlushCaches)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/support-bundles", wrapper.ListSupportBundles)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/system/support-bundles", wrapper.CreateSupportBundle)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/system/support-bundles/{id}", wrapper.DeleteSupportBundle)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/support-bundles/{id}", wrapper.GetSupportBundle)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/support-bundles/{id}/download", wrapper.DownloadSupportBundle)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/scanners", wrapper.ListScanners)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/migrations", wrapper.GetMigrationStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/overview", wrapper.GetSystemOverview)

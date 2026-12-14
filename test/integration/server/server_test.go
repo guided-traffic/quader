@@ -38,9 +38,9 @@ func TestReplicas(t *testing.T) {
 		}
 	})
 
-	all := in.start(t, "all", "quader-all-it")
-	web := in.start(t, "web", "quader-web-it")
-	worker := in.start(t, "worker", "quader-worker-it")
+	all := in.start(t, "all", "quader-all-it", supportEnv()...)
+	web := in.start(t, "web", "quader-web-it", supportEnv()...)
+	worker := in.start(t, "worker", "quader-worker-it", supportEnv()...)
 
 	t.Run("R-OPS-001 every role answers /readyz 200 and /healthz 200", func(t *testing.T) {
 		for _, r := range []*replica{all, web, worker} {
@@ -263,6 +263,9 @@ func TestReplicas(t *testing.T) {
 	t.Run("R-OPS-026 the lock list names the held scheduler lease with its replica", func(t *testing.T) { testLockList(t, web) })
 	t.Run("R-OPS-012 an override set through one replica is in force on another and ends there", func(t *testing.T) {
 		testLogLevelOverride(t, in, web, worker, all)
+	})
+	t.Run("R-OPS-027 a support bundle holds every live replica's part and no credential, and is deleted and expired", func(t *testing.T) {
+		testSupportBundles(t, in, web, all)
 	})
 
 	t.Run("R-ARCH-001 the web replica's instance UID never appears in job.locked_by, and the scheduled gc job runs on a worker-capable replica", func(t *testing.T) {

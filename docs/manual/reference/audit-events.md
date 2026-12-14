@@ -289,7 +289,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `system`
 
 <details>
-<summary>45 events</summary>
+<summary>48 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
@@ -333,6 +333,9 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `system.storage.keys_exported` | with the change | `connection`, `keyIds`, `keys`, `rootKeyIds` |
 | `system.storage.keys_imported` | with the change | `connections`, `destroyed`, `inserted`, `kept`, `otherInstallation`, `sourceInstallation`, `stillSealed` |
 | `system.storage.versions_restored` | with the change | `before`, `markersRemoved`, `remaining`, `restored` |
+| `system.support_bundle_created` | with the change | `bundle_id`, `include` |
+| `system.support_bundle_deleted` | with the change | `bundle_id`, `include` |
+| `system.support_bundle_downloaded` | with the change | `bundle_id`, `include` |
 | `system.task_triggered` | with the change | `args`, `jobId`, `task` |
 | `system.time_format_changed` | with the change | `from`, `to` |
 | `vulnerability.advisory.kind_changed` | with the change | `advisory`, `ecosystem`, `from`, `members`, `previous`, `to` |

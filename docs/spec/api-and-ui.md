@@ -3,7 +3,7 @@
 Status: built, except R-API-024 (the reindex of npm and NuGet),
 R-API-027 (copy, move, trash can), R-API-029 (the README cache table), R-API-036
 (format helper operations), R-API-041 (webhooks), R-API-042 (build information), R-API-043 (the cleanup rules of build records; the
-cleanup rules' operations are built), R-API-044 (configuration as code), R-API-045 (the support bundles of the diagnostics),
+cleanup rules' operations are built), R-API-044 (configuration as code),
 R-UI-008 (images
 embedded in a README), R-UI-013 (copy and move dialog), R-UI-034 (the UI-only limits shown read-only), R-UI-039 (webhooks) and R-UI-040 (builds); the
 decision blocks record the state at the time of their decision.
@@ -3932,8 +3932,11 @@ Acceptance criteria:
   holding replica.
 
 Built: the lock list ([system_locks_api.go](../../internal/api/v1/system_locks_api.go), R-OPS-026) and the log levels with their
-override ([system_log_levels_api.go](../../internal/api/v1/system_log_levels_api.go), R-OPS-012); the support bundles are not built
-(R-OPS-027). The criterion is run with the scheduler's lease, which a replica holds for its life, in `TestReplicas`
+override ([system_log_levels_api.go](../../internal/api/v1/system_log_levels_api.go), R-OPS-012) and the support bundles
+([system_support_bundles_api.go](../../internal/api/v1/system_support_bundles_api.go), R-OPS-027): the download is marked
+`x-quader-duration: transfer` and not `x-quader-secret` ([Q-API-563](#q-api-563--the-support-bundles-download-is-a-transfer-and-no-secret)),
+a download while the bundle collects answers `409 support_bundle_collecting`
+([Q-API-564](#q-api-564--a-bundle-names-its-parts-and-their-files-and-a-download-waits-for-the-collection)). The criterion is run with the scheduler's lease, which a replica holds for its life, in `TestReplicas`
 ([test/integration/server](../../test/integration/server/diagnostics_test.go)); a garbage-collection run's lease is listed by the
 same row.
 
@@ -23561,6 +23564,40 @@ holds five exports (`text/csv`, JSON Lines) and the UI's content routes, whose d
 | (c) Downloads only | The spec's words | The UI's upload of a large file would be cut at 30 s |
 
 **Choice:** (a). **Applied in the spec:** R-API-017.
+
+### Q-API-563 · The support bundle's download is a transfer and no secret
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-16) — selected from the options below; it stands until the owner
+objects. Built: the marks of `downloadSupportBundle` in [openapi.yaml](../../api/openapi.yaml),
+[system_support_bundles_api.go](../../internal/api/v1/system_support_bundles_api.go). R-API-017, R-OPS-027.
+
+Context: the download is a tar of up to a few hundred MiB read from the blob store; R-API-017 bounds a synchronous handler at
+`api.handler_timeout` and compresses JSON answers unless they carry a secret (Q-API-560).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `x-quader-duration: transfer`, no `x-quader-secret` (chosen) | The tar's length decides its time, as for every export; the compression touches JSON only, and every part is gzip-compressed already; every file passed the redaction of R-OPS-013 when its part was written (Q-OPS-489), so the bytes hold no credential to protect from a compression side channel | A credential the redaction does not recognise would travel uncompressed in a tar, which is no change |
+| (b) `x-quader-secret` as well | Says "handle with care" | The mark means "do not compress this JSON", which a tar never is; it would claim a property the answer has no schema for |
+| (c) No mark | Nothing to add | A large bundle would be cut at 30 s |
+
+**Choice:** (a). **Applied in the spec:** R-API-045, R-OPS-027.
+
+### Q-API-564 · A bundle names its parts and their files, and a download waits for the collection
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-16) — selected from the options below; it stands until the owner
+objects. Built: `SupportBundle`, `SupportBundlePart`, `SupportBundleItem` of [openapi.yaml](../../api/openapi.yaml), the code
+`support_bundle_collecting` of [codes.go](../../internal/errs/codes.go). R-OPS-027.
+
+Context: R-OPS-027 says `GET …/{id}` answers "metadata, parameters and part list" and the download `409` while collecting, without the
+shapes.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The part list is `cluster` and every expected `replica/<name>`, each `collected` (size, SHA-256, `collectedAt`, its files), `pending` or `missing`; every file is `included`, `excluded`, `absent` with a reason or `failed`; the `409` has its own code `support_bundle_collecting` (chosen) | An administrator sees which replica is late or missing and what the bundle holds before the download; the manifest says the same; a client tells "wait" from any other conflict | One code and three schemas more |
+| (b) Names of the collected parts only | Smaller | A missing replica is invisible; the manifest and the list would differ |
+| (c) The generic `conflict` | No new code | A client cannot tell the collection apart from another conflict |
+
+**Choice:** (a). The SHA-256 is a detail of the part (R-UI-283 concerns screens; there is none). **Applied in the spec:** R-OPS-027.
 
 ### Q-API-275 · A package in a repository read in part is decided on its document
 

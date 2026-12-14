@@ -1,10 +1,10 @@
 # Operations and observability
 
 Status: built, except R-OPS-022 (metadata reindex: the endpoint of [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-016
-rebuilds only a job-built index; npm's and NuGet's rebuild, `mode` and the dry run are not built), R-OPS-027 (support bundle), R-OPS-029 to R-OPS-032 (configuration as code), R-OPS-033 (outgoing mail)
+rebuilds only a job-built index; npm's and NuGet's rebuild, `mode` and the dry run are not built), R-OPS-029 to R-OPS-032 (configuration as code), R-OPS-033 (outgoing mail)
 and R-OPS-035 to R-OPS-044 (the event outbox and
 webhooks), all P1. Of the maintenance tasks of R-OPS-019,
-`webhook-retention` and `support-bundle-expiry` are not built.
+`webhook-retention` is not built.
 
 This page specifies how Quader is run, watched and automated from outside. It covers:
 
@@ -3184,7 +3184,7 @@ shared key is offered again on the next scheduler tick, so it is postponed, neve
 | `storage-history` | [storage.md](storage.md) R-STOR-110: deletes the history of the stored content older than `storage.history.retention`, ends the intervals of a replica that is gone, resolves the findings no copy holds; queue `maintenance`, exclusive, not mutating (Q-OPS-470) | `37 * * * *` (storage.md) |
 | `audit-retention` | R-OPS-015 and R-OPS-017: calls `audit_maintain_partitions()`, which creates partitions ahead and drops expired ones | `30 3 * * *` |
 | `webhook-retention` | R-OPS-044 and the outbox of R-OPS-035; specified, not built | `*/15 * * * *` (proposed) |
-| `support-bundle-expiry` | R-OPS-027; specified, not built | `0 4 * * *` (proposed) |
+| `support-bundle-expiry` | R-OPS-027: deletes the support bundles whose `expires_at` passed; their parts' blobs follow after the grace period of garbage collection; queue `maintenance`, exclusive, not mutating (a bundle is no content, and read-only mode allows bundles, R-OPS-024) | `0 4 * * *` |
 | `replica-registry-prune` | R-OPS-003 | `*/10 * * * *` |
 | `oci-sweep` | [formats/oci.md](formats/oci.md) R-OCI-018, R-OCI-019: in local repositories, removes the manifests no tag reached for the untagged-manifest retention and then the blob items of an image name that no manifest of the name references after `oci.unreferenced_blob_grace`; `{"dryRun": true}` counts and changes nothing; queue `maintenance`, exclusive | `0 * * * *` (formats/oci.md) |
 | `maven-sweep` | [formats/maven.md](formats/maven.md) R-MVN-009: in the local repositories that turned `maven.snapshotBuildSweep` on, removes the snapshot builds superseded and not downloaded for the repository's `maven.snapshotBuildRetentionDays`, at most 10,000 files a run; `{"dryRun": true}` counts and changes nothing; queue `maintenance`, exclusive, mutating | `30 * * * *` (formats/maven.md) |
@@ -3304,8 +3304,9 @@ maintenance:
     # secrets-reencrypt is manual-only: no entry; one here stops startup
     remote-cache-cleanup: {enabled: true, schedule: "0 3 * * *"}       # default; owned by storage.md R-STOR-045
     sidecar-sweep: {enabled: true, schedule: "*/10 * * * *"}           # default; owned by storage.md R-STOR-010
-    # webhook-retention and support-bundle-expiry are specified, not built: until a replica
-    # registers them, a key here stops startup as any name of no task does (Q-OPS-418)
+    support-bundle-expiry: {enabled: true, schedule: "0 4 * * *"}      # default; owned by R-OPS-027
+    # webhook-retention is specified, not built: until a replica registers it, a key here
+    # stops startup as any name of no task does (Q-OPS-418)
 ```
 
 **Acceptance criteria:**
@@ -3845,31 +3846,35 @@ bodies. Everything included passes through R-OPS-013.
 
 ```sql
 CREATE TABLE support_bundle (
-  id            uuid        PRIMARY KEY,
-  name          text        NOT NULL,
-  description   text        NOT NULL DEFAULT '',
-  parameters    jsonb       NOT NULL,
-  expected_parts text[]     NOT NULL,   -- 'replica/<name>' of every replica live at creation (R-OPS-003)
-  state         text        NOT NULL CHECK (state IN ('collecting','ready','partial','failed')),
-  created_by    uuid        NOT NULL,
-  created_at    timestamptz NOT NULL DEFAULT now(),
-  completed_at  timestamptz,
-  expires_at    timestamptz NOT NULL
+  id             uuid        PRIMARY KEY,
+  name           text        NOT NULL,   -- 1 to 100 characters
+  description    text        NOT NULL DEFAULT '',   -- at most 1,000
+  parameters     jsonb       NOT NULL,   -- the resolved include object
+  expected_parts text[]      NOT NULL,   -- 'replica/<name>' of every replica live at creation (R-OPS-003)
+  state          text        NOT NULL DEFAULT 'collecting' CHECK (state IN ('collecting','ready','partial','failed')),
+  created_by     uuid        NOT NULL,
+  created_at     timestamptz NOT NULL DEFAULT now(),
+  collect_until  timestamptz NOT NULL,   -- created_at + support.collect_timeout, the one deadline (Q-OPS-491)
+  completed_at   timestamptz,
+  expires_at     timestamptz NOT NULL    -- created_at + support.bundle_retention_days
 );
 CREATE TABLE support_bundle_part (
+  id            bigint      GENERATED ALWAYS AS IDENTITY UNIQUE,   -- what blob_ref_release_update joins on (R-STOR-003)
   bundle_id     uuid        NOT NULL REFERENCES support_bundle (id) ON DELETE CASCADE,
   name          text        NOT NULL,   -- 'cluster' or 'replica/<name>'
-  blob_sha256   bytea       NOT NULL,   -- blob reference (INV-4), counted by garbage collection
+  blob_sha256   bytea       NOT NULL REFERENCES blobs (sha256),   -- blob reference (INV-4), counted by garbage collection
   size_bytes    bigint      NOT NULL,
+  items         jsonb       NOT NULL,   -- the part's files and their states, for the manifest and the part list
+  collected_at  timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (bundle_id, name)
 );
 ```
 
 ```yaml
 support:
-  bundle_retention_days: 7        # default (proposed)
-  collect_timeout: 2m             # default (proposed)
-  max_cpu_profile_seconds: 60     # default (proposed)
+  bundle_retention_days: 7        # default; 1 to 90
+  collect_timeout: 2m             # default; 10s to 30m
+  max_cpu_profile_seconds: 60     # default; 0 to 600, shorter than collect_timeout
 ```
 
 **Acceptance criteria:**
@@ -3880,6 +3885,45 @@ support:
 - `tar -xOf bundle.tar | grep -aE 'qdr_(pat|sat|cit)_[0-9A-Za-z]{10,}|hf_qdr(pat|sat|cit)[0-9A-Za-z]{10,}'` finds nothing: a token in
   the Hugging Face Hub's spelling (R-AUTH-022) is a token too.
 - Eight days later the bundle is gone, and after the grace period its blobs are gone too.
+
+**Parts.** A part is a gzip-compressed tar of its files; `MANIFEST.json` and the part list of `GET …/{id}` name every file with its
+state: `included`, `excluded` by the parameters, `absent` with the reason, or `failed` with the redacted error.
+
+| Part | Files |
+|---|---|
+| `cluster` | `system-info.json`, `effective-config.json`, `config-export.json` (absent until R-OPS-032 is built, Q-OPS-490), `replicas.json`, `locks.json`, `backup-runs.json`, `tasks.json`, `failed-jobs.json`, `database.json` (schema version, table sizes, sessions), `slow-queries.json` (absent without `pg_stat_statements`) |
+| `replica/<name>` | `replica.json`, `logs.jsonl`, `goroutines-<n>.txt`, `heap.pb.gz`, `cpu.pb.gz`, `metrics.txt`, `readiness.json`, `pools.json`, `valkey.json` (the replica's view and `quader_valkey_errors_total` by kind) |
+
+```mermaid
+sequenceDiagram
+  participant A as Administrator
+  participant W as web replica
+  participant DB as PostgreSQL
+  participant R as every live replica
+  participant J as collection job (worker)
+  A->>W: POST /api/v1/system/support-bundles
+  W->>DB: row + job + change of area support (one tx)
+  W-->>A: 202 {id, job}
+  DB-->>R: change of area support
+  R->>DB: own part as blob, linked while collecting
+  J->>DB: cluster part, then wait
+  DB-->>J: last part turns the bundle ready, or partial at collect_until
+  A->>W: GET …/{id}/download (any web replica)
+  W-->>A: tar: MANIFEST.json, cluster.tar.gz, replica/<name>.tar.gz
+```
+
+Built: [internal/support](../../internal/support) (the store [store.go](../../internal/support/store.go), the redaction
+[redact.go](../../internal/support/redact.go), the parts [replica.go](../../internal/support/replica.go) and
+[cluster.go](../../internal/support/cluster.go), the replica's collector [collector.go](../../internal/support/collector.go), the job and the
+task [job.go](../../internal/support/job.go), the download [download.go](../../internal/support/download.go)), migration
+[00269_support_bundles.sql](../../internal/meta/postgres/migrations/00269_support_bundles.sql), the operations
+[system_support_bundles_api.go](../../internal/api/v1/system_support_bundles_api.go), the wiring
+[wire_support.go](../../internal/app/wire_support.go). The redaction by what a value is, the part lists, the parameters, a replica's
+part and the download in the unit tests of [support_test.go](../../internal/support/support_test.go); create, the `409` while collecting,
+the download through another replica with the parts of three replicas and no token or credential in it, delete and the expiry by the
+task in `TestReplicas` ([support_bundles_test.go](../../test/integration/server/support_bundles_test.go)). Not run: the criterion with
+three `web` and two `worker` replicas and with Valkey stopped (the integration stack has three replicas, and a change reaches a replica
+through the poll without Valkey), and the eight days (the test moves `expires_at`).
 
 ## Configuration
 
@@ -8458,6 +8502,56 @@ Status: **Decided by the development agent** on 2026-12-14, building package RS-
 rotation: store the renewed certificate under a new name, choose it in the remotes its page lists, delete the old one (Q-API-556).
 **Applied in the spec:** [ha-and-helm.md](ha-and-helm.md) R-HA-045 (the table's row). Code: [_rules.tpl](../../deploy/helm/quader/templates/_rules.tpl),
 the rule tests of [rules_test.yaml](../../deploy/helm/quader/tests/rules_test.yaml).
+
+### Q-OPS-489 · A bundle redacts a value by what it is, besides the name of its field
+
+Status: **Decided by the development agent** on 2026-12-14, building package RS-16; it stands until the owner objects.
+
+A bundle leaves the installation by hand. R-OPS-013 scrubs records by the names of their keys and the shapes Quader knows (its tokens,
+`Authorization` values, user information, signed queries, the CI providers' tokens); a bundle also holds free text no logger wrote
+(goroutine dumps, a metrics exposition, a source's error) and JSON of other components.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Every file passes `support.Text` or `support.JSON` at the writer: the scrubber of R-OPS-013, plus the shapes of a credential of another system wherever it stands (a PEM private key, a JSON Web Token, an AWS or Google Cloud access key, a Hugging Face Hub token, a `password=`/`"secret": …` assignment in free text); in JSON a member under a secret's name loses its value whatever it is (chosen) | By value and by name, at the one door every part goes through | A record already scrubbed passes once more; the profiles are binary and pass as they are |
+| (b) A list of field names | Simple | A token in a log message, an error or a label passes |
+| (c) Rely on each source | No second pass | Every new source would have to remember it; the logger's rules do not cover dumps or metrics |
+
+**Choice:** (a). The binary heap and CPU profiles name functions and files; Quader sets no pprof labels, so they hold no value of a
+request ([H-3631](../security/data-and-secret-flow.md#h-3631--the-heap-and-cpu-profiles-of-a-bundle-pass-without-redaction)); a secret of a shape
+the redaction does not know is [H-3630](../security/data-and-secret-flow.md#h-3630--a-credential-of-an-unknown-shape-in-free-text-reaches-a-support-bundle). **Applied in the spec:** R-OPS-027. Code: [redact.go](../../internal/support/redact.go), [archive.go](../../internal/support/archive.go).
+
+### Q-OPS-490 · The configuration export is listed as absent until configuration as code exists
+
+Status: **Decided by the development agent** on 2026-12-14, building package RS-16; it stands until the owner objects.
+
+R-OPS-027's cluster part holds "a configuration export without secrets (R-OPS-032)"; R-OPS-029 to R-OPS-032 are not built.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `config-export.json` stays in the part list, `absent` with the reason "configuration as code (R-OPS-032) is not built", and `configExport` stays a parameter (chosen) | The manifest says what is missing and why; the request shape is the one of the spec | A parameter that changes nothing today |
+| (b) Leave the file and the parameter out | Shorter | The manifest would hide a file the spec names |
+| (c) Export the effective configuration under that name | A file | It is not the export R-OPS-032 defines, and `effective-config.json` holds it already |
+
+**Choice:** (a). **Applied in the spec:** R-OPS-027. Code: `ClusterPlan` of [params.go](../../internal/support/params.go).
+
+### Q-OPS-491 · One stored deadline, and the last part turns the bundle ready
+
+Status: **Decided by the development agent** on 2026-12-14, building package RS-16; it stands until the owner objects.
+
+R-OPS-027 turns a bundle `ready` when every part exists and `partial` after `support.collect_timeout`; the replicas and a job that a
+drain hands to another worker must agree on that time.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `collect_until` written at the creation from `support.collect_timeout`; a part is linked only while the bundle collects, and the link of the last part turns it `ready` in the same transaction; the job turns it `partial` at `collect_until`, or `failed` when it could not write the part `cluster` by then (chosen) | One deadline in PostgreSQL, whichever replica reads it (INV-18); `ready` the moment the last part lands; a part that comes late is not linked and its blob is collected | Two columns more than the spec's schema (`collect_until`, and `items` for the part list) |
+| (b) Each replica computes the deadline from its own configuration | No column | Replicas with another setting disagree |
+| (c) Only the job decides `ready` by polling | One writer of the state | A bundle stays `collecting` up to a poll interval after its last part |
+
+**Choice:** (a). The job polls every second while it waits, and turns the bundle ready itself when two last parts were linked at
+once (neither transaction saw the other's part); it releases itself at a drain; a resumed attempt replaces the part `cluster`
+(the upsert of R-OPS-027 step 3). **Applied in the spec:** R-OPS-027 (the schema). Code: [store.go](../../internal/support/store.go),
+[job.go](../../internal/support/job.go), [support.sql](../../internal/meta/postgres/queries/support.sql).
 
 ## What this does not cover
 

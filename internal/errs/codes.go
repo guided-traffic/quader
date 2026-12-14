@@ -986,6 +986,9 @@ const (
 	CodeSignatureLimitReached = "signature_limit_reached"
 	// CodeReindexRunning: reindex_running (Conflict).
 	CodeReindexRunning = "reindex_running"
+	// CodeSupportBundleCollecting: support_bundle_collecting (Conflict), a download of a support bundle that still collects its parts
+	// (operations-and-observability.md R-OPS-027).
+	CodeSupportBundleCollecting = "support_bundle_collecting"
 )
 
 // Codes of the Ansible Galaxy format (R-ANS-007). The Galaxy error shape renders a code without its prefix (ansible_version_exists is
@@ -1622,6 +1625,7 @@ var registry = []CodeInfo{
 	{CodeSignatureInvalid, Unprocessable, "Signature invalid", "The posted signature is no OpenPGP signature within the bounds, names no issuer fingerprint, or does not match the content it signs."},
 	{CodeSignatureLimitReached, Conflict, "Signature limit reached", "The version holds 16 signatures, the most it takes; remove one first."},
 	{CodeReindexRunning, Conflict, "Reindex running", "A rebuild of the repository's derived metadata is queued or running; the detail names the job."},
+	{CodeSupportBundleCollecting, Conflict, "Support bundle still collecting", "The support bundle still waits for parts of its replicas; read it again and download it once its state is ready, partial or failed."},
 	{CodeAnsibleInvalidRequest, Invalid, "Invalid Ansible Galaxy request", "The publish request is malformed: a part is missing or repeated, or the body is not multipart/form-data."},
 	{CodeAnsibleSHA256Mismatch, Invalid, "Collection digest mismatch", "The sha256 part of the publish is not the SHA-256 of the archive that was sent. Nothing was stored."},
 	{CodeAnsibleInvalidName, Unprocessable, "Invalid collection name", "A namespace or a collection name is 1 to 64 characters of a-z, 0-9 and _, does not start with _ and contains a letter. Upper case is refused, never folded."},

@@ -2622,6 +2622,30 @@ type StorageUsageTotal struct {
 	UpdatedAt     pgtype.Timestamptz
 }
 
+type SupportBundle struct {
+	ID            pgtype.UUID
+	Name          string
+	Description   string
+	Parameters    json.RawMessage
+	ExpectedParts []string
+	State         string
+	CreatedBy     pgtype.UUID
+	CreatedAt     pgtype.Timestamptz
+	CollectUntil  pgtype.Timestamptz
+	CompletedAt   pgtype.Timestamptz
+	ExpiresAt     pgtype.Timestamptz
+}
+
+type SupportBundlePart struct {
+	ID          pgtype.Int8
+	BundleID    pgtype.UUID
+	Name        string
+	BlobSha256  []byte
+	SizeBytes   int64
+	Items       json.RawMessage
+	CollectedAt pgtype.Timestamptz
+}
+
 type SystemState struct {
 	Key       string
 	Value     json.RawMessage

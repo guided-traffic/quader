@@ -548,6 +548,7 @@ export interface DocPages {
     | 'without-an-alert';
   'operate/troubleshooting':
     | 'a-download-is-refused'
+    | 'collect-a-support-bundle'
     | 'give-the-request-id-to-an-administrator'
     | 'how-quader-reports-an-error'
     | 'npm-pnpm-and-yarn'
@@ -604,6 +605,7 @@ export interface DocPages {
     | 'signatures'
     | 'signing'
     | 'storage'
+    | 'support'
     | 'system'
     | 'tracing'
     | 'ui'

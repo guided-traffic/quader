@@ -301,6 +301,8 @@ func layerTable() []layerRule {
 		// The Bastion's legal pages, rendered at start from its own configuration (R-BAS-100).
 		{"internal/bastion/legal", layerDomain},
 		{"internal/avatar", layerDomain}, // the user avatar: processing of the upload and the store (R-API-055)
+		// The support bundles (operations-and-observability.md R-OPS-027): the store, the redaction, the parts, the collector and the job.
+		{"internal/support", layerDomain},
 		{"internal/proxy", layerDomain},
 		{"internal/virtual", layerDomain},
 		{"internal/formatdata", layerDomain},

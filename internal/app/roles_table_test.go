@@ -16,7 +16,7 @@ func roleTable() map[string][]Area {
 	common := []Area{
 		AreaKeys, AreaPostgres, AreaAudit, AreaBlob, AreaValkey, AreaCoordination, AreaInfra,
 		AreaKeyRing, AreaOutboundProxies, AreaClientCertificates, AreaLogLevels, AreaFormatPorts, AreaExposure, AreaRepository, AreaVirtual, AreaInvalidation, AreaProxy,
-		AreaIdentity, AreaAuthz, AreaOwnership, AreaCI, AreaVuln, AreaMalware, AreaSignatures, AreaSigning, AreaMirror, AreaDeliveryRules, AreaFormats, AreaFiles, AreaDownloadLimits, AreaUpstreamDownloads,
+		AreaIdentity, AreaAuthz, AreaOwnership, AreaCI, AreaVuln, AreaMalware, AreaSignatures, AreaSigning, AreaMirror, AreaDeliveryRules, AreaFormats, AreaFiles, AreaDownloadLimits, AreaUpstreamDownloads, AreaSupport,
 	}
 	// The CI exchange is built where a client listener is: api answers the generic route and npm's at the host root, packages npm's
 	// below a registry URL (ha-and-helm.md Q-HA-72 (b)).

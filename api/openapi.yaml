@@ -970,6 +970,194 @@ paths:
           $ref: "#/components/responses/Internal"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /api/v1/system/support-bundles:
+    get:
+      operationId: listSupportBundles
+      tags: [system]
+      summary: List the support bundles
+      description: |
+        Every support bundle of the installation, newest first (R-OPS-027): its name, description, state (`collecting`, `ready`,
+        `partial` or `failed`), who created it and when, when it expires (`support.bundle_retention_days` after its creation) and the
+        bytes of its collected parts. An instance administrator's view.
+      x-quader-permission:
+        role: admin
+      responses:
+        "200":
+          description: The bundles.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportBundleList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    post:
+      operationId: createSupportBundle
+      tags: [system]
+      summary: Collect a support bundle
+      description: |
+        Starts a support bundle (R-OPS-027): in one transaction the bundle's row, which names one part `replica/<name>` per replica
+        the registry shows live, the collection job and the change of the area `support`. Every live `web` and `worker` replica then
+        writes its own part (ring-buffer logs, goroutine dumps, profiles, a metrics snapshot, readiness, pool statistics, its Valkey
+        client state), the job on a `worker` the part `cluster`; the bundle turns `ready` when every part is there, `partial` at
+        `support.collect_timeout`. An absent member of `include` takes the value of the example; `cpuProfileSeconds` is at most
+        `support.max_cpu_profile_seconds`. Everything a bundle holds passes the redaction of R-OPS-013; audit events, users, groups,
+        tokens, package content and request bodies are never included. Writes `system.support_bundle_created`. Allowed in read-only
+        maintenance mode.
+      x-quader-maintenance: allowed
+      x-quader-permission:
+        role: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupportBundleRequest"
+            example:
+              name: slow-npm-installs
+              description: Case 2026-10-28
+              include: {systemInfo: true, effectiveConfig: true, configExport: true, logs: true, goroutineDumps: 1,
+                goroutineDumpInterval: 0s, heapProfile: true, cpuProfileSeconds: 0, metrics: true, database: true, slowQueries: false,
+                jobs: true}
+      responses:
+        "202":
+          description: The bundle collects; `job` is the collection job.
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportBundleCreated"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/system/support-bundles/{id}:
+    parameters:
+      - $ref: "#/components/parameters/SupportBundleID"
+    get:
+      operationId: getSupportBundle
+      tags: [system]
+      summary: Read a support bundle
+      description: |
+        One support bundle (R-OPS-027) with its parameters and its part list: the part `cluster` and one part per replica that was
+        live at the creation, each `collected` (with its size, its SHA-256 and the files it holds), `pending` while the bundle collects
+        or `missing` once it ended without it. A file of a part is `included`, `excluded` by the parameters, `absent` with the reason
+        (the configuration export until configuration as code exists, `pg_stat_statements` where the extension is not installed) or
+        `failed`. An unknown ID answers `404`.
+      x-quader-permission:
+        role: admin
+      responses:
+        "200":
+          description: The bundle.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportBundle"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    delete:
+      operationId: deleteSupportBundle
+      tags: [system]
+      summary: Delete a support bundle
+      description: |
+        Deletes the bundle and the references of its parts (R-OPS-027); garbage collection removes their blobs after its grace period.
+        A part a replica still writes is not linked any more. Writes `system.support_bundle_deleted`. An unknown ID answers `404`.
+        Allowed in read-only maintenance mode.
+      x-quader-maintenance: allowed
+      x-quader-permission:
+        role: admin
+      responses:
+        "204":
+          description: The bundle is deleted.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/system/support-bundles/{id}/download:
+    parameters:
+      - $ref: "#/components/parameters/SupportBundleID"
+    get:
+      operationId: downloadSupportBundle
+      x-quader-duration: transfer
+      tags: [system]
+      summary: Download a support bundle
+      description: |
+        Streams the bundle as one uncompressed tar (R-OPS-027): `MANIFEST.json` first, which lists the bundle, every part with every
+        file and its state, and what a bundle never holds; then `cluster.tar.gz` and one `replica/<name>.tar.gz` per collected part,
+        each a gzip-compressed tar as the part was stored. Any replica that serves the API serves it, because the parts are blobs. A
+        bundle that still collects answers `409 support_bundle_collecting`; a `partial` or `failed` bundle is downloaded with the parts
+        it has. Writes `system.support_bundle_downloaded` before the first byte. The answer is not compressed: it is a tar, and its
+        parts are compressed already.
+      x-quader-permission:
+        role: admin
+      responses:
+        "200":
+          description: The tar.
+          headers:
+            Content-Disposition:
+              description: '`attachment; filename="support-bundle-<id>.tar"`.'
+              schema:
+                type: string
+          content:
+            application/x-tar:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /api/v1/system/scanners:
     get:
       operationId: listScanners
@@ -32862,6 +33050,14 @@ components:
         type: string
         format: uuid
         x-quader-reserved-names: [summary, verifications]
+    SupportBundleID:
+      name: id
+      in: path
+      required: true
+      description: The ID of a support bundle (R-OPS-027).
+      schema:
+        type: string
+        format: uuid
     JobId:
       name: id
       in: path
@@ -33529,6 +33725,215 @@ components:
           format: int64
           minimum: 0
           description: The remote repositories whose cached misses now count as expired; 0 when `negative` was `false`.
+    SupportBundleState:
+      type: string
+      description: "`collecting` until every part is there or `support.collect_timeout` passed, then `ready`, `partial` or `failed` (no part `cluster`)."
+      enum: [collecting, ready, partial, failed]
+      x-enum-varnames: [SupportBundleCollecting, SupportBundleReady, SupportBundlePartial, SupportBundleFailed]
+    SupportBundleInclude:
+      type: object
+      additionalProperties: false
+      description: |
+        What a support bundle holds (R-OPS-027). In a request an absent member takes the default shown; the stored and answered
+        object has every member.
+      properties:
+        systemInfo:
+          type: boolean
+          default: true
+          description: The part `cluster` holds the system information (R-OPS-004).
+        effectiveConfig:
+          type: boolean
+          default: true
+          description: The part `cluster` holds the effective configuration with every secret redacted (R-OPS-028).
+        configExport:
+          type: boolean
+          default: true
+          description: A configuration export without secrets (R-OPS-032); listed as absent until configuration as code exists.
+        logs:
+          type: boolean
+          default: true
+          description: Every replica's part holds its ring buffer of log records (R-OPS-009).
+        goroutineDumps:
+          type: integer
+          minimum: 0
+          maximum: 10
+          default: 1
+          description: The goroutine dumps every replica takes.
+        goroutineDumpInterval:
+          type: string
+          maxLength: 16
+          default: 0s
+          description: The pause between two goroutine dumps, from `0s` to `10s`.
+        heapProfile:
+          type: boolean
+          default: true
+          description: Every replica's part holds a heap profile.
+        cpuProfileSeconds:
+          type: integer
+          minimum: 0
+          default: 0
+          description: The seconds of a CPU profile every replica records, at most `support.max_cpu_profile_seconds`; 0 records none.
+        metrics:
+          type: boolean
+          default: true
+          description: Every replica's part holds a snapshot of its metrics.
+        database:
+          type: boolean
+          default: true
+          description: The part `cluster` holds the schema version, the table sizes and Quader's sessions.
+        slowQueries:
+          type: boolean
+          default: false
+          description: The part `cluster` holds the top 20 statements of `pg_stat_statements` where that extension is installed.
+        jobs:
+          type: boolean
+          default: true
+          description: The part `cluster` holds the tasks and the last 100 failed jobs.
+    SupportBundleRequest:
+      type: object
+      additionalProperties: false
+      required: [name]
+      description: A new support bundle (R-OPS-027).
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 1000
+        include:
+          $ref: "#/components/schemas/SupportBundleInclude"
+    SupportBundleCreated:
+      type: object
+      additionalProperties: false
+      required: [id, job]
+      properties:
+        id:
+          type: string
+          format: uuid
+        job:
+          $ref: "#/components/schemas/JobReference"
+    SupportBundleSummary:
+      type: object
+      additionalProperties: false
+      required: [id, name, description, state, createdAt, createdBy, expiresAt, sizeBytes]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        state:
+          $ref: "#/components/schemas/SupportBundleState"
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+          description: The ID of the administrator who created the bundle.
+        expiresAt:
+          type: string
+          format: date-time
+        sizeBytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The bytes of the collected parts.
+    SupportBundleList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupportBundleSummary"
+    SupportBundle:
+      type: object
+      additionalProperties: false
+      required: [id, name, description, state, createdAt, createdBy, collectUntil, completedAt, expiresAt, sizeBytes, include, parts]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        state:
+          $ref: "#/components/schemas/SupportBundleState"
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+        collectUntil:
+          type: string
+          format: date-time
+          description: The deadline of the collection, `support.collect_timeout` after the creation; a bundle still collecting then turns `partial`.
+        completedAt:
+          type: [string, "null"]
+          format: date-time
+          description: When the bundle turned `ready`, `partial` or `failed`; `null` while it collects.
+        expiresAt:
+          type: string
+          format: date-time
+        sizeBytes:
+          type: integer
+          format: int64
+          minimum: 0
+        include:
+          $ref: "#/components/schemas/SupportBundleInclude"
+        parts:
+          type: array
+          description: The part `cluster`, then one part per replica live at the creation.
+          items:
+            $ref: "#/components/schemas/SupportBundlePart"
+    SupportBundlePart:
+      type: object
+      additionalProperties: false
+      required: [name, state, items]
+      properties:
+        name:
+          type: string
+          description: "`cluster` or `replica/<name>`; in the download the file `<name>.tar.gz`."
+        state:
+          type: string
+          enum: [collected, pending, missing]
+          x-enum-varnames: [SupportBundlePartCollected, SupportBundlePartPending, SupportBundlePartMissing]
+        sizeBytes:
+          type: integer
+          format: int64
+          minimum: 0
+        sha256:
+          type: string
+          description: The SHA-256 of the part's file, in hex.
+        collectedAt:
+          type: string
+          format: date-time
+        items:
+          type: array
+          description: The files of a collected part; empty for a part that is not collected.
+          items:
+            $ref: "#/components/schemas/SupportBundleItem"
+    SupportBundleItem:
+      type: object
+      additionalProperties: false
+      required: [name, state]
+      properties:
+        name:
+          type: string
+          description: The file in the part, such as `logs.jsonl` or `effective-config.json`.
+        state:
+          type: string
+          enum: [included, excluded, absent, failed]
+          x-enum-varnames: [SupportBundleItemIncluded, SupportBundleItemExcluded, SupportBundleItemAbsent, SupportBundleItemFailed]
+        reason:
+          type: string
+          description: Why an item is absent or failed.
     DeletionsResumed:
       type: object
       required: [resumed]

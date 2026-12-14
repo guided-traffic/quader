@@ -115,7 +115,8 @@ role set (`roleSet` in [steps.go](../../internal/app/steps.go): `onAPI`, `onPack
 `everyRole`, `withListener`, `onFilling`, `onManagement`). Every serving role has the infrastructure areas (`keys`, `postgres`, `audit`,
 `blob`, `valkey`, `coordination`, `infra`) and the domain areas of its jobs (`keyring`, `formatports` (the data ports of the formats and the
 view adapters over them, before `exposure` because the rule service takes the adapters as its source of stored versions, Q-ARCH-253),
-`exposure`, `repository`, `virtual`, `invalidation`, `proxy`, `identity`, `authz`, `ownership`, `ci`, `vuln`, `formats`, `files`). The areas
+`exposure`, `repository`, `virtual`, `invalidation`, `proxy`, `identity`, `authz`, `ownership`, `ci`, `vuln`, `formats`, `files`, `support`
+(every replica writes its own part of a support bundle, [observability.md](observability.md#support-bundles-r-ops-027))). The areas
 of the client listener are split by route family:
 
 | Role | Route families | Listener areas it builds | Listener areas it does not build |

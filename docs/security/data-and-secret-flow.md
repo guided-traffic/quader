@@ -325,6 +325,15 @@ The in-memory ring buffer holds the same lines the log handler writes, bounded b
 16 KiB is kept as a stub ([ring.go](../../internal/observability/ring.go)). Standard output is not bounded, which is
 [H-70](#h-70--the-standard-output-log-carries-every-record-in-full).
 
+A support bundle ([R-OPS-027](../spec/operations-and-observability.md#r-ops-027--support-bundle)) leaves the installation by hand, so
+every file of it passes a second door at the writer ([support/redact.go](../../internal/support/redact.go)): the scrubber above, then
+the shapes of other systems' credentials wherever they stand (a PEM private key, a JSON Web Token, an AWS or Google Cloud access key, a
+Hugging Face Hub token, a `password=` or `"secret": …` assignment in free text), and in JSON the whole value of a member whose name says
+it holds a secret. The ring buffer's records pass it again. Audit events, users, groups, token records, package content and request
+bodies are never collected, and `MANIFEST.json` lists every file so the administrator can read the bundle before handing it on. The two
+binary profiles pass as they are ([H-3631](#h-3631--the-heap-and-cpu-profiles-of-a-bundle-pass-without-redaction)); a secret of an
+unknown shape is [H-3630](#h-3630--a-credential-of-an-unknown-shape-in-free-text-reaches-a-support-bundle).
+
 ## A failed answer in the browser
 
 Every failed call of the web UI shows what the browser knows of its answer and copies it as one text for a ticket
@@ -458,6 +467,22 @@ The gaps of the spec pages whose mechanism this page describes:
 - [H-55](../spec/architecture.md#h-55--a-key-file-changed-under-the-same-name-stays-in-memory-until-a-restart): a key file changed under the same name stays in memory until a restart; a chart change of the key list rolls every replica.
 - [H-34](../spec/formats/npm.md#h-34--audit-forwarding-discloses-the-dependency-set): the audit forward discloses the dependency set.
 - [H-80](../spec/ha-and-helm.md#h-80--self-hosted-runners-build-the-code-of-every-pull-request): self-hosted runners build the code of every pull request, and its jobs hold `DOCKERHUB_PAT`.
+
+### H-3630 · A credential of an unknown shape in free text reaches a support bundle
+
+Component: the redaction of a bundle ([redact.go](../../internal/support/redact.go), Q-OPS-489). Subject: whoever receives a bundle
+from the administrator. Live today for any free text a bundle holds: a log record, a goroutine dump, a metric's label value, a source's
+error, a statement of `pg_stat_statements` (where `slowQueries` is asked and the extension installed). What makes it real: a secret that
+has none of the shapes the redaction knows and stands without a key that names a secret, for example a password an upstream echoes in
+an error message without `password=`, or a literal in a slow statement. The manifest lists every file so the administrator can read
+it before handing it on; what would close it is a known shape for that secret or keeping such text out of the source.
+
+### H-3631 · The heap and CPU profiles of a bundle pass without redaction
+
+Component: `heap.pb.gz` and `cpu.pb.gz` of a replica's part ([replica.go](../../internal/support/replica.go)). Subject: whoever
+receives the bundle. Dormant: the profiles hold function names, file paths and line numbers, and pprof labels only where the code sets
+them, which Quader does nowhere today. What makes it real: code that sets a pprof label from a request (a repository, a user, a token's
+hint); its value would reach the profile unredacted. The archtest does not forbid `pprof.Labels`; what would close it is that ban.
 
 ### H-1025 · An account stored on a well-known repository pulls for everyone who reads it
 

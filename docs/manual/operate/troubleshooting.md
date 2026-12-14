@@ -101,6 +101,37 @@ keep: the redaction holds at `debug` too. A CI provisioning token cannot set one
 `config`), `key` (a lease's name), `replica`, `class`, `granted`, `heldSince` for a lease, `waitStart` for a waiter. `?category=lease`
 narrows it. A job that does not start while another replica holds its lease shows here which pod to look at.
 
+## Collect a support bundle
+
+An instance administrator collects the diagnostics of every live replica into one archive to hand to whoever investigates. No screen
+offers it; use the API:
+
+```sh
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"name":"slow-npm-installs","include":{"cpuProfileSeconds":30}}' \
+  https://quader.example.com/api/v1/system/support-bundles                    # example
+# {"id":"0190d6f0-…","job":{…}}
+curl -H "Authorization: Bearer $TOKEN" https://quader.example.com/api/v1/system/support-bundles/0190d6f0-…   # state, parts
+curl -OJ -H "Authorization: Bearer $TOKEN" https://quader.example.com/api/v1/system/support-bundles/0190d6f0-…/download
+```
+
+| `include` member | Default | Adds |
+|---|---|---|
+| `systemInfo`, `effectiveConfig`, `database`, `jobs` | `true` | the system information, the configuration with secrets redacted, schema version and table sizes and sessions, tasks and the last 100 failed jobs |
+| `configExport` | `true` | listed as absent: configuration as code is not available yet |
+| `logs` | `true` | each replica's ring buffer (`log.ring_buffer_records`, `log.ring_buffer_bytes`) |
+| `goroutineDumps`, `goroutineDumpInterval` | `1`, `"0s"` | up to 10 goroutine dumps per replica, at most `10s` apart |
+| `heapProfile`, `metrics` | `true` | a heap profile and a metrics snapshot per replica |
+| `cpuProfileSeconds` | `0` | a CPU profile per replica, at most `support.max_cpu_profile_seconds` |
+| `slowQueries` | `false` | the top 20 statements of `pg_stat_statements`, where that extension is installed |
+
+The bundle is `ready` once every replica wrote its part, `partial` after `support.collect_timeout` (a replica that was drained or
+stopped meanwhile), `failed` without the cluster part; a download while it collects answers `409`. The download is a tar of
+`MANIFEST.json`, which lists every file and its state, `cluster.tar.gz` and one `replica/<name>.tar.gz` per replica. Secrets, tokens and
+passwords are redacted; audit events, users, groups, tokens, package content and request bodies are never included. Read the manifest
+before you hand the bundle on. Bundles are deleted after `support.bundle_retention_days` (7) by the task `support-bundle-expiry`, or with
+`DELETE /api/v1/system/support-bundles/{id}`. Creating, downloading and deleting are audit events `system.support_bundle_*`.
+
 ## npm, pnpm and Yarn
 
 | You see | Cause | Do |
