@@ -39,6 +39,20 @@ describe('The storage settings\' capacity (R-STOR-029)', () => {
     ]);
   });
 
+  it('R-UI-213 R-STOR-029 keeps a typed level when the page reads the same levels again, and takes stored levels that changed', async () => {
+    const { root, fixture } = await renderScreen(CapacitySection, { inputs: { settings: guard({}), etag: '"4"' } });
+    const warn = root.querySelector<HTMLInputElement>('input[name="capacity-warn"]')!;
+    warn.value = '70';
+    await answerOf(fixture, () => warn.dispatchEvent(new Event('input')));
+    // A live read and the trash section's save hand the page a new document with the same levels: the typed value stays.
+    await answerOf(fixture, () => fixture.componentRef.setInput('settings', { ...guard({ usedBytes: 3 * TIB }), trash: { enabled: false, retentionDays: 7 } }));
+    expect(warn.value).toBe('70');
+    // Another administrator's save changed the stored levels: the fields show them.
+    await answerOf(fixture, () => fixture.componentRef.setInput('settings', guard({ warnPercent: 75, limitPercent: 92 })));
+    expect(warn.value).toBe('75');
+    expect(root.querySelector<HTMLInputElement>('input[name="capacity-limit"]')!.value).toBe('92');
+  });
+
   it('R-STOR-029 says that nothing is guarded without a stated capacity, and refuses a warning level at the refusal level', async () => {
     const { root, fixture, get } = await renderScreen(CapacitySection, { inputs: { settings: guard({ capacityBytes: null, state: 'none' }) } });
     expect(text(root.querySelector('[data-testid="capacity-none"]')!)).toContain('nothing is guarded');

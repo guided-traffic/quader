@@ -71,20 +71,27 @@ export const SETTINGS_ROUTES: Routes = [
   },
   {
     // After Storage (storage.md R-STOR-021, Q-UI-1842): the property sets the editor of a file's properties offers, and a set's editor.
+    // A route without a component of its own, so that the trail of the editor reads Settings / Property sets / <name>.
     path: 'property-sets',
     title: $localize`:@@route.settings.property-sets.title:Property sets`,
-    loadComponent: () => import('../property-sets/property-sets-page').then((m) => m.PropertySetsPage),
-  },
-  {
-    path: 'property-sets/new',
-    title: $localize`:@@route.settings.property-sets.new.title:New property set`,
-    loadComponent: () => import('../property-sets/property-set-editor').then((m) => m.PropertySetEditor),
-    canDeactivate: [unsavedChangesGuard],
-  },
-  {
-    path: 'property-sets/:name',
-    title: (route) => route.paramMap.get('name') ?? '',
-    loadComponent: () => import('../property-sets/property-set-editor').then((m) => m.PropertySetEditor),
-    canDeactivate: [unsavedChangesGuard],
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () => import('../property-sets/property-sets-page').then((m) => m.PropertySetsPage),
+      },
+      {
+        path: 'new',
+        title: $localize`:@@route.settings.property-sets.new.title:New property set`,
+        loadComponent: () => import('../property-sets/property-set-editor').then((m) => m.PropertySetEditor),
+        canDeactivate: [unsavedChangesGuard],
+      },
+      {
+        path: ':name',
+        title: (route) => route.paramMap.get('name') ?? '',
+        loadComponent: () => import('../property-sets/property-set-editor').then((m) => m.PropertySetEditor),
+        canDeactivate: [unsavedChangesGuard],
+      },
+    ],
   },
 ];

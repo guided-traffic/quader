@@ -172,14 +172,17 @@ export class CapacitySection {
   protected readonly localLimit = computed(() => (level(this.limit()) === null ? range() : null));
 
   constructor() {
+    // The fields take the stored levels when they change, as the trash section's do: the page reads the document again while it is
+    // seen (R-UI-213) and after the trash section's save, and a read that brings the same levels leaves what the administrator types.
+    let shown: string | null = null;
     effect(() => {
       const c = this.settings()?.capacity;
-      if (c) {
-        untracked(() => {
-          this.warn.set(String(c.warnPercent));
-          this.limit.set(String(c.limitPercent));
-        });
-      }
+      if (!c || `${c.warnPercent}/${c.limitPercent}` === shown) return;
+      shown = `${c.warnPercent}/${c.limitPercent}`;
+      untracked(() => {
+        this.warn.set(String(c.warnPercent));
+        this.limit.set(String(c.limitPercent));
+      });
     });
   }
 

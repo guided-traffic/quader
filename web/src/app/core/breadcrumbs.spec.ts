@@ -33,6 +33,14 @@ describe('Breadcrumbs', () => {
     ]);
   });
 
+  it('R-UI-002 a property set\'s editor reads Settings, Property sets, then the set: the list is a step of its trail', async () => {
+    const trail = await trailAt('/admin/settings/property-sets/build-info');
+    expect(trail.slice(-2)).toEqual([
+      { label: 'Property sets', link: '//admin/settings/property-sets', literal: false },
+      { label: 'build-info', link: '//admin/settings/property-sets/build-info', literal: false },
+    ]);
+  });
+
   it('R-UI-002 the repositories of every project are a page of the main area: a trail of one step, which is not shown', async () => {
     expect(await trailAt('/repositories?format=npm')).toEqual([]);
   });
