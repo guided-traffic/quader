@@ -33,10 +33,12 @@ const (
 )
 
 func init() {
-	// A package version was accepted. files lists the stored files the push wrote (the
-	// .nupkg, with its SHA-256 and size); package is the lower-cased ID and version the URL
-	// form of the version (R-NUGET-003). copiedFrom names the source repository of a version
-	// a copy gave the repository (formats/oci.md R-OCI-059).
+	// A package version was accepted. files lists the stored files the publish wrote, each
+	// with its SHA-256 and size; package and version name the version as the format stores
+	// it (NuGet: the lower-cased ID and the URL form of the version, R-NUGET-003). copiedFrom
+	// names the source repository of a version a copy gave the repository (formats/oci.md
+	// R-OCI-059); zipHash, modHash and leftOut are a Go module version's (formats/go.md
+	// R-GO-006). Every producer writes it as a Published (published.go).
 	Register(EventType{
 		Name: EventPackagePublished, Category: CategoryContent, Mode: Transactional, Webhook: true,
 		Journal: JournalRevocation, Entry: EntryOptional,
@@ -46,7 +48,9 @@ func init() {
 			`"path":{"type":"string"},"sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},"size":{"type":"integer","minimum":0}},` +
 			`"required":["path","sha256","size"],"additionalProperties":false}},` +
 			`"claim":{"type":"string"},"shadowCheck":{"type":"string","enum":["undetermined"]},` +
-			`"format":{"type":"string","maxLength":32},"unit":{"type":"string","maxLength":512},"copiedFrom":{"type":"string","maxLength":512}},` +
+			`"format":{"type":"string","maxLength":32},"unit":{"type":"string","maxLength":512},"copiedFrom":{"type":"string","maxLength":512},` +
+			`"zipHash":{"type":"string","pattern":"^h1:"},"modHash":{"type":"string","pattern":"^h1:"},` +
+			`"leftOut":{"type":"array","maxItems":1000,"items":{"type":"string"}}},` +
 			`"required":["package","version","files"],"additionalProperties":false}`,
 	})
 	// A package version was removed: a hard delete, a raw delete of its .nupkg or a move out

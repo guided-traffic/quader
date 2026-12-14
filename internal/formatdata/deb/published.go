@@ -2,7 +2,6 @@ package deb
 
 import (
 	"context"
-	"encoding/hex"
 	"encoding/json"
 
 	"github.com/guided-traffic/quader/internal/audit"
@@ -14,19 +13,12 @@ import (
 // the guards of a first version (audit.PublishGuards: the auto claim's outcome, an undetermined shadowing check), and
 // repository.remote_package_shadowed when the upload shadows a remote member's name on the strength of manage (R-REPO-048), in the transaction of the upload.
 func (s journalStore) RecordPublished(ctx context.Context, tx meta.Tx, in rows.Published) error {
-	details := map[string]any{
-		"package": in.Package, "version": in.Version,
-		"files":  []map[string]any{{"path": in.Path, "sha256": hex.EncodeToString(in.SHA256[:]), "size": in.Size}},
-		"format": "deb",
+	details := audit.Published{
+		Package: in.Package, Version: in.Version, Files: []audit.PublishedFile{audit.File(in.Path, in.SHA256, in.Size)},
+		Format: "deb", Unit: in.Unit, CopiedFrom: in.CopiedFrom,
 	}
-	if in.Unit != "" {
-		details["unit"] = in.Unit
-	}
-	if in.CopiedFrom != "" {
-		details["copiedFrom"] = in.CopiedFrom
-	}
-	audit.PublishGuards(details, in.Claim, in.ShadowUndetermined)
-	raw, err := json.Marshal(details)
+	details.Guards(in.Claim, in.ShadowUndetermined)
+	raw, err := details.Data()
 	if err != nil {
 		return err
 	}

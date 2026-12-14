@@ -154,17 +154,15 @@ func (s localStore) PutVersion(ctx context.Context, tx meta.Tx, v rows.VersionRo
 		return err
 	}
 	ns, name, _ := collection.SplitName(v.Name)
-	details := map[string]any{
-		"package": v.Name, "version": v.Version,
-		"files": []map[string]any{{"path": "collections/" + ns + "/" + name + "/" + collection.FileName(ns, name, v.Version), "sha256": hex.EncodeToString(v.SHA256[:]), "size": v.Size}},
+	details := audit.Published{
+		Package: v.Name, Version: v.Version,
+		Files: []audit.PublishedFile{audit.File("collections/"+ns+"/"+name+"/"+collection.FileName(ns, name, v.Version), v.SHA256, v.Size)},
 		// The version is the unit its archive's event names, so that the audit log shows the publish as one row (R-OPS-056).
-		"format": "ansible", "unit": v.Name + "@" + v.Version,
+		Format: "ansible", Unit: v.Name + "@" + v.Version,
+		CopiedFrom: p.CopiedFrom, // a copy stored the version (R-ANS-012)
 	}
-	audit.PublishGuards(details, p.Claim, p.ShadowUndetermined)
-	if p.CopiedFrom != "" {
-		details["copiedFrom"] = p.CopiedFrom // a copy stored the version (R-ANS-012)
-	}
-	raw, err := json.Marshal(details)
+	details.Guards(p.Claim, p.ShadowUndetermined)
+	raw, err := details.Data()
 	if err != nil {
 		return err
 	}

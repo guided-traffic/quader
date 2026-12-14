@@ -271,7 +271,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `ollama.reinstate` | with the change | `digest`, `name` |
 | `package.deleted` | with the change | `job`, `package`, `unit`, `version` |
 | `package.metadata_changed` | with the change | `alternatePackage`, `change`, `message`, `package`, `reason`, `reasons`, `version` |
-| `package.published` | with the change | `claim`, `copiedFrom`, `files`, `format`, `package`, `shadowCheck`, `unit`, `version` |
+| `package.published` | with the change | `claim`, `copiedFrom`, `files`, `format`, `leftOut`, `modHash`, `package`, `shadowCheck`, `unit`, `version`, `zipHash` |
 | `remote.delivery.refused` | after the request | `kind`, `package`, `path`, `reason`, `version` |
 | `remote.examination.discarded` | with the change | `cause`, `files`, `name`, `version` |
 | `signature.attestation_refused` | after the request | `attestation`, `identity`, `path`, `publisher`, `reason`, `repository` |

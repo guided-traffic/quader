@@ -6,7 +6,6 @@ package maven
 
 import (
 	"context"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"time"
@@ -140,17 +139,13 @@ func (s *Store) RecordPublished(ctx context.Context, tx meta.Tx, in rows.Publish
 	if s.o.Recorder == nil {
 		return nil
 	}
-	details := map[string]any{
-		"package": in.Package, "version": in.Version,
-		"files": []map[string]any{{"path": in.Path, "sha256": hex.EncodeToString(in.SHA256[:]), "size": in.Size}},
+	details := audit.Published{
+		Package: in.Package, Version: in.Version, Files: []audit.PublishedFile{audit.File(in.Path, in.SHA256, in.Size)},
 		// The package is the unit its files' events name, so that the audit log shows a version's files as one row (R-OPS-056).
-		"format": "maven", "unit": in.Package,
+		Format: "maven", Unit: in.Package, CopiedFrom: in.CopiedFrom,
 	}
-	audit.PublishGuards(details, in.Claim, in.ShadowUndetermined)
-	if in.CopiedFrom != "" {
-		details["copiedFrom"] = in.CopiedFrom
-	}
-	raw, err := json.Marshal(details)
+	details.Guards(in.Claim, in.ShadowUndetermined)
+	raw, err := details.Data()
 	if err != nil {
 		return err
 	}

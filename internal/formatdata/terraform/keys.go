@@ -297,15 +297,12 @@ func (s *Store) RecordPublished(ctx context.Context, tx meta.Tx, p rows.Publishe
 	if err != nil {
 		return err
 	}
-	files := make([]map[string]any, 0, len(p.Files))
+	files := make([]audit.PublishedFile, 0, len(p.Files))
 	for _, f := range p.Files {
-		files = append(files, map[string]any{"path": f.Path, "sha256": fmt.Sprintf("%x", f.SHA256), "size": f.Size})
+		files = append(files, audit.File(f.Path, f.SHA256, f.Size))
 	}
-	details := map[string]any{"package": p.Package, "version": p.Version, "files": files, "format": "terraform"}
-	if p.CopiedFrom != "" {
-		details["copiedFrom"] = p.CopiedFrom
-	}
-	audit.PublishGuards(details, p.Claim, p.ShadowUndetermined)
+	details := audit.Published{Package: p.Package, Version: p.Version, Files: files, Format: "terraform", CopiedFrom: p.CopiedFrom}
+	details.Guards(p.Claim, p.ShadowUndetermined)
 	subject := audit.Subject{Kind: "package", Name: repo.Ref + "/" + p.Package}
 	if err := s.record(ctx, tx, audit.Event{
 		Type: audit.EventPackagePublished, Outcome: audit.Success, Actor: s.actorOf(ctx, p.Actor),
@@ -324,11 +321,17 @@ func (s *Store) RecordPublished(ctx context.Context, tx meta.Tx, p rows.Publishe
 }
 
 // record writes an event in tx with its details; without a recorder (a tool that composes no audit) it writes none.
-func (s *Store) record(ctx context.Context, tx meta.Tx, ev audit.Event, details map[string]any) error {
+func (s *Store) record(ctx context.Context, tx meta.Tx, ev audit.Event, details any) error {
 	if s.o.Recorder == nil {
 		return nil
 	}
-	raw, err := json.Marshal(details)
+	var raw []byte
+	var err error
+	if p, ok := details.(audit.Published); ok {
+		raw, err = p.Data()
+	} else {
+		raw, err = json.Marshal(details)
+	}
 	if err != nil {
 		return err
 	}

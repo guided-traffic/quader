@@ -6,7 +6,6 @@ package helm
 
 import (
 	"context"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 
@@ -248,18 +247,14 @@ func (s *Store) RecordPublished(ctx context.Context, tx meta.Tx, in rows.Publish
 	if s.o.Recorder == nil {
 		return nil
 	}
-	details := map[string]any{
-		"package": in.Name, "version": in.Version,
-		"files": []map[string]any{{"path": in.Path, "sha256": hex.EncodeToString(in.SHA256[:]), "size": in.Size}},
+	details := audit.Published{
+		Package: in.Name, Version: in.Version, Files: []audit.PublishedFile{audit.File(in.Path, in.SHA256, in.Size)},
 		// The chart is the unit its files' events name, so that the audit log shows an archive and its provenance file as one row
 		// (R-OPS-056).
-		"format": "helm", "unit": in.Name,
+		Format: "helm", Unit: in.Name, CopiedFrom: in.CopiedFrom,
 	}
-	audit.PublishGuards(details, in.Claim, in.ShadowUndetermined)
-	if in.CopiedFrom != "" {
-		details["copiedFrom"] = in.CopiedFrom
-	}
-	raw, err := json.Marshal(details)
+	details.Guards(in.Claim, in.ShadowUndetermined)
+	raw, err := details.Data()
 	if err != nil {
 		return err
 	}

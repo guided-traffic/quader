@@ -2,6 +2,7 @@ package gomod
 
 import (
 	"context"
+	"crypto/sha256"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -123,7 +124,8 @@ func (f *Format) commitZip(ctx context.Context, tx formats.Tx, c formats.CommitE
 	}
 	pub := rows.Published{
 		RepoKey: p.repoKey, Module: in.module(), Version: in.version(), Path: c.Path.Path, ModPath: in.modPath(),
-		SHA256: sum32(c.Digests.SHA256), Size: c.Size, ZipHash: m.ZipHash, ModHash: m.ModHash, LeftOut: m.LeftOut(), Actor: c.Actor,
+		SHA256: sum32(c.Digests.SHA256), Size: c.Size, ModSHA256: sha256.Sum256(m.Mod), ModSize: int64(len(m.Mod)),
+		ZipHash: m.ZipHash, ModHash: m.ModHash, LeftOut: m.LeftOut(), Actor: c.Actor,
 	}
 	if first {
 		pub.Claim, pub.ShadowUndetermined, pub.Shadowed = claim, p.shadowing.undetermined, p.shadowing.shadowed

@@ -200,16 +200,11 @@ func (s *Store) InsertVersion(ctx context.Context, tx meta.Tx, in rows.VersionIn
 	if in.Origin == rows.OriginCache {
 		return nil
 	}
-	files := make([]map[string]any, len(in.Files))
-	for i, f := range in.Files {
-		files[i] = map[string]any{"path": f.Path, "sha256": f.SHA256, "size": f.Size}
-	}
 	// The unit is the version's, as its files' events name it, so that the audit log shows the push as one row (R-OPS-056).
-	details := map[string]any{
-		"package": in.LowerID, "version": in.LowerVersion, "files": files, "format": "nuget",
-		"unit": in.LowerID + "@" + in.LowerVersion,
+	details := audit.Published{
+		Package: in.LowerID, Version: in.LowerVersion, Files: publishedFiles(in.Files), Format: "nuget", Unit: in.LowerID + "@" + in.LowerVersion,
 	}
-	audit.PublishGuards(details, in.Claim, in.Shadowing.Undetermined)
+	details.Guards(in.Claim, in.Shadowing.Undetermined)
 	journal, err := journalEntry(in.RepoID, in.LowerID, in.LowerVersion, in.SHA512)
 	if err != nil {
 		return err
@@ -416,8 +411,14 @@ func (s *Store) InsertSymbolPackage(ctx context.Context, tx meta.Tx, in rows.Sym
 }
 
 // record writes a transactional event of a package. version is "" for an event of the ID.
-func (s *Store) record(ctx context.Context, tx meta.Tx, typ string, a rows.Audit, pkg, version string, details map[string]any, journal []byte) error {
-	raw, err := json.Marshal(details)
+func (s *Store) record(ctx context.Context, tx meta.Tx, typ string, a rows.Audit, pkg, version string, details any, journal []byte) error {
+	var raw []byte
+	var err error
+	if p, ok := details.(audit.Published); ok {
+		raw, err = p.Data()
+	} else {
+		raw, err = json.Marshal(details)
+	}
 	if err != nil {
 		return err
 	}
@@ -452,4 +453,13 @@ func (s *Store) actorOf(ctx context.Context, id string) audit.Actor {
 		return audit.Actor{Kind: "anonymous"}
 	}
 	return audit.Actor{Kind: "user", ID: id}
+}
+
+// publishedFiles are the files of package.published: the stored files of the publish with their hex SHA-256 and size.
+func publishedFiles(files []rows.File) []audit.PublishedFile {
+	out := make([]audit.PublishedFile, len(files))
+	for i, f := range files {
+		out[i] = audit.PublishedFile{Path: f.Path, SHA256: f.SHA256, Size: f.Size}
+	}
+	return out
 }

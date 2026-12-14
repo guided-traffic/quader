@@ -6,7 +6,6 @@ package pypi
 
 import (
 	"context"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 
@@ -188,17 +187,13 @@ func (s *Store) RecordPublished(ctx context.Context, tx meta.Tx, in rows.Publish
 	if s.o.Recorder == nil {
 		return nil
 	}
-	details := map[string]any{
-		"package": in.Project, "version": in.Version,
-		"files": []map[string]any{{"path": in.Path, "sha256": hex.EncodeToString(in.SHA256[:]), "size": in.Size}},
+	details := audit.Published{
+		Package: in.Project, Version: in.Version, Files: []audit.PublishedFile{audit.File(in.Path, in.SHA256, in.Size)},
 		// The project is the unit its files' events name, so that the audit log shows a release's files as one row (R-OPS-056).
-		"format": "pypi", "unit": in.Project,
+		Format: "pypi", Unit: in.Project, CopiedFrom: in.CopiedFrom,
 	}
-	audit.PublishGuards(details, in.Claim, in.ShadowUndetermined)
-	if in.CopiedFrom != "" {
-		details["copiedFrom"] = in.CopiedFrom
-	}
-	raw, err := json.Marshal(details)
+	details.Guards(in.Claim, in.ShadowUndetermined)
+	raw, err := details.Data()
 	if err != nil {
 		return err
 	}

@@ -118,7 +118,7 @@ func storeCopied(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEve
 	}
 	return st.RecordPublished(ctx, tx, rows.Published{
 		RepoKey: e.Target.Name.String(), Module: module, Version: ver, Path: zip.Target.Path, ModPath: mod.Target.Path,
-		SHA256: sum32(zip.SHA256), Size: zip.Size, ZipHash: src.ZipHash, ModHash: src.ModHash, Actor: e.Actor, Claim: claim,
+		SHA256: sum32(zip.SHA256), Size: zip.Size, ModSHA256: sum32(mod.SHA256), ModSize: mod.Size, ZipHash: src.ZipHash, ModHash: src.ModHash, Actor: e.Actor, Claim: claim,
 		CopiedFrom: e.Source.Name.String(),
 	})
 }

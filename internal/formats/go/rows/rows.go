@@ -48,10 +48,12 @@ type Published struct {
 	RepoKey string
 	Module  string
 	Version string
-	// Path is the zip's canonical path, ModPath the .mod's.
+	// Path is the zip's canonical path, ModPath the .mod's; SHA256 and Size are the zip's, ModSHA256 and ModSize the .mod's.
 	Path, ModPath string
 	SHA256        [32]byte
 	Size          int64
+	ModSHA256     [32]byte
+	ModSize       int64
 	// ZipHash and ModHash are the version's h1: hashes.
 	ZipHash, ModHash string
 	// LeftOut are the folders and files the go command leaves out of a module zip that the publish held (R-GO-005).

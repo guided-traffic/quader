@@ -8,7 +8,6 @@ package gomod
 
 import (
 	"context"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 
@@ -192,21 +191,15 @@ func (s *Store) RecordPublished(ctx context.Context, tx meta.Tx, in rows.Publish
 	if s.o.Recorder == nil {
 		return nil
 	}
-	details := map[string]any{
-		"package": in.Module, "version": in.Version,
-		"files":   []map[string]any{{"path": in.Path, "sha256": hex.EncodeToString(in.SHA256[:]), "size": in.Size}, {"path": in.ModPath}},
-		"zipHash": in.ZipHash, "modHash": in.ModHash,
+	details := audit.Published{
+		Package: in.Module, Version: in.Version,
+		Files:   []audit.PublishedFile{audit.File(in.Path, in.SHA256, in.Size), audit.File(in.ModPath, in.ModSHA256, in.ModSize)},
+		ZipHash: in.ZipHash, ModHash: in.ModHash, LeftOut: in.LeftOut,
 		// The module is the unit its files' events name, so that the audit log shows a zip and its .mod as one row (R-OPS-056).
-		"format": "go", "unit": in.Module,
+		Format: "go", Unit: in.Module, CopiedFrom: in.CopiedFrom,
 	}
-	if len(in.LeftOut) > 0 {
-		details["leftOut"] = in.LeftOut
-	}
-	audit.PublishGuards(details, in.Claim, in.ShadowUndetermined)
-	if in.CopiedFrom != "" {
-		details["copiedFrom"] = in.CopiedFrom
-	}
-	raw, err := json.Marshal(details)
+	details.Guards(in.Claim, in.ShadowUndetermined)
+	raw, err := details.Data()
 	if err != nil {
 		return err
 	}

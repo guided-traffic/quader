@@ -2,7 +2,6 @@ package oci
 
 import (
 	"context"
-	"encoding/hex"
 	"encoding/json"
 
 	"github.com/guided-traffic/quader/internal/audit"
@@ -15,17 +14,13 @@ import (
 // repository.remote_package_shadowed when the version shadows a remote member's name on the strength of manage (R-REPO-048), in the
 // transaction of the push.
 func (s *Store) RecordPublished(ctx context.Context, tx meta.Tx, in rows.Published) error {
-	details := map[string]any{
-		"package": in.Name, "version": in.Version,
-		"files": []map[string]any{{"path": in.Path, "sha256": hex.EncodeToString(in.SHA256[:]), "size": in.Size}},
+	details := audit.Published{
+		Package: in.Name, Version: in.Version, Files: []audit.PublishedFile{audit.File(in.Path, in.SHA256, in.Size)},
 		// The image is the unit its files' events name, so that the audit log shows the push as one row (R-OPS-056).
-		"format": "oci", "unit": in.Name,
+		Format: "oci", Unit: in.Name, CopiedFrom: in.CopiedFrom,
 	}
-	audit.PublishGuards(details, in.Claim, in.ShadowUndetermined)
-	if in.CopiedFrom != "" {
-		details["copiedFrom"] = in.CopiedFrom
-	}
-	raw, err := json.Marshal(details)
+	details.Guards(in.Claim, in.ShadowUndetermined)
+	raw, err := details.Data()
 	if err != nil {
 		return err
 	}

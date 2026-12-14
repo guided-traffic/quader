@@ -60,6 +60,10 @@ journal flag on a type that is not transactional, an entry rule without the flag
 registration after `Freeze`. `Freeze` runs in `freezeRegistries` of the composition root. Names are a public contract (R-OPS-014): never
 reuse or rename one without the alias rule.
 
+`package.published` has many writers, one per format. Each fills `audit.Published` of [published.go](../../internal/audit/published.go)
+and records its `Data()`; `TestR_OPS_014_PackagePublishedDataIsItsSchema` fails when the struct and the registered schema part, or a
+writer builds the details another way.
+
 ## Transactional and asynchronous recording
 
 ```text
