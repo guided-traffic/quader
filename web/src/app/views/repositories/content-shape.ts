@@ -27,7 +27,10 @@ export interface ContentShape {
   /** What fills it, for a caller who may not publish to it: who does. A remote repository says its `fillText` to everyone. */
   readonly othersFillText: string;
   readonly emptyFilteredText: string;
-  /** The date a version arrived: Pushed for an image tag, Fetched for a tag of a remote repository, Published elsewhere. */
+  /**
+   * The date a version arrived: Pushed for an image tag, Fetched for a tag of a remote repository, Published elsewhere; where the server
+   * says how a version came, {@link arrivalWord}.
+   */
   readonly publishedLabel: string;
   /**
    * A version names content (an image's tag names its manifest): an opened item lists the content, one row per image with its tags
@@ -100,14 +103,31 @@ export function notScannedText(format: string | null | undefined): string {
   return $localize`:@@repo.content.no-scanning:This package type is not scanned for vulnerabilities yet.`;
 }
 
+/** How a version came to be in a repository, as the server states it (storage.md Q-STOR-797). */
+export type Arrival = 'upload' | 'copy' | 'fetch';
+
 /**
- * The word of the date a version arrived where it is shown beside the repositories that hold it (a version's page, a package's table,
- * Q-UI-1314): an image's is Pushed, or Fetched where only remote repositories hold it, the words of the repository's content; every other
- * format's is Published. A virtual repository holds nothing of its own and does not count.
+ * The word of the date a version came to be in a repository (Q-UI-1314, Q-UI-2140), by how it came there: an image's Pushed, Copied or
+ * Fetched; a model's Fetched or Published; every other format's Published, which a copy and a remote's fetch keep.
  */
-export function arrivedLabel(format: string, classes: readonly string[]): string {
-  const holders = classes.filter((c) => c !== 'virtual');
-  return contentShapeOf(format, holders.length > 0 && holders.every((c) => c === 'remote') ? 'remote' : 'local').publishedLabel;
+export function arrivalWord(format: string, arrivedBy: Arrival): string {
+  if (format === 'oci' && arrivedBy === 'copy') return $localize`:@@repo.content.oci.copied:Copied`;
+  return contentShapeOf(format, arrivedBy === 'fetch' ? 'remote' : 'local').publishedLabel;
+}
+
+/**
+ * The column of the dates of a table's rows (Q-UI-2140): headed by the rows' one word where they share it, so that no row repeats it;
+ * headed **Stored** where the rows came by different ways, each date then with its own word under it. A table of no rows is headed by
+ * `none`: the word every format shares, or the one a repository's class gives.
+ */
+export function arrivalColumn(
+  format: string,
+  arrivals: readonly Arrival[],
+  none = contentShapeOf('').publishedLabel,
+): { readonly label: string; readonly perRow: boolean } {
+  const words = new Set(arrivals.map((a) => arrivalWord(format, a)));
+  if (words.size > 1) return { label: $localize`:@@repo.content.stored:Stored`, perRow: true };
+  return { label: words.values().next().value ?? none, perRow: false };
 }
 
 export function contentShapeOf(format: string, repositoryClass = ''): ContentShape {

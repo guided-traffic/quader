@@ -71,9 +71,8 @@ type Digests struct {
 }
 
 // ItemView is the description of an item that R-STOR-016 and the answer of a
-// deploy (R-STOR-007) return. The package of an item is null: the generic format
-// groups no items into packages (R-GENERIC-006). The upstream URL is that of an
-// item a remote repository cached, null for an uploaded one.
+// deploy (R-STOR-007) return. The upstream URL is that of an item a remote
+// repository cached, or a copy took from one; null for an uploaded one.
 type ItemView struct {
 	Repository      qname.Repo `json:"repository"`
 	Path            string     `json:"path"`
@@ -87,12 +86,14 @@ type ItemView struct {
 	Digests         *Digests   `json:"digests,omitempty"`
 	DeclaredDigests *Digests   `json:"declaredDigests,omitempty"`
 	ContentStatus   *string    `json:"contentStatus,omitempty"`
-	Package         *struct{}  `json:"package"`
-	UpstreamURL     *string    `json:"upstreamUrl"`
-	DownloadURL     *string    `json:"downloadUrl,omitempty"`
-	ContentURL      *string    `json:"contentUrl,omitempty"`
-	ListingURL      *string    `json:"listingUrl,omitempty"`
-	ItemURL         string     `json:"itemUrl"`
+	// Package is the package and version a file belongs to (R-STOR-016, Q-API-573); the caller sets it, nil (null) for a file of none,
+	// a folder and the answer of a deploy.
+	Package     *ItemPackage `json:"package"`
+	UpstreamURL *string      `json:"upstreamUrl"`
+	DownloadURL *string      `json:"downloadUrl,omitempty"`
+	ContentURL  *string      `json:"contentUrl,omitempty"`
+	ListingURL  *string      `json:"listingUrl,omitempty"`
+	ItemURL     string       `json:"itemUrl"`
 	// ResolvedFrom names the member of a virtual repository whose item a description through it is, as Quader-Resolved-From names it
 	// (R-STOR-016); the caller sets it, nil for any other description.
 	ResolvedFrom *string `json:"resolvedFrom,omitempty"`
@@ -100,6 +101,15 @@ type ItemView struct {
 	Malware *MalwareView `json:"malware,omitempty"`
 	// Signatures is the member of R-SIG-034, the badge of the file's signatures; nil for a folder and while signatures are off.
 	Signatures *SignatureView `json:"signatures,omitempty"`
+}
+
+// ItemPackage is the member package of a file's description: the package's identifier of the management API, its display name, its
+// normalized name and the version, as the file search names them (R-API-028).
+type ItemPackage struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Key     string `json:"key"`
+	Version string `json:"version"`
 }
 
 // SignatureView is the member signatures of an answer that describes a stored file (R-SIG-034, R-SIG-009): the badge's state

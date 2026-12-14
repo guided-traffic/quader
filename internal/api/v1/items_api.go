@@ -106,6 +106,15 @@ func (s *Server) GetItem(w http.ResponseWriter, r *http.Request, projectKey, rep
 		view.Malware, err = s.malwareMember(r.Context(), it.Repository, it.Malware, it.Generated)
 	}
 	if err == nil {
+		// The package and version of the file, as the file search names them (Q-API-573).
+		var v items.HitVersion
+		var found bool
+		if v, found, err = svc.ItemVersion(r.Context(), it); found {
+			p := filePackage(v)
+			view.Package = &p
+		}
+	}
+	if err == nil {
 		// The badge of the file's signatures (R-SIG-034): absent for a folder and while signatures are off.
 		view.Signatures, err = s.signatureMember(r.Context(), it.Repository, it)
 	}

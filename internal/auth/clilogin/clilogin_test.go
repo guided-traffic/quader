@@ -49,6 +49,43 @@ func TestR_AUTH_034_ThePollBindingAdmitsTheNetworkThatStartedTheLogin(t *testing
 	}
 }
 
+// TestR_AUTH_034_TheApprovalWarningComparesTheNetworkThePollIsBoundTo: the approval page warns of another address only where the
+// browser's network differs as the poll binding judges it (Q-AUTH-692), never for an IPv4 and an IPv6 address, which one dual-stack
+// machine has. Microseconds.
+func TestR_AUTH_034_TheApprovalWarningComparesTheNetworkThePollIsBoundTo(t *testing.T) {
+	a := netip.MustParseAddr
+	for _, c := range []struct {
+		name            string
+		b               Binding
+		started, viewer string
+		want            bool
+	}{
+		{"the same address", binding("network"), "198.51.100.10", "198.51.100.10", false},
+		{"two addresses of one /24", binding("network"), "198.51.100.10", "198.51.100.77", false},
+		{"another /24", binding("network"), "198.51.100.10", "203.0.113.7", true},
+		{"two addresses of one /56", binding("network"), "2001:db8:0:1::5", "2001:db8:0:2::9", false},
+		{"another /56", binding("network"), "2001:db8:0:1::5", "2001:db8:1::9", true},
+		{"npm over IPv4, the browser over IPv6", binding("network"), "198.51.100.10", "2001:db8::1", false},
+		{"npm over IPv6, the browser over IPv4", binding("network"), "2001:db8::1", "198.51.100.10", false},
+		{"an IPv4-mapped browser address is unmapped", binding("network"), "198.51.100.10", "::ffff:203.0.113.7", true},
+		{"mode exact: another address of the /24", binding("exact"), "198.51.100.10", "198.51.100.77", true},
+		{"mode exact: an equivalent range", binding("exact", "198.51.100.0/25"), "198.51.100.10", "198.51.100.77", false},
+		{"mode off judges by the prefixes", binding("off"), "198.51.100.10", "198.51.100.77", false},
+		{"mode off: another /24", binding("off"), "198.51.100.10", "203.0.113.7", true},
+		{"no starting address", binding("network"), "", "198.51.100.10", false},
+	} {
+		t.Run("R-AUTH-034 "+c.name, func(t *testing.T) {
+			var started netip.Addr
+			if c.started != "" {
+				started = a(c.started)
+			}
+			if got := c.b.Elsewhere(started, a(c.viewer)); got != c.want {
+				t.Fatalf("Elsewhere(%s, %s) = %v, want %v", c.started, c.viewer, got, c.want)
+			}
+		})
+	}
+}
+
 func TestR_AUTH_036_TheUserCode(t *testing.T) {
 	seen := map[string]bool{}
 	for range 200 {

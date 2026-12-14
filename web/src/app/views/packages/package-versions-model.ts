@@ -5,6 +5,7 @@ import { SignatureStatus } from '../../api/signatures-api';
 import { VulnerabilityGrade } from '../../api/vulnerabilities-api';
 import { SortDirection, TableSort } from '../../shared/ui/data-table';
 import { gradeRank } from '../../shared/vulnerability/grade-words';
+import type { Arrival } from '../repositories/content-shape';
 import { commitKeys } from './commit-name';
 
 /*
@@ -18,6 +19,8 @@ export interface VersionRow {
   readonly version: string;
   readonly prerelease: boolean;
   readonly publishedAt: string;
+  /** How it came to the repository whose date `publishedAt` is (storage.md Q-STOR-797): the word of that date (Q-UI-2140). */
+  readonly arrivedBy: Arrival;
   /** Its size; null when it is not known (R-API-080). */
   readonly sizeBytes: number | null;
   /** The size counts only the parts the repositories hold: the platforms of an image index fetched so far (Q-OCI-221). */
@@ -100,6 +103,7 @@ export function versionRows(
     version: v.version,
     prerelease: v.prerelease,
     publishedAt: v.publishedAt,
+    arrivedBy: v.arrivedBy,
     sizeBytes: v.sizeBytes ?? null,
     sizePartial: v.sizePartial ?? false,
     lastDownloadedAt: v.lastDownloadedAt ?? null,

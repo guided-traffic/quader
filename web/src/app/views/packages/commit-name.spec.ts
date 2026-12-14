@@ -65,6 +65,7 @@ describe("A model's newest commits by their date (formats/huggingface.md R-HF-01
     version: c.repeat(40),
     prerelease: false,
     publishedAt,
+    arrivedBy: 'fetch',
     sizeBytes: 1,
     sizePartial: false,
     repositories: ['web/hf-remote'],

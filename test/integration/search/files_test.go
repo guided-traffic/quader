@@ -29,6 +29,7 @@ import (
 //	  generic-other  generic, private: app/1.0/app.tgz (the same bytes), secret/setup.msi
 //	  hidden         generic, unlisted, artifacts internal: setup-hidden.msi
 //	  npm-local      npm, artifacts internal: @web/button/-/button-1.0.0.tgz of the version 1.0.0 of @web/button
+//	  generic-off    generic, disabled, artifacts internal: retired/retired-tool.bin
 //	  generic-all    virtual, internal, over generic-local and generic-other
 //
 // frank is internal without a grant; carol is internal with read on generic-other for the paths app/** only (a repository read in
@@ -53,13 +54,14 @@ func newFileFixture(t *testing.T) *fileFixture {
 	st.RepositoryIn("web", "generic-other", "local", "generic", `{}`)
 	st.RepositoryIn("web", "hidden", "local", "generic", `{"unlisted":true}`)
 	st.RepositoryIn("web", "npm-local", "local", "npm", `{}`)
+	st.RepositoryIn("web", "generic-off", "local", "generic", `{"disabled":true}`)
 	st.RepositoryIn("web", "generic-all", "virtual", "generic", `{}`)
 	for i, m := range []string{"generic-local", "generic-other"} {
 		st.Exec(`INSERT INTO virtual_members (virtual_id, position, member_id)
 			SELECT v.id, $2, m.id FROM repositories v, repositories m, project p
 			 WHERE v.key = 'generic-all' AND m.key = $1 AND v.project_id = p.id AND m.project_id = p.id AND p.key = 'web'`, m, i)
 	}
-	for _, k := range []string{"generic-local", "hidden", "npm-local", "generic-all"} {
+	for _, k := range []string{"generic-local", "hidden", "npm-local", "generic-off", "generic-all"} {
 		st.Exec(`UPDATE repositories r SET visibility_artifacts = 'internal' FROM project p
 		          WHERE p.id = r.project_id AND p.key = 'web' AND r.key = $1`, k)
 	}
@@ -73,6 +75,7 @@ func newFileFixture(t *testing.T) *fileFixture {
 	f.file("generic-other", "app/1.0/app.tgz", "the app", 0)
 	f.file("generic-other", "secret/setup.msi", "secret", 0)
 	f.file("hidden", "setup-hidden.msi", "hidden", 0)
+	f.file("generic-off", "retired/retired-tool.bin", "retired", 0)
 	nameFold, displayFold, words := packages.Folds("@web/button", "@web/button")
 	pkg := st.Number(`INSERT INTO packages (repo_id, name, display_name, name_fold, display_fold, search_words)
 		SELECT r.id, '@web/button', '@web/button', $1, $2, $3 FROM repositories r WHERE r.key = 'npm-local' RETURNING id`, nameFold, displayFold, words)
@@ -118,6 +121,7 @@ func (f *fileFixture) file(repo, p, content string, version int64) {
 // fileHit is a row of GET /api/v1/search/items.
 type fileHit struct {
 	Project, Repository, Format, Path, Name, Sha256, Match string
+	Disabled                                               bool
 	Package                                                *struct{ ID, Name, Key, Version string }
 }
 
@@ -254,6 +258,33 @@ func TestR_API_028_TheFileSearch(t *testing.T) {
 		hits, _ := f.search(f.tokFrank, "name=button", 200)
 		if len(hits) != 1 || hits[0].Package == nil || hits[0].Package.Name != "@web/button" || hits[0].Package.Version != "1.0.0" ||
 			hits[0].Format != "npm" {
+			t.Fatalf("%+v", hits)
+		}
+	})
+	t.Run("R-STOR-016 the description of a file of a package names its package and version as the search does", func(t *testing.T) {
+		a := f.st.Do(f.r, "GET", "/api/v1/projects/web/repositories/npm-local/items?path="+url.QueryEscape("@web/button/-/button-1.0.0.tgz"), f.tokFrank, nil)
+		var item struct {
+			Package *struct{ ID, Name, Key, Version string }
+		}
+		if a.Status != 200 || json.Unmarshal(a.Body, &item) != nil {
+			t.Fatalf("%d %s", a.Status, a.Body)
+		}
+		hits, _ := f.search(f.tokFrank, "name=button", 200)
+		if item.Package == nil || len(hits) != 1 || hits[0].Package == nil || *item.Package != *hits[0].Package || item.Package.Version != "1.0.0" {
+			t.Fatalf("the description names %+v, the search %+v", item.Package, hits)
+		}
+		a = f.st.Do(f.r, "GET", "/api/v1/projects/web/repositories/generic-local/items?path=bin/setup", f.tokFrank, nil)
+		if a.Status != 200 || !strings.Contains(string(a.Body), `"package":null`) {
+			t.Fatalf("a generic file: %d %s", a.Status, a.Body)
+		}
+	})
+	t.Run("R-API-028 a hit of a disabled repository says so", func(t *testing.T) {
+		hits, _ := f.search(f.tokFrank, "name=retired-tool", 200)
+		if len(hits) != 1 || hits[0].where() != "generic-off:retired/retired-tool.bin" || !hits[0].Disabled {
+			t.Fatalf("%+v", hits)
+		}
+		hits, _ = f.search(f.tokFrank, "name=button", 200)
+		if len(hits) != 1 || hits[0].Disabled {
 			t.Fatalf("%+v", hits)
 		}
 	})

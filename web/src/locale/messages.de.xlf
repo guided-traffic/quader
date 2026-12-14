@@ -20431,7 +20431,7 @@
       <notes>
         <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:375,377</note>
         <note category="location">src/app/features/cleanup/cleanup-rule-page.html:144,145</note>
-        <note category="location">src/app/views/packages/package-detail-view.html:192,194</note>
+        <note category="location">src/app/views/packages/package-detail-view.html:196,198</note>
       </notes>
       <segment>
         <source>Never</source>
@@ -22567,7 +22567,7 @@
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:114</note>
         <note category="location">src/app/features/guides/guide-format.ts:171</note>
         <note category="location">src/app/features/repositories/repository-list.ts:463</note>
-        <note category="location">src/app/features/search/search-files.ts:333</note>
+        <note category="location">src/app/features/search/search-files.ts:338</note>
         <note category="location">src/app/features/settings/storage/damaged-blobs.ts:122</note>
         <note category="location">src/app/features/settings/storage/findings-list.ts:193</note>
         <note category="location">src/app/features/system/backups/backups-page.ts:133</note>
@@ -22577,7 +22577,7 @@
         <note category="location">src/app/views/files/folder-view.ts:232</note>
         <note category="location">src/app/views/packages/package-detail-view.ts:340</note>
         <note category="location">src/app/views/packages/package-table.ts:169</note>
-        <note category="location">src/app/views/repositories/repository-item-versions.ts:276</note>
+        <note category="location">src/app/views/repositories/repository-item-versions.ts:288</note>
         <note category="location">src/app/views/repositories/repository-items.ts:243</note>
       </notes>
       <segment>
@@ -41465,6 +41465,7 @@
       <notes>
         <note category="location">src/app/features/repositories/content/repository-content.html:33,36</note>
         <note category="location">src/app/features/repositories/repository-list.html:172,174</note>
+        <note category="location">src/app/features/search/search-files.ts:244,246</note>
       </notes>
       <segment>
         <source>Disabled</source>
@@ -42044,7 +42045,7 @@
     <unit id="files.details">
       <notes>
         <note category="location">src/app/features/repositories/content/repository-files.ts:118</note>
-        <note category="location">src/app/views/files/file-view.ts:168</note>
+        <note category="location">src/app/views/files/file-view.ts:177</note>
       </notes>
       <segment>
         <source>Details</source>
@@ -57756,7 +57757,7 @@
     <unit id="pkg.model-card">
       <notes>
         <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:191</note>
-        <note category="location">src/app/views/packages/package-detail-view.html:258</note>
+        <note category="location">src/app/views/packages/package-detail-view.html:262</note>
       </notes>
       <segment>
         <source>Model card</source>
@@ -59546,7 +59547,7 @@
     <unit id="search.files.similar">
       <notes>
         <note category="location">src/app/features/search/search-field.ts:142</note>
-        <note category="location">src/app/features/search/search-files.ts:318</note>
+        <note category="location">src/app/features/search/search-files.ts:323</note>
       </notes>
       <segment>
         <source>Similar name</source>
@@ -59693,7 +59694,7 @@
     <unit id="search.files.filter.path">
       <notes>
         <note category="location">src/app/features/search/search-files.ts:90,92</note>
-        <note category="location">src/app/features/search/search-files.ts:492</note>
+        <note category="location">src/app/features/search/search-files.ts:497</note>
       </notes>
       <segment>
         <source>Path</source>
@@ -59712,7 +59713,7 @@
     <unit id="search.files.filter.property">
       <notes>
         <note category="location">src/app/features/search/search-files.ts:107,109</note>
-        <note category="location">src/app/features/search/search-files.ts:494</note>
+        <note category="location">src/app/features/search/search-files.ts:499</note>
       </notes>
       <segment>
         <source>Property</source>
@@ -59731,7 +59732,7 @@
     <unit id="search.files.filter.project">
       <notes>
         <note category="location">src/app/features/search/search-files.ts:124,125</note>
-        <note category="location">src/app/features/search/search-files.ts:496</note>
+        <note category="location">src/app/features/search/search-files.ts:501</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -59750,7 +59751,7 @@
     <unit id="search.files.filter.repository">
       <notes>
         <note category="location">src/app/features/search/search-files.ts:132,134</note>
-        <note category="location">src/app/features/search/search-files.ts:500</note>
+        <note category="location">src/app/features/search/search-files.ts:505</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -59769,7 +59770,7 @@
     <unit id="search.files.filter.format">
       <notes>
         <note category="location">src/app/features/search/search-files.ts:146</note>
-        <note category="location">src/app/features/search/search-files.ts:508</note>
+        <note category="location">src/app/features/search/search-files.ts:513</note>
       </notes>
       <segment>
         <source>Format</source>
@@ -59797,7 +59798,7 @@
     <unit id="search.files.filter.not-downloaded">
       <notes>
         <note category="location">src/app/features/search/search-files.ts:168,170</note>
-        <note category="location">src/app/features/search/search-files.ts:526</note>
+        <note category="location">src/app/features/search/search-files.ts:531</note>
       </notes>
       <segment>
         <source>Not downloaded since</source>
@@ -59837,7 +59838,7 @@
     </unit>
     <unit id="search.group.files">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:314</note>
+        <note category="location">src/app/features/search/search-files.ts:318</note>
         <note category="location">src/app/features/search/search-model.ts:240</note>
         <note category="location">src/app/features/search/search-results.ts:443</note>
       </notes>
@@ -59846,9 +59847,18 @@
         <target>Dateien</target>
       </segment>
     </unit>
+    <unit id="search.files.disabled-tip">
+      <notes>
+        <note category="location">src/app/features/search/search-files.ts:322</note>
+      </notes>
+      <segment>
+        <source>The repository is disabled: nobody can download this file until it is enabled again.</source>
+        <target>Das Repository ist deaktiviert: Niemand kann diese Datei herunterladen, bis es wieder aktiviert ist.</target>
+      </segment>
+    </unit>
     <unit id="search.files.similar-tip">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:320</note>
+        <note category="location">src/app/features/search/search-files.ts:325</note>
       </notes>
       <segment>
         <source>Found because a word of its name is spelled like “<ph id="0" equiv="text" disp="this.term()"/>”: a letter missing, one too many or another.</source>
@@ -59857,7 +59867,7 @@
     </unit>
     <unit id="repo.content.col.name">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:329</note>
+        <note category="location">src/app/features/search/search-files.ts:334</note>
         <note category="location">src/app/views/files/folder-view.ts:226</note>
       </notes>
       <segment>
@@ -59867,7 +59877,7 @@
     </unit>
     <unit id="search.col.where">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:330</note>
+        <note category="location">src/app/features/search/search-files.ts:335</note>
         <note category="location">src/app/features/search/search-results.ts:64</note>
       </notes>
       <segment>
@@ -59877,7 +59887,7 @@
     </unit>
     <unit id="repo.content.col.modified">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:332</note>
+        <note category="location">src/app/features/search/search-files.ts:337</note>
         <note category="location">src/app/views/files/folder-view.ts:229</note>
       </notes>
       <segment>
@@ -59887,8 +59897,8 @@
     </unit>
     <unit id="search.files.filter.created">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:344</note>
-        <note category="location">src/app/features/search/search-files.ts:520</note>
+        <note category="location">src/app/features/search/search-files.ts:349</note>
+        <note category="location">src/app/features/search/search-files.ts:525</note>
       </notes>
       <segment>
         <source>Created</source>
@@ -59897,8 +59907,8 @@
     </unit>
     <unit id="search.files.filter.modified">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:345</note>
-        <note category="location">src/app/features/search/search-files.ts:521</note>
+        <note category="location">src/app/features/search/search-files.ts:350</note>
+        <note category="location">src/app/features/search/search-files.ts:526</note>
       </notes>
       <segment>
         <source>Last change</source>
@@ -59907,8 +59917,8 @@
     </unit>
     <unit id="search.files.filter.downloaded">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:346</note>
-        <note category="location">src/app/features/search/search-files.ts:522</note>
+        <note category="location">src/app/features/search/search-files.ts:351</note>
+        <note category="location">src/app/features/search/search-files.ts:527</note>
       </notes>
       <segment>
         <source>Last download</source>
@@ -59917,7 +59927,7 @@
     </unit>
     <unit id="search.files.required">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:374</note>
+        <note category="location">src/app/features/search/search-files.ts:379</note>
       </notes>
       <segment>
         <source>Type a name, a checksum or a path.</source>
@@ -59926,7 +59936,7 @@
     </unit>
     <unit id="search.files.none-checksum">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:376</note>
+        <note category="location">src/app/features/search/search-files.ts:381</note>
       </notes>
       <segment>
         <source>No file you may read has the checksum “<ph id="0" equiv="text" disp="term"/>”.</source>
@@ -59935,7 +59945,7 @@
     </unit>
     <unit id="search.results.none">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:377</note>
+        <note category="location">src/app/features/search/search-files.ts:382</note>
         <note category="location">src/app/features/search/search-results.ts:453</note>
       </notes>
       <segment>
@@ -59945,7 +59955,7 @@
     </unit>
     <unit id="search.files.none-property">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:379</note>
+        <note category="location">src/app/features/search/search-files.ts:384</note>
       </notes>
       <segment>
         <source>No file you may read has the property “<ph id="0" equiv="property" disp="property"/>”.</source>
@@ -59954,7 +59964,7 @@
     </unit>
     <unit id="search.files.none-path">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:380</note>
+        <note category="location">src/app/features/search/search-files.ts:385</note>
       </notes>
       <segment>
         <source>No file you may read lies at “<ph id="0" equiv="path" disp="q.pathGlob ?? &apos;&apos;"/>”.</source>
@@ -59963,7 +59973,7 @@
     </unit>
     <unit id="search.files.show-folder">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:420</note>
+        <note category="location">src/app/features/search/search-files.ts:425</note>
       </notes>
       <segment>
         <source>Show in its folder <ph id="0" equiv="folder" disp="folder"/></source>
@@ -93383,7 +93393,7 @@
     </unit>
     <unit id="files.disabled-note">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:55,56</note>
+        <note category="location">src/app/views/files/file-view.ts:57,58</note>
       </notes>
       <segment>
         <source>The repository is disabled: nobody can download this file until it is enabled again.</source>
@@ -93392,8 +93402,8 @@
     </unit>
     <unit id="files.download-address">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:61,62</note>
-        <note category="location">src/app/views/files/file-view.ts:275</note>
+        <note category="location">src/app/views/files/file-view.ts:63,64</note>
+        <note category="location">src/app/views/files/file-view.ts:288</note>
         <note category="location">src/app/views/packages/client-command-menu.ts:245,246</note>
         <note category="location">src/app/views/packages/client-command-menu.ts:641</note>
       </notes>
@@ -93404,7 +93414,7 @@
     </unit>
     <unit id="files.fact.size">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:67,68</note>
+        <note category="location">src/app/views/files/file-view.ts:69,70</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -93413,7 +93423,7 @@
     </unit>
     <unit id="files.fact.media">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:69,70</note>
+        <note category="location">src/app/views/files/file-view.ts:71,72</note>
       </notes>
       <segment>
         <source>Media type</source>
@@ -93422,7 +93432,7 @@
     </unit>
     <unit id="files.fact.created">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:77,79</note>
+        <note category="location">src/app/views/files/file-view.ts:79,81</note>
       </notes>
       <segment>
         <source>Created</source>
@@ -93431,8 +93441,8 @@
     </unit>
     <unit id="files.by">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:81</note>
-        <note category="location">src/app/views/files/file-view.ts:88</note>
+        <note category="location">src/app/views/files/file-view.ts:83</note>
+        <note category="location">src/app/views/files/file-view.ts:90</note>
       </notes>
       <segment>
         <source>by</source>
@@ -93441,16 +93451,25 @@
     </unit>
     <unit id="files.fact.modified">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:84,86</note>
+        <note category="location">src/app/views/files/file-view.ts:86,88</note>
       </notes>
       <segment>
         <source>Last changed</source>
         <target>Zuletzt geändert</target>
       </segment>
     </unit>
+    <unit id="files.fact.version">
+      <notes>
+        <note category="location">src/app/views/files/file-view.ts:95,96</note>
+      </notes>
+      <segment>
+        <source>Version</source>
+        <target>Version</target>
+      </segment>
+    </unit>
     <unit id="files.fact.content">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:92,94</note>
+        <note category="location">src/app/views/files/file-view.ts:101,103</note>
       </notes>
       <segment>
         <source>Content</source>
@@ -93459,7 +93478,7 @@
     </unit>
     <unit id="files.content.missing">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:96,97</note>
+        <note category="location">src/app/views/files/file-view.ts:105,106</note>
       </notes>
       <segment>
         <source>The stored content is missing.</source>
@@ -93468,7 +93487,7 @@
     </unit>
     <unit id="files.content.corrupt">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:98,100</note>
+        <note category="location">src/app/views/files/file-view.ts:107,109</note>
       </notes>
       <segment>
         <source>The stored content failed its checksum.</source>
@@ -93477,7 +93496,7 @@
     </unit>
     <unit id="files.fact.malware">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:104,105</note>
+        <note category="location">src/app/views/files/file-view.ts:113,114</note>
       </notes>
       <segment>
         <source>Malware scan</source>
@@ -93486,7 +93505,7 @@
     </unit>
     <unit id="files.fact.signature">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:109,110</note>
+        <note category="location">src/app/views/files/file-view.ts:118,119</note>
       </notes>
       <segment>
         <source>Signature</source>
@@ -93495,7 +93514,7 @@
     </unit>
     <unit id="sig.gate.refused-here">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:117,118</note>
+        <note category="location">src/app/views/files/file-view.ts:126,127</note>
         <note category="location">src/app/views/packages/package-version-view.html:579,580</note>
         <note category="location">src/app/views/packages/package-version-view.html:647,648</note>
         <note category="location">src/app/views/packages/package-version-view.html:705,706</note>
@@ -93509,7 +93528,7 @@
     </unit>
     <unit id="files.fact.signature-of">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:129,130</note>
+        <note category="location">src/app/views/files/file-view.ts:138,139</note>
       </notes>
       <segment>
         <source>Signature of</source>
@@ -93518,7 +93537,7 @@
     </unit>
     <unit id="files.signatures">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:140,141</note>
+        <note category="location">src/app/views/files/file-view.ts:149,150</note>
       </notes>
       <segment>
         <source>Signatures</source>
@@ -93527,7 +93546,7 @@
     </unit>
     <unit id="files.signatures.loading">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:158,160</note>
+        <note category="location">src/app/views/files/file-view.ts:167,169</note>
         <note category="location">src/app/views/packages/version-signatures.ts:51,54</note>
       </notes>
       <segment>
@@ -93537,7 +93556,7 @@
     </unit>
     <unit id="files.checksums">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:175,176</note>
+        <note category="location">src/app/views/files/file-view.ts:184,185</note>
       </notes>
       <segment>
         <source>Checksums</source>
@@ -93546,7 +93565,7 @@
     </unit>
     <unit id="files.details-hint-checksums">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:215</note>
+        <note category="location">src/app/views/files/file-view.ts:224</note>
       </notes>
       <segment>
         <source>Every checksum of the file.</source>
@@ -93555,7 +93574,7 @@
     </unit>
     <unit id="files.signatures-hint-none">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:238</note>
+        <note category="location">src/app/views/files/file-view.ts:247</note>
       </notes>
       <segment>
         <source>No signature found, and who uploaded the file or where it was fetched from.</source>
@@ -93564,7 +93583,7 @@
     </unit>
     <unit id="files.signatures-hint">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:239</note>
+        <note category="location">src/app/views/files/file-view.ts:248</note>
       </notes>
       <segment>
         <source>Who signed the file, whether a trust anchor knows the signer, and who uploaded it.</source>
@@ -93573,7 +93592,7 @@
     </unit>
     <unit id="files.copy-download-address">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:276</note>
+        <note category="location">src/app/views/files/file-view.ts:289</note>
         <note category="location">src/app/views/packages/client-command-menu.ts:642</note>
       </notes>
       <segment>
@@ -93583,7 +93602,7 @@
     </unit>
     <unit id="files.copy-digest">
       <notes>
-        <note category="location">src/app/views/files/file-view.ts:278</note>
+        <note category="location">src/app/views/files/file-view.ts:291</note>
       </notes>
       <segment>
         <source>Copy <ph id="0" equiv="checksum" disp="name"/></source>
@@ -95956,7 +95975,7 @@
     <unit id="pkg.layers.heading">
       <notes>
         <note category="location">src/app/views/packages/image-details.ts:107,108</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1020</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1021</note>
       </notes>
       <segment>
         <source>Layers</source>
@@ -96067,7 +96086,7 @@
         <note category="location">src/app/views/packages/image-details.ts:259</note>
         <note category="location">src/app/views/packages/package-version-view.html:1088,1089</note>
         <note category="location">src/app/views/packages/package-version-view.html:1132,1134</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1449</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1450</note>
       </notes>
       <segment>
         <source>Digest</source>
@@ -96080,8 +96099,8 @@
         <note category="location">src/app/views/packages/ollama-model.ts:259</note>
         <note category="location">src/app/views/packages/package-version-view.html:1093,1094</note>
         <note category="location">src/app/views/packages/package-version-view.html:1138,1139</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1450</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1476</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1451</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1477</note>
       </notes>
       <segment>
         <source>Media type</source>
@@ -96092,9 +96111,9 @@
       <notes>
         <note category="location">src/app/views/packages/image-details.ts:261</note>
         <note category="location">src/app/views/packages/image-details.ts:266</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1451</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1459</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1477</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1452</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1460</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1478</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -96639,7 +96658,7 @@
     <unit id="pkg.maven.builds.stamp">
       <notes>
         <note category="location">src/app/views/packages/maven-builds.ts:46,47</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1220</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1221</note>
       </notes>
       <segment>
         <source>Build stamp</source>
@@ -96676,7 +96695,7 @@
     <unit id="pkg.maven.builds.copy-stamp">
       <notes>
         <note category="location">src/app/views/packages/maven-builds.ts:151</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1220</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1221</note>
       </notes>
       <segment>
         <source>Copy the build stamp</source>
@@ -97584,7 +97603,7 @@
     </unit>
     <unit id="pkg.ver.download-count">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.html:196,197</note>
+        <note category="location">src/app/views/packages/package-detail-view.html:200,201</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 download} other {<ph id="0" equiv="INTERPOLATION"/> downloads}}</source>
@@ -97593,7 +97612,7 @@
     </unit>
     <unit id="pkg.go.majors">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.html:236,237</note>
+        <note category="location">src/app/views/packages/package-detail-view.html:240,241</note>
       </notes>
       <segment>
         <source>Other major versions:</source>
@@ -97602,7 +97621,7 @@
     </unit>
     <unit id="pkg.ansible-docs-link">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.html:246,248</note>
+        <note category="location">src/app/views/packages/package-detail-view.html:250,252</note>
       </notes>
       <segment>
         <source>Documentation of <ph id="0" equiv="INTERPOLATION" disp="{{ p.latestVersion }}"/></source>
@@ -97611,8 +97630,8 @@
     </unit>
     <unit id="pkg.readme-of">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.html:259</note>
-        <note category="location">src/app/views/packages/package-detail-view.html:265</note>
+        <note category="location">src/app/views/packages/package-detail-view.html:263</note>
+        <note category="location">src/app/views/packages/package-detail-view.html:269</note>
       </notes>
       <segment>
         <source>of</source>
@@ -97621,7 +97640,7 @@
     </unit>
     <unit id="pkg.fact.repositories">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.html:277,279</note>
+        <note category="location">src/app/views/packages/package-detail-view.html:281,283</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -97630,7 +97649,7 @@
     </unit>
     <unit id="pkg.meta.keywords">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.html:288,289</note>
+        <note category="location">src/app/views/packages/package-detail-view.html:292,293</note>
         <note category="location">src/app/views/packages/package-version-view.html:882,883</note>
       </notes>
       <segment>
@@ -97640,7 +97659,7 @@
     </unit>
     <unit id="pkg.fact.downloads">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.html:292,293</note>
+        <note category="location">src/app/views/packages/package-detail-view.html:296,297</note>
       </notes>
       <segment>
         <source>Downloads</source>
@@ -97649,7 +97668,7 @@
     </unit>
     <unit id="pkg.fact.first-published">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.html:295,296</note>
+        <note category="location">src/app/views/packages/package-detail-view.html:299,300</note>
       </notes>
       <segment>
         <source>First published</source>
@@ -97668,7 +97687,7 @@
     <unit id="repo.content.hf.version">
       <notes>
         <note category="location">src/app/views/packages/package-detail-view.ts:318</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:173</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:193</note>
       </notes>
       <segment>
         <source>Commit</source>
@@ -97713,7 +97732,7 @@
     </unit>
     <unit id="pkg.ver.images">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:353</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:349</note>
       </notes>
       <segment>
         <source>Images</source>
@@ -97722,8 +97741,8 @@
     </unit>
     <unit id="repo.content.hf.versions">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:358</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:172</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:354</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:192</note>
       </notes>
       <segment>
         <source>Commits</source>
@@ -97732,7 +97751,7 @@
     </unit>
     <unit id="pkg.ver.caption">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:359</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:355</note>
       </notes>
       <segment>
         <source>Versions</source>
@@ -97741,7 +97760,7 @@
     </unit>
     <unit id="pkg.ver.filter-tags">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:363</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:359</note>
       </notes>
       <segment>
         <source>Filter tags</source>
@@ -97750,7 +97769,7 @@
     </unit>
     <unit id="pkg.ver.filter-commits">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:365</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:361</note>
       </notes>
       <segment>
         <source>Filter commits</source>
@@ -97759,7 +97778,7 @@
     </unit>
     <unit id="pkg.ver.filter">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:366</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:362</note>
       </notes>
       <segment>
         <source>Filter versions</source>
@@ -97768,7 +97787,7 @@
     </unit>
     <unit id="pkg.details">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:368</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:364</note>
       </notes>
       <segment>
         <source>Details</source>
@@ -97777,7 +97796,7 @@
     </unit>
     <unit id="pkg.details-hint-no-repositories">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:385</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:381</note>
       </notes>
       <segment>
         <source>The package&apos;s keywords and when it was first published.</source>
@@ -97786,7 +97805,7 @@
     </unit>
     <unit id="pkg.details-hint-owners">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:388</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:384</note>
       </notes>
       <segment>
         <source>The repositories that hold the package, its keywords, its downloads and its owners.</source>
@@ -97795,7 +97814,7 @@
     </unit>
     <unit id="pkg.details-hint-owners-no-downloads">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:389</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:385</note>
       </notes>
       <segment>
         <source>The repositories that hold the package, its keywords and its owners.</source>
@@ -97804,7 +97823,7 @@
     </unit>
     <unit id="pkg.details-hint">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:392</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:388</note>
       </notes>
       <segment>
         <source>The repositories that hold the package, its keywords and its downloads.</source>
@@ -97813,7 +97832,7 @@
     </unit>
     <unit id="pkg.details-hint-no-downloads">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:393</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:389</note>
       </notes>
       <segment>
         <source>The repositories that hold the package and its keywords.</source>
@@ -97822,7 +97841,7 @@
     </unit>
     <unit id="pkg.ver.none-matching-tags">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:397</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:393</note>
       </notes>
       <segment>
         <source>No image has a tag that matches “<ph id="0" equiv="text" disp="this.draft().trim()"/>”.</source>
@@ -97831,7 +97850,7 @@
     </unit>
     <unit id="pkg.ver.none-matching-commits">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:399</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:395</note>
       </notes>
       <segment>
         <source>No commit or ref matches “<ph id="0" equiv="text" disp="this.draft().trim()"/>”.</source>
@@ -97840,7 +97859,7 @@
     </unit>
     <unit id="pkg.ver.none-matching">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:400</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:396</note>
       </notes>
       <segment>
         <source>No version matches “<ph id="0" equiv="text" disp="this.draft().trim()"/>”.</source>
@@ -97849,8 +97868,8 @@
     </unit>
     <unit id="pkg.ver.never-title">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:403</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1469</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:399</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1470</note>
       </notes>
       <segment>
         <source>No client has downloaded this version through Quader yet.</source>
@@ -99088,7 +99107,7 @@
     </unit>
     <unit id="pkg.meta.deb-copyright-file">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:812</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:813</note>
       </notes>
       <segment>
         <source>Copyright file</source>
@@ -99097,7 +99116,7 @@
     </unit>
     <unit id="pkg.go.copy-sum">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:822</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:823</note>
       </notes>
       <segment>
         <source>Copy the go.sum lines</source>
@@ -99106,7 +99125,7 @@
     </unit>
     <unit id="pkg.chart.copy-values">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:853</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:854</note>
       </notes>
       <segment>
         <source>Copy values.yaml</source>
@@ -99115,7 +99134,7 @@
     </unit>
     <unit id="pkg.image.other-tags">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:965</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:966</note>
       </notes>
       <segment>
         <source>Other tags of this image</source>
@@ -99124,7 +99143,7 @@
     </unit>
     <unit id="pkg.image.open-platform">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1016</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1017</note>
       </notes>
       <segment>
         <source>Configuration and layers of <ph id="0" equiv="platform" disp="platform"/></source>
@@ -99133,7 +99152,7 @@
     </unit>
     <unit id="pkg.image.details">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1020</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1021</note>
       </notes>
       <segment>
         <source>Configuration, layers and history</source>
@@ -99142,7 +99161,7 @@
     </unit>
     <unit id="pkg.image.heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1025</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1026</note>
       </notes>
       <segment>
         <source>Image</source>
@@ -99151,8 +99170,8 @@
     </unit>
     <unit id="pkg.model.heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1027</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1471</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1028</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1472</note>
       </notes>
       <segment>
         <source>Model</source>
@@ -99161,7 +99180,7 @@
     </unit>
     <unit id="pkg.image.artifact-heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1028</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1029</note>
       </notes>
       <segment>
         <source>Artifact</source>
@@ -99170,7 +99189,7 @@
     </unit>
     <unit id="pkg.image.archive-size">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1036</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1037</note>
       </notes>
       <segment>
         <source>Archive size</source>
@@ -99179,7 +99198,7 @@
     </unit>
     <unit id="pkg.image.total-size">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1036</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1037</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -99188,7 +99207,7 @@
     </unit>
     <unit id="pkg.file.manifest-name">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1048</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1049</note>
       </notes>
       <segment>
         <source>Manifest</source>
@@ -99197,7 +99216,7 @@
     </unit>
     <unit id="pkg.file.config-name">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1049</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1050</note>
       </notes>
       <segment>
         <source>Config</source>
@@ -99206,7 +99225,7 @@
     </unit>
     <unit id="pkg.file.layer-name">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1051</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1052</note>
       </notes>
       <segment>
         <source>Layer <ph id="0" equiv="number" disp="n"/></source>
@@ -99215,7 +99234,7 @@
     </unit>
     <unit id="pkg.file.part-of">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1059</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1060</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="part" disp="part"/> of <ph id="1" equiv="platform" disp="platform"/></source>
@@ -99224,7 +99243,7 @@
     </unit>
     <unit id="clamav.member.name">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1085</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1086</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -99233,7 +99252,7 @@
     </unit>
     <unit id="pkg.file.size">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1086</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1087</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -99242,7 +99261,7 @@
     </unit>
     <unit id="clamav.member.lines">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1089</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1090</note>
       </notes>
       <segment>
         <source>Lines</source>
@@ -99251,7 +99270,7 @@
     </unit>
     <unit id="clamav.member.lines-help">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1091</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1092</note>
       </notes>
       <segment>
         <source>The member&apos;s lines that are neither empty nor a comment.</source>
@@ -99260,7 +99279,7 @@
     </unit>
     <unit id="clamav.members">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1094</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1095</note>
       </notes>
       <segment>
         <source>Members</source>
@@ -99269,7 +99288,7 @@
     </unit>
     <unit id="clamav.checksums">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1095</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1096</note>
       </notes>
       <segment>
         <source>Checksums of the archive</source>
@@ -99278,7 +99297,7 @@
     </unit>
     <unit id="clamav.member.digests">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1096</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1097</note>
       </notes>
       <segment>
         <source>SHA-256 of each member</source>
@@ -99287,10 +99306,10 @@
     </unit>
     <unit id="pkg.file.path">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1176</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1208</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1228</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1382</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1177</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1209</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1229</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1383</note>
       </notes>
       <segment>
         <source>File</source>
@@ -99299,7 +99318,7 @@
     </unit>
     <unit id="pypi.file.python">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1178</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1179</note>
       </notes>
       <segment>
         <source>Python</source>
@@ -99308,7 +99327,7 @@
     </unit>
     <unit id="pypi.file.platform">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1179</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1180</note>
       </notes>
       <segment>
         <source>Platform</source>
@@ -99317,7 +99336,7 @@
     </unit>
     <unit id="pypi.file.uploaded">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1180</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1181</note>
       </notes>
       <segment>
         <source>Uploaded</source>
@@ -99326,9 +99345,9 @@
     </unit>
     <unit id="pkg.file.signature">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1184</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1211</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1384</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1185</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1212</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1385</note>
       </notes>
       <segment>
         <source>Signature</source>
@@ -99337,7 +99356,7 @@
     </unit>
     <unit id="pypi.file.wheel">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1188</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1189</note>
       </notes>
       <segment>
         <source>Wheel</source>
@@ -99346,7 +99365,7 @@
     </unit>
     <unit id="pypi.file.source">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1188</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1189</note>
       </notes>
       <segment>
         <source>Source</source>
@@ -99355,7 +99374,7 @@
     </unit>
     <unit id="pypi.file.tags">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1193</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1194</note>
       </notes>
       <segment>
         <source>Tags</source>
@@ -99364,7 +99383,7 @@
     </unit>
     <unit id="pypi.file.tags-copy">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1193</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1194</note>
       </notes>
       <segment>
         <source>Copy the tags</source>
@@ -99373,7 +99392,7 @@
     </unit>
     <unit id="pypi.file.source-built">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1196</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1197</note>
       </notes>
       <segment>
         <source>Built when installed</source>
@@ -99382,7 +99401,7 @@
     </unit>
     <unit id="pkg.maven.file.stored">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1209</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1210</note>
       </notes>
       <segment>
         <source>Deployed</source>
@@ -99391,7 +99410,7 @@
     </unit>
     <unit id="pkg.maven.file.stored-as">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1217</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1218</note>
       </notes>
       <segment>
         <source>Stored as</source>
@@ -99400,7 +99419,7 @@
     </unit>
     <unit id="pkg.maven.file.copy-name">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1217</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1218</note>
       </notes>
       <segment>
         <source>Copy the file name</source>
@@ -99409,7 +99428,7 @@
     </unit>
     <unit id="pkg.maven.file.signed">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1224</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1225</note>
       </notes>
       <segment>
         <source>signed</source>
@@ -99418,7 +99437,7 @@
     </unit>
     <unit id="pkg.file.held">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1229</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1230</note>
       </notes>
       <segment>
         <source>In Quader</source>
@@ -99427,7 +99446,7 @@
     </unit>
     <unit id="pkg.file.model-caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1232</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1233</note>
       </notes>
       <segment>
         <source>Files of this commit</source>
@@ -99436,7 +99455,7 @@
     </unit>
     <unit id="pkg.file.download-link">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1441</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1442</note>
       </notes>
       <segment>
         <source>Download</source>
@@ -99445,7 +99464,7 @@
     </unit>
     <unit id="pkg.repo.repository">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1443</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1444</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -99454,7 +99473,7 @@
     </unit>
     <unit id="pkg.repo.class">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1444</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1445</note>
       </notes>
       <segment>
         <source>Class</source>
@@ -99463,7 +99482,7 @@
     </unit>
     <unit id="pkg.image.platform">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1448</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1449</note>
       </notes>
       <segment>
         <source>Platform</source>
@@ -99472,7 +99491,7 @@
     </unit>
     <unit id="pkg.image.platforms-caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1453</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1454</note>
       </notes>
       <segment>
         <source>Platforms of this image index</source>
@@ -99481,7 +99500,7 @@
     </unit>
     <unit id="pkg.file.model-file">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1457</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1458</note>
       </notes>
       <segment>
         <source>File</source>
@@ -99490,7 +99509,7 @@
     </unit>
     <unit id="pkg.file.part">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1458</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1459</note>
       </notes>
       <segment>
         <source>Part</source>
@@ -99499,7 +99518,7 @@
     </unit>
     <unit id="pkg.file.oci-model-caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1463</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1464</note>
       </notes>
       <segment>
         <source>Manifest, config and files of the model</source>
@@ -99508,7 +99527,7 @@
     </unit>
     <unit id="pkg.file.image-caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1465</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1466</note>
       </notes>
       <segment>
         <source>Manifest, config and layers of the image</source>
@@ -99517,7 +99536,7 @@
     </unit>
     <unit id="pkg.file.platform-caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1466</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1467</note>
       </notes>
       <segment>
         <source>Manifest, config and layers of <ph id="0" equiv="platform" disp="platform"/></source>
@@ -99526,7 +99545,7 @@
     </unit>
     <unit id="pkg.image.not-fetched-title">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1468</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1469</note>
       </notes>
       <segment>
         <source>No client has fetched this platform through Quader yet, so its manifest and its size are not held.</source>
@@ -99535,7 +99554,7 @@
     </unit>
     <unit id="pkg.image.copy-digest">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1470</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1471</note>
       </notes>
       <segment>
         <source>Copy digest</source>
@@ -99544,7 +99563,7 @@
     </unit>
     <unit id="pkg.ollama.list-heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1472</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1473</note>
       </notes>
       <segment>
         <source>Model list</source>
@@ -99553,7 +99572,7 @@
     </unit>
     <unit id="pkg.ollama.layers-caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1473</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1474</note>
       </notes>
       <segment>
         <source>Layers of this model with their media types and sizes</source>
@@ -99562,7 +99581,7 @@
     </unit>
     <unit id="pkg.ollama.col.layer">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1475</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1476</note>
       </notes>
       <segment>
         <source>Layer</source>
@@ -99571,7 +99590,7 @@
     </unit>
     <unit id="pkg.file.caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1479</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1480</note>
       </notes>
       <segment>
         <source>Files of this version</source>
@@ -99580,7 +99599,7 @@
     </unit>
     <unit id="pkg.repo.caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1482</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1483</note>
       </notes>
       <segment>
         <source>Repositories that hold this version</source>
@@ -100900,7 +100919,7 @@
     <unit id="repo.content.versions">
       <notes>
         <note category="location">src/app/views/repositories/clamav-databases.ts:148</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:207</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:227</note>
       </notes>
       <segment>
         <source>Versions</source>
@@ -100909,7 +100928,7 @@
     </unit>
     <unit id="repo.content.no-scanning.ansible">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:73</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:76</note>
       </notes>
       <segment>
         <source>Collections are not checked for vulnerabilities: no public advisory source lists Ansible collections by version.</source>
@@ -100918,7 +100937,7 @@
     </unit>
     <unit id="repo.content.no-scanning.generic">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:75</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:78</note>
       </notes>
       <segment>
         <source>Files are not checked for vulnerabilities: a file has no package name and version that an advisory could name.</source>
@@ -100927,7 +100946,7 @@
     </unit>
     <unit id="repo.content.no-scanning.terraform">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:77</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:80</note>
       </notes>
       <segment>
         <source>Modules are not checked for vulnerabilities: no public advisory source lists Terraform modules by version.</source>
@@ -100936,7 +100955,7 @@
     </unit>
     <unit id="repo.content.no-scanning.huggingface">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:79</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:82</note>
       </notes>
       <segment>
         <source>Models are not checked for vulnerabilities: no public advisory source lists models by commit.</source>
@@ -100945,7 +100964,7 @@
     </unit>
     <unit id="repo.content.no-scanning.ollama">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:81</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:84</note>
       </notes>
       <segment>
         <source>Models are not checked for vulnerabilities: no public advisory source lists models by tag.</source>
@@ -100954,7 +100973,7 @@
     </unit>
     <unit id="repo.content.no-scanning.helm">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:83</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:86</note>
       </notes>
       <segment>
         <source>Charts are not checked for vulnerabilities: no public advisory source lists Helm charts, and a chart&apos;s vulnerabilities are those of its images.</source>
@@ -100963,16 +100982,34 @@
     </unit>
     <unit id="repo.content.no-scanning">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:100</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:103</note>
       </notes>
       <segment>
         <source>This package type is not scanned for vulnerabilities yet.</source>
         <target>Dieser Pakettyp wird noch nicht auf Schwachstellen geprüft.</target>
       </segment>
     </unit>
+    <unit id="repo.content.oci.copied">
+      <notes>
+        <note category="location">src/app/views/repositories/content-shape.ts:114</note>
+      </notes>
+      <segment>
+        <source>Copied</source>
+        <target>Kopiert</target>
+      </segment>
+    </unit>
+    <unit id="repo.content.stored">
+      <notes>
+        <note category="location">src/app/views/repositories/content-shape.ts:129</note>
+      </notes>
+      <segment>
+        <source>Stored</source>
+        <target>Gespeichert</target>
+      </segment>
+    </unit>
     <unit id="repo.content.oci.fill-remote">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:117</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:137</note>
       </notes>
       <segment>
         <source>It fills as clients pull images through it; Set up client shows how.</source>
@@ -100981,7 +101018,7 @@
     </unit>
     <unit id="repo.content.oci.fill">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:118</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:138</note>
       </notes>
       <segment>
         <source>Push an image with your client; Set up client shows how.</source>
@@ -100990,7 +101027,7 @@
     </unit>
     <unit id="repo.content.oci.items">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:120</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:140</note>
       </notes>
       <segment>
         <source>Images</source>
@@ -100999,7 +101036,7 @@
     </unit>
     <unit id="repo.content.oci.item">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:121</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:141</note>
       </notes>
       <segment>
         <source>Image</source>
@@ -101008,7 +101045,7 @@
     </unit>
     <unit id="repo.content.oci.versions">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:122</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:142</note>
       </notes>
       <segment>
         <source>Tags</source>
@@ -101017,7 +101054,7 @@
     </unit>
     <unit id="repo.content.oci.version">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:123</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:143</note>
       </notes>
       <segment>
         <source>Tag</source>
@@ -101026,7 +101063,7 @@
     </unit>
     <unit id="repo.content.oci.filter">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:124</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:144</note>
       </notes>
       <segment>
         <source>Filter images</source>
@@ -101035,7 +101072,7 @@
     </unit>
     <unit id="repo.content.oci.empty-remote3">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:126</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:146</note>
       </notes>
       <segment>
         <source>This repository has cached no images yet.</source>
@@ -101044,7 +101081,7 @@
     </unit>
     <unit id="repo.content.oci.empty3">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:127</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:147</note>
       </notes>
       <segment>
         <source>This repository holds no images yet.</source>
@@ -101053,7 +101090,7 @@
     </unit>
     <unit id="repo.content.oci.fill-others">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:129</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:149</note>
       </notes>
       <segment>
         <source>Members who may push to it fill it with their client.</source>
@@ -101062,7 +101099,7 @@
     </unit>
     <unit id="repo.content.oci.empty-filtered">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:130</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:150</note>
       </notes>
       <segment>
         <source>No image matches the filter.</source>
@@ -101071,8 +101108,8 @@
     </unit>
     <unit id="repo.content.oci.fetched">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:132</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:181</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:152</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:201</note>
       </notes>
       <segment>
         <source>Fetched</source>
@@ -101081,7 +101118,7 @@
     </unit>
     <unit id="repo.content.oci.published">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:133</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:153</note>
       </notes>
       <segment>
         <source>Pushed</source>
@@ -101090,7 +101127,7 @@
     </unit>
     <unit id="repo.content.oci.verb">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:135</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:155</note>
       </notes>
       <segment>
         <source>Pull</source>
@@ -101099,7 +101136,7 @@
     </unit>
     <unit id="repo.content.oci.all-versions">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:138</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:158</note>
       </notes>
       <segment>
         <source>All <ph id="0" equiv="count" disp="count"/> tags</source>
@@ -101108,7 +101145,7 @@
     </unit>
     <unit id="repo.content.fill-remote">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:141</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:161</note>
       </notes>
       <segment>
         <source>It fills as clients fetch through it; Set up client shows how.</source>
@@ -101117,7 +101154,7 @@
     </unit>
     <unit id="repo.content.ollama.fill-remote">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:146</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:166</note>
       </notes>
       <segment>
         <source>It fills as Ollama pulls models through it; Set up client shows how.</source>
@@ -101126,7 +101163,7 @@
     </unit>
     <unit id="repo.content.ollama.fill">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:147</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:167</note>
       </notes>
       <segment>
         <source>Push a model with Ollama; Set up client shows how.</source>
@@ -101135,8 +101172,8 @@
     </unit>
     <unit id="repo.content.hf.items">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:150</note>
         <note category="location">src/app/views/repositories/content-shape.ts:170</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:190</note>
       </notes>
       <segment>
         <source>Models</source>
@@ -101145,8 +101182,8 @@
     </unit>
     <unit id="repo.content.hf.item">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:151</note>
         <note category="location">src/app/views/repositories/content-shape.ts:171</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:191</note>
       </notes>
       <segment>
         <source>Model</source>
@@ -101155,8 +101192,8 @@
     </unit>
     <unit id="repo.content.hf.filter">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:152</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:174</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:172</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:194</note>
       </notes>
       <segment>
         <source>Filter models</source>
@@ -101165,8 +101202,8 @@
     </unit>
     <unit id="repo.content.hf.empty">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:154</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:176</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:174</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:196</note>
       </notes>
       <segment>
         <source>This repository has cached no models yet.</source>
@@ -101175,8 +101212,8 @@
     </unit>
     <unit id="repo.content.ollama.empty">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:155</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:177</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:175</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:197</note>
       </notes>
       <segment>
         <source>This repository holds no models yet.</source>
@@ -101185,7 +101222,7 @@
     </unit>
     <unit id="repo.content.ollama.fill-others">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:157</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:177</note>
       </notes>
       <segment>
         <source>Members who may push to it fill it with Ollama.</source>
@@ -101194,8 +101231,8 @@
     </unit>
     <unit id="repo.content.hf.empty-filtered">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:158</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:180</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:178</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:200</note>
       </notes>
       <segment>
         <source>No model matches the filter.</source>
@@ -101204,7 +101241,7 @@
     </unit>
     <unit id="repo.content.hf.fill">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:167</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:187</note>
       </notes>
       <segment>
         <source>Upload a model with hf upload or Upload files; Set up client shows how.</source>
@@ -101213,7 +101250,7 @@
     </unit>
     <unit id="repo.content.hf.fill-others">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:179</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:199</note>
       </notes>
       <segment>
         <source>Members who may deploy to it upload models with hf upload.</source>
@@ -101222,8 +101259,8 @@
     </unit>
     <unit id="repo.content.published">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:181</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:216</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:201</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:236</note>
       </notes>
       <segment>
         <source>Published</source>
@@ -101232,8 +101269,8 @@
     </unit>
     <unit id="repo.content.files.verb">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:182</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:198</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:202</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:218</note>
       </notes>
       <segment>
         <source>Download</source>
@@ -101242,7 +101279,7 @@
     </unit>
     <unit id="repo.content.hf.all-versions">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:185</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:205</note>
       </notes>
       <segment>
         <source>All <ph id="0" equiv="count" disp="count"/> commits</source>
@@ -101251,7 +101288,7 @@
     </unit>
     <unit id="repo.content.files.fill">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:189</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:209</note>
       </notes>
       <segment>
         <source>Upload files with your client; Set up client shows how.</source>
@@ -101260,7 +101297,7 @@
     </unit>
     <unit id="repo.content.files">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:192</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:212</note>
       </notes>
       <segment>
         <source>Files</source>
@@ -101269,7 +101306,7 @@
     </unit>
     <unit id="repo.content.files.empty-remote">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:194</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:214</note>
       </notes>
       <segment>
         <source>This repository has cached no files yet.</source>
@@ -101278,7 +101315,7 @@
     </unit>
     <unit id="repo.content.files.empty3">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:195</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:215</note>
       </notes>
       <segment>
         <source>This repository holds no files yet.</source>
@@ -101287,7 +101324,7 @@
     </unit>
     <unit id="repo.content.files.fill-others">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:197</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:217</note>
       </notes>
       <segment>
         <source>Members who may upload to it fill it with their client.</source>
@@ -101296,7 +101333,7 @@
     </unit>
     <unit id="repo.content.fill">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:203</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:223</note>
       </notes>
       <segment>
         <source>Publish a package with your client; Set up client shows how.</source>
@@ -101305,7 +101342,7 @@
     </unit>
     <unit id="repo.content.items">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:205</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:225</note>
       </notes>
       <segment>
         <source>Packages</source>
@@ -101314,7 +101351,7 @@
     </unit>
     <unit id="repo.content.item">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:206</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:226</note>
       </notes>
       <segment>
         <source>Package</source>
@@ -101323,7 +101360,7 @@
     </unit>
     <unit id="repo.content.version">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:208</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:228</note>
       </notes>
       <segment>
         <source>Version</source>
@@ -101332,7 +101369,7 @@
     </unit>
     <unit id="repo.content.filter">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:209</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:229</note>
       </notes>
       <segment>
         <source>Filter packages</source>
@@ -101341,7 +101378,7 @@
     </unit>
     <unit id="repo.content.empty-remote3">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:211</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:231</note>
       </notes>
       <segment>
         <source>This repository has cached no packages yet.</source>
@@ -101350,7 +101387,7 @@
     </unit>
     <unit id="repo.content.empty3">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:212</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:232</note>
       </notes>
       <segment>
         <source>This repository holds no packages yet.</source>
@@ -101359,7 +101396,7 @@
     </unit>
     <unit id="repo.content.fill-others">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:214</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:234</note>
       </notes>
       <segment>
         <source>Members who may publish to it fill it with their client.</source>
@@ -101368,7 +101405,7 @@
     </unit>
     <unit id="repo.content.empty-filtered">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:215</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:235</note>
       </notes>
       <segment>
         <source>No package matches the filter.</source>
@@ -101377,7 +101414,7 @@
     </unit>
     <unit id="repo.content.verb">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:218</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:238</note>
       </notes>
       <segment>
         <source>Install</source>
@@ -101386,7 +101423,7 @@
     </unit>
     <unit id="repo.content.all-versions">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:221</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:241</note>
       </notes>
       <segment>
         <source>All <ph id="0" equiv="count" disp="count"/> versions</source>

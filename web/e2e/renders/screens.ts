@@ -66,6 +66,7 @@ import { fileHits, fileSuggestions, installerSha256 } from './search-files';
 import { createHash } from 'node:crypto';
 import { widestRow } from './version-widths';
 import { gradeDetailsVersion, gradeDetailsVersions, javaArchivesVersion, javaArchivesVersions } from './grade-details';
+import { disabledHit, imageArrivals, versionArrivals } from './arrivals';
 import { controllerAtWork, controllerIdle, coverageCounted, scannersWithCalls } from './malware-controller';
 import { markedFile, markedFolder, markedList, markedNewest, markedVersion } from './malware-marks';
 import { malwareWaiting, scanFailedCard, scanStatesList, scanStatesPackage } from './scan-states';
@@ -4908,6 +4909,8 @@ export const screens: readonly Screen[] = [
   // content by its checksum, in three repositories; a long answer with Load more; a text no file matches; a filter that leaves none,
   // with its chips and Clear all filters; and the top bar's field with files under All and under the filter Files.
   { id: 'search-results-files', path: '/ui/search?q=setup&kind=file', kinds: all, walk: fileHits, de: true, tables: searchHits, states: { filters: { widths: [1440, 390] } } },
+  // A file of a disabled repository among the hits (Q-UI-2139): marked Disabled, no address and no command in its row (arrivals.ts).
+  { id: 'search-results-files-disabled', path: '/ui/search?q=setup&kind=file', kinds: ['plain'], walk: disabledHit, de: true },
   {
     id: 'search-results-files-checksum',
     path: `/ui/search?q=${createHash('sha256').update(sharedBytes).digest('hex')}&kind=file`,
@@ -5193,6 +5196,8 @@ export const screens: readonly Screen[] = [
   { id: 'package-npm-prereleases', path: pkg(P, longNamePackage), kinds: ['plain'], walk: manyVersionsHead(true) },
   { id: 'package-npm-three-repositories', path: pkg(P, npmPackage), kinds: all, walk: threeRepositoriesHead, de: true },
   { id: 'package-oci', path: pkg(P, ociPackage), kinds: all, de: true, tables: versionList },
+  // An image whose tags came by different ways (Q-UI-2140): the dates headed Stored, each with Pushed, Copied or Fetched (arrivals.ts).
+  { id: 'package-oci-arrivals', path: pkg(P, ociPackage), kinds: ['plain'], walk: imageArrivals, de: true },
   // An image's page of twelve images: every tag in its row, the header's count of tags, the filter by any tag (Q-UI-1130).
   { id: 'package-oci-many', path: pkg(P, { format: 'oci', name: 'portal/worker' }), kinds: ['plain'], walk: imageTagsFiltered, de: true },
   { id: 'package-nuget', path: pkg(O, nugetPackage), kinds: all, walk: versionHead, de: true },
@@ -5445,6 +5450,8 @@ export const screens: readonly Screen[] = [
   // The tab's findings narrowed by a segment of the card's bar (Q-UI-379).
   { id: 'package-version-npm-graded-critical', path: `${ver(P, gradedPackage, gradedPackage.version)}?severity=critical`, kinds: ['plain'] },
   { id: 'package-version-oci', path: ver(P, ociPackage, '1.4.0'), kinds: all, tables: 'quader-data-table.version-files', de: true },
+  // A tag copied into its repository, held by three repositories that got it by three ways (Q-UI-2140, arrivals.ts).
+  { id: 'package-version-oci-arrivals', path: `${ver(P, ociPackage, '1.4.0')}?tab=details`, kinds: ['plain'], walk: versionArrivals, de: true },
   // An image's facts (formats/oci.md R-OCI-039 to R-OCI-041): six platforms and an attestation, twenty layers each, a configuration of
   // thirty environment entries, labels with addresses and forty steps of history, under three tags; every tab, then the platforms
   // opened; a reader who may not read the config; an image without any annotation; a Helm chart, which is no image.

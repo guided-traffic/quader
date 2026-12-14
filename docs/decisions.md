@@ -13564,10 +13564,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-230 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+231 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 230 questions</summary>
+<summary>Q-API: 231 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13801,6 +13801,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-570](spec/api-and-ui.md#q-api-570--the-description-search-is-held-to-the-artifacts-on-the-in-memory-port-and-on-the-statement) | The description search is held to the artifacts on the in-memory port and on the statement | Decided by the development agent on 2026-12-14 (RS-32) | (a) One case per format in the area `search`, PostgreSQL alone, the version written by the data port | — |
 | [Q-API-571](spec/api-and-ui.md#q-api-571--a-kept-versions-reasons-are-a-closed-list-of-kinds-with-a-detail-on-every-item) | A kept version's reasons are a closed list of kinds with a detail, on every item | Decided by the development agent on 2026-12-14 (RS-40) | (a) `CleanupRunItem.reasons`, an array always present (empty on a row that is not `kept`), of `{kind, detail}` with `kind` an enum of the core's and the formats' kinds; `CleanupRun.kept`; the unsaved preview's `kept` and `keptItems` (at most 20) beside its `items` | — |
 | [Q-API-572](spec/api-and-ui.md#q-api-572--the-reduced-view-of-a-local-repository-says-whether-package-ownership-is-on) | The reduced view of a local repository says whether package ownership is on | Decided by the development agent on 2026-12-14 (SW-6a) | (a) `packageOwnership` (`enforce`, `off`) in the reduced view of a local repository of a format with package names, absent elsewhere | — |
+| [Q-API-573](spec/api-and-ui.md#q-api-573--the-description-of-a-file-names-its-package-as-the-search-does) | The description of a file names its package as the search does | Decided by the development agent on 2026-12-14 (SW-6b) | (a) The same `FilePackage` as the hit, `{id, name, key, version}`, from the same read of the version row | — |
 
 </details>
 
@@ -14160,10 +14161,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTH
 
-146 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+147 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 146 questions</summary>
+<summary>Q-AUTH: 147 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14313,6 +14314,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-689](spec/identity-and-authentication.md#q-auth-689--a-terraform-logins-code-is-256-random-bits-in-place-of-the-poll-secret-and-a-wrong-exchange-spends-it) | A Terraform login's code is 256 random bits in place of the poll secret, and a wrong exchange spends it | Decided by the development agent on 2026-12-14 | (a) The approval issues 256 random bits, whose SHA-256 replaces `poll_secret_sha256` in its transaction; the code lives until the row expires (`auth.cli_login.ttl`); a known code with a wrong verifier or redirect ends the login | — |
 | [Q-AUTH-690](spec/identity-and-authentication.md#q-auth-690--a-terraform-logins-redirect-is-the-loopback-of-the-announced-ports-and-its-approval-page-opens-on-serverbase_url) | A Terraform login's redirect is the loopback of the announced ports, and its approval page opens on server.base_url | Decided by the development agent on 2026-12-14 | (a) `http`, the host `localhost`, `127.0.0.1` or `[::1]`, a port from 10000 to 10010, the path `/login`, nothing else; the approval page opens on `server.base_url`, or the request's base URL where none is set | — |
 | [Q-AUTH-691](spec/identity-and-authentication.md#q-auth-691--the-settings-status-carries-the-bastion-tokens-lifetime) | The settings' status carries the Bastion token's lifetime | Decided by the development agent on 2026-12-14 | (a) `status.bastionTokens` (`defaultTTLSeconds`, `maxTTLSeconds`) of `GET /api/v1/settings/auth` | — |
+| [Q-AUTH-692](spec/identity-and-authentication.md#q-auth-692--the-approval-pages-warning-compares-the-network-the-poll-is-bound-to) | The approval page's warning compares the network the poll is bound to | Decided by the development agent on 2026-12-14 (SW-6b) | (a) Judge it as the poll binding judges a poll; mode `off` by its prefixes; an IPv4 and an IPv6 address say nothing | — |
 
 </details>
 
@@ -17831,10 +17833,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-351 questions on [spec/storage.md](spec/storage.md).
+352 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 351 questions</summary>
+<summary>Q-STOR: 352 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18189,6 +18191,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-791](spec/storage.md#q-stor-791--a-withheld-version-is-matched-in-the-order-of-every-version-of-its-package) | A withheld version is matched in the order of every version of its package | Decided by the development agent on 2026-12-14 (RS-40) | (a) Match it in the order of every version, the withheld included; the live versions' selection stays the order of the live ones alone | — |
 | [Q-STOR-792](spec/storage.md#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can) | The platform journals every format's removal and restore, and its replay goes through the trash can | Decided by the development agent on 2026-12-14 (package SW-3) | (a) The item store journals the files of a person's removal and restore on `artifact.deleted` and `artifact.restored`, the replay moves the live files with the digests into the trash through the format's hooks and lifts only what such an operation holds | [ADR-569](#adr-569--a-format-states-in-its-descriptor-that-it-journals-its-removals-itself) |
 | [Q-STOR-795](spec/storage.md#q-stor-795--a-files-read-of-a-virtual-repository-serves-the-file-a-member-stores) | A `/files/` read of a virtual repository serves the file a member stores | Decided by the development agent on 2026-12-14 (SW-2) | (a) The members' stored files, walked as `servingMember` walks them: a generated item of the virtual repository's own first, then the routing's members that take part, local before remote, the first whose file the caller may read as a read through the virtual repository (the coordinate's `Addressed`: the member's grants, nested gates, a token scope that names the virtual repository, the endpoint's exposure of it); the holder's checks decide, a refusal ends the walk | — |
+| [Q-STOR-797](spec/storage.md#q-stor-797--how-a-version-arrived-is-read-from-the-repositorys-class-and-the-lead-items-upstream-address) | How a version arrived is read from the repository's class and the lead item's upstream address | Decided by the development agent on 2026-12-14 (SW-6b) | (a) Derive it in the view's read: remote is `fetch`, a local repository's lead item with an upstream address is `copy`, else `upload` | — |
 
 </details>
 
@@ -18323,10 +18326,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1059 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1061 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1059 questions</summary>
+<summary>Q-UI: 1061 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19389,6 +19392,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2136](spec/api-and-ui.md#q-ui-2136--a-runs-kept-versions-are-a-count-in-its-outcome-and-a-fold-in-its-details) | A run's kept versions are a count in its outcome and a fold in its details | Decided by the development agent on 2026-12-14 (RS-40) under the owner's rules "simple by default, details on demand" (2026-11-12) and "a hash is a detail" (2026-12-11) | (a) The count in the run's outcome; **Details**, the one word of every finished run on the rule's page (R-UI-163), opens its section (the newest preview opens by itself) with what it did, its skipped repositories, its report and the fold "N versions kept" over one row per kept version and its reasons | — |
 | [Q-UI-2137](spec/api-and-ui.md#q-ui-2137--the-bastion-tokens-lifetime-starts-with-the-installations-default) | The Bastion token's lifetime starts with the installation's default | Decided by the development agent on 2026-12-14 (SW-6a) under the owner's rule "a default is a value in the field, editable, not a hint beside an empty field" (2026-11-12) | (a) The dialog reads `status.bastionTokens` of `GET /api/v1/settings/auth` ([Q-AUTH-691](spec/identity-and-authentication.md#q-auth-691--the-settings-status-carries-the-bastion-tokens-lifetime)) when it opens; **Lifetime in days** starts with the default, the hint names the maximum, and an empty, zero or larger entry is refused before the request | — |
 | [Q-UI-2138](spec/api-and-ui.md#q-ui-2138--a-new-ci-issuers-accepted-audiences-start-with-the-servers-two-defaults) | A new CI issuer's accepted audiences start with the server's two defaults | Decided by the development agent on 2026-12-14 (SW-6a) under the owner's rule "a default is a value in the field" (2026-11-12) | (a) The form builds the two values from the base URL every screen reads (`ServerAddress`, Q-UI-69): the base URL and `npm:<host>`, one per line; a system whose tokens never name this server (Entra) starts empty and required; the field follows the chosen system until the administrator edits it | — |
+| [Q-UI-2139](spec/api-and-ui.md#q-ui-2139--a-file-hit-of-a-disabled-repository-is-marked-and-offers-no-address-or-command) | A file hit of a disabled repository is marked and offers no address or command | Decided by the development agent on 2026-12-14 (SW-6b) | (a) The hit carries `disabled`; the row keeps the file, marks **Where** with the badge **Disabled** and offers no address and no command | — |
+| [Q-UI-2140](spec/api-and-ui.md#q-ui-2140--an-images-date-says-how-each-row-came-to-its-repository-and-mixed-rows-are-headed-stored) | An image's date says how each row came to its repository, and mixed rows are headed Stored | Decided by the development agent on 2026-12-14 (SW-6b) | (a) One word per row from `arrivedBy`: Pushed, Copied, Fetched; the column headed by the rows' one word where they share it, else **Stored** with the word under each date | — |
 
 </details>
 

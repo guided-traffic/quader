@@ -38,7 +38,7 @@ import { VersionSize } from './version-size';
 import { DistTags } from './dist-tags';
 import { SignatureBadge } from '../signatures/signature-badge';
 import { CLAMAV_FORMAT, clamavState, stateRank, stateText } from './clamav-definitions';
-import { arrivedLabel } from '../repositories/content-shape';
+import { arrivalColumn, arrivalWord } from '../repositories/content-shape';
 import { PackageTags } from './package-tags';
 import { ImageTags, listsByContent } from './image-tags';
 import { DeprecationMark } from '../../shared/ui/deprecation-mark';
@@ -325,7 +325,7 @@ export class PackageDetailView {
     ...securityColumns('version', this.graded(), this.malwareShown(), 'vulnerabilities', true),
     // A model's commits by their date; the store's date then gives its room below 64 rem (Q-UI-308).
     ...(this.dated() ? [committedColumn()] : []),
-    { id: 'published', label: this.arrived(), sortable: true, ...(this.dated() ? { narrow: true } : {}) },
+    { id: 'published', label: this.arrived().label, sortable: true, ...(this.dated() ? { narrow: true } : {}) },
     ...(this.downloads()
       ? [
           {
@@ -340,16 +340,12 @@ export class PackageDetailView {
     ...(this.commanded() ? [{ id: 'actions', label: $localize`:@@repo.col.actions:Actions`, hideLabel: true }] : []),
   ]);
   /**
-   * The word of the date the versions arrived (Q-UI-1314): an image's Pushed, or Fetched where only remote repositories hold its newest
-   * version; every other format's Published, and that word while the newest version cannot be read.
+   * The column of the dates the versions arrived (Q-UI-1314, Q-UI-2140), by how each row came to the repository whose date it shows: an
+   * image's Pushed, Copied or Fetched, one word for the column where the rows share it, else **Stored** with each row's word under its
+   * date; every other format's Published. While no row is read, the word every format shares.
    */
-  protected readonly arrived = computed(() =>
-    // While the newest version is not read (its read failed, or runs) its holders are not known: the word every format shares, never
-    // Pushed for an image only remote repositories hold (R-UI-216); a failure stands where the README does.
-    this.latest.hasValue()
-      ? arrivedLabel(this.format(), (valueOf(this.latest)?.repositories ?? []).map((r) => r.class))
-      : contentShapeOf('').publishedLabel,
-  );
+  protected readonly arrived = computed(() => arrivalColumn(this.format(), this.rows().map((r) => r.arrivedBy)));
+  protected readonly arrivalWord = arrivalWord;
   protected readonly imagesText = $localize`:@@pkg.ver.images:Images`;
   protected readonly caption = computed(() =>
     this.images()

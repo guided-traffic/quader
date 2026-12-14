@@ -124,7 +124,7 @@
               [platforms]="storedPlatforms()"
           /></span>
         }
-        <!-- An image's date is Pushed, or Fetched where only remotes hold it; every other format's Published (Q-UI-1314). -->
+        <!-- An image's date says how it came to the repository that holds it longest: Pushed, Copied or Fetched; every other format's Published, or Fetched for a remote's (Q-UI-1314, Q-UI-2140). -->
         <span>{{ arrived() }}&ngsp;<quader-time-ago [at]="d.publishedAt" /></span>
         <quader-version-size [bytes]="d.sizeBytes ?? null" [partial]="d.sizePartial" [spelled]="true" />
         <!-- A model's plain facts beside its size (R-UI-287, Q-UI-2001): parameters, quantization, format and architecture as the model
@@ -1343,6 +1343,10 @@
                         <td>{{ classText(r.class) }}</td>
                         <td>
                           <quader-time-ago [at]="r.publishedAt" absolute="title" />
+                          <!-- How the version came to this repository, where the rows came differently (Q-UI-2140). -->
+                          @if (repositoryDates().perRow) {
+                            <span class="secondary block" data-testid="repository-arrival">{{ arrivalWord(format(), r.arrivedBy) }}</span>
+                          }
                         </td>
                       </tr>
                     }

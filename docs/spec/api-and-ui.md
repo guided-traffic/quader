@@ -1715,9 +1715,12 @@ stored copy, in the repository that holds it. A remote repository's files are fo
   admits a fetch by path, on an unlisted repository (R-GENERIC-018), gives nothing; an endpoint's exposure narrows the rows as it
   narrows the listing (R-EP-014); a Bastion forwards no `/api/v1/` and has no file search (Q-API-503). The include and exclude patterns
   of a repository are not applied, as the Files pages of the management API do not apply them. No total is answered.
-- **Rows.** `FileHit`: `project`, `repository` (the key within it), `format`, `path`, `name`, `size`, `mediaType`, `createdAt`,
+- **Rows.** `FileHit`: `project`, `repository` (the key within it), `disabled` (the repository is disabled, so every download by path
+  answers 404, Q-UI-2139), `format`, `path`, `name`, `size`, `mediaType`, `createdAt`,
   `modifiedAt`, `sha256`, `match` (the rung, with `name`), `package` (`{id, name, key, version}` of the version the file belongs to,
-  `null` otherwise), `contentUrl`, `downloadUrl` and `malware` (as a folder's entry, R-MAL-039).
+  `null` otherwise; the file's description carries the same, Q-API-573), `contentUrl`, `downloadUrl` and `malware` (as a folder's entry,
+  R-MAL-039). Built: `fileHit` of [search_items_api.go](../../internal/api/v1/search_items_api.go), unit
+  `TestR_API_028_AHitOfADisabledRepositorySaysSo`, integration area `search`.
 - **Bounds.** A page reads the rungs one statement each, in order, until it is full; a page reads at most 10,000 rows while it skips
   files the caller may not list, so such a page may hold fewer rows than `limit` and still carry a `nextCursor`. A cursor after a
   row the caller may not read carries the row's id sealed (HMAC), never its name (as a folder's listing, R-STOR-017). Data model and
@@ -1805,7 +1808,7 @@ remain as their owners define them.)
   who may read the version but not the wiki of the repository that holds it, [authorization.md](authorization.md) R-AUTHZ-034),
   `metadata` (a
   format-specific object whose schema the format page owns), `repositories`
-  (`[{"project", "key", "class", "publishedAt"}]`) and `files` (`[{"path", "sizeBytes", "storedAt", "sha256", "sha1", "downloadUrl"}]`;
+  (`[{"project", "key", "class", "publishedAt", "arrivedBy"}]`), `arrivedBy` and `files` (`[{"path", "sizeBytes", "storedAt", "sha256", "sha1", "downloadUrl"}]`;
   `storedAt` is when the file was stored in its repository, a PyPI file's upload time, [pypi.md](formats/pypi.md) R-PYPI-021; `sha1` is
   the blob's, computed at ingest for every file of every format, [storage.md](storage.md) R-STOR-002).
   The members of npm's `metadata` that the UI reads are `distTags`, `dependencies`, `devDependencies`,
@@ -1828,7 +1831,13 @@ remain as their owners define them.)
   UI offers no install command and no download through such a repository
   ([Q-UI-965](#q-ui-965--a-disabled-repository-offers-no-download-address-or-command-and-says-why-once)). `badge` says whether the
   repository's status badges answer the version's state (R-API-087).
-- The `versions` list entries hold `version`, `prerelease`, `publishedAt`, `sizeBytes`, `sizePartial` (R-API-080), `repositories`
+- `arrivedBy` says how the version came to a repository: `upload` (pushed or published there), `copy` (copied there from a remote's
+  stored copy) or `fetch` (a remote fetched it from its upstream), derived from the version's lead item and the repository's class
+  ([storage.md](storage.md) [Q-STOR-797](storage.md#q-stor-797--how-a-version-arrived-is-read-from-the-repositorys-class-and-the-lead-items-upstream-address)).
+  Each entry of `repositories` carries it, a virtual repository its oldest member's; the details carry the one of the repository that
+  holds the version longest, and a list entry the one of its `publishedAt`'s row. Built: `arrivalOf` and `holderEntries` of
+  [view/service.go](../../internal/packages/view/service.go), unit `TestR_API_029_EachHolderSaysHowTheVersionArrivedThere`.
+- The `versions` list entries hold `version`, `prerelease`, `publishedAt`, `arrivedBy`, `sizeBytes`, `sizePartial` (R-API-080), `repositories`
   (the qualified names `<projectKey>/<repoKey>` of the repositories the caller may read), `downloadCount` and `lastDownloadedAt`
   (R-API-065); with `include=digest` also
   `digest`, the content digest the format's version metadata names (an OCI tag: `sha256:…` of its manifest, R-UI-052), absent for a format without one;
@@ -4759,8 +4768,9 @@ The flow and its security properties are owned by
     login" ("npm login", "Command-line login" or "Terraform login" once decided): the registry URL, the host a Terraform login signs in
     to, or the tool's `client_id` and its code; the requesting address, user agent (not for a Terraform login, which the browser started)
     and request time, and until when the login waits; the
-    warning to approve only a login the user just started; a prominent warning when the browser's address differs from the
-    requesting address; and the refused polls with their count, the address and time of the last one and the text of R-AUTH-034.
+    warning to approve only a login the user just started; a prominent warning when the browser is in another network than the
+    requesting address, as the poll binding judges it, and none between an IPv4 and an IPv6 address
+    ([identity-and-authentication.md](identity-and-authentication.md) Q-AUTH-692); and the refused polls with their count, the address and time of the last one and the text of R-AUTH-034.
     While the login is undecided or waits for its client the screen reads it every 2 seconds (R-UI-213), so a refusal before or after
     the decision appears without a reload; leaving the screen stops the refresh. Under **The token**: for npm the access "All your
     repository permissions, without administration" or "Only this registry" (Q-AUTH-641), for a device the scope it asked for, for a
@@ -5259,8 +5269,9 @@ own and no tree across the repositories of a project.
   the file (asked with `authz/check` when **Details** opens); a plain reader sees no block and causes no read. Read when **Details** opens
   and again every 30 seconds while it is open (R-UI-213). The trace is the detail: each row's **Explain** opens the explainer
   (R-UI-028) on that principal and the file, for a reader who may explain another principal (`policies:read` and `identities:read`,
-  Q-AUTHZ-401); a policy's name links its page for a reader of the policies. The link from a file to its package version appears when the API
-  reports one; it reports none today (`package` is always null).
+  Q-AUTHZ-401); a policy's name links its page for a reader of the policies. The facts of a file of a package name its version, a link
+  to the version's page, from the description's `package` ([Q-API-573](#q-api-573--the-description-of-a-file-names-its-package-as-the-search-does));
+  a file of no version names none. Built: `versionLink` of [file-view.ts](../../web/src/app/views/files/file-view.ts).
 - What a plain reader sees: the list, a folder, a file, Download and the copy buttons. Every operation of R-UI-011 is offered only to
   the caller who may use it there ([Q-UI-512](#q-ui-512--the-operations-stand-where-they-act-and-only-for-who-may-use-them)).
 - Empty states: an empty folder ("This folder is empty."), an empty repository (R-UI-052), a filter that matches nothing, and a path
@@ -5522,7 +5533,8 @@ and [search-model.ts](../../web/src/app/features/search/search-model.ts); nothin
   **Where** (`<project>/<repository>`, each part a link), **Malware scan** (R-UI-255), **Last change** (relative, the reader's form of
   the time as its title, R-UI-250) and the row's act: the terminal sign (H-2173) with the file's download address and the clients'
   commands that fetch it by its path, the same in every row whatever the format (R-GENERIC-017, R-API-025), none in a system repository
-  (Q-UI-898). The size stands under the name, not in a column, and the cells keep 12 px each side, so that the hits stay a table at
+  (Q-UI-898) and none for a file of a disabled repository, whose **Where** carries the badge **Disabled** with why as its tooltip
+  (`disabled` of the hit, [Q-UI-2139](#q-ui-2139--a-file-hit-of-a-disabled-repository-is-marked-and-offers-no-address-or-command)). The size stands under the name, not in a column, and the cells keep 12 px each side, so that the hits stay a table at
   1,024 px with the side bar pinned
   ([Q-UI-1764](#q-ui-1764--a-file-hit-is-a-table-row-at-1024-px-its-size-under-its-name-and-one-act-for-every-format)).
   **Name** sorts by the name and, chosen again, returns to the best match; **Last change** sorts newest first, then oldest first
@@ -9157,7 +9169,8 @@ owner's reference screen's; its look is Quader's own.
   each value opens its own details; the grade's column and **Security** sort by the grade; the grade's counts wrap between their parts. A table without grades keeps **Malware scan** alone (an
   Ansible collection, a Debian package), one without malware states **Vulnerabilities** alone; grades show only when the answer carries
   one other than N/A: a format that is not scanned and a package of internal names are N/A in every row, Q-UI-377), **Published** (an image's
-  **Pushed**, or **Fetched** where only remote repositories hold its newest version, [Q-UI-1314](#q-ui-1314--an-images-date-is-pushed-or-fetched-on-every-screen)),
+  **Pushed**, **Copied** or **Fetched** by how each row came to its repository, headed **Stored** with the word under each date where the
+  rows came differently, [Q-UI-2140](#q-ui-2140--an-images-date-says-how-each-row-came-to-its-repository-and-mixed-rows-are-headed-stored)),
   **Last download** (R-API-065, R-API-079; "Never" for a version no client downloaded, with a help text and a title, Q-API-342), under
   it the version's downloads ("410 downloads", [R-UI-222](#r-ui-222--every-table-of-versions-says-each-versions-downloads-and-an-images-digest)), and **Repositories** only when the versions differ in the
   repositories that hold them ([Q-UI-457](#q-ui-457--the-column-repositories-appears-only-when-the-versions-are-held-by-different-repositories);
@@ -9221,7 +9234,8 @@ page's width. Not chosen by the owner: a row that opens inside the table, and a 
   image's digest), which a list's row resolves its panel with too ([R-UI-269](#r-ui-269--every-list-of-things-a-client-fetches-offers-its-command),
   [Q-UI-1634](#q-ui-1634--a-rows-command-is-resolved-when-its-panel-opens)).
 - **Facts**, one line with the style guide's separator: the grade with the total and the fixable findings (R-UI-112), a link to
-  the tab Vulnerabilities; when it was published (an image's **Pushed** or **Fetched**, Q-UI-1314); its size (R-API-080); when a client
+  the tab Vulnerabilities; when it was published (an image's **Pushed**, **Copied** or **Fetched**, by how it came to the repository that
+  holds it longest, Q-UI-2140); its size (R-API-080); when a client
   last downloaded it (R-API-065, "never"); its downloads; its licences, a link to the licence's address where the version declares one.
   Under them the version's links in one row, and the note that it runs an install script ([R-UI-221](#r-ui-221--a-versions-general-properties-read-the-same-in-every-format)). Below them the
   banners **Unlisted.**, **Blocked in <repository>** and **Deprecated.**
@@ -11814,8 +11828,8 @@ the toast's **Details** in [failure-dialog.ts](../../web/src/app/shared/failure-
   its failure stays until a read answers. A place to install from whose server's address failed is not kept: the next panel reads it
   again. A statement such a read decides shows the read's failure in its place while it lasts, never a fact it cannot know: a
   repository's page says whether its format is scanned from the formats, the offline commands of the malware settings and the advisory
-  sources name the server's address, and a package's page calls an image's date Pushed or Fetched by the holders of its newest version
-  (the word every format shares while that version is not read).
+  sources name the server's address, and a package's page words an image's date by how each version arrived, which every row of the list
+  carries (Q-UI-2140).
 - **One cause, one notice** ([Q-UI-1185](#q-ui-1185--notices-of-one-cause-in-one-place-are-one-notice-by-themselves)): notices shown
   at once in one place (the page, or one overlay) whose failures have the same status, code and server's sentence are one notice, the
   first in the page's order, which names every call and whose Retry reads every view; the others show nothing. Every
@@ -12095,7 +12109,8 @@ stands from 1,024 px beside the side bar
 - **Digest**: an image's row has its size under its tags, and at the end of that line the checksums button that opens its manifest's
   digest whole with its copy (R-UI-283, [Q-UI-1959](#q-ui-1959--a-rows-hashes-open-from-a-checksums-button-at-the-end-of-its-size)); the
   tag's page has it in Details.
-- The date's column is the format's word ([Q-UI-1314](#q-ui-1314--an-images-date-is-pushed-or-fetched-on-every-screen)).
+- The date's column is the format's word, by how the rows arrived ([Q-UI-1314](#q-ui-1314--an-images-date-is-pushed-or-fetched-on-every-screen),
+  [Q-UI-2140](#q-ui-2140--an-images-date-says-how-each-row-came-to-its-repository-and-mixed-rows-are-headed-stored)).
 - The marks **Deprecated** and **Unlisted** of R-API-085 stand beside a version's name as **Pre-release** does, and wrap between each
   other and the signature badge, as an image's tags wrap.
 
@@ -33285,8 +33300,10 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 | (b) Published everywhere | | One word | An image is not published, and the content says Pushed |
 
 **Choice:** (a). A virtual repository holds nothing of its own and does not count. The Repositories table of a version's page takes the
-same word. Gap: [H-2172](#h-2172--an-images-date-word-follows-the-versions-holders-not-each-row). **Applied in the spec:** R-UI-110,
-R-UI-111, R-UI-222. Code: `arrivedLabel` of [content-shape.ts](../../web/src/app/views/repositories/content-shape.ts).
+same word. *Extended on 2026-12-14* by [Q-UI-2140](#q-ui-2140--an-images-date-says-how-each-row-came-to-its-repository-and-mixed-rows-are-headed-stored): the word follows how each row arrived, which the
+server states, and Copied joins the two; [H-2172](#h-2172--an-images-date-word-follows-the-versions-holders-not-each-row) is closed.
+**Applied in the spec:** R-UI-110, R-UI-111, R-UI-222. Code: `arrivalWord` and `arrivalColumn` of
+[content-shape.ts](../../web/src/app/views/repositories/content-shape.ts).
 
 ### Q-UI-1315 · An install script is said under the facts, where a person decides
 
@@ -40831,14 +40848,74 @@ Context: the server stores no description it would have to word (Q-UI-1653); the
 
 **Choice:** (a). **Applied in the spec:** R-UI-214, [identity-and-authentication.md](identity-and-authentication.md) Q-AUTH-688.
 
+### Q-UI-2139 · A file hit of a disabled repository is marked and offers no address or command
+
+Status: **Decided by the development agent** on 2026-12-14 (SW-6b) — selected from the options below; it stands until the owner objects.
+Built: `disabled` of `FileHit` (`fileHit` of [search_items_api.go](../../internal/api/v1/search_items_api.go)), the row of
+[search-files.ts](../../web/src/app/features/search/search-files.ts); unit `TestR_API_028_AHitOfADisabledRepositorySaysSo`, component
+test "R-UI-015 a file of a disabled repository offers no address and no command", integration area `search`.
+
+Context: a disabled repository answers every download by path 404, and its folder offers no file's address (Q-UI-965); a hit of the file
+search did not know its repository was disabled (H-2690).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The hit carries `disabled`; the row keeps the file, marks **Where** with the badge **Disabled** and offers no address and no command (chosen) | The file is still found and its page still opens, as in the folder; one member, read from the repository the hit already resolves | One badge more in a row |
+| (b) Leave disabled repositories out of the search | Nothing to show | A reader who looks for a file by its checksum does not learn that a disabled repository holds it |
+| (c) Offer the address and let it answer 404 | Nothing to build | The act fails, which is the gap |
+
+**Choice:** (a). The badge's tooltip says that nobody can download the file until the repository is enabled again. **Applied in the
+spec:** R-UI-015, R-API-028; [H-2690](#h-2690--a-file-of-a-disabled-repository-offers-its-address-in-the-search) closed.
+
+### Q-UI-2140 · An image's date says how each row came to its repository, and mixed rows are headed Stored
+
+Status: **Decided by the development agent** on 2026-12-14 (SW-6b) — selected from the options below; it stands until the owner objects.
+Built: `arrivalWord` and `arrivalColumn` of [content-shape.ts](../../web/src/app/views/repositories/content-shape.ts), used by the version
+table of a package, a repository's versions of an item and a version's facts and Repositories table; the server's `arrivedBy`
+([storage.md](storage.md) Q-STOR-797). Component tests "R-UI-110 an image whose rows came differently heads its dates Stored" and
+"R-UI-110 an image copied into a repository reads Copied".
+
+Context: Q-UI-1314 gave one word per screen from the version's holders, so a row could read Pushed for an image a remote fetched
+(H-2172). The server now states per repository whether a version was uploaded, copied or fetched.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One word per row from `arrivedBy`: Pushed, Copied, Fetched; the column headed by the rows' one word where they share it, else **Stored** with the word under each date (chosen) | Each row says what happened to it; a table of one kind keeps its single header and adds nothing | A mixed table has a second line under each date |
+| (b) The header from the newest version, as before, and the word only in the facts | No second line | A row reads what another row did, the gap |
+| (c) **Stored** always, the word in every row | One rule | Every table of pushed images gains a word it repeats in every row |
+
+**Choice:** (a). Other formats keep **Published**, which a copy keeps too; a remote's fetch reads **Fetched** for a model, as before.
+A version's facts say the word of the repository that holds it longest. Fetched stays the word of a remote's fetch (Q-UI-1314, Q-UI-217);
+Cached was weighed and not taken, since every screen already says Fetched. **Applied in the spec:** R-UI-110, R-UI-111, R-UI-222,
+Q-UI-1314; [H-2172](#h-2172--an-images-date-word-follows-the-versions-holders-not-each-row) closed.
+
+### Q-API-573 · The description of a file names its package as the search does
+
+Status: **Decided by the development agent** on 2026-12-14 (SW-6b) — selected from the options below; it stands until the owner objects.
+Built: `ItemVersion` of [files/search.go](../../internal/files/search.go), `GetItem` of [items_api.go](../../internal/api/v1/items_api.go),
+`FilePackage` in the OpenAPI document; unit `TestR_STOR_016_TheDescriptionNamesTheFilesPackageAsTheSearchDoes`, integration area
+`search`, component test "R-UI-010 a file of a package links the version it belongs to".
+
+Context: `GET …/items` answered `package: null` for every file while the file search filled `package` from the file's version row
+(H-2611); the file page could not link its version.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The same `FilePackage` as the hit, `{id, name, key, version}`, from the same read of the version row (chosen) | One shape and one read for both answers; the page builds the version's link from `key` and `version` | `lead` of the earlier example is gone |
+| (b) Keep `{name, version, lead}` | Says whether the file is the version's lead file | A second shape for the same thing; the link needs the normalized name, which it lacks |
+
+**Choice:** (a). `null` for a file of no version, a folder and a deploy's answer. **Applied in the spec:** [storage.md](storage.md)
+R-STOR-016, R-UI-010, R-API-028; [H-2611](#h-2611--the-description-of-a-file-names-no-package-only-the-search-does) closed.
+
 ## What this does not cover
 
 ### H-2690 · A file of a disabled repository offers its address in the search
 
 Stage: R-UI-015, the tab Files. A disabled repository answers every download by path 404, so its folder offers no file's address
 (Q-UI-965); a row of the file search does not know that its repository is disabled (`FileHit` carries no such member) and offers the
-address or the clients' commands, which then answer 404. Live for every disabled repository's files a reader may still list. What would
-end it: a member `disabled` of `FileHit`, or the scope leaving disabled repositories out.
+address or the clients' commands, which then answer 404. **Closed on 2026-12-14** by
+[Q-UI-2139](#q-ui-2139--a-file-hit-of-a-disabled-repository-is-marked-and-offers-no-address-or-command): the hit carries `disabled`, and
+the row offers no address and no command.
 
 ### H-2691 · The drawer's repositories are a list of every readable repository
 
@@ -40856,7 +40933,9 @@ reader who wants to know which images carry a layer with a known vulnerability, 
 ### H-2611 · The description of a file names no package; only the search does
 
 Stage: `GET /api/v1/repositories/{repoKey}/items` keeps `package: null` (R-UI-010 links a file to its version "when the API reports
-one"); the file search fills `package` from `items.version_id` with the same join. Live; a small later change of the description.
+one"); the file search fills `package` from `items.version_id` with the same join. **Closed on 2026-12-14** by
+[Q-API-573](#q-api-573--the-description-of-a-file-names-its-package-as-the-search-does): the description fills `package` as the hit
+does, and the file page links the version.
 
 ### H-2612 · A name of letters outside ASCII is matched as a part through a wider read
 
@@ -40900,13 +40979,17 @@ name, a partner); dormant where the owners are the project's members.
 Stage: R-UI-150's members source (Q-UI-1731). `GET /api/v1/projects/{key}/members` has no paging, so the field of a Maintainer reads every
 member when **Names** opens and searches them in the browser. Not measured for a project of hundreds of members; dormant until one exists.
 
-### H-2760 · The approval page's warning of another address compares exact addresses
+### H-2760 · The approval page's warning misjudges a pool wider than the binding and an IPv4 and IPv6 pair
 
 Stage: R-UI-004, the prominent warning of `/cli-login/{publicId}`. Subject: `addressDiffers` of `GET /api/v1/auth/cli-logins/{publicId}`
 compares the browser's address with the starting one exactly, while npm's poll is bound to the network (`/24`, `/56`, R-AUTH-034). A
 browser that reaches Quader over IPv6 while npm on the same machine starts over IPv4, or through another address of the same egress pool,
-is warned that the login came from elsewhere. Live on every dual-stack network and behind egress pools; what makes it real is a person
-who learns to ignore the warning. Nothing of it reaches a token: the warning decides nothing.
+is warned that the login came from elsewhere. **Narrowed on 2026-12-14** by
+[Q-AUTH-692](identity-and-authentication.md#q-auth-692--the-approval-pages-warning-compares-the-network-the-poll-is-bound-to): the
+warning judges the network as the poll binding does, its prefixes and equivalent ranges, and says nothing between an IPv4 and an IPv6
+address. What remains: an egress pool wider than the prefix and not configured as an equivalent range still warns of its own login,
+as its poll is refused; and a login started over IPv4 and approved over IPv6 from another machine is not warned of. Live behind such a
+pool and on dual-stack networks; the warning decides nothing, and the token goes only to a poll the binding admits.
 
 ### H-2221 · A Helm chart's dependencies are not matched to the charts Quader holds
 
@@ -40970,7 +41053,9 @@ subject ("keine Schwachstellen", "keine Malware").
 Stage: `arrivedLabel` (Q-UI-1314). Subject: an image a local and a remote repository both hold, and a table whose rows are held by
 different classes. The word is one per screen: Pushed where any holder is local, Fetched where all are remote, read from the version (its
 page) or from the package's newest version (its table). A row of an image only a remote holds, in a table whose newest version a local
-repository holds, reads Pushed. Dormant: no installation holds one image name in a local and a remote repository of one project today.
+repository holds, reads Pushed. **Closed on 2026-12-14** by [Q-UI-2140](#q-ui-2140--an-images-date-says-how-each-row-came-to-its-repository-and-mixed-rows-are-headed-stored):
+each row reads how it came to its repository (Pushed, Copied, Fetched), from `arrivedBy`. What remains: a copy between two local
+repositories reads Pushed ([storage.md](storage.md) [H-3680](storage.md#h-3680--a-version-copied-from-a-local-repository-reads-as-uploaded)).
 
 ### H-2143 · A version whose documentation is none shows no changelog on its tab
 

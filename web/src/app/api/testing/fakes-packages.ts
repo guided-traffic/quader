@@ -139,6 +139,7 @@ function ollamaVersion(tag: string, metadata: Record<string, unknown>, manifestS
     version: tag,
     prerelease: false,
     publishedAt: '2026-12-05T00:00:00.000Z',
+    arrivedBy: 'upload',
     licenses: [],
     keywords: [],
     sizeBytes: 2_019_393_798,
@@ -147,7 +148,7 @@ function ollamaVersion(tag: string, metadata: Record<string, unknown>, manifestS
     lastDownloadedAt: null,
     hasReadme: false,
     metadata,
-    repositories: [{ key: 'web/ollama-local', class: 'local', publishedAt: '2026-12-05T00:00:00.000Z', available: true, badge: false }],
+    repositories: [{ key: 'web/ollama-local', class: 'local', publishedAt: '2026-12-05T00:00:00.000Z', arrivedBy: 'upload', available: true, badge: false }],
     files: [
       {
         path,
@@ -231,6 +232,7 @@ function version(
     version: v,
     prerelease: v.includes('-'),
     publishedAt: '2026-10-20T09:12:44.512Z',
+    arrivedBy: 'upload',
     licenses: ['MIT'],
     keywords: name === '@team-a/ui' ? ['ui', 'web-components'] : [],
     sizeBytes: 48213,
@@ -256,8 +258,8 @@ function version(
       publisher: 'ada',
     },
     repositories: [
-      { key: 'web/npm-local', class: 'local', publishedAt: '2026-10-20T09:12:44.512Z', available: true, badge: false },
-      { key: 'web/npm-all', class: 'virtual', publishedAt: '2026-10-20T09:12:44.512Z', available: true, badge: false },
+      { key: 'web/npm-local', class: 'local', publishedAt: '2026-10-20T09:12:44.512Z', arrivedBy: 'upload', available: true, badge: false },
+      { key: 'web/npm-all', class: 'virtual', publishedAt: '2026-10-20T09:12:44.512Z', arrivedBy: 'upload', available: true, badge: false },
     ],
     files: [
       {
@@ -295,6 +297,7 @@ function nugetVersion(v: string, over: Partial<FakeVersion> = {}): FakeVersion {
     version: v,
     prerelease: v.includes('-'),
     publishedAt: '2026-10-25T00:00:00.000Z',
+    arrivedBy: 'upload',
     licenses: ['MIT'],
     keywords: ['logging', 'diagnostics'],
     sizeBytes: 20480,
@@ -325,7 +328,7 @@ function nugetVersion(v: string, over: Partial<FakeVersion> = {}): FakeVersion {
         { targetFramework: 'net462', dependencies: [] },
       ],
     },
-    repositories: [{ key: 'web/nuget-local', class: 'local', publishedAt: '2026-10-25T00:00:00.000Z', available: true, badge: false }],
+    repositories: [{ key: 'web/nuget-local', class: 'local', publishedAt: '2026-10-25T00:00:00.000Z', arrivedBy: 'upload', available: true, badge: false }],
     files: [
       {
         path: file,
@@ -390,6 +393,7 @@ function ociVersion(tag: string, metadata: Record<string, unknown>, manifestSize
     version: tag,
     prerelease: false,
     publishedAt: '2026-11-05T00:00:00.000Z',
+    arrivedBy: 'upload',
     licenses: [],
     keywords: [],
     sizeBytes: manifestSize,
@@ -398,7 +402,7 @@ function ociVersion(tag: string, metadata: Record<string, unknown>, manifestSize
     lastDownloadedAt: null,
     hasReadme: false,
     metadata,
-    repositories: [{ key: 'web/oci-local', class: 'local', publishedAt: '2026-11-05T00:00:00.000Z', available: true, badge: false }],
+    repositories: [{ key: 'web/oci-local', class: 'local', publishedAt: '2026-11-05T00:00:00.000Z', arrivedBy: 'upload', available: true, badge: false }],
     files: [file(`team/app/_tags/${tag}`)],
     readme: null,
     ...over,
@@ -509,6 +513,7 @@ function debVersion(v: string, metadata: Record<string, unknown>, over: Partial<
     version: v,
     prerelease: false,
     publishedAt: '2026-11-08T00:00:00.000Z',
+    arrivedBy: 'upload',
     licenses: [],
     keywords: [],
     sizeBytes: 112_264,
@@ -517,7 +522,7 @@ function debVersion(v: string, metadata: Record<string, unknown>, over: Partial<
     lastDownloadedAt: null,
     hasReadme: false,
     metadata,
-    repositories: [{ key: 'web/deb-local', class: 'local', publishedAt: '2026-11-08T00:00:00.000Z', available: true, badge: false }],
+    repositories: [{ key: 'web/deb-local', class: 'local', publishedAt: '2026-11-08T00:00:00.000Z', arrivedBy: 'upload', available: true, badge: false }],
     files: [file('amd64'), file('arm64')],
     readme: null,
     ...over,
@@ -580,6 +585,7 @@ function modelVersion(
     version: commit,
     prerelease: false,
     publishedAt,
+    arrivedBy: 'fetch',
     licenses: [],
     keywords: [],
     sizeBytes: files.reduce((n, f) => n + f.sizeBytes, 0),
@@ -595,7 +601,7 @@ function modelVersion(
       files: listing,
       fileCount: listing.length,
     },
-    repositories: [{ key: 'web/hf-remote', class: 'remote', publishedAt, available: true, badge: false }],
+    repositories: [{ key: 'web/hf-remote', class: 'remote', publishedAt, arrivedBy: 'fetch', available: true, badge: false }],
     files,
     readme: null,
   };
@@ -726,6 +732,7 @@ function ansibleVersion(v: string, metadata: Record<string, unknown>, over: Part
     version: v,
     prerelease: false,
     publishedAt: '2026-11-08T00:00:00.000Z',
+    arrivedBy: 'upload',
     licenses: [],
     keywords: ['tools', 'linux'],
     sizeBytes: 20_480,
@@ -734,7 +741,7 @@ function ansibleVersion(v: string, metadata: Record<string, unknown>, over: Part
     lastDownloadedAt: null,
     hasReadme: false,
     metadata,
-    repositories: [{ key: 'web/ansible-local', class: 'local', publishedAt: '2026-11-08T00:00:00.000Z', available: true, badge: false }],
+    repositories: [{ key: 'web/ansible-local', class: 'local', publishedAt: '2026-11-08T00:00:00.000Z', arrivedBy: 'upload', available: true, badge: false }],
     files: [
       {
         path,
@@ -804,6 +811,7 @@ export function terraformProviderFixture(fake: FakePackagesApi): void {
     version: '0.3.0',
     prerelease: false,
     publishedAt: '2026-12-01T00:00:00.000Z',
+    arrivedBy: 'upload',
     licenses: [],
     keywords: [],
     sizeBytes: 2048,
@@ -812,7 +820,7 @@ export function terraformProviderFixture(fake: FakePackagesApi): void {
     lastDownloadedAt: null,
     hasReadme: false,
     metadata: { kind: 'provider', protocols: ['6.0'], keyId: '13A145FFB4E19BB6', platforms: files },
-    repositories: [{ key: 'infra/terraform', class: 'local', publishedAt: '2026-12-01T00:00:00.000Z', available: true, badge: false }],
+    repositories: [{ key: 'infra/terraform', class: 'local', publishedAt: '2026-12-01T00:00:00.000Z', arrivedBy: 'upload', available: true, badge: false }],
     files: files.map((f) => ({
       path: `providers/acme/inventory/0.3.0/${f.file}`,
       sizeBytes: 1024,
@@ -860,6 +868,7 @@ export function terraformModuleFixture(fake: FakePackagesApi, extra = 0): void {
     version: '1.2.0',
     prerelease: false,
     publishedAt: '2026-12-01T00:00:00.000Z',
+    arrivedBy: 'upload',
     licenses: [],
     keywords: [],
     sizeBytes: 2048,
@@ -883,7 +892,7 @@ export function terraformModuleFixture(fake: FakePackagesApi, extra = 0): void {
         },
       },
     },
-    repositories: [{ key: 'infra/terraform', class: 'local', publishedAt: '2026-12-01T00:00:00.000Z', available: true, badge: false }],
+    repositories: [{ key: 'infra/terraform', class: 'local', publishedAt: '2026-12-01T00:00:00.000Z', arrivedBy: 'upload', available: true, badge: false }],
     files: [
       {
         path: 'modules/acme/network/aws/1.2.0.tar.gz',
@@ -948,6 +957,7 @@ export function pypiFixture(fake: FakePackagesApi): void {
     version: '2.1.0',
     prerelease: false,
     publishedAt: '2026-12-01T00:00:00.000Z',
+    arrivedBy: 'upload',
     licenses: ['MIT'],
     keywords: [],
     sizeBytes: 4 * 6_144,
@@ -962,7 +972,7 @@ export function pypiFixture(fake: FakePackagesApi): void {
       extras: ['yaml'],
       projectUrls: [{ label: 'Source', url: 'https://git.example.com/acme/client' }],
     },
-    repositories: [{ key: 'web/pypi-local', class: 'local', publishedAt: '2026-12-01T00:00:00.000Z', available: true, badge: false }],
+    repositories: [{ key: 'web/pypi-local', class: 'local', publishedAt: '2026-12-01T00:00:00.000Z', arrivedBy: 'upload', available: true, badge: false }],
     files: names.map((n, i) => ({
       path: `packages/acme-client/${n}`,
       sizeBytes: 6_144,
@@ -1049,6 +1059,7 @@ export function roleFixture(fake: FakePackagesApi, readme: 'available' | 'queued
     version: '2.0.0',
     prerelease: false,
     publishedAt: '2026-11-24T00:00:00.000Z',
+    arrivedBy: 'fetch',
     licenses: [],
     keywords: [],
     sizeBytes: 6_144,
@@ -1063,7 +1074,7 @@ export function roleFixture(fake: FakePackagesApi, readme: 'available' | 'queued
       },
       repositoryUrl: 'https://github.com/geerlingguy/ansible-role-pip',
     },
-    repositories: [{ key: 'web/galaxy', class: 'remote', publishedAt: '2026-11-24T00:00:00.000Z', available: true, badge: false }],
+    repositories: [{ key: 'web/galaxy', class: 'remote', publishedAt: '2026-11-24T00:00:00.000Z', arrivedBy: 'fetch', available: true, badge: false }],
     files: [
       {
         path,
@@ -1313,6 +1324,11 @@ export class FakePackagesApi extends PackagesApi {
             version: v.version,
             prerelease: v.prerelease,
             publishedAt: v.publishedAt,
+            // The row of the one repository a list is narrowed to, else the version's oldest (Q-STOR-797).
+            arrivedBy:
+              filters.repository?.length === 1
+                ? (v.repositories.find((r) => r.key === filters.repository?.[0])?.arrivedBy ?? v.arrivedBy)
+                : v.arrivedBy,
             sizeBytes: v.sizeBytes,
             sizePartial: v.sizePartial,
             repositories: v.repositories.map((r) => r.key),

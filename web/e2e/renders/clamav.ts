@@ -140,6 +140,7 @@ function versionSummary(v: Version): Schema<'PackageVersionSummary'> {
     version: v.version,
     prerelease: false,
     publishedAt: iso(v.builtAgo - 40 * 60_000),
+    arrivedBy: 'upload',
     sizeBytes: v.state === 'files_removed' ? 0 : v.size,
     sizePartial: false,
     repositories: [REPO],
@@ -173,7 +174,7 @@ function versionDetail(db: string, v: Version): Schema<'PackageVersion'> {
     keywords: [],
     hasReadme: false,
     metadata: metadata(db, v),
-    repositories: [{ key: REPO, class: 'local', publishedAt: iso(v.builtAgo - 40 * 60_000), available: true, badge: false }],
+    repositories: [{ key: REPO, class: 'local', publishedAt: iso(v.builtAgo - 40 * 60_000), arrivedBy: 'upload', available: true, badge: false }],
     files,
   };
 }

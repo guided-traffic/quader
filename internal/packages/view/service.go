@@ -1029,6 +1029,58 @@ type versionGroup struct {
 
 func (g versionGroup) primary() q.PackageViewVersionsRow { return g.rows[0] }
 
+// shown is the row whose date and arrival a list shows: in a list narrowed to repositories (only, virtual ones expanded), the oldest
+// row of those, whose dates order the list; else the oldest row.
+func (g versionGroup) shown(only []int64) q.PackageViewVersionsRow {
+	for _, r := range g.rows {
+		if slices.Contains(only, r.RepoID) {
+			return r
+		}
+	}
+	return g.rows[0]
+}
+
+// arrivalOf is how the version of a row came to be in its repository (Q-STOR-797): a remote fetched it; a local repository took it by
+// a copy from a remote where its lead item keeps the upstream address, else by an upload. A copy between local repositories carries no
+// upstream address and reads as an upload (H-3680).
+func arrivalOf(r q.PackageViewVersionsRow) Arrival {
+	switch {
+	case r.RepoClass == string(repository.Remote):
+		return ArrivalFetch
+	case r.Copied:
+		return ArrivalCopy
+	}
+	return ArrivalUpload
+}
+
+// holderEntries are the repositories that show a version, from its rows: each physical repository with its oldest row's date and how
+// the version arrived there, and each virtual repository that contains one with the oldest of its members' (a virtual repository holds
+// nothing of its own).
+func holderEntries(sc Scope, rows []q.PackageViewVersionsRow) []RepositoryEntry {
+	oldest := map[int64]q.PackageViewVersionsRow{}
+	var held []int64
+	for _, r := range rows {
+		held = append(held, r.RepoID)
+		if o, ok := oldest[r.RepoID]; !ok || r.CreatedAt.Time.Before(o.CreatedAt.Time) {
+			oldest[r.RepoID] = r
+		}
+	}
+	var out []RepositoryEntry
+	for _, id := range sc.holders(held) {
+		class, _ := sc.topo.Class(id)
+		r, ok := oldest[id]
+		if !ok {
+			for _, m := range sc.topo.Members(id) {
+				if o, found := oldest[m]; found && (!ok || o.CreatedAt.Time.Before(r.CreatedAt.Time)) {
+					r, ok = o, true
+				}
+			}
+		}
+		out = append(out, RepositoryEntry{Repo: sc.topo.Name(id), Class: string(class), PublishedAt: r.CreatedAt.Time, ArrivedBy: arrivalOf(r)})
+	}
+	return out
+}
+
 func (g versionGroup) downloads() (n int64) {
 	for _, r := range g.rows {
 		n += r.Downloads
@@ -1193,9 +1245,9 @@ func (s *Service) Versions(ctx context.Context, sc Scope, format, name string, f
 		if !ok {
 			continue // removed between the two reads; the next request is right
 		}
-		files := g.primary().SizeBytes
+		files, shown := g.primary().SizeBytes, g.shown(only)
 		out = append(out, VersionSummary{
-			Version: k.version, Prerelease: a.Prerelease(k.version), PublishedAt: g.published,
+			Version: k.version, Prerelease: a.Prerelease(k.version), PublishedAt: shown.CreatedAt.Time, ArrivedBy: arrivalOf(shown),
 			SizeBytes: &files, Repositories: sc.topo.Names(sc.holders(g.repoIDs())), DownloadCount: g.downloads(),
 			LastDownloadedAt: g.lastDownload(), Unranked: k.unranked,
 			VersionID: g.primary().VersionID, Repo: sc.topo.Name(g.primary().RepoID),
@@ -1692,31 +1744,11 @@ func (s *Service) Version(ctx context.Context, sc Scope, format, name, version s
 	files := pri.SizeBytes
 	d := VersionDetail{
 		PackageID: ID(format, name), Format: format, Name: pri.DisplayName, Version: version,
-		Prerelease: a.Prerelease(version), PublishedAt: g.published,
+		Prerelease: a.Prerelease(version), PublishedAt: g.published, ArrivedBy: arrivalOf(pri),
 		SizeBytes: &files, DownloadCount: g.downloads(), LastDownloadedAt: g.lastDownload(), Repo: sc.topo.Name(pri.RepoID),
 		VersionID: pri.VersionID, Licenses: []string{}, Keywords: []string{}, Metadata: map[string]any{},
 	}
-	earliest := map[int64]time.Time{}
-	var held []int64
-	for _, r := range g.rows {
-		held = append(held, r.RepoID)
-		if t, ok := earliest[r.RepoID]; !ok || r.CreatedAt.Time.Before(t) {
-			earliest[r.RepoID] = r.CreatedAt.Time
-		}
-	}
-	// A virtual repository shows the oldest copy of its members.
-	for _, id := range sc.holders(held) {
-		class, _ := sc.topo.Class(id)
-		at, ok := earliest[id]
-		if !ok {
-			for _, m := range sc.topo.Members(id) {
-				if t, found := earliest[m]; found && (at.IsZero() || t.Before(at)) {
-					at = t
-				}
-			}
-		}
-		d.Repositories = append(d.Repositories, RepositoryEntry{Repo: sc.topo.Name(id), Class: string(class), PublishedAt: at})
-	}
+	d.Repositories = holderEntries(sc, g.rows)
 	// The visible versions are read when the format asks about one (npm's dist-tags): a format that does not ask reads none of them, so
 	// the detail of one tag of an image with many costs no read of every tag (Q-OCI-267).
 	var visible map[string]bool

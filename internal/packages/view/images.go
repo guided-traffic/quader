@@ -259,15 +259,20 @@ func (s *Service) imageSummaries(ctx context.Context, sc Scope, a Adapter, forma
 	if err != nil {
 		return nil, err
 	}
+	var only []int64
+	if f.HasRepositories {
+		only = sc.topo.Expand(sc.topo.IDs(f.Repositories))
+	}
 	out := make([]VersionSummary, 0, len(entries))
 	for _, e := range entries {
 		g, ok := groupOf[e.key.version]
 		if !ok {
 			continue // removed between the reads; the next request is right
 		}
-		files := g.primary().SizeBytes
+		files, shown := g.primary().SizeBytes, g.shown(only)
 		v := VersionSummary{
-			Version: e.key.version, Prerelease: a.Prerelease(e.key.version), PublishedAt: g.published, SizeBytes: &files,
+			Version: e.key.version, Prerelease: a.Prerelease(e.key.version), PublishedAt: shown.CreatedAt.Time, ArrivedBy: arrivalOf(shown),
+			SizeBytes:    &files,
 			Repositories: sc.topo.Names(sc.holders(g.repoIDs())), DownloadCount: g.downloads(), LastDownloadedAt: g.lastDownload(),
 			Unranked: e.key.unranked, Aliases: []string{}, VersionID: g.primary().VersionID, Repo: sc.topo.Name(g.primary().RepoID),
 		}

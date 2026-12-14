@@ -57,6 +57,7 @@ export function fileHit(project: string, repository: string, path: string, over:
   return {
     project,
     repository,
+    disabled: false,
     format: 'generic',
     path,
     name,

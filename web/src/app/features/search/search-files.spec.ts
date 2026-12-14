@@ -99,6 +99,21 @@ describe('The file search in the browser (R-UI-015)', () => {
     expect(row.querySelector('td.actions quader-client-command-menu')).not.toBeNull();
   });
 
+  it('R-UI-015 a file of a disabled repository offers no address and no command, and its repository says Disabled', async () => {
+    const r = await open({ q: 'setup' }, (get) => {
+      const search = get(SearchApi) as FakeSearchApi;
+      search.fileHits = search.fileHits.map((h) => (h.path === 'installers/setup' ? { ...h, repository: 'generic-off', disabled: true } : h));
+    });
+    const off = rows(r.root).find((tr) => text(tr.querySelector('th .entry-name')!) === 'setup')!;
+    expect(off.querySelector('td.actions quader-client-command-menu')).toBeNull();
+    expect(text(off.querySelector('[data-testid="hit-disabled"]')!)).toBe('Disabled');
+    // The other rows keep their address and commands, and say nothing of it.
+    const on = rows(r.root).filter((tr) => tr !== off);
+    expect(on.every((tr) => tr.querySelector('td.actions quader-client-command-menu') !== null)).toBe(true);
+    expect(on.some((tr) => tr.querySelector('[data-testid="hit-disabled"]') !== null)).toBe(false);
+    await expectAccessible(r.root);
+  });
+
   it('R-UI-015 a checksum in the top bar searches by content and finds every copy', async () => {
     const sha = 'ab'.repeat(32);
     const r = await open({ q: `sha256:${sha.toUpperCase()}` }, (get) => {

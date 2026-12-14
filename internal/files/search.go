@@ -86,3 +86,14 @@ func (s *Service) HitVersions(ctx context.Context, hits []items.Hit) (map[int64]
 	}
 	return s.items.HitVersions(ctx, ids)
 }
+
+// ItemVersion reads the package and version a described file belongs to, as the file search reads a hit's (R-STOR-016, Q-API-573);
+// found false for an item of none. The caller read the item already, which decided its read.
+func (s *Service) ItemVersion(ctx context.Context, it items.Item) (items.HitVersion, bool, error) {
+	if it.Kind != items.KindFile || it.VersionID == 0 {
+		return items.HitVersion{}, false, nil
+	}
+	got, err := s.items.HitVersions(ctx, []int64{it.VersionID})
+	v, ok := got[it.VersionID]
+	return v, ok, err
+}

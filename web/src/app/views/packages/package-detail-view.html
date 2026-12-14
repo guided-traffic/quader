@@ -183,6 +183,10 @@
           }
           <td class="time" [class.narrow-drop]="dated()">
             <quader-time-ago [at]="v.publishedAt" absolute="title" />
+            <!-- How the row came where its date is from, where the rows came differently (Q-UI-2140). -->
+            @if (arrived().perRow) {
+              <span class="secondary block" data-testid="version-arrival">{{ arrivalWord(format(), v.arrivedBy) }}</span>
+            }
           </td>
           @if (downloads()) {
             <td class="time">

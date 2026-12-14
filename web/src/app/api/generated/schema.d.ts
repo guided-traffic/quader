@@ -17017,7 +17017,11 @@ export interface components {
             expiresAt: string;
             /** @description The address of the browser that reads the record. */
             viewerAddress: string | null;
-            /** @description Whether the browser's address differs from the one that started the login; the page then warns prominently. */
+            /**
+             * @description Whether the browser connects from another network than the one that started the login, judged as the poll binding judges npm's
+             *     poll (`auth.cli_login.poll_binding`, R-AUTH-034; in mode `off` by its prefixes); the page then warns prominently. False where
+             *     one address is IPv4 and the other IPv6, which say nothing about one machine, and where either is unknown (Q-AUTH-692).
+             */
             addressDiffers: boolean;
             /** @description The username of the user who approved or denied the login. */
             decidedBy: string | null;
@@ -20061,11 +20065,14 @@ export interface components {
             declaredDigests?: components["schemas"]["Digests"];
             /** @enum {string} */
             contentStatus?: "ok" | "missing" | "corrupt";
-            /** @description Always null for a generic repository. */
-            package: null;
             /**
-             * @description The address a remote repository fetched the file from, without user information; null for a file of a
-             *     local repository and for a folder.
+             * @description The package and version the file belongs to, as the file search names it (R-STOR-016, Q-API-573); null for a file of none (a
+             *     generic file, an image's layer), for a folder, and in the answer of a deploy by `PUT /files/`.
+             */
+            package: components["schemas"]["FilePackage"] | null;
+            /**
+             * @description The address a remote repository fetched the file from, without user information, also for a file a copy took from a remote
+             *     into a local repository (R-STOR-019); null for an uploaded file and for a folder.
              */
             upstreamUrl: string | null;
             /** @description Files only. */
@@ -20552,8 +20559,14 @@ export interface components {
             version: string;
             /** @description By the format's version rules. */
             prerelease: boolean;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When the version came to be in the repository that holds it longest; in a list narrowed by `repository`, in the one of those
+             *     that holds it longest, whose dates order the list.
+             */
             publishedAt: string;
+            /** @description How the version came to be in the repository whose date `publishedAt` is. */
+            arrivedBy: components["schemas"]["VersionArrival"];
             /**
              * Format: int64
              * @description The size of the version's files, summed; for a format whose files are not its content, the size the format reports (an OCI
@@ -20682,6 +20695,11 @@ export interface components {
             class: "local" | "remote" | "virtual";
             /** Format: date-time */
             publishedAt: string;
+            /**
+             * @description How the version came to be in this repository; for a virtual repository, which holds nothing of its own, in the member whose
+             *     date `publishedAt` is.
+             */
+            arrivedBy: components["schemas"]["VersionArrival"];
             /** @description A client gets the version through this repository. False where the repository is disabled, where it is a remote repository whose delivery rules do not deliver the version (remote-curation.md R-CUR-014, Q-CUR-26: stored, listed and not delivered), and where it is a virtual repository whose members that hold and deliver the version are all disabled, since a virtual repository leaves a disabled member out (R-REPO-019): the version page offers no install command and no download through it (Q-UI-965). */
             available: boolean;
             /**
@@ -20695,6 +20713,14 @@ export interface components {
             /** @description This repository's status badges of the version answer its state (R-API-087): a caller without credentials at the door the answer is read from may read the version through it, decided as the badge's address decides (the endpoint's anonymous gate, the repository's level, a virtual repository's members, the exposure rules). The page offers the panel Badge only for these; false while the badges are unavailable. */
             badge: boolean;
         };
+        /**
+         * @description How a version came to be in a repository (storage.md Q-STOR-797): `upload`, a client's push or publish to a local repository;
+         *     `copy`, a copy or promotion from a remote repository into a local one, whose files keep the upstream address the remote fetched
+         *     them from; `fetch`, a remote repository's fetch from its upstream. A copy between two local repositories carries no upstream
+         *     address and reads `upload` (H-3680). An image's page and lists word the date by it: Pushed, Copied, Fetched (Q-UI-2140).
+         * @enum {string}
+         */
+        VersionArrival: "upload" | "copy" | "fetch";
         PackageFile: {
             /** @description The path of the file item in the repository that holds it. */
             path: string;
@@ -20732,6 +20758,8 @@ export interface components {
             prerelease: boolean;
             /** Format: date-time */
             publishedAt: string;
+            /** @description How the version came to be in the repository whose row `publishedAt` is, the one that holds it longest. */
+            arrivedBy: components["schemas"]["VersionArrival"];
             /** @description SPDX identifiers or the license expression the package declares; empty when it declares none. */
             licenses: string[];
             /**
@@ -27270,6 +27298,11 @@ export interface components {
             project: string;
             /** @description The key, within `project`, of the repository that holds the file; for a virtual repository asked, the member. */
             repository: string;
+            /**
+             * @description `repository` is disabled: it answers every download 404 (R-REPO-005), so `contentUrl` and `downloadUrl` fetch nothing until
+             *     it is enabled again; the search offers neither (Q-UI-2139).
+             */
+            disabled: boolean;
             format: string;
             path: string;
             /** @description The file's name, the last segment of `path`. */
@@ -27285,7 +27318,7 @@ export interface components {
             sha256: string;
             match?: components["schemas"]["NameMatch"];
             /** @description The package and version the file belongs to, null for a file of none (a generic file, an image's layer). */
-            package: components["schemas"]["FileHitPackage"] | null;
+            package: components["schemas"]["FilePackage"] | null;
             /** @description The relative URL of the content route of the file, which the session cookie authenticates (R-API-025, Q-UI-106). */
             contentUrl: string;
             /** @description The file's URL below `/files/` at the base URL of the request. */
@@ -27293,7 +27326,8 @@ export interface components {
             /** @description The member of a file (R-MAL-039, Q-API-466); absent for a generated file and while the scanning is off. */
             malware?: components["schemas"]["MalwareStatus"];
         };
-        FileHitPackage: {
+        /** @description The package and version a stored file belongs to, from the file's version row (R-API-028, R-STOR-016). */
+        FilePackage: {
             /** @description The identifier of `GET /api/v1/packages/{packageId}`. */
             id: string;
             /** @description The package's display name. */
@@ -43732,6 +43766,7 @@ export interface operations {
                      *           "version": "1.4.0",
                      *           "prerelease": false,
                      *           "publishedAt": "2026-10-20T09:12:44.512Z",
+                     *           "arrivedBy": "upload",
                      *           "sizeBytes": 48213,
                      *           "sizePartial": false,
                      *           "repositories": [
@@ -43788,6 +43823,7 @@ export interface operations {
                      *       "version": "1.4.0",
                      *       "prerelease": false,
                      *       "publishedAt": "2026-10-20T09:12:44.512Z",
+                     *       "arrivedBy": "upload",
                      *       "licenses": [
                      *         "MIT"
                      *       ],
@@ -43817,6 +43853,7 @@ export interface operations {
                      *           "key": "npm-local",
                      *           "class": "local",
                      *           "publishedAt": "2026-10-20T09:12:44.512Z",
+                     *           "arrivedBy": "upload",
                      *           "available": true,
                      *           "badge": true
                      *         },
@@ -43824,6 +43861,7 @@ export interface operations {
                      *           "key": "npm-all",
                      *           "class": "virtual",
                      *           "publishedAt": "2026-10-20T09:12:44.512Z",
+                     *           "arrivedBy": "upload",
                      *           "available": true,
                      *           "badge": true
                      *         }
@@ -51838,6 +51876,7 @@ export interface operations {
                      *         {
                      *           "project": "web",
                      *           "repository": "generic-local",
+                     *           "disabled": false,
                      *           "format": "generic",
                      *           "path": "installers/1.4/QuaderSetup.msi",
                      *           "name": "QuaderSetup.msi",

@@ -18156,6 +18156,7 @@ paths:
                   - version: 1.4.0
                     prerelease: false
                     publishedAt: "2026-10-20T09:12:44.512Z"
+                    arrivedBy: upload
                     sizeBytes: 48213
                     sizePartial: false
                     repositories: [npm-local, npm-all]
@@ -18209,6 +18210,7 @@ paths:
                 version: 1.4.0
                 prerelease: false
                 publishedAt: "2026-10-20T09:12:44.512Z"
+                arrivedBy: upload
                 licenses: [MIT]
                 keywords: [ui, web-components]
                 sizeBytes: 48213
@@ -18224,8 +18226,8 @@ paths:
                   unpackedSize: 204800
                   publisher: ada
                 repositories:
-                  - {key: npm-local, class: local, publishedAt: "2026-10-20T09:12:44.512Z", available: true, badge: true}
-                  - {key: npm-all, class: virtual, publishedAt: "2026-10-20T09:12:44.512Z", available: true, badge: true}
+                  - {key: npm-local, class: local, publishedAt: "2026-10-20T09:12:44.512Z", arrivedBy: upload, available: true, badge: true}
+                  - {key: npm-all, class: virtual, publishedAt: "2026-10-20T09:12:44.512Z", arrivedBy: upload, available: true, badge: true}
                 files:
                   - path: "@team-a/ui/-/ui-1.4.0.tgz"
                     sizeBytes: 48213
@@ -27953,6 +27955,7 @@ paths:
                 items:
                   - project: web
                     repository: generic-local
+                    disabled: false
                     format: generic
                     path: installers/1.4/QuaderSetup.msi
                     name: QuaderSetup.msi
@@ -38651,7 +38654,10 @@ components:
         viewerAddress: {type: [string, "null"], description: "The address of the browser that reads the record."}
         addressDiffers:
           type: boolean
-          description: Whether the browser's address differs from the one that started the login; the page then warns prominently.
+          description: |
+            Whether the browser connects from another network than the one that started the login, judged as the poll binding judges npm's
+            poll (`auth.cli_login.poll_binding`, R-AUTH-034; in mode `off` by its prefixes); the page then warns prominently. False where
+            one address is IPv4 and the other IPv6, which say nothing about one machine, and where either is unknown (Q-AUTH-692).
         decidedBy: {type: [string, "null"], description: "The username of the user who approved or denied the login."}
         token:
           type: object
@@ -43269,13 +43275,17 @@ components:
           type: string
           enum: [ok, missing, corrupt]
         package:
-          type: "null"
-          description: Always null for a generic repository.
+          description: |
+            The package and version the file belongs to, as the file search names it (R-STOR-016, Q-API-573); null for a file of none (a
+            generic file, an image's layer), for a folder, and in the answer of a deploy by `PUT /files/`.
+          oneOf:
+            - $ref: "#/components/schemas/FilePackage"
+            - type: "null"
         upstreamUrl:
           type: [string, "null"]
           description: |
-            The address a remote repository fetched the file from, without user information; null for a file of a
-            local repository and for a folder.
+            The address a remote repository fetched the file from, without user information, also for a file a copy took from a remote
+            into a local repository (R-STOR-019); null for an uploaded file and for a folder.
         downloadUrl:
           type: string
           description: Files only.
@@ -44055,7 +44065,7 @@ components:
           type: [string, "null"]
     PackageVersionSummary:
       type: object
-      required: [version, prerelease, publishedAt, sizeBytes, sizePartial, repositories, downloadCount, lastDownloadedAt]
+      required: [version, prerelease, publishedAt, arrivedBy, sizeBytes, sizePartial, repositories, downloadCount, lastDownloadedAt]
       properties:
         version:
           type: string
@@ -44065,6 +44075,12 @@ components:
         publishedAt:
           type: string
           format: date-time
+          description: |
+            When the version came to be in the repository that holds it longest; in a list narrowed by `repository`, in the one of those
+            that holds it longest, whose dates order the list.
+        arrivedBy:
+          $ref: "#/components/schemas/VersionArrival"
+          description: How the version came to be in the repository whose date `publishedAt` is.
         sizeBytes:
           type: [integer, "null"]
           format: int64
@@ -44209,7 +44225,7 @@ components:
           type: [string, "null"]
     PackageVersionRepository:
       type: object
-      required: [key, class, publishedAt, available, badge]
+      required: [key, class, publishedAt, arrivedBy, available, badge]
       properties:
         key:
           type: string
@@ -44219,6 +44235,11 @@ components:
         publishedAt:
           type: string
           format: date-time
+        arrivedBy:
+          $ref: "#/components/schemas/VersionArrival"
+          description: |
+            How the version came to be in this repository; for a virtual repository, which holds nothing of its own, in the member whose
+            date `publishedAt` is.
         available:
           type: boolean
           description: >-
@@ -44242,6 +44263,14 @@ components:
             answer is read from may read the version through it, decided as the badge's address decides (the endpoint's anonymous gate,
             the repository's level, a virtual repository's members, the exposure rules). The page offers the panel Badge only for these;
             false while the badges are unavailable.
+    VersionArrival:
+      type: string
+      enum: [upload, copy, fetch]
+      description: |
+        How a version came to be in a repository (storage.md Q-STOR-797): `upload`, a client's push or publish to a local repository;
+        `copy`, a copy or promotion from a remote repository into a local one, whose files keep the upstream address the remote fetched
+        them from; `fetch`, a remote repository's fetch from its upstream. A copy between two local repositories carries no upstream
+        address and reads `upload` (H-3680). An image's page and lists word the date by it: Pushed, Copied, Fetched (Q-UI-2140).
     PackageFile:
       type: object
       required: [path, sizeBytes, sha256, sha1, downloadUrl, contentUrl, storedAt]
@@ -44283,7 +44312,7 @@ components:
           $ref: "#/components/schemas/SignatureStatus"
     PackageVersion:
       type: object
-      required: [packageId, format, name, version, prerelease, publishedAt, licenses, keywords, sizeBytes, sizePartial, downloadCount, lastDownloadedAt, hasReadme, metadata, repositories, files]
+      required: [packageId, format, name, version, prerelease, publishedAt, arrivedBy, licenses, keywords, sizeBytes, sizePartial, downloadCount, lastDownloadedAt, hasReadme, metadata, repositories, files]
       properties:
         packageId:
           type: string
@@ -44298,6 +44327,9 @@ components:
         publishedAt:
           type: string
           format: date-time
+        arrivedBy:
+          $ref: "#/components/schemas/VersionArrival"
+          description: How the version came to be in the repository whose row `publishedAt` is, the one that holds it longest.
         licenses:
           type: array
           description: SPDX identifiers or the license expression the package declares; empty when it declares none.
@@ -54019,7 +54051,7 @@ components:
       additionalProperties: false
       description: |
         A file of the file search (R-API-028): one stored copy, in the repository that holds it. The same for every format.
-      required: [project, repository, format, path, name, size, mediaType, createdAt, modifiedAt, sha256, package, contentUrl, downloadUrl]
+      required: [project, repository, disabled, format, path, name, size, mediaType, createdAt, modifiedAt, sha256, package, contentUrl, downloadUrl]
       properties:
         project:
           type: string
@@ -54027,6 +54059,11 @@ components:
         repository:
           type: string
           description: The key, within `project`, of the repository that holds the file; for a virtual repository asked, the member.
+        disabled:
+          type: boolean
+          description: |
+            `repository` is disabled: it answers every download 404 (R-REPO-005), so `contentUrl` and `downloadUrl` fetch nothing until
+            it is enabled again; the search offers neither (Q-UI-2139).
         format:
           type: string
         path:
@@ -54054,7 +54091,7 @@ components:
         package:
           description: The package and version the file belongs to, null for a file of none (a generic file, an image's layer).
           oneOf:
-            - $ref: "#/components/schemas/FileHitPackage"
+            - $ref: "#/components/schemas/FilePackage"
             - type: "null"
         contentUrl:
           type: string
@@ -54065,9 +54102,10 @@ components:
         malware:
           $ref: "#/components/schemas/MalwareStatus"
           description: The member of a file (R-MAL-039, Q-API-466); absent for a generated file and while the scanning is off.
-    FileHitPackage:
+    FilePackage:
       type: object
       additionalProperties: false
+      description: The package and version a stored file belongs to, from the file's version row (R-API-028, R-STOR-016).
       required: [id, name, key, version]
       properties:
         id:

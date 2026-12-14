@@ -4,6 +4,7 @@ import (
 	"crypto/sha512"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"net/http/httptest"
 	"regexp"
@@ -11,9 +12,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/packages/view"
+	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // TestR_API_028_TheChecksumForms: every form of a checksum the file search reads, and the texts it refuses.
@@ -142,5 +147,47 @@ func TestR_API_028_TheFileSearchNeedsASelectiveFilter(t *testing.T) {
 	fs, _ := parse("name=%C3%96LMANN&sort=-modifiedAt")
 	if fs.sq.Text != "ölmann" || fs.sq.Sort != items.SortModified || !fs.sq.Desc {
 		t.Fatalf("%+v", fs.sq)
+	}
+}
+
+// TestR_API_028_AHitOfADisabledRepositorySaysSo: a hit carries whether its repository is disabled, which answers its addresses 404
+// (R-REPO-005, Q-UI-2139), and names the package and version of a file that belongs to one, as the file's description does (Q-API-573).
+// Pure mapping, no database; microseconds.
+func TestR_API_028_AHitOfADisabledRepositorySaysSo(t *testing.T) {
+	links := edge.Links{Base: "https://quader.example.com"}
+	versions := map[int64]items.HitVersion{7: {Format: "npm", Name: "@web/button", DisplayName: "@web/button", Version: "1.0.0"}}
+	hit := items.Hit{Path: "@web/button/-/button-1.0.0.tgz", Name: "button-1.0.0.tgz", VersionID: 7}
+	for _, disabled := range []bool{false, true} {
+		repo := repository.Repository{Name: qname.Repo{Project: "web", Key: "npm-local"}, Format: "npm", Class: repository.Local, Disabled: disabled}
+		got := fileHit(repo, hit, "application/gzip", versions, links)
+		if got.Disabled != disabled {
+			t.Fatalf("disabled %v: the hit says %v", disabled, got.Disabled)
+		}
+		if got.Package == nil || got.Package.Key != "@web/button" || got.Package.Version != "1.0.0" || got.Package.Id != view.ID("npm", "@web/button") {
+			t.Fatalf("package %+v", got.Package)
+		}
+	}
+	generic := repository.Repository{Name: qname.Repo{Project: "web", Key: "generic-local"}, Format: "generic", Class: repository.Local}
+	if got := fileHit(generic, items.Hit{Path: "a/b.bin", Name: "b.bin"}, "application/octet-stream", versions, links); got.Package != nil || got.Disabled {
+		t.Fatalf("a generic file names %+v, disabled %v", got.Package, got.Disabled)
+	}
+}
+
+// TestR_STOR_016_TheDescriptionNamesTheFilesPackageAsTheSearchDoes: the member package of a file's description is the file search's
+// (Q-API-573), null where the caller sets none. Pure mapping; microseconds.
+func TestR_STOR_016_TheDescriptionNamesTheFilesPackageAsTheSearchDoes(t *testing.T) {
+	v := items.HitVersion{Format: "nuget", Name: "acme.widget", DisplayName: "Acme.Widget", Version: "1.4.0"}
+	p := filePackage(v)
+	it := items.Item{Repository: qname.Repo{Project: "web", Key: "nuget-local"}, Path: "acme.widget/1.4.0/acme.widget.1.4.0.nupkg", Kind: items.KindFile}
+	described := edge.DescribeItem(it, edge.Links{Base: "https://quader.example.com"}, nil)
+	raw, _ := json.Marshal(described)
+	if !strings.Contains(string(raw), `"package":null`) {
+		t.Fatalf("a description the caller gave no package: %s", raw)
+	}
+	described.Package = &p
+	raw, _ = json.Marshal(described)
+	want := `"package":{"id":"` + view.ID("nuget", "acme.widget") + `","name":"Acme.Widget","key":"acme.widget","version":"1.4.0"}`
+	if !strings.Contains(string(raw), want) {
+		t.Fatalf("got %s, want %s", raw, want)
 	}
 }

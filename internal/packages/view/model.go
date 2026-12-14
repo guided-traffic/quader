@@ -258,6 +258,8 @@ type VersionSummary struct {
 	Version     string
 	Prerelease  bool
 	PublishedAt time.Time
+	// ArrivedBy is how the version came to be in the repository whose row PublishedAt is (Q-STOR-797).
+	ArrivedBy Arrival
 	// SizeBytes is the version's size; nil when it is not known (R-API-080). SizePartial says that it counts only the parts the
 	// repository holds.
 	SizeBytes   *int64
@@ -313,7 +315,20 @@ type RepositoryEntry struct {
 	Repo        qname.Repo
 	Class       string
 	PublishedAt time.Time
+	// ArrivedBy is how the version came to be in the repository; for a virtual repository, in the member whose date PublishedAt is.
+	ArrivedBy Arrival
 }
+
+// Arrival is how a version came to be in a repository (Q-STOR-797): an upload to a local repository (a push, a publish), a copy from a
+// remote into a local repository, or a remote's fetch from its upstream.
+type Arrival string
+
+// The arrivals of a version.
+const (
+	ArrivalUpload Arrival = "upload"
+	ArrivalCopy   Arrival = "copy"
+	ArrivalFetch  Arrival = "fetch"
+)
 
 // File is a file of a version.
 type File struct {
@@ -338,7 +353,9 @@ type VersionDetail struct {
 	Version     string
 	Prerelease  bool
 	PublishedAt time.Time
-	Licenses    []string
+	// ArrivedBy is how the version came to be in the repository whose row PublishedAt is, the oldest (Q-STOR-797).
+	ArrivedBy Arrival
+	Licenses  []string
 	// Keywords are the keywords or tags the version declares (npm's keywords, NuGet's tags, an Ansible collection's tags; R-UI-221),
 	// empty for a format without them.
 	Keywords []string

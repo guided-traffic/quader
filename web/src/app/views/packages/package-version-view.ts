@@ -37,7 +37,7 @@ import { StatusBadgeMenu } from './status-badge-menu';
 import { BadgeHolder } from './status-badges';
 import { VersionSwitch } from './version-switch';
 import { clamavInstallNote, versionCommandFacts, withoutBlocked } from './version-command';
-import { arrivedLabel, contentShapeOf, leadsWithDocumentation } from '../repositories/content-shape';
+import { arrivalColumn, arrivalWord, contentShapeOf, leadsWithDocumentation } from '../repositories/content-shape';
 import { EXTERNAL_REL, packageCommands, versionCommands } from '../../features/packages/package-links';
 import { ImageDetails } from './image-details';
 import { checksumStateHint, checksumStateText, goModule, goRequires } from './go-facts';
@@ -799,12 +799,13 @@ export class PackageVersionView {
     return out;
   });
   /**
-   * The word of the date the version arrived (Q-UI-1314): an image's is Pushed, or Fetched where only remote repositories hold it, as in
-   * the repository's content; every other format's is Published.
+   * The word of the date the version arrived, by how it came to the repository that holds it longest (Q-UI-1314, Q-UI-2140): an image's
+   * Pushed, Copied or Fetched; every other format's Published.
    */
-  protected readonly arrived = computed(() =>
-    arrivedLabel(this.format(), (this.detail()?.repositories ?? []).map((r) => r.class)),
-  );
+  protected readonly arrived = computed(() => arrivalWord(this.format(), this.detail()?.arrivedBy ?? 'upload'));
+  /** The column of the dates of the table Repositories: one word for all, or each row's own where they came differently (Q-UI-2140). */
+  protected readonly repositoryDates = computed(() => arrivalColumn(this.format(), (this.detail()?.repositories ?? []).map((r) => r.arrivedBy)));
+  protected readonly arrivalWord = arrivalWord;
   protected readonly debLongDescription = computed(() => debLongDescription(this.metadata()));
   protected readonly debSource = computed(() => debSource(this.metadata()));
   /** The package list filtered by the source package: the binaries of one source (R-DEB-038, Q-DEB-142). */
@@ -1442,7 +1443,7 @@ export class PackageVersionView {
   protected readonly repositoryColumns = computed<readonly TableColumn[]>(() => [
     { id: 'repository', label: $localize`:@@pkg.repo.repository:Repository` },
     { id: 'class', label: $localize`:@@pkg.repo.class:Class` },
-    { id: 'published', label: this.arrived() },
+    { id: 'published', label: this.repositoryDates().label },
   ]);
   protected readonly platformColumns: readonly TableColumn[] = [
     { id: 'platform', label: $localize`:@@pkg.image.platform:Platform` },

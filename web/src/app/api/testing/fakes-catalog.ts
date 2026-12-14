@@ -1226,6 +1226,8 @@ export interface FakeNode {
   readonly mediaType?: string;
   /** In a generic virtual repository's merged folder, the member the entry comes from (R-STOR-017, Q-STOR-719). */
   readonly resolvedFrom?: string;
+  /** The package and version the file belongs to, as the description names it (R-STOR-016, Q-API-573); absent is none. */
+  readonly package?: Item['package'];
 }
 
 export class FakeFilesApi extends FilesApi {
@@ -1285,7 +1287,7 @@ export class FakeFilesApi extends FilesApi {
       created: stamp,
       modified: stamp,
       updatedAt: stamp.at,
-      package: null,
+      package: node.package ?? null,
       upstreamUrl: null,
       itemUrl: `https://quader.example.net${repositoryUrl(repository)}/items?path=${node.path}`,
     };

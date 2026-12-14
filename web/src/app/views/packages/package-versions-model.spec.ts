@@ -21,6 +21,7 @@ const summary = (version: string, over: Partial<PackageVersionSummary> = {}): Pa
   version,
   prerelease: version.includes('-'),
   publishedAt: '2026-11-01T00:00:00Z',
+  arrivedBy: 'upload',
   sizeBytes: 100,
   sizePartial: false,
   repositories: ['web/npm-local'],

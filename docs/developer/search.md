@@ -31,13 +31,13 @@ GET /api/v1/search/items?name=setup
   │                            ReadAll → whole, ReadRows → decided per row, ReadNone → left out
   ├─ files.Service.Search      the rows of repositories read in part: PathsAllowed(KindMetadata, Listing: true), as a folder's entry
   │    └─ items.Store.Search   one transaction: FileSearchSettings, then one statement per rung until the page is full
-  └─ fileHits                  package and version (SearchFileVersions), malware member (one read for the page)
+  └─ fileHits → fileHit        package and version (SearchFileVersions, one read for the page), the repository's disabled, malware
 ```
 
 | File | Responsibility |
 |---|---|
 | [search_items_api.go](../../internal/api/v1/search_items_api.go) | Parameters, checksums, globs, the scope of repositories, the rows of the answer, the suggestions' kind `file` |
-| [files/search.go](../../internal/files/search.go) | The read rule of a row of a repository read in part (the Files listing's, never `MayReadPath`) |
+| [files/search.go](../../internal/files/search.go) | The read rule of a row of a repository read in part (the Files listing's, never `MayReadPath`); `ItemVersion`, a file's package for its description, as a hit names it |
 | [items/search.go](../../internal/items/search.go) | The steps of an order, the keyset per step, the scan bound, the cursor (sealed for a hidden row), `FillFolds` |
 | [file_search.sql](../../internal/meta/postgres/queries/file_search.sql) | `SearchFilesByName` (tiers 0 to 3 and 9), `SearchFilesSimilar`, `SearchFilesByModified`, the position of a sealed cursor, the fill |
 | [00214_file_search.sql](../../internal/meta/postgres/migrations/00214_file_search.sql) | `pg_trgm`, `items.name_fold` and the indexes ([database.md](database.md#the-file-search-and-the-trigram-indexes-00214)) |
@@ -155,6 +155,5 @@ them (84 and 37 µs a row); the trigger alone added about 12 % in the comparison
 - The similar rung follows the 8 words of all names most like the text, readable or not
   ([H-2616](../spec/api-and-ui.md#h-2616--the-similar-rung-follows-the-8-words-of-all-names-most-like-the-text-readable-or-not)).
 - The file search on a Bastion (Q-API-503).
-- The tab Files offers a disabled repository's file address
-  ([H-2690](../spec/api-and-ui.md#h-2690--a-file-of-a-disabled-repository-offers-its-address-in-the-search)), and its drawer lists every
+- The tab Files' drawer lists every
   readable repository ([H-2691](../spec/api-and-ui.md#h-2691--the-drawers-repositories-are-a-list-of-every-readable-repository)).

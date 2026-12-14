@@ -29,6 +29,11 @@
   margin-inline-start: var(--quader-space-1);
 }
 
+// A disabled repository's mark after its name (Q-UI-2139): a margin, since a stacked row's cell drops the space between them.
+.disabled-mark {
+  margin-inline-start: var(--quader-space-1);
+}
+
 // The size stays whole with its dot where the line breaks.
 .hit-size {
   white-space: nowrap;

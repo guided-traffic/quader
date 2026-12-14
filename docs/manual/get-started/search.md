@@ -43,7 +43,8 @@ The tab you look at updates itself every 30 seconds.
 **Files** finds every file you may read, of every format, by the text in the top bar. A checksum (SHA-256, SHA-1, MD5, SHA-512, or
 npm's `sha512-…`) finds every copy of that content; any other text finds the names in the order above. The matched part is bold; a name
 found by a similar spelling says **Similar name**. Under each name stand its folder, its size and, for a package's file, its
-version; the terminal sign at the row's end shows its download address and commands.
+version; the terminal sign at the row's end shows its download address and commands. A file of a disabled repository is marked
+**Disabled** and offers neither, since nobody can download it until the repository is enabled again.
 
 ![The tab Files for setup: the closest names first, the match bold, each with its folder, size, where it is and its malware scan](../shots/search-files.light.png)
 

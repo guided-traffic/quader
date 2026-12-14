@@ -3429,8 +3429,12 @@ OIDC session.
    - the requesting address and user agent, and the request time;
    - the resulting token's lifetime and scope;
    - a warning to approve only a login the user just started;
-   - an additional prominent warning if the browser's address differs from the requesting
-     address;
+   - an additional prominent warning if the browser is in another network than the requesting address, judged as the poll binding
+     below judges a poll (the configured prefixes and equivalent ranges, also in mode `off`; exact addresses in mode `exact`); no
+     warning where one address is IPv4 and the other IPv6, or either is unknown
+     ([Q-AUTH-692](#q-auth-692--the-approval-pages-warning-compares-the-network-the-poll-is-bound-to)). Built: `Elsewhere` of
+     [binding.go](../../internal/auth/clilogin/binding.go), units `TestR_AUTH_034_TheApprovalWarningComparesTheNetworkThePollIsBoundTo`
+     and `TestR_AUTH_034_TheApprovalPageWarnsOfAnotherNetworkNotOfAnotherFamily`;
    - the refused polls (address binding below): their count and the address and time of the last
      one, with the text "Quader
      refused to hand the token to a poll from <address>, outside the network that started this
@@ -8082,6 +8086,34 @@ read either. `auth.tokens.bst` is configuration only, never a runtime setting.
 
 **Choice:** (a). Every role that may issue a Bastion token (`endpoints:write`: admin, security-admin) reads the settings (`settings:read`).
 **Applied in the spec:** R-AUTH-040.
+
+### Q-AUTH-692 · The approval page's warning compares the network the poll is bound to
+
+Status: **Decided by the development agent** on 2026-12-14 (SW-6b) — selected from the options below; it stands until the owner objects.
+Built: `Elsewhere` of [binding.go](../../internal/auth/clilogin/binding.go), `cliLoginBody` of
+[cli_login_api.go](../../internal/api/v1/cli_login_api.go).
+
+Context: `addressDiffers` compared the browser's address with the starting one exactly, while npm's poll is bound to the network
+(`/24`, `/56`, equivalent ranges, Q-AUTH-8). A browser over IPv6 beside npm over IPv4 on the same machine, or another address of the
+same egress pool, was warned of its own login ([api-and-ui.md](api-and-ui.md) H-2760).
+
+```mermaid
+flowchart LR
+  A["starting address,<br/>browser's address"] --> K{"both known,<br/>same family?"}
+  K -- no --> N["no warning"]
+  K -- yes --> M{"Matches of the poll binding<br/>(mode off judged as network)"}
+  M -- yes --> N
+  M -- no --> W["prominent warning"]
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) Judge it as the poll binding judges a poll; mode `off` by its prefixes; an IPv4 and an IPv6 address say nothing (chosen) | One network is one place for the token and for the warning; the operator's equivalent ranges count for both | A login started from an IPv4 address and approved over IPv6 from another machine is not warned of |
+| (b) Keep the exact comparison | Warns of every difference | Warns on every dual-stack network, so people learn to ignore it |
+| (c) Warn of a pair of families as of another network | Never silent | Warns of a dual-stack machine's own login, which is the gap |
+
+**Choice:** (a). The warning decides nothing: the token still goes only to a poll the binding admits. The refused polls stay on the page.
+**Applied in the spec:** R-AUTH-034, [api-and-ui.md](api-and-ui.md) R-UI-004.
 
 ## What this does not cover
 

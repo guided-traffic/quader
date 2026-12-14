@@ -447,16 +447,30 @@ func (s *Server) fileHits(ctx context.Context, svc *files.Service, sc searchScop
 	for i, h := range page {
 		repo, _ := sc.topo.Repository(h.RepoID)
 		mt := s.o.ContentTypes.Served(h.Path, h.MediaType) // the type a raw download serves the file with (R-OPS-034)
-		out[i] = gen.FileHit{
-			Project: repo.Name.Project, Repository: repo.Name.Key, Format: repo.Format, Path: h.Path, Name: h.Name, Size: h.Size,
-			MediaType: mt, CreatedAt: h.CreatedAt, ModifiedAt: h.ModifiedAt, Sha256: h.SHA256, Match: nameMatch(h.Match),
-			ContentUrl: edge.ContentPath(repo.Name, h.Path), DownloadUrl: links.File(repo.Name, h.Path, false),
-		}
-		if v, ok := versions[h.VersionID]; ok && h.VersionID != 0 {
-			out[i].Package = &gen.FileHitPackage{Id: view.ID(v.Format, v.Name), Name: v.DisplayName, Key: v.Name, Version: v.Version}
-		}
+		out[i] = fileHit(repo, h, mt, versions, links)
 	}
 	return out, s.hitsMalware(ctx, sc, page, out)
+}
+
+// fileHit is one row of the file search: the hit in the repository that holds it, whether that repository is disabled (it then answers
+// the row's addresses 404, Q-UI-2139), and the package and version of the file where versions names its version.
+func fileHit(repo repository.Repository, h items.Hit, mediaType string, versions map[int64]items.HitVersion, links edge.Links) gen.FileHit {
+	out := gen.FileHit{
+		Project: repo.Name.Project, Repository: repo.Name.Key, Disabled: repo.Disabled, Format: repo.Format, Path: h.Path, Name: h.Name,
+		Size: h.Size, MediaType: mediaType, CreatedAt: h.CreatedAt, ModifiedAt: h.ModifiedAt, Sha256: h.SHA256, Match: nameMatch(h.Match),
+		ContentUrl: edge.ContentPath(repo.Name, h.Path), DownloadUrl: links.File(repo.Name, h.Path, false),
+	}
+	if v, ok := versions[h.VersionID]; ok && h.VersionID != 0 {
+		p := filePackage(v)
+		out.Package = &gen.FilePackage{Id: p.ID, Name: p.Name, Key: p.Key, Version: p.Version}
+	}
+	return out
+}
+
+// filePackage names the package and version of a stored file, the same in the file search and in the file's description (R-API-028,
+// R-STOR-016, Q-API-573).
+func filePackage(v items.HitVersion) edge.ItemPackage {
+	return edge.ItemPackage{ID: view.ID(v.Format, v.Name), Name: v.DisplayName, Key: v.Name, Version: v.Version}
 }
 
 // formatHasPackageNames reports whether a format's content has package names (catalog.Facts.PackageNames).

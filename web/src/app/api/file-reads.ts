@@ -3,6 +3,8 @@ import { Schema } from './types';
 
 export type Item = Schema<'Item'>;
 export type Child = Schema<'Child'>;
+/** The package and version a stored file belongs to (R-STOR-016, R-API-028). */
+export type FilePackage = Schema<'FilePackage'>;
 
 /**
  * What the views of a repository's folders and files read (R-UI-010, R-UI-223): a folder's entries a page at a time and one item. The

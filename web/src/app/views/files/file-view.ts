@@ -1,6 +1,7 @@
 import { Component, computed, inject, input, output, resource, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { Item } from '../../api/file-reads';
+import type { FilePackage, Item } from '../../api/file-reads';
+import { splitRef } from '../../api/refs';
 import { SignatureReads } from '../../api/signature-reads';
 import type { SignatureBadgeState, SignatureGateRefusedReason, SignatureStatus } from '../../api/signatures-api';
 import { filesCommands } from '../../core/project-links';
@@ -18,6 +19,7 @@ import { TimeAgo } from '../../shared/ui/time-ago';
 import { formatSize } from '../../features/packages/format-size';
 import { nameOf } from '../../features/repositories/content/file-paths';
 import { mediaTypeWord } from '../../features/repositories/content/media-type-words';
+import { versionCommands } from '../../features/packages/package-links';
 import { gateReasonWord } from '../signatures/gate-words';
 import { SignatureBadge } from '../signatures/signature-badge';
 import { SignatureGate } from '../signatures/signature-gate';
@@ -88,6 +90,13 @@ const SIBLING_SUFFIXES = ['.sigstore.json', '.jws.sig', '.cose.sig', '.asc', '.s
             &ngsp;<span i18n="@@files.by">by</span>&ngsp;<span translate="no" [attr.title]="by">{{ person(by) }}</span>
           }
         </dd>
+        <!-- The package version the file belongs to, a link to its page, where the API names one (R-UI-010, Q-API-573). -->
+        @if (it.package; as p) {
+          <dt i18n="@@files.fact.version">Version</dt>
+          <dd data-testid="file-version">
+            <a [routerLink]="versionLink(p)" translate="no">{{ p.name }}&nbsp;{{ p.version }}</a>
+          </dd>
+        }
         @if (it.contentStatus && it.contentStatus !== 'ok') {
           <dt i18n="@@files.fact.content">Content</dt>
           <dd>
@@ -252,6 +261,10 @@ export class FileView {
   });
 
   protected readonly name = computed(() => nameOf(this.item().path));
+  /** The page of the file's version (R-UI-111), in the project of the repository that holds the file. */
+  protected versionLink(p: FilePackage): string[] {
+    return versionCommands(splitRef(this.item().repository).project, this.format(), p.key, p.version);
+  }
   protected readonly size = computed(() => {
     const bytes = this.item().size ?? 0;
     return bytes < 1024 ? formatSize(bytes) : `${formatSize(bytes)} (${bytes.toLocaleString()}\u00a0B)`;

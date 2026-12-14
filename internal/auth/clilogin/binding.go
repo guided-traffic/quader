@@ -52,3 +52,19 @@ func (b Binding) Matches(started, poll netip.Addr) bool {
 	p, err := started.Prefix(bits)
 	return err == nil && p.Contains(poll)
 }
+
+// Elsewhere reports whether a browser at viewer reads a login started from started from another network, the question of the approval
+// page's warning (R-AUTH-034 step 2, R-UI-004, Q-AUTH-692): judged as Matches judges npm's poll, so that one network is one place for
+// the poll and for the warning alike, and in mode off by the configured prefixes, since a binding switched off says nothing about where
+// people sit. It is false where either address is unknown, and where one is IPv4 and the other IPv6: a dual-stack machine reaches
+// Quader over either family, and no prefix ties the two, so such a pair says nothing either way.
+func (b Binding) Elsewhere(started, viewer netip.Addr) bool {
+	started, viewer = started.Unmap(), viewer.Unmap()
+	if !started.IsValid() || !viewer.IsValid() || started.Is4() != viewer.Is4() {
+		return false
+	}
+	if b.mode == "off" {
+		b.mode = "network"
+	}
+	return !b.Matches(started, viewer)
+}

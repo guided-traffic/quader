@@ -345,6 +345,18 @@ describe('The files of a repository', () => {
     root.remove();
   });
 
+  it('R-UI-010 a file of a package links the version it belongs to, a generic file names none', async () => {
+    const pkg = { id: 'pkg_team_a_ui', name: '@team-a/ui', key: '@team-a/ui', version: '1.4.0' };
+    const { root } = await open('npm-local', '@team-a/ui/-/ui-1.4.0.tgz', (files) => {
+      files.tree.set('web/npm-local', [{ path: '@team-a/ui/-/ui-1.4.0.tgz', kind: 'file', size: 4096, package: pkg }]);
+    });
+    const link = root.querySelector<HTMLAnchorElement>('[data-testid="file-version"] a')!;
+    expect(text(link)).toBe('@team-a/ui 1.4.0');
+    expect(link.getAttribute('href')).toBe('/projects/web/packages/npm/@team-a/ui@1.4.0');
+    const generic = await open('generic-local', 'releases/1.0/app.zip');
+    expect(generic.root.querySelector('[data-testid="file-version"]')).toBeNull();
+  });
+
   it('R-UI-010 R-UI-193 a file of a disabled repository offers no Download, no download address and no download with curl, and says why once; so does a reader\'s view', async () => {
     for (const consumer of [false, true]) {
       const { root, fixture } = await open('generic-local', 'releases/1.0/app.zip', (_, catalog) => {

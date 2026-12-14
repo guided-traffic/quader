@@ -6,6 +6,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
@@ -258,7 +259,7 @@ func (s *Server) GetCliLogin(w http.ResponseWriter, r *http.Request, publicID ge
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, r, http.StatusOK, cliLoginBody(r, publicID, rec))
+	writeJSON(w, r, http.StatusOK, cliLoginBody(r, svc.Binding(), publicID, rec))
 }
 
 // VerifyDeviceCode implements POST /api/v1/auth/device/verify.
@@ -282,7 +283,7 @@ func (s *Server) VerifyDeviceCode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, r, http.StatusOK, cliLoginBody(r, pub, rec))
+	writeJSON(w, r, http.StatusOK, cliLoginBody(r, svc.Binding(), pub, rec))
 }
 
 // ApproveCliLogin implements POST /api/v1/auth/cli-logins/{publicId}/approve.
@@ -355,7 +356,7 @@ func (s *Server) decodeOptional(w http.ResponseWriter, r *http.Request, dst any)
 }
 
 // cliLoginBody is the record of R-AUTH-034 step 2 as the API answers it.
-func cliLoginBody(r *http.Request, publicID string, rec clilogin.Record) gen.CliLogin {
+func cliLoginBody(r *http.Request, binding clilogin.Binding, publicID string, rec clilogin.Record) gen.CliLogin {
 	info := httpserver.InfoFrom(r.Context())
 	out := gen.CliLogin{
 		PublicId: publicID, Kind: gen.CliLoginKind(rec.Kind), Status: gen.CliLoginStatus(rec.Status),
@@ -376,7 +377,9 @@ func cliLoginBody(r *http.Request, publicID string, rec clilogin.Record) gen.Cli
 	if info.Client.IsValid() {
 		viewer := info.Client.Unmap().String()
 		out.ViewerAddress = &viewer
-		out.AddressDiffers = rec.RequestedAddr != "" && viewer != rec.RequestedAddr
+		// The started address is the one the record stores; one that does not parse is unknown and warns of nothing.
+		started, _ := netip.ParseAddr(rec.RequestedAddr)
+		out.AddressDiffers = binding.Elsewhere(started, info.Client)
 	}
 	out.Token.TtlSeconds, out.Token.TtlCapped = int(rec.OfferedTTL/time.Second), rec.OfferedTTLCapped
 	if rec.Status != clilogin.StatusPending && rec.TokenTTL > 0 {

@@ -72,6 +72,7 @@ function versionOf(v: FixtureVersion): PackageVersion & { readme: null } {
     version: v.version,
     prerelease: false,
     publishedAt: iso(v.days),
+    arrivedBy: 'upload',
     licenses: [],
     keywords: [],
     sizeBytes: removed ? 0 : 63_018_446,
@@ -80,7 +81,7 @@ function versionOf(v: FixtureVersion): PackageVersion & { readme: null } {
     lastDownloadedAt: null,
     hasReadme: false,
     metadata: clamavMetadata(v),
-    repositories: [{ key: REPO, class: 'local', publishedAt: iso(v.days), available: true, badge: false }],
+    repositories: [{ key: REPO, class: 'local', publishedAt: iso(v.days), arrivedBy: 'upload', available: true, badge: false }],
     files: removed
       ? []
       : [{ path, sizeBytes: 63_018_446, storedAt: iso(v.days), sha256: 'd'.repeat(64), sha1: 'e'.repeat(40), downloadUrl: `https://quader.example.com/files/${REPO}/${path}`, contentUrl: `${CONTENT}/${path}` }],

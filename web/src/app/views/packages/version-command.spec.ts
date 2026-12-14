@@ -19,8 +19,8 @@ describe('What the head of a version page offers a client', () => {
   it('R-UI-009 the repositories a client can use start at a virtual one that holds the version, else the first local one', async () => {
     expect(clientRepositories(await version(), false)).toEqual(['web/npm-all', 'web/npm-local']);
     const noVirtual = await version([
-      { key: 'web/npm-remote', class: 'remote', publishedAt: at, available: true, badge: false },
-      { key: 'web/npm-local', class: 'local', publishedAt: at, available: true, badge: false },
+      { key: 'web/npm-remote', class: 'remote', publishedAt: at, arrivedBy: 'fetch', available: true, badge: false },
+      { key: 'web/npm-local', class: 'local', publishedAt: at, arrivedBy: 'upload', available: true, badge: false },
     ]);
     expect(clientRepositories(noVirtual, false)).toEqual(['web/npm-local', 'web/npm-remote']);
     expect(versionCommand('npm', noVirtual, false)).toEqual({ kind: 'menu', repository: 'web/npm-local', repositories: ['web/npm-local', 'web/npm-remote'] });
@@ -28,8 +28,8 @@ describe('What the head of a version page offers a client', () => {
 
   it('R-UI-009 a version held only by disabled repositories names them in one sentence and has no button', async () => {
     const one = await version([
-      { key: 'web/npm-local', class: 'local', publishedAt: at, available: false, badge: false },
-      { key: 'web/npm-all', class: 'virtual', publishedAt: at, available: false, badge: false },
+      { key: 'web/npm-local', class: 'local', publishedAt: at, arrivedBy: 'upload', available: false, badge: false },
+      { key: 'web/npm-all', class: 'virtual', publishedAt: at, arrivedBy: 'upload', available: false, badge: false },
     ]);
     expect(said(versionCommand('npm', one, false))).toEqual({
       kind: 'note',
@@ -39,8 +39,8 @@ describe('What the head of a version page offers a client', () => {
     // The repository is a marked value of the sentence (Q-UI-1213).
     expect((versionCommand('npm', one, false) as { note: ValueText }).note.parts).toContainEqual({ value: 'web/npm-local', stop: '' });
     const many = await version([
-      { key: 'web/npm-local', class: 'local', publishedAt: at, available: false, badge: false },
-      { key: 'web/npm-remote', class: 'remote', publishedAt: at, available: false, badge: false },
+      { key: 'web/npm-local', class: 'local', publishedAt: at, arrivedBy: 'upload', available: false, badge: false },
+      { key: 'web/npm-remote', class: 'remote', publishedAt: at, arrivedBy: 'fetch', available: false, badge: false },
     ]);
     expect(said(versionCommand('npm', many, false))).toMatchObject({
       kind: 'note',
@@ -48,22 +48,22 @@ describe('What the head of a version page offers a client', () => {
     });
     // A disabled repository beside one that serves the version is left out.
     const beside = await version([
-      { key: 'web/npm-local', class: 'local', publishedAt: at, available: false, badge: false },
-      { key: 'web/npm-remote', class: 'remote', publishedAt: at, available: true, badge: false },
+      { key: 'web/npm-local', class: 'local', publishedAt: at, arrivedBy: 'upload', available: false, badge: false },
+      { key: 'web/npm-remote', class: 'remote', publishedAt: at, arrivedBy: 'fetch', available: true, badge: false },
     ]);
     expect(versionCommand('npm', beside, false)).toEqual({ kind: 'menu', repository: 'web/npm-remote', repositories: ['web/npm-remote'] });
   });
 
   it('R-UI-193 a system repository is never offered: a version only it holds has the sentence why, one beside it is left out', async () => {
-    const only = await version([{ key: 'upstream/scanner-trivy', class: 'remote', publishedAt: at, available: true, badge: false }]);
+    const only = await version([{ key: 'upstream/scanner-trivy', class: 'remote', publishedAt: at, arrivedBy: 'fetch', available: true, badge: false }]);
     expect(said(versionCommand('oci', only, false))).toEqual({
       kind: 'note',
       cause: 'system',
       note: "Only Quader's image scanning reads this version; clients cannot install it.",
     });
     const beside = await version([
-      { key: 'upstream/scanner-trivy', class: 'remote', publishedAt: at, available: true, badge: false },
-      { key: 'web/npm-local', class: 'local', publishedAt: at, available: true, badge: false },
+      { key: 'upstream/scanner-trivy', class: 'remote', publishedAt: at, arrivedBy: 'fetch', available: true, badge: false },
+      { key: 'web/npm-local', class: 'local', publishedAt: at, arrivedBy: 'upload', available: true, badge: false },
     ]);
     expect(clientRepositories(beside, false)).toEqual(['web/npm-local']);
   });
@@ -87,7 +87,7 @@ describe('What the head of a version page offers a client', () => {
     const remoteUrl = '/api/v1/projects/web/repositories/npm-remote/content/' + file.path;
     const one = {
       ...v,
-      repositories: [...v.repositories, { key: 'web/npm-remote', class: 'remote' as const, publishedAt: at, available: true, badge: false }],
+      repositories: [...v.repositories, { key: 'web/npm-remote', class: 'remote' as const, publishedAt: at, arrivedBy: 'fetch' as const, available: true, badge: false }],
       files: [{ ...file, signatures }, { ...file, contentUrl: remoteUrl }],
     };
     expect(clientRepositories(one, false)).toEqual(['web/npm-all', 'web/npm-remote']);
@@ -97,16 +97,16 @@ describe('What the head of a version page offers a client', () => {
   });
 
   it('R-UI-194 a version of the ClamAV definitions while the switch is on leads to the setup with freshclam; off, it says why', async () => {
-    const held = await version([{ key: 'upstream/clamav', class: 'remote', publishedAt: at, available: true, badge: false }]);
+    const held = await version([{ key: 'upstream/clamav', class: 'remote', publishedAt: at, arrivedBy: 'fetch', available: true, badge: false }]);
     expect(versionCommand('clamav', held, false)).toEqual({ kind: 'clamav', setup: ['/projects', 'upstream', 'repositories', 'clamav', 'setup'] });
     expect(versionCommand('clamav', held, true)).toMatchObject({ kind: 'note', cause: 'system' });
   });
 
   it('R-VULN-015 a repository the vulnerability gate blocks the version in is not offered; blocked everywhere, one sentence says why', async () => {
     const held = await version([
-      { key: 'web/npm-all', class: 'virtual', publishedAt: at, available: true, badge: false },
-      { key: 'web/npm-local', class: 'local', publishedAt: at, available: true, badge: false },
-      { key: 'web/npm-remote', class: 'remote', publishedAt: at, available: true, badge: false },
+      { key: 'web/npm-all', class: 'virtual', publishedAt: at, arrivedBy: 'upload', available: true, badge: false },
+      { key: 'web/npm-local', class: 'local', publishedAt: at, arrivedBy: 'upload', available: true, badge: false },
+      { key: 'web/npm-remote', class: 'remote', publishedAt: at, arrivedBy: 'fetch', available: true, badge: false },
     ]);
     const menu = versionCommand('npm', held, false);
     // Nothing blocked: the command is the head's as before.
@@ -120,7 +120,7 @@ describe('What the head of a version page offers a client', () => {
       note: 'Every repository that holds this version blocks its download for a vulnerability: the banner below names them.',
     });
     // Another note is not the gate's to change.
-    const disabled = await version([{ key: 'web/npm-local', class: 'local', publishedAt: at, available: false, badge: false }]);
+    const disabled = await version([{ key: 'web/npm-local', class: 'local', publishedAt: at, arrivedBy: 'upload', available: false, badge: false }]);
     expect(withoutBlocked(versionCommand('npm', disabled, false), disabled, ['web/npm-local'])).toMatchObject({ kind: 'note', cause: 'disabled' });
   });
 

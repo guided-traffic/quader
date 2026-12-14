@@ -371,7 +371,7 @@ describe('The page of a version (R-UI-111)', () => {
           ? v
           : {
               ...v,
-              repositories: [{ key: 'upstream/scanner-trivy', class: 'remote', publishedAt: v.publishedAt, available: true, badge: false }],
+              repositories: [{ key: 'upstream/scanner-trivy', class: 'remote', publishedAt: v.publishedAt, arrivedBy: 'fetch', available: true, badge: false }],
               files: v.files.map((f) => ({ ...f, contentUrl: f.contentUrl.replace('/projects/web/repositories/npm-local/', '/projects/upstream/repositories/scanner-trivy/') })),
             },
       );
@@ -408,8 +408,8 @@ describe('The page of a version (R-UI-111)', () => {
           : {
               ...v,
               repositories: [
-                { key: 'web/npm-local', class: 'local', publishedAt: v.publishedAt, available: false, badge: false },
-                { key: 'web/npm-remote', class: 'remote', publishedAt: v.publishedAt, available: true, badge: false },
+                { key: 'web/npm-local', class: 'local', publishedAt: v.publishedAt, arrivedBy: 'upload', available: false, badge: false },
+                { key: 'web/npm-remote', class: 'remote', publishedAt: v.publishedAt, arrivedBy: 'fetch', available: true, badge: false },
               ],
             },
       );
@@ -939,6 +939,31 @@ describe('The page of a version (R-UI-111)', () => {
       );
       expect([...r.root.querySelectorAll('.version-tabs h2')].map((h) => text(h))).toEqual(['Image', 'Repositories']);
       await expectAccessible(r.root);
+    });
+
+    it('R-UI-110 an image copied into a repository reads Copied, and its repositories head their dates Stored with each row saying how it came', async () => {
+      const r = await image({ version: '1.1.0', tab: 'details' }, (fake) => {
+        const v = fake.versionList.find((x) => x.format === 'oci' && x.version === '1.1.0')!;
+        v.arrivedBy = 'copy';
+        v.repositories = [
+          { key: 'web/oci-local', class: 'local', publishedAt: '2026-11-05T00:00:00.000Z', arrivedBy: 'copy', available: true, badge: false },
+          { key: 'web/oci-release', class: 'local', publishedAt: '2026-11-06T00:00:00.000Z', arrivedBy: 'upload', available: true, badge: false },
+          { key: 'web/oci-remote', class: 'remote', publishedAt: '2026-11-04T00:00:00.000Z', arrivedBy: 'fetch', available: true, badge: false },
+        ];
+      });
+      expect(text(r.root.querySelector('.version-facts')!)).toContain('Copied');
+      const table = [...r.root.querySelectorAll('.version-tabs table')].find((t) => text(t.querySelector('caption')!) === 'Repositories that hold this version')!;
+      expect([...table.querySelectorAll('thead th')].map((th) => text(th))).toContain('Stored');
+      expect([...table.querySelectorAll('[data-testid="repository-arrival"]')].map((e) => text(e))).toEqual(['Copied', 'Pushed', 'Fetched']);
+      await expectAccessible(r.root);
+    });
+
+    it('R-UI-110 an image every repository got the same way heads the dates with that word and repeats it on no row', async () => {
+      const r = await image({ version: '1.1.0', tab: 'details' });
+      const table = [...r.root.querySelectorAll('.version-tabs table')].find((t) => text(t.querySelector('caption')!) === 'Repositories that hold this version')!;
+      expect([...table.querySelectorAll('thead th')].map((th) => text(th))).toContain('Pushed');
+      expect(table.querySelector('[data-testid="repository-arrival"]')).toBeNull();
+      expect(text(r.root.querySelector('.version-facts')!)).toContain('Pushed');
     });
 
     it('R-OCI-031 an index lists its platforms, tells repeated or empty platforms apart by a short digest, and each copy button copies its row', async () => {

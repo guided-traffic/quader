@@ -232,13 +232,17 @@ interface Chip extends ListChip {
               </span>
             </span>
           </th>
-          <!-- Where it is, as one string <project>/<repository>, each part a link (R-UI-098). -->
+          <!-- Where it is, as one string <project>/<repository>, each part a link (R-UI-098); a disabled repository says so after its
+               name, as the list of repositories does, which is why the row offers no address (Q-UI-2139). -->
           <td class="where-cell">
             <span class="repository-name" translate="no"
               ><span class="piece"><a [routerLink]="['/projects', h.project]">{{ h.project }}</a>/</span><wbr /><span class="piece"
                 ><a [routerLink]="['/projects', h.project, 'repositories', h.repository]">{{ h.repository }}</a></span
               ></span
             >
+            @if (h.disabled) {
+              <span class="badge disabled-mark" data-testid="hit-disabled" [quaderTooltip]="disabledTip" tabindex="0" i18n="@@repo.badge.disabled">Disabled</span>
+            }
           </td>
           <!-- The file's malware scan in one word, its details on demand (R-UI-255), as in its folder. -->
           @if (malware()) {
@@ -254,8 +258,8 @@ interface Chip extends ListChip {
           <td class="actions">
             <!-- Every file downloads by its path, whatever its format (R-API-025): the terminal sign of a list's row (H-2173) opens its
                  address and the clients' commands that fetch it, the same act in every row; a system repository answers no client and
-                 offers none (Q-UI-898). -->
-            @if (!system(h)) {
+                 offers none (Q-UI-898), nor does a disabled one, which answers every download 404 (Q-UI-965, Q-UI-2139). -->
+            @if (!system(h) && !h.disabled) {
               <quader-client-command-menu
                 format="generic"
                 [name]="h.name"
@@ -315,6 +319,7 @@ export class SearchFiles {
   protected readonly fileIcon = iconOf('file');
   protected readonly folderOf = folderOf;
   protected readonly verb = contentShapeOf('generic').commandVerb;
+  protected readonly disabledTip = $localize`:@@search.files.disabled-tip:The repository is disabled: nobody can download this file until it is enabled again.`;
   protected readonly similarText = $localize`:@@search.files.similar:Similar name`;
   protected readonly similarTip = computed(
     () => $localize`:@@search.files.similar-tip:Found because a word of its name is spelled like “${this.term()}:text:”: a letter missing, one too many or another.`,

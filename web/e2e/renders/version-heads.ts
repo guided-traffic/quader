@@ -103,8 +103,8 @@ export async function threeRepositories(page: Page): Promise<void> {
         if (!first) return body;
         const project = first.key.split('/')[0];
         const more: Schema<'PackageVersionRepository'>[] = [
-          { key: `${project}/npm-mirror-of-the-public-registry`, class: 'remote', publishedAt: first.publishedAt, available: true, badge: false },
-          { key: `${project}/npm-all-teams`, class: 'virtual', publishedAt: first.publishedAt, available: true, badge: false },
+          { key: `${project}/npm-mirror-of-the-public-registry`, class: 'remote', publishedAt: first.publishedAt, arrivedBy: 'fetch', available: true, badge: false },
+          { key: `${project}/npm-all-teams`, class: 'virtual', publishedAt: first.publishedAt, arrivedBy: first.arrivedBy, available: true, badge: false },
         ];
         return { ...body, repositories: [...held, ...more].slice(0, 3) };
       }),

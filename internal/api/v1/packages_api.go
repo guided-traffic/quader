@@ -613,7 +613,8 @@ func versionListQuery(r *http.Request, cfg config.API) (ListQuery, view.VersionF
 // versionSummaryOf is an entry of the version list as the API answers it; an entry of the list by content carries its aliases.
 func versionSummaryOf(v view.VersionSummary, sig *gen.SignatureStatus) gen.PackageVersionSummary {
 	summary := gen.PackageVersionSummary{
-		Version: v.Version, Prerelease: v.Prerelease, PublishedAt: v.PublishedAt, SizeBytes: v.SizeBytes, SizePartial: v.SizePartial,
+		Version: v.Version, Prerelease: v.Prerelease, PublishedAt: v.PublishedAt, ArrivedBy: gen.VersionArrival(v.ArrivedBy),
+		SizeBytes: v.SizeBytes, SizePartial: v.SizePartial,
 		Repositories: repoTexts(v.Repositories), DownloadCount: v.DownloadCount, LastDownloadedAt: v.LastDownloadedAt,
 		Signatures: sig, Deprecation: deprecationRep(v.Deprecation), Unlisted: unlistedRep(v.Unlisted), Yanked: yankRep(v.Yanked),
 	}
@@ -818,7 +819,7 @@ func servesVersion(ctx context.Context, reader repository.Reader, repo repositor
 func versionOf(base string, d view.VersionDetail) gen.PackageVersion {
 	out := gen.PackageVersion{
 		PackageId: d.PackageID, Format: d.Format, Name: d.Name, Version: d.Version, Prerelease: d.Prerelease,
-		PublishedAt: d.PublishedAt, Licenses: d.Licenses, Keywords: d.Keywords, SizeBytes: d.SizeBytes, SizePartial: d.SizePartial, DownloadCount: d.DownloadCount,
+		PublishedAt: d.PublishedAt, ArrivedBy: gen.VersionArrival(d.ArrivedBy), Licenses: d.Licenses, Keywords: d.Keywords, SizeBytes: d.SizeBytes, SizePartial: d.SizePartial, DownloadCount: d.DownloadCount,
 		LastDownloadedAt: d.LastDownloadedAt, HasReadme: d.HasReadme, Metadata: metadataOf(d.Metadata),
 		Deprecation: deprecationRep(d.Deprecation), Unlisted: unlistedRep(d.Unlisted), Yanked: yankRep(d.Yanked),
 		Repositories: make([]gen.PackageVersionRepository, 0, len(d.Repositories)),
@@ -831,6 +832,7 @@ func versionOf(base string, d view.VersionDetail) gen.PackageVersion {
 	for _, r := range d.Repositories {
 		out.Repositories = append(out.Repositories, gen.PackageVersionRepository{
 			Key: r.Repo.String(), Class: gen.PackageVersionRepositoryClass(r.Class), PublishedAt: r.PublishedAt,
+			ArrivedBy: gen.VersionArrival(r.ArrivedBy),
 		})
 	}
 	for _, f := range d.Files {

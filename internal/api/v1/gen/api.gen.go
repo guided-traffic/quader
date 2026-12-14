@@ -10618,6 +10618,27 @@ func (e ValkeyViewState) Valid() bool {
 	}
 }
 
+// Defines values for VersionArrival.
+const (
+	VersionArrivalCopy   VersionArrival = "copy"
+	VersionArrivalFetch  VersionArrival = "fetch"
+	VersionArrivalUpload VersionArrival = "upload"
+)
+
+// Valid indicates whether the value is a known member of the VersionArrival enum.
+func (e VersionArrival) Valid() bool {
+	switch e {
+	case VersionArrivalCopy:
+		return true
+	case VersionArrivalFetch:
+		return true
+	case VersionArrivalUpload:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for VersionCleanupScope.
 const (
 	VersionCleanupScopeInstance   VersionCleanupScope = "instance"
@@ -17134,7 +17155,9 @@ type CleanupWarningCode string
 // CliLogin A command-line login as the approval page shows it (R-AUTH-034 step 2, R-AUTH-036). It holds no secret: neither the poll
 // secret nor a token.
 type CliLogin struct {
-	// AddressDiffers Whether the browser's address differs from the one that started the login; the page then warns prominently.
+	// AddressDiffers Whether the browser connects from another network than the one that started the login, judged as the poll binding judges npm's
+	// poll (`auth.cli_login.poll_binding`, R-AUTH-034; in mode `off` by its prefixes); the page then warns prominently. False where
+	// one address is IPv4 and the other IPv6, which say nothing about one machine, and where either is unknown (Q-AUTH-692).
 	AddressDiffers bool `json:"addressDiffers"`
 
 	// Client The tool's `client_id` of a device login; `terraform-cli` for a Terraform login.
@@ -19074,6 +19097,10 @@ type FileHit struct {
 	ContentUrl string    `json:"contentUrl"`
 	CreatedAt  time.Time `json:"createdAt"`
 
+	// Disabled `repository` is disabled: it answers every download 404 (R-REPO-005), so `contentUrl` and `downloadUrl` fetch nothing until
+	// it is enabled again; the search offers neither (Q-UI-2139).
+	Disabled bool `json:"disabled"`
+
 	// DownloadUrl The file's URL below `/files/` at the base URL of the request.
 	DownloadUrl string `json:"downloadUrl"`
 	Format      string `json:"format"`
@@ -19093,8 +19120,8 @@ type FileHit struct {
 	Name string `json:"name"`
 
 	// Package The package and version the file belongs to, null for a file of none (a generic file, an image's layer).
-	Package *FileHitPackage `json:"package"`
-	Path    string          `json:"path"`
+	Package *FilePackage `json:"package"`
+	Path    string       `json:"path"`
 
 	// Project The key of the project of `repository` (Q-API-277).
 	Project string `json:"project"`
@@ -19109,19 +19136,6 @@ type FileHit struct {
 type FileHitList struct {
 	Items      []FileHit `json:"items"`
 	NextCursor *string   `json:"nextCursor"`
-}
-
-// FileHitPackage defines model for FileHitPackage.
-type FileHitPackage struct {
-	// Id The identifier of `GET /api/v1/packages/{packageId}`.
-	Id string `json:"id"`
-
-	// Key The normalized name, the one the package's address uses.
-	Key string `json:"key"`
-
-	// Name The package's display name.
-	Name    string `json:"name"`
-	Version string `json:"version"`
 }
 
 // FileLink A link to one stored file (storage.md R-STOR-112, R-API-088). `url` and `address` carry the link itself: in the answer of
@@ -19172,6 +19186,19 @@ type FileLinkState string
 // FileLinkList defines model for FileLinkList.
 type FileLinkList struct {
 	Items []FileLink `json:"items"`
+}
+
+// FilePackage The package and version a stored file belongs to, from the file's version row (R-API-028, R-STOR-016).
+type FilePackage struct {
+	// Id The identifier of `GET /api/v1/packages/{packageId}`.
+	Id string `json:"id"`
+
+	// Key The normalized name, the one the package's address uses.
+	Key string `json:"key"`
+
+	// Name The package's display name.
+	Name    string `json:"name"`
+	Version string `json:"version"`
 }
 
 // FileSuggestion A file of the suggestions (R-API-060), ranked as the file search ranks it; its page is its folder's page in its repository.
@@ -19640,10 +19667,11 @@ type Item struct {
 	MediaType *string `json:"mediaType,omitempty"`
 	Modified  Stamp   `json:"modified"`
 
-	// Package Always null for a generic repository.
-	Package    any    `json:"package"`
-	Path       string `json:"path"`
-	Repository string `json:"repository"`
+	// Package The package and version the file belongs to, as the file search names it (R-STOR-016, Q-API-573); null for a file of none (a
+	// generic file, an image's layer), for a folder, and in the answer of a deploy by `PUT /files/`.
+	Package    *FilePackage `json:"package"`
+	Path       string       `json:"path"`
+	Repository string       `json:"repository"`
 
 	// ResolvedFrom Through a virtual repository: the member whose item this is, as `Quader-Resolved-From` names it (its key, or
 	// `upstream/<key>` for a member of the project upstream); `repository` and the URLs are the member's (R-STOR-016).
@@ -19662,8 +19690,8 @@ type Item struct {
 	Size      *int      `json:"size,omitempty"`
 	UpdatedAt time.Time `json:"updatedAt"`
 
-	// UpstreamUrl The address a remote repository fetched the file from, without user information; null for a file of a
-	// local repository and for a folder.
+	// UpstreamUrl The address a remote repository fetched the file from, without user information, also for a file a copy took from a remote
+	// into a local repository (R-STOR-019); null for an uploaded file and for a folder.
 	UpstreamUrl *string `json:"upstreamUrl"`
 }
 
@@ -22778,6 +22806,9 @@ type PackageVersion struct {
 	// AliasesMore With `aliases`, it names 100 versions and the content has more.
 	AliasesMore *bool `json:"aliasesMore,omitempty"`
 
+	// ArrivedBy How the version came to be in the repository whose row `publishedAt` is, the one that holds it longest.
+	ArrivedBy VersionArrival `json:"arrivedBy"`
+
 	// Cleanup Present while a cleanup rule has the version's row scheduled for deletion (storage.md R-STOR-041).
 	Cleanup *VersionCleanup `json:"cleanup,omitempty"`
 
@@ -23016,6 +23047,10 @@ type PackageVersionRefKind string
 
 // PackageVersionRepository defines model for PackageVersionRepository.
 type PackageVersionRepository struct {
+	// ArrivedBy How the version came to be in this repository; for a virtual repository, which holds nothing of its own, in the member whose
+	// date `publishedAt` is.
+	ArrivedBy VersionArrival `json:"arrivedBy"`
+
 	// Available A client gets the version through this repository. False where the repository is disabled, where it is a remote repository whose delivery rules do not deliver the version (remote-curation.md R-CUR-014, Q-CUR-26: stored, listed and not delivered), and where it is a virtual repository whose members that hold and deliver the version are all disabled, since a virtual repository leaves a disabled member out (R-REPO-019): the version page offers no install command and no download through it (Q-UI-965).
 	Available bool `json:"available"`
 
@@ -23049,6 +23084,9 @@ type PackageVersionSummary struct {
 
 	// AliasesMore With `group=content` only, `aliases` names 100 versions and the content has more.
 	AliasesMore *bool `json:"aliasesMore,omitempty"`
+
+	// ArrivedBy How the version came to be in the repository whose date `publishedAt` is.
+	ArrivedBy VersionArrival `json:"arrivedBy"`
 
 	// Cleanup Present while a cleanup rule has the row the version is described by scheduled for deletion (storage.md R-STOR-041); in a list
 	// narrowed to one repository, that repository's row.
@@ -23103,7 +23141,10 @@ type PackageVersionSummary struct {
 	ModelPackaging *PackageVersionSummaryModelPackaging `json:"modelPackaging,omitempty"`
 
 	// Prerelease By the format's version rules.
-	Prerelease  bool      `json:"prerelease"`
+	Prerelease bool `json:"prerelease"`
+
+	// PublishedAt When the version came to be in the repository that holds it longest; in a list narrowed by `repository`, in the one of those
+	// that holds it longest, whose dates order the list.
 	PublishedAt time.Time `json:"publishedAt"`
 
 	// Refs With `include=refs` only, the branches and tags that resolve to the version now, from the format's metadata (the member
@@ -30141,6 +30182,12 @@ type Version struct {
 	// Version The quader version, or `dev` for a build without a release version.
 	Version string `json:"version"`
 }
+
+// VersionArrival How a version came to be in a repository (storage.md Q-STOR-797): `upload`, a client's push or publish to a local repository;
+// `copy`, a copy or promotion from a remote repository into a local one, whose files keep the upstream address the remote fetched
+// them from; `fetch`, a remote repository's fetch from its upstream. A copy between two local repositories carries no upstream
+// address and reads `upload` (H-3680). An image's page and lists word the date by it: Pushed, Copied, Fetched (Q-UI-2140).
+type VersionArrival string
 
 // VersionCleanup The version is scheduled for deletion by a cleanup rule (R-STOR-041): the mark with the earliest time.
 type VersionCleanup struct {

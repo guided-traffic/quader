@@ -36,11 +36,11 @@ The table of versions lists the versions you may see, highest first, 50 at a tim
 
 | Column | Shows |
 |---|---|
-| **Version** (**Tag** for an image) | Opens the version; npm tags and **Pre-release** as badges; under it the size (beside an image's digest), **≥** where an image's platforms are fetched only in part, a dash before any |
+| **Version** (**Tag** for an image) | Opens the version; npm tags and **Pre-release** as badges; under it the size (beside an image's digest), **≥** where an image's platforms are fetched in part, a dash before any |
 | **Security** | The [grade](../security/vulnerabilities.md#grades) with the open findings and how many have a fix, and under it the [malware scan](../security/malware-scanning.md); Ansible and Debian, which have no grades, show **Malware scan** |
-| **Published** (**Pushed**, **Fetched**) | When; point at it for the exact time |
+| **Published** (an image's **Pushed**, **Copied**, **Fetched**) | When; point at it for the exact time |
 | **Last download** | When and how often a client fetched the version's installable file: the tarball, the package, the image manifest; metadata reads do not count |
-| **Repositories** | Which hold it, when not all hold every version |
+| **Repositories** | Which hold it, where the rows differ |
 
 An image's row is one image with all its tags (a version, its short forms, `latest`, a commit tag), led by the highest version, and
 its signature badge.

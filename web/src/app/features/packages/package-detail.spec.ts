@@ -234,8 +234,8 @@ describe('The package page: its versions (R-UI-110)', () => {
     const differ = await open({}, (fake) => {
       const v = fake.versionList.find((x) => x.version === '1.3.0')!;
       v.repositories = [
-        { key: 'web/npm-remote', class: 'remote', publishedAt: v.publishedAt, available: true, badge: false },
-        { key: 'ops/npm-cache', class: 'remote', publishedAt: v.publishedAt, available: true, badge: false },
+        { key: 'web/npm-remote', class: 'remote', publishedAt: v.publishedAt, arrivedBy: 'fetch', available: true, badge: false },
+        { key: 'ops/npm-cache', class: 'remote', publishedAt: v.publishedAt, arrivedBy: 'fetch', available: true, badge: false },
       ];
     });
     expect(headers(differ)).toContain('Repositories');
@@ -314,10 +314,14 @@ describe('The package page: its versions (R-UI-110)', () => {
     r.root.remove();
   });
 
-  it('R-UI-216 while the newest version cannot be read, an image only remote repositories hold is not called Pushed, and the failure is shown', async () => {
+  it('R-UI-216 R-UI-110 an image only remote repositories hold reads Fetched by its rows, also while its newest version cannot be read', async () => {
     const remoteOnly = (fake: FakePackagesApi): void => {
       ociImagesFixture(fake, [['5.4.7', 'latest'], ['5.4.6']], []);
-      for (const v of fake.versionList) if (v.format === 'oci') v.repositories = v.repositories.map((r) => ({ ...r, class: 'remote' }));
+      for (const v of fake.versionList) {
+        if (v.format !== 'oci') continue;
+        v.arrivedBy = 'fetch';
+        v.repositories = v.repositories.map((r) => ({ ...r, class: 'remote', arrivedBy: 'fetch' }));
+      }
     };
     const failed = await open({ format: 'oci' }, (fake) => {
       remoteOnly(fake);
@@ -325,10 +329,24 @@ describe('The package page: its versions (R-UI-110)', () => {
         throw new ApiError(502, null, null, null, { call: { method: 'GET', path: '/api/v1/packages/x/versions/5.4.7' } });
       };
     }, 'team/app');
-    expect(headers(failed)).toEqual(['Tag', 'Published', 'Last download', 'Actions']);
+    expect(headers(failed)).toEqual(['Tag', 'Fetched', 'Last download', 'Actions']);
     expect(text(failed.root.querySelector('[data-testid="error-notice"]')!)).toContain('/versions/5.4.7');
     const read = await open({ format: 'oci' }, remoteOnly, 'team/app');
     expect(headers(read)).toEqual(['Tag', 'Fetched', 'Last download', 'Actions']);
+  });
+
+  it('R-UI-110 an image whose rows came differently heads its dates Stored and says under each how it came: pushed, copied, fetched', async () => {
+    const r = await open({ format: 'oci' }, (fake) => {
+      ociImagesFixture(fake, [['5.4.7', 'latest'], ['5.4.6'], ['5.4.5']], []);
+      const came = { '5.4.7': 'upload', '5.4.6': 'copy', '5.4.5': 'fetch' } as const;
+      for (const v of fake.versionList) if (v.format === 'oci' && v.version in came) v.arrivedBy = came[v.version as keyof typeof came];
+    }, 'team/app');
+    expect(headers(r)).toEqual(['Tag', 'Stored', 'Last download', 'Actions']);
+    expect(rows(r).map((tr) => text(tr.querySelector('[data-testid="version-arrival"]')!))).toEqual(['Pushed', 'Copied', 'Fetched']);
+    // Rows that came one way carry the word once, in the heading.
+    const one = await open({ format: 'oci' }, (fake) => ociImagesFixture(fake, [['5.4.7'], ['5.4.6']], []), 'team/app');
+    expect(headers(one)).toEqual(['Tag', 'Pushed', 'Last download', 'Actions']);
+    expect(one.root.querySelector('[data-testid="version-arrival"]')).toBeNull();
   });
 
   it('R-UI-007 R-UI-003 an unknown package shows the no-access state, which never says whether it exists, and offers no explanation', async () => {

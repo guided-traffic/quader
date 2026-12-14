@@ -23,7 +23,7 @@ import { VersionSize } from '../packages/version-size';
 import { versionCommands, versionsCommands } from '../../features/packages/package-links';
 import { ImageTags } from '../packages/image-tags';
 import { CleanupBadge } from '../packages/cleanup-badge';
-import { ContentShape } from './content-shape';
+import { arrivalColumn, arrivalWord, ContentShape } from './content-shape';
 import { HashDetails, checksumsOf, digestFact } from '../../shared/ui/hash-details';
 import { HeldSize, MODEL_FORMAT, committedColumn } from '../packages/model-commit';
 import { commitName, newestCommitsFirst } from '../packages/commit-name';
@@ -116,6 +116,10 @@ export const OPENED_OTHER_TAGS = 4;
           }
           <td>
             <quader-time-ago [at]="v.publishedAt" absolute="title" />
+            <!-- How the row came to this repository, where the rows came differently (Q-UI-2140). -->
+            @if (arrived().perRow) {
+              <span class="secondary block" data-testid="item-version-arrival">{{ arrivalWord(pkg().format, v.arrivedBy) }}</span>
+            }
           </td>
           <!-- The grade and the malware scan: with both, a cell each and one for the two in the column Security, as on the package's
                page; the table shows the two apart where they fit, joined where they do not (Q-UI-1708). -->
@@ -264,12 +268,20 @@ export class RepositoryItemVersions {
   protected versionLink(version: string): string[] {
     return versionCommands(splitRef(this.repository()).project, this.pkg().format, this.pkg().key ?? this.pkg().name, version);
   }
+  /**
+   * The column of the dates the rows came to this repository (Q-UI-1314, Q-UI-2140): the rows' one word (an image's Pushed, Copied or
+   * Fetched), or **Stored** with each row's word under its date where they came differently.
+   */
+  protected readonly arrived = computed(() =>
+    arrivalColumn(this.pkg().format, this.versions.items().map((v) => v.arrivedBy), this.shape().publishedLabel),
+  );
+  protected readonly arrivalWord = arrivalWord;
   protected readonly columns = computed<readonly TableColumn[]>(() => {
     const s = this.shape();
     const columns: TableColumn[] = [{ id: 'version', label: s.versionLabel }];
     // A model's commits stand newest first by their date, which its own column shows (formats/huggingface.md Q-HF-55).
     if (this.dated()) columns.push(committedColumn(false));
-    columns.push({ id: 'published', label: s.publishedLabel });
+    columns.push({ id: 'published', label: this.arrived().label });
     // The grade and the malware scan apart where they fit and in one column where they do not (Q-UI-1708); a table with only one of
     // them keeps its own.
     columns.push(...securityColumns('version', this.scanned(), this.malwareCells(), 'vulnerabilities', false));

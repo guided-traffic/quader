@@ -909,6 +909,8 @@ describe('Repository content page', () => {
     const r = await open(remote, ({ packages }) => {
       ociFixture(packages);
       packages.packages = packages.packages.map((p) => (p.format === 'oci' ? { ...p, repositories: ['web/oci-cache'] } : p));
+      // The remote fetched its tags, as the server says of each row (storage.md Q-STOR-797).
+      for (const v of packages.versionList) if (v.format === 'oci') v.arrivedBy = 'fetch';
     });
     const body = text(r.root);
     expect(body).not.toContain('not listed here yet');

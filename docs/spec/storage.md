@@ -2467,11 +2467,19 @@ Priority: **MVP** · Covers: ART-027, ART-001
   "digests": { "sha256": "…", "sha512": "…", "sha1": "…", "md5": "…" },
   "declaredDigests": { "sha512": "…", "sha1": "…" },
   "contentStatus": "ok",
-  "package": { "name": "@acme/widget", "version": "1.4.0", "lead": true },
+  "package": { "id": "pkg_nzyg2acamfrw2zjpo5uwiz3foq", "name": "@acme/widget", "key": "@acme/widget", "version": "1.4.0" },
   "upstreamUrl": null,
   "downloadUrl": "https://quader.example.com/files/web/npm-local/@acme/widget/-/widget-1.4.0.tgz"
 }
 ```
+
+`package` names the package and version the file belongs to, as the file search's hit names it (R-API-028): `id` for
+`GET /api/v1/packages/{packageId}`, the display `name`, the normalized `key` of its address and the `version`; `null` for a file of no
+version, a folder and a deploy's answer ([api-and-ui.md](api-and-ui.md)
+[Q-API-573](api-and-ui.md#q-api-573--the-description-of-a-file-names-its-package-as-the-search-does)). Built: `ItemVersion` of
+[files/search.go](../../internal/files/search.go) in `GetItem` of [items_api.go](../../internal/api/v1/items_api.go), unit
+`TestR_STOR_016_TheDescriptionNamesTheFilesPackageAsTheSearchDoes`, integration area `search`. `upstreamUrl` is the address a remote
+fetched the file from, also on a copy of such a file in a local repository (R-STOR-019 carries it along), and `null` for an upload.
 
 Folders return `kind: "folder"`, `explicit`, timestamps and the URL of their listing; they do not
 embed their children (R-STOR-017). Through a virtual repository the item of the serving member is returned, for every format: the local
@@ -2496,8 +2504,7 @@ flowchart LR
 Acceptance criteria:
 
 - After `dotnet nuget push Acme.Widget.1.4.0.nupkg --source https://quader.example.com/api/nuget/web/nuget-local/v3/index.json --api-key $QUADER_TOKEN`
-  the item of the `.nupkg` shows `package.name = "acme.widget"`, `version = "1.4.0"`,
-  `lead = true`.
+  the item of the `.nupkg` shows `package.key = "acme.widget"`, `package.name = "Acme.Widget"` and `package.version = "1.4.0"`.
 
 ### R-STOR-017 · Folder listing and directory index
 Priority: **P1** · Covers: ART-028, ART-042
@@ -14659,6 +14666,35 @@ journal of its own states it in `RemovalJournal`, and the item store writes noth
 [backup-and-restore.md](backup-and-restore.md) R-BAK-024; [operations-and-observability.md](operations-and-observability.md) R-OPS-014;
 [formats/huggingface.md](formats/huggingface.md) R-HF-036; [architecture.md](architecture.md) R-ARCH-008, R-ARCH-010.
 
+### Q-STOR-797 · How a version arrived is read from the repository's class and the lead item's upstream address
+
+Status: **Decided by the development agent** on 2026-12-14 (SW-6b) — selected from the options below; it stands until the owner objects.
+Built: the column `copied` of `PackageViewVersions` in [package_view.sql](../../internal/meta/postgres/queries/package_view.sql),
+`arrivalOf` of [view/service.go](../../internal/packages/view/service.go), `TestR_API_029_EachHolderSaysHowTheVersionArrivedThere`,
+integration `TestR_ANS_012_AVersionCopiedFromARemoteTakesItsUpstreamsSignaturesAlong` (area `ansibleremote`).
+
+Context: an image's date reads Pushed, Copied or Fetched by how it came to each repository (api-and-ui.md Q-UI-2140); the version rows
+store no such mark. A remote's row is always a fetch. An upload never writes `upstream_url`; a fill writes it, and a copy carries the
+source item's along (`InsertCopiedFile`).
+
+```mermaid
+flowchart LR
+  R["a repository's row<br/>of the version"] --> C{"class remote?"}
+  C -- yes --> F["fetch"]
+  C -- no --> U{"lead item has<br/>upstream_url?"}
+  U -- yes --> K["copy"]
+  U -- no --> P["upload"]
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) Derive it in the view's read: remote is `fetch`, a local repository's lead item with an upstream address is `copy`, else `upload` (chosen) | No migration; one `EXISTS` on the lead item, which the read joins anyway; true for every copy of a fetched version | A copy from a local repository is not told from an upload (H-3680) |
+| (b) Store an arrival column on each version row, written by upload, fill and copy | Exact for every copy | A migration and a write in every format's ingest and in the copy; none reserved for this change |
+| (c) Read the audit log for a copy event | Exact | A read of the audit store per row of a list; a retention that drops the event changes the word |
+
+**Choice:** (a). A virtual repository holds nothing of its own: its entry takes its oldest member's arrival. **Applied in the spec:**
+api-and-ui.md R-API-029, Q-UI-2140.
+
 ## What this does not cover
 
 ### H-11 · Object-store principals bypass Quader's authorization and integrity checks
@@ -14914,3 +14950,11 @@ path again until someone overwrites it again. A removal whose entry the replay c
 hook's code: a Hugging Face commit whose files a removal job cut into two batches, or one entry into two, is refused by the hook that
 takes a commit's files together. Live since SW-3. What makes it real: content replaced because it was harmful, or a model of more than
 `storage.delete.batch_size` files removed in one request, followed by a restore from an older backup.
+
+### H-3680 · A version copied from a local repository reads as uploaded
+
+Stage: `arrivedBy` of a version's holders (Q-STOR-797), and the date word Pushed of an image (api-and-ui.md Q-UI-2140). A copy carries
+the source item's `upstream_url`; a file uploaded to a local repository has none, so its copy into another local repository is stored
+exactly as an upload and reads `upload`, Pushed for an image. Live for every copy between local repositories; nothing of access or
+content depends on it, the word is the only effect. What would end it: a stored arrival on the version row (Q-STOR-797 option b), written
+by the copy.

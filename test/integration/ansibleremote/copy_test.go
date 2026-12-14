@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/openpgp"
+	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/test/ansiblestub"
 )
 
@@ -47,7 +48,8 @@ func signedBy(t *testing.T) (func(name, version string) string, string) {
 // TestR_ANS_012_AVersionCopiedFromARemoteTakesItsUpstreamsSignaturesAlong: acme.signed 1.0.0, whose upstream's version document lists a
 // signature of the signing service, is cached through a remote and copied into a local repository through the version route
 // (Q-ANS-160). The target's version document lists the signature with its key's fingerprint, and the signature store attaches it at the
-// target's archive with the source upload, so a signature gate on the target sees it. In process, one replica, one archive of a few hundred
+// target's archive with the source upload, so a signature gate on the target sees it; the version page says the remote fetched it and
+// the target took it by a copy (Q-STOR-797). In process, one replica, one archive of a few hundred
 // bytes and one signature; 5.5 s as the area's first test, its one-time start included.
 func TestR_ANS_012_AVersionCopiedFromARemoteTakesItsUpstreamsSignaturesAlong(t *testing.T) {
 	sign, fp := signedBy(t)
@@ -68,6 +70,23 @@ func TestR_ANS_012_AVersionCopiedFromARemoteTakesItsUpstreamsSignaturesAlong(t *
 	}
 	if a.Status != http.StatusOK || json.Unmarshal(a.Body, &res) != nil || res.Files != 1 || len(res.Messages) != 0 {
 		t.Fatalf("the copy: %d %s", a.Status, a.Body)
+	}
+
+	// How the version came to be in each repository (Q-STOR-797, H-2172): the remote fetched it, the target took it by a copy.
+	pv := e.st.Do(r, http.MethodGet, "/api/v1/packages/"+view.ID("ansible", "acme.signed")+"/versions/1.0.0", e.admin, nil)
+	var detail struct {
+		ArrivedBy    string `json:"arrivedBy"`
+		Repositories []struct{ Key, ArrivedBy string }
+	}
+	if pv.Status != http.StatusOK || json.Unmarshal(pv.Body, &detail) != nil {
+		t.Fatalf("the version: %d %s", pv.Status, pv.Body)
+	}
+	arrived := map[string]string{}
+	for _, h := range detail.Repositories {
+		arrived[h.Key] = h.ArrivedBy
+	}
+	if arrived[project+"/"+remote] != "fetch" || arrived[project+"/"+target] != "copy" || detail.ArrivedBy != "fetch" {
+		t.Errorf("arrived by %v, the version by %q; want the remote's fetch and the target's copy", arrived, detail.ArrivedBy)
 	}
 
 	doc := e.get(r, target, "v3/collections/acme/signed/versions/1.0.0/")

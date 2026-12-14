@@ -142,6 +142,38 @@ func TestR_API_029_HoldersShowOnlyReadableVirtualRepositories(t *testing.T) {
 	}
 }
 
+// TestR_API_029_EachHolderSaysHowTheVersionArrivedThere: a remote fetched the version, a local repository whose lead item kept an
+// upstream address took it by a copy, another by an upload, and a virtual repository shows its oldest member's date and arrival
+// (Q-STOR-797, H-2172). No database; microseconds.
+func TestR_API_029_EachHolderSaysHowTheVersionArrivedThere(t *testing.T) {
+	a, b, c := repoOf("npm-a", repository.Local), repoOf("npm-b", repository.Local), repoOf("npm-remote", repository.Remote)
+	all := repository.Assemble(repoOf("npm-all", repository.Virtual), []repository.Repository{a, b, c}, nil, 0)
+	topo := NewTopology([]repository.Repository{a, b, c, all})
+	sc := Scope{topo: topo, virtualReadable: map[int64]bool{idOf(topo, "npm-all"): true}}
+	at := func(day int) pgtype.Timestamptz {
+		return pgtype.Timestamptz{Time: time.Date(2026, 12, day, 9, 0, 0, 0, time.UTC), Valid: true}
+	}
+	rows := []q.PackageViewVersionsRow{
+		{RepoID: idOf(topo, "npm-remote"), RepoClass: "remote", CreatedAt: at(1)},
+		{RepoID: idOf(topo, "npm-a"), RepoClass: "local", Copied: true, CreatedAt: at(2)},
+		{RepoID: idOf(topo, "npm-b"), RepoClass: "local", CreatedAt: at(3)},
+	}
+	got := map[string]Arrival{}
+	dates := map[string]time.Time{}
+	for _, e := range holderEntries(sc, rows) {
+		got[e.Repo.Key], dates[e.Repo.Key] = e.ArrivedBy, e.PublishedAt
+	}
+	want := map[string]Arrival{"npm-remote": ArrivalFetch, "npm-a": ArrivalCopy, "npm-b": ArrivalUpload, "npm-all": ArrivalFetch}
+	for k, w := range want {
+		if got[k] != w {
+			t.Errorf("%s arrived by %q, want %q", k, got[k], w)
+		}
+	}
+	if !dates["npm-all"].Equal(at(1).Time) {
+		t.Errorf("the virtual repository's date %v, want its oldest member's", dates["npm-all"])
+	}
+}
+
 // TestR_GENERIC_027_AGenericVirtualHoldsNoVersionOfItsMembers: a generic virtual repository with an npm member serves that member's
 // files by path, not its packages to npm's clients, so a version of the member does not name it among its repositories: a client's
 // command is never offered through it.
