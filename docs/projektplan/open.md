@@ -602,6 +602,15 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **Test and Release 49258955412** (12ebb0d64, 2026-12-14) released nothing; three jobs failed. `Code Linting` lost its small runner
+  again after 22 minutes, the second time since flux-runner 88a6df1: reproducible, so every release waits for it; the runner pod was
+  deleted about twelve minutes into the job, its cause not yet seen (the next lint pod's memory and exit reason are being recorded).
+  `integration (shard a)`: `limits` (`TestR_LIM_006`) and `ollamavirtual` (`TestR_OLL_015`) seed remote sections without
+  `cache.storeArtifacts`, which RS-4's stored settings read as `false`: such a remote passed every file through. Every remote stored
+  before RS-4 would have done the same after an upgrade; a stored section without the member now keeps its copies (chain 10, with a
+  unit test that fails without it; the five areas that seed remotes so passed). `e2e (push)`: kind's node never logged its start on
+  the large runner, before any test. Chain 10's gate: `ci`'s `TestR_CI_017` without Valkey saw a revocation reach every replica after
+  2.99 s against its 2 s under the machine's full load; three runs alone passed in 7 s.
 - **Test and Release 49248946080** (30a13b3da, 2026-12-14) released nothing: `Code Linting`, which gates, ended after 22 minutes with
   "The self-hosted runner lost communication with the server" on a small runner, the first lint after flux-runner 88a6df1 (its
   `make lint` took 11 to 17 minutes on the three runs before); the pod's events had expired when looked at, so the cause is not
