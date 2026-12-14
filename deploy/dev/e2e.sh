@@ -209,7 +209,8 @@ case "$set_name" in
   # Quader's registry signature (TestNPMSignatures..., signatures.md R-SIG-050), and npm's case of the curation of a remote (TestNPMCuration...,
   # remote-curation.md R-CUR-022), and npm's browser journeys (TestNPMJourneys..., web/e2e/formats/npm, Q-ARCH-1095; npm ci in web/ first): the
   # counting test upstream, three client pods (one per packages replica), the scatter profile. CI runs it as the job e2e-npm on every change.
-  npm) run='^TestNPM(Clients|Matrix|Replicas|Collapse|Upstream|Endpoint|Project|Mirror|Visibility|ExternalUser|Limits|Signatures|Curation|Journeys)'; NPM_CLIENTS=1; NPM_CLIENTS_DEFAULT_PODS=3; export QUADER_E2E_NPMSTUB=1 ;;
+  # npm's trusted publishing (TestNPMTrustedPublishing, formats/npm.md R-NPM-022) adds the issuer double (QUADER_E2E_OIDCSTUB=1).
+  npm) run='^TestNPM(Clients|Matrix|Replicas|Collapse|Upstream|Endpoint|Project|Mirror|Visibility|ExternalUser|Limits|Signatures|Curation|Journeys|TrustedPublishing)'; NPM_CLIENTS=1; NPM_CLIENTS_DEFAULT_PODS=3; export QUADER_E2E_NPMSTUB=1 QUADER_E2E_OIDCSTUB=1 ;;
   # The additions of the run that closes the phase: the matrix again with Valkey stopped, the read-only subset against
   # the public registry. Started by the workflow only when it is dispatched with closing=true (Q-NPM-46).
   npm-closing) run='^TestNPMClosing'; NPM_CLIENTS=1; NPM_CLIENTS_DEFAULT_PODS=3; export QUADER_E2E_NPMSTUB=1 QUADER_E2E_NPM_CLOSING=1 ;;

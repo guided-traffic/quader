@@ -95,6 +95,8 @@ test/e2e/                   the Go tests, build tag `e2e`, package e2e
   npm_replicas_test.go      E2.3 and E2.10: publish on A, view on B; validators; unpublish across replicas; FLUSHALL and Sentinel failover
   npm_upstream_test.go      E2.2, E2.4, E2.5, E2.9: what the counting upstream recorded (TestNPMCollapse, TestNPMUpstream)
   npm_endpoint_test.go      E2.12: npm on the endpoint `customers`
+  npm_trusted_publishing_test.go  R-NPM-022: npm 11, pnpm 11 and Yarn 4 publish a package of about 1 KiB with NPM_ID_TOKEN alone, an ID token
+                            of the OIDC double (TestNPMTrustedPublishing; set npm, which deploys the double)
   npm_closing_test.go       the closing run: the matrix and the cold install with Valkey stopped, the public-registry subset
   npm_load_test.go          E2.11's load: the fixture (tokens, the lockfile of 475 packages, the 1 to 5 MiB tarballs), the npm ci
                             and publish loops detached in the client pods, the k6 npm requests and their conditions
@@ -190,7 +192,7 @@ make e2e SET=drain-roles     # the drain per role of R-HA-059 (E6a.6): api, pack
 make e2e SET='^TestE06'      # any go test -run expression
 make e2e SET=clients         # build the npm clients image, start the client pods, run the smoke test (the pods stay up)
 make e2e SET=clients-down    # remove the client pods
-make e2e SET=npm             # the npm acceptance matrix and E2.2 to E2.12 but E2.11, and TestNPMProjectPartner (CI job e2e-npm: a push that changes npm's own paths or shared code, the reference set; nightly job format-npm); three client pods
+make e2e SET=npm             # the npm acceptance matrix and E2.2 to E2.12 but E2.11, TestNPMProjectPartner and TestNPMTrustedPublishing (CI job e2e-npm: a push that changes npm's own paths or shared code, the reference set; nightly job format-npm); three client pods
 make e2e SET=npm-closing     # the additions of the closing run (below); fails unless QUADER_E2E_NPM_CLOSING=1, which the set exports
 make e2e SET=npm-ha          # E2.11: drain variant A and the failovers under the npm load, and the mirror's worker pool under failure (TestNPMHA_R_REPO_...; R-REPO-053, R-REPO-054, R-REPO-058); CI leg npm-ha: nightly and on dispatch, since 2026-11-01
 make e2e SET=npm-ha-crash    # E2.11: the pod crash under the npm load, three force-deletes (no CI leg since 2026-11-01; run by hand)
