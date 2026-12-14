@@ -106,13 +106,9 @@ type Format struct {
 	ports    sync.Map
 	// port is the data port bound last, for the parts of a fill that have no Host.
 	port atomic.Pointer[portBox]
-	// parses are the waits of package files' gates for the parse of their indexes, one per scope (remote_reparse.go); reparseWait
-	// bounds them, zero is reparseBound.
-	parses      flights
+	// reparseWait bounds the waits of package files' gates for the parse of their indexes (remote_reparse.go), zero is reparseBound;
+	// the waits and the memory of the parses that ended are the replica's.
 	reparseWait time.Duration
-	// parsed remembers the scopes whose parse ran to its end, which the gate does not parse again within the not-found period
-	// (Q-DEB-163).
-	parsed parsedScopes
 }
 
 var _ formats.Format = (*Format)(nil)

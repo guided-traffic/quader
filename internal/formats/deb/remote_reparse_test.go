@@ -164,6 +164,28 @@ func TestR_DEB_022_AFileWhoseIndexRowsAreGoneWaitsForTheParseOfItsIndexes(t *tes
 			t.Errorf("ParseForFile ran %d times for two scopes, want 2", n)
 		}
 	})
+	t.Run("R-DEB-022 the memory of the parses is the replica's", func(t *testing.T) {
+		// One process, two installations whose repositories have the same id (1), as the integration tests build them one after
+		// another: the second replica's gate parses although the first one remembers the scope (Q-DEB-163).
+		port := &reparsePort{twinPort: twinPort{twinStore: newTwin()}, delay: 10 * time.Millisecond}
+		f, first := gate(t, port, checksumRequire)
+		second := formattest.NewHost(f, formattest.HostOptions{
+			Class: formats.Remote, RemoteURL: "https://deb.example/debian/", Remote: &formattest.MemRemote{}, Resolver: noShadow{},
+			Document: map[string]any{
+				"integrity": map[string]any{"checksumPolicy": checksumRequire}, "cache": map[string]any{"notFoundTtlSeconds": 60},
+			},
+			Data: port,
+		})
+		if first.Ref().ID != second.Ref().ID {
+			t.Fatalf("repository ids %d and %d; the case needs one id", first.Ref().ID, second.Ref().ID)
+		}
+		ask(t, f, first, file, false)
+		ask(t, f, first, file, false)
+		ask(t, f, second, file, false)
+		if n := port.calls.Load(); n != 2 {
+			t.Errorf("ParseForFile ran %d times for one scope of two replicas, want once each", n)
+		}
+	})
 	t.Run("R-DEB-022 nothing to compare and a view of the cache queue nothing", func(t *testing.T) {
 		port := &reparsePort{twinPort: twinPort{twinStore: newTwin()}, stuck: true}
 		f, h := gate(t, port, "pass-through")

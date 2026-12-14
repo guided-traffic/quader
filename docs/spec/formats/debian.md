@@ -4791,8 +4791,11 @@ Context: an index that never gets rows (no key verifies its release, the upstrea
 
 **Choice:** (a). A scope is remembered only after a parse was queued for it, which needs a component and an architecture a stored release
 lists, so the memory grows with the releases' scopes, not with the paths clients send; an entry past its period is deleted when read. A
-parse that has not ended at the bound is not remembered. **Applied:** `parseIndexesOf`, `parsedScopes` and `notFoundPeriod` of
-[remote_reparse.go](../../../internal/formats/deb/remote_reparse.go). Test: R-DEB-022's unit test.
+parse that has not ended at the bound is not remembered. The memory and the shared waits belong to the replica the request's Host was
+bound for, not to the process: a process that builds several installations, as the integration tests do, would otherwise skip a parse for
+a repository of another database with the same id. **Applied:** `parseIndexesOf`, `parsedScopes` and `notFoundPeriod` of
+[remote_reparse.go](../../../internal/formats/deb/remote_reparse.go), the `replica` of [bind.go](../../../internal/formats/deb/bind.go).
+Test: R-DEB-022's unit test, its case of two replicas with one repository id included.
 
 ### Q-DEB-164 · The housekeeping matches a by-hash copy of either algorithm by the SHA-256 of its bytes
 

@@ -11,13 +11,19 @@ import (
 	"github.com/guided-traffic/quader/internal/observability"
 )
 
-// replica is what the format keeps per replica: the metric families the remote class exports (R-DEB-033). The format is one value for
-// the process; the composition root binds it to each Host it builds (Bind), and a request finds its replica by its Host.
+// replica is what the format keeps per replica: the metric families the remote class exports (R-DEB-033) and the gate's parses. The
+// format is one value for the process; the composition root binds it to each Host it builds (Bind), and a request finds its replica by
+// its Host. What a replica remembers stays with it: a process that builds several installations, as the integration tests do, holds
+// one memory per installation, whose repository ids may be the same.
 type replica struct {
 	met *metrics
 	// indexReads lets maxIndexReads reads of a listed index outside the cache hold their bodies in memory at a time (R-DEB-021); nil for
 	// a Host nobody bound.
 	indexReads chan struct{}
+	// parses are the waits of package files' gates for the parse of their indexes, one per scope; parsed remembers the scopes whose
+	// parse ran to its end, which the gate does not parse again within the not-found period (remote_reparse.go, Q-DEB-160, Q-DEB-163).
+	parses flights
+	parsed parsedScopes
 }
 
 // maxIndexReads bounds the reads of a listed index outside the cache that hold their bodies in memory at once in one replica: two
@@ -86,12 +92,14 @@ func (f *Format) Bind(h formats.Host, _ *config.Config, m *observability.Metrics
 
 type portBox struct{ v any }
 
-// replicaOf finds the replica of a request's Host; a Host nobody bound has no metrics.
+// replicaOf finds the replica of a request's Host. A Host nobody bound (a unit test's) gets one without metrics on its first request,
+// which keeps the gate's parses from one request to the next.
 func (f *Format) replicaOf(h formats.Host) *replica {
-	if r, ok := f.replicas.Load(h); ok {
-		return r.(*replica) //nolint:forcetypeassert // only Bind stores, and it stores a *replica
+	r, ok := f.replicas.Load(h)
+	if !ok {
+		r, _ = f.replicas.LoadOrStore(h, &replica{})
 	}
-	return &replica{}
+	return r.(*replica) //nolint:forcetypeassert // only Bind and this store, and they store a *replica
 }
 
 // replicaOfPort finds the replica a data port was bound for.

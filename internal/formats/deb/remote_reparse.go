@@ -78,22 +78,22 @@ func awaitsParse(ctx context.Context, h formats.Host, rq *formats.Request, p for
 }
 
 // parseIndexesOf enqueues the parse of the indexes that could list the file of the scope and waits until no such parse has yet to run
-// or runs (one that failed is not waited for), or the bound passed. The wait is shared: the gates of every file of one scope in this
-// process wait on one question loop, which runs to its end for the others when the caller that began it goes.
+// or runs (one that failed is not waited for), or the bound passed. The wait is shared: the gates of every file of one scope in the
+// replica r wait on one question loop, which runs to its end for the others when the caller that began it goes.
 //
 // A scope whose parse ran to its end within the period (the remote's not-found period, Q-DEB-163) is not parsed again: an index that got
 // no rows (no key verifies its release, the upstream lacks it) would get none from a parse a moment later either, and each would cost a
 // job and a request to the upstream per request of a package file. Zero turns the memory off.
-func (f *Format) parseIndexesOf(ctx context.Context, st RemoteStore, sc rows.FileScope, period time.Duration) {
+func (f *Format) parseIndexesOf(ctx context.Context, r *replica, st RemoteStore, sc rows.FileScope, period time.Duration) {
 	bound := f.reparseWait
 	if bound <= 0 {
 		bound = reparseBound
 	}
 	key := strconv.FormatInt(sc.RepoID, 10) + "\x00" + sc.Component + "\x00" + sc.Architecture
-	if f.parsed.recent(key, period) {
+	if r.parsed.recent(key, period) {
 		return
 	}
-	done := f.parses.join(observability.LoggerFrom(ctx), key, func() {
+	done := r.parses.join(observability.LoggerFrom(ctx), key, func() {
 		wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), bound)
 		defer cancel()
 		queued, err := st.ParseForFile(wctx, sc)
@@ -114,7 +114,7 @@ func (f *Format) parseIndexesOf(ctx context.Context, st RemoteStore, sc rows.Fil
 				return
 			}
 			if !pending {
-				f.parsed.mark(key)
+				r.parsed.mark(key)
 				return
 			}
 			pause = min(2*pause, reparsePollMax)
@@ -126,7 +126,7 @@ func (f *Format) parseIndexesOf(ctx context.Context, st RemoteStore, sc rows.Fil
 	}
 }
 
-// parsedScopes remembers when the parse of a scope's indexes ran to its end, per scope of this process (Q-DEB-163). A scope is marked
+// parsedScopes remembers when the parse of a scope's indexes ran to its end, per scope of one replica (Q-DEB-163). A scope is marked
 // only after ParseForFile queued a parse for it, which it does only for a component and an architecture a stored release lists, so the
 // keys are bounded by the releases' scopes and not by the paths clients ask for; an entry older than the period is deleted when it is
 // read.

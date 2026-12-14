@@ -70,7 +70,7 @@ func (a remoteAdapter) BeforeArtifactWith(ctx context.Context, h formats.Host, r
 		if sc, ok := fileScopeOf(repo.ID, p.Path); !found && ok && awaitsParse(ctx, h, rq, p) {
 			// No row lists the file, as after the cache cleanup took its index's rows (Q-STOR-788): the parse of the indexes that could
 			// list it runs first, and their rows decide (Q-DEB-160).
-			a.f.parseIndexesOf(ctx, st, sc, notFoundPeriod(rq))
+			a.f.parseIndexesOf(ctx, a.f.replicaOf(h), st, sc, notFoundPeriod(rq))
 			if e, found, err = st.EntryDigest(ctx, repo.ID, p.Path); err != nil {
 				return formats.Digests{}, have, err
 			}
