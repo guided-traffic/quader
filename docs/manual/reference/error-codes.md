@@ -7,7 +7,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 400 Bad Request
 
 <details>
-<summary>124 codes</summary>
+<summary>125 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
