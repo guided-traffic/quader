@@ -39,7 +39,9 @@ for (const shot of docsShots) {
     await page.emulateMedia({ colorScheme: 'light' });
     await page.goto(screen!.path);
     await settle(page);
-    if (shot.state !== '') {
+    // A screen with a walk is walked to the shot's state, '' too, as the renders compare it: a walk's first state may wait for a part of
+    // the screen (the installation's registries of admin-upstream).
+    if (shot.state !== '' || screen!.walk) {
       expect(screen!.walk, `the screen ${shot.screen} has no walk to reach ${shot.state}`).toBeTruthy();
       let reached = false;
       for await (const state of screen!.walk!(page)) {

@@ -135,10 +135,13 @@ failed one, `make docs-shots` recompresses every picture of `docs/manual/shots` 
 for all 112 on 20; a picture already compressed comes out the same bytes, on macOS and Linux alike, so only a retaken shot changes in
 git. The renders compare only the `.aria`, never the bytes. A change of a screen that
 moves its region's text or structure fails the leg of `ui-layout` that renders it ("docs shot `<id>` is stale", with the first line
-that differs): take the shot again in the same change. A change of `_tokens.scss` takes them all again (`make docs-shots`).
-What honestly changes from run to run is masked in the snapshot (`ariaOf`: times and ages, IDs, digests, token hints, the instance's
-ports); what a shot shows must not depend on the screens rendered before it, so a state it needs is the seed's own, written by the
-global setup (the backup runs of `backups.ts`, for example), never left by another screen's walk. Nor may it depend on the run's pace:
+that differs): take the shot again in the same change. A rendering of the shot's screen and kind that never shows its state at
+1,024 px fails as well (Q-UI-2128), so a walk names the screen as it opens `''`. A change of `_tokens.scss` takes them all again
+(`make docs-shots`). What honestly changes from run to run is masked in the snapshot (`ariaOf`: times and ages, IDs, digests, which
+have a letter among their hex digits, unlike a size in bytes, token hints, the instance's ports); what a shot shows must not depend on
+the screens rendered before it or on the instance's age, so a state it needs is the seed's own, written by the global setup (the
+backup runs of `backups.ts`, for example) and written again when a reused instance drifted from it (the cleanup rules of
+`cleanup.ts`, Q-UI-2129), never left by another screen's walk. Nor may it depend on the run's pace:
 the snapshot is read once the screen stands still (`settle`: the app's first navigation ended, no call open), and a region that shows
 late is settled again before it is read, since a region stands before its own reads answer (the token page without its table).
 

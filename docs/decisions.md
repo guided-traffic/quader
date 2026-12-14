@@ -17856,10 +17856,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1050 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1052 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1050 questions</summary>
+<summary>Q-UI: 1052 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18913,6 +18913,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2116](spec/api-and-ui.md#q-ui-2116--the-property-field-stands-in-the-drawer-after-the-path) | The property field stands in the drawer, after the path | Decided by the development agent on 2026-12-14 (RS-12) | (a) One text field **Property** in the drawer after **Path**, `key=value` with the example as placeholder, a parameter of the address and a chip; it searches without a name | — |
 | [Q-UI-2117](spec/api-and-ui.md#q-ui-2117--the-client-certificate-field-offers-the-certificates-that-fit-the-upstreams-host-with-their-hosts) | The client certificate field offers the certificates that fit the upstream's host, with their hosts | Decided by the development agent on 2026-12-14 (RS-23) | (a) The select offers **None** and, by name, every certificate whose hosts match the URL's host by the server's rule, its hosts in brackets after its name; while the URL names no host, every certificate; a stored choice that fits none stays selected, marked "not for <host>", with a warning under the field that names its hosts and the upstream's host | — |
 | [Q-UI-2118](spec/api-and-ui.md#q-ui-2118--a-format-settings-choice-is-as-wide-as-its-longest-value) | A format setting's choice is as wide as its longest value | Decided by the development agent on 2026-12-14 (RS-23) | (a) The form's choice takes `field-w-fit`: the browser sizes it to its longest value and the arrow, never wider than its column | — |
+| [Q-UI-2128](spec/api-and-ui.md#q-ui-2128--a-docs-shot-that-no-render-compares-fails-its-screen) | A docs shot that no render compares fails its screen | Decided by the development agent on 2026-12-14 (RS-24) | (a), and the walk of `admin-upstream` names its first state `''`. | — |
+| [Q-UI-2129](spec/api-and-ui.md#q-ui-2129--the-render-seed-seeds-a-cleanup-rule-again-when-it-no-longer-stands-as-seeded) | The render seed seeds a cleanup rule again when it no longer stands as seeded | Decided by the development agent on 2026-12-14 (RS-24) | (a) A found rule is kept only with one run, the seed's, started today, and its next scheduled run more than six hours ahead; any other is deleted (its marks with it) and seeded again | — |
 
 </details>
 

@@ -14178,7 +14178,9 @@ stale unnoticed.
   replicas publish to the UI's shared asset store (R-HA-020); a click shows it large.
 - **Fresh.** The renders of `make ui-renders` compare the snapshot of each shot's region whenever they show its screen, kind and state at
   1,024 px in English, the manual's language and the only one a shot is taken in (the German pass compares none): a difference fails
-  the leg with "docs shot `<id>` is stale: run `make docs-shots GREP=<id>`". A change of colour alone is not caught.
+  the leg with "docs shot `<id>` is stale: run `make docs-shots GREP=<id>`"; a rendering of the shot's screen and kind that never
+  shows its state at 1,024 px fails too ([Q-UI-2128](#q-ui-2128--a-docs-shot-that-no-render-compares-fails-its-screen)). A change of
+  colour alone is not caught.
 - **Bounded.** A picture is at most 120 KiB, all of them together at most 6 MiB, without the one `setup-<id>` shot a page of the section
   Formats may show, so that every format has room for its own (4.3 MiB on 2026-12-09, a setup pair about 90 KiB); `make docs-shots`
   recompresses every picture losslessly with the pinned oxipng (level 4) before the bounds count it; both pictures and the fingerprint
@@ -40474,6 +40476,44 @@ expected input.
 
 **Choice:** (a). Q-UI-334's name width stays for a select whose values are names or are not known in advance (an issuer, a project).
 **Applied in the spec:** Q-UI-334 (the exception).
+
+### Q-UI-2128 · A docs shot that no render compares fails its screen
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-24) — selected from the options below; it stands until the owner
+objects. Built: `uncomparedDocsShots` of [docs-shots.ts](../../web/e2e/renders/docs-shots.ts), called by
+[render.spec.ts](../../web/e2e/renders/render.spec.ts).
+
+Context: the shot `upstream-registries` (state `''` of `admin-upstream`) was stale on a fresh local instance and green in CI. Cause:
+the screen's walk began with the state `page`, never `''`, so no render compared the shot; only the local check of a hand-chosen grep
+(docs-shots.spec.ts) did. Helm's four registries (2026-12-12, 20:55) were missing from it until Go's retake the next day.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A rendering of a screen as a kind fails for every shot of that screen and kind whose state it did not compare at 1,024 px (chosen) | One set per screen, checked after its widths | Catches a wrong state, a walk that never yields it and a state taken at other widths only; costs nothing | Found only where the screen renders |
+| (b) A static check that each shot's state is among its walk's yields | A test without the stack | No stack, milliseconds | A walk's states are known only by running it |
+| (c) Run docs-shots.spec in check mode in a CI leg | A step of a layout leg | Every shot compared on every push | A second walk of every shot's screen, minutes per push |
+
+**Choice:** (a), and the walk of `admin-upstream` names its first state `''`. `make docs-shots` walks a screen that has a walk to `''`
+too, as the renders compare it.
+
+### Q-UI-2129 · The render seed seeds a cleanup rule again when it no longer stands as seeded
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-24) — selected from the options below; it stands until the owner
+objects. Built: `asSeeded` and `seedCleanup` of [cleanup.ts](../../web/e2e/renders/cleanup.ts).
+
+Context: the seed gave each cleanup rule one run once per instance and left a rule it found. A daily rule's scheduled run on an
+instance older than its hour added a last run "Completed 0 versions scheduled" (its marks were scheduled already), and a run of an
+earlier day shows its date where CI shows "Today", which widened the column and stacked the runs at 1,024 px: the shot `cleanup-tab`
+was stale on a reused or day-old instance and green in CI, which seeds every job fresh.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A found rule is kept only with one run, the seed's, started today, and its next scheduled run more than six hours ahead; any other is deleted (its marks with it) and seeded again (chosen) | The tab of a reused instance is a fresh one's | The shot's numbers stay documented; a kept rule costs no run | The admin area's list of every run keeps a deleted rule's runs |
+| (b) Every pass deletes and seeds every rule | Five deletes, creates and runs per pass | Simplest | Five orphaned runs per pass on the admin area's list |
+| (c) Mask the count in the shot | A mask of `masks` | No seed change | The runs table still gains the scheduled run and the dates |
+| (d) Purge the instance before every render | `make ui-dev-down PURGE=1` first | Fresh by construction | About two minutes a run, and a builder who reuses an instance still sees the stale shot |
+
+**Choice:** (a).
 
 ## What this does not cover
 

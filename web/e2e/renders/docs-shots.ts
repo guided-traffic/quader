@@ -324,7 +324,12 @@ export const shotDir = join(root, 'docs', 'manual', 'shots');
  * tokens (a new random token every run), the ports of the profile's instance, with `maskNumbers` every number, and the shot's own `masks`.
  */
 export async function ariaOf(region: Locator, shot?: Pick<DocsShot, 'maskNumbers' | 'masks'>): Promise<string> {
-  const raw = (shot?.masks ?? []).reduce((text, [pattern, word]) => text.replace(pattern, word), await region.ariaSnapshot());
+  return maskAria(await region.ariaSnapshot(), shot);
+}
+
+/** The masks of ariaOf on a snapshot's text. */
+export function maskAria(snapshot: string, shot?: Pick<DocsShot, 'maskNumbers' | 'masks'>): string {
+  const raw = (shot?.masks ?? []).reduce((text, [pattern, word]) => text.replace(pattern, word), snapshot);
   const masked = raw
     .replace(/\bqdr_([a-z]{2,8})_[0-9A-Za-z]{4}\b/g, 'qdr_$1_<hint>')
     // The profile's instance: its ports are another number in each checkout (deploy/ui-dev/instance.sh).
@@ -334,7 +339,8 @@ export async function ariaOf(region: Locator, shot?: Pick<DocsShot, 'maskNumbers
     // A UUID is time-based (version 7: a finding, a user), so a seed of another hour writes other ones.
     .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, '<id>')
     .replace(/\b(sha256|sha512|sha1):[0-9a-f]{8,}\b/gi, '<digest>')
-    .replace(/\b[0-9a-f]{12,}\b/gi, '<digest>')
+    // A bare digest has a letter among its twelve or more hex digits; a number of twelve digits (a size in bytes) is no digest.
+    .replace(/\b(?=[0-9a-f]*[a-f])[0-9a-f]{12,}\b/gi, '<digest>')
     .replace(/\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?\b/g, '<time>')
     .replace(/\b\d{1,2}\.\d{1,2}\.\d{4}(?: \d{1,2}:\d{2}(?::\d{2})?)?(?: \([A-Z][a-z]{1,2}\.\))?/g, '<time>')
     .replace(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g, '<time>')
@@ -367,14 +373,27 @@ export async function shotReady(region: Locator, shot: DocsShot): Promise<void> 
  * the region: one failure line each, which names the command that takes it again. A shot of another width or language is not
  * compared: a German screen's snapshot never matches the English one (the German pass called every shot of a screen marked `de` stale).
  */
-export async function staleDocsShots(page: Page, screen: string, kind: Kind, state: string, width: number): Promise<string[]> {
+export async function staleDocsShots(page: Page, screen: string, kind: Kind, state: string, width: number, compared: Set<string>): Promise<string[]> {
   if (width !== SHOT_WIDTH || locale !== SHOT_LOCALE) return [];
+  compared.add(state);
   const out: string[] = [];
   for (const shot of docsShots.filter((s) => s.screen === screen && s.kind === kind && s.state === state)) {
     const stale = await staleShot(page, shot);
     if (stale !== null) out.push(stale);
   }
   return out;
+}
+
+/**
+ * The shots of a screen and kind whose state a whole rendering of it never compared (`compared`, the states staleDocsShots saw at
+ * 1,024 px): a state the walk does not yield, or yields at other widths only. No leg compared upstream-registries while the walk of
+ * admin-upstream began with the state `page`, and the shot lacked Helm's four registries for half a day.
+ */
+export function uncomparedDocsShots(screen: string, kind: Kind, compared: ReadonlySet<string>): string[] {
+  if (locale !== SHOT_LOCALE) return [];
+  return docsShots
+    .filter((s) => s.screen === screen && s.kind === kind && !compared.has(s.state))
+    .map((s) => `docs shot ${s.id}: the renders of ${screen} never show the state ${JSON.stringify(s.state)} at ${SHOT_WIDTH} px, so nothing compares it: fix the shot's state or the walk`);
 }
 
 /**

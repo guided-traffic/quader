@@ -7,14 +7,15 @@ import { CHROMIUM_TEXT } from './renders/paths';
  * stack, no seed: it runs in seconds, and `make ui-renders` runs it before the screens, so a check is proven before it judges them.
  * The screens' renders stay in Chromium (the pipeline's longest job); the fixtures hold in the other two engines that the checks
  * measure what they name, by what an engine lays out and not by its name: no fixture is marked for one engine. Each worker keeps one
- * browser and one page for the cases of all four files, and each case writes a new document into it (renders/fixture-page.ts): a
+ * browser and one page for the cases of all its files, and each case writes a new document into it (renders/fixture-page.ts): a
  * page of its own cost a case up to 0.7 s in Firefox. Two workers: the runner's pod requests one CPU.
  */
 export default defineConfig({
   testDir: './renders',
   // The checks' fixtures (the check `tall-page` in a file of its own), the calls the render run's `settle` waits for
-  // (requests.spec.ts) and the rule of which screens a push renders (selection.spec.ts).
-  testMatch: ['layout-checks.spec.ts', 'tall-page.spec.ts', 'requests.spec.ts', 'selection.spec.ts'],
+  // (requests.spec.ts), the rule of which screens a push renders (selection.spec.ts) and the masks of a docs shot's fingerprint
+  // (docs-shots-mask.spec.ts).
+  testMatch: ['layout-checks.spec.ts', 'tall-page.spec.ts', 'requests.spec.ts', 'selection.spec.ts', 'docs-shots-mask.spec.ts'],
   outputDir: '../../.out/ui-layout-test',
   workers: 2,
   fullyParallel: true,

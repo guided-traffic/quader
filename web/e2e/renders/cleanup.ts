@@ -8,7 +8,8 @@ import { answer } from './answer';
  * their runs, so that the tab Cleanup, a rule's page, the admin area's page and the badge Deletion scheduled on the version lists of
  * npm, Debian and OCI show realistic data. No rule deletes: every run marks or previews, and a rule that would delete waits for a date
  * weeks ahead, so no other screen loses content. Each rule names the package it may mark (`spec.packages`), so the packages of the
- * manual's screenshots carry no badge. A run of the seed that finds a rule leaves it and its runs as they are.
+ * manual's screenshots carry no badge. A run of the seed that finds a rule as the seed left it keeps it (asSeeded); any other it seeds
+ * again, so that a reused instance and one older than a day show what a fresh one shows (the docs shot cleanup-tab).
  */
 
 /** The rules, each with the run the seed gives it. */
@@ -120,16 +121,44 @@ async function ended(admin: Api, id: string, what: string): Promise<void> {
   throw new Error(`${what}: the run did not end within a minute`);
 }
 
-/** Seeds the rules and gives each its run, once. After the content: the rules mark the seed's versions. */
+/** How far ahead a found rule's next scheduled run must lie for the seed to keep it: longer than a whole render pass. */
+const PASS_MS = 6 * 3_600_000;
+
+/**
+ * Whether a rule an earlier pass seeded still stands as it left it: one run, the seed's, started today, and no scheduled run before
+ * this pass ends. A scheduled run on an instance older than its hour adds "Completed 0 versions scheduled" as the last run (the rule's
+ * own marks are scheduled already), and a run of another day shows its date where the tab shows "Today", which widens the column.
+ */
+function asSeeded(rule: { nextRunAt: string | null }, runs: readonly { kind: string; trigger: string; status: string; queuedAt: string }[], run: SeedRule['run']): boolean {
+  const [only] = runs;
+  return (
+    runs.length === 1 &&
+    only !== undefined &&
+    only.trigger === 'person' &&
+    only.kind === (run === 'preview' ? 'preview' : 'apply') &&
+    only.status === 'completed' &&
+    new Date(only.queuedAt).toDateString() === new Date().toDateString() &&
+    (rule.nextRunAt === null || Date.parse(rule.nextRunAt) - Date.now() > PASS_MS)
+  );
+}
+
+/**
+ * Seeds the rules and gives each its run; a rule found as the seed left it is kept, any other deleted (its marks go with it) and seeded
+ * again. After the content: the rules mark the seed's versions.
+ */
 export async function seedCleanup(admin: Api): Promise<void> {
   for (const r of rules()) {
     const what = `cleanup rule ${r.body['key'] as string}`;
-    const created = await admin.post(r.scope, r.body);
-    await expectStatus(created, [201, 409], what);
     const at = `${r.scope}/${r.body['key'] as string}`;
-    const runs = await admin.get(`${at}/runs`);
-    await expectStatus(runs, [200], `${what}: runs`);
-    if (((await runs.json()) as { items: unknown[] }).items.length > 0) continue;
+    const found = await admin.get(at);
+    await expectStatus(found, [200, 404], what);
+    if (found.status() === 200) {
+      const runs = await admin.get(`${at}/runs`);
+      await expectStatus(runs, [200], `${what}: runs`);
+      if (asSeeded(await found.json(), ((await runs.json()) as { items: Parameters<typeof asSeeded>[1] }).items, r.run)) continue;
+      await expectStatus(await admin.delete(at), [204], `${what}: delete to seed it again`);
+    }
+    await expectStatus(await admin.post(r.scope, r.body), [201], what);
     const run = await admin.post(`${at}/runs`, { dryRun: r.run === 'preview' });
     await expectStatus(run, [202], `${what}: ${r.run}`);
     await ended(admin, ((await run.json()) as { id: string }).id, `${what}: ${r.run}`);

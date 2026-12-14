@@ -6,7 +6,7 @@ import { inShard, locale, manifestDir, outDir } from './paths';
 import { getsOf, trackRequests, watchCalls } from './requests';
 import { awaitAnswersOnUnroute } from './routes';
 import { debug, resizeAndSettle, settleAct, settleLoad } from './settle';
-import { staleDocsShots } from './docs-shots';
+import { staleDocsShots, uncomparedDocsShots } from './docs-shots';
 import { TALL_PAGE_MARGIN, tallPage } from './tall-page';
 import { Kind } from './seed';
 import { KEEP_OPEN, Screen, screens } from './screens';
@@ -98,6 +98,8 @@ for (const screen of (locale === 'de' ? screens.filter((s) => s.de) : screens).f
         });
       });
       const shots: Shot[] = [];
+      // The states whose docs shots this screen compared at 1,024 px: a shot it never compares is a failure of its own.
+      const compared = new Set<string>();
       // A walk or a tab that throws stops the screen: what it took so far is recorded with the reason, so failures.txt names it.
       let width = 0;
       try {
@@ -124,7 +126,7 @@ for (const screen of (locale === 'de' ? screens.filter((s) => s.de) : screens).f
               const t1 = Date.now();
               const waited = await settleAct(page);
               debug(`state ${JSON.stringify(state)} at ${width} px: ${waited}, ${Date.now() - t1} ms`);
-              failures.notices.push(...(await staleDocsShots(page, screen.id, kind, state, width)));
+              failures.notices.push(...(await staleDocsShots(page, screen.id, kind, state, width, compared)));
               shots.push(...(await shootSchemes(page, kind, screen, state || null, width, !take?.dark || take.dark.includes(width))));
               failures.notices.push(...(await errorNotices(page, screen, width, state || null)));
             }
@@ -141,12 +143,13 @@ for (const screen of (locale === 'de' ? screens.filter((s) => s.de) : screens).f
               const waited = await settleAct(page);
               debug(`tab ${JSON.stringify(tab)} at ${width} px: ${waited}, ${Date.now() - t1} ms`);
             } else {
-              failures.notices.push(...(await staleDocsShots(page, screen.id, kind, '', width)));
+              failures.notices.push(...(await staleDocsShots(page, screen.id, kind, '', width, compared)));
             }
             shots.push(...(await shootSchemes(page, kind, screen, tab, width, true)));
             failures.notices.push(...(await errorNotices(page, screen, width, tab)));
           }
         }
+        failures.notices.push(...uncomparedDocsShots(screen.id, kind, compared));
       } catch (e) {
         // The first line names the call; the lines after it say what it waited for (the element, what covered it, that it kept
         // moving). Without them a click that timed out on a runner cannot be explained from its report.

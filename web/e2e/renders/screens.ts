@@ -1198,6 +1198,24 @@ async function* explained(page: Page): AsyncGenerator<string> {
 }
 
 /**
+ * The project's members (R-UI-041), then the question before the plain user is removed, whose membership the seed marks as a pipeline's
+ * (managed.ts): it names the pipeline (Q-UI-1915). Cancelled; a plain user, who has no Remove, sees the page alone.
+ */
+async function* memberRemoveAsked(page: Page): AsyncGenerator<string> {
+  yield '';
+  const remove = page
+    .locator('main quader-project-members tr')
+    .filter({ has: page.locator('.secondary', { hasText: new RegExp(`^@${kinds.plain}$`) }) })
+    .locator('td.actions button');
+  if ((await remove.count()) === 0) return;
+  await remove.click();
+  await expect(page.locator('quader-confirm-dialog')).toBeVisible();
+  yield 'remove-confirm';
+  await page.locator('quader-confirm-dialog [quaderDialogClose]').click();
+  await expect(page.locator('quader-confirm-dialog')).toBeHidden();
+}
+
+/**
  * The advisory sources as they open, with the line that leads to the image scanning's page, which holds its scanners now (R-VULN-053);
  * where the image database comes from a local repository, with the fold of the commands that fill it open (R-VULN-045, Q-UI-890), which
  * the database's default repository, a remote, does not have.
@@ -3217,7 +3235,7 @@ function upstreamWalk(preset: string | null, full: boolean): Screen['walk'] {
 async function* registryPresetsWalk(page: Page): AsyncGenerator<string> {
   const section = page.locator('quader-registry-presets');
   await expect(section.locator('tbody tr').first()).toBeVisible();
-  yield 'page';
+  yield '';
   await section.scrollIntoViewIfNeeded();
   yield 'presets';
   const add = section.getByRole('button', { name: ui('presets.add', locale) });
@@ -5716,7 +5734,7 @@ export const screens: readonly Screen[] = [
   { id: 'vulnerabilities-stale', path: `${P}/vulnerabilities`, kinds: ['plain', 'admin'], walk: staleAdvisories, de: true },
   // A filter is a chip beside Filters; the list sorts by Detected at every width, at 390 px from the sort row above its stacked rows (Q-UI-391).
   { id: 'vulnerabilities-filtered', path: `${P}/vulnerabilities?severity=high`, kinds: admins, de: true, walk: sortByDetection, tables: 'quader-vulnerability-report > quader-data-table' },
-  { id: 'members', path: `${P}/members`, kinds: all },
+  { id: 'members', path: `${P}/members`, kinds: all, walk: memberRemoveAsked, states: overlays('remove-confirm') },
   // The security dashboard under Security audit (R-UI-158, R-UI-159): its title, the line of the scope, the counts, the trend, then
   // the list with its one search; the drawer with the projects; the chips; a text in the search; a finding opened from it.
   { id: 'security', path: '/ui/security', kinds: auditors, de: ['admin'], walk: filtersOpen(securityChips), tables: 'quader-vulnerability-report > quader-data-table' },

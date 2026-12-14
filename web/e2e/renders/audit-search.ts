@@ -50,7 +50,8 @@ let seq = 0;
 function event(at: number, action: string, actor: Schema<'AuditActor'>, ip: string, over: Partial<Event> = {}): Event {
   seq++;
   return {
-    id: `01a21b${String(seq).padStart(6, '0').slice(-6)}-0000-7000-8000-${String(seq).padStart(12, '0')}`,
+    // A UUID's shape, so that the docs shot's fingerprint masks it as an ID; the last group counts the events.
+    id: `01a21b00-0000-7000-8000-${String(seq).padStart(12, '0')}`,
     occurredAt: new Date(at).toISOString(),
     action,
     category: action.startsWith('authz.') ? 'authz' : action.startsWith('auth.') ? 'auth' : action.startsWith('token.') ? 'token' : 'content',
