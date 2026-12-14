@@ -38,7 +38,6 @@ rows become packages; 16 entries stay watches, 3 are the lander's nightly number
 | A compressed joblib file is judged by ClamAV alone | true [V]: [modelcheck](../../../internal/malware/modelcheck) has no decoder; `tar.go` reads an uncompressed tar only; the model check is the platform's (malware-scanning.md R-MAL-044) | **RS-23** |
 | The Bastion names and dates no commit of a Hugging Face model | needs `committedAt` and refs in the Bastion's version list and Hugging Face's data | the formats' plan; platform part named below |
 | A Rekor v2 log entry is refused as `log_entry_invalid` | not yet seen in a PyPI provenance | watch |
-| FU-5's leftovers: H-3045 takes effect with the trash's restore; the Go relay's hint (Q-GO-35) | M8-P2; FU-7 in work | — |
 | `markDeprecated` takes the order's latest, not a format's named one | true and live [V]: [suggest.go](../../../internal/packages/view/suggest.go) lines 229 to 260 read `PackageViewLatest` and `latestOf`, not `namedLatest` ([latest.go](../../../internal/packages/view/latest.go) line 28); OCI names a latest ([view_latest.go](../../../internal/formats/oci/view_latest.go) line 17) and has deprecations ([view.go](../../../internal/formats/oci/view.go) line 192): a chart image whose order picks `buildcache` is marked by the cache [I: read, not run] | **RS-6** |
 
 ### open.md §3 · Findings of tests and CI (31 entries)
@@ -119,7 +118,6 @@ rows become packages; 16 entries stay watches, 3 are the lander's nightly number
 | H-3000, H-3118 (bastion.md) | **RS-21** | dormant "until the format is built"; Terraform and Ollama are built, so both are live; the code is the Bastion's and the handshake's, no format code. Ollama's spec lists H-3118 as deferred (ollama.md line 822), against the owner's rule of 2026-11-22 that a Bastion serves every format |
 | H-3044 (security/terraform.md) | **RS-9** | the runbook paragraph open.md asks for |
 | The compressed joblib form (beside H-3062) | **RS-23** | open.md tracks it as work; the model check is the platform's |
-| H-3045 | M8-P2 | — |
 | H-3041, H-3048, H-3049, H-3488 | not taken | the formats' plan, or a fixture limit |
 
 ## Packages
@@ -163,6 +161,10 @@ rows become packages; 16 entries stay watches, 3 are the lander's nightly number
 | **RS-35** | A Bastion's catalogue asks for a version's documentation tree only where it exists (RS-33's `Wiki` for Hugging Face made every public model ask) | open.md §2 (RS-33) | `internal/bastionmain/catalogue/` | unit (milliseconds) | 0.5 | — |
 | **RS-36** | The render harness's `standing()` waits for what an animation's end begins also when the animation ended during its quiet watch (WebKit, chain 17's run) | open.md §3 | `web/e2e/renders/settle.ts`, `requests.spec.ts`, build-and-test.md | the fixtures job (seconds) | 1 | — |
 | **RS-37** | A Bastion's fill owns its request before the client can cancel it (RS-34's finding: `take` ignored its `ok`) | open.md §2 (RS-34) | `internal/bastion/engine/` | unit (milliseconds) | 1 | — |
+| **RS-38** | Hugging Face's side tables after a restore and a journal replay; its lookup by SHA-256 and `ListChildFoldersDirect` measured with `EXPLAIN`, indexed only if they scan | open.md §2 (FC-12), §1 item 4 (M8-L2) | `internal/formats/huggingface/`, its queries, `files.sql` | integration `huggingfacelocal` (one case extended, seconds) | 1 | — |
+| **RS-39** | The model check's scanner slot measured with model files of 1, 4 and 8 GB: the walk's throughput, how long it holds the slot, whether a second upload waits; a fix only if the numbers show one | open.md §2 (HF-6) | `internal/malware/` | a measurement, written down | 1 | — |
+| **RS-40** | A cleanup rule's dry run and run report name why each version a rule matched was kept: latest, the format's protection with its detail, a person's exception | open.md §2 (FC-21) | `internal/cleanup/`, its API and screens | unit, API, component, renders | 2 | — |
+| **RS-41** | A namespace block keeps the bare namespace, a level and the site link from the upstream (H-2470, H-2469, H-3485); the effective read's explanation of an external-marking group (H-2740) | the sweep (S2) | `internal/remotecuration/`, `internal/authz/explain_service.go` | unit (milliseconds) | 1.5 | — |
 
 Builder-days [I]: lane A 12.5, lane B 12, lane C 12.5, lane D 13; 50 in all. The table lists the packages in lane order. Every package updates the developer page, the manual page and the spec text its change reaches in the same change,
 and lands with its renders looked at in both schemes, wide and narrow.

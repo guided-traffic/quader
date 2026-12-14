@@ -186,6 +186,7 @@ or a reference server's source on 2026-12-13; **[V-doc]** read in an upstream's 
 | **FC-51** | FC-50's finding: the housekeeping removes the SHA-512 by-hash copies APT fetches, below `dists/` and in flat directories, once no release lists their file | open.md §2 (FC-50) | the Debian remote's housekeeping statement | integration `debremote`: statements in one rolled-back transaction (milliseconds) | 1 | — |
 | **FC-52** | FC-51's findings: `TestR_DEB_022_…` failing 2 of 3 runs (product or test, found and fixed); a stored SHA-512 copy keeps its index's rows | open.md §3, §2 (FC-51) | the Debian gate's parse memory, `DebRemoteDropIndexes`, `test/integration/debremote/` | unit; integration `debremote` (milliseconds more) | 1 | — |
 | **FC-53** | FC-52's finding: a parse that failed and waits for its retry does not mark its scope as parsed | open.md §2 (FC-52) | `internal/formats/deb/remote_reparse.go` | unit (milliseconds) | 0.5 | — |
+| **FC-54** | Chain 19's run: a Debian repository's index state (`GET …/deb/index`) answered `503 handler_timeout` after 30 s while a rotation with an imported next key ran (`TestDebRotation`, Debian 13); find what the read waits for and fix it at its cause | open.md §3 | `internal/formats/deb/` index state and build | unit; integration `deblocal` (seconds) | 1 | — |
 
 ## Order
 
