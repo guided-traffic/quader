@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/hex"
 	"encoding/json"
-	"strconv"
 	"strings"
 	"time"
 
@@ -16,7 +15,6 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/ansible/collection"
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
 	"github.com/guided-traffic/quader/internal/formats/ansible/version"
-	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -249,10 +247,8 @@ func (s localStore) RestoreVersion(ctx context.Context, tx meta.Tx, repoID int64
 	if err := s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventAnsibleTombstoneCleared, a, name, number, details, entry)); err != nil {
 		return false, err
 	}
-	id := strconv.FormatInt(repoID, 10)
-	_, err = s.o.Jobs.Enqueue(ctx, tx, jobs.EnqueueSpec{
-		Kind: ReindexJobKind, DedupKey: ReindexDedupKey(repoID), TargetKind: "repository", TargetKey: id, CreatedBy: a.Actor.ID,
-	})
+	// The narrowed reindex writes the row and the documentation of the restored archive and reads no other (Q-ANS-159).
+	err = queueMissing(ctx, s.o.Jobs, tx, repoID, a.Actor.ID)
 	return err == nil, err
 }
 

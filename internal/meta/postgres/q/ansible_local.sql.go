@@ -20,14 +20,16 @@ SELECT i.id AS item_id, i.path, COALESCE(i.blob_sha256, ''::bytea)::bytea AS sha
   LEFT JOIN ansible_collection_versions v ON v.item_id = i.id
  WHERE i.repo_id = $1::bigint AND i.kind = 'file' AND i.trashed_at IS NULL AND i.blob_sha256 IS NOT NULL
    AND i.path LIKE 'collections/%.tar.gz' AND i.path > $2::text
+   AND (NOT $3::boolean OR v.item_id IS NULL)
  ORDER BY i.path
- LIMIT $3::int
+ LIMIT $4::int
 `
 
 type AnsibleArchivesAfterParams struct {
-	RepoID   int64
-	After    string
-	RowLimit int32
+	RepoID      int64
+	After       string
+	MissingOnly bool
+	RowLimit    int32
 }
 
 type AnsibleArchivesAfterRow struct {
@@ -39,9 +41,15 @@ type AnsibleArchivesAfterRow struct {
 }
 
 // The live archives of a local repository after a path, in path order, with the row each has (the reindex, R-ANS-012). A file below
-// collections/ whose name ends in .tar.gz is an archive; the trash can's items are not.
+// collections/ whose name ends in .tar.gz is an archive; the trash can's items are not. missing_only keeps the archives without a row
+// (the narrowed reindex of a restore and a copy, Q-ANS-159).
 func (q *Queries) AnsibleArchivesAfter(ctx context.Context, arg AnsibleArchivesAfterParams) ([]AnsibleArchivesAfterRow, error) {
-	rows, err := q.db.Query(ctx, ansibleArchivesAfter, arg.RepoID, arg.After, arg.RowLimit)
+	rows, err := q.db.Query(ctx, ansibleArchivesAfter,
+		arg.RepoID,
+		arg.After,
+		arg.MissingOnly,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}

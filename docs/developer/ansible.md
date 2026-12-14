@@ -190,7 +190,9 @@ the generic version, `PutVersion` from the source's row with `copiedFrom`, `Copy
 
 **Reindex, sweep, replay.** `POST …/reindex` is `Store.Reindex` ([reindex.go](../../internal/formatdata/ansible/reindex.go)), which the endpoint finds as `api/v1.Reindexer`; the
 job `ansible-reindex` steps through the archives by path, reads each manifest through `rows.ArchiveReader` (implemented in
-[wire_ansible.go](../../internal/app/wire_ansible.go)), rewrites or creates the rows, skips tombstoned numbers and raises the revision of what it changed. The task
+[wire_ansible.go](../../internal/app/wire_ansible.go)), rewrites or creates the rows, skips tombstoned numbers and raises the revision of what it changed. A restore and a copy queue it with
+`ReindexArgs{Missing: true}`, which reads only the archives without a row; the endpoint's whole reindex upgrades a waiting narrowed one
+through `MergeArgs` (Q-ANS-159). The task
 `ansible-import-task-sweep` deletes tasks older than `ansible.import_task_keep`. The replay handlers are in [journal_replay.go](../../internal/formatdata/ansible/journal_replay.go).
 
 **How the other classes hook in.** A class file registers `registerClass`, its handlers with `registerHandler(class, route, build)` and `registerBinder` (per-replica metrics), all from `init`.

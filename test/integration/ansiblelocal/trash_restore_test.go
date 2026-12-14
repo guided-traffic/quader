@@ -28,9 +28,9 @@ func (c *captured) Record(context.Context, audit.Event) {}
 
 // TestR_ANS_012_TheRestoreOfATrashedArchiveBringsItsVersionBack: the removal of a trashed archive deletes the version's row and leaves the
 // tombstone, as a deletion does; the restore drops the tombstone of the archive's bytes with ansible.tombstone.cleared and queues the job
-// ansible-reindex, which writes the row from the archive again, so the version's document answers again (storage.md R-STOR-023,
-// Q-STOR-756). The store's two calls run in the test's transactions with the archive's item put into and out of the trash by SQL, as the
-// platform's trash and restore leave it. Integration, area ansiblelocal, two archives of about a kilobyte; a few seconds with the job.
+// ansible-reindex narrowed to the archives without a row, which writes the row from the archive again and reads no other archive, so
+// the version's document answers again (storage.md R-STOR-023, Q-STOR-756, Q-ANS-159). The store's two calls run in the test's
+// transactions with the archive's item put into and out of the trash by SQL, as the platform's trash and restore leave it. Integration, area ansiblelocal, two archives of about a kilobyte; a few seconds with the job.
 func TestR_ANS_012_TheRestoreOfATrashedArchiveBringsItsVersionBack(t *testing.T) {
 	e := newEnv(t)
 	e.mustPublish("1.0.0")
@@ -96,5 +96,14 @@ func TestR_ANS_012_TheRestoreOfATrashedArchiveBringsItsVersionBack(t *testing.T)
 	waitFor(t, "the reindex to write the row again", 30*time.Second, func() bool { return e.versionRows() == 2 })
 	if a := e.get(e.tokC, "v3/collections/acme/tools/versions/1.0.0/"); a.Status != 200 {
 		t.Errorf("the restored version's document: %d", a.Status)
+	}
+	// The restore's reindex is the narrowed one: it reads the restored archive and not 1.1.0's, which has its row (Q-ANS-159).
+	job := func() string {
+		return e.st.Text(`SELECT coalesce((SELECT args::text || ' ' || coalesce(result->>'read', '') FROM job
+			WHERE kind = 'ansible-reindex' AND target_key = $1::bigint::text AND finished_at IS NOT NULL ORDER BY finished_at DESC LIMIT 1), '')`, id)
+	}
+	waitFor(t, "the reindex to finish", 30*time.Second, func() bool { return job() != "" })
+	if got := job(); got != `{"missing": true} 1` {
+		t.Errorf("the restore's reindex: %q, want the narrowed job that read one archive", got)
 	}
 }

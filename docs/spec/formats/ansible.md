@@ -564,15 +564,17 @@ Priority: **P1** · Covers: PKG-ANSIBLE-006
 - **A tombstoned version number cannot be published again** (409 `version_tombstoned`): clients and caches that saw the version must not
   meet other bytes under it ([Q-ANS-9](#q-ans-9--a-published-version-is-immutable-a-deleted-one-leaves-a-tombstone)). `DELETE …/ansible/tombstones/{name}/{version}` of the management API (action `manage`) clears one
   and writes an audit event. Restoring the archive from the trash drops the tombstone of its bytes with the journaled event
-  `ansible.tombstone.cleared` and queues `ansible-reindex`, which writes the version's row and documentation from the archive again
-  ([Q-STOR-756](../storage.md#q-stor-756--a-restore-whose-rows-the-removal-deleted-queues-the-formats-reindex), [H-3505](#h-3505--a-restored-version-is-served-once-the-reindex-has-run)); `OnItemsRestored` of
+  `ansible.tombstone.cleared` and queues `ansible-reindex` narrowed to what is missing (`{"missing": true}`), which writes the version's
+  row and documentation from the restored archive and reads no other
+  ([Q-STOR-756](../storage.md#q-stor-756--a-restore-whose-rows-the-removal-deleted-queues-the-formats-reindex), [Q-ANS-159](#q-ans-159--a-restore-and-a-copy-queue-the-reindex-narrowed-to-what-is-missing), [H-3505](#h-3505--a-restored-version-is-served-once-the-reindex-has-run)); `OnItemsRestored` of
   [hooks.go](../../../internal/formats/ansible/hooks.go), unit `TestR_ANS_012_TheRestoreOfATrashedArchiveDropsItsTombstoneAndQueuesTheReindex`,
   integration `TestR_ANS_012_TheRestoreOfATrashedArchiveBringsItsVersionBack` (`ansiblelocal`, about 6 s, two archives of a kilobyte).
 - **Recalculate** (the reindex of R-REPO-016): on a local repository `POST …/reindex` enqueues the job `ansible-reindex`, which reads
   every stored archive with ranged reads (the two documents only), rewrites the `ansible_collection_versions` rows from them, creates
   the rows of archives that have none (an import by copy, a restore), raises `rev_seq` of the packages it changed, checkpoints per
-  package name and never changes stored bytes. On a remote repository the operation is 405 `not_applicable` (its index is the
-  upstream's); on a virtual repository it drops the merged-metadata cache (R-REPO-016).
+  package name and never changes stored bytes. A narrowed job of a restore or a copy that waits is upgraded to this whole one
+  (Q-ANS-159). On a remote repository the operation is 405 `not_applicable` (its index is the upstream's); on a virtual repository it
+  drops the merged-metadata cache (R-REPO-016).
 - **Copy and move** ([storage.md](../storage.md) R-STOR-019, R-STOR-119). Built (package M8-10): `OnItemsCopied` of
   [copy.go](../../../internal/formats/ansible/copy.go). A version is its archive, at the same path in every class, so the platform's
   closure is the format's. The target stores it as its publish would, from the source's rows: the version row with `package.published`
@@ -4481,7 +4483,35 @@ uses, and the job checkpoints per package name and coalesces a second request in
 | (b) A narrowed job with the restored versions as arguments | The version is served after reading one archive | A second job kind or arguments merged across coalesced requests, and a checkpoint per archive list: a change to the reindex beyond the restore's package |
 | (c) The restore writes the version's row itself, in its transaction | Served at once | Reads the archive's two documents inside the restore's transaction, from the object store |
 
-**Choice:** (a) for now; (b) or (c) close H-3505. **Applied in the spec:** H-3505.
+**Choice:** (a) for now; (b) or (c) close H-3505. **Applied in the spec:** H-3505. Revised by Q-ANS-159, which takes (b) without
+arguments to merge.
+
+### Q-ANS-159 · A restore and a copy queue the reindex narrowed to what is missing
+
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built
+(package M8-L1). Revises Q-ANS-155.
+
+Context: a restore leaves an archive without a version row; a copy from a remote leaves a version row without documentation (Q-ANS-157).
+Both queued the whole reindex, which reads every archive of the repository. The job queue upgrades a waiting job's arguments when a
+request asks for more (`MergeArgs`, Q-ARCH-384), and the documentation step reads only the versions without current documentation already.
+
+```mermaid
+flowchart LR
+  R["restore / copy"] -->|"{missing: true}"| W{"a reindex waits?"}
+  E["POST …/reindex"] -->|"{}"| W
+  W -- "no" --> N["queued as asked"]
+  W -- "the narrowed one, the endpoint asks" --> U["upgraded to the whole reindex"]
+  W -- "otherwise" --> K["kept: it covers the request"]
+  N --> J["rows: archives without a row (narrowed) or all;<br/>then documentation of versions without it"]
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) Keep the whole reindex (Q-ANS-155) | Nothing changes | Every archive read per restore and per copy from a remote (H-3505, H-3547) |
+| (b) The same job with one argument, `missing`: its rows step reads only archives without a row; the data decides what is missing, so nothing is listed, a waiting job covers any later request, and the endpoint's whole reindex upgrades a narrowed one that waits (chosen) | One kind, one key, one checkpoint; a restore reads its own archives | A narrowed job that runs when the endpoint asks gets the whole one queued behind it |
+| (c) The restore writes the row in its transaction | Served at once | Reads the archive from the object store inside the restore's transaction |
+
+**Choice:** (b). **Applied in the spec:** R-ANS-012, H-3505, H-3547.
 
 ### Q-ANS-156 · A target's tombstone holds against a copy as against a publish
 
@@ -4730,18 +4760,20 @@ page (checked on 2026-11-23).
 ### H-3505 · A restored version is served once the reindex has run
 
 Component: the restore of a local repository's archive (R-ANS-012, `OnItemsRestored`, [Q-STOR-756](../storage.md#q-stor-756--a-restore-whose-rows-the-removal-deleted-queues-the-formats-reindex)). Subject: a version restored from the
-trash. Live since the platform's restore (storage.md R-STOR-023, M8-P2); the reindex stays whole
-([Q-ANS-155](#q-ans-155--the-reindex-after-a-restore-stays-the-repositorys-whole-reindex)). The restore drops the tombstone and queues
-`ansible-reindex`;
-until the job has run, the archive is live and its version is in no document, and the job reads every archive of the repository. What makes
-it real: a busy `index` queue, or a repository of many archives, between a restore and an install of the restored version.
+trash. Live since the platform's restore (storage.md R-STOR-023, M8-P2). The restore drops the tombstone and queues the narrowed
+`ansible-reindex` ([Q-ANS-159](#q-ans-159--a-restore-and-a-copy-queue-the-reindex-narrowed-to-what-is-missing)), which reads the restored
+archives only; until it has run, the archive is live and its version is in no document. What makes it real: a busy `index` queue between
+a restore and an install of the restored version. Writing the row in the restore's own transaction would close it, at the price of an
+object-store read inside that transaction (Q-ANS-155 (c)).
 
 ### H-3547 · A version copied from a remote shows its documentation once the target's reindex has run
 
 Component: the copy into a local repository (R-ANS-012, [Q-ANS-157](#q-ans-157--a-copy-takes-the-generated-documentation-along-and-the-target-generates-what-the-source-did-not)).
-Subject: a version copied from a remote, or from a local version whose archive gave no documentation. Live. The copy queues
-`ansible-reindex`; until it has run, the version is served and installs, and its pages show no documentation. What makes it real: a busy
-`index` queue, or a target of many archives, which the job reads.
+Subject: a version copied from a remote, or from a local version whose archive gave no documentation. Live. The copy queues the narrowed
+`ansible-reindex` ([Q-ANS-159](#q-ans-159--a-restore-and-a-copy-queue-the-reindex-narrowed-to-what-is-missing)), which reads the archives
+of the versions without documentation only; until it has run, the version is served and installs, and its pages show no documentation.
+What makes it real: a busy `index` queue. A copy reads no byte (ADR-496), so generating the documentation in the copy's transaction is not
+the fix.
 
 ### H-3548 · A version copied from a remote takes none of its upstream's signatures along
 
@@ -4751,7 +4783,9 @@ document carries `signatures[]`. Live. The target's version document lists the s
 document's path (`…/versions/<v>/#/signatures/<i>`, `Detect` of [signatures.go](../../../internal/formats/ansible/signatures.go)), and the
 copy takes the attachments at the archive's path only ([storage.md](../storage.md) Q-STOR-764), so none travels. What makes it real: a client
 that requires a signature (`--required-valid-signature-count`), or a target with a signature gate (R-SIG-061), for a version promoted out
-of a remote.
+of a remote. What closes it: the copy writes the remote's document signatures of the version as the target's own (a row of
+`ansible_version_signatures` each, attached as `upload` at the target's archive), from the signature objects the store holds; an object
+kept without its own bytes (Q-SIG-496) has none to write.
 
 ### H-853 · A version without a stored README row is read by streaming the archive
 

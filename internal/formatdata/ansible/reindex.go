@@ -2,6 +2,7 @@ package ansible
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strconv"
 
@@ -27,11 +28,36 @@ type Jobs interface {
 // ReindexDedupKey is the dedup key of the reindex job of a repository: "index:<repository id>", the key R-REPO-016 uses.
 func ReindexDedupKey(repoID int64) string { return "index:" + strconv.FormatInt(repoID, 10) }
 
+// ReindexArgs are the arguments of the job ansible-reindex (Q-ANS-159). Missing narrows it to what a restore and a copy leave behind: the
+// archives without a version row, then, as every reindex, the versions without current documentation. The empty object is the whole
+// reindex of R-REPO-016, which reads every archive.
+type ReindexArgs struct {
+	Missing bool `json:"missing,omitempty"`
+}
+
+// queueMissing enqueues the narrowed reindex in tx. A job that waits under the key already does at least as much, whole or narrowed,
+// since both read what is missing when they run; it is left as it is.
+func queueMissing(ctx context.Context, q Jobs, tx meta.Tx, repoID int64, by string) error {
+	_, err := q.Enqueue(ctx, tx, jobs.EnqueueSpec{
+		Kind: ReindexJobKind, Args: ReindexArgs{Missing: true}, DedupKey: ReindexDedupKey(repoID), TargetKind: "repository",
+		TargetKey: strconv.FormatInt(repoID, 10), CreatedBy: by,
+	})
+	return err
+}
+
+// narrowed reports whether a job's arguments are the narrowed reindex.
+func narrowed(args json.RawMessage) bool {
+	var a ReindexArgs
+	_ = json.Unmarshal(args, &a) //nolint:errcheck // arguments we wrote; a malformed one is the whole reindex
+	return a.Missing
+}
+
 // ReindexKind is the kind of the job of the Ansible Galaxy reindex (R-REPO-016, Q-NUGET-183). It implements api/v1.Reindexer.
 func (s *Store) ReindexKind() string { return ReindexJobKind }
 
 // Reindex enqueues the reindex the endpoint asks for (R-REPO-016), in the caller's transaction. It implements api/v1.Reindexer. A
-// reindex that waits or runs enqueues nothing and is reported as the conflict with that job.
+// whole reindex that waits or runs enqueues nothing and is reported as the conflict with that job. A narrowed one that waits is
+// upgraded to the whole reindex and returned (Q-ARCH-384, Q-ANS-159); one that runs gets the whole reindex queued behind it.
 func (s *Store) Reindex(ctx context.Context, tx meta.Tx, repoID int64, by string) (job jobs.Job, conflict bool, err error) {
 	if s.o.Jobs == nil {
 		return jobs.Job{}, false, errNotBuilt("the reindex queue")
@@ -39,15 +65,25 @@ func (s *Store) Reindex(ctx context.Context, tx meta.Tx, repoID int64, by string
 	key := ReindexDedupKey(repoID)
 	if running, ok, err := s.o.Jobs.Running(ctx, tx, key); err != nil {
 		return jobs.Job{}, false, err
-	} else if ok {
+	} else if ok && !narrowed(running.Args) {
 		return running, true, nil
 	}
+	waitingWhole := false
+	merge := func(waiting json.RawMessage) (json.RawMessage, bool) {
+		if !narrowed(waiting) {
+			waitingWhole = true
+			return waiting, false
+		}
+		return json.RawMessage(`{}`), true
+	}
 	id := strconv.FormatInt(repoID, 10)
-	res, err := s.o.Jobs.Enqueue(ctx, tx, jobs.EnqueueSpec{Kind: ReindexJobKind, DedupKey: key, TargetKind: "repository", TargetKey: id, CreatedBy: by})
+	res, err := s.o.Jobs.Enqueue(ctx, tx, jobs.EnqueueSpec{
+		Kind: ReindexJobKind, DedupKey: key, TargetKind: "repository", TargetKey: id, CreatedBy: by, MergeArgs: merge,
+	})
 	if err != nil {
 		return jobs.Job{}, false, err
 	}
-	return res.Job, !res.Created, nil
+	return res.Job, !res.Created && waitingWhole, nil
 }
 
 // reindexBatch is the number of archives one step reads.
@@ -65,18 +101,20 @@ type RebuildResult struct {
 	Done bool
 }
 
-// RebuildRows is one step of the job (the LocalStore method): see [Store.RebuildStep].
+// RebuildRows is one step of the whole job (the LocalStore method): see [Store.RebuildStep].
 func (s localStore) RebuildRows(ctx context.Context, repoID int64, reader rows.ArchiveReader, checkpoint string) (string, bool, error) {
-	res, err := s.RebuildStep(ctx, repoID, reader, checkpoint)
+	res, err := s.RebuildStep(ctx, repoID, reader, checkpoint, false)
 	return res.Next, res.Done, err
 }
 
-// RebuildStep reads the next archives after the checkpoint and rewrites their rows. Each archive is one transaction of its own, so a
-// drain between two leaves rows that are all current.
-func (s localStore) RebuildStep(ctx context.Context, repoID int64, reader rows.ArchiveReader, checkpoint string) (RebuildResult, error) {
+// RebuildStep reads the next archives after the checkpoint and rewrites their rows; missingOnly reads only those without a row (the
+// narrowed reindex, Q-ANS-159). Each archive is one transaction of its own, so a drain between two leaves rows that are all current.
+func (s localStore) RebuildStep(ctx context.Context, repoID int64, reader rows.ArchiveReader, checkpoint string, missingOnly bool) (RebuildResult, error) {
 	var list []q.AnsibleArchivesAfterRow
 	if err := s.read(ctx, nil, func(qs *q.Queries) (err error) {
-		list, err = qs.AnsibleArchivesAfter(ctx, q.AnsibleArchivesAfterParams{RepoID: repoID, After: checkpoint, RowLimit: reindexBatch})
+		list, err = qs.AnsibleArchivesAfter(ctx, q.AnsibleArchivesAfterParams{
+			RepoID: repoID, After: checkpoint, MissingOnly: missingOnly, RowLimit: reindexBatch,
+		})
 		return err
 	}); err != nil {
 		return RebuildResult{}, err
@@ -221,8 +259,9 @@ func ReindexHandler(st *Store, reader rows.ArchiveReader) jobs.Handler {
 			return nil
 		}
 		var total RebuildResult
+		missing := narrowed(run.Args)
 		for !cp.RowsDone {
-			res, err := st.RebuildStep(ctx, repoID, reader, cp.After)
+			res, err := st.RebuildStep(ctx, repoID, reader, cp.After, missing)
 			total.Read += res.Read
 			total.Created += res.Created
 			total.Rewritten += res.Rewritten

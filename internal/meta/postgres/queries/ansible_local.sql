@@ -160,13 +160,15 @@ DELETE FROM ansible_import_tasks WHERE created_at < now() - make_interval(secs =
 
 -- name: AnsibleArchivesAfter :many
 -- The live archives of a local repository after a path, in path order, with the row each has (the reindex, R-ANS-012). A file below
--- collections/ whose name ends in .tar.gz is an archive; the trash can's items are not.
+-- collections/ whose name ends in .tar.gz is an archive; the trash can's items are not. missing_only keeps the archives without a row
+-- (the narrowed reindex of a restore and a copy, Q-ANS-159).
 SELECT i.id AS item_id, i.path, COALESCE(i.blob_sha256, ''::bytea)::bytea AS sha256, COALESCE(i.size, 0)::bigint AS size,
        (v.item_id IS NOT NULL)::boolean AS has_row
   FROM items i
   LEFT JOIN ansible_collection_versions v ON v.item_id = i.id
  WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.kind = 'file' AND i.trashed_at IS NULL AND i.blob_sha256 IS NOT NULL
    AND i.path LIKE 'collections/%.tar.gz' AND i.path > sqlc.arg(after)::text
+   AND (NOT sqlc.arg(missing_only)::boolean OR v.item_id IS NULL)
  ORDER BY i.path
  LIMIT sqlc.arg(row_limit)::int;
 

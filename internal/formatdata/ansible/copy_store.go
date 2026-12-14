@@ -2,9 +2,7 @@ package ansible
 
 import (
 	"context"
-	"strconv"
 
-	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
@@ -20,14 +18,12 @@ func (s localStore) CopySignatures(ctx context.Context, tx meta.Tx, fromRepo, to
 	return err
 }
 
-// QueueReindex implements ansible.CopyStore: the repository's reindex in tx, which generates the documentation of a copied version whose
-// source holds none generated from the archive (Q-ANS-157). It coalesces on the key of R-REPO-016 with every other reindex.
+// QueueReindex implements ansible.CopyStore: the repository's narrowed reindex in tx (Q-ANS-159), which generates the documentation of a
+// copied version whose source holds none generated from the archive (Q-ANS-157) and reads no archive that has its row and its
+// documentation. It coalesces on the key of R-REPO-016 with every other reindex.
 func (s localStore) QueueReindex(ctx context.Context, tx meta.Tx, repoID int64, by string) error {
 	if s.o.Jobs == nil {
 		return errNotBuilt("the reindex queue")
 	}
-	_, err := s.o.Jobs.Enqueue(ctx, tx, jobs.EnqueueSpec{
-		Kind: ReindexJobKind, DedupKey: ReindexDedupKey(repoID), TargetKind: "repository", TargetKey: strconv.FormatInt(repoID, 10), CreatedBy: by,
-	})
-	return err
+	return queueMissing(ctx, s.o.Jobs, tx, repoID, by)
 }
