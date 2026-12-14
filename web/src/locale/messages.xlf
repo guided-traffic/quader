@@ -2889,7 +2889,7 @@
     <unit id="nav.repositories">
       <notes>
         <note category="location">src/app/core/navigation.ts:102</note>
-        <note category="location">src/app/core/navigation.ts:331</note>
+        <note category="location">src/app/core/navigation.ts:338</note>
         <note category="location">src/app/features/search/search-model.ts:115</note>
       </notes>
       <segment>
@@ -3044,7 +3044,7 @@
     <unit id="nav.service-accounts">
       <notes>
         <note category="location">src/app/core/navigation.ts:199</note>
-        <note category="location">src/app/core/navigation.ts:317</note>
+        <note category="location">src/app/core/navigation.ts:324</note>
       </notes>
       <segment>
         <source>Service accounts</source>
@@ -3061,7 +3061,7 @@
     <unit id="nav.usage">
       <notes>
         <note category="location">src/app/core/navigation.ts:203</note>
-        <note category="location">src/app/core/navigation.ts:321</note>
+        <note category="location">src/app/core/navigation.ts:328</note>
       </notes>
       <segment>
         <source>Usage</source>
@@ -3078,7 +3078,7 @@
     <unit id="nav.ci">
       <notes>
         <note category="location">src/app/core/navigation.ts:207</note>
-        <note category="location">src/app/core/navigation.ts:326</note>
+        <note category="location">src/app/core/navigation.ts:333</note>
       </notes>
       <segment>
         <source>CI identity</source>
@@ -3103,7 +3103,7 @@
     <unit id="nav.permissions">
       <notes>
         <note category="location">src/app/core/navigation.ts:219</note>
-        <note category="location">src/app/core/navigation.ts:314</note>
+        <note category="location">src/app/core/navigation.ts:321</note>
       </notes>
       <segment>
         <source>Permission policies</source>
@@ -3205,9 +3205,17 @@
         <source>Storage</source>
       </segment>
     </unit>
-    <unit id="nav.settings.property-sets">
+    <unit id="nav.settings.outbound-proxies">
       <notes>
         <note category="location">src/app/core/navigation.ts:275</note>
+      </notes>
+      <segment>
+        <source>Outbound proxies</source>
+      </segment>
+    </unit>
+    <unit id="nav.settings.property-sets">
+      <notes>
+        <note category="location">src/app/core/navigation.ts:282</note>
       </notes>
       <segment>
         <source>Property sets</source>
@@ -3215,7 +3223,7 @@
     </unit>
     <unit id="nav.cleanup">
       <notes>
-        <note category="location">src/app/core/navigation.ts:282</note>
+        <note category="location">src/app/core/navigation.ts:289</note>
       </notes>
       <segment>
         <source>Cleanup rules</source>
@@ -3223,7 +3231,7 @@
     </unit>
     <unit id="nav.project.members">
       <notes>
-        <note category="location">src/app/core/navigation.ts:311</note>
+        <note category="location">src/app/core/navigation.ts:318</note>
       </notes>
       <segment>
         <source>Members</source>
@@ -3231,7 +3239,7 @@
     </unit>
     <unit id="nav.packages">
       <notes>
-        <note category="location">src/app/core/navigation.ts:333</note>
+        <note category="location">src/app/core/navigation.ts:340</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:30</note>
       </notes>
       <segment>
@@ -3240,7 +3248,7 @@
     </unit>
     <unit id="nav.vulnerabilities">
       <notes>
-        <note category="location">src/app/core/navigation.ts:339</note>
+        <note category="location">src/app/core/navigation.ts:346</note>
       </notes>
       <segment>
         <source>Vulnerabilities</source>
@@ -3248,7 +3256,7 @@
     </unit>
     <unit id="nav.section.project-access">
       <notes>
-        <note category="location">src/app/core/navigation.ts:348</note>
+        <note category="location">src/app/core/navigation.ts:355</note>
       </notes>
       <segment>
         <source>Access</source>
@@ -3256,7 +3264,7 @@
     </unit>
     <unit id="nav.project.settings">
       <notes>
-        <note category="location">src/app/core/navigation.ts:354</note>
+        <note category="location">src/app/core/navigation.ts:361</note>
       </notes>
       <segment>
         <source>Settings</source>
@@ -4982,9 +4990,33 @@
         <source>Delivery rule of a remote repository changed</source>
       </segment>
     </unit>
-    <unit id="audit.action.property_set.created">
+    <unit id="audit.action.outbound_proxy.created">
       <notes>
         <note category="location">src/app/features/audit/audit-labels.ts:381</note>
+      </notes>
+      <segment>
+        <source>Outbound proxy created</source>
+      </segment>
+    </unit>
+    <unit id="audit.action.outbound_proxy.deleted">
+      <notes>
+        <note category="location">src/app/features/audit/audit-labels.ts:383</note>
+      </notes>
+      <segment>
+        <source>Outbound proxy deleted</source>
+      </segment>
+    </unit>
+    <unit id="audit.action.outbound_proxy.updated">
+      <notes>
+        <note category="location">src/app/features/audit/audit-labels.ts:385</note>
+      </notes>
+      <segment>
+        <source>Outbound proxy changed</source>
+      </segment>
+    </unit>
+    <unit id="audit.action.property_set.created">
+      <notes>
+        <note category="location">src/app/features/audit/audit-labels.ts:387</note>
       </notes>
       <segment>
         <source>Property set created</source>
@@ -4992,7 +5024,7 @@
     </unit>
     <unit id="audit.action.property_set.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:383</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:389</note>
       </notes>
       <segment>
         <source>Property set deleted</source>
@@ -5000,7 +5032,7 @@
     </unit>
     <unit id="audit.action.property_set.repositories_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:385</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:391</note>
       </notes>
       <segment>
         <source>Repositories of a property set changed</source>
@@ -5008,7 +5040,7 @@
     </unit>
     <unit id="audit.action.property_set.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:387</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:393</note>
       </notes>
       <segment>
         <source>Property set changed</source>
@@ -5016,7 +5048,7 @@
     </unit>
     <unit id="audit.action.repository.bastion.added">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:389</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:395</note>
       </notes>
       <segment>
         <source>Repository distributed through a Bastion</source>
@@ -5024,7 +5056,7 @@
     </unit>
     <unit id="audit.action.repository.bastion.removed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:391</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:397</note>
       </notes>
       <segment>
         <source>Repository no longer distributed through a Bastion</source>
@@ -5032,7 +5064,7 @@
     </unit>
     <unit id="audit.action.repository.cache_invalidated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:393</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:399</note>
       </notes>
       <segment>
         <source>Repository cache invalidated</source>
@@ -5040,7 +5072,7 @@
     </unit>
     <unit id="audit.action.repository.cache_deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:395</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:401</note>
       </notes>
       <segment>
         <source>Repository cache deleted</source>
@@ -5048,7 +5080,7 @@
     </unit>
     <unit id="audit.action.repository.claims_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:397</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:403</note>
       </notes>
       <segment>
         <source>Repository&apos;s package claims changed</source>
@@ -5056,7 +5088,7 @@
     </unit>
     <unit id="audit.action.repository.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:399</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:405</note>
       </notes>
       <segment>
         <source>Repository created</source>
@@ -5064,7 +5096,7 @@
     </unit>
     <unit id="audit.action.repository.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:401</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:407</note>
       </notes>
       <segment>
         <source>Repository deleted</source>
@@ -5072,7 +5104,7 @@
     </unit>
     <unit id="audit.action.repository.disabled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:403</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:409</note>
       </notes>
       <segment>
         <source>Repository disabled</source>
@@ -5080,7 +5112,7 @@
     </unit>
     <unit id="audit.action.repository.moved">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:405</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:411</note>
       </notes>
       <segment>
         <source>Repository moved to another project</source>
@@ -5088,7 +5120,7 @@
     </unit>
     <unit id="audit.action.repository.moved_in">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:407</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:413</note>
       </notes>
       <segment>
         <source>Repository moved into this project</source>
@@ -5096,7 +5128,7 @@
     </unit>
     <unit id="audit.action.repository.narrowed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:409</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:415</note>
       </notes>
       <segment>
         <source>Repository settings narrowed</source>
@@ -5104,7 +5136,7 @@
     </unit>
     <unit id="audit.action.repository.remote_package_shadowed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:411</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:417</note>
       </notes>
       <segment>
         <source>Local package shadows a remote one</source>
@@ -5112,7 +5144,7 @@
     </unit>
     <unit id="audit.action.repository.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:413</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:419</note>
       </notes>
       <segment>
         <source>Repository changed</source>
@@ -5120,7 +5152,7 @@
     </unit>
     <unit id="audit.action.repository.upstream_account.credential_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:415</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:421</note>
       </notes>
       <segment>
         <source>Upstream account&apos;s credential changed</source>
@@ -5128,7 +5160,7 @@
     </unit>
     <unit id="audit.action.serviceaccount.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:417</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:423</note>
       </notes>
       <segment>
         <source>Service account created</source>
@@ -5136,7 +5168,7 @@
     </unit>
     <unit id="audit.action.serviceaccount.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:419</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:425</note>
       </notes>
       <segment>
         <source>Service account deleted</source>
@@ -5144,7 +5176,7 @@
     </unit>
     <unit id="audit.action.serviceaccount.disabled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:421</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:427</note>
       </notes>
       <segment>
         <source>Service account disabled</source>
@@ -5152,7 +5184,7 @@
     </unit>
     <unit id="audit.action.serviceaccount.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:423</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:429</note>
       </notes>
       <segment>
         <source>Service account changed</source>
@@ -5160,7 +5192,7 @@
     </unit>
     <unit id="audit.action.terraform.signing_key.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:425</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:431</note>
       </notes>
       <segment>
         <source>Terraform signing key created</source>
@@ -5168,7 +5200,7 @@
     </unit>
     <unit id="audit.action.terraform.signing_key.promoted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:427</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:433</note>
       </notes>
       <segment>
         <source>Terraform signing key promoted to primary</source>
@@ -5176,7 +5208,7 @@
     </unit>
     <unit id="audit.action.terraform.signing_key.retired">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:429</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:435</note>
       </notes>
       <segment>
         <source>Terraform signing key retired</source>
@@ -5184,7 +5216,7 @@
     </unit>
     <unit id="audit.action.technicaltoken.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:431</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:437</note>
       </notes>
       <segment>
         <source>Technical token created</source>
@@ -5192,7 +5224,7 @@
     </unit>
     <unit id="audit.action.technicaltoken.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:433</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:439</note>
       </notes>
       <segment>
         <source>Technical token changed</source>
@@ -5200,7 +5232,7 @@
     </unit>
     <unit id="audit.action.technicaltoken.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:435</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:441</note>
       </notes>
       <segment>
         <source>Technical token deleted</source>
@@ -5208,7 +5240,7 @@
     </unit>
     <unit id="audit.action.settings.visibility.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:437</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:443</note>
       </notes>
       <segment>
         <source>Default visibility changed</source>
@@ -5216,7 +5248,7 @@
     </unit>
     <unit id="audit.action.settings.registry_presets.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:439</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:445</note>
       </notes>
       <segment>
         <source>Registries of this installation changed</source>
@@ -5224,7 +5256,7 @@
     </unit>
     <unit id="audit.action.settings.auth.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:441</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:447</note>
       </notes>
       <segment>
         <source>Authentication settings changed</source>
@@ -5232,7 +5264,7 @@
     </unit>
     <unit id="audit.action.signature.anchor.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:443</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:449</note>
       </notes>
       <segment>
         <source>Trust anchor added</source>
@@ -5240,7 +5272,7 @@
     </unit>
     <unit id="audit.action.signature.anchor.removed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:445</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:451</note>
       </notes>
       <segment>
         <source>Trust anchor removed</source>
@@ -5248,7 +5280,7 @@
     </unit>
     <unit id="audit.action.signature.anchor.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:447</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:453</note>
       </notes>
       <segment>
         <source>Trust anchor changed</source>
@@ -5256,7 +5288,7 @@
     </unit>
     <unit id="audit.action.signature.attestation_refused">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:449</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:455</note>
       </notes>
       <segment>
         <source>Upload refused: an attestation failed its check</source>
@@ -5264,7 +5296,7 @@
     </unit>
     <unit id="audit.action.signature.download_by_writer">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:451</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:457</note>
       </notes>
       <segment>
         <source>Download by a writer: no verified signature</source>
@@ -5272,7 +5304,7 @@
     </unit>
     <unit id="audit.action.signature.download_refused">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:453</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:459</note>
       </notes>
       <segment>
         <source>Download refused: no verified signature</source>
@@ -5280,7 +5312,7 @@
     </unit>
     <unit id="audit.action.signature.invalid">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:455</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:461</note>
       </notes>
       <segment>
         <source>Invalid signature found</source>
@@ -5288,7 +5320,7 @@
     </unit>
     <unit id="audit.action.signature.release.granted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:457</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:463</note>
       </notes>
       <segment>
         <source>Artifact released for a repository&apos;s signature check</source>
@@ -5296,7 +5328,7 @@
     </unit>
     <unit id="audit.action.signature.release.withdrawn">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:459</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:465</note>
       </notes>
       <segment>
         <source>Release for a repository&apos;s signature check withdrawn</source>
@@ -5304,7 +5336,7 @@
     </unit>
     <unit id="audit.action.signature.settings.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:461</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:467</note>
       </notes>
       <segment>
         <source>Project trust anchor setting changed</source>
@@ -5312,7 +5344,7 @@
     </unit>
     <unit id="audit.action.signature.signer.blocked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:463</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:469</note>
       </notes>
       <segment>
         <source>Signer blocked</source>
@@ -5320,7 +5352,7 @@
     </unit>
     <unit id="audit.action.signature.signer.unblocked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:465</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:471</note>
       </notes>
       <segment>
         <source>Signer unblocked</source>
@@ -5328,7 +5360,7 @@
     </unit>
     <unit id="audit.action.signature.trust_root.failed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:467</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:473</note>
       </notes>
       <segment>
         <source>Public Sigstore root update failed</source>
@@ -5336,7 +5368,7 @@
     </unit>
     <unit id="audit.action.signature.trust_root.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:469</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:475</note>
       </notes>
       <segment>
         <source>Public Sigstore root updated</source>
@@ -5344,7 +5376,7 @@
     </unit>
     <unit id="audit.action.signing.failed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:471</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:477</note>
       </notes>
       <segment>
         <source>Signing failed</source>
@@ -5352,7 +5384,7 @@
     </unit>
     <unit id="audit.action.signing.identity.installed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:473</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:479</note>
       </notes>
       <segment>
         <source>Signing identity installed</source>
@@ -5360,7 +5392,7 @@
     </unit>
     <unit id="audit.action.signing.identity.key_created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:475</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:481</note>
       </notes>
       <segment>
         <source>Signing key created</source>
@@ -5368,7 +5400,7 @@
     </unit>
     <unit id="audit.action.signing.identity.refused">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:477</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:483</note>
       </notes>
       <segment>
         <source>Signing identity of the Helm configuration refused</source>
@@ -5376,7 +5408,7 @@
     </unit>
     <unit id="audit.action.signing.identity.removed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:479</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:485</note>
       </notes>
       <segment>
         <source>Signing identity removed</source>
@@ -5384,7 +5416,7 @@
     </unit>
     <unit id="audit.action.signing.identity.retired">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:481</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:487</note>
       </notes>
       <segment>
         <source>Signing identity retired</source>
@@ -5392,7 +5424,7 @@
     </unit>
     <unit id="audit.action.signing.identity.switched">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:483</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:489</note>
       </notes>
       <segment>
         <source>Signing identity switched</source>
@@ -5400,7 +5432,7 @@
     </unit>
     <unit id="audit.action.storage.blob.rechecked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:485</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:491</note>
       </notes>
       <segment>
         <source>Stored content checked again</source>
@@ -5408,7 +5440,7 @@
     </unit>
     <unit id="audit.action.storage.finding.acknowledged">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:487</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:493</note>
       </notes>
       <segment>
         <source>Damaged copy acknowledged</source>
@@ -5416,7 +5448,7 @@
     </unit>
     <unit id="audit.action.storage.download_links.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:489</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:495</note>
       </notes>
       <segment>
         <source>Download link setting changed</source>
@@ -5424,7 +5456,7 @@
     </unit>
     <unit id="audit.action.storage.quota.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:491</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:497</note>
       </notes>
       <segment>
         <source>Storage quota of a project changed</source>
@@ -5432,7 +5464,7 @@
     </unit>
     <unit id="audit.action.storage.quota.reached">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:493</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:499</note>
       </notes>
       <segment>
         <source>Storage quota reached</source>
@@ -5440,7 +5472,7 @@
     </unit>
     <unit id="audit.action.storage.quota.cleared">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:495</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:501</note>
       </notes>
       <segment>
         <source>Storage quota no longer reached</source>
@@ -5448,7 +5480,7 @@
     </unit>
     <unit id="audit.action.storage.capacity.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:497</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:503</note>
       </notes>
       <segment>
         <source>Levels of the storage capacity changed</source>
@@ -5456,7 +5488,7 @@
     </unit>
     <unit id="audit.action.storage.capacity.warning">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:499</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:505</note>
       </notes>
       <segment>
         <source>Storage nearly full</source>
@@ -5464,7 +5496,7 @@
     </unit>
     <unit id="audit.action.storage.trash.changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:501</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:507</note>
       </notes>
       <segment>
         <source>Trash can settings changed</source>
@@ -5472,7 +5504,7 @@
     </unit>
     <unit id="audit.action.storage.capacity.limit_reached">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:503</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:509</note>
       </notes>
       <segment>
         <source>Storage full, uploads refused</source>
@@ -5480,7 +5512,7 @@
     </unit>
     <unit id="audit.action.storage.capacity.cleared">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:505</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:511</note>
       </notes>
       <segment>
         <source>Storage no longer nearly full</source>
@@ -5488,7 +5520,7 @@
     </unit>
     <unit id="audit.action.system.backup.completed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:507</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:513</note>
       </notes>
       <segment>
         <source>Backup completed</source>
@@ -5496,7 +5528,7 @@
     </unit>
     <unit id="audit.action.system.backup.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:509</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:515</note>
       </notes>
       <segment>
         <source>Backup deleted</source>
@@ -5504,7 +5536,7 @@
     </unit>
     <unit id="audit.action.system.backup.failed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:511</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:517</note>
       </notes>
       <segment>
         <source>Backup failed</source>
@@ -5512,7 +5544,7 @@
     </unit>
     <unit id="audit.action.system.backup.target_adopted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:513</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:519</note>
       </notes>
       <segment>
         <source>Backup target taken over</source>
@@ -5520,7 +5552,7 @@
     </unit>
     <unit id="audit.action.system.banner_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:515</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:521</note>
       </notes>
       <segment>
         <source>Banner changed</source>
@@ -5528,7 +5560,7 @@
     </unit>
     <unit id="audit.action.system.time_format_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:517</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:523</note>
       </notes>
       <segment>
         <source>Default time format changed</source>
@@ -5536,7 +5568,7 @@
     </unit>
     <unit id="audit.action.system.deletions_paused">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:519</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:525</note>
       </notes>
       <segment>
         <source>Deletions paused</source>
@@ -5544,7 +5576,7 @@
     </unit>
     <unit id="audit.action.system.deletions_resumed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:521</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:527</note>
       </notes>
       <segment>
         <source>Deletions resumed</source>
@@ -5552,7 +5584,7 @@
     </unit>
     <unit id="audit.action.system.job.cancelled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:523</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:529</note>
       </notes>
       <segment>
         <source>Job cancelled</source>
@@ -5560,7 +5592,7 @@
     </unit>
     <unit id="audit.action.system.maintenance_mode_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:525</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:531</note>
       </notes>
       <segment>
         <source>Maintenance mode changed</source>
@@ -5568,7 +5600,7 @@
     </unit>
     <unit id="audit.action.system.restore.journal_replayed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:527</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:533</note>
       </notes>
       <segment>
         <source>Revocation journal replayed after a restore</source>
@@ -5576,7 +5608,7 @@
     </unit>
     <unit id="audit.action.system.restored">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:529</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:535</note>
       </notes>
       <segment>
         <source>Installation restored</source>
@@ -5584,7 +5616,7 @@
     </unit>
     <unit id="audit.action.system.storage.blob_damaged">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:531</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:537</note>
       </notes>
       <segment>
         <source>Stored content found damaged</source>
@@ -5592,7 +5624,7 @@
     </unit>
     <unit id="audit.action.system.storage.connection_added">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:533</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:539</note>
       </notes>
       <segment>
         <source>Object-store connection seen for the first time</source>
@@ -5600,7 +5632,7 @@
     </unit>
     <unit id="audit.action.system.storage.connection_drained">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:535</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:541</note>
       </notes>
       <segment>
         <source>Object-store connection drained</source>
@@ -5608,7 +5640,7 @@
     </unit>
     <unit id="audit.action.system.storage.connection_forgotten">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:537</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:543</note>
       </notes>
       <segment>
         <source>Object-store connection forgotten</source>
@@ -5616,7 +5648,7 @@
     </unit>
     <unit id="audit.action.system.storage.key_generation_added">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:539</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:545</note>
       </notes>
       <segment>
         <source>New generation of a storage key drawn</source>
@@ -5624,7 +5656,7 @@
     </unit>
     <unit id="audit.action.system.storage.keys_destroyed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:541</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:547</note>
       </notes>
       <segment>
         <source>Storage keys of a retired connection destroyed</source>
@@ -5632,7 +5664,7 @@
     </unit>
     <unit id="audit.action.system.storage.keys_exported">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:543</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:549</note>
       </notes>
       <segment>
         <source>Storage keys exported</source>
@@ -5640,7 +5672,7 @@
     </unit>
     <unit id="audit.action.system.storage.keys_imported">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:545</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:551</note>
       </notes>
       <segment>
         <source>Storage keys imported</source>
@@ -5648,7 +5680,7 @@
     </unit>
     <unit id="audit.action.system.storage.versions_restored">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:547</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:553</note>
       </notes>
       <segment>
         <source>Deleted storage objects restored</source>
@@ -5656,7 +5688,7 @@
     </unit>
     <unit id="audit.action.system.task_triggered">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:549</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:555</note>
       </notes>
       <segment>
         <source>Maintenance task started</source>
@@ -5664,7 +5696,7 @@
     </unit>
     <unit id="audit.action.token.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:551</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:557</note>
       </notes>
       <segment>
         <source>Token created</source>
@@ -5672,7 +5704,7 @@
     </unit>
     <unit id="audit.action.token.expiring">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:553</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:559</note>
       </notes>
       <segment>
         <source>Token about to expire</source>
@@ -5680,7 +5712,7 @@
     </unit>
     <unit id="audit.action.token.rejected">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:555</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:561</note>
       </notes>
       <segment>
         <source>Token rejected</source>
@@ -5688,7 +5720,7 @@
     </unit>
     <unit id="audit.action.token.revoked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:557</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:563</note>
       </notes>
       <segment>
         <source>Token revoked</source>
@@ -5696,7 +5728,7 @@
     </unit>
     <unit id="audit.action.token.rotated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:559</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:565</note>
       </notes>
       <segment>
         <source>Token rotated</source>
@@ -5704,7 +5736,7 @@
     </unit>
     <unit id="audit.action.user.avatar.removed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:561</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:567</note>
       </notes>
       <segment>
         <source>Avatar removed</source>
@@ -5712,7 +5744,7 @@
     </unit>
     <unit id="audit.action.user.avatar.set">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:563</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:569</note>
       </notes>
       <segment>
         <source>Avatar uploaded</source>
@@ -5720,7 +5752,7 @@
     </unit>
     <unit id="audit.action.user.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:565</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:571</note>
       </notes>
       <segment>
         <source>User created</source>
@@ -5728,7 +5760,7 @@
     </unit>
     <unit id="audit.action.user.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:567</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:573</note>
       </notes>
       <segment>
         <source>User deleted</source>
@@ -5736,7 +5768,7 @@
     </unit>
     <unit id="audit.action.user.external_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:569</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:575</note>
       </notes>
       <segment>
         <source>User&apos;s external flag changed</source>
@@ -5744,7 +5776,7 @@
     </unit>
     <unit id="audit.action.user.disabled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:571</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:577</note>
       </notes>
       <segment>
         <source>User disabled</source>
@@ -5752,7 +5784,7 @@
     </unit>
     <unit id="audit.action.user.dormancy_warning">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:573</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:579</note>
       </notes>
       <segment>
         <source>User close to dormancy</source>
@@ -5760,7 +5792,7 @@
     </unit>
     <unit id="audit.action.user.enabled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:575</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:581</note>
       </notes>
       <segment>
         <source>User enabled</source>
@@ -5768,7 +5800,7 @@
     </unit>
     <unit id="audit.action.user.groups.claim_missing">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:577</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:583</note>
       </notes>
       <segment>
         <source>Group claim missing at sign-in</source>
@@ -5776,7 +5808,7 @@
     </unit>
     <unit id="audit.action.user.groups.claim_returned">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:579</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:585</note>
       </notes>
       <segment>
         <source>Group claim back at sign-in</source>
@@ -5784,7 +5816,7 @@
     </unit>
     <unit id="audit.action.user.groups.result_skipped">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:581</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:587</note>
       </notes>
       <segment>
         <source>Invalid group name skipped at sign-in</source>
@@ -5792,7 +5824,7 @@
     </unit>
     <unit id="audit.action.user.groups.synced">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:583</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:589</note>
       </notes>
       <segment>
         <source>Group memberships synchronised</source>
@@ -5800,7 +5832,7 @@
     </unit>
     <unit id="audit.action.user.rename_conflict">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:585</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:591</note>
       </notes>
       <segment>
         <source>User rename conflict</source>
@@ -5808,7 +5840,7 @@
     </unit>
     <unit id="audit.action.user.renamed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:587</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:593</note>
       </notes>
       <segment>
         <source>User renamed</source>
@@ -5816,7 +5848,7 @@
     </unit>
     <unit id="audit.action.user.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:589</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:595</note>
       </notes>
       <segment>
         <source>User changed</source>
@@ -5824,7 +5856,7 @@
     </unit>
     <unit id="audit.action.vulnerability.advisory.kind_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:591</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:597</note>
       </notes>
       <segment>
         <source>Advisory kind changed</source>
@@ -5832,7 +5864,7 @@
     </unit>
     <unit id="audit.action.vulnerability.claimed_name_match">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:593</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:599</note>
       </notes>
       <segment>
         <source>Advisory matches a claimed package name</source>
@@ -5840,7 +5872,7 @@
     </unit>
     <unit id="audit.action.vulnerability.download_blocked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:595</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:601</note>
       </notes>
       <segment>
         <source>Download blocked by a finding</source>
@@ -5848,7 +5880,7 @@
     </unit>
     <unit id="audit.action.vulnerability.finding.reopened">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:597</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:603</note>
       </notes>
       <segment>
         <source>Finding reopened</source>
@@ -5856,7 +5888,7 @@
     </unit>
     <unit id="audit.action.vulnerability.finding.status_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:599</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:605</note>
       </notes>
       <segment>
         <source>Finding status changed</source>
@@ -5864,7 +5896,7 @@
     </unit>
     <unit id="audit.action.vulnerability.source.failed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:601</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:607</note>
       </notes>
       <segment>
         <source>Advisory sync failed</source>
@@ -5872,7 +5904,7 @@
     </unit>
     <unit id="audit.action.vulnerability.source.imported">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:603</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:609</note>
       </notes>
       <segment>
         <source>Advisory data imported</source>
@@ -5880,7 +5912,7 @@
     </unit>
     <unit id="audit.category.auth">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:635</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:641</note>
       </notes>
       <segment>
         <source>Authentication</source>
@@ -5888,7 +5920,7 @@
     </unit>
     <unit id="audit.category.token">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:637</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:643</note>
       </notes>
       <segment>
         <source>Tokens</source>
@@ -5896,7 +5928,7 @@
     </unit>
     <unit id="audit.category.identity">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:639</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:645</note>
       </notes>
       <segment>
         <source>Identities</source>
@@ -5904,7 +5936,7 @@
     </unit>
     <unit id="audit.category.authz">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:641</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:647</note>
       </notes>
       <segment>
         <source>Authorization</source>
@@ -5912,7 +5944,7 @@
     </unit>
     <unit id="audit.category.repository">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:643</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:649</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -5920,7 +5952,7 @@
     </unit>
     <unit id="audit.category.content">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:645</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:651</note>
       </notes>
       <segment>
         <source>Content</source>
@@ -5928,7 +5960,7 @@
     </unit>
     <unit id="audit.category.system">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:647</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:653</note>
       </notes>
       <segment>
         <source>System</source>
@@ -5936,7 +5968,7 @@
     </unit>
     <unit id="audit.category.config">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:649</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:655</note>
       </notes>
       <segment>
         <source>Configuration</source>
@@ -5944,7 +5976,7 @@
     </unit>
     <unit id="audit.category.webhook">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:651</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:657</note>
       </notes>
       <segment>
         <source>Webhooks</source>
@@ -5952,7 +5984,7 @@
     </unit>
     <unit id="audit.outcome.success">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:660</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:666</note>
       </notes>
       <segment>
         <source>Success</source>
@@ -5960,7 +5992,7 @@
     </unit>
     <unit id="audit.outcome.failure">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:662</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:668</note>
       </notes>
       <segment>
         <source>Failure</source>
@@ -5968,7 +6000,7 @@
     </unit>
     <unit id="audit.outcome.denied">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:664</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:670</note>
       </notes>
       <segment>
         <source>Denied</source>
@@ -5976,7 +6008,7 @@
     </unit>
     <unit id="audit.outcome.warning">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:666</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:672</note>
       </notes>
       <segment>
         <source>Warning</source>
@@ -33619,7 +33651,7 @@
     <unit id="upstream.hosts.send">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:23</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:439,441</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:456,458</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:91,93</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:305,306</note>
       </notes>
@@ -33731,8 +33763,8 @@
         <note category="location">src/app/features/repositories/conflict-fields.ts:88</note>
         <note category="location">src/app/features/repositories/repository-create.ts:414</note>
         <note category="location">src/app/features/repositories/repository-detail.html:305,306</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:83</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:189,191</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:87</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:206,208</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:65,66</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:272,273</note>
       </notes>
@@ -33743,8 +33775,8 @@
     <unit id="upstream.auth">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:90</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:84</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:229,230</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:88</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:246,247</note>
         <note category="location">src/app/features/upstream/account-again-dialog.ts:35,36</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:383,384</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:414,415</note>
@@ -33756,8 +33788,8 @@
     <unit id="upstream.username">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:92</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:85</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:248,250</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:89</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:265,267</note>
         <note category="location">src/app/features/upstream/account-again-dialog.ts:42</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:421</note>
       </notes>
@@ -33768,8 +33800,8 @@
     <unit id="upstream.password">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:94</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:86</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:270,272</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:90</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:287,289</note>
         <note category="location">src/app/features/upstream/account-again-dialog.ts:51,52</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:431,432</note>
       </notes>
@@ -33781,8 +33813,8 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:96</note>
         <note category="location">src/app/features/repositories/repository-detail.html:309,311</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:87</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:414,415</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:91</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:431,432</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:71,72</note>
         <note category="location">src/app/features/upstream/registry-presets.ts:213</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:287,288</note>
@@ -33794,8 +33826,8 @@
     <unit id="upstream.metadata-ttl">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:98</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:89</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:463,465</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:93</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:480,482</note>
       </notes>
       <segment>
         <source>Metadata cache period in seconds</source>
@@ -33804,8 +33836,8 @@
     <unit id="upstream.notfound-ttl">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:100</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:92</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:495,497</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:96</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:512,514</note>
       </notes>
       <segment>
         <source>Negative cache period in seconds</source>
@@ -33814,8 +33846,8 @@
     <unit id="upstream.max-artifact">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:102</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:97</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:523,525</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:101</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:540,542</note>
       </notes>
       <segment>
         <source>Largest file in bytes</source>
@@ -33825,8 +33857,8 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:106</note>
         <note category="location">src/app/features/repositories/repository-detail.html:328,330</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:98</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:668,670</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:102</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:716,718</note>
       </notes>
       <segment>
         <source>Offline</source>
@@ -33835,8 +33867,8 @@
     <unit id="upstream.download-on-probe">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:111</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:100</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:606,608</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:104</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:623,625</note>
       </notes>
       <segment>
         <source>Start the download when a version is asked for</source>
@@ -33845,16 +33877,26 @@
     <unit id="upstream.private-addresses">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:114</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:102</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:639,641</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:106</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:656,658</note>
       </notes>
       <segment>
         <source>Reach private addresses</source>
       </segment>
     </unit>
-    <unit id="mirror.field.mode">
+    <unit id="upstream.proxy">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:118</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:107</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:677,678</note>
+      </notes>
+      <segment>
+        <source>Outbound proxy</source>
+      </segment>
+    </unit>
+    <unit id="mirror.field.mode">
+      <notes>
+        <note category="location">src/app/features/repositories/conflict-fields.ts:120</note>
         <note category="location">src/app/features/repositories/mirror-settings.ts:43</note>
         <note category="location">src/app/features/repositories/mirror-settings.ts:147,148</note>
       </notes>
@@ -33864,7 +33906,7 @@
     </unit>
     <unit id="mirror.discovery">
       <notes>
-        <note category="location">src/app/features/repositories/conflict-fields.ts:120</note>
+        <note category="location">src/app/features/repositories/conflict-fields.ts:122</note>
         <note category="location">src/app/features/repositories/mirror-settings.ts:79</note>
         <note category="location">src/app/features/repositories/mirror-settings.ts:295,297</note>
       </notes>
@@ -41471,7 +41513,7 @@
     <unit id="upstream.url.required">
       <notes>
         <note category="location">src/app/features/repositories/repository-create.ts:719</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:218,220</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:235,237</note>
       </notes>
       <segment>
         <source>Enter the address of the registry, such as https://registry.example.com/.</source>
@@ -41785,8 +41827,8 @@
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:302,303</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:691</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:103</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:131,133</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:108</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:148,150</note>
       </notes>
       <segment>
         <source>Upstream</source>
@@ -41795,7 +41837,7 @@
     <unit id="upstream.hosts.none">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:314,316</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:449,451</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:466,468</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:101,104</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:315,317</note>
       </notes>
@@ -42094,7 +42136,7 @@
     <unit id="upstream.auth.basic">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:300</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:110</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:127</note>
         <note category="location">src/app/features/upstream/upstream-account.ts:15</note>
       </notes>
       <segment>
@@ -42104,7 +42146,7 @@
     <unit id="upstream.auth.bearer">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:302</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:112</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:129</note>
         <note category="location">src/app/features/upstream/upstream-account.ts:16</note>
       </notes>
       <segment>
@@ -43876,7 +43918,7 @@
     <unit id="repo.warning.unused-cache-removed">
       <notes>
         <note category="location">src/app/features/repositories/repository-warnings.ts:33</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:585,588</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:602,605</note>
       </notes>
       <segment>
         <source>Cached files no client used for this period are removed. One the upstream no longer has cannot be fetched again.</source>
@@ -45232,16 +45274,32 @@
     </unit>
     <unit id="upstream.unused">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:95</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:556,557</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:99</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:573,574</note>
       </notes>
       <segment>
         <source>Remove cached files no client used</source>
       </segment>
     </unit>
+    <unit id="upstream.proxy.direct">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:115</note>
+      </notes>
+      <segment>
+        <source>No proxy</source>
+      </segment>
+    </unit>
+    <unit id="upstream.proxy.default">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:119</note>
+      </notes>
+      <segment>
+        <source>Installation default</source>
+      </segment>
+    </unit>
     <unit id="upstream.auth.none">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:114</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:131</note>
         <note category="location">src/app/features/upstream/upstream-account.ts:14</note>
       </notes>
       <segment>
@@ -45250,7 +45308,7 @@
     </unit>
     <unit id="upstream.intro.files">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:133,135</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:150,152</note>
       </notes>
       <segment>
         <source>The server this repository fetches files from.</source>
@@ -45258,7 +45316,7 @@
     </unit>
     <unit id="upstream.intro.registry">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:135,138</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:152,155</note>
       </notes>
       <segment>
         <source>The registry this repository fetches from.</source>
@@ -45266,7 +45324,7 @@
     </unit>
     <unit id="upstream.presets">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:141,142</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:158,159</note>
       </notes>
       <segment>
         <source>Well-known registries</source>
@@ -45274,7 +45332,7 @@
     </unit>
     <unit id="wellknown.central">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:161</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:178</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ c.displayName }}"/> is offered to every project as <pc id="1" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="2" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="3" equiv="INTERPOLATION_1" disp="{{ c.name }}"/></pc>.</pc> A virtual repository can list it instead of a remote of your own.</source>
@@ -45282,7 +45340,7 @@
     </unit>
     <unit id="wellknown.central.link">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:161,163</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:178,180</note>
       </notes>
       <segment>
         <source>New virtual repository</source>
@@ -45290,7 +45348,7 @@
     </unit>
     <unit id="upstream.own-presets">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:171,172</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:188,189</note>
       </notes>
       <segment>
         <source>Registries of this installation</source>
@@ -45298,7 +45356,7 @@
     </unit>
     <unit id="upstream.url.hint-both">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:206,207</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:223,224</note>
       </notes>
       <segment>
         <source>Choose a well-known registry or one of this installation, or enter the address of another.</source>
@@ -45306,7 +45364,7 @@
     </unit>
     <unit id="upstream.url.hint-presets">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:208,209</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:225,226</note>
       </notes>
       <segment>
         <source>Choose a well-known registry or enter the address of another.</source>
@@ -45314,7 +45372,7 @@
     </unit>
     <unit id="upstream.url.hint-own">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:210,211</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:227,228</note>
       </notes>
       <segment>
         <source>Choose a registry of this installation or enter the address of another.</source>
@@ -45322,7 +45380,7 @@
     </unit>
     <unit id="upstream.url.hint-required">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:213,215</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:230,232</note>
       </notes>
       <segment>
         <source>This format has no well-known upstream: enter the address of the registry.</source>
@@ -45330,7 +45388,7 @@
     </unit>
     <unit id="upstream.password.address-changed">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:288,290</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:305,307</note>
       </notes>
       <segment>
         <source>The address differs from the stored one, so the stored password is not kept for it: type it again to save, or remove it.</source>
@@ -45338,7 +45396,7 @@
     </unit>
     <unit id="upstream.password.stored">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:293,295</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:310,312</note>
         <note category="location">src/app/features/upstream/upstream-registry.ts:774</note>
       </notes>
       <segment>
@@ -45347,7 +45405,7 @@
     </unit>
     <unit id="upstream.password.reference">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:299,301</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:316,318</note>
       </notes>
       <segment>
         <source>A reference to a secret file or variable is stored. Leave the field empty to keep it; type a password to replace it.</source>
@@ -45355,7 +45413,7 @@
     </unit>
     <unit id="upstream.password.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:307,309</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:324,326</note>
       </notes>
       <segment>
         <source>Sealed when you save, then never shown again. With bearer authentication this is the token.</source>
@@ -45363,7 +45421,7 @@
     </unit>
     <unit id="upstream.password.clear">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:328,330</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:345,347</note>
       </notes>
       <segment>
         <source>Remove the stored password</source>
@@ -45371,7 +45429,7 @@
     </unit>
     <unit id="upstream.test">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:340,341</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:357,358</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:446,447</note>
       </notes>
       <segment>
@@ -45380,7 +45438,7 @@
     </unit>
     <unit id="upstream.test.stored">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:344,347</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:361,364</note>
       </notes>
       <segment>
         <source>The test does not use the stored password; type it to test with it.</source>
@@ -45388,7 +45446,7 @@
     </unit>
     <unit id="upstream.test.running">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:350,352</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:367,369</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:468,470</note>
       </notes>
       <segment>
@@ -45397,7 +45455,7 @@
     </unit>
     <unit id="upstream.test.foreign">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:360,362</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:377,379</note>
       </notes>
       <segment>
         <source> The registry asks for a login at <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ host }}"/></pc>,</pc> which this repository may not reach. Allow it as a further host if it is the registry&apos;s own token service. </source>
@@ -45405,7 +45463,7 @@
     </unit>
     <unit id="upstream.test.allow">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:364</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:381</note>
       </notes>
       <segment>
         <source>Allow</source>
@@ -45413,7 +45471,7 @@
     </unit>
     <unit id="upstream.test.try-file-hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:373,375</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:390,392</note>
       </notes>
       <segment>
         <source>Many file servers refuse the address of a folder. Name a file below it to test that file instead.</source>
@@ -45421,7 +45479,7 @@
     </unit>
     <unit id="upstream.test.file">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:375,376</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:392,393</note>
       </notes>
       <segment>
         <source>File below the address</source>
@@ -45429,7 +45487,7 @@
     </unit>
     <unit id="upstream.test.try-file">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:396,398</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:413,415</note>
       </notes>
       <segment>
         <source>Try a file</source>
@@ -45437,7 +45495,7 @@
     </unit>
     <unit id="upstream.details">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:408,409</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:425,426</note>
       </notes>
       <segment>
         <source>Upstream details</source>
@@ -45445,7 +45503,7 @@
     </unit>
     <unit id="upstream.hosts.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:416,418</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:433,435</note>
       </notes>
       <segment>
         <source> Hosts the upstream&apos;s documents and its token service may lead to. Only a host that receives the credential gets it. </source>
@@ -45453,7 +45511,7 @@
     </unit>
     <unit id="upstream.hosts.pattern">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:420,422</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:437,439</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:77,79</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:291,293</note>
       </notes>
@@ -45463,7 +45521,7 @@
     </unit>
     <unit id="upstream.hosts.remove">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:442</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:459</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:94</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:309,310</note>
       </notes>
@@ -45473,7 +45531,7 @@
     </unit>
     <unit id="upstream.hosts.add">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:453,454</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:470,471</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:104,106</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:319,321</note>
       </notes>
@@ -45483,7 +45541,7 @@
     </unit>
     <unit id="upstream.metadata-ttl.hint-files">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:481,483</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:498,500</note>
       </notes>
       <segment>
         <source> How long a name the upstream redirects to another of its paths is kept before it is asked again. </source>
@@ -45491,7 +45549,7 @@
     </unit>
     <unit id="upstream.metadata-ttl.hint-value">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:485,487</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:502,504</note>
       </notes>
       <segment>
         <source> How long fetched metadata is served without asking the upstream again. </source>
@@ -45499,7 +45557,7 @@
     </unit>
     <unit id="upstream.notfound-ttl.hint-value">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:512,514</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:529,531</note>
       </notes>
       <segment>
         <source> How long a &quot;not found&quot; answer of the upstream is remembered. </source>
@@ -45507,7 +45565,7 @@
     </unit>
     <unit id="upstream.max-artifact.hint-installation">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:542,544</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:559,561</note>
       </notes>
       <segment>
         <source>A larger file of the upstream is refused before it is fetched. Empty: the installation&apos;s limit.</source>
@@ -45515,7 +45573,7 @@
     </unit>
     <unit id="upstream.max-artifact.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:545,547</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:562,564</note>
       </notes>
       <segment>
         <source>A larger file of the upstream is refused before it is fetched.</source>
@@ -45523,7 +45581,7 @@
     </unit>
     <unit id="upstream.unused.never">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:564,565</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:581,582</note>
       </notes>
       <segment>
         <source>Never: keep every cached file</source>
@@ -45531,7 +45589,7 @@
     </unit>
     <unit id="upstream.unused.after">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:565,567</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:582,584</note>
       </notes>
       <segment>
         <source>After a period without a download</source>
@@ -45539,7 +45597,7 @@
     </unit>
     <unit id="upstream.unused.days">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:579,581</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:596,598</note>
       </notes>
       <segment>
         <source>days</source>
@@ -45547,7 +45605,7 @@
     </unit>
     <unit id="upstream.download-on-probe.files">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:604,606</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:621,623</note>
       </notes>
       <segment>
         <source>Start the download when a file is asked for without its content</source>
@@ -45555,7 +45613,7 @@
     </unit>
     <unit id="upstream.download-on-probe.hint-files">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:611,614</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:628,631</note>
       </notes>
       <segment>
         <source> A client that asks for a file with HEAD, without downloading it, starts its download in the background while it is within its limits; the download does not count against the client&apos;s limits. </source>
@@ -45563,7 +45621,7 @@
     </unit>
     <unit id="upstream.download-on-probe.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:616,618</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:633,635</note>
       </notes>
       <segment>
         <source> A client that asks for one version without downloading it, such as for an image&apos;s manifest, starts its download in the background while it is within its limits; the download does not count against the client&apos;s limits. </source>
@@ -45571,7 +45629,7 @@
     </unit>
     <unit id="upstream.private-addresses.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:643,645</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:660,662</note>
       </notes>
       <segment>
         <source>Allows the upstream and its further hosts to be in a private network, such as 10.0.0.0/8 or 192.168.0.0/16.</source>
@@ -45579,15 +45637,39 @@
     </unit>
     <unit id="upstream.private-addresses.restricted">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:647,649</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:664,666</note>
       </notes>
       <segment>
         <source>Only an administrator who may change the settings of every repository sets it.</source>
       </segment>
     </unit>
+    <unit id="upstream.proxy.hint">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:693,694</note>
+      </notes>
+      <segment>
+        <source>The installation default is the proxy an administrator set for remote repositories, or none.</source>
+      </segment>
+    </unit>
+    <unit id="upstream.proxy.restricted">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:695,696</note>
+      </notes>
+      <segment>
+        <source>Only an administrator who may change the settings of every repository chooses another.</source>
+      </segment>
+    </unit>
+    <unit id="upstream.proxy.manage">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:697,699</note>
+      </notes>
+      <segment>
+        <source>Outbound proxies</source>
+      </segment>
+    </unit>
     <unit id="upstream.offline.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:671,673</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:719,721</note>
       </notes>
       <segment>
         <source> The upstream is not contacted: clients get what is already stored. </source>
@@ -45595,7 +45677,7 @@
     </unit>
     <unit id="upstream.credential-hosts">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:882</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:932</note>
         <note category="location">src/app/features/upstream/upstream-registry.ts:355</note>
       </notes>
       <segment>
@@ -45604,7 +45686,7 @@
     </unit>
     <unit id="upstream.unused.days-label">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:939</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:989</note>
       </notes>
       <segment>
         <source>Days without a download</source>
@@ -53710,6 +53792,423 @@
         <source><ph id="0" equiv="count" disp="n"/> verdicts are marked to be scanned again.</source>
       </segment>
     </unit>
+    <unit id="proxies.scope.repositories">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxies-page.ts:16</note>
+      </notes>
+      <segment>
+        <source>Remote repositories</source>
+      </segment>
+    </unit>
+    <unit id="proxies.scope.system">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxies-page.ts:17</note>
+      </notes>
+      <segment>
+        <source>Everything else</source>
+      </segment>
+    </unit>
+    <unit id="proxies.heading">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxies-page.ts:30</note>
+      </notes>
+      <segment>
+        <source>Outbound proxies</source>
+      </segment>
+    </unit>
+    <unit id="proxies.new">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxies-page.ts:33,34</note>
+      </notes>
+      <segment>
+        <source>New outbound proxy</source>
+      </segment>
+    </unit>
+    <unit id="proxies.default-none">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxies-page.ts:56,58</note>
+      </notes>
+      <segment>
+        <source>None</source>
+      </segment>
+    </unit>
+    <unit id="proxies.loading">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxies-page.ts:65,68</note>
+      </notes>
+      <segment>
+        <source>Loading the outbound proxies.</source>
+      </segment>
+    </unit>
+    <unit id="proxies.description">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxies-page.ts:78</note>
+      </notes>
+      <segment>
+        <source>The HTTP proxies Quader reaches the internet through. Without one, Quader connects directly.</source>
+      </segment>
+    </unit>
+    <unit id="proxies.caption">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxies-page.ts:79</note>
+      </notes>
+      <segment>
+        <source>Outbound proxies</source>
+      </segment>
+    </unit>
+    <unit id="proxies.empty">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxies-page.ts:80</note>
+      </notes>
+      <segment>
+        <source>No outbound proxy yet: Quader connects directly.</source>
+      </segment>
+    </unit>
+    <unit id="proxies.col.name">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxies-page.ts:82</note>
+      </notes>
+      <segment>
+        <source>Name</source>
+      </segment>
+    </unit>
+    <unit id="proxies.col.address">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxies-page.ts:84</note>
+      </notes>
+      <segment>
+        <source>Address</source>
+      </segment>
+    </unit>
+    <unit id="proxies.col.defaults">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxies-page.ts:87</note>
+      </notes>
+      <segment>
+        <source>Default for</source>
+      </segment>
+    </unit>
+    <unit id="proxies.col.defaults-help">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxies-page.ts:88</note>
+      </notes>
+      <segment>
+        <source>What uses the proxy without naming it: remote repositories that keep the installation default, or everything else Quader fetches, such as vulnerability data and sign-in keys.</source>
+      </segment>
+    </unit>
+    <unit id="proxies.col.repositories">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxies-page.ts:92</note>
+      </notes>
+      <segment>
+        <source>Repositories</source>
+      </segment>
+    </unit>
+    <unit id="proxies.col.repositories-help">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxies-page.ts:94</note>
+      </notes>
+      <segment>
+        <source>How many remote repositories name this proxy in their upstream details.</source>
+      </segment>
+    </unit>
+    <unit id="proxy.delete">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:48,49</note>
+      </notes>
+      <segment>
+        <source> Delete </source>
+      </segment>
+    </unit>
+    <unit id="proxy.loading">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:56,57</note>
+      </notes>
+      <segment>
+        <source>Loading the outbound proxy.</source>
+      </segment>
+    </unit>
+    <unit id="proxy.password.again">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:123,125</note>
+      </notes>
+      <segment>
+        <source>The stored password was given for another host: type it again, or remove it.</source>
+      </segment>
+    </unit>
+    <unit id="proxy.password.clear">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:129,131</note>
+      </notes>
+      <segment>
+        <source>Remove the stored password</source>
+      </segment>
+    </unit>
+    <unit id="proxy.defaults">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:136</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:331</note>
+      </notes>
+      <segment>
+        <source>Default for</source>
+      </segment>
+    </unit>
+    <unit id="proxy.details">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:150</note>
+      </notes>
+      <segment>
+        <source>Details</source>
+      </segment>
+    </unit>
+    <unit id="proxy.used-by">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:171,172</note>
+      </notes>
+      <segment>
+        <source>Used by</source>
+      </segment>
+    </unit>
+    <unit id="proxy.used-by.none">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:173,175</note>
+      </notes>
+      <segment>
+        <source>No remote repository names this proxy.</source>
+      </segment>
+    </unit>
+    <unit id="proxy.create">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:188,189</note>
+      </notes>
+      <segment>
+        <source>Create outbound proxy</source>
+      </segment>
+    </unit>
+    <unit id="proxy.save">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:190,191</note>
+      </notes>
+      <segment>
+        <source>Save changes</source>
+      </segment>
+    </unit>
+    <unit id="proxy.cancel">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:193,195</note>
+      </notes>
+      <segment>
+        <source>Cancel</source>
+      </segment>
+    </unit>
+    <unit id="proxy.new-title">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:266</note>
+      </notes>
+      <segment>
+        <source>New outbound proxy</source>
+      </segment>
+    </unit>
+    <unit id="proxy.name">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:324</note>
+      </notes>
+      <segment>
+        <source>Name</source>
+      </segment>
+    </unit>
+    <unit id="proxy.name-hint">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:325</note>
+      </notes>
+      <segment>
+        <source>Lower-case letters, digits, dots, hyphens and underscores, at most 64.</source>
+      </segment>
+    </unit>
+    <unit id="proxy.url">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:326</note>
+      </notes>
+      <segment>
+        <source>Address</source>
+      </segment>
+    </unit>
+    <unit id="proxy.url-hint">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:327</note>
+      </notes>
+      <segment>
+        <source>The proxy&apos;s scheme, host and port, such as http://egress.example.com:3128.</source>
+      </segment>
+    </unit>
+    <unit id="proxy.username">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:328</note>
+      </notes>
+      <segment>
+        <source>Username</source>
+      </segment>
+    </unit>
+    <unit id="proxy.username-help">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:329</note>
+      </notes>
+      <segment>
+        <source>Sent to the proxy alone, with the password, as Proxy-Authorization; an upstream never sees it. Empty for a proxy that asks for none.</source>
+      </segment>
+    </unit>
+    <unit id="proxy.password">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:330</note>
+      </notes>
+      <segment>
+        <source>Password</source>
+      </segment>
+    </unit>
+    <unit id="proxy.defaults-help">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:332</note>
+      </notes>
+      <segment>
+        <source>What uses this proxy without naming it. Each can have one default; a remote repository can name another proxy, or none, in its upstream details.</source>
+      </segment>
+    </unit>
+    <unit id="proxy.bypass">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:333</note>
+      </notes>
+      <segment>
+        <source>Hosts reached without the proxy</source>
+      </segment>
+    </unit>
+    <unit id="proxy.bypass-hint">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:334</note>
+      </notes>
+      <segment>
+        <source>One host or pattern per line, such as *.internal.example.com.</source>
+      </segment>
+    </unit>
+    <unit id="proxy.bypass-help">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:335</note>
+      </notes>
+      <segment>
+        <source>A host that matches is connected to directly. Quader&apos;s rules of which addresses it may reach apply either way.</source>
+      </segment>
+    </unit>
+    <unit id="proxy.password.stored">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:340</note>
+      </notes>
+      <segment>
+        <source>A password is stored. Type a new one to replace it.</source>
+      </segment>
+    </unit>
+    <unit id="proxy.password.reference">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:342</note>
+      </notes>
+      <segment>
+        <source>The password is read from a file of the installation. Type one to store it instead.</source>
+      </segment>
+    </unit>
+    <unit id="proxy.scope.repositories-hint">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:354</note>
+      </notes>
+      <segment>
+        <source>Remote repositories whose outbound proxy is the installation default.</source>
+      </segment>
+    </unit>
+    <unit id="proxy.scope.system-hint">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:355</note>
+      </notes>
+      <segment>
+        <source>What else Quader fetches from the internet: vulnerability data, sign-in keys of identity providers and CI systems.</source>
+      </segment>
+    </unit>
+    <unit id="proxy.saved">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:415</note>
+      </notes>
+      <segment>
+        <source>Outbound proxy <ph id="0" equiv="name" disp="saved.proxy.name"/> saved.</source>
+      </segment>
+    </unit>
+    <unit id="proxy.delete.title">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:428</note>
+      </notes>
+      <segment>
+        <source>Delete the outbound proxy <ph id="0" equiv="name" disp="name"/>?</source>
+      </segment>
+    </unit>
+    <unit id="proxy.delete.text">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:429</note>
+      </notes>
+      <segment>
+        <source>What used it as its default connects directly, or through the proxy of the environment where one is configured.</source>
+      </segment>
+    </unit>
+    <unit id="proxy.delete.action">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:430</note>
+      </notes>
+      <segment>
+        <source>Delete outbound proxy</source>
+      </segment>
+    </unit>
+    <unit id="proxy.deleted">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:438</note>
+      </notes>
+      <segment>
+        <source>Outbound proxy <ph id="0" equiv="name" disp="name"/> deleted.</source>
+      </segment>
+    </unit>
+    <unit id="proxy.problem.name">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:464</note>
+      </notes>
+      <segment>
+        <source>Enter a name of lower-case letters, digits, dots, hyphens and underscores, at most 64.</source>
+      </segment>
+    </unit>
+    <unit id="proxy.problem.url">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:466</note>
+      </notes>
+      <segment>
+        <source>Enter an http:// or https:// address with a host and a port.</source>
+      </segment>
+    </unit>
+    <unit id="proxy.problem.url-port">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:468</note>
+      </notes>
+      <segment>
+        <source>Enter the proxy&apos;s port, such as :3128.</source>
+      </segment>
+    </unit>
+    <unit id="proxy.problem.username">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:470</note>
+      </notes>
+      <segment>
+        <source>A username has no colon and no line break.</source>
+      </segment>
+    </unit>
+    <unit id="proxy.problem.bypass-many">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:472</note>
+      </notes>
+      <segment>
+        <source>At most 256 hosts.</source>
+      </segment>
+    </unit>
     <unit id="scim.heading">
       <notes>
         <note category="location">src/app/features/settings/scim-section.html:3,5</note>
@@ -54034,7 +54533,7 @@
     </unit>
     <unit id="route.settings.general.title">
       <notes>
-        <note category="location">src/app/features/settings/settings.routes.ts:15</note>
+        <note category="location">src/app/features/settings/settings.routes.ts:16</note>
       </notes>
       <segment>
         <source>General settings</source>
@@ -54042,7 +54541,7 @@
     </unit>
     <unit id="route.settings.auth.title">
       <notes>
-        <note category="location">src/app/features/settings/settings.routes.ts:20</note>
+        <note category="location">src/app/features/settings/settings.routes.ts:21</note>
       </notes>
       <segment>
         <source>Authentication settings</source>
@@ -54050,7 +54549,7 @@
     </unit>
     <unit id="route.settings.malware.title">
       <notes>
-        <note category="location">src/app/features/settings/settings.routes.ts:25</note>
+        <note category="location">src/app/features/settings/settings.routes.ts:26</note>
       </notes>
       <segment>
         <source>Malware scanning</source>
@@ -54058,7 +54557,7 @@
     </unit>
     <unit id="route.settings.vulnerabilities.title">
       <notes>
-        <note category="location">src/app/features/settings/settings.routes.ts:31</note>
+        <note category="location">src/app/features/settings/settings.routes.ts:32</note>
       </notes>
       <segment>
         <source>Vulnerability scanning</source>
@@ -54066,7 +54565,7 @@
     </unit>
     <unit id="route.settings.signatures.title">
       <notes>
-        <note category="location">src/app/features/settings/settings.routes.ts:37</note>
+        <note category="location">src/app/features/settings/settings.routes.ts:38</note>
       </notes>
       <segment>
         <source>Signatures</source>
@@ -54074,15 +54573,31 @@
     </unit>
     <unit id="route.settings.storage.title">
       <notes>
-        <note category="location">src/app/features/settings/settings.routes.ts:43</note>
+        <note category="location">src/app/features/settings/settings.routes.ts:44</note>
       </notes>
       <segment>
         <source>Storage settings</source>
       </segment>
     </unit>
+    <unit id="route.settings.outbound-proxies.title">
+      <notes>
+        <note category="location">src/app/features/settings/settings.routes.ts:51</note>
+      </notes>
+      <segment>
+        <source>Outbound proxies</source>
+      </segment>
+    </unit>
+    <unit id="route.settings.outbound-proxies.new.title">
+      <notes>
+        <note category="location">src/app/features/settings/settings.routes.ts:60</note>
+      </notes>
+      <segment>
+        <source>New outbound proxy</source>
+      </segment>
+    </unit>
     <unit id="route.settings.property-sets.title">
       <notes>
-        <note category="location">src/app/features/settings/settings.routes.ts:49</note>
+        <note category="location">src/app/features/settings/settings.routes.ts:75</note>
       </notes>
       <segment>
         <source>Property sets</source>
@@ -54090,7 +54605,7 @@
     </unit>
     <unit id="route.settings.property-sets.new.title">
       <notes>
-        <note category="location">src/app/features/settings/settings.routes.ts:54</note>
+        <note category="location">src/app/features/settings/settings.routes.ts:80</note>
       </notes>
       <segment>
         <source>New property set</source>
@@ -58925,15 +59440,23 @@
     </unit>
     <unit id="storage.connections.loading">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:70,74</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:70,72</note>
       </notes>
       <segment>
         <source>Loading the connections.</source>
       </segment>
     </unit>
+    <unit id="storage.connections.proxies">
+      <notes>
+        <note category="location">src/app/features/settings/storage/storage-page.html:75,78</note>
+      </notes>
+      <segment>
+        <source> The object store is reached through the proxy of the Helm configuration. Remote repositories and everything else Quader fetches use the <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a routerLink=&quot;/admin/settings/outbound-proxies&quot;&gt;" dispEnd="&lt;/a&gt;">outbound proxies</pc>. </source>
+      </segment>
+    </unit>
     <unit id="storage.availability.heading">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:76,77</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:82,83</note>
       </notes>
       <segment>
         <source>Availability</source>
@@ -58941,7 +59464,7 @@
     </unit>
     <unit id="storage.availability.about">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:77,78</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:83,84</note>
       </notes>
       <segment>
         <source>About the availability</source>
@@ -58949,7 +59472,7 @@
     </unit>
     <unit id="storage.availability.loading">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:93,95</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:99,101</note>
       </notes>
       <segment>
         <source>Loading the copies.</source>
@@ -58957,7 +59480,7 @@
     </unit>
     <unit id="storage.encryption.heading">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:106,107</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:112,113</note>
       </notes>
       <segment>
         <source>Encryption</source>
@@ -58965,7 +59488,7 @@
     </unit>
     <unit id="storage.encryption.about">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:107,108</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:113,114</note>
       </notes>
       <segment>
         <source>About the encryption</source>
@@ -58973,7 +59496,7 @@
     </unit>
     <unit id="storage.encryption.loading">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:114,118</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:120,124</note>
       </notes>
       <segment>
         <source>Loading the encryption.</source>
@@ -58981,7 +59504,7 @@
     </unit>
     <unit id="storage.integrity.heading">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:120,121</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:126,127</note>
       </notes>
       <segment>
         <source>Integrity</source>
@@ -58989,7 +59512,7 @@
     </unit>
     <unit id="storage.integrity.about">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:121,122</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:127,128</note>
       </notes>
       <segment>
         <source>About the integrity</source>
@@ -58997,7 +59520,7 @@
     </unit>
     <unit id="storage.integrity.loading">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:140,144</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:146,150</note>
       </notes>
       <segment>
         <source>Loading the checks.</source>
@@ -59005,7 +59528,7 @@
     </unit>
     <unit id="storage.problems.heading">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:146,147</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:152,153</note>
       </notes>
       <segment>
         <source>Problems</source>
@@ -59013,7 +59536,7 @@
     </unit>
     <unit id="storage.problems.about">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:147,148</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:153,154</note>
       </notes>
       <segment>
         <source>About the problems</source>
@@ -59021,7 +59544,7 @@
     </unit>
     <unit id="storage.loading">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:175,177</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:181,183</note>
       </notes>
       <segment>
         <source>Loading the storage.</source>
@@ -59029,7 +59552,7 @@
     </unit>
     <unit id="storage.period">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.ts:158</note>
+        <note category="location">src/app/features/settings/storage/storage-page.ts:159</note>
       </notes>
       <segment>
         <source>Period</source>
@@ -59037,7 +59560,7 @@
     </unit>
     <unit id="storage.connections.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.ts:159</note>
+        <note category="location">src/app/features/settings/storage/storage-page.ts:160</note>
       </notes>
       <segment>
         <source>Set in config.storage.connections and only shown here. The manual says how to add or remove one.</source>
@@ -59045,7 +59568,7 @@
     </unit>
     <unit id="storage.availability.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.ts:160</note>
+        <note category="location">src/app/features/settings/storage/storage-page.ts:161</note>
       </notes>
       <segment>
         <source>Every connection without drain holds every blob. A blob whose only copy is lost is unavailable until a copy returns.</source>
@@ -59053,7 +59576,7 @@
     </unit>
     <unit id="storage.encryption.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.ts:161</note>
+        <note category="location">src/app/features/settings/storage/storage-page.ts:162</note>
       </notes>
       <segment>
         <source>Quader&apos;s own encryption is set per connection (encrypted). The object store&apos;s server-side encryption is the store&apos;s.</source>
@@ -59061,7 +59584,7 @@
     </unit>
     <unit id="storage.integrity.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.ts:162</note>
+        <note category="location">src/app/features/settings/storage/storage-page.ts:163</note>
       </notes>
       <segment>
         <source>Repaired by itself from another copy. A blob without a whole copy is not served.</source>
@@ -59069,7 +59592,7 @@
     </unit>
     <unit id="storage.problems.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.ts:163</note>
+        <note category="location">src/app/features/settings/storage/storage-page.ts:164</note>
       </notes>
       <segment>
         <source>A cell is red when clients were refused, amber when Quader absorbed it. Reads and writes that went to another copy are counted in Availability.</source>
@@ -59077,7 +59600,7 @@
     </unit>
     <unit id="storage.pause.resumed">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.ts:242</note>
+        <note category="location">src/app/features/settings/storage/storage-page.ts:243</note>
       </notes>
       <segment>
         <source>Deletions resumed. The next runs delete again.</source>
@@ -59085,7 +59608,7 @@
     </unit>
     <unit id="storage.pause.not-paused">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.ts:243</note>
+        <note category="location">src/app/features/settings/storage/storage-page.ts:244</note>
       </notes>
       <segment>
         <source>Deletions were not paused any more.</source>
@@ -59093,7 +59616,7 @@
     </unit>
     <unit id="storage.counted">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.ts:302</note>
+        <note category="location">src/app/features/settings/storage/storage-page.ts:303</note>
       </notes>
       <segment>
         <source>The figures are counted again.</source>
@@ -59101,7 +59624,7 @@
     </unit>
     <unit id="storage.scrubbed">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.ts:308</note>
+        <note category="location">src/app/features/settings/storage/storage-page.ts:309</note>
       </notes>
       <segment>
         <source>The scrub of <ph id="0" equiv="id" disp="r.connection"/> ended.</source>
