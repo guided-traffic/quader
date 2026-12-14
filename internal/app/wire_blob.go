@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/observability/health"
+	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/internal/uploads"
 )
 
@@ -231,9 +233,11 @@ func startConnections(ctx context.Context, conns *blob.Connections, startupCheck
 	return objectStoreCheck(conns, gating), nil
 }
 
-// objectStoreCheck is the readiness check objectStore over every connection (R-OPS-001, R-STOR-060).
+// objectStoreCheck is the readiness check objectStore over every connection (R-OPS-001, R-STOR-060). Its own requests that pass
+// log at DEBUG (probePassed, Q-OPS-492).
 func objectStoreCheck(conns *blob.Connections, gating bool) health.CheckFunc {
 	return func(ctx context.Context) error {
+		ctx = outbound.WithCall(ctx, outbound.Call{Quiet: probePassed})
 		var failing, configured []string
 		var last error
 		reachable := 0
@@ -261,6 +265,14 @@ func objectStoreCheck(conns *blob.Connections, gating bool) health.CheckFunc {
 		}
 		return health.WithReason(last, "unavailable: "+strings.Join(failing, ", "))
 	}
+}
+
+// probePassed reports whether the readiness check's HEAD on a connection's sentinel key passed, the store's 200 or 404, which the
+// check counts as reachable: the upstream log keeps the requests made for a client at INFO and the check's own at DEBUG, about 27 a
+// minute per replica that were 70 % of a worker's log; a failing probe (another status, a transport error) logs as any request
+// (Q-OPS-492).
+func probePassed(status int, err error) bool {
+	return err == nil && (status == http.StatusOK || status == http.StatusNotFound)
 }
 
 // objectStoreView is the replica registry's object-store view (R-OPS-003, R-STOR-060): the ids of this replica's connections

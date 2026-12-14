@@ -2038,7 +2038,7 @@ completes or fails. The same conventions as R-OPS-010 apply.
 | Field | Content |
 |---|---|
 | `time`, `trace_id` | Completion time; trace of the request or job that caused the call |
-| `purpose` | `remote` (pull-through fetch, or the probe of a shadowing check), `webhook`, `oidc_discovery`, `jwks`, `mail`, `vuln_source` (the advisory sources of the vulnerability scanning, [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-004; a purpose the sync declares, Q-VULN-32) |
+| `purpose` | `remote` (pull-through fetch, or the probe of a shadowing check), `webhook`, `oidc_discovery`, `jwks`, `mail`, `vuln_source` (the advisory sources of the vulnerability scanning, [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-004; a purpose the sync declares, Q-VULN-32), `objectstore` (the S3 requests of the object store, its readiness check's included) |
 | `repo` | Remote repository as its qualified name `<projectKey>/<repoKey>` (`remote`), else `null` |
 | `subscription` | Webhook subscription key (`webhook`), else `null` |
 | `method` | HTTP method |
@@ -2061,6 +2061,10 @@ came to send it: a `leader` fetches without having joined or waited first (it ho
 lock, or no lock exists), a `follower` first joined a flight of its replica that ended with
 nothing to read and then fetched itself, a `waiter` first waited for another replica's flight
 that ended without an entry and then fetched (Q-REPO-92).
+
+A record is at `info`, a request the egress policy refused at `warn` (R-REPO-038), and the readiness check's own `HEAD` on
+`<prefix>/_probe/health` at `debug` while it passes (the store answers `200` or `404`); a failing one is at `info`
+([Q-OPS-492](#q-ops-492--a-readiness-checks-own-request-that-passes-is-logged-at-debug)).
 
 ```yaml
 log:
@@ -8553,6 +8557,25 @@ drain hands to another worker must agree on that time.
 once (neither transaction saw the other's part); it releases itself at a drain; a resumed attempt replaces the part `cluster`
 (the upsert of R-OPS-027 step 3). **Applied in the spec:** R-OPS-027 (the schema). Code: [store.go](../../internal/support/store.go),
 [job.go](../../internal/support/job.go), [support.sql](../../internal/meta/postgres/queries/support.sql).
+
+### Q-OPS-492 · A readiness check's own request that passes is logged at debug
+
+Status: **Decided by the development agent** on 2026-12-14, building package SW-12; it stands until the owner objects.
+
+The object store's readiness check sends a `HEAD` on every connection's sentinel key about 27 times a minute per replica, a `404` by
+design. Logged at `info` like every upstream request, it was 70 % of a worker's log on the owner's installation (708 of 1,012 lines in
+26 minutes), about 39,000 lines a day per replica, around the requests made for a client.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The check's own request logs at `debug` while it passes, at `info` when it fails (chosen) | The check marks its requests (`outbound.Call.Quiet`); the upstream log's level is `debug` for a marked request the store answered `200` or `404` | The log at its default level holds the requests made for a client and every failing probe; `debug` on the component `storage` shows the probes again | One record per request still, at another level than R-OPS-011's other records |
+| (b) No record for the check's own request | The check bypasses the upstream log | No line at all | A failing probe leaves no upstream record; R-OPS-011's "every request" would be broken outright |
+| (c) Keep `info` | Nothing changes | One level for every record | The noise stays |
+
+**Choice:** (a). **Rationale:** the upstream log is for the requests made for a client and for what fails; a probe that passes says
+nothing the readiness endpoint does not. **Applied in the spec:** R-OPS-011. Code: `probePassed` of
+[wire_blob.go](../../internal/app/wire_blob.go), `Call.Quiet` of [factory.go](../../internal/outbound/factory.go);
+`TestR_OPS_011_TheReadinessCheckLogsItsOwnRequestAtDebugWhileItPasses`.
 
 ## What this does not cover
 

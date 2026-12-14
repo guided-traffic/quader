@@ -16843,10 +16843,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OPS
 
-145 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
+146 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
 
 <details>
-<summary>Q-OPS: 145 questions</summary>
+<summary>Q-OPS: 146 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16995,6 +16995,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OPS-489](spec/operations-and-observability.md#q-ops-489--a-bundle-redacts-a-value-by-what-it-is-besides-the-name-of-its-field) | A bundle redacts a value by what it is, besides the name of its field | Decided by the development agent on 2026-12-14, building package RS-16 | (a) Every file passes `support.Text` or `support.JSON` at the writer: the scrubber of R-OPS-013, plus the shapes of a credential of another system wherever it stands (a PEM private key, a JSON Web Token, an AWS or Google Cloud access key, a Hugging Face Hub token, a `password=`/`"secret": …` assignment in free text); in JSON a member under a secret's name loses its value whatever it is | — |
 | [Q-OPS-490](spec/operations-and-observability.md#q-ops-490--the-configuration-export-is-listed-as-absent-until-configuration-as-code-exists) | The configuration export is listed as absent until configuration as code exists | Decided by the development agent on 2026-12-14, building package RS-16 | (a) `config-export.json` stays in the part list, `absent` with the reason "configuration as code (R-OPS-032) is not built", and `configExport` stays a parameter | — |
 | [Q-OPS-491](spec/operations-and-observability.md#q-ops-491--one-stored-deadline-and-the-last-part-turns-the-bundle-ready) | One stored deadline, and the last part turns the bundle ready | Decided by the development agent on 2026-12-14, building package RS-16 | (a) `collect_until` written at the creation from `support.collect_timeout`; a part is linked only while the bundle collects, and the link of the last part turns it `ready` in the same transaction; the job turns it `partial` at `collect_until`, or `failed` when it could not write the part `cluster` by then | — |
+| [Q-OPS-492](spec/operations-and-observability.md#q-ops-492--a-readiness-checks-own-request-that-passes-is-logged-at-debug) | A readiness check's own request that passes is logged at debug | Decided by the development agent on 2026-12-14, building package SW-12 | (a) The check's own request logs at `debug` while it passes, at `info` when it fails | — |
 
 </details>
 

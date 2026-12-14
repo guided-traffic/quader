@@ -161,8 +161,11 @@ func (r *record) finish(status int, respBytes int64, err error) {
 			}
 		}
 		level := slog.LevelInfo
-		if errors.Is(err, ErrEgressDenied) {
+		switch {
+		case errors.Is(err, ErrEgressDenied):
 			level = slog.LevelWarn // a security event (R-REPO-038)
+		case r.call.Quiet != nil && r.call.Quiet(status, err):
+			level = slog.LevelDebug // a probe's own request that passed (Q-OPS-492)
 		}
 		f.upstreamLog.With("component", componentOf(r.rt.purpose)).LogAttrs(r.req.Context(), level, "upstream request completed", attrs...)
 	})

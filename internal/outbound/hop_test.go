@@ -11,12 +11,14 @@ import (
 	"crypto/x509/pkix"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -467,6 +469,49 @@ func TestUpstreamLogCall(t *testing.T) {
 	t.Run("R-REPO-047 a shadowing probe is logged with flight_role probe", func(t *testing.T) {
 		if rec := record(t, PurposeRemote, Call{FlightRole: "probe"}); rec["flight_role"] != "probe" {
 			t.Errorf("flight_role = %#v", rec["flight_role"])
+		}
+	})
+
+	t.Run("R-OPS-011 a request Quiet passes logs at DEBUG; one it does not pass, a transport error included, at INFO; a refused one at WARN", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/missing" {
+				w.WriteHeader(http.StatusNotFound)
+			}
+		}))
+		defer srv.Close()
+		var asked []string
+		quiet := func(status int, err error) bool {
+			asked = append(asked, strconv.Itoa(status))
+			return err == nil && status == http.StatusNotFound
+		}
+		level := func(t *testing.T, cfg config.Outbound, purpose, url string) string {
+			t.Helper()
+			var buf bytes.Buffer
+			lg := observability.NewLogger(config.Log{Level: "debug", Format: "json"}, &buf)
+			req, _ := http.NewRequestWithContext(WithCall(context.Background(), Call{Quiet: quiet}), http.MethodHead, url, nil)
+			if resp, err := New(cfg, WithUpstreamLog(lg)).Client(purpose).Do(req); err == nil {
+				resp.Body.Close()
+			}
+			var rec map[string]any
+			if err := json.Unmarshal(bytes.TrimSpace(buf.Bytes()), &rec); err != nil {
+				t.Fatalf("%v: %s", err, buf.String())
+			}
+			return fmt.Sprint(rec["level"])
+		}
+		for _, tc := range []struct{ what, purpose, url, want string }{
+			{"a 404 Quiet passes", PurposeObjectStore, srv.URL + "/missing", "DEBUG"},
+			{"a 200 Quiet does not pass", PurposeObjectStore, srv.URL + "/present", "INFO"},
+			{"a refused connection", PurposeObjectStore, "http://127.0.0.1:9/", "INFO"},
+		} {
+			if got := level(t, allowLoopback(), tc.purpose, tc.url); got != tc.want {
+				t.Errorf("%s: logged at %s, want %s", tc.what, got, tc.want)
+			}
+		}
+		if got := level(t, defaultCfg(), PurposeRemote, "http://127.0.0.1:9/"); got != "WARN" {
+			t.Errorf("a request the egress policy refused logs at %s, want WARN", got)
+		}
+		if want := []string{"404", "200", "0"}; !slices.Equal(asked, want) {
+			t.Errorf("Quiet was asked for the statuses %v, want %v (a refused request is a WARN without asking)", asked, want)
 		}
 	})
 }

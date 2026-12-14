@@ -532,6 +532,10 @@ type Call struct {
 	// SlotWait is how long the request waited for its fetch slot before it was sent (R-REPO-047, R-OPS-011); it is logged as
 	// slot_wait_ms for purpose remote, with the precision of duration_ms. Nil means the request took no slot and logs null.
 	SlotWait *SlotWait
+	// Quiet reports, from the request's status (0 on a transport error) and error, whether its record is logged at DEBUG instead
+	// of INFO: a readiness probe's own request that passed (Q-OPS-492). A request the egress policy refused stays a WARN. Nil
+	// logs every record at its level.
+	Quiet func(status int, err error) bool
 }
 
 // SlotWait is a wait for a fetch slot that the upstream log reports once. A request that follows redirects is one request:
