@@ -3569,12 +3569,14 @@ Owned by [ci-federation.md](ci-federation.md):
 | GET, PUT, DELETE | `/api/v1/ci/issuers/{issuer}/mappings/{name}` | Read, replace, delete | as above |
 | GET, PUT, DELETE | `/api/v1/ci/issuers/{issuer}/every-job` | What every job of the issuer reads: its one every-job mapping (R-CI-039); the `PUT` creates without `If-Match` and replaces with it | `ci:read`, `ci:write`; recent authentication for writes |
 | POST | `/api/v1/ci/issuers/{issuer}/evaluate` | Dry run against a claim set (R-UI-036) | as above |
-| GET | `/api/v1/ci/issuers/{issuer}/snippets/{kind}?mapping=&format=` | Ready-to-paste CI snippet, `text/plain` (R-UI-035) | as above |
+| GET | `/api/v1/ci/issuers/{issuer}/snippets/{kind}?mapping=&format=&tier=` | Ready-to-paste CI snippet, `text/plain` (R-UI-035); `tier=delegation:<id>` names a delegated mapping ([ci-federation.md](ci-federation.md) R-CI-027) | as above; the delegate of the delegation `tier` names |
 | GET | `/api/v1/projects/{projectKey}/ci/issuers`, `…/ci/issuances` | The issuers read-only and the issuances of a project's mappings (Q-CI-26) | `ci:read` or `tokens:read`, or Owner of the project |
 | GET, POST | `/api/v1/projects/{projectKey}/ci/mappings` | List and create the mappings of a project (the body names the issuer); a name is unique within the project and the issuer, without a prefix, and the mapping is referenced as `ci:<issuer>/<projectKey>/<name>` ([Q-AUTHZ-214](authorization.md#q-authz-214--a-projects-ci-mappings-are-named-within-the-project-like-its-policies-and-service-accounts)) | `ci:write` (read: `ci:read`), or Owner of the project; recent authentication for writes |
 | GET, PUT, DELETE | `/api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name}` | Read, replace, delete | as above |
 | POST | `/api/v1/projects/{projectKey}/ci/issuers/{issuer}/evaluate` | Dry run over the project's tier only | as above |
-| GET | `/api/v1/projects/{projectKey}/ci/issuers/{issuer}/snippets/{kind}?mapping=&format=` | The snippet of a mapping of the project's tier (R-UI-035) | `ci:read`, or Owner of the project |
+| GET | `/api/v1/projects/{projectKey}/ci/issuers/{issuer}/snippets/{kind}?mapping=&format=` | The snippet of a mapping of the project's tier (R-UI-035); `tier=provisioning` names a provisioning choice of the project | `ci:read`, or Owner of the project |
+| GET | `/api/v1/projects/{projectKey}/ci/provisioning` | The project's provisioning choices, each with who chose it ([ci-federation.md](ci-federation.md) R-CI-041) | `ci:read`, or Maintainer of the project |
+| GET, PUT, DELETE | `/api/v1/projects/{projectKey}/ci/provisioning/{issuer}/{name}` | Read, choose (create or replace), remove a pipeline that administers the project (R-CI-041) | read as above; `PUT` only the project's Owner ([Q-CI-141](ci-federation.md#q-ci-141--a-projects-choice-acts-with-its-writers-owner-role-checked-at-every-request)); `DELETE` the Owner or `ci:write`; recent authentication for writes |
 | GET, POST, PUT, DELETE | `/api/v1/ci/issuers/{issuer}/delegations[/{id}]` | Delegate the mappings of some CI repositories to a user or a group ([ci-federation.md](ci-federation.md) R-CI-023, ADMAPI-030) | `ci:read` (read), `ci:write` (write); the delegate reads its own |
 | GET | `/api/v1/ci/issuances`, `/api/v1/ci/issuances/{tokenId}` | Issued CI tokens with job context | `admin`, `tokens:read` |
 | POST | `/api/v1/ci/issuances/revoke` | Revoke matching CI tokens | `admin`, `tokens:revoke` |
@@ -6610,6 +6612,17 @@ Priority: **MVP** · Covers: UI-049, CIOIDC-024
   dialog open with it ([Q-UI-1913](#q-ui-1913--a-choice-saved-with-a-warning-keeps-the-dialog-open-with-it)). **Remove** asks first and
   says that its tokens end. The issuer's Mappings tab leaves the choices out, and the CI view's row of a choice leads to this page
   ([Q-UI-1914](#q-ui-1914--a-provisioning-choice-is-managed-on-its-own-page-and-addressed-by-its-own-route)).
+- **Pipelines that administer the project** ([ci-federation.md](ci-federation.md) R-CI-041, built 2026-12-14, package RS-19): a section
+  of the project's CI page below its mappings, never a step of creating the project
+  ([Q-UI-2088](#q-ui-2088--a-projects-provisioning-pipelines-are-a-section-of-its-ci-page)). A row per choice names the repository,
+  branch and environment as Q-UI-1912 does, who chose it (and a warning while that person is no longer the Owner, since the choice
+  then gives nothing) and its last exchange; a row opens the job that uses it. **Choose a pipeline** is offered to the project's Owner
+  and opens the dialog of R-CI-040 for the issuers available to projects, which says in one line that the pipeline administers this
+  project with the Owner's role instead of asking which projects
+  ([Q-UI-2089](#q-ui-2089--the-projects-dialog-says-what-the-pipeline-administers-instead-of-asking)). **Remove** is offered to the
+  Owner and to `ci:write`.
+- **The delegate's snippet** ([ci-federation.md](ci-federation.md) R-CI-027, built 2026-12-14, package RS-19): the editor of a delegated
+  mapping offers the delegate the same snippet as an administrator, from the issuer's snippet route with `tier=delegation:<id>`.
 
 Acceptance criteria:
 
@@ -39608,6 +39621,42 @@ deletion holds hundreds of files, an image's a manifest and its blobs. R-UI-215 
 
 **Choice:** (a). **Rationale:** the person decides on the deletion's name, its size and its count, which the row shows; the files are
 the proof of what it holds.
+
+### Q-UI-2088 · A project's provisioning pipelines are a section of its CI page
+
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built
+(package RS-19): [project-provisioning-list.ts](../../web/src/app/features/ci/project-provisioning-list.ts) in
+[project-ci.ts](../../web/src/app/features/ci/project-ci.ts).
+
+Context: R-CI-041 lets a project's Owner choose a pipeline that administers the project. The installation's choices have a page of
+the admin area's Identity group (Q-UI-1911); a project has one CI page with its mappings, claim tester and issuances. Choosing a
+pipeline is an expert's act and no step of creating a project (R-UI-067).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A section of the project's CI page, below its mappings, with its own heading and the manual's link (chosen) | Where the project's other CI settings are; the page already loads the project's issuers; no new route | The CI page grows by one section |
+| (b) A page of its own under the project | Room for more | A second CI place in the project for a list of a few rows |
+| (c) A step or option of creating the project | Found at once | Against R-UI-067: an expert's setting in the plain path |
+
+**Choice:** (a). **Rationale:** the choice is one more thing the project's CI does; the section sits beside the mappings it differs
+from, and an Owner who never needs it scrolls past one heading.
+
+### Q-UI-2089 · The project's dialog says what the pipeline administers instead of asking
+
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built
+(package RS-19): [provisioning-dialog.ts](../../web/src/app/features/ci/provisioning-dialog.ts), `data.project`.
+
+Context: the installation's dialog of R-CI-040 asks in a fieldset which projects the pipeline administers (all, or a list). A
+project's choice administers that project and no other (R-CI-041, the server refuses anything else).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The same dialog; in a project the fieldset gives way to one line that names the project and says it acts with the Owner's role (chosen) | One dialog to keep; the reader learns the reach without a choice that has one answer | The dialog branches on the project |
+| (b) The fieldset with the project preselected and locked | Same layout in both places | A form field nobody can change |
+| (c) A dialog of its own for the project | No branch | Picker, reads and warnings twice |
+
+**Choice:** (a). **Rationale:** a field with one possible value is a sentence; the line also says that the choice lasts only while its
+writer is the Owner.
 
 ## What this does not cover
 

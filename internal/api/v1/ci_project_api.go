@@ -249,12 +249,10 @@ func (s *Server) EvaluateProjectCiMappings(w http.ResponseWriter, r *http.Reques
 }
 
 // GetProjectCiSnippet implements GET /api/v1/projects/{key}/ci/issuers/{issuer}/snippets/{kind}: the snippet
-// of a mapping of the project's tier; a mapping of another tier is 404 (GetIn).
+// of a mapping of the project's tier, or with tier=provisioning the job of the project's provisioning choice (R-CI-041); a mapping
+// of another tier is 404 (the service reads the mapping in the project's tier only).
 func (s *Server) GetProjectCiSnippet(w http.ResponseWriter, r *http.Request, key, issuer, kind string, params gen.GetProjectCiSnippetParams) {
 	svc, err := s.projectMappings(r, "ci:read", key)
-	if err == nil && params.Mapping != "" {
-		_, err = svc.GetIn(r.Context(), key, issuer, params.Mapping)
-	}
 	var text string
 	if err == nil {
 		var format *string
@@ -264,6 +262,9 @@ func (s *Server) GetProjectCiSnippet(w http.ResponseWriter, r *http.Request, key
 		}
 		req := snippetRequest(r.Context(), kind, params.Mapping, format)
 		req.Project = key
+		if params.Tier != nil {
+			req.Tier = string(*params.Tier)
+		}
 		text, err = svc.Snippet(r.Context(), issuer, req)
 	}
 	if err != nil {

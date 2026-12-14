@@ -54,6 +54,9 @@ func TestR_AUTHZ_026_AnExternalCallerWritesNoCiMappingAndIssuesNoTechnicalToken(
 		"putCiProvisioning": func(w http.ResponseWriter, r *http.Request) {
 			s.PutCiProvisioning(w, r, "gitlab", "provision", gen.PutCiProvisioningParams{})
 		},
+		"putProjectCiProvisioning": func(w http.ResponseWriter, r *http.Request) {
+			s.PutProjectCiProvisioning(w, r, "web", "gitlab", "provision", gen.PutProjectCiProvisioningParams{})
+		},
 	}
 	call := func(h func(http.ResponseWriter, *http.Request), external bool) (int, string) {
 		r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(""))

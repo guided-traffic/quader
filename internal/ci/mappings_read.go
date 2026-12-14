@@ -251,8 +251,14 @@ func (s *MappingService) Get(ctx context.Context, issuer, name string) (Mapping,
 	return s.get(ctx, issuer, TierSystem, name)
 }
 
-// get reads the mapping name of the tier of the issuer.
+// get reads the mapping name of the tier of the issuer; in a project's tier a provisioning choice is not found (getAt).
 func (s *MappingService) get(ctx context.Context, issuer, tier, name string) (Mapping, error) {
+	return s.getAt(ctx, issuer, tier, name, false)
+}
+
+// getAt reads the mapping name of the tier of the issuer; in a project's tier choice addresses the project's provisioning
+// choice (R-CI-041) and its absence every other mapping, as lockMappingOf does.
+func (s *MappingService) getAt(ctx context.Context, issuer, tier, name string, choice bool) (Mapping, error) {
 	var out Mapping
 	err := s.o.DB.Read(ctx, func(db q.DBTX) error {
 		qs := q.New(db)
@@ -272,6 +278,9 @@ func (s *MappingService) get(ctx context.Context, issuer, tier, name string) (Ma
 		if err != nil {
 			return err
 		}
+		if ms[0].Project != "" && ms[0].ProjectChoice() != choice {
+			return mappingOfAddressNotFound(issuer, tier, name, choice)
+		}
 		if err := fillUnconfirmed(ctx, qs, ms); err != nil {
 			return err
 		}
@@ -281,8 +290,24 @@ func (s *MappingService) get(ctx context.Context, issuer, tier, name string) (Ma
 	return out, err
 }
 
-// ListIn returns the project's mappings of every issuer, ordered by issuer, priority (Q-CI-26).
+// ListIn returns the project's mappings of every issuer, ordered by issuer, priority (Q-CI-26), without its provisioning choices,
+// which ListProvisioningIn lists (R-CI-041).
 func (s *MappingService) ListIn(ctx context.Context, project string) ([]Mapping, error) {
+	all, err := s.listOfProject(ctx, project)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Mapping, 0, len(all))
+	for _, m := range all {
+		if !m.ProjectChoice() {
+			out = append(out, m)
+		}
+	}
+	return out, nil
+}
+
+// listOfProject returns every mapping of the project's tier, its provisioning choices among them.
+func (s *MappingService) listOfProject(ctx context.Context, project string) ([]Mapping, error) {
 	var out []Mapping
 	err := s.o.DB.Read(ctx, func(db q.DBTX) error {
 		qs := q.New(db)

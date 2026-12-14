@@ -419,7 +419,7 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `DELETE /api/v1/ci/issuers/{issuer}/provisioning/{name}` | `deleteCiProvisioning` | `roles:write` and `ci:write` · recent sign-in; never a CI token |
 | `POST /api/v1/ci/issuers/{issuer}/evaluate` | `evaluateCiMappings` | `ci:read`, or the delegate of the delegation `?tier=delegation:<id>` names |
 | `POST /api/v1/ci/issuers/{issuer}/conditions:from-pick` | `ciConditionFromPick` | `ci:read` |
-| `GET /api/v1/ci/issuers/{issuer}/snippets/{kind}` | `getCiSnippet` | `ci:read` |
+| `GET /api/v1/ci/issuers/{issuer}/snippets/{kind}` | `getCiSnippet` | `ci:read`, or the delegate of the delegation `?tier=delegation:<id>` names |
 | `GET /api/v1/ci/view/pipelines` | `listCiViewPipelines` | `ci:read` |
 | `GET /api/v1/ci/view/repositories` | `listCiViewRepositories` | `ci:read` |
 | `GET /api/v1/ci/issuances` | `listCiIssuances` | `tokens:read` |
@@ -432,6 +432,10 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `GET /api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name}` | `getProjectCiMapping` | `ci:read` or Maintainer or Owner of the project |
 | `PUT /api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name}` | `replaceProjectCiMapping` | `ci:write` or Maintainer or Owner of the project · recent sign-in |
 | `DELETE /api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name}` | `deleteProjectCiMapping` | `ci:write` or Maintainer or Owner of the project · recent sign-in |
+| `GET /api/v1/projects/{projectKey}/ci/provisioning` | `listProjectCiProvisioning` | `ci:read` or Maintainer or Owner of the project |
+| `GET /api/v1/projects/{projectKey}/ci/provisioning/{issuer}/{name}` | `getProjectCiProvisioning` | `ci:read` or Maintainer or Owner of the project |
+| `PUT /api/v1/projects/{projectKey}/ci/provisioning/{issuer}/{name}` | `putProjectCiProvisioning` | `ci:write` or Owner of the project · recent sign-in; only an Owner of the project chooses (Q-CI-141); creates without `If-Match`, replaces with it; never a CI token |
+| `DELETE /api/v1/projects/{projectKey}/ci/provisioning/{issuer}/{name}` | `deleteProjectCiProvisioning` | `ci:write` or Owner of the project · recent sign-in; never a CI token |
 | `POST /api/v1/projects/{projectKey}/ci/issuers/{issuer}/evaluate` | `evaluateProjectCiMappings` | `ci:read` or Maintainer or Owner of the project |
 | `POST /api/v1/projects/{projectKey}/ci/issuers/{issuer}/conditions:from-pick` | `projectCiConditionFromPick` | `ci:read` or Maintainer or Owner of the project |
 | `GET /api/v1/projects/{projectKey}/ci/issuers/{issuer}/snippets/{kind}` | `getProjectCiSnippet` | `ci:read` or Maintainer or Owner of the project |

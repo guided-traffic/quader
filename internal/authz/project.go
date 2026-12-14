@@ -3,6 +3,7 @@ package authz
 import (
 	"slices"
 	"sort"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -167,6 +168,15 @@ func (e *Engine) MembershipsOn(idx *Index, sub Subject) []Membership {
 	if idx == nil {
 		return nil
 	}
+	if kindOf(sub) == kindCI {
+		// A CI token is a member only where a project's provisioning choice gives it the role Owner (R-CI-041).
+		var out []Membership
+		for _, key := range idx.ciProvisionedProjects(sub, time.Now()) {
+			out = append(out, Membership{Key: key, Role: ProjectRoleOwner})
+		}
+		sort.Slice(out, func(i, j int) bool { return out[i].Key < out[j].Key })
+		return out
+	}
 	roles := idx.projectRoles(sub)
 	if len(roles.list) == 0 {
 		return nil
@@ -185,10 +195,14 @@ func (e *Engine) MembershipsOn(idx *Index, sub Subject) []Membership {
 // it): ProjectRoleNone for a project it is no member of, for one its token's scope does not reach and
 // for one the index does not hold, so the answer does not tell them apart. It is a question and audits
 // nothing. The declaration of an operation with projectRole compares it (R-API-008): reader admits
-// every role, owner only ProjectRoleOwner.
+// every role, owner only ProjectRoleOwner. A CI token holds a role only through a project's provisioning choice (R-CI-041,
+// ciProvisionedRole).
 func (e *Engine) RoleOn(idx *Index, sub Subject, project string) ProjectRole {
 	if idx == nil || !e.scopeReachesProject(sub.Scope, project) {
 		return ProjectRoleNone
+	}
+	if kindOf(sub) == kindCI {
+		return idx.ciProvisionedRole(sub, project, time.Now())
 	}
 	return inForce(idx.projects[project].roleOf(sub), sub)
 }

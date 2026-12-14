@@ -321,9 +321,10 @@ type Rendered struct {
 // ci_mappings.options. No option admits a fork's pipeline (R-CI-012): the exchange refuses one before any mapping.
 type Options struct {
 	AllowUnprotectedRefs bool `json:"allowUnprotectedRefs,omitempty"`
-	// Provisioning is what a mapping of the provisioning tier administers (R-CI-040); nil in every other tier. It is stored with
-	// the options, so the record of a mapping's audit event and its journal replay carry it with the rest of the mapping, and the
-	// schema ties it to the tier.
+	// Provisioning is what a provisioning choice administers: a mapping of the provisioning tier (R-CI-040), or a project's
+	// choice, whose value is its own project alone (R-CI-041); nil on every other mapping. It is stored with the options, so the
+	// record of a mapping's audit event and its journal replay carry it with the rest of the mapping, and the schema ties it to the
+	// tier.
 	Provisioning *Provisioning `json:"provisioning,omitempty"`
 }
 
@@ -429,8 +430,9 @@ type FrozenMapping struct {
 	// mapping records none; WriterWasExternal when it was deleted while external, and the contribution never reads as internal.
 	Writer            string `json:"writer,omitempty"`
 	WriterWasExternal bool   `json:"writerWasExternal,omitempty"`
-	// Provisioning is what a contribution of the provisioning tier administers (R-CI-040): the capabilities of the bundle of
-	// authorization.md Q-AUTHZ-445 within these projects, while the token's scope carries admin. Set in that tier only.
+	// Provisioning is what a provisioning choice administers: in the provisioning tier (R-CI-040) the capabilities of the bundle of
+	// authorization.md Q-AUTHZ-445 within these projects, in a project's tier (R-CI-041) the role Owner in that one project while the
+	// choice's writer is an Owner of it; either only while the token's scope carries admin. Unset in every other contribution.
 	Provisioning *Provisioning `json:"provisioning,omitempty"`
 }
 
@@ -561,6 +563,11 @@ func (m FrozenMapping) checkTier(i int) error {
 		if len(m.Groups) > 0 || derived {
 			return errors.New(at + " of a project tier lists groups, service accounts or claim groups")
 		}
+		// A project's provisioning choice administers its own project and no other (R-CI-041).
+		if m.Provisioning != nil && (m.Provisioning.All || !slices.Equal(m.Provisioning.Projects, []string{key}) || m.TriggeringUser != nil) {
+			return errors.New(at + " of a project tier administers more than its project, or is bound to the triggering user")
+		}
+		return nil
 	case strings.HasPrefix(m.Tier, TierDelegationPrefix) && len(m.Tier) > len(TierDelegationPrefix):
 		// A delegation's mapping grants inline only (R-CI-023): no project, no group; the triggering user only narrows.
 		if m.Project != nil || len(m.Groups) > 0 || derived {

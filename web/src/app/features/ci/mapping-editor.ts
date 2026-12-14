@@ -353,16 +353,15 @@ export class MappingEditor implements HasUnsavedChanges {
   protected readonly writable = computed(() => this.mayWrite() && !this.session.isExternal());
   protected readonly externalNote = ciExternalNote();
   /**
-   * The snippet is read by ci:read or, in a project, by its Owner (`getProjectCiSnippet`); a delegated mapping has none, since the
-   * snippet's route names the mapping of the system tier.
+   * The snippet is read by ci:read, in a project by its Owner (`getProjectCiSnippet`), and in a delegation's tier by its delegate
+   * (`?tier=delegation:<id>`, R-CI-027).
    */
-  protected readonly canSnippet = computed(
-    () =>
-      !this.isNew() &&
-      !this.scope() &&
-      !!this.facts().profile?.snippet &&
-      (this.session.has('ci:read') || (this.project() !== null && this.state() === 'enabled')),
-  );
+  protected readonly canSnippet = computed(() => {
+    if (this.isNew() || !this.facts().profile?.snippet) return false;
+    const scope = this.scope();
+    if (scope) return scope.delegate || this.session.has('ci:read');
+    return this.session.has('ci:read') || (this.project() !== null && this.state() === 'enabled');
+  });
 
   protected readonly dirty = computed(() => this.writable() && JSON.stringify(inputFromForm(this.form(), this.project())) !== this.baseline);
   protected readonly unprotected = computed(() => unprotectedWrite(this.form(), this.facts()));
@@ -880,7 +879,7 @@ export class MappingEditor implements HasUnsavedChanges {
     this.snippetError.set(null);
     try {
       this.snippet.set(
-        await this.api.snippet(this.issuerName(), this.mapping() ?? '', this.snippetFormat(), this.project(), this.facts().profile?.snippet),
+        await this.api.snippet(this.issuerName(), this.mapping() ?? '', this.snippetFormat(), this.project(), this.facts().profile?.snippet, this.delegation()),
       );
     } catch (e) {
       this.snippet.set(null);

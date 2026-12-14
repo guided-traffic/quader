@@ -116,3 +116,23 @@ Every audit event the token causes names the job: the issuer, the repository, th
 
 **Remove** asks first. The choice's tokens end at once, also the token of a job that runs now, and its next exchange with `admin` is
 refused. To change a choice, remove it and choose again.
+
+## A pipeline for one project
+
+An Owner of a project chooses a pipeline that administers that project alone, on an issuer available to projects.
+
+**Who:** an Owner of the project, signed in recently
+**Where:** the project's **CI identity** page, **Pipelines that administer the project**
+
+1. **Choose a pipeline**, the CI issuer, then **Pick from GitHub…** *(example)* as above.
+2. **Choose**. **More settings** holds the name, the project's Terraform repositories it also reads, the lifetime and a description.
+
+| | A project's pipeline |
+|---|---|
+| Acts as | The role Owner of the user who chose it, in this project |
+| Changes | Members, policies, repositories, CI mappings and service accounts of the project |
+| Never | Another project, the project's own pipelines, an administrator's setting (storage quota, limit maximum, visibility, deletion), anything of the installation |
+| Ends | When that user is no longer an Owner, is disabled or is deleted: the list says **No longer an Owner**, and the next exchange with `admin` is refused |
+
+The job and its exchange are the same as above; the snippet comes from the row's chevron. **Remove** ends the choice's tokens; what
+the pipeline changed in the project stays, Owners it added included.

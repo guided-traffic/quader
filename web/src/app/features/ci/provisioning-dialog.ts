@@ -2,7 +2,7 @@ import { Component, LOCALE_ID, computed, effect, inject, signal, untracked } fro
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { CiAccountsApi, CiProviderChoice, ConnectedAccount } from '../../api/ci-accounts-api';
-import { CiApi, CiIssuer, CiMapping, CiPickCondition, CiProfile, CiWarning } from '../../api/ci-api';
+import { CiApi, CiIssuer, CiIssuerChoice, CiMapping, CiPickCondition, CiProfile, CiWarning } from '../../api/ci-api';
 import { collectAll } from '../../api/pagination';
 import { ApiError } from '../../api/problem';
 import { RepositoriesApi, refOf } from '../../api/repositories-api';
@@ -26,11 +26,17 @@ import { DELEGATION_DEFAULT_TTL } from './delegation-form';
 import { PickerData, PipelinePicker, bitbucketWorkspace } from './pipeline-picker';
 import { ChoiceWords, choiceWords, provisioningInput, suggestedName } from './provisioning-words';
 
-/** What the dialog opens with: the issuers, the CI systems' profiles and the choices there are, read by the list. */
+/**
+ * What the dialog opens with: the issuers, the CI systems' profiles and the choices there are, read by the list. With a project the
+ * choice is that project's (R-CI-041): the issuers are those available to projects, and `choices` holds every mapping of the
+ * project's tier, whose names and priorities the choice shares.
+ */
 export interface ProvisioningDialogData {
-  readonly issuers: readonly CiIssuer[];
+  readonly issuers: readonly (CiIssuer | CiIssuerChoice)[];
   readonly profiles: readonly CiProfile[];
   readonly choices: readonly CiMapping[];
+  /** The project the choice administers; null for the installation's choice. */
+  readonly project: string | null;
   /** The issuer to start with: the one a connect at its provider came back for, null otherwise. */
   readonly issuer: string | null;
   /** The outcome of that connect (`connected`, `denied`, `failed`): connected opens the picker at once, another is said once. */
@@ -49,7 +55,9 @@ function entries(text: string): string[] {
  * **Choose a provisioning pipeline** (R-CI-040, R-UI-035): the CI issuer, the pipeline picked at its provider (R-CI-038, never typed)
  * and what it administers, **All configuration** in the field. Its name, what it also reads (the installation's Terraform
  * repositories), the token's lifetime and a description are behind **More settings** (Q-CI-136, Q-CI-137). A save whose answer
- * carries a warning keeps the dialog open with it (Q-UI-1913); **Done** closes it.
+ * carries a warning keeps the dialog open with it (Q-UI-1913); **Done** closes it. For a project (R-CI-041, Q-UI-2088) the dialog has
+ * no choice of what it administers: one line says that the pipeline administers the project with the Owner's role while the Owner
+ * is one, and what it also reads starts with the project's Terraform repositories.
  */
 @Component({
   selector: 'quader-ci-provisioning-dialog',
@@ -75,8 +83,14 @@ function entries(text: string): string[] {
           }
           @if (issuers.length === 0) {
             <p data-testid="provisioning-no-issuer">
-              <ng-container i18n="@@ci.provisioning.dialog.no-issuer">A pipeline is chosen among the jobs of a CI issuer, and there is none yet.</ng-container
-              >&ngsp;<a routerLink="/admin/ci/new" (click)="close(false)" i18n="@@ci.provisioning.dialog.new-issuer">New issuer</a>
+              @if (project) {
+                <ng-container i18n="@@ci.provisioning.dialog.no-project-issuer"
+                  >A pipeline is chosen among the jobs of a CI issuer, and no CI system is available to projects yet. Ask an administrator of Quader.</ng-container
+                >
+              } @else {
+                <ng-container i18n="@@ci.provisioning.dialog.no-issuer">A pipeline is chosen among the jobs of a CI issuer, and there is none yet.</ng-container
+                >&ngsp;<a routerLink="/admin/ci/new" (click)="close(false)" i18n="@@ci.provisioning.dialog.new-issuer">New issuer</a>
+              }
             </p>
           } @else {
             <quader-select-field
@@ -94,11 +108,17 @@ function entries(text: string): string[] {
                   <quader-error-notice [error]="e" (retry)="loadBrowse()" />
                 } @else if (!browsing() && !browse()) {
                   <p class="muted" data-testid="provisioning-no-picker">
-                    <ng-container i18n="@@ci.provisioning.dialog.no-picker"
-                      >This issuer has no pipeline picker, and a provisioning pipeline is picked, never typed. Name its provider connection in the issuer's settings.</ng-container
-                    >&ngsp;<a [routerLink]="['/admin/ci', i.name]" [queryParams]="{ tab: 'settings' }" (click)="close(false)" i18n="@@ci.provisioning.dialog.issuer-settings"
-                      >Settings of the issuer</a
-                    >
+                    @if (project) {
+                      <ng-container i18n="@@ci.provisioning.dialog.no-project-picker"
+                        >This issuer has no pipeline picker, and a provisioning pipeline is picked, never typed. An administrator of Quader names its provider connection.</ng-container
+                      >
+                    } @else {
+                      <ng-container i18n="@@ci.provisioning.dialog.no-picker"
+                        >This issuer has no pipeline picker, and a provisioning pipeline is picked, never typed. Name its provider connection in the issuer's settings.</ng-container
+                      >&ngsp;<a [routerLink]="['/admin/ci', i.name]" [queryParams]="{ tab: 'settings' }" (click)="close(false)" i18n="@@ci.provisioning.dialog.issuer-settings"
+                        >Settings of the issuer</a
+                      >
+                    }
                   </p>
                 } @else {
                   @if (words(); as w) {
@@ -146,6 +166,15 @@ function entries(text: string): string[] {
             }
           }
 
+          @if (project; as key) {
+            <p class="project-line" data-testid="provisioning-project-line">
+              <span class="material-icons" aria-hidden="true">admin_panel_settings</span>
+              <span i18n="@@ci.provisioning.dialog.project-line"
+                >It administers <strong translate="no">{{ key }}</strong> with your role Owner: members, policies, repositories and CI mappings of
+                this project, nothing of another project and no setting of the installation. It stops when you are no longer an Owner of it.</span
+              >
+            </p>
+          } @else {
           <fieldset class="plain scope">
             <legend i18n="@@ci.provisioning.dialog.administers">Administers</legend>
             <label class="scope-option">
@@ -174,6 +203,7 @@ function entries(text: string): string[] {
               />
             </div>
           </div>
+          }
 
           <quader-disclosure [inline]="true" i18n-heading="@@ci.provisioning.dialog.more" heading="More settings" [(expanded)]="more">
             <quader-text-field
@@ -241,14 +271,19 @@ function entries(text: string): string[] {
       font-weight: 600;
     }
     .picked,
-    .note-line {
+    .note-line,
+    .project-line {
       display: flex;
       align-items: flex-start;
       gap: var(--quader-space-2);
       margin: 0;
       overflow-wrap: anywhere;
     }
-    .picked .material-icons {
+    .project-line {
+      margin-block-end: var(--quader-space-4);
+    }
+    .picked .material-icons,
+    .project-line .material-icons {
       flex: none;
       color: var(--quader-text-muted);
     }
@@ -304,7 +339,12 @@ export class ProvisioningDialog {
   private readonly notifier = inject(Notifier);
   private readonly locale = inject(LOCALE_ID);
 
-  /** Every issuer: a choice of a disabled one is made before the issuer is enabled, and its jobs exchange from then on. */
+  /** The project the choice administers (R-CI-041); null for the installation's. */
+  protected readonly project = this.data.project;
+  /**
+   * Every issuer: a choice of a disabled one is made before the issuer is enabled, and its jobs exchange from then on. A project's are
+   * those available to projects, enabled each.
+   */
   protected readonly issuers = this.data.issuers;
   /** One issuer is chosen for the reader; of several, none is (a short list's select starts at "Choose …"). */
   protected readonly issuerName = signal(
@@ -314,7 +354,10 @@ export class ProvisioningDialog {
   private readonly facts = computed(() => factsOf(this.data.profiles, this.issuer()));
   protected readonly issuerOptions = computed<readonly SelectOption[]>(() => [
     ...(this.issuers.length === 1 ? [] : [{ value: '', label: $localize`:@@ci.provisioning.dialog.choose-issuer:Choose an issuer…` }]),
-    ...this.issuers.map((i) => ({ value: i.name, label: i.enabled ? i.name : $localize`:@@ci.provisioning.dialog.issuer-disabled:${i.name}:issuer: (disabled)` })),
+    ...this.issuers.map((i) => ({
+      value: i.name,
+      label: !('enabled' in i) || i.enabled ? i.name : $localize`:@@ci.provisioning.dialog.issuer-disabled:${i.name}:issuer: (disabled)`,
+    })),
   ]);
 
   /** The provider connection the issuer's picker browses with and the reader's accounts there; null where it has none. */
@@ -355,7 +398,10 @@ export class ProvisioningDialog {
 
   protected readonly nameHint = computed(() => {
     const name = this.name() || '<name>';
-    return $localize`:@@ci.provisioning.dialog.name-hint:The audit log names the pipeline ci:${this.issuerName() || '<issuer>'}:issuer:/provisioning:${name}:name:.`;
+    const issuer = this.issuerName() || '<issuer>';
+    return this.project
+      ? $localize`:@@ci.provisioning.dialog.project-name-hint:The audit log names the pipeline ci:${issuer}:issuer:/${this.project}:project:/${name}:name:.`
+      : $localize`:@@ci.provisioning.dialog.name-hint:The audit log names the pipeline ci:${issuer}:issuer:/provisioning:${name}:name:.`;
   });
   protected readonly ttlHint = computed(() => {
     const ttl = Number.parseInt(this.ttl(), 10);
@@ -363,16 +409,20 @@ export class ProvisioningDialog {
       ? $localize`:@@ci.provisioning.dialog.ttl-hint:${formatDuration(ttl, this.locale)}:lifetime:, within the limits of the issuer and of the installation.`
       : $localize`:@@ci.provisioning.dialog.ttl-empty:Empty: the limits of the issuer and of the installation.`;
   });
-  /** A name another choice of the issuer has: its `PUT` without `If-Match` answers 428, which the field says in words. */
+  /**
+   * A name another choice of the issuer has: its `PUT` without `If-Match` answers 428, which the field says in words; in a project a
+   * mapping of the name answers 409.
+   */
   protected readonly nameError = computed(() => {
     const e = this.error();
     if (e?.status === 428) return $localize`:@@ci.provisioning.dialog.name-taken:The issuer has a provisioning pipeline of this name. Choose another name.`;
+    if (e?.status === 409 && this.project) return $localize`:@@ci.provisioning.dialog.name-mapping:The project has a mapping of this name. Choose another name.`;
     return this.errorAt('/name');
   });
   /** A refusal no field shows: of the condition (its pin), of the issuer, or of the whole write. */
   protected readonly otherError = computed(() => {
     const e = this.error();
-    if (!e || e.status === 428) return null;
+    if (!e || e.status === 428 || (e.status === 409 && this.project)) return null;
     const shown = ['/provisioning', '/name', '/grants', '/maxTtlSeconds', '/description'];
     const pointers = [...e.fieldErrors.keys()];
     return pointers.length > 0 && pointers.every((p) => shown.some((s) => p === s || p.startsWith(`${s}/`))) ? null : e;
@@ -437,11 +487,15 @@ export class ProvisioningDialog {
     }
   }
 
-  /** The installation's Terraform repositories, the choice's reads to start with (R-CI-040); a failure leaves the field empty. */
+  /**
+   * The installation's Terraform repositories, the choice's reads to start with (R-CI-040); a project's choice starts with the
+   * project's, by their keys, as a grant of the project's tier names them (R-CI-041). A failure leaves the field empty.
+   */
   private async loadReads(): Promise<void> {
     try {
-      const found = await collectAll(this.repositories.list({ format: 'terraform' }));
-      this.reads.set(found.map((r) => refOf(r)).join('\n'));
+      const project = this.project;
+      const found = await collectAll(this.repositories.list(project ? { format: 'terraform', project } : { format: 'terraform' }));
+      this.reads.set(found.map((r) => (project ? r.key : refOf(r))).join('\n'));
     } catch {
       this.reads.set('');
     } finally {
@@ -466,7 +520,7 @@ export class ProvisioningDialog {
     const facts = this.facts();
     const data: PickerData = {
       issuer: issuer.name,
-      project: null,
+      project: this.project,
       account,
       provider: b.provider,
       only: bitbucketWorkspace(issuer.issuer),
@@ -506,7 +560,9 @@ export class ProvisioningDialog {
   }
 
   protected savedText(w: ChoiceWords): string {
-    return $localize`:@@ci.provisioning.dialog.saved:${w.pipeline}:pipeline: provisions this installation now.`;
+    return this.project
+      ? $localize`:@@ci.provisioning.dialog.project-saved:The project ${this.project}:project: is now administered by ${w.pipeline}:pipeline:.`
+      : $localize`:@@ci.provisioning.dialog.saved:${w.pipeline}:pipeline: provisions this installation now.`;
   }
 
   protected close(saved: boolean): void {
@@ -531,12 +587,14 @@ export class ProvisioningDialog {
         name,
         priority: nextPriority(this.data.choices.filter((c) => c.issuer === issuer.name)),
         picked,
-        projects: this.scope() === 'all' ? 'all' : entries(this.projects()),
+        projects: this.project ? [this.project] : this.scope() === 'all' ? 'all' : entries(this.projects()),
         reads: entries(this.reads()),
         maxTtlSeconds: Number.isFinite(ttl) && ttl > 0 ? ttl : null,
         description: this.description().trim(),
       });
-      const saved = await this.api.putProvisioning(issuer.name, name, input, null);
+      const saved = this.project
+        ? await this.api.putProjectProvisioning(this.project, issuer.name, name, input, null)
+        : await this.api.putProvisioning(issuer.name, name, input, null);
       const words = this.words()!;
       const warnings = saved.value.warnings ?? [];
       if (warnings.length > 0) {
@@ -549,7 +607,7 @@ export class ProvisioningDialog {
       const err = asApiError(e);
       this.error.set(err);
       // A refusal of a member behind More settings opens it, so the reader sees where.
-      if (err.status === 428 || ['/name', '/grants', '/maxTtlSeconds', '/description'].some((p) => problemsAt(err.fieldErrors, p).length > 0)) this.more.set(true);
+      if (err.status === 428 || (err.status === 409 && this.project) || ['/name', '/grants', '/maxTtlSeconds', '/description'].some((p) => problemsAt(err.fieldErrors, p).length > 0)) this.more.set(true);
     } finally {
       this.busy.set(false);
     }

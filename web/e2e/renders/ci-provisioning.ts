@@ -1,7 +1,7 @@
 import { Page, expect } from '@playwright/test';
 import { Schema, amend, answer } from './answer';
 import { answerPicker, githubProvider, openStep, takeOption } from './ci-picker';
-import { ciIssuer, githubIssuer, kinds, privateIssuer } from './seed';
+import { ciIssuer, githubIssuer, kinds, mainProject, privateIssuer } from './seed';
 
 /*
  * The provisioning pipelines (R-CI-040): the pipelines whose CI token administers the installation. The seed holds no choice (a choice
@@ -258,4 +258,125 @@ export async function* provisioningRows(page: Page): AsyncGenerator<string> {
   await dialog(page).locator('button[type="submit"]').click();
   await expect(dialog(page).locator('[data-testid="provisioning-saved"]')).toBeVisible();
   yield 'saved';
+}
+
+/** The main project's choices (R-CI-041): its infrastructure repository's deployment job, and an older one whose Owner left. */
+const projectChoices: Schema<'CiMapping'>[] = [
+  choice({
+    name: 'web-frontend-infra-production',
+    issuer: githubIssuer,
+    tier: `project:${mainProject}`,
+    match: {
+      all: [
+        { claim: 'repository_id', equals: '659921555' },
+        { claim: 'ref', equals: 'refs/heads/main' },
+        { claim: 'ref_protected', equals: true },
+        { claim: 'environment', equals: 'production' },
+      ],
+    },
+    labels: { '659921555': 'acme-corp/web-frontend-infrastructure' },
+    provisioning: { projects: [mainProject] },
+    grants: { inline: [{ repositories: ['terraform-modules'], packages: { include: ['**'] }, actions: ['read'] }] },
+    lastExchangeAt: iso(-3 * HOUR),
+    chosenBy: { name: kinds.power, owner: true },
+  }),
+  choice({
+    name: 'web-frontend-staging-members',
+    issuer: githubIssuer,
+    tier: `project:${mainProject}`,
+    priority: 20,
+    match: {
+      all: [
+        { claim: 'repository_id', equals: '659921777' },
+        { claim: 'ref', equals: 'refs/heads/release/2026.11-staging-environments' },
+        { claim: 'ref_protected', equals: true },
+      ],
+    },
+    labels: { '659921777': 'acme-corp/web-frontend-staging-environments-and-members' },
+    provisioning: { projects: [mainProject] },
+    lastExchangeAt: iso(-40 * 24 * HOUR),
+    chosenBy: { name: 'maximilian.oberhausen-schwarzenberg', owner: false },
+  }),
+];
+
+const projectSection = (page: Page) => page.locator('main quader-ci-project-provisioning');
+
+/**
+ * The pipelines that administer the main project (R-CI-041), a section of the project's CI page: empty as the seed holds none; two
+ * choices answered in the browser, one whose Owner is no longer one; the first choice's job opened on the project's route; the dialog
+ * of the project, without a choice of what it administers; and the GitHub pick. The issuers available to the project are answered with
+ * the GitHub issuer and its picker's connection, the save is never sent, so the render database keeps no choice.
+ */
+export async function* projectProvisioningRows(page: Page): AsyncGenerator<string> {
+  await expect(projectSection(page).locator('[data-testid="project-provisioning-choose"]')).toBeVisible();
+  yield '';
+
+  await page.route(`**/api/v1/projects/${mainProject}/ci/provisioning`, (route) => answer<'CiProvisioningList'>(route, { items: projectChoices }));
+  await page.route(`**/api/v1/projects/${mainProject}/ci/issuers`, (route) =>
+    route.request().method() !== 'GET'
+      ? route.fallback()
+      : answer<'CiIssuerChoiceList'>(route, {
+          items: [
+            {
+              name: githubIssuer,
+              kind: 'github',
+              issuer: 'https://token.actions.githubusercontent.com',
+              publicIssuer: true,
+              pinClaims: ['repository_id', 'repository_owner_id', 'enterprise_id'],
+              browseProvider: githubProvider.name,
+            },
+          ],
+        }),
+  );
+  // The seed's GitHub issuer is not available to projects, so the server would refuse the project's pick: the walk answers it
+  // with the condition of R-CI-038 for what it picks (repository, protected branch).
+  await page.route(`**/api/v1/projects/${mainProject}/ci/issuers/${githubIssuer}/conditions:from-pick`, (route) =>
+    answer<'CiPickCondition'>(route, {
+      match: {
+        all: [
+          { claim: 'repository_id', equals: '659921004' },
+          { claim: 'ref', equals: 'refs/heads/main' },
+          { claim: 'ref_protected', equals: true },
+        ],
+      },
+      labels: { '659921004': 'acme-corp/infra-terraform' },
+    }),
+  );
+  await answerPicker(page, { provider: githubProvider });
+  await page.reload();
+  await expect(projectSection(page).locator('tbody tr:not(.expansion)')).toHaveCount(projectChoices.length);
+  await projectSection(page).scrollIntoViewIfNeeded();
+  yield 'rows';
+
+  await page.route(`**/api/v1/projects/${mainProject}/ci/issuers/${githubIssuer}/snippets/github-actions**`, (route) =>
+    // answer-untyped: the snippet is text/yaml, which no schema of the API describes as JSON.
+    route.fulfill({ status: 200, contentType: 'text/yaml; charset=utf-8', body: githubJob }),
+  );
+  const toggle = projectSection(page).locator('[data-testid="project-provisioning-job-toggle"]').first();
+  await toggle.click();
+  await expect(projectSection(page).locator('[data-testid="project-provisioning-job"] quader-code-window')).toBeVisible();
+  await settled(page);
+  yield 'job';
+  await toggle.click();
+  await expect(projectSection(page).locator('[data-testid="project-provisioning-job"]')).toHaveCount(0);
+
+  await projectSection(page).locator('[data-testid="project-provisioning-choose"]').click();
+  await expect(dialog(page)).toBeVisible();
+  await expect(dialog(page).locator('[data-testid="provisioning-project-line"]')).toBeVisible();
+  await settled(page);
+  yield 'dialog';
+
+  await dialog(page).locator('[data-testid="provisioning-pick"]').click();
+  await expect(picker(page)).toBeVisible();
+  await settled(page);
+  await openStep(page, 0);
+  await takeOption(page, 'acme-corp');
+  await openStep(page, 1, 'infra');
+  await takeOption(page, 'acme-corp/infra-terraform');
+  await openStep(page, 2);
+  await takeOption(page, 'main'); // walk-words: the branch's name, not a word of the pages
+  await picker(page).locator('button.btn-confirm').click();
+  await expect(picker(page)).toHaveCount(0);
+  await expect(dialog(page).locator('[data-testid="provisioning-picked"]')).toBeVisible();
+  yield 'picked';
 }

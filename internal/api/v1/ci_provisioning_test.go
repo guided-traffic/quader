@@ -44,6 +44,8 @@ var provisioningGuard = map[string]string{
 	"refreshCiIssuerKeys":                          "writes a CI issuer's keys",
 	"putCiProvisioning":                            "writes a provisioning choice, its own included",
 	"deleteCiProvisioning":                         "writes a provisioning choice, its own included",
+	"putProjectCiProvisioning":                     "writes a project's provisioning choice, its own included",
+	"deleteProjectCiProvisioning":                  "writes a project's provisioning choice, its own included",
 	"updateAuthSettings":                           "changes the authorization settings",
 	"updateMalwareSettings":                        "switches a content check",
 	"createOutboundProxy":                          "routes the installation's outbound traffic and holds a proxy's credential",

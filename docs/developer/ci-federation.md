@@ -1,6 +1,6 @@
 # CI OIDC federation
 
-Spec [ci-federation.md](../spec/ci-federation.md) (R-CI-001 to R-CI-040), beta phase 5 (M4) for GitLab. The page is the contract between the work packages
+Spec [ci-federation.md](../spec/ci-federation.md) (R-CI-001 to R-CI-041), beta phase 5 (M4) for GitLab. The page is the contract between the work packages
 that build the federation in parallel, in the shape of [projects.md](projects.md). The decisions behind it are
 [Q-CI-17 to Q-CI-22, Q-CI-26, from W2 Q-CI-27 to Q-CI-29, from W3 Q-CI-35 to Q-CI-37, from W5 Q-CI-38 to Q-CI-40, from W4 Q-CI-41 to Q-CI-43 and, from the fix wave A of the security audit, Q-CI-47 to Q-CI-51](../decisions.md) with [ADR-147](../decisions.md#adr-147--a-ci-token-carries-its-frozen-grants-in-its-cache-entry-and-the-management-api-refuses-ci-tokens-by-default).
 
@@ -18,7 +18,8 @@ Of R-CI-024, package P1 built the model and the save rules ([below](#r-ci-024-pa
 exchange ([below](#r-ci-024-package-p2-the-exchange)), package P3 use time and the API ([below](#r-ci-024-package-p3-use-time-and-the-api)) and
 package P4 the screens ([web-ui.md](web-ui.md#ci-identity)). The provisioning pipeline (R-CI-040) is built in its server and API by
 package TFP-1 ([below](#tfp-1-the-provisioning-pipeline-r-ci-040)), its screen by package TFP-2
-([below](#tfp-2-the-screen-provisioning-pipelines)).
+([below](#tfp-2-the-screen-provisioning-pipelines)); a project's provisioning pipeline (R-CI-041) and the delegate's snippet
+(R-CI-027) by package RS-19 ([below](#rs-19-a-projects-provisioning-pipeline-r-ci-041)).
 
 ## What has to be in your head
 
@@ -1233,3 +1234,49 @@ with `?choose=<issuer>&connect=…`, which reopens the dialog and picks. The man
 |---|---|
 | `R-CI-040 …` of [provisioning.spec.ts](../../web/src/app/features/ci/provisioning.spec.ts): the rows and the empty page, the dialog's save through the picker with the warning, **Remove**, a reader without `roles:write`, the body and the words, the CI view's replace | component, about 0.4 s together; the fakes, two choices |
 | the renders `admin-ci-provisioning` (the auditor, read-only) and `admin-ci-provisioning-rows` (the empty page, four choices, the dialog, the pick, **More settings**, the saved warning) of [ci-provisioning.ts](../../web/e2e/renders/ci-provisioning.ts) | ui-layout, answered in the browser; no choice enters the render database |
+
+## RS-19: a project's provisioning pipeline (R-CI-041)
+
+R-CI-041, Q-CI-141 to Q-CI-143, Q-UI-2088 and Q-UI-2089. A project's choice is a mapping of the project's tier `project:<key>` whose
+`options.provisioning` is exactly `{"projects": ["<key>"]}` (the check of `claims.checkTier` and of migration 00263). Its writer is the
+project's Owner who saved it; the choice counts only while that person still is the Owner, asked at the exchange and at every request.
+
+```mermaid
+flowchart LR
+    X["exchange, scope admin"] --> S["SelectFor: the project's choices,<br/>first-match among themselves (decisionGroup)"]
+    S --> W{"writer_owns<br/>(CiExchange query)"}
+    W -- no --> R["refused: scope_not_granted"]
+    W -- yes --> T["token: Frozen mapping with<br/>Tier project:key, Writer, Provisioning"]
+    T --> Q["request on the project"]
+    Q --> O{"ciProvisionedRole:<br/>writer still Owner?"}
+    O -- yes --> A["RoleOn = Owner;<br/>operations with x-quader-ci: provisioning and a projectRole"]
+    O -- no --> N["RoleOn = none: 404 as for a non-member"]
+```
+
+| File | Responsibility |
+|---|---|
+| [internal/ci/claims/grants.go](../../internal/ci/claims/grants.go) | `checkTier`: a project's tier holds `Provisioning` only as its own key, never `all` and never with a triggering user |
+| [internal/ci/types.go](../../internal/ci/types.go) | `Mapping.Choice`, `Mapping.ProjectChoice` |
+| [internal/ci/mappings_provisioning_project.go](../../internal/ci/mappings_provisioning_project.go) | `ListProvisioningIn` (with `Writer`, whether that person still owns the project), `GetProvisioningIn`, `PutProvisioningIn`, `DeleteProvisioningIn` |
+| [internal/ci/mappings_read.go](../../internal/ci/mappings_read.go) | `ListIn` leaves the project's choices out; the mapping routes do not address a choice |
+| [internal/ci/select.go](../../internal/ci/select.go) | `decisionGroup` (the project's choices decide among themselves), `withoutProjectChoices` (dropped where an installation choice contributes, Q-CI-142) |
+| [internal/ci/exchange_tx.go](../../internal/ci/exchange_tx.go) | `withOwnedChoices`: a choice whose writer is no longer the Owner contributes nothing, and an exchange left with none answers `scope_not_granted` |
+| [internal/authz/provisioning.go](../../internal/authz/provisioning.go), [project.go](../../internal/authz/project.go) | `ciProvisionedRole`, `ciProvisionedProjects`, `writerOwns` (the writer's role from the index at every request); `RoleOn` and `MembershipsOn` of a CI subject |
+| [internal/api/v1/ci_project_provisioning_api.go](../../internal/api/v1/ci_project_provisioning_api.go) | the four routes; the `PUT` only by the project's Owner (`requireOwner`, 403 for an administrator too, Q-CI-141) |
+| [internal/ci/mappings_snippet.go](../../internal/ci/mappings_snippet.go) | the snippet of a project's choice (`tier=provisioning`) and of a delegated mapping (`tier=delegation:<id>`, R-CI-027) |
+| [00263_ci_project_provisioning.sql](../../internal/meta/postgres/migrations/00263_ci_project_provisioning.sql) | the check `ci_mappings_provisioning_options` admits the project's own key in a project's tier |
+| [project-provisioning-list.ts](../../web/src/app/features/ci/project-provisioning-list.ts) | the section **Pipelines that administer the project** of the project's CI page (Q-UI-2088) |
+| [provisioning-dialog.ts](../../web/src/app/features/ci/provisioning-dialog.ts) | `data.project`: the line of what the pipeline administers instead of the fieldset (Q-UI-2089), the project's issuers and repositories |
+
+What the operations rely on: an operation a project's choice reaches declares `x-quader-ci: provisioning` and a `projectRole`; an
+operation that declares only a capability (deleting the project, its visibility, its storage quota, a limit's maximum) stays closed to
+it (Q-CI-143).
+
+| Test | Tier, time, data |
+|---|---|
+| `TestR_CI_041_AProjectsChoiceAdministersItsProjectAlone` ([provisioning_test.go](../../internal/ci/claims/provisioning_test.go)) | unit, under 10 ms; condition literals |
+| `TestR_CI_041_AProjectsChoiceIsSelectedBesideItsMappings`, `TestR_CI_041_AChoiceWhoseWriterIsNoOwnerContributesNothing` ([project_provisioning_test.go](../../internal/ci/project_provisioning_test.go)) | unit, under 10 ms; mappings in memory |
+| `TestR_CI_041_AProjectsChoiceActsWithItsWritersOwnerRole` ([provisioning_test.go](../../internal/authz/provisioning_test.go)) | unit, under 10 ms; the CI fixture's index |
+| `TestR_CI_041_AnOwnersChoiceAdministersTheProjectWhileTheOwnerIsOne` ([project_provisioning_test.go](../../test/integration/ci/project_provisioning_test.go)) | integration, area `ci`, about 3 s; two empty projects, three users, ID tokens of `test/oidcstub`, no artifact |
+| `R-CI-041 …` of [project-provisioning.spec.ts](../../web/src/app/features/ci/project-provisioning.spec.ts) and the snippet tests of [ci-api.spec.ts](../../web/src/app/api/ci-api.spec.ts), [ci-delegation-screens.spec.ts](../../web/src/app/features/ci/ci-delegation-screens.spec.ts) | component, under 1 s together; the fakes |
+| the render `project-ci-provisioning` (the section, its rows, the job, the dialog, the pick) of [ci-provisioning.ts](../../web/e2e/renders/ci-provisioning.ts) | ui-layout, answered in the browser; no choice enters the render database |

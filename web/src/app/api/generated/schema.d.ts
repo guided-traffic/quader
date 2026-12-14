@@ -4766,7 +4766,8 @@ export interface paths {
          *     `tier=provisioning` it is the job of a provisioning choice (R-CI-040, terraform-provider.md R-TFP-012): the exchange asks
          *     for `admin read` and the choice's `maxTtlSeconds`, the job exports `QUADER_ENDPOINT`, `QUADER_TOKEN` and the registry's
          *     `TF_TOKEN_<host>`, shows the state's `s3` backend with the bucket as a placeholder and runs `terraform init`, `plan` and
-         *     `apply`. It holds no secret.
+         *     `apply`. With `tier=delegation:<id>` it is the snippet of a mapping of that delegation, which its delegate reads too
+         *     (R-CI-023, R-CI-027). It holds no secret.
          */
         get: operations["getCiSnippet"];
         put?: never;
@@ -5111,6 +5112,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectKey}/ci/provisioning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. */
+                projectKey: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the pipelines that administer a project
+         * @description The project's provisioning choices of every issuer (R-CI-041), by issuer and priority, each with `lastExchangeAt` and
+         *     `chosenBy`, the user whose Owner role the choice acts with and whether that user is an Owner now. A Maintainer or an Owner
+         *     of the project reads them. Not paged: bounded by `ci.mappings.max_per_project` per issuer.
+         */
+        get: operations["listProjectCiProvisioning"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/ci/provisioning/{issuer}/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. */
+                projectKey: string;
+                /** @description The CI issuer name, available to projects (R-CI-035). */
+                issuer: string;
+                /** @description The name of the choice within the issuer's tier of the project, which it shares with the project's mappings; immutable. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a pipeline that administers a project
+         * @description One provisioning choice of the project (R-CI-041): a mapping of the tier `project:<key>` whose `provisioning` is
+         *     `{"projects": ["<key>"]}`. A mapping of the project that is no choice answers `404`. The `ETag` is the mapping's `version`.
+         */
+        get: operations["getProjectCiProvisioning"];
+        /**
+         * Choose a pipeline that administers a project
+         * @description Creates the project's choice and its principal `ci:<issuer>/<projectKey>/<name>` where the issuer's tier of the project has
+         *     no mapping of the name (without `If-Match`, `201`) and replaces it where it has a choice of the name (`If-Match` required:
+         *     `428` without, `412` for a stale one); a mapping of the name that is no choice answers `409`. The body is a mapping;
+         *     `provisioning` may be left out and is otherwise exactly `{"projects": ["<projectKey>"]}` (`422 invalid_value`). The save
+         *     rules of a project's mapping and of a provisioning choice apply (R-CI-010 to R-CI-012, R-CI-035, Q-CI-122, Q-CI-126). A job
+         *     the choice matches gets the role Owner in the project when its exchange names the scope item `admin`, while the user who
+         *     last wrote the choice is an Owner of the project (Q-CI-141): only an Owner of the project chooses (`403 forbidden` for
+         *     anyone else, a system administrator included), and a CI token is refused `403 ci_token_restricted` (authorization.md
+         *     Q-AUTHZ-446). Every replace ends the choice's tokens (R-CI-017).
+         */
+        put: operations["putProjectCiProvisioning"];
+        post?: never;
+        /**
+         * Stop a pipeline administering a project
+         * @description Deletes the project's choice and its principal and revokes the tokens it contributed to within the revocation bound
+         *     (R-CI-017, R-CI-041). `If-Match` is optional. An Owner of the project or a holder of `ci:write`; a CI token is refused
+         *     `403 ci_token_restricted` (authorization.md Q-AUTHZ-446).
+         */
+        delete: operations["deleteProjectCiProvisioning"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{projectKey}/ci/issuers/{issuer}/evaluate": {
         parameters: {
             query?: never;
@@ -5178,7 +5250,9 @@ export interface paths {
         /**
          * Read a ready-to-paste CI snippet for a mapping of a project
          * @description As `getCiSnippet`, for a mapping of the project's tier only: a mapping of another tier answers `404`. A Maintainer or an
-         *     Owner who writes a mapping needs the pipeline that uses it (R-API-035, R-UI-035, Q-CI-26, Q-CI-97). It holds no secret.
+         *     Owner who writes a mapping needs the pipeline that uses it (R-API-035, R-UI-035, Q-CI-26, Q-CI-97). With
+         *     `tier=provisioning` it is the job of the project's provisioning choice (R-CI-041), as `getCiSnippet`'s of the
+         *     installation's. It holds no secret.
          */
         get: operations["getProjectCiSnippet"];
         put?: never;
@@ -15740,7 +15814,7 @@ export interface components {
             labels: {
                 [key: string]: string;
             };
-            /** @description `system`, `every-job` (the issuer's every-job mapping, R-CI-039), `provisioning` (a pipeline that provisions the installation, R-CI-040), `project:<key>` or `delegation:<id>` (R-CI-023). */
+            /** @description `system`, `every-job` (the issuer's every-job mapping, R-CI-039), `provisioning` (a pipeline that provisions the installation, R-CI-040), `project:<key>` (a project's mapping, or with `provisioning` its provisioning choice, R-CI-041) or `delegation:<id>` (R-CI-023). */
             tier: string;
             /** @description The project key of a project mapping. */
             project?: string;
@@ -15762,15 +15836,21 @@ export interface components {
             provisioning?: components["schemas"]["CiProvisioning"];
             /**
              * Format: date-time
-             * @description The newest exchange the choice contributed to; present on `GET /api/v1/ci/provisioning` only.
+             * @description The newest exchange the choice contributed to; present on the lists of provisioning choices only.
              */
             lastExchangeAt?: string | null;
+            chosenBy?: components["schemas"]["CiChoiceWriter"];
             /** @description The pipeline that wrote the mapping last (R-TFP-013); on the read of one mapping of the system tier or a project's and on the answer of its save. */
             managedBy?: components["schemas"]["ManagedBy"];
         };
-        /** @description What a provisioning choice administers (R-CI-040, authorization.md Q-AUTHZ-445): `all`, the whole configuration, or the projects by key and pattern (`*` and `?`), at most 64. A choice of projects is admitted only on operations of a project it names and creates only such a project; an operation without a project answers `403 ci_token_restricted`. Required on a provisioning choice, refused on every other mapping (`422 invalid_value`). */
+        /** @description What a provisioning choice administers (R-CI-040, authorization.md Q-AUTHZ-445): `all`, the whole configuration, or the projects by key and pattern (`*` and `?`), at most 64. A choice of projects is admitted only on operations of a project it names and creates only such a project; an operation without a project answers `403 ci_token_restricted`. Required on a provisioning choice of the installation, refused on every other mapping (`422 invalid_value`). A project's choice administers its own project, `{"projects": ["<key>"]}`, with the role Owner instead of the bundle (R-CI-041). */
         CiProvisioning: {
             projects: "all" | string[];
+        };
+        /** @description The user a project's provisioning choice acts for (R-CI-041, Q-CI-141): who last wrote it, and whether that user is an active Owner of the project now. The choice administers nothing while `owner` is false. `name` is empty when the user no longer exists. Present on `GET /api/v1/projects/{projectKey}/ci/provisioning` only. */
+        CiChoiceWriter: {
+            name: string;
+            owner: boolean;
         };
         CiProvisioningList: {
             items: components["schemas"]["CiMapping"][];
@@ -38491,8 +38571,8 @@ export interface operations {
                 mapping: string;
                 /** @description The package client the snippet configures; `terraform`, its default, is the only one with `tier=provisioning`. */
                 format?: "npm" | "nuget" | "terraform";
-                /** @description `provisioning`: `mapping` names a provisioning choice of the issuer (Q-CI-140). Without it the mapping is of the system tier. */
-                tier?: "provisioning";
+                /** @description `provisioning`: `mapping` names a provisioning choice of the issuer (Q-CI-140); `delegation:<id>`: a mapping of that delegation, whose delegate is admitted with it (R-CI-027). Without it the mapping is of the system tier. */
+                tier?: string;
             };
             header?: never;
             path: {
@@ -39154,6 +39234,164 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
+    listProjectCiProvisioning: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. */
+                projectKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The project's provisioning choices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiProvisioningList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getProjectCiProvisioning: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. */
+                projectKey: string;
+                /** @description The CI issuer name, available to projects (R-CI-035). */
+                issuer: string;
+                /** @description The name of the choice within the issuer's tier of the project, which it shares with the project's mappings; immutable. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The provisioning choice. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiMapping"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    putProjectCiProvisioning: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012). */
+                "If-Match"?: components["parameters"]["IfMatchOptional"];
+            };
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. */
+                projectKey: string;
+                /** @description The CI issuer name, available to projects (R-CI-035). */
+                issuer: string;
+                /** @description The name of the choice within the issuer's tier of the project, which it shares with the project's mappings; immutable. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CiMappingInput"];
+            };
+        };
+        responses: {
+            /** @description The provisioning choice after the change. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiMapping"];
+                };
+            };
+            /** @description The provisioning choice was created. */
+            201: {
+                headers: {
+                    Location: components["headers"]["Location"];
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiMapping"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deleteProjectCiProvisioning: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012). */
+                "If-Match"?: components["parameters"]["IfMatchOptional"];
+            };
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. */
+                projectKey: string;
+                /** @description The CI issuer name, available to projects (R-CI-035). */
+                issuer: string;
+                /** @description The name of the choice within the issuer's tier of the project, which it shares with the project's mappings; immutable. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The provisioning choice is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
     evaluateProjectCiMappings: {
         parameters: {
             query?: never;
@@ -39235,10 +39473,12 @@ export interface operations {
     getProjectCiSnippet: {
         parameters: {
             query: {
-                /** @description The mapping the snippet is for. */
+                /** @description The mapping the snippet is for; with `tier=provisioning` the project's provisioning choice. */
                 mapping: string;
-                /** @description The package client the snippet configures. */
+                /** @description The package client the snippet configures; `terraform`, its default, is the only one with `tier=provisioning`. */
                 format?: "npm" | "nuget" | "terraform";
+                /** @description `provisioning`: `mapping` names a provisioning choice of the project (R-CI-041). Without it a mapping of the project. */
+                tier?: "provisioning";
             };
             header?: never;
             path: {

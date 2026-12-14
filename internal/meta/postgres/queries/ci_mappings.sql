@@ -62,6 +62,18 @@ SELECT p.id::text AS mapping_id, l.issued_us
         ORDER BY t.issued_at DESC
         LIMIT 1) l;
 
+-- name: CiProvisioningWriters :many
+-- The user each of a project's provisioning choices acts for (R-CI-041): the one who last wrote it, by name, and whether that user is
+-- active and an Owner of the choice's project now, directly or through a group. A choice whose writer is gone has no row.
+SELECT m.id::text AS mapping_id, p.name,
+       (p.status = 'active' AND EXISTS (
+           SELECT 1 FROM project_member pm
+            WHERE pm.project_id = m.project_id AND pm.role = 'owner'
+              AND (pm.principal_id = m.written_by
+                   OR pm.principal_id IN (SELECT gm.group_id FROM group_membership gm WHERE gm.member_id = m.written_by))))::boolean AS owner
+  FROM ci_mappings m JOIN principal p ON p.id = m.written_by
+ WHERE m.id = ANY(sqlc.arg(ids)::text[]::uuid[]);
+
 -- name: CiMappingByName :many
 -- A name is unique within the issuer's tier (R-CI-009): the same name may be a system mapping and one of each project.
 SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.principal_id::text AS principal_id, m.tier, COALESCE(m.project_id::text, '')::text AS project_id,

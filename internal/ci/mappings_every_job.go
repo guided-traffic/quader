@@ -28,6 +28,15 @@ func mappingOfTierNotFound(issuer, tier, name string) error {
 	return mappingNotFound(issuer, name)
 }
 
+// mappingOfAddressNotFound is mappingOfTierNotFound for a project's provisioning choice too (R-CI-041): its 404 names the
+// project's choice, and a choice addressed as a mapping answers as a mapping that does not exist.
+func mappingOfAddressNotFound(issuer, tier, name string, choice bool) error {
+	if choice {
+		return errs.E(errs.NotFound, errs.CodeNotFound, fmt.Sprintf("The project has no provisioning choice %q of the CI issuer %q.", name, issuer))
+	}
+	return mappingOfTierNotFound(issuer, tier, name)
+}
+
 // GetEveryJob returns the issuer's every-job mapping; 404 when the issuer has none (or does not exist).
 func (s *MappingService) GetEveryJob(ctx context.Context, issuer string) (Mapping, error) {
 	return s.get(ctx, issuer, TierEveryJob, EveryJobName)
@@ -93,5 +102,5 @@ func (s *MappingService) PutEveryJob(ctx context.Context, caller Actor, issuer s
 // DeleteEveryJob deletes the issuer's every-job mapping, revokes what its tokens hold of it and deletes its principal;
 // expected is optional (errs.AnyRevision).
 func (s *MappingService) DeleteEveryJob(ctx context.Context, caller Actor, issuer string, expected int64) error {
-	return s.deleteOf(ctx, caller, issuer, TierEveryJob, EveryJobName, nil, expected)
+	return s.deleteOf(ctx, caller, issuer, TierEveryJob, EveryJobName, nil, false, expected)
 }

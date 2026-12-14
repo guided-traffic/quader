@@ -282,6 +282,16 @@ describe("An issuer's mappings of a delegation (R-UI-035, R-CI-023)", () => {
     expect(row.querySelector('th a')!.getAttribute('href')).toBe(`/admin/ci/gitlab-com/mappings/portal-publish?delegation=${TEAM_A.id}`);
   });
 
+  it('R-CI-027 the delegate reads its mapping\'s CI snippet through the delegation\'s tier', async () => {
+    const { root, fixture, get } = await renderScreen(MappingEditor, {
+      inputs: { issuer: 'gitlab-com', mapping: 'portal-publish', delegation: TEAM_A.id, delegate: true },
+      setup: delegate,
+    });
+    await answerOf(fixture, () => buttonByText(root, 'CI snippet').click());
+    expect(ci(get).calls).toContain(`snippet delegation:${TEAM_A.id} gitlab-com/portal-publish`);
+    expect(text(root.querySelector('#ci-m-snippet')!)).toContain('id_tokens');
+  });
+
   it("R-CI-023 an administrator's editor of a delegated mapping reads and saves it in the delegation's tier", async () => {
     const { root, fixture, get } = await renderScreen(MappingEditor, {
       inputs: { issuer: 'gitlab-com', mapping: 'portal-publish', delegation: TEAM_A.id },

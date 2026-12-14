@@ -614,6 +614,7 @@ export class FakeCiApi extends CiApi {
         repositoryClaim: i.repositoryClaim ?? null,
         refClaim: i.refClaim ?? null,
         environmentClaim: i.environmentClaim ?? null,
+        browseProvider: i.browseProvider ?? null,
       }));
   }
 
@@ -637,7 +638,7 @@ export class FakeCiApi extends CiApi {
     // An issuer's list holds every tier of the issuer, the system tier first (R-CI-019); a project's holds its own tier.
     const rank = (m: CiMapping): string => (m.tier === 'system' ? '' : m.tier);
     return this.mappings
-      .filter((m) => (project ? m.tier === this.tierOf(project) && (!issuer || m.issuer === issuer) : m.issuer === issuer))
+      .filter((m) => (project ? m.tier === this.tierOf(project) && !m.provisioning && (!issuer || m.issuer === issuer) : m.issuer === issuer))
       .sort((a, b) => rank(a).localeCompare(rank(b)) || a.priority - b.priority);
   }
 
@@ -894,6 +895,65 @@ export class FakeCiApi extends CiApi {
     this.mappings = this.mappings.filter((x) => x !== current);
   }
 
+  /** The user the fake's session is: a project's choice names its writer as `chosenBy` (R-CI-041). */
+  writer = 'alice';
+
+  /** As the server's list of a project's choices (R-CI-041): its tier's mappings with `provisioning`, by issuer and priority. */
+  override async listProjectProvisioning(project: string): Promise<readonly CiMapping[]> {
+    this.gate();
+    if (!this.projectRepositories[project]) throw problem(404, 'not_found');
+    return this.mappings
+      .filter((m) => m.tier === this.tierOf(project) && m.provisioning)
+      .sort((a, b) => a.issuer.localeCompare(b.issuer) || a.priority - b.priority)
+      .map((m) => ({ ...m, lastExchangeAt: m.lastExchangeAt ?? null, chosenBy: m.chosenBy ?? { name: this.writer, owner: true } }));
+  }
+
+  /**
+   * As the server's `PUT /projects/{key}/ci/provisioning/{issuer}/{name}` (R-CI-041): created without an `ETag`, replaced with the
+   * loaded one; a mapping of the name that is no choice answers 409; what it administers is its own project alone; the condition pins
+   * one of the issuer's ID claims.
+   */
+  override async putProjectProvisioning(project: string, issuer: string, name: string, input: CiMappingInput, etag: string | null): Promise<Versioned<CiMapping>> {
+    this.gate();
+    this.calls.push(`putProjectProvisioning ${project} ${issuer}/${name}`);
+    const is = this.issuer(issuer);
+    const tier = this.tierOf(project);
+    const current = this.mappings.find((x) => x.issuer === issuer && x.tier === tier && x.name === name);
+    if (current && !current.provisioning) throw problem(409, 'conflict');
+    if (current && !etag) throw problem(428, 'precondition_required');
+    if (current && etag !== `"${current.version}"`) throw problem(412, 'precondition_failed', { currentEtag: `"${current.version}"` });
+    if (!current && etag) throw problem(412, 'precondition_failed');
+    const p = input.provisioning;
+    if (p && (p.projects === 'all' || p.projects.length !== 1 || p.projects[0] !== project)) throw invalid('/provisioning', 'invalid_value');
+    const top = input.match.all ?? [];
+    if (!top.some((n) => n.claim !== undefined && is.pinClaims.includes(n.claim) && (n.equals !== undefined || n.in !== undefined))) {
+      throw invalid('/match', 'pin_required');
+    }
+    const next: CiMapping = sampleMapping({
+      ...(input as Partial<CiMapping>),
+      name,
+      description: input.description ?? '',
+      maxTtlSeconds: input.maxTtlSeconds ?? null,
+      options: { allowUnprotectedRefs: false },
+      provisioning: { projects: [project] },
+      labels: input.labels ?? {},
+      tier,
+      issuer,
+      version: current ? current.version + 1 : 1,
+    });
+    this.mappings = current ? this.mappings.map((m) => (m === current ? next : m)) : [...this.mappings, next];
+    return { value: next, etag: `"${next.version}"` };
+  }
+
+  override async deleteProjectProvisioning(project: string, issuer: string, name: string, etag: string | null): Promise<void> {
+    this.gate();
+    this.calls.push(`deleteProjectProvisioning ${project} ${issuer}/${name}`);
+    const current = this.mappings.find((x) => x.issuer === issuer && x.tier === this.tierOf(project) && x.name === name && x.provisioning);
+    if (!current) throw problem(404, 'not_found');
+    if (etag && etag !== `"${current.version}"`) throw problem(412, 'precondition_failed', { currentEtag: `"${current.version}"` });
+    this.mappings = this.mappings.filter((x) => x !== current);
+  }
+
   /** The picks the editor sent (R-CI-038). */
   readonly picks: { issuer: string; project: string | null; pick: CiPick }[] = [];
 
@@ -991,12 +1051,19 @@ export class FakeCiApi extends CiApi {
     });
   }
 
-  override async snippet(issuer: string, mapping: string, format: SnippetFormat, project: string | null): Promise<string> {
+  override async snippet(
+    issuer: string,
+    mapping: string,
+    format: SnippetFormat,
+    project: string | null,
+    _kind?: string,
+    delegation: string | null = null,
+  ): Promise<string> {
     this.gate();
-    this.calls.push(`snippet ${project ?? 'system'} ${issuer}/${mapping}`);
-    this.issuer(issuer);
-    const m = this.mappings.find((x) => x.issuer === issuer && x.name === mapping);
-    if (!m || m.tier !== this.tierOf(project)) throw problem(404, 'not_found');
+    this.calls.push(`snippet ${project ?? (delegation ? `delegation:${delegation}` : 'system')} ${issuer}/${mapping}`);
+    if (!delegation) this.issuer(issuer);
+    const m = this.mappings.find((x) => x.issuer === issuer && x.name === mapping && x.tier === this.tierOf(project, delegation));
+    if (!m) throw problem(404, 'not_found');
     return (
       this.snippets.get(`${issuer}/${mapping}/${format}`) ??
       `# ${format} snippet for ${issuer}/${mapping}\nid_tokens:\n  QUADER_ID_TOKEN:\n    aud: https://quader.example.com\n`
@@ -1004,11 +1071,12 @@ export class FakeCiApi extends CiApi {
   }
 
   /** As the server: the choice of the issuer, else 404; the text is a short stand-in of the job unless a test set one. */
-  override async provisioningSnippet(issuer: string, choice: string, kind: string): Promise<string> {
+  override async provisioningSnippet(issuer: string, choice: string, kind: string, project: string | null = null): Promise<string> {
     this.gate();
-    this.calls.push(`provisioning snippet ${issuer}/${choice} ${kind}`);
+    this.calls.push(`provisioning snippet ${project ? `${project} ` : ''}${issuer}/${choice} ${kind}`);
     this.issuer(issuer);
-    if (!this.mappings.some((x) => x.issuer === issuer && x.name === choice && x.tier === 'provisioning')) throw problem(404, 'not_found');
+    const tier = project ? this.tierOf(project) : 'provisioning';
+    if (!this.mappings.some((x) => x.issuer === issuer && x.name === choice && x.tier === tier && (!project || x.provisioning))) throw problem(404, 'not_found');
     return (
       this.snippets.get(`${issuer}/${choice}/provisioning`) ??
       `# Quader: CI snippet for the provisioning choice "${choice}" of the CI issuer "${issuer}" (${kind}).\nprovision:\n  script:\n    - terraform init -input=false\n    - terraform plan -input=false -out=quader.tfplan\n    - terraform apply -input=false quader.tfplan\n`

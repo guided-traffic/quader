@@ -134,7 +134,11 @@ func (s *ExchangeService) inTx(ctx context.Context, tx meta.Tx, req ExchangeRequ
 	if ev.sel.Failure != "" {
 		return issued{}, refuse(ev.sel.Failure, ev.sel.Detail)
 	}
-	sel, err := s.resolveDerived(ctx, qs, row, v.Claims, ev.sel)
+	owned, ee := withOwnedChoices(ev.sel)
+	if ee != nil {
+		return issued{}, ee
+	}
+	sel, err := s.resolveDerived(ctx, qs, row, v.Claims, owned)
 	if err != nil {
 		return issued{}, err
 	}
@@ -209,16 +213,43 @@ func (s *ExchangeService) matchedUnchanged(ctx context.Context, qs exchangeQueri
 		return false, nil
 	}
 	writers := make(map[string]token.Issuer, len(rows))
+	owns := make(map[string]bool, len(rows))
 	for _, r := range rows {
 		if !r.Enabled || r.Version != want[r.ID] {
 			return false, nil
 		}
 		writers[r.ID] = token.Issuer{ID: r.WrittenBy, WasExternal: r.WriterWasExternal}
+		owns[r.ID] = r.WriterOwns
 	}
 	for i := range sel.Contributions {
 		sel.Contributions[i].Writer = writers[sel.Contributions[i].Mapping.ID]
+		sel.Contributions[i].WriterOwns = owns[sel.Contributions[i].Mapping.ID]
 	}
 	return true, nil
+}
+
+// withOwnedChoices drops the contribution of a project's provisioning choice whose writer the transaction found no longer an
+// active Owner of the project (R-CI-041, Q-CI-141): such a choice administers nothing. When a dropped choice leaves the token no
+// provisioning contribution, the exchange asked for admin and is refused as scope_not_granted with the cause; the evaluator asks
+// the same question again on every request of a token (authz, ciProvisionedRole).
+func withOwnedChoices(sel Selection) (Selection, *ExchangeError) {
+	dropped := ""
+	kept := make([]Contribution, 0, len(sel.Contributions))
+	for _, c := range sel.Contributions {
+		if c.Mapping.ProjectChoice() && !c.WriterOwns {
+			dropped = c.Mapping.ShortName()
+			continue
+		}
+		kept = append(kept, c)
+	}
+	if dropped == "" {
+		return sel, nil
+	}
+	if !slices.ContainsFunc(kept, func(c Contribution) bool { return c.Mapping.Choice() }) {
+		return Selection{}, refuse(reason.ScopeNotGranted, "the provisioning choice "+dropped+" acts with the Owner role of the user who chose it, who is no longer an Owner of the project")
+	}
+	sel.Contributions = kept
+	return sel, nil
 }
 
 // replay is the restore cut-off and the jti upsert (R-CI-018), with the settings of the re-read issuer row. Under

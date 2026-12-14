@@ -41,6 +41,9 @@ type Contribution struct {
 	// Q-AUTHZ-430): the contribution reads as internal only while that user is not external. The selection and the dry run leave it
 	// empty.
 	Writer token.Issuer
+	// WriterOwns is whether Writer is an active Owner of the mapping's project, as the exchange read it under its lock: a project's
+	// provisioning choice contributes only while it is (R-CI-041, Q-CI-141). The selection and the dry run leave it false.
+	WriterOwns bool
 }
 
 // Derived is what one contribution's grant kinds of R-CI-024 give its token, as the exchange resolved them (Q-CI-105,
@@ -132,14 +135,18 @@ func tierLess(a, b string) bool {
 // silently replaced by what a project grants; a failure of a project's tier drops that tier's contribution
 // (Selection.Dropped) and the selection fails with grant_render_failed only when no tier contributes.
 //
-// Select leaves the provisioning tier out (R-CI-040): a provisioning choice contributes only to an exchange that asks for
-// admin, which [SelectFor] evaluates.
+// Select leaves the provisioning choices out (R-CI-040, R-CI-041): a provisioning choice contributes only to an exchange that
+// asks for admin, which [SelectFor] evaluates.
 func Select(set MappingSet, roles claims.Roles, c claims.Claims) Selection {
 	return selectOn(set, roles, c, false, false)
 }
 
 // SelectFor is [Select] of an exchange whose scope asks for admin or does not (R-CI-040, Q-CI-121): with admin the
-// provisioning tier is evaluated as every other tier, without it a provisioning choice is never looked at.
+// provisioning choices are evaluated as every other tier, without it a provisioning choice is never looked at. A project's
+// choices (R-CI-041) are first-match among themselves, beside the project's other mappings: a project mapping that matches
+// first never hides the project's choice, and a choice never hides the mapping (Q-CI-142). Where the installation's choice
+// contributes, a project's choice does not (Q-CI-142): the installation's bundle holds capabilities for every operation its
+// projects name, and a project's choice beside it would carry them into a project the installation's choice does not cover.
 func SelectFor(set MappingSet, roles claims.Roles, c claims.Claims, admin bool) Selection {
 	return selectOn(set, roles, c, false, admin)
 }
@@ -168,7 +175,8 @@ func selectOn(set MappingSet, roles claims.Roles, c claims.Claims, traced, admin
 		}
 	}
 	for _, m := range set.ordered() {
-		if !m.Enabled || m.Suspended || decided[m.Tier] || (m.Tier == TierProvisioning && !admin) {
+		group := decisionGroup(m)
+		if !m.Enabled || m.Suspended || decided[group] || (m.Choice() && !admin) {
 			continue
 		}
 		entry := TraceEntry{Tier: m.Tier, Mapping: m.Name}
@@ -182,7 +190,7 @@ func selectOn(set MappingSet, roles claims.Roles, c claims.Claims, traced, admin
 			trace(entry)
 			continue
 		}
-		decided[m.Tier] = true
+		decided[group] = true
 		rendered, names, err := renderGrants(m, c)
 		if err != nil {
 			entry.Detail = renderDetail(err)
@@ -199,6 +207,7 @@ func selectOn(set MappingSet, roles claims.Roles, c claims.Claims, traced, admin
 		trace(entry)
 		sel.Contributions = append(sel.Contributions, Contribution{Mapping: m, Rendered: rendered, ClaimGroupNames: names})
 	}
+	sel.Contributions = withoutProjectChoices(sel.Contributions)
 	switch {
 	case len(sel.Contributions) > 0:
 	case len(sel.Dropped) > 0:
@@ -208,6 +217,24 @@ func selectOn(set MappingSet, roles claims.Roles, c claims.Claims, traced, admin
 		sel.Failure, sel.Detail = reason.NoMatchingMapping, "no enabled mapping of the issuer matches the claims"
 	}
 	return sel
+}
+
+// decisionGroup is what one first match decides (R-CI-009): a tier, and in a project's tier its provisioning choices apart from
+// its other mappings (R-CI-041, Q-CI-142).
+func decisionGroup(m Mapping) string {
+	if m.ProjectChoice() {
+		return m.Tier + " " + TierProvisioning
+	}
+	return m.Tier
+}
+
+// withoutProjectChoices drops the contributions of projects' provisioning choices where the installation's choice contributes
+// (Q-CI-142); otherwise it returns cs as it is.
+func withoutProjectChoices(cs []Contribution) []Contribution {
+	if !slices.ContainsFunc(cs, func(c Contribution) bool { return c.Mapping.Tier == TierProvisioning }) {
+		return cs
+	}
+	return slices.DeleteFunc(cs, func(c Contribution) bool { return c.Mapping.ProjectChoice() })
 }
 
 // renderGrants renders a matched mapping's grants (R-CI-013, R-CI-014) and the names of its groups_from_claim (R-CI-024):

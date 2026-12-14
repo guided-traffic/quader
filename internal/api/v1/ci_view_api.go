@@ -199,7 +199,8 @@ func factOut(f authz.RepositoryFact) ciViewFactOut {
 	return ciViewFactOut{Repository: f.Name.String(), Format: f.Format, Class: string(f.Class), Visibility: f.Artifacts.String()}
 }
 
-// mappingRoute is the path of a mapping's own operations: the issuer's for the system tier, the project's for a project's.
+// mappingRoute is the path of a mapping's own operations: the issuer's for the system tier, the project's for a project's, and
+// the project's provisioning routes for a project's provisioning choice (R-CI-041).
 func mappingRoute(m ci.Mapping) string {
 	switch m.Tier {
 	case claims.TierEveryJob:
@@ -207,7 +208,10 @@ func mappingRoute(m ci.Mapping) string {
 	case claims.TierProvisioning:
 		return "/api/v1/ci/issuers/" + m.Issuer + "/provisioning/" + m.Name
 	}
-	if m.Project != "" {
+	switch {
+	case m.ProjectChoice():
+		return "/api/v1/projects/" + m.Project + "/ci/provisioning/" + m.Issuer + "/" + m.Name
+	case m.Project != "":
 		return "/api/v1/projects/" + m.Project + "/ci/mappings/" + m.Issuer + "/" + m.Name
 	}
 	return "/api/v1/ci/issuers/" + m.Issuer + "/mappings/" + m.Name

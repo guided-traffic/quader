@@ -53,7 +53,9 @@ import (
 //     never bound (R-AUTHZ-035 rule 3).
 //
 // A CI token never holds manage, never a system role (rolesOf) and never a project administration
-// (mayAdminister); it has no user identity and no auto-join group (R-AUTHZ-002). A CI subject without a bundle
+// (mayAdminister); its only project role is the Owner role a project's provisioning choice gives while its writer is
+// the project's Owner (RoleOn, ciProvisionedRole, R-CI-041). It has no user identity and no auto-join group
+// (R-AUTHZ-002). A CI subject without a bundle
 // holds nothing: the validator refuses such a token, so the case is a defect and fails closed.
 
 // CIRepository is the repository identity of a CI token: the owner identity "ci:<issuer>:repo:<id>" of

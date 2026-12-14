@@ -31,6 +31,9 @@ type tierRef struct {
 	// rights bound the save of a project's Maintainer by what it holds itself (R-CI-019, Q-CI-98); nil for an Owner of the
 	// project, the holder of ci:write and every other tier.
 	rights *claims.Rights
+	// choice is set for the project's provisioning choice (R-CI-041): a mapping of the project's tier, saved under the rules of a
+	// provisioning choice.
+	choice bool
 }
 
 func systemTier() tierRef { return tierRef{tier: TierSystem} }
@@ -39,9 +42,16 @@ func projectTier(key string) tierRef { return tierRef{tier: ProjectTier(key), pr
 
 func delegationTier(id string) tierRef { return tierRef{tier: DelegationTier(id), delegation: id} }
 
+// projectChoiceTier is the tier of a project's provisioning choice (R-CI-041): the project's tier, with the rules of a choice.
+func projectChoiceTier(key string) tierRef {
+	tr := projectTier(key)
+	tr.choice = true
+	return tr
+}
+
 // tierOf is the tier of a saved mapping.
 func tierOf(m Mapping) tierRef {
-	return tierRef{tier: m.Tier, project: m.Project, delegation: m.Delegation}
+	return tierRef{tier: m.Tier, project: m.Project, delegation: m.Delegation, choice: m.ProjectChoice()}
 }
 
 // segment is the middle part of the principal name of a mapping of the tier (Mapping.segment).
@@ -197,7 +207,7 @@ func (s *MappingService) checkRules(ctx context.Context, qs *q.Queries, is Issue
 	facts := is.Facts(tr.project)
 	facts.EveryJob = tr.tier == TierEveryJob
 	facts.Delegation = tr.delegation != ""
-	facts.Provisioning = tr.tier == TierProvisioning
+	facts.Provisioning = tr.tier == TierProvisioning || tr.choice
 	checked, warnings, err := claims.Check(facts, claims.SaveInput{
 		Name: in.Name, Match: in.Match, Grants: in.Grants, Options: opts, PolicyActions: rg.actions, LoginIssuer: s.loginIssuer(is),
 	}, claims.DefaultLimits())
@@ -467,10 +477,10 @@ func (s *MappingService) checkPriority(ctx context.Context, qs *q.Queries, issue
 // comparator of R-CI-020 read in reverse (mappingNarrower.Narrows(after, before)), so enabled, priority, subject
 // kinds, the condition and the identifying fields are equal, and grants, lifetime bound and options differ only in
 // the widening direction. A description-only edit widens; a disable, an enable and every change of the condition
-// do not (R-CI-013, R-CI-017). A provisioning choice never widens (R-CI-040): every replace ends its tokens, so a pipeline
-// administers by the choice as it was when its token was exchanged and never by an edit made while the token lives.
+// do not (R-CI-013, R-CI-017). A provisioning choice never widens (R-CI-040, R-CI-041): every replace ends its tokens, so a
+// pipeline administers by the choice as it was when its token was exchanged and never by an edit made while the token lives.
 func widens(before, after Mapping) bool {
-	if before.Tier == TierProvisioning {
+	if before.Choice() {
 		return false
 	}
 	return mappingNarrower{}.Narrows(
@@ -515,8 +525,9 @@ func (s *MappingService) revokeTokens(ctx context.Context, tx meta.Tx, qs *q.Que
 
 // lockMappingOf takes the issuer row FOR UPDATE and reads the mapping name of the tier under it: the same name in another tier
 // is another mapping. expected is the version the client saw (errs.AnyRevision for none). The tiers are the system's, the
-// every-job mapping's (R-CI-039), a delegation's (R-CI-023) and the projects'.
-func (s *MappingService) lockMappingOf(ctx context.Context, qs *q.Queries, issuer, tier, name string, expected int64) (Issuer, Mapping, error) {
+// every-job mapping's (R-CI-039), a delegation's (R-CI-023) and the projects'. In a project's tier choice addresses the project's
+// provisioning choice (R-CI-041) and its absence every other mapping: each has routes of its own, and one never reaches the other.
+func (s *MappingService) lockMappingOf(ctx context.Context, qs *q.Queries, issuer, tier, name string, choice bool, expected int64) (Issuer, Mapping, error) {
 	lock, err := lockIssuer(ctx, qs, issuer, errs.AnyRevision)
 	if err != nil {
 		return Issuer{}, Mapping{}, err
@@ -529,8 +540,8 @@ func (s *MappingService) lockMappingOf(ctx context.Context, qs *q.Queries, issue
 	if err != nil {
 		return Issuer{}, Mapping{}, err
 	}
-	if !ok {
-		return Issuer{}, Mapping{}, mappingOfTierNotFound(issuer, tier, name)
+	if !ok || (m.Project != "" && m.ProjectChoice() != choice) {
+		return Issuer{}, Mapping{}, mappingOfAddressNotFound(issuer, tier, name, choice)
 	}
 	if expected != errs.AnyRevision && expected != m.Version {
 		return Issuer{}, Mapping{}, errs.Stale("The CI mapping", m.Version)
@@ -542,16 +553,16 @@ func (s *MappingService) lockMappingOf(ctx context.Context, qs *q.Queries, issue
 // a project's tier keeps the bounds of its tier when a system administrator replaces it. Every replacement that
 // is not a pure widening (widens) ends the grants of the tokens already issued through the mapping (endGrants).
 func (s *MappingService) Replace(ctx context.Context, caller Actor, issuer, name string, expected int64, in MappingInput) (MappingResult, error) {
-	return s.replace(ctx, caller, issuer, name, TierSystem, nil, expected, in)
+	return s.replace(ctx, caller, issuer, name, TierSystem, nil, false, expected, in)
 }
 
 // ReplaceIn is the full replacement of a project's mapping under If-Match; name and issuer are immutable. rights bound a
 // Maintainer's replace (Q-CI-98): the mapping as stored and after the change are within them.
 func (s *MappingService) ReplaceIn(ctx context.Context, caller Actor, project string, rights *claims.Rights, issuer, name string, expected int64, in MappingInput) (MappingResult, error) {
-	return s.replace(ctx, caller, issuer, name, ProjectTier(project), rights, expected, in)
+	return s.replace(ctx, caller, issuer, name, ProjectTier(project), rights, false, expected, in)
 }
 
-func (s *MappingService) replace(ctx context.Context, caller Actor, issuer, name, tier string, rights *claims.Rights, expected int64, in MappingInput) (MappingResult, error) {
+func (s *MappingService) replace(ctx context.Context, caller Actor, issuer, name, tier string, rights *claims.Rights, choice bool, expected int64, in MappingInput) (MappingResult, error) {
 	if in.Name == "" {
 		in.Name = name
 	}
@@ -571,7 +582,7 @@ func (s *MappingService) replace(ctx context.Context, caller Actor, issuer, name
 		if err != nil {
 			return err
 		}
-		is, before, err := s.lockMappingOf(ctx, qs, issuer, tier, name, expected)
+		is, before, err := s.lockMappingOf(ctx, qs, issuer, tier, name, choice, expected)
 		if err != nil {
 			return err
 		}
@@ -674,24 +685,25 @@ func (s *MappingService) setStatus(ctx context.Context, tx meta.Tx, qs *q.Querie
 
 // Delete deletes the mapping, revokes its tokens and deletes its principal. expected is optional.
 func (s *MappingService) Delete(ctx context.Context, caller Actor, issuer, name string, expected int64) error {
-	return s.deleteOf(ctx, caller, issuer, TierSystem, name, nil, expected)
+	return s.deleteOf(ctx, caller, issuer, TierSystem, name, nil, false, expected)
 }
 
 // DeleteIn deletes a project's mapping, revokes its tokens and deletes its principal; rights bound a Maintainer's delete to a
 // mapping within them as stored (Q-CI-98).
 func (s *MappingService) DeleteIn(ctx context.Context, caller Actor, project string, rights *claims.Rights, issuer, name string, expected int64) error {
-	return s.deleteOf(ctx, caller, issuer, ProjectTier(project), name, rights, expected)
+	return s.deleteOf(ctx, caller, issuer, ProjectTier(project), name, rights, false, expected)
 }
 
-// deleteOf deletes the mapping name of the tier, revokes its tokens and deletes its principal.
-func (s *MappingService) deleteOf(ctx context.Context, caller Actor, issuer, tier, name string, rights *claims.Rights, expected int64) error {
+// deleteOf deletes the mapping name of the tier, revokes its tokens and deletes its principal; choice addresses a project's
+// provisioning choice (lockMappingOf).
+func (s *MappingService) deleteOf(ctx context.Context, caller Actor, issuer, tier, name string, rights *claims.Rights, choice bool, expected int64) error {
 	actor := actorOf(caller)
 	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		qs, err := queriesOf(tx)
 		if err != nil {
 			return err
 		}
-		is, before, err := s.lockMappingOf(ctx, qs, issuer, tier, name, expected)
+		is, before, err := s.lockMappingOf(ctx, qs, issuer, tier, name, choice, expected)
 		if err != nil {
 			return err
 		}

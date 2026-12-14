@@ -58,8 +58,9 @@ type SnippetRequest struct {
 	// tier, R-CI-009); empty for a mapping of the system tier.
 	Project string
 	// Tier is TierProvisioning for the job of a provisioning choice (terraform-provider.md R-TFP-012, Q-CI-140): the
-	// exchange asks for admin, the job runs Terraform's init, plan and apply; empty for a mapping of the system or the
-	// project's tier.
+	// installation's, or with Project the project's (R-CI-041); the exchange asks for admin, the job runs Terraform's init,
+	// plan and apply. "delegation:<id>" names a mapping of that delegation's tier, for its delegate (R-CI-027). Empty for a
+	// mapping of the system or the project's tier.
 	Tier string
 	// Registry names the host the request's endpoint binds to a repository and the variable a Terraform client
 	// reads that host's token from (formats/terraform.md R-TF-009, ADR-346): "" for a repository bound to no host,
@@ -193,6 +194,19 @@ type Mappings interface {
 	PutProvisioning(ctx context.Context, actor Actor, issuer, name string, ifMatch bool, expected int64, in MappingInput) (MappingResult, bool, error)
 	// DeleteProvisioning deletes it, revokes its tokens and deletes its principal. expected is optional.
 	DeleteProvisioning(ctx context.Context, actor Actor, issuer, name string, expected int64) error
+
+	// A project's provisioning choices (R-CI-041) are mappings of the project's tier that administer the project: an Owner
+	// chooses them, they act with the writer's Owner role while the writer is an Owner, and the project's mapping operations never
+	// reach them.
+
+	// ListProvisioningIn returns the project's choices with their newest exchange and their writer.
+	ListProvisioningIn(ctx context.Context, project string) ([]ProjectChoice, error)
+	// GetProvisioningIn returns one choice of the project; 404 when it has none of the issuer and name.
+	GetProvisioningIn(ctx context.Context, project, issuer, name string) (Mapping, error)
+	// PutProvisioningIn creates or replaces the project's choice under the rules of PutProvisioning; created reports a create.
+	PutProvisioningIn(ctx context.Context, actor Actor, project, issuer, name string, ifMatch bool, expected int64, in MappingInput) (MappingResult, bool, error)
+	// DeleteProvisioningIn deletes it, revokes its tokens and deletes its principal. expected is optional.
+	DeleteProvisioningIn(ctx context.Context, actor Actor, project, issuer, name string, expected int64) error
 
 	// The project forms (Q-CI-26) are the same operations on the tier "project:<key>". The HTTP handler
 	// has already narrowed to a project the caller is an Owner of (requireProject);

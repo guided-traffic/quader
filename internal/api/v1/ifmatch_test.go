@@ -59,10 +59,11 @@ var ifMatchExempt = map[string]string{
 // ifMatchOnReplace are the PUT operations that create a resource where none exists and replace it where one does (Q-API-354):
 // they declare the optional If-Match parameter and the 428 answer, and the handler requires the header for a replace only.
 var ifMatchOnReplace = map[string]string{
-	"setLimitProjectMaximum": "a project's first maximum is set by PUT (R-LIM-033)",
-	"putCiEveryJob":          "an issuer's every-job mapping is created by PUT (R-CI-039)",
-	"putCiProvisioning":      "a provisioning choice is created by PUT (R-CI-040)",
-	"setProjectStorageQuota": "a project's first storage quota is set by PUT (R-STOR-029)",
+	"setLimitProjectMaximum":   "a project's first maximum is set by PUT (R-LIM-033)",
+	"putCiEveryJob":            "an issuer's every-job mapping is created by PUT (R-CI-039)",
+	"putCiProvisioning":        "a provisioning choice is created by PUT (R-CI-040)",
+	"putProjectCiProvisioning": "a project's provisioning choice is created by PUT (R-CI-041)",
+	"setProjectStorageQuota":   "a project's first storage quota is set by PUT (R-STOR-029)",
 }
 
 // TestR_API_012_OneMechanismForAMissingIfMatch holds the declaration side of

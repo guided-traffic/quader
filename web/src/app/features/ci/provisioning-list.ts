@@ -389,7 +389,7 @@ export class ProvisioningList {
     } finally {
       this.opening.set(false);
     }
-    const data: ProvisioningDialogData = { issuers, profiles: this.profiles(), choices: this.choices(), issuer, connect };
+    const data: ProvisioningDialogData = { issuers, profiles: this.profiles(), choices: this.choices(), project: null, issuer, connect };
     const ref = this.dialog.open<ProvisioningDialog, ProvisioningDialogData, boolean>(ProvisioningDialog, { data, width: '40rem', maxWidth: '40rem' });
     await firstValueFrom(ref.closed);
     // Whatever closed it (Done, Escape after a save with warnings, Cancel): the list reads again, in place.
@@ -424,7 +424,7 @@ export class ProvisioningList {
 }
 
 /** The file a CI system's job belongs in, by the snippet's kind (R-CI-027). File names: not translated. */
-const JOB_FILES: Readonly<Record<string, string>> = {
+export const JOB_FILES: Readonly<Record<string, string>> = {
   'gitlab-ci': '.gitlab-ci.yml',
   'github-actions': '.github/workflows/provision.yml',
   'bitbucket-pipelines': 'bitbucket-pipelines.yml',
@@ -434,12 +434,12 @@ const JOB_FILES: Readonly<Record<string, string>> = {
  * A row's job: the snippet's kind, the file's path in the repository for the line above the window, its name for the window's tab and
  * its download (a path in the tab is cut by the window's buttons at 390 px), and the region's id.
  */
-function jobOf(kind: string, index: number): { kind: string; file: string; name: string; id: string } {
+export function jobOf(kind: string, index: number): { kind: string; file: string; name: string; id: string } {
   const file = JOB_FILES[kind] ?? kind;
   return { kind, file, name: file.slice(file.lastIndexOf('/') + 1), id: `provisioning-job-${index}` };
 }
 
-function without<V>(m: ReadonlyMap<string, V>, key: string): ReadonlyMap<string, V> {
+export function without<V>(m: ReadonlyMap<string, V>, key: string): ReadonlyMap<string, V> {
   if (!m.has(key)) return m;
   const next = new Map(m);
   next.delete(key);

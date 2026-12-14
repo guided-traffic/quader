@@ -936,6 +936,15 @@ default (the lock conflicts with itself and with row writes, not with reads, `FO
 repository write that names a proxy holds its row `FOR KEY SHARE` (`ShareOutboundProxy`); a delete locks the row `FOR UPDATE` and then
 reads the remote documents that name it, so neither misses the other (Q-REPO-571). Tested by `TestR_REPO_037_TheOutboundProxyOperations`
 ([outbound_proxies_test.go](../../test/integration/api/outbound_proxies_test.go)).
+## A project's provisioning choices (00263)
+
+[00263_ci_project_provisioning](../../internal/meta/postgres/migrations/00263_ci_project_provisioning.sql) is an expand step of
+R-CI-041: `ci_mappings_provisioning_options` lets a mapping of the tier `project:<key>` carry `options.provisioning` only as
+`{"projects": ["<key>"]}`, its own project; the installation's tier still requires an object and every other tier none.
+`CiExchangeLockMappings` reads with each mapping `writer_owns`, whether the user who last wrote it is an active Owner of its project now
+(directly or through a group), and `CiProvisioningWriters` lists the same for the project's page
+([ci_mappings.sql](../../internal/meta/postgres/queries/ci_mappings.sql)).
+
 ## A remote npm version's repository (00252)
 
 [00252_npm_remote_repository](../../internal/meta/postgres/migrations/00252_npm_remote_repository.sql) is an expand step of R-SIG-084:

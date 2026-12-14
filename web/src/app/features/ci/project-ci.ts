@@ -5,17 +5,19 @@ import { asApiError } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { IssuanceList } from './issuance-list';
 import { MappingList } from './mapping-list';
+import { ProjectProvisioningList } from './project-provisioning-list';
 import { ErrorNotice } from '../../shared/error-notice';
 import { PageHeader } from '../../shared/ui/page-header';
 
 /**
  * The CI identity of one project (R-UI-035, Q-CI-26): for an Owner of the project, the issuers the project may use (read-only: issuers are the system
  * administrators' and the Helm values'), the project's mappings with the editor bounded to the
- * project, the dry run over the project's tier and the tokens issued through the project's mappings.
+ * project, the dry run over the project's tier, the pipelines that administer the project (R-CI-041) and the tokens issued through
+ * the project's mappings.
  */
 @Component({
   selector: 'quader-project-ci',
-  imports: [PageHeader, ErrorNotice, DataTable, IssuanceList, MappingList],
+  imports: [PageHeader, ErrorNotice, DataTable, IssuanceList, MappingList, ProjectProvisioningList],
   template: `
     <quader-page-header heading="CI identity" i18n-heading="@@ci.project.heading" />
     <p class="subject" translate="no">{{ project() }}</p>
@@ -54,6 +56,10 @@ import { PageHeader } from '../../shared/ui/page-header';
       <section class="card" aria-labelledby="ci-p-mappings">
         <h2 id="ci-p-mappings" i18n="@@ci.project.mappings">Mappings of the project</h2>
         <quader-ci-mapping-list [project]="project()" [blocked]="loaded() && issuers().length === 0 ? noIssuer : ''" />
+      </section>
+
+      <section class="card" aria-labelledby="ci-p-provisioning">
+        <quader-ci-project-provisioning [project]="project()" />
       </section>
 
       <section class="card" aria-labelledby="ci-p-issuances">

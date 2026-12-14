@@ -135,5 +135,5 @@ func (s *MappingService) PutProvisioning(ctx context.Context, caller Actor, issu
 // principal, in one transaction; expected is optional (errs.AnyRevision). Whatever else names the choice's principal goes in
 // that transaction too (deleteOf).
 func (s *MappingService) DeleteProvisioning(ctx context.Context, caller Actor, issuer, name string, expected int64) error {
-	return s.deleteOf(ctx, caller, issuer, TierProvisioning, name, nil, expected)
+	return s.deleteOf(ctx, caller, issuer, TierProvisioning, name, nil, false, expected)
 }

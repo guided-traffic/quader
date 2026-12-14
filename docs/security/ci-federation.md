@@ -362,8 +362,9 @@ lock, and switching an issuer public revokes its tokens
 | the organization's own CI (an internal GitLab) | `false` | yes, through each contribution an internal user wrote (Q-AUTHZ-430) | yes | yes |
 
 The token's scope is the ceiling of the union, as for every token. A CI token never holds `manage` (not even through a policy or a
-group that grants it), never a system role, no project role, no user identity, no `authenticated` and no
-auto-join group ([R-AUTHZ-002](../spec/authorization.md)), and no capability but the bundle of a provisioning token below. The
+group that grants it), never a system role, no project role but the Owner role of a project's provisioning choice below, no user
+identity, no `authenticated` and no auto-join group ([R-AUTHZ-002](../spec/authorization.md)), and no capability but the bundle of a
+provisioning token below. The
 management API refuses it except for `GET` and `DELETE /api/v1/tokens/current` and the repository-content operations (the gate `ciGate`,
 [Q-CI-18](../spec/ci-federation.md)), so it can neither change an owner nor create a token nor read the issuance records.
 
@@ -380,8 +381,23 @@ as its capabilities while that contribution counts (`provisioningCapabilities` o
 | a provisioning token, choice for all configuration | `projects:*`, `repositories:read-config`, `repositories:write-config`, `policies:*`, `ci:*`, `identities:*`, `limits:*`, `endpoints:*`, `webhooks:*`, `settings:*`, `roles:read`, on every declared operation | `content:bypass`, `content:metadata-read`, `roles:write`, `tokens:*`, `security-settings:write`, `audit:read`, `usage:read`, `vulnerabilities:triage`; a token, a technical token, the SCIM or a Bastion token, a download link's test, a user, an issuer, a choice, the authorization or malware settings, the operator's levers (a maintenance task, the maintenance mode, a malware rescan, a blob's recheck, a storage finding's acknowledgement) ([Q-AUTHZ-448](../spec/authorization.md#q-authz-448--the-guard-is-a-list-of-operations-and-a-check-of-the-principal-a-write-changes)); a group or a service account a system role is bound to |
 | a provisioning token, choice narrowed to projects | the same, on operations whose path names a project the choice covers, `createProject` of such a key, `getVersion`, `getJob` ([Q-AUTHZ-450](../spec/authorization.md#q-authz-450--a-narrowed-choice-is-bound-at-the-gate-by-the-project-an-operation-names)) | the same, and every operation that names no project |
 
-The repository actions do not change: the bundle holds neither `content:bypass` nor `content:metadata-read`, so a provisioning token
-reads and publishes by its mappings' grants alone. Every event a CI token causes names its job (`actor.ci`,
+**A project's provisioning token.** An Owner's choice of a project
+([R-CI-041](../spec/ci-federation.md#r-ci-041--a-projects-owner-chooses-a-pipeline-that-provisions-the-project)) gives no capability. It
+gives the role Owner in that one project, at each request only while its contribution counts, the scope holds `admin` and the user who
+last wrote the choice is an active Owner of the project on the request's grant index, directly or through a group (`ciProvisionedRole`;
+the user's status and groups are the stage's read of the request, `CIPrincipals`, [Q-CI-141](../spec/ci-federation.md#q-ci-141--a-projects-choice-acts-with-its-writers-owner-role-checked-at-every-request)).
+The gate admits it on declared operations whose path names that project; the declaration decides with the role, so an operation only an
+administrator calls answers 403. Beside an installation's choice in the same token it is dropped at the exchange
+([Q-CI-142](../spec/ci-federation.md#q-ci-142--a-projects-choices-are-first-match-among-themselves-and-step-back-before-the-installations)),
+so no capability of the installation's bundle reaches a project through it.
+
+| The token | Holds | Never |
+|---|---|---|
+| a project's choice, writer an active Owner | the role Owner in the choice's project: members, policies, repositories, project CI mappings, project service accounts | a capability, another project, the project's own choices, an administrator's operation (deletion, visibility, storage quota, limit maximum) |
+| a project's choice, writer no longer an Owner, disabled or deleted | nothing of the choice: the project answers as to a non-member (404); the next exchange with `admin` is `scope_not_granted` | |
+
+The repository actions do not change: the bundle holds neither `content:bypass` nor `content:metadata-read`, and a role gives a CI token
+no repository action, so a provisioning token reads and publishes by its mappings' grants alone. Every event a CI token causes names its job (`actor.ci`,
 [Q-AUTHZ-447](../spec/authorization.md#q-authz-447--a-provisioning-write-names-the-job-as-its-actor)). The choice owns the token, and
 disabling, replacing or deleting it revokes the whole token ([Q-CI-128](../spec/ci-federation.md#q-ci-128--a-provisioning-choice-owns-its-token-and-its-end-ends-the-token)).
 
@@ -471,6 +487,7 @@ The gaps of the spec page whose mechanisms this page describes ([ci-federation.m
 - [H-30](../spec/ci-federation.md#h-30--path-only-read-mappings-on-private-issuers-follow-released-paths): path-only read mappings on private issuers follow released paths; dormant while "Public issuer" keeps its default, live only where an administrator switches it off on a GitLab where people other than trusted ones can create groups or projects.
 - [H-2981](../spec/ci-federation.md#h-2981--a-provisioning-pipeline-can-give-lasting-access-to-others), [H-2982](../spec/ci-federation.md#h-2982--whoever-may-push-the-pinned-branch-provisions-the-installation): what a provisioning pipeline writes outlives its token, and whoever may push its branch provisions.
 - [H-3010](../spec/authorization.md#h-3010--a-narrowed-choice-is-bound-by-the-project-of-the-path): a narrowed choice is bound by the project of the path.
+- H-3565 and H-3566 below: what a project's pipeline writes outlives its choice, and whoever may push its branch acts as the project's Owner.
 - [H-2995](../spec/terraform-provider.md#h-2995--a-restriction-made-in-the-screen-is-given-back-by-the-pipelines-next-run),
   [H-3031](../spec/terraform-provider.md#h-3031--an-object-the-pipeline-imported-or-never-changed-carries-no-marker),
   [H-3032](../spec/terraform-provider.md#h-3032--the-notice-names-the-choice-not-the-code-that-declares-the-object-today) (the
@@ -660,3 +677,22 @@ therefore widens what that person's next jobs get. Dormant under the default `de
 `mapping_only`. What makes it real: a mapping whose grant is wider than what most people who trigger it hold. What bounds it: a
 disabled user is refused under either value; a user deleted while a token lives bounds that token to nothing (Q-AUTH-666); the
 exchange's audit event and the issuance record say whether a contribution is bound (`triggeringUserBound`).
+
+### H-3565 · A project's pipeline can give lasting access in its project
+
+Component: the Owner role of a project's provisioning choice ([R-CI-041](../spec/ci-federation.md#r-ci-041--a-projects-owner-chooses-a-pipeline-that-provisions-the-project),
+[Q-CI-143](../spec/ci-federation.md#q-ci-143--a-projects-choice-administers-its-project-with-the-owners-role-on-the-declared-operations)).
+Subject: the token adds members and Owners to the project, writes its policies, CI mappings and project service accounts. What it grants
+outlives the token and the choice: a person it made Owner stays Owner after the choice's writer leaves, and that Owner's own choice then
+works. Live for every project choice since 2026-12-14. What makes it real: a change to the pipeline's configuration that nobody reviews
+(H-3566). What bounds it: the project alone, never another project or the installation; the audit names the job of every such write
+(Q-AUTHZ-447); the project's members page shows every Owner.
+
+### H-3566 · Whoever may push the pinned branch acts as the project's Owner
+
+Component: the pins of a project's choice (Q-CI-122) and its writer's role (Q-CI-141). Subject: a person who may push to or merge into the
+pinned branch at the CI system, who may be no Owner in Quader, perhaps no member at all, changes what the pipeline applies with the
+Owner role of the choice's writer. Quader sees the job's claims, not who wrote the change: branch protection, required reviews and an
+environment's approval are the CI system's. Live for every project choice; one without an environment pin lets every job of the branch do
+it when it asks for `admin`. What makes it real: a branch whose protection allows a push without review, in a repository whose
+contributors are not the project's Owners.

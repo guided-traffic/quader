@@ -14094,10 +14094,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CI
 
-110 questions on [spec/ci-federation.md](spec/ci-federation.md).
+113 questions on [spec/ci-federation.md](spec/ci-federation.md).
 
 <details>
-<summary>Q-CI: 110 questions</summary>
+<summary>Q-CI: 113 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14211,6 +14211,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CI-136](spec/ci-federation.md#q-ci-136--what-a-choice-administers-is-chosen-in-the-plain-path) | What a choice administers is chosen in the plain path | Decided by the development agent on 2026-12-10 in building the screen of R-CI-040 | (a) The pipeline and what it administers in the form, "All configuration" the value of the field; name, reads, lifetime and description behind **More settings** | — |
 | [Q-CI-137](spec/ci-federation.md#q-ci-137--the-screen-fills-in-a-choices-name-priority-and-reads) | The screen fills in a choice's name, priority and reads | Decided by the development agent on 2026-12-10 in building the screen of R-CI-040 | (a) The screen fills them in, editable behind **More settings** | — |
 | [Q-CI-140](spec/ci-federation.md#q-ci-140--the-snippet-of-a-provisioning-choice-is-a-tier-of-the-snippet-route) | The snippet of a provisioning choice is a tier of the snippet route | Decided by the development agent on 2026-12-11 | (a) `tier=provisioning` on the instance route | [ADR-350](#adr-350--the-module-quader-project-asks-the-server-for-its-condition-and-addresses-and-a-choices-job-is-a-tier-of-the-snippet) |
+| [Q-CI-141](spec/ci-federation.md#q-ci-141--a-projects-choice-acts-with-its-writers-owner-role-checked-at-every-request) | A project's choice acts with its writer's Owner role, checked at every request | Decided by the development agent on 2026-12-14 | (a) Checked at every request and at the exchange | — |
+| [Q-CI-142](spec/ci-federation.md#q-ci-142--a-projects-choices-are-first-match-among-themselves-and-step-back-before-the-installations) | A project's choices are first-match among themselves and step back before the installation's | Decided by the development agent on 2026-12-14 | (a), and the installation's choice first. | — |
+| [Q-CI-143](spec/ci-federation.md#q-ci-143--a-projects-choice-administers-its-project-with-the-owners-role-on-the-declared-operations) | A project's choice administers its project with the Owner's role on the declared operations | Decided by the development agent on 2026-12-14 | (a) The role Owner in its project, on the operations declared for provisioning | — |
 
 </details>
 
@@ -17180,10 +17183,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1028 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1030 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1028 questions</summary>
+<summary>Q-UI: 1030 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18215,6 +18218,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2084](spec/api-and-ui.md#q-ui-2084--copy-to-stands-in-the-version-menu-of-the-main-installation-not-in-the-shared-view) | Copy to… stands in the version menu of the main installation, not in the shared view | Decided by the development agent on 2026-12-13 | (a) **Copy to…** first in the version's menu of the main installation's page, above the deprecation's and the yank's acts | — |
 | [Q-UI-2085](spec/api-and-ui.md#q-ui-2085--trash-can-in-a-repositorys-menu-is-decided-on-the-repositorys-root) | Trash can in a repository's menu is decided on the repository's root | Decided by the development agent on 2026-12-14 | (a) `deploy` or `manage` at the repository's root, one batched check (R-UI-005); the page's **Restore** for `deploy` and `delete` there, **Delete permanently** for `delete` or `manage` | — |
 | [Q-UI-2086](spec/api-and-ui.md#q-ui-2086--a-deletions-details-show-its-first-eight-files-and-count-the-rest) | A deletion's details show its first eight files and count the rest | Decided by the development agent on 2026-12-14 | (a) The first eight files with their sizes and checksums, then "and N more files" | — |
+| [Q-UI-2088](spec/api-and-ui.md#q-ui-2088--a-projects-provisioning-pipelines-are-a-section-of-its-ci-page) | A project's provisioning pipelines are a section of its CI page | Decided by the development agent on 2026-12-14 | (a) A section of the project's CI page, below its mappings, with its own heading and the manual's link | — |
+| [Q-UI-2089](spec/api-and-ui.md#q-ui-2089--the-projects-dialog-says-what-the-pipeline-administers-instead-of-asking) | The project's dialog says what the pipeline administers instead of asking | Decided by the development agent on 2026-12-14 | (a) The same dialog; in a project the fieldset gives way to one line that names the project and says it acts with the Owner's role | — |
 
 </details>
 

@@ -595,12 +595,12 @@ func (s *MappingService) CreateDelegatedTx(ctx context.Context, tx meta.Tx, call
 
 // ReplaceDelegated replaces a mapping of the delegation's tier under If-Match, within its bounds.
 func (s *MappingService) ReplaceDelegated(ctx context.Context, caller Actor, issuer, id, name string, expected int64, in MappingInput) (MappingResult, error) {
-	return s.replace(ctx, caller, issuer, name, DelegationTier(id), nil, expected, in)
+	return s.replace(ctx, caller, issuer, name, DelegationTier(id), nil, false, expected, in)
 }
 
 // DeleteDelegated deletes a mapping of the delegation's tier, revokes its tokens and deletes its principal.
 func (s *MappingService) DeleteDelegated(ctx context.Context, caller Actor, issuer, id, name string, expected int64) error {
-	return s.deleteOf(ctx, caller, issuer, DelegationTier(id), name, nil, expected)
+	return s.deleteOf(ctx, caller, issuer, DelegationTier(id), name, nil, false, expected)
 }
 
 // EvaluateDelegated is the dry run over the delegation's tier only: a delegate sees the trace of no other tier.

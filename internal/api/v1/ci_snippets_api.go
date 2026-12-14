@@ -52,7 +52,7 @@ func (s *Server) GetCiSnippet(w http.ResponseWriter, r *http.Request, issuer, ki
 		}
 		req := snippetRequest(r.Context(), kind, params.Mapping, format)
 		if params.Tier != nil {
-			req.Tier = string(*params.Tier)
+			req.Tier = *params.Tier
 		}
 		text, err = svc.Snippet(r.Context(), issuer, req)
 	}

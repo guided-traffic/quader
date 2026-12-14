@@ -4,11 +4,11 @@ Status: built in beta phase 5 (2026-11-03) for GitLab: R-CI-001 to R-CI-021 and 
 [ci-federation.md](../developer/ci-federation.md); GitHub, Bitbucket and every other CI system (R-CI-025, R-CI-026, R-CI-031 to
 R-CI-034) by package P1, the issuers available to projects (R-CI-035) by package P2, the CI view (R-CI-036) by package P3, the
 provider connections (R-CI-037) by package P4, the pipeline picker (R-CI-038) by package P5 and the read of every job of an issuer
-(R-CI-039) by package P7. R-CI-023 (delegated mapping management) is built in its server and API on 2026-12-07 and its screens on 2026-12-08. R-CI-024 is built in its server, API and screens on 2026-12-09; of R-CI-027 the snippet for the delegate who owns a mapping; its snippets of GitLab, GitHub and Bitbucket are built (P1). R-CI-022
+(R-CI-039) by package P7. R-CI-023 (delegated mapping management) is built in its server and API on 2026-12-07 and its screens on 2026-12-08. R-CI-024 is built in its server, API and screens on 2026-12-09; R-CI-027's snippets of GitLab, GitHub and Bitbucket are built (P1), its snippet for the delegate who owns a mapping on 2026-12-14 (RS-19). R-CI-022
 is withdrawn by the owner
 ([Q-CI-71](#q-ci-71--a-pipeline-signs-in-with-its-jobs-oidc-id-token-only)). R-CI-040, the pipeline that provisions the installation,
 is built in its server and API on 2026-12-10 (package TFP-1) and its screen the same day (package TFP-2); R-CI-041, the pipeline that provisions a project, is
-specified, not built.
+built on 2026-12-14 (RS-19).
 
 This page specifies how a CI job gets Quader permissions without a stored secret. The job asks its CI system for an OIDC ID
 token addressed to Quader and exchanges it at `POST /api/v1/auth/oidc/token` for a short-lived `qdr_cit_` token (INV-8,
@@ -2864,13 +2864,14 @@ other answers 422 `kind_not_available`, and a recipe's job side is a page of the
   (R-CI-017).
 
 The snippet contains no secret. Required permission: system administrator, or the delegate who
-owns the mapping.
+owns the mapping (`?tier=delegation:<id>`, the declaration's `ciDelegation`, as the delegation's dry run).
 
 The operation itself is MVP for `gitlab-ci` and the formats npm and NuGet: R-API-035 declares it and R-UI-035 shows it (an
 Owner of a project reads the snippet of a mapping of its project through
 `GET /api/v1/projects/{projectKey}/ci/issuers/{issuer}/snippets/{kind}`, Q-CI-37). The `github-actions` and `bitbucket-pipelines` snippets
-are built with package P1 ([mappings_snippet_providers.go](../../internal/ci/mappings_snippet_providers.go)). Not built: the delegate who owns
-the mapping reads its snippet (the instance route takes no tier, the project route serves the project's tier only). The `.npmrc` or
+are built with package P1 ([mappings_snippet_providers.go](../../internal/ci/mappings_snippet_providers.go)). The delegate who owns the
+mapping reads its snippet with `tier=delegation:<id>` on the instance route, from its editor's **CI snippet** (built 2026-12-14, RS-19;
+a delegation's tier with a project answers 422 on `/tier`). The `.npmrc` or
 `nuget.config` lines name the repositories the mapping's inline grants name by key and whose format is the client's, at
 their addresses `/api/<format>/<projectKey>/<repoKey>/`; a
 mapping that names none (patterns, classes, templates, policies) gets a placeholder the administrator replaces. The job of `terraform`
@@ -2880,7 +2881,7 @@ mapping that names none (patterns, classes, templates, policies) gets a placehol
 `hashicorp/terraform` with its entrypoint cleared, and the hidden job `.quader` installs curl and jq with `apk` on an Alpine image
 ([Q-CI-133](#q-ci-133--the-hidden-job-installs-curl-and-jq-with-the-images-own-package-manager)). The UI shows it on the CI identity screen
 ([api-and-ui.md](api-and-ui.md), UI-049) with a copy button. With `tier=provisioning`, `mapping` names a provisioning choice of the
-issuer (R-CI-040) and the snippet is its Terraform job ([terraform-provider.md](terraform-provider.md) R-TFP-012,
+issuer (R-CI-040), or on the project route the project's choice (R-CI-041), and the snippet is its Terraform job ([terraform-provider.md](terraform-provider.md) R-TFP-012,
 [Q-CI-140](#q-ci-140--the-snippet-of-a-provisioning-choice-is-a-tier-of-the-snippet-route)), built on 2026-12-11 (TFP-7). Bitbucket's
 step installs curl and jq where its image lacks them, for every format.
 
@@ -3459,15 +3460,83 @@ audit events (`actor.ci`, [event.go](../../internal/audit/event.go)), the end of
 ### R-CI-041 · A project's Owner chooses a pipeline that provisions the project
 Priority: **P1** · Covers: quader-only
 
-Not built; later than R-CI-040 ([Q-CI-124](#q-ci-124--a-projects-provisioning-pipeline-follows-the-installations)). An Owner of a
-project chooses, on an issuer available to projects (R-CI-035), a pipeline that administers that project: its members, policies,
-repositories and project CI mappings, as the Owner's own administration through a session does (R-AUTHZ-026). The choice is a
-mapping of the project's tier with `provisioning: {"projects": ["<projectKey>"]}`; it never gives more than the Owner's role in that
-project, never another project, and it ends when its writer stops being an Owner. Gate, guard and audit are R-CI-040's.
+Built on 2026-12-14 (RS-19), later than R-CI-040 ([Q-CI-124](#q-ci-124--a-projects-provisioning-pipeline-follows-the-installations)).
+An Owner of a project chooses, on an issuer available to projects (R-CI-035), a pipeline that administers that project: its members,
+policies, repositories and project CI mappings, as the Owner's own administration through a session does (R-AUTHZ-026). It never gives
+more than the Owner's role in that project, never another project, and it ends when its writer stops being an Owner. Gate, guard and
+audit are R-CI-040's.
+
+```mermaid
+flowchart LR
+  accTitle: What a project's provisioning choice gives a job
+  accDescr: A job whose exchange asks for admin and that a project's choice matches gets a token with the choice's contribution; at each request the token holds the role Owner in the choice's project only while the user who wrote the choice is an active Owner of it now; the gate admits it only on operations declared for provisioning whose path names that project.
+  J[job, scope admin] -->|exchange| X{choice matches,<br/>writer an Owner?}
+  X -->|no| R[scope_not_granted]
+  X -->|yes| T[CI token]
+  T -->|each request| W{writer still an<br/>active Owner?}
+  W -->|yes| O[role Owner in its project,<br/>declared operations only]
+  W -->|no| N[no role: the project<br/>answers 404]
+```
+
+- **The choice is a mapping of the project's tier** `project:<key>` whose `options.provisioning` is `{"projects": ["<key>"]}`, its own
+  project alone ([Q-CI-143](#q-ci-143--a-projects-choice-administers-its-project-with-the-owners-role-on-the-declared-operations)). Its
+  principal and reference are a project mapping's, `<issuer>/<key>/<name>`; it shares the tier's names and priorities with the project's
+  mappings. The schema's check `ci_mappings_provisioning_options` allows that value only (migration 00263), and a frozen contribution
+  that names another project, several, all or the triggering user is refused as a storage fault (`checkTier`).
+- **Routes:** `GET /api/v1/projects/{projectKey}/ci/provisioning` (the choices of every issuer, each with `lastExchangeAt` and
+  `chosenBy`: the user who last wrote it and whether that user is an Owner now) and
+  `GET|PUT|DELETE /api/v1/projects/{projectKey}/ci/provisioning/{issuer}/{name}`. `PUT` creates without `If-Match` (201) and replaces with
+  it; a mapping of the name that is no choice answers 409; `provisioning` may be left out and is otherwise exactly the project (422
+  `invalid_value`). A Maintainer or an Owner reads; only an Owner writes a choice (403 `forbidden` for anyone else, a system administrator
+  included, [Q-CI-141](#q-ci-141--a-projects-choice-acts-with-its-writers-owner-role-checked-at-every-request)); an Owner or a holder of
+  `ci:write` removes one. Writes need a recent sign-in for a session; a CI token is refused 403 `ci_token_restricted` (the writes declare
+  no `x-quader-ci`, and the guard's list of Q-AUTHZ-448 names them). The project's ordinary mapping routes never reach a choice (404),
+  and its list leaves them out. The save rules are a project mapping's and a choice's (R-CI-010 to R-CI-012, R-CI-035, Q-CI-122,
+  Q-CI-126).
+- **The exchange.** With `admin` in its scope (Q-CI-121), a project's choices are first-match among themselves beside the project's other
+  mappings ([Q-CI-142](#q-ci-142--a-projects-choices-are-first-match-among-themselves-and-step-back-before-the-installations)). The
+  exchange keeps a choice only while its writer is an active Owner of the project at the exchange (`writer_owns` of
+  `CiExchangeLockMappings`); with no choice left it answers 400 `invalid_scope` [`scope_not_granted`]. Where the installation's choice
+  contributes, the project's choice does not.
+- **The role.** The token holds the role Owner in the choice's project, never a capability, at each request only while the choice
+  counts (`ciContributes`), its scope holds `admin` and the choice's writer is, as the request's stage read it, an active user who is an
+  Owner of the project directly or through a group (`ciProvisionedRole` of
+  [authz/provisioning.go](../../internal/authz/provisioning.go)). Whoever stops being an Owner, is disabled or is deleted ends what the
+  choice gives within the revocation bound, with nothing to clean up; the project then answers the token as it answers a non-member
+  (404).
+- **The gate.** The token is admitted on the operations that declare `x-quader-ci: provisioning` and whose path names its project
+  (Q-CI-123, [authorization.md](authorization.md) Q-AUTHZ-450), and the operation's declaration then decides with the role: an operation
+  for an Owner, a Maintainer or a member admits it, an operation only an administrator may call (a storage quota, a limit maximum,
+  the project's visibility, its deletion) answers 403 as it does a session's Owner.
+- **Revocation:** disabling, replacing or deleting a choice ends its tokens (R-CI-017, Q-CI-128).
+- **Audit:** every event the token causes names the job ([authorization.md](authorization.md) Q-AUTHZ-447).
+- **The screen:** the project's **CI identity** page, section **Pipelines that administer the project**, between its mappings and its
+  issued tokens, never a step of a creation flow ([api-and-ui.md](api-and-ui.md) R-UI-035,
+  [Q-UI-2088](api-and-ui.md#q-ui-2088--a-projects-provisioning-pipelines-are-a-section-of-its-ci-page)). One row per choice: the pipeline
+  (repository, issuer, branch, environment), **Chosen by**, with "No longer an Owner: the pipeline administers nothing until an Owner
+  chooses it again." where its writer is not, and the last exchange; empty, "No pipeline administers this project." **Choose a pipeline**
+  (an Owner's) opens R-CI-040's dialog for the project, without a choice of what it administers: one line says that it administers the
+  project with the Owner's role and stops when the Owner is no longer one
+  ([Q-UI-2089](api-and-ui.md#q-ui-2089--the-projects-dialog-says-what-the-pipeline-administers-instead-of-asking)); **More settings**
+  fills in the project's Terraform repositories by key. A row's chevron opens its job from the project's snippet route
+  (`tier=provisioning`).
+
+Built: the tier's rules ([mappings_provisioning_project.go](../../internal/ci/mappings_provisioning_project.go),
+[claims/grants.go](../../internal/ci/claims/grants.go) `checkTier`, migration
+[00263](../../internal/meta/postgres/migrations/00263_ci_project_provisioning.sql)), the routes
+([ci_project_provisioning_api.go](../../internal/api/v1/ci_project_provisioning_api.go)), the selection and the exchange's writer check
+([select.go](../../internal/ci/select.go), [exchange_tx.go](../../internal/ci/exchange_tx.go) `withOwnedChoices`), the role
+([authz/provisioning.go](../../internal/authz/provisioning.go)), the section and the dialog
+([project-provisioning-list.ts](../../web/src/app/features/ci/project-provisioning-list.ts),
+[provisioning-dialog.ts](../../web/src/app/features/ci/provisioning-dialog.ts)); tested by
+`TestR_CI_041_AnOwnersChoiceAdministersTheProjectWhileTheOwnerIsOne`
+([project_provisioning_test.go](../../test/integration/ci/project_provisioning_test.go)) and the unit tests `TestR_CI_041_*`.
 
 **Acceptance criteria**
 
 - An Owner's provisioning choice lets the job add a member to the Owner's project; the job's write in another project answers 403.
+- Once the choice's writer is no longer an Owner of the project, the job's token no longer administers it and the next exchange with
+  `admin` answers `scope_not_granted`.
 
 ## Examples
 
@@ -6716,6 +6785,68 @@ The job of a choice differs from a mapping's Terraform job where a choice needs 
 
 **Applied in the spec:** R-CI-027, R-CI-040, [terraform-provider.md](terraform-provider.md) R-TFP-012;
 [mappings_snippet.go](../../internal/ci/mappings_snippet.go) `Snippet`.
+
+### Q-CI-141 · A project's choice acts with its writer's Owner role, checked at every request
+
+Status: **Decided by the development agent on 2026-12-14** (RS-19) — selected from the options below; it stands until the owner objects.
+
+R-CI-041: the choice "ends when its writer stops being an Owner". The writer is the user who last wrote the choice
+(`ci_mappings.updated_by`, the contribution's `Writer`), whom the request's stage reads already for Q-AUTHZ-430 (`CIPrincipals`).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Checked at every request and at the exchange (chosen) | the role holds while the writer is an active Owner on the request's grant index; the exchange keeps a choice only then | no state to keep in step: a removal, a lowered role, a group change, a disabled or deleted user ends it within the revocation bound, a role given back restores it | one membership lookup per request of such a token, on the index already in memory |
+| (b) An event of the membership write disables the choice | | the choice's state says it at once | every path that ends a role (a member's removal, a group's change, SCIM, a user's deletion) has to raise it; one forgotten path leaves a working choice |
+| (c) The writer's role frozen at the exchange | | no lookup | a token outlives the role it was issued for |
+
+Only an Owner writes a choice, a system administrator included only when an Owner: the role the choice acts with is the writer's, and an
+administrator who is no Owner would give the pipeline a role nobody holds. Removing it is an Owner's or a `ci:write` holder's.
+
+**Choice:** (a). **Rationale:** the rule is a property of each request, as every other role in force is (R-AUTHZ-026); nothing has to
+remember to switch it off.
+
+**Applied in the spec:** R-CI-041; [authz/provisioning.go](../../internal/authz/provisioning.go) `ciProvisionedRole`,
+[exchange_tx.go](../../internal/ci/exchange_tx.go) `withOwnedChoices`,
+[ci_project_provisioning_api.go](../../internal/api/v1/ci_project_provisioning_api.go) `requireOwner`.
+
+### Q-CI-142 · A project's choices are first-match among themselves and step back before the installation's
+
+Status: **Decided by the development agent on 2026-12-14** (RS-19) — selected from the options below; it stands until the owner objects.
+
+A project's choice is a mapping of the project's tier, where the first match decides (R-CI-009).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The tier's choices decide among themselves, beside its mappings (chosen) | a matching mapping of the project never hides its choice, a choice never hides the mapping | the job that publishes and provisions keeps both; one choice per project and job | a second first-match inside one tier |
+| (b) One first match over the whole tier | | R-CI-009 unchanged | a publish mapping of a lower priority number silently disables the choice, or the reverse |
+
+Where the installation's choice contributes to the same token, the project's choice is dropped: the installation's bundle holds
+capabilities for every operation its projects name, and a project's choice beside it would carry them into a project the installation's
+choice does not cover.
+
+**Choice:** (a), and the installation's choice first. **Rationale:** neither kind of mapping can switch off the other by its priority, and
+no capability crosses into a project its choice does not name.
+
+**Applied in the spec:** R-CI-041; [select.go](../../internal/ci/select.go) `decisionGroup`, `withoutProjectChoices`.
+
+### Q-CI-143 · A project's choice administers its project with the Owner's role on the declared operations
+
+Status: **Decided by the development agent on 2026-12-14** (RS-19) — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The role Owner in its project, on the operations declared for provisioning (chosen) | the declaration of each operation decides as for a session's Owner: members, policies, repositories, project CI mappings, project service accounts, limits assignments; an operation only an administrator calls answers 403 | no second permission model; R-CI-040's gate and guard apply unchanged | an operation an Owner may call but that is not declared for provisioning stays closed to the pipeline |
+| (b) The bundle of Q-AUTHZ-445 narrowed to the project | | one mechanism with the installation's | the bundle holds what an Owner does not (a storage quota, a limit maximum, the project's deletion): more than the Owner's role |
+| (c) A list of operations of its own | | exact | a third list beside the declarations and the guard |
+
+Never: another project (the gate's path bound and the role's project), the project's own choices (their writes declare no
+`x-quader-ci`), anything of the installation's tier, a capability, and content beyond its ordinary grants (a role gives a CI token no
+repository action, R-AUTHZ-014).
+
+**Choice:** (a). **Rationale:** "never more than the Owner's role" is the role itself, and the declarations already say which operations a
+pipeline may call.
+
+**Applied in the spec:** R-CI-041; [authz/project.go](../../internal/authz/project.go) `RoleOn`, `MembershipsOn`.
 
 ## What this does not cover
 

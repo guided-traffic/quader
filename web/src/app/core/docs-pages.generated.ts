@@ -286,6 +286,7 @@ export interface DocPages {
     | 'which-ci-issuer-searches-where'
     | 'who-does-what';
   'administer/provisioning-pipelines':
+    | 'a-pipeline-for-one-project'
     | 'a-project-in-one-block'
     | 'choose-the-pipeline'
     | 'remove-a-choice'

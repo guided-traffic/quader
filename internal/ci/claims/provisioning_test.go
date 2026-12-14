@@ -122,3 +122,49 @@ func TestR_CI_040_AChoiceCoversItsProjects(t *testing.T) {
 		t.Errorf("union with all %+v", u)
 	}
 }
+
+// R-CI-041: a project's provisioning choice saves under the rules of a choice in its project's tier, and its frozen contribution
+// administers its own project alone, without the triggering user; a project's other mapping names nothing it administers.
+func TestR_CI_041_AProjectsChoiceAdministersItsProjectAlone(t *testing.T) {
+	f := provisioningIssuer()
+	f.Project = "web"
+	own := &claims.Provisioning{Projects: []string{"web"}}
+	if _, _, err := check(t, f, provisioningInput(t, provisioningEnvMatch, own)); err != nil {
+		t.Fatalf("the project's choice: %v", err)
+	}
+	in := provisioningInput(t, provisioningEnvMatch, own)
+	in.Grants.TriggeringUser = &claims.TriggeringUser{LoginProvider: "gitlab"}
+	refused(t, f, in, reason.DerivedGrantNotAllowedInTier, "/grants/triggeringUser")
+	plainFacts := provisioningIssuer()
+	plainFacts.Project, plainFacts.Provisioning = "web", false
+	grant := npmPublish()
+	grant.Repositories = []string{"npm-internal"}
+	plain := input(t, publishMatch, claims.Spec{Inline: []claims.InlineGrant{grant}})
+	plain.Options.Provisioning = own
+	refused(t, plainFacts, plain, reason.InvalidValue, "/provisioning")
+
+	choice := mapping("ci:gitlab-com/web/provision", "m-1", "project:web", &claims.FrozenProject{Key: "web", ID: "p-7"})
+	choice.Provisioning = own
+	if err := frozenOf(t, choice).Check(); err != nil {
+		t.Fatalf("the project's choice in a bundle: %v", err)
+	}
+	user := "0b5c6f7e-0000-4000-8000-0000000000u1"
+	for name, change := range map[string]func(*claims.FrozenMapping){
+		"another project": func(m *claims.FrozenMapping) { m.Provisioning = &claims.Provisioning{Projects: []string{"shop"}} },
+		"two projects": func(m *claims.FrozenMapping) {
+			m.Provisioning = &claims.Provisioning{Projects: []string{"web", "shop"}}
+		},
+		"every project":       func(m *claims.FrozenMapping) { m.Provisioning = &claims.Provisioning{All: true} },
+		"a glob":              func(m *claims.FrozenMapping) { m.Provisioning = &claims.Provisioning{Projects: []string{"w*"}} },
+		"the triggering user": func(m *claims.FrozenMapping) { m.TriggeringUser = &user },
+		"a delegation's tier": func(m *claims.FrozenMapping) { m.Tier, m.Project = "delegation:d-1", nil },
+		"the every-job tier":  func(m *claims.FrozenMapping) { m.Tier, m.Project = claims.TierEveryJob, nil },
+		"the system tier":     func(m *claims.FrozenMapping) { m.Tier, m.Project = "system", nil },
+	} {
+		bad := choice
+		change(&bad)
+		if err := frozenOf(t, bad).Check(); err == nil {
+			t.Errorf("a choice naming %s passed Check", name)
+		}
+	}
+}

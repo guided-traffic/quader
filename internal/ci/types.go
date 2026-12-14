@@ -153,7 +153,7 @@ func (i Issuer) FactsOf(m Mapping) claims.IssuerFacts {
 	f := i.Facts(m.Project)
 	f.EveryJob = m.Tier == TierEveryJob
 	f.Delegation = m.Delegation != ""
-	f.Provisioning = m.Tier == TierProvisioning
+	f.Provisioning = m.Choice()
 	return f
 }
 
@@ -293,6 +293,14 @@ type Mapping struct {
 	// It stays as it is and contributes nothing until the issuer is available again.
 	Suspended bool
 }
+
+// Choice reports whether the mapping is a provisioning choice: a mapping of the provisioning tier (R-CI-040) or a project's
+// choice (R-CI-041), the one kind of mapping that names what it administers.
+func (m Mapping) Choice() bool { return m.Tier == TierProvisioning || m.Options.Provisioning != nil }
+
+// ProjectChoice reports whether the mapping is a project's provisioning choice (R-CI-041): a mapping of the project's tier
+// that administers that project. Its routes are the project's provisioning routes, never those of the project's mappings.
+func (m Mapping) ProjectChoice() bool { return m.Project != "" && m.Options.Provisioning != nil }
 
 // PrincipalName is the name of the mapping's principal: "<issuer>/<name>" for a mapping of the system
 // tier, "<issuer>/<project>/<name>" for one of a project's tier (R-CI-009, Q-AUTHZ-214).

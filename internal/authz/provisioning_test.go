@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -109,4 +110,69 @@ func TestR_CI_040_TheBundleHoldsWithinItsProjects(t *testing.T) {
 			t.Error("a deleted choice for all still widens the bound")
 		}
 	})
+}
+
+// projectChoice is a contribution of a provisioning choice of the project key (R-CI-041), last written by writer.
+func projectChoice(name, key, id, writer string) claims.FrozenMapping {
+	m := projectTier(name, key, id)
+	m.Provisioning, m.Writer = &claims.Provisioning{Projects: []string{key}}, writer
+	return m
+}
+
+// R-CI-041, Q-CI-141: a project's provisioning choice gives a CI token the role Owner in its project, and in no other, while its
+// scope holds admin and the user who wrote the choice is, at this request, active and an Owner of the project, directly or
+// through a group; it gives no capability of the installation's bundle.
+func TestR_CI_041_AProjectsChoiceActsWithItsWritersOwnerRole(t *testing.T) {
+	f := ciFixture()
+	f.member(idProjWeb, idAlice, "owner").member(idProjWeb, idWeb, "owner").member(idProjWeb, idBob, "maintainer")
+	e := newTestEngine(t, f, nil)
+	idx, err := e.Begin(t.Context(), aliceSub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := func(admin bool, writer CIPrincipal) Subject {
+		sub := withPrincipals(frozenOf("101", projectChoice("gitlab-internal/web/provision", "web", idProjWeb, writer.ID)), writer)
+		sub.Scope = &scope.Scope{Admin: admin}
+		return sub
+	}
+	alice := active(idAlice, principal.KindUser)
+	disabled := alice
+	disabled.Active = false
+	for _, tc := range []struct {
+		name string
+		sub  Subject
+		want ProjectRole
+	}{
+		{"a direct Owner's choice gives Owner", at(true, alice), ProjectRoleOwner},
+		{"an Owner through a group gives Owner", at(true, active(idBob, principal.KindUser, idWeb)), ProjectRoleOwner},
+		{"a writer who is a Maintainer only gives nothing", at(true, active(idBob, principal.KindUser)), ProjectRoleNone},
+		{"a disabled writer gives nothing", at(true, disabled), ProjectRoleNone},
+		{"without admin in the scope the choice gives nothing", at(false, alice), ProjectRoleNone},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := e.RoleOn(idx, tc.sub, "web"); got != tc.want {
+				t.Errorf("role %v, want %v", got, tc.want)
+			}
+		})
+	}
+	unread := at(true, alice)
+	unread.CIPrincipals = nil
+	if got := e.RoleOn(idx, unread, "web"); got != ProjectRoleNone {
+		t.Errorf("a writer the stage did not read: role %v", got)
+	}
+	sub := at(true, alice)
+	if got := e.RoleOn(idx, sub, "shop"); got != ProjectRoleNone {
+		t.Errorf("role in another project %v", got)
+	}
+	if got := e.MembershipsOn(idx, sub); len(got) != 1 || got[0].Key != "web" || got[0].Role != ProjectRoleOwner {
+		t.Errorf("memberships %+v, want Owner of web alone", got)
+	}
+	if got := e.MembershipsOn(idx, at(true, active(idBob, principal.KindUser))); len(got) != 0 {
+		t.Errorf("memberships of a Maintainer's choice %+v", got)
+	}
+	for _, c := range Capabilities() {
+		if e.HoldsOn(idx, sub, string(c)) {
+			t.Errorf("the project's choice holds %s", c)
+		}
+	}
 }

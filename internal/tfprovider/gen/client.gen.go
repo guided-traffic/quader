@@ -1162,6 +1162,12 @@ type AnsibleSettings struct {
 	FetchDocumentation *bool `json:"fetchDocumentation,omitempty"`
 }
 
+// CiChoiceWriter The user a project's provisioning choice acts for (R-CI-041, Q-CI-141): who last wrote it, and whether that user is an active Owner of the project now. The choice administers nothing while `owner` is false. `name` is empty when the user no longer exists. Present on `GET /api/v1/projects/{projectKey}/ci/provisioning` only.
+type CiChoiceWriter struct {
+	Name  string `json:"name"`
+	Owner bool   `json:"owner"`
+}
+
 // CiCondition A node of a condition tree (R-CI-010): a combinator (exactly one of `all`, `any`, `not`) or a leaf (`claim` or `path`
 // with exactly one operator). At most depth 4, 64 leaves, 256 values in an `in` list. `{"everyJob": true}` is the whole
 // condition of an issuer's every-job mapping and stands nowhere else (`422 every_job_tier_only`, R-CI-039).
@@ -1338,8 +1344,10 @@ type CiKeySummary struct {
 
 // CiMapping An identity mapping with its resolved defaults (R-CI-009). `warnings` is present on the answer of a save only.
 type CiMapping struct {
-	CreatedAt time.Time `json:"createdAt"`
-	CreatedBy string    `json:"createdBy"`
+	// ChosenBy The user a project's provisioning choice acts for (R-CI-041, Q-CI-141): who last wrote it, and whether that user is an active Owner of the project now. The choice administers nothing while `owner` is false. `name` is empty when the user no longer exists. Present on `GET /api/v1/projects/{projectKey}/ci/provisioning` only.
+	ChosenBy  *CiChoiceWriter `json:"chosenBy,omitempty"`
+	CreatedAt time.Time       `json:"createdAt"`
+	CreatedBy string          `json:"createdBy"`
 
 	// Delegation The ID of the delegation of a mapping of the tier `delegation:<id>` (R-CI-023).
 	Delegation  *string `json:"delegation,omitempty"`
@@ -1353,7 +1361,7 @@ type CiMapping struct {
 	// Labels The picker's display texts of the values the condition compares (R-CI-038), empty for none.
 	Labels map[string]string `json:"labels"`
 
-	// LastExchangeAt The newest exchange the choice contributed to; present on `GET /api/v1/ci/provisioning` only.
+	// LastExchangeAt The newest exchange the choice contributed to; present on the lists of provisioning choices only.
 	LastExchangeAt *time.Time `json:"lastExchangeAt,omitempty"`
 
 	// ManagedBy The pipeline that wrote the mapping last (R-TFP-013); on the read of one mapping of the system tier or a project's and on the answer of its save.
@@ -1377,13 +1385,13 @@ type CiMapping struct {
 	// Project The project key of a project mapping.
 	Project *string `json:"project,omitempty"`
 
-	// Provisioning What a provisioning choice administers (R-CI-040, authorization.md Q-AUTHZ-445): `all`, the whole configuration, or the projects by key and pattern (`*` and `?`), at most 64. A choice of projects is admitted only on operations of a project it names and creates only such a project; an operation without a project answers `403 ci_token_restricted`. Required on a provisioning choice, refused on every other mapping (`422 invalid_value`).
+	// Provisioning What a provisioning choice administers (R-CI-040, authorization.md Q-AUTHZ-445): `all`, the whole configuration, or the projects by key and pattern (`*` and `?`), at most 64. A choice of projects is admitted only on operations of a project it names and creates only such a project; an operation without a project answers `403 ci_token_restricted`. Required on a provisioning choice of the installation, refused on every other mapping (`422 invalid_value`). A project's choice administers its own project, `{"projects": ["<key>"]}`, with the role Owner instead of the bundle (R-CI-041).
 	Provisioning *CiProvisioning `json:"provisioning,omitempty"`
 
 	// Suspended Derived, present and `true` only on a project mapping whose issuer is not available to projects: it is kept and contributes nothing until the issuer is available again (R-CI-035).
 	Suspended *bool `json:"suspended,omitempty"`
 
-	// Tier `system`, `every-job` (the issuer's every-job mapping, R-CI-039), `provisioning` (a pipeline that provisions the installation, R-CI-040), `project:<key>` or `delegation:<id>` (R-CI-023).
+	// Tier `system`, `every-job` (the issuer's every-job mapping, R-CI-039), `provisioning` (a pipeline that provisions the installation, R-CI-040), `project:<key>` (a project's mapping, or with `provisioning` its provisioning choice, R-CI-041) or `delegation:<id>` (R-CI-023).
 	Tier string `json:"tier"`
 
 	// UnconfirmedProtection The note of R-CI-032, derived: the mapping writes and its issuer's CI system confirms no branch protection. `branch`: the repository and branch are pinned, everyone who can push to the branch can publish; `identity`: the token names no repository or branch, every pipeline that may use the pinned identity can publish. null otherwise.
@@ -1437,7 +1445,7 @@ type CiMappingInput struct {
 	Priority int     `json:"priority"`
 	Project  *string `json:"project,omitempty"`
 
-	// Provisioning What a provisioning choice administers (R-CI-040, authorization.md Q-AUTHZ-445): `all`, the whole configuration, or the projects by key and pattern (`*` and `?`), at most 64. A choice of projects is admitted only on operations of a project it names and creates only such a project; an operation without a project answers `403 ci_token_restricted`. Required on a provisioning choice, refused on every other mapping (`422 invalid_value`).
+	// Provisioning What a provisioning choice administers (R-CI-040, authorization.md Q-AUTHZ-445): `all`, the whole configuration, or the projects by key and pattern (`*` and `?`), at most 64. A choice of projects is admitted only on operations of a project it names and creates only such a project; an operation without a project answers `403 ci_token_restricted`. Required on a provisioning choice of the installation, refused on every other mapping (`422 invalid_value`). A project's choice administers its own project, `{"projects": ["<key>"]}`, with the role Owner instead of the bundle (R-CI-041).
 	Provisioning *CiProvisioning `json:"provisioning,omitempty"`
 	Suspended    *bool           `json:"suspended,omitempty"`
 	Tier         *string         `json:"tier,omitempty"`
@@ -1483,7 +1491,7 @@ type CiPickCondition struct {
 	Match CiCondition `json:"match"`
 }
 
-// CiProvisioning What a provisioning choice administers (R-CI-040, authorization.md Q-AUTHZ-445): `all`, the whole configuration, or the projects by key and pattern (`*` and `?`), at most 64. A choice of projects is admitted only on operations of a project it names and creates only such a project; an operation without a project answers `403 ci_token_restricted`. Required on a provisioning choice, refused on every other mapping (`422 invalid_value`).
+// CiProvisioning What a provisioning choice administers (R-CI-040, authorization.md Q-AUTHZ-445): `all`, the whole configuration, or the projects by key and pattern (`*` and `?`), at most 64. A choice of projects is admitted only on operations of a project it names and creates only such a project; an operation without a project answers `403 ci_token_restricted`. Required on a provisioning choice of the installation, refused on every other mapping (`422 invalid_value`). A project's choice administers its own project, `{"projects": ["<key>"]}`, with the role Owner instead of the bundle (R-CI-041).
 type CiProvisioning struct {
 	Projects CiProvisioning_Projects `json:"projects"`
 }

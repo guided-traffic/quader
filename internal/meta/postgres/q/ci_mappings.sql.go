@@ -1566,6 +1566,45 @@ func (q *Queries) CiProvisioningList(ctx context.Context) ([]CiProvisioningListR
 	return items, nil
 }
 
+const ciProvisioningWriters = `-- name: CiProvisioningWriters :many
+SELECT m.id::text AS mapping_id, p.name,
+       (p.status = 'active' AND EXISTS (
+           SELECT 1 FROM project_member pm
+            WHERE pm.project_id = m.project_id AND pm.role = 'owner'
+              AND (pm.principal_id = m.written_by
+                   OR pm.principal_id IN (SELECT gm.group_id FROM group_membership gm WHERE gm.member_id = m.written_by))))::boolean AS owner
+  FROM ci_mappings m JOIN principal p ON p.id = m.written_by
+ WHERE m.id = ANY($1::text[]::uuid[])
+`
+
+type CiProvisioningWritersRow struct {
+	MappingID string
+	Name      string
+	Owner     bool
+}
+
+// The user each of a project's provisioning choices acts for (R-CI-041): the one who last wrote it, by name, and whether that user is
+// active and an Owner of the choice's project now, directly or through a group. A choice whose writer is gone has no row.
+func (q *Queries) CiProvisioningWriters(ctx context.Context, ids []string) ([]CiProvisioningWritersRow, error) {
+	rows, err := q.db.Query(ctx, ciProvisioningWriters, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CiProvisioningWritersRow{}
+	for rows.Next() {
+		var i CiProvisioningWritersRow
+		if err := rows.Scan(&i.MappingID, &i.Name, &i.Owner); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const ciRepositoryFormats = `-- name: CiRepositoryFormats :many
 SELECT (p.key || '/' || r.key)::text AS name, r.format
   FROM repositories r JOIN project p ON p.id = r.project_id

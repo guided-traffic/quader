@@ -83,7 +83,7 @@ import { routeTooMany } from './suggestions';
 import { clamavDatabases, clamavRegistry, clamavRow, definitionsExpected, definitionsWith, switchState } from './clamav';
 import { accountsNone, accountsOne, accountsOutcome, accountsThree, providerConnections, userAccounts } from './ci-accounts';
 import { pickerBitbucket, pickerBounce, pickerEmpty, pickerErrors, pickerGitLab, pickerSetting, pickerSteps } from './ci-picker';
-import { provisioningRows } from './ci-provisioning';
+import { projectProvisioningRows, provisioningRows } from './ci-provisioning';
 import { delegateEditor, delegateNew, delegateTester, delegationRefused, delegationsTab } from './ci-delegations';
 import { derivedIssuances, derivedNew, derivedProject, derivedPublic, derivedTester, derivedView } from './ci-derived';
 import { maintainerEditor, maintainerList } from './ci-maintainer';
@@ -6305,6 +6305,16 @@ export const screens: readonly Screen[] = [
     walk: provisioningRows,
     de: true,
     states: overlays('dialog', 'picked', 'more', 'saved'),
+  },
+  // The pipelines that administer a project (R-CI-041): its Owner's section of the project's CI page, empty as the seed holds none,
+  // two choices answered in the browser, one whose Owner left, a job opened, the project's dialog and its pick at GitHub.
+  {
+    id: 'project-ci-provisioning',
+    path: `${P}/ci`,
+    kinds: ['power'],
+    walk: projectProvisioningRows,
+    de: true,
+    states: overlays('dialog', 'picked'),
   },
   { id: 'project-ci-test', path: `${P}/ci/test`, kinds: ['power'] },
   {

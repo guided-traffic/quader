@@ -53,10 +53,11 @@ func protocolBase(tmpl string, r qname.Repo) string {
 }
 
 // Snippet renders the CI snippet of a mapping as text/plain. The mapping must exist on the issuer, in the
-// tier of req.Project (the system tier when it is empty) or, with req.Tier, among the issuer's provisioning choices; a
-// project's form is the handler's call of GetIn first.
+// tier of req.Project (the system tier when it is empty) or, with req.Tier, among the provisioning choices of the issuer or of
+// req.Project, or in a delegation's tier.
 func (s *MappingService) Snippet(ctx context.Context, issuer string, req SnippetRequest) (string, error) {
 	provisioning := req.Tier == TierProvisioning
+	delegation := delegationOf(req.Tier)
 	format := req.Format
 	switch {
 	case format == "" && provisioning:
@@ -66,10 +67,10 @@ func (s *MappingService) Snippet(ctx context.Context, issuer string, req Snippet
 	}
 	var bad []errs.FieldError
 	switch {
-	case req.Tier != "" && !provisioning:
-		bad = append(bad, field("/tier", "invalid_value", "The one tier a snippet names is provisioning; without it the snippet is of the system tier's mapping."))
-	case provisioning && req.Project != "":
-		bad = append(bad, field("/tier", "invalid_value", "A project has no provisioning choice."))
+	case req.Tier != "" && !provisioning && delegation == "":
+		bad = append(bad, field("/tier", "invalid_value", "A snippet names the tier provisioning or delegation:<id>; without it the snippet is of the system tier's mapping."))
+	case delegation != "" && req.Project != "":
+		bad = append(bad, field("/tier", "invalid_value", "A project's snippet names no delegation."))
 	case provisioning && format != FormatTerraform:
 		// Q-CI-140: a provisioning choice's job runs Terraform or OpenTofu with Quader's provider.
 		bad = append(bad, field("/format", "invalid_value", "The job of a provisioning choice runs Terraform: format=terraform."))
@@ -88,12 +89,14 @@ func (s *MappingService) Snippet(ctx context.Context, issuer string, req Snippet
 	}
 	tier := TierSystem
 	switch {
-	case provisioning:
-		tier = TierProvisioning
 	case req.Project != "":
 		tier = ProjectTier(req.Project)
+	case provisioning:
+		tier = TierProvisioning
+	case delegation != "":
+		tier = req.Tier
 	}
-	m, err := s.get(ctx, issuer, tier, req.Mapping)
+	m, err := s.getAt(ctx, issuer, tier, req.Mapping, provisioning && req.Project != "")
 	if err != nil {
 		return "", err
 	}

@@ -99,6 +99,38 @@ describe('The CI service (R-API-035, R-UI-036)', () => {
     expect(await pending).toBe('jobs:\n');
   });
 
+  it('R-CI-041 the job of a project\'s provisioning choice is read on the project\'s route with the tier', async () => {
+    const { api, http } = setup();
+    const pending = api.provisioningSnippet('gitlab-com', 'provision', 'gitlab-ci', 'web');
+    const req = http.expectOne((r) => r.url === '/api/v1/projects/web/ci/issuers/gitlab-com/snippets/gitlab-ci');
+    expect(req.request.params.get('tier')).toBe('provisioning');
+    expect(req.request.params.get('mapping')).toBe('provision');
+    req.flush('provision:\n');
+    expect(await pending).toBe('provision:\n');
+  });
+
+  it('R-CI-027 a delegate reads its mapping\'s snippet with the delegation\'s tier', async () => {
+    const { api, http } = setup();
+    const pending = api.snippet('gitlab-com', 'team-publish', 'npm', null, 'gitlab-ci', 'd-1');
+    const req = http.expectOne((r) => r.url === '/api/v1/ci/issuers/gitlab-com/snippets/gitlab-ci');
+    expect(req.request.params.get('tier')).toBe('delegation:d-1');
+    req.flush('id_tokens:\n');
+    expect(await pending).toContain('id_tokens');
+  });
+
+  it('R-CI-041 a project\'s choices are listed, chosen and removed on the project\'s routes', async () => {
+    const { api, http } = setup();
+    const listed = api.listProjectProvisioning('web');
+    http.expectOne('/api/v1/projects/web/ci/provisioning').flush({ items: [] });
+    expect(await listed).toEqual([]);
+    const removed = api.deleteProjectProvisioning('web', 'gitlab-com', 'provision', '"3"');
+    const del = http.expectOne('/api/v1/projects/web/ci/provisioning/gitlab-com/provision');
+    expect(del.request.method).toBe('DELETE');
+    expect(del.request.headers.get('If-Match')).toBe('"3"');
+    del.flush(null, { status: 204, statusText: 'No Content' });
+    await removed;
+  });
+
   it('R-UI-035 a problem answer to the text read is still an ApiError with its code', async () => {
     const { api, http } = setup();
     const pending = api.snippet('gitlab-com', 'm', 'npm', null);

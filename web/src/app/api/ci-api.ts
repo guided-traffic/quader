@@ -134,6 +134,14 @@ export abstract class CiApi {
   abstract putProvisioning(issuer: string, name: string, input: CiMappingInput, etag: string | null): Promise<Versioned<CiMapping>>;
   /** Deletes the choice, which ends its tokens (Q-CI-128); the `ETag` is optional. */
   abstract deleteProvisioning(issuer: string, name: string, etag: string | null): Promise<void>;
+  /**
+   * The pipelines that administer a project (R-CI-041): its choices of every issuer, each with `lastExchangeAt` and `chosenBy`, the
+   * Owner whose role it acts with and whether that user is an Owner now.
+   */
+  abstract listProjectProvisioning(project: string): Promise<readonly CiMapping[]>;
+  /** As `putProvisioning`, in the project's tier: only an Owner of the project chooses (Q-CI-141). */
+  abstract putProjectProvisioning(project: string, issuer: string, name: string, input: CiMappingInput, etag: string | null): Promise<Versioned<CiMapping>>;
+  abstract deleteProjectProvisioning(project: string, issuer: string, name: string, etag: string | null): Promise<void>;
   abstract evaluate(issuer: string, request: CiEvaluateRequest, project: string | null, delegation?: string | null): Promise<CiEvaluateResult>;
   /** The condition of a pick at the provider and its labels (R-CI-038); stores nothing. */
   abstract fromPick(issuer: string, pick: CiPick, project: string | null): Promise<CiPickCondition>;
@@ -141,9 +149,12 @@ export abstract class CiApi {
    * The text of the snippet of `mapping` (R-UI-035): the system route for the system tier, the project's
    * route (`getProjectCiSnippet`, readable by the project's administrators) with a project key.
    */
-  abstract snippet(issuer: string, mapping: string, format: SnippetFormat, project: string | null, kind?: string): Promise<string>;
-  /** The job of a provisioning choice (R-TFP-012, Q-CI-140): Terraform's init, plan and apply with the choice's exchange. */
-  abstract provisioningSnippet(issuer: string, choice: string, kind: string): Promise<string>;
+  abstract snippet(issuer: string, mapping: string, format: SnippetFormat, project: string | null, kind?: string, delegation?: string | null): Promise<string>;
+  /**
+   * The job of a provisioning choice (R-TFP-012, Q-CI-140): Terraform's init, plan and apply with the choice's exchange; with a
+   * project key the job of the project's choice (R-CI-041).
+   */
+  abstract provisioningSnippet(issuer: string, choice: string, kind: string, project?: string | null): Promise<string>;
 
   /** The delegations of an issuer, oldest first, each with its number of mappings (R-CI-023). */
   abstract listDelegations(issuer: string): Promise<readonly CiDelegation[]>;
@@ -291,6 +302,19 @@ export class HttpCiApi extends CiApi {
     await this.client.delete(provisioningUrl(issuer, name), etag ? { etag } : {});
   }
 
+  override async listProjectProvisioning(project: string): Promise<readonly CiMapping[]> {
+    return (await this.client.getJson<{ items: CiMapping[] }>(`/api/v1/projects/${seg(project)}/ci/provisioning`)).body.items;
+  }
+
+  override async putProjectProvisioning(project: string, issuer: string, name: string, input: CiMappingInput, etag: string | null): Promise<Versioned<CiMapping>> {
+    const url = projectProvisioningUrl(project, issuer, name);
+    return versioned(etag ? await this.client.put<CiMapping>(url, input, etag) : await this.client.putJson<CiMapping>(url, input));
+  }
+
+  override async deleteProjectProvisioning(project: string, issuer: string, name: string, etag: string | null): Promise<void> {
+    await this.client.delete(projectProvisioningUrl(project, issuer, name), etag ? { etag } : {});
+  }
+
   override async evaluate(issuer: string, request: CiEvaluateRequest, project: string | null, delegation: string | null = null): Promise<CiEvaluateResult> {
     const url = project
       ? `/api/v1/projects/${seg(project)}/ci/issuers/${seg(issuer)}/evaluate`
@@ -305,18 +329,26 @@ export class HttpCiApi extends CiApi {
     return (await this.client.post<CiPickCondition>(url, pick)).body;
   }
 
-  override async snippet(issuer: string, mapping: string, format: SnippetFormat, project: string | null, kind = 'gitlab-ci'): Promise<string> {
+  override async snippet(
+    issuer: string,
+    mapping: string,
+    format: SnippetFormat,
+    project: string | null,
+    kind = 'gitlab-ci',
+    delegation: string | null = null,
+  ): Promise<string> {
     const base = project ? `/api/v1/projects/${seg(project)}/ci/issuers` : '/api/v1/ci/issuers';
     return (
       await this.client.getText(`${base}/${seg(issuer)}/snippets/${seg(kind)}`, {
-        params: { mapping, format },
+        params: { mapping, format, ...tierParams(delegation) },
       })
     ).body;
   }
 
-  override async provisioningSnippet(issuer: string, choice: string, kind: string): Promise<string> {
+  override async provisioningSnippet(issuer: string, choice: string, kind: string, project: string | null = null): Promise<string> {
+    const base = project ? `/api/v1/projects/${seg(project)}/ci/issuers` : '/api/v1/ci/issuers';
     return (
-      await this.client.getText(`/api/v1/ci/issuers/${seg(issuer)}/snippets/${seg(kind)}`, {
+      await this.client.getText(`${base}/${seg(issuer)}/snippets/${seg(kind)}`, {
         params: { tier: 'provisioning', mapping: choice, format: 'terraform' },
       })
     ).body;
@@ -379,6 +411,10 @@ function everyJobUrl(issuer: string): string {
 
 function provisioningUrl(issuer: string, name: string): string {
   return `/api/v1/ci/issuers/${seg(issuer)}/provisioning/${seg(name)}`;
+}
+
+function projectProvisioningUrl(project: string, issuer: string, name: string): string {
+  return `/api/v1/projects/${seg(project)}/ci/provisioning/${seg(issuer)}/${seg(name)}`;
 }
 
 function mappingUrl(issuer: string, name: string, project: string | null): string {

@@ -523,7 +523,7 @@ Projects, the container of repositories and the unit of delegated administration
 GitLab CI OIDC federation: trusted CI issuers and their signing keys, identity mappings, the dry run, the issued CI tokens, and the token exchange at `POST /api/v1/auth/oidc/token`.
 
 <details>
-<summary>46 operations</summary>
+<summary>50 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -558,7 +558,7 @@ GitLab CI OIDC federation: trusted CI issuers and their signing keys, identity m
 | List the pipelines that provision the installation | `GET` `/api/v1/ci/provisioning` | `ci:read` |
 | Dry-run the mappings of a CI issuer against a claim set | `POST` `/api/v1/ci/issuers/{issuer}/evaluate` | `ci:read`, or the delegate of the CI delegation |
 | Turn a pick at the provider into a mapping's condition | `POST` `/api/v1/ci/issuers/{issuer}/conditions:from-pick` | `ci:read` |
-| Read a ready-to-paste CI snippet | `GET` `/api/v1/ci/issuers/{issuer}/snippets/{kind}` | `ci:read` |
+| Read a ready-to-paste CI snippet | `GET` `/api/v1/ci/issuers/{issuer}/snippets/{kind}` | `ci:read`, or the delegate of the CI delegation |
 | List the issued CI tokens | `GET` `/api/v1/ci/issuances` | `tokens:read` |
 | Read one issuance record with its usage | `GET` `/api/v1/ci/issuances/{tokenId}` | `tokens:read` |
 | Revoke the unexpired CI tokens that match a filter | `POST` `/api/v1/ci/issuances/revoke` | `tokens:revoke` |
@@ -569,6 +569,10 @@ GitLab CI OIDC federation: trusted CI issuers and their signing keys, identity m
 | Read a CI mapping of a project | `GET` `/api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name}` | `ci:read`, or Maintainer or Owner of the project |
 | Replace a CI mapping of a project | `PUT` `/api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name}` | `ci:write`, or Maintainer or Owner of the project; a recent sign-in |
 | Delete a CI mapping of a project | `DELETE` `/api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name}` | `ci:write`, or Maintainer or Owner of the project; a recent sign-in |
+| List the pipelines that administer a project | `GET` `/api/v1/projects/{projectKey}/ci/provisioning` | `ci:read`, or Maintainer or Owner of the project |
+| Read a pipeline that administers a project | `GET` `/api/v1/projects/{projectKey}/ci/provisioning/{issuer}/{name}` | `ci:read`, or Maintainer or Owner of the project |
+| Choose a pipeline that administers a project | `PUT` `/api/v1/projects/{projectKey}/ci/provisioning/{issuer}/{name}` | `ci:write`, or Owner of the project; a recent sign-in |
+| Stop a pipeline administering a project | `DELETE` `/api/v1/projects/{projectKey}/ci/provisioning/{issuer}/{name}` | `ci:write`, or Owner of the project; a recent sign-in |
 | Dry-run the project's mappings against a claim set | `POST` `/api/v1/projects/{projectKey}/ci/issuers/{issuer}/evaluate` | `ci:read`, or Maintainer or Owner of the project |
 | Turn a pick at the provider into a condition of the project's mapping | `POST` `/api/v1/projects/{projectKey}/ci/issuers/{issuer}/conditions:from-pick` | `ci:read`, or Maintainer or Owner of the project |
 | Read a ready-to-paste CI snippet for a mapping of a project | `GET` `/api/v1/projects/{projectKey}/ci/issuers/{issuer}/snippets/{kind}` | `ci:read`, or Maintainer or Owner of the project |

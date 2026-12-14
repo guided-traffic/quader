@@ -6,9 +6,16 @@
 
 -- name: CiExchangeLockMappings :many
 -- The matched mappings, re-read FOR SHARE: still enabled, still at the version the evaluation used; and the user each was last
--- written by, which a user's deletion changes without moving the version (authorization.md Q-AUTHZ-430).
-SELECT id::text AS id, enabled, version, coalesce(written_by::text, '')::text AS written_by, writer_was_external
-  FROM ci_mappings WHERE id = ANY(sqlc.arg(ids)::text[]::uuid[]) FOR SHARE;
+-- written by, which a user's deletion changes without moving the version (authorization.md Q-AUTHZ-430). writer_owns says whether
+-- that user is active and an Owner of the mapping's project, directly or through a group: a project's provisioning choice gives
+-- nothing once its writer is no Owner (R-CI-041); false for a mapping of no project.
+SELECT m.id::text AS id, m.enabled, m.version, coalesce(m.written_by::text, '')::text AS written_by, m.writer_was_external,
+       (m.project_id IS NOT NULL AND EXISTS (
+           SELECT 1 FROM principal w JOIN project_member pm ON pm.project_id = m.project_id AND pm.role = 'owner'
+            WHERE w.id = m.written_by AND w.status = 'active'
+              AND (pm.principal_id = w.id
+                   OR pm.principal_id IN (SELECT gm.group_id FROM group_membership gm WHERE gm.member_id = w.id))))::boolean AS writer_owns
+  FROM ci_mappings m WHERE m.id = ANY(sqlc.arg(ids)::text[]::uuid[]) FOR SHARE OF m;
 
 -- name: CiExchangeClaimJTI :one
 -- The claim of a jti under single use (R-CI-018): a transaction-scoped advisory lock on the issuer and the jti, taken

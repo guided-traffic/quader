@@ -877,7 +877,7 @@ describe('The CI identity of a project (R-UI-035)', () => {
     });
     await settle(fixture);
     const sections = [...root.querySelectorAll('section.card')];
-    expect(sections).toHaveLength(3);
+    expect(sections).toHaveLength(4);
     // The issuers are a read-only choice: no create, no edit.
     expect(text(sections[0]!)).toContain('gitlab-com');
     expect(text(sections[0]!)).toContain('https://gitlab.example.com');
@@ -887,9 +887,11 @@ describe('The CI identity of a project (R-UI-035)', () => {
     expect(text(sections[1]!)).not.toContain('system-only');
     expect(sections[1]!.querySelector('a[href="/projects/web/ci/mappings/web-x?issuer=gitlab-com"]')).toBeTruthy();
     expect(sections[1]!.querySelector('a[href="/projects/web/ci/mappings/new"]')).toBeTruthy();
+    // The pipelines that administer the project stand between the mappings and the tokens (R-CI-041).
+    expect(sections[2]!.querySelector('quader-ci-project-provisioning')).not.toBeNull();
     // Only the tokens of the project's mappings, and no bulk revoke.
-    expect([...sections[2]!.querySelectorAll('tbody tr')]).toHaveLength(1);
-    expect(sections[2]!.textContent).not.toContain('Revoke matching tokens');
+    expect([...sections[3]!.querySelectorAll('tbody tr')]).toHaveLength(1);
+    expect(sections[3]!.textContent).not.toContain('Revoke matching tokens');
     // "Test with claims" stands once, beside the mappings it tests.
     expect(root.querySelectorAll('a[href="/projects/web/ci/test"]').length).toBe(1);
     expect(root.querySelector('a[href="/projects/web/ci/test"]')!.closest('quader-ci-mapping-list')).toBeTruthy();

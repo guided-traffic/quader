@@ -11239,21 +11239,6 @@ func (e GetCiSnippetParamsFormat) Valid() bool {
 	}
 }
 
-// Defines values for GetCiSnippetParamsTier.
-const (
-	Provisioning GetCiSnippetParamsTier = "provisioning"
-)
-
-// Valid indicates whether the value is a known member of the GetCiSnippetParamsTier enum.
-func (e GetCiSnippetParamsTier) Valid() bool {
-	switch e {
-	case Provisioning:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for ListCleanupRunItemsParamsStatus.
 const (
 	ListCleanupRunItemsParamsStatusFailed    ListCleanupRunItemsParamsStatus = "failed"
@@ -11644,6 +11629,21 @@ func (e GetProjectCiSnippetParamsFormat) Valid() bool {
 	case GetProjectCiSnippetParamsFormatNuget:
 		return true
 	case GetProjectCiSnippetParamsFormatTerraform:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetProjectCiSnippetParamsTier.
+const (
+	Provisioning GetProjectCiSnippetParamsTier = "provisioning"
+)
+
+// Valid indicates whether the value is a known member of the GetProjectCiSnippetParamsTier enum.
+func (e GetProjectCiSnippetParamsTier) Valid() bool {
+	switch e {
+	case Provisioning:
 		return true
 	default:
 		return false
@@ -15008,6 +15008,12 @@ type CiBrowseTenantPage struct {
 	Next *string `json:"next"`
 }
 
+// CiChoiceWriter The user a project's provisioning choice acts for (R-CI-041, Q-CI-141): who last wrote it, and whether that user is an active Owner of the project now. The choice administers nothing while `owner` is false. `name` is empty when the user no longer exists. Present on `GET /api/v1/projects/{projectKey}/ci/provisioning` only.
+type CiChoiceWriter struct {
+	Name  string `json:"name"`
+	Owner bool   `json:"owner"`
+}
+
 // CiClaimGroupOutcome One rendered name of a dry run's `groupsFromClaim`; exactly one of `groupId` and `reason` is set.
 type CiClaimGroupOutcome struct {
 	// GroupId The principal ID of the group the name names.
@@ -15735,8 +15741,10 @@ type CiLeafResult struct {
 
 // CiMapping An identity mapping with its resolved defaults (R-CI-009). `warnings` is present on the answer of a save only.
 type CiMapping struct {
-	CreatedAt time.Time `json:"createdAt"`
-	CreatedBy string    `json:"createdBy"`
+	// ChosenBy The user a project's provisioning choice acts for (R-CI-041, Q-CI-141): who last wrote it, and whether that user is an active Owner of the project now. The choice administers nothing while `owner` is false. `name` is empty when the user no longer exists. Present on `GET /api/v1/projects/{projectKey}/ci/provisioning` only.
+	ChosenBy  *CiChoiceWriter `json:"chosenBy,omitempty"`
+	CreatedAt time.Time       `json:"createdAt"`
+	CreatedBy string          `json:"createdBy"`
 
 	// Delegation The ID of the delegation of a mapping of the tier `delegation:<id>` (R-CI-023).
 	Delegation  *string `json:"delegation,omitempty"`
@@ -15750,7 +15758,7 @@ type CiMapping struct {
 	// Labels The picker's display texts of the values the condition compares (R-CI-038), empty for none.
 	Labels map[string]string `json:"labels"`
 
-	// LastExchangeAt The newest exchange the choice contributed to; present on `GET /api/v1/ci/provisioning` only.
+	// LastExchangeAt The newest exchange the choice contributed to; present on the lists of provisioning choices only.
 	LastExchangeAt *time.Time `json:"lastExchangeAt,omitempty"`
 
 	// ManagedBy The pipeline that wrote the mapping last (R-TFP-013); on the read of one mapping of the system tier or a project's and on the answer of its save.
@@ -15774,13 +15782,13 @@ type CiMapping struct {
 	// Project The project key of a project mapping.
 	Project *string `json:"project,omitempty"`
 
-	// Provisioning What a provisioning choice administers (R-CI-040, authorization.md Q-AUTHZ-445): `all`, the whole configuration, or the projects by key and pattern (`*` and `?`), at most 64. A choice of projects is admitted only on operations of a project it names and creates only such a project; an operation without a project answers `403 ci_token_restricted`. Required on a provisioning choice, refused on every other mapping (`422 invalid_value`).
+	// Provisioning What a provisioning choice administers (R-CI-040, authorization.md Q-AUTHZ-445): `all`, the whole configuration, or the projects by key and pattern (`*` and `?`), at most 64. A choice of projects is admitted only on operations of a project it names and creates only such a project; an operation without a project answers `403 ci_token_restricted`. Required on a provisioning choice of the installation, refused on every other mapping (`422 invalid_value`). A project's choice administers its own project, `{"projects": ["<key>"]}`, with the role Owner instead of the bundle (R-CI-041).
 	Provisioning *CiProvisioning `json:"provisioning,omitempty"`
 
 	// Suspended Derived, present and `true` only on a project mapping whose issuer is not available to projects: it is kept and contributes nothing until the issuer is available again (R-CI-035).
 	Suspended *bool `json:"suspended,omitempty"`
 
-	// Tier `system`, `every-job` (the issuer's every-job mapping, R-CI-039), `provisioning` (a pipeline that provisions the installation, R-CI-040), `project:<key>` or `delegation:<id>` (R-CI-023).
+	// Tier `system`, `every-job` (the issuer's every-job mapping, R-CI-039), `provisioning` (a pipeline that provisions the installation, R-CI-040), `project:<key>` (a project's mapping, or with `provisioning` its provisioning choice, R-CI-041) or `delegation:<id>` (R-CI-023).
 	Tier string `json:"tier"`
 
 	// UnconfirmedProtection The note of R-CI-032, derived: the mapping writes and its issuer's CI system confirms no branch protection. `branch`: the repository and branch are pinned, everyone who can push to the branch can publish; `identity`: the token names no repository or branch, every pipeline that may use the pinned identity can publish. null otherwise.
@@ -15834,7 +15842,7 @@ type CiMappingInput struct {
 	Priority int     `json:"priority"`
 	Project  *string `json:"project,omitempty"`
 
-	// Provisioning What a provisioning choice administers (R-CI-040, authorization.md Q-AUTHZ-445): `all`, the whole configuration, or the projects by key and pattern (`*` and `?`), at most 64. A choice of projects is admitted only on operations of a project it names and creates only such a project; an operation without a project answers `403 ci_token_restricted`. Required on a provisioning choice, refused on every other mapping (`422 invalid_value`).
+	// Provisioning What a provisioning choice administers (R-CI-040, authorization.md Q-AUTHZ-445): `all`, the whole configuration, or the projects by key and pattern (`*` and `?`), at most 64. A choice of projects is admitted only on operations of a project it names and creates only such a project; an operation without a project answers `403 ci_token_restricted`. Required on a provisioning choice of the installation, refused on every other mapping (`422 invalid_value`). A project's choice administers its own project, `{"projects": ["<key>"]}`, with the role Owner instead of the bundle (R-CI-041).
 	Provisioning *CiProvisioning `json:"provisioning,omitempty"`
 	Suspended    *bool           `json:"suspended,omitempty"`
 	Tier         *string         `json:"tier,omitempty"`
@@ -16078,7 +16086,7 @@ type CiProviderList struct {
 	Items []CiProvider `json:"items"`
 }
 
-// CiProvisioning What a provisioning choice administers (R-CI-040, authorization.md Q-AUTHZ-445): `all`, the whole configuration, or the projects by key and pattern (`*` and `?`), at most 64. A choice of projects is admitted only on operations of a project it names and creates only such a project; an operation without a project answers `403 ci_token_restricted`. Required on a provisioning choice, refused on every other mapping (`422 invalid_value`).
+// CiProvisioning What a provisioning choice administers (R-CI-040, authorization.md Q-AUTHZ-445): `all`, the whole configuration, or the projects by key and pattern (`*` and `?`), at most 64. A choice of projects is admitted only on operations of a project it names and creates only such a project; an operation without a project answers `403 ci_token_restricted`. Required on a provisioning choice of the installation, refused on every other mapping (`422 invalid_value`). A project's choice administers its own project, `{"projects": ["<key>"]}`, with the role Owner instead of the bundle (R-CI-041).
 type CiProvisioning struct {
 	Projects CiProvisioning_Projects `json:"projects"`
 }
@@ -30683,15 +30691,12 @@ type GetCiSnippetParams struct {
 	// Format The package client the snippet configures; `terraform`, its default, is the only one with `tier=provisioning`.
 	Format *GetCiSnippetParamsFormat `form:"format,omitempty" json:"format,omitempty"`
 
-	// Tier `provisioning`: `mapping` names a provisioning choice of the issuer (Q-CI-140). Without it the mapping is of the system tier.
-	Tier *GetCiSnippetParamsTier `form:"tier,omitempty" json:"tier,omitempty"`
+	// Tier `provisioning`: `mapping` names a provisioning choice of the issuer (Q-CI-140); `delegation:<id>`: a mapping of that delegation, whose delegate is admitted with it (R-CI-027). Without it the mapping is of the system tier.
+	Tier *string `form:"tier,omitempty" json:"tier,omitempty"`
 }
 
 // GetCiSnippetParamsFormat defines parameters for GetCiSnippet.
 type GetCiSnippetParamsFormat string
-
-// GetCiSnippetParamsTier defines parameters for GetCiSnippet.
-type GetCiSnippetParamsTier string
 
 // DeleteCiIssuerParams defines parameters for DeleteCiIssuer.
 type DeleteCiIssuerParams struct {
@@ -31508,15 +31513,21 @@ type ListProjectCiIssuancesParams struct {
 
 // GetProjectCiSnippetParams defines parameters for GetProjectCiSnippet.
 type GetProjectCiSnippetParams struct {
-	// Mapping The mapping the snippet is for.
+	// Mapping The mapping the snippet is for; with `tier=provisioning` the project's provisioning choice.
 	Mapping string `form:"mapping" json:"mapping"`
 
-	// Format The package client the snippet configures.
+	// Format The package client the snippet configures; `terraform`, its default, is the only one with `tier=provisioning`.
 	Format *GetProjectCiSnippetParamsFormat `form:"format,omitempty" json:"format,omitempty"`
+
+	// Tier `provisioning`: `mapping` names a provisioning choice of the project (R-CI-041). Without it a mapping of the project.
+	Tier *GetProjectCiSnippetParamsTier `form:"tier,omitempty" json:"tier,omitempty"`
 }
 
 // GetProjectCiSnippetParamsFormat defines parameters for GetProjectCiSnippet.
 type GetProjectCiSnippetParamsFormat string
+
+// GetProjectCiSnippetParamsTier defines parameters for GetProjectCiSnippet.
+type GetProjectCiSnippetParamsTier string
 
 // CreateProjectCiMappingParams defines parameters for CreateProjectCiMapping.
 type CreateProjectCiMappingParams struct {
@@ -31534,6 +31545,18 @@ type DeleteProjectCiMappingParams struct {
 type ReplaceProjectCiMappingParams struct {
 	// IfMatch The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
 	IfMatch IfMatch `json:"If-Match"`
+}
+
+// DeleteProjectCiProvisioningParams defines parameters for DeleteProjectCiProvisioning.
+type DeleteProjectCiProvisioningParams struct {
+	// IfMatch The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012).
+	IfMatch *IfMatchOptional `json:"If-Match,omitempty"`
+}
+
+// PutProjectCiProvisioningParams defines parameters for PutProjectCiProvisioning.
+type PutProjectCiProvisioningParams struct {
+	// IfMatch The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012).
+	IfMatch *IfMatchOptional `json:"If-Match,omitempty"`
 }
 
 // ListProjectLimitAssignmentsParams defines parameters for ListProjectLimitAssignments.
@@ -33959,6 +33982,9 @@ type CreateProjectCiMappingJSONRequestBody = CiMappingInput
 // ReplaceProjectCiMappingJSONRequestBody defines body for ReplaceProjectCiMapping for application/json ContentType.
 type ReplaceProjectCiMappingJSONRequestBody = CiMappingInput
 
+// PutProjectCiProvisioningJSONRequestBody defines body for PutProjectCiProvisioning for application/json ContentType.
+type PutProjectCiProvisioningJSONRequestBody = CiMappingInput
+
 // CreateProjectLimitAssignmentJSONRequestBody defines body for CreateProjectLimitAssignment for application/json ContentType.
 type CreateProjectLimitAssignmentJSONRequestBody = LimitAssignmentWrite
 
@@ -36017,6 +36043,18 @@ type ServerInterface interface {
 	// ReplaceProjectCiMapping Replace a CI mapping of a project
 	// (PUT /api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name})
 	ReplaceProjectCiMapping(w http.ResponseWriter, r *http.Request, projectKey string, issuer string, name string, params ReplaceProjectCiMappingParams)
+	// ListProjectCiProvisioning List the pipelines that administer a project
+	// (GET /api/v1/projects/{projectKey}/ci/provisioning)
+	ListProjectCiProvisioning(w http.ResponseWriter, r *http.Request, projectKey string)
+	// DeleteProjectCiProvisioning Stop a pipeline administering a project
+	// (DELETE /api/v1/projects/{projectKey}/ci/provisioning/{issuer}/{name})
+	DeleteProjectCiProvisioning(w http.ResponseWriter, r *http.Request, projectKey string, issuer string, name string, params DeleteProjectCiProvisioningParams)
+	// GetProjectCiProvisioning Read a pipeline that administers a project
+	// (GET /api/v1/projects/{projectKey}/ci/provisioning/{issuer}/{name})
+	GetProjectCiProvisioning(w http.ResponseWriter, r *http.Request, projectKey string, issuer string, name string)
+	// PutProjectCiProvisioning Choose a pipeline that administers a project
+	// (PUT /api/v1/projects/{projectKey}/ci/provisioning/{issuer}/{name})
+	PutProjectCiProvisioning(w http.ResponseWriter, r *http.Request, projectKey string, issuer string, name string, params PutProjectCiProvisioningParams)
 	// ListProjectLimitAssignments List the rules of a project
 	// (GET /api/v1/projects/{projectKey}/limits/assignments)
 	ListProjectLimitAssignments(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, params ListProjectLimitAssignmentsParams)
@@ -46615,6 +46653,19 @@ func (siw *ServerInterfaceWrapper) GetProjectCiSnippet(w http.ResponseWriter, r 
 		return
 	}
 
+	// ------------- Optional query parameter "tier" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tier", r.URL.Query(), &params.Tier, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "tier"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tier", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetProjectCiSnippet(w, r, projectKey, issuer, kind, params)
 	}))
@@ -46877,6 +46928,212 @@ func (siw *ServerInterfaceWrapper) ReplaceProjectCiMapping(w http.ResponseWriter
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ReplaceProjectCiMapping(w, r, projectKey, issuer, name, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListProjectCiProvisioning operation middleware
+func (siw *ServerInterfaceWrapper) ListProjectCiProvisioning(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListProjectCiProvisioning(w, r, projectKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteProjectCiProvisioning operation middleware
+func (siw *ServerInterfaceWrapper) DeleteProjectCiProvisioning(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "issuer" -------------
+	var issuer string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "issuer", r.PathValue("issuer"), &issuer, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "issuer", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteProjectCiProvisioningParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatchOptional
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteProjectCiProvisioning(w, r, projectKey, issuer, name, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetProjectCiProvisioning operation middleware
+func (siw *ServerInterfaceWrapper) GetProjectCiProvisioning(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "issuer" -------------
+	var issuer string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "issuer", r.PathValue("issuer"), &issuer, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "issuer", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProjectCiProvisioning(w, r, projectKey, issuer, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutProjectCiProvisioning operation middleware
+func (siw *ServerInterfaceWrapper) PutProjectCiProvisioning(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "issuer" -------------
+	var issuer string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "issuer", r.PathValue("issuer"), &issuer, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "issuer", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PutProjectCiProvisioningParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatchOptional
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutProjectCiProvisioning(w, r, projectKey, issuer, name, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -66001,6 +66258,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name}", wrapper.DeleteProjectCiMapping)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name}", wrapper.GetProjectCiMapping)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name}", wrapper.ReplaceProjectCiMapping)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/ci/provisioning", wrapper.ListProjectCiProvisioning)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/ci/provisioning/{issuer}/{name}", wrapper.DeleteProjectCiProvisioning)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/ci/provisioning/{issuer}/{name}", wrapper.GetProjectCiProvisioning)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/projects/{projectKey}/ci/provisioning/{issuer}/{name}", wrapper.PutProjectCiProvisioning)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/ci/issuers/{issuer}/evaluate", wrapper.EvaluateProjectCiMappings)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/ci/issuers/{issuer}/conditions:from-pick", wrapper.ProjectCiConditionFromPick)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/ci/issuers/{issuer}/snippets/{kind}", wrapper.GetProjectCiSnippet)

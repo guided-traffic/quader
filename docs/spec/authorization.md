@@ -1638,7 +1638,9 @@ R-CI-020). This requirement fixes how the evaluator treats a CI token:
   Editing a mapping leaves the frozen inline grants of issued tokens unchanged until they expire;
   policy and group grants follow live changes.
 - A CI token never has a user identity, never receives auto-join groups (R-AUTHZ-002), never
-  holds a system role (R-AUTHZ-010) and never a project role (R-AUTHZ-026). A provisioning contribution gives it the capabilities of
+  holds a system role (R-AUTHZ-010) and no project role (R-AUTHZ-026) but one: a project's provisioning choice gives it the role Owner
+  in that project, while its writer is an active Owner of it at the request ([ci-federation.md](ci-federation.md) R-CI-041, Q-CI-141);
+  the role gives a CI token no repository action. A provisioning contribution of the installation gives it the capabilities of
   Q-AUTHZ-445 within the guard of Q-AUTHZ-446 ([ci-federation.md](ci-federation.md) R-CI-040).
 
 Acceptance criteria:
@@ -8669,7 +8671,8 @@ declared. What the bundle's capabilities would open is the rest.
 (`testDownloadLink`), a technical token's change (`update…TechnicalToken` of the three levels), the users (`createUser`, `updateUser`,
 `deleteUser`, `disableUser`, `enableUser`, `patchUserGroups`, `removeUserAvatar`, `endUserSessions`, `disconnectUserCiAccount`), the CI
 issuers (`createCiIssuer`, `testCiIssuer`, `replaceCiIssuer`, `deleteCiIssuer`, `refreshCiIssuerKeys`), the provisioning choices
-(`putCiProvisioning`, `deleteCiProvisioning`), the authorization and malware settings (`updateAuthSettings`,
+(`putCiProvisioning`, `deleteCiProvisioning`, and a project's `putProjectCiProvisioning`, `deleteProjectCiProvisioning`,
+[ci-federation.md](ci-federation.md) R-CI-041), the authorization and malware settings (`updateAuthSettings`,
 `updateMalwareSettings`), the named outbound proxies (`createOutboundProxy`, `updateOutboundProxy`, `deleteOutboundProxy`, which
 pick the path of every remote's and every system request,
 [Q-API-538](api-and-ui.md#q-api-538--a-ci-provisioning-token-reads-the-outbound-proxies-and-does-not-write-them)), and the operator's levers, which run or start work on the installation instead of changing its
@@ -8683,7 +8686,7 @@ answers 403 `ci_token_restricted` ([auth_services.go](../../internal/api/v1/auth
 
 **Rationale:** what has to stay closed is named, and the test fails the change that declares one of it.
 
-**Applied in the spec:** [ci-federation.md](ci-federation.md) R-CI-040.
+**Applied in the spec:** [ci-federation.md](ci-federation.md) R-CI-040, R-CI-041.
 
 ### Q-AUTHZ-449 · The job on an event is what the token's bundle recorded, without a run URL
 
