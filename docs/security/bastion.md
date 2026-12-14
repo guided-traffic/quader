@@ -1781,11 +1781,17 @@ check of the downloaded file's SHA-256 against the commit's listing, where it ma
 
 ### H-3649 · A Xet-read file above the Bastion's largest object is read from the main installation for every xorb
 
-Component: the Bastion's cache of a Xet read (R-BAS-021, R-BAS-054). Subject: the load a Xet read puts on the main installation, not who
-reads. The Bastion keeps the file only when it is at most `bastion.cache.max_object_bytes` (2 GiB by default); a larger file is answered
-with the main installation's own xorb and passed through, so each reader's xorbs cross the connection again. With the defaults every
-Xet-read file is larger (`huggingface.xet_read_threshold` is 50 GB), so a Bastion serves Xet for availability and keeps nothing of it until
-an operator raises `max_object_bytes`, `spool_max_bytes` and the cache's room above the file, or lowers the threshold. A `HEAD` of `resolve`
-the Bastion answers from a file it kept by a plain `GET` carries neither `X-Xet-Hash` nor the token `Link`, so `huggingface_hub` reads such
-a file by plain HTTP, which it refuses above 50,000,000,000 bytes: that needs `max_object_bytes` above 50 GB. Live for every file above the
-threshold read through a Bastion. What makes it real: large models read through a Bastion by many readers.
+Component: the Bastion's cache of a Hugging Face file (R-BAS-021, R-BAS-054). Subject: the load a large model puts on the main installation,
+not who reads. The Bastion keeps a file only up to `bastion.cache.max_object_bytes`; a larger one is passed through for every reader, by
+plain HTTP or xorb by xorb. The defaults stay by the owner's decision
+([Q-BAS-575](../spec/bastion.md#q-bas-575--a-bastion-keeps-a-hugging-face-file-above-2-gib-only-when-its-operator-sizes-the-cache-for-it)),
+and the chart's values and the manual's Bastion sizing say what to raise. What stays:
+
+| Case | With the defaults (2 GiB) | Sized for the models |
+|---|---|---|
+| A shard of 2 to 50 GB, read by plain HTTP | Passed through for every reader | Kept |
+| A file above `huggingface.xet_read_threshold` (50 GB), read by Xet | Passed through xorb by xorb for every reader | Kept, with `max_object_bytes` above 50 GB |
+| Such a file kept from a plain `GET` (a reader without `huggingface_hub`) | — | Its `HEAD` carries neither `X-Xet-Hash` nor the token `Link`, so `huggingface_hub` asks by plain HTTP and refuses the file above 50,000,000,000 bytes |
+
+Live for every file above 2 GiB read through a Bastion with the defaults. What makes it real: large models read through a Bastion by many
+readers; the last row, a plain download of such a file through a Bastion sized above 50 GB.

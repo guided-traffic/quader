@@ -14444,10 +14444,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-478 questions on [spec/bastion.md](spec/bastion.md).
+479 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 478 questions</summary>
+<summary>Q-BAS: 479 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14929,6 +14929,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-572](spec/bastion.md#q-bas-572--a-xorb-leaves-the-bastion-unverified-and-without-a-withheld-tail) | A xorb leaves the Bastion unverified and without a withheld tail | Decided by the development agent on 2026-12-14, building package FC-45 | (a) A xorb's bytes leave as they arrive, from a running fill and from a passed-through body; a kept entry was verified when it was committed | — |
 | [Q-BAS-573](spec/bastion.md#q-bas-573--the-request-to-the-main-installation-is-the-fills-from-the-moment-its-answer-is-in) | The request to the main installation is the fill's from the moment its answer is in | Decided by the development agent on 2026-12-14, building package RS-37 | (b) The answer is the fill's from the moment it is in: a handover or a `200` to a `GET` of an artifact or shared document is kept from the client right after the answer arrives; the fill takes it, and what is passed through after all is bound to the client again | — |
 | [Q-BAS-574](spec/bastion.md#q-bas-574--the-builder-asks-for-a-versions-documentation-tree-only-where-the-version-announces-it) | The builder asks for a version's documentation tree only where the version announces it | Decided by the development agent on 2026-12-14, building package RS-35 | (a) The version's `metadata.docs` | — |
+| [Q-BAS-575](spec/bastion.md#q-bas-575--a-bastion-keeps-a-hugging-face-file-above-2-gib-only-when-its-operator-sizes-the-cache-for-it) | A Bastion keeps a Hugging Face file above 2 GiB only when its operator sizes the cache for it | Decided by the owner on 2026-12-14 | (a) A sizing note; the defaults stay (chosen by the owner) | — |
 
 </details>
 

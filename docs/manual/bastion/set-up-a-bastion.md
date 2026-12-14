@@ -73,7 +73,7 @@ the audit log. After the first contact the card's **Limits** warns with the addr
 198.51.100.21** *(example)*. Check it first: a stolen token would show the same. `QuaderBastionCallersPooled` fires after
 15 minutes of such requests.
 
-Edit the list under **Details**: an address, or a network such as `198.51.100.16/28`, at most 32. A network covering every address is
+Edit the list under **Details**: at most 32 addresses or networks such as `198.51.100.16/28`. A network covering every address is
 refused. Never list the address in `server.trusted_proxies` too: that trusts it for every request. A restore to an earlier point
 never brings back an address removed since.
 
@@ -86,9 +86,8 @@ config:
     additional_base_urls: ["https://packages.example.com"]
 ```
 
-The entry must equal the Bastion's `config.server.base_url` (scheme, host, port). With it the main installation writes every address
-for the Bastion on the Bastion's host, and **Set up client** offers the Bastion. Without it the Bastion refuses to serve rather than
-hand out the main installation's addresses.
+The entry equals the Bastion's `config.server.base_url` (scheme, host, port). With it the main installation writes every address for
+the Bastion on its host, and **Set up client** offers the Bastion; without it the Bastion refuses to serve.
 
 ## Choose what it distributes
 
@@ -131,9 +130,9 @@ helm install quader-bastion quader/quader-bastion -n quader-bastion \
   -f values.yaml --version <version>
 ```
 
-This runs two replicas across nodes, each with its own cache on an ephemeral volume and its share of every limit. Both URLs must be
-`https`; give a private CA with `trustedCA`. The chart's network policy admits only incoming traffic. Restrict the Bastion's outgoing
-traffic yourself: DNS, the main installation, its own Valkey, a cache bucket and a span collector, nothing else.
+Two replicas run across nodes, each with a cache on an ephemeral volume and its share of every limit. Both URLs must be
+`https`; give a private CA with `trustedCA`. The chart's network policy admits only incoming traffic: allow outgoing only to DNS, the
+main installation, its own Valkey, a cache bucket and a span collector.
 
 For clients that depend on it, share the cache and the counters:
 
@@ -144,11 +143,12 @@ For clients that depend on it, share the cache and the counters:
 | `config.valkey.mode: sentinel`/`endpoint` | Limits, blocks and answers shared through a Valkey of its own (below) |
 | `secrets.cacheKey` | Every cached object encrypted; a new key empties the cache |
 | `config.bastion.cache.max_bytes`, `max_object_bytes`, `spool_max_bytes` | The cache's size; a larger file passes through uncached, so raise them for large image layers |
+| Hugging Face models | `max_object_bytes` and `spool_max_bytes` above the largest file to keep (often 2 to 50 GB), `max_bytes` for several models |
 
 ### A Valkey of the Bastion's own
 
 Optional: without it each replica counts its share alone. Never the main installation's Valkey: it carries a mark, and a Bastion that
-finds it writes nothing there, counts per replica, and `QuaderBastionValkeyRefused` fires. The chart requires `secrets.valkey`, since
+finds it writes nothing there and `QuaderBastionValkeyRefused` fires. The chart requires `secrets.valkey`, since
 whoever reaches a Valkey without a password can block any address. The recommended way to run it is the
 [guided-traffic valkey-operator](https://github.com/guided-traffic/valkey-operator), with TLS and Sentinel failover:
 
@@ -232,7 +232,7 @@ secrets:
     existingSecret: quader-bastion-valkey-tls   # or the CA in trustedCA
 ```
 
-Several Bastions may share one Valkey server: each writes under the host of its base URL.
+Several Bastions may share one Valkey: each writes under its base URL's host.
 
 ### Several deployments with one token
 

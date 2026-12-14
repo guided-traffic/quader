@@ -1273,7 +1273,7 @@ Both are Jobs of the binary's command `quader backup`, not roles. They serve not
 | `config.bastion.feed.poll_interval` | `2s`; 1s to 10s |
 | `config.bastion.cache.backend` | `volume`; volume \| bucket |
 | `config.bastion.cache.max_bytes` | `20GiB`; artifacts get max\_bytes less documents\_max\_bytes less gui.max\_bytes, at least max\_object\_bytes, or the role does not start |
-| `config.bastion.cache.max_object_bytes` | `2GiB` |
+| `config.bastion.cache.max_object_bytes` | `2GiB`; Hugging Face models: raise max\_object\_bytes above the largest file to keep (a model's shards are usually 2 to 50 GB), spool\_max\_bytes to at least as much, and max\_bytes for several models. A file above huggingface.xet\_read\_threshold (50 GB) is read by Xet and kept only with max\_object\_bytes above 50 GB; one the Bastion kept from a plain GET then carries no Xet signal, and huggingface\_hub refuses plain HTTP above 50,000,000,000 bytes. |
 | `config.bastion.cache.spool_max_bytes` | `2GiB`; the fills in progress of a replica hold at most this in temporary storage; at least max\_object\_bytes |
 | `config.bastion.cache.documents_max_bytes` | `2GiB`; a share of max\_bytes for metadata |
 | `config.bastion.cache.private_documents_max_bytes` | `256MiB`; per replica, memory |

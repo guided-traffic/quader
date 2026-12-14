@@ -101,6 +101,10 @@ config:
     cache:
       backend: volume                   # volume | bucket
       max_bytes: 20GiB                  # artifacts get max_bytes less documents_max_bytes less gui.max_bytes, at least max_object_bytes, or the role does not start
+      # Hugging Face models: raise max_object_bytes above the largest file to keep (a model's shards are usually 2 to 50 GB),
+      # spool_max_bytes to at least as much, and max_bytes for several models. A file above huggingface.xet_read_threshold (50 GB) is
+      # read by Xet and kept only with max_object_bytes above 50 GB; one the Bastion kept from a plain GET then carries no Xet signal,
+      # and huggingface_hub refuses plain HTTP above 50,000,000,000 bytes.
       max_object_bytes: 2GiB
       spool_max_bytes: 2GiB             # the fills in progress of a replica hold at most this in temporary storage; at least max_object_bytes
       documents_max_bytes: 2GiB         # a share of max_bytes for metadata

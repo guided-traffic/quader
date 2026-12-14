@@ -3874,11 +3874,12 @@ address, committed, the last 64 KiB of every transfer withheld until then. Three
   by the registration's throughput, so at the cap it holds its slot and its spool longer. *Built by E10 (2026-11-26);* the time a fill
   waits for the cap is no stall.
   The defaults of `max_object_bytes` and `spool_max_bytes` (2 GiB each) stay; a layer above them is passed through on every request, and
-  the manual's sizing of the cache names images.
+  the manual's sizing of the cache names images and Hugging Face models
+  ([Q-BAS-575](#q-bas-575--a-bastion-keeps-a-hugging-face-file-above-2-gib-only-when-its-operator-sizes-the-cache-for-it)).
 - **A xorb** of a Hugging Face file (R-BAS-021) is synthesized from the spool as it grows and leaves without a withheld tail; a kept entry
   was verified when it was committed (*added on 2026-12-14 by FC-45,* [Q-BAS-572](#q-bas-572--a-xorb-leaves-the-bastion-unverified-and-without-a-withheld-tail),
   [H-3648](../security/bastion.md#h-3648--a-xorb-served-during-its-files-fill-leaves-before-the-file-is-verified)). With the defaults a
-  Xet-read file (above 50 GB) is above `max_object_bytes`, so every xorb is passed through
+  Xet-read file (above 50 GB) is above `max_object_bytes`, so every xorb is passed through; the defaults stay (Q-BAS-575)
   ([H-3649](../security/bastion.md#h-3649--a-xet-read-file-above-the-bastions-largest-object-is-read-from-the-main-installation-for-every-xorb)).
 
 ```yaml
@@ -18446,6 +18447,28 @@ tree in the state `none` (with a changelog it named) was kept: documents no page
 
 **Choice:** (a). The catalogue's kinds and the interface between Bastion and main installation stay as they are; a role's version no
 longer carries a tree or a changelog document. **Applied in the spec:** R-BAS-124.
+
+### Q-BAS-575 · A Bastion keeps a Hugging Face file above 2 GiB only when its operator sizes the cache for it
+
+Status: **Decided by the owner on 2026-12-14**: "Option a". Asked from FC-45's gap
+[H-3649](../security/bastion.md#h-3649--a-xet-read-file-above-the-bastions-largest-object-is-read-from-the-main-installation-for-every-xorb).
+
+Context: R-BAS-054, [Q-BAS-570](#q-bas-570--a-bastion-serves-a-xet-read-the-main-installation-answers-the-token-and-the-reconstruction-the-bastion-synthesizes-the-xorbs-from-the-file-it-keeps).
+A Bastion keeps a file only up to `bastion.cache.max_object_bytes` (2 GiB by default, with `max_bytes` 20 GiB and `spool_max_bytes`
+2 GiB), so with the defaults it keeps no Hugging Face file above 2 GiB: neither the usual model shards of 2 to 50 GB, read by plain
+HTTP, nor a file above `huggingface.xet_read_threshold` (50 GB), read by Xet and passed through xorb by xorb.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A sizing note; the defaults stay (chosen by the owner) | A comment beside the three values in the chart's values and a row for Hugging Face in the manual's Bastion sizing | Nothing to build; a Bastion that distributes images keeps its small cache; an operator who distributes models raises three values | With the defaults every model file above 2 GiB crosses the connection once per reader (H-3649) |
+| (b) A lower default Xet threshold | `huggingface.xet_read_threshold` below 50 GB | More files read by Xet | It lets the Bastion keep nothing more: what it keeps is bounded by `max_object_bytes` whatever the read path |
+| (c) A cache by xorb | The Bastion keeps each xorb as an entry of its own | A file above `max_object_bytes` is kept in pieces | About 3 builder-days, and it helps only single files above 50 GB |
+
+**Choice:** (a). The comment in the chart's [values.yaml](../../deploy/helm/quader-bastion/values.yaml) says what to raise: `max_object_bytes`
+above the largest file to keep, `spool_max_bytes` at least as much, `max_bytes` for several models, and above 50 GB for a Xet-read file,
+where a file kept from a plain `GET` carries no Xet signal. The manual's
+[Set up a Bastion](../manual/bastion/set-up-a-bastion.md#install-the-chart) has the row. **Applied in the spec:** R-BAS-054;
+H-3649 narrowed to what stays with the defaults.
 
 ## What this does not cover
 
