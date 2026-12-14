@@ -525,6 +525,8 @@ type options struct {
 	throughput *throughput.Pacer
 	// budgets charges every request at the Bastion's place (R-BAS-096); nil charges nothing.
 	budgets *budget.Budgets
+	// catalogue is the public catalogue the anonymous catalog reads (R-BAS-099 row 14); nil answers as one that is off.
+	catalogue PublicNames
 }
 
 func newHarness(t *testing.T, o options) *harness {
@@ -581,7 +583,7 @@ func newHarness(t *testing.T, o options) *harness {
 	d := Deps{
 		Config: cfg, Metrics: h.m, Replica: "bastion-0", Release: "test", Now: h.clock.now, Main: h.link.Guard(client),
 		Cache: h.cache.Cache, Shared: h.state, Guard: h.guard, Downloads: h.dl, Link: h.link, Handover: o.handover, Log: o.log,
-		Throughput: o.throughput, Budgets: o.budgets,
+		Throughput: o.throughput, Budgets: o.budgets, Catalogue: o.catalogue,
 	}
 	if o.realGuard != nil {
 		d.Guard = o.realGuard

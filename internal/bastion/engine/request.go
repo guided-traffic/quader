@@ -201,12 +201,15 @@ func (e *engine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// core answers a read of a core route of the registry root (R-BAS-051): an anonymous token request at the Bastion itself
-// (R-BAS-094), an anonymous HEAD of the token service with the token service's own 405, every other one forwarded.
+// core answers a read of a core route of the registry root (R-BAS-051): an anonymous token request and the anonymous catalog at the
+// Bastion itself (R-BAS-094, R-BAS-099 row 14), an anonymous HEAD of the token service with the token service's own 405, every other
+// one forwarded.
 func (e *engine) core(q *rq) {
 	switch {
 	case anonymousTokenRequest(q):
 		e.answerAnonymousToken(q)
+	case q.core == coreCatalog && q.cred.anonymous:
+		e.answerAnonymousCatalog(q)
 	case q.core == coreToken && !q.hasAuth:
 		e.refuse(q, errs.E(errs.MethodNotAllowed, errs.CodeMethodNotAllowed, "The token service answers GET and POST.", errs.WithAllow(http.MethodGet, http.MethodPost)), metrics.RefusedNotServed)
 	default:

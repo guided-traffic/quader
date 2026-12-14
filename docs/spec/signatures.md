@@ -1,7 +1,7 @@
 # Signatures on artifacts
 
 Status: built, all three stages, except what R-SIG-024 and R-SIG-025 leave to
-the trash can, retention and copy of [storage.md](storage.md), and R-SIG-033's Bastion case, which it names as not built. Stage 1 is
+the trash can, retention and copy of [storage.md](storage.md). Stage 1 is
 built in four packages ([developer/signatures.md](../developer/signatures.md)): the format
 contract's declaration and detector of every format, kit check 18, the store of signature objects, signatures, attachments and origins
 with the commit hook and the fill hook that record them, and OCI's attachment tags without a version row (package 1); the read and the
@@ -1682,8 +1682,12 @@ Priority: **P1** · Covers: quader-only
 Built of this: the two npm routes are `Metadata` routes of every class, so the main installation marks their answers `shared` for a full
 reader (R-BAS-013); the kit's check 12 holds that they are the same for every such caller.
 
-Acceptance criteria: integration (area `bastion`, about 2 s): `-/npm/v1/keys` and an attestation document of `npm-remote` are served by the
-Bastion and cached once for two callers. Not built: the case needs the npm stub's signature documents in the Bastion's area.
+Built on 2026-12-14 by RS-22: the Bastion's case, with the npm stub's signature documents in the Bastion's integration area; the Bastion
+needed no change.
+
+Acceptance criteria: integration (area `bastion`, about 1.1 s, two documents of about 150 bytes): `-/npm/v1/keys` and an attestation
+document of `npm-remote` are served by the Bastion to two full readers, forwarded with content once each and fetched from the upstream once
+each. *As built:* `TestR_SIG_033_TheKeysAndAnAttestationAreServedOnceForTwoCallers`.
 
 ## API and screens
 

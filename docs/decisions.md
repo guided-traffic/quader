@@ -12700,6 +12700,13 @@ the Bastion's own configuration (two sources of one fact); no scope in the chall
 **Spec:** [bastion.md](spec/bastion.md) R-BAS-003, R-BAS-050, R-BAS-051, R-BAS-057;
 [identity-and-authentication.md](spec/identity-and-authentication.md) R-AUTH-050; [endpoints.md](spec/endpoints.md) R-EP-022.
 
+**Extended on 2026-12-14 by package RS-22**
+([Q-BAS-565](spec/bastion.md#q-bas-565--a-bastion-answers-the-anonymous-catalog-from-its-public-catalogue-and-an-empty-list-while-its-web-interface-is-off)).
+The anonymous `/v2/_catalog` is answered by the Bastion from its public catalogue and never forwarded: the format's public names paged as
+R-OCI-017 pages them, on a bound host those of the bound repository without the prefix. While the web interface is off the list is empty;
+while a replica holds no state of the catalogue the answer is `503 not_ready`. The alternatives were a forward while the web interface is
+off (row 14 of R-BAS-099 would hold only part of the time) and `404` (a client reads it as a broken registry). Spec: R-BAS-094, R-BAS-099.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -13864,10 +13871,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-469 questions on [spec/bastion.md](spec/bastion.md).
+470 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 469 questions</summary>
+<summary>Q-BAS: 470 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14340,6 +14347,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-562](spec/bastion.md#q-bas-562--a-format-declares-its-bound-paths-and-a-bastion-serves-none-of-them-yet) | A format declares its bound paths, and a Bastion serves none of them yet | Decided by the development agent on 2026-12-10, building package TF-1 of the Terraform registry | (a) `BoundPrefixes()` is the derived `/v2/` and the declared paths; the handshake keeps naming a binding of the registry root's format only (Q-BAS-188); the Bastion serves `/v2/` of a bound host and answers a declared path `404` itself | [ADR-339](#adr-339--the-format-contract-gains-the-bound-paths-a-format-serves-at-the-root-of-a-bound-host) |
 | [Q-BAS-563](spec/bastion.md#q-bas-563--a-bastion-serves-a-bound-host-of-every-format-and-reads-a-signed-token-request-and-a-download-grant-as-credentials-it-passes-on) | A Bastion serves a bound host of every format and reads a signed token request and a download grant as credentials it passes on | Decided by the development agent on 2026-12-14, building package RS-21 of the rest plan | (a) The handshake names `boundFormat` beside `boundRepository` for a binding of any format with bound prefixes, and the Bastion serves that format's prefixes as the repository. The signed token request is a credential of the token service, checked by its form and forwarded. A download grant in the query of a request without `Authorization` is a credential of its own, checked by its form and expiry and forwarded, with no answer kept for it. The main installation verifies the signature over the realm's host, and its backstop admits a declared bound path | [ADR-524](#adr-524--a-bastion-serves-a-bound-host-of-every-format-and-passes-a-signed-token-request-and-a-download-grant-to-the-main-installation) |
 | [Q-BAS-564](spec/bastion.md#q-bas-564--the-bastions-own-registry-challenge-names-the-scope-of-the-paths-name) | The Bastion's own registry challenge names the scope of the path's name | Decided by the development agent on 2026-12-14, building package RS-21 of the rest plan | (a) The scope read from the path: the name between `/v2/` and the last `/manifests/`, `/blobs/` or `/referrers/`, or before `/tags/list`, of the distribution's characters (`[a-z0-9._/~-]`, no slash at either end); none on a core route or another path | [ADR-524](#adr-524--a-bastion-serves-a-bound-host-of-every-format-and-passes-a-signed-token-request-and-a-download-grant-to-the-main-installation) |
+| [Q-BAS-565](spec/bastion.md#q-bas-565--a-bastion-answers-the-anonymous-catalog-from-its-public-catalogue-and-an-empty-list-while-its-web-interface-is-off) | A Bastion answers the anonymous catalog from its public catalogue, and an empty list while its web interface is off | Decided by the development agent on 2026-12-14, building package RS-22 of the rest plan | (a) Always from the catalogue: off is `200` with an empty list, no state yet `503 not_ready` with `Retry-After` | [ADR-524](#adr-524--a-bastion-serves-a-bound-host-of-every-format-and-passes-a-signed-token-request-and-a-download-grant-to-the-main-installation) |
 
 </details>
 

@@ -24,8 +24,8 @@ H-1242, and takes the interface's version 5, so that the handover takes 6. The o
 configuration from the main installation, the throughput between the two and a Bastion that names nothing of the main installation (W-34)
 are specified in [Limits, configuration and throughput from the main installation](#limits-configuration-and-throughput-from-the-main-installation) (R-BAS-093 to R-BAS-099,
 Q-BAS-320 to Q-BAS-339) and built on 2026-11-26 in W-34's packages (E17 with W-35's P8: R-BAS-114 and R-BAS-115, the
-inventory of what a forward relays in R-BAS-029, Q-BAS-385 to Q-BAS-389), except the anonymous `/v2/_catalog`, which is forwarded
-under the ceiling until W-35's public catalogue answers it (R-BAS-094, row 14 of R-BAS-099); they revise in place R-BAS-002, R-BAS-009, R-BAS-010, R-BAS-014 to R-BAS-017, R-BAS-023,
+inventory of what a forward relays in R-BAS-029, Q-BAS-385 to Q-BAS-389), the anonymous `/v2/_catalog`, answered from W-35's public
+catalogue since 2026-12-14 (R-BAS-094, row 14 of R-BAS-099, [Q-BAS-565](#q-bas-565--a-bastion-answers-the-anonymous-catalog-from-its-public-catalogue-and-an-empty-list-while-its-web-interface-is-off)), included; they revise in place R-BAS-002, R-BAS-009, R-BAS-010, R-BAS-014 to R-BAS-017, R-BAS-023,
 R-BAS-025, R-BAS-029, R-BAS-031, R-BAS-035 to R-BAS-038, R-BAS-046, R-BAS-051, R-BAS-052, R-BAS-054, R-BAS-058, R-BAS-059, R-BAS-071,
 R-BAS-074, Q-BAS-15, Q-BAS-21, Q-BAS-38, Q-BAS-43, Q-BAS-74, Q-BAS-88, Q-BAS-116, Q-BAS-118, Q-BAS-123, Q-BAS-315, H-388, H-1244, H-2272,
 H-2273 and H-2277, each with a marked sentence of what the code does. The owner's wish of 2026-11-26 that a Bastion stays connected
@@ -3626,7 +3626,8 @@ repository ([Q-BAS-165](#q-bas-165--the-registry-root-is-a-path-family-of-the-ba
   without a scheme) is a credential of the token service: the Bastion checks its form (`iface.SignedTokenRequestWellFormed`), refuses
   another form `401 invalid_token` without a request and counts it (R-BAS-036), and forwards the value and the query unchanged; no answer
   is kept for it, each one is new ([Q-BAS-563](#q-bas-563--a-bastion-serves-a-bound-host-of-every-format-and-reads-a-signed-token-request-and-a-download-grant-as-credentials-it-passes-on)).
-- **The catalog** is forwarded per request and `pass` (R-OCI-017 decides its names per caller).
+- **The catalog** with a credential is forwarded per request and `pass` (R-OCI-017 decides its names per caller); the anonymous catalog is
+  answered by the Bastion from its public catalogue, without a request (R-BAS-094, [Q-BAS-565](#q-bas-565--a-bastion-answers-the-anonymous-catalog-from-its-public-catalogue-and-an-empty-list-while-its-web-interface-is-off)).
 - **The main installation's side.** A forward below `/v2/` goes to `bastion.main.packages_url` like every forward, since the role
   `packages` serves the registry root, its token service included (R-HA-041, R-OCI-003). The backstop of Q-BAS-115 admits `/v2/…` as a
   family a Bastion forwards, judged on the routing segments as today; the token service and the catalog tell the marking stage their kind before they authenticate or read a body: the
@@ -5761,7 +5762,12 @@ anonymous callers of a Bastion together, and the paths on which an anonymous req
   that `304` as the anonymous URL answer, so the entry serves every anonymous caller while it is fresh, as a kept anonymous copy does,
   instead of one conditional request per read (`onPrivate` in [forward.go](../../internal/bastion/engine/forward.go)); a caller with a
   token whose shape is partial is still asked about on every use.
-- **The anonymous `/v2/_catalog`** is answered from W-35's public catalogue once that exists; until then it is forwarded under the ceiling.
+- **The anonymous `/v2/_catalog`** is answered, once the anonymous caller is admitted (R-BAS-019), from W-35's public catalogue, never by a request ([Q-BAS-565](#q-bas-565--a-bastion-answers-the-anonymous-catalog-from-its-public-catalogue-and-an-empty-list-while-its-web-interface-is-off)): the full names
+  `<projectKey>/<repoKey>/<name>` of the registry root's format's public packages in the public repositories the registration distributes,
+  in byte order, with R-OCI-017's `n`, `last` and `Link`; on a host bound to a repository of the registry root's format the names of that
+  repository without the prefix, on a host bound to another format's an empty list, as the main installation answers. While the
+  registration's web interface is off the list is empty; while the replica holds no state of the catalogue yet the answer is
+  `503 not_ready` with `Retry-After`.
 - **Anonymous protocol searches** (npm, NuGet, Ansible Galaxy) stay forwarded per request and `pass`, under the ceiling: rendering them
   needs format knowledge, which the Bastion does not hold (R-BAS-001).
 
@@ -5793,7 +5799,7 @@ at 10 ms an answer is about 1,600 requests a second at the main installation fro
 |---|---|---|
 | 1 | The forward of a miss | one per miss; a cold anonymous pull of an image of two blobs sent four forwards and nothing else (measured); since Q-BAS-531 none of them makes a remote repository fetch from its upstream |
 | 2 | A `404` not marked `absent` | one per request |
-| 3 | `pass` routes | the token service none (measured); search, npm's `-/whoami` and `/v2/_catalog` one per request |
+| 3 | `pass` routes | the token service none (measured); search and npm's `-/whoami` one per request; the anonymous `/v2/_catalog` none since RS-22 (measured, [Q-BAS-565](#q-bas-565--a-bastion-answers-the-anonymous-catalog-from-its-public-catalogue-and-an-empty-list-while-its-web-interface-is-off)) |
 | 4 | The check | none per request: one per repository and answer period for all anonymous callers together |
 | 5 | The background refresh | none per request; one per kept answer and period, counted by no guard |
 | 6 | The conditional request of a private document | none per request: one per document, replica and metadata period (measured: ten reads, one request) |
@@ -5813,7 +5819,8 @@ which the format caps (R-BAS-091), in the family's shape of today (E15 brings th
 one key for all anonymous callers; with Valkey shared by the replicas, without it each replica holds the figures divided by
 `bastion.replicas` (Q-BAS-34): two replicas allow the figure together while the load is spread over both, one replica that takes the
 whole load half of it, and with autoscaling (`bastion.replicas` is `autoscaling.maxReplicas`) a Bastion that runs fewer replicas than its
-maximum allows that share of it (H-2356). *Not built* (W-35's catalogue, `/v2/_catalog`). Since E8 every registration's configuration
+maximum allows that share of it (H-2356). *Built on 2026-12-14 by RS-22:* the anonymous `/v2/_catalog` from W-35's catalogue
+([Q-BAS-565](#q-bas-565--a-bastion-answers-the-anonymous-catalog-from-its-public-catalogue-and-an-empty-list-while-its-web-interface-is-off)). Since E8 every registration's configuration
 holds the ceiling, a new one the default below.
 
 **The default** ([Q-BAS-448](#q-bas-448--the-defaults-of-the-anonymous-ceiling-and-of-the-slots)), for all anonymous callers of one
@@ -5866,6 +5873,7 @@ Acceptance criteria:
   *As built:* `TestR_BAS_021_R_BAS_094_AnAnonymousPullAndAnAnonymousDocumentSpareTheMainInstallation` (the npm document of a local repository whose
   artifacts are public and whose wiki is not, so that it is filtered for the anonymous caller, Q-BAS-149); the engine's unit tests
   `TestR_BAS_094_TheBastionAnswersAnAnonymousTokenRequestItself` and `TestR_BAS_094_AnAnonymousDocumentIsKeptForTheMetadataPeriod`.
+- The anonymous `/v2/_catalog` costs the main installation no request (row 3): the cases of R-BAS-099 row 14 below.
 
 ### R-BAS-095 · Writes are refused by the Bastion itself
 Priority: **MVP** · Covers: quader-only
@@ -6290,7 +6298,7 @@ The places, read in the code on 2026-11-26, and what each shows once its package
 | 11 | Debian's `Release` fields ([settings.go](../../internal/formats/deb/settings.go)) | `Origin` from the repository's settings (default `quader`); a remote passes on its upstream's; no host | unchanged: an administrator's or an upstream's content (H-2296) | — |
 | 12 | Client set-up for a Bastion (`client-setup?bastion=`, R-BAS-007) | served by the main installation to its own users, on the Bastion's host, without publish snippets | unchanged; W-35's web interface renders its own on its host | — |
 | 13 | Version strings | no `Server` or version header in the Bastion's answers; `User-Agent` only on its outbound requests; `/metrics` only on the ops listener | unchanged | — |
-| 14 | The anonymous `/v2/_catalog` | the main installation's answer, forwarded | from W-35's public catalogue | W-35 |
+| 14 | The anonymous `/v2/_catalog` | the main installation's answer, forwarded | from W-35's public catalogue | W-35; built by RS-22 ([Q-BAS-565](#q-bas-565--a-bastion-answers-the-anonymous-catalog-from-its-public-catalogue-and-an-empty-list-while-its-web-interface-is-off)) |
 | 15 | Problem texts of a remote's fill that a forward relays (`classify.go` of `internal/proxy`; found while writing this table, not in the planner's list) | "The upstream of web/npm-remote answered 503." and "… cannot be reached." / "… did not answer in time.", which name the member repository of a virtual repository the caller addressed as `web/npm-all` | for a recognized forward, a text without a repository the caller did not address ("The package could not be fetched right now."); the codes stay | E16, with the inventory of W-35's P8 (H-2295) |
 
 Where the code differs from what the planner read: `Quader-Error-Code` is not a header of a package route (only the image scanning's pull
@@ -6352,8 +6360,9 @@ says): row 1's refusal at the Bastion, row 8 for a signed-in caller (E17 issues 
 names the key ID `bastion`, `a` and `exp` and nothing of the main installation (R-BAS-094). *Built on 2026-11-26 by E17 with W-35's P8:*
 row 8 for a signed-in caller: the main installation issues payload version 2 alone, `a`, `exp` and `g` readable behind an opaque key ID
 and every other claim sealed ([Q-BAS-388](#q-bas-388--the-sealed-part-of-a-registry-token-is-encrypted-under-a-key-of-the-ring-not-a-reference)),
-and the replays' scan reads every token a Bastion relays (R-BAS-115). Row 1's refusal at the Bastion is E15's (R-BAS-095); row 14 stays
-W-35's catalogue's.
+and the replays' scan reads every token a Bastion relays (R-BAS-115). Row 1's refusal at the Bastion is E15's (R-BAS-095). *Built on
+2026-12-14 by RS-22:* row 14, `answerAnonymousCatalog` in [registry.go](../../internal/bastion/engine/registry.go) over
+`Catalogue.RegistryNames` of [reader.go](../../internal/bastion/catalogue/reader.go) ([Q-BAS-565](#q-bas-565--a-bastion-answers-the-anonymous-catalog-from-its-public-catalogue-and-an-empty-list-while-its-web-interface-is-off)).
 
 Acceptance criteria:
 
@@ -6370,6 +6379,14 @@ Acceptance criteria:
 - Integration (every format's replay in `test/integration/bastion`, about 0 s more): the recorder scans every body and header the Bastion
   answers for the main installation's base URL and host, every `server.additional_base_urls` entry but the Bastion's, and `/api/v1/`;
   none is found. *As built:* the scan of row 10 in `replica.do`, which every replay of the area passes through.
+- Row 14, unit (`internal/bastion/engine`, `internal/bastion/catalogue`, 0.05 s, names of a few bytes): the anonymous catalog is the
+  catalogue's names with `n`, `last` and `Link`, `n=0` an empty page and a bad `n` `400`; on a bound host the bound repository's names
+  without the prefix, on a host bound to another format an empty list; the web interface off an empty list, no state yet `503 not_ready`;
+  none of it a request to the main installation, a credentialed catalog forwarded. *As built:*
+  `TestR_BAS_099_TheAnonymousCatalogIsAnsweredFromThePublicCatalogue`, `TestR_BAS_099_RegistryNamesAreTheFormatsPublicNames`.
+- Row 14, integration (area `bastion`, about 8.5 s, two images of 1 KiB layers, one run of the builder): the Bastion's anonymous catalog
+  equals byte for byte what the main installation answers an anonymous caller at the Bastion's host, its first page of one name carries
+  the `Link`, and neither reaches the main installation. *As built:* `TestR_BAS_099_TheAnonymousCatalogComesFromThePublicCatalogue`.
 
 ### R-BAS-114 · A forward's problems name nothing of the main installation
 Priority: **P1** · Covers: quader-only
@@ -7362,6 +7379,7 @@ Priority: **P1** · Covers: quader-only
 | `Versions(id, after, limit)` | a page of the package's versions list, as the main installation answered it |
 | `Document(path)` | a document of the grammar (R-BAS-103) that the state shows (R-BAS-112), raw and compressed, verified against its SHA-256 on every read |
 | `Packages()` | every public package of the index by name, each with its public repositories only, and a revision that stays exactly while the index's pages, the pages of the projects' and the repositories' indexes, the public set and the switches `docs` and `hideRepositories` do: the sitemap's source (R-BAS-122, R-BAS-132, [Q-BAS-414](#q-bas-414--the-reader-lists-the-public-packages-under-a-revision-for-the-sitemap); added by W-35's P10) |
+| `RegistryNames(format)` | the full names `<projectKey>/<repoKey>/<name>` of the format's public packages in the public repositories, in byte order, once each: the anonymous `/v2/_catalog` (R-BAS-099 row 14, [Q-BAS-565](#q-bas-565--a-bastion-answers-the-anonymous-catalog-from-its-public-catalogue-and-an-empty-list-while-its-web-interface-is-off); added by RS-22) |
 | `SearchDocs(DocQuery)`, `DocEntries()` | the documentation of the public packages' newest versions searched across packages, and every entry of it for the sitemap (R-BAS-125; added by W-35's P11) |
 
 - While the switch `gui` is off every method answers `ErrOff`, while no state is served `ErrNotReady` (R-BAS-111).
@@ -18128,6 +18146,41 @@ read cleanly gets no scope rather than a wrong one. The main installation still 
 
 **Applied in the spec:** R-BAS-051. Code: `registryScope` and `registryChallenge` in [family.go](../../internal/bastion/engine/family.go),
 `TestR_BAS_051_TheChallengeNamesTheScopeOfThePathsName`.
+
+### Q-BAS-565 · A Bastion answers the anonymous catalog from its public catalogue, and an empty list while its web interface is off
+
+Status: **Decided by the development agent** on 2026-12-14, building package RS-22 of the rest plan — selected from the options below; it
+stands until the owner objects. Its entry in the decision log: [ADR-524](../decisions.md#adr-524--a-bastion-serves-a-bound-host-of-every-format-and-passes-a-signed-token-request-and-a-download-grant-to-the-main-installation).
+
+Context: R-BAS-099 row 14 and R-BAS-094 row 3 move the anonymous `/v2/_catalog` from a forward under the ceiling to W-35's public catalogue.
+The catalogue exists only while the registration's web interface is on (R-BAS-104), and a replica holds no state of it until its first
+sync. The question is what the Bastion answers in those two states.
+
+```mermaid
+flowchart LR
+  C[anonymous GET /v2/_catalog] --> B{public catalogue}
+  B -- holds a state --> N[the format's public names, paged]
+  B -- web interface off --> E["200, empty list"]
+  B -- no state yet --> U["503 not_ready, Retry-After"]
+  N --> H{host bound?}
+  H -- same format --> S[names without the bound prefix]
+  H -- another format --> E
+```
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Always from the catalogue: off is `200` with an empty list, no state yet `503 not_ready` with `Retry-After` (chosen) | No anonymous catalog ever reaches the main installation | Row 14 holds in every state; an empty list is what R-OCI-017 answers a caller who sees no repository; a replica that is starting says so instead of claiming there is nothing | A registration without a web interface lists no images to anonymous callers |
+| (b) From the catalogue while it is on, forwarded under the ceiling while it is off | The main installation's list while off | The full list without the web interface | Row 14 holds only while the web interface is on; every anonymous call costs a request |
+| (c) `404` while off | The route does not exist | No request | A client that lists reads a missing route as a broken registry, not as an empty one |
+
+**Choice:** (a). **Rationale:** the anonymous caller is the one R-BAS-094 bounds, and the catalogue is the one source of what a registration
+distributes to it; with the web interface off the registration distributes no list. The Bastion's list differs from the main installation's
+in two ways, both by design: it holds the public repositories the registration distributes, as of the catalogue's last confirmed state, not
+the main installation's current answer; and the names keep the repository key, since a client's address does (R-BAS-131 hides no name
+here). A list with a credential is still the main installation's, forwarded per request.
+
+**Applied in the spec:** R-BAS-051, R-BAS-094, R-BAS-099 row 14. Code: `answerAnonymousCatalog` in
+[registry.go](../../internal/bastion/engine/registry.go), `RegistryNames` in [reader.go](../../internal/bastion/catalogue/reader.go).
 
 ## What this does not cover
 

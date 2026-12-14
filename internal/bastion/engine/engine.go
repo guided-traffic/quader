@@ -83,6 +83,14 @@ type Deps struct {
 	// Budgets are the budgets of the Bastion's place (R-BAS-096): every request is charged to its subject there. nil charges
 	// nothing (tests of other mechanisms).
 	Budgets *budget.Budgets
+	// Catalogue is the replica's public catalogue (W-35, internal/bastion/catalogue): the anonymous /v2/_catalog is answered from
+	// its names, never by a request (R-BAS-099 row 14, Q-BAS-565). nil, an engine test's, answers as a catalogue that is off.
+	Catalogue PublicNames
+}
+
+// PublicNames is what the engine reads of the public catalogue (catalogue.Reader).
+type PublicNames interface {
+	RegistryNames(format string) ([]string, error)
 }
 
 // Engine is the Bastion's request flow.

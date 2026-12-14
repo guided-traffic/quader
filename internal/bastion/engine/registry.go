@@ -4,14 +4,18 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/bastion/catalogue"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
+	"github.com/guided-traffic/quader/internal/bastion/link"
 	"github.com/guided-traffic/quader/internal/bastion/mainclient"
 	"github.com/guided-traffic/quader/internal/bastion/metrics"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -187,4 +191,127 @@ func insufficientScope(status int, h http.Header) bool {
 		}
 	}
 	return false
+}
+
+// catalogMaxPage is the largest page of the catalog, whatever n a client asks (formats/oci.md R-OCI-017), as the main installation
+// answers (registry.CatalogMaxPage).
+const catalogMaxPage = 1000
+
+// catalogNotReadyWait is the Retry-After of the anonymous catalog while the replica holds no state of the public catalogue: the
+// web interface's wait (R-BAS-117).
+const catalogNotReadyWait = 30 * time.Second
+
+// answerAnonymousCatalog answers the anonymous /v2/_catalog from the public catalogue, never by a request (R-BAS-094, R-BAS-099 row 14,
+// Q-BAS-565): the full names of the registry root's format's public packages in byte order, a page of R-OCI-017 with n, last and the
+// Link of a further page. On a host bound to a repository of that format the names of that repository without its prefix, on a host
+// bound to another format's an empty list, as the main installation's catalog answers there. While the web interface is off the list
+// is empty, as the main installation's is for an anonymous caller who may read nothing; while the replica holds no state of the
+// catalogue the answer is 503 not_ready.
+func (e *engine) answerAnonymousCatalog(q *rq) {
+	n, last, perr := catalogPage(q.r)
+	if perr != nil {
+		e.refuse(q, perr, "")
+		return
+	}
+	names, err := e.anonymousNames(q.format)
+	if err != nil {
+		// The catalogue answers off or not ready, and off lists none: not ready (catalogue.ErrNotReady).
+		e.refuse(q, errs.E(errs.Unavailable, errs.CodeNotReady, "The catalog is not ready yet; retry in a moment.", errs.WithRetryAfter(catalogNotReadyWait)), "")
+		return
+	}
+	names = boundNames(names, e.d.Link.State(), q.format)
+	page, more := catalogSlice(names, last, n)
+	body, _ := json.Marshal(struct { // a list of strings always marshals
+		Repositories []string `json:"repositories"`
+	}{page})
+	q.finish(metrics.ClassPass, metrics.ResultHit)
+	h := q.w.Header()
+	h.Set("Content-Type", "application/json")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set(distributionVersionHeader, distributionVersion)
+	if more {
+		h.Set("Link", "</v2/_catalog?last="+catalogEscape(page[len(page)-1])+"&n="+strconv.Itoa(n)+`>; rel="next"`)
+	}
+	h.Set("Content-Length", strconv.Itoa(len(body)))
+	q.w.WriteHeader(http.StatusOK)
+	if q.r.Method != http.MethodHead {
+		_, _ = q.w.Write(body)
+	}
+}
+
+// anonymousNames are the names of the format in the public catalogue; a catalogue that is off, or none, lists none.
+func (e *engine) anonymousNames(format string) ([]string, error) {
+	if e.d.Catalogue == nil {
+		return []string{}, nil
+	}
+	names, err := e.d.Catalogue.RegistryNames(format)
+	if errors.Is(err, catalogue.ErrOff) {
+		return []string{}, nil
+	}
+	return names, err
+}
+
+// boundNames narrows the names to the bound repository on a bound host (formats/oci.md R-OCI-017, R-OCI-029): without its prefix
+// when it is of the registry root's format, none when it is of another format's, whose /v2/ the main installation answers with an
+// empty catalog (endpoints.md R-EP-022). An unbound host keeps every name.
+func boundNames(names []string, st link.State, format string) []string {
+	if st.BoundRepository == "" {
+		return names
+	}
+	out := []string{}
+	if st.BoundFormat != format {
+		return out
+	}
+	prefix := st.BoundRepository + "/"
+	for _, n := range names {
+		if rest, ok := strings.CutPrefix(n, prefix); ok {
+			out = append(out, rest)
+		}
+	}
+	return out
+}
+
+// catalogSlice is the page of up to n names after last, and whether a further name follows; the names are in byte order. n=0 is an
+// empty page without a next one, as at the main installation.
+func catalogSlice(names []string, last string, n int) (page []string, more bool) {
+	if n == 0 {
+		return []string{}, false
+	}
+	i := 0
+	if last != "" {
+		i = sort.Search(len(names), func(k int) bool { return names[k] > last })
+	}
+	end := min(i+n, len(names))
+	return names[i:end], end < len(names)
+}
+
+// catalogPage reads n and last as the main installation does (registry.catalogPage): n defaults to and is capped at catalogMaxPage,
+// n=0 is an empty page, and a value that is no non-negative integer, or a parameter given twice, is 400 UNSUPPORTED.
+func catalogPage(r *http.Request) (n int, last string, err *errs.Error) {
+	query := r.URL.Query()
+	n = catalogMaxPage
+	if v, ok := query["n"]; ok {
+		if len(v) != 1 {
+			return 0, "", errs.E(errs.Invalid, errs.CodeOCIUnsupported, "The parameter n is given once.")
+		}
+		parsed, perr := strconv.Atoi(v[0])
+		if perr != nil || parsed < 0 {
+			return 0, "", errs.E(errs.Invalid, errs.CodeOCIUnsupported, "The parameter n is a non-negative integer.")
+		}
+		n = min(parsed, catalogMaxPage)
+	}
+	switch v := query["last"]; len(v) {
+	case 0:
+	case 1:
+		last = v[0]
+	default:
+		return 0, "", errs.E(errs.Invalid, errs.CodeOCIUnsupported, "The parameter last is given once.")
+	}
+	return n, last, nil
+}
+
+// catalogEscape escapes a name for the query of the Link header, as the main installation does: the names hold letters, digits, '.',
+// '_', '-', '~' and '/'.
+func catalogEscape(s string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(s, "%", "%25"), "&", "%26")
 }

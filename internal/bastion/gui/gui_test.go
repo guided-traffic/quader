@@ -83,6 +83,9 @@ func (r *reader) PublicSet() (iface.CataloguePublic, error) {
 	}, r.served()
 }
 
+// RegistryNames is not read by the web interface.
+func (r *reader) RegistryNames(string) ([]string, error) { return nil, r.served() }
+
 func (r *reader) Packages() ([]catalogue.Entry, string, error) {
 	if err := r.served(); err != nil {
 		return nil, "", err

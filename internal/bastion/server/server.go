@@ -346,6 +346,8 @@ func (s *Server) buildDeps() (engine.Deps, error) {
 	s.reporting.handovers = d.Handover.Outcomes()
 	s.wireLink(&d)
 	s.wireCatalogue(client, c, st, kept)
+	// The anonymous catalog of the registry root is answered from the public catalogue (R-BAS-099 row 14, Q-BAS-565).
+	d.Catalogue = s.catalogue
 	return d, nil
 }
 

@@ -612,3 +612,30 @@ func TestR_UI_094_TheBastionSortsByGradeOverTheWholeIndex(t *testing.T) {
 		t.Errorf("grade: %v, want %v", got, want)
 	}
 }
+
+// TestR_BAS_099_RegistryNamesAreTheFormatsPublicNames: the names the anonymous catalog lists (R-BAS-099 row 14, Q-BAS-565) are the
+// format's public packages in each public repository, "<project>/<key>/<name>" in byte order, none of another format, and none of a
+// repository that left the public set; off answers ErrOff.
+func TestR_BAS_099_RegistryNamesAreTheFormatsPublicNames(t *testing.T) {
+	r := newRig(t)
+	r.main.SetPublic(public("acme/npm-local", "acme/npm-other"))
+	r.publish(leftPad, rightPd)
+	r.on(true, false)
+	r.tick()
+	names, err := r.cat.RegistryNames("npm")
+	if err != nil || strings.Join(names, ",") != "acme/npm-local/left-pad,acme/npm-other/right-pad" {
+		t.Fatalf("names = %q %v", names, err)
+	}
+	if names, err := r.cat.RegistryNames("oci"); err != nil || len(names) != 0 || names == nil {
+		t.Fatalf("another format's names = %#v %v", names, err)
+	}
+	r.main.SetPublic(public("acme/npm-local"))
+	r.tick()
+	if names, _ := r.cat.RegistryNames("npm"); strings.Join(names, ",") != "acme/npm-local/left-pad" {
+		t.Errorf("after the public set lost a repository: %q", names)
+	}
+	r.on(false, false)
+	if _, err := r.cat.RegistryNames("npm"); !errors.Is(err, catalogue.ErrOff) {
+		t.Errorf("off: %v", err)
+	}
+}

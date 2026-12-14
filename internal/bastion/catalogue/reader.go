@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -48,6 +49,9 @@ type Reader interface {
 	// switches docs and hideRepositories and the documentation's trees are: what the sitemap is built from and kept by (R-BAS-122,
 	// R-BAS-125, R-BAS-131).
 	Packages() ([]Entry, string, error)
+	// RegistryNames is the full names "<project>/<key>/<name>" of the format's public packages in their public repositories, in byte
+	// order: what the registry root's catalog lists for the anonymous caller (formats/oci.md R-OCI-017, bastion.md R-BAS-099 row 14).
+	RegistryNames(format string) ([]string, error)
 	// SearchDocs searches the documentation of every public package's newest version, as the main installation searches across
 	// collections (R-BAS-125, formats/ansible.md R-ANS-058), a page at a time.
 	SearchDocs(q DocQuery) (DocPage, error)
@@ -371,6 +375,30 @@ func (c *Catalogue) Packages() ([]Entry, string, error) {
 		}
 	}
 	return out, hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// RegistryNames implements [Reader]. A name is listed once, whatever number of entries the index holds for it.
+func (c *Catalogue) RegistryNames(format string) ([]string, error) {
+	s, err := c.served()
+	if err != nil {
+		return nil, err
+	}
+	names := []string{}
+	if s.index == nil {
+		return names, nil
+	}
+	for _, e := range s.index.entries {
+		if e.Format != format {
+			continue
+		}
+		for _, r := range e.Repositories {
+			if _, ok := s.repos[r]; ok {
+				names = append(names, r+"/"+e.Name)
+			}
+		}
+	}
+	sort.Strings(names)
+	return slices.Compact(names), nil
 }
 
 // Versions implements [Reader]: the versions list of the package (packages/<id>/versions), a page after the version named by
