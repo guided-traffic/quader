@@ -1392,7 +1392,10 @@ Status: **Built** (FC-17): `xetReconstruction`, `xetNoV2`, `xetXorb` and `recons
 At a Bastion **built** (FC-45, [bastion.md](../bastion.md#q-bas-570--a-bastion-serves-a-xet-read-the-main-installation-answers-the-token-and-the-reconstruction-the-bastion-synthesizes-the-xorbs-from-the-file-it-keeps) Q-BAS-570): the synthesis is the leaf [xet/synth.go](../../../internal/formats/huggingface/xet/synth.go),
 which both sides call; unit `TestR_HF_034_ABastionsAskForTheSourceGetsTheStoredFile`,
 `TestR_HF_034_ABastionSynthesizesAXorbFromTheFileItKeeps`; integration
-`TestR_HF_034_AFileAboveTheThresholdIsReadByXetThroughABastion`.
+`TestR_HF_034_AFileAboveTheThresholdIsReadByXetThroughABastion`. With `downloadOnProbe` off **built** (SW-8,
+[Q-HF-123](#q-hf-123--a-xet-reconstruction-starts-its-files-download-whatever-downloadonprobe-says)): `formats.Probe.Download`, read by
+`switchedOff` of [formathost/probe.go](../../../internal/formathost/probe.go); unit
+`TestR_REPO_065_ADownloadStartsItsBackgroundDownloadWhereDownloadOnProbeIsOff` and `TestR_HF_034_AStoredFileIsReadByXet`.
 
 Below `<repo URL>/api/xet/read/{id}/{commit}`, the read token's `casUrl`
 ([Q-HF-98](#q-hf-98--the-read-tokens-casurl-names-the-commit)); every route has the kind `Volatile`
@@ -1431,11 +1434,11 @@ Below `<repo URL>/api/xet/read/{id}/{commit}`, the read token's `casUrl`
   `GET` that carries a Bastion's ask for the source (`formats.Request.SourceMaxBytes`) is answered, after the same checks, with the stored
   file when it is at most the ask's size, and with the xorb otherwise. The Bastion keeps the file and synthesizes the xorbs itself
   ([Q-HF-118](#q-hf-118--a-bastions-ask-for-a-xorbs-source-is-answered-with-the-stored-file), [bastion.md](../bastion.md#q-bas-570--a-bastion-serves-a-xet-read-the-main-installation-answers-the-token-and-the-reconstruction-the-bastion-synthesizes-the-xorbs-from-the-file-it-keeps) Q-BAS-570).
-- **A remote's file not stored yet:** the reconstruction answers from the listing and starts the file's background download (R-REPO-065)
-  as a probe of the file; a link starts it again when none runs and answers 503 with `Retry-After: 30` until the file is stored
-  ([Q-HF-99](#q-hf-99--a-remotes-file-not-stored-starts-its-background-download-at-the-reconstruction)). A remote whose
-  `downloadOnProbe` is off starts none
-  ([H-3625](#h-3625--a-xet-download-of-a-remotes-file-not-stored-fails-where-downloadonprobe-is-off)). hf_xet retries a 503 for up to 6 minutes
+- **A remote's file not stored yet:** the reconstruction answers from the listing and starts the file's background download (R-REPO-065);
+  a link starts it again when none runs and answers 503 with `Retry-After: 30` until the file is stored
+  ([Q-HF-99](#q-hf-99--a-remotes-file-not-stored-starts-its-background-download-at-the-reconstruction)). Both are downloads, not probes,
+  so `downloadOnProbe` does not hold the download back
+  ([Q-HF-123](#q-hf-123--a-xet-reconstruction-starts-its-files-download-whatever-downloadonprobe-says)). hf_xet retries a 503 for up to 6 minutes
   [V-code]; a longer fetch fails the download ([H-3522](#h-3522--a-xet-download-of-a-remotes-file-that-is-not-stored-fails-while-the-fetch-outlasts-the-clients-retries)).
 
 Acceptance criteria: unit (milliseconds): the answer for a range across a xorb's end, the last short chunk, the 416, a link's bytes
@@ -2671,7 +2674,9 @@ objects.
 | (a) The reconstruction answers from the listing and tells the remote of a probe of the file; each link tells it again and answers 503 with `Retry-After: 30` until the file is stored (chosen) | R-REPO-065's probe and its background download | The download starts one request earlier; what the remote fetches is decided as for every probe (`downloadOnProbe`, the cache's `storeArtifacts`, the delivery rules) | A remote with `downloadOnProbe` off starts nothing ([H-3625](#h-3625--a-xet-download-of-a-remotes-file-not-stored-fails-where-downloadonprobe-is-off)) |
 | (b) A link fetches the file itself | — | Works whatever the settings | A fetch of up to 150 GiB inside one xorb request, retried by six clients' links at once |
 
-**Choice:** (a). **Applied in the spec:** R-HF-034.
+**Choice:** (a). **Applied in the spec:** R-HF-034. *Amended on 2026-12-14 by SW-8
+([Q-HF-123](#q-hf-123--a-xet-reconstruction-starts-its-files-download-whatever-downloadonprobe-says)):* the reconstruction and its links
+are downloads, not probes, so `downloadOnProbe` no longer holds the download back.
 
 ### Q-HF-100 · Every Xet read is volatile
 
@@ -2993,6 +2998,23 @@ showed the body to a caller who reads the artifacts and not the wiki (kit check 
 **Choice:** (a). **Applied in the spec:** R-HF-001's facts, R-HF-018, R-AUTHZ-034; [format.go](../../../internal/formats/huggingface/format.go),
 the fixture's `WikiSamples` of [conformance_test.go](../../../internal/formats/huggingface/conformance_test.go).
 
+### Q-HF-123 · A Xet reconstruction starts its file's download whatever `downloadOnProbe` says
+
+Status: **Decided by the development agent on 2026-12-14** (package SW-8) — selected from the options below; it stands until the owner
+objects.
+
+A remote's file above the Xet threshold that is not stored is fetched only by the background download its reconstruction starts
+(Q-HF-99), and a remote whose `downloadOnProbe` is off started none: its links answered 503 until hf_xet gave up after 6 minutes
+(H-3625). `downloadOnProbe` is about probes, requests that name content without fetching it; a reconstruction fetches the file.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The reconstruction and its links start the download as a download, not a probe (`formats.Probe.Download`, ADR-578) (chosen) | The host's decision skips the switch and keeps the rest: a remote that stores artifacts, the patterns, the populate permission, the queue, the limits | The file downloads on every remote that stores artifacts; the switch keeps its meaning for the format's probes | A field of the frozen contract |
+| (b) `downloadOnProbe: false` is refused on this format | — | No contract change | The switch is lost for the model info and the `HEAD` of a file |
+
+**Choice:** (a). The links' 503 keeps `Retry-After: 30`. **Applied in the spec:** R-HF-034; [repositories-and-proxy.md](../repositories-and-proxy.md)
+R-REPO-065 step 1; [ADR-578](../../decisions.md#adr-578--a-request-that-downloads-a-file-starts-its-background-download-whatever-downloadonprobe-says).
+
 ### Q-HF-124 · A model ID is what the pinned client's `validate_repo_id` takes
 
 Status: **Decided by the development agent on 2026-12-14** (package SW-8) — selected from the options below; it stands until the owner
@@ -3020,7 +3042,7 @@ default (Q-HF-68). What remains: a file above that limit, which the operator rea
 `max_size`; [H-3517](#h-3517--a-hf_xet-that-checks-hashes-on-download-refuses-quaders-synthesized-xorbs),
 [H-3522](#h-3522--a-xet-download-of-a-remotes-file-that-is-not-stored-fails-while-the-fetch-outlasts-the-clients-retries),
 [H-3625](#h-3625--a-xet-download-of-a-remotes-file-not-stored-fails-where-downloadonprobe-is-off) and
-[H-3626](#h-3626--a-file-above-the-xet-threshold-cannot-be-read-through-a-bastion) (closed on 2026-12-14).
+[H-3626](#h-3626--a-file-above-the-xet-threshold-cannot-be-read-through-a-bastion) (both closed on 2026-12-14).
 
 ### H-2923 · A branch that moves between a client's `HEAD` and its `GET` serves the new commit's file
 
@@ -3093,6 +3115,10 @@ whose cache stores no artifacts, starts none: its links answer 503 until hf_xet 
 file above 50 GB only by Xet. Live since FC-17; the setting is on by default for this format. What makes it real: a remote whose
 administrator turned `downloadOnProbe` off; the file is then fetched once through a remote that has it on, or by a plain `GET` of
 `resolve` below the client's limit when the threshold is lowered.
+
+Closed on 2026-12-14 by SW-8 ([Q-HF-123](#q-hf-123--a-xet-reconstruction-starts-its-files-download-whatever-downloadonprobe-says),
+ADR-578): the reconstruction and its links start the download as a download, which `downloadOnProbe` does not hold back. Nothing
+remains: a Hugging Face remote always stores artifacts, since the format offers no pass-through.
 
 ### H-3626 · A file above the Xet threshold cannot be read through a Bastion
 

@@ -180,6 +180,10 @@ type Probe struct {
 	// The zero Path for a probe answered from an artifact (a HEAD).
 	Document Path
 	Digest   [32]byte
+	// Download says the request downloads the file and is no probe (a Hugging Face Xet reconstruction and its links,
+	// formats/huggingface.md Q-HF-123): the repository's switch downloadOnProbe does not hold its background download back, every
+	// other part of the decision does.
+	Download bool
 }
 
 // FactsGate is an optional interface of a [RemoteAdapter]: [RemoteAdapter.BeforeArtifact] for a caller that already holds the

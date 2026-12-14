@@ -158,7 +158,6 @@ each after a conditional request that verifies that xorb's grant (Q-HF-118). A `
 - [H-3517](../spec/formats/huggingface.md#h-3517--a-hf_xet-that-checks-hashes-on-download-refuses-quaders-synthesized-xorbs): a hf_xet that checks hashes would refuse the synthesized xorbs.
 - [H-3521](../spec/formats/huggingface.md#h-3521--a-xet-upload-stages-a-file-twice): a Xet upload counts up to twice its size toward the staged bytes.
 - [H-3522](../spec/formats/huggingface.md#h-3522--a-xet-download-of-a-remotes-file-that-is-not-stored-fails-while-the-fetch-outlasts-the-clients-retries): a Xet download of a remote's file not yet stored can fail.
-- [H-3625](../spec/formats/huggingface.md#h-3625--a-xet-download-of-a-remotes-file-not-stored-fails-where-downloadonprobe-is-off): a Xet download of a remote's file not stored fails where `downloadOnProbe` is off.
 - [H-3648](bastion.md#h-3648--a-xorb-served-during-its-files-fill-leaves-before-the-file-is-verified): a xorb a Bastion serves during its file's fill leaves before the file is verified.
 - [H-3649](bastion.md#h-3649--a-xet-read-file-above-the-bastions-largest-object-is-read-from-the-main-installation-for-every-xorb): a Xet-read file above a Bastion's largest object is read from the main installation for every xorb.
 - [H-3523](../spec/formats/huggingface.md#h-3523--a-local-models-gross-size-counts-an-unchanged-file-once-per-commit): the gross size counts an unchanged file once per commit.

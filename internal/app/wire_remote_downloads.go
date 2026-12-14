@@ -314,7 +314,7 @@ func (p probeDownloads) AddProbe(ctx context.Context, d formathost.ProbeDownload
 	}
 	_, err = svc.Add(ctx, nil, queue.NewRow{
 		RepoID: d.RepoID, Name: d.RowName(), Version: d.Version, Origin: remotecuration.OriginProbe,
-		Probe: &queue.Probe{Files: d.Files, Document: d.Document, Digest: d.Digest}, Ticket: ticket,
+		Probe: &queue.Probe{Files: d.Files, Document: d.Document, Digest: d.Digest, Download: d.Download}, Ticket: ticket,
 	})
 	var qe *queue.QueuedError
 	var fe *queue.FullError

@@ -5157,7 +5157,9 @@ the same. Every format with the classes remote and virtual answers its probes th
 **The decision**, taken on the probe's request when it was answered, in this order; the first that refuses starts nothing and the
 probe's answer is the one it would have been ([Q-REPO-362](#q-repo-362--the-decision-on-a-probe-runs-after-the-answer-on-the-probes-replica)):
 
-1. The repository is a remote, not disabled, its `remote.downloadOnProbe` is on (R-REPO-024, [Q-REPO-360](#q-repo-360--a-remote-repository-can-turn-the-background-download-off)),
+1. The repository is a remote, not disabled, its `remote.downloadOnProbe` is on (R-REPO-024, [Q-REPO-360](#q-repo-360--a-remote-repository-can-turn-the-background-download-off);
+   not asked of a request that downloads the file and is no probe, a Hugging Face Xet reconstruction and its links, `formats.Probe.Download`,
+   [formats/huggingface.md](formats/huggingface.md#q-hf-123--a-xet-reconstruction-starts-its-files-download-whatever-downloadonprobe-says) Q-HF-123),
    it stores what it fetches (not pass-through, R-REPO-044, [Q-REPO-596](#q-repo-596--a-remote-that-passes-through-downloads-nothing-ahead)), it may contact its upstream (not offline, not `proxy.global_offline`), and the request may (not the cache view, not
    `Cache-Control: only-if-cached`).
 2. No global claim refuses the name at the remote (R-REPO-023), as `Host.Authorize` decides a client's read of it. A remote has no

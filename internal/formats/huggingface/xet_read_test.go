@@ -300,8 +300,9 @@ func readByXet(t *testing.T, h *formattest.Host, commit, sum string) []byte {
 
 // TestR_HF_034_AStoredFileIsReadByXet: a local file and a remote's stored file are read through their reconstruction and links to their
 // bytes; a range of the file, several ranges and a range past its end, v2, a SHA-256 the commit lacks, a xorb past the last, git_hf's
-// routes, a refusal of the download's checks; a remote's file not stored yet starts its background download at the reconstruction and
-// answers its links 503 with Retry-After: 30 (R-HF-034, Q-HF-99). Unit tier, milliseconds; the fixture's files of a few dozen bytes.
+// routes, a refusal of the download's checks; a remote's file not stored yet starts its background download at the reconstruction, as
+// a download that downloadOnProbe does not hold back, and answers its links 503 with Retry-After: 30 (R-HF-034, Q-HF-99, Q-HF-123). Unit
+// tier, milliseconds; the fixture's files of a few dozen bytes.
 func TestR_HF_034_AStoredFileIsReadByXet(t *testing.T) {
 	sum, file := weightsSHA256(keptCommit), weights(keptCommit)
 	refusal := errs.E(errs.Forbidden, errs.CodeMalwareFound, "refused by the download's checks")
@@ -366,8 +367,8 @@ func TestR_HF_034_AStoredFileIsReadByXet(t *testing.T) {
 	}
 	stored := FilePath(testModel, keptCommit, "model.gguf")
 	probes := m.ProbesSeen()
-	if len(probes) != 2 || len(probes[0].Files) != 1 || probes[0].Files[0].Path != stored {
-		t.Errorf("probes %+v", probes)
+	if len(probes) != 2 || len(probes[0].Files) != 1 || probes[0].Files[0].Path != stored || !probes[0].Download || !probes[1].Download {
+		t.Errorf("probes %+v", probes) // a reconstruction and a link download the file whatever downloadOnProbe says (Q-HF-123)
 	}
 	if err := fillCommit(testModel, keptCommit)(remote); err != nil {
 		t.Fatal(err)

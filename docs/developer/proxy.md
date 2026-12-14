@@ -602,8 +602,9 @@ A request that names exactly one version or file of a remote without fetching it
 
 ```text
 format handler (a declared probe, answered with success; remote or virtual)
-  └─ rq.Host.Remote().Probed(ctx, rq, formats.Probe{Name, Version, Files, Document, Digest})      returns at once
-       formathost/probe.go  precheck: remote, not disabled, downloadOnProbe, may contact the upstream, request mode normal
+  └─ rq.Host.Remote().Probed(ctx, rq, formats.Probe{Name, Version, Files, Document, Digest, Download})      returns at once
+       formathost/probe.go  precheck: remote, not disabled, stores artifacts, downloadOnProbe (not for a Download),
+                            may contact the upstream, request mode normal
                             (a virtual repository: enabled, a resolver, request mode normal)
        └─ goroutine (at most 16 per replica, 10 s each)                                               decideFor
             virtual only: servingMember ─ Resolver.Plan for the first file ─ a local member holds it: local
@@ -613,7 +614,7 @@ format handler (a declared probe, answered with success; remote or virtual)
             patterns and claims per file ─ MayPopulateOn (question) ─ Cached per file until one is missing
             ─ Downloads.Queued (a waiting or running row of the version; the bound of waiting rows)
             ─ limits.Charge.AdmitProbe (step 9a of the probe's caller, counted nowhere; the ticket of its class's ceiling)
-            ─ Downloads.AddProbe (a row of origin probe, with that ticket)
+            ─ Downloads.AddProbe (a row of origin probe, with that ticket and the Download mark)
 row of remote_download, started by queue.Service (remotecuration/queue)        app/wire_remote_downloads.go
 job remote-download (queue downloads, one attempt, exclusive per row)
   └─ MirrorHost.RunDownload                                                       formathost/background_download.go

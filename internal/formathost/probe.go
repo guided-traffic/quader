@@ -40,8 +40,8 @@ import (
 const (
 	// ProbeStarted: the row was queued.
 	ProbeStarted = "started"
-	// ProbeOff: the repository's switch remote.downloadOnProbe is off, it passes artifacts through (R-REPO-044), or it cannot fetch now
-	// (offline, disabled, the cache view, only-if-cached).
+	// ProbeOff: the repository's switch remote.downloadOnProbe is off (for a probe that is no download, formats.Probe.Download), it
+	// passes artifacts through (R-REPO-044), or it cannot fetch now (offline, disabled, the cache view, only-if-cached).
 	ProbeOff = "off"
 	// ProbeStored: every file the probe named is stored already.
 	ProbeStored = "stored"
@@ -95,6 +95,8 @@ type ProbeDownload struct {
 	// Document and Digest are the probe's metadata entry and the hex of what it held (formats.Probe).
 	Document string
 	Digest   string
+	// Download is formats.Probe.Download: the row's run ignores the switch remote.downloadOnProbe.
+	Download bool
 	// Ticket names the remote's ceiling of the probe caller's class the download counts in (limits.Charge.AdmitProbe,
 	// usage-and-limits.md Q-LIM-315); the zero ticket for none.
 	Ticket limits.Ticket
@@ -329,7 +331,7 @@ func (r *remote) precheck(rq *formats.Request, p formats.Probe) string {
 	switch {
 	case !ok || rq.Repo.Class != repository.Remote || rq.Repo.Disabled:
 		return ProbeOff
-	case !st.DownloadOnProbe || !st.Cache.StoreArtifacts: // a remote that passes through downloads nothing ahead (Q-REPO-596)
+	case switchedOff(st, p.Download):
 		return ProbeOff
 	case modeOf(rq) != proxy.Normal:
 		return ProbeOff
@@ -343,6 +345,13 @@ func (r *remote) precheck(rq *formats.Request, p formats.Probe) string {
 		}
 	}
 	return ""
+}
+
+// switchedOff reports whether a remote's settings hold a probe's background download back: a remote that passes artifacts through
+// downloads nothing ahead (Q-REPO-596), and one whose switch remote.downloadOnProbe is off starts nothing for a probe, but does for a
+// request that downloads the file (formats.Probe.Download, formats/huggingface.md Q-HF-123).
+func switchedOff(st repository.RemoteSettings, download bool) bool {
+	return !st.Cache.StoreArtifacts || (!st.DownloadOnProbe && !download)
 }
 
 // decide takes the decision on a probe (R-REPO-065), in the order the requirement lists: the patterns and claims, the populate
@@ -375,7 +384,7 @@ func (r *remote) decide(ctx context.Context, rq *formats.Request, p formats.Prob
 	if stored {
 		return ProbeStored, nil
 	}
-	args := ProbeDownload{RepoID: rq.RepoRef().ID, Name: p.Name, Version: p.Version, Document: p.Document.Path}
+	args := ProbeDownload{RepoID: rq.RepoRef().ID, Name: p.Name, Version: p.Version, Document: p.Document.Path, Download: p.Download}
 	for _, file := range admitted {
 		args.Files = append(args.Files, file.Path)
 	}

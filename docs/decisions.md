@@ -13312,6 +13312,29 @@ and read without an instance.
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH-010 check 9; [storage.md](spec/storage.md) R-STOR-022, R-STOR-023,
 Q-STOR-792; [ha-and-helm.md](spec/ha-and-helm.md) R-HA-054.
 
+### ADR-578 · A request that downloads a file starts its background download whatever downloadOnProbe says
+
+**Status:** Decided by the development agent on 2026-12-14, building package SW-8. An addition: `ContractVersion` stays 24.
+
+**Context.** A remote's file above the Xet threshold is read by Xet alone, from the stored file; a file not stored yet is fetched by the
+background download its reconstruction starts as a probe (Q-HF-99). A remote whose `remote.downloadOnProbe` is off started none, so its
+links answered 503 until hf_xet gave up, and `huggingface_hub` reads such a file no other way (H-3625). The switch is about probes,
+requests that name content without fetching it; a reconstruction is a download.
+
+**Decision.** `formats.Probe.Download` says that the request downloads the file and is no probe. The host's decision then ignores
+`remote.downloadOnProbe` and keeps every other step (a remote that stores artifacts, the patterns, the populate permission, the queue,
+the limits); the queue's row carries the mark (`queue.Probe.Download`), so that its run is not skipped for the switch either. Hugging
+Face's reconstruction and xorb link set it.
+
+**Consequences.** A remote's file above the threshold downloads with `downloadOnProbe` off; the row is of origin `probe`, as before.
+`internal/formats/testdata/contract.txt` records the field. Every other probe is unchanged.
+
+**Alternatives considered.** Refusing `downloadOnProbe: false` for Hugging Face: an administrator would lose the switch for the
+probes the format has besides Xet. A link that fetches the file itself: Q-HF-99 (b), a fetch of up to 150 GiB inside one xorb request.
+
+**Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-065; [formats/huggingface.md](spec/formats/huggingface.md)
+R-HF-034, Q-HF-123.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -15997,10 +16020,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-85 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+86 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 85 questions</summary>
+<summary>Q-HF: 86 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16071,7 +16094,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-95](spec/formats/huggingface.md#q-hf-95--a-commit-without-parentcommit-is-built-again-on-a-moved-head-three-times-at-most) | A commit without parentCommit is built again on a moved head, three times at most | Decided by the development agent on 2026-12-14 | (a) A head that moved meanwhile refuses the transaction; without `parentCommit` the commit is built again on the new head, at most three times, then 412; with it, 412 at once | — |
 | [Q-HF-97](spec/formats/huggingface.md#q-hf-97--only-a-file-in-lfs-signals-xet) | Only a file in LFS signals Xet | Decided by the development agent on 2026-12-14 | (a) A file in git gets no signal whatever its size | — |
 | [Q-HF-98](spec/formats/huggingface.md#q-hf-98--the-read-tokens-casurl-names-the-commit) | The read token's `casUrl` names the commit | Decided by the development agent on 2026-12-14 | (a) `casUrl` is `<repo URL>/api/xet/read/{id}/{commit}`, the commit of the token route's revision | — |
-| [Q-HF-99](spec/formats/huggingface.md#q-hf-99--a-remotes-file-not-stored-starts-its-background-download-at-the-reconstruction) | A remote's file not stored starts its background download at the reconstruction | Decided by the development agent on 2026-12-14 | (a) The reconstruction answers from the listing and tells the remote of a probe of the file; each link tells it again and answers 503 with `Retry-After: 30` until the file is stored | — |
+| [Q-HF-99](spec/formats/huggingface.md#q-hf-99--a-remotes-file-not-stored-starts-its-background-download-at-the-reconstruction) | A remote's file not stored starts its background download at the reconstruction | Decided by the development agent on 2026-12-14 | (a) The reconstruction answers from the listing and tells the remote of a probe of the file; each link tells it again and answers 503 with `Retry-After: 30` until the file is stored | [ADR-578](#adr-578--a-request-that-downloads-a-file-starts-its-background-download-whatever-downloadonprobe-says) |
 | [Q-HF-100](spec/formats/huggingface.md#q-hf-100--every-xet-read-is-volatile) | Every Xet read is volatile | Decided by the development agent on 2026-12-14 | (a) The token route, both reconstructions and the xorb route have the kind `Volatile` | [ADR-535](#adr-535--the-format-contract-carries-the-xet-token-and-a-ranged-read-of-a-stored-item), [ADR-554](#adr-554--the-format-contract-gains-a-bastions-ask-for-the-stored-file-a-volatile-answer-is-computed-from) |
 | [Q-HF-101](spec/formats/huggingface.md#q-hf-101--a-xet-read-counts-one-download-at-the-reconstruction-of-the-files-first-byte) | A Xet read counts one download at the reconstruction of the file's first byte | Decided by the development agent on 2026-12-14 | (a) A reconstruction whose range starts at byte 0 counts one download of the stored file | [ADR-535](#adr-535--the-format-contract-carries-the-xet-token-and-a-ranged-read-of-a-stored-item) |
 | [Q-HF-102](spec/formats/huggingface.md#q-hf-102--an-lfs-objects-session-is-found-by-the-caller-the-model-and-the-sha-256) | An LFS object's session is found by the caller, the model and the SHA-256 | Decided by the development agent on 2026-12-14 | (a) The session declares the SHA-256 at its start; one live session per principal, addressed repository, model and SHA-256, found by that key | [ADR-537](#adr-537--an-upload-session-declares-its-blobs-sha-256-at-its-start-and-waits-assembled-for-the-commit-of-another-request) |
@@ -16088,6 +16111,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-118](spec/formats/huggingface.md#q-hf-118--a-bastions-ask-for-a-xorbs-source-is-answered-with-the-stored-file) | A Bastion's ask for a xorb's source is answered with the stored file | Decided by the development agent on 2026-12-14 | (a) `xetXorb` answers a request with `SourceMaxBytes` at least the file's size with the stored file through `Items.Serve`, after `Items.Check`, without the caller's `Range` | [ADR-554](#adr-554--the-format-contract-gains-a-bastions-ask-for-the-stored-file-a-volatile-answer-is-computed-from) |
 | [Q-HF-121](spec/formats/huggingface.md#q-hf-121--a-local-or-a-virtual-repositorys-download-example-names-a-model-of-the-repository) | A local or a virtual repository's download example names a model of the repository | Decided by the development agent on 2026-12-14 | (a) An install template per class: a remote's names a model of the Hub, a local or a virtual repository's the model the upload writes, `acme/my-model` (`hf.install.local`, `llama.cpp.install.local`) | — |
 | [Q-HF-122](spec/formats/huggingface.md#q-hf-122--the-model-cards-body-is-wiki-content-and-the-format-says-so) | The model card's body is wiki content, and the format says so | Decided by the development agent on 2026-12-14 | (a) `Wiki: true` | — |
+| [Q-HF-123](spec/formats/huggingface.md#q-hf-123--a-xet-reconstruction-starts-its-files-download-whatever-downloadonprobe-says) | A Xet reconstruction starts its file's download whatever `downloadOnProbe` says | Decided by the development agent on 2026-12-14 | (a) The reconstruction and its links start the download as a download, not a probe (`formats.Probe.Download`, ADR-578) | [ADR-578](#adr-578--a-request-that-downloads-a-file-starts-its-background-download-whatever-downloadonprobe-says) |
 | [Q-HF-124](spec/formats/huggingface.md#q-hf-124--a-model-id-is-what-the-pinned-clients-validate_repo_id-takes) | A model ID is what the pinned client's `validate_repo_id` takes | Decided by the development agent on 2026-12-14 | (a) The client's rule: 96 characters a segment, its characters, `--`, `..`, a leading or trailing `-` or `.`, a trailing `.git` | — |
 
 </details>

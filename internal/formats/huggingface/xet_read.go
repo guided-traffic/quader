@@ -267,8 +267,9 @@ func (f Format) xetReconstruction(ctx context.Context, rq *formats.Request, w ht
 		return err
 	}
 	if !stored && !isLocal(rq) {
-		// The xorbs read the stored file: its download starts with the reconstruction, not with the first xorb (Q-HF-99).
-		rq.Host.Remote().Probed(ctx, rq, formats.Probe{Name: x.id, Version: x.commit, Files: []formats.Path{{Path: x.stored}}})
+		// The xorbs read the stored file: its download starts with the reconstruction, not with the first xorb (Q-HF-99), whatever
+		// downloadOnProbe says, since the reconstruction downloads the file and is no probe (Q-HF-123).
+		rq.Host.Remote().Probed(ctx, rq, xetDownload(x))
 	}
 	body, err := json.Marshal(ans)
 	if err != nil {
@@ -356,6 +357,12 @@ func storedXetItem(ctx context.Context, rq *formats.Request, x xetFile) (formats
 	return rq.Host.Remote().Cached(ctx, rq, formats.Path{Path: x.stored})
 }
 
+// xetDownload is what a reconstruction and a link of a remote's file not stored tell the host: the background download of the file,
+// which downloadOnProbe does not hold back (Q-HF-123).
+func xetDownload(x xetFile) formats.Probe {
+	return formats.Probe{Name: x.id, Version: x.commit, Files: []formats.Path{{Path: x.stored}}, Download: true}
+}
+
 // xetXorb is GET {casUrl}/xorbs/{sha256}/{n} (R-HF-034): the bytes of the synthesized xorb n of the file, the one range of the Range
 // header with 206, or the whole xorb with 200. The headers between its chunks are written here, the chunks' bytes read by one range from
 // the stored file after the checks of a download (Items.Check). A remote's file that is not stored yet starts its background download
@@ -388,7 +395,7 @@ func (f Format) xetXorb(ctx context.Context, rq *formats.Request, w http.Respons
 	case !found && isLocal(rq):
 		return noXetFile(x.commit, x.entry.LFS.OID)
 	case !found:
-		rq.Host.Remote().Probed(ctx, rq, formats.Probe{Name: x.id, Version: x.commit, Files: []formats.Path{{Path: x.stored}}})
+		rq.Host.Remote().Probed(ctx, rq, xetDownload(x))
 		return errs.E(errs.Unavailable, errs.CodeUnavailable, "The file is being downloaded from the upstream; ask again.", errs.WithRetryAfter(xetRetryAfter))
 	case it.Size != size:
 		return errs.E(errs.Internal, errs.CodeInternal, fmt.Sprintf("huggingface: the stored file has %d bytes, its listing %d", it.Size, size))

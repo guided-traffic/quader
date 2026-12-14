@@ -12,7 +12,11 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/formattest/testformat"
 	"github.com/guided-traffic/quader/internal/formats/oci"
+	"github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/remotecuration/queue"
+	"github.com/guided-traffic/quader/internal/repository"
 	vt "github.com/guided-traffic/quader/internal/virtual/virtualtest"
 )
 
@@ -166,5 +170,42 @@ func TestR_REPO_065_AProbeThroughAVirtualRepositoryIsTheProbeOfTheMemberThatServ
 				}
 			}
 		})
+	}
+}
+
+// TestR_REPO_065_ADownloadStartsItsBackgroundDownloadWhereDownloadOnProbeIsOff: with the switch remote.downloadOnProbe off, a probe starts
+// nothing, while a request that downloads the file (formats.Probe.Download: a Hugging Face Xet reconstruction and its links, Q-HF-123)
+// goes on to the decision, and the queue's run skips the probe's row but runs the download's; a remote that passes artifacts through
+// starts neither (Q-REPO-596). Unit tier, milliseconds, no data.
+func TestR_REPO_065_ADownloadStartsItsBackgroundDownloadWhereDownloadOnProbeIsOff(t *testing.T) {
+	for _, tc := range []struct {
+		what     string
+		remote   string
+		download bool
+		starts   bool
+	}{
+		{"a probe, the switch on", `"downloadOnProbe":true`, false, true},
+		{"a probe, the switch off", `"downloadOnProbe":false`, false, false},
+		{"a download, the switch off", `"downloadOnProbe":false`, true, true},
+		{"a download, pass-through", `"downloadOnProbe":true,"cache":{"storeArtifacts":false}`, true, false},
+	} {
+		doc := `{"remote":{"url":"https://upstream.example.org/",` + tc.remote + `}}`
+		repo, err := repository.Build(7, 1, qr("hf-remote"), repository.Remote, "huggingface", []byte(doc), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rq := &formats.Request{Repo: &repo, Request: httptest.NewRequest(http.MethodGet, "/", nil)}
+		p := formats.Probe{Name: "acme/model", Version: "1", Files: []formats.Path{{Path: "models/acme/model/1/model.gguf"}}, Download: tc.download}
+		if out := (&remote{}).precheck(rq, p); (out == "") != tc.starts {
+			t.Errorf("%s: the decision's outcome %q", tc.what, out)
+		}
+		h := &Host{o: Options{Repos: byIDReader{repo: repo}, Formats: func(string) (formats.Format, bool) { return testformat.New(), true }}}
+		row := queue.Row{
+			RepoID: 7, Name: p.Name, Version: p.Version, Origin: remotecuration.OriginProbe,
+			Probe: &queue.Probe{Files: []string{p.Files[0].Path}, Download: tc.download},
+		}
+		if _, _, _, runs, err := (&MirrorHost{h: h}).downloadable(t.Context(), row); err != nil || runs != tc.starts {
+			t.Errorf("%s: the row runs %v, %v", tc.what, runs, err)
+		}
 	}
 }
