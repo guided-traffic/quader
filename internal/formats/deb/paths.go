@@ -20,8 +20,9 @@ const (
 	SigningKeyFile = "signing-key.asc"
 	// DirByHash is the directory of an index file's content-addressed copies (R-DEB-012).
 	DirByHash = "by-hash"
-	// HashSHA256 is the hash directory below by-hash/.
+	// HashSHA256 and HashSHA512 are the hash directories below by-hash/ a remote serves (R-DEB-021).
 	HashSHA256 = "SHA256"
+	HashSHA512 = "SHA512"
 )
 
 // The release documents of a suite (R-DEB-011).

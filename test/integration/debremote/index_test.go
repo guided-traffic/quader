@@ -112,6 +112,7 @@ func TestR_DEB_021_ByHashFilesAreContentFetchedOnceAndTheOtherHashesAre404Withou
 		t.Fatalf("Packages.gz by its SHA-512: %d", b.Status)
 	}
 	byHashHousekeeping(t, e, rKeyed, suitePath+"main/binary-amd64/")
+	sha512CopyKeepsIndexRows(t, e, rKeyed, suitePath+"main/binary-amd64/", packages)
 }
 
 // R-DEB-021: the digest a by-hash path names is checked under every checksum policy, ignore included: a file that is not the one its
@@ -240,6 +241,8 @@ func TestR_DEB_021_TheFlatDirectoryAndTheFlatRootAreServed(t *testing.T) {
 	flatRootByHashStatements(t, e)
 	byHashHousekeeping(t, e, rFlat, "binary/")
 	byHashHousekeeping(t, e, rFlatRoot, "")
+	sha512CopyKeepsIndexRows(t, e, rFlat, "binary/", "Packages")
+	sha512CopyKeepsIndexRows(t, e, rFlatRoot, "", "Packages")
 	// Any other dot segment is refused.
 	if a := e.get(rFlat, "./../InRelease"); a.Status != http.StatusBadRequest {
 		t.Errorf("a second dot segment = %d", a.Status)

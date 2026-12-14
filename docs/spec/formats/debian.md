@@ -4817,6 +4817,27 @@ field and the mirror's index step uses it, nothing stores it.
 [deb_remote.sql](../../../internal/meta/postgres/queries/deb_remote.sql), which `housekeep` of
 [housekeeping.go](../../../internal/formatdata/deb/housekeeping.go) calls. Test: R-DEB-021's statement tests in `debremote`.
 
+### Q-DEB-165 · A client's SHA-512 copy of an index keeps the index's rows
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-52) — selected from the options below; it stands until the owner
+objects. **Built.** R-STOR-045, Q-STOR-788.
+
+Context: the cache cleanup drops an index's rows with its last stored copy ([storage.md](../storage.md) Q-STOR-788). The statement counted
+as a by-hash copy only `by-hash/SHA256/<the parsed SHA-256>`, but APT fetches `by-hash/SHA512/<hex>` (Q-DEB-162). Once the SHA-256 copy
+went, the rows went with a copy still stored, and the next package fetch parsed again and asked the upstream.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A live item of the folder's `by-hash/SHA512` whose bytes have the parsed SHA-256 is a copy; its removal names the rows by that SHA-256 (chosen)** | The rule of the housekeeping (Q-DEB-164): the fill verified the bytes against the digest of the path; no schema change | A SHA-512 copy of another compression than the one the parse read keeps nothing, as a SHA-256 copy of it does not |
+| (b) Only the SHA-256 copy counts | No change | The rows go while APT's copy is stored |
+| (c) Any item of the folder's `by-hash/SHA512` counts | No digest compared | A copy of an older release's file keeps rows it was not parsed from |
+
+**Choice:** (a). Both directions: the statement keeps the rows while such a copy is stored, and `dropRemovedByHash` names a removed
+SHA-512 copy by the SHA-256 of its bytes (`RemovedItem.SHA256`), so the last copy still takes them. **Applied:** `DebRemoteDropIndexes`
+of [deb_remote.sql](../../../internal/meta/postgres/queries/deb_remote.sql), `dropRemovedByHash` of
+[remote_rows.go](../../../internal/formats/deb/remote_rows.go). Tests: `TestR_STOR_045_ARemovedIndexCopyTakesTheRowsOfItsIndex` (unit),
+the statement case `sha512CopyKeepsIndexRows` in `debremote`.
+
 ### Q-DEB-149 · A suite stands for the release its codename names, and a package is matched by its source in that release
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.

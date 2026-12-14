@@ -114,7 +114,7 @@ func byHashOf(algo, file string) remotePath {
 	switch {
 	case algo == HashSHA256 && ValidSHA256Hex(file):
 		return remotePath{kind: rkByHash, algo: algo, digest: file}
-	case algo == "SHA512" && len(file) == 128 && isHex(file):
+	case algo == HashSHA512 && len(file) == 128 && isHex(file):
 		return remotePath{kind: rkByHash, algo: algo, digest: file}
 	case algo == "MD5Sum" || algo == "SHA1":
 		return remotePath{kind: rkNoHash}

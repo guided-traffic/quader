@@ -9,6 +9,7 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -248,6 +249,56 @@ func flatRootByHashStatements(t *testing.T, e *denv) {
 		}
 		if dropped != 0 {
 			t.Errorf("the cleanup dropped %d indexes whose by-hash copy %s is stored", dropped, copyPath)
+		}
+		return nil
+	})
+}
+
+// sha512CopyKeepsIndexRows holds the cleanup's statement against a client's SHA-512 copy of the index the parse read (storage.md
+// R-STOR-045, formats/debian.md Q-DEB-165) in folder, the directory that holds by-hash/, on the state a client's fetch of the index by
+// its SHA-512 leaves: the parse read index (a path of deb_remote_indexes) by its SHA-256, and the client fetched the same file by its
+// SHA-512. Without the plain copies, the removal of the SHA-256 copy keeps the rows while the SHA-512 copy is stored, and the removal of
+// the SHA-512 copy, named by the SHA-256 of its bytes as the hook names it, takes them. In one transaction that is rolled back, the
+// copies trashed rather than deleted. Milliseconds, no request.
+func sha512CopyKeepsIndexRows(t *testing.T, e *denv, repo, folder, index string) {
+	t.Helper()
+	id := e.repoID(repo)
+	eventually(t, 10*time.Second, repo+": the parsed rows of "+index, func() bool {
+		return e.st.Number(`SELECT count(*) FROM deb_remote_indexes WHERE repo_id = $1 AND path = $2`, id, index) == 1
+	})
+	digest := e.st.Text(`SELECT encode(sha256, 'hex') FROM deb_remote_indexes WHERE repo_id = $1 AND path = $2`, id, index)
+	copy256 := folder + "by-hash/SHA256/" + digest
+	copy512 := e.st.Text(`SELECT path FROM items WHERE repo_id = $1 AND parent_path = $2 AND trashed_at IS NULL AND encode(blob_sha256, 'hex') = $3`,
+		id, folder+"by-hash/SHA512", digest)
+	sum, err := hex.DecodeString(digest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rolledBack(t, e, func(ctx context.Context, tx pgx.Tx) error {
+		drop := func(copyPath string) (int64, error) {
+			if _, err := tx.Exec(ctx, `UPDATE items SET trashed_at = now() WHERE repo_id = $1 AND path = $2`, id, copyPath); err != nil {
+				return 0, err
+			}
+			return q.New(tx).DebRemoteDropIndexes(ctx, q.DebRemoteDropIndexesParams{
+				RepoID: id, Bases: []string{""}, Folders: []string{strings.TrimSuffix(folder, "/")}, Sha256s: [][]byte{sum},
+				Suffixes: rows.IndexSuffixes(),
+			})
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM remote_cache_entries WHERE repo_id = $1 AND kind = 'metadata'`, id); err != nil {
+			return err
+		}
+		dropped, err := drop(copy256)
+		if err != nil {
+			return err
+		}
+		if dropped != 0 {
+			t.Errorf("%s: the removal of %s dropped %d indexes while the SHA-512 copy %s is stored, want none", repo, copy256, dropped, copy512)
+		}
+		if dropped, err = drop(copy512); err != nil {
+			return err
+		}
+		if dropped != 1 {
+			t.Errorf("%s: the removal of the last copy %s dropped %d indexes, want %s", repo, copy512, dropped, index)
 		}
 		return nil
 	})

@@ -45,7 +45,7 @@ func (a remoteAdapter) BeforeArtifactWith(ctx context.Context, h formats.Host, r
 		if err != nil {
 			return formats.Digests{}, have, errs.E(errs.NotFound, errs.CodeNotFound, "The resource does not exist.")
 		}
-		if rp.algo == "SHA512" {
+		if rp.algo == HashSHA512 {
 			return formats.Digests{SHA512: sum}, have, nil
 		}
 		return formats.Digests{SHA256: sum}, have, nil

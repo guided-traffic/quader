@@ -430,6 +430,10 @@ WITH x AS (
                       WHERE it.repo_id = $1::bigint AND it.trashed_at IS NULL
                         AND it.path = CASE WHEN x.folder = '' THEN '' ELSE x.folder || '/' END
                                       || 'by-hash/SHA256/' || encode(x.sha256, 'hex'))
+     AND NOT EXISTS (SELECT 1 FROM items it
+                      WHERE it.repo_id = $1::bigint AND it.trashed_at IS NULL
+                        AND it.parent_path = CASE WHEN x.folder = '' THEN '' ELSE x.folder || '/' END || 'by-hash/SHA512'
+                        AND it.blob_sha256 = x.sha256)
 )
 DELETE FROM deb_remote_indexes i
  USING gone g
@@ -447,9 +451,11 @@ type DebRemoteDropIndexesParams struct {
 // The rows of the indexes whose removed copies the arrays name and of which no other copy is stored (storage.md R-STOR-045,
 // Q-STOR-788), in the transaction that removes the copies: a plain copy by the canonical path of the index without its compression
 // suffix (bases, folders ” and sha256s empty), a by-hash copy by the directory that holds by-hash/ (” at the root of a flat
-// repository) and the SHA-256 the parse read the index by (bases ”). Another copy is a metadata entry of the index under any of the
-// suffixes, or the live by-hash item of the SHA-256 the rows were parsed from. The entries and the descriptions of an index go with it (ON DELETE CASCADE). Few rows: a remote
-// holds an index per suite, component and architecture.
+// repository) and the SHA-256 the parse read the index by (bases ”), or the SHA-256 of a removed SHA-512 copy's bytes. Another copy is a
+// metadata entry of the index under any of the suffixes, the live by-hash item of the SHA-256 the rows were parsed from, or a live item of
+// the folder's by-hash/SHA512 whose bytes have that SHA-256 (formats/debian.md Q-DEB-165: its fill verified them against the digest of its
+// path, as the housekeeping matches it, Q-DEB-164). The entries and the descriptions of an index go with it (ON DELETE CASCADE). Few rows:
+// a remote holds an index per suite, component and architecture.
 func (q *Queries) DebRemoteDropIndexes(ctx context.Context, arg DebRemoteDropIndexesParams) (int64, error) {
 	result, err := q.db.Exec(ctx, debRemoteDropIndexes,
 		arg.RepoID,
