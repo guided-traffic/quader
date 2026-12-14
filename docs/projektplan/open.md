@@ -669,8 +669,18 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    eight questions decided by the development agent, one for the owner (H-2883, §4). RS-38 to RS-41 and UT-14 run beside it (RS-41
    is the sweep's first: a namespace block that still told the upstream the namespace, and the effective read's explanation of an
    external-marking group). **How a slot is filled:** the sweep's packages in its table's order, each once the package its row names
-   has landed; two packages that own the same files never at once. In work on 2026-12-14: SW-1, SW-3, SW-12, SW-22; SW-2 landed;
-   then the table's order.
+   has landed; two packages that own the same files never at once. SW-1, SW-2, SW-3, SW-12, SW-14, SW-22 and SW-23 landed on
+   2026-12-14; then the table's order. SW-1: a restore onto existing object stores writes a new
+   incarnation into each connection marker; the installation it replaced stops deleting, its next start is refused, and **Resume
+   deletions** waits while its sign of life is fresh (Q-BAK-133 to Q-BAK-135; H-2750, H-2800 closed). SW-3: every format's removal
+   and restore from the trash is journaled, the six with a journal of their own keep it (`Descriptor.RemovalJournal`), and a
+   backup's replay withholds and lifts through the trash can (migration 00275; Q-STOR-792, ADR-569; H-3665 closed). SW-12: the
+   nightly vulnerability measurement seeds its versions as the product stores them and files its regression issue through the REST
+   API; an npm login of the e2e tests ends with its client or its time limit; the object store's readiness probe logs its own
+   requests at `DEBUG` (Q-OPS-492). SW-14: one pin each for Valkey (9.2.2) and PostgreSQL (18.7) in every test tier, and `make
+   versions-check` refuses a second (Q-ARCH-1280). SW-22: the owner's answers on a restored copy's tokens and a Bastion's sizing for
+   Hugging Face stand in the spec, the manual and the Bastion chart's values. SW-23 (new, from the nightly): R-BAK-029's scenario 9
+   reads each backup's numbers from its run record instead of a finished Job's log, and requires every blob in a fresh target.
 
 ## 2 · Open work
 
@@ -733,6 +743,24 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **A file that starts like a pickle is walked as one** (`0x80` and a protocol 0 to 5): no model file and clean for ClamAV, it ends
   `unscannable` `model_unreadable` and is refused under the switch; how often that happens is to be measured on a real artifact corpus
   before the recognition is tightened (the builder of HF-6, 2026-12-11).
+- **What SW-1, SW-3, SW-12, SW-14 and SW-22 left** (their builders, 2026-12-14):
+  - H-3671: a fenced replica still uploads and ships journal entries below `_journal/`. The uploads become orphans the sweep removes
+    after the resume; the journal entries stay, and a later restore replays them (removals only). Fencing the journal writes is the
+    next step. A marker written before SW-1 carries no incarnation and refuses nothing.
+  - H-3672: an overwrite is not journaled, so a restore serves the replaced content again; a Hugging Face commit split across
+    removal-job batches is refused at replay and stays served. Both small follow-ups. The six formats with a journal of their own keep
+    it: NuGet's reserved versions and npm's tombstones add to what the trash holds.
+  - What a replay withholds expires with the trash can's retention, as the person's removal would have (decided by the development
+    agent: the same object-store credential that could forge an entry can delete the blobs directly, H-11).
+  - SW-12: the measurement's V-5b failed once locally (a repository snapshot refilled on a download path, 5 statements); the first
+    nightly shows whether it holds. Issues #58 and #59 are closed with the first green `vuln-perf` run's link. The seed's package rows
+    lack the fold columns (the measurement reads none).
+  - SW-14: the owner's installation pulled moving tags and runs Valkey 9.2.0 and an older build of PostgreSQL 18.7; its manifests
+    under `apps/quader` of his Flux repository are pinned to the same digests after chain 23. The Valkey operator runs 1.15.11 on his
+    cluster while the dev profile pins 1.14.12: one version, a package of its own. `SEAWEEDFS_IMAGE` and `DEV_SEAWEEDFS_IMAGE` are
+    equal but no check holds them. Not run by the builder: the dev profile and the kind legs on the minimal PostgreSQL image and
+    Valkey 9.2 (the push's e2e legs show it).
+
 - **What FC-54, RS-41, RS-40 and RS-39 left** (their builders, 2026-12-14):
   - `deb.index_wait_max` stays 30 s, so with the default handler bound a wait ends at about 27 s; accepted, the doc tag states it.
   - A site link loses its search text on every remote that can protect a term (Q-CUR-279); accepted until someone asks for a
@@ -795,6 +823,15 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   "free" beside it. The 4 px were the chip's gap before its remove button, which the check `clipped` counted as room; the
   product was right. Chain 20 fixes the check, with a fixture case that fails without the fix in all three browsers. Every other
   job of that run passed, its e2e legs included.
+- **The nightly of 2026-12-14 (49350391071, at 35fe235df):** `e2e (backup)` failed for the first time: R-BAK-029's scenario 9
+  read `0 blobs, 0 bytes` for the stream-mode backup. A test bug: the result was cut from `kubectl logs` of a finished Job, whose
+  last lines can be missing, and a missing result read as zeros; the same leg copied 684 to 695 blobs in stream mode on 12-11 to
+  12-13, and stream mode copied every blob on the integration stack. SW-23 reads the run record (chain 23); the 12-15 nightly
+  shows the real numbers. `drain-roles`, `npm-ha`, `drain-load-pooler` and `ha-pooler` failed on the shared host's CPU (SW-13).
+- **Chain 21's run (021283cb9, 2026-12-14):** every job passed.
+- **Chain 20's run (e7aac56d2, 2026-12-14):** only `e2e (deb)` failed, the same `TestDebRotation` `503 handler_timeout` as chain
+  19's (FC-54 fixed it in chain 22). Parts 4 to 6 of the screens and the fixtures passed, so the chip check's fix and RS-36 hold on
+  CI. Release v0.301.2, running on the owner's installation the same evening.
 - **Chain 20's gate (2026-12-14):** one render of 150 failed, `repository-ansible-upstream-readme` as power user: its
   `upstream/levels` answered `504` while four builders and three searchers loaded the machine (the English renders took 803 s, 182 s
   in chain 19's gate); alone it passed with every state of its screen (83 of 83). Taken for the load.
