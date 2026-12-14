@@ -515,7 +515,7 @@ A NuGet client's first attempt without its credentials is not counted (R-LIM-005
 | The collection archive (`…/download/<file>.tar.gz`) | Download | the archive's fetch |
 | `v1` roles: role documents | Document | the fetch |
 | A role's archive (translated from the hosts the operator named) | Download | the archive's fetch from that host |
-| Publish `POST`, import tasks | Write and Document | — |
+| Publish `POST`, the deprecation's `PATCH` of a collection, import tasks | Write and Document | — |
 
 </details>
 

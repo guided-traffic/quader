@@ -3,11 +3,15 @@ package ansible
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/ansible/ansibletest"
 	"github.com/guided-traffic/quader/internal/formats/ansible/galaxydoc"
+	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 )
 
 // TestR_ANS_060_ACollectionIsDeprecatedAsAWhole: a deprecation names no version and carries a message for Quader's screens only; NuGet's
@@ -61,5 +65,59 @@ func TestR_ANS_060_TheCollectionDocumentCarriesTheFlagAndAVirtualTakesItsFirstMe
 	}
 	if !merged("", `{"deprecated":true}`, `{"deprecated":false}`) || merged(`{"deprecated":false}`, `{"deprecated":true}`) {
 		t.Error("the merged flag is not the first holding member's")
+	}
+}
+
+// TestR_ANS_060_GalaxysPatchDeprecatesTheCollection: Galaxy's PATCH of the collection document with {"deprecated": …} (Q-ANS-161) is
+// R-API-085's deprecation: true deprecates and answers the document, true again keeps the message the management operation gave and changes
+// nothing, false clears it; a body without the boolean is refused with the sentence of the body to send, and a missing collection is 404.
+func TestR_ANS_060_GalaxysPatchDeprecatesTheCollection(t *testing.T) {
+	st := &ansibletest.Store{}
+	o := hostOptions()
+	o.Data = st
+	h := formattest.NewHost(New(), o)
+	if err := publishVersion("1.0.0")(h); err != nil {
+		t.Fatal(err)
+	}
+	patch := func(path, body string) *formattest.Response {
+		t.Helper()
+		r, err := h.Serve(t.Context(), http.MethodPatch, path, strings.NewReader(body), false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	const doc = "v3/collections/acme/tools/"
+	if r := patch(doc, `{"deprecated": true}`); r.Code != http.StatusOK || !strings.Contains(r.Body.String(), `"deprecated":true`) {
+		t.Fatalf("deprecate: %d %s", r.Code, r.Body.String())
+	}
+	rq, err := h.NewRequest(t.Context(), http.MethodGet, doc, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := rq.RepoRef().ID
+	if _, err := st.SetCollectionDeprecation(t.Context(), nil, repo, "acme.tools", &rows.CollectionDeprecation{By: "u-1", Message: "Use acme.kit."}, rows.Audit{}); err != nil {
+		t.Fatal(err)
+	}
+	before := h.RevSeq("acme.tools")
+	if r := patch(doc, `{"deprecated": true, "name": "tools"}`); r.Code != http.StatusOK {
+		t.Fatalf("deprecate again: %d %s", r.Code, r.Body.String())
+	}
+	if d, _, _ := st.CollectionDeprecation(t.Context(), nil, repo, "acme.tools"); d.Message != "Use acme.kit." || h.RevSeq("acme.tools") != before {
+		t.Errorf("true again changed the deprecation: %+v, revision %d to %d", d, before, h.RevSeq("acme.tools"))
+	}
+	if r := patch(doc, `{"deprecated": false}`); r.Code != http.StatusOK || !strings.Contains(r.Body.String(), `"deprecated":false`) {
+		t.Fatalf("clear: %d %s", r.Code, r.Body.String())
+	}
+	if _, found, _ := st.CollectionDeprecation(t.Context(), nil, repo, "acme.tools"); found {
+		t.Error("false left the deprecation")
+	}
+	for _, body := range []string{`{}`, `{"deprecated": null}`, `{"deprecated": "true"}`, `[true]`, `deprecated=true`} {
+		if r := patch(doc, body); r.Code != http.StatusBadRequest || !strings.Contains(r.Body.String(), `{\"deprecated\": true}`) {
+			t.Errorf("%s: %d %s", body, r.Code, r.Body.String())
+		}
+	}
+	if r := patch("v3/collections/acme/nope/", `{"deprecated": true}`); r.Code != http.StatusNotFound {
+		t.Errorf("a missing collection: %d %s", r.Code, r.Body.String())
 	}
 }

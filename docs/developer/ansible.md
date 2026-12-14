@@ -88,6 +88,7 @@ internal/config/ansible.go     # the ansible: section
 | `ansible.version.docs` | `GET v3/collections/{ns}/{name}/versions/{version}/docs-blob/` | Metadata | read of the wiki ([ansible-docs.md](ansible-docs.md)) | all |
 | `ansible.artifact.get` | `GET v3/artifacts/collections/{file}` | Download | read | all |
 | `ansible.collection.publish` | `POST v3/artifacts/collections/` | Upload | deploy | local, virtual |
+| `ansible.collection.deprecate` | `PATCH v3/collections/{ns}/{name}/` with `{"deprecated": …}` (Q-ANS-161) | Admin | deploy, and read for the answer | local |
 | `ansible.import.get` | `GET v3/imports/collections/{id}/` | Metadata | read | local, virtual |
 | `ansible.roles.find` | `GET v1/roles/` | Volatile | read | remote, virtual |
 | `ansible.role.versions` | `GET v1/roles/{id}/versions/` | Metadata | read | remote, virtual |

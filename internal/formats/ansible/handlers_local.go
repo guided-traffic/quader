@@ -28,6 +28,7 @@ func init() {
 		routeVersion:    func(f *Format) formats.HandlerFunc { return f.handleVersion },
 		routeArtifact:   func(f *Format) formats.HandlerFunc { return f.handleArtifact },
 		routeImport:     func(f *Format) formats.HandlerFunc { return f.handleImport },
+		routeDeprecate:  func(f *Format) formats.HandlerFunc { return f.handleCollectionPatch },
 	} {
 		registerHandler(formats.Local, route, h)
 	}

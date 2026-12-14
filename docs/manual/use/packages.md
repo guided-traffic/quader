@@ -102,7 +102,7 @@ then **Change reason** and **Undo yank**.
 |---|---|---|
 | npm | A message | `npm install` warns; a range picks a version that is not deprecated |
 | NuGet | Reasons, a message, the package to use instead | Visual Studio and `dotnet list package --deprecated` show the reasons and the alternative |
-| Ansible | A message | Shown on Quader's pages only |
+| Ansible | A message, or Galaxy's `PATCH` | Shown on Quader's pages only |
 
 `npm deprecate` sets the same message; a Helm chart is deprecated by `deprecated: true` in its `Chart.yaml`. npm distribution tags
 change with your client (`npm dist-tag add @team-a/ui@1.4.0 next`), with the same permission.

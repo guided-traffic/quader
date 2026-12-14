@@ -330,6 +330,7 @@ Actions ([authorization.md](../authorization.md) R-AUTHZ-007 gains the Ansible t
 |---|---|---|
 | Discovery, collection, version list, version, download, import task read | `read` | the package and the version path (R-AUTHZ-005); on a virtual repository the member reads (R-AUTHZ-009) |
 | `POST v3/artifacts/collections/` | `deploy` | the package `<ns>.<name>` and the archive path (R-AUTHZ-005), ownership of the name (R-AUTHZ-018), the shadowing check of a first publish (R-REPO-048) |
+| `PATCH v3/collections/<ns>/<name>/` (R-ANS-060) | `deploy` | the collection document's path and the ownership of the name, as R-API-085's deprecation; `read` for the document it answers |
 | Role lookup, role versions, role archive | `read` | the repository; the versions and the archive the role's package `role/<id>`; each role of a lookup as a search hit, by that package (R-ANS-020, Q-ANS-36) |
 | Publish of the archive as a raw body (`curl --data-binary`) | `deploy` | as the publish |
 | Removal of a version (management API and package screens) | `delete` | R-ANS-012 |
@@ -2170,6 +2171,10 @@ source). The general rule is [api-and-ui.md](../api-and-ui.md) R-API-085.
   ([Q-ANS-130](#q-ans-130--a-collections-deprecation-carries-a-message-for-quaders-screens-only)); the package's revision is raised, so
   the collection document's validator changes, and `package.metadata_changed` is recorded with the collection as the package, no
   version, the change `deprecate` or `undeprecate` and the message.
+- **Galaxy's `PATCH`** of the collection document, `PATCH v3/collections/<ns>/<name>/` with `{"deprecated": true}` or `false`, as galaxy_ng's
+  clients send it, is the same operation for a local repository: `true` deprecates and keeps the message of a collection deprecated already,
+  `false` clears; the answer is `200` with the collection document
+  ([Q-ANS-161](#q-ans-161--galaxys-patch-of-the-collection-document-is-r-api-085s-deprecation-answered-with-the-document)).
 - **Served** as `deprecated: true` in the collection document of the local repository, and of a virtual repository whose first member that
   holds the collection is deprecated ([Q-ANS-131](#q-ans-131--a-remote-takes-its-upstreams-flag-from-the-collection-document-it-fills-a-virtual-its-first-members)).
   Quader serves no search of collections (`ansible-galaxy` has no collection search); the screens' list filters by it (R-API-085).
@@ -2199,7 +2204,10 @@ Acceptance criteria:
   (one job per repository and collection), `TestR_ANS_060_TheDescriptionRecordsTheFlagTheCollectionDocumentStates` (set, cleared, kept
   without a document, nothing asked for a collection not held); `TestR_ANS_060_TheDescribeJobHandsTheFormatTheUpstreamOfItsRepository`
   (data port, microseconds).
-- Integration (`ansiblelocal`, `TestR_ANS_060_ACollectionIsDeprecatedThroughTheManagementAPIAndServed`, about one second).
+- Unit (`ansible`, milliseconds): `TestR_ANS_060_GalaxysPatchDeprecatesTheCollection` (true, true again, false, five refused bodies, a
+  missing collection); kit check 9's change case of the `PATCH`.
+- Integration (`ansiblelocal`, `TestR_ANS_060_ACollectionIsDeprecatedThroughTheManagementAPIAndServed`, about three seconds with its
+  replica: the management operation, then Galaxy's `PATCH` by a reader, `true` and `false`).
 
 ## Roles through a remote
 
@@ -4580,6 +4588,31 @@ without delivery rules and without a held version above it passes the upstream's
 "R-ANS-004 the collection document's highest version is the screens' latest version" of
 `TestR_ANS_026_ThePackageScreensShowACollection` (`ansiblelocal`, one request, 0.01 s).
 
+### Q-ANS-161 · Galaxy's PATCH of the collection document is R-API-085's deprecation, answered with the document
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-34, H-2163 closed) — selected from the options below; it stands
+until the owner objects. **Built.** R-ANS-060.
+
+Context, read in the source on 2026-12-14 [V-code]: pulp_ansible maps `PATCH` of the collection document (`collections/index/<ns>/<name>/`
+below a distribution, and the legacy `v3/collections/<ns>/<name>/`, which redirects) to `CollectionViewSet.update`, which reads the
+boolean `deprecated` (`CollectionSerializer`, `partial=True`, the other members read-only), adds or removes an `AnsibleCollectionDeprecated`
+in a task and answers `202 {"task": "<href>"}`. galaxykit's `deprecate_collection` and `undeprecate_collection` send
+`{"deprecated": true}` and `false` and then poll the task until its `state` is no longer `running` or `waiting`; no `ansible-galaxy` command
+sends it (ansible-core's `lib/ansible/galaxy/api.py` has no `PATCH`).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `PATCH v3/collections/<ns>/<name>/`, the path whose `GET` Quader serves, with `deprecated` a JSON boolean required; `200` with the collection document (chosen)** | One operation with R-API-085's decision, lock and event; the answer shows the result; a body without the member is refused instead of read as `false` | A client that polls the answer's task finds none (H-3596) |
+| (b) As (a), answered `202` with a task Quader keeps as completed | galaxykit's wait passes | A task store and route for an operation that is done when it answers; a task's id leads nowhere else in Quader |
+| (c) Also the distribution form `v3/plugin/ansible/content/<distro>/collections/index/<ns>/<name>/` | galaxykit's URL as written | Quader's repository is the base URL; a distribution segment it ignores would answer for a name it does not read, and no `GET` is served there |
+
+**Choice:** (a). **Rationale:** the deprecation is the management operation's, with its rules; `true` keeps a message the screens gave, since
+Galaxy carries none; a missing or non-boolean `deprecated` is `400 invalid_request` with the body to send, where pulp_ansible would clear the
+deprecation of a `PATCH` without it. **Applied:** `handleCollectionPatch` of
+[deprecation.go](../../../internal/formats/ansible/deprecation.go), the route `ansible.collection.deprecate` of
+[routes.go](../../../internal/formats/ansible/routes.go). Tests: `TestR_ANS_060_GalaxysPatchDeprecatesTheCollection` (unit, milliseconds),
+the `PATCH` of `TestR_ANS_060_ACollectionIsDeprecatedThroughTheManagementAPIAndServed` (`ansiblelocal`).
+
 ## What this does not cover
 
 ### Q-ANS-160 · A copy from a remote holds its upstream's signatures as posted ones
@@ -4670,11 +4703,12 @@ Galaxy's keyword search answers no `download_count`, so a hit of the tab Upstrea
 collection do ([Q-ANS-129](#q-ans-129--the-upstreams-tags-downloads-and-signed-state-are-optional-members-of-every-formats-catalogue)).
 Live for every Galaxy upstream.
 
-### H-2163 · Galaxy's PATCH of a collection document is not served
+### H-3596 · A client that waits for the task of Galaxy's PATCH finds none
 
-Stage: R-ANS-060. galaxy_ng deprecates a collection by `PATCH …/collections/index/<ns>/<name>/` with `{"deprecated": true}`. Quader serves
-no such write: a tool that deprecates through Galaxy's API gets 404 or 405 and must use the management operation of R-API-085. No
-`ansible-galaxy` command sends it. Live for automation written against galaxy_ng's API.
+Stage: Galaxy's `PATCH` of the collection document (R-ANS-060, Q-ANS-161). pulp_ansible answers `202` with a task, and galaxykit's
+`deprecate_collection` reads the answer's `task` and polls it; Quader changes the deprecation before it answers and answers `200` with the
+collection document, so such a client fails after the change was made. Live for automation built on galaxykit or galaxy_ng's UI client;
+`curl` and a script that reads the status work. What makes it real: such automation pointed at a Quader repository.
 
 ### H-2164 · A role read through a remote is not marked deprecated
 

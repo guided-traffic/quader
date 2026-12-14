@@ -28,6 +28,7 @@ func TestR_ANS_003_TheRouteTable(t *testing.T) {
 		{routeVersion, "GET", formats.Metadata, nil},
 		{routeDocs, "GET", formats.Metadata, nil},
 		{routeArtifact, "GET", formats.Download, nil},
+		{routeDeprecate, "PATCH", formats.Admin, []formats.Class{local}},
 		{routePublish, "POST", formats.Upload, []formats.Class{local, virtual}},
 		{routeImport, "GET", formats.Metadata, []formats.Class{local, virtual}},
 		{routeRolesFind, "GET", formats.Volatile, []formats.Class{remote, virtual}},
@@ -118,7 +119,7 @@ func TestR_ANS_003_MatchRefusesWhatIsNoRoute(t *testing.T) {
 	}
 	// A wrong method answers 405 with Allow, and a path with a dot segment never reaches a matcher.
 	_, _, err := f.Match("DELETE", "v3/collections/acme/tools/")
-	if e, _ := errs.As(err); e == nil || e.Kind != errs.MethodNotAllowed || !reflect.DeepEqual(e.Allow, []string{"GET", "HEAD"}) {
+	if e, _ := errs.As(err); e == nil || e.Kind != errs.MethodNotAllowed || !reflect.DeepEqual(e.Allow, []string{"GET", "HEAD", "PATCH"}) {
 		t.Errorf("DELETE of a collection: %v", err)
 	}
 	_, _, err = f.Match("GET", "v3/collections/../x/")

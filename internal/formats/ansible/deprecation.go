@@ -2,6 +2,9 @@ package ansible
 
 import (
 	"context"
+	"encoding/json"
+	"io"
+	"net/http"
 	"strings"
 	"unicode/utf8"
 
@@ -112,4 +115,70 @@ func (f *Format) Deprecate(ctx context.Context, rq *formats.Request, c formats.D
 		return nil, changed, err
 	}
 	return &formats.Deprecation{Package: true, Message: dep.Message}, changed, nil
+}
+
+// maxPatchBody bounds the body of Galaxy's PATCH of a collection document: one member, or the whole document a client sends back.
+const maxPatchBody = 64 << 10
+
+// handleCollectionPatch is Galaxy's PATCH v3/collections/{ns}/{name}/ with {"deprecated": true} or {"deprecated": false} (R-ANS-060,
+// Q-ANS-161), the write pulp_ansible's collection view takes and galaxy_ng's clients send: R-API-085's deprecation of the collection, decided
+// and written by Deprecate. Galaxy carries no message, so true keeps the message of a collection deprecated already and false clears the
+// deprecation with its message. The answer is the collection document the GET answers, which names the result; the change is made when it
+// is sent, so there is no task to wait for (H-3596).
+func (f *Format) handleCollectionPatch(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	name, err := collectionOf(rq)
+	if err != nil {
+		return err
+	}
+	deprecated, err := readDeprecated(rq.Body)
+	if err != nil {
+		return err
+	}
+	ns, n := split(name)
+	target := formats.Target{Package: name, Path: CollectionDocumentPath(ns, n), Actions: []formats.Action{formats.ActionDeploy}}
+	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
+		return err
+	}
+	st, err := storeOf(rq.Host.FormatData(ID))
+	if err != nil {
+		return err
+	}
+	sum, found, err := st.Collection(ctx, rq.RepoRef().ID, name)
+	if err != nil {
+		return err
+	}
+	if !found {
+		return errNoCollection(name)
+	}
+	if deprecated != sum.Deprecated {
+		change := formats.DeprecationChange{Package: name}
+		if deprecated {
+			change.Deprecation = &formats.Deprecation{Package: true}
+		}
+		if _, _, err := f.Deprecate(ctx, rq, change); err != nil {
+			return err
+		}
+	}
+	return f.handleCollection(ctx, rq, w)
+}
+
+// readDeprecated reads the member deprecated of a PATCH's JSON object, a boolean; the document's other members are read-only in
+// pulp_ansible's serializer and ignored here as there.
+func readDeprecated(body io.Reader) (bool, error) {
+	raw, err := io.ReadAll(io.LimitReader(body, maxPatchBody+1))
+	if err != nil {
+		return false, err
+	}
+	if len(raw) > maxPatchBody {
+		return false, invalidRequest("The body is larger than 64 KiB; send {\"deprecated\": true} or {\"deprecated\": false}.")
+	}
+	var doc map[string]json.RawMessage
+	if json.Unmarshal(raw, &doc) != nil {
+		return false, invalidRequest("The body is no JSON object; send {\"deprecated\": true} or {\"deprecated\": false}.")
+	}
+	var deprecated bool
+	if v, ok := doc["deprecated"]; !ok || json.Unmarshal(v, &deprecated) != nil || string(v) == "null" {
+		return false, invalidRequest("The member deprecated is missing or no boolean; send {\"deprecated\": true} or {\"deprecated\": false}.")
+	}
+	return deprecated, nil
 }

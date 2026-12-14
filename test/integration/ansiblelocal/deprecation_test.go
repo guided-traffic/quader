@@ -12,8 +12,8 @@ import (
 // TestR_ANS_060_ACollectionIsDeprecatedThroughTheManagementAPIAndServed: the management operation deprecates a whole collection of a
 // local repository (R-API-085, R-ANS-060). The collection document serves deprecated: true at once, every version of it is marked in the
 // screens' lists with the message the publisher gave, the filter deprecated finds it, a repeat changes nothing, a version is refused with
-// the reason, a reader may not, and the DELETE clears it. The operation and the screens' reads go to a replica of the role api
-// (Q-ARCH-1070). Cost: one tiny publish, a second replica and a dozen requests, about two seconds.
+// the reason, a reader may not, and the DELETE clears it; Galaxy's PATCH of the collection document does the same on the protocol's
+// route (Q-ANS-161). The operation and the screens' reads go to a replica of the role api (Q-ARCH-1070). Cost: one tiny publish, a second replica and about sixteen requests, about two seconds.
 func TestR_ANS_060_ACollectionIsDeprecatedThroughTheManagementAPIAndServed(t *testing.T) {
 	e := newEnv(t)
 	e.mustPublish("1.0.0")
@@ -62,5 +62,20 @@ func TestR_ANS_060_ACollectionIsDeprecatedThroughTheManagementAPIAndServed(t *te
 	}
 	if l := e.st.Do(m, "GET", "/api/v1/packages?format=ansible&deprecated=true", e.tokC, nil); strings.Contains(string(l.Body), "acme.tools") {
 		t.Errorf("the filter after the clear: %s", l.Body)
+	}
+
+	// Galaxy's PATCH of the collection document (Q-ANS-161), as galaxy_ng's clients send it: the same operation on the protocol's route.
+	const collectionDoc = base + "v3/collections/acme/tools/"
+	if ans := e.st.Do(e.r, "PATCH", collectionDoc, e.tokC, map[string]any{"deprecated": true}); ans.Status != 403 {
+		t.Errorf("Galaxy's PATCH by a reader: %d %s", ans.Status, ans.Body)
+	}
+	if ans := e.st.Do(e.r, "PATCH", collectionDoc, e.tokB, map[string]any{"deprecated": true}); ans.Status != 200 || !strings.Contains(string(ans.Body), `"deprecated":true`) {
+		t.Fatalf("Galaxy's PATCH: %d %s", ans.Status, ans.Body)
+	}
+	if l := e.st.Do(m, "GET", "/api/v1/packages?format=ansible&deprecated=true", e.tokC, nil); !strings.Contains(string(l.Body), `"name":"acme.tools"`) {
+		t.Errorf("the filter after Galaxy's PATCH: %s", l.Body)
+	}
+	if ans := e.st.Do(e.r, "PATCH", collectionDoc, e.tokB, map[string]any{"deprecated": false}); ans.Status != 200 || !strings.Contains(string(ans.Body), `"deprecated":false`) {
+		t.Errorf("Galaxy's PATCH false: %d %s", ans.Status, ans.Body)
 	}
 }

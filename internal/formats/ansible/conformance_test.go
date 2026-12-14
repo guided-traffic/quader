@@ -100,6 +100,20 @@ func conformance(t testing.TB) formattest.Fixture {
 			{Name: "a first publish (OnCommit)", Package: "acme.tools", Do: do(publishVersion("1.0.0"))},
 			{Name: "a later version (OnCommit)", Package: "acme.tools", Seed: seed("1.0.0"), Do: do(publishVersion("1.1.0"))},
 			{
+				// Galaxy's PATCH of the collection document (R-ANS-060, Q-ANS-161): the deprecation raises the package's revision.
+				Name: "Galaxy's deprecation of the collection", Package: "acme.tools", Seed: seed("1.0.0"),
+				Do: func(ctx context.Context, h *formattest.Host) error {
+					resp, err := h.Serve(ctx, http.MethodPatch, "v3/collections/acme/tools/", strings.NewReader(`{"deprecated": true}`), false)
+					if err != nil {
+						return err
+					}
+					if resp.Code != http.StatusOK {
+						return fmt.Errorf("PATCH of the collection document: %d %s", resp.Code, resp.Body.String())
+					}
+					return nil
+				},
+			},
+			{
 				Name: "the removal of a version through the items (OnItemsRemoved)", Package: "acme.tools", Seed: seed("1.0.0", "1.1.0"),
 				Do: func(ctx context.Context, h *formattest.Host) error {
 					rq, err := h.NewRequest(ctx, http.MethodGet, "v3/collections/acme/tools/", nil)
@@ -123,6 +137,9 @@ func conformance(t testing.TB) formattest.Fixture {
 			},
 		},
 		NoRevision: map[string]string{},
+		Actions: map[string]formattest.RouteAction{
+			routeDeprecate: {Extra: []formats.Action{formats.ActionRead}, Why: "the answer is the collection document, which the GET answers to who may read it (Q-ANS-161)"},
+		},
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: "acme.tools", Prereleases: []string{"2.0.0-beta.1"},
 			Lines: map[string]formattest.Line{
