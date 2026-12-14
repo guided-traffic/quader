@@ -15800,10 +15800,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-80 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+81 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 80 questions</summary>
+<summary>Q-HF: 81 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15887,6 +15887,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-114](spec/formats/huggingface.md#q-hf-114--a-file-above-the-xet-threshold-stays-out-of-a-bastions-reach-until-the-bastion-serves-xet) | A file above the Xet threshold stays out of a Bastion's reach until the Bastion serves Xet | Decided by the development agent on 2026-12-14 | (c), with (b) the recommendation for a package of its own. | — |
 | [Q-HF-115](spec/formats/huggingface.md#q-hf-115--a-models-and-a-commits-url-answer-302-to-its-page-and-read-nothing) | A model's and a commit's URL answer 302 to its page and read nothing | Decided by the development agent on 2026-12-14 | (a) 302 to the model's or the commit's page in the addressed repository's project, `Cache-Control: no-store`, without reading the model | — |
 | [Q-HF-116](spec/formats/huggingface.md#q-hf-116--a-stored-files-download-url-is-its-resolve-url-by-commit) | A stored file's download URL is its resolve URL by commit | Decided by the development agent on 2026-12-14 | (a) An optional method of the format contract, `DownloadPath`, answers the path a client downloads a stored file at: `{id}/resolve/{commit}/{file}` | [ADR-543](#adr-543--the-format-contract-gains-the-path-a-client-downloads-a-stored-file-at) |
+| [Q-HF-117](spec/formats/huggingface.md#q-hf-117--every-commit-is-recorded-as-the-publish-of-a-version) | Every commit is recorded as the publish of a version | Decided by the development agent on 2026-12-14 | (a) `package.published` for every commit, with its files; the create's with the guards of a first version | — |
 
 </details>
 

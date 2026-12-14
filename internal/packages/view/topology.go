@@ -138,6 +138,12 @@ func (t Topology) Physical() []int64 { return slices.Clone(t.physical) }
 // Virtual lists the IDs of the virtual repositories, sorted by name.
 func (t Topology) Virtual() []int64 { return slices.Clone(t.virtual) }
 
+// Version names a stored version of the repository with the ID for an adapter, with the repository's name and class.
+func (t Topology) Version(id int64, format string, repoID int64, pkg, version string) Version {
+	r := t.repos[repoID]
+	return Version{ID: id, Format: format, Repo: r.Name.String(), RepoID: repoID, Class: r.Class, Package: pkg, Version: version}
+}
+
 // Class returns the class of a repository; ok is false for an ID it does not know.
 func (t Topology) Class(id int64) (repository.Class, bool) {
 	r, ok := t.repos[id]

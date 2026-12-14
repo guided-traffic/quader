@@ -222,7 +222,8 @@ func TestR_HF_014_ACommitNoRefNamesAnyMoreIsNamedByTheRefItWasStoredThrough(t *t
 
 // TestR_HF_014_AModelsLatestCommitIsTheOneItsDefaultBranchNames: the hook of the package view names a model's latest commit
 // (Q-HF-53): the commit main names by the newest stored document that names it, then the stored commit with the newest upstream date,
-// and nothing where neither is recorded, so the order of the versions stands. Unit tier, in memory, milliseconds; documents of bytes.
+// and nothing where neither is recorded, so the order of the versions stands; a local repository's model the commit its branch main
+// names now (R-HF-020), read by the repository's class and id the host passes. Unit tier, in memory, milliseconds; documents of bytes.
 func TestR_HF_014_AModelsLatestCommitIsTheOneItsDefaultBranchNames(t *testing.T) {
 	older, newer := time.Now().Add(-time.Hour), time.Now().Add(-time.Minute)
 	refs := func(main string) []byte {
@@ -296,6 +297,15 @@ func TestR_HF_014_AModelsLatestCommitIsTheOneItsDefaultBranchNames(t *testing.T)
 	}
 	if got, err := (Format{}).ViewLatest(context.Background(), portsOf{&memStore{}}, nil); err != nil || got != nil {
 		t.Errorf("no package: %v, %v", got, err)
+	}
+	h := formattest.NewHost(Format{}, formattest.HostOptions{Class: formats.Local, Data: &memStore{}})
+	if err := seedLocal(testModel, keptCommit, refusedCommit)(h); err != nil {
+		t.Fatal(err)
+	}
+	local := formats.RepoRef{ID: h.Ref().ID, Class: formats.Local, Format: ID}
+	got, err := Format{}.ViewLatest(context.Background(), portsOf{h.FormatData(ID).(*memStore)}, []formats.ViewVersion{{ID: 2, Repo: local, Package: testModel, Version: keptCommit}})
+	if err != nil || !reflect.DeepEqual(got[2], []string{refusedCommit}) {
+		t.Errorf("a local model: named %v, %v; want the commit main names, %s", got[2], err, refusedCommit)
 	}
 	if formats.CapabilitiesOf(Format{}).ViewLatest == nil {
 		t.Error("the format's capabilities lack the hook")

@@ -174,3 +174,34 @@ func TestR_API_029_OnlyAFormatWithAViewSizerIsAskedForSizes(t *testing.T) {
 		t.Fatalf("the format was asked %+v", asked)
 	}
 }
+
+// latestFormat is a view format that names a package's latest version itself and keeps the versions it was asked.
+type latestFormat struct {
+	viewFormat
+	asked *[]formats.ViewVersion
+}
+
+func (l latestFormat) ViewLatest(_ context.Context, _ formats.DataPorts, vs []formats.ViewVersion) (map[formats.VersionID][]string, error) {
+	*l.asked = append(*l.asked, vs...)
+	return map[formats.VersionID][]string{vs[0].ID: {"main"}}, nil
+}
+
+// TestR_HF_014_TheLatestVersionIsAskedWithItsRepositorysClass: the bridge asks a format that names its latest version with each version's
+// repository whole, its id, name and class, so that a local repository's rows are read by its class (formats/huggingface.md R-HF-014, a
+// local model's latest commit by its branch main). Unit tier, in memory, microseconds.
+func TestR_HF_014_TheLatestVersionIsAskedWithItsRepositorysClass(t *testing.T) {
+	var asked []formats.ViewVersion
+	vs := NewViewAdapters([]formats.Format{latestFormat{viewFormat: viewFormat{id: "alpha", a: &viewAdapterStub{}}, asked: &asked}}, noPorts{})
+	a, _ := vs.For("alpha")
+	ln, ok := a.(view.LatestNamer)
+	if !ok {
+		t.Fatal("the adapter of a format with ViewLatest names no latest version")
+	}
+	got, err := ln.LatestOf(context.Background(), []view.Version{{ID: 7, Format: "alpha", Repo: "acme/models", RepoID: 3, Class: "local", Package: "app", Version: "c1"}})
+	if err != nil || len(got[7]) != 1 || got[7][0] != "main" {
+		t.Fatalf("latest = %v, %v", got, err)
+	}
+	if len(asked) != 1 || asked[0].Repo.ID != 3 || asked[0].Repo.Class != formats.Local || asked[0].Repo.Name.String() != "acme/models" {
+		t.Fatalf("the format was asked %+v", asked)
+	}
+}

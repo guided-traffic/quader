@@ -104,12 +104,14 @@ type LocalView struct {
 // MaxLocalRefs bounds the branches and tags of a model the routes read: the bound of a remote's refs (R-HF-016).
 const MaxLocalRefs = 10_000
 
-// Created is a model's create in a local repository, its first commit, which holds no file (formats/huggingface.md R-HF-022): the
-// repository's key, the model, the commit and the actor's id, and the guards of a first version (audit.PublishGuards): the outcome of the
-// repository's auto claim, whether the shadowing check could not be determined, and the pairs of a virtual repository and its remote
-// member that serves the model when the create shadows it on the strength of manage (repositories-and-proxy.md R-REPO-048).
-type Created struct {
+// Published is a commit of a model in a local repository, the publish of a version (formats/huggingface.md R-HF-022, Q-HF-117): the
+// repository's key, the model, the commit, the actor's id and the commit's files, and with a model's first commit (its create) the guards
+// of a first version (audit.PublishGuards): the outcome of the repository's auto claim, whether the shadowing check could not be
+// determined, and the pairs of a virtual repository and its remote member that serves the model when the create shadows it on the
+// strength of manage (repositories-and-proxy.md R-REPO-048).
+type Published struct {
 	RepoKey, Model, Commit, Actor string
+	Files                         []LocalFile
 	Claim                         string
 	ShadowUndetermined            bool
 	Shadowed                      []ShadowPair

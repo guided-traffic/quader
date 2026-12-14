@@ -46,7 +46,7 @@ func namedLatest(ctx context.Context, adapters Adapters, topo Topology, picks []
 		vs := make([]Version, len(idx))
 		for j, i := range idx {
 			r := picks[i].row
-			vs[j] = Version{ID: r.VersionID, Format: r.Format, Repo: topo.Name(r.RepoID).String(), Package: r.Name, Version: r.Version}
+			vs[j] = topo.Version(r.VersionID, r.Format, r.RepoID, r.Name, r.Version)
 		}
 		got, err := ln.LatestOf(ctx, vs)
 		if err != nil {

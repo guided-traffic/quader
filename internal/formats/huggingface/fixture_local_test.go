@@ -23,8 +23,8 @@ import (
 type memLocal struct {
 	commits map[int64]*memCommit // by version row
 	refs    map[string]rows.LocalRef
-	// created are the creates RecordCreated recorded, in order.
-	created []rows.Created
+	// published are the commits RecordPublished recorded, in order.
+	published []rows.Published
 }
 
 type memCommit struct {
@@ -257,10 +257,10 @@ func (m *memStore) LiveVersionFiles(_ context.Context, _ formats.Tx, versionID i
 	return out[:min(len(out), max)], nil
 }
 
-func (m *memStore) RecordCreated(_ context.Context, _ formats.Tx, c rows.Created) error {
+func (m *memStore) RecordPublished(_ context.Context, _ formats.Tx, p rows.Published) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.local().created = append(m.local().created, c)
+	m.local().published = append(m.local().published, p)
 	return nil
 }
 

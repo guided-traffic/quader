@@ -82,10 +82,10 @@ type LocalStore interface {
 	// LiveVersionFiles reads, in tx, the paths of the live files of a version row, at most max: what a removal of some of a commit's
 	// files leaves (R-HF-036).
 	LiveVersionFiles(ctx context.Context, tx formats.Tx, versionID int64, max int) ([]string, error)
-	// RecordCreated records a model's create in tx, the create's transaction (R-HF-022, R-REPO-048): package.published of its first
-	// commit with the guards of a first version, and repository.remote_package_shadowed when the create shadows a remote member's model
-	// on the strength of manage.
-	RecordCreated(ctx context.Context, tx formats.Tx, c rows.Created) error
+	// RecordPublished records a commit of a model in tx, the commit's transaction (R-HF-022, Q-HF-117, R-REPO-048): package.published of
+	// the commit with its files, with the guards of a first version on the model's create, and repository.remote_package_shadowed when the
+	// create shadows a remote member's model on the strength of manage.
+	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
 }
 
 // storeOf is the format's port among the bound ports.

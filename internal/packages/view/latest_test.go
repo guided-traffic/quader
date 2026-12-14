@@ -24,15 +24,19 @@ func (s adapterSet) Formats() []string {
 }
 
 // namingAdapter is a format that names the latest version of a package itself: by the package, the versions it names the latest, the
-// preferred first. asked counts its questions.
+// preferred first. asked counts its questions; seen, when set, keeps the versions it was asked.
 type namingAdapter struct {
 	fakeAdapter
 	named map[string][]string
 	asked *int
+	seen  *[]Version
 }
 
 func (n namingAdapter) LatestOf(_ context.Context, vs []Version) (map[int64][]string, error) {
 	*n.asked++
+	if n.seen != nil {
+		*n.seen = append(*n.seen, vs...)
+	}
 	out := map[int64][]string{}
 	for _, v := range vs {
 		if names, ok := n.named[v.Package]; ok {
@@ -46,7 +50,8 @@ func (n namingAdapter) LatestOf(_ context.Context, vs []Version) (map[int64][]st
 // version its format names that the caller may read in the same package row (formats/huggingface.md R-HF-014, ADR-370); a name the row
 // does not hold or the caller may not read passes to the next; the order's choice stands where the format names nothing, names it first,
 // or names only what the caller may not read, and for a format without the hook, which is never asked. One question per format and one
-// read of the named rows for the page. Unit tier, in memory, milliseconds.
+// read of the named rows for the page. The format is asked each version with its repository's id, name and class, which a local model's
+// latest commit is read by (R-HF-014). Unit tier, in memory, milliseconds.
 func TestR_API_029_AFormatThatNamesItsLatestVersionIsAskedAndEveryOtherKeepsTheOrder(t *testing.T) {
 	remote := repository.Repository{ID: "3", Name: qr("npm-remote"), Class: repository.Remote, Format: "huggingface"}
 	topo := NewTopology([]repository.Repository{remote})
@@ -57,9 +62,10 @@ func TestR_API_029_AFormatThatNamesItsLatestVersionIsAskedAndEveryOtherKeepsTheO
 	// What the caller may read of the named versions: hidden is stored but not readable, so the statement returns no row of it.
 	readable := map[string]int64{"main-commit": 101, "newest-commit": 102, "fallback": 103}
 	asked := 0
+	var seen []Version
 	adapters := adapterSet{
 		"npm": fakeAdapter{},
-		"huggingface": namingAdapter{asked: &asked, named: map[string][]string{
+		"huggingface": namingAdapter{asked: &asked, seen: &seen, named: map[string][]string{
 			"acme/branch":    {"main-commit", "newest-commit"},
 			"acme/hidden":    {"hidden", "fallback"},
 			"acme/none":      {"hidden"},
@@ -114,6 +120,11 @@ func TestR_API_029_AFormatThatNamesItsLatestVersionIsAskedAndEveryOtherKeepsTheO
 	}
 	if picks[0].row.VersionID != 10101 || picks[1].row.VersionID != 10302 {
 		t.Errorf("the named rows' ids: %d, %d; the row read is the one shown", picks[0].row.VersionID, picks[1].row.VersionID)
+	}
+	for _, v := range seen {
+		if v.RepoID != repo || v.Class != repository.Remote || v.Repo != remote.Name.String() {
+			t.Errorf("%s was asked with repository %d %q %q, want %d %q %q", v.Package, v.RepoID, v.Class, v.Repo, repo, repository.Remote, remote.Name)
+		}
 	}
 	if asked != 1 || reads != 1 {
 		t.Errorf("asked the format %d times, read the rows %d times; want once each for the page", asked, reads)

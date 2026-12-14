@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // Adapter is the format's part of the view (formats.ViewAdapter), in the terms of
@@ -100,11 +101,14 @@ type Adapters interface {
 	Formats() []string
 }
 
-// Version names a stored version for the adapter.
+// Version names a stored version for the adapter: RepoID and Class are its repository's, which a format reads by them (a local Hugging
+// Face model's latest commit is the one its branch main names, R-HF-014).
 type Version struct {
 	ID      int64
 	Format  string
 	Repo    string
+	RepoID  int64
+	Class   repository.Class
 	Package string
 	Version string
 }

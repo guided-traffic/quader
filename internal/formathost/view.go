@@ -141,9 +141,7 @@ func (b viewBridge) Embedded(ctx context.Context, v view.Version, file string) (
 	if b.emb == nil {
 		return nil, false, nil
 	}
-	return b.emb.ViewEmbedded(ctx, b.ports, formats.ViewVersion{
-		ID: formats.VersionID(v.ID), Repo: formats.RepoRef{Name: nameOf(v.Repo), Format: formats.ID(v.Format)}, Package: v.Package, Version: v.Version,
-	}, file)
+	return b.emb.ViewEmbedded(ctx, b.ports, formats.ViewVersion{ID: formats.VersionID(v.ID), Repo: repoOfVersion(v), Package: v.Package, Version: v.Version}, file)
 }
 
 // Deprecated asks the format for its stored versions that are deprecated (R-API-085); a format without them has none.
@@ -276,12 +274,15 @@ func yankOf(y *formats.Yank) *view.Yank {
 func viewVersions(vs []view.Version) []formats.ViewVersion {
 	out := make([]formats.ViewVersion, len(vs))
 	for i, v := range vs {
-		out[i] = formats.ViewVersion{
-			ID: formats.VersionID(v.ID), Repo: formats.RepoRef{Name: nameOf(v.Repo), Format: formats.ID(v.Format)},
-			Package: v.Package, Version: v.Version,
-		}
+		out[i] = formats.ViewVersion{ID: formats.VersionID(v.ID), Repo: repoOfVersion(v), Package: v.Package, Version: v.Version}
 	}
 	return out
+}
+
+// repoOfVersion is the repository of a read model's version as the format contract names it: its id, name, class and format, so that a
+// format reads a local repository's rows by its class (formats/huggingface.md R-HF-014's ViewLatest).
+func repoOfVersion(v view.Version) formats.RepoRef {
+	return formats.RepoRef{ID: v.RepoID, Name: nameOf(v.Repo), Class: formats.Class(v.Class), Format: formats.ID(v.Format)}
 }
 
 func toInt64(in []formats.VersionID) []int64 {

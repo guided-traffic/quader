@@ -225,7 +225,7 @@ func TestR_HF_035_AWriteThroughTheVirtualRunsOnTheDeploymentTarget(t *testing.T)
 // TestR_HF_022_TheFirstCreateOfAModelIsCheckedForShadowing: the first create of a model through a virtual repository asks the shadowing
 // check for the deployment target; a refusal is the answer and stores nothing, a check that cannot decide is 503 with Retry-After for
 // deploy alone; a check that proceeds on the strength of manage records the create with its pairs, and one that proceeds undetermined
-// records the create marked undetermined, both in the create's transaction (RecordCreated: package.published with the guards,
+// records the create marked undetermined, both in the create's transaction (RecordPublished: package.published with the guards,
 // repository.remote_package_shadowed with the pairs); a create of a model that exists asks nothing (R-HF-022, R-REPO-048, H-3641 closed).
 // Unit tier, milliseconds, no file.
 func TestR_HF_022_TheFirstCreateOfAModelIsCheckedForShadowing(t *testing.T) {
@@ -260,7 +260,7 @@ func TestR_HF_022_TheFirstCreateOfAModelIsCheckedForShadowing(t *testing.T) {
 			for _, p := range c.shadow.Shadowed {
 				pairs = append(pairs, rows.ShadowPair{Virtual: p.Virtual, Remote: p.Remote})
 			}
-			if got := st.local().created; len(got) != 1 || got[0].RepoKey != "it/hf-local" || got[0].Model != "acme/fresh" || !IsCommit(got[0].Commit) ||
+			if got := st.local().published; len(got) != 1 || got[0].RepoKey != "it/hf-local" || got[0].Model != "acme/fresh" || !IsCommit(got[0].Commit) ||
 				got[0].ShadowUndetermined != c.shadow.Undetermined || !slices.Equal(got[0].Shadowed, pairs) {
 				t.Errorf("the recorded creates %+v, want one of acme/fresh in it/hf-local, undetermined %v, pairs %v", got, c.shadow.Undetermined, pairs)
 			}

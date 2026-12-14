@@ -576,7 +576,10 @@ recorded at the first file ([hooks.go](../../../internal/formats/huggingface/hoo
 names of [commit-name.ts](../../../web/src/app/views/packages/commit-name.ts) and the checksums button of
 [hash-details.ts](../../../web/src/app/shared/ui/hash-details.ts). The latest commit (Q-HF-53): `ViewLatest` of
 [view.go](../../../internal/formats/huggingface/view.go) over the port's `LatestFacts`, one statement for a page's models, and the
-replica's cache of stored documents (Q-HF-54); integration `TestR_HF_014_AModelsLatestIsTheCommitItsDefaultBranchNames`. The order of
+replica's cache of stored documents (Q-HF-54); integration `TestR_HF_014_AModelsLatestIsTheCommitItsDefaultBranchNames`. A local model's
+latest is the commit its `main` names, read by the repository's id and class the host passes with each version (FC-46: `repoOfVersion` of
+[formathost/view.go](../../../internal/formathost/view.go), `Topology.Version` of the read model); unit
+`TestR_HF_014_TheLatestVersionIsAskedWithItsRepositorysClass`. The order of
 the commits (HF-SORT, Q-HF-55): the column **Committed** and its key in [package-versions-model.ts](../../../web/src/app/views/packages/package-versions-model.ts),
 `newestCommitsFirst` of [commit-name.ts](../../../web/src/app/views/packages/commit-name.ts) for an opened model. The Bastion's list
 (FC-23, Q-HF-91): the builder's `versions` of [builder.go](../../../internal/bastionmain/catalogue/builder.go) and the model's documents
@@ -905,14 +908,16 @@ Priority: **P2** · Covers: PKG-HF-005
 Status: **Built** (FC-12): [repos.go](../../../internal/formats/huggingface/repos.go); unit `TestR_HF_022_CreateRepoAndDeleteRepo`,
 integration `TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes` ([huggingfacelocal](../../../test/integration/huggingfacelocal)). Two
 creates of one ID meet at the package row's lock, where the second finds the first's version and answers the 409. A create is audited by
-its write decision, its claim and `package.published`, though its first commit holds no file; a delete by the removal of each file. The shadowing check of the
-first create (FC-18): `shadowCheck` in [repos.go](../../../internal/formats/huggingface/repos.go), the event in
+its write decision, its claim and `package.published`; a delete by the removal of each file. The shadowing check of the first create
+(FC-18): `shadowCheck` in [repos.go](../../../internal/formats/huggingface/repos.go), the event in
 [audit.go](../../../internal/formatdata/huggingface/audit.go); unit `TestR_HF_022_TheFirstCreateOfAModelIsCheckedForShadowing`,
 integration `TestR_HF_035_AVirtualRepositoryReadsAndWritesThroughItsMembers`
-([huggingfacevirtual](../../../test/integration/huggingfacevirtual)). Every first create writes `package.published` with its claim and,
-on an undetermined check a `manage` holder passed, `shadowCheck: undetermined` (FC-19, `RecordCreated` in
-[audit.go](../../../internal/formatdata/huggingface/audit.go)); unit `TestR_HF_022_R_REPO_048_ACreateIsRecordedWithItsGuards`. H-3641 is
-closed.
+([huggingfacevirtual](../../../test/integration/huggingfacevirtual)). Every commit writes `package.published` with its files
+([Q-HF-117](#q-hf-117--every-commit-is-recorded-as-the-publish-of-a-version)), the create's with its claim and, on an undetermined check
+a `manage` holder passed, `shadowCheck: undetermined` (FC-19, FC-46: `RecordPublished` in
+[audit.go](../../../internal/formatdata/huggingface/audit.go), called by `recordLocalCommit` of
+[local.go](../../../internal/formats/huggingface/local.go)); unit `TestR_HF_022_R_REPO_048_EachCommitIsRecordedAsAPublishTheCreateWithItsGuards`,
+`TestR_HF_025_CommitWritesOnTheBranchHead`. H-3641 is closed.
 
 `POST api/repos/create` with `{"name", "organization", "type", "visibility"}`, all but `name` optional:
 
@@ -1042,7 +1047,9 @@ Priority: **P2** · Covers: PKG-HF-005
 
 Status: **Built** (FC-12, FC-20 the e2e case): [refs_write.go](../../../internal/formats/huggingface/refs_write.go); unit
 `TestR_HF_026_BranchesAndTagsAreCreatedAndDeleted`, the integration case of R-HF-025, e2e
-`TestHuggingFace_R_HF_039_HfUploadsBranchesAndReadsByXetAndThroughAVirtual`. A name's write is audited by its write decision.
+`TestHuggingFace_R_HF_039_HfUploadsBranchesAndReadsByXetAndThroughAVirtual`. A name's write is audited by its write decision. A name with
+`/` travels as one encoded segment (`feature%2Fx`, as `hf` quotes it [V-code] `hf_api.py` `create_branch`, `create_commit`) and is read
+back by it (FC-46): integration `TestR_HF_026_ABranchWithASlashIsWrittenAndReadByItsEncodedName`.
 
 | Request | Answer |
 |---|---|
@@ -1052,12 +1059,13 @@ Status: **Built** (FC-12, FC-20 the e2e case): [refs_write.go](../../../internal
 | `DELETE …/tag/{tag}` | 200 |
 
 - **Names** ([Q-HF-77](#q-hf-77--branch-and-tag-names-read-one-way-main-stays-a-tag-does-not-move)): R-HF-002's revision grammar, not
-  40 hexadecimal characters (that is a commit) and not starting with `refs/`; a branch and a tag never share a name (409).
+  40 hexadecimal characters (that is a commit) and not starting with `refs/`; a branch and a tag never share a name (409). A `/` in a name
+  is sent encoded in its segment and answered as `refs/heads/feature/x` in the refs.
 - A tag never moves: it is deleted and created again.
 - A create needs `deploy`, a delete `delete` on the model's path. A deleted name is no trash entry: it holds no content (R-HF-036).
 
-Acceptance criteria: unit: the names; integration (within R-HF-025's 3 s): a branch from a tag, a tag on it, `main` kept; e2e (R-HF-039):
-`hf upload --revision dev` creates `dev`.
+Acceptance criteria: unit: the names; integration (within R-HF-025's 3 s): a branch from a tag, a tag on it, `main` kept; a branch
+`feature/x` written and read by its encoded name; e2e (R-HF-039): `hf upload --revision dev` creates `dev`.
 
 ### R-HF-027 · The LFS batch
 Priority: **P2** · Covers: PKG-HF-005
@@ -2887,6 +2895,22 @@ a Bastion copies that URL's path into its `contentUrl`.
 | (c) Store files at the path of their `resolve` route | — | No mapping | Changes Q-HF-78's layout and every reader of it |
 
 **Choice:** (a). **Applied in the spec:** R-HF-037; [architecture.md](../architecture.md) R-ARCH-008.
+### Q-HF-117 · Every commit is recorded as the publish of a version
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-46) — selected from the options below; it stands until the owner
+objects.
+
+A local model's commit is a version (R-HF-020), but `package.published` was written for the model's create alone.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `package.published` for every commit, with its files; the create's with the guards of a first version (chosen) | `recordLocalCommit` records it in the commit's transaction | Every other format writes one per version; the audit log and a webhook see each version and who wrote it | An event per commit of a busy model |
+| (b) The create alone (as built) | — | Fewer events | A model's versions after the first are invisible to the audit log's publishes and to a webhook |
+| (c) Only a commit on `main`, or one a tag names | — | Fewer events for work on branches | A branch's commit is stored and served all the same; a tag moves later than its commit |
+
+**Choice:** (a). **Applied in the spec:** R-HF-022; [security page](../../security/huggingface.md). A commit costs one row of the audit log
+beside its files' own events, so a busy model costs what a busy package of any other format costs.
+
 ## What this does not cover
 
 ### H-2921 · Files over 50 GB are out of reach for `huggingface_hub`

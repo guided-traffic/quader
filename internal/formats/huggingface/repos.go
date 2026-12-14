@@ -104,7 +104,7 @@ func (f Format) repoCreate(ctx context.Context, rq *formats.Request, w http.Resp
 // shadowCheck is the shadowing check of a model's first create (R-HF-022, R-REPO-048), with no transaction open: where a remote member of
 // a virtual repository that holds the local one serves the model, a caller with deploy alone is refused 403 shadows_remote_package and a
 // caller with manage creates it; a check that cannot decide refuses deploy alone with 503 shadow_check_unavailable and lets manage create.
-// The outcome goes to the create's audit events: the pairs, and whether the check was undetermined (RecordCreated). A create through a
+// The outcome goes to the create's audit events: the pairs, and whether the check was undetermined (RecordPublished). A create through a
 // virtual repository is checked for its deployment target (onTarget).
 func shadowCheck(ctx context.Context, rq *formats.Request, id string) (formats.ShadowOutcome, error) {
 	out, err := rq.Host.Resolver().ShadowCheck(ctx, rq, id)

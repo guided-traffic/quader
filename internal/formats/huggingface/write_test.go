@@ -295,10 +295,13 @@ type commitAnswer struct {
 // TestR_HF_025_CommitWritesOnTheBranchHead: a commit adds a regular file, takes an LFS file the model stores by its SHA-256, deletes a
 // file, keeps the rest, and moves main to the commit Quader mints; a stale or unknown parentCommit answers 412 and writes nothing, a
 // prefix of the head is taken; an LFS file the model does not store, a size that differs and a tag answer 400, a deleted path the head
-// lacks 404 EntryNotFound; a commit that deletes every file is an empty commit (R-HF-025, R-HF-026). Unit tier, milliseconds; files of a
-// few dozen bytes.
+// lacks 404 EntryNotFound; a commit that deletes every file is an empty commit (R-HF-025, R-HF-026). Each commit written is recorded as
+// the publish of a version with its files, a refused one is not (package.published, R-HF-022, Q-HF-117). Unit tier, milliseconds; files
+// of a few dozen bytes.
 func TestR_HF_025_CommitWritesOnTheBranchHead(t *testing.T) {
 	h := localHost(t)
+	st := h.FormatData(ID).(*memStore)
+	seeded := len(st.local().published)
 	api := "api/models/" + testModel
 	kept := commitFiles(keptCommit)
 	lfs := sha256.Sum256(kept[2].data)
@@ -364,6 +367,11 @@ func TestR_HF_025_CommitWritesOnTheBranchHead(t *testing.T) {
 	info := get(t, h, http.MethodGet, api).Body.String()
 	if !strings.Contains(info, `"sha":"`+empty.CommitOID+`"`) || !strings.Contains(info, `"siblings":[]`) {
 		t.Errorf("model info after the empty commit: %s", info)
+	}
+	pub := st.local().published[seeded:]
+	if len(pub) != 2 || pub[0].Commit != got.CommitOID || pub[0].Model != testModel || len(pub[0].Files) != 4 || pub[0].Claim != "" ||
+		pub[1].Commit != empty.CommitOID || len(pub[1].Files) != 0 {
+		t.Errorf("the recorded publishes %+v, want the two commits written, the first with its 4 files", pub)
 	}
 }
 

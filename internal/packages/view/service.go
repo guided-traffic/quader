@@ -1500,7 +1500,7 @@ func (s *Service) adapterSizes(ctx context.Context, sc Scope, a Adapter, format 
 	vs := make([]Version, 0, len(page))
 	for _, v := range page {
 		pri := groupOf[v.Version].primary()
-		vs = append(vs, Version{ID: pri.VersionID, Format: format, Repo: sc.topo.Name(pri.RepoID).String(), Package: pri.Name, Version: v.Version})
+		vs = append(vs, sc.topo.Version(pri.VersionID, format, pri.RepoID, pri.Name, v.Version))
 	}
 	got, err := z.Sizes(ctx, vs)
 	if err != nil {
@@ -1536,7 +1536,7 @@ func (s *Service) fillFromMetadata(ctx context.Context, sc Scope, a Adapter, for
 	vs := make([]Version, 0, len(page))
 	for _, v := range page {
 		pri := groupOf[v.Version].primary()
-		vs = append(vs, Version{ID: pri.VersionID, Format: format, Repo: sc.topo.Name(pri.RepoID).String(), Package: pri.Name, Version: v.Version})
+		vs = append(vs, sc.topo.Version(pri.VersionID, format, pri.RepoID, pri.Name, v.Version))
 	}
 	fields := FieldSummary
 	if f.WithDigest || f.WithState || f.WithRefs || f.WithDeclaredSize {
@@ -1864,7 +1864,7 @@ func (s *Service) EmbeddedOf(ctx context.Context, sc Scope, format, name, versio
 		return nil, false, nil
 	}
 	pri := g.primary()
-	return em.Embedded(ctx, Version{ID: pri.VersionID, Format: format, Repo: sc.topo.Name(pri.RepoID).String(), Package: pri.Name, Version: version}, file)
+	return em.Embedded(ctx, sc.topo.Version(pri.VersionID, format, pri.RepoID, pri.Name, version), file)
 }
 
 // oneHolders are the holders of a version's package and the withheld versions of the scope, as oneVersion read them.

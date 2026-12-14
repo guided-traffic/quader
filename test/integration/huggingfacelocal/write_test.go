@@ -151,3 +151,54 @@ func TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes(t *testing.T) {
 		t.Errorf("model info of the model created again: %d %s", status, body)
 	}
 }
+
+// TestR_HF_026_ABranchWithASlashIsWrittenAndReadByItsEncodedName: as hf upload --revision feature/x does, a writer creates the branch
+// feature/x and commits a file on it, each route naming the branch as one encoded segment (feature%2Fx); the file, the model info and the
+// tree read back by that encoded name at the commit, the refs name refs/heads/feature/x, and main is unmoved. The create and the commit
+// are each recorded as a publish, the branch is not (formats/huggingface.md R-HF-026, R-HF-025, R-HF-022, Q-HF-117). Integration; a file
+// of a few bytes, about 0.3 s beside the stack's start.
+func TestR_HF_026_ABranchWithASlashIsWrittenAndReadByItsEncodedName(t *testing.T) {
+	e := newEnv(t)
+	do := func(method, path, token string, body any) (int, http.Header, string) {
+		t.Helper()
+		a := e.st.Do(e.r, method, base+path, token, body)
+		return a.Status, a.Header, string(a.Body)
+	}
+	api, rev := "api/models/"+model, "feature%2Fx"
+	if status, _, body := do(http.MethodPost, "api/repos/create", e.writer, map[string]any{"name": "tiny", "organization": "acme"}); status != http.StatusOK {
+		t.Fatalf("create_repo: %d %s", status, body)
+	}
+	if status, _, body := do(http.MethodPost, api+"/branch/"+rev, e.writer, map[string]any{}); status != http.StatusOK {
+		t.Fatalf("create_branch feature/x: %d %s", status, body)
+	}
+	preupload := map[string]any{"files": []map[string]any{{"path": "notes.txt", "sample": base64.StdEncoding.EncodeToString([]byte("on x")), "size": 4}}}
+	if status, _, body := do(http.MethodPost, api+"/preupload/"+rev, e.writer, preupload); status != http.StatusOK {
+		t.Fatalf("preupload on feature/x: %d %s", status, body)
+	}
+	status, _, body := do(http.MethodPost, api+"/commit/"+rev, e.writer, ndjson(`{"key":"header","value":{"summary":"On x","description":""}}`, fileLine("notes.txt", "on x")))
+	var c struct{ CommitOID string }
+	if status != http.StatusOK || json.Unmarshal([]byte(body), &c) != nil || len(c.CommitOID) != 40 {
+		t.Fatalf("commit on feature/x: %d %s", status, body)
+	}
+	if status, hdr, body := do(http.MethodGet, model+"/resolve/"+rev+"/notes.txt", e.token, nil); status != http.StatusOK || body != "on x" ||
+		hdr.Get("X-Repo-Commit") != c.CommitOID {
+		t.Errorf("resolve by feature%%2Fx: %d %q %s", status, body, hdr.Get("X-Repo-Commit"))
+	}
+	if status, _, body := do(http.MethodGet, api+"/revision/"+rev, e.token, nil); status != http.StatusOK || !strings.Contains(body, `"sha":"`+c.CommitOID+`"`) {
+		t.Errorf("model info of feature/x: %d %s", status, body)
+	}
+	if status, hdr, body := do(http.MethodGet, api+"/tree/"+rev, e.token, nil); status != http.StatusOK || hdr.Get("X-Repo-Commit") != c.CommitOID ||
+		!strings.Contains(body, `"notes.txt"`) {
+		t.Errorf("tree of feature/x: %d %s %s", status, hdr.Get("X-Repo-Commit"), body)
+	}
+	if status, _, body := do(http.MethodGet, api+"/refs", e.token, nil); status != http.StatusOK ||
+		!strings.Contains(body, `{"name":"feature/x","ref":"refs/heads/feature/x","targetCommit":"`+c.CommitOID+`"}`) {
+		t.Errorf("refs: %d %s", status, body)
+	}
+	if status, _, _ := do(http.MethodGet, model+"/resolve/main/notes.txt", e.token, nil); status != http.StatusNotFound {
+		t.Errorf("main serves the file of feature/x: %d", status)
+	}
+	if n := e.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'package.published' AND repository = $1`, project+"/"+repo); n != 2 {
+		t.Errorf("%d package.published events, want the create's and the commit's", n)
+	}
+}

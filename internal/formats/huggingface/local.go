@@ -86,24 +86,29 @@ func onLocalCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) er
 	if !ok || st == nil {
 		return errs.E(errs.Internal, errs.CodeInternal, "huggingface: no data port is bound")
 	}
+	lw := localWrite{w: c.Packages, st: st, repo: c.Repo, pkg: pkg, live: live, actor: c.Actor, seeded: seeded}
 	if !seeded {
-		if _, err := claimCommit(ctx, c.Packages, s.id, s.commit, c.Path.Path, len(live) == 0); err != nil {
+		if lw.claim, err = claimCommit(ctx, c.Packages, s.id, s.commit, c.Path.Path, len(live) == 0); err != nil {
 			return err
 		}
 	}
 	lead := c.Item
-	return recordLocalCommit(ctx, tx, localWrite{w: c.Packages, st: st, repo: c.Repo, pkg: pkg, live: live, actor: c.Actor}, s.id, lc, &lead)
+	return recordLocalCommit(ctx, tx, lw, s.id, lc, &lead)
 }
 
 // localWrite is what the transaction of a local commit, branch or tag holds: the writer, the port, the repository and the model's
-// package row, locked, with its live versions.
+// package row, locked, with its live versions; for a commit what its publish is recorded with (Q-HF-117): the auto claim's outcome and
+// the shadowing check of a model's create, and seeded for a commit a test or a command seeds, which records none.
 type localWrite struct {
-	w     formats.PackageWriter
-	st    Store
-	repo  formats.RepoRef
-	pkg   formats.PackageRef
-	live  []formats.VersionRow
-	actor string
+	w      formats.PackageWriter
+	st     Store
+	repo   formats.RepoRef
+	pkg    formats.PackageRef
+	live   []formats.VersionRow
+	actor  string
+	claim  string
+	shadow formats.ShadowOutcome
+	seeded bool
 }
 
 // errHeadMoved is the cause of the refusal of a commit whose branch moved since its listing was built: the commit route builds the
@@ -115,9 +120,9 @@ func headMoved(err error) bool { return errors.Is(err, errHeadMoved) }
 
 // recordLocalCommit records a commit in the transaction that holds its model's package row (R-HF-020): the branch must still name the
 // parent the listing was built on, which the lock keeps until the commit, so two commits on one branch never lose one; then the version
-// row (with lead, the commit's first file; nil for a commit that holds no file), the commit with its listing, the branch moved and the
-// package's revision raised. The version records the model's first commit as its root, which tells a model created again from the one
-// a restore brings back (Q-HF-80).
+// row (with lead, the commit's first file; nil for a commit that holds no file), the commit with its listing, the branch moved, the
+// package's revision raised and the commit's publish recorded (package.published, Q-HF-117). The version records the model's first commit
+// as its root, which tells a model created again from the one a restore brings back (Q-HF-80).
 func recordLocalCommit(ctx context.Context, tx formats.Tx, lw localWrite, id string, lc *LocalCommit, lead *formats.ItemRef) error {
 	if slices.ContainsFunc(lw.live, func(v formats.VersionRow) bool { return v.Version == lc.Commit }) {
 		return errs.E(errs.Conflict, errs.CodeConflict, "The model "+quote(id)+" already has the commit "+lc.Commit+".")
@@ -153,8 +158,17 @@ func recordLocalCommit(ctx context.Context, tx formats.Tx, lw localWrite, id str
 	if err := lw.st.SetLocalRef(ctx, tx, lw.repo.ID, id, rows.LocalRef{Name: lc.Branch, Kind: rows.KindBranch, VersionID: int64(v)}); err != nil {
 		return err
 	}
-	_, _, err = lw.w.BumpRevision(ctx, lw.pkg)
-	return err
+	if _, _, err := lw.w.BumpRevision(ctx, lw.pkg); err != nil || lw.seeded {
+		return err
+	}
+	p := rows.Published{
+		RepoKey: lw.repo.Name.String(), Model: id, Commit: lc.Commit, Actor: lw.actor, Files: lc.Files, Claim: lw.claim,
+		ShadowUndetermined: lw.shadow.Undetermined,
+	}
+	for _, s := range lw.shadow.Shadowed {
+		p.Shadowed = append(p.Shadowed, rows.ShadowPair{Virtual: s.Virtual, Remote: s.Remote})
+	}
+	return lw.st.RecordPublished(ctx, tx, p)
 }
 
 // rootOf is the model's first commit a new commit descends from: the commit itself for a first commit, its parent's root otherwise.
