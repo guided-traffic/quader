@@ -580,9 +580,10 @@ func (a *adapter) PackageDocumentPath(name string) (string, bool) {
 }
 
 // OwnPath is true for a path the format classifies under the package: the URL map
-// records only those (R-REPO-043).
+// records only those (R-REPO-043). A document of no package (NuGet's vulnerability index) records the rows of paths of no package
+// (Q-NUGET-190): neither can name a path of a package.
 func (a *adapter) OwnPath(pkg, path string) bool {
-	return pkg != "" && a.f.Classify(formats.Path{Path: path}).Package == pkg
+	return a.f.Classify(formats.Path{Path: path}).Package == pkg
 }
 
 // DiscoveryDocument implements [proxy.Adapter] over the format's [formats.Discoverer].

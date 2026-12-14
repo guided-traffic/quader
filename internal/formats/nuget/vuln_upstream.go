@@ -1,0 +1,363 @@
+package nuget
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/nuget/document"
+	"github.com/guided-traffic/quader/internal/formats/nuget/remote"
+	"github.com/guided-traffic/quader/internal/qname"
+)
+
+// The pass-through of an upstream's vulnerability information, nuget.vulnerabilityInfo: upstream (R-NUGET-023).
+//
+// A remote repository whose upstream announces VulnerabilityInfo/6.7.0 lists the resource in its own service index and serves
+// the upstream's index and pages as metadata cache entries: the index at ".vulnerabilities/index.json", each page at
+// ".vulnerabilities/<name>/<digest>.json", the digest of its address and its @updated, so that a page the upstream moved or
+// changed is another entry and a stored page is never served under a date it does not have (Q-NUGET-190). The index records the
+// page addresses in the URL map when it is filled. The index served names the pages at the remote, "<feed>/vulnerabilities/
+// <name>.json", and keeps @updated, so a client downloads a page again only when the upstream changed it.
+//
+// A virtual repository concatenates the indexes of its readable remote members that offer the resource, in resolution order,
+// each page renamed to "<first 8 hex of SHA-256 of the member's name>-<name>", cut to 32 characters, and named at the virtual
+// repository; at most remote.MaxVulnEntries pages, a member whose pages would pass the bound is left out with every member after
+// it, and the drop is logged (Q-NUGET-191).
+
+// vulnIndexPath is the canonical path of the upstream's vulnerability index in a remote's cache (R-NUGET-015).
+const vulnIndexPath = canonVulnerability + "/" + indexFile
+
+// vulnDigestHex is the length of the digest of a page's canonical path, in hex.
+const vulnDigestHex = 32
+
+// maxVirtualVulnName is the length a page's name in a virtual repository is cut to (R-NUGET-023).
+const maxVirtualVulnName = 32
+
+// vulnPagePath is the canonical path of a page of an upstream's index: its name and the digest of its address and @updated
+// (Q-NUGET-190).
+func vulnPagePath(e remote.VulnEntry) string {
+	sum := sha256.Sum256([]byte(e.ID + "\n" + e.Updated))
+	return canonVulnerability + "/" + e.Name + "/" + hex.EncodeToString(sum[:])[:vulnDigestHex] + jsonSuffix
+}
+
+// vulnPageTarget takes the segments of a page's canonical path apart: the page's name.
+func vulnPageTarget(segs []string) (string, bool) {
+	if len(segs) != 3 || !remote.VulnName(segs[1]) {
+		return "", false
+	}
+	digest, ok := strings.CutSuffix(segs[2], jsonSuffix)
+	if !ok || len(digest) != vulnDigestHex {
+		return "", false
+	}
+	for i := range len(digest) {
+		if c := digest[i]; (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return "", false
+		}
+	}
+	return segs[1], true
+}
+
+// vulnUpstreamURL is the address of the vulnerability index the upstream's service index announces, and the address a page
+// derives from it: "<name>.json" beside the index. A page's own address is the URL map's row its index recorded, which the engine
+// puts in place of the derived one.
+func vulnUpstreamURL(d *remote.Discovery, t target) (*url.URL, error) {
+	if d.Vulnerability == nil {
+		return nil, errs.E(errs.NotFound, errs.CodeNotFound, "The upstream announces no vulnerability information.")
+	}
+	if t.kind == kindVulnIndex {
+		c := *d.Vulnerability
+		return &c, nil
+	}
+	return d.Vulnerability.ResolveReference(&url.URL{Path: t.page + jsonSuffix}), nil
+}
+
+// vulnIndexMappings checks a fetched vulnerability index and returns the URL-map rows of its pages (R-REPO-043): each page's
+// canonical path to its address.
+func vulnIndexMappings(doc []byte) ([]formats.URLMapping, error) {
+	entries, err := remote.ParseVulnIndex(doc, MaxDocumentBytes)
+	if err != nil {
+		return nil, err
+	}
+	maps := make([]formats.URLMapping, len(entries))
+	for i, e := range entries {
+		maps[i] = formats.URLMapping{Path: formats.Path{Path: vulnPagePath(e)}, Upstream: e.ID}
+	}
+	return maps, nil
+}
+
+// servedVuln is a page of an index served in mode upstream: the name it is served under, the upstream's entry, and the request
+// that reads it (the remote's own, or the request derived for a member of a virtual repository).
+type servedVuln struct {
+	name  string
+	entry remote.VulnEntry
+	via   *formats.Request
+}
+
+// upstreamVulnEntry is an entry of an index served in mode upstream.
+type upstreamVulnEntry struct {
+	Name    string `json:"@name"`
+	ID      string `json:"@id"`
+	Updated string `json:"@updated"`
+	Comment string `json:"comment,omitempty"`
+}
+
+// renderVulnIndex renders the pages for the feed (with its trailing slash): each named at the feed, @updated and the comment as
+// the upstream wrote them.
+func renderVulnIndex(feed string, entries []remote.VulnEntry, list []servedVuln) ([]byte, error) {
+	for _, e := range entries {
+		list = append(list, servedVuln{name: e.Name, entry: e})
+	}
+	out := make([]upstreamVulnEntry, len(list))
+	for i, s := range list {
+		out[i] = upstreamVulnEntry{
+			Name: s.name, ID: feed + resVulnerabilities + "/" + s.name + jsonSuffix, Updated: s.entry.Updated, Comment: s.entry.Comment,
+		}
+	}
+	return document.Marshal(out)
+}
+
+// vulnMemberName is the name of a member's page in a virtual repository (R-NUGET-023): the first 8 hex of the SHA-256 of the
+// member's name, "<projectKey>/<repoKey>", a hyphen and the page's name, cut to 32 characters.
+func vulnMemberName(member qname.Repo, name string) string {
+	sum := sha256.Sum256([]byte(member.String()))
+	s := hex.EncodeToString(sum[:4]) + "-" + name
+	if len(s) > maxVirtualVulnName {
+		s = s[:maxVirtualVulnName]
+	}
+	return s
+}
+
+// upstreamListing is vulnListing in mode upstream: a remote lists the resource when its upstream's stored service index announces
+// it, a virtual repository when one of its readable remote members offers it (vulnMembers).
+func (f *Format) upstreamListing(ctx context.Context, rq *formats.Request) (bool, string) {
+	switch rq.Repo.Class {
+	case formats.Remote:
+		offers, digest := offersVulnerabilities(ctx, rq)
+		return offers, "upstream/" + digest + "/" + strconv.FormatBool(offers)
+	case formats.Virtual:
+		// A plan that cannot be made lists no resource and fails nothing else of the service index; the next request asks again.
+		members, input, err := vulnMembers(ctx, rq)
+		if err != nil {
+			logOf(rq).Warn("the members of a virtual repository cannot be planned; the vulnerability information is not listed", "repo", rq.Repo.Name, "error", err)
+			return false, "upstream/unplanned"
+		}
+		return len(members) > 0, "upstream/" + input
+	}
+	return false, VulnInfoOff
+}
+
+// offersVulnerabilities reads the stored service index of the remote rq acts on, through the engine (fresh, refreshed or stale):
+// whether it announces VulnerabilityInfo/6.7.0, and the digest of the stored document, "" when it cannot be read. A service index
+// that cannot be read lists no resource; the next request asks again.
+func offersVulnerabilities(ctx context.Context, rq *formats.Request) (bool, string) {
+	doc, err := storedDocument(ctx, rq, canonDiscovery+"/"+indexFile)
+	if err != nil {
+		logOf(rq).Debug("the upstream's service index cannot be read; the vulnerability information is not listed", "repo", rq.Repo.Name, "error", err)
+		return false, ""
+	}
+	digest := digestHex(doc.Digest)
+	raw, err := doc.Bytes(ctx)
+	if err != nil {
+		return false, digest
+	}
+	d, err := remote.ParseDiscovery(raw)
+	return err == nil && d.Vulnerability != nil, digest
+}
+
+// vulnMembers returns the remote members of the virtual repository rq addresses that offer the vulnerability information, in
+// resolution order, as the requests derived for them, and the input of the service index's ETag that decided it: each member the
+// caller reads and its stored service index. A member whose own mode is off offers none (Q-NUGET-191).
+func vulnMembers(ctx context.Context, rq *formats.Request) ([]*formats.Request, string, error) {
+	plan, err := rq.Host.Resolver().Plan(ctx, rq, formats.Path{}, formats.PathInfo{Kind: formats.PathVolatile})
+	if err != nil || plan == nil || !plan.Admitted {
+		return nil, "", err
+	}
+	var out []*formats.Request
+	var fields []string
+	for _, m := range plan.Members {
+		if m.Tier == formats.TierLocal {
+			continue
+		}
+		call, err := memberRequest(rq, m.Member.Name)
+		if err != nil {
+			return nil, "", err
+		}
+		if settingsOf(call.Repo.Config).VulnerabilityInfo == VulnInfoOff {
+			continue
+		}
+		offers, digest := offersVulnerabilities(ctx, call)
+		fields = append(fields, m.Member.Name.String(), digest, strconv.FormatBool(offers))
+		if offers {
+			out = append(out, call)
+		}
+	}
+	return out, etagOf(fields...), nil
+}
+
+// virtualVulnEntries concatenates the pages of the members that offer the vulnerability information (concatVulnIndexes) and
+// returns them with the input of the index's ETag: each member that contributes and the digest of its stored index. A member
+// whose index cannot be read is left out, as a member that cannot be asked is left out of a merge.
+func virtualVulnEntries(ctx context.Context, rq *formats.Request) ([]servedVuln, string, error) {
+	members, _, err := vulnMembers(ctx, rq)
+	if err != nil {
+		return nil, "", err
+	}
+	var read []memberVulns
+	for _, call := range members {
+		entries, digest, err := memberVulnIndex(ctx, call)
+		if err != nil {
+			logOf(rq).Info("a member's vulnerability index cannot be read; its pages are left out", "repo", rq.Repo.Name, "member", call.Repo.Name, "error", err)
+			continue
+		}
+		read = append(read, memberVulns{via: call, entries: entries, digest: digest})
+	}
+	out, kept := concatVulnIndexes(read)
+	var fields []string
+	for i, m := range read {
+		if i >= kept {
+			// The bound of R-NUGET-023: the members beyond it are dropped in resolution order, and the drop is logged.
+			logOf(rq).Warn("a member's vulnerability pages are left out of the virtual repository's index", "repo", rq.Repo.Name,
+				"member", m.via.Repo.Name, "pages", len(m.entries), "bound", remote.MaxVulnEntries)
+			continue
+		}
+		fields = append(fields, m.via.Repo.Name.String(), m.digest)
+	}
+	return out, etagOf(fields...), nil
+}
+
+// memberVulns is the stored vulnerability index of a member: its pages and the digest of the stored document.
+type memberVulns struct {
+	via     *formats.Request
+	entries []remote.VulnEntry
+	digest  string
+}
+
+// concatVulnIndexes concatenates the members' pages in their order, each renamed (vulnMemberName), at most
+// remote.MaxVulnEntries (R-NUGET-023): the first member whose pages would pass the bound is dropped with every member after it,
+// and so is a member one of whose names is taken already, which the cut to 32 characters can cause. kept is the number of
+// members taken before the first that was dropped.
+func concatVulnIndexes(members []memberVulns) (out []servedVuln, kept int) {
+	taken := map[string]bool{}
+	for _, m := range members {
+		renamed := make([]servedVuln, 0, len(m.entries))
+		for _, e := range m.entries {
+			n := vulnMemberName(m.via.Repo.Name, e.Name)
+			if taken[n] {
+				return out, kept
+			}
+			taken[n] = true
+			renamed = append(renamed, servedVuln{name: n, entry: e, via: m.via})
+		}
+		if len(out)+len(renamed) > remote.MaxVulnEntries {
+			return out, kept
+		}
+		out = append(out, renamed...)
+		kept++
+	}
+	return out, kept
+}
+
+// memberVulnIndex reads the stored vulnerability index of the remote rq acts on: its pages and the digest of the stored document.
+func memberVulnIndex(ctx context.Context, rq *formats.Request) ([]remote.VulnEntry, string, error) {
+	doc, err := storedDocument(ctx, rq, vulnIndexPath)
+	if err != nil {
+		return nil, "", err
+	}
+	raw, err := doc.Bytes(ctx)
+	if err != nil {
+		return nil, "", err
+	}
+	entries, err := remote.ParseVulnIndex(raw, MaxDocumentBytes)
+	return entries, digestHex(doc.Digest), err
+}
+
+// upstreamVulnIndex serves <feed>/vulnerabilities/index.json in mode upstream.
+func (f *Format) upstreamVulnIndex(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	feed := rq.Host.Links(rq).Registry(servingName(rq)) + FeedSegment + "/"
+	if rq.Repo.Class == formats.Virtual {
+		list, input, err := virtualVulnEntries(ctx, rq)
+		if err != nil {
+			return err
+		}
+		if len(list) == 0 {
+			return errNoSuchResource()
+		}
+		return replyVuln(rq, w, etagOf("nuget-vulnerability-upstream-index", strconv.Itoa(RenderVersion), feed, input), func() ([]byte, error) {
+			return renderVulnIndex(feed, nil, list)
+		})
+	}
+	doc, err := storedDocument(ctx, rq, vulnIndexPath)
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Cache-Status", doc.Status.Header)
+	etag := etagOf("nuget-vulnerability-upstream-index", strconv.Itoa(RenderVersion), feed, digestHex(doc.Digest))
+	return replyVuln(rq, w, etag, func() ([]byte, error) {
+		raw, err := doc.Bytes(ctx)
+		if err != nil {
+			return nil, err
+		}
+		entries, err := remote.ParseVulnIndex(raw, MaxDocumentBytes)
+		if err != nil {
+			return nil, err
+		}
+		return renderVulnIndex(feed, entries, nil)
+	})
+}
+
+// upstreamVulnPage serves <feed>/vulnerabilities/<name>.json in mode upstream: the page the index the repository serves names so,
+// through the remote that stores it. The page holds no address of the upstream's, so it is served as it is stored.
+func (f *Format) upstreamVulnPage(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	name := rq.Params.Get("name")
+	var page servedVuln
+	if rq.Repo.Class == formats.Virtual {
+		list, _, err := virtualVulnEntries(ctx, rq)
+		if err != nil {
+			return err
+		}
+		if page = findVuln(list, name); page.via == nil {
+			return errNoSuchResource()
+		}
+	} else {
+		entries, _, err := memberVulnIndex(ctx, rq)
+		if err != nil {
+			return err
+		}
+		for _, e := range entries {
+			if e.Name == name {
+				page = servedVuln{name: name, entry: e, via: rq}
+			}
+		}
+		if page.via == nil {
+			return errNoSuchResource()
+		}
+	}
+	doc, err := storedDocument(ctx, page.via, vulnPagePath(page.entry))
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Cache-Status", doc.Status.Header)
+	return replyVuln(rq, w, etagOf("nuget-vulnerability-upstream-page", strconv.Itoa(RenderVersion), digestHex(doc.Digest)), func() ([]byte, error) {
+		raw, err := doc.Bytes(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return remote.VulnPage(raw, MaxDocumentBytes)
+	})
+}
+
+// findVuln finds the page served under the name; its via is nil when there is none.
+func findVuln(list []servedVuln, name string) servedVuln {
+	for _, s := range list {
+		if s.name == name {
+			return s
+		}
+	}
+	return servedVuln{}
+}

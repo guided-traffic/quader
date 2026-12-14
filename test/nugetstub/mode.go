@@ -70,6 +70,9 @@ type Mode struct {
 	// Catalog lists Catalog/3.0.0 in the service index and serves the catalog (catalog.go); without it the service index
 	// does not list it and every catalog path answers 404, like an upstream that does not implement it.
 	Catalog bool `json:"catalog,omitempty"`
+	// Vulnerabilities lists VulnerabilityInfo/6.7.0 in the service index and serves its index and two pages (vulnerabilities.go);
+	// without it the index does not list it and its paths answer 404, as an upstream without the resource (R-NUGET-023).
+	Vulnerabilities bool `json:"vulnerabilities,omitempty"`
 	// SearchSkipCap makes the search refuse a skip of this many rows or more with 400, as an upstream does that limits how deep
 	// a listing may page; 0: no limit. The hit count stays the real one.
 	SearchSkipCap int `json:"search_skip_cap,omitempty"`

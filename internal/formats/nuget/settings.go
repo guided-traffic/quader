@@ -8,9 +8,9 @@ import (
 // settingsSchema is the JSON Schema 2020-12 of the nuget member of a repository document
 // (R-ARCH-008, R-NUGET-007, R-NUGET-016). The repository service validates the member
 // against it when a document is written, and GET /api/v1/formats serves it to the create
-// form. The setting of the pass-through of vulnerability information (R-NUGET-023) is added with its requirement;
-// nuget.vulnerabilityInfo takes local and off until then (R-VULN-018). nuget.symbolServerUrl has no default: a remote
-// created from nuget.org's preset stores nuget.org's symbol server, any other has none until it is set (R-NUGET-022).
+// form. nuget.vulnerabilityInfo takes local and off on every class and upstream, the pass-through of R-NUGET-023, on remote
+// and virtual repositories (x-quader-enum-classes). nuget.symbolServerUrl has no default: a remote created from nuget.org's
+// preset stores nuget.org's symbol server, any other has none until it is set (R-NUGET-022).
 //
 //go:embed settings.schema.json
 var settingsSchema []byte
@@ -33,8 +33,8 @@ type settings struct {
 	// SymbolServerURL is nuget.symbolServerUrl of a remote repository, "" for a remote that asks no symbol server
 	// (R-NUGET-022).
 	SymbolServerURL string
-	// VulnerabilityInfo is nuget.vulnerabilityInfo of every class: local or off, "" when the document leaves it out, which
-	// [vulnInfoModeOf] resolves because the default depends on the installation (R-VULN-018, Q-VULN-44).
+	// VulnerabilityInfo is nuget.vulnerabilityInfo: local, upstream or off, "" when the document leaves it out, which
+	// [vulnInfoModeOf] resolves because the default depends on the installation and the class (R-VULN-018, R-NUGET-023).
 	VulnerabilityInfo string
 }
 
@@ -65,7 +65,7 @@ func settingsOf(config []byte) settings {
 		out.DeleteMode = doc.NuGet.DeleteMode
 	}
 	switch doc.NuGet.VulnerabilityInfo {
-	case VulnInfoLocal, VulnInfoOff:
+	case VulnInfoLocal, VulnInfoUpstream, VulnInfoOff:
 		out.VulnerabilityInfo = doc.NuGet.VulnerabilityInfo
 	}
 	if doc.NuGet.ForwardSearch != nil {

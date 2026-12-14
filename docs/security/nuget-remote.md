@@ -4,8 +4,9 @@ Status: built (M3, phase 4): the remote class of NuGet, the proxy and cache of a
 of NuGet is built and merges a remote member's documents (R-NUGET-017). The forwarded search is built (R-NUGET-016, 2026-11-02): a remote sends a search to
 its upstream unless a name of the query is protected, and a virtual repository merges a remote member's forwarded results (R-NUGET-018). Quader's own
 vulnerability documents are built on every class and come from Quader's advisory data, not from the upstream
-([vuln_documents.go](../../internal/formats/nuget/vuln_documents.go), [vulnerability-scanning.md](vulnerability-scanning.md)); not built are the pass-through
-of the upstream's vulnerability information (`nuget.vulnerabilityInfo: upstream`, R-NUGET-023, P1, which the settings schema refuses). The symbol proxy is
+([vuln_documents.go](../../internal/formats/nuget/vuln_documents.go), [vulnerability-scanning.md](vulnerability-scanning.md)) in mode `local`; in mode
+`upstream` a remote and a virtual repository pass the upstream's vulnerability information through (R-NUGET-023, 2026-12-14,
+[vulnerability information](#vulnerability-information)). The symbol proxy is
 built (R-NUGET-022, 2026-12-07, [symbol files](#symbol-files)). The embedded
 files (R-NUGET-024) are read out of the `.nupkg` the cache holds, after the checks of that package's download, and never fetched from the upstream
 (Q-NUGET-137).
@@ -152,6 +153,21 @@ has no default; a remote created from nuget.org's preset stores nuget.org's symb
 A symbol file fetched without checksums is stored as the symbol server sent it and served only to requests without checksums; a debugger then checks the
 PDB's ID against the module itself. A Windows PDB is never checked against a checksum (R-NUGET-021).
 
+## Vulnerability information
+
+In mode `upstream` (the default of a remote and a virtual repository while vulnerability scanning is off) the upstream decides which advisories a
+`dotnet restore` through Quader warns about (R-NUGET-023). The index and the pages are fetched whole; no package name of a restore goes upstream.
+
+| Step | What is decided | Where | Answer |
+|---|---|---|---|
+| 1 | The index's address is the one the upstream's service index announces for `VulnerabilityInfo/6.7.0`, under the rules of every announced address (step 2 above); a page's address is the `@id` the index names, recorded in the URL map and held to the upstream's hosts and `remote.extraHosts` | `ParseDiscovery`, `vulnIndexMappings` of [vuln_upstream.go](../../internal/formats/nuget/vuln_upstream.go), the engine (R-REPO-043) | 502 `foreign_host_denied` |
+| 2 | The index is a JSON array of at most 16 entries, each with a name of `[A-Za-z0-9._-]` (at most 64, not `index`), distinct, an absolute `@id`, `@updated` and a comment of bounded length; a page is a JSON object; both within `MaxDocumentBytes` | `ParseVulnIndex`, `VulnPage` of [remote/vulnerabilities.go](../../internal/formats/nuget/remote/vulnerabilities.go) | 502 `nuget_invalid_upstream_document`, nothing stored |
+| 3 | A page is cached under the digest of its address and its `@updated`, so a stored page is never served under another page's date | `vulnPagePath` ([Q-NUGET-190](../spec/formats/nuget.md#q-nuget-190--an-upstreams-vulnerability-page-is-cached-under-its-address-and-its-date)) | — |
+| 4 | A virtual repository takes the pages of the remote members the caller reads whose own mode is not `off`, renamed per member, at most 16 | `vulnMembers`, `concatVulnIndexes` ([Q-NUGET-191](../spec/formats/nuget.md#q-nuget-191--a-virtual-repository-takes-the-pages-of-its-remote-members-whose-own-mode-is-not-off)) | members beyond the bound left out and logged |
+| 5 | The cache view and an endpoint with exposure rules serve neither document, as in mode `local` | `vulnRefusedOn` of [vuln_documents.go](../../internal/formats/nuget/vuln_documents.go) | 404 |
+
+The page's content (the IDs, the ranges, the severities and the advisory URLs a client shows) is served as the upstream wrote it.
+
 ## What this does not cover
 
 The gaps of the spec pages whose mechanism this page describes:
@@ -173,3 +189,17 @@ What makes it real: a client resolves its dependency graph from the registration
 that serves a graph in its registration that differs from its packages decides which packages a restore selects. That is the upstream's own authority over its
 feed, which a remote repository accepts by being configured; the gap is that Quader cannot tell the two apart for a version it has not cached, and shows the
 registration of a version that it has cached unchanged. The cached rows of origin `cache` come from the package and are what search shows.
+
+### H-3575 · An upstream's vulnerability pages are not narrowed by the claims of local repositories
+
+Stage: the pass-through of an upstream's vulnerability information, `nuget.vulnerabilityInfo: upstream` ([vuln_upstream.go](../../internal/formats/nuget/vuln_upstream.go)).
+
+Subject: a virtual repository in mode `upstream` with a local member that claims a name, and a client that restores that internal package through it, or
+through the local repository with the remote as a second source.
+
+Live today, wherever a virtual repository or a remote runs in mode `upstream` (the default while scanning is off). Quader's own page leaves the names the
+repository's claims withhold out (R-VULN-018, R-VULN-010); an upstream's page is served unchanged, keyed by the package ID alone, so an advisory the
+upstream holds for a public package of an internal package's ID warns about the internal package. What makes it real: someone publishes a package of the
+internal ID upstream and gets it flagged; every restore of the internal package then reports NU1902 to NU1904, and a build with warnings as errors fails.
+Quader blocks nothing on it: no finding, no download refusal; the client's warning is all. Mode `local` or `off` on the virtual repository removes it.
+

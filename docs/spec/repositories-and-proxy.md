@@ -4696,7 +4696,11 @@ Priority: **MVP** · Covers: quader-only
   never from the path of the upstream URL, and ignores and counts an entry that names another
   package. A document of package A can therefore neither create nor replace the mapping of an
   artifact of package B. A repository's one document that names the artifacts of every package (a Helm chart repository's
-  `index.yaml`) records the rows of the paths it names as their naming document, and no other (Q-REPO-570).
+  `index.yaml`) records the rows of the paths it names as their naming document, and no other (Q-REPO-570). A document of no
+  package (NuGet's vulnerability index) records the rows of the paths of no package it names, and never a path of a package
+  ([nuget.md](formats/nuget.md) [Q-NUGET-190](formats/nuget.md#q-nuget-190--an-upstreams-vulnerability-page-is-cached-under-its-address-and-its-date)):
+  `OwnPath` of [formathost/remote.go](../../internal/formathost/remote.go) compares the package the format classifies a path
+  under with the document's, the empty one included.
 - **An artifact whose address only a document names**
   ([Q-REPO-552](#q-repo-552--an-artifact-whose-upstream-address-only-its-packages-document-names-is-fetched-after-that-document),
   [Q-REPO-570](#q-repo-570--the-document-that-names-an-artifact-may-be-the-repositorys-one-document)): a

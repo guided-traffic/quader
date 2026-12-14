@@ -52,6 +52,9 @@ type Discovery struct {
 	// ReadmeTemplate is the address template of ReadmeUriTemplate/6.13.0 as the upstream
 	// wrote it, "" when it announces none ([Discovery.ReadmeURL]).
 	ReadmeTemplate string
+	// Vulnerability is the address of the index of VulnerabilityInfo/6.7.0, nil when the upstream does not list it or names
+	// an address that cannot be used: only a repository in mode upstream reads it (R-NUGET-023).
+	Vulnerability *url.URL
 }
 
 type indexDoc struct {
@@ -126,6 +129,14 @@ func ParseDiscovery(doc []byte) (*Discovery, error) {
 	if _, c, err := pick(typesCatalog()); err == nil {
 		d.Catalog = c
 	}
+	// The vulnerability index matters to the mode upstream only (R-NUGET-023): an address that cannot be used leaves it out, as
+	// the catalog's does. It is a document's address, not a base, so its path keeps no trailing slash.
+	if raw, ok := byType[strings.ToLower(TypeVulnerability)]; ok {
+		if u, err := ContentURL(raw); err == nil {
+			u.RawQuery, u.ForceQuery = "", false
+			d.Vulnerability = u
+		}
+	}
 	// The README template matters to the tab Upstream only (remote-curation.md R-CUR-028): it is
 	// kept as the upstream wrote it and checked where it is expanded (ReadmeURL).
 	if raw, ok := byType[strings.ToLower(TypeReadme)]; ok {
@@ -133,6 +144,9 @@ func ParseDiscovery(doc []byte) (*Discovery, error) {
 	}
 	return d, nil
 }
+
+// TypeVulnerability is the @type of the vulnerability information of NuGet 6.7 and later (R-NUGET-023).
+const TypeVulnerability = "VulnerabilityInfo/6.7.0"
 
 // TypeReadme is the @type of the resource that names a package version's README
 // (ReadmeUriTemplate/6.13.0).

@@ -50,6 +50,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.serveRegistration(w, r, rt, mode, b)
 	case KindCatalogIndex, KindCatalogPage, KindCatalogLeaf:
 		s.serveCatalog(w, r, rt, mode, b)
+	case KindVulnerability:
+		body, ok := vulnDoc(escaped, b)
+		if !mode.Vulnerabilities || !ok {
+			writeError(w, http.StatusNotFound, "not found")
+			return
+		}
+		s.writeDocument(w, r, body, epoch, false, false)
 	case KindSearch:
 		if skip, _ := strconv.Atoi(r.URL.Query().Get("skip")); mode.SearchSkipCap > 0 && skip >= mode.SearchSkipCap {
 			writeError(w, http.StatusBadRequest, "skip must be less than "+strconv.Itoa(mode.SearchSkipCap))

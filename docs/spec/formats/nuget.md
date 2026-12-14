@@ -1,6 +1,6 @@
 # NuGet
 
-Status: built, except the pass-through of an upstream's vulnerability information of R-NUGET-023 (`nuget.vulnerabilityInfo: upstream`), R-NUGET-025's re-parse of a remote's cached packages and its rows for `.nupkg` items without one (the re-parse of a local repository, the symbol part and the screen are built),
+Status: built, except R-NUGET-025's re-parse of a remote's cached packages and its rows for `.nupkg` items without one (the re-parse of a local repository, the symbol part and the screen are built),
 and R-NUGET-029 (upstream package digests from catalog leaves); R-NUGET-035 (the upstream catalogue and the delivery rules of a remote,
 [remote-curation.md](../remote-curation.md)) is built; NuGet v2 is deferred (INV-14)
 
@@ -146,7 +146,7 @@ values it knows, each resource MUST be listed under every alias in the table.
 | Metadata, SemVer 2, gzip | `RegistrationsBaseUrl/3.6.0` | `<feed>/registration-semver2/` |
 | Search | `SearchQueryService`, `SearchQueryService/3.0.0-beta`, `SearchQueryService/3.0.0-rc`, `SearchQueryService/3.5.0` | `<feed>/search` |
 | Autocomplete | `SearchAutocompleteService`, `…/3.0.0-beta`, `…/3.0.0-rc`, `…/3.5.0` | `<feed>/autocomplete` |
-| Vulnerability information (from M4b; the pass-through P1) | `VulnerabilityInfo/6.7.0` | `<feed>/vulnerabilities/index.json` |
+| Vulnerability information (Quader's data, R-VULN-018; the upstream's, R-NUGET-023) | `VulnerabilityInfo/6.7.0` | `<feed>/vulnerabilities/index.json` |
 | README template (P1) | `ReadmeUriTemplate/6.13.0` | `<feed>/flatcontainer/{lower_id}/{lower_version}/readme` |
 
 - Publish and symbol publish entries appear only on local repositories and on virtual
@@ -185,10 +185,10 @@ HTTP conventions for every NuGet endpoint:
     digest of every contributing remote document. A push to a local member therefore changes the
     virtual document's ETag, and so does a claim or pin rule that drops a member for the ID without
     any push; two IDs whose merges have one fingerprint keep two values (Q-NUGET-87);
-  - for the service index: the repository's configuration version and `<base>`; from P1, for a
-    remote or virtual repository also the stored digests of the upstream service indexes and the
-    member fingerprint that decide whether the vulnerability entry is listed (R-NUGET-023); from
-    M4b also whether Quader's NuGet advisory data is complete, which decides whether Quader's own
+  - for the service index: the repository's configuration version and `<base>`; for a
+    remote or virtual repository in mode `upstream` also the stored digests of the upstream service indexes and the
+    member fingerprint that decide whether the vulnerability entry is listed (R-NUGET-023); in mode
+    `local` whether Quader's NuGet advisory data is complete, which decides whether Quader's own
     entry is listed (R-VULN-018);
   - for every document: the endpoint of the request and its exposure fingerprint (R-NUGET-034,
     [endpoints.md](../endpoints.md) R-EP-018);
@@ -1381,7 +1381,7 @@ remote:
 nuget:
   forwardSearch: true                            # default (proposed); R-NUGET-016, decided in Q-NUGET-4
   symbolServerUrl: https://symbols.nuget.org/download/symbols   # the nuget.org preset's; no default, omitted asks no symbol server (Q-NUGET-178)
-  vulnerabilityInfo: local                       # default (proposed) while scanning is on, from M4b; local | upstream (P1) | off (R-NUGET-023)
+  vulnerabilityInfo: local                       # example; local | upstream | off, the default depends on scanning and the class (R-NUGET-023)
 ```
 
 Acceptance criteria:
@@ -1410,7 +1410,7 @@ time (R-REPO-043) apply. The NuGet plug-in classifies requests into descriptors 
 | any registration document | metadata | `{lower_id}/.registration/index.json` and `{lower_id}/.registration/page/{lower}/{upper}.json` (the bounds of the page in URL form, Q-NUGET-51) | upstream registration index of the discovered hive, plus every non-inlined page |
 | search, autocomplete | search | — | R-NUGET-016 |
 | symbol file | artifact; routing name = first segment of the key (the file name the debugger looks for) without its last extension, lowercased | `.symbols/<key>` without checksums, `.symbols/<file>/<index>/<checksums>/<file>` with them ([Q-NUGET-176](#q-nuget-176--a-remote-caches-a-symbol-file-per-set-of-checksums-and-a-refusal-without-checksums-is-a-miss)) | R-NUGET-022 |
-| vulnerability index and pages (P1) | metadata | `.vulnerabilities/index.json`, `.vulnerabilities/<name>.json` | R-NUGET-023 |
+| vulnerability index and pages | metadata | `.vulnerabilities/index.json`, `.vulnerabilities/<name>/<digest>.json` (the digest of the page's address and `@updated`, [Q-NUGET-190](#q-nuget-190--an-upstreams-vulnerability-page-is-cached-under-its-address-and-its-date)) | R-NUGET-023 |
 
 - Stored upstream documents stay unchanged. Registration documents are not passed through: at
   serve time the plug-in parses the stored upstream index and pages, drops versions the requested
@@ -2084,21 +2084,24 @@ restore and audit packages locally.
 - `nuget.vulnerabilityInfo` is `local | upstream | off`
   ([vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-018, Q-VULN-10). `local`, from
   M4b, serves Quader's own advisory data on every class; `upstream` is the pass-through of this
-  requirement, on remote and virtual repositories; `off` lists no resource. The default is `local`
+  requirement, on remote and virtual repositories, and is refused on a local one when the repository document
+  is written (`x-quader-enum-classes` of the schema); `off` lists no resource. The default is `local`
   while the installation's `vulnerabilities.enabled` is `true` and its OSV source is not `off`,
-  otherwise `upstream` on remote and virtual repositories and `off` on local ones. Until this
-  requirement is built, `upstream` is refused when the repository document is written, and the
-  default where it would be `upstream` is `off`.
+  otherwise `upstream` on remote and virtual repositories and `off` on local ones.
 - A remote repository with `nuget.vulnerabilityInfo: upstream` whose upstream offers
   `VulnerabilityInfo/6.7.0` lists the resource in its own service index and serves
   `<feed>/vulnerabilities/index.json` and `<feed>/vulnerabilities/<name>.json`. Index and pages are
   metadata cache entries; page URLs are rewritten to the remote; `@updated` is kept, so clients
-  re-download a page only when the upstream changed it.
-- A virtual repository lists the resource when at least one readable remote member offers it.
+  re-download a page only when the upstream changed it. An index that is not an array of at most 16 entries with valid,
+  distinct names is refused whole as an invalid upstream document, and a page that is not a JSON object likewise
+  ([Q-NUGET-190](#q-nuget-190--an-upstreams-vulnerability-page-is-cached-under-its-address-and-its-date)).
+- A virtual repository lists the resource when at least one readable remote member offers it and
+  that member's own mode is not `off`.
   Its index is the concatenation of the members' entries, with `@name` rewritten to
-  `<first 8 hex of SHA-256 of the member key>-<upstream name>` truncated to 32 characters, and
+  `<first 8 hex of SHA-256 of the member's name, <projectKey>/<repoKey>>-<upstream name>` truncated to 32 characters, and
   page URLs pointing at the virtual repository. The index MUST NOT exceed 16 entries; members
-  beyond that are dropped in resolution order and the drop is logged.
+  beyond that are dropped in resolution order and the drop is logged
+  ([Q-NUGET-191](#q-nuget-191--a-virtual-repository-takes-the-pages-of-its-remote-members-whose-own-mode-is-not-off)).
 - Until M4b, local repositories do not list the resource, because Quader holds no advisory data of
   its own then; from M4b they list Quader's resource in mode `local` (R-VULN-018). Because
   advisories are keyed by package ID, a virtual repository that includes a nuget.org remote also
@@ -2111,6 +2114,14 @@ Acceptance criteria:
 - `dotnet restore` through `nuget-all` of a project referencing a package version with a known
   advisory reports the matching `NU190x` warning.
 - The virtual vulnerability index has at most 16 entries and every `@id` points at `nuget-all`.
+
+Built (2026-12-14, package FC-7): [vuln_upstream.go](../../../internal/formats/nuget/vuln_upstream.go) (the listing, the index and
+the pages of a remote and a virtual repository), [remote/vulnerabilities.go](../../../internal/formats/nuget/remote/vulnerabilities.go)
+(the checks of an upstream's index and page), the kinds `kindVulnIndex` and `kindVulnPage` of
+[remote.go](../../../internal/formats/nuget/remote.go), the mode and its default `vulnInfoModeOf` of
+[vuln_documents.go](../../../internal/formats/nuget/vuln_documents.go). The acceptance with `dotnet restore` is not run: the stub
+upstream of the integration test serves two pages through a remote and a virtual repository
+(`TestR_NUGET_023_TheUpstreamsVulnerabilityInformationThroughARemoteAndAVirtual`).
 
 ### R-NUGET-024 · Embedded icon, license and README
 Priority: **P1** · Covers: PKG-NUGET-055
@@ -6651,6 +6662,50 @@ sequenceDiagram
 [hooks.go](../../../internal/formats/nuget/hooks.go), [nuspec_job.go](../../../internal/formatdata/nuget/nuspec_job.go). Tests:
 `TestR_NUGET_005_AVersionCopiedWithoutItsNuspecGetsItFromItsPackage` (unit, milliseconds),
 `TestR_NUGET_005_AVersionCopiedFromARemoteGetsItsNuspecInTheTarget` (`nuget`, 5.8 s, most of it the worker's start).
+
+### Q-NUGET-190 · An upstream's vulnerability page is cached under its address and its date
+
+Status: **Decided by the development agent** on 2026-12-14 (package FC-7) — selected from the options below; it stands until the owner
+objects. **Built.**
+
+Context: R-NUGET-023 serves an upstream's vulnerability index and pages as metadata cache entries and keeps `@updated`, so a client
+downloads a page again only when the upstream changed it. nuget.org names a page by an address that carries its date
+(`…/2026.12.01/vulnerability.base.json`) and moves it when it changes; the index is a document of no package, and R-REPO-043 let a
+document record URL-map rows only for paths of its own package.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A page's canonical path is `.vulnerabilities/<name>/<digest>.json`, the first 32 hex of the SHA-256 of its `@id` and `@updated`; the index records the page addresses in the URL map, a document of no package the rows of paths of no package (chosen) | A stored page is never served under a date it does not have; a moved or changed page is another entry, fetched once | A page the upstream replaced stays in the cache until cleanup |
+| (b) `.vulnerabilities/<name>.json`, refreshed by the metadata period | One entry per name | A client that read the new `@updated` may get the old page until the period ends, and keeps it, since the date is what it compares |
+| (c) Pass the pages through uncached | Nothing stored | Every restore of every client reaches the upstream |
+
+**Choice:** (a). An index that is not an array of at most 16 entries with valid, distinct names (`[A-Za-z0-9]` first, then `.`, `_`,
+`-`, at most 64 characters, not `index`) is refused whole as an invalid upstream document, and a page that is not a JSON object likewise;
+nothing of it is stored. **Applied in the spec:** R-NUGET-015 (the canonical paths), R-NUGET-023,
+[repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-043. Code: `vulnPagePath` of
+[vuln_upstream.go](../../../internal/formats/nuget/vuln_upstream.go), `ParseVulnIndex` of
+[remote/vulnerabilities.go](../../../internal/formats/nuget/remote/vulnerabilities.go), `OwnPath` of
+[formathost/remote.go](../../../internal/formathost/remote.go). Tests: `TestR_NUGET_023_ThePagesOfAnUpstreamAreCachedUnderTheirAddress`,
+`TestR_REPO_043_ADocumentRecordsTheRowsOfItsOwnPackageOnly`.
+
+### Q-NUGET-191 · A virtual repository takes the pages of its remote members whose own mode is not off
+
+Status: **Decided by the development agent** on 2026-12-14 (package FC-7) — selected from the options below; it stands until the owner
+objects. **Built.**
+
+Context: R-NUGET-023 concatenates the entries of a virtual repository's readable remote members, renamed by "the member key", at most 16.
+A member has its own `nuget.vulnerabilityInfo`, and a member's key alone is not unique across projects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A remote member contributes while its own mode is not `off`; the name's prefix is the SHA-256 of the member's `<projectKey>/<repoKey>`; a member whose pages would pass 16, or one of whose renamed names is taken already, is dropped with every member after it (chosen) | An operator who switches a remote's information off switches it off everywhere; two members of one key in two projects get two prefixes | A member in mode `local` still gives its upstream's pages through the virtual repository |
+| (b) Every readable remote member contributes, whatever its mode | One rule | `off` on a remote does not hold through a virtual repository |
+| (c) Only members in mode `upstream` contribute | Strict | A remote on the default `local` while scanning is on gives nothing, though its upstream offers pages |
+
+**Choice:** (a). The cut to 32 characters can make two names equal; the later member is dropped as a member beyond the bound is,
+so a name never points at two pages. **Applied in the spec:** R-NUGET-023. Code: `vulnMembers`, `vulnMemberName` and
+`concatVulnIndexes` of [vuln_upstream.go](../../../internal/formats/nuget/vuln_upstream.go). Test:
+`TestR_NUGET_023_AVirtualRenamesAndBoundsItsMembersPages`.
 
 ## What this does not cover
 

@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/formattest/testformat"
 	"github.com/guided-traffic/quader/internal/proxy"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/virtual"
@@ -154,5 +155,26 @@ func TestR_REPO_042_TheExpectedTypesOfTheFormatReachTheEngine(t *testing.T) {
 	}
 	if (&adapter{ra: declaresNothing{}}).ExpectsType("doc", "text/html") {
 		t.Fatal("a format that declares nothing expects nothing")
+	}
+}
+
+// TestR_REPO_043_ADocumentRecordsTheRowsOfItsOwnPackageOnly: a package's document records the rows of its package's paths, a
+// document of no package (NuGet's vulnerability index) those of paths of no package, and neither records a row of the other's
+// (Q-NUGET-190).
+func TestR_REPO_043_ADocumentRecordsTheRowsOfItsOwnPackageOnly(t *testing.T) {
+	a := &adapter{f: testformat.New()}
+	for _, c := range []struct {
+		pkg, path string
+		want      bool
+	}{
+		{"left-pad", "left-pad/-/left-pad-1.0.0.tgz", true},
+		{"left-pad", "right-pad/-/right-pad-1.0.0.tgz", false},
+		{"", "-/search", true},
+		{"", "left-pad/-/left-pad-1.0.0.tgz", false},
+		{"left-pad", "-/search", false},
+	} {
+		if got := a.OwnPath(c.pkg, c.path); got != c.want {
+			t.Errorf("OwnPath(%q, %q) = %v, want %v", c.pkg, c.path, got, c.want)
+		}
 	}
 }

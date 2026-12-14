@@ -70,6 +70,9 @@ const (
 	kindSpec
 	// kindSymbol is a symbol file of the remote's symbol server (R-NUGET-022).
 	kindSymbol
+	// kindVulnIndex and kindVulnPage are the upstream's vulnerability index and one of its pages (R-NUGET-023).
+	kindVulnIndex
+	kindVulnPage
 )
 
 // target is a canonical path taken apart.
@@ -81,17 +84,27 @@ type target struct {
 	// key and sums are a symbol file's key and the checksums its fetch names, as the segment of its cache path writes them
 	// (SymbolCachePath; "" for none). A text, so that a target stays comparable.
 	key, sums string
+	// page is the @name of a vulnerability page (vulnPagePath).
+	page string
 }
 
 // parseTarget resolves a canonical path of a remote repository. A path no document or file of the
-// remote class lives at (embedded files and the vulnerability documents are read another way) is the
-// 404 of a missing resource.
+// remote class lives at (embedded files are read another way) is the 404 of a missing resource.
 func parseTarget(p formats.Path) (target, error) {
 	missing := errs.E(errs.NotFound, errs.CodeNotFound, "The resource does not exist.")
-	if p.Path == canonDiscovery+"/"+indexFile {
+	switch p.Path {
+	case canonDiscovery + "/" + indexFile:
 		return target{kind: kindDiscovery}, nil
+	case vulnIndexPath:
+		return target{kind: kindVulnIndex}, nil
 	}
 	segs := strings.Split(p.Path, "/")
+	if segs[0] == canonVulnerability {
+		if name, ok := vulnPageTarget(segs); ok {
+			return target{kind: kindVulnPage, page: name}, nil
+		}
+		return target{}, missing
+	}
 	if segs[0] == canonSymbols {
 		key, sums, ok := symbolCacheTarget(segs)
 		if !ok {
@@ -253,6 +266,8 @@ func upstreamURL(d *remote.Discovery, t target) (*url.URL, error) {
 		return upstreamurl.Join(d.Registration, t.id, indexFile)
 	case kindRegPage:
 		return upstreamurl.Join(d.Registration, t.id, registrationPageSeg, t.lower, t.upper+jsonSuffix)
+	case kindVulnIndex, kindVulnPage:
+		return vulnUpstreamURL(d, t)
 	}
 	return nil, errs.E(errs.NotFound, errs.CodeNotFound, "The resource does not exist.")
 }
@@ -353,6 +368,10 @@ func (a remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, 
 	case kindRegPage:
 		maps, leaves, err = a.pageMappings(rc, t, doc)
 		data.deps = upstreamDeprecations(t.id, leaves)
+	case kindVulnIndex:
+		maps, err = vulnIndexMappings(doc)
+	case kindVulnPage:
+		_, err = remote.VulnPage(doc, MaxDocumentBytes)
 	default:
 		err = errs.E(errs.Internal, errs.CodeInternal, "NuGet fills metadata documents only.")
 	}
@@ -445,7 +464,7 @@ func (remoteAdapter) OnFill(ctx context.Context, tx formats.Tx, ev formats.FillE
 	if err != nil {
 		return formats.FillByFetchTime, err
 	}
-	if t.kind == kindDiscovery {
+	if t.kind == kindDiscovery || t.kind == kindVulnIndex || t.kind == kindVulnPage {
 		return formats.FillByFetchTime, nil
 	}
 	if data, ok := ev.Prepared.Data.(fillData); ok && len(data.deps) > 0 && (ev.StoredAt.IsZero() || !ev.StoredAt.After(ev.FetchedAt)) {
@@ -474,6 +493,14 @@ func (a remoteAdapter) Rewrite(_ context.Context, _ formats.RemoteContext, p for
 	switch t.kind {
 	case kindDiscovery:
 		return ServiceIndex(string(feed), false), nil
+	case kindVulnIndex:
+		entries, err := remote.ParseVulnIndex(doc, MaxDocumentBytes)
+		if err != nil {
+			return nil, err
+		}
+		return renderVulnIndex(string(feed), entries, nil)
+	case kindVulnPage:
+		return remote.VulnPage(doc, MaxDocumentBytes)
 	case kindVersions:
 		list, err := remote.VersionList(doc, MaxDocumentBytes)
 		if err != nil {

@@ -13,15 +13,16 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/nuget/document"
+	"github.com/guided-traffic/quader/internal/formats/nuget/remote"
 	"github.com/guided-traffic/quader/internal/formats/nuget/version"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/vuln/advisory"
 )
 
-// The vulnerability information of the protocol's VulnerabilityInfo/6.7.0 resource (R-VULN-018): the index at
+// The vulnerability information of the protocol's VulnerabilityInfo/6.7.0 resource. In mode local (R-VULN-018) the index at
 // <feed>/vulnerabilities/index.json lists one page, <feed>/vulnerabilities/quader.json, which holds the advisories of quader's
-// own NuGet data keyed by the lower-case package ID. Every repository class lists and serves it while nuget.vulnerabilityInfo
-// is local and the NuGet data is complete.
+// own NuGet data keyed by the lower-case package ID; every repository class lists and serves it while the NuGet data is
+// complete. In mode upstream (R-NUGET-023, vuln_upstream.go) a remote or virtual repository serves its upstreams' pages.
 
 // The resource and its documents.
 const (
@@ -41,64 +42,98 @@ const (
 	routeVulnPage  = "nuget.vulnerabilities.page"
 )
 
-// The values of nuget.vulnerabilityInfo (R-VULN-018). upstream is the pass-through of R-NUGET-023, which is P1 and not
-// built: the schema refuses it.
+// The values of nuget.vulnerabilityInfo (R-VULN-018, R-NUGET-023).
 const (
-	VulnInfoLocal = "local"
-	VulnInfoOff   = "off"
+	VulnInfoLocal    = "local"
+	VulnInfoUpstream = "upstream"
+	VulnInfoOff      = "off"
 )
 
-// vulnInfoModeOf resolves nuget.vulnerabilityInfo of a repository (R-VULN-018, Q-VULN-44): local needs the installation's
-// vulnerabilities.enabled; a document that leaves the mode out is local while the installation answers audits from its
-// own data, else off (the default of remote and virtual repositories would be upstream, which is refused until R-NUGET-023
-// is built).
-func vulnInfoModeOf(d formats.VulnerabilityData, s settings) string {
+// vulnInfoModeOf resolves nuget.vulnerabilityInfo of a repository of the class (R-VULN-018, R-NUGET-023, Q-VULN-44): local
+// needs the installation's vulnerabilities.enabled, upstream a remote or virtual repository (the schema refuses it on a local
+// one); a document that leaves the mode out is local while the installation answers audits from its own data, else upstream on
+// a remote or virtual repository and off on a local one.
+func vulnInfoModeOf(d formats.VulnerabilityData, s settings, class formats.Class) string {
 	switch s.VulnerabilityInfo {
 	case VulnInfoLocal:
 		if d.Enabled() {
 			return VulnInfoLocal
 		}
-	case "":
-		if d.LocalByDefault() {
-			return VulnInfoLocal
+		return VulnInfoOff
+	case VulnInfoUpstream:
+		if class != formats.Local {
+			return VulnInfoUpstream
 		}
+		return VulnInfoOff
+	case VulnInfoOff:
+		return VulnInfoOff
 	}
-	return VulnInfoOff
+	switch {
+	case d.LocalByDefault():
+		return VulnInfoLocal
+	case class == formats.Local:
+		return VulnInfoOff
+	}
+	return VulnInfoUpstream
 }
 
-// vulnListed says whether the service index of the repository lists VulnerabilityInfo: the mode is local and the NuGet
-// data is complete, as the protocol asks of a feed without data (R-VULN-018). The cache view of a remote repository and an
-// endpoint with exposure rules do not list it, as the npm audit is not answered there (Q-VULN-19, Q-VULN-71): the page names
-// the packages of the installation's data minus its internal names, which tells a caller which names a hidden package or a
-// claim stands for.
-func vulnListed(rq *formats.Request) bool {
+// vulnModeOf is the mode of the repository the request acts on.
+func vulnModeOf(rq *formats.Request) string {
+	return vulnInfoModeOf(rq.Host.Vulnerabilities(), settingsOf(rq.Repo.Config), rq.Repo.Class)
+}
+
+// vulnListing says whether the service index of the repository lists VulnerabilityInfo, and returns the input of the index's
+// ETag that decided it (R-NUGET-002). In mode local the NuGet data must be complete, as the protocol asks of a feed without data
+// (R-VULN-018); in mode upstream an upstream must announce the resource (R-NUGET-023), and the input names the stored service
+// indexes that say so. The cache view of a remote repository and an endpoint with exposure rules do not list it, as the npm
+// audit is not answered there (Q-VULN-19, Q-VULN-71): the page names the packages of the installation's data minus its internal
+// names, which tells a caller which names a hidden package or a claim stands for.
+func (f *Format) vulnListing(ctx context.Context, rq *formats.Request) (listed bool, input string) {
 	if vulnRefusedOn(rq) {
-		return false
+		return false, "refused"
 	}
-	d := rq.Host.Vulnerabilities()
-	return vulnInfoModeOf(d, settingsOf(rq.Repo.Config)) == VulnInfoLocal && d.State(vulnEcosystem).Complete
+	switch vulnModeOf(rq) {
+	case VulnInfoLocal:
+		listed = rq.Host.Vulnerabilities().State(vulnEcosystem).Complete
+		return listed, "local/" + strconv.FormatBool(listed)
+	case VulnInfoUpstream:
+		return f.upstreamListing(ctx, rq)
+	}
+	return false, VulnInfoOff
 }
 
 // vulnRefusedOn is whether the request addresses a view on which the resource is neither listed nor served: the cache view and
 // an endpoint with exposure rules (Q-VULN-71).
 func vulnRefusedOn(rq *formats.Request) bool { return rq.CacheView || rq.Endpoint.Rules }
 
-// matchVulnerabilities matches "v3/vulnerabilities/{file}" for one of the two documents.
-func matchVulnerabilities(file string) func(string) (formats.Params, bool) {
-	return func(escaped string) (formats.Params, bool) {
-		t, ok := feedSegments(escaped, resVulnerabilities, 1)
-		if !ok || t[0] != file {
-			return nil, false
-		}
-		return formats.Params{}, true
+// matchVulnIndex matches "v3/vulnerabilities/index.json".
+func matchVulnIndex(escaped string) (formats.Params, bool) {
+	t, ok := feedSegments(escaped, resVulnerabilities, 1)
+	if !ok || t[0] != indexFile {
+		return nil, false
 	}
+	return formats.Params{}, true
 }
 
-// vulnAvailable decides whether the documents are served: 404 when the repository does not serve quader's data (the resource
-// is not listed either), 503 vulnerability_data_unavailable while the NuGet data is not complete.
+// matchVulnPage matches "v3/vulnerabilities/{name}.json" for a name a page can have: quader's own page in mode local, a page of
+// an upstream in mode upstream (remote.VulnName). A name of that form needs no escape, so the escaped path is compared.
+func matchVulnPage(escaped string) (formats.Params, bool) {
+	t, ok := feedSegments(escaped, resVulnerabilities, 1)
+	if !ok {
+		return nil, false
+	}
+	name, ok := strings.CutSuffix(t[0], jsonSuffix)
+	if !ok || !remote.VulnName(name) {
+		return nil, false
+	}
+	return formats.Params{"name": name}, true
+}
+
+// vulnAvailable decides whether the documents of mode local are served: 404 when the repository does not serve quader's data
+// (the resource is not listed either), 503 vulnerability_data_unavailable while the NuGet data is not complete.
 func vulnAvailable(rq *formats.Request) (formats.VulnerabilityData, error) {
 	d := rq.Host.Vulnerabilities()
-	if vulnRefusedOn(rq) || vulnInfoModeOf(d, settingsOf(rq.Repo.Config)) != VulnInfoLocal {
+	if vulnRefusedOn(rq) || vulnModeOf(rq) != VulnInfoLocal {
 		return nil, errNoSuchResource()
 	}
 	if !d.State(vulnEcosystem).Complete {
@@ -155,8 +190,12 @@ func replyVuln(rq *formats.Request, w http.ResponseWriter, etag string, body fun
 	return err
 }
 
-// handleVulnIndex serves <feed>/vulnerabilities/index.json: an array of one entry, the page of quader's data (R-VULN-018).
-func (f *Format) handleVulnIndex(_ context.Context, rq *formats.Request, w http.ResponseWriter) error {
+// handleVulnIndex serves <feed>/vulnerabilities/index.json: in mode upstream the upstreams' (R-NUGET-023), else an array of one
+// entry, the page of quader's data (R-VULN-018).
+func (f *Format) handleVulnIndex(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	if !vulnRefusedOn(rq) && vulnModeOf(rq) == VulnInfoUpstream {
+		return f.upstreamVulnIndex(ctx, rq, w)
+	}
 	d, err := vulnAvailable(rq)
 	if err != nil {
 		return err
@@ -177,8 +216,20 @@ type vulnIndexEntry struct {
 	Comment string `json:"comment"`
 }
 
-// handleVulnPage serves <feed>/vulnerabilities/quader.json: from the replica's page cache, rendered on a miss (R-VULN-018).
-func (f *Format) handleVulnPage(ctx context.Context, rq *formats.Request, w http.ResponseWriter) (err error) {
+// handleVulnPage serves a page: in mode upstream an upstream's (R-NUGET-023), else <feed>/vulnerabilities/quader.json from the
+// replica's page cache, rendered on a miss (R-VULN-018).
+func (f *Format) handleVulnPage(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	if !vulnRefusedOn(rq) && vulnModeOf(rq) == VulnInfoUpstream {
+		return f.upstreamVulnPage(ctx, rq, w)
+	}
+	if rq.Params.Get("name") != vulnPageName {
+		return errNoSuchResource()
+	}
+	return f.localVulnPage(ctx, rq, w)
+}
+
+// localVulnPage serves quader's page (R-VULN-018).
+func (f *Format) localVulnPage(ctx context.Context, rq *formats.Request, w http.ResponseWriter) (err error) {
 	// The page is the audit's data request: it is counted with npm's audits in quader_vuln_audit_requests_total (R-VULN-024).
 	defer func() { rq.Host.Vulnerabilities().CountAudit(ID, VulnInfoLocal, vulnOutcome(err)) }()
 	d, err := vulnAvailable(rq)

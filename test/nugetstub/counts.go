@@ -17,7 +17,9 @@ const (
 	KindNupkg    = "nupkg"     // flat container .nupkg
 	KindSearch   = "search"
 	KindReadme   = "readme" // flat container README of a version, ReadmeUriTemplate/6.13.0 (remote-curation.md R-CUR-028)
-	KindOther    = "other"
+	// KindVulnerability is the index or a page of the vulnerability information, VulnerabilityInfo/6.7.0 (nuget.md R-NUGET-023).
+	KindVulnerability = "vulnerability"
+	KindOther         = "other"
 
 	KindCatalogIndex = "catalog-index" // /v3/catalog/index.json
 	KindCatalogPage  = "catalog-page"  // /v3/catalog/page<N>.json

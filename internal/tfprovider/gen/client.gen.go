@@ -578,8 +578,9 @@ func (e NugetSettingsDeleteMode) Valid() bool {
 
 // Defines values for NugetSettingsVulnerabilityInfo.
 const (
-	NugetSettingsVulnerabilityInfoLocal NugetSettingsVulnerabilityInfo = "local"
-	NugetSettingsVulnerabilityInfoOff   NugetSettingsVulnerabilityInfo = "off"
+	NugetSettingsVulnerabilityInfoLocal    NugetSettingsVulnerabilityInfo = "local"
+	NugetSettingsVulnerabilityInfoOff      NugetSettingsVulnerabilityInfo = "off"
+	NugetSettingsVulnerabilityInfoUpstream NugetSettingsVulnerabilityInfo = "upstream"
 )
 
 // Valid indicates whether the value is a known member of the NugetSettingsVulnerabilityInfo enum.
@@ -588,6 +589,8 @@ func (e NugetSettingsVulnerabilityInfo) Valid() bool {
 	case NugetSettingsVulnerabilityInfoLocal:
 		return true
 	case NugetSettingsVulnerabilityInfoOff:
+		return true
+	case NugetSettingsVulnerabilityInfoUpstream:
 		return true
 	default:
 		return false
@@ -2124,10 +2127,11 @@ type NugetSettings struct {
 	// `https://symbols.nuget.org/download/symbols`, any other asks no symbol server until it is set.
 	SymbolServerUrl *string `json:"symbolServerUrl,omitempty"`
 
-	// VulnerabilityInfo The vulnerability information of the service index (R-VULN-018): `local` lists VulnerabilityInfo/6.7.0 and serves Quader's
-	// own NuGet advisory data while that data is complete (every class; answers like `off` while `vulnerabilities.enabled` is
-	// false); `off` lists nothing. Left out, the mode is `local` while `vulnerabilities.enabled` is true and the OSV source is not
-	// off, else `off`. The pass-through of the upstream's information, `upstream`, is refused until R-NUGET-023 is built.
+	// VulnerabilityInfo The vulnerability information of the service index (R-VULN-018, R-NUGET-023): `local` lists VulnerabilityInfo/6.7.0 and
+	// serves Quader's own NuGet advisory data while that data is complete (every class; answers like `off` while
+	// `vulnerabilities.enabled` is false); `upstream` passes the upstream's information through (remote and virtual; refused on a
+	// local repository); `off` lists nothing. Left out, the mode is `local` while `vulnerabilities.enabled` is true and the OSV
+	// source is not off, else `upstream` on a remote or virtual repository and `off` on a local one.
 	VulnerabilityInfo *NugetSettingsVulnerabilityInfo `json:"vulnerabilityInfo,omitempty"`
 }
 
@@ -2136,10 +2140,11 @@ type NugetSettings struct {
 // the management API, the UI or `/files/` is always a hard delete.
 type NugetSettingsDeleteMode string
 
-// NugetSettingsVulnerabilityInfo The vulnerability information of the service index (R-VULN-018): `local` lists VulnerabilityInfo/6.7.0 and serves Quader's
-// own NuGet advisory data while that data is complete (every class; answers like `off` while `vulnerabilities.enabled` is
-// false); `off` lists nothing. Left out, the mode is `local` while `vulnerabilities.enabled` is true and the OSV source is not
-// off, else `off`. The pass-through of the upstream's information, `upstream`, is refused until R-NUGET-023 is built.
+// NugetSettingsVulnerabilityInfo The vulnerability information of the service index (R-VULN-018, R-NUGET-023): `local` lists VulnerabilityInfo/6.7.0 and
+// serves Quader's own NuGet advisory data while that data is complete (every class; answers like `off` while
+// `vulnerabilities.enabled` is false); `upstream` passes the upstream's information through (remote and virtual; refused on a
+// local repository); `off` lists nothing. Left out, the mode is `local` while `vulnerabilities.enabled` is true and the OSV
+// source is not off, else `upstream` on a remote or virtual repository and `off` on a local one.
 type NugetSettingsVulnerabilityInfo string
 
 // OciSettings The settings of the OCI format, the `oci` member of a repository document (R-REPO-004, R-OCI-026). The document of the

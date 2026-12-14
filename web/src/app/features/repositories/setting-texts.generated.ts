@@ -177,10 +177,11 @@ export function settingTexts(): Readonly<Record<string, SettingTexts>> {
     },
     '/nuget/vulnerabilityInfo': {
       title: $localize`:@@format-setting.nuget.vulnerabilityInfo.title:Vulnerability information`,
-      description: $localize`:@@format-setting.nuget.vulnerabilityInfo.description:Whether NuGet clients warn about known vulnerabilities of packages from this repository, using Quader's advisory data. Automatic gives the warnings while vulnerability scanning is on.`,
+      description: $localize`:@@format-setting.nuget.vulnerabilityInfo.description:Whether NuGet clients warn about known vulnerabilities of packages from this repository, and from which data. Automatic uses Quader's advisory data while vulnerability scanning is on, and otherwise the upstream's on a remote or virtual repository and none on a local one.`,
       values: {
         local: $localize`:@@format-setting.nuget.vulnerabilityInfo.value.local:From Quader's advisory data`,
         off: $localize`:@@format-setting.nuget.vulnerabilityInfo.value.off:Off`,
+        upstream: $localize`:@@format-setting.nuget.vulnerabilityInfo.value.upstream:From the upstream`,
       },
     },
     '/oci/mirror': {

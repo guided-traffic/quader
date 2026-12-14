@@ -18963,13 +18963,14 @@ export interface components {
              */
             symbolServerUrl?: string;
             /**
-             * @description The vulnerability information of the service index (R-VULN-018): `local` lists VulnerabilityInfo/6.7.0 and serves Quader's
-             *     own NuGet advisory data while that data is complete (every class; answers like `off` while `vulnerabilities.enabled` is
-             *     false); `off` lists nothing. Left out, the mode is `local` while `vulnerabilities.enabled` is true and the OSV source is not
-             *     off, else `off`. The pass-through of the upstream's information, `upstream`, is refused until R-NUGET-023 is built.
+             * @description The vulnerability information of the service index (R-VULN-018, R-NUGET-023): `local` lists VulnerabilityInfo/6.7.0 and
+             *     serves Quader's own NuGet advisory data while that data is complete (every class; answers like `off` while
+             *     `vulnerabilities.enabled` is false); `upstream` passes the upstream's information through (remote and virtual; refused on a
+             *     local repository); `off` lists nothing. Left out, the mode is `local` while `vulnerabilities.enabled` is true and the OSV
+             *     source is not off, else `upstream` on a remote or virtual repository and `off` on a local one.
              * @enum {string}
              */
-            vulnerabilityInfo?: "local" | "off";
+            vulnerabilityInfo?: "local" | "upstream" | "off";
         };
         /**
          * @description The settings of the OCI format, the `oci` member of a repository document (R-REPO-004, R-OCI-026). The document of the

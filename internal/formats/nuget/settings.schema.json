@@ -32,10 +32,11 @@
     },
     "vulnerabilityInfo": {
       "title": "Vulnerability information",
-      "description": "Whether NuGet clients warn about known vulnerabilities of packages from this repository, using Quader's advisory data. Automatic gives the warnings while vulnerability scanning is on.",
+      "description": "Whether NuGet clients warn about known vulnerabilities of packages from this repository, and from which data. Automatic uses Quader's advisory data while vulnerability scanning is on, and otherwise the upstream's on a remote or virtual repository and none on a local one.",
       "type": "string",
-      "enum": ["local", "off"],
-      "x-quader-enum-titles": { "local": "From Quader's advisory data", "off": "Off" }
+      "enum": ["local", "upstream", "off"],
+      "x-quader-enum-titles": { "local": "From Quader's advisory data", "upstream": "From the upstream", "off": "Off" },
+      "x-quader-enum-classes": { "upstream": ["remote", "virtual"] }
     }
   }
 }

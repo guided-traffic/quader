@@ -119,11 +119,12 @@ func (f *Format) buildRoutes() []formats.Route {
 		route(routeSymbolPush, http.MethodPut, "/v3/symbolpackage[/]", formats.Upload, deploy,
 			matchPublish(resSymbolPackage), []string{"v3/symbolpackage", "v3/symbolpackage/"}, f.handleSymbolPush),
 
-		// The vulnerability information (R-VULN-018): the same for every caller that may read the repository.
+		// The vulnerability information (R-VULN-018, R-NUGET-023): the same for every caller that may read the repository.
 		route(routeVulnIndex, http.MethodGet, "/v3/vulnerabilities/index.json", formats.Computed, read,
-			matchVulnerabilities(indexFile), []string{"v3/vulnerabilities/index.json"}, f.handleVulnIndex),
-		route(routeVulnPage, http.MethodGet, "/v3/vulnerabilities/quader.json", formats.Computed, read,
-			matchVulnerabilities(vulnPageFile), []string{"v3/vulnerabilities/quader.json"}, f.handleVulnPage),
+			matchVulnIndex, []string{"v3/vulnerabilities/index.json"}, f.handleVulnIndex),
+		// The page is quader.json in mode local, an upstream's in mode upstream (R-NUGET-023).
+		route(routeVulnPage, http.MethodGet, "/v3/vulnerabilities/{name}.json", formats.Computed, read,
+			matchVulnPage, []string{"v3/vulnerabilities/quader.json", "v3/vulnerabilities/base.json"}, f.handleVulnPage),
 
 		// The symbol server (R-NUGET-021, P1): the key is <file>/<index>/<file>.
 		route(routeSymbols, http.MethodGet, "/v3/symbols/{key...}", formats.Download, read,

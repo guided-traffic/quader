@@ -87,6 +87,7 @@ var (
 	flatTypes              = []string{"PackageBaseAddress/3.0.0"}
 	catalogTypes           = []string{"Catalog/3.0.0"}
 	readmeTypes            = []string{"ReadmeUriTemplate/6.13.0"}
+	vulnTypes              = []string{"VulnerabilityInfo/6.7.0"}
 )
 
 func (s *Server) indexDoc(b bases, m Mode) []byte {
@@ -107,6 +108,9 @@ func (s *Server) indexDoc(b bases, m Mode) []byte {
 	add(b.content, searchPath, "search", searchTypes)
 	if m.Catalog {
 		add(b.api, catalogIndexPath, "catalog", catalogTypes)
+	}
+	if m.Vulnerabilities {
+		add(b.api, vulnIndexPath, "vulnerability information", vulnTypes)
 	}
 	// The README of a version, as nuget.org's template names it on the content host; ReadmeHost names another host (R-CUR-028).
 	readmeBase := b.content

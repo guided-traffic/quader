@@ -45288,7 +45288,7 @@
         <note category="location">src/app/features/repositories/setting-texts.generated.ts:180</note>
       </notes>
       <segment>
-        <source>Whether NuGet clients warn about known vulnerabilities of packages from this repository, using Quader&apos;s advisory data. Automatic gives the warnings while vulnerability scanning is on.</source>
+        <source>Whether NuGet clients warn about known vulnerabilities of packages from this repository, and from which data. Automatic uses Quader&apos;s advisory data while vulnerability scanning is on, and otherwise the upstream&apos;s on a remote or virtual repository and none on a local one.</source>
       </segment>
     </unit>
     <unit id="format-setting.nuget.vulnerabilityInfo.value.local">
@@ -45307,9 +45307,17 @@
         <source>Off</source>
       </segment>
     </unit>
+    <unit id="format-setting.nuget.vulnerabilityInfo.value.upstream">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:184</note>
+      </notes>
+      <segment>
+        <source>From the upstream</source>
+      </segment>
+    </unit>
     <unit id="format-setting.oci.mirror.title">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:187</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:188</note>
       </notes>
       <segment>
         <source>Mirror</source>
@@ -45317,7 +45325,7 @@
     </unit>
     <unit id="format-setting.oci.mirror.description">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:188</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:189</note>
       </notes>
       <segment>
         <source>What a mirror of the registry keeps: which tags. The platforms are the repository&apos;s list.</source>
@@ -45325,7 +45333,7 @@
     </unit>
     <unit id="format-setting.oci.mirror.excludeTags.title">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:191</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:192</note>
       </notes>
       <segment>
         <source>Tags never mirrored</source>
@@ -45333,7 +45341,7 @@
     </unit>
     <unit id="format-setting.oci.mirror.excludeTags.description">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:192</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:193</note>
       </notes>
       <segment>
         <source>Tags never to mirror, even when they match a tag to mirror; the same wildcards apply.</source>
@@ -45341,7 +45349,7 @@
     </unit>
     <unit id="format-setting.oci.mirror.tags.title">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:195</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:196</note>
       </notes>
       <segment>
         <source>Tags to mirror</source>
@@ -45349,7 +45357,7 @@
     </unit>
     <unit id="format-setting.oci.mirror.tags.description">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:196</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:197</note>
       </notes>
       <segment>
         <source>The tags to mirror, one pattern per line, where a star matches any text and a question mark one character. A tag named without a wildcard is always kept, whatever the number of versions per package.</source>
@@ -45357,7 +45365,7 @@
     </unit>
     <unit id="format-setting.oci.platforms.title">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:199</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:200</note>
       </notes>
       <segment>
         <source>Platforms</source>
@@ -45365,7 +45373,7 @@
     </unit>
     <unit id="format-setting.oci.platforms.description">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:200</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:201</note>
       </notes>
       <segment>
         <source>The platforms of a multi-platform image this repository downloads ahead, such as linux/amd64 or linux/arm64/v8: when a client asks for a tag without pulling it, and in a mirror&apos;s passes. Leave it empty for every platform.</source>
@@ -45373,7 +45381,7 @@
     </unit>
     <unit id="format-setting.oci.untaggedManifestRetentionDays.title">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:203</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:204</note>
       </notes>
       <segment>
         <source>Keep untagged images (days)</source>
@@ -45381,7 +45389,7 @@
     </unit>
     <unit id="format-setting.oci.untaggedManifestRetentionDays.description">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:204</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:205</note>
       </notes>
       <segment>
         <source>Days an image that lost its last tag is kept for pulls by its digest, counted from the later of losing the tag and its last pull by digest; then it is removed. Without a value of its own the repository follows the installation&apos;s, 90 days unless an administrator changed it.</source>

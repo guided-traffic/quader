@@ -41311,12 +41311,13 @@ components:
             `https://symbols.nuget.org/download/symbols`, any other asks no symbol server until it is set.
         vulnerabilityInfo:
           type: string
-          enum: [local, "off"]
+          enum: [local, upstream, "off"]
           description: |
-            The vulnerability information of the service index (R-VULN-018): `local` lists VulnerabilityInfo/6.7.0 and serves Quader's
-            own NuGet advisory data while that data is complete (every class; answers like `off` while `vulnerabilities.enabled` is
-            false); `off` lists nothing. Left out, the mode is `local` while `vulnerabilities.enabled` is true and the OSV source is not
-            off, else `off`. The pass-through of the upstream's information, `upstream`, is refused until R-NUGET-023 is built.
+            The vulnerability information of the service index (R-VULN-018, R-NUGET-023): `local` lists VulnerabilityInfo/6.7.0 and
+            serves Quader's own NuGet advisory data while that data is complete (every class; answers like `off` while
+            `vulnerabilities.enabled` is false); `upstream` passes the upstream's information through (remote and virtual; refused on a
+            local repository); `off` lists nothing. Left out, the mode is `local` while `vulnerabilities.enabled` is true and the OSV
+            source is not off, else `upstream` on a remote or virtual repository and `off` on a local one.
     OciSettings:
       type: object
       additionalProperties: false

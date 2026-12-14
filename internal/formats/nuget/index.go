@@ -50,8 +50,7 @@ type serviceIndex struct {
 // listed in every class (R-NUGET-024).
 func ServiceIndex(feed string, publish bool) []byte { return serviceIndexOf(feed, publish, false) }
 
-// serviceIndexOf renders the service index; vulnerabilities says that VulnerabilityInfo/6.7.0 is listed, which it is while
-// nuget.vulnerabilityInfo is local and quader's NuGet advisory data is complete (R-VULN-018).
+// serviceIndexOf renders the service index; vulnerabilities says that VulnerabilityInfo/6.7.0 is listed (vulnListing).
 func serviceIndexOf(feed string, publish, vulnerabilities bool) []byte {
 	var rs []resource
 	add := func(path string, types ...string) {
@@ -103,10 +102,11 @@ func takesPushes(ctx context.Context, rq *formats.Request) (bool, error) {
 // of the rendering, computed without rendering. The inputs are the render version, the
 // repository (its id, and the key it is served under, which the URLs of the document
 // carry) and its configuration version, the base URL, whether the publish resources
-// are listed, whether quader's own vulnerability information is listed (the mode is local and the NuGet data is
-// complete, R-VULN-018), and the endpoint of the request with its exposure fingerprint (R-NUGET-034).
+// are listed, what decided whether the vulnerability information is listed (vulnListing: in mode local whether the NuGet
+// data is complete, R-VULN-018; in mode upstream the stored service indexes of the upstreams and the members that read them,
+// R-NUGET-023), and the endpoint of the request with its exposure fingerprint (R-NUGET-034).
 // Every replica sends the same value for the same inputs.
-func indexETag(rq *formats.Request, base string, publish, vulnerabilities bool) string {
+func indexETag(rq *formats.Request, base string, publish bool, vulnerabilities string) string {
 	h := sha256.New()
 	field := func(s string) {
 		var n [8]byte
@@ -121,7 +121,7 @@ func indexETag(rq *formats.Request, base string, publish, vulnerabilities bool) 
 	field(strconv.FormatInt(rq.Repo.Version, 10))
 	field(base)
 	field(strconv.FormatBool(publish))
-	field(strconv.FormatBool(vulnerabilities))
+	field(vulnerabilities)
 	field(rq.Endpoint.Name)
 	field(rq.Endpoint.ExposureFingerprint)
 	return `W/"` + hex.EncodeToString(h.Sum(nil)[:16]) + `"`
@@ -149,8 +149,8 @@ func (f *Format) handleIndex(ctx context.Context, rq *formats.Request, w http.Re
 	// An endpoint with exposure rules accepts no writes, so it advertises no publish resource
 	// (R-NUGET-034, Q-EP-68).
 	publish = publish && !onRulesEndpoint(rq)
-	vulnerabilities := vulnListed(rq)
-	etag := indexETag(rq, links.Base(), publish, vulnerabilities)
+	vulnerabilities, vulnInput := f.vulnListing(ctx, rq)
+	etag := indexETag(rq, links.Base(), publish, vulnInput)
 	h := w.Header()
 	h.Set("ETag", etag)
 	if ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {

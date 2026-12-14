@@ -58,7 +58,7 @@ func TestR_NUGET_015_ACanonicalPathIsTakenApartOrIsNoResourceOfARemote(t *testin
 		"", "acme.widgets", "Acme.Widgets/index.json", "acme.widgets/1.2.3", "acme.widgets/1.2.3.0/acme.widgets.1.2.3.0.nupkg",
 		"acme.widgets/1.2.3/other.1.2.3.nupkg", "acme.widgets/1.2.3/acme.widgets.1.2.3.snupkg", "acme.widgets/.registration/page/1.0.0.json",
 		"acme.widgets/.registration/page/1.0/2.0.json", "acme.widgets/.registration/page/x/y.json", ".symbols/a.pdb/0",
-		".vulnerabilities/index.json", "acme.widgets/.embedded/icon", "acme.widgets/1.2.3/acme.widgets.nupkg/extra",
+		".vulnerabilities/base.json", ".vulnerabilities/index/0123456789abcdef0123456789abcdef.json", "acme.widgets/.embedded/icon", "acme.widgets/1.2.3/acme.widgets.nupkg/extra",
 		// IDs no client sends: it lowercases every character (id.ClientForm).
 		"Ünïcode.pkg/1.0.0/Ünïcode.pkg.1.0.0.nupkg", "\u212Aontoso.lib/index.json", "\u212Aontoso.lib/1.0.0/\u212Aontoso.lib.1.0.0.nupkg",
 	} {

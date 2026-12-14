@@ -363,27 +363,40 @@ func TestR_VULN_024_ThePageRequestsAreCounted(t *testing.T) {
 	}
 }
 
-// TestR_VULN_018_SettingsAreSchemaChecked: nuget.vulnerabilityInfo takes local and off on every class, and upstream is refused
-// until R-NUGET-023 is built.
-func TestR_VULN_018_SettingsAreSchemaChecked(t *testing.T) {
-	if got := settingsOf([]byte(`{"nuget":{"vulnerabilityInfo":"local"}}`)).VulnerabilityInfo; got != VulnInfoLocal {
-		t.Errorf("read %q", got)
+// TestR_NUGET_023_TheModeAndItsDefault: nuget.vulnerabilityInfo takes local, upstream and off; left out it is local while the
+// installation answers audits from its own data, else upstream on a remote or virtual repository and off on a local one; upstream
+// on a local repository, which the schema refuses, and local while the scanning is disabled are off (R-VULN-018, Q-VULN-44).
+func TestR_NUGET_023_TheModeAndItsDefault(t *testing.T) {
+	for _, mode := range []string{VulnInfoLocal, VulnInfoUpstream, VulnInfoOff} {
+		if got := settingsOf([]byte(`{"nuget":{"vulnerabilityInfo":"` + mode + `"}}`)).VulnerabilityInfo; got != mode {
+			t.Errorf("%s read as %q", mode, got)
+		}
 	}
-	if got := settingsOf([]byte(`{"nuget":{"vulnerabilityInfo":"upstream"}}`)).VulnerabilityInfo; got != "" {
-		t.Errorf("upstream read as %q", got)
+	if got := settingsOf([]byte(`{"nuget":{"vulnerabilityInfo":"forward"}}`)).VulnerabilityInfo; got != "" {
+		t.Errorf("a value that is no mode read as %q", got)
 	}
+	on := newScanning
+	osvOff := func() *scanning { s := newScanning(); s.byDefault = false; return s }
+	disabled := func() *scanning { s := newScanning(); s.enabled = false; return s }
 	for _, c := range []struct {
 		d      *scanning
+		class  formats.Class
 		cfg    string
 		want   string
 		reason string
 	}{
-		{newScanning(), `{}`, VulnInfoLocal, "the default while the scanning is on"},
-		{func() *scanning { s := newScanning(); s.byDefault = false; return s }(), `{}`, VulnInfoOff, "the default while the OSV source is off"},
-		{func() *scanning { s := newScanning(); s.byDefault = false; return s }(), `{"nuget":{"vulnerabilityInfo":"local"}}`, VulnInfoLocal, "local set"},
-		{func() *scanning { s := newScanning(); s.enabled = false; return s }(), `{"nuget":{"vulnerabilityInfo":"local"}}`, VulnInfoOff, "local while the scanning is disabled"},
+		{on(), formats.Local, `{}`, VulnInfoLocal, "the default of a local repository while the scanning is on"},
+		{on(), formats.Remote, `{}`, VulnInfoLocal, "the default of a remote repository while the scanning is on"},
+		{osvOff(), formats.Local, `{}`, VulnInfoOff, "the default of a local repository while the OSV source is off"},
+		{osvOff(), formats.Remote, `{}`, VulnInfoUpstream, "the default of a remote repository while the OSV source is off"},
+		{disabled(), formats.Virtual, `{}`, VulnInfoUpstream, "the default of a virtual repository while the scanning is disabled"},
+		{osvOff(), formats.Local, `{"nuget":{"vulnerabilityInfo":"local"}}`, VulnInfoLocal, "local set"},
+		{disabled(), formats.Local, `{"nuget":{"vulnerabilityInfo":"local"}}`, VulnInfoOff, "local while the scanning is disabled"},
+		{on(), formats.Remote, `{"nuget":{"vulnerabilityInfo":"upstream"}}`, VulnInfoUpstream, "upstream set on a remote repository"},
+		{on(), formats.Local, `{"nuget":{"vulnerabilityInfo":"upstream"}}`, VulnInfoOff, "upstream on a local repository"},
+		{osvOff(), formats.Virtual, `{"nuget":{"vulnerabilityInfo":"off"}}`, VulnInfoOff, "off set"},
 	} {
-		if got := vulnInfoModeOf(c.d, settingsOf([]byte(c.cfg))); got != c.want {
+		if got := vulnInfoModeOf(c.d, settingsOf([]byte(c.cfg)), c.class); got != c.want {
 			t.Errorf("%s: %q, want %q", c.reason, got, c.want)
 		}
 	}

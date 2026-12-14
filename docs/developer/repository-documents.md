@@ -26,7 +26,7 @@ npm:
     timeout: 30s                        # default; 1s to 300s; mode forward only
     maxBodySize: 1MiB                   # default; 1KiB to 10MiB as sent, ten times that decompressed; larger bodies answer 413
 nuget:
-  vulnerabilityInfo: local              # example: local | off (upstream is refused, R-NUGET-023); left out (the default): local while vulnerabilities.enabled is true and the OSV source is not off, else off
+  vulnerabilityInfo: local              # example: local | upstream (remote and virtual, R-NUGET-023) | off; left out (the default): local while vulnerabilities.enabled is true and the OSV source is not off, else upstream on a remote or virtual repository and off on a local one
 ```
 
 | `matchPublicAdvisories` | remote repository | local repository |

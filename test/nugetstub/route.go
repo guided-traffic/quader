@@ -32,6 +32,9 @@ func parseRoute(escapedPath string) route {
 	case searchPath:
 		return route{kind: KindSearch}
 	}
+	if isVulnPath(escapedPath) {
+		return route{kind: KindVulnerability}
+	}
 	for _, hive := range []string{registrationPath, registrationGz} {
 		if rest, ok := strings.CutPrefix(escapedPath, hive); ok {
 			rt := parseRegistration(rest)
