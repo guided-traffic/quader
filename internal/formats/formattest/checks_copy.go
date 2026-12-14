@@ -18,7 +18,8 @@ import (
 // OnItemsCopied in the target's transaction, its writer bound to the copy's caller. The target then holds the package with the source's display name, the version with the
 // source's display version and attributes, the lead item at the lead's target path, every copied item of the version linked to it,
 // and a raised revision. A format that declares Descriptor.NoCopy is skipped with that reason, one without package names or without
-// the class local because generic takes its copies as plain files; one with package names, the class local and neither fails.
+// the class local because generic takes its copies as plain files; one with package names, the class local and neither is check 1's to
+// fail (formats.Validate).
 const CheckCopy Check = 31
 
 // CopyFixture is the fixture of check 31 for a format without a View fixture: a package and a version Seed stores in the Host.
@@ -37,10 +38,9 @@ func (r *run) copyCheck() {
 	case !r.d.PackageNames || !slices.Contains(r.d.Classes, formats.Local):
 		r.res.Skipped = "a format without package names or without the class local takes no copy of its own; generic takes copies as plain files"
 		return
-	case caps.ItemsCopier == nil:
-		r.failf("%s: a format with package names and the class local has no ItemsCopier and declares no Descriptor.NoCopy (Q-STOR-741)", CheckCopy)
-		return
 	}
+	// A format with package names and the class local has a copier here: check 1 runs formats.Validate, which refuses one with neither a
+	// copier nor NoCopy, as Register does (ADR-480).
 	pkg, version, seed := r.copyFixture()
 	if seed == nil {
 		r.failf("%s: the format has a copier and its fixture names no version to copy (Fixture.Copy, or View with Seed)", CheckCopy)
