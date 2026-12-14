@@ -7784,7 +7784,7 @@ client: the private key would leave the data port, which opens it for one signat
 ([Q-STOR-741](spec/storage.md#q-stor-741--a-copied-items-format-rows-are-written-by-the-targets-format-from-the-sources-rows-decided-there-as-a-publish),
 [Q-STOR-742](spec/storage.md#q-stor-742--a-copy-or-a-move-in-a-format-with-package-names-takes-whole-versions)) — it stands until the
 owner objects. Built in part: the two interfaces, `Descriptor.NoCopy` with every format's reason, kit check 31 and the R-ARCH-008 tables
-(package M8-P3); npm's copier (package M8-2); NuGet's copier (package M8-3); OCI's copier and closure (package M8-4, ADR-489); Terraform's copier (package M8-11); `Register`'s requirement (M8-P6 of [m8-plan.md](projektplan/plans/m8-plan.md)) and the other
+(package M8-P3); npm's copier (package M8-2); NuGet's copier (package M8-3); OCI's copier and closure (package M8-4, ADR-489); Terraform's copier (package M8-11); Ollama's copier and closure (package M8-12); `Register`'s requirement (M8-P6 of [m8-plan.md](projektplan/plans/m8-plan.md)) and the other
 formats' copiers are not built.
 
 **Context.** R-STOR-019 promised format hooks for a copy that the contract does not have: the item store's hooks are `OnCommit` and
@@ -15735,10 +15735,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OLL
 
-27 questions on [spec/formats/ollama.md](spec/formats/ollama.md).
+29 questions on [spec/formats/ollama.md](spec/formats/ollama.md).
 
 <details>
-<summary>Q-OLL: 27 questions</summary>
+<summary>Q-OLL: 29 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15769,6 +15769,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OLL-51](spec/formats/ollama.md#q-oll-51--the-shadowing-check-asks-a-remote-for-the-pushed-tag-then-for-latest) | The shadowing check asks a remote for the pushed tag, then for `latest` | Decided by the development agent on 2026-12-12, building OL-4 | (a) The tag or digest the push names, then `latest` while that is not served | — |
 | [Q-OLL-59](spec/formats/ollama.md#q-oll-59--a-remotes-tag-is-listed-with-the-key-of-a-tag-the-format-does-not-rank) | A remote's tag is listed with the key of a tag the format does not rank | Decided by the development agent on 2026-12-12, building LF-3 | (a) A view `ollama_remote_tags` beside OCI's, its key computed from the tag as the format's `SortKey` writes it, a tag read by the walk of the unranked part on the index of the fetch time | — |
 | [Q-OLL-60](spec/formats/ollama.md#q-oll-60--a-restore-from-the-trash-journals-the-models-it-brings-back) | A restore from the trash journals the models it brings back | Decided by the development agent on 2026-12-14, building M8-P2 | (a) `ollama.manifest.restored`, journaled, per manifest the restore brings back (a list's child that comes back with its blob included); its replay lifts the mark while the row and an item with the digest are stored | — |
+| [Q-OLL-61](spec/formats/ollama.md#q-oll-61--a-copied-tag-takes-its-manifest-a-lists-children-and-their-blobs-and-may-be-renamed) | A copied tag takes its manifest, a list's children and their blobs, and may be renamed | Decided by the development agent on 2026-12-14 (package M8-12) | (a) A `VersionCopier` that walks the source's rows from the tag: the manifest, a list's children as blobs, every config and layer, bounded at 4096 manifests; the target's rows copied by SQL; renames allowed | — |
+| [Q-OLL-62](spec/formats/ollama.md#q-oll-62--a-remote-copies-only-what-it-cached) | A remote copies only what it cached | Decided by the development agent on 2026-12-14 (package M8-12) | (a) An item of the closure the cache does not hold refuses the copy, item by item, with `ollama_not_cached` | — |
 
 </details>
 

@@ -81,6 +81,8 @@ func conformance() formattest.Fixture {
 			{Spellings: []string{"library/llama3.2", "Library/Llama3.2", "LIBRARY/LLAMA3.2"}},
 			{Spellings: []string{"_team/model-a_b.c"}},
 		},
+		// Check 31 copies a list's tag with its child, the child's config and layers (R-STOR-119, Q-OLL-61).
+		Copy:         &formattest.CopyFixture{Package: name, Version: "latest", Seed: pushList(name, "latest", "child")},
 		OtherPackage: &formattest.OtherPackage{Name: "team/other", Seed: pushModel("team/other", "1b", "other")},
 		Inspect:      formattest.InspectJSON(ManifestPath(name, digestZero)),
 		Content: []formattest.ContentCase{

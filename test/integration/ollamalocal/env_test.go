@@ -56,9 +56,9 @@ const (
 	partSize, sessionBound = 5 << 20, 6 << 20
 )
 
-// env is one test's view of the shared installation: the two repositories in the public project team, alice and bob who may read and
+// env is one test's view of the shared installation: the two repositories in the public project team, alice, bob and carol who may read and
 // deploy both and have each registered their Ollama server's key with their token, and the administrator ops. Beside the default
-// endpoint the replica serves the endpoint "ollama". alice is TestR_OLL_006's, bob TestR_OLL_020's.
+// endpoint the replica serves the endpoint "ollama". alice is TestR_OLL_006's, bob TestR_OLL_020's, carol TestR_STOR_119's.
 type env struct {
 	t   *testing.T
 	st  *testenv.Stack
@@ -71,6 +71,9 @@ type env struct {
 	// bob and bobKey are the token and the registered key of the replay's test.
 	bob    string
 	bobKey ssh.Signer
+	// carol and carolKey are the token and the registered key of the copy's test.
+	carol    string
+	carolKey ssh.Signer
 	// admin is the token of ops, an instance administrator, who deletes through /files/.
 	admin string
 }
@@ -94,14 +97,14 @@ func start(tb testing.TB, t *testing.T) *env {
 		"QUADER_STORAGE_UPLOADS_PART_SIZE=" + strconv.Itoa(partSize), "QUADER_STORAGE_UPLOADS_MAX_SIZE=" + strconv.Itoa(sessionBound),
 	}})
 	e := &env{st: st}
-	alice, bob := st.User("alice"), st.User("bob")
+	alice, bob, carol := st.User("alice"), st.User("bob"), st.User("carol")
 	st.RepositoryIn(project, private, "local", "ollama", "")
 	st.RepositoryIn(project, public, "local", "ollama", "")
 	st.RepositoryIn(project, oci, "local", "oci", "")
 	st.Exec("UPDATE project SET visibility = 'public' WHERE key = $1", project)
 	st.Exec("UPDATE repositories SET visibility_artifacts = 'public' WHERE key = $1", public)
-	st.Policy("ollama-writers", []string{"read", "deploy"}, []string{project + "/" + private, project + "/" + public}, alice, bob)
-	e.alice, e.bob = st.Token(alice, scope.Default()), st.Token(bob, scope.Default())
+	st.Policy("ollama-writers", []string{"read", "deploy"}, []string{project + "/" + private, project + "/" + public}, alice, bob, carol)
+	e.alice, e.bob, e.carol = st.Token(alice, scope.Default()), st.Token(bob, scope.Default()), st.Token(carol, scope.Default())
 	ops := st.User("ops")
 	st.Bind("admin", ops)
 	e.admin = st.Token(ops, scope.Scope{Inherit: true, Admin: true})
@@ -113,6 +116,8 @@ func start(tb testing.TB, t *testing.T) *env {
 	e.keyID = register(tb, st, e.rep, e.alice, e.key)
 	e.bobKey = ollamaclient.ServerKey(t, "bob's gpu server")
 	register(tb, st, e.rep, e.bob, e.bobKey)
+	e.carolKey = ollamaclient.ServerKey(t, "carol's gpu server")
+	register(tb, st, e.rep, e.carol, e.carolKey)
 	return e
 }
 

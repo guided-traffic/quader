@@ -213,3 +213,35 @@ SELECT v.id::bigint AS version_id,
        ), 0))::bigint AS bytes
 FROM v
 JOIN ollama_manifests m ON m.repo_id = v.repo_id AND m.name = v.name AND m.digest = v.digest;
+
+-- name: OllamaTagTargets :many
+-- The manifests the tags at the paths name (formats/ollama.md R-OLL-005, Q-OLL-61): a local tag item's blob, or a remote's stored tag
+-- document, whose bytes are the manifest. The copy of a tag starts its closure here.
+SELECT i.path::text AS path, i.blob_sha256::bytea AS digest
+  FROM items i
+ WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.path = ANY(sqlc.arg(paths)::text[]) AND i.kind = 'file' AND i.trashed_at IS NULL
+UNION ALL
+SELECT e.path::text, e.blob_sha256::bytea
+  FROM remote_cache_entries e
+ WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.path = ANY(sqlc.arg(paths)::text[]) AND e.kind = 'metadata'
+   AND e.blob_sha256 IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM items x WHERE x.repo_id = e.repo_id AND x.path = e.path AND x.kind = 'file' AND x.trashed_at IS NULL)
+ ORDER BY 1;
+
+-- name: OllamaCopyManifests :execrows
+-- The rows of the manifests a copy linked into another repository or under another name (formats/ollama.md Q-OLL-61): each row as the
+-- source records it, under the target's repository and name. A row is a function of the manifest's bytes, which are the target's bytes
+-- too; a manifest the target records already keeps its row.
+INSERT INTO ollama_manifests (repo_id, name, digest, media_type, size, content_size)
+SELECT sqlc.arg(to_repo_id)::bigint, sqlc.arg(to_name)::text, m.digest, m.media_type, m.size, m.content_size
+  FROM ollama_manifests m
+ WHERE m.repo_id = sqlc.arg(from_repo_id)::bigint AND m.name = sqlc.arg(from_name)::text AND m.digest = ANY(sqlc.arg(digests)::bytea[])
+ON CONFLICT (repo_id, name, digest) DO NOTHING;
+
+-- name: OllamaCopyReferences :execrows
+-- The references of the manifests OllamaCopyManifests copied, under the target's repository and name.
+INSERT INTO ollama_references (repo_id, name, manifest, target, kind, runner, format)
+SELECT sqlc.arg(to_repo_id)::bigint, sqlc.arg(to_name)::text, r.manifest, r.target, r.kind, r.runner, r.format
+  FROM ollama_references r
+ WHERE r.repo_id = sqlc.arg(from_repo_id)::bigint AND r.name = sqlc.arg(from_name)::text AND r.manifest = ANY(sqlc.arg(digests)::bytea[])
+ON CONFLICT (repo_id, name, manifest, target) DO NOTHING;

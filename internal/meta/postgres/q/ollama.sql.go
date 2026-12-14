@@ -35,6 +35,70 @@ func (q *Queries) OllamaBlobServed(ctx context.Context, arg OllamaBlobServedPara
 	return column_1, err
 }
 
+const ollamaCopyManifests = `-- name: OllamaCopyManifests :execrows
+INSERT INTO ollama_manifests (repo_id, name, digest, media_type, size, content_size)
+SELECT $1::bigint, $2::text, m.digest, m.media_type, m.size, m.content_size
+  FROM ollama_manifests m
+ WHERE m.repo_id = $3::bigint AND m.name = $4::text AND m.digest = ANY($5::bytea[])
+ON CONFLICT (repo_id, name, digest) DO NOTHING
+`
+
+type OllamaCopyManifestsParams struct {
+	ToRepoID   int64
+	ToName     string
+	FromRepoID int64
+	FromName   string
+	Digests    [][]byte
+}
+
+// The rows of the manifests a copy linked into another repository or under another name (formats/ollama.md Q-OLL-61): each row as the
+// source records it, under the target's repository and name. A row is a function of the manifest's bytes, which are the target's bytes
+// too; a manifest the target records already keeps its row.
+func (q *Queries) OllamaCopyManifests(ctx context.Context, arg OllamaCopyManifestsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, ollamaCopyManifests,
+		arg.ToRepoID,
+		arg.ToName,
+		arg.FromRepoID,
+		arg.FromName,
+		arg.Digests,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const ollamaCopyReferences = `-- name: OllamaCopyReferences :execrows
+INSERT INTO ollama_references (repo_id, name, manifest, target, kind, runner, format)
+SELECT $1::bigint, $2::text, r.manifest, r.target, r.kind, r.runner, r.format
+  FROM ollama_references r
+ WHERE r.repo_id = $3::bigint AND r.name = $4::text AND r.manifest = ANY($5::bytea[])
+ON CONFLICT (repo_id, name, manifest, target) DO NOTHING
+`
+
+type OllamaCopyReferencesParams struct {
+	ToRepoID   int64
+	ToName     string
+	FromRepoID int64
+	FromName   string
+	Digests    [][]byte
+}
+
+// The references of the manifests OllamaCopyManifests copied, under the target's repository and name.
+func (q *Queries) OllamaCopyReferences(ctx context.Context, arg OllamaCopyReferencesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, ollamaCopyReferences,
+		arg.ToRepoID,
+		arg.ToName,
+		arg.FromRepoID,
+		arg.FromName,
+		arg.Digests,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const ollamaDeleteTombstone = `-- name: OllamaDeleteTombstone :execrows
 DELETE FROM ollama_tombstones
 WHERE repo_id = $1::bigint AND name = $2::text AND digest = $3::bytea
@@ -528,6 +592,51 @@ func (q *Queries) OllamaStoredTags(ctx context.Context, arg OllamaStoredTagsPara
 			return nil, err
 		}
 		items = append(items, tag)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const ollamaTagTargets = `-- name: OllamaTagTargets :many
+SELECT i.path::text AS path, i.blob_sha256::bytea AS digest
+  FROM items i
+ WHERE i.repo_id = $1::bigint AND i.path = ANY($2::text[]) AND i.kind = 'file' AND i.trashed_at IS NULL
+UNION ALL
+SELECT e.path::text, e.blob_sha256::bytea
+  FROM remote_cache_entries e
+ WHERE e.repo_id = $1::bigint AND e.path = ANY($2::text[]) AND e.kind = 'metadata'
+   AND e.blob_sha256 IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM items x WHERE x.repo_id = e.repo_id AND x.path = e.path AND x.kind = 'file' AND x.trashed_at IS NULL)
+ ORDER BY 1
+`
+
+type OllamaTagTargetsParams struct {
+	RepoID int64
+	Paths  []string
+}
+
+type OllamaTagTargetsRow struct {
+	Path   string
+	Digest []byte
+}
+
+// The manifests the tags at the paths name (formats/ollama.md R-OLL-005, Q-OLL-61): a local tag item's blob, or a remote's stored tag
+// document, whose bytes are the manifest. The copy of a tag starts its closure here.
+func (q *Queries) OllamaTagTargets(ctx context.Context, arg OllamaTagTargetsParams) ([]OllamaTagTargetsRow, error) {
+	rows, err := q.db.Query(ctx, ollamaTagTargets, arg.RepoID, arg.Paths)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OllamaTagTargetsRow{}
+	for rows.Next() {
+		var i OllamaTagTargetsRow
+		if err := rows.Scan(&i.Path, &i.Digest); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

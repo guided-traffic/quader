@@ -259,11 +259,31 @@ CREATE INDEX ollama_references_target ON ollama_references (repo_id, name, targe
   again alone
   ([Q-STOR-744](../storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal), [Q-STOR-757](../storage.md#q-stor-757--a-purge-leaves-a-path-that-holds-a-live-item-again)).
 - `ollama_tombstones` holds the manifests a restore's journal replay withheld (R-OLL-020).
+- **A copy is a push of the same manifest** ([storage.md](../storage.md) R-STOR-019, R-STOR-119). A tag is copied with its closure: the
+  manifest it names, a model's config and layers, and a list's children, each stored as a blob of the name, with their configs and
+  layers ([Q-OLL-61](#q-oll-61--a-copied-tag-takes-its-manifest-a-lists-children-and-their-blobs-and-may-be-renamed)). It may land
+  under another name and tag: digests do not change, so every path is the target name's. The platform links the items to the same
+  blobs and reads no byte; the target writes the source's manifest and reference rows under its name, and a new tag publishes a version
+  (package ownership and, for the name's first version, the auto claim); a tag the target holds already stays its version. A move removes
+  every item of the closure from the source with the reason `move`; when another tag of the source still names part of it (a list's child
+  that is a tagged model too, a layer two models share), the removal hook refuses the blob as a delete would (Q-OLL-19), and the move is
+  refused whole with 409 `ollama_referenced` (measured in `ollamalocal` on 2026-12-14). A closure of more than 4096 manifests is refused (`copy_not_supported`), a
+  manifest withheld after a restore with `ollama_manifest_unknown`, and a target name or tag outside the grammar with `invalid_name` or
+  `invalid_version`. A remote copies only what its clients pulled: an item its cache does not hold is refused with `ollama_not_cached`
+  ([Q-OLL-62](#q-oll-62--a-remote-copies-only-what-it-cached)).
 
 Acceptance criteria:
 
 - Unit with the kit's memory host: a push of a model writes its manifest row and one reference per blob; removing its last tag removes
   the manifest and the blobs no other manifest of the name references, and keeps a shared one.
+- A list's tag copied under another name into another local repository is pulled there with its child and blobs (integration area
+  `ollamalocal`).
+
+- **Built** (M8-12, the copy): `VersionClosure` and `OnItemsCopied` of [copy.go](../../../internal/formats/ollama/copy.go) over the
+  port's `TagTargets` and `CopyManifests` ([formatdata/ollama/copy.go](../../../internal/formatdata/ollama/copy.go), the statements
+  `OllamaTagTargets`, `OllamaCopyManifests` and `OllamaCopyReferences` of [ollama.sql](../../../internal/meta/postgres/queries/ollama.sql));
+  `Descriptor.CopyRenames`. Unit: kit check 31 (a list with its child), `TestR_STOR_119_TheClosureOfAnOllamaTag`; integration:
+  `TestR_STOR_119_AnOllamaListIsCopiedUnderAnotherNameWithItsChild` of `ollamalocal`.
 
 ### R-OLL-006 · The token handshake on a bound host
 Priority: **P2** · Covers: quader-only
@@ -1231,6 +1251,39 @@ withhold a model a person restored from the trash on purpose.
 
 **Choice:** (a). The Bastion feed yields no entry for the event, as for OCI's. **Applied in the spec:** R-OLL-020; [storage.md](../storage.md)
 R-STOR-023.
+
+### Q-OLL-61 · A copied tag takes its manifest, a list's children and their blobs, and may be renamed
+
+Status: **Decided by the development agent** on 2026-12-14 (package M8-12) — selected from the options below; it stands until the owner
+objects. **Built.**
+
+Context: a tag's version row leads with the tag item alone; the manifest, a list's children and the blobs belong to no version
+(R-OLL-005). A copy of the version's items would leave a tag in the target that names nothing it holds.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A `VersionCopier` that walks the source's rows from the tag: the manifest, a list's children as blobs, every config and layer, bounded at 4096 manifests; the target's rows copied by SQL; renames allowed (chosen) | The target serves the tag whole at the commit; no byte read; the same rule as OCI's (Q-OCI-336); a promotion may rename (`team/llama:rc` to `prod/llama:1`) | A walk per copied tag |
+| (b) The items of the version row | Nothing to build | The tag names a manifest the target does not hold |
+| (c) No renames | The paths stay the source's | A promotion into a repository whose names differ is impossible, which OCI allows |
+
+**Choice:** (a). The rename is stated once, `Descriptor.CopyRenames`, which the format list and the platform's check read. **Applied in
+the spec:** R-OLL-005; [storage.md](../storage.md) R-STOR-119.
+
+### Q-OLL-62 · A remote copies only what it cached
+
+Status: **Decided by the development agent** on 2026-12-14 (package M8-12) — selected from the options below; it stands until the owner
+objects. **Built.**
+
+Context: a remote holds the tag document, the manifest and the blobs its clients pulled; a list's child for another runner may never have
+been fetched.
+
+| Option | For | Against |
+|---|---|---|
+| (a) An item of the closure the cache does not hold refuses the copy, item by item, with `ollama_not_cached` (chosen) | The target never holds a tag that names what it lacks; the message names what to pull first; as OCI's `oci_not_cached` | A list is copied only once every child was pulled |
+| (b) The copy fetches what is missing | One step for the user | A copy that waits on an upstream, inside a transaction that must not (R-ARCH-019) |
+
+**Choice:** (a). A remote's tag is a cached document, no item: the target's tag item is linked to the manifest item the document names.
+**Applied in the spec:** R-OLL-005.
 
 ## What this does not cover
 

@@ -281,6 +281,9 @@ func (s *Store) RecordPublished(ctx context.Context, tx meta.Tx, in rows.Publish
 		"format": "ollama", "unit": in.Name,
 	}
 	audit.PublishGuards(details, in.Claim, in.ShadowUndetermined)
+	if in.CopiedFrom != "" {
+		details["copiedFrom"] = in.CopiedFrom
+	}
 	raw, err := json.Marshal(details)
 	if err != nil {
 		return err

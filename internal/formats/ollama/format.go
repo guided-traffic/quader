@@ -104,7 +104,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 			Bastion: catalog.BastionFacts{ErrorShape: catalog.ShapeDistribution, ReplayHeaders: []string{"Docker-Content-Digest"}},
 		},
 		ContractVersion: formats.ContractVersion,
-		NoCopy:          "a copy must take a model's tag with its manifest and blobs, which no copier of the format does yet",
+		CopyRenames:     true,
 		Names:           names{},
 		Clients:         []formats.Client{{ID: ClientOllama, DisplayName: "Ollama"}},
 		PropertyPrefix:  "ollama.",

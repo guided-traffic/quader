@@ -195,6 +195,50 @@ func (t *twin) TagsPointingAt(_ context.Context, _ formats.Tx, _ int64, name str
 	return out, nil
 }
 
+// TagTargets reads a tag item of the bound host, else a remote's listed tag by its document, as the PostgreSQL port reads the items
+// table and the remote's cache entries.
+func (t *twin) TagTargets(ctx context.Context, _ formats.Tx, _ int64, paths []string) (map[string][32]byte, error) {
+	out := map[string][32]byte{}
+	for _, p := range paths {
+		if t.host != nil {
+			it, ok, err := t.host.Items().Stat(ctx, t.host.Ref(), formats.Path{Path: p})
+			if err != nil {
+				return nil, err
+			}
+			if ok && !it.Folder && len(it.Digests.SHA256) == 32 {
+				out[p] = [32]byte(it.Digests.SHA256)
+				continue
+			}
+		}
+		t.mu.Lock()
+		for _, v := range t.remote.versions {
+			if TagPath(v.name, v.tag) == p {
+				out[p] = sha256.Sum256(v.doc)
+			}
+		}
+		t.mu.Unlock()
+	}
+	return out, nil
+}
+
+// CopyManifests writes the source's rows under the target name; the twin keeps one repository's rows, so a copy under the same name
+// changes nothing.
+func (t *twin) CopyManifests(_ context.Context, _ formats.Tx, in rows.ManifestCopy) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, d := range in.Digests {
+		m, ok := t.manifests[mkey{in.FromName, d}]
+		k := mkey{in.ToName, d}
+		if _, have := t.manifests[k]; !ok || have {
+			continue
+		}
+		m.Name, m.RepoID = in.ToName, in.ToRepoID
+		t.manifests[k] = m
+		t.refs[k] = append([]rows.Reference(nil), t.refs[mkey{in.FromName, d}]...)
+	}
+	return nil
+}
+
 func (t *twin) RemoveManifest(_ context.Context, _ formats.Tx, _ int64, name string, d [32]byte) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -541,6 +585,22 @@ func pushModel(name, tag, seed string) func(h *formattest.Host) error {
 		cfg, layers := model(seed)
 		putBlobs(h, name, append([]blob{cfg}, layers...)...)
 		r, err := pushManifest(h, name, tag, TypeModel, manifestOf(cfg, layers))
+		if err == nil && r.Code != http.StatusCreated {
+			err = fmt.Errorf("push %s:%s: %d %s", name, tag, r.Code, r.Body.String())
+		}
+		return err
+	}
+}
+
+// pushList stores the blobs of the seed's model and the model itself as blobs of the name, as a list's child is stored (Q-OLL-8), and
+// pushes a list naming it as the tag.
+func pushList(name, tag, seed string) func(h *formattest.Host) error {
+	return func(h *formattest.Host) error {
+		bind(h)
+		cfg, layers := model(seed)
+		child := manifestOf(cfg, layers)
+		putBlobs(h, name, cfg, layers[0], layers[1], blob{data: child})
+		r, err := pushManifest(h, name, tag, TypeList, listOf(child))
 		if err == nil && r.Code != http.StatusCreated {
 			err = fmt.Errorf("push %s:%s: %d %s", name, tag, r.Code, r.Body.String())
 		}

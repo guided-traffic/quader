@@ -26,6 +26,12 @@ type Store interface {
 	ReferencedBy(ctx context.Context, tx formats.Tx, repoID int64, name string, target [32]byte) ([][32]byte, error)
 	// TagsPointingAt lists the tags of a name whose item holds the manifest with the digest.
 	TagsPointingAt(ctx context.Context, tx formats.Tx, repoID int64, name string, digest [32]byte) ([]string, error)
+	// TagTargets returns, for the tag paths among the given ones that the repository holds, the digest of the manifest each names: a
+	// local tag item's content, or a remote's stored tag document.
+	TagTargets(ctx context.Context, tx formats.Tx, repoID int64, paths []string) (map[string][32]byte, error)
+	// CopyManifests writes the rows of the manifests a copy linked, and their references, under the target in tx; a manifest the target
+	// records already keeps its row (Q-OLL-61).
+	CopyManifests(ctx context.Context, tx formats.Tx, in rows.ManifestCopy) error
 	// RemoveManifest deletes a manifest's row and its references in tx.
 	RemoveManifest(ctx context.Context, tx formats.Tx, repoID int64, name string, digest [32]byte) error
 	// RecordPublished records package.published of a push in tx.

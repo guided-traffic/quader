@@ -1051,6 +1051,9 @@ const (
 	CodeOllamaSizeInvalid = "ollama_size_invalid"
 	// CodeOllamaReferenced: DENIED (Conflict), a removal of a blob or a model that a manifest of the name still names (R-OLL-005).
 	CodeOllamaReferenced = "ollama_referenced"
+	// CodeOllamaNotCached: a copy of a tag from a remote repository whose cache does not hold a manifest, a list's child or a blob the
+	// tag needs (Conflict, formats/ollama.md Q-OLL-62). No registry route answers it.
+	CodeOllamaNotCached = "ollama_not_cached"
 )
 
 // Codes of the PyPI format (formats/pypi.md R-PYPI-005, R-PYPI-009, R-PYPI-010, R-PYPI-026). The upload answers each as one line of text,
@@ -1618,6 +1621,7 @@ var registry = []CodeInfo{
 	{CodeOllamaManifestInvalid, Invalid, "Ollama manifest invalid", "The manifest is not one Quader accepts: not strict JSON of a model or a model list, a type other than the two, a descriptor without a digest, a size or a media type, more than 1,024 layers or children, or a tag outside Ollama's grammar."},
 	{CodeOllamaManifestBlobUnknown, Invalid, "Ollama manifest names an unknown blob", "The manifest names a config, a layer or a child that the repository does not hold under this model at the size the manifest declares, or a child that is no model whose blobs are stored. The detail names the first."},
 	{CodeOllamaSizeInvalid, TooLarge, "Ollama content too large", "The manifest is larger than 4 MiB, or the blob or the repository's quota exceeds a size limit."},
+	{CodeOllamaNotCached, Conflict, "Ollama model not cached", "The remote repository the tag is copied from has not cached every item the model needs: a list's child, a config or a layer no client pulled through it. Pull the tag through the remote first, or copy it from a repository that holds it whole."},
 	{CodeOllamaReferenced, Conflict, "Ollama blob or model referenced", "The blob or the model is named by a manifest of the same model that stays; delete the tag or the list that names it first."},
 	{CodeInvalidFilename, Invalid, "Invalid distribution file name", "The file name is not a wheel's ({name}-{version}(-{build})?-{python}-{abi}-{platform}.whl) nor a source distribution's ({name}-{version}.tar.gz or .zip), is longer than 255 bytes, or names another project or version than the upload's form or the file's own metadata. Nothing was stored."},
 	{CodeInvalidDistribution, Invalid, "Invalid distribution", "The archive is not one Quader reads: not a valid zip or gzip-compressed tar, an entry beyond its bound or outside the archive, no metadata file or two at the top, or a metadata file without its Name, Version or Metadata-Version. The detail names the first. Nothing was stored."},

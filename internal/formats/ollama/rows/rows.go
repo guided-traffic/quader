@@ -48,10 +48,22 @@ type Published struct {
 	Actor   string
 	// Claim is the outcome of the name's auto claim, "" when the version is not the first.
 	Claim string
+	// CopiedFrom is the repository ("<project>/<key>") a copy took the version from, "" for a push (storage.md R-STOR-019).
+	CopiedFrom string
 	// ShadowUndetermined says that the shadowing check of the first version could not determine its answer; Shadowed are the pairs of a
 	// virtual repository and its remote member whose name the version shadows (R-REPO-048).
 	ShadowUndetermined bool
 	Shadowed           []ShadowPair
+}
+
+// ManifestCopy names the manifests whose rows a copy writes again under the target (formats/ollama.md Q-OLL-61): each row and its
+// references as the source records them.
+type ManifestCopy struct {
+	FromRepoID int64
+	FromName   string
+	ToRepoID   int64
+	ToName     string
+	Digests    [][32]byte
 }
 
 // ShadowPair names a virtual repository and its remote member, both "<project>/<key>".
