@@ -434,7 +434,14 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    RS-14 landed the same day: `POST /api/v1/system/caches/flush` empties every in-process cache on every replica through the area `cache`
    and invalidates every remote's misses, no Valkey key (R-OPS-047, Q-OPS-483, Q-OPS-484, Q-API-553); a remote's or virtual's settings
    carry **Cache** with **Invalidate cache**, everything by default, prefix and scope under **Advanced** (R-UI-011, Q-UI-2098, Q-UI-2099:
-   no button for the installation-wide flush). What it left: the manual's repository pages stand at their word limit.
+   no button for the installation-wide flush). What it left: the manual's repository pages stand at their word limit. RS-9 and RS-10
+   landed the same day: the spec's status lines say what is built (R-API-048, R-UI-028, R-SIG-028, Q-CUR-22, the command-line logins;
+   R-STOR-008 and R-HA-013/022 excepted), the import has no end-to-end test by the owner's rule of 2026-11-20; a virtual repository lists
+   another virtual of its format, `effectiveMembers` expands depth first with each entry's chain, `virtual_cycle` and `virtual_too_deep`
+   (`repositories.max_virtual_depth`, default 5), two saves cannot close a cycle (`pg_advisory_xact_lock(4, 1)`), the picker offers
+   virtual candidates and shows the order through them (R-REPO-018's model, R-UI-022, Q-REPO-581 to Q-REPO-583, Q-API-554, Q-UI-2101).
+   Requests do not pass a nested virtual until RS-11: routing leaves a virtual member out, and the readers R-REPO-018 names read the flat
+   list. What it left: a deploy target must still be a direct local member (RS-11's); the repositories manual page is at its word limit.
 
 ## 2 · Open work
 
