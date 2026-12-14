@@ -14184,6 +14184,36 @@ flowchart LR
 **Choice:** (b), with (a) for what is left. A kept item is reported at level `info` as `kept_in_source`; the version is `done`.
 **Applied in the spec:** R-STOR-019; [formats/oci.md](formats/oci.md) R-OCI-059, [formats/ollama.md](formats/ollama.md) R-OLL-005.
 
+
+### Q-STOR-779 · A signature attachment whose carrier is in the trash counts nowhere until the restore
+
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built
+(package M8-L1). Closes H-3509 of [signatures.md](signatures.md).
+
+Context: the trash keeps an item's row, and with it the attachment of a signature file it carries, so that the restore needs no rewrite
+([signatures.md](signatures.md) Q-SIG-498). Until the purge, a file stayed shown as signed by a signature file in the trash, and a signature
+gate counted it. The trash's own rule is that a trashed item is gone for every reader (R-STOR-022).
+
+```mermaid
+flowchart LR
+  D["delete tool.tar.gz.asc"] --> T["item trashed; attachment row kept"]
+  T --> R1["readers: file and version signatures, trust, gate,<br/>findings, object holders: skip it"]
+  T --> K["bookkeeping: copy, orphan sweep, trust forgetting,<br/>reaching projects: still see it"]
+  T -- restore --> L["item live: the same row counts again"]
+  T -- purge --> X["item row deleted: the attachment cascades"]
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each reader skips an attachment whose carrier item is trashed, by the predicate the queries write for every item (`NOT EXISTS … trashed_at IS NOT NULL`) (chosen) | No migration, no row changes on trash or restore; a reader states what it counts where its other trash checks stand | The predicate is repeated in fifteen statements |
+| (b) A view of the live attachments that the readers read | One definition | A view's columns are fixed when it is made, so every later column of the table rebuilds it in the same migration; a reader of the view no longer shows what it skips |
+| (c) The trash deletes the attachment, the restore writes it again | Readers unchanged | The restore runs the detection again, and a verdict that held can come back as another (Q-SIG-498 (c)) |
+
+**Choice:** (a). The bookkeeping that must see a trashed carrier reads the table as before: the copy's attachment step (its sources are
+live), the sweep of orphaned signatures (a trashed carrier keeps its signature for the restore), the trust's forgetting and its reaching
+projects (a restore needs no new computation), the issuing job's rows (`issued`, whose carrier is a live version's lead item) and the
+release list of a block ([signatures.md](signatures.md) Q-SIG-424: a trashed release can come back). **Applied in the spec:** [signatures.md](signatures.md) R-SIG-004.
+
 ## What this does not cover
 
 ### H-11 · Object-store principals bypass Quader's authorization and integrity checks

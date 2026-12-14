@@ -39,7 +39,8 @@ SELECT s.role, o.scheme, s.state, COALESCE(s.signer->>'identity', '')::text AS i
   FROM signatures s
   JOIN signature_objects o ON o.sha256 = s.object_sha256
  WHERE s.subject_sha256 = sqlc.arg(subject)::bytea AND s.identity_id IS NULL
-   AND EXISTS (SELECT 1 FROM signature_attachments a WHERE a.signature_id = s.id AND a.repo_id = sqlc.arg(repo_id)::bigint)
+   AND EXISTS (SELECT 1 FROM signature_attachments a WHERE NOT EXISTS (SELECT 1 FROM items tc WHERE tc.id = a.item_id AND tc.trashed_at IS NOT NULL)
+                AND a.signature_id = s.id AND a.repo_id = sqlc.arg(repo_id)::bigint)
  ORDER BY s.id
  LIMIT 64;
 

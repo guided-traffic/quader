@@ -282,7 +282,9 @@ CREATE INDEX signature_attachments_repo_name ON signature_attachments (repo_id, 
 
 - **An attachment follows its carrier.** When the item that carries the original goes (a delete, the trash, an eviction of a remote's
   cache), its attachment goes with it (`ON DELETE CASCADE` of `item_id`; the trash keeps the item row and so the attachment, as R-OCI-018
-  keeps the format's rows); a format's cascade removes the carriers of a subject it removes (R-SIG-025).
+  keeps the format's rows); a format's cascade removes the carriers of a subject it removes (R-SIG-025). An attachment whose carrier is
+  in the trash counts nowhere until the restore: the readers of a file's and a version's signatures, of the trust, the gate, the findings
+  and the holders of an object skip it ([storage.md](storage.md) Q-STOR-779).
 - **A copy takes its items' attachments along** ([storage.md](storage.md) R-STOR-019,
   [Q-STOR-764](storage.md#q-stor-764--a-copy-takes-the-signatures-of-its-items-along)): each attachment of a copied source item is
   recorded on the target item linked to the same blob, at the target's path and under the target's package name, in the copy's
@@ -8006,7 +8008,8 @@ sequenceDiagram
 ### Q-SIG-498 · A restored signature file's attachment comes back with it; hiding a trashed carrier stays open
 
 Status: **Decided by the development agent on 2026-12-14** in building package M8-P2 — selected from the options below; it stands until
-the owner objects. The restore half is built by the trash's own rows; the hiding half is H-3509.
+the owner objects. The restore half is built by the trash's own rows; the hiding half is built since M8-L1
+([storage.md](storage.md) Q-STOR-779), which closed H-3509.
 
 Context: an attachment row keeps the trashed carrier's `item_id` [V], and the restore of storage.md R-STOR-023 clears the trash fields of
 the same item rows ([trash_restore.sql](../../internal/meta/postgres/queries/trash_restore.sql) `UntrashItems`), so the attachment needs no
@@ -8019,7 +8022,7 @@ gate, release and view queries) [V, a count of the statements naming the table].
 | (b) The readers skip a trashed carrier now, in the restore's package | Closes H-3509 | Every trust and gate query changes in a package about the trash; each needs its own test |
 | (c) The trash removes the attachment and the restore writes it again | No reader changes | The restore re-runs the check, and a verdict that was valid can come back as another |
 
-**Choice:** (a). **Applied in the spec:** H-3509.
+**Choice:** (a). **Applied in the spec:** R-SIG-004 (the hiding half by Q-STOR-779).
 
 ## What this does not cover
 
@@ -8263,15 +8266,3 @@ Subject: an auditor who reviews releases after blocking a signer ([H-1223](../se
 Closed by [Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself): the section lists every release of the repositories the reader reads, filtered by repository and by a signer or an
 anchor, and a release names its artifact as its pages do. What remains: a release whose repository holds no stored file of its bytes any
 more is named by its digest alone.
-
-### H-3509 · A signature file in the trash can still counts as attached
-
-Component: the attachments of a signature (R-SIG-004) and the readers of `signature_attachments` (a file's and a version's signatures, the
-trust and gate queries, the holders of a signature object). Subject: a signature file of a local repository that a person deleted while the
-trash can is enabled ([storage.md](storage.md) R-STOR-022), and a Maven or Helm signature that went to the trash with its artifact. The
-attachment row keeps the trashed carrier's `item_id`, so the restore brings it back unchanged; but no reader asks whether its carrier is
-trashed, and the file beside it is still shown as signed by it until the purge removes the row (its foreign key cascades). Live today in every
-local repository with the trash can enabled. The restore brings the attachment back with its file, since it keeps the item rows
-([Q-SIG-498](#q-sig-498--a-restored-signature-files-attachment-comes-back-with-it-hiding-a-trashed-carrier-stays-open)). What closes it:
-the readers of attachments with a carrier item skip a trashed one
-(`TestR_SIG_003_ASignatureIsStoredOncePerObjectAndSubjectAndAttachedPerRepository` checks only that no live carrier is left).

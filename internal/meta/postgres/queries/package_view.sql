@@ -208,7 +208,8 @@ WITH walk AS (
                                OR s.subject_sha256 IN (SELECT i.blob_sha256 FROM items i
                                                         WHERE i.version_id = lv.id AND i.kind = 'file' AND i.trashed_at IS NULL)
             WHERE lv.id = g.latest_vid AND s.role IN ('publisher', 'provenance') AND s.state = 'valid'
-              AND EXISTS (SELECT 1 FROM signature_attachments a WHERE a.signature_id = s.id AND a.repo_id = lp.repo_id)
+              AND EXISTS (SELECT 1 FROM signature_attachments a WHERE NOT EXISTS (SELECT 1 FROM items tc WHERE tc.id = a.item_id AND tc.trashed_at IS NOT NULL)
+                          AND a.signature_id = s.id AND a.repo_id = lp.repo_id)
               AND (SELECT t.state FROM signature_trust t
                     WHERE t.signature_id = s.id AND (t.project_id IS NULL OR t.project_id = lr.project_id)
                     ORDER BY t.project_id NULLS LAST LIMIT 1) IN ('internal', 'public')))
@@ -1148,7 +1149,8 @@ SELECT lv.id AS version_id,
                        ORDER BY t.project_id NULLS LAST LIMIT 1) x
  WHERE lv.id = ANY(sqlc.arg(version_ids)::bigint[])
    AND s.role IN ('publisher', 'provenance') AND s.state = 'valid'
-   AND EXISTS (SELECT 1 FROM signature_attachments a WHERE a.signature_id = s.id AND a.repo_id = lp.repo_id)
+   AND EXISTS (SELECT 1 FROM signature_attachments a WHERE NOT EXISTS (SELECT 1 FROM items tc WHERE tc.id = a.item_id AND tc.trashed_at IS NOT NULL)
+                AND a.signature_id = s.id AND a.repo_id = lp.repo_id)
    AND x.trust IN ('internal', 'public')
  GROUP BY lv.id
  ORDER BY lv.id;

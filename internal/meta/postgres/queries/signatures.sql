@@ -205,7 +205,8 @@ SELECT id, object_sha256, part, subject_sha256, COALESCE(subject_name, '')::text
 -- name: SignatureAttachments :many
 -- Where one signature is attached, by repository and location.
 SELECT repo_id, signature_id, location, COALESCE(item_id, 0)::bigint AS item_id, source, COALESCE(name, '')::text AS name, created_at
-  FROM signature_attachments WHERE signature_id = sqlc.arg(signature_id)::bigint
+  FROM signature_attachments a
+ WHERE a.signature_id = sqlc.arg(signature_id)::bigint AND NOT EXISTS (SELECT 1 FROM items tc WHERE tc.id = a.item_id AND tc.trashed_at IS NOT NULL)
  ORDER BY repo_id, location;
 
 -- name: SignatureAttachmentsUnder :many
@@ -213,7 +214,7 @@ SELECT repo_id, signature_id, location, COALESCE(item_id, 0)::bigint AS item_id,
 SELECT a.repo_id, a.signature_id, a.location, COALESCE(a.item_id, 0)::bigint AS item_id, a.source, COALESCE(a.name, '')::text AS name,
        a.created_at, s.subject_sha256
   FROM signature_attachments a
-  JOIN signatures s ON s.id = a.signature_id
+  JOIN signatures s ON s.id = a.signature_id AND NOT EXISTS (SELECT 1 FROM items tc WHERE tc.id = a.item_id AND tc.trashed_at IS NOT NULL)
  WHERE a.repo_id = sqlc.arg(repo_id)::bigint AND a.name = sqlc.arg(name)::text
  ORDER BY a.location, a.signature_id;
 

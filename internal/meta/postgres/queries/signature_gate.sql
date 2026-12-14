@@ -21,7 +21,8 @@ SELECT s.id, s.subject_sha256, s.state, s.key_ids,
                       LIMIT 1) AS t ON true
  WHERE s.subject_sha256 = ANY(sqlc.arg(subjects)::bytea[])
    AND s.role IN ('publisher', 'provenance')
-   AND EXISTS (SELECT 1 FROM signature_attachments a WHERE a.signature_id = s.id AND a.repo_id = ANY(sqlc.arg(repo_ids)::bigint[]))
+   AND EXISTS (SELECT 1 FROM signature_attachments a WHERE NOT EXISTS (SELECT 1 FROM items tc WHERE tc.id = a.item_id AND tc.trashed_at IS NOT NULL)
+                AND a.signature_id = s.id AND a.repo_id = ANY(sqlc.arg(repo_ids)::bigint[]))
  ORDER BY s.id;
 
 -- name: SignatureGateFetches :many

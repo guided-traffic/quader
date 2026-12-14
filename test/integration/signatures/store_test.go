@@ -123,12 +123,31 @@ func TestR_SIG_003_ASignatureIsStoredOncePerObjectAndSubjectAndAttachedPerReposi
 		}
 	})
 	// The signature file goes to the trash can (R-STOR-022) and its attachment stays with its trashed row, for the restore; the purge
-	// removes both. That a reader still lists the attachment of a trashed carrier is H-3509 on signatures.md.
+	// removes both. The file's report no longer lists it (Q-STOR-779).
 	t.Run("a deleted signature file takes its attachment", func(t *testing.T) {
+		listed := func() int {
+			t.Helper()
+			a := e.st.Do(e.r, "GET", "/api/v1/projects/web/repositories/files-other/signatures?path=tools/tool.tar.gz", e.tok, nil)
+			var rep struct{ Signatures []json.RawMessage }
+			if a.Status != http.StatusOK || json.Unmarshal(a.Body, &rep) != nil {
+				t.Fatalf("the file's signatures: %d %s", a.Status, a.Body)
+			}
+			return len(rep.Signatures)
+		}
+		if n := listed(); n != 1 {
+			t.Fatalf("the file lists %d signatures before the delete, want 1", n)
+		}
 		e.remove("files-other", "tools/tool.tar.gz.asc")
 		if n := e.count(`SELECT count(*) FROM signature_attachments a JOIN repositories r ON r.id = a.repo_id JOIN items i ON i.id = a.item_id
 			WHERE r.key = 'files-other' AND i.trashed_at IS NULL`); n != "0" {
 			t.Fatalf("%s attachments of a live file left in files-other", n)
+		}
+		if n := e.count(`SELECT count(*) FROM signature_attachments a JOIN repositories r ON r.id = a.repo_id JOIN items i ON i.id = a.item_id
+			WHERE r.key = 'files-other' AND i.trashed_at IS NOT NULL`); n != "1" {
+			t.Fatalf("%s attachments kept with the trashed signature file, want 1 for the restore", n)
+		}
+		if n := listed(); n != 0 {
+			t.Errorf("the file lists %d signatures after its signature file went to the trash, want 0", n)
 		}
 	})
 }

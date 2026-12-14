@@ -41,7 +41,8 @@ func (q *Queries) SignatureAttachIssued(ctx context.Context, arg SignatureAttach
 
 const signatureAttachments = `-- name: SignatureAttachments :many
 SELECT repo_id, signature_id, location, COALESCE(item_id, 0)::bigint AS item_id, source, COALESCE(name, '')::text AS name, created_at
-  FROM signature_attachments WHERE signature_id = $1::bigint
+  FROM signature_attachments a
+ WHERE a.signature_id = $1::bigint AND NOT EXISTS (SELECT 1 FROM items tc WHERE tc.id = a.item_id AND tc.trashed_at IS NOT NULL)
  ORDER BY repo_id, location
 `
 
@@ -88,7 +89,7 @@ const signatureAttachmentsUnder = `-- name: SignatureAttachmentsUnder :many
 SELECT a.repo_id, a.signature_id, a.location, COALESCE(a.item_id, 0)::bigint AS item_id, a.source, COALESCE(a.name, '')::text AS name,
        a.created_at, s.subject_sha256
   FROM signature_attachments a
-  JOIN signatures s ON s.id = a.signature_id
+  JOIN signatures s ON s.id = a.signature_id AND NOT EXISTS (SELECT 1 FROM items tc WHERE tc.id = a.item_id AND tc.trashed_at IS NOT NULL)
  WHERE a.repo_id = $1::bigint AND a.name = $2::text
  ORDER BY a.location, a.signature_id
 `

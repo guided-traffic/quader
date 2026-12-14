@@ -133,7 +133,7 @@ RETURNING kind, value, COALESCE(issuer, '')::text AS issuer;
 -- blocked (kind blocked).
 SELECT DISTINCT r.id AS repo_id, pr.key AS project_key, r.key AS repo_key, r.format
   FROM signature_attachments a
-  JOIN signatures s ON s.id = a.signature_id
+  JOIN signatures s ON s.id = a.signature_id AND NOT EXISTS (SELECT 1 FROM items tc WHERE tc.id = a.item_id AND tc.trashed_at IS NOT NULL)
   JOIN repositories r ON r.id = a.repo_id
   JOIN project pr ON pr.id = r.project_id
  WHERE ('invalid' = ANY(sqlc.arg(kinds)::text[]) AND s.state = 'invalid')
@@ -160,7 +160,7 @@ SELECT f.signature_id, f.kind, f.scheme, f.role, f.reason, f.signer, f.subject_s
           JOIN signature_objects o ON o.sha256 = s.object_sha256
          WHERE t.state = 'blocked' AND t.project_id IS NULL AND 'blocked' = ANY(sqlc.arg(kinds)::text[])) AS f
  WHERE EXISTS (SELECT 1 FROM signature_attachments a
-                WHERE a.signature_id = f.signature_id
+                WHERE a.signature_id = f.signature_id AND NOT EXISTS (SELECT 1 FROM items tc WHERE tc.id = a.item_id AND tc.trashed_at IS NOT NULL)
                   AND (sqlc.arg(all_repos)::boolean OR a.repo_id = ANY(sqlc.arg(repo_ids)::bigint[]))
                   AND (sqlc.arg(repo_id)::bigint = 0 OR a.repo_id = sqlc.arg(repo_id)::bigint))
    AND (sqlc.arg(q)::text = '' OR COALESCE(f.signer::text, '') ~ sqlc.arg(q)::text
@@ -180,7 +180,7 @@ SELECT x.signature_id, x.repo_id, x.project_key, x.repo_key, x.format, x.path
           FROM (SELECT DISTINCT a.signature_id, r.id AS repo_id, pr.key AS project_key, r.key AS repo_key, r.format,
                        COALESCE(i.path, '')::text AS path
                   FROM signature_attachments a
-                  JOIN signatures s ON s.id = a.signature_id
+                  JOIN signatures s ON s.id = a.signature_id AND NOT EXISTS (SELECT 1 FROM items tc WHERE tc.id = a.item_id AND tc.trashed_at IS NOT NULL)
                   JOIN repositories r ON r.id = a.repo_id
                   JOIN project pr ON pr.id = r.project_id
                   LEFT JOIN items i ON i.repo_id = a.repo_id AND i.blob_sha256 = s.subject_sha256 AND i.kind = 'file'
@@ -223,21 +223,23 @@ SELECT s.id, s.object_sha256, s.part, s.subject_sha256, COALESCE(s.subject_name,
                       ORDER BY x.project_id NULLS LAST
                       LIMIT 1) AS t ON true
  WHERE (s.subject_sha256 = ANY(sqlc.arg(subjects)::bytea[]) OR s.subject_name = ANY(sqlc.arg(subject_names)::text[]))
-   AND EXISTS (SELECT 1 FROM signature_attachments a WHERE a.signature_id = s.id AND a.repo_id = ANY(sqlc.arg(repo_ids)::bigint[]))
+   AND EXISTS (SELECT 1 FROM signature_attachments a WHERE NOT EXISTS (SELECT 1 FROM items tc WHERE tc.id = a.item_id AND tc.trashed_at IS NOT NULL)
+                AND a.signature_id = s.id AND a.repo_id = ANY(sqlc.arg(repo_ids)::bigint[]))
  ORDER BY s.id;
 
 -- name: SignatureViewAttachments :many
 -- The attachments of signatures in the repositories asked.
 SELECT repo_id, signature_id, location, COALESCE(item_id, 0)::bigint AS item_id, source, COALESCE(name, '')::text AS name, created_at
-  FROM signature_attachments
- WHERE signature_id = ANY(sqlc.arg(signature_ids)::bigint[]) AND repo_id = ANY(sqlc.arg(repo_ids)::bigint[])
+  FROM signature_attachments a
+ WHERE NOT EXISTS (SELECT 1 FROM items tc WHERE tc.id = a.item_id AND tc.trashed_at IS NOT NULL)
+   AND signature_id = ANY(sqlc.arg(signature_ids)::bigint[]) AND repo_id = ANY(sqlc.arg(repo_ids)::bigint[])
  ORDER BY signature_id, repo_id, location;
 
 -- name: SignatureObjectHolders :many
 -- The repositories that hold an attachment of a signature of the object (the permission of its download, R-SIG-034).
 SELECT DISTINCT r.id AS repo_id, pr.key AS project_key, r.key AS repo_key, r.format
   FROM signatures s
-  JOIN signature_attachments a ON a.signature_id = s.id
+  JOIN signature_attachments a ON a.signature_id = s.id AND NOT EXISTS (SELECT 1 FROM items tc WHERE tc.id = a.item_id AND tc.trashed_at IS NOT NULL)
   JOIN repositories r ON r.id = a.repo_id
   JOIN project pr ON pr.id = r.project_id
  WHERE s.object_sha256 = sqlc.arg(sha256)::bytea
@@ -307,8 +309,10 @@ SELECT s.object_sha256, s.subject_sha256, COALESCE(s.subject_name, '')::text AS 
        COALESCE(s.reason, '')::text AS reason, s.signer,
        ARRAY(SELECT DISTINCT pr.key || '/' || r.key FROM signature_attachments a
                JOIN repositories r ON r.id = a.repo_id JOIN project pr ON pr.id = r.project_id
-              WHERE a.signature_id = s.id ORDER BY 1 LIMIT sqlc.arg(max_rows)::int)::text[] AS repositories,
-       (SELECT count(DISTINCT a.repo_id) FROM signature_attachments a WHERE a.signature_id = s.id)::bigint AS repository_count
+              WHERE a.signature_id = s.id AND NOT EXISTS (SELECT 1 FROM items tc WHERE tc.id = a.item_id AND tc.trashed_at IS NOT NULL)
+              ORDER BY 1 LIMIT sqlc.arg(max_rows)::int)::text[] AS repositories,
+       (SELECT count(DISTINCT a.repo_id) FROM signature_attachments a WHERE a.signature_id = s.id
+           AND NOT EXISTS (SELECT 1 FROM items tc WHERE tc.id = a.item_id AND tc.trashed_at IS NOT NULL))::bigint AS repository_count
   FROM signatures s
   JOIN signature_objects o ON o.sha256 = s.object_sha256
  WHERE s.id = sqlc.arg(id)::bigint;
@@ -356,7 +360,8 @@ SELECT (SELECT count(*) FROM signatures WHERE due AND priority = 0)::bigint AS d
        (SELECT count(*) FROM signatures WHERE due AND priority = 3)::bigint AS due3,
        COALESCE((SELECT extract(epoch FROM now() - min(received_at)) FROM signatures WHERE due), 0)::double precision AS oldest_pending,
        (SELECT count(*) FROM signatures s WHERE s.state = 'invalid'
-           AND EXISTS (SELECT 1 FROM signature_attachments a WHERE a.signature_id = s.id))::bigint AS invalid,
+           AND EXISTS (SELECT 1 FROM signature_attachments a WHERE a.signature_id = s.id
+               AND NOT EXISTS (SELECT 1 FROM items tc WHERE tc.id = a.item_id AND tc.trashed_at IS NOT NULL)))::bigint AS invalid,
        (SELECT count(*) FROM signature_trust t, signature_settings st WHERE st.id AND t.anchor_epoch < st.anchor_epoch)::bigint AS stale,
        (SELECT tr.fetched_at FROM signature_trust_roots tr WHERE tr.name = 'trusted_root.json') AS root_fetched_at;
 
