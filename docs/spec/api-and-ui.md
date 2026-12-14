@@ -1778,7 +1778,8 @@ remain as their owners define them.)
   ADR-555; a Terraform provider by a resource's name, [formats/terraform.md](formats/terraform.md) Q-TF-82), `q` also finds a version whose
   wiki content matches, and only for a caller who may read that version's wiki in the repository whose row it is (R-AUTHZ-034,
   [Q-API-568](#q-api-568--the-package-search-finds-a-version-by-its-wiki-text-for-a-reader-of-that-wiki-ranked-below-every-other-match));
-  a hit shows its package and nothing of the wiki. `namespace` (with exactly one `format` whose names have
+  a hit shows its package and nothing of the wiki. A format's own search (`Find`) matches no wiki text, held at two tiers
+  ([Q-API-570](#q-api-570--the-description-search-is-held-to-the-artifacts-on-the-in-memory-port-and-on-the-statement)). `namespace` (with exactly one `format` whose names have
   namespaces, `GET /api/v1/formats` `namespaces`, and without `namePrefix`) lists the packages of a namespace, scope or path prefix of
   their key, so a role (key `role/<id>`) is in none; `signed=true` the packages whose latest visible version carries a verified
   signature. `q` also finds a name or display name with a word like it (a text of 4 characters or more, the ladder of
@@ -2001,6 +2002,8 @@ Acceptance criteria:
 - The list in the order of the name answers with the read of its page's names what it answers with the full aggregation, lowest and
   highest first, on the first page and after a cursor, for a reader of every repository and for one who reads a repository in part, and
   reads a bounded number of package and version rows where the full aggregation reads all of them (integration area `search`).
+- `TestR_API_029_TheDescriptionSearchStatementsFindNoWikiText` (integration area `search`, 0.2 s in the area's run): an npm, a NuGet and an Ansible
+  version whose README holds a word their description does not are found by the description and not by that word.
 
 ### R-API-030 · Client setup snippets
 Priority: **MVP** · Covers: UI-023
@@ -23735,8 +23738,8 @@ flowchart LR
 found by a version's wiki text alone has −1, so it sorts after every package found by its name, description or keywords and a wiki match
 adds nothing to a package its name found. The found versions count against the search's bound (`maxMatches`, the answer `400` of a
 search term too broad). A virtual repository shows the version of the member whose row it is, decided there, as every read of the view.
-`Find` matches only what every reader of the artifacts may read: kit check 15 searches each seeded repository by the format's wiki
-samples and fails a `Find` that finds a version ([H-3656](../security/visibility.md#h-3656--the-kit-holds-a-formats-description-search-on-its-in-memory-port-not-on-its-statement)).
+`Find` matches only what every reader of the artifacts may read
+([Q-API-570](#q-api-570--the-description-search-is-held-to-the-artifacts-on-the-in-memory-port-and-on-the-statement)).
 **Applied in the spec:** R-API-029, [authorization.md](authorization.md) R-AUTHZ-034.
 
 ### Q-API-569 · A suggestion found by a version's wiki text ranks below every match of a name
@@ -23752,6 +23755,32 @@ objects. Built: `suggestWiki` of [suggest.go](../../internal/packages/view/sugge
 **Choice:** (a). A suggestion shows its package and nothing of the wiki; the 200 versions are the oldest the format found, so a package
 whose 200 oldest matching versions the caller may not read the wiki of is not suggested and the list still finds it.
 **Applied in the spec:** R-API-062, R-API-064.
+
+### Q-API-570 · The description search is held to the artifacts on the in-memory port and on the statement
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-32) — selected from the options below; it stands until the owner
+objects. Built: `wikiFind` of [checks_wiki.go](../../internal/formats/formattest/checks_wiki.go),
+[description_wiki_test.go](../../test/integration/search/description_wiki_test.go).
+
+Context: the core keeps what a format's `Find` matched for every reader of the artifacts (Q-API-568), so a `Find` that read a README
+would tell a caller without the wiki which version holds a text. Kit check 15 searched the in-memory port alone, which production does
+not run, and the Ansible port's search answered nothing.
+
+| Tier | What runs | Formats |
+|---|---|---|
+| Kit check 15 (unit) | `Find` over the twin, by each wiki sample, on every seeded content case's repository | every format with wiki content and a view; a twin that selects by key binds the host's repository and generic rows (`BindView`) |
+| Integration area `search` | `Find` through the format's view adapter over the production data port and its statement, one version written by the port's own write | those whose `Find` reads a table: npm, NuGet, Ansible Galaxy |
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) One case per format in the area `search`, PostgreSQL alone, the version written by the data port (chosen) | The adapter, the port and the statement as production runs them | One stack for every format, 0.2 s in the area's run; a format adds a case of tens of milliseconds | The write a publish runs before the port (the archive's parse) is not run |
+| (b) A case in each format's own area | Three stacks | Beside the format's other tests | A stack and a replica per format for one search |
+| (c) Through `GET /api/v1/packages?q=` after a publish by each protocol | End to end | The publish's parse included | A replica, three protocols' publishes and Ansible's import task for one rule |
+| (d) A check of the statement's text | No run | Cheapest | Says nothing of what a column holds |
+
+**Choice:** (a). A new format whose `Find` reads a table adds its case; a format whose `Find` matches nothing (Hugging Face, Terraform)
+adds none. NuGet's twin finds nothing on the kit's host (its view rows are not the host's versions), so for NuGet the statement's case
+is the one that searches. **Applied in the spec:** R-API-029; [visibility.md](../security/visibility.md) (H-3656 closed on 2026-12-14).
 
 ### Q-API-275 · A package in a repository read in part is decided on its document
 

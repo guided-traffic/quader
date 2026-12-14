@@ -2358,6 +2358,8 @@ Acceptance criteria:
 
 - `TestR_ANS_057_CollectionsAreFoundAsOnGalaxy` (integration `ansiblelocal`, about 2 s): the namespace filter, a name before a description, a
   prefix of a word of the description, a tag, the first page by relevance, the badge and the filter of a verified version.
+- `TestR_ANS_057_TheTwinFindsAsTheStatement` (unit): the in-memory port finds by the same rule over the repositories a host binds, so kit
+  check 15 searches Ansible's description search for real (ranks in the order of the weights, not `ts_rank`'s values).
 - The web unit tests: the list sends `namespace` and `signed`, sorts by relevance while a text is searched, a row's namespace and tags are links.
 
 ### R-ANS-058 · The documentation is searched across collections

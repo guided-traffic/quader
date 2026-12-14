@@ -154,7 +154,7 @@ func TestR_API_029_Check15HoldsTheWikiSearchToTheWikiRule(t *testing.T) {
 
 // TestR_API_029_Check15HoldsTheDescriptionSearchToTheArtifacts: a format with a package view never finds a version through its
 // description search (ViewAdapter.Find) by a text only its wiki holds, since the core keeps what Find found for every caller who reads
-// the artifacts (R-API-029, R-AUTHZ-034, visibility.md H-3656): the search runs over every content case's seeded repository and the
+// the artifacts (R-API-029, R-AUTHZ-034, Q-API-570): the search runs over every content case's seeded repository and the
 // WikiSearch case's by each wiki sample. A format without a view, or without wiki content, is not searched. Unit tier, in process,
 // milliseconds: the shared fixture's tarballs of a few hundred bytes.
 func TestR_API_029_Check15HoldsTheDescriptionSearchToTheArtifacts(t *testing.T) {

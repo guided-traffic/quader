@@ -13384,10 +13384,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-227 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+228 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 227 questions</summary>
+<summary>Q-API: 228 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13618,6 +13618,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-567](spec/api-and-ui.md#q-api-567--the-approval-answers-200-and-names-a-terraform-logins-redirect) | The approval answers 200 and names a Terraform login's redirect | Decided by the development agent on 2026-12-14 (FC-30) | (a) `200 CliLoginApproved` for every kind, `redirectUrl` only for a Terraform login | — |
 | [Q-API-568](spec/api-and-ui.md#q-api-568--the-package-search-finds-a-version-by-its-wiki-text-for-a-reader-of-that-wiki-ranked-below-every-other-match) | The package search finds a version by its wiki text for a reader of that wiki, ranked below every other match | Decided by the development agent on 2026-12-14 (RS-30) | (a) An optional hook per format; the view keeps a found version while `MayReadWiki` says yes for it in the repository whose row it is, and ranks it −1 | [ADR-555](#adr-555--the-format-contract-gains-the-package-search-over-wiki-text) |
 | [Q-API-569](spec/api-and-ui.md#q-api-569--a-suggestion-found-by-a-versions-wiki-text-ranks-below-every-match-of-a-name) | A suggestion found by a version's wiki text ranks below every match of a name | Decided by the development agent on 2026-12-14 (RS-30) | (a) Rung D after statements A to C while they leave room: at most 200 versions per format with the hook, one lookup, each kept while `MayReadWiki` says yes, rank 5 | [ADR-555](#adr-555--the-format-contract-gains-the-package-search-over-wiki-text) |
+| [Q-API-570](spec/api-and-ui.md#q-api-570--the-description-search-is-held-to-the-artifacts-on-the-in-memory-port-and-on-the-statement) | The description search is held to the artifacts on the in-memory port and on the statement | Decided by the development agent on 2026-12-14 (RS-32) | (a) One case per format in the area `search`, PostgreSQL alone, the version written by the data port | — |
 
 </details>
 

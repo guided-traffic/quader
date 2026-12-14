@@ -63,8 +63,8 @@ func (m *MemStore) FindWiki(repos []string, everyRepo bool, text string, limit i
 }
 
 // FindsWikiText lets the description search of a format with a package view (Searching) match a version's README as it would match a
-// description: a caller who reads the artifacts and not the wiki would learn which version's wiki holds a text. Check 15 (visibility.md
-// H-3656, api-and-ui.md R-API-029).
+// description: a caller who reads the artifacts and not the wiki would learn which version's wiki holds a text. Check 15 (api-and-ui.md
+// Q-API-570, R-API-029).
 const FindsWikiText Defect = "finds-wiki-text"
 
 // Searcher is the test format with a package view whose description search (ViewAdapter.Find) check 15 judges: Searching wraps it, so

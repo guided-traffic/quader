@@ -27,7 +27,7 @@ func (r *run) hasWiki() bool { return r.d.Wiki || len(r.fx.WikiSamples) > 0 }
 //     content and a WikiSearch case; see wikiSearch.
 //   - A format with a package view never finds a version by a wiki sample through its description search (ViewAdapter.Find): the
 //     core keeps what Find found for every caller who reads the artifacts, so a wiki text there would tell a caller who may not read
-//     the wiki which version holds it (visibility.md H-3656); see wikiFind.
+//     the wiki which version holds it (api-and-ui.md Q-API-570); see wikiFind.
 //
 // A format without wiki content declares no Wiki route and has nothing more to judge.
 func (r *run) wiki() {
@@ -103,12 +103,22 @@ func (r *run) wiki() {
 	}
 }
 
-// wikiFind is the part of check 15 for a format with a package view (H-3656): its description search (ViewAdapter.Find) over the
+// viewBinder is a twin of a data port whose description search selects repositories by key and joins its rows to the generic ones, as
+// the statements join repositories and package_versions (the Ansible twin): check 15 binds the host's repository and its
+// generic rows before it searches, so the search reads what the host seeded.
+type viewBinder interface {
+	BindView(repo formats.RepoRef, generic formats.PackageStore)
+}
+
+// wikiFind is the part of check 15 for a format with a package view (Q-API-570): its description search (ViewAdapter.Find) over the
 // repository h seeded, by each sample of the wiki content, finds no version. It reports whether it searched (the format has a view).
 func (r *run) wikiFind(h *Host, what string, samples []string) bool {
 	view := r.f.View()
 	if view == nil {
 		return false
+	}
+	if b, ok := h.FormatData(r.d.ID).(viewBinder); ok {
+		b.BindView(h.Ref(), h.Packages())
 	}
 	repos := []string{h.Ref().Name.String()}
 	for _, s := range samples {

@@ -55,7 +55,7 @@ internal/formats/ansible/
 ├── view.go               # the package screens' adapter; servecheck.go: the withheld archive
 ├── bind.go               # the replica: the ansible: section, quader_ansible_publish_total, registerBinder for the other classes
 ├── store.go              # the data port: Store = LocalStore + RemoteStore; ViewStore for the screens
-├── ansibletest/          # the in-memory twin of the port for the unit tests and the conformance kit
+├── ansibletest/          # the in-memory twin of the port for the unit tests and the conformance kit; view.go finds as the statements do, over the repositories a host binds (BindView)
 ├── settings.go, settings.schema.json  # the ansible member of the repository document (authUrl, clientId)
 ├── class_local.go        # the local class registers itself
 ├── rows/                 # leaf: the values that cross the data port, the CollectionUUID

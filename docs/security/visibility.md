@@ -196,8 +196,10 @@ whose wiki the caller may not read (R-ANS-037). The shape of a repository for a 
 A search over wiki text answers only from wikis the caller may read. The package search's matches by name and description are an
 artifacts read; a match a format makes by wiki text (a Terraform resource's name, `formats.ViewWikiFinder`) is kept only while the
 caller may read that version's wiki in the repository whose row it is, and the hit names the package and nothing of the wiki (R-API-029,
-Q-API-568). Kit check 15 holds a format's description search (`Find`) to finding no version by a text only its wiki holds
-([H-3656](#h-3656--the-kit-holds-a-formats-description-search-on-its-in-memory-port-not-on-its-statement)).
+Q-API-568). A format's description search (`Find`) finds no version by a text only its wiki holds: kit check 15 holds its in-memory
+port, and `TestR_API_029_TheDescriptionSearchStatementsFindNoWikiText` the statements npm, NuGet and Ansible Galaxy run
+([Q-API-570](../spec/api-and-ui.md#q-api-570--the-description-search-is-held-to-the-artifacts-on-the-in-memory-port-and-on-the-statement),
+H-3656 closed on 2026-12-14).
 
 ## How a change reaches every replica
 
@@ -269,15 +271,6 @@ repository holds packages that carry their README inside the artifact: an npm ta
 README and the plugin sources of an Ansible collection archive. Whoever may download the artifact reads them, whatever the wiki
 level says; Quader cannot change an artifact's bytes without breaking every digest a client verifies. What makes it real: a README or
 documentation that is meant to stay inside while the package is public.
-
-### H-3656 · The kit holds a format's description search on its in-memory port, not on its statement
-
-Component: the package search of R-API-029. Subject: a format's view adapter `Find`, whose matches are intersected with the artifacts
-the caller may read, never with the wiki. Kit check 15 searches every content case's seeded repository by each wiki sample and fails a
-`Find` that finds a version (`testformat.FindsWikiText`), but the kit host runs the format's in-memory port: npm's, NuGet's and
-Ansible's SQL statements (`internal/formatdata`) are not what it searches. Dormant today: those statements match the description and
-the keywords, Terraform's `Find` matches nothing. What makes it real: a statement that matches the README while its in-memory port does
-not, which would let a caller who reads the artifacts and not the wiki learn which version's wiki holds a text.
 
 ### H-881 · Anyone can make a public remote repository fetch from its upstream
 

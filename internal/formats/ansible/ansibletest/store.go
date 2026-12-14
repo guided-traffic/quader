@@ -49,6 +49,11 @@ type Store struct {
 	Reindexes []int64
 	// SignatureCopies are the signature copies of the copies, in order (CopySignatures).
 	SignatureCopies []rows.SignatureCopy
+	// viewRepos are the repositories BindView bound, by key (view.go).
+	viewRepos map[string]viewRepo
+	// FindsReadme is a defect for the test of kit check 15: ViewFind matches a collection version's README as if it were its
+	// description, as a statement that read the wiki would.
+	FindsReadme bool
 }
 
 type key struct {
@@ -283,11 +288,6 @@ func (s *Store) ViewSummaries(context.Context, []int64) ([]rows.ViewSummary, err
 
 // ViewDetails returns nothing, for the same reason.
 func (s *Store) ViewDetails(context.Context, []int64, bool) ([]rows.ViewDetail, error) {
-	return nil, nil
-}
-
-// ViewFind finds nothing.
-func (s *Store) ViewFind(context.Context, []string, string, string, int) ([]rows.Found, error) {
 	return nil, nil
 }
 
