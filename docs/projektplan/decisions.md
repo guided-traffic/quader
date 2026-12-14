@@ -5,6 +5,13 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-14 · The agent harness, worked out for the next session
+
+The owner asked to be interviewed about an agent harness for Quader and quader-docs and to agree the approach before anything is
+built ("Ich möchte aber dass du mich bezüglich dieses Vorhabens interviews und wir das Vorgehen absprechen"). His thirteen answers of
+2026-12-14, verbatim, and the plan they decide are in [agent-plan.md](plans/agent-plan.md); the narrowed rule 1 is in
+[rules.md](rules.md#2--hard-rules). They move into the spec with AG-2.
+
 ## 2026-12-14 · The small runners' Docker containers in the pod's budget
 
 Asked whether the small runner class (`wds18-small`, `runs-on: self-hosted`) should run its Docker containers in the pod's cgroup

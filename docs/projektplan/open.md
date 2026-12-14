@@ -618,6 +618,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    search that finds wiki text; the UI development profile gives the anonymous class the read budget, so a render pass meets no
    `429` (Q-UI-686); the German npm file page is a render state. RS-32: the description search's SQL of npm, NuGet and Ansible is
    held to finding no version by its wiki text, and Ansible's in-memory port searches as its SQL does (Q-API-570, H-3656 closed).
+6. **The agent harness, from the next session on** (the owner, 2026-12-14: "Es soll also ausgearbeitet aber nicht bearbeitet
+   werden"): planned in [agent-plan.md](plans/agent-plan.md) with his thirteen decisions: a chat in Quader's UI on the model endpoint
+   the instance administrator enters, which reads, navigates and fills every view and form while the user's click saves; the manual's
+   hybrid search in a docs-search pod of its own (PostgreSQL with pgvector and Quader's own `docs-search` binary on hugot), started on
+   request, and centrally at `quader-docs.guided-traffic.com/mcp` for every agent, rate-limited. Nine packages AG-1 to AG-9, about
+   21 builder-days. **How a slot is filled:** AG-1 (the measurement) and AG-2 (the spec) first, then each package once the packages
+   its row names have landed. Built after the formats and rest plans' packages that still run.
 
 ## 2 · Open work
 

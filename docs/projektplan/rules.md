@@ -23,10 +23,12 @@ repository (name the exact command instead), and anything that costs money.
 
 These go into every subagent's brief.
 
-1. **No attribution.** No `Co-Authored-By` or any other trailer, and no mention of an AI, an assistant, a language model or
-   its vendor in commits, tags, release notes, pull requests, code, comments or docs. The decider of a design question is written
-   as "the development agent". Which model a subagent runs on is the owner's to say (2026-11-20); its name stays out of the
-   repository.
+1. **No attribution.** No `Co-Authored-By` or any other trailer, and no statement that an AI, an assistant or a language model
+   wrote, decided or reviewed anything, in commits, tags, release notes, pull requests, code, comments or docs; nor the name of
+   the model or vendor the development runs on. The decider of a design question is written as "the development agent". Which
+   model a subagent runs on is the owner's to say (2026-11-20); its name stays out of the repository. The product's agent feature
+   ([agent-plan.md](plans/agent-plan.md)) is a feature like any other (the owner, 2026-12-14, "Option a"): its code, spec,
+   documentation and plan name the model API it speaks and the embedding model it ships, with its licence, as any dependency.
 2. **White-label.** The feature catalog was derived from a commercial artifact repository product the owner compares against.
    Never name or cite it, never hint at it: no product or vendor names, no "the source says", no copied wording, no vendor paths
    or field names. Before every commit run the white-label scan over the whole repository (excluding `.git`); it must print
