@@ -442,6 +442,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    virtual candidates and shows the order through them (R-REPO-018's model, R-UI-022, Q-REPO-581 to Q-REPO-583, Q-API-554, Q-UI-2101).
    Requests do not pass a nested virtual until RS-11: routing leaves a virtual member out, and the readers R-REPO-018 names read the flat
    list. What it left: a deploy target must still be a direct local member (RS-11's); the repositories manual page is at its word limit.
+   FC-36, FC-34 and FC-40 landed the same day: a local Maven repository's page uploads a POM and its files, each `PUT` at its path through
+   `/files/`, the coordinates read from the POM and its parent, a snapshot refused (R-MVN-006, Q-MVN-50); Galaxy's `PATCH` of a
+   collection's `deprecated` goes through R-API-085's operation and answers at once, where galaxy_ng answers a task (R-ANS-060, Q-ANS-161,
+   H-2163 closed, H-3596); the format pages' status lines say what is built, and the upstream registries page lists every format's
+   (FC-40). What they left: R-OPS-049's Terraform row names a mirror unit no Terraform code lists; the manual's picture of the upstream
+   registries may show fewer than its table.
 
 ## 2 · Open work
 
