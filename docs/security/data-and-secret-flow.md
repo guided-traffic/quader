@@ -481,8 +481,10 @@ it before handing it on; what would close it is a known shape for that secret or
 
 Component: `heap.pb.gz` and `cpu.pb.gz` of a replica's part ([replica.go](../../internal/support/replica.go)). Subject: whoever
 receives the bundle. Dormant: the profiles hold function names, file paths and line numbers, and pprof labels only where the code sets
-them, which Quader does nowhere today. What makes it real: code that sets a pprof label from a request (a repository, a user, a token's
-hint); its value would reach the profile unredacted. The archtest does not forbid `pprof.Labels`; what would close it is that ban.
+them. The archtest keeps it dormant: `TestR_OPS_027_NoCodeSetsAPprofLabel` ([pproflabels.go](../../internal/archtest/pproflabels.go))
+refuses `pprof.Labels`, `pprof.Do`, `pprof.SetGoroutineLabels` and `pprof.WithLabels` anywhere in the module. What makes it real: a
+dependency that sets a label from data it is handed (the rule reads the module's own code), or the rule lifted for a label of a request
+(a repository, a user, a token's hint), whose value would reach the profile unredacted.
 
 ### H-1025 · An account stored on a well-known repository pulls for everyone who reads it
 

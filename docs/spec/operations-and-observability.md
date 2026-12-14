@@ -8518,7 +8518,7 @@ A bundle leaves the installation by hand. R-OPS-013 scrubs records by the names 
 | (b) A list of field names | Simple | A token in a log message, an error or a label passes |
 | (c) Rely on each source | No second pass | Every new source would have to remember it; the logger's rules do not cover dumps or metrics |
 
-**Choice:** (a). The binary heap and CPU profiles name functions and files; Quader sets no pprof labels, so they hold no value of a
+**Choice:** (a). The binary heap and CPU profiles name functions and files; the archtest refuses every pprof label, so they hold no value of a
 request ([H-3631](../security/data-and-secret-flow.md#h-3631--the-heap-and-cpu-profiles-of-a-bundle-pass-without-redaction)); a secret of a shape
 the redaction does not know is [H-3630](../security/data-and-secret-flow.md#h-3630--a-credential-of-an-unknown-shape-in-free-text-reaches-a-support-bundle). **Applied in the spec:** R-OPS-027. Code: [redact.go](../../internal/support/redact.go), [archive.go](../../internal/support/archive.go).
 
