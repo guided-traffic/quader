@@ -1,6 +1,7 @@
 package formathost
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -97,6 +98,34 @@ func (f *fakeSessions) Finalize(_ context.Context, _ uuid.UUID, sc uploads.Scope
 		return f.finalize(commit)
 	}
 	return uploads.Result{ItemID: 5, Replayed: f.replayed}, f.err
+}
+
+func (f *fakeSessions) Admit(declared, limit int64) (int64, error) {
+	f.limit, f.declared = limit, declared
+	f.calls = append(f.calls, "admit")
+	return f.session.PartSize, f.err
+}
+
+func (f *fakeSessions) Hold(_ context.Context, _ int64, sc uploads.Scope, _ [32]byte, declared, limit int64) (uploads.Session, bool, error) {
+	f.note("hold", sc)
+	f.limit, f.declared = limit, declared
+	return f.session, true, f.err
+}
+
+func (f *fakeSessions) Find(_ context.Context, sc uploads.Scope, _ [32]byte) (uploads.Session, bool, error) {
+	f.note("find", sc)
+	return f.session, f.err == nil, f.err
+}
+
+func (f *fakeSessions) Assemble(_ context.Context, _ uuid.UUID, sc uploads.Scope, _ int64, _ [32]byte, _ io.Reader, _, limit int64) (uploads.Session, error) {
+	f.note("assemble", sc)
+	f.limit = limit
+	return f.session, f.err
+}
+
+func (f *fakeSessions) Held(_ context.Context, _ uuid.UUID, sc uploads.Scope) (*uploads.HeldBlob, error) {
+	f.note("held", sc)
+	return nil, cmp.Or[error](f.err, errs.E(errs.NotFound, errs.CodeUploadUnknown, "The upload does not exist."))
 }
 
 func (f *fakeSessions) Abort(_ context.Context, _ uuid.UUID, sc uploads.Scope) error {

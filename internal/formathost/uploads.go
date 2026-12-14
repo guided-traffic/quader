@@ -25,6 +25,11 @@ type SessionService interface {
 	Append(ctx context.Context, id uuid.UUID, sc uploads.Scope, offset int64, body io.Reader, declared, limit int64) (int64, error)
 	Finalize(ctx context.Context, id uuid.UUID, sc uploads.Scope, offset int64, sum [32]byte, last io.Reader, declared, limit int64, commit uploads.CommitFunc) (uploads.Result, error)
 	Abort(ctx context.Context, id uuid.UUID, sc uploads.Scope) error
+	Admit(declared, limit int64) (int64, error)
+	Hold(ctx context.Context, target int64, sc uploads.Scope, sum [32]byte, declared, limit int64) (uploads.Session, bool, error)
+	Find(ctx context.Context, sc uploads.Scope, sum [32]byte) (uploads.Session, bool, error)
+	Assemble(ctx context.Context, id uuid.UUID, sc uploads.Scope, offset int64, sum [32]byte, last io.Reader, declared, limit int64) (uploads.Session, error)
+	Held(ctx context.Context, id uuid.UUID, sc uploads.Scope) (*uploads.HeldBlob, error)
 }
 
 var _ SessionService = (*uploads.Service)(nil)
@@ -57,6 +62,26 @@ func (unsupportedUploads) Finalize(context.Context, *formats.Request, formats.Se
 
 func (unsupportedUploads) Abort(context.Context, *formats.Request, formats.SessionRef) error {
 	return uploadsNotBuilt()
+}
+
+func (unsupportedUploads) PartSize(context.Context, *formats.Request, formats.RepoRef, int64) (int64, error) {
+	return 0, uploadsNotBuilt()
+}
+
+func (unsupportedUploads) Hold(context.Context, *formats.Request, formats.RepoRef, string, [32]byte, int64) (formats.UploadSession, error) {
+	return formats.UploadSession{}, uploadsNotBuilt()
+}
+
+func (unsupportedUploads) Find(context.Context, *formats.Request, string, [32]byte) (formats.UploadSession, bool, error) {
+	return formats.UploadSession{}, false, uploadsNotBuilt()
+}
+
+func (unsupportedUploads) Assemble(context.Context, *formats.Request, formats.SessionRef, int64, [32]byte, io.Reader) (formats.UploadSession, error) {
+	return formats.UploadSession{}, uploadsNotBuilt()
+}
+
+func (unsupportedUploads) Held(context.Context, *formats.Request, formats.SessionRef) (formats.Spooled, error) {
+	return nil, uploadsNotBuilt()
 }
 
 // sessions is the host's upload-session port over the session service. On every call it decides what the service does not: that
@@ -166,7 +191,10 @@ type opened struct {
 }
 
 func sessionOf(target repository.Repository, s uploads.Session) formats.UploadSession {
-	return formats.UploadSession{ID: s.ID, Target: repoRef(target), Binding: s.Binding, Received: s.Received, PartSize: s.PartSize}
+	return formats.UploadSession{
+		ID: s.ID, Target: repoRef(target), Binding: s.Binding, Received: s.Received, PartSize: s.PartSize,
+		Assembled: s.State == uploads.StateCompleting || s.State == uploads.StateAssembled,
+	}
 }
 
 // Start implements [formats.UploadSessions].
@@ -289,4 +317,118 @@ func (u sessions) Abort(ctx context.Context, rq *formats.Request, ref formats.Se
 		return err
 	}
 	return u.svc.Abort(ctx, ref.ID, o.sc)
+}
+
+// PartSize implements [formats.UploadSessions]: the session's bound and the quota asked for a declared length before any session exists.
+func (u sessions) PartSize(ctx context.Context, rq *formats.Request, target formats.RepoRef, declared int64) (int64, error) {
+	want, err := u.startTarget(rq, target)
+	if err != nil {
+		return 0, err
+	}
+	limit, err := files.MaxUpload(want)
+	if err != nil {
+		return 0, err
+	}
+	if err := u.h.admitQuota(ctx, rq, want, max(declared, 0)); err != nil {
+		return 0, err
+	}
+	return u.svc.Admit(declared, limit)
+}
+
+// startTarget is the target of a start, validated against the request as Start validates it.
+func (u sessions) startTarget(rq *formats.Request, target formats.RepoRef) (repository.Repository, error) {
+	want, err := uploadTarget(rq)
+	if err != nil {
+		return repository.Repository{}, err
+	}
+	if repoRef(want).ID != target.ID || want.Name != target.Name {
+		return repository.Repository{}, errs.E(errs.Internal, errs.CodeInternal, "An upload is started for the repository of the request or its deployment target.")
+	}
+	return want, nil
+}
+
+// Hold implements [formats.UploadSessions]: decided and admitted as Start, the session found again by its SHA-256 (ADR-537).
+func (u sessions) Hold(ctx context.Context, rq *formats.Request, target formats.RepoRef, binding string, sum [32]byte, declared int64) (formats.UploadSession, error) {
+	want, err := u.startTarget(rq, target)
+	if err != nil {
+		return formats.UploadSession{}, err
+	}
+	if _, err := u.decide(ctx, rq, want, binding); err != nil {
+		return formats.UploadSession{}, err
+	}
+	limit, err := files.MaxUpload(want)
+	if err != nil {
+		return formats.UploadSession{}, err
+	}
+	if err := u.h.admitQuota(ctx, rq, want, max(declared, 0)); err != nil {
+		return formats.UploadSession{}, err
+	}
+	sess, _, err := u.svc.Hold(ctx, target.ID, scopeOf(rq, binding), sum, declared, limit)
+	if err != nil {
+		return formats.UploadSession{}, err
+	}
+	if sess.Target != target.ID {
+		return formats.UploadSession{}, uploadGone() // a session of an earlier deployment target of a virtual repository
+	}
+	return sessionOf(want, sess), nil
+}
+
+// Find implements [formats.UploadSessions]: the session of the SHA-256, then the checks of every call of a session.
+func (u sessions) Find(ctx context.Context, rq *formats.Request, binding string, sum [32]byte) (formats.UploadSession, bool, error) {
+	found, ok, err := u.svc.Find(ctx, scopeOf(rq, binding), sum)
+	if err != nil || !ok {
+		return formats.UploadSession{}, false, err
+	}
+	o, err := u.session(ctx, rq, formats.SessionRef{ID: found.ID, Binding: binding}, func(uploads.Scope) (uploads.Session, error) { return found, nil })
+	if errs.KindOf(err) == errs.NotFound {
+		return formats.UploadSession{}, false, nil
+	}
+	if err != nil {
+		return formats.UploadSession{}, false, err
+	}
+	return sessionOf(o.target, o.sess), true, nil
+}
+
+// Assemble implements [formats.UploadSessions]: admitted as a finalize with its last bytes, without its commit.
+func (u sessions) Assemble(ctx context.Context, rq *formats.Request, ref formats.SessionRef, offset int64, sum [32]byte, last io.Reader) (formats.UploadSession, error) {
+	o, err := u.lookup(ctx, rq, ref)
+	if err != nil {
+		return formats.UploadSession{}, err
+	}
+	limit, err := files.MaxUpload(o.target)
+	if err != nil {
+		return formats.UploadSession{}, err
+	}
+	if rq.ContentLength > 0 {
+		if err := u.h.admitQuota(ctx, rq, o.target, rq.ContentLength); err != nil {
+			return formats.UploadSession{}, err
+		}
+	}
+	// The request's length is not last's (a completion's body is JSON, a retry's first bytes are skipped): the bytes are bounded by the
+	// length the session's Hold declared, which takes no byte beyond it (R-STOR-117).
+	sess, err := u.svc.Assemble(ctx, ref.ID, o.sc, offset, sum, last, 0, limit)
+	if err != nil {
+		return formats.UploadSession{}, err
+	}
+	return sessionOf(o.target, sess), nil
+}
+
+// Held implements [formats.UploadSessions]: the assembled session's blob as a spool of the request, which [ingestor.commit] ends in its
+// transaction and the request's end closes.
+func (u sessions) Held(ctx context.Context, rq *formats.Request, ref formats.SessionRef) (formats.Spooled, error) {
+	st := stateOf(rq)
+	if st == nil {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "The request was not prepared by the format dispatcher.")
+	}
+	o, err := u.lookup(ctx, rq, ref)
+	if err != nil {
+		return nil, err
+	}
+	hb, err := u.svc.Held(ctx, ref.ID, o.sc)
+	if err != nil {
+		return nil, err
+	}
+	s := &spooled{s: hb.Staged, expect: items.Expected{SHA256: hb.Staged.SHA256[:]}, held: hb}
+	st.track(s)
+	return s, nil
 }

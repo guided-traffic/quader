@@ -2,13 +2,13 @@
 
 // Package huggingfacelocal tests the class local of the Hugging Face format against the integration stack (formats/huggingface.md
 // R-HF-020 to R-HF-036): commits seeded through the item store and the format's data port, as the commit route will write them, and read
-// through L1's routes, a branch, a tag and a commit each resolving at the request; and the write routes of L3 that FC-12 builds
-// (create_repo, preupload, the commit, branches and tags, delete_repo) over the stack's transaction. The documents' shapes, the LFS
-// pointer's oid, the 501 of the writes not built and the removal's refusals are the unit tests' and the kit's
-// (internal/formats/huggingface).
+// through L1's routes, a branch, a tag and a commit each resolving at the request; the write routes of L3 that FC-12 builds (create_repo,
+// preupload, the commit, branches and tags, delete_repo) over the stack's transaction; and the LFS batch and transfers of FC-13 into
+// upload sessions of the least part size, committed by lfsFile. The documents' shapes, the LFS pointer's oid, the 501 of the writes not
+// built, the batch's rows and the removal's refusals are the unit tests' and the kit's (internal/formats/huggingface).
 //
-// What these tests do not prove, and who does: that hf uploads an LFS file or a Xet file to a local repository, which the packages of the
-// LFS transfers and of Xet add.
+// What these tests do not prove, and who does: that the hf client itself uploads by LFS or by Xet to a local repository, which an e2e
+// case and the Xet packages add.
 package huggingfacelocal
 
 import (
@@ -41,6 +41,9 @@ const (
 	repo    = "hf-local"
 	model   = "acme/tiny"
 	base    = "/api/huggingface/" + project + "/" + repo + "/"
+	// partSize is the least part size of an upload session, storage.uploads.part_size lowered to it so that an LFS object of two parts
+	// costs 5 MiB and 1 KiB; storage.uploads.max_size is lowered with it to 1 GiB, within 10,000 such parts (R-STOR-117).
+	partSize = 5 << 20
 )
 
 // env is one installation with the local repository hf-local, a replica, a reader's token and the format's data port over the stack's
@@ -59,7 +62,10 @@ type env struct {
 // newEnv starts the stack, with extra as further settings, and its replica.
 func newEnv(t *testing.T, extra ...string) *env {
 	t.Helper()
-	st := testenv.NewStack(t, testenv.StackOptions{Name: "huggingfacelocal", Env: append([]string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}, extra...)})
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "huggingfacelocal", Env: append([]string{
+		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off", "QUADER_STORAGE_UPLOADS_PART_SIZE=" + strconv.Itoa(partSize),
+		"QUADER_STORAGE_UPLOADS_MAX_SIZE=1GiB",
+	}, extra...)})
 	st.Repository(repo, "local", "huggingface", "")
 	alice := st.User("alice")
 	st.Policy("hf-readers", []string{"read"}, []string{repo}, alice)

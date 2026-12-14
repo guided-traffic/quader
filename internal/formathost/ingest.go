@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 
+	"github.com/google/uuid"
+
 	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/bastionmain"
@@ -20,6 +22,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/packages"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/uploads"
 )
 
 // spooled adapts a spooled body to formats.Spooled and remembers the digests the
@@ -27,6 +30,17 @@ import (
 type spooled struct {
 	s      *items.Spooled
 	expect items.Expected
+	// held is the assembled upload session s is the blob of (UploadSessions.Held, ADR-537): the commit that takes s ends it.
+	held *uploads.HeldBlob
+}
+
+// close closes the spool, or the held session's blob and data key.
+func (p *spooled) close() {
+	if p.held != nil {
+		p.held.Close()
+		return
+	}
+	_ = p.s.Close()
 }
 
 var _ formats.Spooled = (*spooled)(nil)
@@ -416,6 +430,8 @@ func (i ingestor) commit(ctx context.Context, rq *formats.Request, sp formats.Sp
 			Payload: &commitPayload{req: rq, payload: cc.Payload},
 		}
 	}
+	// The upload sessions held for this commit end in its transaction (ADR-537).
+	held := heldOf(s, c.Companions)
 	// The checksum files the uploader sent before the file are checked in the commit (R-STOR-010).
 	pending := i.h.pendingChecksums(rq, s.s)
 	res, err := i.h.o.Items.Commit(ctx, items.CommitSpec{
@@ -429,6 +445,11 @@ func (i ingestor) commit(ctx context.Context, rq *formats.Request, sp formats.Sp
 			}
 			if pending != nil {
 				if err := pending(ctx, tx, ref); err != nil {
+					return err
+				}
+			}
+			for _, hb := range held {
+				if err := hb.End(ctx, tx, ref.ID); err != nil {
 					return err
 				}
 			}
@@ -454,6 +475,9 @@ func (i ingestor) commit(ctx context.Context, rq *formats.Request, sp formats.Sp
 	if err != nil {
 		return formats.Committed{}, err
 	}
+	for _, hb := range held {
+		hb.Done(ctx)
+	}
 	out := formats.Committed{
 		Item:    formats.ItemRef{ID: res.Item.ID, Repo: repoRef(*rq.Repo), Path: c.Path.Path},
 		Created: res.Created, Overwritten: res.Overwritten, Identical: !res.Created,
@@ -464,10 +488,30 @@ func (i ingestor) commit(ctx context.Context, rq *formats.Request, sp formats.Sp
 	return out, nil
 }
 
+// heldOf are the upload sessions held for a commit (ADR-537): of the lead and the companions, each once. They end in the lead's step
+// of the commit transaction, which runs before the companions are linked and rolls back with them; a lead identical to the stored file
+// links no companion and still ends them, which a format avoids by committing to a new path (Hugging Face's commit, CreateOnly).
+func heldOf(lead *spooled, companions []formats.Companion) []*uploads.HeldBlob {
+	var out []*uploads.HeldBlob
+	seen := map[uuid.UUID]bool{}
+	add := func(s *spooled) {
+		if s != nil && s.held != nil && !seen[s.held.ID()] {
+			seen[s.held.ID()] = true
+			out = append(out, s.held)
+		}
+	}
+	add(lead)
+	for _, c := range companions {
+		cs, _ := c.Spooled.(*spooled)
+		add(cs)
+	}
+	return out
+}
+
 // Close implements [formats.Ingestor].
 func (ingestor) Close(sp formats.Spooled) {
 	if s, ok := sp.(*spooled); ok {
-		_ = s.s.Close()
+		s.close()
 	}
 }
 

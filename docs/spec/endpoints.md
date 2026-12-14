@@ -964,6 +964,17 @@ such a URL the answer to a request authenticated by a token puts a grant in the 
   holds (R-OPS-013, Q-OPS-480); `qdr_tid` and `qdr_exp` stay. The audit actor, the request log and `quader_auth_attempts_total` of a
   request by grant name the token with the method `grant`.
 - A grant is not a token: it cannot be listed, exchanged or revoked by itself; it ends with its expiry or with its token.
+- **The upload grant**
+  ([ADR-486](../decisions.md#adr-486--the-urls-a-hugging-face-client-calls-without-its-credential-take-an-upload-grant-or-a-xet-token),
+  built by FC-13). The same form under keys of its own (the info `quader upload-grant v1`), for the `PUT` and `POST` of a route that
+  declares `Route.UploadGrant` (only one of the kind `Upload`, outside the registry root, never beside `DownloadGrant`): Hugging Face's LFS
+  objects, their parts and their completion ([formats/huggingface.md](formats/huggingface.md) R-HF-028). `Host.UploadGrants().URL` mints it
+  for the same requests as the download grant, alive for the rest of `storage.uploads.session_max_age`, at most 24 h, and never past the
+  token's expiry, and returns that expiry for the answer's `expires_in`. The stage verifies it only on such a route
+  (`Dispatcher.UploadGrantRoute`), with the upload grant's keys alone: a download grant there and an upload grant on a download route are
+  `401` `invalid_grant`, whose detail names the upload grant. Everything else above holds for it. Tests: `TestR_HF_028_*` in
+  [downloadgrant](../../internal/auth/downloadgrant/grant_test.go), [internal/auth](../../internal/auth/grant_test.go),
+  [dispatch](../../internal/api/dispatch/grant_test.go) and [formats](../../internal/formats/formats_test.go).
 
 Acceptance criteria:
 

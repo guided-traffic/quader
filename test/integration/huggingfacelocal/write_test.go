@@ -60,7 +60,7 @@ func TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes(t *testing.T) {
 		t.Fatalf("first commit: %d %s", status, body)
 	}
 
-	// The LFS upload is the LFS transfers' package: its commit is seeded through the item store, as the commit route writes it.
+	// An LFS file the model stores, seeded through the item store as the commit route writes it; an uploaded one is lfs_test.go's.
 	const seeded = "3333333333333333333333333333333333333333"
 	weights := "GGUF tiny weights"
 	e.commit(seeded, c1.CommitOID, "main", file{path: "README.md", body: "# tiny\n"}, file{path: "config.json", body: `{"v":1}`},

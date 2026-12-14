@@ -11420,6 +11420,46 @@ option (b), refused by the owner.
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-009 (the `Ingestor` paragraph); [formats/huggingface.md](spec/formats/huggingface.md)
 R-HF-025, Q-HF-78.
 
+### ADR-537 · An upload session declares its blob's SHA-256 at its start and waits assembled for the commit of another request
+
+**Status:** Decided by the development agent on 2026-12-14 while building R-HF-027 and R-HF-028 (package FC-13;
+[Q-HF-102](spec/formats/huggingface.md#q-hf-102--an-lfs-objects-session-is-found-by-the-caller-the-model-and-the-sha-256)) — it stands
+until the owner objects. An addition to the frozen format contract: `ContractVersion` stays 24. Built: `UploadSessions.PartSize`, `Hold`,
+`Find`, `Assemble`, `Held` and `UploadSession.Assembled` in [internal/formats/host.go](../internal/formats/host.go),
+[internal/formathost/uploads.go](../internal/formathost/uploads.go), [internal/uploads/held.go](../internal/uploads/held.go); the upload
+grant of [ADR-486](#adr-486--the-urls-a-hugging-face-client-calls-without-its-credential-take-an-upload-grant-or-a-xet-token)'s first
+point: `Host.UploadGrants`, `Route.UploadGrant`, `downloadgrant.NewUploadSigner`.
+
+**Context.** R-STOR-011's session is started, continued and finalized by requests that name its id, and its finalize commits the blob as
+one item. A Hugging Face LFS object breaks all three: the batch hands out URLs before any session exists, the parts and the completion
+reach those URLs without a session id or a credential, and the object becomes an item only when a later commit names its SHA-256, together
+with the commit's other files, in that commit's one transaction.
+
+**Decision.**
+
+- **Declared digest.** `Hold` starts a session with the blob's SHA-256 in the `digest` column from the start (the column the finalize
+  fills), and only while the scope (principal, addressed repository, binding) holds no live session of that digest; otherwise it returns
+  that session. `Find` reads it by the same key. One live session per blob and caller; no migration.
+- **Assembled and held.** `Assemble` is finalize steps 1 and 2: the computed SHA-256 must be the declared one, the staging object is
+  assembled, the session waits in `assembled`. `Held` hands the blob to `Ingestor.Commit` of another request as a spool, lead or companion,
+  whose object write is the server-side copy; that commit's transaction marks the session `done` with its item, and the staging objects are
+  removed after it.
+- **Ahead of a session.** `PartSize` answers the part size and the 413 of a declared length above the session's bound or the quota before
+  any session exists, so the batch refuses an object it cannot take and names the parts of one it can.
+
+**Consequences.** The LFS write path needs no table of its own, and each object is checked as it arrives, by the SHA-256 its client
+declared. An assembled session no commit takes expires as any session and counts toward `max_staged_bytes` until then. Two uploads of one
+object by one caller share a session. The format contract's `UploadSessions` gains five methods, `UploadSession` a field, `Host` a service
+and `Route` a field; a format that implements none of them is unchanged.
+
+**Alternatives considered.** A session id in the URLs, minted by the batch: 256 sessions per batch ahead of any byte, and the commit still
+looks the session up by the oid. A table from the oid to the session: a second row with the session's life. Finalize at the completion
+with the object as its own item, linked by the commit through `Ingestor.Stored`: an item and a version the commit did not make, visible
+and counted between the completion and the commit, and one with no commit at all.
+
+**Spec:** [storage.md](spec/storage.md) R-STOR-011, R-STOR-117; [formats/huggingface.md](spec/formats/huggingface.md) R-HF-025, R-HF-027,
+R-HF-028, Q-HF-102; [architecture.md](spec/architecture.md) R-ARCH-008; [endpoints.md](spec/endpoints.md) R-EP-021.
+
 ## Bastion
 
 ### ADR-142 · The Bastion: an internet-facing, read-only cache instance in the beta
@@ -15548,10 +15588,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-70 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+72 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 70 questions</summary>
+<summary>Q-HF: 72 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15625,6 +15665,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-99](spec/formats/huggingface.md#q-hf-99--a-remotes-file-not-stored-starts-its-background-download-at-the-reconstruction) | A remote's file not stored starts its background download at the reconstruction | Decided by the development agent on 2026-12-14 | (a) The reconstruction answers from the listing and tells the remote of a probe of the file; each link tells it again and answers 503 with `Retry-After: 30` until the file is stored | — |
 | [Q-HF-100](spec/formats/huggingface.md#q-hf-100--every-xet-read-is-volatile) | Every Xet read is volatile | Decided by the development agent on 2026-12-14 | (a) The token route, both reconstructions and the xorb route have the kind `Volatile` | [ADR-535](#adr-535--the-format-contract-carries-the-xet-token-and-a-ranged-read-of-a-stored-item) |
 | [Q-HF-101](spec/formats/huggingface.md#q-hf-101--a-xet-read-counts-one-download-at-the-reconstruction-of-the-files-first-byte) | A Xet read counts one download at the reconstruction of the file's first byte | Decided by the development agent on 2026-12-14 | (a) A reconstruction whose range starts at byte 0 counts one download of the stored file | [ADR-535](#adr-535--the-format-contract-carries-the-xet-token-and-a-ranged-read-of-a-stored-item) |
+| [Q-HF-102](spec/formats/huggingface.md#q-hf-102--an-lfs-objects-session-is-found-by-the-caller-the-model-and-the-sha-256) | An LFS object's session is found by the caller, the model and the SHA-256 | Decided by the development agent on 2026-12-14 | (a) The session declares the SHA-256 at its start; one live session per principal, addressed repository, model and SHA-256, found by that key | [ADR-537](#adr-537--an-upload-session-declares-its-blobs-sha-256-at-its-start-and-waits-assembled-for-the-commit-of-another-request) |
+| [Q-HF-103](spec/formats/huggingface.md#q-hf-103--an-lfs-parts-etag-names-the-part-not-its-bytes) | An LFS part's ETag names the part, not its bytes | Decided by the development agent on 2026-12-14 | (a) `"<oid>-<n>"` | — |
 
 </details>
 

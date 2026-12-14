@@ -96,6 +96,9 @@ type Options struct {
 	Links LinkResolver
 	// Grants verifies the download grant in a request's query (endpoints.md R-EP-021); nil refuses every grant.
 	Grants GrantVerifier
+	// UploadGrants verifies the upload grant in the query of a request on a route that declares it (ADR-486); nil refuses every
+	// upload grant.
+	UploadGrants GrantVerifier
 	// GrantHost is the host name a grant of the request is checked against: the host of the request's response base URL, which
 	// the URLs a format hands out are built on (R-EP-003). Nil is the request's own Host header without its port.
 	GrantHost func(*http.Request) string

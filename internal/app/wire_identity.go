@@ -287,6 +287,13 @@ func (a *App) wireAuth(_ context.Context, id identityArea, lim limitsArea, ss se
 	if grants != nil {
 		opts.Grants = grants
 	}
+	uploadGrants, err := a.uploadGrants()
+	if err != nil {
+		return authArea{}, err
+	}
+	if uploadGrants != nil {
+		opts.UploadGrants = uploadGrants
+	}
 	stage := auth.New(opts)
 	return authArea{stage: stage, publicOps: publicOps, ignoredOps: ignoredOps, registry: signer}, nil
 }
@@ -305,6 +312,7 @@ func (a *App) credentialRules(rt *endpointRuntime) auth.EndpointRules {
 	rules.HubTokenSpellingRoute = a.hubTokenSpellingRoute()
 	rules.DownloadGrantRoute = a.downloadGrantRoute()
 	rules.XetTokenRoute = a.xetTokenRoute()
+	rules.UploadGrantRoute = a.uploadGrantRoute()
 	rules.Refused = a.credentialRefused(rt)
 	if isScanListener(rt) {
 		rules.MalwareScanner = a.malwareScannerPeer()   // the blob route admits the malware scanner's name (Q-MAL-61)

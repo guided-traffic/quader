@@ -862,9 +862,9 @@ Acceptance criteria:
 ### R-HF-021 · The routes of the classes local and virtual
 Priority: **P2** · Covers: PKG-HF-005, PKG-HF-018
 
-Status: **Built** (FC-11, FC-12): [routes_l3.go](../../../internal/formats/huggingface/routes_l3.go) declares every row; each write serves
-the class local alone, `create_pr` 400 on every one. FC-12 built the rows of R-HF-022 to R-HF-026; the LFS and Xet writes answer 501 until
-FC-13 and FC-15, the pages 404 `EntryNotFound` until theirs
+Status: **Built** (FC-11, FC-12, FC-13): [routes_l3.go](../../../internal/formats/huggingface/routes_l3.go) declares every row; each write
+serves the class local alone, `create_pr` 400 on every one. FC-12 built the rows of R-HF-022 to R-HF-026, FC-13 the LFS rows of R-HF-027 and
+R-HF-028; the Xet writes answer 501 until FC-15, the pages 404 `EntryNotFound` until theirs
 ([Q-HF-88](#q-hf-88--a-route-of-l3-not-yet-built-answers-501-a-xet-read-or-a-page-404)); the Xet token and the Xet reads answer since
 FC-17 (R-HF-029, R-HF-034); unit
 `TestR_HF_021_WriteRoutesServeTheClassLocalAndAnswer501` and the kit's route checks, whose check 9 drives every built write. The class virtual's half of each row comes with
@@ -985,11 +985,13 @@ integration case of R-HF-025 runs through it.
 ### R-HF-025 · The commit
 Priority: **P2** · Covers: PKG-HF-005
 
-Status: **Built** (FC-12), but for an `lfsFile` from an upload (FC-13): [commit.go](../../../internal/formats/huggingface/commit.go);
+Status: **Built** (FC-12, FC-13 the `lfsFile` from an upload): [commit.go](../../../internal/formats/huggingface/commit.go);
 unit `TestR_HF_025_CommitReaderHoldsTheBodyToItsForm`, `TestR_HF_025_CommitWritesOnTheBranchHead`, `TestR_HF_025_AMovedHeadAnswers412`,
-`FuzzR_HF_038_CommitReader`, the kit's check 9; integration `TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes`, its LFS file seeded
-through the item store. An `lfsFile` takes a file a live commit of the model stores and the caller may read (Q-HF-65): to anyone else the
-answer is the 400 of an unknown file. A file kept from the parent and an LFS file the model stores reach the commit by their digests, no
+`TestR_HF_028_ObjectsTravelIntoUploadSessions`, `FuzzR_HF_038_CommitReader`, the kit's check 9; integration
+`TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes`, its LFS file seeded through the item store, and
+`TestR_HF_028_ObjectsAreUploadedByLFSAndCommitted`. An `lfsFile` takes first the caller's own upload of its SHA-256 for the model, assembled
+([Q-HF-102](#q-hf-102--an-lfs-objects-session-is-found-by-the-caller-the-model-and-the-sha-256)), which the commit links and so ends; else
+a file a live commit of the model stores and the caller may read (Q-HF-65): to anyone else the answer is the 400 of an unknown file. A file kept from the parent and an LFS file the model stores reach the commit by their digests, no
 byte copied ([ADR-532](../../decisions.md#adr-532--a-format-commits-a-file-its-repository-stores-by-the-files-digests-without-its-bytes)).
 The body is spooled whole before it is read, for the upload limit's 413
 ([H-3619](#h-3619--a-commit-stages-its-regular-files-twice)); a commit without `parentCommit` whose branch moves meanwhile is built
@@ -1054,7 +1056,9 @@ Acceptance criteria: unit: the names; integration (within R-HF-025's 3 s): a bra
 ### R-HF-027 · The LFS batch
 Priority: **P2** · Covers: PKG-HF-005
 
-Status: **Not built** (package FC-13).
+Status: **Built** (FC-13): `lfsBatch` of [lfs.go](../../../internal/formats/huggingface/lfs.go), the 413 of an object asked ahead of any
+session through `UploadSessions.PartSize` (R-STOR-117), the URLs' grants through `Host.UploadGrants`; unit
+`TestR_HF_027_TheBatchAnswersEachObject`; integration `TestR_HF_028_ObjectsAreUploadedByLFSAndCommitted`.
 
 `POST {org}/{name}.git/info/lfs/objects/batch` (`application/vnd.git-lfs+json`) with `{"operation", "transfers", "objects": [{"oid",
 "size"}], "hash_algo", "ref"}` answers in that media type `{"transfer", "objects", "hash_algo": "sha256"}`:
@@ -1082,7 +1086,15 @@ Acceptance criteria: unit: each row of the table, both spellings of `hash_algo`;
 ### R-HF-028 · LFS transfers into an upload session
 Priority: **P2** · Covers: PKG-HF-005
 
-Status: **Not built** (package FC-13).
+Status: **Built** (FC-13): `lfsObject`, `lfsComplete` and `lfsVerify` of [lfs.go](../../../internal/formats/huggingface/lfs.go) over the
+session held for a later commit ([held.go](../../../internal/uploads/held.go),
+[ADR-537](../../decisions.md#adr-537--an-upload-session-declares-its-blobs-sha-256-at-its-start-and-waits-assembled-for-the-commit-of-another-request)),
+the upload grant's signer (`NewUploadSigner` of [downloadgrant](../../../internal/auth/downloadgrant/grant.go)), its verifier in the
+authentication stage (`byGrant` of [grant.go](../../../internal/auth/grant.go)) and `Route.UploadGrant`; unit
+`TestR_HF_028_ObjectsTravelIntoUploadSessions`, `TestR_HF_028_ExactReaderHoldsABodyToItsPart`,
+`TestR_HF_028_AnUploadGrantIsBoundToItsPartAndItsOwnKeys`, `TestR_HF_028_TheStageTakesAnUploadGrantOnlyOnAnUploadRoute`,
+`TestR_HF_028_TheDispatcherNamesTheRoutesThatTakeAnUploadGrant`, `TestR_HF_028_RegisterTakesTheUploadGrantOnlyOnAWrite`; integration
+`TestR_HF_028_ObjectsAreUploadedByLFSAndCommitted`.
 
 The URLs of R-HF-027 lie below `{org}/{name}.git/info/lfs/objects/{oid}/{size}`. The client sends no credential to them [V-code], so each
 carries an upload grant: R-EP-021's form, bound to the batch request's token, the URL's path and host, alive for the rest of
@@ -1092,13 +1104,16 @@ carries an upload grant: R-EP-021's form, bound to the batch request's token, th
 | Request | What Quader does |
 |---|---|
 | `PUT …/{oid}/{size}`, basic | the body is the object, staged as a session of one part |
-| `PUT …/{oid}/{size}/{n}`, part n | appended to the session at (n − 1) · `chunk_size`; answers `ETag: "<the part's SHA-256>"` |
+| `PUT …/{oid}/{size}/{n}`, part n | appended to the session at (n − 1) · `chunk_size`; answers `ETag: "<oid>-<n>"`, which names the part ([Q-HF-103](#q-hf-103--an-lfs-parts-etag-names-the-part-not-its-bytes)) |
 | `POST …/{oid}/{size}` `{"oid", "parts"}`, the completion | the parts must be 1 to n with the ETags answered; finalize steps 1 and 2 of R-STOR-011 bring the session to `assembled`; a SHA-256 or size that is not the object's answers 400 and aborts it |
 | `POST …/{oid}/{size}/verify` `{"oid", "size"}`, with the client's token | 200 when the caller's upload of the object is assembled or the model stores it; 404 otherwise |
 
 - **The session** (R-STOR-011) starts with the first request that carries bytes, so a batch of 256 objects opens none ahead; it declares
-  `size` (R-STOR-117: above the bound 413 before a byte is read) and binds the caller, the repository, the model and the oid. Each request
-  is decided as the grant's token's own, `deploy` on the model's path, every time.
+  `size` (R-STOR-117: above the bound 413 before a byte is read) and binds the caller, the repository, the model and the oid, by which every
+  later request and the commit find it
+  ([Q-HF-102](#q-hf-102--an-lfs-objects-session-is-found-by-the-caller-the-model-and-the-sha-256)). Each request is decided as the grant's
+  token's own, `deploy` on the model's path, every time. A body of another length than its part, and bytes that are not the object, answer
+  400 and end the session; of a part the session received in part (a cut request) the retry writes only the rest.
 - **Parts in order** ([Q-HF-71](#q-hf-71--an-lfs-part-that-arrives-early-waits-for-its-turn)): a session takes bytes in order. A part that
   arrives before its predecessor is complete waits, its body unread, until its turn, at most 5 minutes, then 409; a part already received
   answers its ETag without reading the body (a retry). huggingface_hub sends parts one by one, huggingface.js five at once [V-code].
@@ -1431,7 +1446,9 @@ Priority: **P2** · Covers: quader-only
 Status: **Built in part** (FC-12): the rows of the bodies of `create_repo`, `delete_repo`, a branch and a tag, `validate-yaml`, preupload
 and the commit, in [commit.go](../../../internal/formats/huggingface/commit.go), [preupload.go](../../../internal/formats/huggingface/preupload.go)
 and [refs_write.go](../../../internal/formats/huggingface/refs_write.go); unit `TestR_HF_025_CommitReaderHoldsTheBodyToItsForm`,
-`TestR_HF_024_PreuploadAnswersModesAndTheHeadsOIDs`, `FuzzR_HF_038_CommitReader`. Not built: the LFS rows (FC-13), the Xet rows (FC-15).
+`TestR_HF_024_PreuploadAnswersModesAndTheHeadsOIDs`, `FuzzR_HF_038_CommitReader`; the LFS rows (FC-13) in
+[lfs.go](../../../internal/formats/huggingface/lfs.go), unit `TestR_HF_027_TheBatchAnswersEachObject` and
+`TestR_HF_028_ObjectsTravelIntoUploadSessions`. Not built: the Xet rows (FC-15).
 
 Every upload is untrusted input (R-ARCH-028):
 
@@ -1523,8 +1540,9 @@ Made by the packages that build it:
 
 | Page | Change | Package |
 |---|---|---|
-| [architecture.md](../architecture.md) R-ARCH-008 | `Route.UploadGrant` and `Route.XetToken`; `RegistryTokenGrant` allowed on a `XetToken` route outside `v2/` | FC-13, FC-15 |
-| [endpoints.md](../endpoints.md) R-EP-021, R-EP-023 | the upload grant beside the download grant; a Xet token's request gets a grant for the xorb link | FC-13, FC-17 |
+| [architecture.md](../architecture.md) R-ARCH-008 | `Route.UploadGrant`, `Host.UploadGrants` and the held session's methods of `UploadSessions` (made by FC-13); `Route.XetToken`, `RegistryTokenGrant` allowed on a `XetToken` route outside `v2/` | FC-13, made; FC-15 |
+| [endpoints.md](../endpoints.md) R-EP-021, R-EP-023 | the upload grant beside the download grant (made by FC-13); a Xet token's request gets a grant for the xorb link | FC-13, made; FC-17 |
+| [storage.md](../storage.md) R-STOR-011, R-STOR-117 | the session held for a later commit (ADR-537); this page among R-STOR-117's built users | FC-13, made |
 | [formats/oci.md](oci.md) R-OCI-005, [identity-and-authentication.md](../identity-and-authentication.md) R-AUTH-001 | the registry token's kind Xet (claim `x`), accepted only on `XetToken` routes | FC-15 |
 | [storage.md](../storage.md) Q-STOR-741 | Hugging Face declares `NoCopy` for its commits, no longer for "no local class" | FC-11, made |
 | [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-078 | the format's classes (made by FC-11); the catalog fact `DefaultMaxArtifactBytes` 161,061,273,600 | FC-11, FC-16 |
@@ -2618,6 +2636,38 @@ the model's lock.
 
 **Choice:** (a). **Applied in the spec:** R-HF-025.
 
+### Q-HF-102 · An LFS object's session is found by the caller, the model and the SHA-256
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-13) — selected from the options below; it stands until the owner
+objects.
+
+The URLs of an object carry no session (the batch opens none, R-HF-028), its parts reach any replica, and the commit names the object by
+its oid alone (R-HF-025).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The session declares the SHA-256 at its start; one live session per principal, addressed repository, model and SHA-256, found by that key (chosen) | `Hold` and `Find` of R-STOR-011's held session ([ADR-537](../../decisions.md#adr-537--an-upload-session-declares-its-blobs-sha-256-at-its-start-and-waits-assembled-for-the-commit-of-another-request)) | No table and no migration: the finalize's `digest` column, the principal's live-session index; another caller's upload of the same object is never found (Q-HF-65) | Two clients of one token uploading the same object share one session; the session takes the bytes in order, so the second writes nothing |
+| (b) A session ID in the URLs, minted by the batch | The batch opens the sessions | A lookup by ID | A batch of 256 objects opens 256 sessions ahead of any byte; the commit, which names only the oid, still needs (a)'s lookup |
+| (c) A table of its own from the oid to the session | — | The session row unchanged | A second row with the session's life to keep in step with it |
+
+**Choice:** (a). **Applied in the spec:** R-HF-025, R-HF-028; [storage.md](../storage.md) R-STOR-011.
+
+### Q-HF-103 · An LFS part's ETag names the part, not its bytes
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-13) — selected from the options below; it stands until the owner
+objects. It changes R-HF-028's first wording, an ETag of the part's SHA-256.
+
+`huggingface_hub` copies each part's `ETag` into the completion and compares nothing [V-code] `lfs.py`; the object's SHA-256, checked when
+the session is assembled, decides what is stored.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `"<oid>-<n>"` (chosen) | The part's number of the object | The retry of a received part is answered without reading its body ([Q-HF-71](#q-hf-71--an-lfs-part-that-arrives-early-waits-for-its-turn)); the completion checks every ETag exactly without storing one | The ETag says nothing about the part's bytes |
+| (b) The part's SHA-256 | R-HF-028's first wording | An ETag of the content | A retry must read its body again to answer; the completion can check only the ETags' form unless every part's digest is stored |
+| (c) The object store's ETag of the part | S3's own | — | Part n of the object is not part n of the session's multipart upload, which cuts its own parts and tails (R-STOR-011) |
+
+**Choice:** (a). **Applied in the spec:** R-HF-028.
+
 ## What this does not cover
 
 ### H-2921 · Files over 50 GB are out of reach for `huggingface_hub`
@@ -2722,7 +2772,7 @@ often. A quota of stored bytes closes it.
 ### H-3524 · Parallel LFS parts are taken one at a time
 
 Stage: R-HF-028 ([Q-HF-71](#q-hf-71--an-lfs-part-that-arrives-early-waits-for-its-turn)). huggingface.js sends five parts at once
-[V-code]; Quader takes them in order, so the upload runs at one connection's speed while four wait. Dormant until FC-13 is built. What
+[V-code]; Quader takes them in order, so the upload runs at one connection's speed while four wait. Live since FC-13. What
 makes it real: a large upload by huggingface.js over a path where one connection is slower than the line.
 
 ### H-3553 · A name the remote moves during a removal can name a commit whose files are gone

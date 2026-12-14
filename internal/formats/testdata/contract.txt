@@ -312,6 +312,7 @@ formats.Host: method Renditions() RenditionCache
 formats.Host: method Resolver() Resolver
 formats.Host: method RestoredAt(context.Context) (time.Time, error)
 formats.Host: method Signatures() SignatureVerdicts
+formats.Host: method UploadGrants() UploadGrants
 formats.Host: method Uploads() UploadSessions
 formats.Host: method Vulnerabilities() VulnerabilityData
 formats.Host: method WikiReadable(context.Context, *Request, Target) bool
@@ -639,6 +640,7 @@ formats.Route: field PackageParam string
 formats.Route: field RegistryTokenGrant bool
 formats.Route: field Template string
 formats.Route: field TokenScheme bool
+formats.Route: field UploadGrant bool
 formats.Route: field Wiki bool
 formats.Route: field XetToken bool
 formats.Route: method ServesClass(Class) bool
@@ -775,6 +777,8 @@ formats.TokenSigner: method SignsTokenRequest()
 formats.Tx: alias meta.Tx
 formats.URLMapping: field Path Path
 formats.URLMapping: field Upstream string
+formats.UploadGrants: method URL(*Request, string) (string, time.Time, error)
+formats.UploadSession: field Assembled bool
 formats.UploadSession: field Binding string
 formats.UploadSession: field ID uuid.UUID
 formats.UploadSession: field PartSize int64
@@ -782,8 +786,13 @@ formats.UploadSession: field Received int64
 formats.UploadSession: field Target RepoRef
 formats.UploadSessions: method Abort(context.Context, *Request, SessionRef) error
 formats.UploadSessions: method Append(context.Context, *Request, SessionRef, int64, io.Reader) (int64, error)
+formats.UploadSessions: method Assemble(context.Context, *Request, SessionRef, int64, [32]byte, io.Reader) (UploadSession, error)
 formats.UploadSessions: method Finalize(context.Context, *Request, SessionRef, int64, [32]byte, io.Reader, Commit) (Committed, error)
+formats.UploadSessions: method Find(context.Context, *Request, string, [32]byte) (UploadSession, bool, error)
 formats.UploadSessions: method Get(context.Context, *Request, SessionRef) (UploadSession, error)
+formats.UploadSessions: method Held(context.Context, *Request, SessionRef) (Spooled, error)
+formats.UploadSessions: method Hold(context.Context, *Request, RepoRef, string, [32]byte, int64) (UploadSession, error)
+formats.UploadSessions: method PartSize(context.Context, *Request, RepoRef, int64) (int64, error)
 formats.UploadSessions: method Start(context.Context, *Request, RepoRef, string, int64) (UploadSession, error)
 formats.UpstreamRefusal: field Err *errs.Error
 formats.UpstreamRefusal: field Missing bool
@@ -896,6 +905,7 @@ formats.NoDownloadGrants: func() DownloadGrants
 formats.NoFileHandover: func() FileHandover
 formats.NoMarkup: func() Markup
 formats.NoSignatures: func(string, string) SignatureAdapter
+formats.NoUploadGrants: func() UploadGrants
 formats.NoVulnerabilityData: func() VulnerabilityData
 formats.NoXetTokens: func() XetTokens
 formats.ProbeFiles: func(Probe) []discover.Item

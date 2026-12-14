@@ -207,3 +207,52 @@ func TestR_EP_021_TheLifetimeIsBounded(t *testing.T) {
 		t.Errorf("NewSigner(1h): %v", err)
 	}
 }
+
+// TestR_HF_028_AnUploadGrantIsBoundToItsPartAndItsOwnKeys: an upload grant (ADR-486) minted for part 1 of an LFS object verifies there
+// and is refused on part 2, on the object's completion and on another object, after its expiry, and by the download grant's signer over
+// the same ring, which refuses no download grant of its own; the upload signer refuses a download grant. Its life lies between 1 s and
+// 24 hours. Unit tier, microseconds, no data.
+func TestR_HF_028_AnUploadGrantIsBoundToItsPartAndItsOwnKeys(t *testing.T) {
+	now := t0
+	ring, err := secrets.Load(config.Secrets{EncryptionKeyFiles: []string{keyFile(t, t.TempDir(), "k1", 1)}, ActiveKeyID: "k1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	clock := func() time.Time { return now }
+	up, err := NewUploadSigner(ring, MaxUploadTTL, clock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	down, err := NewSigner(ring, 300*time.Second, clock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const object = "/api/huggingface/ml/hf-local/acme/tiny.git/info/lfs/objects/4c2b0f0b5bd2b9c0bdbe5d7b9d1e3f4a5b6c7d8e9f00112233445566778899aa/10485760"
+	part1 := object + "/1"
+	q := up.Mint(host, part1, tokenID, 0, nil)
+	if id, err := up.Verify(host, part1, q); err != nil || id != tokenID {
+		t.Fatalf("Verify on its part = %q, %v", id, err)
+	}
+	for name, path := range map[string]string{
+		"part 2": object + "/2", "the completion": object, "another object": strings.Replace(part1, "4c2b", "5c2b", 1),
+	} {
+		if _, err := up.Verify(host, path, q); !errors.Is(err, ErrSignature) {
+			t.Errorf("%s: %v, want ErrSignature", name, err)
+		}
+	}
+	if _, err := down.Verify(host, part1, q); !errors.Is(err, ErrSignature) {
+		t.Errorf("the download signer took an upload grant: %v", err)
+	}
+	if _, err := up.Verify(host, part1, down.Mint(host, part1, tokenID, 0, nil)); !errors.Is(err, ErrSignature) {
+		t.Errorf("the upload signer took a download grant: %v", err)
+	}
+	now = t0.Add(MaxUploadTTL)
+	if _, err := up.Verify(host, part1, q); !errors.Is(err, ErrExpired) {
+		t.Errorf("after 24 hours: %v, want ErrExpired", err)
+	}
+	for _, ttl := range []time.Duration{0, MaxUploadTTL + time.Second} {
+		if _, err := NewUploadSigner(ring, ttl, nil); err == nil {
+			t.Errorf("NewUploadSigner(%s) accepted the lifetime", ttl)
+		}
+	}
+}

@@ -72,6 +72,8 @@ type HostOptions struct {
 	Grants formats.DownloadGrants
 	// XetTokens answers Host.XetTokens, the Xet access token of R-HF-029 (ADR-486); nil is formats.NoXetTokens.
 	XetTokens formats.XetTokens
+	// UploadGrants answers Host.UploadGrants (ADR-486); nil is formats.NoUploadGrants, every URL unchanged.
+	UploadGrants formats.UploadGrants
 	// Files answers Host.Files, the hand-over to another repository's routes at /files/ (ADR-525); nil is formats.NoFileHandover.
 	Files formats.FileHandover
 	// Allow decides Authorize; nil allows every target.
@@ -844,6 +846,15 @@ func (h *Host) Logins() formats.CommandLineLogins {
 	return formats.NoCommandLineLogins()
 }
 
+// UploadGrants implements formats.Host: HostOptions.UploadGrants, or formats.NoUploadGrants as a production Host without the key ring
+// answers.
+func (h *Host) UploadGrants() formats.UploadGrants {
+	if h.opts.UploadGrants != nil {
+		return h.opts.UploadGrants
+	}
+	return formats.NoUploadGrants()
+}
+
 // DownloadGrants implements formats.Host: HostOptions.Grants, or formats.NoDownloadGrants as the production Host answers before the
 // composition root wires the grants (ADR-340).
 func (h *Host) DownloadGrants() formats.DownloadGrants {
@@ -1020,6 +1031,26 @@ func (unsupportedUploads) Append(context.Context, *formats.Request, formats.Sess
 
 func (unsupportedUploads) Finalize(context.Context, *formats.Request, formats.SessionRef, int64, [32]byte, io.Reader, formats.Commit) (formats.Committed, error) {
 	return formats.Committed{}, uploadsNotBuilt()
+}
+
+func (unsupportedUploads) PartSize(context.Context, *formats.Request, formats.RepoRef, int64) (int64, error) {
+	return 0, uploadsNotBuilt()
+}
+
+func (unsupportedUploads) Hold(context.Context, *formats.Request, formats.RepoRef, string, [32]byte, int64) (formats.UploadSession, error) {
+	return formats.UploadSession{}, uploadsNotBuilt()
+}
+
+func (unsupportedUploads) Find(context.Context, *formats.Request, string, [32]byte) (formats.UploadSession, bool, error) {
+	return formats.UploadSession{}, false, uploadsNotBuilt()
+}
+
+func (unsupportedUploads) Assemble(context.Context, *formats.Request, formats.SessionRef, int64, [32]byte, io.Reader) (formats.UploadSession, error) {
+	return formats.UploadSession{}, uploadsNotBuilt()
+}
+
+func (unsupportedUploads) Held(context.Context, *formats.Request, formats.SessionRef) (formats.Spooled, error) {
+	return nil, uploadsNotBuilt()
 }
 
 func (unsupportedUploads) Abort(context.Context, *formats.Request, formats.SessionRef) error {

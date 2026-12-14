@@ -10,16 +10,32 @@
 -- once cannot both count below the cap: the second one waits for the lock and then sees the first insert (READ COMMITTED takes a new
 -- snapshot per statement). A principal that is none counts as the all-zero uuid, which the expression index on the count shares. A
 -- session on an encrypted connection carries its data key sealed under its id (R-STOR-081); empty is NULL. A declared size of zero is a
--- start that declared none, NULL (R-STOR-117).
+-- start that declared none, NULL (R-STOR-117). A start that declares the blob's SHA-256 (a session held for a later commit, ADR-537)
+-- records it as the digest from the first byte and starts only while the scope holds no live session of that digest: one at a time per
+-- blob, so that every request of it finds the same session (UploadFindDeclared).
 INSERT INTO upload_sessions (id, repo_id, addressed_repo_id, binding, principal_id, hash_state, part_size, s3_upload_id, state, connection_id,
-                             sealed_data_key, declared_size)
+                             sealed_data_key, declared_size, digest)
 SELECT sqlc.arg(id)::text::uuid, sqlc.arg(repo_id)::bigint, sqlc.arg(addressed_repo_id)::bigint, sqlc.arg(binding)::text,
         NULLIF(sqlc.arg(principal_id)::text, '')::uuid, sqlc.arg(hash_state)::bytea, sqlc.arg(part_size)::bigint,
         sqlc.arg(s3_upload_id)::text, 'open', sqlc.arg(connection_id)::text, NULLIF(sqlc.arg(sealed_data_key)::text, ''),
-        NULLIF(sqlc.arg(declared_size)::bigint, 0)
+        NULLIF(sqlc.arg(declared_size)::bigint, 0), sqlc.narg(digest)::bytea
 WHERE (SELECT count(*) FROM upload_sessions o
         WHERE o.repo_id = sqlc.arg(repo_id)::bigint AND COALESCE(o.principal_id, '00000000-0000-0000-0000-000000000000'::uuid) = COALESCE(NULLIF(sqlc.arg(principal_id)::text, '')::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
-          AND o.state IN ('open', 'completing', 'assembled') AND o.origin = 'request') < sqlc.arg(max_open)::bigint;
+          AND o.state IN ('open', 'completing', 'assembled') AND o.origin = 'request') < sqlc.arg(max_open)::bigint
+  AND (sqlc.narg(digest)::bytea IS NULL OR NOT EXISTS (SELECT 1 FROM upload_sessions d
+        WHERE d.addressed_repo_id = sqlc.arg(addressed_repo_id)::bigint AND d.binding = sqlc.arg(binding)::text
+          AND COALESCE(d.principal_id, '00000000-0000-0000-0000-000000000000'::uuid) = COALESCE(NULLIF(sqlc.arg(principal_id)::text, '')::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
+          AND d.digest = sqlc.narg(digest)::bytea AND d.state IN ('open', 'completing', 'assembled') AND d.origin = 'request'));
+
+-- name: UploadFindDeclared :one
+-- The live session of a scope whose start declared the SHA-256 (ADR-537): the newest, of which UploadInsertSession lets one live at a time.
+-- The expression index upload_sessions_staged_per_principal serves the principal's live rows.
+SELECT id::text AS id FROM upload_sessions
+ WHERE COALESCE(principal_id, '00000000-0000-0000-0000-000000000000'::uuid) = COALESCE(NULLIF(sqlc.arg(principal_id)::text, '')::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
+   AND addressed_repo_id = sqlc.arg(addressed_repo_id)::bigint AND binding = sqlc.arg(binding)::text AND digest = sqlc.arg(digest)::bytea
+   AND state IN ('open', 'completing', 'assembled') AND origin = 'request'
+ ORDER BY created_at DESC
+ LIMIT 1;
 
 -- name: UploadInsertFill :exec
 -- The row of a remote's fill larger than one part (R-STOR-118): origin fill, no principal, the remote as the repository written to and

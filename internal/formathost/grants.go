@@ -2,6 +2,7 @@ package formathost
 
 import (
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -100,4 +101,42 @@ func grantFor(p caller.Principal, route formats.Route) (string, *time.Time, bool
 // directToken reports whether a client presents a token of the type to a registry's API itself (R-AUTH-022).
 func directToken(t caller.TokenType) bool {
 	return t == caller.TokenPAT || t == caller.TokenSAT || t == caller.TokenCIT
+}
+
+// UploadGrants implements [formats.Host]: the upload grants of the minter the composition root wired (Options.UploadGrants), or
+// [formats.NoUploadGrants] for a replica that has not wired it (ADR-486).
+func (h *Host) UploadGrants() formats.UploadGrants {
+	if h.o.UploadGrants == nil {
+		return formats.NoUploadGrants()
+	}
+	return hostUploadGrants{m: h.o.UploadGrants}
+}
+
+type hostUploadGrants struct{ m GrantMinter }
+
+// URL implements [formats.UploadGrants]: the grant of the token presented through Authorization or the API-key header, with the
+// minter's lifetime, and its expiry read back from the grant.
+func (g hostUploadGrants) URL(rq *formats.Request, rawURL string) (string, time.Time, error) {
+	u, err := url.Parse(rawURL)
+	if err != nil || !u.IsAbs() || u.Hostname() == "" {
+		return "", time.Time{}, errs.E(errs.Internal, errs.CodeInternal, "An upload grant needs an absolute URL.")
+	}
+	p := caller.PrincipalFrom(rq.Context())
+	c := p.Credential
+	if p.Anonymous || c.TokenID == "" || c.Registry != nil || !directToken(c.TokenType) {
+		return rawURL, time.Time{}, nil
+	}
+	switch c.Method {
+	case caller.MethodBearer, caller.MethodBasic, caller.MethodAPIKey:
+	default:
+		return rawURL, time.Time{}, nil
+	}
+	q := g.m.Mint(u.Hostname(), u.EscapedPath(), c.TokenID, 0, c.ExpiresAt)
+	exp, _ := url.ParseQuery(q)
+	secs, _ := strconv.ParseInt(exp.Get("qdr_exp"), 10, 64)
+	if u.RawQuery != "" {
+		q = u.RawQuery + "&" + q
+	}
+	u.RawQuery = q
+	return u.String(), time.Unix(secs, 0), nil
 }

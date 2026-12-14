@@ -692,8 +692,8 @@ Built (package OM-P1 of the OCI model artifacts; the declared length at the star
 limit from the host ([uploads.go](../../internal/formathost/uploads.go)); the column `declared_size` of `upload_sessions`
 ([00244](../../internal/meta/postgres/migrations/00244_upload_sessions_declared.sql)). Needed by
 [formats/oci.md](formats/oci.md) R-OCI-051, whose model layers run to 150 GiB, by [formats/ollama.md](formats/ollama.md) R-OLL-010, whose
-blobs do too, by [formats/huggingface.md](formats/huggingface.md) R-HF-028 and R-HF-031 (L3, not built), whose model files do too, and by
-every format that receives blobs through sessions.
+blobs do too, by [formats/huggingface.md](formats/huggingface.md) R-HF-028 (built by FC-13, which asks the bound ahead of a session through
+`PartSize`) and R-HF-031 (not built), whose model files do too, and by every format that receives blobs through sessions.
 
 A session holds at most one part in the spool (R-STOR-011 step 5); a single request spools its whole body (R-STOR-004). Each is bounded by
 what it holds ([Q-STOR-710](#q-stor-710--a-session-is-bounded-by-a-key-of-its-own-not-by-the-single-requests)):
@@ -1377,7 +1377,7 @@ CREATE TABLE upload_sessions (
     tail_size         bigint NOT NULL DEFAULT 0 CHECK (tail_size >= 0 AND tail_size < part_size),   -- the sum of upload_session_tails.size
     writer            uuid,                        -- claim token of the request writing now
     writer_until      timestamptz,
-    digest            bytea,                       -- SHA-256 named by the client at finalize
+    digest            bytea,                       -- SHA-256 named by the client at finalize, or at the start of a held session (ADR-537)
     state             text NOT NULL CHECK (state IN ('open', 'completing', 'assembled', 'done', 'aborted')),
     created_at        timestamptz NOT NULL DEFAULT now(),
     last_activity_at  timestamptz NOT NULL DEFAULT now(),
@@ -1436,6 +1436,32 @@ bodies it has in flight at that moment
 ([Q-STOR-561](#q-stor-561--the-staged-bytes-of-a-principal-are-read-before-each-body-not-held-under-a-lock)). Built 2026-12-06 (W68-C,
 `admitStaged` of [service.go](../../internal/uploads/service.go), the query `UploadStagedBytes`, the index
 `upload_sessions_staged_per_principal`).
+
+**A session held for a later commit**
+([ADR-537](../decisions.md#adr-537--an-upload-session-declares-its-blobs-sha-256-at-its-start-and-waits-assembled-for-the-commit-of-another-request)).
+A protocol whose client names a blob by its SHA-256 and length before its first byte, sends it to URLs that carry no session id, completes
+it in a request of its own and names it in a commit of yet another request (Hugging Face's LFS objects,
+[formats/huggingface.md](formats/huggingface.md) R-HF-028) holds its session this way:
+
+```mermaid
+stateDiagram-v2
+  [*] --> open: Hold (first bytes) records the SHA-256 as digest
+  open --> open: Append (each part, found by Find)
+  open --> assembled: Assemble (finalize steps 1 and 2)
+  assembled --> done: the commit of another request takes it by Held (steps 3 and 4)
+  open --> aborted: expiry, Abort
+  assembled --> aborted: expiry
+```
+
+- `Hold` starts the session with the declared SHA-256 in `digest` from the start, and only while the scope (principal, addressed
+  repository, binding) holds no live session of that digest; otherwise it returns that one. `Find` reads it by the same key. No migration:
+  the column is the finalize's, the index `upload_sessions_staged_per_principal` serves the principal's live rows.
+- `Assemble` is a finalize without its commit: the computed SHA-256 must be the declared one (else `Invalid`, the session stays open), and
+  the staging object is assembled. `Held` hands it to `Ingestor.Commit` as a spool whose object write is the server-side copy; the commit's
+  transaction marks the session `done` with its item, and its staging objects are removed after it.
+- An assembled session no commit takes expires as every session (`session_ttl`, `session_max_age`); until then its bytes count toward
+  `max_staged_bytes`. Built by FC-13: [held.go](../../internal/uploads/held.go), the queries `UploadInsertSession` and
+  `UploadFindDeclared`; unit `TestR_STOR_011_AHeldSessionIsFoundByItsDigestAndEndedByAnotherCommit`.
 
 Acceptance criteria:
 

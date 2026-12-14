@@ -1702,6 +1702,7 @@ type Route struct {
 	RegistryTokenGrant bool // with DownloadGrant: a registry token's request gets a grant for its own path, naming the credential the token narrows (endpoints.md R-EP-023, ADR-383); Register requires a route below "v2/" of a format that declares BoundRegistry
 	DownloadGrantTTL time.Duration // with DownloadGrant: the life of the grants the route's answers mint, at most MaxDownloadGrantTTL (24 h), never past the credential's expiry; zero is server.download_grant_ttl (R-EP-023)
 	XetToken bool // the route takes the Xet token of Host.XetTokens and no other registry token, and an expired grant on it answers 403 (formats/huggingface.md R-HF-029, R-HF-034, ADR-486, ADR-535); Register requires a GET or a POST outside the registry root, lets it declare RegistryTokenGrant and a grant's life outside "v2/", and a download grant on it a GET of the kind Download, Computed or Volatile
+	UploadGrant bool // a client writes to the route's URLs without its credential, at a URL another route's answer put the request's upload grant on (Host.UploadGrants, ADR-486): Hugging Face's LFS objects, their parts and their completion (formats/huggingface.md R-HF-028); the stage accepts an upload grant only there, from the dispatcher's own match, under the upload grant's own keys; Register requires a PUT or POST of the kind Upload, not beside DownloadGrant and outside the registry root
 	Wiki     bool     // the route serves only wiki content (R-AUTHZ-034): the dispatcher's coarse check decides it with the part wiki; kit check 15 requires the kind Metadata or Computed and the action read
 	Identity bool     // a route of the client's own login command (npm login and logout, ADR-334): the dispatcher runs no coarse check, the handler answers through Host.Logins; Register requires the action read and the kind Volatile
 	ClientDigest ClientDigest // whether every client checks the body against a digest it knew (storage.md R-STOR-071); the zero value streams
@@ -2596,6 +2597,18 @@ type DownloadGrants interface {
 // NoDownloadGrants returns the grants of a host that has not wired them: every URL unchanged.
 func NoDownloadGrants() DownloadGrants
 
+// UploadGrants puts the upload grant of ADR-486 on a URL of a route that declares Route.UploadGrant: R-EP-021's form under keys of its
+// own (HKDF info "quader upload-grant v1"), bound to the token that authenticated rq (a PAT, a SAT or a CI token through Authorization
+// or the API-key header), to the URL's host and path, living the rest of an upload session's life (storage.uploads.session_max_age, at
+// most 24 h) and never past the token's expiry; URL returns that expiry beside the URL. Every other request gets rawURL unchanged and the
+// zero time; a URL that is not absolute is an error. The Hugging Face batch hands such URLs out (formats/huggingface.md R-HF-027).
+type UploadGrants interface {
+	URL(rq *Request, rawURL string) (string, time.Time, error)
+}
+
+// NoUploadGrants returns the upload grants of a host that has not wired them: every URL unchanged.
+func NoUploadGrants() UploadGrants
+
 // FileHandover hands a request to another repository of the request's project whose format serves its reads at /files/ (generic):
 // npm's external dependencies are served by a generic remote (formats/npm.md R-NPM-034, ADR-525). Remote is the upstream URL of the
 // remote of rq's project with that key when ServeFile can hand a request to it today, and decides nothing; ServeFile answers rq (GET or HEAD) as the same request at /files/<project>/<key>/<rest>, decided
@@ -3373,6 +3386,7 @@ type Host interface {
 	RecordRefusal(ctx context.Context, rq *Request, rf *rules.Refusal)
 	Logins() CommandLineLogins // the command-line login an identity route answers through (R-AUTH-034, R-AUTH-035, ADR-334); NoCommandLineLogins until wired
 	DownloadGrants() DownloadGrants // the download grant of the request's token on a URL of a route that declares it (endpoints.md R-EP-021, ADR-340); NoDownloadGrants until wired
+	UploadGrants() UploadGrants // the upload grant of the request's token on a URL of a route that declares it (ADR-486, R-HF-028); NoUploadGrants until wired
 	Files() FileHandover // a request handed to another repository's routes at /files/, decided for the caller there (formats/npm.md R-NPM-034, ADR-525); NoFileHandover until wired
 	XetTokens() XetTokens // the Xet access token of the request's caller on one package (formats/huggingface.md R-HF-029, ADR-535); NoXetTokens until wired
 }
@@ -3443,14 +3457,26 @@ type UploadSessions interface {
 	// than the computed one is an error of kind Invalid and keeps the session open.
 	Finalize(ctx context.Context, rq *Request, ref SessionRef, offset int64, sha256 [32]byte, last io.Reader, c Commit) (Committed, error)
 	Abort(ctx context.Context, rq *Request, ref SessionRef) error
+	// PartSize is the part size a session started now cuts a blob into, and the 413 of a declared length above a session's bound on
+	// target or above its quota, before any session exists (R-STOR-117): an answer that names an upload's parts ahead of it asks it.
+	PartSize(ctx context.Context, rq *Request, target RepoRef, declared int64) (int64, error)
+	// Hold, Find, Assemble and Held are the session held for a later commit (ADR-537): Hold opens the session of a blob its client names
+	// by SHA-256 and length before a byte, or returns the live one of the same principal, addressed repository, binding and SHA-256; Find
+	// reads it again (false for none); Assemble is Finalize without its commit (finalize steps 1 and 2), after which the session is
+	// Assembled; Held is its blob as a Spooled for Ingestor.Commit, as lead or companion, whose transaction ends the session.
+	Hold(ctx context.Context, rq *Request, target RepoRef, binding string, sum [32]byte, declared int64) (UploadSession, error)
+	Find(ctx context.Context, rq *Request, binding string, sum [32]byte) (UploadSession, bool, error)
+	Assemble(ctx context.Context, rq *Request, ref SessionRef, offset int64, sum [32]byte, last io.Reader) (UploadSession, error)
+	Held(ctx context.Context, rq *Request, ref SessionRef) (Spooled, error)
 }
 
 type UploadSession struct {
-	ID       uuid.UUID
-	Target   RepoRef // the repository the session writes to
-	Binding  string  // the string the session was started with
-	Received int64   // the byte count recorded so far
-	PartSize int64   // storage.uploads.part_size, fixed when the session started
+	ID        uuid.UUID
+	Target    RepoRef // the repository the session writes to
+	Binding   string  // the string the session was started with
+	Received  int64   // the byte count recorded so far
+	PartSize  int64   // storage.uploads.part_size, fixed when the session started
+	Assembled bool    // every byte is there and checked against the session's SHA-256: the session waits for its commit (ADR-537)
 }
 
 // discover.Upstream (the leaf internal/mirror/discover) gains Artifact(ctx, path string, max int64) (body []byte, found bool, err error):

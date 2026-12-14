@@ -539,6 +539,17 @@ sequenceDiagram
 | `URL` takes an absolute URL and appends the grant; a request with nothing to give (anonymous, session, certificate, link, a registry token where the route does not declare it, a grant) gets the URL unchanged, so the client sends its own credential | `formats.DownloadGrants` ([grants.go](../../internal/formats/grants.go), [formathost/grants.go](../../internal/formathost/grants.go)) |
 | The in-memory host returns the URL unchanged unless `HostOptions.Grants` is set | [formattest/host.go](../../internal/formats/formattest/host.go) |
 
+**The upload grant** ([ADR-486](../decisions.md#adr-486--the-urls-a-hugging-face-client-calls-without-its-credential-take-an-upload-grant-or-a-xet-token))
+is the same form under keys of its own for a client that *writes* without its credential: Hugging Face's LFS objects, their parts and their
+completion ([R-HF-028](../spec/formats/huggingface.md#r-hf-028--lfs-transfers-into-an-upload-session)).
+
+| Rule | Where |
+|---|---|
+| A route takes an upload grant only where it sets `UploadGrant: true`: a `PUT` or `POST` of the kind `Upload`, never beside `DownloadGrant`, never in the registry root's format | `formats.Route.UploadGrant`, `Register` (`checkUploadGrant`), `Dispatcher.UploadGrantRoute` |
+| `rq.Host.UploadGrants().URL(rq, url)` returns the URL with the grant and its expiry (for an answer's `expires_in`), alive for the rest of `storage.uploads.session_max_age`, at most 24 hours | `formats.UploadGrants` ([grants.go](../../internal/formats/grants.go), [formathost/grants.go](../../internal/formathost/grants.go)), `downloadgrant.NewUploadSigner` |
+| The stage verifies it with the upload grant's keys alone; a download grant on an upload route and the reverse are `401 invalid_grant` | `byGrant` ([auth/grant.go](../../internal/auth/grant.go)) |
+| The in-memory host returns the URL unchanged unless `HostOptions.UploadGrants` is set | [formattest/host.go](../../internal/formats/formattest/host.go) |
+
 Declaring today: `terraform.module.archive`, the URL of Terraform's `X-Terraform-Get`, and `terraform.provider.zip` and `terraform.provider.file`, the three URLs of a provider's download answer
 ([handlers.go](../../internal/formats/terraform/handlers.go) `download`, [provider_handlers.go](../../internal/formats/terraform/provider_handlers.go) `providerDownload`). The mechanism's own test format is in
 [grant_test.go](../../internal/api/dispatch/grant_test.go); a registry token's grant is declared by the fixture `testformat.Registry`'s blob

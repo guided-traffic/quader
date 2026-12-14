@@ -1,0 +1,619 @@
+package huggingface
+
+import (
+	"context"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+)
+
+// The LFS write path of a local model (R-HF-027, R-HF-028): huggingface_hub asks the batch how each file that preupload sent by LFS
+// travels, sends it to the URLs the answer names, without its credential, and names it by its SHA-256 in the commit's lfsFile line
+// (R-HF-025). Each object is an upload session of the platform (storage.md R-STOR-011, ADR-537): it starts with the first request that
+// carries bytes, takes the parts in order, is assembled by the completion and waits for the commit that names it, which links it.
+//
+//	batch (token) ──▶ PUT object or parts (grant) ──▶ POST completion (grant) ──▶ POST verify (token) ──▶ commit (token)
+
+// The bounds and the waits of the LFS routes (R-HF-038, Q-HF-71).
+const (
+	maxBatchBody      = 1 << 20
+	maxBatchObjects   = 1_000
+	maxCompletionBody = 1 << 20
+	// mediaLFS is the media type of the batch's question and answer.
+	mediaLFS = "application/vnd.git-lfs+json"
+	// partPollFirst and partPollMax pace a part that waits for its predecessor.
+	partPollFirst = 50 * time.Millisecond
+	partPollMax   = time.Second
+)
+
+// partWait is how long a part that arrives before its predecessor waits for its turn (Q-HF-71); a test shortens it.
+var partWait = 5 * time.Minute
+
+// The hash algorithms a batch may name: huggingface_hub's and huggingface.js's spelling of SHA-256.
+const (
+	hashSHA256   = "sha256"
+	hashSHA256JS = "sha_256"
+)
+
+// lfsObjectRef is the object a request of R-HF-028 names in its path: the model, the SHA-256 and the size.
+type lfsObjectRef struct {
+	id   string
+	oid  string
+	sum  [32]byte
+	size int64
+}
+
+// lfsObjectOf reads the object of the request's path; matchLFS took the oid's and the size's form.
+func lfsObjectOf(rq *formats.Request) (lfsObjectRef, error) {
+	o := lfsObjectRef{id: rq.Params.Get(paramModel), oid: rq.Params.Get(paramObject)}
+	sum, err := hex.DecodeString(o.oid)
+	if err != nil || len(sum) != 32 {
+		return lfsObjectRef{}, errs.E(errs.Invalid, errs.CodeInvalid, "The oid of the path is no SHA-256.")
+	}
+	o.sum = [32]byte(sum)
+	if o.size, err = strconv.ParseInt(rq.Params.Get(paramSize), 10, 64); err != nil || o.size < 0 || o.size > MaxSize {
+		return lfsObjectRef{}, errs.E(errs.Invalid, errs.CodeInvalid, "The size of the path is out of bounds.")
+	}
+	return o, nil
+}
+
+// objectPath is the path below the repository's URL of an object of the model.
+func objectPath(id, oid string, size int64) string {
+	return id + gitSuffix + "/" + lfsObjects + "/" + oid + "/" + strconv.FormatInt(size, 10)
+}
+
+// partCount is the number of parts of chunk bytes an object of size bytes is cut into: one at least.
+func partCount(size, chunk int64) int64 {
+	if size <= chunk || chunk <= 0 {
+		return 1
+	}
+	return (size + chunk - 1) / chunk
+}
+
+// partETag is the ETag of part n of an object (Q-HF-103): it names the part, not its bytes, so that a retry of a received part is
+// answered without reading its body; the object's SHA-256, checked when the parts are assembled, decides the content.
+func partETag(oid string, n int64) string { return `"` + oid + "-" + strconv.FormatInt(n, 10) + `"` }
+
+// lfsBatchAsk is the question of a batch.
+type lfsBatchAsk struct {
+	Operation string `json:"operation"`
+	HashAlgo  string `json:"hash_algo"`
+	Objects   []struct {
+		OID  string `json:"oid"`
+		Size *int64 `json:"size"`
+	} `json:"objects"`
+}
+
+// lfsEntry is an object of a batch's answer.
+type lfsEntry struct {
+	OID     string      `json:"oid"`
+	Size    int64       `json:"size"`
+	Actions *lfsActions `json:"actions,omitempty"`
+	Error   *lfsError   `json:"error,omitempty"`
+}
+
+type lfsActions struct {
+	Upload *lfsAction `json:"upload,omitempty"`
+	Verify *lfsAction `json:"verify,omitempty"`
+}
+
+type lfsAction struct {
+	Href      string            `json:"href"`
+	Header    map[string]string `json:"header,omitempty"`
+	ExpiresIn int64             `json:"expires_in,omitempty"`
+}
+
+type lfsError struct {
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+}
+
+// readBatch reads a batch's question within R-HF-038's bounds: 1 MiB, 1,000 objects (400); an operation other than upload or a hash
+// algorithm other than SHA-256 is 422.
+func readBatch(r io.Reader) (lfsBatchAsk, error) {
+	var ask lfsBatchAsk
+	raw, err := io.ReadAll(io.LimitReader(r, maxBatchBody+1))
+	if err != nil {
+		return ask, err
+	}
+	bad := func(what string) error {
+		return errs.E(errs.Invalid, errs.CodeInvalid, "The LFS batch is refused: "+what+".", errs.WithBadRequest())
+	}
+	if len(raw) > maxBatchBody {
+		return ask, bad("the body is larger than 1 MiB")
+	}
+	if err := json.Unmarshal(raw, &ask); err != nil {
+		return ask, bad("the body is no batch of objects")
+	}
+	if len(ask.Objects) > maxBatchObjects {
+		return ask, bad("it names more than 1,000 objects")
+	}
+	unprocessable := func(pointer, detail string) error {
+		return errs.E(errs.Invalid, errs.CodeValidation, detail,
+			errs.WithFields(errs.FieldError{Pointer: pointer, Code: errs.CodeValidation, Detail: detail}))
+	}
+	if ask.Operation != "upload" {
+		return ask, unprocessable("/operation", "Quader takes LFS uploads only: the operation "+quote(ask.Operation)+" is refused.")
+	}
+	if ask.HashAlgo != hashSHA256 && ask.HashAlgo != hashSHA256JS {
+		return ask, unprocessable("/hash_algo", "An LFS object is named by its SHA-256: the hash algorithm "+quote(ask.HashAlgo)+" is refused.")
+	}
+	return ask, nil
+}
+
+// lfsBatch is POST {org}/{name}.git/info/lfs/objects/batch (R-HF-027): per object, in its order, no action for what the model stores or
+// the caller holds, the object's URL for one part, the parts' URLs and the completion's for more, or the error that refuses it.
+func (f Format) lfsBatch(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	if err := refusePullRequest(rq); err != nil {
+		return err
+	}
+	id := rq.Params.Get(paramModel)
+	if err := authorizeModel(ctx, rq, id, rq.Route.Action); err != nil {
+		return err
+	}
+	st, err := localStore(rq)
+	if err != nil {
+		return err
+	}
+	exists, err := st.LocalModelExists(ctx, rq.RepoRef().ID, id)
+	if err != nil {
+		return err
+	}
+	if !exists {
+		return repoNotFound(id)
+	}
+	ask, err := readBatch(bodyOf(rq))
+	if err != nil {
+		return err
+	}
+	b := batch{rq: rq, st: st, id: id, base: rq.Host.Links(rq).Registry(rq.Addressed())}
+	out := make([]lfsEntry, len(ask.Objects))
+	transfer := "basic"
+	for i, o := range ask.Objects {
+		if out[i], err = b.entry(ctx, o.OID, o.Size); err != nil {
+			return err
+		}
+		if a := out[i].Actions; a != nil && a.Upload != nil && a.Upload.Header != nil {
+			transfer = "multipart"
+		}
+	}
+	body, err := json.Marshal(map[string]any{"transfer": transfer, "objects": out, "hash_algo": hashSHA256})
+	if err != nil {
+		return errs.E(errs.Internal, errs.CodeInternal, "huggingface: an LFS batch does not encode", errs.WithCause(err))
+	}
+	h := w.Header()
+	h.Set("Content-Type", mediaLFS)
+	h.Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(body)
+	return nil
+}
+
+// batch answers the objects of one batch.
+type batch struct {
+	rq   *formats.Request
+	st   Store
+	id   string
+	base string
+}
+
+// entry is the answer for one object of the batch.
+func (b batch) entry(ctx context.Context, oid string, sizeOf *int64) (lfsEntry, error) {
+	e := lfsEntry{OID: oid}
+	if sizeOf != nil {
+		e.Size = *sizeOf
+	}
+	if !hexOf(oid, 64) || sizeOf == nil || e.Size < 0 {
+		e.Error = &lfsError{
+			Code: http.StatusUnprocessableEntity, Message: "An LFS object needs an oid of 64 lower-case hexadecimal characters and a size of zero or more.",
+		}
+		return e, nil
+	}
+	sum, _ := hex.DecodeString(oid) // hexOf checked it
+	known, err := b.known(ctx, [32]byte(sum), e.Size)
+	if err != nil || known {
+		return e, err
+	}
+	chunk, err := b.rq.Host.Uploads().PartSize(ctx, b.rq, b.rq.RepoRef(), e.Size)
+	if errs.KindOf(err) == errs.TooLarge {
+		e.Error = &lfsError{Code: http.StatusRequestEntityTooLarge, Message: detailOf(err)}
+		return e, nil
+	}
+	if err != nil {
+		return e, err
+	}
+	object := objectPath(b.id, oid, e.Size)
+	href, exp, err := b.rq.Host.UploadGrants().URL(b.rq, b.base+object)
+	if err != nil {
+		return e, err
+	}
+	var expiresIn int64
+	if !exp.IsZero() {
+		expiresIn = max(int64(time.Until(exp).Seconds()), 1)
+	}
+	upload := &lfsAction{Href: href, ExpiresIn: expiresIn}
+	if n := partCount(e.Size, chunk); e.Size > chunk {
+		upload.Header = map[string]string{"chunk_size": strconv.FormatInt(chunk, 10)}
+		for i := int64(1); i <= n; i++ {
+			part, _, err := b.rq.Host.UploadGrants().URL(b.rq, b.base+object+"/"+strconv.FormatInt(i, 10))
+			if err != nil {
+				return e, err
+			}
+			upload.Header[fmt.Sprintf("%05d", i)] = part
+		}
+	}
+	e.Actions = &lfsActions{Upload: upload, Verify: &lfsAction{Href: b.base + object + "/" + lfsVerify, ExpiresIn: expiresIn}}
+	return e, nil
+}
+
+// known reports whether the object of the size needs no upload (Q-HF-65): a file of a live commit of the model the caller may read, or
+// an upload of it the caller holds for the model, assembled. Nothing stored elsewhere counts.
+func (b batch) known(ctx context.Context, sum [32]byte, size int64) (bool, error) {
+	if s, found, err := b.rq.Host.Uploads().Find(ctx, b.rq, b.id, sum); err != nil || (found && s.Assembled && s.Received == size) {
+		return err == nil, err
+	}
+	stored, _, ok, err := modelStores(ctx, b.rq, b.st, b.id, sum)
+	return ok && stored == size, err
+}
+
+// detailOf is the text of an error the caller may read.
+func detailOf(err error) string {
+	if e, ok := errs.As(err); ok && e.Detail != "" {
+		return e.Detail
+	}
+	return err.Error()
+}
+
+// modelStores finds a file of a live commit of the model whose SHA-256 is sum and which the caller may read (Q-HF-75, Q-HF-65): its
+// size and stored path, ok false when there is none.
+func modelStores(ctx context.Context, rq *formats.Request, st Store, id string, sum [32]byte) (size int64, from string, ok bool, err error) {
+	commit, path, found, err := st.LocalFileBySHA256(ctx, rq.RepoRef().ID, id, sum)
+	if err != nil || !found {
+		return 0, "", false, err
+	}
+	from = FilePath(id, commit, path)
+	allowed, err := rq.Host.PathsAllowed(ctx, rq, formats.ActionRead, []string{from})
+	if err != nil || !allowed[0] {
+		return 0, "", false, err
+	}
+	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), formats.Path{Path: from})
+	if err != nil || !found || it.Folder {
+		return 0, "", false, err
+	}
+	return it.Size, from, true, nil
+}
+
+// lfsObject is PUT {org}/{name}.git/info/lfs/objects/{oid}/{size}[/{n}] (R-HF-028), reached with the upload grant of the batch's token:
+// the object whole (basic), or its part n.
+func (f Format) lfsObject(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	o, err := lfsObjectOf(rq)
+	if err != nil {
+		return err
+	}
+	if err := authorizeModel(ctx, rq, o.id, rq.Route.Action); err != nil {
+		return err
+	}
+	t := transfer{rq: rq, o: o}
+	if p := rq.Params.Get(paramPart); p != "" {
+		n, err := strconv.ParseInt(p, 10, 64)
+		if err != nil || n < 1 {
+			return errs.E(errs.Invalid, errs.CodeInvalid, "A part's number starts at 1.")
+		}
+		if err := t.part(ctx, n); err != nil {
+			return err
+		}
+		w.Header().Set("ETag", partETag(o.oid, n))
+		w.WriteHeader(http.StatusOK)
+		return nil
+	}
+	if err := t.basic(ctx); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusOK)
+	return nil
+}
+
+// transfer is a request that carries bytes of an object.
+type transfer struct {
+	rq *formats.Request
+	o  lfsObjectRef
+}
+
+// basic takes the object whole into its session and assembles it: an object already assembled is answered without reading the body.
+func (t transfer) basic(ctx context.Context) error {
+	if l := t.rq.ContentLength; l >= 0 && l != t.o.size {
+		return errs.E(errs.Invalid, errs.CodeInvalid, fmt.Sprintf("The body of the object has %d bytes, its path names %d.", l, t.o.size))
+	}
+	return t.take(ctx, 1, 0, t.o.size, true)
+}
+
+// part takes part n into the object's session at (n − 1) · the session's part size, once the parts before it are there (Q-HF-71).
+func (t transfer) part(ctx context.Context, n int64) error {
+	chunk, err := t.rq.Host.Uploads().PartSize(ctx, t.rq, t.rq.RepoRef(), t.o.size)
+	if err != nil {
+		return err
+	}
+	if n > partCount(t.o.size, chunk) {
+		return errs.E(errs.Invalid, errs.CodeInvalid, fmt.Sprintf("The object has %d parts of %d bytes, no part %d.", partCount(t.o.size, chunk), chunk, n))
+	}
+	off, length := (n-1)*chunk, min(chunk, t.o.size-(n-1)*chunk)
+	if l := t.rq.ContentLength; l >= 0 && l != length {
+		return errs.E(errs.Invalid, errs.CodeInvalid, fmt.Sprintf("Part %d of the object has %d bytes, the body %d.", n, length, l))
+	}
+	return t.take(ctx, n, off, length, false)
+}
+
+// take writes the body, the bytes [off, off+length) of the object, into the object's session once the session holds the bytes before
+// it: part 1 opens the session, a later part waits for it and for its predecessors, at most partWait, then 409. Bytes the session holds
+// already are not written again: a part received whole is answered without reading its body (the client's retry), and of a part the
+// session received in part only the rest is written. last assembles the session with the body's last byte (basic).
+func (t transfer) take(ctx context.Context, n, off, length int64, last bool) error {
+	up := t.rq.Host.Uploads()
+	deadline := time.Now().Add(partWait)
+	for delay := partPollFirst; ; delay = min(2*delay, partPollMax) {
+		s, found, err := up.Find(ctx, t.rq, t.o.id, t.o.sum)
+		if err == nil && !found && n == 1 {
+			s, err = up.Hold(ctx, t.rq, t.rq.RepoRef(), t.o.id, t.o.sum, t.o.size)
+			found = err == nil
+		}
+		if err != nil {
+			return err
+		}
+		switch {
+		case found && (s.Assembled || s.Received >= off+length):
+			return nil
+		case found && s.Received >= off:
+			err := t.write(ctx, s, off, length, last)
+			if errs.KindOf(err) != errs.RangeNotSatisfiable { // another request of the object holds the session: look again
+				return err
+			}
+		}
+		if time.Now().After(deadline) {
+			return errs.E(errs.Conflict, errs.CodeConflict, fmt.Sprintf("Part %d of the object waited for the parts before it; send the parts in order.", n))
+		}
+		if err := sleep(ctx, delay); err != nil {
+			return err
+		}
+	}
+}
+
+// write writes what the session lacks of the body, which is the bytes [off, off+length) of the object, and with last assembles it. A
+// body of another length or bytes that are not the object's (400) end the session.
+func (t transfer) write(ctx context.Context, s formats.UploadSession, off, length int64, last bool) error {
+	up := t.rq.Host.Uploads()
+	ref := formats.SessionRef{ID: s.ID, Binding: t.o.id}
+	body := &exactReader{r: bodyOf(t.rq), left: length}
+	if skip := s.Received - off; skip > 0 {
+		if _, err := io.CopyN(io.Discard, body, skip); err != nil {
+			return t.refuse(ctx, ref, body, err)
+		}
+		// the session admits the bytes that follow, not the body's first ones it holds already (R-STOR-117)
+		t.rq.ContentLength = length - skip
+	}
+	var err error
+	if last {
+		_, err = up.Assemble(ctx, t.rq, ref, s.Received, t.o.sum, body)
+	} else {
+		_, err = up.Append(ctx, t.rq, ref, s.Received, body)
+	}
+	if err == nil {
+		if err = body.end(); errors.Is(err, io.EOF) {
+			err = nil
+		}
+	}
+	return t.refuse(ctx, ref, body, err)
+}
+
+// refuse ends the session of a body of another length than its part, or of bytes that are not the object's, with a 400; any other
+// error is returned as it is.
+func (t transfer) refuse(ctx context.Context, ref formats.SessionRef, body *exactReader, err error) error {
+	var detail string
+	switch e, _ := errs.As(err); {
+	case body.wrong:
+		detail = "The body has another length than the part of the object its path names; the upload is ended."
+	case e != nil && e.Code == errs.CodeUploadDigestInvalid:
+		detail = "The bytes are not the object " + t.o.oid + "; the upload is ended."
+	default:
+		return err
+	}
+	if aerr := t.rq.Host.Uploads().Abort(ctx, t.rq, ref); aerr != nil && errs.KindOf(aerr) != errs.NotFound {
+		return aerr
+	}
+	return errs.E(errs.Invalid, errs.CodeInvalid, detail)
+}
+
+// exactReader reads exactly left bytes of r: fewer, or a byte more, sets wrong and fails the read.
+type exactReader struct {
+	r     io.Reader
+	left  int64
+	wrong bool
+}
+
+var errPartLength = errors.New("huggingface: the body has another length than its part")
+
+func (e *exactReader) Read(p []byte) (int, error) {
+	if e.left == 0 {
+		return 0, e.end()
+	}
+	if int64(len(p)) > e.left {
+		p = p[:e.left]
+	}
+	n, err := e.r.Read(p)
+	e.left -= int64(n)
+	if errors.Is(err, io.EOF) && e.left > 0 {
+		e.wrong = true
+		return n, errPartLength
+	}
+	return n, err
+}
+
+// end checks that the body ends after its bytes: io.EOF when it does, errPartLength (wrong) when bytes are left to read or the body
+// holds more.
+func (e *exactReader) end() error {
+	if e.left > 0 {
+		e.wrong = true
+		return errPartLength
+	}
+	var one [1]byte
+	for {
+		n, err := e.r.Read(one[:])
+		if n > 0 {
+			e.wrong = true
+			return errPartLength
+		}
+		if err != nil {
+			return err
+		}
+	}
+}
+
+// sleep waits d or until ctx ends.
+func sleep(ctx context.Context, d time.Duration) error {
+	tm := time.NewTimer(d)
+	defer tm.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-tm.C:
+		return nil
+	}
+}
+
+// lfsCompletion is the completion's body.
+type lfsCompletion struct {
+	OID   string `json:"oid"`
+	Parts []struct {
+		PartNumber int64  `json:"partNumber"`
+		ETag       string `json:"etag"`
+	} `json:"parts"`
+}
+
+// lfsComplete is POST {org}/{name}.git/info/lfs/objects/{oid}/{size} (R-HF-028), reached with the upload grant of the batch's token: the
+// parts must be 1 to n with the ETags answered, and the session is assembled (finalize steps 1 and 2 of R-STOR-011); bytes that are not
+// the object's end the session with a 400.
+func (f Format) lfsComplete(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	o, err := lfsObjectOf(rq)
+	if err != nil {
+		return err
+	}
+	if err := authorizeModel(ctx, rq, o.id, rq.Route.Action); err != nil {
+		return err
+	}
+	var c lfsCompletion
+	if err := readJSONWithin(bodyOf(rq), maxCompletionBody, &c); err != nil {
+		return err
+	}
+	up := rq.Host.Uploads()
+	s, found, err := up.Find(ctx, rq, o.id, o.sum)
+	if err != nil {
+		return err
+	}
+	if !found {
+		return errs.NotFoundBecause("no upload of the object is in progress for this caller and model")
+	}
+	if err := checkParts(c, o, s.PartSize); err != nil {
+		return err
+	}
+	if !s.Assembled {
+		if s.Received < o.size {
+			return errs.E(errs.Invalid, errs.CodeInvalid, fmt.Sprintf("The upload holds %d of the object's %d bytes: a part is missing.", s.Received, o.size))
+		}
+		t := transfer{rq: rq, o: o}
+		ref := formats.SessionRef{ID: s.ID, Binding: o.id}
+		empty := &exactReader{r: http.NoBody}
+		if _, err := up.Assemble(ctx, rq, ref, o.size, o.sum, empty); err != nil {
+			return t.refuse(ctx, ref, empty, err)
+		}
+	}
+	return writeLFS(w, struct{}{})
+}
+
+// checkParts checks a completion against the object: its oid, and the parts 1 to n, each with the ETag its part was answered.
+func checkParts(c lfsCompletion, o lfsObjectRef, chunk int64) error {
+	if c.OID != o.oid {
+		return errs.E(errs.Invalid, errs.CodeInvalid, "The completion names another oid than its path.")
+	}
+	n := partCount(o.size, chunk)
+	if int64(len(c.Parts)) != n {
+		return errs.E(errs.Invalid, errs.CodeInvalid, fmt.Sprintf("The completion names %d parts, the object has %d.", len(c.Parts), n))
+	}
+	for i, p := range c.Parts {
+		want := int64(i + 1)
+		if p.PartNumber != want || strings.Trim(strings.TrimSpace(p.ETag), `"`) != strings.Trim(partETag(o.oid, want), `"`) {
+			return errs.E(errs.Invalid, errs.CodeInvalid, fmt.Sprintf("Part %d of the completion is not the part the upload answered.", want))
+		}
+	}
+	return nil
+}
+
+// lfsVerify is POST {org}/{name}.git/info/lfs/objects/{oid}/{size}/verify (R-HF-028), with the client's token: 200 when the caller's
+// upload of the object is assembled or the model stores it, 404 otherwise.
+func (f Format) lfsVerify(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	o, err := lfsObjectOf(rq)
+	if err != nil {
+		return err
+	}
+	if err := authorizeModel(ctx, rq, o.id, rq.Route.Action); err != nil {
+		return err
+	}
+	var v struct {
+		OID  string `json:"oid"`
+		Size int64  `json:"size"`
+	}
+	if err := readJSONWithin(bodyOf(rq), maxRefBody, &v); err != nil {
+		return err
+	}
+	if v.OID != o.oid || v.Size != o.size {
+		return errs.E(errs.Invalid, errs.CodeInvalid, "The verification names another object than its path.")
+	}
+	st, err := localStore(rq)
+	if err != nil {
+		return err
+	}
+	ok, err := batch{rq: rq, st: st, id: o.id}.known(ctx, o.sum, o.size)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return errs.NotFoundBecause("the object is neither uploaded by this caller for the model nor stored in it")
+	}
+	return writeLFS(w, struct{}{})
+}
+
+// readJSONWithin reads a JSON body of at most limit bytes into v: a larger one is 413, one that is no JSON of the request 400.
+func readJSONWithin(r io.Reader, limit int64, v any) error {
+	raw, err := io.ReadAll(io.LimitReader(r, limit+1))
+	if err != nil {
+		return err
+	}
+	if int64(len(raw)) > limit {
+		return errs.E(errs.TooLarge, errs.CodeTooLarge, fmt.Sprintf("The body is larger than %d KiB.", limit>>10))
+	}
+	if err := json.Unmarshal(raw, v); err != nil {
+		return errs.E(errs.Invalid, errs.CodeInvalid, "The body is no JSON object of this request.")
+	}
+	return nil
+}
+
+// writeLFS writes an answer of an LFS route in the LFS media type.
+func writeLFS(w http.ResponseWriter, v any) error {
+	body, err := json.Marshal(v)
+	if err != nil {
+		return errs.E(errs.Internal, errs.CodeInternal, "huggingface: an answer does not encode", errs.WithCause(err))
+	}
+	h := w.Header()
+	h.Set("Content-Type", mediaLFS)
+	h.Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(body)
+	return nil
+}

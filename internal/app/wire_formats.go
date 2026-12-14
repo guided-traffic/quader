@@ -631,6 +631,14 @@ func (a *App) wireFormatHost(_ context.Context, in infra, fm formatsArea, repo r
 	if xet != nil {
 		hostOpts.XetTokens = xet
 	}
+	// The upload grants on the URLs of a route that declares them (ADR-486, wire_grants.go), set only where the ring is.
+	uploadGrants, err := a.uploadGrants()
+	if err != nil {
+		return formatHostArea{}, err
+	}
+	if uploadGrants != nil {
+		hostOpts.UploadGrants = uploadGrants
+	}
 	// A nil pointer in an interface would not be nil: the session service is set only where it was built.
 	if a.uploads != nil {
 		hostOpts.Uploads = a.uploads

@@ -3,9 +3,10 @@
 Status: specified, built in part: [R-HF-020 to R-HF-039](../spec/formats/huggingface.md#r-hf-020--the-class-local-models-commits-branches-and-tags)
 (packages FC-11 to FC-20 of the formats completion plan). Built: the codecs of Xet's objects
 ([R-HF-032](../spec/formats/huggingface.md#r-hf-032--the-codecs-of-xets-objects)), the class local's read path (FC-11), its upload API
-(FC-12): `create_repo`, `delete_repo`, preupload, the commit with its regular files and with LFS files the model stores, branches and tags,
-and the Xet downloads of both classes ([R-HF-034](../spec/formats/huggingface.md#r-hf-034--a-stored-files-reconstruction), FC-16 and FC-17).
-The LFS and Xet writes answer `501` to a caller who holds their action, `403` or `404` to one who does not, until FC-13 and FC-15. The
+(FC-12): `create_repo`, `delete_repo`, preupload, the commit with its regular files and with LFS files the model stores, branches and tags;
+the LFS batch, its transfers into upload sessions under the upload grant and the commit of an uploaded LFS file (FC-13); and the Xet
+downloads of both classes ([R-HF-034](../spec/formats/huggingface.md#r-hf-034--a-stored-files-reconstruction), FC-16 and FC-17). The Xet
+writes answer `501` to a caller who holds their action, `403` or `404` to one who does not, until FC-15. The
 remote class's read path is built; its notes are the spec page's [Security notes](../spec/formats/huggingface.md#security-notes).
 
 Perspective: who may write a model into a local or virtual Hugging Face repository, which credential each request of an upload carries
@@ -72,13 +73,15 @@ caller's own uploads. A caller with `deploy` in one place cannot test by hash wh
 
 ## What stands between the bytes and a stored file
 
-- **LFS:** the session computes the SHA-256 as the bytes arrive; the completion compares it and the size with the batch's `oid` and
-  `size`, and aborts the session on a mismatch.
+- **LFS:** the session declares the object's `oid` and `size` at its first byte and takes no byte beyond the size; it computes the SHA-256
+  as the bytes arrive, and the request that completes the object (the basic `PUT` or the completion) compares it with the `oid` and ends
+  the session on a mismatch, as a body of another length than its part does
+  ([Q-HF-102](../spec/formats/huggingface.md#q-hf-102--an-lfs-objects-session-is-found-by-the-caller-the-model-and-the-sha-256)).
 - **Xet:** the shard's files are reassembled from the session's own xorbs alone, and each file's SHA-256 is compared with the shard's
   metadata extension and then with the commit's `oid`. The hashes a client names for xorbs and chunks are not checked; a wrong one spoils
   only the caller's own file, which its SHA-256 refuses (Q-HF-66).
-- **The commit** takes an LFS file only from the caller's own assembled upload for that model (FC-13) or from a file a live commit of
-  the model stores and the caller may read (Q-HF-75, Q-HF-65; built): to anyone else the hash answers as unknown, so knowing a hash yields
+- **The commit** takes an LFS file only from the caller's own assembled upload for that model or from a file a live commit of the model
+  stores and the caller may read (Q-HF-75, Q-HF-65; built by FC-12 and FC-13): to anyone else the hash answers as unknown, so knowing a hash yields
   nothing and a commit is no test of what the model holds.
 - **Untrusted input** is bounded before it is read: R-HF-038's table; a chunk's declared lengths before it is decompressed, its LZ4
   frame stopped at the first byte past them, a shard's counts never trusted beyond its bytes ([xet](../../internal/formats/huggingface/xet),
@@ -127,9 +130,9 @@ another caller (Q-HF-100).
 ### H-3518 · An upload URL works for whoever holds it until its session ends
 
 Component: the upload grant of R-HF-028 (ADR-486). Subject: an uploader whose batch answer or URLs another sees, in a proxy's access log or a
-log that keeps the batch's answer. Dormant until FC-13 is built. A holder of an object's URL can send bytes into that object's session: bytes that
-are not the object end in the completion's SHA-256 check, which aborts the session and fails the uploader's upload; a part already
-received is answered with its ETag and changes nothing. The holder cannot make other bytes stand under the `oid`, write another object,
+log that keeps the batch's answer. Live since FC-13. A holder of an object's URL can send bytes into that object's session: bytes that
+are not the object end in the SHA-256 check of the request that completes it, and a body of another length than its part at once; either
+ends the session and fails the uploader's upload; a part already received is answered with its ETag and changes nothing. The holder cannot make other bytes stand under the `oid`, write another object,
 read anything or commit. Bounded by the session's end (`session_max_age`, 20 h by default) and by the token: its revocation ends the grant.
 What makes it real: logs that keep the batch's answer of a pipeline that others can read.
 

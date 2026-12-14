@@ -551,6 +551,50 @@ func TestR_EP_021_RegisterTakesTheDownloadGrantOnlyOnARead(t *testing.T) {
 	})
 }
 
+// TestR_HF_028_RegisterTakesTheUploadGrantOnlyOnAWrite: a route declares the upload grant only as a PUT or POST of the kind Upload, not
+// beside the download grant and not in the format of the registry root (ADR-486). Unit tier, microseconds, no data.
+func TestR_HF_028_RegisterTakesTheUploadGrantOnlyOnAWrite(t *testing.T) {
+	withBase := func(id string, r Route) fake {
+		d := valid(id)
+		d.ProtocolBasePath = "/api/" + id + "/{project}/{key}/"
+		return fake{d: d, routes: []Route{r}}
+	}
+	object := func(edit func(*Route)) Route {
+		r := route("object.put", http.MethodPut, "/{name}", "a")
+		r.Kind, r.Action, r.UploadGrant = Upload, ActionDeploy, true
+		edit(&r)
+		return r
+	}
+	for name, c := range map[string]struct {
+		edit func(*Route)
+		want string
+	}{
+		"a GET":                    {func(r *Route) { r.Method, r.Kind, r.Action = http.MethodGet, Download, ActionRead }, "declares the upload grant"},
+		"a DELETE":                 {func(r *Route) { r.Method, r.Kind, r.Action = http.MethodDelete, Delete, ActionDelete }, "declares the upload grant"},
+		"a POST of the kind Admin": {func(r *Route) { r.Method, r.Kind = http.MethodPost, Admin }, "declares the upload grant"},
+	} {
+		t.Run("R-HF-028 "+name+" is refused", func(t *testing.T) {
+			if err := Validate(withBase("probe-upload-grant", object(c.edit))); err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("Validate = %v", err)
+			}
+		})
+	}
+	t.Run("R-HF-028 a format of the registry root is refused", func(t *testing.T) {
+		d := valid("probe-upload-root")
+		d.RegistryRoot, d.ProtocolBasePath = true, "/v2/{project}/{key}/"
+		if err := Validate(fake{d: d, routes: []Route{object(func(*Route) {})}}); err == nil || !strings.Contains(err.Error(), "registry root") {
+			t.Fatalf("Validate = %v", err)
+		}
+	})
+	t.Run("R-HF-028 a PUT and a POST of the kind Upload are accepted", func(t *testing.T) {
+		for _, m := range []string{http.MethodPut, http.MethodPost} {
+			if err := Validate(withBase("probe-upload-ok", object(func(r *Route) { r.Method = m }))); err != nil {
+				t.Fatalf("%s: %v", m, err)
+			}
+		}
+	})
+}
+
 // TestR_EP_023_RegisterHoldsARoutesOwnGrantToItsRules: a registry token's grant and a route's own life need the download grant, a life
 // lies between 0 and 24 hours, and a registry token's grant stands only where a registry token arrives, a route below v2/ of a format
 // that declares BoundRegistry; the registry root's format declares neither.

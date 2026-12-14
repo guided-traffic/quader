@@ -377,6 +377,8 @@ func (proceedResolver) ShadowCheck(context.Context, *formats.Request, string) (f
 // was started with, an offset other than the received count is a 416 that reports the count, a digest that is not the computed one is
 // DIGEST_INVALID and stores nothing.
 type memSessions struct {
+	// UploadSessions stands for the calls of a session held for a later commit (ADR-537), which the format never makes.
+	formats.UploadSessions
 	h *formattest.Host
 
 	mu       sync.Mutex

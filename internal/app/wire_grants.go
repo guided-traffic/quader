@@ -3,6 +3,7 @@ package app
 import (
 	"net/http"
 	"net/url"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/downloadgrant"
 	"github.com/guided-traffic/quader/internal/httpserver"
@@ -37,4 +38,26 @@ func (a *App) downloadGrantRoute() func(*http.Request) bool {
 		return nil
 	}
 	return disp.DownloadGrantRoute
+}
+
+// uploadGrants is the signer of the upload grants (ADR-486): its keys derived from the replica's key ring with the info
+// "quader upload-grant v1", its lifetime storage.uploads.session_max_age, at most 24 hours: a grant lives as long as the upload
+// session its URL writes into may. The stage verifies with it and the format host mints with it. nil for an area built without a ring.
+func (a *App) uploadGrants() (*downloadgrant.Signer, error) {
+	ring := part[keysArea](a.parts).ring
+	if ring == nil {
+		return nil, nil
+	}
+	ttl := max(min(a.cfg.Storage.Uploads.SessionMaxAge, downloadgrant.MaxUploadTTL), time.Second)
+	return downloadgrant.NewUploadSigner(ring, ttl, nil)
+}
+
+// uploadGrantRoute tells the stage which requests reach a format route that declares the upload grant (ADR-486): the dispatcher's own
+// match.
+func (a *App) uploadGrantRoute() func(*http.Request) bool {
+	disp := part[formatHostArea](a.parts).disp
+	if disp == nil {
+		return nil
+	}
+	return disp.UploadGrantRoute
 }

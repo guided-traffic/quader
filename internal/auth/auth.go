@@ -184,6 +184,10 @@ type EndpointRules struct {
 	// composition root hands the dispatcher's own match, as for APIKeyRoute, and the stage asks it only for a registry token outside /v2/
 	// or a grant that has expired. Nil: no route is.
 	XetTokenRoute func(*http.Request) bool
+	// UploadGrantRoute reports whether the request matches a package-protocol route that declares the upload grant
+	// (formats.Route.UploadGrant, ADR-486: a Hugging Face LFS object). Only there is a grant in the query a credential, and only an upload
+	// grant: it is verified with the upload grant's keys, never a download grant's. Nil: no route is.
+	UploadGrantRoute func(*http.Request) bool
 	// Refused, when set, is told of every request the endpoint's rules refused
 	// (R-EP-010): a token type the endpoint does not accept, a token bound
 	// elsewhere or an unbound token where only bound ones are accepted, and a

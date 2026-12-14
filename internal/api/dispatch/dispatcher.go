@@ -92,6 +92,8 @@ type Dispatcher struct {
 	granted map[string]bool
 	// xetted holds the IDs of the formats with a route that declares the Xet token ([Dispatcher.XetTokenRoute]).
 	xetted map[string]bool
+	// uploadGranted holds the IDs of the formats with a route that declares the upload grant ([Dispatcher.UploadGrantRoute]).
+	uploadGranted map[string]bool
 	// grantedBelowV2 says that a format that declares BoundRegistry has a route below v2/ that declares the download grant
 	// (R-EP-023): only then does [Dispatcher.DownloadGrantRoute] read the match below /v2/.
 	grantedBelowV2 bool
@@ -121,8 +123,8 @@ func New(o Options) (*Dispatcher, error) {
 	}
 	d := &Dispatcher{
 		o: o, formats: map[string]formats.Format{}, keyed: map[string]bool{}, tokened: map[string]bool{}, hubbed: map[string]bool{},
-		bound: map[string]formats.Format{}, granted: map[string]bool{}, xetted: map[string]bool{}, registries: map[string]formats.Format{},
-		files: map[string]formats.Format{},
+		bound: map[string]formats.Format{}, granted: map[string]bool{}, xetted: map[string]bool{}, uploadGranted: map[string]bool{},
+		registries: map[string]formats.Format{}, files: map[string]formats.Format{},
 	}
 	for _, f := range o.Formats() {
 		for _, p := range f.Descriptor().BoundPaths {
@@ -151,6 +153,7 @@ func New(o Options) (*Dispatcher, error) {
 		d.hubbed[id] = slices.ContainsFunc(routes, func(r formats.Route) bool { return r.HubTokenSpelling })
 		d.granted[id] = slices.ContainsFunc(routes, func(r formats.Route) bool { return r.DownloadGrant })
 		d.xetted[id] = slices.ContainsFunc(routes, func(r formats.Route) bool { return r.XetToken })
+		d.uploadGranted[id] = slices.ContainsFunc(routes, func(r formats.Route) bool { return r.UploadGrant })
 	}
 	return d, nil
 }
@@ -230,6 +233,17 @@ func xetCeiling(ctx context.Context, route *formats.Route, params formats.Params
 		return nil
 	}
 	return errs.NotFoundBecause("the Xet token does not reach the package")
+}
+
+// UploadGrantRoute reports whether the request reaches a route that declares [formats.Route.UploadGrant] (ADR-486): a route a client
+// writes to without its credential. The authentication stage asks it to know where an upload grant in the query is a credential, with
+// the same match as [Dispatcher.APIKeyRoute]. No route below /v2/ declares it (Register refuses it in a format of the registry root).
+func (d *Dispatcher) UploadGrantRoute(r *http.Request) bool {
+	if strings.HasPrefix(r.URL.EscapedPath(), "/v2/") {
+		return false
+	}
+	route := d.matchedRoute(r, d.uploadGranted)
+	return route != nil && route.UploadGrant
 }
 
 // servedHere reports whether the request's endpoint serves packages and the route family of its path (R-EP-005); without an endpoint

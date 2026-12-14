@@ -12,9 +12,9 @@ import (
 
 // The routes of the classes local and virtual (R-HF-021): every request huggingface_hub, hf_xet and huggingface.js send to write a
 // model, and the Xet reads and pages every class answers. The table is whole: create_repo, delete_repo, the card's check, preupload, the
-// commit and the names are built (repos.go, preupload.go, commit.go, refs_write.go); a write the format does not build yet answers 501, and a
-// Xet read or a page 404 EntryNotFound, which sends huggingface_hub to the plain download (R-HF-008). A write route serves the class
-// local alone: the dispatcher answers it 405 method_not_allowed on a remote, which is read-only.
+// commit, the names and LFS are built (repos.go, preupload.go, commit.go, refs_write.go, lfs.go); a write the format does not build yet
+// answers 501, and a Xet read or a page 404 EntryNotFound, which sends huggingface_hub to the plain download (R-HF-008). A write route
+// serves the class local alone: the dispatcher answers it 405 method_not_allowed on a remote, which is read-only.
 
 // The route names of R-HF-021.
 const (
@@ -113,22 +113,24 @@ func (f Format) l3Routes() []formats.Route {
 		{
 			Name: RouteLFSBatch, Method: http.MethodPost, Template: "/{org}/{name}.git/info/lfs/objects/batch",
 			Examples: []string{"acme/tiny.git/info/lfs/objects/batch"},
-			Action:   formats.ActionDeploy, Kind: formats.Upload, Classes: localOnly(), PackageParam: paramModel, Handler: f.notBuilt, Match: matchLFS(lfsBatch),
+			Action:   formats.ActionDeploy, Kind: formats.Upload, Classes: localOnly(), PackageParam: paramModel, Handler: f.lfsBatch, Match: matchLFS(lfsBatch),
 		},
 		{
 			Name: RouteLFSObject, Method: http.MethodPut, Template: "/{org}/{name}.git/info/lfs/objects/{oid}/{size}[/{part}]",
 			Examples: []string{"acme/tiny.git/info/lfs/objects/" + exampleSHA256 + "/2048", "acme/tiny.git/info/lfs/objects/" + exampleSHA256 + "/10485760/2"},
-			Action:   formats.ActionDeploy, Kind: formats.Upload, Classes: localOnly(), PackageParam: paramModel, Handler: f.notBuilt, Match: matchLFS(""),
+			Action:   formats.ActionDeploy, Kind: formats.Upload, Classes: localOnly(), PackageParam: paramModel, Handler: f.lfsObject, Match: matchLFS(""),
+			UploadGrant: true,
 		},
 		{
 			Name: RouteLFSComplete, Method: http.MethodPost, Template: "/{org}/{name}.git/info/lfs/objects/{oid}/{size}",
 			Examples: []string{"acme/tiny.git/info/lfs/objects/" + exampleSHA256 + "/10485760"},
-			Action:   formats.ActionDeploy, Kind: formats.Upload, Classes: localOnly(), PackageParam: paramModel, Handler: f.notBuilt, Match: matchLFS(""),
+			Action:   formats.ActionDeploy, Kind: formats.Upload, Classes: localOnly(), PackageParam: paramModel, Handler: f.lfsComplete, Match: matchLFS(""),
+			UploadGrant: true,
 		},
 		{
 			Name: RouteLFSVerify, Method: http.MethodPost, Template: "/{org}/{name}.git/info/lfs/objects/{oid}/{size}/verify",
 			Examples: []string{"acme/tiny.git/info/lfs/objects/" + exampleSHA256 + "/2048/verify"},
-			Action:   formats.ActionDeploy, Kind: formats.Upload, Classes: localOnly(), PackageParam: paramModel, Handler: f.notBuilt, Match: matchLFS(lfsVerify),
+			Action:   formats.ActionDeploy, Kind: formats.Upload, Classes: localOnly(), PackageParam: paramModel, Handler: f.lfsVerify, Match: matchLFS(lfsVerify),
 		},
 		{
 			Name: RouteXetWriteToken, Method: http.MethodGet, Template: "/api/models/{model...}/xet-write-token/{rev}",

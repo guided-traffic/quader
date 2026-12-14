@@ -420,33 +420,30 @@ func spoolRegular(ctx context.Context, rq *formats.Request, op commitOp) (listed
 	return listed{file: rows.LocalFile{Path: op.path, Size: int64(len(op.content)), SHA256: [32]byte(sum), GitSHA1: &g}, sp: sp}, nil
 }
 
-// storedLFS resolves an LFS file of a commit to a file of a live commit of the model with its SHA-256, which the caller may read
-// (Q-HF-75, Q-HF-65): anything else answers 400 naming the path. An upload the caller holds for the model is FC-13's (R-HF-028).
+// storedLFS resolves an LFS file of a commit (R-HF-025): first to the caller's own upload of its SHA-256 for the model, assembled
+// (R-HF-028, ADR-537), which the commit links and so ends; else to a file of a live commit of the model with that SHA-256, which the
+// caller may read (Q-HF-75, Q-HF-65). Anything else answers 400 naming the path.
 func storedLFS(ctx context.Context, rq *formats.Request, st Store, id string, op commitOp) (listed, error) {
 	missing := refuseCommit("the LFS file %q names content neither uploaded for this model nor stored in it", op.path)
-	commit, path, found, err := st.LocalFileBySHA256(ctx, rq.RepoRef().ID, id, op.oid)
+	s, found, err := rq.Host.Uploads().Find(ctx, rq, id, op.oid)
 	if err != nil {
 		return listed{}, err
 	}
-	if !found {
-		return listed{}, missing
+	if found && s.Assembled {
+		sp, err := rq.Host.Uploads().Held(ctx, rq, formats.SessionRef{ID: s.ID, Binding: id})
+		if err != nil {
+			return listed{}, err
+		}
+		return listed{file: rows.LocalFile{Size: s.Received, SHA256: op.oid}, sp: sp}, nil
 	}
-	from := FilePath(id, commit, path)
-	ok, err := rq.Host.PathsAllowed(ctx, rq, formats.ActionRead, []string{from})
+	size, from, ok, err := modelStores(ctx, rq, st, id, op.oid)
 	if err != nil {
 		return listed{}, err
 	}
-	if !ok[0] {
+	if !ok {
 		return listed{}, missing
 	}
-	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), formats.Path{Path: from})
-	if err != nil {
-		return listed{}, err
-	}
-	if !found || it.Folder {
-		return listed{}, missing
-	}
-	return listed{file: rows.LocalFile{Size: it.Size, SHA256: op.oid}, from: from}, nil
+	return listed{file: rows.LocalFile{Size: size, SHA256: op.oid}, from: from}, nil
 }
 
 // buildCommit builds the commit on the head its branch names now and writes it; a branch that moved before the transaction answers

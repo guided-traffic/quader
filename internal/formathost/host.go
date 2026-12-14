@@ -131,6 +131,9 @@ type Options struct {
 	// XetTokens issues the Xet access tokens behind Host.XetTokens (formats/huggingface.md R-HF-029, ADR-486); the composition root
 	// builds it over internal/auth/registrytoken. nil answers formats.NoXetTokens, a replica that has not wired it.
 	XetTokens formats.XetTokens
+	// UploadGrants mints the upload grants of Host.UploadGrants (ADR-486): the signer of internal/auth/downloadgrant with the upload
+	// grant's keys. nil answers formats.NoUploadGrants.
+	UploadGrants GrantMinter
 	// Files is the hand-over of a request to another repository's routes at /files/ behind Host.Files (formats/npm.md R-NPM-034,
 	// ADR-525): a function, because the dispatcher that implements it is built after the host, on the host. nil, or a nil answer, is
 	// formats.NoFileHandover, a replica that has not wired it.

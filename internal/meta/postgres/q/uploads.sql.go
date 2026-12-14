@@ -239,6 +239,36 @@ func (q *Queries) UploadExpire(ctx context.Context, arg UploadExpireParams) ([]s
 	return items, nil
 }
 
+const uploadFindDeclared = `-- name: UploadFindDeclared :one
+SELECT id::text AS id FROM upload_sessions
+ WHERE COALESCE(principal_id, '00000000-0000-0000-0000-000000000000'::uuid) = COALESCE(NULLIF($1::text, '')::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
+   AND addressed_repo_id = $2::bigint AND binding = $3::text AND digest = $4::bytea
+   AND state IN ('open', 'completing', 'assembled') AND origin = 'request'
+ ORDER BY created_at DESC
+ LIMIT 1
+`
+
+type UploadFindDeclaredParams struct {
+	PrincipalID     string
+	AddressedRepoID int64
+	Binding         string
+	Digest          []byte
+}
+
+// The live session of a scope whose start declared the SHA-256 (ADR-537): the newest, of which UploadInsertSession lets one live at a time.
+// The expression index upload_sessions_staged_per_principal serves the principal's live rows.
+func (q *Queries) UploadFindDeclared(ctx context.Context, arg UploadFindDeclaredParams) (string, error) {
+	row := q.db.QueryRow(ctx, uploadFindDeclared,
+		arg.PrincipalID,
+		arg.AddressedRepoID,
+		arg.Binding,
+		arg.Digest,
+	)
+	var id string
+	err := row.Scan(&id)
+	return id, err
+}
+
 const uploadGetSession = `-- name: UploadGetSession :one
 SELECT id::text AS id, repo_id, addressed_repo_id, COALESCE(binding, '')::text AS binding,
        COALESCE(principal_id::text, '')::text AS principal_id, received, hash_state, part_size, s3_upload_id, tail_size,
@@ -387,14 +417,18 @@ func (q *Queries) UploadInsertPart(ctx context.Context, arg UploadInsertPartPara
 const uploadInsertSession = `-- name: UploadInsertSession :execrows
 
 INSERT INTO upload_sessions (id, repo_id, addressed_repo_id, binding, principal_id, hash_state, part_size, s3_upload_id, state, connection_id,
-                             sealed_data_key, declared_size)
+                             sealed_data_key, declared_size, digest)
 SELECT $1::text::uuid, $2::bigint, $3::bigint, $4::text,
         NULLIF($5::text, '')::uuid, $6::bytea, $7::bigint,
         $8::text, 'open', $9::text, NULLIF($10::text, ''),
-        NULLIF($11::bigint, 0)
+        NULLIF($11::bigint, 0), $12::bytea
 WHERE (SELECT count(*) FROM upload_sessions o
         WHERE o.repo_id = $2::bigint AND COALESCE(o.principal_id, '00000000-0000-0000-0000-000000000000'::uuid) = COALESCE(NULLIF($5::text, '')::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
-          AND o.state IN ('open', 'completing', 'assembled') AND o.origin = 'request') < $12::bigint
+          AND o.state IN ('open', 'completing', 'assembled') AND o.origin = 'request') < $13::bigint
+  AND ($12::bytea IS NULL OR NOT EXISTS (SELECT 1 FROM upload_sessions d
+        WHERE d.addressed_repo_id = $3::bigint AND d.binding = $4::text
+          AND COALESCE(d.principal_id, '00000000-0000-0000-0000-000000000000'::uuid) = COALESCE(NULLIF($5::text, '')::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
+          AND d.digest = $12::bytea AND d.state IN ('open', 'completing', 'assembled') AND d.origin = 'request'))
 `
 
 type UploadInsertSessionParams struct {
@@ -409,6 +443,7 @@ type UploadInsertSessionParams struct {
 	ConnectionID    string
 	SealedDataKey   string
 	DeclaredSize    int64
+	Digest          []byte
 	MaxOpen         int64
 }
 
@@ -422,7 +457,9 @@ type UploadInsertSessionParams struct {
 // once cannot both count below the cap: the second one waits for the lock and then sees the first insert (READ COMMITTED takes a new
 // snapshot per statement). A principal that is none counts as the all-zero uuid, which the expression index on the count shares. A
 // session on an encrypted connection carries its data key sealed under its id (R-STOR-081); empty is NULL. A declared size of zero is a
-// start that declared none, NULL (R-STOR-117).
+// start that declared none, NULL (R-STOR-117). A start that declares the blob's SHA-256 (a session held for a later commit, ADR-537)
+// records it as the digest from the first byte and starts only while the scope holds no live session of that digest: one at a time per
+// blob, so that every request of it finds the same session (UploadFindDeclared).
 func (q *Queries) UploadInsertSession(ctx context.Context, arg UploadInsertSessionParams) (int64, error) {
 	result, err := q.db.Exec(ctx, uploadInsertSession,
 		arg.ID,
@@ -436,6 +473,7 @@ func (q *Queries) UploadInsertSession(ctx context.Context, arg UploadInsertSessi
 		arg.ConnectionID,
 		arg.SealedDataKey,
 		arg.DeclaredSize,
+		arg.Digest,
 		arg.MaxOpen,
 	)
 	if err != nil {

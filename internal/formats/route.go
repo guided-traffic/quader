@@ -162,6 +162,12 @@ type Route struct {
 	// token the Xet token narrows on the links of other routes below the same repository, which those routes take by DownloadGrant.
 	// Register refuses it on a route that is no GET or POST, in a format of the registry root and in one whose protocol is /files/.
 	XetToken bool
+	// UploadGrant marks a route a client writes to without its credential, at a URL another route's answer handed out with an upload
+	// grant of the request's token ([Host.UploadGrants], ADR-486): a Hugging Face LFS object, its parts and its completion. The
+	// authentication stage accepts an upload grant only on such a route, from the dispatcher's own match like APIKey, and decides the
+	// request as the token's own. Register refuses it on a route that is no PUT or POST of the kind Upload, beside DownloadGrant and in a
+	// format of the registry root.
+	UploadGrant bool
 	// Wiki marks a route that serves only wiki content (R-AUTHZ-034): the dispatcher's coarse check decides it with the part
 	// wiki, so a caller who may read the artifacts and not the wiki is refused as for a missing resource. The kit (check 15)
 	// requires the Kind Metadata or Computed and the action read.

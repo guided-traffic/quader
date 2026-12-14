@@ -288,3 +288,57 @@ func TestR_EP_021_AStageWithoutTheSignerRefusesEveryGrant(t *testing.T) {
 	_, err := s.Authenticate(httptest.NewRequest("GET", c.grantURL(grantHostName, grantArchive, grantArchive, "t-pat"), nil), grantRules(nil))
 	wantErr(t, err, 401, errs.CodeInvalidGrant)
 }
+
+// grantLFSPart is a part of a Hugging Face LFS object, a route that declares the upload grant (ADR-486, formats/huggingface.md R-HF-028).
+const grantLFSPart = "/api/huggingface/ml/hf-local/acme/tiny.git/info/lfs/objects/4c2b0f0b5bd2b9c0bdbe5d7b9d1e3f4a5b6c7d8e9f00112233445566778899aa/10485760/1"
+
+// TestR_HF_028_TheStageTakesAnUploadGrantOnlyOnAnUploadRoute: an upload grant on a route that declares it is decided as its token's own
+// request with the method grant; a download grant there, an upload grant on a route of the download grant, and an upload grant on a
+// stage that has not wired the upload grants are each 401 invalid_grant. Unit tier, milliseconds, no data.
+func TestR_HF_028_TheStageTakesAnUploadGrantOnlyOnAnUploadRoute(t *testing.T) {
+	c := newGrantCast(t)
+	p := filepath.Join(t.TempDir(), "k1.key")
+	if err := os.WriteFile(p, []byte(base64.StdEncoding.EncodeToString(make([]byte, 32))), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ring, err := secrets.Load(config.Secrets{EncryptionKeyFiles: []string{p}, ActiveKeyID: "k1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	up, err := downloadgrant.NewUploadSigner(ring, time.Hour, func() time.Time { return *c.now })
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts := Options{
+		Tokens: c.tokens, Uses: c.ft, Grants: c.signer, UploadGrants: up, Limiter: c.lim, ClientAddr: clientAddr("203.0.113.7"),
+		Principals: fakeStore{}, BasicEnabled: true,
+	}
+	stage := New(opts)
+	rules := grantRules(nil)
+	rules.UploadGrantRoute = func(r *http.Request) bool { return strings.HasPrefix(r.URL.Path, "/api/huggingface/") }
+	at := func(path string, s interface {
+		Mint(string, string, string, time.Duration, *time.Time) string
+	},
+	) string {
+		return "https://" + grantHostName + path + "?" + s.Mint(grantHostName, path, "t-pat", 0, nil)
+	}
+	res, err := stage.Authenticate(req("PUT", at(grantLFSPart, up)), rules)
+	if err != nil || res.Principal.Name != "alice" || res.Credential.Method != MethodGrant {
+		t.Fatalf("an upload grant on its part: %+v %v", res, err)
+	}
+	opts.UploadGrants = nil
+	for name, c := range map[string]struct {
+		stage *Stage
+		url   string
+	}{
+		"a download grant on an upload route": {stage, at(grantLFSPart, c.signer)},
+		"an upload grant on a download route": {stage, at(grantArchive, up)},
+		"a stage without the upload grants":   {New(opts), at(grantLFSPart, up)},
+	} {
+		_, err := c.stage.Authenticate(req("PUT", c.url), rules)
+		wantErr(t, err, 401, errs.CodeInvalidGrant)
+		if e, ok := errs.As(err); !ok || (strings.Contains(c.url, "/lfs/") != strings.Contains(e.Detail, "upload grant")) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}

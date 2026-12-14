@@ -104,6 +104,9 @@ type Host interface {
 	// XetTokens issues the Xet access token of a Hugging Face client (formats/huggingface.md R-HF-029, ADR-486). A host that has not
 	// wired it answers [NoXetTokens], so a format never meets nil.
 	XetTokens() XetTokens
+	// UploadGrants puts the upload grant of the request's token on a URL of a route that declares Route.UploadGrant (ADR-486). A host
+	// that has not wired it answers [NoUploadGrants], so a format never meets nil.
+	UploadGrants() UploadGrants
 	// Files hands a request to another repository of the request's project whose format serves its reads at /files/, decided for the
 	// request's caller (formats/npm.md R-NPM-034, ADR-525). A host that has not wired it answers [NoFileHandover], so a format never
 	// meets nil.
@@ -199,6 +202,25 @@ type UploadSessions interface {
 	Finalize(ctx context.Context, rq *Request, ref SessionRef, offset int64, sha256 [32]byte, last io.Reader, c Commit) (Committed, error)
 	// Abort ends the session and removes what it staged.
 	Abort(ctx context.Context, rq *Request, ref SessionRef) error
+	// PartSize is the part size a session started now cuts a blob into, and the refusal (413, naming the key that raises the bound)
+	// of a declared length above a session's bound on target or above its quota, before any session exists (storage.md R-STOR-117):
+	// an answer that names the parts of an upload ahead of it asks it. target is validated as for Start.
+	PartSize(ctx context.Context, rq *Request, target RepoRef, declared int64) (int64, error)
+	// Hold opens the session of a blob its client names by its SHA-256 sum and its length declared before it sends a byte, or returns
+	// the live session of the same principal, addressed repository, binding and sum: one at a time per blob, found again by Find
+	// (Hugging Face's LFS object, formats/huggingface.md R-HF-028; ADR-537). The rest is Start's.
+	Hold(ctx context.Context, rq *Request, target RepoRef, binding string, sum [32]byte, declared int64) (UploadSession, error)
+	// Find reads the live session Hold opened for the request's principal, the binding and sum, decided as Get decides; false when there
+	// is none or the caller may not continue it.
+	Find(ctx context.Context, rq *Request, binding string, sum [32]byte) (UploadSession, bool, error)
+	// Assemble is Finalize without its commit (R-STOR-011 finalize steps 1 and 2): after the bytes of last the computed SHA-256 must be
+	// sum, else an error of kind Invalid that keeps the session open, and the staging object is assembled. The session then waits,
+	// UploadSession.Assembled, for the commit of another request that takes it by Held, or for its expiry.
+	Assemble(ctx context.Context, rq *Request, ref SessionRef, offset int64, sum [32]byte, last io.Reader) (UploadSession, error)
+	// Held is the spool of an assembled session for [Ingestor.Commit], as the lead or a companion: its digests are the session's, its
+	// object write the server-side copy of the staging object, and the commit's transaction ends the session, whose staging objects are
+	// removed after it. An open, finished or unknown session answers errs.NotFound.
+	Held(ctx context.Context, rq *Request, ref SessionRef) (Spooled, error)
 }
 
 // UploadSession is a session as a format sees it.
@@ -213,6 +235,9 @@ type UploadSession struct {
 	// PartSize is the size of the parts the session cuts the blob into (storage.uploads.part_size, fixed when it started);
 	// a client is told it as the minimum chunk length.
 	PartSize int64
+	// Assembled says that every byte is there and checked against the session's SHA-256 (Assemble ran or runs): the session takes no
+	// more bytes and waits for its commit.
+	Assembled bool
 }
 
 // Commit is one upload to commit.

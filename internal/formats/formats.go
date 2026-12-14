@@ -993,6 +993,9 @@ func checkRoutes(f Format, d Descriptor) error {
 		if err := checkDownloadGrant(d, r); err != nil {
 			return err
 		}
+		if err := checkUploadGrant(d, r); err != nil {
+			return err
+		}
 		if err := checkFilesRoute(d, r); err != nil {
 			return err
 		}
@@ -1060,7 +1063,7 @@ func checkFilesRoute(d Descriptor, r *Route) error {
 		return fmt.Errorf("%q: route %q has the method %s; a format whose protocol is /files/ is handed only a file's GET and HEAD (Q-ARCH-1172)", d.ID, r.Name, r.Method)
 	case len(r.Classes) == 0 || slices.Contains(r.Classes, Local):
 		return fmt.Errorf("%q: route %q serves the class local; a format whose protocol is /files/ is handed only the reads of its remote and virtual repositories (Q-ARCH-1172)", d.ID, r.Name)
-	case r.APIKey || r.TokenScheme || r.HubTokenSpelling || r.DownloadGrant || r.XetToken || r.Identity:
+	case r.APIKey || r.TokenScheme || r.HubTokenSpelling || r.DownloadGrant || r.UploadGrant || r.XetToken || r.Identity:
 		return fmt.Errorf("%q: route %q declares a credential, a grant or an identity, which the authentication stage reads only below /api/<id>/, a prefix a format whose protocol is /files/ has none of (Q-ARCH-1172)", d.ID, r.Name)
 	}
 	return nil
@@ -1127,6 +1130,23 @@ func checkXetToken(d Descriptor, r *Route) error {
 		return fmt.Errorf("%q: route %q gives grants a life without minting or taking any (R-EP-023)", d.ID, r.Name)
 	case r.DownloadGrant && (r.Method != http.MethodGet || (r.Kind != Download && r.Kind != Computed && r.Kind != Volatile)):
 		return fmt.Errorf("%q: route %q (%s %s) declares the download grant, which only a GET of the kind download, computed or volatile can (R-EP-021, ADR-486)", d.ID, r.Name, r.Method, r.Kind)
+	}
+	return nil
+}
+
+// checkUploadGrant refuses a declaration of the upload grant (ADR-486) on a route that is no PUT or POST of the kind Upload - the grant
+// writes, and only what a client sends without its credential - beside the download grant, and in a format of the registry root, whose
+// clients send their registry token with every request.
+func checkUploadGrant(d Descriptor, r *Route) error {
+	switch {
+	case !r.UploadGrant:
+		return nil
+	case (r.Method != http.MethodPut && r.Method != http.MethodPost) || r.Kind != Upload:
+		return fmt.Errorf("%q: route %q (%s %s) declares the upload grant, which only a PUT or POST of the kind upload can (ADR-486)", d.ID, r.Name, r.Method, r.Kind)
+	case r.DownloadGrant:
+		return fmt.Errorf("%q: route %q declares the upload grant and the download grant (ADR-486)", d.ID, r.Name)
+	case d.RegistryRoot:
+		return fmt.Errorf("%q: route %q declares the upload grant in a format of the registry root (ADR-486)", d.ID, r.Name)
 	}
 	return nil
 }

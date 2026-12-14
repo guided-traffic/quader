@@ -123,7 +123,7 @@ func (st *requestState) finish() {
 	st.spools = nil
 	st.mu.Unlock()
 	for _, s := range sp {
-		_ = s.s.Close()
+		s.close()
 	}
 }
 

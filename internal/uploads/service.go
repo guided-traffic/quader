@@ -2,6 +2,7 @@ package uploads
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -272,6 +273,15 @@ func (r row) matches(sc Scope, principal string) bool {
 // bound is refused before the session exists, and the session receives no byte beyond it (R-STOR-117). The decisions of who may start
 // it are the host's.
 func (s *Service) Start(ctx context.Context, target int64, sc Scope, declared, limit int64) (Session, error) {
+	return s.start(ctx, target, sc, declared, limit, nil)
+}
+
+// errDeclaredLive says that a start declaring a SHA-256 met a live session of the scope with that SHA-256 (ADR-537).
+var errDeclaredLive = errors.New("a live session of the scope declares the digest")
+
+// start is Start; digest is the blob's SHA-256 a start of Hold declares (nil for none), recorded as the session's digest. A start that
+// declares one and meets a live session of the scope with it is errDeclaredLive.
+func (s *Service) start(ctx context.Context, target int64, sc Scope, declared, limit int64, digest []byte) (Session, error) {
 	principal, err := canonicalPrincipal(sc.Principal)
 	if err != nil {
 		return Session{}, err
@@ -294,7 +304,7 @@ func (s *Service) Start(ctx context.Context, target int64, sc Scope, declared, l
 	// is started and never continued leaves nothing for the store to keep (Q-STOR-174).
 	r := row{
 		ID: uuid.New(), RepoID: target, AddressedID: sc.Addressed, Binding: sc.Binding, Principal: principal, HashState: hs,
-		PartSize: s.PartSize(), State: StateOpen, Conn: s.startConnection(), Declared: declared,
+		PartSize: s.PartSize(), State: StateOpen, Conn: s.startConnection(), Declared: declared, Digest: digest,
 	}
 	if c, ok := s.conns.Get(r.Conn); ok && c.Encrypted() {
 		// the data key is drawn when the session starts and sealed into its row (R-STOR-081)
@@ -305,6 +315,12 @@ func (s *Service) Start(ctx context.Context, target int64, sc Scope, declared, l
 	started, err := s.rows.insert(ctx, r, s.cfg.MaxOpenSessions)
 	if err != nil {
 		return Session{}, err
+	}
+	if !started && digest != nil {
+		sc.Principal = principal
+		if _, live, err := s.rows.findDeclared(ctx, sc, digest); err != nil || live {
+			return Session{}, cmp.Or(err, errDeclaredLive)
+		}
 	}
 	if !started {
 		return Session{}, errs.E(errs.RateLimited, errs.CodeRateLimited, "Too many uploads are open for this caller on this repository; finish or cancel one, or wait for them to expire.",

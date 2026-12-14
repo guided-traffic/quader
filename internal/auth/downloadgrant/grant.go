@@ -1,6 +1,7 @@
 // Package downloadgrant is the download grant of endpoints.md R-EP-021 (Q-EP-100): a short-lived query a URL carries for a client that
 // sends its credential to a registry's API and none to the files the API names (Terraform's and OpenTofu's archives, provider zips,
-// SHA256SUMS and its signature). The grant names a token by its ID and carries no authority of its own: the authentication stage
+// SHA256SUMS and its signature), and the upload grant of ADR-486 in the same form under keys of its own (the URLs a Hugging Face client
+// writes an LFS object to). The grant names a token by its ID and carries no authority of its own: the authentication stage
 // verifies its MAC and expiry without a lookup and then decides the request as the token's own request.
 //
 // The form is qdr_exp=<unix seconds>&qdr_tid=<token ID>&qdr_sig=v1.<key ID>.<base64url HMAC-SHA-256>. The MAC covers the host name,
@@ -36,6 +37,14 @@ const (
 // MaxTTL is the longest lifetime server.download_grant_ttl may set (R-EP-021).
 const MaxTTL = time.Hour
 
+// UploadKeyInfo is the HKDF info of the upload grant's MAC keys (ADR-486): the grant of the URLs a client writes to without its
+// credential (Hugging Face's LFS objects, formats/huggingface.md R-HF-028) has this form under keys of its own, so that no download
+// grant is an upload grant and no upload grant a download grant.
+const UploadKeyInfo = "quader upload-grant v1"
+
+// MaxUploadTTL is the longest lifetime of an upload grant (ADR-486): the rest of an upload session's life, at most 24 hours.
+const MaxUploadTTL = 24 * time.Hour
+
 const (
 	sigVersion = "v1"
 	keySize    = 32
@@ -61,13 +70,23 @@ type Signer struct {
 // NewSigner derives the MAC keys from every key of the ring. ttl is server.download_grant_ttl, between 1 s and [MaxTTL]; now is the
 // clock a grant is minted and checked against (nil is time.Now).
 func NewSigner(ring *secrets.KeyRing, ttl time.Duration, now func() time.Time) (*Signer, error) {
+	return newSigner(ring, KeyInfo, ttl, MaxTTL, now)
+}
+
+// NewUploadSigner is [NewSigner] for the upload grant (ADR-486): its keys derived with [UploadKeyInfo], ttl between 1 s and
+// [MaxUploadTTL].
+func NewUploadSigner(ring *secrets.KeyRing, ttl time.Duration, now func() time.Time) (*Signer, error) {
+	return newSigner(ring, UploadKeyInfo, ttl, MaxUploadTTL, now)
+}
+
+func newSigner(ring *secrets.KeyRing, info string, ttl, maxTTL time.Duration, now func() time.Time) (*Signer, error) {
 	if ring == nil {
 		return nil, errors.New("downloadgrant: no key ring")
 	}
-	if ttl < time.Second || ttl > MaxTTL {
-		return nil, fmt.Errorf("downloadgrant: the lifetime %s is not between 1s and %s", ttl, MaxTTL)
+	if ttl < time.Second || ttl > maxTTL {
+		return nil, fmt.Errorf("downloadgrant: the lifetime %s is not between 1s and %s", ttl, maxTTL)
 	}
-	keys, err := ring.Derive(KeyInfo, keySize)
+	keys, err := ring.Derive(info, keySize)
 	if err != nil {
 		return nil, err
 	}

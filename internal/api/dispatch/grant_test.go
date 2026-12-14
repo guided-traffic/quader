@@ -15,7 +15,7 @@ import (
 )
 
 // granting is a format whose archive route declares the download grant the way the Terraform format's file routes will (R-EP-021),
-// beside a download answer that does not.
+// beside a download answer that does not, and whose object route declares the upload grant as Hugging Face's LFS objects do (R-HF-028).
 type granting struct{ formats.Base }
 
 func (granting) Descriptor() formats.Descriptor {
@@ -41,6 +41,10 @@ func (granting) Routes() []formats.Route {
 		{
 			Name: "granting.download.get", Method: http.MethodGet, Template: "/{name}/download", Examples: []string{"a/download"},
 			Action: formats.ActionRead, Kind: formats.Computed, Handler: h,
+		},
+		{
+			Name: "granting.object.put", Method: http.MethodPut, Template: "/{name}/object", Examples: []string{"a/object"},
+			Action: formats.ActionDeploy, Kind: formats.Upload, Handler: h, UploadGrant: true,
 		},
 	}
 }
@@ -100,6 +104,47 @@ func TestR_EP_021_TheDispatcherNamesTheRoutesThatTakeADownloadGrant(t *testing.T
 		chain.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(c.method, c.path+"?qdr_sig=x", nil))
 		if len(asked) != 1 || asked[0] != c.want {
 			t.Errorf("%s %s: DownloadGrantRoute %v, want %v", c.method, c.path, asked, c.want)
+		}
+	}
+}
+
+// TestR_HF_028_TheDispatcherNamesTheRoutesThatTakeAnUploadGrant: the authentication stage learns from the dispatcher whether a request
+// reaches a route that declares the upload grant (ADR-486), from the same match as the download grant's; a route of the download grant,
+// another method, a path the dispatcher refuses, another format's route and a path below /v2/ are no such route. Unit tier,
+// milliseconds, no data.
+func TestR_HF_028_TheDispatcherNamesTheRoutesThatTakeAnUploadGrant(t *testing.T) {
+	repos := &fakeRepos{byKey: map[qname.Repo]repository.Repository{
+		qr("local"): {ID: "1", Name: qr("local"), Class: repository.Local, Format: "granting"},
+	}}
+	d, err := New(Options{
+		Host: fakeHost{}, Decider: &fakeDecider{}, Repos: repos,
+		Formats: func() []formats.Format { return []formats.Format{granting{}, galaxy{}} },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	router := httpserver.NewClientRouter()
+	d.Register(router)
+	var asked []bool
+	chain := httpserver.Chain{Router: router, Authenticate: caller.Stage(func(r *http.Request) (caller.Principal, error) {
+		asked = append(asked, d.UploadGrantRoute(r))
+		return caller.AnonymousPrincipal(), nil
+	})}.Handler()
+	for _, c := range []struct {
+		method, path string
+		want         bool
+	}{
+		{"PUT", "/api/granting/it/local/a/object", true},
+		{"GET", "/api/granting/it/local/a/object", false},
+		{"GET", "/api/granting/it/local/a/archive.tar.gz", false},
+		{"PUT", "/api/granting/it/local//a/object", false},
+		{"PUT", "/api/galaxy/it/local/v3/a", false},
+		{"PUT", "/v2/it/local/a/object", false},
+	} {
+		asked = nil
+		chain.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(c.method, c.path+"?qdr_sig=x", nil))
+		if len(asked) != 1 || asked[0] != c.want {
+			t.Errorf("%s %s: UploadGrantRoute %v, want %v", c.method, c.path, asked, c.want)
 		}
 	}
 }

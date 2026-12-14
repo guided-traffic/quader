@@ -71,9 +71,37 @@ func (m *memRows) insert(_ context.Context, r row, maxOpen int) (bool, error) {
 	if open >= maxOpen {
 		return false, nil
 	}
+	if r.Digest != nil {
+		if _, ok := m.declared(r.AddressedID, r.Binding, r.Principal, r.Digest); ok {
+			return false, nil
+		}
+	}
 	r.State = StateOpen
 	m.sessions[r.ID] = &memSession{row: r, created: m.now, activity: m.now, parts: map[int]part{}}
 	return true, nil
+}
+
+func (m *memRows) findDeclared(_ context.Context, sc Scope, digest []byte) (uuid.UUID, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	id, ok := m.declared(sc.Addressed, sc.Binding, sc.Principal, digest)
+	return id, ok, nil
+}
+
+// declared is the newest live session of the scope whose start declared the digest, as UploadFindDeclared reads it.
+func (m *memRows) declared(addressed int64, binding, principal string, digest []byte) (uuid.UUID, bool) {
+	var best *memSession
+	for _, o := range m.sessions {
+		live := o.State == StateOpen || o.State == StateCompleting || o.State == StateAssembled
+		if !o.Fill && live && o.AddressedID == addressed && o.Binding == binding && o.Principal == principal && bytes.Equal(o.Digest, digest) &&
+			(best == nil || o.created.After(best.created)) {
+			best = o
+		}
+	}
+	if best == nil {
+		return uuid.UUID{}, false
+	}
+	return best.ID, true
 }
 
 func (m *memRows) insertFill(_ context.Context, r row) error {

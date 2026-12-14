@@ -123,6 +123,8 @@ type rows interface {
 	// staged is the sum of the received counts of the principal's live sessions across every repository (H-590); an empty principal
 	// is the anonymous callers'.
 	staged(ctx context.Context, principal string) (int64, error)
+	// findDeclared is the id of the newest live session of the scope whose start declared the SHA-256 digest (ADR-537); false for none.
+	findDeclared(ctx context.Context, sc Scope, digest []byte) (uuid.UUID, bool, error)
 	// get reads a session; maxAge is the age past which TooOld is set.
 	get(ctx context.Context, id uuid.UUID, maxAge time.Duration) (row, bool, error)
 	// claim takes the claim of R-STOR-011 step 2 and returns the row as it stands; false when the session does not take the
@@ -201,7 +203,7 @@ func (p pgRows) insert(ctx context.Context, r row, maxOpen int) (started bool, e
 		n, err := qs.UploadInsertSession(ctx, q.UploadInsertSessionParams{
 			ID: r.ID.String(), RepoID: r.RepoID, AddressedRepoID: r.AddressedID, Binding: r.Binding, PrincipalID: r.Principal,
 			HashState: r.HashState, PartSize: r.PartSize, S3UploadID: r.UploadID, MaxOpen: int64(maxOpen), ConnectionID: r.Conn,
-			SealedDataKey: r.SealedKey, DeclaredSize: r.Declared,
+			SealedDataKey: r.SealedKey, DeclaredSize: r.Declared, Digest: r.Digest,
 		})
 		started = n > 0
 		return err
@@ -224,6 +226,24 @@ func (p pgRows) staged(ctx context.Context, principal string) (n int64, err erro
 		return err
 	})
 	return n, err
+}
+
+func (p pgRows) findDeclared(ctx context.Context, sc Scope, digest []byte) (id uuid.UUID, found bool, err error) {
+	err = p.do(ctx, func(qs *q.Queries) error {
+		raw, err := qs.UploadFindDeclared(ctx, q.UploadFindDeclaredParams{
+			PrincipalID: sc.Principal, AddressedRepoID: sc.Addressed, Binding: sc.Binding, Digest: digest,
+		})
+		if postgres.IsNoRows(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		id, err = uuid.Parse(raw)
+		found = err == nil
+		return err
+	})
+	return id, found, err
 }
 
 func fromRow(g q.UploadGetSessionRow) (row, error) {
