@@ -9071,7 +9071,8 @@ owner's reference screen's; its look is Quader's own.
   repositories that hold them ([Q-UI-457](#q-ui-457--the-column-repositories-appears-only-when-the-versions-are-held-by-different-repositories);
   never while the views name no repository, [Q-UI-1632](#q-ui-1632--the-views-learn-whether-they-may-name-a-repository-from-one-token)),
   a repository of another project as `project/key`, which may break after the project; with it the cells keep 8 px each side
-  ([Q-UI-2057](#q-ui-2057--a-table-of-versions-with-the-column-repositories-keeps-8-px-each-side)).
+  ([Q-UI-2057](#q-ui-2057--a-table-of-versions-with-the-column-repositories-keeps-8-px-each-side); a verified signature's scope ("public", "internal") stands under the version, not on its badge
+  ([Q-UI-2106](#q-ui-2106--a-versions-cell-says-a-verified-signatures-scope-under-the-version-not-on-its-badge)).
   An image's digest stands under its tags (R-UI-222). At the row's end the button of the format's client verb, **Pull** or **Install**,
   as the terminal sign with the verb as its tooltip, whose panel reads the row's version when it opens ([R-UI-269](#r-ui-269--every-list-of-things-a-client-fetches-offers-its-command),
   [Q-UI-1633](#q-ui-1633--every-list-of-things-a-client-fetches-offers-its-command-in-both-applications)).
@@ -40087,6 +40088,38 @@ the summary of public content on **Visibility** of the general settings (R-UI-05
 
 **Choice:** (a); the route `/admin/settings/sign-in` is gone from R-UI-003's table.
 
+### Q-UI-2106 · A version's cell says a verified signature's scope under the version, not on its badge
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-20) — selected from the options below; it stands until the owner
+objects. Built (R-UI-110, R-SIG-035): `parted` of [signature-badge.ts](../../web/src/app/views/signatures/signature-badge.ts) and
+[signature-words.ts](../../web/src/app/views/signatures/signature-words.ts), set in the version's cell of
+[package-detail-view.html](../../web/src/app/views/packages/package-detail-view.html); web unit `R-SIG-035 R-UI-110 parted, …` of
+[signatures.spec.ts](../../web/src/app/shared/signatures/signatures.spec.ts); the render `package-pypi-versions` in German.
+
+Context: the render seed signs `acme-client` 2.1.3 and caches it in a second project's repository too, so its German table of versions
+shows the column **Repositories** (Q-UI-2057) and the badge **Verifiziert · öffentlich**. At 1,024 px (697 px of room) it stacked.
+Measured at the columns' least:
+
+| Column | Least width | Set by |
+|---|---|---|
+| Version | 162 px | the badge **Verifiziert · öffentlich** |
+| Security | 150 px | the malware mark and the grade's sign |
+| Published | 138 px | the header **Veröffentlicht** and its arrow |
+| Last download | 142 px | **Download**, its arrow and its help sign |
+| Repositories | 100 px | the header |
+| The row's command | 32 px | the button |
+| **Together** | **724 px** | |
+
+| Option | For | Against |
+|---|---|---|
+| (a) In a version's cell the badge says **Verified**; "public" or "internal" is the line under the version, as "signer not trusted" is (Q-UI-1076) (chosen) | The version column falls to the mark **Zurückgezogen** (133 px): 695 px of the 697; every word stays, only in this cell | The scope is muted text, not green; 2 px to spare, as Q-UI-2057 left them |
+| (b) Sortable headers let their arrow and help sign go under the last word | Room in every table | Undoes Q-UI-1666's rule in every list of the application for one table |
+| (c) Cells of 6 px each side where the column is shown | No word moves | 12 px between texts; 24 px won is too little for the 28 missing |
+
+**Choice:** (a). **Rationale:** Q-UI-1076 already parts a state whose words are too long for the cell, and the version's cell already
+shows such a note on its own line; the badge in the version's header, a file's page and the details keep the whole words.
+**Applied in the spec:** R-UI-110, H-2173, [signatures.md](signatures.md) (the badge).
+
 ## What this does not cover
 
 ### H-2690 · A file of a disabled repository offers its address in the search
@@ -40212,7 +40245,9 @@ Before, with the wrapping headers alone, npm and NuGet needed 988 and 1,009 px i
 version lists in `screens.ts`, the Bastion's in `bastion-gui.ts`), and `package-nuget-widest-row` holds the German NuGet table with that
 badge, long grades and the malware states. What remains: a German table keeps 32 px. With a sixth column (**Repositories** where the
 versions' holders differ, Q-UI-457) the cells keep 8 px each side ([Q-UI-2057](#q-ui-2057--a-table-of-versions-with-the-column-repositories-keeps-8-px-each-side)):
-the German PyPI table needs 695 px of the 697. With the column forced into the render seed's other tables of versions (VT-1, not
+the German PyPI table needs 695 px of the 697, since its signed version's badge says only **Verifiziert**
+([Q-UI-2106](#q-ui-2106--a-versions-cell-says-a-verified-signatures-scope-under-the-version-not-on-its-badge); as one pill
+**Verifiziert · öffentlich** it needed 724). With the column forced into the render seed's other tables of versions (VT-1, not
 committed), npm's and OCI's keep their columns in both languages, NuGet's in English; a wider version cell still stacks the German table:
 NuGet's "Ungültige Signatur" mark, npm's `0.5.0-next.20261118.1`, and in both languages the widest row of `package-nuget-widest-row`.
 

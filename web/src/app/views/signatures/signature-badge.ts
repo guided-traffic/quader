@@ -13,6 +13,7 @@ import { signatureBadge } from './signature-words';
  * (R-UI-171). In a list's cell the words are the cell's second line (`.secondary`, as a refused file's reason under **Refused here**;
  * in a version's cell of the list of versions, which shows the host as `display: contents`, the line under the version),
  * elsewhere (a header's facts, a fact, the details) they follow the badge on its line; either way they wrap between their words.
+ * `parted` treats a verified state's scope the same way (Q-UI-2106): **Verified** on the pill, "public" or "internal" after it.
  * `data-state` names the state whatever the language (the renders' walks find it by it).
  */
 @Component({
@@ -60,8 +61,10 @@ export class SignatureBadge {
   readonly stale = input(false);
   /** The badge opens a sentence (the details' state line): the words after it end with a full stop before the sentence goes on. */
   readonly sentence = input(false);
+  /** A verified state's scope after the pill, not on it (Q-UI-2106): a version's cell of the list of versions. */
+  readonly parted = input(false);
 
-  protected readonly look = computed(() => signatureBadge(this.state()));
+  protected readonly look = computed(() => signatureBadge(this.state(), this.parted()));
   protected readonly staleText = $localize`:@@sig.badge.stale:Trust is being recomputed after a change of trust anchors.`;
   protected readonly title = computed(() => (this.stale() ? this.staleText : null));
 }

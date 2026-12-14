@@ -89,6 +89,14 @@ describe('The badge of the signatures (R-SIG-009, R-SIG-035)', () => {
     expect(signatureStateWord('verified_public')).toBe('Verified · public');
   });
 
+  it('R-SIG-035 R-UI-110 parted, a verified state puts its verdict on the badge and its scope after it; its whole words stay the fact', () => {
+    expect(signatureBadge('verified_public', true)).toEqual({ word: 'Verified', note: 'public', words: 'Verified · public', icon: 'gpp_good', tone: 'ok' });
+    expect(signatureBadge('verified_internal', true)).toMatchObject({ word: 'Verified', note: 'internal', words: 'Verified · internal' });
+    // Only a verified state parts: the others keep their badge.
+    expect(signatureBadge('invalid', true)).toEqual(signatureBadge('invalid'));
+    expect(signatureBadge('untrusted', true)).toEqual(signatureBadge('untrusted'));
+  });
+
   it('R-SIG-009 the three states without a badge draw nothing', async () => {
     for (const state of ['not_checked', 'unsupported', 'none'] as const) {
       expect(await badge(state)).toBeNull();

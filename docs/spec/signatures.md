@@ -1742,8 +1742,10 @@ default, details on demand" ([CLAUDE.md](../../CLAUDE.md)): the plain user sees 
   state's badge says **Signed** and "signer not trusted" follows it as muted text (in a list's cell on the cell's second line) that wraps
   between its words, since its words as one pill were
   wider than a file's cell at 390 px in German and a badge does not break
-  ([Q-UI-1076](api-and-ui.md#q-ui-1076--a-status-too-long-for-a-pill-puts-its-verdict-on-the-badge-and-the-rest-after-it)); a fact or a
-  sentence names the state with its whole words.
+  ([Q-UI-1076](api-and-ui.md#q-ui-1076--a-status-too-long-for-a-pill-puts-its-verdict-on-the-badge-and-the-rest-after-it)). In a
+  version's cell of the version list a verified state's badge says **Verified** and its scope ("public", "internal") follows as the line
+  under the version ([Q-UI-2106](api-and-ui.md#q-ui-2106--a-versions-cell-says-a-verified-signatures-scope-under-the-version-not-on-its-badge));
+  an image's tags keep the whole words. A fact or a sentence names the state with its whole words.
 - **The details** (a section **Signatures** of the version page, of the file page, and at an OCI image) list each signature: the kind in
   plain words ("Publisher signature · Sigstore, keyless", "Origin confirmed by registry", "Provenance attestation"), the signer, the issuer,
   when it was signed and what proves it ("proven by the transparency log", "proven by a timestamp", "received by Quader"), the trust anchor

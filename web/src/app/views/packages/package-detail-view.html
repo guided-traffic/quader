@@ -128,8 +128,9 @@
                     {{ b.text }}
                   </span>
                 }
-                <!-- The badge of the version's signatures (R-SIG-035); nothing for a state without one. -->
-                <quader-signature-badge [state]="v.signatures?.state" [stale]="v.signatures?.stale ?? false" />
+                <!-- The badge of the version's signatures (R-SIG-035); nothing for a state without one. A verified state's scope is the line
+                     under the version, not part of the pill: "Verifiziert · öffentlich" was the column's least width (Q-UI-2106). -->
+                <quader-signature-badge [state]="v.signatures?.state" [stale]="v.signatures?.stale ?? false" [parted]="true" />
                 <!-- A cleanup rule scheduled the version for deletion (storage.md R-STOR-041), with Keep for whoever may delete it. -->
                 <quader-cleanup-badge [cleanup]="v.cleanup" [repositories]="v.repositories" [changed]="kept" [compact]="true" />
               </span>

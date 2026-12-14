@@ -38,13 +38,17 @@ export function signaturePromise(): string {
   return $localize`:@@sig.promise:A signature tells who signed an artifact and whether a trust anchor knows the signer. It does not tell that the content is safe; the malware scan and the vulnerability scanning check that.`;
 }
 
-/** The badge of a state, or null for the three states that carry none (R-SIG-009). */
-export function signatureBadge(state: SignatureBadgeState | null | undefined): SignatureBadgeLook | null {
+/**
+ * The badge of a state, or null for the three states that carry none (R-SIG-009). `parted` puts only the verdict of a verified state on
+ * the pill and its scope after it as the note (Q-UI-2106): in a version's cell of the list of versions, where "Verifiziert · öffentlich"
+ * as one pill was the column's least width and stacked the German table at 1,024 px.
+ */
+export function signatureBadge(state: SignatureBadgeState | null | undefined, parted = false): SignatureBadgeLook | null {
   switch (state) {
     case 'verified_public':
-      return whole($localize`:@@sig.badge.verified-public:Verified · public`, 'gpp_good', 'ok');
+      return verified($localize`:@@sig.badge.verified-public:Verified · public`, $localize`:@@sig.badge.public-note:public`, parted);
     case 'verified_internal':
-      return whole($localize`:@@sig.badge.verified-internal:Verified · internal`, 'gpp_good', 'ok');
+      return verified($localize`:@@sig.badge.verified-internal:Verified · internal`, $localize`:@@sig.badge.internal-note:internal`, parted);
     case 'untrusted':
       // "Signiert · Signierer nicht vertrauenswürdig" is 269 px as one pill, wider than a file's cell at 390 px (Q-UI-1076).
       return {
@@ -59,6 +63,12 @@ export function signatureBadge(state: SignatureBadgeState | null | undefined): S
     default:
       return null;
   }
+}
+
+/** A verified state's badge: its whole words on the pill, or parted, the verdict on the pill and the scope after it (Q-UI-2106). */
+function verified(words: string, scope: string, parted: boolean): SignatureBadgeLook {
+  if (!parted) return whole(words, 'gpp_good', 'ok');
+  return { word: $localize`:@@sig.badge.verified-word:Verified`, note: scope, words, icon: 'gpp_good', tone: 'ok' };
 }
 
 /** A badge whose words all stand on the pill. */
