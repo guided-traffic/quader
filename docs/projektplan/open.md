@@ -531,7 +531,19 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    R-BAS-107, R-BAS-121, R-REPO-034, R-REPO-044, R-STOR-038, Q-MAL-159, Q-BAS-568, Q-BAS-569, Q-UI-2117, Q-UI-2118). FC-16 and FC-17:
    `huggingface_hub` reads a file above `huggingface.xet_read_threshold` by Xet from both classes, its read token a registry token of
    its own kind, its xorbs synthesized from the stored file under the download limits (R-HF-029, R-HF-033, R-HF-034, Q-HF-68,
-   Q-HF-97 to Q-HF-101, ADR-535; H-2921 closed, H-3625, H-3626). What they left is in §2.
+   Q-HF-97 to Q-HF-101, ADR-535; H-2921 closed, H-3625, H-3626). What they left is in §2. FC-13, FC-27, RS-17 and RS-16 landed
+   the same day. FC-13: a local Hugging Face repository takes LFS uploads: the batch answers each object (no action for one stored or
+   already uploaded, one URL with `verify` up to a part, numbered parts and a completion above), the transfers write into an upload
+   session found by the object's SHA-256 under an upload grant of the request's token, and a commit's `lfsFile` line takes the caller's
+   assembled upload and ends its session in the same transaction (R-HF-021, R-HF-025, R-HF-027, R-HF-028, R-HF-038, Q-HF-102, Q-HF-103,
+   ADR-537; ADR-486's upload grant built, H-3518 live). FC-27: a remote serves a Terraform module of a GitHub repository's subdirectory
+   itself, the archive stored whole and answered as `archive.tar.gz//<dir>`, through a virtual too (R-TF-017, R-TF-020, Q-TF-60 revised
+   to (b), ADR-539; H-2963 narrowed, H-3632). RS-17: the chart creates its Gateway, sets the Services' traffic policy, source ranges and
+   IP families, and gives every Deployment of the roles init containers, sidecars and a lifecycle; the rendered objects are validated
+   against strict schemas; the migration refuses a backup role without its grants (R-HA-014, R-HA-028, R-HA-038, R-HA-044, R-HA-046,
+   R-HA-053, R-BAK-015, Q-HA-556 to Q-HA-558, Q-BAK-132, H-3633, H-3634). RS-16: an administrator collects a support bundle of every
+   replica's diagnostics, redacted by what a value is, and downloads it as one tar; a bundle expires after seven days (R-OPS-019,
+   R-OPS-027, R-API-045, Q-OPS-489 to Q-OPS-491, Q-API-563, Q-API-564, migration 00269, H-3630, H-3631). What they left is in §2.
 
 ## 2 · Open work
 
@@ -551,9 +563,22 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
     matches (read in `packages_api.go`, not run); H-3626, a file above the Xet threshold through a Bastion (the Bastion parses no Xet
     token); both for FC-19. H-3625: a remote's file not stored yet is not read by Xet while `downloadOnProbe` is off. The
     configuration reference writes the threshold's default as `48828125KiB` (RS-6).
+- **What FC-13, FC-27, RS-17 and RS-16 left** (their builders, 2026-12-14):
+  - An LFS batch costs about five queries an object, up to 5,000 for its 1,000 objects: measured once with a large batch before anything
+    is optimised. `hf` itself and huggingface.js's five parts at once were not run against the routes (FC-20).
+  - H-3632: a Terraform module of a subdirectory shows its repository's root README (FC-28). A held version whose stored download
+    answer is gone asks the upstream rather than answer the root; accepted.
+  - H-3634: an HTTP listener of the chart's own Gateway serves Quader in plain text; the route is to attach only to its HTTPS listeners
+    (`sectionName`), or a plain listener refused unless a value allows it. The Gateway, the Service values and the extension points
+    are held at the render and schema tier (Q-HA-558); a nightly case with a Gateway controller only if the nightly can pay for it.
+  - H-3631: a support bundle's heap and CPU profiles are not redacted, dormant while Quader sets no pprof labels; an archtest ban on
+    `pprof.Labels`, `pprof.Do` and `SetGoroutineLabels` keeps it so. H-3630 (a credential of an unknown shape in free text) is
+    accepted: shapes are added as they turn up. Not run: three web and two worker replicas, a bundle without Valkey.
+  - The docs shots' normalizer takes a byte count of twelve digits for a digest (`new-huggingface`'s 150 GiB default); a digest has a
+    letter (RS-24).
 - **What RS-12, FC-6, FC-43 and FC-12 left** (their builders, 2026-12-14):
   - FC-18 adds the shadow check of R-REPO-048 to `create_repo` with its audit event (H-3617, dormant until the class virtual); FC-13
-    makes `storedLFS` of `commit.go` look for the caller's own finished upload of the model first. Accepted: a model whose `main`
+    Accepted: a model whose `main`
     named an empty commit comes back from the trash without `main` (H-3618); a commit's regular files count about 2.3 times toward
     staged bytes while it runs (H-3619). Not measured: the lookup by SHA-256 has no index; the journal replay of Hugging Face's side
     tables after a restore was not checked.
@@ -588,10 +613,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   ([H-3048](../security/terraform.md#h-3048--without-a-claim-a-later-publish-into-an-earlier-member-changes-a-module-versions-bytes-through-a-virtual-repository)):
   without a claim it changes the module's bytes behind that version number, and a module has no lock-file entry that would catch it;
   auto claim stays on by default (the builder of TF-8, 2026-12-11).
-- **A GitHub source with a subdirectory** (`git::https://github.com/<o>/<r>//<dir>?ref=…`) is passed through, not stored
-  ([Q-TF-60](../spec/formats/terraform.md#q-tf-60--only-a-github-repository-at-one-ref-with-nothing-else-in-its-address-is-translated)):
-  keeping the subdirectory in the stored archive's answer would cover the common layout of module monorepos (the builder of TF-7,
-  2026-12-11). The translation was tested against the stub only; a real codeload.github.com archive was not fetched.
 
 - **A failing model card marks the whole background download failed**: a card's non-404 failure fails and retries the row after the
   client's files are stored; a per-file "optional" flag on `formats.Path` would count it as refused (an engine change; the builder of
