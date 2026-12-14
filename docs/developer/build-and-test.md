@@ -1399,7 +1399,7 @@ What a test does to a stack as a whole, so that two runs on one stack act on eac
 | Area, test | What it does to the whole stack |
 |---|---|
 | `valkey` (`TestFailover`, `TestFlightLockFailover`, `helpers_test.go`), `smoke` (`TestValkeyClientFollowsASentinelFailover`) | forces Sentinel failovers of the stack's one Valkey: every other run's clients lose the primary for seconds |
-| `valkey` (`breaker_test.go`, `flight_test.go`) | `CLIENT PAUSE 3500 WRITE` on the primary: every write of every run waits |
+| `valkey` (`breaker_test.go`, `flight_test.go`) | `CLIENT PAUSE 3500 WRITE` on the primary: every write of every run waits; `TestR_HA_057_SlowValkeyBoundsEachRequest` pauses `ALL` commands for 1.5 s four times in about 7 s |
 | `valkey` (`failover_test.go`) | `ACL SETUSER` on the Sentinels and data nodes; `smoke` resets the `ACL LOG` and expects it empty afterwards |
 | `postgres` (`bookkeeping_test.go`), `audit` (`env_test.go`) | create and alter the server-wide role `quader_app` with a fixed name and password |
 | every suite with replicas (pools of up to 8 connections each, plus lease sessions) | share the one server's `max_connections` (200, `compose.yaml`); two runs' pools together can use them up, and the next connection is refused |
