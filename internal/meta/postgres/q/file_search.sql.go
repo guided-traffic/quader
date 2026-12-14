@@ -160,21 +160,26 @@ SELECT i.id, i.repo_id, (i.path COLLATE "C")::text AS path, COALESCE(i.name_fold
    AND ($15::text = '' OR NOT EXISTS (
          SELECT 1 FROM item_download_stats s
           WHERE s.item_id = i.id AND s.last_download_at >= NULLIF($15::text, '')::timestamptz))
-   AND CASE $16::int
-         WHEN 9 THEN (i.name_fold >= $17::text AND (NOT $18::boolean OR i.name_fold < $19::text))
-                 OR i.name_fold ~ $20::text
-                 OR ($21::text <> '' AND i.name_fold LIKE $21::text)
-                 OR ($22::text <> '' AND i.name_fold ~ $22::text)
+   AND (cardinality($16::text[]) = 0 OR i.id IN (
+         SELECT p.item_id FROM item_properties p
+           JOIN (SELECT unnest($16::text[]) AS k, unnest($17::text[]) AS v) w
+             ON p.key = w.k AND left(p.value, 256) = left(w.v, 256) AND p.value = w.v
+          GROUP BY p.item_id HAVING count(*) = cardinality($16::text[])))
+   AND CASE $18::int
+         WHEN 9 THEN (i.name_fold >= $19::text AND (NOT $20::boolean OR i.name_fold < $21::text))
+                 OR i.name_fold ~ $22::text
+                 OR ($23::text <> '' AND i.name_fold LIKE $23::text)
+                 OR ($24::text <> '' AND i.name_fold ~ $24::text)
          ELSE true END
-   AND (NOT $23::boolean
-        OR CASE WHEN $24::boolean
-                THEN (i.modified_at, i.id) < (NULLIF($25::text, '')::timestamptz, $26::bigint)
-                ELSE (i.modified_at, i.id) > (NULLIF($25::text, '')::timestamptz, $26::bigint) END)
- ORDER BY (CASE WHEN NOT $24::boolean THEN i.modified_at END) ASC,
-          (CASE WHEN NOT $24::boolean THEN i.id END) ASC,
-          (CASE WHEN $24::boolean THEN i.modified_at END) DESC,
-          (CASE WHEN $24::boolean THEN i.id END) DESC
- LIMIT $27::int
+   AND (NOT $25::boolean
+        OR CASE WHEN $26::boolean
+                THEN (i.modified_at, i.id) < (NULLIF($27::text, '')::timestamptz, $28::bigint)
+                ELSE (i.modified_at, i.id) > (NULLIF($27::text, '')::timestamptz, $28::bigint) END)
+ ORDER BY (CASE WHEN NOT $26::boolean THEN i.modified_at END) ASC,
+          (CASE WHEN NOT $26::boolean THEN i.id END) ASC,
+          (CASE WHEN $26::boolean THEN i.modified_at END) DESC,
+          (CASE WHEN $26::boolean THEN i.id END) DESC
+ LIMIT $29::int
 `
 
 type SearchFilesByModifiedParams struct {
@@ -193,6 +198,8 @@ type SearchFilesByModifiedParams struct {
 	DlFrom       string
 	DlTo         string
 	NotDl        string
+	PropKeys     []string
+	PropValues   []string
 	Tier         int32
 	Low          string
 	HasHigh      bool
@@ -240,6 +247,8 @@ func (q *Queries) SearchFilesByModified(ctx context.Context, arg SearchFilesByMo
 		arg.DlFrom,
 		arg.DlTo,
 		arg.NotDl,
+		arg.PropKeys,
+		arg.PropValues,
 		arg.Tier,
 		arg.Low,
 		arg.HasHigh,
@@ -311,20 +320,25 @@ SELECT i.id, i.repo_id, (i.path COLLATE "C")::text AS path, COALESCE(i.name_fold
    AND ($15::text = '' OR NOT EXISTS (
          SELECT 1 FROM item_download_stats s
           WHERE s.item_id = i.id AND s.last_download_at >= NULLIF($15::text, '')::timestamptz))
-   AND CASE $16::int
-         WHEN 1 THEN i.name_fold >= $17::text AND (NOT $18::boolean OR i.name_fold < $19::text)
-         WHEN 2 THEN NOT (i.name_fold >= $17::text AND (NOT $18::boolean OR i.name_fold < $19::text))
-                 AND ($20::text = '' OR i.name_fold LIKE $20::text) AND i.name_fold ~ $21::text
-         WHEN 3 THEN NOT (i.name_fold >= $17::text AND (NOT $18::boolean OR i.name_fold < $19::text))
-                 AND i.name_fold LIKE $20::text AND i.name_fold !~ $21::text
-         WHEN 9 THEN (i.name_fold >= $17::text AND (NOT $18::boolean OR i.name_fold < $19::text))
-                 OR i.name_fold ~ $21::text
-                 OR ($20::text <> '' AND i.name_fold LIKE $20::text)
-                 OR ($22::text <> '' AND i.name_fold ~ $22::text)
+   AND (cardinality($16::text[]) = 0 OR i.id IN (
+         SELECT p.item_id FROM item_properties p
+           JOIN (SELECT unnest($16::text[]) AS k, unnest($17::text[]) AS v) w
+             ON p.key = w.k AND left(p.value, 256) = left(w.v, 256) AND p.value = w.v
+          GROUP BY p.item_id HAVING count(*) = cardinality($16::text[])))
+   AND CASE $18::int
+         WHEN 1 THEN i.name_fold >= $19::text AND (NOT $20::boolean OR i.name_fold < $21::text)
+         WHEN 2 THEN NOT (i.name_fold >= $19::text AND (NOT $20::boolean OR i.name_fold < $21::text))
+                 AND ($22::text = '' OR i.name_fold LIKE $22::text) AND i.name_fold ~ $23::text
+         WHEN 3 THEN NOT (i.name_fold >= $19::text AND (NOT $20::boolean OR i.name_fold < $21::text))
+                 AND i.name_fold LIKE $22::text AND i.name_fold !~ $23::text
+         WHEN 9 THEN (i.name_fold >= $19::text AND (NOT $20::boolean OR i.name_fold < $21::text))
+                 OR i.name_fold ~ $23::text
+                 OR ($22::text <> '' AND i.name_fold LIKE $22::text)
+                 OR ($24::text <> '' AND i.name_fold ~ $24::text)
          ELSE true END
-   AND (NOT $23::boolean OR (i.name_fold, i.id) > ($24::text, $25::bigint))
+   AND (NOT $25::boolean OR (i.name_fold, i.id) > ($26::text, $27::bigint))
  ORDER BY i.name_fold, i.id
- LIMIT $26::int
+ LIMIT $28::int
 `
 
 type SearchFilesByNameParams struct {
@@ -343,6 +357,8 @@ type SearchFilesByNameParams struct {
 	DlFrom       string
 	DlTo         string
 	NotDl        string
+	PropKeys     []string
+	PropValues   []string
 	Tier         int32
 	Low          string
 	HasHigh      bool
@@ -383,6 +399,9 @@ type SearchFilesByNameRow struct {
 //	path_re           the glob as an anchored regular expression over the path, '' for none
 //	glob_like         a LIKE pattern of the folded name from the literal of the glob's last segment, '' for none
 //	created_*, modified_*, dl_*, not_dl   the date filters as RFC 3339 text, '' for none; has_dl asks for a download at all
+//	prop_keys, prop_values  properties the file holds, every pair (key, value) side by side and distinct, through
+//	                  item_properties_lookup; empty for none. A file holds a pair at most once (item_properties_unique), so the count
+//	                  of its matching rows is the count of the pairs exactly when it holds every one
 //
 // The name, by tier (textfold.Match): 0 no name; 1 the name starts with the text (low, high: textfold.PrefixBounds of name_text), equal first; 2 a
 // word of the name starts with it (word: textfold.WordStart), not a prefix; 3 the name holds it (contains: textfold.Contains), not at
@@ -405,6 +424,8 @@ func (q *Queries) SearchFilesByName(ctx context.Context, arg SearchFilesByNamePa
 		arg.DlFrom,
 		arg.DlTo,
 		arg.NotDl,
+		arg.PropKeys,
+		arg.PropValues,
 		arg.Tier,
 		arg.Low,
 		arg.HasHigh,
@@ -475,9 +496,14 @@ WITH f AS NOT MATERIALIZED (
    AND ($27::text = '' OR NOT EXISTS (
          SELECT 1 FROM item_download_stats s
           WHERE s.item_id = i.id AND s.last_download_at >= NULLIF($27::text, '')::timestamptz))
-     AND NOT (i.name_fold >= $28::text AND (NOT $29::boolean OR i.name_fold < $30::text))
-     AND i.name_fold !~ $31::text
-     AND ($32::text = '' OR i.name_fold NOT LIKE $32::text)
+   AND (cardinality($28::text[]) = 0 OR i.id IN (
+         SELECT p.item_id FROM item_properties p
+           JOIN (SELECT unnest($28::text[]) AS k, unnest($29::text[]) AS v) w
+             ON p.key = w.k AND left(p.value, 256) = left(w.v, 256) AND p.value = w.v
+          GROUP BY p.item_id HAVING count(*) = cardinality($28::text[])))
+     AND NOT (i.name_fold >= $30::text AND (NOT $31::boolean OR i.name_fold < $32::text))
+     AND i.name_fold !~ $33::text
+     AND ($34::text = '' OR i.name_fold NOT LIKE $34::text)
 )
 SELECT u.slot::int AS slot, u.id, u.repo_id, u.path, COALESCE(u.name_fold, '')::text AS name_fold, u.size, u.media_type, u.created_at, u.modified_at, u.blob_sha256,
        u.version_id, u.generated
@@ -547,6 +573,8 @@ type SearchFilesSimilarParams struct {
 	DlFrom       string
 	DlTo         string
 	NotDl        string
+	PropKeys     []string
+	PropValues   []string
 	Low          string
 	HasHigh      bool
 	High         string
@@ -606,6 +634,8 @@ func (q *Queries) SearchFilesSimilar(ctx context.Context, arg SearchFilesSimilar
 		arg.DlFrom,
 		arg.DlTo,
 		arg.NotDl,
+		arg.PropKeys,
+		arg.PropValues,
 		arg.Low,
 		arg.HasHigh,
 		arg.High,

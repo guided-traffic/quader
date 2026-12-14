@@ -43,7 +43,13 @@ export interface DocPages {
     | 'the-command-of-a-version'
     | 'the-packages-list';
   'use/trash-can': 'restore-a-deletion' | 'settings-and-the-whole-installation';
-  'use/properties': 'in-the-api' | 'on-the-screens' | 'property-sets' | 'rules' | 'who-may';
+  'use/properties':
+    | 'find-files-by-a-property'
+    | 'in-the-api'
+    | 'on-the-screens'
+    | 'property-sets'
+    | 'rules'
+    | 'who-may';
   'use/status-badges': 'copy-a-badge' | 'what-a-badge-says' | 'which-address-the-snippet-names';
   'use/access-tokens':
     | 'choose-the-scope'

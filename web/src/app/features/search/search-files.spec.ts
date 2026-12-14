@@ -164,6 +164,22 @@ describe('The file search in the browser (R-UI-015)', () => {
     expect(TestBed.inject(Router).url).toBe('/search?kind=file');
   });
 
+  it('R-UI-015 R-API-028 a property of the drawer selects files by itself, goes to the API as property and stands as a chip', async () => {
+    expect(fileQuery('', { ...NO_FILE_FILTERS, property: ' qa.status=passed ' }, 'relevance')).toEqual(
+      expect.objectContaining({ property: ['qa.status=passed'] }),
+    );
+    const r = await open({ q: '', property: 'qa.status=passed' }, (get) => {
+      (get(SearchApi) as FakeSearchApi).fileHits = [];
+    });
+    expect(r.search.fileQueries.at(-1)).toEqual(expect.objectContaining({ property: ['qa.status=passed'] }));
+    expect(r.search.fileQueries.at(-1)?.name).toBeUndefined();
+    expect([...r.root.querySelectorAll('.chip-text')].map((c) => text(c))).toEqual(['Property: qa.status=passed']);
+    expect(text(r.root)).toContain('No file you may read has the property “qa.status=passed”.');
+    r.root.querySelector<HTMLButtonElement>('button[aria-label="Remove the filter Property: qa.status=passed"]')!.click();
+    await settle(r.fixture);
+    expect(TestBed.inject(Router).url).toBe('/search?kind=file');
+  });
+
   it('R-UI-015 R-API-028 the headers Name and Last change sort on the server; Name chosen again returns to the best match', async () => {
     const r = await open({ q: 'setup' });
     const header = (label: string) => [...r.root.querySelectorAll('thead th')].find((th) => text(th).startsWith(label))!;

@@ -33322,6 +33322,11 @@ type SearchItemsParams struct {
 	// (`**/*.msi`); at most 1024 characters.
 	PathGlob *string `form:"pathGlob,omitempty" json:"pathGlob,omitempty"`
 
+	// Property A property the file holds, `key=value` (storage.md R-STOR-020), cut at the first `=`: the key and one of its values, compared
+	// exactly, reserved namespaces included. Repeated, never comma-separated (a value may hold a comma): a file is kept when it
+	// holds every one; at most 10.
+	Property *[]string `form:"property,omitempty" json:"property,omitempty"`
+
 	// Repository A qualified repository name `<projectKey>/<repoKey>`, repeated or comma-separated; a virtual repository stands for its members.
 	Repository *[]string `form:"repository,omitempty" json:"repository,omitempty"`
 
@@ -59704,6 +59709,19 @@ func (siw *ServerInterfaceWrapper) SearchItems(w http.ResponseWriter, r *http.Re
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "pathGlob"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pathGlob", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "property" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "property", r.URL.Query(), &params.Property, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "property"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "property", Err: err})
 		}
 		return
 	}

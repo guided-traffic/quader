@@ -34,6 +34,8 @@ export interface FileSearchQuery {
   readonly checksum?: string;
   /** A glob over the path: `*` within a segment, `**` across segments, `?` one character. */
   readonly pathGlob?: string;
+  /** Properties the file holds, each `key=value`; a file is kept when it holds every one. */
+  readonly property?: readonly string[];
   /** Qualified repository names `<project>/<key>`; a virtual repository stands for its members. */
   readonly repository?: readonly string[];
   readonly project?: string;

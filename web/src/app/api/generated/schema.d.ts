@@ -11052,8 +11052,8 @@ export interface paths {
          *     a typo, a letter missing or one too many). The default order `relevance` ranks the rows by that ladder and within a rung by
          *     name, the similar ones by how similar they are; each row says its rung in `match`.
          *
-         *     One of `name` (2 to 100 characters), `checksum` or a selective `pathGlob` is required, else `400 malformed_request` with the
-         *     field error `filter_required`. A page reads a bounded number of rows; where the caller may read few of them, a page holds fewer
+         *     One of `name` (2 to 100 characters), `checksum`, `property` or a selective `pathGlob` is required, else `400 malformed_request`
+         *     with the field error `filter_required`. A page reads a bounded number of rows; where the caller may read few of them, a page holds fewer
          *     rows than `limit` and still carries a `nextCursor`. The request costs a bounded number of statements per page (R-API-064).
          */
         get: operations["searchItems"];
@@ -50928,6 +50928,12 @@ export interface operations {
                  *     (`**\/*.msi`); at most 1024 characters.
                  */
                 pathGlob?: string;
+                /**
+                 * @description A property the file holds, `key=value` (storage.md R-STOR-020), cut at the first `=`: the key and one of its values, compared
+                 *     exactly, reserved namespaces included. Repeated, never comma-separated (a value may hold a comma): a file is kept when it
+                 *     holds every one; at most 10.
+                 */
+                property?: string[];
                 /** @description A qualified repository name `<projectKey>/<repoKey>`, repeated or comma-separated; a virtual repository stands for its members. */
                 repository?: string[];
                 /** @description A project key; only the repositories of that project. */

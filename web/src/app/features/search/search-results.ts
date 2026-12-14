@@ -384,6 +384,7 @@ export class SearchResults {
 
   /** The filters of the tab Files (R-UI-015), each a parameter of the address named as the API names it. */
   readonly pathGlob = input<string | undefined>();
+  readonly property = input<string | undefined>();
   readonly repository = input<Param>();
   readonly project = input<string | undefined>();
   readonly format = input<Param>();
@@ -396,6 +397,7 @@ export class SearchResults {
   readonly notDownloadedSince = input<string | undefined>();
   protected readonly fileFilters = computed<FileFilters>(() => ({
     pathGlob: this.pathGlob() ?? '',
+    property: this.property() ?? '',
     repository: many(this.repository()),
     project: this.project() ?? '',
     format: many(this.format()),

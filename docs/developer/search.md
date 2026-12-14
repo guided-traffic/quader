@@ -50,6 +50,9 @@ GET /api/v1/search/items?name=setup
   later word that holds an earlier one is dropped in Go (`Hit.dup`), since a filter for it would make a walk read every name. `name` and `modifiedAt` read one statement with every rung (tier 9). Each statement
   is planned for its values (`plan_cache_mode = force_custom_plan`): the `CASE` on the tier and every empty filter fold to constants,
   and the planner chooses between a walk of `items_name_fold` that stops at the page (a common text) and the trigram index (a rare one).
+- **Property.** Each statement keeps the files in a semi-join on `item_properties` (`prop_keys`, `prop_values`, one row per pair, grouped
+  by item, every pair required), written for `item_properties_lookup` (the plan is not measured); with no pair the condition folds away. A search by property alone reads
+  one statement without a tier (0), in the order of the name (Q-API-559).
 - **Cursor.** `["v", step, score, name_fold, id, modified_at, word]` after a row the caller sees (the similar word for the last rung); `["h", step, seal]` after a row it may not
   list (the id sealed by the ring's cursor key, read back with `SearchFilePosition`); `["s", step]` at the start of a step. A page reads
   at most 10,000 rows while it skips hidden ones, in chunks that double from `limit + 1` to 5,000.
@@ -150,7 +153,7 @@ them (84 and 37 µs a row); the trigger alone added about 12 % in the comparison
   and two swapped letters are no similar name ([H-2614](../spec/api-and-ui.md#h-2614--two-letters-swapped-in-a-short-word-are-not-found-as-a-similar-name)).
 - The similar rung follows the 8 words of all names most like the text, readable or not
   ([H-2616](../spec/api-and-ui.md#h-2616--the-similar-rung-follows-the-8-words-of-all-names-most-like-the-text-readable-or-not)).
-- `property` of R-API-028 (R-API-026 is not built) and the file search on a Bastion (Q-API-503).
+- The file search on a Bastion (Q-API-503).
 - The tab Files offers a disabled repository's file address
   ([H-2690](../spec/api-and-ui.md#h-2690--a-file-of-a-disabled-repository-offers-its-address-in-the-search)), and its drawer lists every
   readable repository ([H-2691](../spec/api-and-ui.md#h-2691--the-drawers-repositories-are-a-list-of-every-readable-repository)).

@@ -12938,10 +12938,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-216 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+217 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 216 questions</summary>
+<summary>Q-API: 217 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13161,6 +13161,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-555](spec/api-and-ui.md#q-api-555--a-ci-provisioning-token-reads-the-client-certificates-and-does-not-write-them) | A CI provisioning token reads the client certificates and does not write them | Decided by the development agent on 2026-12-14 (RS-3) | (a), as for the outbound proxies (Q-API-538). | [ADR-518](#adr-518--a-named-client-certificate-is-read-from-the-replicas-snapshot-at-the-handshake) |
 | [Q-API-556](spec/api-and-ui.md#q-api-556--a-client-certificate-is-stored-and-deleted-never-changed-and-its-bundle-is-bounded-as-a-ca-bundle) | A client certificate is stored and deleted, never changed, and its bundle is bounded as a CA bundle | Decided by the development agent on 2026-12-14 (RS-3) | (a) No change operation; a renewed certificate is stored under a new name and chosen in the repositories, then the old one deleted; the bundle at most 64 KiB and 10 certificates, refused at `/pem/value` | [ADR-518](#adr-518--a-named-client-certificate-is-read-from-the-replicas-snapshot-at-the-handshake) |
 | [Q-API-558](spec/api-and-ui.md#q-api-558--a-client-certificates-hosts-are-required-at-its-creation-and-fixed-with-it) | A client certificate's hosts are required at its creation and fixed with it | Decided by the development agent on 2026-12-14 (RS-26) | (a) `hosts` required in the create's body, 1 to 20 patterns (the spelling of `sendCredentials`), lowercased and without duplicates, refused at `/hosts` or `/hosts/<i>`; no change operation, so a new host is a new certificate under a new name | [ADR-526](#adr-526--a-client-certificate-goes-only-to-its-hosts-and-each-decision-has-a-connection-pool-of-its-own) |
+| [Q-API-559](spec/api-and-ui.md#q-api-559--a-property-selects-files-by-itself-every-pair-exactly) | A property selects files by itself, every pair exactly | Decided by the development agent on 2026-12-14 (RS-12) | (a) `property=key=value` selects by itself; repeated, every pair must hold; the value exact; cut at the first `=`; at most 10 distinct pairs | — |
 
 </details>
 
@@ -17575,10 +17576,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1047 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1048 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1047 questions</summary>
+<summary>Q-UI: 1048 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18629,6 +18630,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2112](spec/api-and-ui.md#q-ui-2112--a-certificates-hosts-are-a-field-of-new-client-certificate-and-a-fact-of-its-page) | A certificate's hosts are a field of New client certificate and a fact of its page | Decided by the development agent on 2026-12-14 (RS-26) | (a) **Hosts**, a required text area between **Name** and the PEM bundle, one pattern a line, checked as typed (pattern, at most 20); the certificate's page shows them as **Presented to**, the list no column of them | — |
 | [Q-UI-2113](spec/api-and-ui.md#q-ui-2113--the-storage-page-links-the-client-certificates-in-the-sentence-that-links-the-outbound-proxies) | The storage page links the client certificates in the sentence that links the outbound proxies | Decided by the development agent on 2026-12-14 (RS-26) | (a) The hint of the section **Connections** that names the outbound proxies goes on: "…, and an upstream that asks who connects gets one of the client certificates", the last words the link | — |
 | [Q-UI-2114](spec/api-and-ui.md#q-ui-2114--keep-a-copy-of-every-downloaded-artifact-is-a-check-box-in-the-section-cache) | Keep a copy of every downloaded artifact is a check box in the section Cache | Decided by the development agent on 2026-12-14 (RS-4) | (a) A check box **Keep a copy of every downloaded artifact**, checked by default, in the closed section **Cache** above **Invalidate cache**, saved on its own with the page's `ETag`; offered only where the format declares `passThrough`; its help says what stops working; a mirror, the repository's malware or signature gate and the installation's malware switch hold it checked and read-only with the reason as its tooltip | [ADR-528](#adr-528--a-remote-passes-artifacts-through-only-where-its-format-and-its-gates-allow-streaming-through-a-hash-and-storing-nothing) |
+| [Q-UI-2116](spec/api-and-ui.md#q-ui-2116--the-property-field-stands-in-the-drawer-after-the-path) | The property field stands in the drawer, after the path | Decided by the development agent on 2026-12-14 (RS-12) | (a) One text field **Property** in the drawer after **Path**, `key=value` with the example as placeholder, a parameter of the address and a chip; it searches without a name | — |
 
 </details>
 

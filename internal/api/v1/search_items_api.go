@@ -21,6 +21,7 @@ import (
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/packages/view"
+	"github.com/guided-traffic/quader/internal/properties"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/textfold"
@@ -36,13 +37,15 @@ const (
 	searchNameMin = 2
 	searchNameMax = 100
 	searchGlobMax = 1024
+	// searchPropertiesMax bounds the properties of one search: each is a join of item_properties in every statement.
+	searchPropertiesMax = 10
 )
 
 // searchItemsSpec declares the parameters of the file search.
 func searchItemsSpec() ListSpec {
 	return ListSpec{
 		Filters: []string{
-			"name", "checksum", "pathGlob", "repository", "project", "format", "class", "createdFrom", "createdTo", "modifiedFrom",
+			"name", "checksum", "pathGlob", "property", "repository", "project", "format", "class", "createdFrom", "createdTo", "modifiedFrom",
 			"modifiedTo", "lastDownloadedFrom", "lastDownloadedTo", "notDownloadedSince",
 		},
 		Sorts:       []string{"relevance", "name", "modifiedAt"},
@@ -61,7 +64,8 @@ type fileSearch struct {
 	classes      []string
 }
 
-// parseFileSearch checks the parameters (R-API-028): each one's form, then that one of name, checksum or a selective glob is asked.
+// parseFileSearch checks the parameters (R-API-028): each one's form, then that one of name, checksum, property or a selective glob is
+// asked.
 func parseFileSearch(lq ListQuery) (fileSearch, error) {
 	fs := fileSearch{sq: items.SearchQuery{Limit: lq.Limit, After: lq.After}, project: lq.First("project")}
 	switch {
@@ -86,7 +90,12 @@ func parseFileSearch(lq ListQuery) (fileSearch, error) {
 		}
 		fs.sq.Checksum = cs
 	}
-	selective := fs.sq.Text != "" || fs.sq.Checksum.Kind != ""
+	props, err := parseProperties(lq.Filter["property"])
+	if err != nil {
+		return fs, err
+	}
+	fs.sq.Properties = props
+	selective := fs.sq.Text != "" || fs.sq.Checksum.Kind != "" || len(props) > 0
 	if raw, ok := lq.Filter["repository"]; ok {
 		fs.repositories, fs.hasRepos = repoFilter(splitValues(raw)), true
 	}
@@ -131,10 +140,36 @@ func parseFileSearch(lq ListQuery) (fileSearch, error) {
 	return fs, nil
 }
 
+// parseProperties reads the parameter property (R-API-028), repeated, never split at a comma, which a value may hold: each `key=value`,
+// cut at its first `=` (no key holds one), the key and the value held to the rules of a stored property (R-STOR-020), at most
+// searchPropertiesMax distinct pairs. A file is kept when it holds every pair.
+func parseProperties(raw []string) ([]items.PropertyMatch, error) {
+	var out []items.PropertyMatch
+	for _, v := range raw {
+		key, value, ok := strings.Cut(v, "=")
+		if !ok {
+			return nil, badParam("property", "must be key=value")
+		}
+		if why := properties.CheckKey(key); why != "" {
+			return nil, badParam("property", "the key "+why)
+		}
+		if why := properties.CheckValue(value); why != "" {
+			return nil, badParam("property", "the value "+why)
+		}
+		if p := (items.PropertyMatch{Key: key, Value: value}); !slices.Contains(out, p) {
+			out = append(out, p)
+		}
+	}
+	if len(out) > searchPropertiesMax {
+		return nil, badParam("property", "takes at most 10 properties")
+	}
+	return out, nil
+}
+
 // filterRequired is the 400 of a search without a selective filter (R-API-028).
 func filterRequired() error {
-	detail := "name, checksum or a selective pathGlob is required"
-	return errs.E(errs.Invalid, errs.CodeInvalid, "The file search needs a name of 2 characters or more, a checksum, or a path glob with a literal part.",
+	detail := "name, checksum, property or a selective pathGlob is required"
+	return errs.E(errs.Invalid, errs.CodeInvalid, "The file search needs a name of 2 characters or more, a checksum, a property, or a path glob with a literal part.",
 		errs.WithBadRequest(), errs.WithFields(errs.FieldError{Pointer: "name", Code: "filter_required", Detail: detail}))
 }
 

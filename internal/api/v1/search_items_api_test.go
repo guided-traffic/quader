@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http/httptest"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -82,7 +83,7 @@ func TestR_API_028_AGlobCompiles(t *testing.T) {
 	}
 }
 
-// TestR_API_028_TheFileSearchNeedsASelectiveFilter: name, checksum or a selective glob, and the parameters' forms (filter_required,
+// TestR_API_028_TheFileSearchNeedsASelectiveFilter: name, checksum, property or a selective glob, and the parameters' forms (filter_required,
 // 400 malformed_request with the parameter as the pointer).
 func TestR_API_028_TheFileSearchNeedsASelectiveFilter(t *testing.T) {
 	cfg := config.API{PageSizeDefault: 50, PageSizeMax: 500}
@@ -115,6 +116,12 @@ func TestR_API_028_TheFileSearchNeedsASelectiveFilter(t *testing.T) {
 		"pathGlob=**/*.msi":                   "",
 		"name=ab":                             "",
 		"checksum=" + strings.Repeat("a", 64): "",
+		"property=qa.status%3Dpassed":         "",
+		"property=qa.status":                  "property:invalid",
+		"property=a%3Bb%3D1":                  "property:invalid",
+		"property=%3D1":                       "property:invalid",
+		"property=k%3D%01":                    "property:invalid",
+		"property=a=1&property=b=1&property=c=1&property=d=1&property=e=1&property=f=1&property=g=1&property=h=1&property=i=1&property=j=1&property=k=1": "property:invalid",
 	} {
 		_, err := parse(query)
 		param, code, _ := strings.Cut(want, ":")
@@ -126,6 +133,11 @@ func TestR_API_028_TheFileSearchNeedsASelectiveFilter(t *testing.T) {
 		case code == "invalid" && (err == nil || !strings.Contains(err.Error(), `"`+param+`"`)):
 			t.Errorf("%q: %v, want a refusal of %s", query, err, param)
 		}
+	}
+	// R-API-028 property: repeated, never split at a comma, cut at the first =, the same pair once.
+	props, err := parse("property=build.tag%3Da%3Db,c&property=qa.status%3D&property=qa.status%3D")
+	if err != nil || !slices.Equal(props.sq.Properties, []items.PropertyMatch{{Key: "build.tag", Value: "a=b,c"}, {Key: "qa.status", Value: ""}}) {
+		t.Errorf("properties = %+v, %v", props.sq.Properties, err)
 	}
 	fs, _ := parse("name=%C3%96LMANN&sort=-modifiedAt")
 	if fs.sq.Text != "ölmann" || fs.sq.Sort != items.SortModified || !fs.sq.Desc {

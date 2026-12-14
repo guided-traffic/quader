@@ -280,6 +280,36 @@ func TestR_API_028_TheFileSearch(t *testing.T) {
 		_, _ = f.search(f.tokFrank, "checksum=abc", 400)
 		_, _ = f.search(f.tokFrank, "name=setup&sort=-name", 400)
 	})
+	t.Run("R-API-028 a property selects by itself: every pair must hold, only live files, only what the caller may list", func(t *testing.T) {
+		f.file("generic-local", "app/0.9/app.tgz", "the old app", 0)
+		f.st.Exec(`UPDATE items SET trashed_at = now() WHERE path = 'app/0.9/app.tgz'`)
+		f.st.Exec(`INSERT INTO item_properties (item_id, key, value)
+			SELECT i.id, 'qa.status', 'passed' FROM items i JOIN repositories r ON r.id = i.repo_id
+			 WHERE (r.key, i.path) IN (('generic-local', 'app/1.0/app.tgz'), ('generic-local', 'bin/setup'),
+			                           ('generic-other', 'app/1.0/app.tgz'), ('generic-local', 'app/0.9/app.tgz'))`)
+		f.st.Exec(`INSERT INTO item_properties (item_id, key, value)
+			SELECT i.id, 'build', '7' FROM items i WHERE i.path = 'app/1.0/app.tgz'`)
+		find := func(token, query string) []string {
+			hits, _ := f.search(token, query, 200)
+			got := wheres(hits)
+			slices.Sort(got)
+			return got
+		}
+		passed := "property=" + url.QueryEscape("qa.status=passed")
+		if got := find(f.tokFrank, passed); !slices.Equal(got, []string{"generic-local:app/1.0/app.tgz", "generic-local:bin/setup"}) {
+			t.Fatalf("frank finds %v", got)
+		}
+		if got := find(f.tokFrank, passed+"&property="+url.QueryEscape("build=7")); !slices.Equal(got, []string{"generic-local:app/1.0/app.tgz"}) {
+			t.Fatalf("both pairs: %v", got)
+		}
+		if got := find(f.tokAda, passed+"&property="+url.QueryEscape("build=7")); !slices.Equal(got, []string{"generic-local:app/1.0/app.tgz", "generic-other:app/1.0/app.tgz"}) {
+			t.Fatalf("the administrator finds %v", got)
+		}
+		if got := find(f.tokFrank, "property="+url.QueryEscape("qa.status=pass")); len(got) != 0 {
+			t.Fatalf("a part of the value finds %v", got)
+		}
+		_, _ = f.search(f.tokFrank, "property=qa.status", 400)
+	})
 	t.Run("R-API-060 files among the suggestions, and packages by a part and by a similar name", func(t *testing.T) { fileSuggestions(t, f) })
 	t.Run("R-API-028 a page that read its bound of rows the caller may not list ends short, with a sealed cursor that names none", func(t *testing.T) {
 		f.st.Exec(`INSERT INTO items (repo_id, path, parent_path, kind, blob_sha256, size, name_fold)

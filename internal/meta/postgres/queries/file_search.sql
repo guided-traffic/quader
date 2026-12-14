@@ -10,6 +10,9 @@
 --   path_re           the glob as an anchored regular expression over the path, '' for none
 --   glob_like         a LIKE pattern of the folded name from the literal of the glob's last segment, '' for none
 --   created_*, modified_*, dl_*, not_dl   the date filters as RFC 3339 text, '' for none; has_dl asks for a download at all
+--   prop_keys, prop_values  properties the file holds, every pair (key, value) side by side and distinct, through
+--                     item_properties_lookup; empty for none. A file holds a pair at most once (item_properties_unique), so the count
+--                     of its matching rows is the count of the pairs exactly when it holds every one
 -- The name, by tier (textfold.Match): 0 no name; 1 the name starts with the text (low, high: textfold.PrefixBounds of name_text), equal first; 2 a
 -- word of the name starts with it (word: textfold.WordStart), not a prefix; 3 the name holds it (contains: textfold.Contains), not at
 -- a word's start; 9 any of them or a similar name (the order of the name or of the time with a text). similar_re is the expression of
@@ -42,6 +45,11 @@ SELECT i.id, i.repo_id, (i.path COLLATE "C")::text AS path, COALESCE(i.name_fold
    AND (sqlc.arg(not_dl)::text = '' OR NOT EXISTS (
          SELECT 1 FROM item_download_stats s
           WHERE s.item_id = i.id AND s.last_download_at >= NULLIF(sqlc.arg(not_dl)::text, '')::timestamptz))
+   AND (cardinality(sqlc.arg(prop_keys)::text[]) = 0 OR i.id IN (
+         SELECT p.item_id FROM item_properties p
+           JOIN (SELECT unnest(sqlc.arg(prop_keys)::text[]) AS k, unnest(sqlc.arg(prop_values)::text[]) AS v) w
+             ON p.key = w.k AND left(p.value, 256) = left(w.v, 256) AND p.value = w.v
+          GROUP BY p.item_id HAVING count(*) = cardinality(sqlc.arg(prop_keys)::text[])))
    AND CASE sqlc.arg(tier)::int
          WHEN 1 THEN i.name_fold >= sqlc.arg(low)::text AND (NOT sqlc.arg(has_high)::boolean OR i.name_fold < sqlc.arg(high)::text)
          WHEN 2 THEN NOT (i.name_fold >= sqlc.arg(low)::text AND (NOT sqlc.arg(has_high)::boolean OR i.name_fold < sqlc.arg(high)::text))
@@ -93,6 +101,11 @@ WITH f AS NOT MATERIALIZED (
    AND (sqlc.arg(not_dl)::text = '' OR NOT EXISTS (
          SELECT 1 FROM item_download_stats s
           WHERE s.item_id = i.id AND s.last_download_at >= NULLIF(sqlc.arg(not_dl)::text, '')::timestamptz))
+   AND (cardinality(sqlc.arg(prop_keys)::text[]) = 0 OR i.id IN (
+         SELECT p.item_id FROM item_properties p
+           JOIN (SELECT unnest(sqlc.arg(prop_keys)::text[]) AS k, unnest(sqlc.arg(prop_values)::text[]) AS v) w
+             ON p.key = w.k AND left(p.value, 256) = left(w.v, 256) AND p.value = w.v
+          GROUP BY p.item_id HAVING count(*) = cardinality(sqlc.arg(prop_keys)::text[])))
      AND NOT (i.name_fold >= sqlc.arg(low)::text AND (NOT sqlc.arg(has_high)::boolean OR i.name_fold < sqlc.arg(high)::text))
      AND i.name_fold !~ sqlc.arg(word)::text
      AND (sqlc.arg(contains)::text = '' OR i.name_fold NOT LIKE sqlc.arg(contains)::text)
@@ -165,6 +178,11 @@ SELECT i.id, i.repo_id, (i.path COLLATE "C")::text AS path, COALESCE(i.name_fold
    AND (sqlc.arg(not_dl)::text = '' OR NOT EXISTS (
          SELECT 1 FROM item_download_stats s
           WHERE s.item_id = i.id AND s.last_download_at >= NULLIF(sqlc.arg(not_dl)::text, '')::timestamptz))
+   AND (cardinality(sqlc.arg(prop_keys)::text[]) = 0 OR i.id IN (
+         SELECT p.item_id FROM item_properties p
+           JOIN (SELECT unnest(sqlc.arg(prop_keys)::text[]) AS k, unnest(sqlc.arg(prop_values)::text[]) AS v) w
+             ON p.key = w.k AND left(p.value, 256) = left(w.v, 256) AND p.value = w.v
+          GROUP BY p.item_id HAVING count(*) = cardinality(sqlc.arg(prop_keys)::text[])))
    AND CASE sqlc.arg(tier)::int
          WHEN 9 THEN (i.name_fold >= sqlc.arg(low)::text AND (NOT sqlc.arg(has_high)::boolean OR i.name_fold < sqlc.arg(high)::text))
                  OR i.name_fold ~ sqlc.arg(word)::text

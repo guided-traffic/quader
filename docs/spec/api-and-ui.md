@@ -1,7 +1,7 @@
 # API and UI
 
 Status: built, except R-API-017 (response compression, the 30 s bound of a synchronous handler), R-API-024 (the reindex of npm and NuGet), R-API-026 (deploy by checksum; the item properties are built),
-R-API-027 (copy, move, trash can), R-API-028 (`property`; the search itself is built), R-API-029 (the README cache table), R-API-036
+R-API-027 (copy, move, trash can), R-API-029 (the README cache table), R-API-036
 (format helper operations), R-API-041 (webhooks), R-API-042 (build information), R-API-043 (the cleanup rules of build records; the
 cleanup rules' operations are built), R-API-044 (configuration as code), R-API-045 (the support bundles of the diagnostics),
 R-UI-008 (images
@@ -1592,6 +1592,8 @@ Acceptance criteria:
 ### R-API-026 · Deploy by checksum and item properties
 Priority: **P1** · Covers: API-007, API-009, API-010, API-011, API-014
 
+Built: the property search, as R-API-028's `property`.
+
 Owned by [storage.md](storage.md):
 
 | Method | Path | Purpose | Permission |
@@ -1659,13 +1661,14 @@ stored copy, in the repository that holds it. A remote repository's files are fo
 | `name` | A text of the file name, 2 to 100 characters after trimming, folded (Q-HA-511), matched on the ladder of [Q-API-500](#q-api-500--every-search-of-names-matches-on-one-ladder-equal-prefix-word-start-part-similar) |
 | `pathGlob` | Glob over the path, case-sensitive: `*` within a segment, `**` across segments, `?` one character; at most 1024 bytes |
 | `checksum` | Hexadecimal of 32 (MD5), 40 (SHA-1), 64 (SHA-256) or 128 (SHA-512) characters in either case, `sha256:<hex>`, or an npm integrity `sha512-<base64>` or `sha1-<base64>` |
+| `property` | `key=value`, repeated, at most 10 distinct pairs: a file whose properties (R-STOR-020) hold every pair, the value matched exactly; cut at the first `=`, never split at a comma ([Q-API-559](#q-api-559--a-property-selects-files-by-itself-every-pair-exactly)) |
 | `repository`, `class`, `format` | Restrict the scope; `repository` takes the qualified name `<projectKey>/<repoKey>`, repeated; a virtual repository stands for its members, each file decided as a read through it and shown under the member that holds it; `class` is `local` or `remote` |
 | `project` | Restrict the scope to the repositories of one project |
 | `createdFrom`, `createdTo`, `modifiedFrom`, `modifiedTo`, `lastDownloadedFrom`, `lastDownloadedTo` | Date ranges (R-API-011), `[from, to)`; a file never downloaded has no last download |
 | `notDownloadedSince` | Never downloaded, or last downloaded before this time |
 | `sort` | `relevance` (default: the ladder, then the name; without `name` the order of the name), `name` (the folded name in byte order), `modifiedAt`, `-modifiedAt` |
 
-- **Selective filter.** One of `name`, `checksum` or a selective `pathGlob` is required: a glob whose literal start holds a whole
+- **Selective filter.** One of `name`, `checksum`, `property` or a selective `pathGlob` is required: a glob whose literal start holds a whole
   segment, with `repository`, or whose last segment holds 3 literal characters or more (`**/*.msi`). Otherwise the answer is
   `400 malformed_request` with the field error `filter_required` (pointer `name`). Dates, `repository`, `project`, `format` and `class`
   only narrow: a date range alone is no index walk every write should pay for
@@ -1693,6 +1696,8 @@ Acceptance criteria (integration area `search`, `TestR_API_028_TheFileSearch`):
   rung (`exact`, `prefix`, `word`, `part`, `similar`), and the same across pages of two.
 - A file in a repository the caller cannot read never appears, and the answer does not change when such a file is added; a reader of
   an unlisted repository's level finds none of its files.
+- `property=qa.status%3Dpassed` lists the live files the caller may list that carry the property; a second `property` narrows to the
+  files that carry both; a part of the value finds nothing.
 
 ### R-API-029 · Packages, versions and README
 Priority: **MVP** · Covers: ART-048, ART-049, API-094, API-109, API-110
@@ -5437,7 +5442,8 @@ and [search-model.ts](../../web/src/app/features/search/search-model.ts); nothin
   **Repository** (repeatable), **Format**, **Created**, **Last change** and **Last download** (each a range of days, the last day
   included) and **Not downloaded since** (a day). Each field is one parameter of R-API-028 and of the address, named as the API names it
   (`pathGlob`, `repository`, `project`, `format`, `createdFrom` … `notDownloadedSince`; days as `2026-12-06`), and a chip while it is set.
-  `class` and `property` are not offered (Q-UI-1760).
+  **Property** (`key=value`, the parameter `property`) selects files by itself, as a name does
+  ([Q-UI-2116](#q-ui-2116--the-property-field-stands-in-the-drawer-after-the-path)). `class` is not offered (Q-UI-1760).
 - **Rows**, a folder's columns with where each file is (R-UI-010, R-UI-098): **Name** (the file's icon and name; under it its folder
   as a link, "show in its folder", its size, and `· <package> <version>` as a link to the version where the file belongs to one),
   **Where** (`<project>/<repository>`, each part a link), **Malware scan** (R-UI-255), **Last change** (relative, the reader's form of
@@ -5451,7 +5457,7 @@ and [search-model.ts](../../web/src/app/features/search/search-model.ts); nothin
 - **States.** A load shows the spinner with "Searching." (R-UI-217); without a name of two characters, a checksum or a path the tab says
   "Type a name, a checksum or a path." and asks nothing, and the server's `filter_required` says the same, not an error. An empty answer
   says what was searched ("Nothing you may read matches "<text>".", "No file you may read has the checksum "<text>".", "No file you
-  may read lies at "<path>".") and offers the next step: **Clear all filters** while a filter is set, else what finds a file. The tab
+  may read lies at "<path>".", "No file you may read has the property "<key=value>".") and offers the next step: **Clear all filters** while a filter is set, else what finds a file. The tab
   reads itself again every 30 s while it is seen (R-UI-213).
 - **From a folder.** While a folder's filter has not seen every entry (Q-UI-513), its note links to **Search every file in this
   folder**: the tab Files with the filter's text, the repository and `pathGlob=<folder>/**` as removable chips
@@ -23413,6 +23419,23 @@ private key every remote that names it presents: an identity a partner issued to
 
 **Choice:** (a), as for the outbound proxies (Q-API-538). **Applied in the spec:** [authorization.md](authorization.md) Q-AUTHZ-448.
 
+### Q-API-559 · A property selects files by itself, every pair exactly
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-12) — selected from the options below; it stands until the owner
+objects. Built: `parseProperties` of [search_items_api.go](../../internal/api/v1/search_items_api.go), the filter on `prop_keys` and
+`prop_values` of [file_search.sql](../../internal/meta/postgres/queries/file_search.sql). R-API-028.
+
+Context: Q-API-503 lets only what walks an index select files. A property's key and value prefix have the index
+`item_properties_lookup`; a value may hold a comma.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `property=key=value` selects by itself; repeated, every pair must hold; the value exact; cut at the first `=`; at most 10 distinct pairs (chosen) | Each pair has an index to read (`item_properties_lookup`); "files with qa.status=passed" needs no name; a value with a comma or `=` is found | No prefix or wildcard on a value |
+| (b) `property` only narrows a name, checksum or glob | No new walk | The question properties exist for ("which files passed QA") cannot be asked |
+| (c) A comma-separated list in one parameter | Shorter address | Breaks R-API-026's repeated-parameter rule and a value with a comma |
+
+**Choice:** (a). **Applied in the spec:** R-API-028.
+
 ### Q-API-556 · A client certificate is stored and deleted, never changed, and its bundle is bounded as a CA bundle
 
 Status: **Decided by the development agent** on 2026-12-14 (RS-3) — selected from the options below; it stands until the owner
@@ -37839,7 +37862,7 @@ demand"); it stands until the owner objects. R-UI-015.
 | (c) A checksum field in the drawer beside the name | Explicit | No guess | The checksum, the most exact search, hidden behind **Filters** |
 
 **Choice:** (a). `class` is not offered (a remote's cached files are found anyway, and the plan named no such field), nor `property`
-(R-API-026 is not built; no screen offers a field that answers 422). Dates are days in the reader's time zone, "To (included)", sent as
+(R-API-026 was not built; no screen offers a field that answers 422; offered since, Q-UI-2116). Dates are days in the reader's time zone, "To (included)", sent as
 the start of the day after (the API's ranges are `[from, to)`).
 
 ### Q-UI-1761 · A hit shows what matched, and a similar name says so
@@ -40192,6 +40215,21 @@ objects. Built: [client-certificates-page.ts](../../web/src/app/features/setting
 
 **Choice:** (a). A certificate that repositories name is not deleted before they choose another (`409 certificate_in_use`); the page
 names them. **Applied in the spec:** R-UI-003's route map; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-034.
+
+### Q-UI-2116 · The property field stands in the drawer, after the path
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-12) — selected from the options below; it stands until the owner
+objects. Built: the field **Property** of [search-files.ts](../../web/src/app/features/search/search-files.ts). R-UI-015.
+
+Context: R-API-028 now takes `property`; Q-UI-1760 keeps the top bar's text as the search and every other filter in the drawer.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One text field **Property** in the drawer after **Path**, `key=value` with the example as placeholder, a parameter of the address and a chip; it searches without a name (chosen) | A detail beside the other filters, the plain path unchanged; one address names the search | One pair from the screen; more pairs only by the address |
+| (b) Key and value as two fields, repeatable | Several pairs | Two fields and an add button in a drawer for an expert's filter |
+| (c) `key=value` typed into the top bar | No drawer | A name with `=` would be read as a property |
+
+**Choice:** (a).
 
 ### Q-UI-2103 · A remote's client certificate and custom headers stand under Upstream details
 

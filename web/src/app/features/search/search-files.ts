@@ -50,7 +50,7 @@ interface Chip extends ListChip {
  * The tab **Files** of the results page (R-UI-015, R-API-028): every file the caller may list, of every format, found by the top bar's
  * text: a checksum by its content, any other text by its name, ranked as the API ranks it (equal, starts with, a word starts with,
  * holds it, a similar name; Q-API-500). The matched part of a name is bold and a hit by a similar spelling says so. The other filters
- * (path, repository, project, format, the dates) stand in the drawer, each a parameter of the address and a chip while it is set; the
+ * (path, property, repository, project, format, the dates) stand in the drawer, each a parameter of the address and a chip while it is set; the
  * page has no field of its own (R-UI-098). A row shows the file with its folder and its package's version, where it is, its size, its
  * malware scan, its last change and the folder's act (the clients' commands of a generic file, else its download address). The list
  * reads itself again every 30 s while it is seen (R-UI-213); a search without a name, a checksum or a path asks for one instead of a
@@ -101,6 +101,23 @@ interface Chip extends ListChip {
         />
         <span class="field-hint" id="search-files-path-hint" i18n="@@search.files.filter.path-hint"
           >* within a folder, ** across folders, ? one character.</span
+        >
+      </label>
+      <label class="field">
+        <span class="field-label" i18n="@@search.files.filter.property">Property</span>
+        <input
+          class="text-input field-w-full"
+          type="text"
+          autocomplete="off"
+          spellcheck="false"
+          translate="no"
+          placeholder="qa.status=passed"
+          aria-describedby="search-files-property-hint"
+          [value]="staged().property"
+          (input)="stage('property', $any($event.target).value)"
+        />
+        <span class="field-hint" id="search-files-property-hint" i18n="@@search.files.filter.property-hint"
+          >A key and one of its values, as key=value.</span
         >
       </label>
       <label class="field">
@@ -182,7 +199,7 @@ interface Chip extends ListChip {
           } @else {
             <p class="hint" i18n="@@search.files.empty-hint">
               A file is found by a part of its name of three characters or more, a similar spelling, its checksum (SHA-256, SHA-1, MD5 or
-              SHA-512) or its path under Filters.
+              SHA-512), or its path or a property under Filters.
             </p>
           }
         </div>
@@ -291,7 +308,7 @@ export class SearchFiles {
   protected readonly fileSort = computed(() => fileSortOf(this.sort()));
   /** The search's parameters, or null while nothing selects the files. */
   protected readonly query = computed(() => fileQuery(this.term(), this.filters(), this.fileSort()));
-  /** The server asked for a name, a checksum or a selective path (`filter_required`, Q-API-503): an answer, not a failure. */
+  /** The server asked for a name, a checksum, a property or a selective path (`filter_required`, Q-API-503): an answer, not a failure. */
   protected readonly required = computed(() => filterRequired(this.list.error()));
 
   protected readonly caption = $localize`:@@search.group.files:Files`;
@@ -358,6 +375,8 @@ export class SearchFiles {
     const term = this.term();
     if (q.checksum) return $localize`:@@search.files.none-checksum:No file you may read has the checksum “${term}:text:”.`;
     if (q.name) return $localize`:@@search.results.none:Nothing you may read matches “${this.term()}:text:”.`;
+    const property = q.property?.[0];
+    if (!q.pathGlob && property) return $localize`:@@search.files.none-property:No file you may read has the property “${property}:property:”.`;
     return $localize`:@@search.files.none-path:No file you may read lies at “${q.pathGlob ?? ''}:path:”.`;
   });
 
@@ -427,7 +446,7 @@ export class SearchFiles {
     this.navigate({ sort });
   }
 
-  protected stage<K extends 'pathGlob' | 'project' | FileDateKey>(key: K, value: string): void {
+  protected stage<K extends 'pathGlob' | 'property' | 'project' | FileDateKey>(key: K, value: string): void {
     this.staged.update((s) => ({ ...s, [key]: value }));
   }
 
@@ -443,6 +462,7 @@ export class SearchFiles {
     const s = this.staged();
     const change: Record<string, string | readonly string[] | null> = {
       pathGlob: s.pathGlob.trim() || null,
+      property: s.property.trim() || null,
       repository: s.repository.length > 0 ? [...s.repository] : null,
       project: s.project || null,
       format: s.format.length > 0 ? [...s.format] : null,
@@ -461,7 +481,7 @@ export class SearchFiles {
   }
 }
 
-/** The answer asks for a name, a checksum or a selective path (`400` with the field error `filter_required`, R-API-028). */
+/** The answer asks for a name, a checksum, a property or a selective path (`400` with the field error `filter_required`, R-API-028). */
 export function filterRequired(e: ApiError | null): boolean {
   return e?.status === 400 && (e.problem?.errors ?? []).some((f) => f.code === 'filter_required');
 }
@@ -470,6 +490,9 @@ export function filterRequired(e: ApiError | null): boolean {
 export function fileChips(f: FileFilters, formatLabel: (name: string) => string): Chip[] {
   const out: Chip[] = [];
   if (f.pathGlob) out.push({ key: 'pathGlob', label: $localize`:@@search.files.filter.path:Path`, value: f.pathGlob, remove: { pathGlob: null } });
+  if (f.property) {
+    out.push({ key: 'property', label: $localize`:@@search.files.filter.property:Property`, value: f.property, remove: { property: null } });
+  }
   if (f.project) out.push({ key: 'project', label: $localize`:@@search.files.filter.project:Project`, value: f.project, remove: { project: null } });
   for (const r of f.repository) {
     out.push({

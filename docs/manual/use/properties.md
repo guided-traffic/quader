@@ -30,6 +30,15 @@ which Quader writes for its own work, show none.
 | A whole folder | add `recursive=true`: the folder and everything below it, in one step |
 | At upload | the header `Quader-Properties: ci.run="8812", targets=("linux" "darwin")` on any upload, or `/files/<project>/<repository>;build.number=17/<path>` |
 
+## Find files by a property
+
+| Where | How |
+|---|---|
+| The search's tab **Files** | **Filters** › **Property**: `qa.status=passed`; it finds files without a name or path |
+| The API | `GET /api/v1/search/items?property=qa.status%3Dpassed`; repeat `property` (up to 10) for files that carry every pair |
+
+The value must match whole; you see only files you may list, never those in the trash can.
+
 ## Who may
 
 - Everyone who may read a file reads its properties, an anonymous reader of a public repository too. Never put a secret into one.

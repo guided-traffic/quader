@@ -80,11 +80,18 @@ type SearchQuery struct {
 	CreatedFrom, CreatedTo, ModifiedFrom, ModifiedTo, DownloadedFrom, DownloadedTo *time.Time
 	// NotDownloadedSince keeps the files never downloaded or last downloaded before it.
 	NotDownloadedSince *time.Time
-	Sort               SearchSort
-	Desc               bool
+	// Properties keep the files that hold every one of them (the parameter property, R-API-028), each pair distinct; nil for none.
+	Properties []PropertyMatch
+	Sort       SearchSort
+	Desc       bool
 	// After are the keys of the cursor of the previous page, nil on the first.
 	After []string
 	Limit int
+}
+
+// PropertyMatch is a property a file of a search holds: the key and one of its values, compared exactly.
+type PropertyMatch struct {
+	Key, Value string
 }
 
 // Hit is a file a search found.
@@ -408,6 +415,7 @@ type searchFilters struct {
 	dlFrom, dlTo, notDl                              string
 	low, high, contains, word, similarRe             string
 	hasHigh                                          bool
+	propKeys, propValues                             []string
 }
 
 func (sq SearchQuery) filters(similar []similarWord) searchFilters {
@@ -416,6 +424,10 @@ func (sq SearchQuery) filters(similar []similarWord) searchFilters {
 		globLike: sq.GlobLike, createdFrom: stamp(sq.CreatedFrom), createdTo: stamp(sq.CreatedTo), modifiedFrom: stamp(sq.ModifiedFrom),
 		modifiedTo: stamp(sq.ModifiedTo), hasDl: sq.DownloadedFrom != nil || sq.DownloadedTo != nil, dlFrom: stamp(sq.DownloadedFrom),
 		dlTo: stamp(sq.DownloadedTo), notDl: stamp(sq.NotDownloadedSince),
+		propKeys: make([]string, len(sq.Properties)), propValues: make([]string, len(sq.Properties)),
+	}
+	for i, p := range sq.Properties {
+		f.propKeys[i], f.propValues[i] = p.Key, p.Value
 	}
 	if sq.Text != "" {
 		f.low, f.high, f.hasHigh = textfold.PrefixBounds(sq.Text)
@@ -466,7 +478,7 @@ func (r *searchRun) fetch(ctx context.Context, st searchStep, pos *searchPos, li
 		p := q.SearchFilesSimilarParams{
 			Repos: r.sq.Repos, CsKind: f.csKind, CsHex: f.csHex, PathLow: f.pathLow, PathHigh: f.pathHigh, PathRe: f.pathRe,
 			GlobLike: f.globLike, CreatedFrom: f.createdFrom, CreatedTo: f.createdTo, ModifiedFrom: f.modifiedFrom, ModifiedTo: f.modifiedTo,
-			HasDl: f.hasDl, DlFrom: f.dlFrom, DlTo: f.dlTo, NotDl: f.notDl, Low: f.low, HasHigh: f.hasHigh, High: f.high,
+			HasDl: f.hasDl, DlFrom: f.dlFrom, DlTo: f.dlTo, NotDl: f.notDl, PropKeys: f.propKeys, PropValues: f.propValues, Low: f.low, HasHigh: f.hasHigh, High: f.high,
 			Word: f.word, Contains: f.contains, MaxRows: limit,
 		}
 		res := []*string{&p.Re1, &p.Re2, &p.Re3, &p.Re4, &p.Re5, &p.Re6, &p.Re7, &p.Re8}
@@ -493,7 +505,7 @@ func (r *searchRun) fetch(ctx context.Context, st searchStep, pos *searchPos, li
 		p := q.SearchFilesByModifiedParams{
 			Repos: r.sq.Repos, CsKind: f.csKind, CsHex: f.csHex, PathLow: f.pathLow, PathHigh: f.pathHigh, PathRe: f.pathRe,
 			GlobLike: f.globLike, CreatedFrom: f.createdFrom, CreatedTo: f.createdTo, ModifiedFrom: f.modifiedFrom, ModifiedTo: f.modifiedTo,
-			HasDl: f.hasDl, DlFrom: f.dlFrom, DlTo: f.dlTo, NotDl: f.notDl, Tier: st.tier, Low: f.low, HasHigh: f.hasHigh, High: f.high,
+			HasDl: f.hasDl, DlFrom: f.dlFrom, DlTo: f.dlTo, NotDl: f.notDl, PropKeys: f.propKeys, PropValues: f.propValues, Tier: st.tier, Low: f.low, HasHigh: f.hasHigh, High: f.high,
 			Word: f.word, Contains: f.contains, SimilarRe: f.similarRe, Descending: r.sq.Desc, MaxRows: limit,
 		}
 		if pos != nil {
@@ -510,7 +522,7 @@ func (r *searchRun) fetch(ctx context.Context, st searchStep, pos *searchPos, li
 		p := q.SearchFilesByNameParams{
 			Repos: r.sq.Repos, CsKind: f.csKind, CsHex: f.csHex, PathLow: f.pathLow, PathHigh: f.pathHigh, PathRe: f.pathRe,
 			GlobLike: f.globLike, CreatedFrom: f.createdFrom, CreatedTo: f.createdTo, ModifiedFrom: f.modifiedFrom, ModifiedTo: f.modifiedTo,
-			HasDl: f.hasDl, DlFrom: f.dlFrom, DlTo: f.dlTo, NotDl: f.notDl, Tier: st.tier, Low: f.low, HasHigh: f.hasHigh, High: f.high,
+			HasDl: f.hasDl, DlFrom: f.dlFrom, DlTo: f.dlTo, NotDl: f.notDl, PropKeys: f.propKeys, PropValues: f.propValues, Tier: st.tier, Low: f.low, HasHigh: f.hasHigh, High: f.high,
 			Contains: f.contains, Word: f.word, SimilarRe: f.similarRe, MaxRows: limit,
 		}
 		if pos != nil {

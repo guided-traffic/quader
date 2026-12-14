@@ -7,6 +7,8 @@ import { FileSearchQuery, FileSort } from '../../api/search-api';
  */
 export interface FileFilters {
   readonly pathGlob: string;
+  /** A property the file holds, `key=value` (R-API-028's `property`); '' for none. */
+  readonly property: string;
   readonly repository: readonly string[];
   readonly project: string;
   readonly format: readonly string[];
@@ -21,6 +23,7 @@ export interface FileFilters {
 
 export const NO_FILE_FILTERS: FileFilters = {
   pathGlob: '',
+  property: '',
   repository: [],
   project: '',
   format: [],
@@ -97,21 +100,24 @@ export function fileSortOf(value: string | undefined): FileSort {
 
 /**
  * The file search's parameters for the top bar's text and the drawer's filters (R-UI-015): a checksum's text as `checksum`, any other
- * of 2 characters or more as `name`. Null when nothing could select the files (no name, no checksum, no path): the tab then asks for
- * one instead of sending what the server answers with `filter_required`. Whether a glob is selective the server decides (Q-API-503).
+ * of 2 characters or more as `name`. Null when nothing could select the files (no name, no checksum, no path, no property): the tab
+ * then asks for one instead of sending what the server answers with `filter_required`. Whether a glob is selective the server decides
+ * (Q-API-503); a property selects by itself.
  */
 export function fileQuery(term: string, filters: FileFilters, sort: FileSort): FileSearchQuery | null {
   const text = term.trim();
   const checksum = text !== '' && isChecksum(text);
   const name = !checksum && text.length >= 2 ? text : undefined;
   const pathGlob = filters.pathGlob.trim();
-  if (!checksum && name === undefined && pathGlob === '') return null;
+  const property = filters.property.trim();
+  if (!checksum && name === undefined && pathGlob === '' && property === '') return null;
   const from = (day: string): string | undefined => (day ? startOfDay(day) : undefined);
   const to = (day: string): string | undefined => (day ? endOfDay(day) : undefined);
   return {
     ...(name !== undefined ? { name } : {}),
     ...(checksum ? { checksum: text } : {}),
     ...(pathGlob ? { pathGlob } : {}),
+    ...(property ? { property: [property] } : {}),
     ...(filters.repository.length > 0 ? { repository: filters.repository } : {}),
     ...(filters.project ? { project: filters.project } : {}),
     ...(filters.format.length > 0 ? { format: filters.format } : {}),
