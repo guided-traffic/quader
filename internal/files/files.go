@@ -34,6 +34,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/items"
@@ -51,6 +52,8 @@ import (
 type Items interface {
 	Spool(ctx context.Context, body io.Reader, o items.IngestOptions) (*items.Spooled, error)
 	Commit(ctx context.Context, spec items.CommitSpec) (items.CommitResult, error)
+	CommitLinked(ctx context.Context, spec items.CommitSpec, d items.Digests) (items.CommitResult, error)
+	Referrers(ctx context.Context, sha256 [32]byte, limit int) (items.Digests, []items.Referrer, bool, error)
 	CreateFolder(ctx context.Context, spec items.FolderSpec) (items.FolderResult, error)
 	Live(ctx context.Context, repo items.RepoRef, path string) (items.Item, bool, error)
 	Open(ctx context.Context, it items.Item, rng *items.Range) (io.ReadCloser, error)
@@ -123,6 +126,9 @@ type Options struct {
 	// Router routes a read of properties through a virtual repository as a read of the repository is routed (R-REPO-019); nil
 	// consults its members in their order.
 	Router Router
+	// DeployByChecksum is storage.deploy_by_checksum (storage.md R-STOR-008): whether a deploy may name stored content by its SHA-256,
+	// and how many files that hold it are checked for one the caller may read (0 is 100). The zero value turns both forms off.
+	DeployByChecksum config.StorageDeployByChecksum
 	// SidecarTTL is storage.sidecars.pending_ttl: how long a checksum file uploaded before its file waits for it (R-STOR-010); 0 is
 	// the default of an hour.
 	SidecarTTL time.Duration
@@ -152,6 +158,7 @@ type Service struct {
 	catalog    *catalog.Registry
 	router     Router
 	sidecarTTL time.Duration
+	byChecksum config.StorageDeployByChecksum
 	wakeTrust  func(ctx context.Context, tx meta.Tx) error
 	log        *slog.Logger
 }
@@ -178,10 +185,13 @@ func New(o Options) (*Service, error) {
 	if o.SidecarTTL <= 0 {
 		o.SidecarTTL = defaultSidecarTTL
 	}
+	if o.DeployByChecksum.MaxCandidates <= 0 {
+		o.DeployByChecksum.MaxCandidates = defaultCandidates
+	}
 	return &Service{
 		items: o.Items, repos: o.Repos, formats: o.Formats, enforce: o.Enforce, writes: o.Writes, malware: o.Malware, sigs: o.Signatures,
 		refusals: o.Refusals, quota: o.Quota, catalog: catalog.Or(o.Catalog), router: o.Router, sidecarTTL: o.SidecarTTL,
-		wakeTrust: o.WakeTrust, log: o.Log,
+		byChecksum: o.DeployByChecksum, wakeTrust: o.WakeTrust, log: o.Log,
 	}, nil
 }
 

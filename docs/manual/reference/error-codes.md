@@ -207,11 +207,12 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 404 Not Found
 
 <details>
-<summary>16 codes</summary>
+<summary>17 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
 | `catalogue_not_found` | **Not found upstream.** The upstream of this remote repository does not have a package of this name. Check the name's spelling as the format writes it. |
+| `content_not_found` | **Content not found.** No content the caller may read has the SHA-256 a deploy by checksum named; the client uploads the file with its body. |
 | `deb_no_upstream_keys` | **No upstream keys.** The remote Debian repository has no deb.upstreamKeys, so it has no public keys to serve. |
 | `deb_not_in_release` | **Not in the stored Release.** The path is not listed by the stored release document of the remote repository's suite. |
 | `not_a_token` | **Not a token.** The request is not authenticated by a token. |

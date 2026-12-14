@@ -66,6 +66,9 @@ quader_curl --fail --continue-at - --output app-1.2.0.tar.gz "$FILE"            
 quader_curl --fail --upload-file app-1.2.0.tar.gz --header "If-None-Match: *" "$FILE"
 quader_curl --fail --upload-file app-1.2.0.tar.gz --header 'Quader-Properties: ci.run="8812"' "$FILE"   # with a property
 quader_curl --fail "https://quader.example.com/files/web/assets/releases/?limit=100"
+# By checksum: no bytes sent if Quader holds them and you may download them; 404 content_not_found: upload instead
+SUM="$(openssl dgst -sha256 -binary app-1.2.0.tar.gz | base64)"
+quader_curl --fail --request PUT --header "Quader-Deploy-By-Checksum: ?1" --header "Repr-Digest: sha-256=:$SUM:" "$FILE"
 ```
 
 - **Download.** `ETag` is the SHA-256 in hexadecimal; compare a resumed copy with it, since Quader checks only a whole transfer. Each **Install** step also checks a download against its SHA-256. `?stats=false` keeps a download out of the statistics.

@@ -680,6 +680,13 @@ const (
 	CodePendingChecksumsLimit = "pending_checksums_limit"
 )
 
+// The deploy by checksum (storage.md R-STOR-008).
+const (
+	// CodeContentNotFound: no file the caller may read and download holds content of the announced SHA-256, or none is stored; the
+	// client uploads the bytes (404).
+	CodeContentNotFound = "content_not_found"
+)
+
 // <<< M1 repository
 //
 // >>> upstream
@@ -1476,6 +1483,7 @@ var registry = []CodeInfo{
 	{CodeNoDeployTarget, MethodNotAllowed, "No deploy target", "The virtual repository has no default deployment target, so it takes no deploys."},
 	{CodeInvalidPath, Invalid, "Invalid path", "The path has an empty, \".\" or \"..\" segment, a NUL, a backslash, a control character or a bidirectional control, is not valid UTF-8, or exceeds the length limits."},
 	{CodeNotAdmitted, Forbidden, "Path not admitted", "The path does not match the repository's include patterns, or matches an exclude pattern."},
+	{CodeContentNotFound, NotFound, "Content not found", "No content the caller may read has the SHA-256 a deploy by checksum named; the client uploads the file with its body."},
 	{CodeChecksumInvalid, Invalid, "Checksum file invalid", "An uploaded checksum file (.sha256, .sha512, .sha1, .md5) must start with the file's digest of that algorithm in hexadecimal; the detail says what was found. Nothing was recorded."},
 	{CodeChecksumMismatch, Conflict, "Checksum mismatch", "A checksum declared for a file differs from the digest Quader computed of its content; the members path, algorithm, declared and computed name the file and both digests. A checksum file uploaded after its file is not stored; one uploaded before its file refuses that file's upload, and nothing is stored. Correct the checksum or the file and upload again."},
 	{CodePendingChecksumsLimit, RateLimited, "Too many pending checksum files", "The caller has uploaded 10,000 checksum files in this repository whose files have not arrived. Upload the files, or retry after the Retry-After period, when the oldest of them have expired."},

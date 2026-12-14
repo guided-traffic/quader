@@ -40,6 +40,8 @@ type DeployRequest struct {
 	// has arrived: the server then lets the request finish past the shutdown
 	// deadline (R-ARCH-024 step 5).
 	BeginCommit func()
+	// ByChecksum is the form of a deploy by checksum (storage.md R-STOR-008), ChecksumNone for an upload of the body.
+	ByChecksum ChecksumMode
 	// Properties are the properties the deploy carries, from the header Quader-Properties and the matrix parameters
 	// (R-STOR-009), each held to the rules of a key and a value already; nil for none. They need `annotate` besides `deploy`,
 	// decided before the body is read, and are written to the file in the commit transaction.
@@ -146,6 +148,11 @@ func (s *Service) deployInto(ctx context.Context, c Caller, repo repository.Repo
 			return DeployResult{}, err
 		}
 	}
+	if req.ByChecksum == ChecksumExplicit {
+		if err := checkExplicit(req); err != nil {
+			return DeployResult{}, err
+		}
+	}
 	if file, alg, ok, err := s.sidecarPath(ctx, repo, req); err != nil {
 		return DeployResult{}, err
 	} else if ok {
@@ -153,6 +160,13 @@ func (s *Service) deployInto(ctx context.Context, c Caller, repo repository.Repo
 	}
 	if req.Path.Folder {
 		return s.deployFolder(ctx, c, repo, req, pc, dec)
+	}
+	// A deploy by checksum links stored content before a byte of the body is read (R-STOR-008); the transparent form uploads the
+	// body when there is nothing it may link.
+	if req.ByChecksum != ChecksumNone {
+		if res, linked, err := s.deployLinked(ctx, c, repo, req, pc, dec); linked || err != nil {
+			return res, err
+		}
 	}
 	return s.deployFile(ctx, c, repo, req, pc, dec)
 }
@@ -212,23 +226,38 @@ func (s *Service) deployFile(ctx context.Context, c Caller, repo repository.Repo
 		return DeployResult{}, err
 	}
 
+	spec, err := s.commitSpec(ctx, c, repo, req, pc, dec, sp)
+	if err != nil {
+		return DeployResult{}, err
+	}
+	res, err := s.items.Commit(ctx, spec)
+	return deployed(ctx, c, req, pc, res, err)
+}
+
+// commitSpec makes the fine check of a deploy of the content sp at the request's path and the commit of it (R-ARCH-014 steps 5 and 6),
+// for an upload and for a deploy by checksum alike: an existing file with other content needs `overwrite` as well, the decision is
+// made again on the caller's index, and whether `overwrite` is held for a path that appears meanwhile is settled, all before the commit
+// transaction opens.
+func (s *Service) commitSpec(ctx context.Context, c Caller, repo repository.Repository, req DeployRequest, pc PathClass, dec authz.Decision,
+	sp *items.Spooled,
+) (items.CommitSpec, error) {
 	ref, path := items.RepoOf(repo), req.Path.Path
 	// The fine check runs before the object is written (R-ARCH-014 step 5): an
 	// existing item with other content needs `overwrite` as well.
 	existing, found, err := s.items.Live(ctx, ref, path)
 	if err != nil {
-		return DeployResult{}, err
+		return items.CommitSpec{}, err
 	}
 	overwriteChecked := false
 	if found {
 		switch {
 		case existing.Kind != items.KindFile:
-			return DeployResult{}, items.PathConflict("the path is a folder")
+			return items.CommitSpec{}, items.PathConflict("the path is a folder")
 		case req.CreateOnly:
-			return DeployResult{}, items.CreateOnlyFailed()
+			return items.CommitSpec{}, items.CreateOnlyFailed()
 		case existing.Digest != sp.SHA256:
 			if dec, err = c.decide(ctx, req.Repo, path, pc, authz.KindWrite, append(req.actions(), authz.Overwrite)...); err != nil {
-				return DeployResult{}, err
+				return items.CommitSpec{}, err
 			}
 			overwriteChecked = true
 		}
@@ -239,7 +268,7 @@ func (s *Service) deployFile(ctx context.Context, c Caller, repo repository.Repo
 		// re-upload alike. It runs before the commit transaction opens, because a
 		// stale index makes a decision wait (R-ARCH-019).
 		if dec, err = c.decide(ctx, req.Repo, path, pc, authz.KindWrite, req.actions()...); err != nil {
-			return DeployResult{}, err
+			return items.CommitSpec{}, err
 		}
 	}
 	// A concurrent upload may create the path between the check above and the
@@ -249,13 +278,13 @@ func (s *Service) deployFile(ctx context.Context, c Caller, repo repository.Repo
 	overwriteOK := overwriteChecked
 	if !overwriteOK {
 		if overwriteOK, err = c.mayOverwrite(ctx, req.Repo, path, pc); err != nil {
-			return DeployResult{}, err
+			return items.CommitSpec{}, err
 		}
 	}
 
 	// The checksum files the uploader sent before the file are checked in the commit (R-STOR-010).
 	pending := s.applySidecars(repo, c, sp)
-	res, err := s.items.Commit(ctx, items.CommitSpec{
+	return items.CommitSpec{
 		Repo: repo, Path: req.Path, Spooled: sp, MediaType: req.MediaType, Declared: req.Expect,
 		Origin: items.OriginUpload, CreateOnly: req.CreateOnly, MayOverwrite: overwriteOK,
 		// A person's overwrite keeps what it replaces in the trash can (storage.md Q-STOR-746).
@@ -268,12 +297,15 @@ func (s *Service) deployFile(ctx context.Context, c Caller, repo repository.Repo
 			return c.Access.RecordAllowed(ctx, tx, coordinate(req.Repo, path, pc, authz.KindWrite, req.actions()...), dec)
 		},
 		BeginCommit: req.BeginCommit, Properties: req.Properties,
-	})
+	}, nil
+}
+
+// deployed is the result of a deploy's commit: a path that appeared meanwhile while the caller holds `deploy` only is the refusal of
+// `overwrite`, decided and audited as any other.
+func deployed(ctx context.Context, c Caller, req DeployRequest, pc PathClass, res items.CommitResult, err error) (DeployResult, error) {
 	if errors.Is(err, items.ErrOverwriteDenied) {
-		// The path appeared meanwhile and the caller holds `deploy` only: the
-		// refusal is decided, and audited, as any other.
-		if _, err = c.decide(ctx, req.Repo, path, pc, authz.KindWrite, authz.Deploy, authz.Overwrite); err == nil {
-			err = errForbidden(authz.Overwrite, req.Repo, path)
+		if _, err = c.decide(ctx, req.Repo, req.Path.Path, pc, authz.KindWrite, authz.Deploy, authz.Overwrite); err == nil {
+			err = errForbidden(authz.Overwrite, req.Repo, req.Path.Path)
 		}
 	}
 	if err != nil {

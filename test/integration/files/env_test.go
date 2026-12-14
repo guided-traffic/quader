@@ -715,7 +715,9 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	fo := files.Options{Items: r.items, Repos: r.reader, Formats: o.formats, WakeTrust: sigjob.WakeTrust, Log: quiet}
+	fo := files.Options{
+		Items: r.items, Repos: r.reader, Formats: o.formats, WakeTrust: sigjob.WakeTrust, DeployByChecksum: cfg.DeployByChecksum, Log: quiet,
+	}
 	if o.quota {
 		fo.Quota = quota.New(quota.Options{DB: r.db})
 	}

@@ -235,3 +235,15 @@ UPDATE items i
 -- and the similarity of a similar word (threshold, textfold.SimilarityThreshold), which the operator % of SearchSimilarWords reads.
 SELECT set_config('plan_cache_mode', 'force_custom_plan', true), set_config('jit', 'off', true),
        set_config('pg_trgm.similarity_threshold', sqlc.arg(threshold)::text, true);
+
+-- name: ChecksumReferrers :many
+-- Deploy by checksum (storage.md R-STOR-008, internal/files/deploy.go): the digests of the blob of a SHA-256 while it is live and its
+-- content is ok, beside the live files that reference it, at most max_rows of them through items_blob in the index's order (a sort would
+-- read every reference of a popular blob). No row when the blob is not stored, is being collected, is damaged or no live file holds
+-- it. The caller decides which of the files it may read.
+SELECT b.sha1, b.md5, b.sha512, b.size, i.repo_id, (i.path COLLATE "C")::text AS path
+  FROM blobs b
+  JOIN items i ON i.blob_sha256 = b.sha256
+ WHERE b.sha256 = sqlc.arg(sha256)::bytea AND b.state = 'live' AND b.content_status = 'ok'
+   AND i.kind = 'file' AND i.trashed_at IS NULL
+ LIMIT sqlc.arg(max_rows)::int;

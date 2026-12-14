@@ -5169,11 +5169,13 @@
           "properties": {
             "enabled": {
               "default": true,
+              "description": "Off: an explicit deploy by checksum answers 404 content_not_found, a transparent one uploads its body (R-STOR-008).",
               "type": "boolean",
               "x-quader-env": "QUADER_STORAGE_DEPLOY_BY_CHECKSUM_ENABLED"
             },
             "max_candidates": {
               "default": 100,
+              "description": "Files holding the content looked at for one the caller may list and download (R-STOR-008).",
               "minimum": 1,
               "type": "integer",
               "x-quader-env": "QUADER_STORAGE_DEPLOY_BY_CHECKSUM_MAX_CANDIDATES"

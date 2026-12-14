@@ -102,6 +102,31 @@ type store struct {
 	// sidecar is the last checksum file declared; applied the paths whose pending checksum files a commit checked.
 	sidecar *items.SidecarSpec
 	applied []string
+	// stored and referrers are what Referrers finds for every SHA-256 (none without referrers), limit the bound it was asked with;
+	// linked is the last linked commit.
+	stored    items.Digests
+	referrers []items.Referrer
+	limit     int
+	linked    *items.CommitSpec
+}
+
+func (s *store) Referrers(_ context.Context, sha [32]byte, limit int) (items.Digests, []items.Referrer, bool, error) {
+	s.limit = limit
+	if len(s.referrers) == 0 || sha != s.stored.SHA256 {
+		return items.Digests{}, nil, false, nil
+	}
+	return s.stored, s.referrers, true, nil
+}
+
+func (s *store) CommitLinked(ctx context.Context, spec items.CommitSpec, d items.Digests) (items.CommitResult, error) {
+	spec.Spooled = &items.Spooled{Digests: d}
+	s.linked = &spec
+	if spec.Extra != nil {
+		if err := spec.Extra(ctx, nil, items.Ref{ID: 9, Path: spec.Path.Path}); err != nil {
+			return items.CommitResult{}, err
+		}
+	}
+	return items.CommitResult{Created: true, Item: items.Item{Repository: spec.Repo.Name, Path: spec.Path.Path, Kind: items.KindFile, Digest: d.SHA256}}, nil
 }
 
 func (s *store) Spool(context.Context, io.Reader, items.IngestOptions) (*items.Spooled, error) {

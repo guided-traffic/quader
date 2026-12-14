@@ -915,8 +915,8 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `storage.connections[].web_identity_token_file` | path of a secret file |  |
 | `storage.delete.batch_size` `QUADER_STORAGE_DELETE_BATCH_SIZE` | integer, at least 1; default `5000` |  |
 | `storage.delete.max_sync_items` `QUADER_STORAGE_DELETE_MAX_SYNC_ITEMS` | integer, at least 1; default `10000` |  |
-| `storage.deploy_by_checksum.enabled` `QUADER_STORAGE_DEPLOY_BY_CHECKSUM_ENABLED` | boolean; default `true` |  |
-| `storage.deploy_by_checksum.max_candidates` `QUADER_STORAGE_DEPLOY_BY_CHECKSUM_MAX_CANDIDATES` | integer, at least 1; default `100` |  |
+| `storage.deploy_by_checksum.enabled` `QUADER_STORAGE_DEPLOY_BY_CHECKSUM_ENABLED` | boolean; default `true` | Off: an explicit deploy by checksum answers 404 content\_not\_found, a transparent one uploads its body. |
+| `storage.deploy_by_checksum.max_candidates` `QUADER_STORAGE_DEPLOY_BY_CHECKSUM_MAX_CANDIDATES` | integer, at least 1; default `100` | Files holding the content looked at for one the caller may list and download. |
 | `storage.download.buffer_size` `QUADER_STORAGE_DOWNLOAD_BUFFER_SIZE` | size, at least 4KiB; default `256KiB` |  |
 | `storage.download.hold_back` `QUADER_STORAGE_DOWNLOAD_HOLD_BACK` | size, at least 1KiB; default `64KiB` | Tail withheld until the digest matched; 0 would release corrupted bytes before the check. |
 | `storage.download.verify` `QUADER_STORAGE_DOWNLOAD_VERIFY` | boolean; default `true` |  |

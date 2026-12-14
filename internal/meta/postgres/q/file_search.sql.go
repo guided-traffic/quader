@@ -11,6 +11,60 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const checksumReferrers = `-- name: ChecksumReferrers :many
+SELECT b.sha1, b.md5, b.sha512, b.size, i.repo_id, (i.path COLLATE "C")::text AS path
+  FROM blobs b
+  JOIN items i ON i.blob_sha256 = b.sha256
+ WHERE b.sha256 = $1::bytea AND b.state = 'live' AND b.content_status = 'ok'
+   AND i.kind = 'file' AND i.trashed_at IS NULL
+ LIMIT $2::int
+`
+
+type ChecksumReferrersParams struct {
+	Sha256  []byte
+	MaxRows int32
+}
+
+type ChecksumReferrersRow struct {
+	Sha1   []byte
+	Md5    []byte
+	Sha512 []byte
+	Size   int64
+	RepoID int64
+	Path   string
+}
+
+// Deploy by checksum (storage.md R-STOR-008, internal/files/deploy.go): the digests of the blob of a SHA-256 while it is live and its
+// content is ok, beside the live files that reference it, at most max_rows of them through items_blob in the index's order (a sort would
+// read every reference of a popular blob). No row when the blob is not stored, is being collected, is damaged or no live file holds
+// it. The caller decides which of the files it may read.
+func (q *Queries) ChecksumReferrers(ctx context.Context, arg ChecksumReferrersParams) ([]ChecksumReferrersRow, error) {
+	rows, err := q.db.Query(ctx, checksumReferrers, arg.Sha256, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ChecksumReferrersRow{}
+	for rows.Next() {
+		var i ChecksumReferrersRow
+		if err := rows.Scan(
+			&i.Sha1,
+			&i.Md5,
+			&i.Sha512,
+			&i.Size,
+			&i.RepoID,
+			&i.Path,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const fileSearchSettings = `-- name: FileSearchSettings :exec
 SELECT set_config('plan_cache_mode', 'force_custom_plan', true), set_config('jit', 'off', true),
        set_config('pg_trgm.similarity_threshold', $1::text, true)

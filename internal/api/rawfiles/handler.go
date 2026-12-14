@@ -469,6 +469,11 @@ func (h *Handler) put(w http.ResponseWriter, r *http.Request, caller files.Calle
 		httpserver.Problem(w, r, err)
 		return
 	}
+	mode, err := checksumMode(r, expect, literal)
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
 	mt, err := mediaType(r)
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -484,7 +489,7 @@ func (h *Handler) put(w http.ResponseWriter, r *http.Request, caller files.Calle
 	}
 	res, err := h.svc.Deploy(ctx, caller, files.DeployRequest{
 		Repo: key, Path: p, Body: body, ContentLength: r.ContentLength, MediaType: mt, Expect: expect,
-		CreateOnly: strings.TrimSpace(r.Header.Get("If-None-Match")) == "*", Literal: literal,
+		CreateOnly: strings.TrimSpace(r.Header.Get("If-None-Match")) == "*", Literal: literal, ByChecksum: mode,
 		BeginCommit: func() { httpserver.BeginCommit(ctx) },
 		Properties:  properties.Merge(header, matrix),
 	})
@@ -522,6 +527,11 @@ func (h *Handler) formatDeploy(w http.ResponseWriter, r *http.Request, key qname
 	if err != nil {
 		return false
 	}
+	if _, named := r.Header[DeployByChecksumHeader]; named {
+		// A format that publishes the file itself builds its rows from the body: the files service refuses the deploy by checksum as
+		// every deploy into such a repository without the handover (storage.md R-STOR-008).
+		return false
+	}
 	var refused error
 	if len(matrix) > 0 {
 		refused = errs.E(errs.Invalid, errs.CodeInvalid,
@@ -551,6 +561,33 @@ func (h *Handler) deployed(w http.ResponseWriter, r *http.Request, repo qname.Re
 	w.Header().Set("ETag", it.ETag())
 	edge.WriteJSON(w, r, status, edge.DescribeItem(it, l))
 	return nil
+}
+
+// DeployByChecksumHeader names the stored content a deploy links to instead of a body (storage.md R-STOR-008), in canonical form.
+const DeployByChecksumHeader = "Quader-Deploy-By-Checksum"
+
+// checksumMode reads the form of a deploy by checksum (storage.md R-STOR-008): Quader-Deploy-By-Checksum, a structured-field boolean
+// (RFC 9651 section 3.3.6, parameters ignored), `?1` the explicit form and `?0` none; else an upload with `Expect: 100-continue` and a
+// SHA-256 in Repr-Digest the transparent form. Any other value of the header is 400 invalid_header. The UI's content routes (literal)
+// upload what the person chose and take neither form.
+func checksumMode(r *http.Request, expect items.Expected, literal bool) (files.ChecksumMode, error) {
+	if literal {
+		return files.ChecksumNone, nil
+	}
+	if vals, named := r.Header[DeployByChecksumHeader]; named {
+		v, _, _ := strings.Cut(strings.Join(vals, ","), ";")
+		switch strings.TrimSpace(v) {
+		case "?1":
+			return files.ChecksumExplicit, nil
+		case "?0":
+			return files.ChecksumNone, nil
+		}
+		return files.ChecksumNone, errs.E(errs.Invalid, errs.CodeInvalidHeader, DeployByChecksumHeader+" must be the boolean ?1 or ?0.")
+	}
+	if len(expect.SHA256) == 32 && strings.EqualFold(strings.TrimSpace(r.Header.Get("Expect")), "100-continue") {
+		return files.ChecksumTransparent, nil
+	}
+	return files.ChecksumNone, nil
 }
 
 // mediaType reads the Content-Type to store with the item: a well-formed media

@@ -17105,10 +17105,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-341 questions on [spec/storage.md](spec/storage.md).
+344 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 341 questions</summary>
+<summary>Q-STOR: 344 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17453,6 +17453,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-779](spec/storage.md#q-stor-779--a-signature-attachment-whose-carrier-is-in-the-trash-counts-nowhere-until-the-restore) | A signature attachment whose carrier is in the trash counts nowhere until the restore | Decided by the development agent on 2026-12-14 | (a) Each reader skips an attachment whose carrier item is trashed, by the predicate the queries write for every item (`NOT EXISTS … trashed_at IS NOT NULL`) | — |
 | [Q-STOR-780](spec/storage.md#q-stor-780--a-listing-of-folders-alone-is-a-filter-of-the-children-listing) | A listing of folders alone is a filter of the children listing | Decided by the development agent on 2026-12-14 (M8-L2) | (a) `files=false` on `GET …/children`, beside `folders=false`, a level read by a partial index of untrashed folders in a statement of its own, so that a prepared statement's generic plan still uses it | — |
 | [Q-STOR-782](spec/storage.md#q-stor-782--a-proxy-credential-file-needs-proxy_url) | A proxy credential file needs `proxy_url` | Decided by the development agent on 2026-12-14 (RS-3) | (a) `proxy_credentials_file` without `proxy_url` is a configuration error, in the configuration's validation, at the client's construction and in the chart's render | — |
+| [Q-STOR-783](spec/storage.md#q-stor-783--a-reference-counts-when-the-caller-may-list-it-and-download-it-now) | A reference counts when the caller may list it and download it now | Decided by the development agent on 2026-12-14 (RS-12) | (a) The file search's rule (`read` on the path as a listing, Q-API-502) and a download served now: the patterns admit it, the format's serve check passes, no gate holds it; over at most `max_candidates` files in the order of the index | — |
+| [Q-STOR-784](spec/storage.md#q-stor-784--where-a-deploy-by-checksum-does-not-apply) | Where a deploy by checksum does not apply | Decided by the development agent on 2026-12-14 (RS-12) | (a) `enabled: false` makes the explicit form answer `404 content_not_found` and the transparent one upload; the UI's content route takes neither form; a format that builds its rows from the body answers `409` as for every raw deploy without its handover; a folder, a request without a SHA-256 or with a body answers `400` | — |
+| [Q-STOR-785](spec/storage.md#q-stor-785--the-transparent-form-links-only-a-body-of-the-stored-length) | The transparent form links only a body of the stored length | Decided by the development agent on 2026-12-14 (RS-12) | (a) Link only when `Content-Length` is absent or equals the stored size, and a `sha-512` member matches; else upload, and the body's check answers | — |
 
 </details>
 

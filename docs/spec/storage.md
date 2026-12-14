@@ -1,6 +1,6 @@
 # Storage
 
-Status: built, except R-STOR-008 (deploy by checksum: `storage.deploy_by_checksum` is read by nothing) and R-STOR-043 (build cleanup).
+Status: built, except R-STOR-043 (build cleanup).
 R-STOR-029's quotas and capacity guard are built, and with
 them the member `quota` of the storage summary (Q-STOR-370). The cleanup rules (R-STOR-037
 to R-STOR-042) and the unused remote-cache expiry (R-STOR-045, its cached files; the metadata entries are H-2583) are built; there are no
@@ -1058,6 +1058,25 @@ Acceptance criteria:
 ### R-STOR-008 · Deploy by checksum and checksum-first transfer
 Priority: **P1** · Covers: ART-004, STOR-003
 
+Built (package RS-12): `checksumMode` of [rawfiles/handler.go](../../internal/api/rawfiles/handler.go) reads the form;
+`deployLinked` and `linkable` of [files/deploy_checksum.go](../../internal/files/deploy_checksum.go) decide it with every rule of a plain
+deploy, on the referrers of [items/referrers.go](../../internal/items/referrers.go) (the query `ChecksumReferrers` of
+[file_search.sql](../../internal/meta/postgres/queries/file_search.sql)), and link the item by `CommitLinked`. What a reference must be
+to count is [Q-STOR-783](#q-stor-783--a-reference-counts-when-the-caller-may-list-it-and-download-it-now); where the forms do not apply,
+[Q-STOR-784](#q-stor-784--where-a-deploy-by-checksum-does-not-apply); when the transparent form links,
+[Q-STOR-785](#q-stor-785--the-transparent-form-links-only-a-body-of-the-stored-length).
+
+```mermaid
+flowchart LR
+  put["PUT /files/… with Repr-Digest sha-256"] --> form{form}
+  form -- "Quader-Deploy-By-Checksum: ?1" --> refs
+  form -- "Expect: 100-continue" --> refs
+  refs["≤ max_candidates referencing files"] --> read{"one the caller may list and download now?"}
+  read -- yes --> link["201, item linked to the blob, no byte read"]
+  read -- "no, explicit" --> nf["404 content_not_found"]
+  read -- "no, transparent" --> up["100 Continue, plain upload"]
+```
+
 A client can create a file item from content Quader already stores without sending the bytes.
 
 - **Explicit form.** `PUT /files/{projectKey}/{repoKey}/{path}` with an empty body, the header
@@ -1089,8 +1108,8 @@ Configuration:
 ```yaml
 storage:
   deploy_by_checksum:
-    enabled: true          # default (proposed)
-    max_candidates: 100    # default (proposed)
+    enabled: true          # default
+    max_candidates: 100    # default
 ```
 
 Acceptance criteria:
@@ -7664,8 +7683,8 @@ storage:
     max_open_sessions: 100               # default
     max_staged_bytes: 256GiB             # default; R-STOR-011, H-590; at least storage.uploads.max_size
   deploy_by_checksum:
-    enabled: true                        # default (proposed)
-    max_candidates: 100                  # default (proposed)
+    enabled: true                        # default
+    max_candidates: 100                  # default
   sidecars:
     pending_ttl: 1h                      # default (proposed)
   download:
@@ -14272,6 +14291,53 @@ proxy's password to whatever proxy the environment of the pod names.
 | (b) Send it to the environment's proxy | One line less | A changed environment variable hands the credential to another host |
 
 **Choice:** (a). **Applied in the spec:** R-STOR-034; [ha-and-helm.md](ha-and-helm.md) (`secrets.objectStoreProxy`).
+
+### Q-STOR-783 · A reference counts when the caller may list it and download it now
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-12) — selected from the options below; it stands until the owner
+objects. Built: `linkable` and `servable` of [files/deploy_checksum.go](../../internal/files/deploy_checksum.go).
+
+Context: R-STOR-008 links content for a caller who "can read" a file that holds it. A level admits a fetch by path on an unlisted
+repository, and a file the caller may name can still be held back by its format, a malware verdict, the vulnerability block or a
+signature rule.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The file search's rule (`read` on the path as a listing, Q-API-502) and a download served now: the patterns admit it, the format's serve check passes, no gate holds it; over at most `max_candidates` files in the order of the index (chosen) | A link gives the caller nothing a search plus a download would not; held content is not copied past its gate | A file among the referrers past the bound is not looked at |
+| (b) `read` on the path alone | Fewest checks | Copies a file of an unlisted repository known by its digest, and content a gate holds back |
+| (c) Every referrer, no bound | Never misses a readable copy | One request reads every copy of a common blob |
+
+**Choice:** (a). **Applied in the spec:** R-STOR-008.
+
+### Q-STOR-784 · Where a deploy by checksum does not apply
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-12) — selected from the options below; it stands until the owner
+objects. Built: `checksumMode` of [rawfiles/handler.go](../../internal/api/rawfiles/handler.go), `checkExplicit` and `deployLinked` of
+[files/deploy_checksum.go](../../internal/files/deploy_checksum.go).
+
+Context: the forms meet switched-off configuration, the UI's upload, formats that publish files themselves, folders and malformed
+requests.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `enabled: false` makes the explicit form answer `404 content_not_found` and the transparent one upload; the UI's content route takes neither form; a format that builds its rows from the body answers `409` as for every raw deploy without its handover; a folder, a request without a SHA-256 or with a body answers `400` (chosen) | A client reads one answer, "upload the bytes", whatever the reason; the UI uploads what the person chose | A malformed explicit request is `400`, not the `404` that would make the client retry with the body |
+| (b) `enabled: false` answers `400` or `501` | Says the installation's choice | A client needs a second path for a choice it cannot change |
+
+**Choice:** (a). **Applied in the spec:** R-STOR-008.
+
+### Q-STOR-785 · The transparent form links only a body of the stored length
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-12) — selected from the options below; it stands until the owner
+objects. Built: `deployLinked` of [files/deploy_checksum.go](../../internal/files/deploy_checksum.go).
+
+Context: an upload with `Expect: 100-continue` states its digest and usually its `Content-Length` before the body.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Link only when `Content-Length` is absent or equals the stored size, and a `sha-512` member matches; else upload, and the body's check answers (chosen) | A request that announces other bytes than the digest names gets the answer of its bytes, not of the digest | None found |
+| (b) Link on the SHA-256 alone | One condition | A client whose digest is wrong gets `201` for bytes it never sent |
+
+**Choice:** (a). **Applied in the spec:** R-STOR-008.
 
 ## What this does not cover
 

@@ -1,6 +1,6 @@
 # API and UI
 
-Status: built, except R-API-017 (response compression, the 30 s bound of a synchronous handler), R-API-024 (the reindex of npm and NuGet), R-API-026 (deploy by checksum; the item properties are built),
+Status: built, except R-API-017 (response compression, the 30 s bound of a synchronous handler), R-API-024 (the reindex of npm and NuGet),
 R-API-027 (copy, move, trash can), R-API-029 (the README cache table), R-API-036
 (format helper operations), R-API-041 (webhooks), R-API-042 (build information), R-API-043 (the cleanup rules of build records; the
 cleanup rules' operations are built), R-API-044 (configuration as code), R-API-045 (the support bundles of the diagnostics),
@@ -1592,7 +1592,8 @@ Acceptance criteria:
 ### R-API-026 · Deploy by checksum and item properties
 Priority: **P1** · Covers: API-007, API-009, API-010, API-011, API-014
 
-Built: the property search, as R-API-028's `property`.
+Built: the deploy by checksum in package RS-12 ([storage.md](storage.md) R-STOR-008, the header `Quader-Deploy-By-Checksum` of `deployFile`
+in the OpenAPI document), the property search as R-API-028's `property`.
 
 Owned by [storage.md](storage.md):
 

@@ -5949,6 +5949,13 @@ export interface paths {
          *     equals the file's digest, `409 checksum_mismatch` (members `path`, `algorithm`, `declared`, `computed`) when not, `202`
          *     while no file lives at the path: the declaration is then checked in the same caller's upload of the file, which it refuses
          *     with `409` when they differ; `429 pending_checksums_limit` beyond 10,000 such declarations of the caller in the repository.
+         *     A deploy by checksum creates the file from content Quader stores, without its bytes (storage.md R-STOR-008):
+         *     `Quader-Deploy-By-Checksum: ?1` with a `sha-256` member in `Repr-Digest` and an empty body is linked to the stored blob
+         *     when the caller may list and download a file that holds it (`201` or `200` as an upload), else `404 content_not_found`, the
+         *     same for unknown content; the client then uploads the bytes. An upload with `Expect: 100-continue` and a `sha-256` member
+         *     is answered the same way before its body is sent where the content can be linked, and continues as an upload where not.
+         *     Every rule of an upload holds (the patterns, the upload limit, the quota, `overwrite`); a repository whose format publishes
+         *     the file itself answers `409` as for any deploy that format does not take here.
          */
         put: operations["deployFile"];
         post?: never;
@@ -41413,6 +41420,11 @@ export interface operations {
                 "Repr-Digest"?: string;
                 /** @description `*` makes the deploy create-only. */
                 "If-None-Match"?: string;
+                /**
+                 * @description `?1` (a structured-field boolean) deploys the content `Repr-Digest`'s `sha-256` names, with an empty body (storage.md
+                 *     R-STOR-008); `?0` is an upload. Another value answers `400 invalid_header`, a body or no `sha-256` member `400`.
+                 */
+                "Quader-Deploy-By-Checksum"?: string;
                 /**
                  * @description Properties of the deployed file (R-STOR-009): a structured-field dictionary (RFC 8941) of strings or inner lists of strings,
                  *     `ci.run="8812", targets=("linux" "darwin")`, with display strings (RFC 9651, `%"caf%c3%a9"`) for other characters. They need

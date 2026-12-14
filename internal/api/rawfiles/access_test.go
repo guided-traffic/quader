@@ -88,6 +88,14 @@ func (s *store) Commit(ctx context.Context, spec items.CommitSpec) (items.Commit
 	return items.CommitResult{Created: true, Item: items.Item{Repository: spec.Repo.Name, Path: spec.Path.Path, Kind: items.KindFile}}, nil
 }
 
+func (s *store) CommitLinked(ctx context.Context, spec items.CommitSpec, _ items.Digests) (items.CommitResult, error) {
+	return s.Commit(ctx, spec)
+}
+
+func (s *store) Referrers(context.Context, [32]byte, int) (items.Digests, []items.Referrer, bool, error) {
+	return items.Digests{}, nil, false, nil
+}
+
 func (s *store) CreateFolder(context.Context, items.FolderSpec) (items.FolderResult, error) {
 	return items.FolderResult{}, nil
 }

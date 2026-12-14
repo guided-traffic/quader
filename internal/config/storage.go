@@ -373,10 +373,10 @@ type StorageUploads struct {
 	MaxStagedBytes  ByteSize      `yaml:"max_staged_bytes" default:"256GiB" validate:"min=1MiB" doc:"Most bytes the open upload sessions of one caller stage across every repository and replica; at or above it a start or a chunk answers 429 upload_staging_limit. At least uploads.max_size (R-STOR-011, H-590)."`
 }
 
-// StorageDeployByChecksum configures checksum-based deploys.
+// StorageDeployByChecksum configures the deploy by checksum (R-STOR-008).
 type StorageDeployByChecksum struct {
-	Enabled       bool `yaml:"enabled" default:"true"`
-	MaxCandidates int  `yaml:"max_candidates" default:"100" validate:"min=1"`
+	Enabled       bool `yaml:"enabled" default:"true" doc:"Off: an explicit deploy by checksum answers 404 content_not_found, a transparent one uploads its body (R-STOR-008)."`
+	MaxCandidates int  `yaml:"max_candidates" default:"100" validate:"min=1" doc:"Files holding the content looked at for one the caller may list and download (R-STOR-008)."`
 }
 
 // StorageSidecars configures pending sidecar declarations.

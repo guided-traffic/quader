@@ -169,6 +169,32 @@ it differs, so a declared digest is always the content's. One uploaded before it
 file (Q-STOR-641): a holder of `deploy` cannot make another's upload fail by declaring a wrong checksum first, and holds at most
 10,000 such declarations per repository, each for `storage.sidecars.pending_ttl`.
 
+## Deploy by checksum (R-STOR-008)
+
+A deploy may name its content by SHA-256 instead of sending it: explicitly (`Quader-Deploy-By-Checksum: ?1`, empty body) or by
+`Expect: 100-continue`, answered before the body. Subject: content stored for other readers.
+
+```mermaid
+flowchart LR
+  d["SHA-256 named"] --> r["≤ max_candidates files holding the blob"]
+  r --> l{"caller may list it<br/>and download it now?"}
+  l -- one yes --> c["the plain deploy's checks on the target<br/>(deploy, overwrite, patterns, limit, quota)"]
+  l -- none --> n["404 content_not_found,<br/>same as unknown content"]
+```
+
+- **Knowing a digest is not enough.** One of the files that hold the blob must be one the caller may list (the file search's rule,
+  `KindMetadata` with `Listing: true`, so a reader of an unlisted repository's level who could fetch a known path gets nothing) and
+  download now: admitted by the patterns and the format, held by no gate (malware, vulnerability block, signatures, delivery rules)
+  ([storage.md](../spec/storage.md) Q-STOR-783, `linkable` of [deploy_checksum.go](../../internal/files/deploy_checksum.go)). The link
+  gives the caller nothing a download and an upload would not.
+- **One answer for every refusal.** Unknown content, content only unreadable files hold, content held back and a switched-off
+  installation answer the same `404 content_not_found` with the same body (Q-STOR-784, integration test
+  `TestR_STOR_008_DeployByChecksum`). The time differs (H-3613).
+- **Only SHA-256 names content.** A `sha-512` member must match too; SHA-1 and MD5 are not looked up. The transparent form links only
+  a body of the stored length (Q-STOR-785), so a request whose bytes differ from its digest gets its bytes' answer.
+- **The target is decided as for an upload.** `deploy` (and `overwrite`), the patterns, the format's rules, the upload limit and the
+  quota hold; the commit records the deploy as any other.
+
 ## Buffers and restarts
 
 The download statistics and the repository activity are write-only buffers of a replica, flushed in batches and at shutdown; a crash
@@ -370,6 +396,21 @@ file `409 path_conflict` naming the ancestor; so such a principal learns that a 
 whether the file holds exactly those bytes. Hiding it would make the deploy answer like a new file and lose the status semantics
 that clients rely on. What makes it real: a drop box whose readers keep files the depositors must not confirm, such as a shared
 inbox for reports. The mitigation is a path pattern of its own for every depositor.
+
+### H-3613 · A deploy by checksum answers unknown content faster than content only others may read
+
+Component: the deploy by checksum (R-STOR-008). Subject: whether Quader stores given bytes anywhere. Live wherever
+`storage.deploy_by_checksum.enabled` is on (the default), for every holder of `deploy`. Unknown content is refused after one statement;
+content with referrers after the repository lookups, the read decisions and the gates of up to `max_candidates` files. The answer
+bytes are the same; the time is not. It is H-13's signal by another path, without uploading the bytes: what makes it real is a caller who
+knows the digest of a confidential file and times the refusal to learn that some repository of the installation holds it.
+
+### H-3614 · A link by checksum records no download of the file it was decided on
+
+Component: the deploy by checksum (R-STOR-008). Subject: the audit of who obtained content. Dormant: live only where
+`audit.record_downloads` is on. A link gives the caller the content of a file it may download, but records `artifact.deployed` on the
+target and no `artifact.downloaded` on the source, and the source's download count does not change. What makes it real: an auditor who
+reads only the downloads of a file to learn who has its content; the deploy's event carries the SHA-256, which finds the copy.
 
 ### H-3508 · A deleted file stays stored until the trash can's retention passed
 
