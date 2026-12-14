@@ -51,7 +51,7 @@ func (e *Engine) EnsureCurrent(ctx context.Context, rq Request, restoredAt time.
 	return doc, Current, nil
 }
 
-func (e *Engine) metadata(ctx context.Context, rq Request, restoredAt time.Time) (*Document, error) {
+func (e *Engine) metadata(ctx context.Context, rq Request, restoredAt time.Time) (doc *Document, err error) {
 	if err := e.validate(rq, Metadata); err != nil {
 		return nil, err
 	}
@@ -66,6 +66,15 @@ func (e *Engine) metadata(ctx context.Context, rq Request, restoredAt time.Time)
 	en, found, err := e.getEntry(ctx, rem.id, rq.Path, rq.Variant)
 	if err != nil {
 		return nil, err
+	}
+	// A stored document a client is served is a use of its entry, noted for the batched write (R-REPO-046); a document stored by this
+	// request's own fetch records its use with its entry.
+	if found && useDue(rq, en) {
+		defer func() {
+			if err == nil && doc != nil && !doc.Status.Negative {
+				e.uses.note(rem.id, rq.Path, rq.Variant)
+			}
+		}()
 	}
 	// A document whose object is missing or damaged serves nobody: it counts as absent in every later step and is filled
 	// again; a client's request that cannot fill it is answered 503 content_unavailable (R-STOR-027, Q-REPO-202).

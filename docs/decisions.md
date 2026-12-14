@@ -16599,10 +16599,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-300 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+302 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 300 questions</summary>
+<summary>Q-REPO: 302 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16906,6 +16906,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-595](spec/repositories-and-proxy.md#q-repo-595--pass-through-is-a-formats-choice-and-a-gate-that-needs-the-stored-copy-refuses-it) | Pass-through is a format's choice, and a gate that needs the stored copy refuses it | Decided by the development agent on 2026-12-14 (RS-4) | (a) A facet of the format, default no; the save refuses a format without it, a mirror, and the repository's own `malware.onlyChecked` and `signatures.onlyVerified` | [ADR-528](#adr-528--a-remote-passes-artifacts-through-only-where-its-format-and-its-gates-allow-streaming-through-a-hash-and-storing-nothing) |
 | [Q-REPO-596](spec/repositories-and-proxy.md#q-repo-596--a-remote-that-passes-through-downloads-nothing-ahead) | A remote that passes through downloads nothing ahead | Decided by the development agent on 2026-12-14 (RS-4) | (a) Pass-through wins: the switches keep their stored values and do nothing while `storeArtifacts` is `false`; a download ahead and a sync answer `422 not_applicable`, `Fill` refuses, a waiting row is skipped | [ADR-528](#adr-528--a-remote-passes-artifacts-through-only-where-its-format-and-its-gates-allow-streaming-through-a-hash-and-storing-nothing) |
 | [Q-REPO-597](spec/repositories-and-proxy.md#q-repo-597--an-artifact-passed-through-streams-through-a-hash-and-answers-a-range-whole) | An artifact passed through streams through a hash and answers a range whole | Decided by the development agent on 2026-12-14 (RS-4) | (a) Stream through a hash, spool only what must be read whole first; a range and a conditional request get the whole body, `200` | [ADR-528](#adr-528--a-remote-passes-artifacts-through-only-where-its-format-and-its-gates-allow-streaming-through-a-hash-and-storing-nothing) |
+| [Q-REPO-600](spec/repositories-and-proxy.md#q-repo-600--the-cleanup-counts-a-documents-period-from-its-recorded-use-plus-the-records-lag) | The cleanup counts a document's period from its recorded use plus the record's lag | Decided by the development agent on 2026-12-14 (RS-5) | (a) The job removes an entry whose recorded use is older than the period plus 61 minutes | — |
+| [Q-REPO-601](spec/repositories-and-proxy.md#q-repo-601--the-systems-work-is-no-use-of-a-document) | The system's work is no use of a document | Decided by the development agent on 2026-12-14 (RS-5) | (a) Only a client's request is a use; a background request is none | — |
 
 </details>
 

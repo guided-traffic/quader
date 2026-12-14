@@ -285,7 +285,7 @@ Read-Only:
 - `metadata_ttl_seconds` (Number) The format's default (npm 7200, NuGet 300).
 - `not_found_ttl_seconds` (Number) The format's default (npm and NuGet 1800).
 - `store_artifacts` (Boolean) `false` is pass-through (R-REPO-044): an artifact is streamed to the client that asks for it and stored nowhere, each request is its own upstream request, metadata is cached as usual, and nothing is downloaded ahead (`downloadOnProbe`, the examination, a download ahead and a sync do nothing on it). `422 not_applicable` for a format whose `passThrough` is false, for `mode: mirror`, and beside `malware.onlyChecked` or `signatures.onlyVerified` (Q-REPO-595).
-- `unused_retention_hours` (Number) Hours after which the task `remote-cache-cleanup` removes a cached file no client downloaded (the later of its fetch and its last download, R-REPO-046, storage.md R-STOR-045); 0, the default, keeps every cached file. The next request fetches a removed file again, but one the upstream no longer has is gone for good: a value above 0 is saved with the warning `unused_cache_removed`. The layer the image scanning reads as its database is never removed.
+- `unused_retention_hours` (Number) Hours after which the task `remote-cache-cleanup` removes a cached file no client downloaded (the later of its fetch and its last download) and a cached document no client was served (R-REPO-046, storage.md R-STOR-045); 0, the default, keeps everything cached. The next request fetches it again, but what the upstream no longer has is gone for good: a value above 0 is saved with the warning `unused_cache_removed`. The layer the image scanning reads as its database is never removed.
 
 
 <a id="nestedatt--repository--remote--delivery"></a>

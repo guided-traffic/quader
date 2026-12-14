@@ -1,7 +1,8 @@
-// Package remotecache holds the task remote-cache-cleanup (storage.md R-STOR-045): it removes the cached files of a remote repository
-// that no client used for the repository's remote.cache.unusedRetentionHours. A remote keeps everything by default (D11: what the
-// upstream deleted stays served); only a repository whose period an operator set, or the product's fixed period of
-// upstream/scanner-trivy (Q-VULN-175), loses unused files. A file the upstream no longer has does not come back after its removal.
+// Package remotecache holds the task remote-cache-cleanup (storage.md R-STOR-045): it removes the cached files and the metadata entries
+// of a remote repository that no client used for the repository's remote.cache.unusedRetentionHours (repositories-and-proxy.md
+// R-REPO-046). A remote keeps everything by default (D11: what the upstream deleted stays served); only a repository whose period an
+// operator set, or the product's fixed period of upstream/scanner-trivy (Q-VULN-175), loses unused content. What the upstream no longer
+// has does not come back after its removal.
 package remotecache
 
 import (
@@ -19,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/proxy"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -37,7 +39,7 @@ func KindSpec(h jobs.Handler) jobs.KindSpec {
 // Actor is who the removals name in the audit trail.
 var Actor = audit.Actor{Kind: "system", Name: TaskName}
 
-// batch is the number of files read and removed per transaction.
+// batch is the number of files, or of metadata entries, read and removed per transaction.
 const batch = 500
 
 // Remover removes files in the caller's transaction; *items.Store implements it.
@@ -59,7 +61,7 @@ type Options struct {
 	Items func() Remover
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
-	// Batch is the number of files per transaction; 0 is 500.
+	// Batch is the number of files, or of metadata entries, per transaction; 0 is 500.
 	Batch int
 	// Removed is told how many files a batch removed, for the counter; nil is ignored.
 	Removed func(n int)
@@ -88,9 +90,11 @@ func New(o Options) (*Cleaner, error) {
 
 // Result is what a run records for the job API.
 type Result struct {
-	// Repositories is the number of remote repositories with a period the run walked; Removed the files it removed.
+	// Repositories is the number of remote repositories with a period the run walked; Removed the files it removed, Entries the metadata
+	// entries.
 	Repositories int `json:"repositories"`
 	Removed      int `json:"removed"`
+	Entries      int `json:"entries"`
 	// Paused is set when the deletion pause (R-HA-025) stopped the run; the next run continues.
 	Paused bool `json:"paused,omitempty"`
 	// Held are the repositories the run left because a Bastion's downloads are not known (served.go).
@@ -116,9 +120,10 @@ func (c *Cleaner) Run(ctx context.Context, run *jobs.Run) error {
 	return err
 }
 
-// Clean removes, repository by repository in the order of their IDs, the files unused for the repository's period, in batches of their
-// own transactions. It reads the deletion pause before every batch and checkpoints after each one, so that a drained run continues on
-// another worker. A repository that fails does not keep the others from being cleaned; the run fails at its end.
+// Clean removes, repository by repository in the order of their IDs, the files and then the metadata entries unused for the repository's
+// period, in batches of their own transactions. It reads the deletion pause before every batch and checkpoints after each batch of files,
+// so that a drained run continues on another worker; the metadata entries need no checkpoint, since a removed one is no candidate any
+// more. A repository that fails does not keep the others from being cleaned; the run fails at its end.
 func (c *Cleaner) Clean(ctx context.Context, from Checkpoint, save func(Checkpoint) error) (Result, error) {
 	var res Result
 	rm := c.o.Items()
@@ -152,12 +157,17 @@ func (c *Cleaner) Clean(ctx context.Context, from Checkpoint, save func(Checkpoi
 			c.o.Log.Info("remote-cache-cleanup held a repository: a Bastion's downloads are not known", "repository", repo.Name.String(), "reason", why)
 			continue
 		}
-		var n int
+		var n, m int
 		var paused bool
 		if err == nil {
 			n, paused, err = c.cleanRepo(ctx, rm, repo, before, after, save)
 		}
+		if err == nil && !paused {
+			// A document's recorded use trails its last use by up to proxy.UseLag (Q-REPO-600).
+			m, paused, err = c.cleanEntries(ctx, repo, before.Add(-proxy.UseLag))
+		}
 		res.Removed += n
+		res.Entries += m
 		if paused {
 			res.Paused = true
 			return res, nil
@@ -169,8 +179,8 @@ func (c *Cleaner) Clean(ctx context.Context, from Checkpoint, save func(Checkpoi
 			failed = append(failed, fmt.Errorf("repository %s: %w", repo.Name, err))
 		}
 	}
-	if res.Removed > 0 {
-		c.o.Log.Info("remote-cache-cleanup removed unused cached files", "removed", res.Removed, "repositories", res.Repositories)
+	if res.Removed > 0 || res.Entries > 0 {
+		c.o.Log.Info("remote-cache-cleanup removed unused cached content", "removed", res.Removed, "entries", res.Entries, "repositories", res.Repositories)
 	}
 	return res, errors.Join(failed...)
 }
@@ -218,6 +228,45 @@ func (c *Cleaner) cleanRepo(ctx context.Context, rm Remover, repo repository.Rep
 		if err := save(Checkpoint{Repo: repo.NumericID(), Path: after}); err != nil {
 			return removed, false, err
 		}
+		if len(paths) < c.o.Batch {
+			return removed, false, nil
+		}
+	}
+}
+
+// cleanEntries removes the metadata entries of the repository unused since before, in batches of their own transactions, each read
+// after the deletion pause. An entry is a cache entry only: its removal is no artifact's, so it writes no audit event, and the blob of its
+// document is collected by R-STOR-024 once nothing else references it.
+func (c *Cleaner) cleanEntries(ctx context.Context, repo repository.Repository, before time.Time) (int, bool, error) {
+	removed := 0
+	for {
+		if err := ctx.Err(); err != nil {
+			return removed, false, err
+		}
+		var paths []string
+		paused := false
+		err := c.o.DB.InTx(ctx, func(tx meta.Tx) error {
+			ptx, ok := postgres.Unwrap(tx)
+			if !ok {
+				return errors.New("remote-cache-cleanup: the transaction is not one of internal/meta/postgres")
+			}
+			qs := q.New(ptx)
+			p, err := qs.DeletionsPaused(ctx)
+			if err != nil {
+				return err
+			}
+			if paused = len(p) > 0; paused {
+				return nil
+			}
+			paths, err = qs.RemoteCacheUnusedEntriesDelete(ctx, q.RemoteCacheUnusedEntriesDeleteParams{
+				RepoID: repo.NumericID(), Before: before.UTC().Format(time.RFC3339Nano), MaxRows: int32(c.o.Batch), //nolint:gosec // bounded by the option
+			})
+			return err
+		})
+		if err != nil || paused {
+			return removed, paused, err
+		}
+		removed += len(paths)
 		if len(paths) < c.o.Batch {
 			return removed, false, nil
 		}

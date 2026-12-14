@@ -25,6 +25,7 @@ import (
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/panics"
 	"github.com/guided-traffic/quader/internal/proxy/invalidation"
 	"github.com/guided-traffic/quader/internal/proxy/upstream"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -210,6 +211,9 @@ type Engine struct {
 	// umu guards unrepaired: when a fill of a lost item last left it lost, by item (Q-REPO-205).
 	umu        sync.Mutex
 	unrepaired map[string]time.Time
+
+	// uses is the buffer of the metadata entries' use (uses.go, R-REPO-046).
+	uses *uses
 }
 
 // New creates the engine and registers its caches (R-ARCH-032): the per-repository
@@ -264,6 +268,7 @@ func newEngine(o Options, readOnly bool) (*Engine, error) {
 	}
 	e.slots.now = o.Now
 	e.readOnly = readOnly
+	e.uses = newUses(o.Runner)
 	if o.Stager != nil { // a staged fill holds one part of the spool, so its own bound applies (R-STOR-118, Q-STOR-716)
 		e.staged = newStagedBound(o.Config.StagedFills, e.m)
 	}
@@ -329,9 +334,15 @@ func (e *Engine) Quiesce(ctx context.Context) {
 // Name, Start and Stop make the engine a component of the composition root.
 func (e *Engine) Name() string { return "proxy" }
 
-// Start subscribes to the signal mirror_yield (R-REPO-055); the engine's state is filled by its first requests.
+// Start subscribes to the signal mirror_yield (R-REPO-055) and runs the flush of the metadata uses (R-REPO-046) until Stop; the
+// engine's state is filled by its first requests.
 func (e *Engine) Start(context.Context) error {
 	e.listenYield()
+	e.bg.Add(1)
+	panics.Go(e.log, "the flush of the metadata uses", func() {
+		defer e.bg.Done()
+		e.uses.loop(e.base, UseFlushInterval, e.log)
+	}, nil)
 	return nil
 }
 

@@ -61,6 +61,8 @@ type entry struct {
 	// corrupt once a read or the scrub found its object gone or damaged
 	// (storage.md R-STOR-027).
 	ContentStatus string
+	// UsedAge is how long ago the entry's use was last recorded, on the database clock (R-REPO-046).
+	UsedAge time.Duration
 }
 
 // Gone reports a gone mark (R-REPO-029).
@@ -92,7 +94,7 @@ func (e *Engine) getEntry(ctx context.Context, repoID int64, path, variant strin
 			Kind: r.Kind, ItemID: r.ItemID, Size: r.BlobSize, URL: r.UpstreamUrl, ETag: r.UpstreamEtag,
 			LastModified: micro(r.LastModifiedUs), FetchedAt: micro(r.FetchedUs), ValidatedAt: micro(r.ValidatedUs),
 			ExpiresAt: micro(r.ExpiresUs), GoneAt: micro(r.GoneUs), TTL: time.Duration(r.TtlUs) * time.Microsecond,
-			ContentStatus: r.BlobContentStatus, MediaType: r.MediaType,
+			ContentStatus: r.BlobContentStatus, MediaType: r.MediaType, UsedAge: time.Duration(r.UsedAgeUs) * time.Microsecond,
 		}
 		copy(en.Digest[:], r.BlobSha256)
 		return nil

@@ -126,7 +126,7 @@ Three tasks give space back by themselves:
 |---|---|---|
 | `oci-sweep` | In a local OCI repository, an image no tag reaches any more, once it lost its tag **and** was last pulled by digest 90 days ago (the later counts), then the layers nothing references | hourly, at most 10,000 images a run |
 | `maven-sweep` | In a local Maven repository with `maven.snapshotBuildSweep` on, a superseded snapshot build unread for `maven.snapshotBuildRetentionDays` | hourly |
-| `remote-cache-cleanup` | In a remote repository whose `remote.cache.unusedRetentionHours` is above 0, the cached files no client used for that period; a file the upstream no longer has does not come back | daily, 03:00 UTC |
+| `remote-cache-cleanup` | In a remote repository whose `remote.cache.unusedRetentionHours` is above 0, the cached files and documents no client used for that period; what the upstream dropped does not come back | daily, 03:00 UTC |
 
 The 90 days are `PUT /api/v1/settings/oci` (`untaggedManifestRetentionDays`), or `oci.untagged_manifest_retention` in the values, which
 then wins; a repository may set its own. **Run a sweep first as a dry run**:

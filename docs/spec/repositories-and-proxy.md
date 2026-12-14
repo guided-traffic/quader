@@ -1,6 +1,6 @@
 # Repositories and pull-through proxy
 
-Status: built, except R-REPO-046's removal of unused metadata entries (H-2583; its cached files go) and the rebuild of npm's and NuGet's derived rows of R-REPO-016, all P1.
+Status: built, except the rebuild of npm's and NuGet's derived rows of R-REPO-016, P1.
 
 This page specifies Quader's repository model and the management API around it: the configuration
 document of a repository, keys and addresses, validation, create, read, update, list and delete. It
@@ -5040,12 +5040,30 @@ Priority: **P1** · Covers: RMT-021
   `unused_cache_removed` (what the upstream no longer has does not come back), and the task removes the files no client used for
   the period, never the database layer the image scanning uses and never a file an examination row names (R-CUR-016). Without a
   value a remote keeps everything (D11).
-- The same job MUST remove metadata entries whose `last_used_at` is older than the period (not built: no replica records a
-  document's use yet, [H-2583](storage.md#h-2583--the-cache-cleanup-leaves-a-remotes-metadata-entries)). Replicas
-  record metadata use in memory and write `last_used_at` in batches at most once per minute, and only
-  when the stored value is more than one hour older, so serving documents causes no per-request
-  writes. No request reads that buffer; it is flushed at shutdown, and a crash loses at most one
-  batch, which the entry's next use records again (R-REPO-049).
+- The same job removes the metadata entries no client used for the period, built on 2026-12-14 (RS-5). Use of a document is a
+  client's request it was served from its entry, directly or through a virtual repository; the system's work (a mirror's pass, a probe's
+  download, the image scanning's read) is none ([Q-REPO-601](#q-repo-601--the-systems-work-is-no-use-of-a-document)). Replicas note the
+  use in memory and write `last_used_at` once a minute, one statement per repository, and only where the stored value is more than an
+  hour older, so serving documents causes no per-request writes. No request reads that buffer; the shutdown flushes it, and a crash loses
+  at most one batch, which the entry's next use records again (R-REPO-049). The job counts the period from the recorded use plus that
+  hour and minute ([Q-REPO-600](#q-repo-600--the-cleanup-counts-a-documents-period-from-its-recorded-use-plus-the-records-lag)), keeps an
+  entry at a path an examination row names and one whose document is the image scanning's database in use, as for files, and treats a
+  remote that passes artifacts through (R-REPO-044) like any other. Code: [uses.go](../../internal/proxy/uses.go),
+  `cleanEntries` of [cleanup.go](../../internal/remotecache/cleanup.go).
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant R as Replica (remote engine)
+  participant DB as PostgreSQL
+  participant T as remote-cache-cleanup
+  C->>R: GET document (stored, use recorded over an hour ago)
+  R->>DB: read entry (used_age)
+  R-->>C: document
+  R->>R: note (repository, path, variant)
+  R->>DB: every minute: one UPDATE per repository
+  T->>DB: daily: DELETE entries unused for period + 61 min
+```
 - To keep an item permanently, copy it to a local repository.
 
 Acceptance criteria:
@@ -12935,6 +12953,41 @@ spool would only cost disk, and no item holds the bytes a range would be cut fro
 **Choice:** (a). `Cache-Status` names it: `quader; fwd=uri-miss; fwd-status=200; detail=pass-through`.
 
 **Applied in the spec:** R-REPO-044, R-REPO-047.
+
+### Q-REPO-600 · The cleanup counts a document's period from its recorded use plus the record's lag
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-5) — selected from the options below; it stands until the owner
+objects. Built: `UseLag` of [uses.go](../../internal/proxy/uses.go), `Clean` of [cleanup.go](../../internal/remotecache/cleanup.go).
+
+Context: R-REPO-046 writes a document's use only when the stored one is more than an hour older, and a replica writes once a minute. The
+recorded use therefore trails the last use by up to 61 minutes. The smallest period is one hour.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The job removes an entry whose recorded use is older than the period plus 61 minutes (chosen) | A document used within the period is never removed; one unused stays up to 61 minutes past it | The period holds as a promise; a document the upstream deleted (D11) is not lost while clients still ask for it | An unused document is kept a little longer |
+| (b) The period alone | The job compares with the period, as for files | One rule for files and documents | With a period of one hour, a document served every few minutes can be removed between two writes |
+| (c) A granularity of a fraction of the period | Short periods write more often | No slack | Writes grow with short periods; the rule of one hour in R-REPO-046 changes |
+
+**Choice:** (a).
+
+**Applied in the spec:** R-REPO-046, [storage.md](storage.md) R-STOR-045.
+
+### Q-REPO-601 · The system's work is no use of a document
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-5) — selected from the options below; it stands until the owner
+objects. Built: `useDue` of [uses.go](../../internal/proxy/uses.go).
+
+Context: a document is read by clients and by the installation's own work: a mirror's pass, a probe's background download, the image
+scanning's tag of `upstream/scanner-trivy`. All of them go through the remote engine; the system's go as background requests.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Only a client's request is a use; a background request is none (chosen) | As for files: a system read is no download (Q-VULN-194) | One meaning of "used" for files and documents; a mirror cannot keep its documents for ever by refreshing them | `scanner-trivy`'s tag document goes 49 hours after its fetch and is fetched again by the next run |
+| (b) Every read is a use | A pass keeps what it reads | The scanning's tag document stays | A mirrored remote with a period never loses a document; files and documents mean different things by "used" |
+
+**Choice:** (a). The scanning's database in use stays, whatever its tag document does: its layer is named in `vuln_source_state`.
+
+**Applied in the spec:** R-REPO-046.
 
 ## What this does not cover
 

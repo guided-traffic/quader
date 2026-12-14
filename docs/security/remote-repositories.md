@@ -264,7 +264,7 @@ flowchart LR
 | An exchange outside the cache (the advisory request of an npm audit forward) | nothing; it takes no fetch slot and neither reads nor moves the circuit ([exchange.go](../../internal/proxy/exchange.go)) |
 
 Nothing is removed on its own unless an operator sets `unusedRetentionHours` above 0: the task `remote-cache-cleanup` then removes the cached
-files no client used for that period (R-STOR-045), and one the upstream no longer has does not come back. Without it the cache grows with
+files and documents no client used for that period (R-STOR-045, R-REPO-046), and what the upstream no longer has does not come back. Without it the cache grows with
 every path a populating caller asks for, bounded per item by the size limit and not in total. A cached artifact is an item of the remote and is
 removed through the item operations, which decide `delete` on every path ([files/delete.go](../../internal/files/delete.go)); its cache entry
 goes with it. An invalidation needs `manage`, makes metadata or negative entries count as expired, and deletes nothing.

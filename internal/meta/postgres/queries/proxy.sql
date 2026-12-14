@@ -19,7 +19,9 @@ SELECT (extract(epoch FROM clock_timestamp()) * 1000000)::bigint AS now_us;
 -- One cache entry with the size and the content status of its blob. ttl_us is the
 -- remaining lifetime of a metadata entry on the database clock (negative when expired),
 -- 0 for an artifact. A blob whose content_status is not ok makes the entry a cache miss
--- (storage.md R-STOR-027).
+-- (storage.md R-STOR-027). used_age_us is how long ago the entry's use was last recorded,
+-- on the database clock: the engine notes a use of a document only when it is older than
+-- the granularity (R-REPO-046).
 SELECT e.kind,
        COALESCE(e.item_id, 0)::bigint AS item_id,
        e.blob_sha256,
@@ -33,7 +35,8 @@ SELECT e.kind,
        (extract(epoch FROM e.validated_at) * 1000000)::bigint AS validated_us,
        COALESCE((extract(epoch FROM e.expires_at) * 1000000)::bigint, 0)::bigint AS expires_us,
        COALESCE((extract(epoch FROM e.upstream_gone_at) * 1000000)::bigint, 0)::bigint AS gone_us,
-       COALESCE((extract(epoch FROM (e.expires_at - clock_timestamp())) * 1000000)::bigint, 0)::bigint AS ttl_us
+       COALESCE((extract(epoch FROM (e.expires_at - clock_timestamp())) * 1000000)::bigint, 0)::bigint AS ttl_us,
+       (extract(epoch FROM (clock_timestamp() - e.last_used_at)) * 1000000)::bigint AS used_age_us
   FROM remote_cache_entries e
   JOIN blobs b ON b.sha256 = e.blob_sha256
  WHERE e.repo_id = sqlc.arg(repo_id)::bigint
@@ -98,6 +101,34 @@ ON CONFLICT (repo_id, path, variant) DO UPDATE
    AND (sqlc.arg(force)::boolean OR remote_cache_entries.fetched_at <= EXCLUDED.fetched_at)
 RETURNING (extract(epoch FROM validated_at) * 1000000)::bigint AS validated_us,
           (extract(epoch FROM expires_at) * 1000000)::bigint AS expires_us;
+
+-- name: ProxyMetadataUsed :execrows
+-- One flush of the metadata uses a replica noted for one repository (R-REPO-046): a JSON
+-- array of {"p", "v"}, the path and the variant of each document served since the last flush. A
+-- row is written only when its recorded use is more than the granularity older than the
+-- database clock now, so a document costs one write per granularity however many replicas
+-- serve it. The rows are locked in path order, so two replicas flushing the same repository
+-- cannot deadlock. The time is the database clock at the flush, at most one flush interval
+-- after the use: it can only keep a document longer.
+WITH u AS (
+  SELECT (d ->> 'p') COLLATE "C" AS path, d ->> 'v' AS variant
+    FROM jsonb_array_elements(sqlc.arg(uses)::text::jsonb) AS d
+), due AS (
+  SELECT e.path, e.variant
+    FROM remote_cache_entries e
+    JOIN u ON e.path = u.path AND e.variant = u.variant
+   WHERE e.repo_id = sqlc.arg(repo_id)::bigint
+     AND e.kind = 'metadata'
+     AND e.last_used_at < clock_timestamp() - make_interval(secs => sqlc.arg(granularity_secs)::float8)
+   ORDER BY e.path, e.variant
+     FOR UPDATE OF e
+)
+UPDATE remote_cache_entries e
+   SET last_used_at = GREATEST(e.last_used_at, clock_timestamp())
+  FROM due
+ WHERE e.repo_id = sqlc.arg(repo_id)::bigint
+   AND e.path = due.path
+   AND e.variant = due.variant;
 
 -- name: ProxyMetadataRenew :many
 -- A 304, or a 2xx the format kept the stored document for: only the freshness moves

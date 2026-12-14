@@ -3,7 +3,7 @@
 Status: built, except R-STOR-043 (build cleanup).
 R-STOR-029's quotas and capacity guard are built, and with
 them the member `quota` of the storage summary (Q-STOR-370). The cleanup rules (R-STOR-037
-to R-STOR-042) and the unused remote-cache expiry (R-STOR-045, its cached files; the metadata entries are H-2583) are built; there are no
+to R-STOR-042) and the unused remote-cache expiry (R-STOR-045, its cached files and metadata entries) are built; there are no
 repository caps beside them, a rule's `keepNewest` bounds what a repository keeps
 ([Q-STOR-643](#q-stor-643--no-repository-caps-a-cleanup-rules-keepnewest-is-the-one-way-to-bound-versions), the owner's O1 of
 2026-12-06).
@@ -7426,6 +7426,12 @@ Priority: **P1** · Covers: RET-036
   manifest takes its rows and its attachments); the content is fetched again on the next request. Removed blobs are collected by
   R-STOR-024. `quader_remote_cache_files_removed_total` counts the files it removed. Built on 2026-12-05 (W-82, the owner's O2 (b)):
   [cleanup.go](../../internal/remotecache/cleanup.go), [remote_cache_cleanup.sql](../../internal/meta/postgres/queries/remote_cache_cleanup.sql).
+- The same task removes the metadata entries of such a repository whose recorded use (R-REPO-046) is older than the period plus 61
+  minutes, the lag of that record ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-600), in batches of 500 after its
+  files; the newest allowing rule, an examination row's path and the scanning's database in use keep an entry as they keep a file. An
+  entry is a cache entry, not an artifact: its removal writes no audit event, and its document's blob is collected by R-STOR-024. The
+  rows a format derived from a removed document stay ([H-3627](#h-3627--the-cache-cleanup-leaves-the-rows-a-format-derived-from-a-removed-document)).
+  The run's result counts the files as `removed` and the entries as `entries`.
 - The task never removes the item of the layer that is the image scanning's database in use: the item
   `<image>/_blobs/<digest>` of the repository `vulnerabilities.images.database.repository` names, by the digest the source of the
   installation's tool records (`trivy`; Grype's archive, the source `grype`, lies in a local repository this task does not reach) ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-044, [repositories-and-proxy.md](repositories-and-proxy.md)
@@ -7458,6 +7464,8 @@ Acceptance criteria:
 
 - With expiry `48h` on `npm-remote`, a tarball last downloaded 3 days ago is removed by the job; a
   following `npm install` fetches it from the upstream again.
+- With expiry `48h` on `npm-remote`, a package document no client asked for in 3 days is removed by the job; one served an hour ago
+  stays.
 - A file fetched three days ago and unused goes; one downloaded within the period, a fresh one, the database layer in use, a file an
   examination row names, a file of a repository whose allowing rule is younger than the period, and every file of a remote without a
   period stay (`TestR_STOR_045_TheCacheCleanupRemovesWhatNoClientUsedForTheRepositorysPeriod`, `test/integration/ocilocal`, about 4 s,
@@ -14439,6 +14447,9 @@ version sits in several repositories and a rule marks one of them.
 
 ### H-2583 · The cache cleanup leaves a remote's metadata entries
 
+**Closed on 2026-12-14** by RS-5: replicas write a document's use in batches (R-REPO-046) and the task removes the entries unused past
+the period (R-STOR-045).
+
 Component: the task `remote-cache-cleanup` (R-STOR-045, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-046). Subject: the
 cached documents of a remote whose `remote.cache.unusedRetentionHours` is above 0 (package documents, an OCI tag's document, an index of
 Debian). Live since the task is built (2026-12-05). R-REPO-046 has the same task remove metadata entries whose `last_used_at` is older than
@@ -14447,6 +14458,16 @@ document clients ask for every minute would read as unused and be evicted, and o
 task removes cached files only; a document stays until its own revalidation replaces it. What makes it real: a remote of many packages
 that clients stopped asking for, whose documents keep their bytes in the store; the files are the bulk of a cache, the documents a small
 part. Closed when the batched write of a document's use (R-REPO-046) is built and the task reads it.
+
+### H-3627 · The cache cleanup leaves the rows a format derived from a removed document
+
+Component: the task `remote-cache-cleanup` (R-STOR-045). Subject: a remote of npm (`npm_remote_packages`, `npm_remote_versions`), Helm
+(`helm_remote_entries`) or Debian (`deb_remote_*`) whose `remote.cache.unusedRetentionHours` is above 0. The task removes a document's
+metadata entry, not the rows its format parsed from it at the fill; the next fill of the document rewrites them. Live since 2026-12-14
+for every such remote; what makes it real is a package no client asks for any more: the remote's search and name lists keep finding it,
+and a request for it fetches the document again, or answers as an uncached document when the upstream no longer has it. The rows are
+bytes per version, the bulk of a cache stays the files. What would close it: a hook of the format contract that drops a document's rows
+with its entry.
 
 ### H-2810 · Properties at deploy through a registry address need the header
 

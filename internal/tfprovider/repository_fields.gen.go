@@ -691,7 +691,7 @@ func repositoryFields() []field {
 							name:        "unused_retention_hours",
 							json:        "unusedRetentionHours",
 							kind:        kindInt,
-							description: "Hours after which the task `remote-cache-cleanup` removes a cached file no client downloaded (the later of its fetch and its last download, R-REPO-046, storage.md R-STOR-045); 0, the default, keeps every cached file. The next request fetches a removed file again, but one the upstream no longer has is gone for good: a value above 0 is saved with the warning `unused_cache_removed`. The layer the image scanning reads as its database is never removed.",
+							description: "Hours after which the task `remote-cache-cleanup` removes a cached file no client downloaded (the later of its fetch and its last download) and a cached document no client was served (R-REPO-046, storage.md R-STOR-045); 0, the default, keeps everything cached. The next request fetches it again, but what the upstream no longer has is gone for good: a value above 0 is saved with the warning `unused_cache_removed`. The layer the image scanning reads as its database is never removed.",
 							def:         "0",
 							min:         bound(0),
 							max:         bound(87600),

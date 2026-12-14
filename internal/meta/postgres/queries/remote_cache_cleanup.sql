@@ -1,5 +1,5 @@
--- The task remote-cache-cleanup (storage.md R-STOR-045): the cached files of a remote repository whose last use is older than the
--- repository's remote.cache.unusedRetentionHours.
+-- The task remote-cache-cleanup (storage.md R-STOR-045): the cached files and the metadata entries of a remote repository whose last use
+-- is older than the repository's remote.cache.unusedRetentionHours.
 
 -- name: RemoteCacheUnused :many
 -- The cached file items of a remote repository whose last use is before the cut-off, in path order after a cursor. The last use is the
@@ -28,6 +28,38 @@ SELECT i.path::text AS path
    AND NOT vuln_image_database_in_use(i.blob_sha256)
  ORDER BY i.path
  LIMIT sqlc.arg(max_rows)::int;
+
+-- name: RemoteCacheUnusedEntriesDelete :many
+-- Deletes up to max_rows metadata entries of a remote repository whose last use is before the cut-off (repositories-and-proxy.md
+-- R-REPO-046) and returns their paths. The last use is the later of the entry's recorded use (last_used_at, which the replicas write in
+-- batches) and the creation of the repository's newest allowing delivery rule, as for files; the caller's cut-off already allows for the
+-- lag of the recorded use (Q-REPO-600). An entry at a path an examination row names and one whose blob is the image scanning's database in
+-- use stay, as files do. A row a fill holds is skipped and taken by a later run. The blob's reference is released by the table's trigger,
+-- so R-STOR-024 collects it. Deleted rows leave the candidates, so the caller repeats it until it returns fewer rows than asked.
+WITH allowed AS (
+  SELECT COALESCE(max(r.created_at), '-infinity'::timestamptz) AS at
+    FROM remote_delivery_rules r
+   WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.effect = 'allow'
+), examined AS (
+  SELECT DISTINCT unnest(x.files) AS path
+    FROM remote_examinations x
+   WHERE x.repo_id = sqlc.arg(repo_id)::bigint
+), doomed AS (
+  SELECT e.path, e.variant
+    FROM remote_cache_entries e
+    CROSS JOIN allowed a
+   WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.kind = 'metadata'
+     AND GREATEST(e.last_used_at, a.at) < sqlc.arg(before)::text::timestamptz
+     AND NOT EXISTS (SELECT 1 FROM examined x WHERE x.path = e.path)
+     AND NOT vuln_image_database_in_use(e.blob_sha256)
+   ORDER BY e.path, e.variant
+   LIMIT sqlc.arg(max_rows)::int
+     FOR UPDATE OF e SKIP LOCKED
+)
+DELETE FROM remote_cache_entries e
+ USING doomed d
+ WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.path = d.path AND e.variant = d.variant
+RETURNING e.path::text AS path;
 
 -- name: RemoteCacheDeletable :many
 -- The job remote-cache-delete (repositories-and-proxy.md Q-REPO-505): the cached file items of a remote repository that is disabled, in
