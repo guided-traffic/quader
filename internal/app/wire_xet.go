@@ -33,7 +33,8 @@ type xetIssuer struct {
 	now    func() time.Time
 }
 
-// Issue implements formats.XetTokens: an anonymous token for an anonymous caller; for a caller a PAT, a SAT or a CI token authenticated
+// Issue implements formats.XetTokens: an anonymous token of pull for an anonymous caller, who gets no token of push (401: an upload has
+// a writer, R-HF-030); for a caller a PAT, a SAT or a CI token authenticated
 // through Authorization a token bound to it (the SHA-256 of the presented secret, its ID, type and owner), ending no later than it; 403
 // for every other credential, whose request no registry token can stand for.
 func (x xetIssuer) Issue(rq *formats.Request, pkg string, write bool) (string, time.Time, error) {
@@ -43,6 +44,9 @@ func (x xetIssuer) Issue(rq *formats.Request, pkg string, write bool) (string, t
 		req.Access = registrytoken.XetWrite
 	}
 	if p.Anonymous {
+		if write {
+			return "", time.Time{}, errs.E(errs.Unauthenticated, errs.CodeCredentialsRequired, "A Xet upload needs a token.")
+		}
 		req.Anonymous = true
 		return x.signer.IssueXet(req, x.now())
 	}

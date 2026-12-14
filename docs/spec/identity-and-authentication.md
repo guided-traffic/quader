@@ -102,8 +102,10 @@ The stage MUST select the credential in this order and MUST evaluate only the fi
    prefix `qdr_rgt_` is a registry token of the OCI token service ([formats/oci.md](formats/oci.md)
    R-OCI-005): the stage verifies its MAC, its expiry and its endpoint without any lookup, and then the
    Quader token it was issued for exactly as if that token were presented, with the endpoint's rules
-   (R-AUTH-023, R-EP-010). Everywhere else, and as a Basic password, `qdr_rgt_` is no Quader token and
-   is rejected without a lookup. On a route that declares the scheme (`Route.TokenScheme`, every route of
+   (R-AUTH-023, R-EP-010). On a route that declares `Route.XetToken` (the Hugging Face CAS routes,
+   [formats/huggingface.md](formats/huggingface.md) R-HF-029) such a `Bearer` value is accepted only as a
+   registry token of the kind Xet, verified the same way; below `/v2/` a Xet token is refused. Everywhere
+   else, and as a Basic password, `qdr_rgt_` is no Quader token and is rejected without a lookup. On a route that declares the scheme (`Route.TokenScheme`, every route of
    the Ansible Galaxy format, [architecture.md](architecture.md) R-ARCH-008,
    [formats/ansible.md](formats/ansible.md) R-ANS-006, Q-ANS-4) `Token <token>` is a Quader token too, with
    the checks of a `Bearer` token and the method `galaxy_token`; the stage learns the route from the

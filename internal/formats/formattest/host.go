@@ -1057,6 +1057,14 @@ func (unsupportedUploads) Abort(context.Context, *formats.Request, formats.Sessi
 	return uploadsNotBuilt()
 }
 
+func (unsupportedUploads) FindBound(context.Context, *formats.Request, string) (formats.UploadSession, bool, error) {
+	return formats.UploadSession{}, false, uploadsNotBuilt()
+}
+
+func (unsupportedUploads) Read(context.Context, *formats.Request, formats.SessionRef) (io.ReadCloser, error) {
+	return nil, uploadsNotBuilt()
+}
+
 type unsupportedResolver struct{}
 
 // Resolved counts nothing: there is no virtual engine.

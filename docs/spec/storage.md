@@ -1419,7 +1419,7 @@ storage:
     writer_lease: 60s       # default (proposed); renewed right before each part is sent and with every recorded part; below session_ttl, and above the time one part takes to send (a part upload is cut at three quarters of it)
     session_ttl: 4h         # default (proposed); idle time after which a session is aborted
     session_max_age: 20h    # default (proposed); must be < storage.orphans.multipart_max_age and the lifecycle rule
-    max_open_sessions: 100  # default (proposed); open sessions one principal holds on one repository; a start above it answers 429 (Q-STOR-176)
+    max_open_sessions: 100  # default (proposed); open sessions one principal holds on one repository, a group of held sessions as one (ADR-541); a start above it answers 429 (Q-STOR-176)
     max_staged_bytes: 256GiB  # default; the bytes the open sessions of one principal stage across every repository; at least uploads.max_size
 ```
 
@@ -1462,6 +1462,16 @@ stateDiagram-v2
 - An assembled session no commit takes expires as every session (`session_ttl`, `session_max_age`); until then its bytes count toward
   `max_staged_bytes`. Built by FC-13: [held.go](../../internal/uploads/held.go), the queries `UploadInsertSession` and
   `UploadFindDeclared`; unit `TestR_STOR_011_AHeldSessionIsFoundByItsDigestAndEndedByAnotherCommit`.
+- **A group of held sessions**
+  ([ADR-541](../decisions.md#adr-541--upload-sessions-of-one-group-count-once-and-a-session-can-be-found-by-its-binding-and-read-back)).
+  A binding `<package>␟<group>␟<member>` (U+001F between the parts, `formats.GroupedBinding`) names one blob of a group: a Hugging Face
+  Xet upload's xorbs ([formats/huggingface.md](formats/huggingface.md) R-HF-030). The session is decided on the package; the live sessions
+  of one group of a principal count once toward `max_open_sessions`, and a member that joins a live group starts at the cap (the insert of
+  `UploadInsertSession` counts and decides it). `FindBound` finds the session by its binding alone, whatever SHA-256 it declared; `Read`
+  opens the bytes of an assembled session that no commit takes but a later request reads back (the staging object, its tails on an
+  encrypted connection that never filled a part), as often as asked until `Abort` or expiry; each counts toward `max_staged_bytes` as
+  every session. Built by FC-15: [held.go](../../internal/uploads/held.go); unit
+  `TestR_STOR_011_AGroupedSessionIsFoundByItsBindingAndReadBack`, integration `TestR_STOR_011_TheSessionsOfAGroupCountOnceTowardTheCap`.
 
 Acceptance criteria:
 

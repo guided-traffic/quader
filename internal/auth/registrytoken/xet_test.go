@@ -87,8 +87,8 @@ func TestR_HF_029_AXetTokenIsARegistryTokenOfItsOwnKind(t *testing.T) {
 	}
 }
 
-// TestR_HF_029_AXetTokenOutsideItsRuleIsRefused: claims of the kind Xet with two entries, pull and push, the catalog, a system subject
-// or a span above 900 s are refused at issue and, forged with a valid signature, at verification; a span of 900 s is above what
+// TestR_HF_029_AXetTokenOutsideItsRuleIsRefused: claims of the kind Xet with two entries, pull and push, the catalog, a system subject,
+// a span above 900 s or push for an anonymous caller (an upload always has a writer) are refused at issue and, forged with a valid signature, at verification; a span of 900 s is above what
 // oci.token_lifetime allows another registry token (R-HF-029, Q-HF-69). Unit tier, microseconds; no data.
 func TestR_HF_029_AXetTokenOutsideItsRuleIsRefused(t *testing.T) {
 	s := signerFor(t, time.Minute, "k1", keyFile(t, t.TempDir(), "k1", 1))
@@ -116,6 +116,10 @@ func TestR_HF_029_AXetTokenOutsideItsRuleIsRefused(t *testing.T) {
 		"the catalog":   func(c *Claims) { c.Grant.Catalog = true },
 		"a system":      func(c *Claims) { c.System = ScanSubject },
 		"901 s":         func(c *Claims) { c.ExpiresAt = t0.Add(XetLifetime + time.Second) },
+		"anonymous push": func(c *Claims) {
+			*c = Claims{Anonymous: true, Xet: true, Endpoint: "default", IssuedAt: t0, ExpiresAt: t0.Add(time.Minute), Grant: c.Grant}
+			c.Grant.Entries[0].Actions = Push
+		},
 	} {
 		c := base()
 		edit(&c)

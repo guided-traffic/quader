@@ -79,8 +79,8 @@ func (s *Signer) IssueXet(x XetRequest, now time.Time) (string, time.Time, error
 	return tok, exp, nil
 }
 
-// checkXet holds the rule both sides apply to a Xet token beyond those of every client's token: no system subject, no catalog, and
-// exactly one grant entry with pull or push alone.
+// checkXet holds the rule both sides apply to a Xet token beyond those of every client's token: no system subject, no catalog,
+// exactly one grant entry with pull or push alone, and pull alone for an anonymous one (an upload always has a writer, R-HF-030).
 func (c Claims) checkXet() error {
 	switch {
 	case c.System != "":
@@ -90,8 +90,11 @@ func (c Claims) checkXet() error {
 	case len(c.Grant.Entries) != 1:
 		return fmt.Errorf("%w: a Xet token has one grant entry", ErrMalformed)
 	}
-	if a := c.Grant.Entries[0].Actions; a != Pull && a != Push {
+	switch a := c.Grant.Entries[0].Actions; {
+	case a != Pull && a != Push:
 		return fmt.Errorf("%w: a Xet token pulls or pushes", ErrMalformed)
+	case c.Anonymous && a != Pull:
+		return fmt.Errorf("%w: an anonymous Xet token pulls alone", ErrMalformed)
 	}
 	return nil
 }

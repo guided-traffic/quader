@@ -5,11 +5,13 @@ import (
 	"context"
 	"errors"
 	"io"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 )
@@ -55,12 +57,34 @@ func (s *Service) Hold(ctx context.Context, target int64, sc Scope, sum [32]byte
 // Find reads the live session of the scope whose start declared sum (Hold): open, completing or assembled; false when there is none. A
 // session past its maximum age is none, and is set to aborted as at every lookup.
 func (s *Service) Find(ctx context.Context, sc Scope, sum [32]byte) (Session, bool, error) {
+	return s.find(ctx, sc, sum[:])
+}
+
+// FindBound is Find for a binding that names one blob of its own (a Hugging Face xorb, ADR-541): the newest live session of the scope
+// that Hold opened, whatever SHA-256 it declared.
+func (s *Service) FindBound(ctx context.Context, sc Scope) (Session, bool, error) {
+	return s.find(ctx, sc, nil)
+}
+
+// Unit is the separator of a binding's parts (ADR-541): "<package>\x1f<group>\x1f<member>" names one blob of a group of sessions that
+// count as one toward storage.uploads.max_open_sessions, decided on the package. A binding without it is a session of its own.
+const Unit = "\x1f"
+
+// GroupOf is the group a binding belongs to, its part before the last [Unit]; "" for a binding without one.
+func GroupOf(binding string) string {
+	if i := strings.LastIndex(binding, Unit); i >= 0 {
+		return binding[:i]
+	}
+	return ""
+}
+
+func (s *Service) find(ctx context.Context, sc Scope, sum []byte) (Session, bool, error) {
 	principal, err := canonicalPrincipal(sc.Principal)
 	if err != nil {
 		return Session{}, false, err
 	}
 	sc.Principal = principal
-	id, found, err := s.rows.findDeclared(ctx, sc, sum[:])
+	id, found, err := s.rows.findDeclared(ctx, sc, sum)
 	if err != nil || !found {
 		return Session{}, false, err
 	}
@@ -211,4 +235,84 @@ func (h *HeldBlob) Done(ctx context.Context) {
 func (h *HeldBlob) Close() {
 	_ = h.Staged.Close()
 	h.p.close()
+}
+
+// Read opens the blob of the assembled session of the scope for reading (ADR-541): a session held for a later request that reads its
+// bytes back, not one a commit takes (a Hugging Face xorb, read by the shard that names it, formats/huggingface.md R-HF-031). A session
+// completing is assembled first; one open or done is unknown. The bytes come from the staging object: as stored on a plain connection,
+// authenticated under the session's data key on an encrypted one, from its tails where it never filled a part. The session's hash state
+// is checked against its record first; the caller checks what it reads (a xorb by its reader) and closes it.
+func (s *Service) Read(ctx context.Context, id uuid.UUID, sc Scope) (io.ReadCloser, error) {
+	r, err := s.lookup(ctx, id, sc)
+	if err != nil {
+		return nil, err
+	}
+	if r.State != StateCompleting && r.State != StateAssembled {
+		return nil, unknown()
+	}
+	p, err := s.pinned(ctx, r)
+	if err != nil {
+		return nil, err
+	}
+	body, err := s.read(ctx, p, r)
+	if err != nil {
+		p.close()
+		if errors.Is(err, errDone) {
+			return nil, unknown()
+		}
+		return nil, err
+	}
+	return &heldReader{Reader: body, close: func() { _ = body.Close(); p.close() }}, nil
+}
+
+// read opens the staging object of an assembled session, or joins its tails.
+func (s *Service) read(ctx context.Context, p pin, r row) (io.ReadCloser, error) {
+	key, r, err := s.assemble(ctx, p, r)
+	if err != nil {
+		return nil, err
+	}
+	h, err := restoreHashes(r.HashState)
+	if err != nil {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "The upload session has no valid hash state.", errs.WithCause(err))
+	}
+	d := h.digests()
+	if d.Size != r.Received || !bytes.Equal(d.SHA256[:], r.Digest) {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "The hash state of the upload session differs from its record.")
+	}
+	if key == "" { // a sealed blob of less than one part: its tails, decrypted into the spool
+		joined, err := s.tailsOnly(ctx, p, r, d)
+		if err != nil {
+			return nil, err
+		}
+		return readCloser{Reader: joined.Reader(), Closer: joined}, nil
+	}
+	body, _, err := p.conn.Objects().Get(ctx, key, nil)
+	if err != nil {
+		return nil, err
+	}
+	if p.crypt == nil {
+		return body, nil
+	}
+	plain, err := blobcrypt.NewReader(body, blobcrypt.DataKey{Key: p.crypt.key, Digest: d.SHA256, Size: d.Size}, true)
+	if err != nil {
+		_ = body.Close()
+		return nil, err
+	}
+	return readCloser{Reader: plain, Closer: body}, nil
+}
+
+// heldReader is the reader of Read: closing it closes the body and destroys the session's data key.
+type heldReader struct {
+	io.Reader
+	close func()
+}
+
+func (h *heldReader) Close() error {
+	h.close()
+	return nil
+}
+
+type readCloser struct {
+	io.Reader
+	io.Closer
 }

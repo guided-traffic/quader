@@ -12,10 +12,10 @@ import (
 
 // The routes of the classes local and virtual (R-HF-021): every request huggingface_hub, hf_xet and huggingface.js send to write a
 // model, and the Xet reads and pages every class answers. The table is whole: create_repo, delete_repo, the card's check, preupload, the
-// commit, the names and LFS are built (repos.go, preupload.go, commit.go, refs_write.go, lfs.go); a write the format does not build yet
-// answers 501, and a Xet read or a page 404 EntryNotFound, which sends huggingface_hub to the plain download (R-HF-008). A write route
-// declares the class local; Routes gives it the class virtual, which runs it on the deployment target (forVirtual, R-HF-035). The
-// dispatcher answers it 405 method_not_allowed on a remote, which is read-only.
+// commit, the names, LFS, the Xet upload and the Xet reads are built (repos.go, preupload.go, commit.go, refs_write.go, lfs.go,
+// xet_token.go, xet_write.go, xet_read.go); a page answers 404 EntryNotFound (R-HF-008). A write route declares the class local; Routes
+// gives it the class virtual, which runs it on the deployment target (forVirtual, R-HF-035). The dispatcher answers it 405
+// method_not_allowed on a remote, which is read-only.
 
 // The route names of R-HF-021.
 const (
@@ -55,6 +55,7 @@ const (
 	xetReconV2    = "v2/reconstructions"
 	xetXorbs      = "xorbs"
 	paramSession  = "session"
+	paramXetRest  = "rest"
 	paramObject   = "oid"
 	paramSize     = "size"
 	paramPart     = "part"
@@ -136,17 +137,19 @@ func (f Format) l3Routes() []formats.Route {
 		{
 			Name: RouteXetWriteToken, Method: http.MethodGet, Template: "/api/models/{model...}/xet-write-token/{rev}",
 			Examples: []string{"api/models/acme/tiny/xet-write-token/main"},
-			Action:   formats.ActionDeploy, Kind: formats.Upload, Classes: localOnly(), PackageParam: paramModel, Handler: f.notBuilt, Match: matchModel(opXetWriteToken),
+			Action:   formats.ActionDeploy, Kind: formats.Upload, Classes: localOnly(), PackageParam: paramModel, Handler: f.xetWriteToken, Match: matchModel(opXetWriteToken),
 		},
 		{
 			Name: RouteXetWriteGet, Method: http.MethodGet, Template: "/api/xet/write/{org}/{name}/{session}/{rest...}",
 			Examples: []string{"api/xet/write/acme/tiny/" + exampleSession + "/v1/chunks/default/" + exampleSHA256},
-			Action:   formats.ActionDeploy, Kind: formats.Upload, Classes: localOnly(), PackageParam: paramModel, Handler: f.notBuilt, Match: matchXetWrite,
+			Action:   formats.ActionDeploy, Kind: formats.Upload, Classes: localOnly(), PackageParam: paramModel, Handler: f.xetWriteGet, Match: matchXetWrite,
+			XetToken: true,
 		},
 		{
 			Name: RouteXetWritePost, Method: http.MethodPost, Template: "/api/xet/write/{org}/{name}/{session}/{rest...}",
 			Examples: []string{"api/xet/write/acme/tiny/" + exampleSession + "/v1/xorbs/default/" + exampleSHA256},
-			Action:   formats.ActionDeploy, Kind: formats.Upload, Classes: localOnly(), PackageParam: paramModel, Handler: f.notBuilt, Match: matchXetWrite,
+			Action:   formats.ActionDeploy, Kind: formats.Upload, Classes: localOnly(), PackageParam: paramModel, Handler: f.xetWritePost, Match: matchXetWrite,
+			XetToken: true,
 		},
 		{
 			Name: RouteXetReadToken, Method: http.MethodGet, Template: "/api/models/{model...}/xet-read-token/{rev}",
@@ -191,22 +194,8 @@ func (f Format) l3Routes() []formats.Route {
 const (
 	exampleSHA256    = "4c2b0f0b5bd2b9c0bdbe5d7b9d1e3f4a5b6c7d8e9f00112233445566778899aa"
 	refExampleCommit = "7ae557604adf67be50417f59c2c2f167def9a775"
-	exampleSession   = "3f1d2c4b5a69788796a5b4c3d2e1f0aa"
+	exampleSession   = "3f1d2c4b5a69788796a5b4c3d2e1f0aa3f1d2c4b5a69788796a5b4c3d2e1f0aa"
 )
-
-// notBuilt answers a write the format does not build yet: 400 for a pull request, which is not offered (Q-HF-81), else 501 once the
-// caller holds the route's action on the model.
-func (f Format) notBuilt(ctx context.Context, rq *formats.Request, _ http.ResponseWriter) error {
-	if err := refusePullRequest(rq); err != nil {
-		return err
-	}
-	if id := rq.Params.Get(paramModel); id != "" {
-		if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: id, Path: ModelInfoPath(id), Actions: []formats.Action{rq.Route.Action}}); err != nil {
-			return err
-		}
-	}
-	return errs.E(errs.NotImplemented, errs.CodeNotImplemented, "Quader does not take this Hugging Face write yet.")
-}
 
 // notServed answers a Xet read or a page the format does not serve yet as a path the Hub does not have (R-HF-008): huggingface_hub
 // then downloads the file by plain HTTP.
@@ -293,14 +282,14 @@ func matchXetWrite(escaped string) (formats.Params, bool) {
 		return nil, false
 	}
 	seg := strings.SplitN(rest, "/", 4)
-	if len(seg) != 4 || seg[3] == "" || !hexOf(seg[2], len(seg[2])) || len(seg[2]) < 16 || len(seg[2]) > 64 {
+	if len(seg) != 4 || seg[3] == "" || !hexOf(seg[2], 2*(sessionNonce+sessionTag)) {
 		return nil, false
 	}
 	id, ok := localID(seg[0], seg[1])
 	if !ok {
 		return nil, false
 	}
-	return formats.Params{paramModel: id, paramSession: seg[2]}, true
+	return formats.Params{paramModel: id, paramSession: seg[2], paramXetRest: seg[3]}, true
 }
 
 // matchPage takes {org}/{name}, and with commit {org}/{name}/commit/{commit}: the model's and the commit's page (R-HF-037).

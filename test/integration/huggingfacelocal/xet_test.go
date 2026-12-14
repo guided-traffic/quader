@@ -9,6 +9,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -124,5 +126,106 @@ func TestR_HF_034_ALocalFileIsReadByXet(t *testing.T) {
 	time.Sleep(2500 * time.Millisecond)
 	if a := e.st.Do(e.r, http.MethodGet, requestURI(t, links[0]), "", nil, "Range", "bytes=0-7"); a.Status != http.StatusForbidden {
 		t.Errorf("an expired link: %d %s", a.Status, a.Body)
+	}
+}
+
+// The recorded Xet fixtures (internal/formats/huggingface/xet/testdata/README.md): one xorb of two files and the shard that names them.
+const (
+	xetXorb    = "ca0658b95acffb07717cf40b2247761a98ed3ea34386bc1e0b128cdc414d8f95"
+	xetSamples = "8d2a97cbd0939b70dbfe4fae4d130420c26ddcf5225d477ea896ad0daa12acc7"
+	xetNotes   = "24416c3219469e197bcf3a1fa2e6e5947ca96954411f3368acf9e6b587d30df3"
+)
+
+func xetFixture(t *testing.T, name string) []byte {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("..", "..", "..", "internal", "formats", "huggingface", "xet", "testdata", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+// TestR_HF_030_AXetUploadIsPostedAndCommitted: a writer's Xet write token names a casUrl of its own; with the Xet token the chunk lookup
+// answers 404, the recorded xorb is inserted, v2 shards answer 501, and v1 takes the recorded shard, whose files are then committed by
+// lfsFile and read back whole; a shard whose SHA-256 is not its file's is 400; the writer's own token, and another principal's Xet token
+// for the same model, answer 404 in the writer's session; no session is left live (formats/huggingface.md R-HF-029, R-HF-030, R-HF-031).
+// Integration; the recorded xorb of 51 KiB and shard of 1 KiB, two files of 185 KiB read back, about 2 s beside the stack's start.
+func TestR_HF_030_AXetUploadIsPostedAndCommitted(t *testing.T) {
+	e := newEnv(t)
+	do := func(method, path, token string, body any) testenv.Answer {
+		t.Helper()
+		return e.st.Do(e.r, method, path, token, body)
+	}
+	if a := do(http.MethodPost, base+"api/repos/create", e.writer, map[string]any{"name": "tiny", "organization": "acme"}); a.Status != http.StatusOK {
+		t.Fatalf("create_repo: %d %s", a.Status, a.Body)
+	}
+	type xetToken struct {
+		AccessToken string `json:"accessToken"`
+		Exp         int64  `json:"exp"`
+		CasURL      string `json:"casUrl"`
+	}
+	token := func(bearer string) (xetToken, string) {
+		t.Helper()
+		a := do(http.MethodGet, base+"api/models/"+model+"/xet-write-token/main", bearer, nil)
+		var tok xetToken
+		if a.Status != http.StatusOK || json.Unmarshal(a.Body, &tok) != nil || tok.AccessToken == "" || a.Header.Get("X-Xet-Access-Token") != tok.AccessToken {
+			t.Fatalf("the Xet write token: %d %s", a.Status, a.Body)
+		}
+		u, err := url.Parse(tok.CasURL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tok, u.EscapedPath() + "/"
+	}
+	tok, cas := token(e.writer)
+
+	if a := do(http.MethodGet, cas+"v1/chunks/default/"+xetXorb, tok.AccessToken, nil); a.Status != http.StatusNotFound {
+		t.Errorf("the chunk lookup: %d, want 404", a.Status)
+	}
+	xorb := xetFixture(t, "two-files.xorb")
+	if a := do(http.MethodPost, cas+"v1/xorbs/default/"+xetXorb, e.writer, xorb); a.Status != http.StatusNotFound {
+		t.Errorf("the xorb with the writer's own token: %d, want 404", a.Status)
+	}
+	other, _ := token(e.admin)
+	if a := do(http.MethodPost, cas+"v1/xorbs/default/"+xetXorb, other.AccessToken, xorb); a.Status != http.StatusNotFound {
+		t.Errorf("the xorb with another principal's Xet token: %d, want 404", a.Status)
+	}
+	if a := do(http.MethodPost, cas+"v1/xorbs/default/"+xetXorb, tok.AccessToken, xorb); a.Status != http.StatusOK || !bytes.Contains(a.Body, []byte(`"was_inserted":true`)) {
+		t.Fatalf("the xorb: %d %s", a.Status, a.Body)
+	}
+	if a := do(http.MethodPost, cas+"v2/shards", tok.AccessToken, []byte{}); a.Status != http.StatusNotImplemented {
+		t.Errorf("v2 shards: %d, want 501", a.Status)
+	}
+
+	shard := xetFixture(t, "two-files.shard")
+	d, _ := hex.DecodeString(xetSamples)
+	h := xet.HashOfDigest([32]byte(d))
+	wrong := bytes.Clone(shard)
+	wrong[bytes.Index(wrong, h[:])] ^= 1
+	if a := do(http.MethodPost, cas+"v1/shards", tok.AccessToken, wrong); a.Status != http.StatusBadRequest {
+		t.Errorf("a shard whose SHA-256 is not its file's: %d %s, want 400", a.Status, a.Body)
+	}
+	if a := do(http.MethodPost, cas+"v1/shards", tok.AccessToken, shard); a.Status != http.StatusOK || !bytes.Contains(a.Body, []byte(`"result":1`)) {
+		t.Fatalf("the shard: %d %s", a.Status, a.Body)
+	}
+
+	line := func(path, oid string, size int) string {
+		return `{"key":"lfsFile","value":{"path":"` + path + `","algo":"sha256","oid":"` + oid + `","size":` + strconv.Itoa(size) + `}}`
+	}
+	if a := do(http.MethodPost, base+"api/models/"+model+"/commit/main", e.writer, ndjson(
+		`{"key":"header","value":{"summary":"Add by Xet","description":""}}`, line("samples.f32", xetSamples, 16384), line("notes.txt", xetNotes, 172160))); a.Status != http.StatusOK {
+		t.Fatalf("the commit: %d %s", a.Status, a.Body)
+	}
+	for path, want := range map[string]string{"samples.f32": xetSamples, "notes.txt": xetNotes} {
+		a := do(http.MethodGet, base+model+"/resolve/main/"+path, e.token, nil)
+		if sum := sha256.Sum256(a.Body); a.Status != http.StatusOK || hex.EncodeToString(sum[:]) != want {
+			t.Errorf("resolve %s: %d, %d bytes", path, a.Status, len(a.Body))
+		}
+	}
+	if a := do(http.MethodGet, cas+"v1/chunks/default/"+xetXorb, tok.AccessToken, nil); a.Status != http.StatusNotFound {
+		t.Errorf("the chunk lookup once the repository holds the files: %d, want 404", a.Status)
+	}
+	if n := e.st.Number(`SELECT count(*) FROM upload_sessions WHERE state NOT IN ('done', 'aborted')`); n != 0 {
+		t.Errorf("%d upload sessions left live", n)
 	}
 }

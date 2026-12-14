@@ -550,6 +550,38 @@ completion ([R-HF-028](../spec/formats/huggingface.md#r-hf-028--lfs-transfers-in
 | The stage verifies it with the upload grant's keys alone; a download grant on an upload route and the reverse are `401 invalid_grant` | `byGrant` ([auth/grant.go](../../internal/auth/grant.go)) |
 | The in-memory host returns the URL unchanged unless `HostOptions.UploadGrants` is set | [formattest/host.go](../../internal/formats/formattest/host.go) |
 
+**The Xet token** ([R-HF-029](../spec/formats/huggingface.md#r-hf-029--the-xet-tokens)) is a registry token of the kind Xet that a token
+route issues and hf_xet sends to the routes that declare it, in place of the client's own credential: Hugging Face's CAS routes, a read's
+(`xet-read-token`) and an upload's (`xet-write-token`).
+
+```mermaid
+sequenceDiagram
+  participant C as hf_xet
+  participant S as auth stage
+  participant D as dispatcher
+  participant H as format handler
+  C->>H: GET xet-write-token (or xet-read-token) with HF_TOKEN
+  H-->>C: accessToken (qdr_rgt_, claim x, one entry), casUrl
+  C->>S: POST casUrl/... with Bearer accessToken
+  S->>S: Dispatcher.XetTokenRoute? verify, kind Xet, Quader token alive
+  S->>D: request of the token's principal, grant as ceiling
+  D->>D: xetCeiling: pull on a read, push on a write; a write takes the Xet token alone
+  D->>H: session ID owned, deploy on the model
+```
+
+| Rule | Where |
+|---|---|
+| A route takes a Xet token only where it sets `XetToken: true`: a `GET` or `POST`, never in the registry root's format | `formats.Route.XetToken`, `Register` (`checkXetToken`), `Dispatcher.XetTokenRoute` |
+| `rq.Host.XetTokens().Issue(rq, model, write)` signs one for the PAT, SAT or CI token the request presents, or an anonymous reader's (no anonymous `push`), 900 s, never past that token | `formats.XetTokens` ([xet.go](../../internal/formats/xet.go)), [wire_xet.go](../../internal/app/wire_xet.go), `registrytoken.IssueXet` |
+| The stage takes only a Xet token on such a route and refuses one below `/v2/` | `byRegistryToken` ([auth/stage.go](../../internal/auth/stage.go)) |
+| The dispatcher holds the request to the token's one entry, and answers 404 to a write route's request without a Xet token | `xetCeiling` ([dispatcher.go](../../internal/api/dispatch/dispatcher.go)) |
+| The format writes both forms of the answer, the body and the headers | `writeXetToken` ([xet_token.go](../../internal/formats/huggingface/xet_token.go)) |
+| The in-memory host answers 503 unless `HostOptions.XetTokens` is set | [formattest/host.go](../../internal/formats/formattest/host.go) |
+
+A blob a later request reads back, not a commit (a xorb, read by its shard), is a held session under `formats.GroupedBinding(model, upload,
+member)`, found by `Uploads().FindBound` and opened by `Uploads().Read`; the sessions of one group count once toward `max_open_sessions`
+([ADR-541](../decisions.md#adr-541--upload-sessions-of-one-group-count-once-and-a-session-can-be-found-by-its-binding-and-read-back)).
+
 Declaring today: `terraform.module.archive`, the URL of Terraform's `X-Terraform-Get`, and `terraform.provider.zip` and `terraform.provider.file`, the three URLs of a provider's download answer
 ([handlers.go](../../internal/formats/terraform/handlers.go) `download`, [provider_handlers.go](../../internal/formats/terraform/provider_handlers.go) `providerDownload`). The mechanism's own test format is in
 [grant_test.go](../../internal/api/dispatch/grant_test.go); a registry token's grant is declared by the fixture `testformat.Registry`'s blob

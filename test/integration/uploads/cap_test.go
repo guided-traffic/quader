@@ -3,7 +3,10 @@
 package uploads
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"io"
 	"strings"
 	"sync"
 	"testing"
@@ -183,5 +186,60 @@ func TestR_STOR_011_TheStagedBytesOfAPrincipalAreBoundedAcrossRepositoriesAndRep
 	}
 	if _, err := a.append(w.sc, one.ID, -1, random(16)); err != nil {
 		t.Fatalf("a chunk once a session ended: %v", err)
+	}
+}
+
+// ADR-541: the sessions of one group (a Hugging Face Xet upload's xorbs) count once toward the cap, decided by the insert; a session that
+// joins a live group starts at the cap, a new group or a plain session does not. A grouped session is found by its binding alone and read
+// back from the bucket. About 1 s; blobs of 40 bytes.
+func TestR_STOR_011_TheSessionsOfAGroupCountOnceTowardTheCap(t *testing.T) {
+	w := newWorld(t)
+	r := newReplica(t, w.e, w.p, func(c *config.Storage) { c.Uploads.MaxOpenSessions = 2 })
+	ctx := context.Background()
+	member := func(group, name string) uploads.Scope {
+		sc := w.sc
+		sc.Binding = "acme/tiny" + uploads.Unit + group + uploads.Unit + name
+		return sc
+	}
+	var held uploads.Session
+	data := random(40)
+	for i, name := range []string{"x1", "x2", "x3"} {
+		sc := member("g1", name)
+		s, _, err := r.svc.Hold(ctx, w.p.repo, sc, sha256.Sum256(append([]byte(name), data...)), 40+int64(len(name)), 0)
+		if err != nil {
+			t.Fatalf("member %d of the group: %v", i, err)
+		}
+		held = s
+	}
+	if _, err := r.svc.Start(ctx, w.p.repo, w.sc, 0, 0); err != nil {
+		t.Fatalf("a plain session beside the group: %v", err)
+	}
+	if _, err := r.svc.Start(ctx, w.p.repo, w.sc, 0, 0); kind(err) != errs.RateLimited {
+		t.Fatalf("a plain session at the cap: %v", err)
+	}
+	if _, _, err := r.svc.Hold(ctx, w.p.repo, member("g2", "x1"), sha256.Sum256(data), 40, 0); kind(err) != errs.RateLimited {
+		t.Fatalf("a new group at the cap: %v", err)
+	}
+	if _, _, err := r.svc.Hold(ctx, w.p.repo, member("g1", "x4"), sha256.Sum256(data), 40, 0); err != nil {
+		t.Fatalf("a member joining its group at the cap: %v", err)
+	}
+
+	sc := member("g1", "x3")
+	whole := append([]byte("x3"), data...)
+	if _, err := r.svc.Assemble(ctx, held.ID, sc, 0, sha256.Sum256(whole), bytes.NewReader(whole), 0, 0); err != nil {
+		t.Fatal(err)
+	}
+	found, ok, err := r.svc.FindBound(ctx, sc)
+	if err != nil || !ok || found.ID != held.ID {
+		t.Fatalf("FindBound: %+v %v %v", found, ok, err)
+	}
+	rc, err := r.svc.Read(ctx, found.ID, sc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := io.ReadAll(rc)
+	_ = rc.Close()
+	if err != nil || !bytes.Equal(got, whole) {
+		t.Fatalf("Read: %d bytes, %v", len(got), err)
 	}
 }

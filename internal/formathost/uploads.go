@@ -30,6 +30,8 @@ type SessionService interface {
 	Find(ctx context.Context, sc uploads.Scope, sum [32]byte) (uploads.Session, bool, error)
 	Assemble(ctx context.Context, id uuid.UUID, sc uploads.Scope, offset int64, sum [32]byte, last io.Reader, declared, limit int64) (uploads.Session, error)
 	Held(ctx context.Context, id uuid.UUID, sc uploads.Scope) (*uploads.HeldBlob, error)
+	FindBound(ctx context.Context, sc uploads.Scope) (uploads.Session, bool, error)
+	Read(ctx context.Context, id uuid.UUID, sc uploads.Scope) (io.ReadCloser, error)
 }
 
 var _ SessionService = (*uploads.Service)(nil)
@@ -78,6 +80,14 @@ func (unsupportedUploads) Find(context.Context, *formats.Request, string, [32]by
 
 func (unsupportedUploads) Assemble(context.Context, *formats.Request, formats.SessionRef, int64, [32]byte, io.Reader) (formats.UploadSession, error) {
 	return formats.UploadSession{}, uploadsNotBuilt()
+}
+
+func (unsupportedUploads) FindBound(context.Context, *formats.Request, string) (formats.UploadSession, bool, error) {
+	return formats.UploadSession{}, false, uploadsNotBuilt()
+}
+
+func (unsupportedUploads) Read(context.Context, *formats.Request, formats.SessionRef) (io.ReadCloser, error) {
+	return nil, uploadsNotBuilt()
 }
 
 func (unsupportedUploads) Held(context.Context, *formats.Request, formats.SessionRef) (formats.Spooled, error) {
@@ -142,13 +152,15 @@ func (u sessions) decide(ctx context.Context, rq *formats.Request, target reposi
 	// The coordinate names a path of the package, as every decision does (R-AUTHZ-005): a session has no blob yet, so it is the package's
 	// document path when the format has one ("<name>/_taglist" for an image), the binding itself otherwise. A grant or a pattern scoped by
 	// path then decides on a path the format classifies in the package.
-	path := binding
+	// A grouped binding is decided on its package (ADR-541).
+	pkg := formats.BindingPackage(binding)
+	path := pkg
 	if f, ok := u.h.o.Formats(target.Format); ok {
-		if doc, ok := f.PackageDocumentPath(binding); ok && doc.Path != "" {
+		if doc, ok := f.PackageDocumentPath(pkg); ok && doc.Path != "" {
 			path = doc.Path
 		}
 	}
-	t := formats.Target{Package: binding, Path: path, Actions: []formats.Action{formats.ActionDeploy}}
+	t := formats.Target{Package: pkg, Path: path, Actions: []formats.Action{formats.ActionDeploy}}
 	if err := u.h.Authorize(ctx, trq, t); err != nil {
 		return nil, err
 	}
@@ -387,6 +399,31 @@ func (u sessions) Find(ctx context.Context, rq *formats.Request, binding string,
 		return formats.UploadSession{}, false, err
 	}
 	return sessionOf(o.target, o.sess), true, nil
+}
+
+// FindBound implements [formats.UploadSessions]: the session of the grouped binding, then the checks of every call of a session.
+func (u sessions) FindBound(ctx context.Context, rq *formats.Request, binding string) (formats.UploadSession, bool, error) {
+	found, ok, err := u.svc.FindBound(ctx, scopeOf(rq, binding))
+	if err != nil || !ok {
+		return formats.UploadSession{}, false, err
+	}
+	o, err := u.session(ctx, rq, formats.SessionRef{ID: found.ID, Binding: binding}, func(uploads.Scope) (uploads.Session, error) { return found, nil })
+	if errs.KindOf(err) == errs.NotFound {
+		return formats.UploadSession{}, false, nil
+	}
+	if err != nil {
+		return formats.UploadSession{}, false, err
+	}
+	return sessionOf(o.target, o.sess), true, nil
+}
+
+// Read implements [formats.UploadSessions]: the assembled session's bytes, after the checks of every call of a session.
+func (u sessions) Read(ctx context.Context, rq *formats.Request, ref formats.SessionRef) (io.ReadCloser, error) {
+	o, err := u.lookup(ctx, rq, ref)
+	if err != nil {
+		return nil, err
+	}
+	return u.svc.Read(ctx, ref.ID, o.sc)
 }
 
 // Assemble implements [formats.UploadSessions]: admitted as a finalize with its last bytes, without its commit.

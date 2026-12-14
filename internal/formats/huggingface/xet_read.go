@@ -144,23 +144,7 @@ func (f Format) xetReadToken(ctx context.Context, rq *formats.Request, w http.Re
 	if err != nil {
 		return err
 	}
-	ans := xetTokenAnswer{AccessToken: tok, Exp: exp.Unix(), CasURL: casURL(rq, id, commit)}
-	body, err := json.Marshal(ans) //nolint:gosec // G117: the answer of a token route is the token (R-HF-029)
-	if err != nil {
-		return errs.E(errs.Internal, errs.CodeInternal, "huggingface: a token answer does not encode", errs.WithCause(err))
-	}
-	h := w.Header()
-	h.Set(headerXetCAS, ans.CasURL)
-	h.Set(headerXetToken, tok)
-	h.Set(headerXetExp, strconv.FormatInt(ans.Exp, 10))
-	h.Set("Content-Type", "application/json")
-	h.Set("Cache-Control", "no-store")
-	h.Set("Content-Length", strconv.Itoa(len(body)))
-	w.WriteHeader(http.StatusOK)
-	if rq.Method != http.MethodHead {
-		_, _ = w.Write(body)
-	}
-	return nil
+	return writeXetToken(rq, w, xetTokenAnswer{AccessToken: tok, Exp: exp.Unix(), CasURL: casURL(rq, id, commit)})
 }
 
 // xetNoV2 is GET {casUrl}/v2/reconstructions/{id} (R-HF-034): 501 once the caller may read the model, on which hf_xet asks v1.

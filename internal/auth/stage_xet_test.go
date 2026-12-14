@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"encoding/base64"
 	"net/http"
 	"strings"
 	"testing"
@@ -11,29 +12,34 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 )
 
-// The Xet token in the stage (formats/huggingface.md R-HF-029, R-HF-034, Q-HF-69). The tests stand the dispatcher's answer in with a
-// path: the routes below api/xet/read/ declare formats.Route.XetToken.
+// The Xet token in the stage (formats/huggingface.md R-HF-029, R-HF-030, R-HF-034, Q-HF-69). The tests stand the dispatcher's answer in
+// with a path: the routes below api/xet/read/ and api/xet/write/ declare formats.Route.XetToken.
 
 const (
 	xetRecon = "/api/huggingface/web/hf-local/api/xet/read/acme/tiny/7ae557604adf67be50417f59c2c2f167def9a775/v1/reconstructions/" +
 		"4c2b0f0b5bd2b9c0bdbe5d7b9d1e3f4a5b6c7d8e9f00112233445566778899aa"
 	xetModelInfo = "/api/huggingface/web/hf-local/api/models/acme/tiny"
+	xetShard     = "/api/huggingface/web/hf-local/api/xet/write/acme/tiny/" +
+		"00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff/v1/shards"
 )
 
-// xetRules are the default endpoint's rules with the routes below api/xet/read/ declaring the Xet token and the grant.
+// xetRules are the default endpoint's rules with the routes below api/xet/read/ declaring the Xet token and the grant, and those below
+// api/xet/write/ the Xet token.
 func xetRules() EndpointRules {
 	ep := defaultRules()
-	ep.XetTokenRoute = func(r *http.Request) bool { return strings.Contains(r.URL.Path, "/api/xet/read/") }
-	ep.DownloadGrantRoute = ep.XetTokenRoute
+	ep.DownloadGrantRoute = func(r *http.Request) bool { return strings.Contains(r.URL.Path, "/api/xet/read/") }
+	ep.XetTokenRoute = func(r *http.Request) bool {
+		return strings.Contains(r.URL.Path, "/api/xet/read/") || strings.Contains(r.URL.Path, "/api/xet/write/")
+	}
 	return ep
 }
 
-// xetToken issues a Xet read token of the fixture's PAT for the model acme/tiny.
-func (f *registryFixture) xetToken(t *testing.T) string {
+// xetToken issues a Xet token of the fixture's PAT for the model acme/tiny: a read's, or with access XetWrite an upload's.
+func (f *registryFixture) xetToken(t *testing.T, access registrytoken.XetAccess) string {
 	t.Helper()
 	tok, _, err := f.signer.IssueXet(registrytoken.XetRequest{
 		PrincipalKind: string(alice.Kind), PrincipalID: alice.ID, Endpoint: "default", Repo: regRepo, Model: "acme/tiny",
-		Binding: registrytoken.Binding{TokenID: "t1", TokenType: "pat", SecretSHA256: token.Hash(f.pat)}, Access: registrytoken.XetRead,
+		Binding: registrytoken.Binding{TokenID: "t1", TokenType: "pat", SecretSHA256: token.Hash(f.pat)}, Access: access,
 	}, regNow)
 	if err != nil {
 		t.Fatal(err)
@@ -43,12 +49,12 @@ func (f *registryFixture) xetToken(t *testing.T) string {
 
 // TestR_HF_029_AXetTokenIsAcceptedOnAXetRouteAlone: a Xet token on a route that declares the Xet token is a request of the Quader token's
 // principal with its one grant entry as the ceiling; it is refused below /v2/, on a route of the format that declares none and where the
-// endpoint asks no route, and an OCI registry token is refused on a Xet route, each without a token lookup; the revocation of its Quader
-// token ends it (R-HF-029, Q-HF-69, R-AUTH-023). Unit tier,
-// milliseconds; no data.
+// endpoint asks no route, and an OCI registry token is refused on a Xet route, each without a token lookup; an upload's token passes on
+// a CAS write route with push as its ceiling; the revocation of its Quader token ends it (R-HF-029, R-HF-030, Q-HF-69, R-AUTH-023). Unit
+// tier, milliseconds; no data.
 func TestR_HF_029_AXetTokenIsAcceptedOnAXetRouteAlone(t *testing.T) {
 	f := newRegistryFixture(t)
-	xet := f.xetToken(t)
+	xet := f.xetToken(t, registrytoken.XetRead)
 	res, err := f.stage.Authenticate(req("GET", xetRecon, "Authorization", "Bearer "+xet), xetRules())
 	if err != nil {
 		t.Fatal(err)
@@ -61,6 +67,14 @@ func TestR_HF_029_AXetTokenIsAcceptedOnAXetRouteAlone(t *testing.T) {
 	if c.ExpiresAt == nil || !c.ExpiresAt.Equal(regNow.Add(registrytoken.XetLifetime)) {
 		t.Errorf("expiry %v, want the Xet token's", c.ExpiresAt)
 	}
+	up, err := f.stage.Authenticate(req("POST", xetShard, "Authorization", "Bearer "+f.xetToken(t, registrytoken.XetWrite)), xetRules())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g := up.Credential.Registry; up.Principal.ID != alice.ID || g == nil || !g.Allows(regRepo, "acme/tiny", registrytoken.Push) ||
+		g.Allows(regRepo, "acme/other", registrytoken.Push) {
+		t.Fatalf("an upload's token: %+v", up)
+	}
 	calls := f.ft.calls.Load()
 	for name, r := range map[string]struct {
 		rq    *http.Request
@@ -70,6 +84,7 @@ func TestR_HF_029_AXetTokenIsAcceptedOnAXetRouteAlone(t *testing.T) {
 		"a route that declares none": {req("GET", xetModelInfo, "Authorization", "Bearer "+xet), xetRules()},
 		"an endpoint that asks none": {req("GET", xetRecon, "Authorization", "Bearer "+xet), defaultRules()},
 		"an OCI registry token":      {req("GET", xetRecon, "Authorization", "Bearer "+f.issue(t, false)), xetRules()},
+		"an OCI token on a write":    {req("POST", xetShard, "Authorization", "Bearer "+f.issue(t, false)), xetRules()},
 	} {
 		if _, err := f.stage.Authenticate(r.rq, r.rules); err == nil {
 			t.Errorf("%s: authenticated", name)
@@ -110,4 +125,29 @@ func TestR_HF_034_AnExpiredXorbLinkAnswers403(t *testing.T) {
 	*c.now = c.now.Add(5 * time.Minute)
 	_, err = c.stage.Authenticate(req("GET", archive), grantRules(nil))
 	wantErr(t, err, 401, errs.CodeInvalidGrant)
+}
+
+// TestR_HF_029_TheXetTokenBindsThePresentedQuaderToken: the binding of a Xet token is the SHA-256 of the Quader token the token route's
+// request presents, as Bearer, as Basic's password or in the Hub spelling; a request with no Quader token presents none. Unit tier,
+// microseconds, no data.
+func TestR_HF_029_TheXetTokenBindsThePresentedQuaderToken(t *testing.T) {
+	pat := newToken(t, token.TypePAT)
+	hub := token.HubSpelling(pat)
+	for name, r := range map[string]*http.Request{
+		"Bearer":           req("GET", "/x", "Authorization", "Bearer "+pat),
+		"Basic":            req("GET", "/x", "Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte("u:"+pat))),
+		"the Hub spelling": req("GET", "/x", "Authorization", "Bearer "+hub),
+	} {
+		if sum, ok := PresentedTokenSHA256(r); !ok || sum != token.Hash(pat) {
+			t.Errorf("%s: %x %v", name, sum, ok)
+		}
+	}
+	for name, r := range map[string]*http.Request{
+		"no header":       req("GET", "/x"),
+		"no Quader token": req("GET", "/x", "Authorization", "Bearer opaque"),
+	} {
+		if _, ok := PresentedTokenSHA256(r); ok {
+			t.Errorf("%s presents a token", name)
+		}
+	}
 }

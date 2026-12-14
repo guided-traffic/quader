@@ -8,7 +8,7 @@ Cache models of the Hugging Face Hub for hf, huggingface_hub and llama.cpp, see 
 | Local | the models your clients commit, with their branches and tags | the same variables |
 | Virtual | its members' models at one address: each model from the one member that has it, an upload into its deploy target | the same variables |
 
-A model is a package, each commit of it a version. A file of a local repository exists only in a commit: Quader refuses a file uploaded on its own and a copy into a local repository. A client creates and deletes a model, commits to a branch, and creates and deletes branches and tags. A commit takes text files of up to 10,000,000 bytes inline. A larger or binary file travels by LFS or Xet, which a local repository does not take yet: its upload answers `501 Not Implemented` until a later release builds it.
+A model is a package, each commit of it a version. A file of a local repository exists only in a commit: Quader refuses a file uploaded on its own and a copy into a local repository. A client creates and deletes a model, commits to a branch, and creates and deletes branches and tags. A commit takes text files of up to 10,000,000 bytes inline. A larger or binary file travels by LFS or Xet; `huggingface_hub` picks Xet when `hf_xet` is installed.
 
 ## Create a repository
 
@@ -112,5 +112,7 @@ Quader shows the card's text, not its header of facts (the YAML between the two 
   from the file it keeps. A remote fetches a file it does not keep yet first. With **Start the download when a version is asked for**
   on, the first Xet download starts that fetch and waits up to six minutes for it. With it off, download the file once by plain HTTP
   first. A file read by Xet cannot be downloaded through a Bastion.
+- A file uploaded by Xet counts up to twice its size toward the staged bytes of its uploader (the server setting
+  `storage.uploads.max_staged_bytes`, 256 GiB by default) until its commit: upload a larger file with `HF_HUB_DISABLE_XET=1`, by LFS.
 - Datasets and Spaces are not served.
 - Desktop apps that take no endpoint variable (LM Studio, Jan, GPT4All) cannot use the repository; they can load a file downloaded through it.

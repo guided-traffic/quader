@@ -16,11 +16,11 @@ import (
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
-// TestR_HF_029_TheXetReadRoutesTakeTheXetToken is the seam of the Xet token (ADR-486): the authentication stage learns from the dispatcher
-// that a request reaches a Xet read route (R-HF-034), and no other route of the format or of another; a Xet token's grant is the ceiling
-// of such a request, its repository and its model with pull, and a model outside it answers 404 (R-HF-029, Q-HF-69). Unit tier,
-// milliseconds; no data.
-func TestR_HF_029_TheXetReadRoutesTakeTheXetToken(t *testing.T) {
+// TestR_HF_029_TheXetRoutesTakeTheXetToken is the seam of the Xet token (ADR-486): the authentication stage learns from the dispatcher
+// that a request reaches a Xet read route (R-HF-034) or a CAS write route (R-HF-030), and no other route of the format or of another; a
+// Xet token's grant is the ceiling of such a request, its repository and its model with pull for a read and push for a write, and a model
+// outside it answers 404; a CAS write without a Xet token answers 404 too (R-HF-029, Q-HF-69). Unit tier, milliseconds; no data.
+func TestR_HF_029_TheXetRoutesTakeTheXetToken(t *testing.T) {
 	repos := &fakeRepos{byKey: map[qname.Repo]repository.Repository{
 		qr("hf"): {ID: "1", Name: qr("hf"), Class: repository.Remote, Format: string(huggingface.ID)},
 	}}
@@ -43,7 +43,7 @@ func TestR_HF_029_TheXetReadRoutesTakeTheXetToken(t *testing.T) {
 		for _, ex := range r.Examples {
 			asked = nil
 			chain.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(r.Method, "/api/huggingface/it/hf/"+ex, nil))
-			want := strings.HasPrefix(ex, "api/xet/read/")
+			want := strings.HasPrefix(ex, "api/xet/read/") || strings.HasPrefix(ex, "api/xet/write/")
 			if want {
 				xet++
 			}
@@ -52,8 +52,8 @@ func TestR_HF_029_TheXetReadRoutesTakeTheXetToken(t *testing.T) {
 			}
 		}
 	}
-	if xet != 3 {
-		t.Errorf("%d Xet read examples, want 3", xet)
+	if xet != 5 {
+		t.Errorf("%d Xet examples, want 3 reads and 2 writes", xet)
 	}
 
 	recon := &formats.Route{XetToken: true, PackageParam: "model", Action: formats.ActionRead}
@@ -83,5 +83,22 @@ func TestR_HF_029_TheXetReadRoutesTakeTheXetToken(t *testing.T) {
 	}
 	if err := xetCeiling(context.Background(), recon, formats.Params{"model": "acme/other"}, qr("hf")); err != nil {
 		t.Errorf("a request without a registry grant: %v", err)
+	}
+
+	shard := &formats.Route{XetToken: true, PackageParam: "model", Action: formats.ActionDeploy}
+	pusher := &caller.RegistryGrant{Entries: []caller.RegistryEntry{{Repo: qr("hf"), Name: "acme/tiny", Push: true}}}
+	if err := xetCeiling(caller.WithPrincipal(context.Background(), caller.Principal{Credential: caller.Credential{Registry: pusher}}), shard,
+		params, qr("hf")); err != nil {
+		t.Errorf("an upload's token on its model: %v", err)
+	}
+	pat := caller.Principal{Kind: caller.KindUser, ID: "u1", Credential: caller.Credential{Method: caller.MethodBearer, TokenID: "t1"}}
+	for name, ctx := range map[string]context.Context{
+		"a read's token":       ctx,
+		"the writer's own PAT": caller.WithPrincipal(context.Background(), pat),
+		"no credential at all": context.Background(),
+	} {
+		if err := xetCeiling(ctx, shard, params, qr("hf")); errs.KindOf(err) != errs.NotFound {
+			t.Errorf("a CAS write with %s: %v, want 404", name, err)
+		}
 	}
 }

@@ -51,7 +51,6 @@ func canonicalOf(example string) (string, bool) {
 
 // The reasons of the routes of R-HF-021 that answer before their packages build them.
 const (
-	notBuiltYet  = "a write the format does not build yet answers 501 and changes nothing (R-HF-021); its package adds the case"
 	notServedYet = "a page the format does not serve yet answers 404 EntryNotFound (R-HF-021, R-HF-008); its package adds the case"
 )
 
@@ -265,10 +264,15 @@ func conformance() formattest.Fixture {
 			RouteModelPage:  notServedYet, RouteCommitPage: notServedYet,
 		},
 		NoRevision: map[string]string{
-			RoutePreupload:    "the preupload reads the branch's head and answers each file's upload mode, and writes nothing (R-HF-024)",
-			RouteValidateYAML: "the card's check before a commit (R-HF-025) reads and writes nothing",
-			RouteLFSBatch:     notBuiltYet, RouteLFSObject: notBuiltYet, RouteLFSComplete: notBuiltYet, RouteLFSVerify: notBuiltYet,
-			RouteXetWriteToken: notBuiltYet, RouteXetWriteGet: notBuiltYet, RouteXetWritePost: notBuiltYet,
+			RoutePreupload:     "the preupload reads the branch's head and answers each file's upload mode, and writes nothing (R-HF-024)",
+			RouteValidateYAML:  "the card's check before a commit (R-HF-025) reads and writes nothing",
+			RouteLFSBatch:      "the batch answers each object's action and URLs, and writes nothing (R-HF-027)",
+			RouteLFSObject:     "an object or its part is held in an upload session, no package row, until the commit takes it (R-HF-028)",
+			RouteLFSComplete:   "the completion assembles the object's upload session, no package row, until the commit takes it (R-HF-028)",
+			RouteLFSVerify:     "the verification reads whether the object is held or stored, and writes nothing (R-HF-028)",
+			RouteXetWriteToken: "the Xet write token issues a token and the casUrl of a new upload, and writes nothing (R-HF-029)",
+			RouteXetWriteGet:   "the chunk lookup answers 404 always and writes nothing (R-HF-030, Q-HF-65)",
+			RouteXetWritePost:  "a xorb or a shard's file is held in an upload session, no package row, until the commit takes it (R-HF-030, R-HF-031)",
 		},
 		Changes: localChanges(),
 		View: &formattest.ViewFixture{

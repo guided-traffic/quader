@@ -4996,6 +4996,10 @@ flowchart LR
   expired grant there 403 without counting a failed credential. The dispatcher holds a Xet token's request to its one grant entry.
   `Register` refuses the field on a route that is no `GET` or `POST` and in the format of the registry root; such a route may declare
   `RegistryTokenGrant` and a grant's life outside `v2/`, and a download grant of the kind `Volatile`.
+- The upload's token (R-HF-029's write token, FC-15) is the same token with `push`, the same service and the same stage rule: an anonymous
+  caller gets none (401, and the verifier refuses an anonymous `push`), and the dispatcher answers a write route that declares
+  `Route.XetToken` 404 for a request of any other credential, so a CAS write is reached with the Xet token alone. Its `casUrl` names an
+  upload session group of [ADR-541](#adr-541--upload-sessions-of-one-group-count-once-and-a-session-can-be-found-by-its-binding-and-read-back).
 - `ItemStore.OpenRange` reads `length` bytes of a stored item from `offset`, as stored. The format runs `Items.Check` first, so the gates
   of a download (the malware gate, the vulnerability block, the signature gate) decide the item as for any download. `OpenRange` itself
   admits the read as a transfer of the download limits (usage-and-limits.md R-LIM-007): the byte budgets, the parallel lease and the
@@ -5011,8 +5015,8 @@ object store's signed link of R-STOR-070 is not offered.
 token's. A xorb served by `Items.Serve` with a writer that inserts the headers: `Serve` owns the status line, the `Range` and the
 validators of the stored item, which are not the xorb's.
 
-**Spec:** [formats/huggingface.md](spec/formats/huggingface.md) R-HF-029, R-HF-034; [architecture.md](spec/architecture.md) R-ARCH-008's
-contract block.
+**Spec:** [formats/huggingface.md](spec/formats/huggingface.md) R-HF-029, R-HF-030, R-HF-034; [architecture.md](spec/architecture.md)
+R-ARCH-008's contract block.
 
 ### ADR-311 · The scan controller addresses each malware scanner replica
 
@@ -11461,6 +11465,41 @@ and counted between the completion and the commit, and one with no commit at all
 **Spec:** [storage.md](spec/storage.md) R-STOR-011, R-STOR-117; [formats/huggingface.md](spec/formats/huggingface.md) R-HF-025, R-HF-027,
 R-HF-028, Q-HF-102; [architecture.md](spec/architecture.md) R-ARCH-008; [endpoints.md](spec/endpoints.md) R-EP-021.
 
+### ADR-541 · Upload sessions of one group count once, and a session can be found by its binding and read back
+
+**Status:** Decided by the development agent on 2026-12-14 while building R-HF-030 and R-HF-031 (package FC-15;
+[Q-HF-108](spec/formats/huggingface.md#q-hf-108--a-xet-uploads-xorbs-are-held-sessions-of-one-group-removed-by-the-shard-that-reads-them))
+— it stands until the owner objects. An addition to the frozen format contract: `ContractVersion` stays 24. Built: `UploadSessions.FindBound`,
+`Read`, `GroupedBinding` and `BindingPackage` in [internal/formats/host.go](../internal/formats/host.go),
+[internal/formathost/uploads.go](../internal/formathost/uploads.go), `FindBound`, `Read`, `GroupOf` in
+[internal/uploads/held.go](../internal/uploads/held.go), the queries `UploadInsertSession` and `UploadFindDeclared`.
+
+**Context.** A Hugging Face Xet upload sends every xorb (up to 65 MiB each) before the first shard, and the shard reads ranges of them at
+random, on whichever replica it reaches. ADR-537's held session keeps one blob checked by its SHA-256 until a commit takes it; it has no way
+to be read back by a request that is no commit, and each xorb as a session of its own would hold one place of
+`storage.uploads.max_open_sessions` (100 by default): an upload of more than 6 GiB of xorbs would be refused.
+
+**Decision.**
+
+- **Grouped binding.** A binding `<package>␟<group>␟<member>` (U+001F) names one blob of a group. The host decides the session on the
+  package. The insert counts the live sessions of a principal on a repository by group, a session without a group as one of its own, and
+  starts a member of a live group whatever the count.
+- **Found by its binding.** `FindBound` is `Find` without the SHA-256: the newest live held session of the scope and binding.
+- **Read back.** `Read` opens the bytes of an assembled session (the staging object; its tails on an encrypted connection that never filled
+  a part) after the session's hash state was checked against its record; the session stays until `Abort` or expiry.
+
+**Consequences.** No table and no migration: the xorbs are staged, bounded by `max_staged_bytes`, expired and cleaned as every session, and
+only their principal finds them (Q-HF-65); the CAS requests that write them carry the Xet token of
+[ADR-535](#adr-535--the-format-contract-carries-the-xet-token-and-a-ranged-read-of-a-stored-item) alone. A principal's open groups are bounded by the cap, a group's members only by the staged bytes.
+The format contract's `UploadSessions` gains two methods and the package two functions; a format that uses none is unchanged.
+
+**Alternatives considered.** One session per upload with every xorb appended: a shard would read an open multipart upload at random and
+need each xorb's offset in a table. A xorb as content of the blob store: any caller's shard could name it. A table of xorbs: a second
+lifecycle beside the session's. A higher cap for Xet: a bound per format in the storage layer.
+
+**Spec:** [storage.md](spec/storage.md) R-STOR-011, R-STOR-117; [formats/huggingface.md](spec/formats/huggingface.md) R-HF-030, R-HF-031,
+Q-HF-108; [architecture.md](spec/architecture.md) R-ARCH-008.
+
 ## Bastion
 
 ### ADR-142 · The Bastion: an internet-facing, read-only cache instance in the beta
@@ -15624,10 +15663,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-73 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+76 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 73 questions</summary>
+<summary>Q-HF: 76 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15668,7 +15707,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-62](spec/formats/huggingface.md#q-hf-62--a-file-is-stored-whole-by-its-sha-256-a-xorb-lives-only-in-its-upload) | A file is stored whole by its SHA-256; a xorb lives only in its upload | Decided by the development agent on 2026-12-13 | (a) Whole files | — |
 | [Q-HF-63](spec/formats/huggingface.md#q-hf-63--both-write-paths-and-huggingfacejs-stays-on-lfs) | Both write paths, and huggingface.js stays on LFS | Decided by the development agent on 2026-12-13 | (a) The LFS batch and Xet; the batch never answers `transfer: "xet"` | — |
 | [Q-HF-64](spec/formats/huggingface.md#q-hf-64--a-xet-upload-has-a-casurl-of-its-own) | A Xet upload has a casUrl of its own | Decided by the development agent on 2026-12-13 | (a) One `casUrl` per write token, `…/api/xet/write/{org}/{name}/{session}` | — |
-| [Q-HF-65](spec/formats/huggingface.md#q-hf-65--no-route-tells-a-caller-what-is-stored-outside-its-own-model-and-upload) | No route tells a caller what is stored outside its own model and upload | Decided by the development agent on 2026-12-13 | (a) No probe | — |
+| [Q-HF-65](spec/formats/huggingface.md#q-hf-65--no-route-tells-a-caller-what-is-stored-outside-its-own-model-and-upload) | No route tells a caller what is stored outside its own model and upload | Decided by the development agent on 2026-12-13 | (a) No probe | [ADR-541](#adr-541--upload-sessions-of-one-group-count-once-and-a-session-can-be-found-by-its-binding-and-read-back) |
 | [Q-HF-66](spec/formats/huggingface.md#q-hf-66--a-shards-files-are-reassembled-at-the-shards-upload-and-checked-by-sha-256-without-blake3) | A shard's files are reassembled at the shard's upload and checked by SHA-256, without BLAKE3 | Decided by the development agent on 2026-12-13 | (a) At `POST v1/shards`, checked by the SHA-256 of the shard's extension and then by the commit's `oid` | — |
 | [Q-HF-67](spec/formats/huggingface.md#q-hf-67--xet-reads-serve-xorbs-synthesized-from-the-stored-file-without-a-chunk-index) | Xet reads serve xorbs synthesized from the stored file, without a chunk index | Decided by the development agent on 2026-12-13 | (a). 65,536 bytes is within the client's 128 KiB a chunk, and 1,000 chunks (65,536,000 bytes, 65,544,000 with their headers) within its 64 MiB a xorb. | — |
 | [Q-HF-68](spec/formats/huggingface.md#q-hf-68--xet-reads-start-at-the-clients-50-gb-and-a-new-repository-holds-150-gib) | Xet reads start at the client's 50 GB and a new repository holds 150 GiB | Decided by the development agent on 2026-12-13 | (a) Threshold 50,000,000,000 as a setting; limit 161,061,273,600 (150 GiB) | — |
@@ -15703,6 +15742,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-101](spec/formats/huggingface.md#q-hf-101--a-xet-read-counts-one-download-at-the-reconstruction-of-the-files-first-byte) | A Xet read counts one download at the reconstruction of the file's first byte | Decided by the development agent on 2026-12-14 | (a) A reconstruction whose range starts at byte 0 counts one download of the stored file | [ADR-535](#adr-535--the-format-contract-carries-the-xet-token-and-a-ranged-read-of-a-stored-item) |
 | [Q-HF-102](spec/formats/huggingface.md#q-hf-102--an-lfs-objects-session-is-found-by-the-caller-the-model-and-the-sha-256) | An LFS object's session is found by the caller, the model and the SHA-256 | Decided by the development agent on 2026-12-14 | (a) The session declares the SHA-256 at its start; one live session per principal, addressed repository, model and SHA-256, found by that key | [ADR-537](#adr-537--an-upload-session-declares-its-blobs-sha-256-at-its-start-and-waits-assembled-for-the-commit-of-another-request) |
 | [Q-HF-103](spec/formats/huggingface.md#q-hf-103--an-lfs-parts-etag-names-the-part-not-its-bytes) | An LFS part's ETag names the part, not its bytes | Decided by the development agent on 2026-12-14 | (a) `"<oid>-<n>"` | — |
+| [Q-HF-107](spec/formats/huggingface.md#q-hf-107--a-shards-file-carries-its-sha-256) | A shard's file carries its SHA-256 | Decided by the development agent on 2026-12-14 | (a) A file without the extension refuses the shard with 400 before anything is held | [ADR-537](#adr-537--an-upload-session-declares-its-blobs-sha-256-at-its-start-and-waits-assembled-for-the-commit-of-another-request) |
+| [Q-HF-108](spec/formats/huggingface.md#q-hf-108--a-xet-uploads-xorbs-are-held-sessions-of-one-group-removed-by-the-shard-that-reads-them) | A Xet upload's xorbs are held sessions of one group, removed by the shard that reads them | Decided by the development agent on 2026-12-14 | (a) Each xorb an upload session of its own, held under the binding of the model, the session and its hash, joined by a unit separator, and found by it; the sessions of one group count once toward `max_open_sessions`; the shard removes the xorbs it read once its files are held | [ADR-541](#adr-541--upload-sessions-of-one-group-count-once-and-a-session-can-be-found-by-its-binding-and-read-back) |
+| [Q-HF-109](spec/formats/huggingface.md#q-hf-109--the-xet-tokens-binding-and-the-casurls-session-id) | The Xet token's binding and the casUrl's session ID | Decided by the development agent on 2026-12-14 | (a) The token is bound to the SHA-256 of the PAT, SAT or CI token the token route's request presents; the session ID is 128 random bits and a 128-bit tag, the SHA-256 of the caller (as its upload sessions are scoped), the model and the nonce | [ADR-535](#adr-535--the-format-contract-carries-the-xet-token-and-a-ranged-read-of-a-stored-item) |
 | [Q-HF-112](spec/formats/huggingface.md#q-hf-112--a-write-through-a-virtual-runs-on-the-target-and-keeps-the-virtual-as-the-addressed-repository) | A write through a virtual runs on the target and keeps the virtual as the addressed repository | Decided by the development agent on 2026-12-14 | (a) The local handler on the target as a member of the virtual: `Request.Member`, the virtual stays the addressed repository | — |
 
 </details>

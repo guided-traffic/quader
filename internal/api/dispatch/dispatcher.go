@@ -219,14 +219,23 @@ func (d *Dispatcher) XetTokenRoute(r *http.Request) bool {
 
 // xetCeiling holds a request a Xet token authenticated to the token's one grant entry (formats/huggingface.md R-HF-029, ADR-486): the
 // repository and the package the route names, with pull for a read and push for a write. A Xet token's grant is a further ceiling, as a
-// registry token's below /v2/; a package outside it answers as a package the caller may not see. Every other request passes.
+// registry token's below /v2/; a package outside it answers as a package the caller may not see. A write route that declares the Xet
+// token (the CAS routes of a Xet upload, R-HF-030) takes that token alone: a request of any other credential, or of none, answers as
+// an unknown upload. Every other request passes.
 func xetCeiling(ctx context.Context, route *formats.Route, params formats.Params, key qname.Repo) error {
+	if !route.XetToken {
+		return nil
+	}
+	write := route.Action != formats.ActionRead
 	g := caller.PrincipalFrom(ctx).Credential.Registry
-	if g == nil || !route.XetToken {
+	switch {
+	case g == nil && write:
+		return errs.NotFoundBecause("a Xet upload is reached with its Xet token alone")
+	case g == nil:
 		return nil
 	}
 	action := "pull"
-	if route.Action != formats.ActionRead {
+	if write {
 		action = "push"
 	}
 	if route.PackageParam != "" && g.Allows(key, params.Get(route.PackageParam), action) {

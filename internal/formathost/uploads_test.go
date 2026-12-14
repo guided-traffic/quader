@@ -128,6 +128,16 @@ func (f *fakeSessions) Held(_ context.Context, _ uuid.UUID, sc uploads.Scope) (*
 	return nil, cmp.Or[error](f.err, errs.E(errs.NotFound, errs.CodeUploadUnknown, "The upload does not exist."))
 }
 
+func (f *fakeSessions) FindBound(_ context.Context, sc uploads.Scope) (uploads.Session, bool, error) {
+	f.note("find_bound", sc)
+	return uploads.Session{}, false, f.err
+}
+
+func (f *fakeSessions) Read(_ context.Context, _ uuid.UUID, sc uploads.Scope) (io.ReadCloser, error) {
+	f.note("read", sc)
+	return nil, cmp.Or[error](f.err, errs.E(errs.NotFound, errs.CodeUploadUnknown, "The upload does not exist."))
+}
+
 func (f *fakeSessions) Abort(_ context.Context, _ uuid.UUID, sc uploads.Scope) error {
 	f.note("abort", sc)
 	return f.err

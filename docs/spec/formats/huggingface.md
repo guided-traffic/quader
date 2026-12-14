@@ -862,13 +862,13 @@ Acceptance criteria:
 ### R-HF-021 · The routes of the classes local and virtual
 Priority: **P2** · Covers: PKG-HF-005, PKG-HF-018
 
-Status: **Built** (FC-11, FC-12, FC-13): [routes_l3.go](../../../internal/formats/huggingface/routes_l3.go) declares every row; each write
-declares the class local, to which `Routes` adds the class virtual (R-HF-035), `create_pr` 400 on every one. FC-12 built the rows of R-HF-022 to R-HF-026, FC-13 the LFS rows of R-HF-027 and
-R-HF-028; the Xet writes answer 501 until FC-15, the pages 404 `EntryNotFound` until theirs
-([Q-HF-88](#q-hf-88--a-route-of-l3-not-yet-built-answers-501-a-xet-read-or-a-page-404)); the Xet token and the Xet reads answer since
-FC-17 (R-HF-029, R-HF-034); unit
-`TestR_HF_021_WriteRoutesServeTheClassesLocalAndVirtualAndAnswer501` and the kit's route checks, whose check 9 drives every built write. The class virtual's half of each row
-is R-HF-035's (FC-18).
+Status: **Built** (FC-11, FC-12, FC-13, FC-15): [routes_l3.go](../../../internal/formats/huggingface/routes_l3.go) declares every row;
+each write declares the class local, to which `Routes` adds the class virtual (R-HF-035), `create_pr` 400 on every one. FC-12 built the
+rows of R-HF-022 to R-HF-026, FC-13 the LFS rows of R-HF-027 and R-HF-028, FC-15 the Xet write rows of R-HF-029 and R-HF-030; the Xet
+token and the Xet reads answer since FC-17 (R-HF-029, R-HF-034); the pages answer 404 `EntryNotFound` until theirs
+([Q-HF-88](#q-hf-88--a-route-of-l3-not-yet-built-answers-501-a-xet-read-or-a-page-404)); unit
+`TestR_HF_021_WriteRoutesServeTheClassesLocalAndVirtual` and the kit's route checks, whose check 9 drives every built write. The class
+virtual's half of each row is R-HF-035's (FC-18).
 
 | Request (below `<repo URL>`) | Classes | Action | Requirement, package |
 |---|---|---|---|
@@ -1157,40 +1157,54 @@ Acceptance criteria:
 ### R-HF-029 · The Xet tokens
 Priority: **P2** · Covers: PKG-HF-015
 
-Status: **Built** of it: the read token (FC-17), [xet_read.go](../../../internal/formats/huggingface/xet_read.go) `xetReadToken`, the kind
-Xet of [registrytoken/xet.go](../../../internal/auth/registrytoken/xet.go), the issuer of
-[app/wire_xet.go](../../../internal/app/wire_xet.go) ([ADR-535](../../decisions.md#adr-535--the-format-contract-carries-the-xet-token-and-a-ranged-read-of-a-stored-item));
-unit `TestR_HF_029_TheXetReadTokenAnswersBothForms`, `TestR_HF_029_AXetTokenIsARegistryTokenOfItsOwnKind`,
-`TestR_HF_029_AXetTokenOutsideItsRuleIsRefused`, `TestR_HF_029_AXetTokenIsAcceptedOnAXetRouteAlone`,
-`TestR_HF_029_TheXetReadRoutesTakeTheXetToken`. **Not built:** the write token (FC-15).
+Status: **Built** (FC-17 the read token, FC-15 the write token): [xet_read.go](../../../internal/formats/huggingface/xet_read.go)
+`xetReadToken`, [xet_token.go](../../../internal/formats/huggingface/xet_token.go) `xetWriteToken` and the answer both share, the kind Xet
+of [registrytoken/xet.go](../../../internal/auth/registrytoken/xet.go), the issuer of [app/wire_xet.go](../../../internal/app/wire_xet.go),
+the dispatcher's `xetCeiling` ([ADR-535](../../decisions.md#adr-535--the-format-contract-carries-the-xet-token-and-a-ranged-read-of-a-stored-item));
+unit `TestR_HF_029_TheXetReadTokenAnswersBothForms`, `TestR_HF_029_TheXetWriteTokenAnswersInBothForms`,
+`TestR_HF_029_AXetTokenIsARegistryTokenOfItsOwnKind`, `TestR_HF_029_AXetTokenOutsideItsRuleIsRefused`,
+`TestR_HF_029_AXetTokenIsAcceptedOnAXetRouteAlone`, `TestR_HF_029_TheXetTokenBindsThePresentedQuaderToken`,
+`TestR_HF_029_AXetTokenIsIssuedForThePresentedQuaderToken`, `TestR_HF_029_TheXetRoutesTakeTheXetToken`,
+`TestR_HF_029_RegisterTakesTheXetTokenOnAGetOrPostAlone`.
 
 | Request | Who | The token's grant, `casUrl` |
 |---|---|---|
-| `GET api/models/{org}/{name}/xet-write-token/{rev}` | `deploy` on the model; `{rev}` a branch of an existing model | `push` on the model; `<repo URL>/api/xet/write/{org}/{name}/{session}`, a new random session ID |
+| `GET api/models/{org}/{name}/xet-write-token/{rev}` | `deploy` on the model; `{rev}` a branch of an existing model; an anonymous caller gets 401 | `push` on the model; `<repo URL>/api/xet/write/{org}/{name}/{session}`, a new session ID of a random nonce and a tag of the caller and the model ([Q-HF-109](#q-hf-109--the-xet-tokens-binding-and-the-casurls-session-id)) |
 | `GET api/models/{id}/xet-read-token/{rev}` | read on the model, anonymous on a public repository; a caller of a session, a client certificate or a grant gets 403 | `pull` on the model; `<repo URL>/api/xet/read/{id}/{commit}`, the commit `{rev}` resolves to ([Q-HF-98](#q-hf-98--the-read-tokens-casurl-names-the-commit)) |
 
 - **Both forms** stand in each answer: the body `{"accessToken", "exp", "casUrl"}` that hf_xet reads, and the headers `X-Xet-Cas-Url`,
   `X-Xet-Access-Token`, `X-Xet-Token-Expiration` that huggingface_hub reads for a download [V-code]; `exp` in Unix seconds.
 - **The token** ([Q-HF-69](#q-hf-69--the-xet-access-token-is-a-registry-token-of-its-own-kind), ADR-486) is a registry token of R-OCI-005's
   form, keys and checks, of the kind Xet: the principal or anonymous, the Quader token it narrows, the endpoint, a grant of one entry
-  (the repository, the model, `pull` or `push`) and the readable claim `x`. It lives 900 s, never past the token it narrows. The stage
-  accepts it only on a route that declares `Route.XetToken` (R-HF-030, R-HF-034) and accepts no other registry token there; below `/v2/`
-  it refuses a Xet token.
+  (the repository, the model, `pull` or `push`; an anonymous token `pull` alone) and the readable claim `x`. It lives 900 s, never past
+  the token it narrows. The stage accepts it only on a route that declares `Route.XetToken` (R-HF-030, R-HF-034) and accepts no other
+  registry token there; below `/v2/` it refuses a Xet token. The dispatcher holds a request it authenticated to its one entry, `pull` on a
+  read route and `push` on a write route; a CAS write route takes the Xet token alone, any other credential answers 404 there.
 - hf_xet asks the write token again before `exp` and keeps the first answer's `casUrl` [V-code]: a refresh's new session ID creates
   nothing, because a session exists from its first CAS request (R-HF-030).
 - `create_pr=1` (the client asks `…/xet-write-token/None?create_pr=1` [V-code]) answers 400 (R-HF-021).
+- Both tokens are issued only for a PAT, SAT or CI token the request presents itself (`Authorization`, also in the Hub spelling), or for
+  an anonymous reader: the binding is that token's SHA-256, which the stage compares at each CAS request, so a revocation ends the Xet
+  token within the token cache's bound. A session, a client certificate, a registry token or a grant gets 403
+  ([Q-HF-109](#q-hf-109--the-xet-tokens-binding-and-the-casurls-session-id)).
 
-Acceptance criteria: unit: both forms; the claims; a Xet token refused below `/v2/` and an OCI registry token refused on a CAS route; the
-token's end with its Quader token's revocation. The integration cases are R-HF-030's and R-HF-034's.
+Acceptance criteria: unit: both forms of each token; the claims, an anonymous token of `push` refused; a Xet token refused below `/v2/`
+and an OCI registry token refused on a CAS route; a CAS write without the Xet token 404; the token's end with its Quader token's
+revocation. The integration cases are R-HF-030's and R-HF-034's.
 
 ### R-HF-030 · The Xet upload and its CAS routes
 Priority: **P2** · Covers: PKG-HF-005, PKG-HF-015
 
-Status: **Not built** (package FC-15).
+Status: **Built** (FC-15): [xet_write.go](../../../internal/formats/huggingface/xet_write.go), the grouped held sessions of
+[held.go](../../../internal/uploads/held.go) (ADR-541); unit `TestR_HF_030_EachCASRouteAnswers`, integration
+`TestR_HF_030_AXetUploadIsPostedAndCommitted` (`huggingfacelocal`).
 
-A Xet upload is a session of its own, named by its `casUrl` ([Q-HF-64](#q-hf-64--a-xet-upload-has-a-casurl-of-its-own)). Its first CAS
-request creates its row, bound to the Xet token's principal, the repository and the model; a request of another principal or for another
-model answers 404, as for an unknown session (R-STOR-011 step 1). Below `<repo URL>/api/xet/write/{org}/{name}/{session}`:
+A Xet upload is a session of its own, named by its `casUrl` ([Q-HF-64](#q-hf-64--a-xet-upload-has-a-casurl-of-its-own)). Its session ID is
+a random nonce and a tag of the caller and the model ([Q-HF-109](#q-hf-109--the-xet-tokens-binding-and-the-casurls-session-id)): a
+request of another principal or for another model answers 404, as for an unknown session (R-STOR-011 step 1). Each xorb is an upload
+session held under the grouped binding of the model, the session and its hash
+([Q-HF-108](#q-hf-108--a-xet-uploads-xorbs-are-held-sessions-of-one-group-removed-by-the-shard-that-reads-them), ADR-541), which only
+its principal finds; the first xorb creates the group. Below `<repo URL>/api/xet/write/{org}/{name}/{session}`:
 
 | Request | Answer |
 |---|---|
@@ -1201,10 +1215,12 @@ model answers 404, as for an unknown session (R-STOR-011 step 1). Below `<repo U
 | `POST v1/shards` | the shard, at most 128 MiB: each file it names is reassembled (R-HF-031); `{"result": 1}` |
 | any other path below the session | 404 |
 
-- The xorbs count toward the caller's `storage.uploads.max_staged_bytes` and the session toward `max_open_sessions` (R-STOR-117); a xorb
-  that would cross the bound answers 413 naming the key.
-- **The end:** once commits have linked every file reassembled from the session, it ends and its xorbs are removed; a session that does
-  not end so expires as an upload session (`session_ttl`, `session_max_age`, R-STOR-011 Expiry).
+- The xorbs count toward the caller's `storage.uploads.max_staged_bytes` and the upload, whatever its xorbs, as one session toward
+  `max_open_sessions` (R-STOR-117, ADR-541); a xorb that would cross the bound answers 413 or 429 naming the key.
+- **The end:** a shard whose files are all held removes the xorbs it read; the files wait for the commit as LFS uploads do (R-HF-028). A
+  xorb no shard reads, and a file no commit takes, expire as upload sessions (`session_ttl`, `session_max_age`, R-STOR-011 Expiry); a
+  later shard of the same upload that names a xorb an earlier one read answers 400
+  ([H-3636](#h-3636--a-later-shard-of-a-xet-upload-cannot-read-a-xorb-an-earlier-shard-read)).
 - hf_xet's telemetry goes to `/v1/telemetry` at the host's root [V-code]: no route of the format; Quader answers 404 and the client drops
   it without a retry.
 
@@ -1227,10 +1243,10 @@ sequenceDiagram
   C->>Q: POST casUrl/v2/shards
   Q-->>C: 501
   C->>Q: POST casUrl/v1/shards
-  Q->>S: chunks decoded and joined, SHA-256 checked, staged
+  Q->>S: chunks decoded and joined, SHA-256 checked, staged; xorbs removed
   Q-->>C: result 1
   C->>Q: POST api/models/acme/m/commit/main with an lfsFile line
-  Q->>S: copy to the content address, item linked, xorbs removed
+  Q->>S: copy to the content address, item linked
   Q-->>C: commitUrl and commitOid
 ```
 
@@ -1241,23 +1257,27 @@ chunk lookup's 404 for a chunk the repository holds; another principal's request
 ### R-HF-031 · A shard's files are reassembled and held by SHA-256
 Priority: **P2** · Covers: PKG-HF-015
 
-Status: **Not built** (package FC-15, on R-HF-032).
+Status: **Built** (FC-15): `shard` and `reassemble` of [xet_write.go](../../../internal/formats/huggingface/xet_write.go); unit
+`TestR_HF_031_*` over the recorded fixtures and a synthetic shard of five xorbs; the integration case is R-HF-030's.
 
 - **Reassembly.** For each file entry of a shard, in order: each segment names a xorb of this session and a range of its chunks; the chunks
   are decoded (R-HF-032), their length checked against the segment's, and appended to an upload session of the file (R-STOR-011) that
   binds the caller, the repository and the model. A xorb the session lacks answers 400 naming it: xorbs are never looked for outside it
   (Q-HF-65).
 - **The SHA-256** is computed while the file is written and compared with the shard's metadata extension, which huggingface_hub always
-  fills [V-code]; a mismatch answers 400 and aborts the file. Without the extension the computed value stands, and the commit's `oid`
-  decides (R-HF-025).
+  fills [V-code]; a mismatch answers 400 and aborts the file. A file without the extension refuses the shard with 400 before anything is
+  held: its session is opened by the SHA-256 ([Q-HF-107](#q-hf-107--a-shards-file-carries-its-sha-256)).
 - **Held for the commit** in `assembled`, as an LFS upload (R-HF-028). A shard can name one chunk many times, so a file is bounded and
   counted by its own size (R-STOR-117, `max_staged_bytes`), beside the xorbs it came from.
 - Nothing hashes a chunk or a xorb: no BLAKE3, no chunker
   ([Q-HF-66](#q-hf-66--a-shards-files-are-reassembled-at-the-shards-upload-and-checked-by-sha-256-without-blake3)). A wrong xorb hash in
   a shard spoils only the caller's own file, which its SHA-256 catches.
 - Progress is recorded per part of the file's session, so a shard request cut by a drain continues where it stopped when it is sent again.
-  The client sends a shard without a read timeout [V-code]; the reassembly reads the file's xorbs once and writes the file once, so its
-  time grows with the file as a finalize's copy does (R-STOR-117).
+  The client sends a shard without a read timeout [V-code]; the reassembly reads each xorb from its session into the spool, keeps the
+  four most recent, and writes the file once, so its time grows with the file as a finalize's copy does (R-STOR-117). A shard whose
+  segments read its xorbs more than twice each and eight more is refused with 400
+  ([H-3637](#h-3637--a-shard-whose-files-return-to-many-xorbs-in-turn-is-refused)).
+- A file the model already stores, or whose session is assembled, is not written again.
 
 Acceptance criteria: unit (about 1 s): a shard of two files that share a xorb, a segment past its xorb's end, a missing xorb, a SHA-256
 mismatch, a reassembly cut and continued; the integration case is R-HF-030's.
@@ -1267,7 +1287,7 @@ Priority: **P2** · Covers: PKG-HF-015
 
 Status: **Built** (FC-14): [internal/formats/huggingface/xet](../../../internal/formats/huggingface/xet); unit `TestR_HF_032_*` over the
 recorded fixtures ([testdata/README.md](../../../internal/formats/huggingface/xet/testdata/README.md)) and the fuzz targets
-`FuzzR_HF_032_ReadXorb`, `FuzzR_HF_032_ReadShard`. No route reads them yet (FC-15, FC-17).
+`FuzzR_HF_032_ReadXorb`, `FuzzR_HF_032_ReadShard`. The CAS write routes read them (FC-15).
 
 The leaf `internal/formats/huggingface/xet/` reads and writes, by xet-core 1.8.2's definitions [V-code]:
 
@@ -1470,7 +1490,8 @@ and the commit, in [commit.go](../../../internal/formats/huggingface/commit.go),
 and [refs_write.go](../../../internal/formats/huggingface/refs_write.go); unit `TestR_HF_025_CommitReaderHoldsTheBodyToItsForm`,
 `TestR_HF_024_PreuploadAnswersModesAndTheHeadsOIDs`, `FuzzR_HF_038_CommitReader`; the LFS rows (FC-13) in
 [lfs.go](../../../internal/formats/huggingface/lfs.go), unit `TestR_HF_027_TheBatchAnswersEachObject` and
-`TestR_HF_028_ObjectsTravelIntoUploadSessions`. Not built: the Xet rows (FC-15).
+`TestR_HF_028_ObjectsTravelIntoUploadSessions`; the Xet rows (FC-15) in [xet_write.go](../../../internal/formats/huggingface/xet_write.go),
+unit `TestR_HF_030_EachCASRouteAnswers`, `TestR_HF_031_AShardThatDoesNotReadBackIsRefused`.
 
 Every upload is untrusted input (R-ARCH-028):
 
@@ -1485,6 +1506,7 @@ Every upload is untrusted input (R-ARCH-028):
 | LFS batch | 1,000 objects, 1 MiB of body | 400 |
 | an LFS object, a reassembled file | the session's bound (R-STOR-117) | 413 |
 | a xorb, a shard | 65 MiB, 128 MiB | 413 |
+| a shard's reads of its xorbs | twice each and eight more | 400 |
 | a chunk | 128 KiB uncompressed, 256 KiB compressed | 400 |
 | the bytes staged, the sessions open | `storage.uploads.max_staged_bytes`, `max_open_sessions` | 413, 429 |
 
@@ -1563,10 +1585,10 @@ Made by the packages that build it:
 
 | Page | Change | Package |
 |---|---|---|
-| [architecture.md](../architecture.md) R-ARCH-008 | `Route.UploadGrant`, `Host.UploadGrants` and the held session's methods of `UploadSessions` (made by FC-13); `Route.XetToken`, `RegistryTokenGrant` allowed on a `XetToken` route outside `v2/` | FC-13, made; FC-15 |
+| [architecture.md](../architecture.md) R-ARCH-008 | `Route.UploadGrant`, `Host.UploadGrants` and the held session's methods of `UploadSessions` (made by FC-13); `Route.XetToken`, `Host.XetTokens` and `RegistryTokenGrant` allowed on a `XetToken` route outside `v2/` (made by FC-17); `UploadSessions.FindBound` and `Read`, `GroupedBinding`, `BindingPackage` (made by FC-15) | FC-13, FC-15, FC-17, made |
 | [endpoints.md](../endpoints.md) R-EP-021, R-EP-023 | the upload grant beside the download grant (made by FC-13); a Xet token's request gets a grant for the xorb link | FC-13, made; FC-17 |
-| [storage.md](../storage.md) R-STOR-011, R-STOR-117 | the session held for a later commit (ADR-537); this page among R-STOR-117's built users | FC-13, made |
-| [formats/oci.md](oci.md) R-OCI-005, [identity-and-authentication.md](../identity-and-authentication.md) R-AUTH-001 | the registry token's kind Xet (claim `x`), accepted only on `XetToken` routes | FC-15 |
+| [storage.md](../storage.md) R-STOR-011, R-STOR-117 | the session held for a later commit (ADR-537); this page among R-STOR-117's built users (made by FC-13); the grouped binding, `FindBound` and `Read` (ADR-541, made by FC-15) | FC-13, FC-15, made |
+| [formats/oci.md](oci.md) R-OCI-005, [identity-and-authentication.md](../identity-and-authentication.md) R-AUTH-001 | the registry token's kind Xet (claim `x`), accepted only on `XetToken` routes, made by FC-17 and written down with FC-15's `push` | FC-15, made |
 | [storage.md](../storage.md) Q-STOR-741 | Hugging Face declares `NoCopy` for its commits, no longer for "no local class" | FC-11, made |
 | [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-078 | the format's classes (made by FC-11); the catalog fact `DefaultMaxArtifactBytes` 161,061,273,600 | FC-11, FC-16 |
 
@@ -2707,6 +2729,58 @@ Xet token's `casUrl`. Each is built from the request's addressed repository.
 
 **Choice:** (a). **Applied in the spec:** R-HF-035.
 
+### Q-HF-107 · A shard's file carries its SHA-256
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-15) — selected from the options below; it stands until the owner
+objects. It changes R-HF-031's first wording, under which the computed SHA-256 stood for a file without the extension.
+
+A file is held, as an LFS object is, in an upload session opened by its SHA-256 before its first byte (R-HF-028, ADR-537); huggingface_hub
+always passes the SHA-256, so every shard it sends carries the extension [V-code] `_commit_api.py` `_sha256_arg`.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A file without the extension refuses the shard with 400 before anything is held (chosen) | The session opens by the shard's SHA-256 | One pass over the xorbs; the same session as LFS; the commit's `oid` still decides | A client of xet-core alone that omits the SHA-256 cannot upload; none writes to a Hugging Face endpoint without huggingface_hub |
+| (b) Decode the file once to compute the SHA-256, then again into its session | — | Takes every shard | Each file read and decoded twice |
+| (c) Spool the file, then hold it | — | One decode | A third copy of every file staged beside the xorbs and the session (H-3521) |
+
+**Choice:** (a). **Applied in the spec:** R-HF-031.
+
+### Q-HF-108 · A Xet upload's xorbs are held sessions of one group, removed by the shard that reads them
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-15,
+[ADR-541](../../decisions.md#adr-541--upload-sessions-of-one-group-count-once-and-a-session-can-be-found-by-its-binding-and-read-back)) —
+selected from the options below; it stands until the owner objects. It changes R-HF-030's first wording, under which the xorbs were removed
+when commits had linked every file.
+
+A shard reads its xorbs at random (each segment a range of a xorb's chunks), after every xorb of the upload has arrived, possibly on
+another replica.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Each xorb an upload session of its own, held under the binding of the model, the session and its hash, joined by a unit separator, and found by it; the sessions of one group count once toward `max_open_sessions`; the shard removes the xorbs it read once its files are held (chosen) | `Hold`, `Assemble`, `FindBound`, `Read` of R-STOR-011 | No table and no migration; staged bytes, expiry and cleaning as every session; a xorb only its principal finds (Q-HF-65) | A later shard that names a xorb an earlier one read fails (H-3636); a xorb is read back into the spool for its shard |
+| (b) One session for the whole upload, every xorb appended | One row | — | A shard would read an open multipart upload at random; a xorb's offset needs a table |
+| (c) A xorb as a blob of the content store | Reads by digest | — | A xorb becomes content any caller's shard could name, against Q-HF-65; collected by reference |
+| (a′) As (a), the xorbs removed when the commit takes the files | — | A later shard finds them | The commit does not know which xorbs a file came from; they stay staged until expiry |
+
+**Choice:** (a). **Applied in the spec:** R-HF-030, R-HF-031; [storage.md](../storage.md) R-STOR-011, R-STOR-117.
+
+### Q-HF-109 · The Xet token's binding and the casUrl's session ID
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-15) — selected from the options below; it stands until the owner
+objects.
+
+R-HF-029 binds a Xet token to the Quader token it narrows (the read token's binding,
+[ADR-535](../../decisions.md#adr-535--the-format-contract-carries-the-xet-token-and-a-ranged-read-of-a-stored-item), which the write token
+shares), and R-HF-030 answers 404 to another principal's request into a session, which no row records before its first xorb.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The token is bound to the SHA-256 of the PAT, SAT or CI token the token route's request presents; the session ID is 128 random bits and a 128-bit tag, the SHA-256 of the caller (as its upload sessions are scoped), the model and the nonce (chosen) | The stage verifies the binding as for every registry token; a CAS request checks the tag before a byte | A revocation ends the token within the token cache's bound; another caller's or model's request is 404; no row | A session, a registry token or a grant gets no Xet token (403); the tag is no secret, it only separates callers whose scopes the sessions separate anyway |
+| (b) A row per session at the token route | — | A lookup | A row per refresh, which hf_xet ignores [V-code] |
+| (c) No tag: the scope separates the callers | — | Nothing to compute | Another caller's request runs as an upload of its own instead of 404 |
+
+**Choice:** (a). **Applied in the spec:** R-HF-029, R-HF-030; [security/huggingface.md](../../security/huggingface.md).
+
 ## What this does not cover
 
 ### H-2921 · Files over 50 GB are out of reach for `huggingface_hub`
@@ -2758,7 +2832,7 @@ as Quader issued it gets llama.cpp's warning and a 401, which the troubleshootin
 
 Stage: R-HF-029, R-HF-030 ([Q-HF-64](#q-hf-64--a-xet-upload-has-a-casurl-of-its-own)). hf_xet keeps an upload's shards for 21 days in a
 directory keyed by the `casUrl` [V-code]; a `casUrl` per upload makes one directory per upload on the uploader's machine. An upload cut
-off and sent again gets a new token and `casUrl`, so its xorbs travel again. Dormant until FC-15 is built. What makes it real: a CI job
+off and sent again gets a new token and `casUrl`, so its xorbs travel again. Live since FC-15. What makes it real: a CI job
 that uploads often from one machine (the directories hold the shards, a small part of the bytes sent); a large upload cut halfway.
 
 ### H-3517 · A hf_xet that checks hashes on download refuses Quader's synthesized xorbs
@@ -2770,10 +2844,10 @@ below it works. The e2e case of R-HF-034 shows it with the new client image; Q-H
 
 ### H-3521 · A Xet upload stages a file twice
 
-Stage: R-HF-030, R-HF-031 ([Q-HF-62](#q-hf-62--a-file-is-stored-whole-by-its-sha-256-a-xorb-lives-only-in-its-upload)). The xorbs stay until
-the commit and the reassembled file lies beside them, so an upload counts up to twice its size toward
-`storage.uploads.max_staged_bytes` (256 GiB by default, R-STOR-117): a Xet upload above about 128 GiB is refused with 413. Dormant until
-FC-15 is built. What makes it real: a model file above 128 GiB uploaded by Xet at the default; the uploader sets
+Stage: R-HF-030, R-HF-031 ([Q-HF-62](#q-hf-62--a-file-is-stored-whole-by-its-sha-256-a-xorb-lives-only-in-its-upload)). hf_xet sends
+every xorb before the first shard and the xorbs stay until their shard has held the files, so an upload counts up to twice its size (its
+xorbs are compressed) toward `storage.uploads.max_staged_bytes` (256 GiB by default, R-STOR-117): a Xet upload above about 128 GiB is
+refused with 429 `upload_staging_limit`. Live since FC-15. What makes it real: a model file above 128 GiB uploaded by Xet at the default; the uploader sets
 `HF_HUB_DISABLE_XET=1`, which stages it once, or the operator raises the bound.
 
 ### H-3522 · A Xet download of a remote's file that is not stored fails while the fetch outlasts the client's retries
@@ -2847,3 +2921,27 @@ counts its regular files about 2.3 times (base64 and the copy) toward `storage.u
 Regular files are at most 10,000,000 bytes each, so a commit reaches the bound only with tens of thousands of them. Live since FC-12. What
 makes it real: one commit of very many text files beside other uploads near the bound; the uploader splits such a folder into several
 commits.
+
+### H-3635 · A Xet upload through a Bastion is refused at its first CAS request
+
+Stage: R-HF-029, R-HF-030 ([Q-HF-69](#q-hf-69--the-xet-access-token-is-a-registry-token-of-its-own-kind)). A Bastion takes a registry token
+below `/v2/` alone and reads it as an unknown prefix on every other family ([credential.go](../../../internal/bastion/engine/credential.go)), so hf_xet's
+CAS requests with the Xet token are refused there. Not verified: whether a Bastion passes the write token's request and the LFS path at all.
+Live for an uploader whose `HF_ENDPOINT` names a Bastion. What makes it real: uploads through a Bastion; `HF_HUB_DISABLE_XET=1` sends the
+files by LFS.
+
+### H-3636 · A later shard of a Xet upload cannot read a xorb an earlier shard read
+
+Stage: R-HF-030, R-HF-031 ([Q-HF-108](#q-hf-108--a-xet-uploads-xorbs-are-held-sessions-of-one-group-removed-by-the-shard-that-reads-them)).
+A shard removes the xorbs it read once its files are held; hf_xet sends several shards only for an upload whose file entries pass one
+shard's size (about 64 MiB of entries, hundreds of thousands of segments), and a file of a later shard may name a xorb of an earlier one
+when its chunks repeat. That shard answers 400 naming the xorb, and the upload fails. Live since FC-15. What makes it real: an upload of
+very many files that share chunks across the cut between two shards; the uploader sends it again in parts, or with `HF_HUB_DISABLE_XET=1`.
+
+### H-3637 · A shard whose files return to many xorbs in turn is refused
+
+Stage: R-HF-031. The reassembly keeps four xorbs spooled; a file whose segments return to more xorbs in turn than that would read up to
+65 MiB again for a segment of a few bytes, so a shard that reads its xorbs more than twice each and eight more is refused with 400. hf_xet
+writes a file's new chunks into one xorb after another and refers back to earlier ones for repeated content, which the four cover. Live
+since FC-15. What makes it real: a file whose repeated blocks first appeared in five or more different xorbs, interleaved; the uploader
+sets `HF_HUB_DISABLE_XET=1`.

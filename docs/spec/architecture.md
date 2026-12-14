@@ -1702,7 +1702,7 @@ type Route struct {
 	DownloadGrant bool // a client fetches the route's URLs without its credential, so the format puts the request's download grant on them (Host.DownloadGrants, endpoints.md R-EP-021, ADR-340); the stage accepts a grant only there, from the dispatcher's own match; Register requires a GET of the kind Download or Computed outside the registry root
 	RegistryTokenGrant bool // with DownloadGrant: a registry token's request gets a grant for its own path, naming the credential the token narrows (endpoints.md R-EP-023, ADR-383); Register requires a route below "v2/" of a format that declares BoundRegistry
 	DownloadGrantTTL time.Duration // with DownloadGrant: the life of the grants the route's answers mint, at most MaxDownloadGrantTTL (24 h), never past the credential's expiry; zero is server.download_grant_ttl (R-EP-023)
-	XetToken bool // the route takes the Xet token of Host.XetTokens and no other registry token, and an expired grant on it answers 403 (formats/huggingface.md R-HF-029, R-HF-034, ADR-486, ADR-535); Register requires a GET or a POST outside the registry root, lets it declare RegistryTokenGrant and a grant's life outside "v2/", and a download grant on it a GET of the kind Download, Computed or Volatile
+	XetToken bool // the route takes the Xet token of Host.XetTokens and no other registry token (on a write route the Xet token alone), and an expired grant on it answers 403 (formats/huggingface.md R-HF-029, R-HF-034, ADR-486, ADR-535); Register requires a GET or a POST outside the registry root, lets it declare RegistryTokenGrant and a grant's life outside "v2/", and a download grant on it a GET of the kind Download, Computed or Volatile
 	UploadGrant bool // a client writes to the route's URLs without its credential, at a URL another route's answer put the request's upload grant on (Host.UploadGrants, ADR-486): Hugging Face's LFS objects, their parts and their completion (formats/huggingface.md R-HF-028); the stage accepts an upload grant only there, from the dispatcher's own match, under the upload grant's own keys; Register requires a PUT or POST of the kind Upload, not beside DownloadGrant and outside the registry root
 	Wiki     bool     // the route serves only wiki content (R-AUTHZ-034): the dispatcher's coarse check decides it with the part wiki; kit check 15 requires the kind Metadata or Computed and the action read
 	Identity bool     // a route of the client's own login command (npm login and logout, ADR-334): the dispatcher runs no coarse check, the handler answers through Host.Logins; Register requires the action read and the kind Volatile
@@ -2625,8 +2625,10 @@ func NoFileHandover() FileHandover
 
 // XetTokens issues the Xet access token of formats/huggingface.md R-HF-029 (Q-HF-69, ADR-486): a registry token of the kind Xet that
 // narrows the credential of rq to the package pkg of rq's repository, with pull, or with push when write is set; hf_xet sends it to the
-// routes that declare Route.XetToken. An anonymous caller gets an anonymous token, a caller of a Quader token (a PAT, a SAT or a CI token)
-// one bound to it that ends no later than it; every other credential gets 403.
+// routes that declare Route.XetToken. An anonymous caller gets an anonymous token of pull (401 for push: an upload has a writer,
+// R-HF-030), a caller of a Quader token (a PAT, a SAT or a CI token) one bound to it that ends no later than it; every other credential
+// gets 403. The dispatcher holds a request a Xet token authenticated to its one entry, pull on a read route and push on a write route,
+// and a write route that declares the Xet token takes it alone.
 type XetTokens interface {
 	Issue(rq *Request, pkg string, write bool) (token string, expires time.Time, err error)
 }
@@ -3469,7 +3471,17 @@ type UploadSessions interface {
 	Find(ctx context.Context, rq *Request, binding string, sum [32]byte) (UploadSession, bool, error)
 	Assemble(ctx context.Context, rq *Request, ref SessionRef, offset int64, sum [32]byte, last io.Reader) (UploadSession, error)
 	Held(ctx context.Context, rq *Request, ref SessionRef) (Spooled, error)
+	// FindBound and Read are a held session that names one blob of a group (ADR-541): FindBound is Find for a binding of
+	// GroupedBinding, whatever SHA-256 the session declared; Read opens the bytes of an assembled session that no commit takes but a later
+	// request reads back (a Hugging Face xorb, read by its shard, formats/huggingface.md R-HF-031); the session stays until Abort or expiry.
+	FindBound(ctx context.Context, rq *Request, binding string) (UploadSession, bool, error)
+	Read(ctx context.Context, rq *Request, ref SessionRef) (io.ReadCloser, error)
 }
+
+// GroupedBinding is the binding of one blob of a group of upload sessions (ADR-541): "<pkg>\x1f<group>\x1f<member>", decided on pkg
+// (BindingPackage), the sessions of one group of one principal counting once toward storage.uploads.max_open_sessions (R-STOR-117).
+func GroupedBinding(pkg, group, member string) string
+func BindingPackage(binding string) string
 
 type UploadSession struct {
 	ID        uuid.UUID

@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
@@ -221,6 +222,32 @@ type UploadSessions interface {
 	// object write the server-side copy of the staging object, and the commit's transaction ends the session, whose staging objects are
 	// removed after it. An open, finished or unknown session answers errs.NotFound.
 	Held(ctx context.Context, rq *Request, ref SessionRef) (Spooled, error)
+	// FindBound is Find for a binding that names one blob of its own, [GroupedBinding]'s (ADR-541): the live session Hold opened for the
+	// request's principal and the binding, whatever SHA-256 it declared.
+	FindBound(ctx context.Context, rq *Request, binding string) (UploadSession, bool, error)
+	// Read opens the bytes of an assembled session that no commit takes but a later request reads back (a Hugging Face xorb, read by
+	// the shard that names it, formats/huggingface.md R-HF-031; ADR-541), decided as Get decides. An open, finished or unknown session
+	// answers errs.NotFound. The caller closes the reader; the session stays until Abort or its expiry.
+	Read(ctx context.Context, rq *Request, ref SessionRef) (io.ReadCloser, error)
+}
+
+// bindingUnit separates the parts of a grouped binding (ADR-541).
+const bindingUnit = "\x1f"
+
+// GroupedBinding is the binding of one blob of a group of upload sessions (ADR-541): the host decides it on pkg, as a binding of pkg
+// alone, and the sessions of one group of one principal count as one toward storage.uploads.max_open_sessions (R-STOR-117), so that an
+// upload of many pieces (a Hugging Face Xet upload's xorbs, formats/huggingface.md R-HF-030) holds one place. Neither group nor member
+// may contain the separator.
+func GroupedBinding(pkg, group, member string) string {
+	return pkg + bindingUnit + group + bindingUnit + member
+}
+
+// BindingPackage is the package a binding is decided on: a grouped binding's first part, any other binding whole.
+func BindingPackage(binding string) string {
+	if i := strings.Index(binding, bindingUnit); i >= 0 {
+		return binding[:i]
+	}
+	return binding
 }
 
 // UploadSession is a session as a format sees it.

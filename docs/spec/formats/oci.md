@@ -251,7 +251,12 @@ Priority: **P1** · Covers: PKG-DOCKER-012
 
 A registry token is a short-lived, self-contained credential that Quader issues and verifies itself (Q-OCI-5). It narrows a
 principal's access; it never widens it. Its second kind, the scan token that a worker issues for the image scanning's pull, has
-claims and rules of its own (R-OCI-037); every rule of this requirement holds for it unless R-OCI-037 says otherwise.
+claims and rules of its own (R-OCI-037); every rule of this requirement holds for it unless R-OCI-037 says otherwise. Its third kind,
+the Xet token a Hugging Face token route issues for hf_xet's CAS requests, carries the readable claim `x` and one grant entry of `pull`
+or `push` (an anonymous one `pull` alone), lives at most 900 s, never past the Quader token it narrows, and is accepted only on a route that declares `Route.XetToken`,
+where no other registry token is; below `/v2/` it is refused ([formats/huggingface.md](huggingface.md) R-HF-029,
+[Q-HF-69](huggingface.md#q-hf-69--the-xet-access-token-is-a-registry-token-of-its-own-kind); built by FC-17, its `push` by FC-15, in
+[xet.go](../../../internal/auth/registrytoken/xet.go)).
 
 - **Content.** Version, the key ID of the key that signed it, the principal (kind and ID; the anonymous principal has no ID),
   the Quader token that authenticated the token request, named by its ID, its type and the SHA-256 of its secret (none for
@@ -260,7 +265,7 @@ claims and rules of its own (R-OCI-037); every rule of this requirement holds fo
 - **Form.** `qdr_rgt_` + base64url(payload) + `.` + base64url(HMAC-SHA-256(key, `qdr_rgt_` + base64url(payload))), at most
   4 KiB, base64url without padding ([RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) §5). The payload is
   `3:<opaque key id>:<readable claims>:<sealed claims>`: the key ID stands before the claims, so the verifier finds the key and checks
-  the MAC before it parses anything the client sent (Q-OCI-54). `a`, `exp`, `g` and, on a scan or blob token, `s` are readable; every
+  the MAC before it parses anything the client sent (Q-OCI-54). `a`, `exp`, `g`, on a scan or blob token `s`, and on a Xet token `x` are readable; every
   other claim (the endpoint, the principal, the underlying token's ID, type and hash, the issue time) is sealed: a random nonce of 12
   bytes and the AES-256-GCM ciphertext, with the payload before it as additional data, so a caller, and a Bastion it passes through,
   reads nothing of the main installation beyond its own grant and expiry ([bastion.md](../bastion.md)

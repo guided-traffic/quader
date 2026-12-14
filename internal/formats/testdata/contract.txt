@@ -789,10 +789,12 @@ formats.UploadSessions: method Append(context.Context, *Request, SessionRef, int
 formats.UploadSessions: method Assemble(context.Context, *Request, SessionRef, int64, [32]byte, io.Reader) (UploadSession, error)
 formats.UploadSessions: method Finalize(context.Context, *Request, SessionRef, int64, [32]byte, io.Reader, Commit) (Committed, error)
 formats.UploadSessions: method Find(context.Context, *Request, string, [32]byte) (UploadSession, bool, error)
+formats.UploadSessions: method FindBound(context.Context, *Request, string) (UploadSession, bool, error)
 formats.UploadSessions: method Get(context.Context, *Request, SessionRef) (UploadSession, error)
 formats.UploadSessions: method Held(context.Context, *Request, SessionRef) (Spooled, error)
 formats.UploadSessions: method Hold(context.Context, *Request, RepoRef, string, [32]byte, int64) (UploadSession, error)
 formats.UploadSessions: method PartSize(context.Context, *Request, RepoRef, int64) (int64, error)
+formats.UploadSessions: method Read(context.Context, *Request, SessionRef) (io.ReadCloser, error)
 formats.UploadSessions: method Start(context.Context, *Request, RepoRef, string, int64) (UploadSession, error)
 formats.UpstreamRefusal: field Err *errs.Error
 formats.UpstreamRefusal: field Missing bool
@@ -877,6 +879,7 @@ formats.YankChange: field Version string
 formats.YankChange: field Yank *Yank
 formats.Yanker: method Yank(context.Context, *Request, YankChange) (*Yank, bool, error)
 formats.AttestNoneFor: func([]AttestationItem) []AttestationSubject
+formats.BindingPackage: func(string) string
 formats.CapabilitiesFor: func(ID) Capabilities
 formats.CapabilitiesOf: func(Format) Capabilities
 formats.CatalogEntry: func(Format) catalog.Entry
@@ -889,6 +892,7 @@ formats.DocumentFingerprint: func(*Request) string
 formats.DocumentView: func(*Request) ExposureView
 formats.ExecuteGuide: func(GuideSection, GuideData) (string, error)
 formats.GateNoneFor: func([]GateItem) []GateSubject
+formats.GroupedBinding: func(string, string, string) string
 formats.GuideTopics: func() []string
 formats.HostPort: func(string) string
 formats.HostVariable: func(string, string) string

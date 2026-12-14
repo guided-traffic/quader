@@ -595,6 +595,35 @@ func TestR_HF_028_RegisterTakesTheUploadGrantOnlyOnAWrite(t *testing.T) {
 	})
 }
 
+// TestR_HF_029_RegisterTakesTheXetTokenOnAGetOrPostAlone: a route declares the Xet token only as a GET or POST - the CAS routes read and
+// send - and not in the format of the registry root, whose routes below /v2/ refuse a Xet token (ADR-486). Unit tier, microseconds, no
+// data.
+func TestR_HF_029_RegisterTakesTheXetTokenOnAGetOrPostAlone(t *testing.T) {
+	withBase := func(id string, r Route) fake {
+		d := valid(id)
+		d.ProtocolBasePath = "/api/" + id + "/{project}/{key}/"
+		return fake{d: d, routes: []Route{r}}
+	}
+	cas := func(method string) Route {
+		r := route("cas.post", method, "/{name}", "a")
+		r.Kind, r.Action, r.XetToken = Upload, ActionDeploy, true
+		return r
+	}
+	if err := Validate(withBase("probe-xet-token", cas(http.MethodPut))); err == nil || !strings.Contains(err.Error(), "declares the Xet token") {
+		t.Errorf("a PUT: Validate = %v", err)
+	}
+	d := valid("probe-xet-root")
+	d.RegistryRoot, d.ProtocolBasePath = true, "/v2/{project}/{key}/"
+	if err := Validate(fake{d: d, routes: []Route{cas(http.MethodPost)}}); err == nil || !strings.Contains(err.Error(), "registry root") {
+		t.Errorf("a format of the registry root: Validate = %v", err)
+	}
+	for _, m := range []string{http.MethodGet, http.MethodPost} {
+		if err := Validate(withBase("probe-xet-ok", cas(m))); err != nil {
+			t.Errorf("%s: %v", m, err)
+		}
+	}
+}
+
 // TestR_EP_023_RegisterHoldsARoutesOwnGrantToItsRules: a registry token's grant and a route's own life need the download grant, a life
 // lies between 0 and 24 hours, and a registry token's grant stands only where a registry token arrives, a route below v2/ of a format
 // that declares BoundRegistry; the registry root's format declares neither.

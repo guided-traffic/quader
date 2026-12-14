@@ -62,13 +62,18 @@ func (m *memRows) view(s *memSession, maxAge time.Duration) row {
 func (m *memRows) insert(_ context.Context, r row, maxOpen int) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	open := 0
+	groups, joins := map[string]bool{}, false
 	for _, o := range m.sessions {
 		if !o.Fill && o.RepoID == r.RepoID && o.Principal == r.Principal && (o.State == StateOpen || o.State == StateCompleting || o.State == StateAssembled) {
-			open++
+			g := GroupOf(o.Binding)
+			if g == "" {
+				g = o.ID.String()
+			}
+			groups[g] = true
+			joins = joins || (GroupOf(r.Binding) != "" && g == GroupOf(r.Binding))
 		}
 	}
-	if open >= maxOpen {
+	if len(groups) >= maxOpen && !joins {
 		return false, nil
 	}
 	if r.Digest != nil {
@@ -93,7 +98,8 @@ func (m *memRows) declared(addressed int64, binding, principal string, digest []
 	var best *memSession
 	for _, o := range m.sessions {
 		live := o.State == StateOpen || o.State == StateCompleting || o.State == StateAssembled
-		if !o.Fill && live && o.AddressedID == addressed && o.Binding == binding && o.Principal == principal && bytes.Equal(o.Digest, digest) &&
+		if !o.Fill && live && o.AddressedID == addressed && o.Binding == binding && o.Principal == principal && o.Digest != nil &&
+			(digest == nil || bytes.Equal(o.Digest, digest)) &&
 			(best == nil || o.created.After(best.created)) {
 			best = o
 		}

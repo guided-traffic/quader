@@ -4,11 +4,11 @@ Status: specified, built in part: [R-HF-020 to R-HF-039](../spec/formats/hugging
 (packages FC-11 to FC-20 of the formats completion plan). Built: the codecs of Xet's objects
 ([R-HF-032](../spec/formats/huggingface.md#r-hf-032--the-codecs-of-xets-objects)), the class local's read path (FC-11), its upload API
 (FC-12): `create_repo`, `delete_repo`, preupload, the commit with its regular files and with LFS files the model stores, branches and tags;
-the LFS batch, its transfers into upload sessions under the upload grant and the commit of an uploaded LFS file (FC-13); and the Xet
+the LFS batch, its transfers into upload sessions under the upload grant and the commit of an uploaded LFS file (FC-13); the Xet
 downloads of both classes ([R-HF-034](../spec/formats/huggingface.md#r-hf-034--a-stored-files-reconstruction), FC-16 and FC-17); the class
 virtual with its writes on the deployment target and the shadowing check of the first create
-([R-HF-035](../spec/formats/huggingface.md#r-hf-035--the-class-virtual), FC-18). The Xet
-writes answer `501` to a caller who holds their action, `403` or `404` to one who does not, until FC-15. The
+([R-HF-035](../spec/formats/huggingface.md#r-hf-035--the-class-virtual), FC-18); and the Xet write token and the CAS write routes, a
+shard's files reassembled into held sessions (FC-15). The
 remote class's read path is built; its notes are the spec page's [Security notes](../spec/formats/huggingface.md#security-notes).
 
 Perspective: who may write a model into a local or virtual Hugging Face repository, which credential each request of an upload carries
@@ -79,9 +79,15 @@ flowchart LR
   request, the token's state and its `deploy` on the model checked again each time, so a revocation ends every grant of the token within
   the token cache's bound.
 - A Xet token is a registry token of R-OCI-005's form and keys: nothing stored, signed per incarnation, its sealed part unreadable to the
-  client. Below `/v2/` it is refused, and an OCI registry token is refused on a CAS route.
-- A write session's `casUrl` holds a random session ID, which grants nothing: the session is bound to the principal and the model of its
-  first request, and another principal's request into it answers 404, as an unknown session.
+  client. Below `/v2/` it is refused, and an OCI registry token is refused on a CAS route. It is issued only for a PAT, SAT or CI token
+  the token route's request presents, bound to that token's SHA-256, so the stage checks that token's state at every CAS request; a
+  session, a registry token or a grant gets none (403), an anonymous caller a reader's token alone (an upload's: 401). A CAS write route
+  takes the Xet token alone: the dispatcher answers 404 to any other credential there, and holds the token to its one entry, `push` on
+  the model. A CAS request still needs `deploy` on the model, decided at each request.
+- A write session's `casUrl` holds a random nonce and a tag of the caller and the model, which grants nothing: another principal's
+  request into it, or one for another model, answers 404 as an unknown session before a byte is read
+  ([Q-HF-109](../spec/formats/huggingface.md#q-hf-109--the-xet-tokens-binding-and-the-casurls-session-id)). The xorbs are upload sessions
+  of the caller's scope: a shard finds only its own caller's.
 
 ## No answer about what is stored elsewhere
 
@@ -96,8 +102,10 @@ caller's own uploads. A caller with `deploy` in one place cannot test by hash wh
   as the bytes arrive, and the request that completes the object (the basic `PUT` or the completion) compares it with the `oid` and ends
   the session on a mismatch, as a body of another length than its part does
   ([Q-HF-102](../spec/formats/huggingface.md#q-hf-102--an-lfs-objects-session-is-found-by-the-caller-the-model-and-the-sha-256)).
-- **Xet:** the shard's files are reassembled from the session's own xorbs alone, and each file's SHA-256 is compared with the shard's
-  metadata extension and then with the commit's `oid`. The hashes a client names for xorbs and chunks are not checked; a wrong one spoils
+- **Xet:** each xorb is read by the xorb reader before it is kept; the shard's files are reassembled from the session's own xorbs alone,
+  and each file's SHA-256 is compared with the shard's metadata extension, which a file must carry (Q-HF-107), and then with the commit's
+  `oid`. A shard reads its xorbs at most twice each and eight more (H-3637), so a few bytes of shard cannot make the reassembly read
+  gigabytes. The hashes a client names for xorbs and chunks are not checked; a wrong one spoils
   only the caller's own file, which its SHA-256 refuses (Q-HF-66).
 - **The commit** takes an LFS file only from the caller's own assembled upload for that model or from a file a live commit of the model
   stores and the caller may read (Q-HF-75, Q-HF-65; built by FC-12 and FC-13): to anyone else the hash answers as unknown, so knowing a hash yields
@@ -143,6 +151,10 @@ another caller (Q-HF-100).
 - [H-3626](../spec/formats/huggingface.md#h-3626--a-file-above-the-xet-threshold-cannot-be-read-through-a-bastion): a file above the Xet threshold cannot be read through a Bastion.
 - [H-3523](../spec/formats/huggingface.md#h-3523--a-local-models-gross-size-counts-an-unchanged-file-once-per-commit): the gross size counts an unchanged file once per commit.
 - [H-3524](../spec/formats/huggingface.md#h-3524--parallel-lfs-parts-are-taken-one-at-a-time): parallel LFS parts are taken one at a time.
+- [H-3635](../spec/formats/huggingface.md#h-3635--a-xet-upload-through-a-bastion-is-refused-at-its-first-cas-request): a Xet upload through a Bastion is refused.
+- [H-3636](../spec/formats/huggingface.md#h-3636--a-later-shard-of-a-xet-upload-cannot-read-a-xorb-an-earlier-shard-read): a later shard cannot read a xorb an earlier one read.
+- [H-3637](../spec/formats/huggingface.md#h-3637--a-shard-whose-files-return-to-many-xorbs-in-turn-is-refused): a shard whose files return to many xorbs in turn is refused.
+- [H-3646](#h-3646--a-xet-upload-token-works-for-whoever-holds-it-until-it-expires): a Xet upload's token works for whoever holds it for up to 900 s.
 - [H-3618](../spec/formats/huggingface.md#h-3618--a-models-commits-that-hold-no-file-do-not-come-back-from-the-trash): a model's empty commits do not come back from the trash.
 - [H-3619](../spec/formats/huggingface.md#h-3619--a-commit-stages-its-regular-files-twice): a commit stages its regular files twice.
 
@@ -160,6 +172,19 @@ What makes it real: logs that keep the batch's answer of a pipeline that others 
 Component: the download grant of a Xet download's links (R-HF-034). Subject: a reader whose links are seen by another. Live since FC-17. A link reads up to 65,544,000 bytes of the stored file for 3,600 s, without a credential; the grant names the token, so
 its revocation ends the link at once, and the link reads only what that token may read. The same holds for every download grant
 (H-2961 for Terraform). What makes it real: hf_xet's logs at a debug level that print the URLs [NV], kept where others read them.
+
+### H-3646 · A Xet upload token works for whoever holds it until it expires
+
+Component: the write token of R-HF-029 and the CAS write routes of R-HF-030. Subject: an uploader whose Xet token and `casUrl` another
+sees: the token route's answer carries both in its body and its headers. Live since FC-15. For up to 900 s a holder acts as the uploader
+on that one model: the session tag is the uploader's, so the holder's xorbs land in the uploader's session group and count toward the
+uploader's `max_staged_bytes`, and a shard of the holder's reassembles files from the uploader's staged xorbs into the uploader's held
+sessions. The holder cannot commit (the commit takes the Quader token, not the Xet token), read a stored byte back (the CAS write routes answer
+none), reach another model or another upload's session, or make other bytes stand under a SHA-256: each file is checked against it
+before it is held and again by the commit's `oid`. At worst the holder fills the uploader's staged bytes or makes the uploader's shard
+fail. Bounded by the 900 s and by the Quader token: its revocation ends the Xet token within the token cache's bound. What makes it real:
+a proxy that logs the token route's answer headers, or hf_xet's logs at a debug level that print the token [NV], kept where others
+read them.
 
 ### H-3520 · A model ID's first segment names no owner
 
