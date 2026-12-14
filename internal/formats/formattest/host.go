@@ -70,6 +70,8 @@ type HostOptions struct {
 	// Grants answers Host.DownloadGrants, the download grant of a route that declares Route.DownloadGrant (ADR-340); nil is
 	// formats.NoDownloadGrants, every URL unchanged.
 	Grants formats.DownloadGrants
+	// XetTokens answers Host.XetTokens, the Xet access token of R-HF-029 (ADR-486); nil is formats.NoXetTokens.
+	XetTokens formats.XetTokens
 	// Files answers Host.Files, the hand-over to another repository's routes at /files/ (ADR-525); nil is formats.NoFileHandover.
 	Files formats.FileHandover
 	// Allow decides Authorize; nil allows every target.
@@ -849,6 +851,15 @@ func (h *Host) DownloadGrants() formats.DownloadGrants {
 		return h.opts.Grants
 	}
 	return formats.NoDownloadGrants()
+}
+
+// XetTokens implements formats.Host: HostOptions.XetTokens, or formats.NoXetTokens as the production Host answers before the
+// composition root wires them (ADR-486).
+func (h *Host) XetTokens() formats.XetTokens {
+	if h.opts.XetTokens != nil {
+		return h.opts.XetTokens
+	}
+	return formats.NoXetTokens()
 }
 
 // Files implements formats.Host: HostOptions.Files, or formats.NoFileHandover as the production Host answers before the composition

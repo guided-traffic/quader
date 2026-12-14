@@ -90,6 +90,8 @@ type Dispatcher struct {
 	bound map[string]formats.Format
 	// granted holds the IDs of the formats with a route that declares the download grant ([Dispatcher.DownloadGrantRoute]).
 	granted map[string]bool
+	// xetted holds the IDs of the formats with a route that declares the Xet token ([Dispatcher.XetTokenRoute]).
+	xetted map[string]bool
 	// grantedBelowV2 says that a format that declares BoundRegistry has a route below v2/ that declares the download grant
 	// (R-EP-023): only then does [Dispatcher.DownloadGrantRoute] read the match below /v2/.
 	grantedBelowV2 bool
@@ -119,7 +121,8 @@ func New(o Options) (*Dispatcher, error) {
 	}
 	d := &Dispatcher{
 		o: o, formats: map[string]formats.Format{}, keyed: map[string]bool{}, tokened: map[string]bool{}, hubbed: map[string]bool{},
-		bound: map[string]formats.Format{}, granted: map[string]bool{}, registries: map[string]formats.Format{}, files: map[string]formats.Format{},
+		bound: map[string]formats.Format{}, granted: map[string]bool{}, xetted: map[string]bool{}, registries: map[string]formats.Format{},
+		files: map[string]formats.Format{},
 	}
 	for _, f := range o.Formats() {
 		for _, p := range f.Descriptor().BoundPaths {
@@ -147,6 +150,7 @@ func New(o Options) (*Dispatcher, error) {
 		d.tokened[id] = slices.ContainsFunc(routes, func(r formats.Route) bool { return r.TokenScheme })
 		d.hubbed[id] = slices.ContainsFunc(routes, func(r formats.Route) bool { return r.HubTokenSpelling })
 		d.granted[id] = slices.ContainsFunc(routes, func(r formats.Route) bool { return r.DownloadGrant })
+		d.xetted[id] = slices.ContainsFunc(routes, func(r formats.Route) bool { return r.XetToken })
 	}
 	return d, nil
 }
@@ -199,6 +203,33 @@ func (d *Dispatcher) DownloadGrantRoute(r *http.Request) bool {
 	}
 	route := d.matchedRoute(r, d.granted)
 	return route != nil && route.DownloadGrant
+}
+
+// XetTokenRoute reports whether the request reaches a route that declares [formats.Route.XetToken] (ADR-486): a Xet read route of the
+// Hugging Face format (formats/huggingface.md R-HF-029, R-HF-034). The authentication stage asks it to know where a registry token outside
+// /v2/ is a credential and where an expired grant answers 403, with the same match as [Dispatcher.APIKeyRoute], so the stage and the
+// dispatcher agree on the route. A format without such a route costs a map lookup.
+func (d *Dispatcher) XetTokenRoute(r *http.Request) bool {
+	route := d.matchedRoute(r, d.xetted)
+	return route != nil && route.XetToken
+}
+
+// xetCeiling holds a request a Xet token authenticated to the token's one grant entry (formats/huggingface.md R-HF-029, ADR-486): the
+// repository and the package the route names, with pull for a read and push for a write. A Xet token's grant is a further ceiling, as a
+// registry token's below /v2/; a package outside it answers as a package the caller may not see. Every other request passes.
+func xetCeiling(ctx context.Context, route *formats.Route, params formats.Params, key qname.Repo) error {
+	g := caller.PrincipalFrom(ctx).Credential.Registry
+	if g == nil || !route.XetToken {
+		return nil
+	}
+	action := "pull"
+	if route.Action != formats.ActionRead {
+		action = "push"
+	}
+	if route.PackageParam != "" && g.Allows(key, params.Get(route.PackageParam), action) {
+		return nil
+	}
+	return errs.NotFoundBecause("the Xet token does not reach the package")
 }
 
 // servedHere reports whether the request's endpoint serves packages and the route family of its path (R-EP-005); without an endpoint
@@ -397,6 +428,10 @@ func (d *Dispatcher) serveRoute(w http.ResponseWriter, r *http.Request, f format
 			fail(dec.Err())
 			return
 		}
+	}
+	if err := xetCeiling(ctx, route, params, key); err != nil {
+		fail(err)
+		return
 	}
 	if d.o.Writes != nil && route.Kind.RequestKind() == formats.KindWrite {
 		if err := d.o.Writes.RefuseWrite(ctx); err != nil {

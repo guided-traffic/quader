@@ -36,6 +36,7 @@ const (
 	RouteXetWritePost  = "huggingface.xet_write.post"
 	RouteXetReadToken  = "huggingface.xet_read_token.get" //nolint:gosec // G101: the name of a route, not a credential
 	RouteXetRecon      = "huggingface.xet_reconstruction.get"
+	RouteXetReconV2    = "huggingface.xet_reconstruction_v2.get"
 	RouteXetXorb       = "huggingface.xet_xorb.get"
 	RouteModelPage     = "huggingface.model_page.get"
 	RouteCommitPage    = "huggingface.commit_page.get"
@@ -50,6 +51,7 @@ const (
 	xetWritePath  = "api/xet/write"
 	xetReadPath   = "api/xet/read"
 	xetRecon      = "v1/reconstructions"
+	xetReconV2    = "v2/reconstructions"
 	xetXorbs      = "xorbs"
 	paramSession  = "session"
 	paramObject   = "oid"
@@ -146,17 +148,29 @@ func (f Format) l3Routes() []formats.Route {
 		{
 			Name: RouteXetReadToken, Method: http.MethodGet, Template: "/api/models/{model...}/xet-read-token/{rev}",
 			Examples: []string{"api/models/acme/tiny/xet-read-token/main"},
-			Action:   formats.ActionRead, Kind: formats.Computed, PackageParam: paramModel, Handler: f.notServed, Match: matchModel(opXetReadToken),
+			Action:   formats.ActionRead, Kind: formats.Volatile, PackageParam: paramModel, Handler: f.xetReadToken, Match: matchModel(opXetReadToken),
 		},
 		{
-			Name: RouteXetRecon, Method: http.MethodGet, Template: "/api/xet/read/{org}/{name}/v1/reconstructions/{hash}",
-			Examples: []string{"api/xet/read/acme/tiny/v1/reconstructions/" + exampleSHA256},
-			Action:   formats.ActionRead, Kind: formats.Metadata, PackageParam: paramModel, Handler: f.notServed, Match: matchXetRead(xetRecon, false),
+			// Every Xet read is volatile (Q-HF-100): a token, a grant's link and a xorb are answers for one caller, never kept by a
+			// Bastion or a cache. The Xet token of xet-read-token reads here (R-HF-034, Q-HF-69); each xorb's link carries a grant of 3,600 s of the
+			// Quader token the Xet token narrows, so that a long download outlives the token (R-EP-021).
+			Name: RouteXetRecon, Method: http.MethodGet, Template: "/api/xet/read/{model...}/{commit}/v1/reconstructions/{hash}",
+			Examples: []string{"api/xet/read/acme/tiny/" + refExampleCommit + "/v1/reconstructions/" + exampleSHA256},
+			Action:   formats.ActionRead, Kind: formats.Volatile, PackageParam: paramModel, XetToken: true, RegistryTokenGrant: true,
+			DownloadGrantTTL: xetGrantTTL, Handler: f.xetReconstruction, Match: matchXetRead(xetRecon),
 		},
 		{
-			Name: RouteXetXorb, Method: http.MethodGet, Template: "/api/xet/read/{org}/{name}/xorbs/{hash}/{n}",
-			Examples: []string{"api/xet/read/acme/tiny/xorbs/" + exampleSHA256 + "/0"},
-			Action:   formats.ActionRead, Kind: formats.Computed, PackageParam: paramModel, Handler: f.notServed, Match: matchXetRead(xetXorbs, true),
+			Name: RouteXetReconV2, Method: http.MethodGet, Template: "/api/xet/read/{model...}/{commit}/v2/reconstructions/{id}",
+			Examples: []string{"api/xet/read/acme/tiny/" + refExampleCommit + "/v2/reconstructions/" + exampleSHA256},
+			Action:   formats.ActionRead, Kind: formats.Volatile, PackageParam: paramModel, XetToken: true, Handler: f.xetNoV2,
+			Match: matchXetRead(xetReconV2),
+		},
+		{
+			// A xorb's link is read with the grant of its reconstruction alone (R-EP-021): hf_xet sends it no credential.
+			Name: RouteXetXorb, Method: http.MethodGet, Template: "/api/xet/read/{model...}/{commit}/xorbs/{hash}/{n}",
+			Examples: []string{"api/xet/read/acme/tiny/" + refExampleCommit + "/xorbs/" + exampleSHA256 + "/0"},
+			Action:   formats.ActionRead, Kind: formats.Volatile, PackageParam: paramModel, XetToken: true, DownloadGrant: true,
+			Handler: f.xetXorb, Match: matchXetRead(xetXorbs),
 		},
 		{
 			Name: RouteModelPage, Method: http.MethodGet, Template: "/{org}/{name}", Examples: []string{"acme/tiny"},
@@ -284,40 +298,6 @@ func matchXetWrite(escaped string) (formats.Params, bool) {
 		return nil, false
 	}
 	return formats.Params{paramModel: id, paramSession: seg[2]}, true
-}
-
-// matchXetRead takes api/xet/read/{org}/{name}/<word>/{hash}, and with chunk a trailing /{n}: a Xet read (R-HF-034).
-func matchXetRead(word string, chunk bool) func(string) (formats.Params, bool) {
-	return func(escaped string) (formats.Params, bool) {
-		rest, ok := strings.CutPrefix(escaped, xetReadPath+"/")
-		if !ok {
-			return nil, false
-		}
-		seg := strings.SplitN(rest, "/", 3)
-		if len(seg) != 3 {
-			return nil, false
-		}
-		id, ok := localID(seg[0], seg[1])
-		if !ok {
-			return nil, false
-		}
-		tail, ok := strings.CutPrefix(seg[2], word+"/")
-		if !ok {
-			return nil, false
-		}
-		parts := strings.Split(tail, "/")
-		p := formats.Params{paramModel: id, paramXetHash: parts[0]}
-		switch {
-		case !hexOf(parts[0], 64):
-			return nil, false
-		case chunk && len(parts) == 2 && decimal(parts[1]):
-			p[paramXetChunk] = parts[1]
-			return p, true
-		case !chunk && len(parts) == 1:
-			return p, true
-		}
-		return nil, false
-	}
 }
 
 // matchPage takes {org}/{name}, and with commit {org}/{name}/commit/{commit}: the model's and the commit's page (R-HF-037).

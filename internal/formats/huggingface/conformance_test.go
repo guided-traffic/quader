@@ -2,6 +2,8 @@ package huggingface
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"net/http"
 	"strings"
@@ -50,7 +52,7 @@ func canonicalOf(example string) (string, bool) {
 // The reasons of the routes of R-HF-021 that answer before their packages build them.
 const (
 	notBuiltYet  = "a write the format does not build yet answers 501 and changes nothing (R-HF-021); its package adds the case"
-	notServedYet = "a Xet read or a page the format does not serve yet answers 404 EntryNotFound (R-HF-021, R-HF-008); its package adds the case"
+	notServedYet = "a page the format does not serve yet answers 404 EntryNotFound (R-HF-021, R-HF-008); its package adds the case"
 )
 
 // serveChange is a change case's request through the format's route: it fails unless the route answers 200.
@@ -161,12 +163,31 @@ func localContent(file func(commit, path string) string) []formattest.ContentCas
 		{Name: "local file in LFS", Path: file(refusedCommit, "model.gguf"), Seed: seed},
 		{Name: "HEAD of a local file", Method: http.MethodHead, Path: file("main", "model.gguf"), Seed: seed},
 		{Name: "local file the commit lacks", Path: file("main", "nope.bin"), Seed: seed, Status: http.StatusNotFound},
-		{Name: "Xet read token", Path: "api/models/" + testModel + "/xet-read-token/main", Seed: seed, Status: http.StatusNotFound},
-		{Name: "Xet reconstruction", Path: "api/xet/read/" + testModel + "/v1/reconstructions/" + exampleSHA256, Seed: seed, Status: http.StatusNotFound},
-		{Name: "Xet xorb", Path: "api/xet/read/" + testModel + "/xorbs/" + exampleSHA256 + "/0", Seed: seed, Status: http.StatusNotFound},
+		{Name: "local Xet read token", Path: "api/models/" + testModel + "/xet-read-token/v1.0", Seed: seed},
+		{Name: "local Xet reconstruction", Path: xetCase(keptCommit, "v1/reconstructions/"+weightsSHA256(keptCommit)), Seed: seed},
+		{Name: "local Xet reconstruction by v2", Path: xetCase(keptCommit, "v2/reconstructions/"+weightsSHA256(keptCommit)), Seed: seed, Status: http.StatusNotImplemented},
+		{Name: "local Xet reconstruction of a SHA-256 the commit lacks", Path: xetCase(keptCommit, "v1/reconstructions/"+exampleSHA256), Seed: seed, Status: http.StatusNotFound},
+		{Name: "local Xet xorb", Path: xetCase(keptCommit, "xorbs/"+weightsSHA256(keptCommit)+"/0"), Seed: seed},
+		{Name: "local Xet xorb past the file's last", Path: xetCase(keptCommit, "xorbs/"+weightsSHA256(keptCommit)+"/1"), Seed: seed, Status: http.StatusNotFound},
 		{Name: "model page", Path: testModel, Seed: seed, Status: http.StatusNotFound},
 		{Name: "commit page", Path: testModel + "/commit/" + keptCommit, Seed: seed, Status: http.StatusNotFound},
 	}
+}
+
+// xetCase is the path of a Xet read of the fixture's model below the casUrl of a commit (R-HF-034, Q-HF-98).
+func xetCase(commit, tail string) string {
+	return xetReadPath + "/" + testModel + "/" + commit + "/" + tail
+}
+
+// weightsSHA256 is the SHA-256 of the fixture's file in LFS of a commit, the hash its Xet reads name.
+func weightsSHA256(commit string) string {
+	for _, f := range commitFiles(commit) {
+		if f.lfs {
+			sum := sha256.Sum256(f.data)
+			return hex.EncodeToString(sum[:])
+		}
+	}
+	panic("no file in LFS")
 }
 
 // conformance is the fixture of the kit (R-HF-001 to R-HF-021): every read route over a remote repository of the fixture's Hub and over a
@@ -228,13 +249,20 @@ func conformance() formattest.Fixture {
 			{Name: "HEAD of a file", Method: http.MethodHead, Path: file(refusedCommit, "model.gguf"), Remote: onRemote()},
 			{Name: "file the commit lacks", Path: file(refusedCommit, "nope.bin"), Remote: onRemote(), Status: http.StatusNotFound},
 			{Name: "whoami of an anonymous caller", Path: whoamiPath, Remote: onRemote(), Status: http.StatusUnauthorized},
+			{Name: "Xet read token", Path: "api/models/" + testModel + "/xet-read-token/v1.0", Remote: onRemote()},
+			{Name: "Xet reconstruction", Path: xetCase(keptCommit, "v1/reconstructions/"+weightsSHA256(keptCommit)), Remote: onRemote()},
+			// The kit's remote engine caches nothing (MemRemote.Cached): a remote's stored xorb is TestR_HF_034_….
+			{
+				Name: "Xet xorb of a file not stored yet", Path: xetCase(keptCommit, "xorbs/"+weightsSHA256(keptCommit)+"/0"), Remote: onRemote(),
+				Status: http.StatusServiceUnavailable,
+			},
 		}, localContent(file)...),
 		OptionNames: []string{"HF_TOKEN", "--token"},
 		NoContent: map[string]string{
-			RoutePathsInfo:    "a POST, which the checks of a document's headers and of a Bastion's kept answers do not send: its case here only refuses, TestR_HF_005_PathsInfoAnswersFromTheListing serves it",
-			RouteWhoami:       "the kit's caller is anonymous, and whoami answers 401 to an anonymous caller (R-HF-009); TestR_HF_009_WhoamiNamesTheCaller serves it signed in",
-			RouteXetReadToken: notServedYet, RouteXetRecon: notServedYet, RouteXetXorb: notServedYet,
-			RouteModelPage: notServedYet, RouteCommitPage: notServedYet,
+			RoutePathsInfo:  "a POST, which the checks of a document's headers and of a Bastion's kept answers do not send: its case here only refuses, TestR_HF_005_PathsInfoAnswersFromTheListing serves it",
+			RouteWhoami:     "the kit's caller is anonymous, and whoami answers 401 to an anonymous caller (R-HF-009); TestR_HF_009_WhoamiNamesTheCaller serves it signed in",
+			RouteXetReconV2: "answers 501 alone, on which hf_xet asks v1 (R-HF-034); its case is local Xet reconstruction by v2",
+			RouteModelPage:  notServedYet, RouteCommitPage: notServedYet,
 		},
 		NoRevision: map[string]string{
 			RoutePreupload:    "the preupload reads the branch's head and answers each file's upload mode, and writes nothing (R-HF-024)",

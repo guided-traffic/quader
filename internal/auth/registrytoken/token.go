@@ -117,6 +117,8 @@ type Claims struct {
 	// Repo is set on a blob token only (malware-scanning.md R-MAL-006, blob.go): the one repository that holds its blob, whose
 	// item the scan listener's blob route requires. Digest is then the blob's.
 	Repo qname.Repo
+	// Xet marks a Xet token (formats/huggingface.md R-HF-029, xet.go): readable as the claim x, one grant entry, XetLifetime.
+	Xet bool
 }
 
 // wire is the JSON of the claims. The names are short because the token travels in every request.
@@ -138,6 +140,8 @@ type wire struct {
 	Digest string `json:"d,omitempty"`
 	// The repository of a blob token (R-MAL-006).
 	Repo string `json:"rp,omitempty"`
+	// The kind Xet (R-HF-029).
+	Xet bool `json:"x,omitempty"`
 }
 
 type wireEntry struct {
@@ -153,6 +157,7 @@ type readable struct {
 	ExpiresAt int64       `json:"exp"`
 	Grant     []wireEntry `json:"g,omitempty"`
 	System    string      `json:"s,omitempty"`
+	Xet       bool        `json:"x,omitempty"`
 }
 
 // sealed are the claims that are sealed: everything that names the installation, the principal or its token.
@@ -171,7 +176,7 @@ type sealed struct {
 }
 
 func (w wire) split() (readable, sealed) {
-	return readable{Anonymous: w.Anonymous, ExpiresAt: w.ExpiresAt, Grant: w.Grant, System: w.System},
+	return readable{Anonymous: w.Anonymous, ExpiresAt: w.ExpiresAt, Grant: w.Grant, System: w.System, Xet: w.Xet},
 		sealed{
 			Kind: w.Kind, Principal: w.Principal, TokenID: w.TokenID, TokenType: w.TokenType, TokenHash: w.TokenHash,
 			Endpoint: w.Endpoint, IssuedAt: w.IssuedAt, Catalog: w.Catalog, ScanID: w.ScanID, Digest: w.Digest, Repo: w.Repo,
@@ -182,7 +187,7 @@ func joined(r readable, s sealed) wire {
 	return wire{
 		Anonymous: r.Anonymous, Kind: s.Kind, Principal: s.Principal, TokenID: s.TokenID, TokenType: s.TokenType,
 		TokenHash: s.TokenHash, Endpoint: s.Endpoint, IssuedAt: s.IssuedAt, ExpiresAt: r.ExpiresAt, Grant: r.Grant,
-		Catalog: s.Catalog, System: r.System, ScanID: s.ScanID, Digest: s.Digest, Repo: s.Repo,
+		Catalog: s.Catalog, System: r.System, ScanID: s.ScanID, Digest: s.Digest, Repo: s.Repo, Xet: r.Xet,
 	}
 }
 
@@ -260,7 +265,7 @@ func (s *Signer) Issue(c Claims) (string, error) {
 	w := wire{
 		Anonymous: c.Anonymous, Kind: c.PrincipalKind, Principal: c.PrincipalID, Endpoint: c.Endpoint,
 		IssuedAt: c.IssuedAt.Unix(), ExpiresAt: c.ExpiresAt.Unix(), Catalog: c.Grant.Catalog,
-		System: c.System, ScanID: c.ScanID, Digest: c.Digest,
+		System: c.System, ScanID: c.ScanID, Digest: c.Digest, Xet: c.Xet,
 	}
 	if !c.Repo.IsZero() {
 		w.Repo = c.Repo.String()
@@ -444,7 +449,7 @@ func claimsOf(kid string, w wire) (Claims, error) {
 		KeyID: kid, Anonymous: w.Anonymous, PrincipalKind: w.Kind, PrincipalID: w.Principal, Endpoint: w.Endpoint,
 		IssuedAt: time.Unix(w.IssuedAt, 0), ExpiresAt: time.Unix(w.ExpiresAt, 0),
 		Binding: Binding{TokenID: w.TokenID, TokenType: w.TokenType}, Grant: Grant{Catalog: w.Catalog},
-		System: w.System, ScanID: w.ScanID, Digest: w.Digest,
+		System: w.System, ScanID: w.ScanID, Digest: w.Digest, Xet: w.Xet,
 	}
 	if w.Repo != "" {
 		repo, err := qname.ParseRepo(w.Repo)
@@ -484,6 +489,11 @@ func (c Claims) check() error {
 		return fmt.Errorf("%w: the lifetime is not between 1 s and %s", ErrMalformed, MaxLifetime)
 	case len(c.Grant.Entries) > MaxEntries:
 		return fmt.Errorf("%w: more than %d grant entries", ErrMalformed, MaxEntries)
+	}
+	if c.Xet {
+		if err := c.checkXet(); err != nil {
+			return err
+		}
 	}
 	switch c.System {
 	case "":

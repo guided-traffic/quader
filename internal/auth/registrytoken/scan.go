@@ -62,8 +62,11 @@ func (s *Signer) ForScans(pullTimeout time.Duration, tool string) (*Signer, erro
 }
 
 // boundOf is the longest span the claims may have: the scan lifetime for a scan token of an image, the blob lifetime for a blob
-// token, oci.token_lifetime for every other.
+// token, XetLifetime for a Xet token, oci.token_lifetime for every other.
 func (s *Signer) boundOf(c Claims) time.Duration {
+	if c.Xet {
+		return XetLifetime
+	}
 	switch c.System {
 	case "":
 		return s.lifetime

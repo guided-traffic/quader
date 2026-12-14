@@ -385,7 +385,8 @@ Priority: **MVP** · Covers: BEYOND-030
 
 - A **transfer** is the answer to a `GET` (not `HEAD`) on a route whose kind is `Download` (`formats.RouteKind`, R-ARCH-008) or of a
   file on `/files/` (not a folder listing), that writes a body: `200`, or `206` for any range. A `304`, a refusal and a `HEAD` are
-  none. The mechanics of this page also call a transfer *a download* (the check before a download starts, the download's lease, its
+  none. So is a ranged read of a stored item through `ItemStore.OpenRange` on a route of any kind, the bytes of a Hugging Face xorb
+  ([formats/huggingface.md](formats/huggingface.md) R-HF-034): it is admitted when the format opens the range, before its status line. The mechanics of this page also call a transfer *a download* (the check before a download starts, the download's lease, its
   pacing).
 - **What a person calls a download is many transfers** (decision 23, the owner's rule of 2026-11-26): a pull of an image is a
   manifest, a config and a transfer per layer; an install is a transfer per package. The figure that counts transfers at once is

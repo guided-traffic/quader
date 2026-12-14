@@ -12,11 +12,16 @@ import (
 
 // remoteHost is a kit host of a remote repository over the fixture's Hub m.
 func remoteHost(m *formattest.MemRemote, o formattest.HostOptions) *formattest.Host {
+	return remoteHostOf(Format{}, m, o)
+}
+
+// remoteHostOf is remoteHost of the format f.
+func remoteHostOf(f Format, m *formattest.MemRemote, o formattest.HostOptions) *formattest.Host {
 	o.Class, o.RemoteURL, o.Remote = formats.Remote, hubURL, m
 	if o.Data == nil {
 		o.Data = &memStore{}
 	}
-	return formattest.NewHost(Format{}, o)
+	return formattest.NewHost(f, o)
 }
 
 // TestR_REPO_065_WhatAProbeOfHuggingFaceIs: a GET or HEAD of a model info, of the default revision or of a named one, tells the host of

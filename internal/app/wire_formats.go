@@ -623,6 +623,14 @@ func (a *App) wireFormatHost(_ context.Context, in infra, fm formatsArea, repo r
 	if grants != nil {
 		hostOpts.Grants = grants
 	}
+	// The Xet access tokens of a Hugging Face client (R-HF-029, wire_xet.go), set only where the ring is.
+	xet, err := a.xetTokens()
+	if err != nil {
+		return formatHostArea{}, err
+	}
+	if xet != nil {
+		hostOpts.XetTokens = xet
+	}
 	// A nil pointer in an interface would not be nil: the session service is set only where it was built.
 	if a.uploads != nil {
 		hostOpts.Uploads = a.uploads

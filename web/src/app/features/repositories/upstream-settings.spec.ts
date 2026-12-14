@@ -162,13 +162,13 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
 
     it('R-HF-014 the largest file holds the format default; it is written only where it differs, and always on the edit form', () => {
       const hf = upstreamDefaultsOf(HUGGINGFACE_FORMAT);
-      expect(hf.maxArtifactBytes).toBe(50_000_000_000);
+      expect(hf.maxArtifactBytes).toBe(161_061_273_600);
       const hub = (over: Partial<UpstreamForm>): UpstreamForm => ({ ...initialUpstream(HUGGINGFACE_FORMAT), ...over });
       expect(upstreamOf(hub({}), hf, 'sparse')).toEqual({});
-      expect(upstreamOf(hub({ maxArtifactBytes: 50_000_000_000 }), hf, 'sparse')).toEqual({});
+      expect(upstreamOf(hub({ maxArtifactBytes: 161_061_273_600 }), hf, 'sparse')).toEqual({});
       expect(upstreamOf(hub({ maxArtifactBytes: 2_000_000_000 }), hf, 'sparse')).toEqual({ limits: { maxArtifactBytes: 2_000_000_000 } });
       // The edit form names the member, an emptied field as the format default, so the merge patch carries only a change.
-      expect(upstreamOf(hub({ maxArtifactBytes: null }), hf, 'structural')['limits']).toEqual({ maxArtifactBytes: 50_000_000_000 });
+      expect(upstreamOf(hub({ maxArtifactBytes: null }), hf, 'structural')['limits']).toEqual({ maxArtifactBytes: 161_061_273_600 });
       // The test of the connection sends no limit: it fetches nothing.
       expect(upstreamTestBody(hub({ maxArtifactBytes: 2_000_000_000 }), HUGGINGFACE_FORMAT)['remote']).not.toHaveProperty('limits');
       const stored = { key: 'hf', class: 'remote', format: 'huggingface', remote: { url: 'https://huggingface.co/', limits: { maxArtifactBytes: 7 } } };
@@ -805,9 +805,9 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
       type(control(r.root, 'f-remote-password'), '');
       await settle(r.fixture);
       expect(created(r, HUGGINGFACE_FORMAT)).toEqual({});
-      // The largest file stands in Upstream details with the format default in it, as wide as eleven digits.
+      // The largest file stands in Upstream details with the format default in it, as wide as twelve digits.
       const limit = r.root.querySelector<HTMLInputElement>('.upstream-details #f-remote-limits-maxArtifactBytes')!;
-      expect(limit.value).toBe('50000000000');
+      expect(limit.value).toBe('161061273600');
       expect(limit.classList).toContain('field-w-bytes');
       r.root.querySelector<HTMLButtonElement>('.upstream-details .inline-toggle')!.click();
       await settle(r.fixture);

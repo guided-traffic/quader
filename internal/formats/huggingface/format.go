@@ -64,20 +64,25 @@ const (
 const (
 	metadataTTLSeconds = 600
 	notFoundTTLSeconds = 300
-	// DefaultMaxArtifactBytes is huggingface_hub's own limit of a download by plain HTTP (MAX_HTTP_DOWNLOAD_SIZE).
-	DefaultMaxArtifactBytes int64 = 50_000_000_000
+	// DefaultMaxArtifactBytes is 150 GiB (Q-HF-68): above huggingface_hub's limit of a plain-HTTP download, a file is read by Xet
+	// (R-HF-033), so the cap of a new remote holds the largest single files of the Hub's models.
+	DefaultMaxArtifactBytes int64 = 161_061_273_600
 )
 
 // MaxDocumentBytes bounds a document of the upstream: a model info, the refs, one page of a listing (R-HF-016).
 const MaxDocumentBytes = 16 << 20
 
-// Format implements formats.Format for the Hub's read API.
-type Format struct{ formats.Base }
+// Format implements formats.Format for the Hub's read API. Its one state is the Xet threshold of each replica (R-HF-033), shared by
+// every copy of the value New returns; a Format not made by New reads by Xet above [DefaultXetReadThreshold] alone.
+type Format struct {
+	formats.Base
+	xet *xetBindings
+}
 
 var _ formats.Format = Format{}
 
 // New returns the format.
-func New() Format { return Format{} }
+func New() Format { return Format{xet: &xetBindings{}} }
 
 // Descriptor returns the catalog entry of R-HF-001.
 func (Format) Descriptor() formats.Descriptor {

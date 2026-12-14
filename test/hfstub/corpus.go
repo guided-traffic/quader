@@ -29,6 +29,9 @@ const (
 	ModelGated = "t/gated"
 	// ModelPrivate answers only to the account's token, on every route.
 	ModelPrivate = "t/private"
+	// ModelXet holds XetFile of XetSize bytes and XetSmallFile of XetSmallSize, both in LFS: above and below a Xet read threshold of
+	// 1 MiB (formats/huggingface.md R-HF-033, R-HF-034).
+	ModelXet = "t/xet"
 
 	// TagTiny is the tag of ModelTiny's first commit; it stays when the branch moves.
 	TagTiny = "v1.0"
@@ -41,12 +44,17 @@ const (
 	// LargeStream is how many bytes of LargeFile the CDN sends before it cuts the connection: twice the 64 KiB a remote withholds
 	// from its client until a body is verified (internal/proxy withheldTail), so that the client receives bytes before the cut.
 	LargeStream = 128 << 10
+	// XetFile and XetSmallFile are the files of ModelXet, of XetSize and XetSmallSize bytes.
+	XetFile      = "model-2m.safetensors"
+	XetSize      = 2 << 20
+	XetSmallFile = "small-512k.safetensors"
+	XetSmallSize = 512 << 10
 	// DefaultBranch is the branch a request without a revision reads.
 	DefaultBranch = "main"
 )
 
 // modelNames lists the corpus in the order /-/stub/models shows it.
-var modelNames = []string{ModelTiny, ModelGGUF, ModelLarge, ModelPaged, ModelGated, ModelPrivate}
+var modelNames = []string{ModelTiny, ModelGGUF, ModelLarge, ModelPaged, ModelGated, ModelPrivate, ModelXet}
 
 // File is a file of a commit as the stub serves it. Body is shorter than Size only for LargeFile, whose answer is cut.
 type File struct {
@@ -142,6 +150,7 @@ func defaultCorpus() map[string]*model {
 		{id: ModelPaged, library: "transformers", tags: []string{"transformers"}, build: pagedFiles},
 		{id: ModelGated, gated: true, library: "transformers", tags: []string{"transformers", "safetensors"}, build: weightsFiles(ModelGated)},
 		{id: ModelPrivate, private: true, library: "transformers", tags: []string{"transformers", "safetensors"}, build: weightsFiles(ModelPrivate)},
+		{id: ModelXet, library: "transformers", tags: []string{"safetensors"}, build: xetFiles},
 	}
 	out := make(map[string]*model, len(defs))
 	for _, m := range defs {
@@ -427,4 +436,16 @@ func weightsFiles(id string) func(gen int) []fileSpec {
 	return func(gen int) []fileSpec {
 		return []fileSpec{{path: "config.json", body: gpt2Config(id, gen)}, {path: "model.safetensors", body: safetensors(id, 1)}}
 	}
+}
+
+// xetFiles are XetFile and XetSmallFile, bytes of a pattern of the generation: byte i is (i·31 + gen) mod 251, so no chunk repeats another.
+func xetFiles(gen int) []fileSpec {
+	body := func(n int) []byte {
+		b := make([]byte, n)
+		for i := range b {
+			b[i] = byte((i*31 + gen) % 251) //nolint:gosec // G115: a remainder of 251 fits a byte
+		}
+		return b
+	}
+	return []fileSpec{{path: XetFile, body: body(XetSize)}, {path: XetSmallFile, body: body(XetSmallSize)}}
 }

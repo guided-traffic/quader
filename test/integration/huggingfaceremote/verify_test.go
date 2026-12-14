@@ -47,7 +47,8 @@ func TestR_HF_007_AFileWithOneWrongByteIsNeverStored(t *testing.T) {
 
 // TestR_HF_008_NoXetSignalReachesAClient: the stub sends every Xet signal of the live capture (X-Xet-Hash, X-Xet-Refresh-Route, Link
 // rel="xet-auth" and "xet-reconstruction-info" on an LFS file's redirect, xetHash in the tree and in the siblings with blobs=true);
-// no answer of Quader on the routes a client with hf_xet reads carries one, and xet-read-token answers 404. Integration, shard c;
+// no answer of Quader on the routes a client with hf_xet reads carries one for a file at or below the Xet threshold, and Quader asks the
+// upstream for no Xet token (Quader's own Xet read of a larger file is TestR_HF_034_ARemotesFileIsReadByXet). Integration, shard c;
 // documents and one file of a few hundred bytes.
 func TestR_HF_008_NoXetSignalReachesAClient(t *testing.T) {
 	e := newEnv(t, nil)
@@ -64,7 +65,6 @@ func TestR_HF_008_NoXetSignalReachesAClient(t *testing.T) {
 		{http.MethodHead, hfstub.ModelTiny + "/resolve/main/model.safetensors", http.StatusOK},
 		{http.MethodGet, hfstub.ModelTiny + "/resolve/main/model.safetensors", http.StatusOK},
 		{http.MethodGet, hfstub.ModelTiny + "/resolve/" + c.SHA + "/model.safetensors", http.StatusOK},
-		{http.MethodGet, "api/models/" + hfstub.ModelTiny + "/xet-read-token/" + c.SHA, http.StatusNotFound},
 	} {
 		got := e.do(r, a.method, repo, a.path)
 		if got.Status != a.status {

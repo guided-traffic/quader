@@ -101,6 +101,9 @@ type Host interface {
 	// DownloadGrants puts the download grant of the request's token on a URL of a route that declares Route.DownloadGrant
 	// (endpoints.md R-EP-021, ADR-340). A host that has not wired it answers [NoDownloadGrants], so a format never meets nil.
 	DownloadGrants() DownloadGrants
+	// XetTokens issues the Xet access token of a Hugging Face client (formats/huggingface.md R-HF-029, ADR-486). A host that has not
+	// wired it answers [NoXetTokens], so a format never meets nil.
+	XetTokens() XetTokens
 	// Files hands a request to another repository of the request's project whose format serves its reads at /files/, decided for the
 	// request's caller (formats/npm.md R-NPM-034, ADR-525). A host that has not wired it answers [NoFileHandover], so a format never
 	// meets nil.
@@ -297,6 +300,10 @@ type ItemStore interface {
 	Check(ctx context.Context, rq *Request, it Item) error
 	// Open reads the content of an item through the verifying reader, whole.
 	Open(ctx context.Context, it Item) (io.ReadCloser, error)
+	// OpenRange reads length bytes of an item's content from offset, as stored: a range cannot be verified (H-11). The caller has run
+	// Check first; a range beyond the content is an error. A format that serves a body it builds from parts of a stored file reads
+	// them by it (a Hugging Face xorb, formats/huggingface.md R-HF-034).
+	OpenRange(ctx context.Context, it Item, offset, length int64) (io.ReadCloser, error)
 	// RecordDownload counts a download of an item that the format answered with the same bytes from a stored document of its
 	// own, not through Serve: a remote OCI tag's manifest, answered from its metadata entry, is a download of the item that holds
 	// the manifest under its digest (R-STOR-015, R-API-079). The caller has written the whole body with 200; a HEAD, a 304 and a

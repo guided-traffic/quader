@@ -55,6 +55,11 @@ func (s *Stage) byGrant(r *http.Request, path string, ep EndpointRules) (Result,
 		return counted("malformed")
 	}
 	id, err := s.o.Grants.Verify(s.grantHost(r), r.URL.EscapedPath(), r.URL.RawQuery)
+	if errors.Is(err, downloadgrant.ErrExpired) && ep.XetTokenRoute != nil && ep.XetTokenRoute(r) {
+		// A xorb link that has expired answers 403, on which hf_xet asks for the reconstruction again (formats/huggingface.md R-HF-034).
+		// It is no failed credential of the address: a long download meets links that expired on its way, one per xorb.
+		return s.fail(MethodGrant, "expired", errs.E(errs.Forbidden, errs.CodeInvalidGrant, "The download grant has expired; ask for the reconstruction again."))
+	}
 	if err != nil {
 		return counted(grantRejection(err))
 	}

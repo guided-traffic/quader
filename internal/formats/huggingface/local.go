@@ -590,7 +590,7 @@ func localListingOf(ctx context.Context, rq *formats.Request, id, rev string) (*
 
 // localFile answers GET and HEAD of a file of a local commit (R-HF-006): a HEAD from the listing, a GET with the stored item. A file the
 // commit lists and the repository does not hold answers as a file the commit lacks.
-func localFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter, id, rev, file string) error {
+func (f Format) localFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter, id, rev, file string) error {
 	l, err := localListingOf(ctx, rq, id, rev)
 	if err != nil {
 		return err
@@ -608,7 +608,7 @@ func localFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter, 
 		return entryNotFound(commit, file)
 	}
 	if rq.Method == http.MethodHead {
-		writeFileHeaders(w, commit, e)
+		f.writeFileHeaders(rq, w, id, commit, e)
 		w.WriteHeader(http.StatusOK)
 		return nil
 	}

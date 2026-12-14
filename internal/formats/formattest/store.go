@@ -805,6 +805,17 @@ func (s itemStore) Open(_ context.Context, it formats.Item) (io.ReadCloser, erro
 	return io.NopCloser(bytes.NewReader(rec.data)), nil
 }
 
+func (s itemStore) OpenRange(_ context.Context, it formats.Item, offset, length int64) (io.ReadCloser, error) {
+	rec, ok := it.Handle.(*itemRec)
+	if !ok {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "The item was not read by this host.")
+	}
+	if offset < 0 || length <= 0 || offset+length > int64(len(rec.data)) {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "A range outside the item's content.")
+	}
+	return io.NopCloser(bytes.NewReader(rec.data[offset : offset+length])), nil
+}
+
 // memSpool is a spooled body held in memory.
 type memSpool struct {
 	data []byte

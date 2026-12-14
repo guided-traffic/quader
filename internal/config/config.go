@@ -49,6 +49,8 @@ type Config struct {
 	Deb Deb `yaml:"deb"`
 	// The Ansible Galaxy format's limits and retention (ansible.go).
 	Ansible Ansible `yaml:"ansible"`
+	// The Hugging Face format's Xet reads (huggingface.go).
+	HuggingFace HuggingFace `yaml:"huggingface"`
 
 	// The M4 section: the GitLab CI OIDC federation (ci.go).
 	CI CI `yaml:"ci"`

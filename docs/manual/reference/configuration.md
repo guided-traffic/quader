@@ -475,6 +475,17 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 
 </details>
 
+## `huggingface`
+
+<details>
+<summary>1 key</summary>
+
+| Key and variable | Type and default | Description |
+|---|---|---|
+| `huggingface.xet_read_threshold` `QUADER_HUGGINGFACE_XET_READ_THRESHOLD` | size, 1MiB to 50GB; default `48828125KiB` | Size above which the HEAD of a Hugging Face file carries the Xet signals (X-Xet-Hash, Link rel=xet-auth), so that hf with hf\_xet reads it by Xet; a file at or below it is read by plain HTTP. The default is huggingface\_hub's own limit of a plain-HTTP download, 50,000,000,000 bytes. |
+
+</details>
+
 ## `jobs`
 
 <details>

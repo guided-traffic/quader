@@ -162,7 +162,7 @@ func wireOf(c Claims) wire {
 	w := wire{
 		Anonymous: c.Anonymous, Kind: c.PrincipalKind, Principal: c.PrincipalID, Endpoint: c.Endpoint,
 		IssuedAt: c.IssuedAt.Unix(), ExpiresAt: c.ExpiresAt.Unix(), Catalog: c.Grant.Catalog,
-		System: c.System, ScanID: c.ScanID, Digest: c.Digest, TokenID: c.Binding.TokenID, TokenType: c.Binding.TokenType,
+		System: c.System, ScanID: c.ScanID, Digest: c.Digest, TokenID: c.Binding.TokenID, TokenType: c.Binding.TokenType, Xet: c.Xet,
 	}
 	if !c.Repo.IsZero() {
 		w.Repo = c.Repo.String()

@@ -1060,7 +1060,7 @@ func checkFilesRoute(d Descriptor, r *Route) error {
 		return fmt.Errorf("%q: route %q has the method %s; a format whose protocol is /files/ is handed only a file's GET and HEAD (Q-ARCH-1172)", d.ID, r.Name, r.Method)
 	case len(r.Classes) == 0 || slices.Contains(r.Classes, Local):
 		return fmt.Errorf("%q: route %q serves the class local; a format whose protocol is /files/ is handed only the reads of its remote and virtual repositories (Q-ARCH-1172)", d.ID, r.Name)
-	case r.APIKey || r.TokenScheme || r.HubTokenSpelling || r.DownloadGrant || r.Identity:
+	case r.APIKey || r.TokenScheme || r.HubTokenSpelling || r.DownloadGrant || r.XetToken || r.Identity:
 		return fmt.Errorf("%q: route %q declares a credential, a grant or an identity, which the authentication stage reads only below /api/<id>/, a prefix a format whose protocol is /files/ has none of (Q-ARCH-1172)", d.ID, r.Name)
 	}
 	return nil
@@ -1091,6 +1091,9 @@ const MaxDownloadGrantTTL = 24 * time.Hour
 // need the grant; the first only where a registry token arrives, a route of a format that declares BoundRegistry below v2/, and the
 // life at most [MaxDownloadGrantTTL].
 func checkDownloadGrant(d Descriptor, r *Route) error {
+	if r.XetToken {
+		return checkXetToken(d, r)
+	}
 	switch {
 	case !r.DownloadGrant && (r.RegistryTokenGrant || r.DownloadGrantTTL != 0):
 		return fmt.Errorf("%q: route %q gives a registry token's request a grant or its grants a life without declaring the download grant (R-EP-023)", d.ID, r.Name)
@@ -1104,6 +1107,26 @@ func checkDownloadGrant(d Descriptor, r *Route) error {
 		return fmt.Errorf("%q: route %q gives its grants a life of %s, which is not between 0 and %s (R-EP-023)", d.ID, r.Name, r.DownloadGrantTTL, MaxDownloadGrantTTL)
 	case r.RegistryTokenGrant && (!d.BoundRegistry || !IsBoundRegistryRoute(r)):
 		return fmt.Errorf("%q: route %q gives a registry token's request a grant, but no registry token reaches it: only a route below v2/ of a format that declares BoundRegistry is served below /v2/ (R-EP-023)", d.ID, r.Name)
+	}
+	return nil
+}
+
+// checkXetToken refuses a declaration of the Xet token (formats/huggingface.md R-HF-029, ADR-486) on a route that is no GET or POST and
+// in a format of the registry root, whose routes below /v2/ take every other registry token. Such a route may declare
+// RegistryTokenGrant and a grant's life without the download grant, since its answers mint the grants of other routes' links; a
+// download grant it takes itself is held to the rules of every other route.
+func checkXetToken(d Descriptor, r *Route) error {
+	switch {
+	case r.Method != http.MethodGet && r.Method != http.MethodPost:
+		return fmt.Errorf("%q: route %q (%s) declares the Xet token, which only a GET or a POST takes (ADR-486)", d.ID, r.Name, r.Method)
+	case d.RegistryRoot:
+		return fmt.Errorf("%q: route %q declares the Xet token in a format of the registry root (ADR-486)", d.ID, r.Name)
+	case r.DownloadGrantTTL < 0 || r.DownloadGrantTTL > MaxDownloadGrantTTL:
+		return fmt.Errorf("%q: route %q gives its grants a life of %s, which is not between 0 and %s (R-EP-023)", d.ID, r.Name, r.DownloadGrantTTL, MaxDownloadGrantTTL)
+	case r.DownloadGrantTTL != 0 && !r.RegistryTokenGrant && !r.DownloadGrant:
+		return fmt.Errorf("%q: route %q gives grants a life without minting or taking any (R-EP-023)", d.ID, r.Name)
+	case r.DownloadGrant && (r.Method != http.MethodGet || (r.Kind != Download && r.Kind != Computed && r.Kind != Volatile)):
+		return fmt.Errorf("%q: route %q (%s %s) declares the download grant, which only a GET of the kind download, computed or volatile can (R-EP-021, ADR-486)", d.ID, r.Name, r.Method, r.Kind)
 	}
 	return nil
 }

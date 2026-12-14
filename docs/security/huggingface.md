@@ -2,8 +2,9 @@
 
 Status: specified, built in part: [R-HF-020 to R-HF-039](../spec/formats/huggingface.md#r-hf-020--the-class-local-models-commits-branches-and-tags)
 (packages FC-11 to FC-20 of the formats completion plan). Built: the codecs of Xet's objects
-([R-HF-032](../spec/formats/huggingface.md#r-hf-032--the-codecs-of-xets-objects)), the class local's read path (FC-11), and its upload API
-(FC-12): `create_repo`, `delete_repo`, preupload, the commit with its regular files and with LFS files the model stores, branches and tags.
+([R-HF-032](../spec/formats/huggingface.md#r-hf-032--the-codecs-of-xets-objects)), the class local's read path (FC-11), its upload API
+(FC-12): `create_repo`, `delete_repo`, preupload, the commit with its regular files and with LFS files the model stores, branches and tags,
+and the Xet downloads of both classes ([R-HF-034](../spec/formats/huggingface.md#r-hf-034--a-stored-files-reconstruction), FC-16 and FC-17).
 The LFS and Xet writes answer `501` to a caller who holds their action, `403` or `404` to one who does not, until FC-13 and FC-15. The
 remote class's read path is built; its notes are the spec page's [Security notes](../spec/formats/huggingface.md#security-notes).
 
@@ -86,9 +87,29 @@ caller's own uploads. A caller with `deploy` in one place cannot test by hash wh
 
 ## Xet downloads
 
-A reconstruction answers only for the SHA-256 of a file of the model the caller may read. Its links read ranges of the stored file
-(xorbs synthesized from it, Q-HF-67) without a credential: each carries a download grant (R-EP-021) naming the Quader token the read token
-narrows, alive 3,600 s. An expired grant answers 403, on which hf_xet asks for the reconstruction again with its Xet token.
+```mermaid
+sequenceDiagram
+  participant C as huggingface_hub / hf_xet
+  participant Q as Quader
+  C->>Q: GET xet-read-token/{commit}, HF_TOKEN
+  Q-->>C: Xet token (pull, one model, 900 s, never past HF_TOKEN), casUrl …/api/xet/read/{id}/{commit}
+  C->>Q: GET {casUrl}/v1/reconstructions/{sha256}, the Xet token
+  Q-->>C: terms; each xorb link with a grant of HF_TOKEN, 3,600 s
+  C->>Q: GET {casUrl}/xorbs/{sha256}/{n}?grant, no credential
+  Q-->>C: the xorb's range, read from the stored file after the download's checks
+```
+
+The read token is issued for the Quader token that authenticated the request (a PAT, a SAT or a CI token) or for the anonymous caller;
+a session, a client certificate, a grant or a registry token gets 403, so no credential is stretched into one of longer reach. The Xet
+token reads only below `api/xet/read/`, holds one grant entry the dispatcher checks against the addressed repository and model, and is
+refused below `/v2/`; an OCI registry token is refused on the Xet routes. A reconstruction answers only for the SHA-256 of a file of the
+commit the caller may read, after the commit's delivery rules. Its links read ranges of the stored file (xorbs synthesized from it,
+Q-HF-67) without a credential: each carries a download grant (R-EP-021) naming the Quader token the read token narrows, alive 3,600 s,
+never past that token. A xorb is served after the item's download checks (the malware gate, the vulnerability block, the signature gate,
+`Items.Check`) and as a transfer of the download limits, so a file above the threshold meets the byte budgets as it would by
+`resolve`. An expired grant answers 403 and counts no failed credential, since a long download meets one expired link per xorb; hf_xet
+then asks for the reconstruction again with its Xet token. Every Xet read is `Volatile`: no Bastion or cache keeps a token or a link for
+another caller (Q-HF-100).
 
 ## What this does not cover
 
@@ -96,6 +117,8 @@ narrows, alive 3,600 s. An expired grant answers 403, on which hf_xet asks for t
 - [H-3517](../spec/formats/huggingface.md#h-3517--a-hf_xet-that-checks-hashes-on-download-refuses-quaders-synthesized-xorbs): a hf_xet that checks hashes would refuse the synthesized xorbs.
 - [H-3521](../spec/formats/huggingface.md#h-3521--a-xet-upload-stages-a-file-twice): a Xet upload counts up to twice its size toward the staged bytes.
 - [H-3522](../spec/formats/huggingface.md#h-3522--a-xet-download-of-a-remotes-file-that-is-not-stored-fails-while-the-fetch-outlasts-the-clients-retries): a Xet download of a remote's file not yet stored can fail.
+- [H-3625](../spec/formats/huggingface.md#h-3625--a-xet-download-of-a-remotes-file-not-stored-fails-where-downloadonprobe-is-off): a Xet download of a remote's file not stored fails where `downloadOnProbe` is off.
+- [H-3626](../spec/formats/huggingface.md#h-3626--a-file-above-the-xet-threshold-cannot-be-read-through-a-bastion): a file above the Xet threshold cannot be read through a Bastion.
 - [H-3523](../spec/formats/huggingface.md#h-3523--a-local-models-gross-size-counts-an-unchanged-file-once-per-commit): the gross size counts an unchanged file once per commit.
 - [H-3524](../spec/formats/huggingface.md#h-3524--parallel-lfs-parts-are-taken-one-at-a-time): parallel LFS parts are taken one at a time.
 - [H-3618](../spec/formats/huggingface.md#h-3618--a-models-commits-that-hold-no-file-do-not-come-back-from-the-trash): a model's empty commits do not come back from the trash.
@@ -112,8 +135,7 @@ What makes it real: logs that keep the batch's answer of a pipeline that others 
 
 ### H-3519 · A xorb link reads its range of a file for whoever holds it until it expires
 
-Component: the download grant of a Xet download's links (R-HF-034). Subject: a reader whose links are seen by another. Dormant until
-FC-17 is built. A link reads up to 65,544,000 bytes of the stored file for 3,600 s, without a credential; the grant names the token, so
+Component: the download grant of a Xet download's links (R-HF-034). Subject: a reader whose links are seen by another. Live since FC-17. A link reads up to 65,544,000 bytes of the stored file for 3,600 s, without a credential; the grant names the token, so
 its revocation ends the link at once, and the link reads only what that token may read. The same holds for every download grant
 (H-2961 for Terraform). What makes it real: hf_xet's logs at a debug level that print the URLs [NV], kept where others read them.
 

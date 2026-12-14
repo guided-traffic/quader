@@ -428,7 +428,7 @@ func (f Format) file(ctx context.Context, rq *formats.Request, w http.ResponseWr
 		return err
 	}
 	if isLocal(rq) {
-		return localFile(ctx, rq, w, id, rev, file)
+		return f.localFile(ctx, rq, w, id, rev, file)
 	}
 	commit, ok := CommitOf(rev)
 	if !ok {
@@ -491,7 +491,7 @@ func (w commitWriter) Write(p []byte) (int, error) {
 func (w commitWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 // headFile answers a HEAD of a file from the commit's listing (R-HF-006): the commit, the identity in ETag and X-Linked-Etag, the size
-// in Content-Length and X-Linked-Size, and no Location, Link or X-Xet header.
+// in Content-Length and X-Linked-Size, no Location, and the Xet signals only above the threshold (R-HF-033).
 func (f Format) headFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter, id, commit, file string) error {
 	l, err := readListing(ctx, rq.Host, rq, id, commit)
 	if err != nil {
@@ -504,7 +504,7 @@ func (f Format) headFile(ctx context.Context, rq *formats.Request, w http.Respon
 	if err := withinLimit(rq, e); err != nil {
 		return err
 	}
-	writeFileHeaders(w, commit, e)
+	f.writeFileHeaders(rq, w, id, commit, e)
 	w.WriteHeader(http.StatusOK)
 	p := formats.Probe{Name: id, Version: commit, Files: []formats.Path{{Path: FilePath(id, commit, file)}}}
 	rq.Host.Remote().Probed(ctx, rq, withCard(p, l, id))
@@ -512,8 +512,9 @@ func (f Format) headFile(ctx context.Context, rq *formats.Request, w http.Respon
 }
 
 // writeFileHeaders sets the headers of a file's HEAD from its listing entry (R-HF-006): the commit, the identity in ETag and
-// X-Linked-Etag, the size in Content-Length and X-Linked-Size.
-func writeFileHeaders(w http.ResponseWriter, commit string, e Entry) {
+// X-Linked-Etag, the size in Content-Length and X-Linked-Size, and X-Xet-Hash with the Link to the Xet token of a file above the threshold
+// (R-HF-033).
+func (f Format) writeFileHeaders(rq *formats.Request, w http.ResponseWriter, id, commit string, e Entry) {
 	size := strconv.FormatInt(e.FileSize(), 10)
 	etag := `"` + e.ETag() + `"`
 	h := w.Header()
@@ -524,6 +525,7 @@ func writeFileHeaders(w http.ResponseWriter, commit string, e Entry) {
 	h.Set("X-Linked-Size", size)
 	h.Set("Accept-Ranges", "bytes")
 	h.Set("Content-Type", "application/octet-stream")
+	f.writeXetSignals(rq, w, id, commit, e)
 }
 
 // whoami is GET api/whoami-v2 (R-HF-009): the caller's name, so that hf auth login --token accepts a Quader token; 401 for an anonymous

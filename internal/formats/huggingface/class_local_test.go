@@ -119,8 +119,8 @@ func TestR_HF_020_LocalReadsAnswerFromTheCommitRows(t *testing.T) {
 
 // TestR_HF_021_WriteRoutesServeTheClassLocalAndAnswer501: every write route of R-HF-021 serves the class local alone, so the dispatcher
 // answers it 405 on a remote; on a local repository the LFS and Xet writes answer 501 until their packages build them, and every write
-// answers 400 with create_pr; the Xet reads and pages answer 404 EntryNotFound on every class; git's smart HTTP and other paths below a
-// model's .git match no route (R-HF-021). Unit tier, milliseconds, no data.
+// answers 400 with create_pr; the pages answer 404 EntryNotFound on every class; git's smart HTTP and other paths below a model's .git
+// match no route (R-HF-021). Unit tier, milliseconds, no data.
 func TestR_HF_021_WriteRoutesServeTheClassLocalAndAnswer501(t *testing.T) {
 	h := localHost(t)
 	writes, notBuilt := 0, 0
@@ -145,9 +145,7 @@ func TestR_HF_021_WriteRoutesServeTheClassLocalAndAnswer501(t *testing.T) {
 		t.Errorf("%d write routes of which %d answer 501, R-HF-021 has 16 and FC-12 builds 9 of them", writes, notBuilt)
 	}
 	remote := remoteHost(upstream(), formattest.HostOptions{})
-	for _, p := range []string{
-		"api/models/" + testModel + "/xet-read-token/main", "api/xet/read/" + testModel + "/v1/reconstructions/" + exampleSHA256, testModel,
-	} {
+	for _, p := range []string{testModel, testModel + "/commit/" + keptCommit} {
 		resp := get(t, remote, http.MethodGet, p)
 		if resp.Code != http.StatusNotFound || resp.Header().Get(headerErrorCode) != codeEntryNotFound {
 			t.Errorf("remote %s: %d %s, want 404 EntryNotFound", p, resp.Code, resp.Header().Get(headerErrorCode))

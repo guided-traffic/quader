@@ -1701,6 +1701,7 @@ type Route struct {
 	DownloadGrant bool // a client fetches the route's URLs without its credential, so the format puts the request's download grant on them (Host.DownloadGrants, endpoints.md R-EP-021, ADR-340); the stage accepts a grant only there, from the dispatcher's own match; Register requires a GET of the kind Download or Computed outside the registry root
 	RegistryTokenGrant bool // with DownloadGrant: a registry token's request gets a grant for its own path, naming the credential the token narrows (endpoints.md R-EP-023, ADR-383); Register requires a route below "v2/" of a format that declares BoundRegistry
 	DownloadGrantTTL time.Duration // with DownloadGrant: the life of the grants the route's answers mint, at most MaxDownloadGrantTTL (24 h), never past the credential's expiry; zero is server.download_grant_ttl (R-EP-023)
+	XetToken bool // the route takes the Xet token of Host.XetTokens and no other registry token, and an expired grant on it answers 403 (formats/huggingface.md R-HF-029, R-HF-034, ADR-486, ADR-535); Register requires a GET or a POST outside the registry root, lets it declare RegistryTokenGrant and a grant's life outside "v2/", and a download grant on it a GET of the kind Download, Computed or Volatile
 	Wiki     bool     // the route serves only wiki content (R-AUTHZ-034): the dispatcher's coarse check decides it with the part wiki; kit check 15 requires the kind Metadata or Computed and the action read
 	Identity bool     // a route of the client's own login command (npm login and logout, ADR-334): the dispatcher runs no coarse check, the handler answers through Host.Logins; Register requires the action read and the kind Volatile
 	ClientDigest ClientDigest // whether every client checks the body against a digest it knew (storage.md R-STOR-071); the zero value streams
@@ -2608,6 +2609,17 @@ type FileHandover interface {
 // NoFileHandover returns the hand-over of a host that has not wired it: every repository is not found.
 func NoFileHandover() FileHandover
 
+// XetTokens issues the Xet access token of formats/huggingface.md R-HF-029 (Q-HF-69, ADR-486): a registry token of the kind Xet that
+// narrows the credential of rq to the package pkg of rq's repository, with pull, or with push when write is set; hf_xet sends it to the
+// routes that declare Route.XetToken. An anonymous caller gets an anonymous token, a caller of a Quader token (a PAT, a SAT or a CI token)
+// one bound to it that ends no later than it; every other credential gets 403.
+type XetTokens interface {
+	Issue(rq *Request, pkg string, write bool) (token string, expires time.Time, err error)
+}
+
+// NoXetTokens returns the Xet tokens of a host that has not wired them: every request answers 503.
+func NoXetTokens() XetTokens
+
 // CleanPath canonicalises an escaped repository path with the rules of a request's own path (R-ARCH-005): a format that builds a
 // path for another repository's route checks it as that route will.
 func CleanPath(escaped string) (Path, error)
@@ -3344,7 +3356,7 @@ type Host interface {
 	Write(ctx context.Context, rq *Request, fn func(tx Tx, w PackageWriter) error) error
 
 	Ingest() Ingestor            // upload pipeline of storage.md: admission, spool, digests, commit; Commit takes the request's other files as Companions, in one transaction (Q-ARCH-228)
-	Items() ItemStore            // repository paths <-> blobs, Range and conditional reads (storage.md); RecordDownload counts a document the format answered itself (R-STOR-015, ADR-205); Check decides the checks of an item's download without serving it (signatures.md Q-SIG-241, ADR-256)
+	Items() ItemStore            // repository paths <-> blobs, Range and conditional reads (storage.md); RecordDownload counts a document the format answered itself (R-STOR-015, ADR-205); Check decides the checks of an item's download without serving it (signatures.md Q-SIG-241, ADR-256); OpenRange reads a range of a stored item for bytes the format writes itself (formats/huggingface.md R-HF-034, ADR-535)
 	Packages() PackageStore      // package and version rows behind the package view (FMT-007)
 	Remote() RemoteFetcher       // remote engine (repositories-and-proxy.md); Exchange sends one request through a remote's upstream client outside the cache (Q-NPM-62); Query passes a Volatile request through with a registered per-replica cache (Q-ARCH-270); Gate runs the artifact gate without fetching (Q-ARCH-272)
 	Resolver() Resolver          // virtual resolution (repositories-and-proxy.md); Plan, KeepsAway and ReadScope serve a format that fans a request out over the members (Q-ARCH-271); Check decides the checks of the first stored hit without serving it (Q-SIG-241, ADR-256)
@@ -3362,6 +3374,7 @@ type Host interface {
 	Logins() CommandLineLogins // the command-line login an identity route answers through (R-AUTH-034, R-AUTH-035, ADR-334); NoCommandLineLogins until wired
 	DownloadGrants() DownloadGrants // the download grant of the request's token on a URL of a route that declares it (endpoints.md R-EP-021, ADR-340); NoDownloadGrants until wired
 	Files() FileHandover // a request handed to another repository's routes at /files/, decided for the caller there (formats/npm.md R-NPM-034, ADR-525); NoFileHandover until wired
+	XetTokens() XetTokens // the Xet access token of the request's caller on one package (formats/huggingface.md R-HF-029, ADR-535); NoXetTokens until wired
 }
 
 // MemberRules is the delivery rule set of a remote member of the request's virtual repository, which a format's merge filters that
@@ -3497,6 +3510,10 @@ type UploadSession struct {
 // Route also gains RegistryTokenGrant and DownloadGrantTTL, with the constant MaxDownloadGrantTTL (24 h) (ADR-383, endpoints.md R-EP-023,
 // Q-EP-109, Q-EP-110). formats.Validate refuses either without DownloadGrant, a life outside 0 to MaxDownloadGrantTTL, and
 // RegistryTokenGrant outside a route below "v2/" of a format that declares BoundRegistry. It is an addition: ContractVersion stays 21.
+// Host also gains XetTokens, with the interface XetTokens and NoXetTokens; Route gains XetToken; ItemStore gains
+// OpenRange(ctx, it Item, offset, length int64) (io.ReadCloser, error), length bytes of a stored item from offset, as stored (ADR-535,
+// formats/huggingface.md R-HF-029, R-HF-034). formats.Validate refuses XetToken on a route that is no GET or POST and in the format of the
+// registry root. It is an addition: ContractVersion stays 24.
 
 type PackageStore interface {
 	Package(ctx context.Context, repo RepoRef, name string) (PackageRow, bool, error)

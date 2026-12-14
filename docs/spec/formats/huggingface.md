@@ -7,7 +7,8 @@ HF-5 the e2e leg with `hf` and llama.cpp and HF-7 the model card the same day. E
 specifies phase L1: a remote repository of the Hub's read API for models, without Xet; what L1 needs of the platform is on the
 owning pages (R-REPO-078, R-STOR-114). L3 (R-HF-020 to R-HF-039, Q-HF-62 to Q-HF-81, specified on 2026-12-13 by package FC-10 of the
 formats completion plan; built of it: R-HF-032's codecs, FC-14, 2026-12-14; the class local with its read routes, R-HF-021's route table
-and R-HF-036's removal of a commit, FC-11, 2026-12-14) adds the classes local and virtual: uploads by `hf upload` through the LFS batch or Xet, branches and
+and R-HF-036's removal of a commit, FC-11, 2026-12-14; the Xet signals and Xet downloads of both classes, R-HF-033, R-HF-034 and
+R-HF-029's read token, FC-16 and FC-17, 2026-12-14) adds the classes local and virtual: uploads by `hf upload` through the LFS batch or Xet, branches and
 tags, removal, and Xet downloads of files above 50 GB. Datasets stay in [Deferred](#deferred).
 
 This page specifies how Quader serves the Hugging Face Hub's read API: the format `huggingface` for remote repositories of
@@ -164,7 +165,7 @@ built on it (the CLI `hf`, transformers, diffusers, vLLM, SGLang, mlx_lm, TGI) a
 | Upstream presets ([R-REPO-062](../repositories-and-proxy.md#r-repo-062--upstream-presets-of-a-format)) | Hugging Face (`huggingface`, `https://huggingface.co/`, the default), no extra hosts: the CDN a download is redirected to receives no credential (R-REPO-039); the well-known repository `upstream/huggingface` follows (R-REPO-066) |
 | Upstream test | probe path empty: the upstream URL itself (Q-HF-3) |
 | Cache periods of a remote | metadata 600 s, not-found 300 s (Q-HF-5) |
-| Artifact limit of a new remote | `limits.maxArtifactBytes` 50,000,000,000 (Q-HF-11); 161,061,273,600 (150 GiB) from R-HF-033 |
+| Artifact limit of a new remote | `limits.maxArtifactBytes` 161,061,273,600 (150 GiB, Q-HF-68; 50,000,000,000 before R-HF-033, Q-HF-11) |
 | Pattern subject, package names | `name`: the model ID `{org}/{name}` (R-HF-002); normalization is the identity |
 | Priority members, pin rules, claims | none in L1; the virtual of L3 resolves a model by R-REPO-019 and R-REPO-023 (R-HF-035) |
 | Package document | `api/models/{org}/{name}`, the model info |
@@ -408,8 +409,8 @@ A client with `hf_xet` installed then downloads by plain HTTP; no client setting
 document never reach a client, because Quader writes its own headers (R-HF-006) and rebuilds the listing (R-HF-005).
 
 L3 makes one exception and nothing else: the `HEAD` of a file above `huggingface.xet_read_threshold` carries Quader's own two signals,
-which lead to Quader's Xet token and reconstruction (R-HF-033, R-HF-034; not built). Every other answer stays as above, and no upstream
-signal ever passes.
+which lead to Quader's Xet token and reconstruction (R-HF-033, R-HF-034, built by FC-16 and FC-17). Every other answer stays as above,
+and no upstream signal ever passes.
 
 Acceptance criteria (integration, `huggingfaceremote`: the stub sends every Xet signal of the research's live capture; no answer of Quader
 carries one. e2e: the `hf` client image has `hf_xet` installed and downloads by HTTP).
@@ -485,10 +486,10 @@ digest (`AddressedByDigest` of [refusal.go](../../../internal/formats/huggingfac
 announces no SHA-256 and keeps its tail until the commit. The spool, streaming and commit rows are the engine's (R-REPO-078,
 R-STOR-114, R-STOR-118); integration `TestR_HF_011_AFileOf49GB` (HF-3).
 
-- **Limit.** A new remote of the format holds `limits.maxArtifactBytes: 50000000000`, the client's own limit, as the value in the field
-  ([Q-HF-11](#q-hf-11--a-remotes-artifact-limit-is-50-gb-the-clients-own-limit-as-a-value-in-the-field)). A file the listing declares
-  larger is refused at the `HEAD` and the `GET` with 502 `upstream_item_too_large`, before any byte is fetched. With Xet reads (R-HF-033,
-  not built) the value becomes 161,061,273,600 (150 GiB), [Q-HF-68](#q-hf-68--xet-reads-start-at-the-clients-50-gb-and-a-new-repository-holds-150-gib).
+- **Limit.** A new remote of the format holds `limits.maxArtifactBytes: 161061273600` (150 GiB) as the value in the field
+  ([Q-HF-68](#q-hf-68--xet-reads-start-at-the-clients-50-gb-and-a-new-repository-holds-150-gib); 50,000,000,000, the client's own limit,
+  before the Xet reads of R-HF-033, [Q-HF-11](#q-hf-11--a-remotes-artifact-limit-is-50-gb-the-clients-own-limit-as-a-value-in-the-field)).
+  A file the listing declares larger is refused at the `HEAD` and the `GET` with 502 `upstream_item_too_large`, before any byte is fetched.
 - **Spool.** A fill is bounded by the remote's limit, not by `storage.upload.max_size` (R-STOR-114). A file above one part is staged in the
   object store and holds one part of the spool at a time, since the fill hook reads an LFS file's size alone
   ([storage.md](../storage.md) R-STOR-118, `InspectsStagedFill` of [inspect.go](../../../internal/formats/huggingface/inspect.go),
@@ -555,9 +556,9 @@ caller's token:
 llama.cpp drops a token in another form, and the guide's sign-in section says so in one sentence.
 
 The guide (R-API-053) names the clients, the snippets, that desktop apps which ignore `HF_ENDPOINT` cannot use Quader
-([H-2924](#h-2924--desktop-apps-that-ignore-hf_endpoint-cannot-use-quader)), that files over 50 GB need Xet, which Quader does not offer
-until R-HF-034 is built ([H-2921](#h-2921--files-over-50-gb-are-out-of-reach-for-huggingface_hub)), and, under troubleshooting,
-`HF_HUB_DOWNLOAD_TIMEOUT` for a download that waits behind another client's fetch (H-2927).
+([H-2924](#h-2924--desktop-apps-that-ignore-hf_endpoint-cannot-use-quader)), that files over 50 GB are read by Xet, which Quader answers
+from the stored file (R-HF-034), and, under troubleshooting, `HF_HUB_DOWNLOAD_TIMEOUT` for a download that waits behind another client's
+fetch (H-2927) and a Xet download of a file a remote has not stored yet (H-3522).
 
 Acceptance criteria: kit check 8 (templates and guide); `TestR_API_053_EveryFormatNamesItsClients` names `hf` and `llama.cpp`; the e2e
 clients run the snippets as rendered (R-HF-017).
@@ -592,7 +593,7 @@ By the owner's product rules ("simple by default, details on demand", 2026-11-12
 
 - **Creation.** "New Hugging Face repository" offers the class remote; the preset **Hugging Face** is the one-click upstream with
   `https://huggingface.co/` in the field, the connection test beside it, and an optional **Hub access token** (for private and gated
-  models). The advanced settings hold `limits.maxArtifactBytes` (a field for eleven digits, `50000000000` in it), `downloadFiles` and the
+  models). The advanced settings hold `limits.maxArtifactBytes` (a field for twelve digits, `161061273600` in it), `downloadFiles` and the
   cache periods.
 - **A commit is named as a person knows it, never by its hash** ([R-UI-283](../api-and-ui.md#r-ui-283--a-hash-is-a-detail)):
   by the branches and tags that resolve to it now (`main, v1.0`; [Q-HF-40](#q-hf-40--the-refs-of-a-commit-are-read-from-the-stored-model-infos-and-refs));
@@ -646,7 +647,7 @@ By the owner's product rules ("simple by default, details on demand", 2026-11-12
   (R-UI-213, R-UI-217; [Q-HF-41](#q-hf-41--a-models-pages-learn-of-its-background-download-from-the-remotes-queue)).
 - The creation form's largest file is the field every remote has in its **Upstream details**
   ([Q-UI-1950](../api-and-ui.md#q-ui-1950--the-largest-file-of-a-remote-is-a-field-of-its-upstream-details-in-every-format)): for this
-  format it holds `50000000000`, and `161061273600` (twelve digits) once R-HF-033 is built.
+  format it holds `161061273600` (twelve digits).
 
 Acceptance criteria: render tests of the creation form, the model page and the version page in both schemes, wide and narrow, with a
 model of three commits and 20 files (renders, within the budget of 12 pairs, R-HF-017).
@@ -863,8 +864,9 @@ Priority: **P2** · Covers: PKG-HF-005, PKG-HF-018
 
 Status: **Built** (FC-11, FC-12): [routes_l3.go](../../../internal/formats/huggingface/routes_l3.go) declares every row; each write serves
 the class local alone, `create_pr` 400 on every one. FC-12 built the rows of R-HF-022 to R-HF-026; the LFS and Xet writes answer 501 until
-FC-13 and FC-15, the Xet reads and the pages 404 `EntryNotFound` until theirs
-([Q-HF-88](#q-hf-88--a-route-of-l3-not-yet-built-answers-501-a-xet-read-or-a-page-404)); unit
+FC-13 and FC-15, the pages 404 `EntryNotFound` until theirs
+([Q-HF-88](#q-hf-88--a-route-of-l3-not-yet-built-answers-501-a-xet-read-or-a-page-404)); the Xet token and the Xet reads answer since
+FC-17 (R-HF-029, R-HF-034); unit
 `TestR_HF_021_WriteRoutesServeTheClassLocalAndAnswer501` and the kit's route checks, whose check 9 drives every built write. The class virtual's half of each row comes with
 R-HF-035 (FC-16).
 
@@ -881,7 +883,7 @@ R-HF-035 (FC-16).
 | `GET api/models/{org}/{name}/xet-write-token/{rev}` | local, virtual | `deploy` | R-HF-029, FC-15 |
 | `GET`, `POST api/xet/write/{org}/{name}/{session}/…` | local, virtual | `deploy`, by a Xet token | R-HF-030, FC-15 |
 | `GET api/models/{org}/{name}/xet-read-token/{rev}` | all | read | R-HF-029, FC-17 |
-| `GET api/xet/read/{org}/{name}/v1/reconstructions/{sha256}`; `GET api/xet/read/{org}/{name}/xorbs/{sha256}/{n}` | all | read, by a Xet token; by a grant | R-HF-034, FC-17 |
+| `GET api/xet/read/{id}/{commit}/v1/reconstructions/{sha256}`, `GET …/v2/reconstructions/{id}`; `GET api/xet/read/{id}/{commit}/xorbs/{sha256}/{n}` | all | read, by a Xet token; by a grant | R-HF-034, FC-17 (Q-HF-98, Q-HF-100) |
 | `GET {org}/{name}`, `GET {org}/{name}/commit/{commit}` | all | read | a redirect to the model's or the commit's page, R-HF-037, FC-19 |
 
 - A write route on a remote answers 405 `method_not_allowed`: a remote is read-only (Q-HF-19 revised). On a virtual without a deployment
@@ -1137,12 +1139,17 @@ Acceptance criteria:
 ### R-HF-029 · The Xet tokens
 Priority: **P2** · Covers: PKG-HF-015
 
-Status: **Not built** (package FC-15 the write token, FC-17 the read token).
+Status: **Built** of it: the read token (FC-17), [xet_read.go](../../../internal/formats/huggingface/xet_read.go) `xetReadToken`, the kind
+Xet of [registrytoken/xet.go](../../../internal/auth/registrytoken/xet.go), the issuer of
+[app/wire_xet.go](../../../internal/app/wire_xet.go) ([ADR-535](../../decisions.md#adr-535--the-format-contract-carries-the-xet-token-and-a-ranged-read-of-a-stored-item));
+unit `TestR_HF_029_TheXetReadTokenAnswersBothForms`, `TestR_HF_029_AXetTokenIsARegistryTokenOfItsOwnKind`,
+`TestR_HF_029_AXetTokenOutsideItsRuleIsRefused`, `TestR_HF_029_AXetTokenIsAcceptedOnAXetRouteAlone`,
+`TestR_HF_029_TheXetReadRoutesTakeTheXetToken`. **Not built:** the write token (FC-15).
 
 | Request | Who | The token's grant, `casUrl` |
 |---|---|---|
 | `GET api/models/{org}/{name}/xet-write-token/{rev}` | `deploy` on the model; `{rev}` a branch of an existing model | `push` on the model; `<repo URL>/api/xet/write/{org}/{name}/{session}`, a new random session ID |
-| `GET api/models/{org}/{name}/xet-read-token/{rev}` | read on the model, anonymous on a public repository | `pull` on the model; `<repo URL>/api/xet/read/{org}/{name}` |
+| `GET api/models/{id}/xet-read-token/{rev}` | read on the model, anonymous on a public repository; a caller of a session, a client certificate or a grant gets 403 | `pull` on the model; `<repo URL>/api/xet/read/{id}/{commit}`, the commit `{rev}` resolves to ([Q-HF-98](#q-hf-98--the-read-tokens-casurl-names-the-commit)) |
 
 - **Both forms** stand in each answer: the body `{"accessToken", "exp", "casUrl"}` that hf_xet reads, and the headers `X-Xet-Cas-Url`,
   `X-Xet-Access-Token`, `X-Xet-Token-Expiration` that huggingface_hub reads for a download [V-code]; `exp` in Unix seconds.
@@ -1273,13 +1280,17 @@ segment past its xorb refused; R-ARCH-028's fuzz targets over the xorb and shard
 ### R-HF-033 · Xet reads above the threshold: the signals and the limit
 Priority: **P2** · Covers: PKG-HF-007, PKG-HF-015
 
-Status: **Not built** (package FC-16).
+Status: **Built** (FC-16): `writeXetSignals` of [xet_read.go](../../../internal/formats/huggingface/xet_read.go), the setting of
+[config/huggingface.go](../../../internal/config/huggingface.go), the limit of [format.go](../../../internal/formats/huggingface/format.go);
+unit `TestR_HF_033_AHeadAboveTheThresholdSignalsXet`; integration `TestR_HF_034_ARemotesFileIsReadByXet`,
+`TestR_HF_034_ALocalFileIsReadByXet`, whose `HEAD`s carry both signals for 2 MiB and none for 512 KiB.
 
 - **The threshold.** `huggingface.xet_read_threshold` (# default `50000000000`, the client's `MAX_HTTP_DOWNLOAD_SIZE` [V-code]; 1 MiB to
   50,000,000,000). A `HEAD` of `resolve` for a larger file adds `X-Xet-Hash: <the file's SHA-256>` and
   `Link: <<repo URL>/api/models/{org}/{name}/xet-read-token/{commit}>; rel="xet-auth"`, in every class (a remote's from the listing, also
   before the file is stored). A file at or below it gets neither (R-HF-008). No tree carries `xetHash`, so `snapshot_download` sends the
-  `HEAD` [V-code]. `GET` of `resolve` serves every file by HTTP as before.
+  `HEAD` [V-code]. `GET` of `resolve` serves every file by HTTP as before. Only a file in LFS signals: a file in git names no SHA-256
+  ([Q-HF-97](#q-hf-97--only-a-file-in-lfs-signals-xet)).
 - **The limit** ([Q-HF-68](#q-hf-68--xet-reads-start-at-the-clients-50-gb-and-a-new-repository-holds-150-gib)): a new remote's
   `limits.maxArtifactBytes` becomes 161,061,273,600 (150 GiB), the most a staged fill and an upload session hold at the default part size
   (10,000 × 16 MiB, R-STOR-117, R-STOR-118); a local repository's bound is the session's. The Hub's own limit, 500 GB a file [V-doc], needs
@@ -1291,16 +1302,22 @@ threshold at 1 MiB a stored 2 MiB file's `HEAD` carries both signals and a 512 K
 ### R-HF-034 · A stored file's reconstruction
 Priority: **P2** · Covers: PKG-HF-015
 
-Status: **Not built** (package FC-17).
+Status: **Built** (FC-17): `xetReconstruction`, `xetNoV2`, `xetXorb` and `reconstruct` of
+[xet_read.go](../../../internal/formats/huggingface/xet_read.go), the 403 of an expired grant in
+[auth/grant.go](../../../internal/auth/grant.go); unit `TestR_HF_034_TheReconstructionIsArithmetic`,
+`TestR_HF_034_AXorbsBytesDecodeToTheFile`, `TestR_HF_034_AStoredFileIsReadByXet`, `TestR_HF_034_AnExpiredXorbLinkAnswers403`; integration
+`TestR_HF_034_ALocalFileIsReadByXet`, `TestR_HF_034_ARemotesFileIsReadByXet`. Not built: the e2e case with `hf download` (R-HF-039).
 
-Below `<repo URL>/api/xet/read/{org}/{name}`, the read token's `casUrl`:
+Below `<repo URL>/api/xet/read/{id}/{commit}`, the read token's `casUrl`
+([Q-HF-98](#q-hf-98--the-read-tokens-casurl-names-the-commit)); every route has the kind `Volatile`
+([Q-HF-100](#q-hf-100--every-xet-read-is-volatile)):
 
 | Request | Answer |
 |---|---|
-| `GET v1/reconstructions/{sha256}`, optionally `Range: bytes=a-b` of the file | the v1 answer below for a file of the model with this SHA-256 the caller may read; else 404; a range beyond the end 416 |
+| `GET v1/reconstructions/{sha256}`, optionally `Range: bytes=a-b` of the file | the v1 answer below for a file of the commit with this SHA-256 the caller may read; else 404; a range beyond the end and several ranges 416 |
 | `GET v2/reconstructions/{id}` | 501: hf_xet asks v1 [V-code] |
 | `GET v1/reconstructions?file_id=…`, `v2/file-chunk-hashes/…` | 404: only git_hf asks them [V-code] |
-| `GET xorbs/{sha256}/{n}` with one `Range` | the bytes of the synthesized xorb n, without a credential, by its grant |
+| `GET xorbs/{sha256}/{n}` with one `Range`, or none for the whole xorb | the bytes of the synthesized xorb n, without a credential, by its grant; a xorb past the file's last 404 |
 
 - **Synthesized xorbs** (Q-HF-67): nothing is chunked or stored for Xet. The file is cut into chunks of 65,536 bytes, the last shorter,
   each written with scheme 0 behind its header; xorb n holds chunks 1,000 · n to 1,000 · n + 999 (at most 65,544,000 bytes, within the
@@ -1317,10 +1334,18 @@ Below `<repo URL>/api/xet/read/{org}/{name}`, the read token's `casUrl`:
   (`hash`, `unpacked_length`, `range` `{start, end}` of chunk indexes within the xorb, `end` exclusive); `fetch_info[hash]` one entry with
   that `range`, the xorb's `url` and `url_range` `{start, end}`, the bytes of those chunks in the xorb, `end` inclusive [V-code].
 - **The link** carries a grant naming the Quader token the read token narrows (ADR-486), alive 3,600 s. An expired grant answers 403, on
-  which hf_xet asks for the reconstruction again [V-code]; every other refusal is R-EP-021's. The body is read from the stored file
-  (R-STOR-012), the headers between its chunks; a `Range` of several ranges answers 416, since v1 names one per URL.
-- **A remote's file not stored yet:** the reconstruction answers from the listing; a link starts the file's background download
-  (R-REPO-065) when none runs and answers 503 with `Retry-After: 30` until the file is stored. hf_xet retries a 503 for up to 6 minutes
+  which hf_xet asks for the reconstruction again [V-code], and counts no failed credential; every other refusal is R-EP-021's. The body
+  is read by one range from the stored file after the checks of its download (`Items.Check`: the malware gate, the vulnerability block,
+  the signature gate), the headers between its chunks; a `Range` of several ranges answers 416, since v1 names one per URL. Each link is
+  a transfer of the download limits ([usage-and-limits.md](../usage-and-limits.md) R-LIM-007): checked against the byte budgets, paced
+  and holding a parallel lease as a file's `GET` does.
+- **A download** is counted once, at a reconstruction whose range starts at the file's first byte
+  ([Q-HF-101](#q-hf-101--a-xet-read-counts-one-download-at-the-reconstruction-of-the-files-first-byte)).
+- **A remote's file not stored yet:** the reconstruction answers from the listing and starts the file's background download (R-REPO-065)
+  as a probe of the file; a link starts it again when none runs and answers 503 with `Retry-After: 30` until the file is stored
+  ([Q-HF-99](#q-hf-99--a-remotes-file-not-stored-starts-its-background-download-at-the-reconstruction)). A remote whose
+  `downloadOnProbe` is off starts none
+  ([H-3625](#h-3625--a-xet-download-of-a-remotes-file-not-stored-fails-where-downloadonprobe-is-off)). hf_xet retries a 503 for up to 6 minutes
   [V-code]; a longer fetch fails the download ([H-3522](#h-3522--a-xet-download-of-a-remotes-file-that-is-not-stored-fails-while-the-fetch-outlasts-the-clients-retries)).
 
 Acceptance criteria: unit (milliseconds): the answer for a range across a xorb's end, the last short chunk, the 416, a link's bytes
@@ -2460,7 +2485,75 @@ R-HF-021's table is declared whole by FC-11 so that the packages beside it own o
 `POST api/validate-yaml` is a step of a commit: it has the kind upload with the action read, so a virtual sends it to its deployment
 target with the commit and a Bastion refuses it as a write.
 
-**Choice:** (a). **Applied in the spec:** R-HF-021.
+**Choice:** (a). **Applied in the spec:** R-HF-021. The Xet token and the Xet reads answer since package FC-17 (R-HF-029, R-HF-034); the
+pages still answer 404.
+
+### Q-HF-97 · Only a file in LFS signals Xet
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-16) — selected from the options below; it stands until the owner
+objects.
+
+R-HF-033 signals Xet for a file above the threshold. A file in git names a git blob SHA-1 and no SHA-256 (R-HF-005), and the reconstruction
+finds a file by its SHA-256.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A file in git gets no signal whatever its size (chosen) | `X-Xet-Hash` names the SHA-256 of the listing's `lfs` | The hash a client sends back is the one the reconstruction finds; the Hub keeps every large file in LFS | A threshold set below a file in git reads it by HTTP |
+| (b) Hash a file in git to signal it | — | Every file above the threshold reads alike | A read of the whole file at a `HEAD` |
+
+**Choice:** (a). **Applied in the spec:** R-HF-033.
+
+### Q-HF-98 · The read token's `casUrl` names the commit
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-17) — selected from the options below; it stands until the owner
+objects.
+
+A reconstruction names a file by its SHA-256 alone, and a remote's file not stored yet is known only from its commit's listing (its size,
+its path).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `casUrl` is `<repo URL>/api/xet/read/{id}/{commit}`, the commit of the token route's revision (chosen) | Every Xet read names the listing it reads; the grammar is read from the end, so a model of one segment (`gpt2`) reads as one of two | One listing read per request, by its commit, as every immutable read (R-HF-005); a commit the delivery rules refuse is refused at the read | A token is asked per commit, as the `Link` of a `HEAD` names one anyway |
+| (b) `casUrl` without the commit, the file found by its SHA-256 among the model's stored files | The spec's first form | — | A remote's file not stored has no row to find; every listing of the model would be searched |
+
+**Choice:** (a). **Applied in the spec:** R-HF-021, R-HF-029, R-HF-034.
+
+### Q-HF-99 · A remote's file not stored starts its background download at the reconstruction
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-17) — selected from the options below; it stands until the owner
+objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The reconstruction answers from the listing and tells the remote of a probe of the file; each link tells it again and answers 503 with `Retry-After: 30` until the file is stored (chosen) | R-REPO-065's probe and its background download | The download starts one request earlier; what the remote fetches is decided as for every probe (`downloadOnProbe`, the cache's `storeArtifacts`, the delivery rules) | A remote with `downloadOnProbe` off starts nothing ([H-3625](#h-3625--a-xet-download-of-a-remotes-file-not-stored-fails-where-downloadonprobe-is-off)) |
+| (b) A link fetches the file itself | — | Works whatever the settings | A fetch of up to 150 GiB inside one xorb request, retried by six clients' links at once |
+
+**Choice:** (a). **Applied in the spec:** R-HF-034.
+
+### Q-HF-100 · Every Xet read is volatile
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-17) — selected from the options below; it stands until the owner
+objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The token route, both reconstructions and the xorb route have the kind `Volatile` (chosen) | Passed per request, kept by no Bastion or cache (R-BAS-013) | A token and a link with a grant are one caller's; a xorb is bytes the format writes, with no content address of a stored item (kit check 3); no Bastion keeps a token; a xorb stays a transfer of the download limits, admitted by `ItemStore.OpenRange` ([usage-and-limits.md](../usage-and-limits.md) R-LIM-007) | A Bastion fetches every xorb again |
+| (b) The token `Computed`, the reconstruction `Metadata`, the xorb `Download` | The kinds of their shapes | — | A Bastion would keep one caller's token and grants for the next; a `Download` must serve a stored item through `Items.Serve` |
+
+**Choice:** (a). **Applied in the spec:** R-HF-021, R-HF-034.
+
+### Q-HF-101 · A Xet read counts one download at the reconstruction of the file's first byte
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-17) — selected from the options below; it stands until the owner
+objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A reconstruction whose range starts at byte 0 counts one download of the stored file (chosen) | `Items.RecordDownload` | One count per `hf download`, as a `GET` of `resolve` counts one; a resumed download, whose range starts later, counts none | A reconstruction a client asks again after an expired link counts again; a remote's file not stored yet at that request counts none |
+| (b) Count each xorb | — | Every byte counted | A file of 100 GB counts 1,526 downloads |
+| (c) Count none | — | — | A model read by Xet shows no downloads |
+
+**Choice:** (a). **Applied in the spec:** R-HF-034.
 
 ### Q-HF-92 · A commit that holds no file is a version without an item, and delete_repo deletes it for good
 
@@ -2529,14 +2622,14 @@ the model's lock.
 
 ### H-2921 · Files over 50 GB are out of reach for `huggingface_hub`
 
-Stage: `resolve` (R-HF-008, R-HF-011). The client refuses a plain-HTTP download over 50,000,000,000 bytes and asks for Xet, which Quader
-does not offer (Q-HF-4). Live once L1 is built. What makes it real: a model file above 50 GB (the Hub allows up to 500 GB a file); most
-GGUF repositories split at 50 GB.
+Stage: `resolve` (R-HF-008, R-HF-011). The client refuses a plain-HTTP download over 50,000,000,000 bytes and asks for Xet.
 
-R-HF-033 and R-HF-034 (specified on 2026-12-13, packages FC-16 and FC-17, not built) close it for every class up to the repository's
-limit, 150 GiB by default (Q-HF-68). What remains then: a file above that limit, which the operator reaches by raising
-`storage.uploads.part_size` and `max_size`; [H-3517](#h-3517--a-hf_xet-that-checks-hashes-on-download-refuses-quaders-synthesized-xorbs)
-and [H-3522](#h-3522--a-xet-download-of-a-remotes-file-that-is-not-stored-fails-while-the-fetch-outlasts-the-clients-retries).
+Closed on 2026-12-14 by R-HF-033 and R-HF-034 (packages FC-16 and FC-17) for both classes, up to the repository's limit, 150 GiB by
+default (Q-HF-68). What remains: a file above that limit, which the operator reaches by raising `storage.uploads.part_size` and
+`max_size`; [H-3517](#h-3517--a-hf_xet-that-checks-hashes-on-download-refuses-quaders-synthesized-xorbs),
+[H-3522](#h-3522--a-xet-download-of-a-remotes-file-that-is-not-stored-fails-while-the-fetch-outlasts-the-clients-retries),
+[H-3625](#h-3625--a-xet-download-of-a-remotes-file-not-stored-fails-where-downloadonprobe-is-off) and
+[H-3626](#h-3626--a-file-above-the-xet-threshold-cannot-be-read-through-a-bastion).
 
 ### H-2923 · A branch that moves between a client's `HEAD` and its `GET` serves the new commit's file
 
@@ -2582,7 +2675,7 @@ that uploads often from one machine (the directories hold the shards, a small pa
 ### H-3517 · A hf_xet that checks hashes on download refuses Quader's synthesized xorbs
 
 Stage: R-HF-034 ([Q-HF-67](#q-hf-67--xet-reads-serve-xorbs-synthesized-from-the-stored-file-without-a-chunk-index)). xet-core 1.8.2 checks
-each term's length and no hash [V-code]; Quader's xorb hashes are derived, not Xet's. Dormant until FC-17 is built. What makes it real: a
+each term's length and no hash [V-code]; Quader's xorb hashes are derived, not Xet's. Live since FC-17. What makes it real: a
 release of hf_xet that checks a chunk's, a xorb's or a file's Xet hash on download; downloads above the threshold then fail while HTTP
 below it works. The e2e case of R-HF-034 shows it with the new client image; Q-HF-67's option (b) answers it.
 
@@ -2598,8 +2691,26 @@ FC-15 is built. What makes it real: a model file above 128 GiB uploaded by Xet a
 
 Stage: R-HF-034. A link of a remote's file that is not stored yet answers 503 until the background download has it; hf_xet retries for
 up to 6 minutes [V-code], and a file above 50 GB fetched from the upstream at less than about 139 MB/s takes longer. The background
-download goes on, and a later `hf download` reads the stored file. Dormant until FC-17 is built. What makes it real: the first download
-of a file above the threshold through a remote.
+download goes on, and a later `hf download` reads the stored file. Live since FC-17. What makes it real: the first download of a file
+above the threshold through a remote.
+
+### H-3625 · A Xet download of a remote's file not stored fails where `downloadOnProbe` is off
+
+Stage: R-HF-034 ([Q-HF-99](#q-hf-99--a-remotes-file-not-stored-starts-its-background-download-at-the-reconstruction)). A remote fetches a
+file above the threshold only by the background download a probe starts (R-REPO-065), and a remote whose `downloadOnProbe` is off, or
+whose cache stores no artifacts, starts none: its links answer 503 until hf_xet gives up after 6 minutes, and `huggingface_hub` reads a
+file above 50 GB only by Xet. Live since FC-17; the setting is on by default for this format. What makes it real: a remote whose
+administrator turned `downloadOnProbe` off; the file is then fetched once through a remote that has it on, or by a plain `GET` of
+`resolve` below the client's limit when the threshold is lowered.
+
+### H-3626 · A file above the Xet threshold cannot be read through a Bastion
+
+Stage: R-HF-033, R-HF-034, [bastion.md](../bastion.md) R-BAS-019 and R-BAS-052. A Bastion reads a registry token as a credential only
+below `/v2/`, so it refuses the Xet token of a reconstruction as a token of unknown prefix. A `HEAD` it forwards signals Xet, one it
+answers from what it keeps carries neither signal (a Bastion replays no undeclared header), and `huggingface_hub` reads a file above the
+threshold by Xet alone. Live since FC-16 and FC-17, for files above
+`huggingface.xet_read_threshold` (50 GB by default); every file at or below it reads through a Bastion as before. What makes it real: a
+model file above 50 GB read through a Bastion; the client reads it from the main installation.
 
 ### H-3523 · A local model's gross size counts an unchanged file once per commit
 

@@ -4931,7 +4931,9 @@ a private model to whoever knows a digest.
 **Status:** Decided by the development agent on 2026-12-13 while specifying Hugging Face L3 (package FC-10 of the formats completion plan;
 [Q-HF-69](spec/formats/huggingface.md#q-hf-69--the-xet-access-token-is-a-registry-token-of-its-own-kind),
 [Q-HF-70](spec/formats/huggingface.md#q-hf-70--the-urls-of-an-lfs-upload-carry-a-grant-of-the-batch-requests-token)) — it stands until the
-owner objects. Not built (packages FC-13, FC-15, FC-17).
+owner objects. The Xet token and the xorb links built in package FC-17
+([ADR-535](#adr-535--the-format-contract-carries-the-xet-token-and-a-ranged-read-of-a-stored-item)); the upload grant not built (packages
+FC-13, FC-15).
 
 **Context.** `huggingface_hub` sends the LFS parts, the basic upload and the completion to the URLs the batch answers without any
 credential and without the action's headers; hf_xet sends its CAS requests with the `accessToken` of a token answer, never the client's
@@ -4962,6 +4964,54 @@ URLs with an unguessable session ID alone: no principal to decide and count the 
 **Spec:** [formats/huggingface.md](spec/formats/huggingface.md) R-HF-028, R-HF-029, R-HF-034;
 [identity-and-authentication.md](spec/identity-and-authentication.md) R-AUTH-001; [endpoints.md](spec/endpoints.md) R-EP-021, R-EP-023;
 [formats/oci.md](spec/formats/oci.md) R-OCI-005; [architecture.md](spec/architecture.md) R-ARCH-008.
+
+### ADR-535 · The format contract carries the Xet token and a ranged read of a stored item
+
+**Status:** Decided by the development agent on 2026-12-14 while building R-HF-029's read token and R-HF-034 (package FC-17) — it stands
+until the owner objects. An addition to the frozen format contract: `ContractVersion` stays 24. Built:
+[internal/formats/xet.go](../internal/formats/xet.go), `XetToken` of [internal/formats/route.go](../internal/formats/route.go),
+`OpenRange` of [internal/formathost/ingest.go](../internal/formathost/ingest.go), [internal/app/wire_xet.go](../internal/app/wire_xet.go),
+[internal/auth/registrytoken/xet.go](../internal/auth/registrytoken/xet.go).
+
+**Context.** [ADR-486](#adr-486--the-urls-a-hugging-face-client-calls-without-its-credential-take-an-upload-grant-or-a-xet-token) decided
+the Xet token and the xorb links. A format reaches the core only through `formats.Host`, which signs no registry token, and serves a
+stored item whole or by the client's own `Range` (`Items.Serve`); a synthesized xorb interleaves 8-byte headers with ranges of the file,
+which neither can write.
+
+```mermaid
+flowchart LR
+  F[format handler] -- Host.XetTokens().Issue --> I[composition root: registry token signer]
+  F -- Items.Check, then Items.OpenRange --> S[stored item]
+  St[authentication stage] -- Route.XetToken from the dispatcher's match --> D[dispatcher]
+```
+
+**Decision.**
+
+- `formats.XetTokens` is a service of the Host, `Host.XetTokens()`, with `NoXetTokens` (503) for a host that has not wired it. The
+  composition root implements it over a registry token signer of the replica's key ring and incarnation: an anonymous token for an
+  anonymous caller, a token bound to the presented PAT, SAT or CI token otherwise, 403 for every other credential.
+- `Route.XetToken` declares a route that takes the Xet token. The dispatcher tells the stage, from its own match, that a request reaches
+  one (`Dispatcher.XetTokenRoute`); the stage accepts a Xet token there and nowhere else, no other registry token there, and answers an
+  expired grant there 403 without counting a failed credential. The dispatcher holds a Xet token's request to its one grant entry.
+  `Register` refuses the field on a route that is no `GET` or `POST` and in the format of the registry root; such a route may declare
+  `RegistryTokenGrant` and a grant's life outside `v2/`, and a download grant of the kind `Volatile`.
+- `ItemStore.OpenRange` reads `length` bytes of a stored item from `offset`, as stored. The format runs `Items.Check` first, so the gates
+  of a download (the malware gate, the vulnerability block, the signature gate) decide the item as for any download. `OpenRange` itself
+  admits the read as a transfer of the download limits (usage-and-limits.md R-LIM-007): the byte budgets, the parallel lease and the
+  pacing hold for a xorb as for a file, whatever the route's kind.
+
+**Consequences.** The Xet read routes are `Volatile` ([Q-HF-100](spec/formats/huggingface.md#q-hf-100--every-xet-read-is-volatile)): a
+token, a grant's link and a xorb are one caller's, kept by no Bastion and no cache. A read by `OpenRange` is no `Items.Serve`: no
+download is counted per xorb (the reconstruction of a range from the file's first byte counts one,
+[Q-HF-101](spec/formats/huggingface.md#q-hf-101--a-xet-read-counts-one-download-at-the-reconstruction-of-the-files-first-byte)), and the
+object store's signed link of R-STOR-070 is not offered.
+
+**Alternatives considered.** The format signing the token with a key of its own: a second key and a second verifier beside the registry
+token's. A xorb served by `Items.Serve` with a writer that inserts the headers: `Serve` owns the status line, the `Range` and the
+validators of the stored item, which are not the xorb's.
+
+**Spec:** [formats/huggingface.md](spec/formats/huggingface.md) R-HF-029, R-HF-034; [architecture.md](spec/architecture.md) R-ARCH-008's
+contract block.
 
 ### ADR-311 · The scan controller addresses each malware scanner replica
 
@@ -15498,10 +15548,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-65 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+70 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 65 questions</summary>
+<summary>Q-HF: 70 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15570,6 +15620,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-93](spec/formats/huggingface.md#q-hf-93--a-model-created-again-is-told-by-the-first-commit-of-its-history) | A model created again is told by the first commit of its history | Decided by the development agent on 2026-12-14 | (a) Every commit's version records `root`, the first commit of its model's history; a restored version whose root differs from a live one's refuses the restore | — |
 | [Q-HF-94](spec/formats/huggingface.md#q-hf-94--a-local-recursive-tree-lists-no-folder-entry) | A local recursive tree lists no folder entry | Decided by the development agent on 2026-12-14 | (a) The files alone, as FC-11 built | — |
 | [Q-HF-95](spec/formats/huggingface.md#q-hf-95--a-commit-without-parentcommit-is-built-again-on-a-moved-head-three-times-at-most) | A commit without parentCommit is built again on a moved head, three times at most | Decided by the development agent on 2026-12-14 | (a) A head that moved meanwhile refuses the transaction; without `parentCommit` the commit is built again on the new head, at most three times, then 412; with it, 412 at once | — |
+| [Q-HF-97](spec/formats/huggingface.md#q-hf-97--only-a-file-in-lfs-signals-xet) | Only a file in LFS signals Xet | Decided by the development agent on 2026-12-14 | (a) A file in git gets no signal whatever its size | — |
+| [Q-HF-98](spec/formats/huggingface.md#q-hf-98--the-read-tokens-casurl-names-the-commit) | The read token's `casUrl` names the commit | Decided by the development agent on 2026-12-14 | (a) `casUrl` is `<repo URL>/api/xet/read/{id}/{commit}`, the commit of the token route's revision | — |
+| [Q-HF-99](spec/formats/huggingface.md#q-hf-99--a-remotes-file-not-stored-starts-its-background-download-at-the-reconstruction) | A remote's file not stored starts its background download at the reconstruction | Decided by the development agent on 2026-12-14 | (a) The reconstruction answers from the listing and tells the remote of a probe of the file; each link tells it again and answers 503 with `Retry-After: 30` until the file is stored | — |
+| [Q-HF-100](spec/formats/huggingface.md#q-hf-100--every-xet-read-is-volatile) | Every Xet read is volatile | Decided by the development agent on 2026-12-14 | (a) The token route, both reconstructions and the xorb route have the kind `Volatile` | [ADR-535](#adr-535--the-format-contract-carries-the-xet-token-and-a-ranged-read-of-a-stored-item) |
+| [Q-HF-101](spec/formats/huggingface.md#q-hf-101--a-xet-read-counts-one-download-at-the-reconstruction-of-the-files-first-byte) | A Xet read counts one download at the reconstruction of the file's first byte | Decided by the development agent on 2026-12-14 | (a) A reconstruction whose range starts at byte 0 counts one download of the stored file | [ADR-535](#adr-535--the-format-contract-carries-the-xet-token-and-a-ranged-read-of-a-stored-item) |
 
 </details>
 
@@ -17674,10 +17729,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1049 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1050 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1049 questions</summary>
+<summary>Q-UI: 1050 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|

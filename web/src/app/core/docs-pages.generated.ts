@@ -584,6 +584,7 @@ export interface DocPages {
     | 'database'
     | 'deb'
     | 'health'
+    | 'huggingface'
     | 'jobs'
     | 'limits'
     | 'log'

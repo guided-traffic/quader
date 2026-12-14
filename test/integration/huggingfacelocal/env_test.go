@@ -56,9 +56,10 @@ type env struct {
 	admin  string // an instance administrator's token, for the trash can's restore
 }
 
-func newEnv(t *testing.T) *env {
+// newEnv starts the stack, with extra as further settings, and its replica.
+func newEnv(t *testing.T, extra ...string) *env {
 	t.Helper()
-	st := testenv.NewStack(t, testenv.StackOptions{Name: "huggingfacelocal", Env: []string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}})
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "huggingfacelocal", Env: append([]string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}, extra...)})
 	st.Repository(repo, "local", "huggingface", "")
 	alice := st.User("alice")
 	st.Policy("hf-readers", []string{"read"}, []string{repo}, alice)

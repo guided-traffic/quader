@@ -2420,3 +2420,22 @@ A local Hugging Face repository's commit rows, its read routes and the declared 
 
 No e2e: the writes a client makes come with FC-12, whose case runs in the format's own set. With 25 formats the cost stays the format's
 own: one small area and nothing in another format's leg.
+
+## 45. What Hugging Face's Xet downloads add (FC-16 and FC-17, 2026-12-14)
+
+The Xet signals of `HEAD`, the read token, the reconstruction and the xorbs of both classes. Measured on the development machine
+(`darwin/arm64`, beside other sessions' runs) [V] unless marked [I]. The integration areas set the threshold to its floor, 1 MiB, so a
+file of 2 MiB is read by Xet.
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/huggingface` | `TestR_HF_033_AHeadAboveTheThresholdSignalsXet`, `TestR_HF_029_TheXetReadTokenAnswersBothForms`, `TestR_HF_034_TheReconstructionIsArithmetic`, `TestR_HF_034_AXorbsBytesDecodeToTheFile`, `TestR_HF_034_AStoredFileIsReadByXet` | 0.00 to 0.01 s each [V] | the kit's small weights file with the threshold set just below and above its size; the reconstruction from sizes alone; one xorb of 70,000 bytes generated on the fly and never held | the job `unit tests`: nothing measurable |
+| Unit, `internal/auth`, `internal/auth/registrytoken`, `internal/api/dispatch` | `TestR_HF_029_AXetTokenIsARegistryTokenOfItsOwnKind`, `TestR_HF_029_AXetTokenOutsideItsRuleIsRefused`, `TestR_HF_029_AXetTokenIsAcceptedOnAXetRouteAlone`, `TestR_HF_034_AnExpiredXorbLinkAnswers403`, `TestR_HF_029_TheXetReadRoutesTakeTheXetToken` | under 5 ms each [V] | tokens and paths only | nothing measurable |
+| Unit, `internal/formathost` | `TestR_HF_034_AXorbMeetsTheDownloadLimits`: a ranged read is admitted as a transfer, refused when the budget is used up | 0.00 s [V] | an item of a few bytes in memory | nothing measurable |
+| Kit, `TestR_ARCH_010_Conformance` | nine Xet content cases of the two classes (token, reconstruction, v2, an unknown hash, xorb 0 and 1, a remote's file not stored) | 0.16 s, before 0.10 s [V] | the kit's twin | nothing measurable |
+| Integration, `huggingfaceremote` | `TestR_HF_034_ARemotesFileIsReadByXet`: the signals at 2 MiB and none at 512 KiB, a stored file and a file not stored read by Xet, an expired link | the test 4.16 and 4.05 s in two runs, 2.5 s of it the wait for a token's expiry; the package 31.1 and 26.4 s [V] | a model of 2 MiB and 512 KiB the test upstream generates at its start, stored once | its shard: about 4 s [I] |
+| Integration, `huggingfacelocal` | `TestR_HF_034_ALocalFileIsReadByXet`: a commit of 2 MiB and 512 KiB, the signals, the read, an expired link | the test 4.30 s, 2.5 s of it the wait; the package 9.6 s (3.4 and 6.8 s before) [V] | 2.5 MiB committed once | its shard: about 4 s [I] |
+
+Each integration test waits 2.5 s for a token's expiry, the one way to see an expired grant against the stack. No e2e: what `hf` with
+hf_xet does with these answers is the client's own; the arithmetic and the bytes are proved at the unit tier and over HTTP in process.
+With 25 formats the cost stays the format's own.

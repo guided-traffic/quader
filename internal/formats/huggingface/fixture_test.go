@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
@@ -255,7 +256,22 @@ func (m *memStore) Stored(ctx context.Context, _ int64, name string, limit int) 
 }
 
 // hostOptions are the options of a kit host: the twin of the data port.
-func hostOptions() formattest.HostOptions { return formattest.HostOptions{Data: &memStore{}} }
+func hostOptions() formattest.HostOptions {
+	return formattest.HostOptions{Data: &memStore{}, XetTokens: fixedXetTokens{}}
+}
+
+// fixedXetTokens issues the one token of the fixture, as the composition root's issuer would for the caller (R-HF-029).
+type fixedXetTokens struct{}
+
+// fixedXetToken is the token fixedXetTokens issues and fixedXetExpiry the moment it expires.
+const (
+	fixedXetToken  = "xet-token-of-the-fixture" //nolint:gosec // G101: a test's stand-in, no credential
+	fixedXetExpiry = 1_900_000_000
+)
+
+func (fixedXetTokens) Issue(*formats.Request, string, bool) (string, time.Time, error) {
+	return fixedXetToken, time.Unix(fixedXetExpiry, 0), nil
+}
 
 // bind binds the host's twin to the host.
 func bind(h *formattest.Host) {

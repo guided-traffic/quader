@@ -9,5 +9,5 @@ Quader checks each file against the commit's listing before it keeps it: the SHA
 {{end}}
 Every client built on `huggingface_hub` reads it: the CLI `hf`, transformers, diffusers, vLLM, SGLang, mlx_lm and TGI, and llama.cpp's `-hf`. Desktop apps that take no endpoint variable (LM Studio, Jan, GPT4All) cannot use it; they can load a file downloaded through it.
 {{if ne .Class "local"}}
-The repository serves downloads only: nobody uploads to it. Quader serves files over plain HTTP and does not offer Xet, so `huggingface_hub` cannot download a single file larger than 50 GB through it.
+The repository serves downloads only: nobody uploads to it. A file larger than 50 GB `huggingface_hub` reads by Xet, which Quader answers from the file it keeps.
 {{end}}

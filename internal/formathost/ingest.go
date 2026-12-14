@@ -611,6 +611,25 @@ func (s itemStore) Open(ctx context.Context, it formats.Item) (io.ReadCloser, er
 	return s.h.o.Items.Open(ctx, row, nil)
 }
 
+// OpenRange implements [formats.ItemStore]: length bytes from offset, as stored (H-11). A ranged read is a transfer of the request
+// (usage-and-limits.md R-LIM-007): the download limits learn the repository that served and admit it before the format writes its
+// status line, so a xorb meets the byte budgets, the parallel lease and the pacing as a file's download does (R-LIM-021, R-LIM-024).
+func (s itemStore) OpenRange(ctx context.Context, it formats.Item, offset, length int64) (io.ReadCloser, error) {
+	if offset < 0 || length <= 0 || offset+length > it.Size {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "formathost: a range outside the item's content")
+	}
+	row, err := s.row(ctx, it)
+	if err != nil {
+		return nil, err
+	}
+	charge := limits.FromContext(ctx)
+	charge.Served(row.RepoID)
+	if err := charge.Admit(ctx); err != nil {
+		return nil, err
+	}
+	return s.h.o.Items.Open(ctx, row, &items.Range{Offset: offset, Length: length})
+}
+
 // row returns the item row of a formats.Item: the one Stat read, or a new read for
 // an item that was built another way.
 func (s itemStore) row(ctx context.Context, it formats.Item) (items.Item, error) {

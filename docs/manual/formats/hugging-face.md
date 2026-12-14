@@ -18,7 +18,7 @@ A model is a package, each commit of it a version. A file of a local repository 
 | Field | Where | Value |
 |---|---|---|
 | **Hub access token (optional)** | the upstream | a token of a Hub account, for gated and private models |
-| **Largest file in bytes** | **Upstream details** | `50000000000` # default; a larger file is refused before it is fetched |
+| **Largest file in bytes** | **Upstream details** | `161061273600` # default (150 GiB); a larger file is refused before it is fetched |
 | The cache periods | **Upstream details** | how long a branch's commit and an answer "not found" are kept before the Hub is asked again |
 | **Start the download when a version is asked for** | **Upstream details** | on # default: a client that reads a model's information or a file's headers starts the download of the files and the model card in the background |
 | **Files to download ahead** | **Advanced settings**, **Hugging Face settings** | `*.json`, `*.safetensors`, `*.txt`, `*.model`, `*.jinja` # default |
@@ -95,6 +95,10 @@ Quader shows the card's text, not its header of facts (the YAML between the two 
 
 ## Limits
 
-- A file larger than the repository's **Largest file in bytes** is refused before a byte of it is fetched. Quader does not offer Xet, so `huggingface_hub` cannot download a single file larger than 50 GB through it.
+- A file larger than the repository's **Largest file in bytes** is refused before a byte of it is fetched.
+- `huggingface_hub` reads a file larger than 50 GB (the server setting `huggingface.xet_read_threshold`) by Xet, which Quader answers
+  from the file it keeps. A remote fetches a file it does not keep yet first. With **Start the download when a version is asked for**
+  on, the first Xet download starts that fetch and waits up to six minutes for it. With it off, download the file once by plain HTTP
+  first. A file read by Xet cannot be downloaded through a Bastion.
 - Datasets and Spaces are not served.
 - Desktop apps that take no endpoint variable (LM Studio, Jan, GPT4All) cannot use the repository; they can load a file downloaded through it.

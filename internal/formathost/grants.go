@@ -2,6 +2,7 @@ package formathost
 
 import (
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -13,6 +14,14 @@ import (
 // now plus life (zero: the configured lifetime, R-EP-023) and never later than tokenExpires. *downloadgrant.Signer implements it.
 type GrantMinter interface {
 	Mint(host, escapedPath, tokenID string, life time.Duration, tokenExpires *time.Time) string
+}
+
+// XetTokens implements [formats.Host]: the issuer the composition root wired (Options.XetTokens), or [formats.NoXetTokens] (ADR-486).
+func (h *Host) XetTokens() formats.XetTokens {
+	if h.o.XetTokens == nil {
+		return formats.NoXetTokens()
+	}
+	return h.o.XetTokens
 }
 
 // DownloadGrants implements [formats.Host]: the grants of the minter the composition root wired (Options.Grants), or
@@ -42,8 +51,9 @@ func (g hostGrants) URL(rq *formats.Request, rawURL string) (string, error) {
 	if !ok {
 		return rawURL, nil
 	}
-	if p.Credential.Registry != nil && u.EscapedPath() != rq.URL.EscapedPath() {
-		// The registry token's grant admitted the request's own path; a grant for another would reach past it (R-EP-023).
+	if p.Credential.Registry != nil && u.EscapedPath() != rq.URL.EscapedPath() && !xetLink(rq, route, u) {
+		// The registry token's grant admitted the request's own path; a grant for another would reach past it (R-EP-023). A Xet token's
+		// request mints for the links of its answer below the same repository (ADR-486).
 		return "", errs.E(errs.Internal, errs.CodeInternal, "A registry token's request gets a download grant for its own path only.")
 	}
 	q := g.m.Mint(u.Hostname(), u.EscapedPath(), tokenID, route.DownloadGrantTTL, expires)
@@ -52,6 +62,17 @@ func (g hostGrants) URL(rq *formats.Request, rawURL string) (string, error) {
 	}
 	u.RawQuery = q
 	return u.String(), nil
+}
+
+// xetLink reports whether u may carry the grant of a Xet token's request on a route that declares formats.Route.XetToken (ADR-486): a
+// link below the request's own repository on the request's host. The format names the links; the grant names the Quader token the Xet
+// token narrows, which the link's route decides as that token's own request.
+func xetLink(rq *formats.Request, route formats.Route, u *url.URL) bool {
+	if !route.XetToken || rq.Repo == nil || rq.Host == nil {
+		return false
+	}
+	base, err := url.Parse(rq.Host.Links(rq).Repository())
+	return err == nil && base.Hostname() == u.Hostname() && strings.HasPrefix(u.EscapedPath(), base.EscapedPath())
 }
 
 // grantFor names the credential a request's grant is minted for and its expiry, false when the request gets none. A PAT, a SAT or a CI

@@ -177,6 +177,13 @@ type EndpointRules struct {
 	// credential; anywhere else a grant is refused with 401 invalid_grant. The composition root hands the dispatcher's own match, as for
 	// APIKeyRoute, and the stage asks it only for a request whose query carries a grant. Nil: no route is.
 	DownloadGrantRoute func(*http.Request) bool
+	// XetTokenRoute reports whether the request matches a package-protocol route that declares the Xet token (formats.Route.XetToken:
+	// the Xet read routes of the Hugging Face format, formats/huggingface.md R-HF-029, R-HF-034, ADR-486). Only there is a registry token
+	// outside /v2/ a credential, and only one of the kind Xet; on every other route outside /v2/ a registry token is no Quader token and is
+	// rejected without a lookup. There a download grant that has expired answers 403, on which hf_xet asks for its links again. The
+	// composition root hands the dispatcher's own match, as for APIKeyRoute, and the stage asks it only for a registry token outside /v2/
+	// or a grant that has expired. Nil: no route is.
+	XetTokenRoute func(*http.Request) bool
 	// Refused, when set, is told of every request the endpoint's rules refused
 	// (R-EP-010): a token type the endpoint does not accept, a token bound
 	// elsewhere or an unbound token where only bound ones are accepted, and a

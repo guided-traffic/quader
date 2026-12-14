@@ -316,6 +316,7 @@ formats.Host: method Uploads() UploadSessions
 formats.Host: method Vulnerabilities() VulnerabilityData
 formats.Host: method WikiReadable(context.Context, *Request, Target) bool
 formats.Host: method Write(context.Context, *Request, func(Tx, PackageWriter) error) error
+formats.Host: method XetTokens() XetTokens
 formats.ID: alias catalog.ID
 formats.ImageScanned: method ImageEcosystem() string
 formats.IndexReader: method IndexLevel([]string) (string, bool)
@@ -352,6 +353,7 @@ formats.ItemRef: field Path string
 formats.ItemRef: field Repo RepoRef
 formats.ItemStore: method Check(context.Context, *Request, Item) error
 formats.ItemStore: method Open(context.Context, Item) (io.ReadCloser, error)
+formats.ItemStore: method OpenRange(context.Context, Item, int64, int64) (io.ReadCloser, error)
 formats.ItemStore: method RecordDownload(context.Context, *Request, Item)
 formats.ItemStore: method Serve(context.Context, *Request, http.ResponseWriter, Item, ServeMode) error
 formats.ItemStore: method Stat(context.Context, RepoRef, Path) (Item, bool, error)
@@ -638,6 +640,7 @@ formats.Route: field RegistryTokenGrant bool
 formats.Route: field Template string
 formats.Route: field TokenScheme bool
 formats.Route: field Wiki bool
+formats.Route: field XetToken bool
 formats.Route: method ServesClass(Class) bool
 formats.RouteKind: method RequestKind() RequestKind
 formats.RouteKind: method ServesContent() bool
@@ -858,6 +861,7 @@ formats.VulnerabilityData: method Page(context.Context, string, func(context.Con
 formats.VulnerabilityData: method PageKey(context.Context, string, ID, qname.Repo) (string, error)
 formats.VulnerabilityData: method RefuseImage(context.Context, *Request, RepoRef, string, [32]byte) error
 formats.VulnerabilityData: method State(string) advisory.DataState
+formats.XetTokens: method Issue(*Request, string, bool) (string, time.Time, error)
 formats.Yank: field Reason string
 formats.YankChange: field Package string
 formats.YankChange: field Version string
@@ -893,6 +897,7 @@ formats.NoFileHandover: func() FileHandover
 formats.NoMarkup: func() Markup
 formats.NoSignatures: func(string, string) SignatureAdapter
 formats.NoVulnerabilityData: func() VulnerabilityData
+formats.NoXetTokens: func() XetTokens
 formats.ProbeFiles: func(Probe) []discover.Item
 formats.ProbeFromPlan: func(discover.Plan, string) (Probe, bool)
 formats.RefusalFrom: func(*http.Request) (Refusal, bool)

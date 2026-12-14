@@ -304,6 +304,7 @@ func (a *App) credentialRules(rt *endpointRuntime) auth.EndpointRules {
 	rules.TokenSchemeRoute = a.tokenSchemeRoute()
 	rules.HubTokenSpellingRoute = a.hubTokenSpellingRoute()
 	rules.DownloadGrantRoute = a.downloadGrantRoute()
+	rules.XetTokenRoute = a.xetTokenRoute()
 	rules.Refused = a.credentialRefused(rt)
 	if isScanListener(rt) {
 		rules.MalwareScanner = a.malwareScannerPeer()   // the blob route admits the malware scanner's name (Q-MAL-61)

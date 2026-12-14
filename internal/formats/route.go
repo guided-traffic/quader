@@ -148,11 +148,20 @@ type Route struct {
 	// RegistryTokenGrant extends DownloadGrant to a request a registry token authenticated (endpoints.md R-EP-023): the grant names
 	// the Quader credential the token narrows, a token or an Ollama key, and is minted for the request's own path only, which the
 	// token's grant admitted. Ollama reads a blob's parts from its answer's Location without a credential. Register refuses it
-	// without DownloadGrant, in a format of the registry root and on a route the dispatcher does not serve below /v2/.
+	// without DownloadGrant, in a format of the registry root and on a route the dispatcher does not serve below /v2/, unless the route
+	// declares XetToken (ADR-486).
 	RegistryTokenGrant bool
 	// DownloadGrantTTL is the life of the grants the route's answers mint, at most [MaxDownloadGrantTTL] and never later than the
-	// credential's expiry (R-EP-023); zero is server.download_grant_ttl. Register refuses it without DownloadGrant.
+	// credential's expiry (R-EP-023); zero is server.download_grant_ttl. Register refuses it without DownloadGrant, except on a route
+	// that declares XetToken and RegistryTokenGrant, whose answers mint the grants of other routes' links.
 	DownloadGrantTTL time.Duration
+	// XetToken marks a route that takes a Xet token, the registry token of the kind Xet that a Hugging Face client's hf_xet sends
+	// (formats/huggingface.md R-HF-029, R-HF-034, ADR-486): the authentication stage accepts it there and nowhere else outside /v2/,
+	// accepts no other registry token there, and answers an expired download grant there with 403; the dispatcher holds the request to
+	// the token's one grant entry. With RegistryTokenGrant (and DownloadGrantTTL) the route's answers put a download grant of the Quader
+	// token the Xet token narrows on the links of other routes below the same repository, which those routes take by DownloadGrant.
+	// Register refuses it on a route that is no GET or POST, in a format of the registry root and in one whose protocol is /files/.
+	XetToken bool
 	// Wiki marks a route that serves only wiki content (R-AUTHZ-034): the dispatcher's coarse check decides it with the part
 	// wiki, so a caller who may read the artifacts and not the wiki is refused as for a missing resource. The kit (check 15)
 	// requires the Kind Metadata or Computed and the action read.

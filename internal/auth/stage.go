@@ -161,7 +161,11 @@ func (s *Stage) Authenticate(r *http.Request, ep EndpointRules) (Result, error) 
 		secret = fromHubSpelling(r, ep, secret)
 		// A rule that opens something reads the escaped path too: /v2%2Fx is no registry route.
 		if method == MethodBearer && registrytoken.Is(secret) && isRegistryPath(p) && isRegistryPath(raw) {
-			return s.byRegistryToken(r, p, ep, secret)
+			return s.byRegistryToken(r, p, ep, secret, false)
+		}
+		if method == MethodBearer && registrytoken.Is(secret) && p != "" && ep.XetTokenRoute != nil && ep.XetTokenRoute(r) {
+			// A Xet token on a route that declares it (R-HF-029, ADR-486); everywhere else outside /v2/ no Quader token.
+			return s.byRegistryToken(r, p, ep, secret, true)
 		}
 		return s.byToken(r, p, ep, secret, method, user)
 	}
@@ -663,13 +667,14 @@ func (s *Stage) noCredential(r *http.Request, path, raw string, ep EndpointRules
 	return s.fail(MethodNone, "no_credential", s.unauthenticated(r, path, errs.CodeCredentialsRequired, "This endpoint requires a credential.", false))
 }
 
-// byRegistryToken authenticates a registry token on a route below /v2/ (R-OCI-005): the MAC with the named key, the
-// expiry and the endpoint first, without any lookup, so a forged or tampered token costs no query; then the state of the
-// quader token it names through the token cache of R-AUTH-023 and the rules of the endpoint, as for that token presented
-// itself. The grant travels with the result as a further ceiling; the decision point decides the request as for every
-// other (R-AUTHZ-015). An anonymous registry token stands for a request without a credential: it passes while the
-// endpoint allows anonymous requests (R-AUTH-037).
-func (s *Stage) byRegistryToken(r *http.Request, path string, ep EndpointRules, raw string) (Result, error) {
+// byRegistryToken authenticates a registry token on a route below /v2/ (R-OCI-005), or with xet a Xet token on a route that declares
+// it (formats/huggingface.md R-HF-029, ADR-486): the MAC with the named key, the expiry and the endpoint first, without any lookup, so a
+// forged or tampered token costs no query; then its kind, so that a Xet token is refused below /v2/ and every other registry token on a
+// Xet route; then the state of the quader token it names through the token cache of R-AUTH-023 and the rules of the endpoint, as for
+// that token presented itself. The grant travels with the result as a further ceiling; the decision point decides the request as for
+// every other (R-AUTHZ-015). An anonymous registry token stands for a request without a credential: it passes while the endpoint allows
+// anonymous requests (R-AUTH-037).
+func (s *Stage) byRegistryToken(r *http.Request, path string, ep EndpointRules, raw string, xet bool) (Result, error) {
 	ctx := r.Context()
 	reject := func(reason string) (Result, error) {
 		return s.fail(MethodBearer, reason, s.unauthenticated(r, path, errs.CodeInvalidToken, "The token is not valid.", true))
@@ -682,6 +687,10 @@ func (s *Stage) byRegistryToken(r *http.Request, path string, ep EndpointRules, 
 	if err != nil {
 		s.countFailure(ctx, r)
 		return reject(registryRejection(err))
+	}
+	if c.Xet != xet {
+		s.countFailure(ctx, r)
+		return reject("kind")
 	}
 	grant := c.Grant
 	expires := c.ExpiresAt
@@ -905,6 +914,24 @@ func (c Presented) SecretSHA256() [32]byte {
 		return sig.Key.Hash()
 	}
 	return token.Hash(c.value())
+}
+
+// PresentedTokenSHA256 is the SHA-256 of the Quader token that a request the stage accepted presented in its Authorization header, as
+// Bearer or as a Basic password, in Quader's spelling or the Hugging Face Hub's (R-AUTH-022): the binding of a Xet token issued for the
+// request to the token cache of R-AUTH-023 (formats/huggingface.md R-HF-029), as SecretSHA256 is a registry token's. false when the
+// header carries no Quader token. It decides nothing: a Xet token whose binding disagrees with the token it names is refused at its use.
+func PresentedTokenSHA256(r *http.Request) ([32]byte, bool) {
+	raw, method, _, present := credentialHeader(r, &routeAnswer{})
+	if !present || (method != MethodBearer && method != MethodBasic) {
+		return [32]byte{}, false
+	}
+	if q, ok := token.FromHubSpelling(raw); ok {
+		raw = q
+	}
+	if _, err := token.Check(raw); err != nil {
+		return [32]byte{}, false
+	}
+	return token.Hash(raw), true
 }
 
 // AuthenticateTokenRequest authenticates the credential of a token request of the registry's token service (R-OCI-004
