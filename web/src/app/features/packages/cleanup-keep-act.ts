@@ -7,7 +7,7 @@ import { failureSentence } from '../../shared/failure-report';
 import { Busy } from '../../shared/ui/busy';
 
 /**
- * **Keep** beside a version's badge **Deletion scheduled** (storage.md R-STOR-041, `CLEANUP_KEEP_ACT` of views/acts.ts): removes the
+ * **Keep** beside a version's or a generic file's badge **Deletion scheduled** (storage.md R-STOR-041, `CLEANUP_KEEP_ACT` of views/acts.ts): removes the
  * rule's mark and keeps the version against that rule, so that the rule never schedules or deletes it again until the exception is
  * removed on the rule's page. Drawn for a reader who may delete the version in one of its repositories (the server's decision of Keep);
  * absent for anyone else. A failure is said in the page's alert with the server's whole answer folded in the report.
@@ -36,6 +36,7 @@ export class CleanupKeepAct {
   readonly markId = input.required<string>();
   readonly repositories = input<readonly string[]>([]);
   readonly changed = input<() => void>(() => undefined);
+  readonly file = input(false);
 
   protected readonly busy = signal(false);
 
@@ -56,7 +57,11 @@ export class CleanupKeepAct {
     this.busy.set(true);
     try {
       await this.api.keep(this.markId());
-      this.notifier.status($localize`:@@cleanup.kept:The version is kept: the rule no longer schedules it for deletion.`);
+      this.notifier.status(
+        this.file()
+          ? $localize`:@@cleanup.kept-file:The file is kept: the rule no longer schedules it for deletion.`
+          : $localize`:@@cleanup.kept:The version is kept: the rule no longer schedules it for deletion.`,
+      );
       this.changed()();
     } catch (e) {
       if (isApiError(e)) this.notifier.alert(failureSentence(e));

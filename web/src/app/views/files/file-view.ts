@@ -21,6 +21,7 @@ import { nameOf } from '../../features/repositories/content/file-paths';
 import { mediaTypeWord } from '../../features/repositories/content/media-type-words';
 import { versionCommands } from '../../features/packages/package-links';
 import { gateReasonWord } from '../signatures/gate-words';
+import { CleanupBadge } from '../packages/cleanup-badge';
 import { SignatureBadge } from '../signatures/signature-badge';
 import { SignatureGate } from '../signatures/signature-gate';
 import { SignatureReport } from '../signatures/signature-report';
@@ -34,13 +35,14 @@ const SIBLING_SUFFIXES = ['.sigstore.json', '.jws.sig', '.cose.sig', '.asc', '.s
  * address to copy, which for a generic repository's file is in the panel of **Download** with every client's command (R-GENERIC-017,
  * Q-UI-1331), and for a file of a system repository the sentence why there is none (Q-UI-899); the facts a reader needs (size, the media
  * type in a word with the type beside it, Q-UI-1333, created, last changed, the malware scan's verdict of R-MAL-024, the signature,
- * SHA-256); the section **Signatures** where the application reads a file's report (`signatures`); and the closed section **Details**
+ * SHA-256, a cleanup rule's scheduled deletion of Q-STOR-798 with **Keep** where the page provides it); the section **Signatures** where
+ * the application reads a file's report (`signatures`); and the closed section **Details**
  * with every checksum, into which the page projects what only it reads as `[fileDetails]` (the main installation's download statistics
  * and the file as its API describes it, Q-UI-1457). A gate's release is the act the page provides at `GATE_ACT` (R-SIG-070).
  */
 @Component({
   selector: 'quader-file-view',
-  imports: [AddressField, CopyButton, Disclosure, ErrorNotice, Loading, MalwareStatusView, RouterLink, SignatureBadge, SignatureGate, SignatureReport, TimeAgo],
+  imports: [AddressField, CleanupBadge, CopyButton, Disclosure, ErrorNotice, Loading, MalwareStatusView, RouterLink, SignatureBadge, SignatureGate, SignatureReport, TimeAgo],
   template: `
     @let it = item();
     <section class="file-view" aria-labelledby="file-name">
@@ -134,6 +136,12 @@ const SIBLING_SUFFIXES = ['.sigstore.json', '.jws.sig', '.cose.sig', '.asc', '.s
             }
           </dd>
         }
+        <!-- A cleanup rule scheduled the file for deletion (storage.md R-STOR-041, Q-STOR-798): the badge a version's page shows, with Keep
+             for whoever may delete it (Q-UI-2143). -->
+        @if (it.cleanup; as c) {
+          <dt i18n="@@files.fact.cleanup">Cleanup</dt>
+          <dd class="cleanup-fact" data-testid="cleanup-fact"><quader-cleanup-badge [cleanup]="c" [repositories]="[it.repository]" [file]="true" [changed]="kept" /></dd>
+        }
         @if (signatureOf(); as subject) {
           <dt i18n="@@files.fact.signature-of">Signature of</dt>
           <dd><a [routerLink]="subject.link" translate="no">{{ subject.name }}</a></dd>
@@ -199,8 +207,15 @@ const SIBLING_SUFFIXES = ['.sigstore.json', '.jws.sig', '.cose.sig', '.asc', '.s
     </section>
   `,
   styleUrl: './file-view.scss',
-  // "Refused here" and its reason on one row, centred on each other (R-SIG-074).
+  // "Refused here" and its reason on one row, centred on each other (R-SIG-074); a scheduled deletion's badge and Keep apart.
   styles: `
+    /* The badge and its Keep a gap apart, wrapping on a phone (Q-UI-2143). */
+    .cleanup-fact {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--quader-space-1) var(--quader-space-2);
+    }
     .gate-fact {
       display: inline-flex;
       flex-wrap: wrap;
@@ -224,8 +239,13 @@ export class FileView {
   readonly detailsHint = input($localize`:@@files.details-hint-checksums:Every checksum of the file.`);
   /** Details was opened or closed: the page reads what it projects into it once it is open. */
   readonly detailsChange = output<boolean>();
-  /** A release was granted or withdrawn in the section Signatures: the page reads the file again for its fact and its Download. */
+  /**
+   * A release was granted or withdrawn in the section Signatures, or the file was kept against a cleanup rule: the page reads the file
+   * again for its facts and its Download.
+   */
   readonly changed = output<void>();
+  /** The file was kept against its cleanup rule (Q-STOR-798): the page reads it again, without the badge. */
+  protected readonly kept = (): void => this.changed.emit();
 
   // ---- The signatures (R-SIG-035) ----
   private readonly signatureReads = inject(SignatureReads);

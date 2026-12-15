@@ -29,8 +29,8 @@ export type CleanupDraftPreview = Schema<'CleanupDraftPreview'>;
 export type CleanupMark = Schema<'CleanupMark'>;
 /** A version a person kept against a rule (R-STOR-041). */
 export type CleanupException = Schema<'CleanupException'>;
-/** The member `cleanup` of a version's read while a rule has it scheduled for deletion. */
-export type VersionCleanup = Schema<'VersionCleanup'>;
+/** The member `cleanup` of a version's, a repository's row's or a file's read while a rule has it scheduled for deletion (Q-STOR-798). */
+export type ScheduledDeletion = Schema<'ScheduledDeletion'>;
 
 /**
  * Where a rule lives: a repository (`<project>/<key>`), or the instance (the administrator's rules, R-STOR-037). Every call of the

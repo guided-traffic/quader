@@ -289,8 +289,9 @@ func TestR_STOR_041_PreviewMarkKeepExecute(t *testing.T) {
 // TestR_STOR_040_DeleteRulesTimesAndTheGate: a deleting rule removes in its run and keeps the newest N; a mark whose time came is
 // executed by the dispatch; a rule with an open run answers 409; with cleanup.max_concurrent_runs 1 a second rule's run waits queued
 // until the first ended; a generic repository's rule selects files, and a version condition there is refused; disable-all stops a
-// queued and a running run (R-API-043); a generic repository in the Maven 2 layout has modules (R-GENERIC-012, mavenTree). Integration,
-// about 7 s, 6 npm versions and 11 generic files of a few bytes.
+// queued and a running run (R-API-043); a generic repository's marked file carries its mark in its read and its folder (Q-STOR-798); a
+// generic repository in the Maven 2 layout has modules (R-GENERIC-012, mavenTree). Integration, about 7 s, 6 npm versions and 11 generic
+// files of a few bytes.
 func TestR_STOR_040_DeleteRulesTimesAndTheGate(t *testing.T) {
 	e := newEnv(t, "QUADER_CLEANUP_MAX_CONCURRENT_RUNS=1")
 	for i, v := range []string{"1.0.0", "1.1.0", "1.2.0", "1.3.0"} {
@@ -420,6 +421,29 @@ func TestR_STOR_040_DeleteRulesTimesAndTheGate(t *testing.T) {
 		}
 		if n := e.st.Number(`SELECT count(*) FROM items i JOIN trash_operations o ON o.id = i.trash_operation WHERE i.path = 'builds/1/app.txt' AND o.cause = 'cleanup'`); n != 1 {
 			t.Errorf("the removed file is not in the trash can (R-STOR-022): %d", n)
+		}
+		// A rule that schedules marks the file: its read and its folder's row carry the mark, as a version's reads do (Q-STOR-798).
+		e.must(e.do("POST", files, e.tokMaint, map[string]any{
+			"key": "old-releases", "lifetime": "once", "action": "schedule",
+			"execute": map[string]any{"mode": "at", "at": time.Now().Add(14 * 24 * time.Hour).UTC().Format(time.RFC3339)},
+			"spec":    map[string]any{"conditions": map[string]any{"olderThanDays": 30}, "paths": map[string]any{"include": []string{"releases/**"}}},
+		}), 201)
+		for e.st.Number(`SELECT count(*) FROM cleanup_marks WHERE item_id IS NOT NULL`) != 1 {
+			if time.Now().After(deadline.Add(30 * time.Second)) {
+				t.Fatal("the one-time rule did not mark the file")
+			}
+			time.Sleep(200 * time.Millisecond)
+		}
+		item := e.must(e.do("GET", "/api/v1/projects/it/repositories/files/items?path=releases/1/app.txt", e.tokRead, nil), 200)
+		if c, _ := item["cleanup"].(map[string]any); c == nil || c["rule"] != "old-releases" || c["executeAt"] == nil {
+			t.Fatalf("the file's read: %v", item["cleanup"])
+		}
+		rows := e.must(e.do("GET", "/api/v1/projects/it/repositories/files/children?path=releases/1", e.tokRead, nil), 200)["items"].([]any)
+		if c, _ := rows[0].(map[string]any)["cleanup"].(map[string]any); len(rows) != 1 || c == nil || c["rule"] != "old-releases" {
+			t.Fatalf("the folder's rows: %v", rows)
+		}
+		if folder := e.must(e.do("GET", "/api/v1/projects/it/repositories/files/children?path=releases", e.tokRead, nil), 200); folder["items"].([]any)[0].(map[string]any)["cleanup"] != nil {
+			t.Fatalf("a folder carries a mark: %v", folder)
 		}
 	})
 

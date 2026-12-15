@@ -147,30 +147,47 @@ func (s *Service) DeleteException(ctx context.Context, r Rule, id string, c Call
 	})
 }
 
-// MarksOfVersions reads the marks of versions, for their reads (the badge "deletion scheduled"); a version without one is absent.
-func (s *Service) MarksOfVersions(ctx context.Context, ids []int64) (map[int64][]VersionMark, error) {
-	out := map[int64][]VersionMark{}
+// MarksOfVersions reads the marks of versions, for their reads (the badge "deletion scheduled"); a version without one is absent. Each
+// version's marks come in the order of their time: the earliest deletion first, one the button executes last.
+func (s *Service) MarksOfVersions(ctx context.Context, ids []int64) (map[int64][]UnitMark, error) {
+	out := map[int64][]UnitMark{}
 	if len(ids) == 0 {
 		return out, nil
 	}
 	err := s.inTx(ctx, func(_ meta.Tx, qs *q.Queries) error {
 		rows, err := qs.CleanupMarksOfVersions(ctx, ids)
-		if err != nil {
-			return err
-		}
 		for _, r := range rows {
-			sc := ScopeRepository
-			if r.RuleRepoID == 0 {
-				sc = ScopeInstance
-			}
-			out[r.VersionID] = append(out[r.VersionID], VersionMark{
-				MarkID: r.ID, RuleKey: r.RuleKey, Scope: sc,
-				MarkedAt: time.UnixMicro(r.MarkedUs).UTC(), ExecuteAt: fromMicros(r.ExecuteUs),
-			})
+			out[r.VersionID] = append(out[r.VersionID], unitMark(r.ID, r.RuleKey, r.RuleRepoID, r.MarkedUs, r.ExecuteUs))
 		}
-		return nil
+		return err
 	})
 	return out, err
+}
+
+// MarksOfItems reads the marks of files of a format without versions (storage.md R-STOR-039), for a file's read and a folder's rows,
+// as MarksOfVersions reads a version's; a file without one is absent.
+func (s *Service) MarksOfItems(ctx context.Context, ids []int64) (map[int64][]UnitMark, error) {
+	out := map[int64][]UnitMark{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	err := s.inTx(ctx, func(_ meta.Tx, qs *q.Queries) error {
+		rows, err := qs.CleanupMarksOfItems(ctx, ids)
+		for _, r := range rows {
+			out[r.ItemID] = append(out[r.ItemID], unitMark(r.ID, r.RuleKey, r.RuleRepoID, r.MarkedUs, r.ExecuteUs))
+		}
+		return err
+	})
+	return out, err
+}
+
+// unitMark is a mark's row as its reads show it: an instance-wide rule has no repository.
+func unitMark(id, ruleKey string, ruleRepoID, markedUs, executeUs int64) UnitMark {
+	sc := ScopeRepository
+	if ruleRepoID == 0 {
+		sc = ScopeInstance
+	}
+	return UnitMark{MarkID: id, RuleKey: ruleKey, Scope: sc, MarkedAt: time.UnixMicro(markedUs).UTC(), ExecuteAt: fromMicros(executeUs)}
 }
 
 // selects reports whether an instance-wide rule reaches a repository: one of its formats, eligible, named by an include selector and by

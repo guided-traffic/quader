@@ -1058,9 +1058,11 @@ func arrivalOf(r q.PackageViewVersionsRow) Arrival {
 // nothing of its own).
 func holderEntries(sc Scope, rows []q.PackageViewVersionsRow) []RepositoryEntry {
 	oldest := map[int64]q.PackageViewVersionsRow{}
+	ids := map[int64][]int64{}
 	var held []int64
 	for _, r := range rows {
 		held = append(held, r.RepoID)
+		ids[r.RepoID] = append(ids[r.RepoID], r.VersionID)
 		if o, ok := oldest[r.RepoID]; !ok || r.CreatedAt.Time.Before(o.CreatedAt.Time) {
 			oldest[r.RepoID] = r
 		}
@@ -1076,7 +1078,9 @@ func holderEntries(sc Scope, rows []q.PackageViewVersionsRow) []RepositoryEntry 
 				}
 			}
 		}
-		out = append(out, RepositoryEntry{Repo: sc.topo.Name(id), Class: string(class), PublishedAt: r.CreatedAt.Time, ArrivedBy: arrivalOf(r)})
+		out = append(out, RepositoryEntry{
+			Repo: sc.topo.Name(id), Class: string(class), PublishedAt: r.CreatedAt.Time, ArrivedBy: arrivalOf(r), VersionIDs: ids[id],
+		})
 	}
 	return out
 }
@@ -1250,7 +1254,7 @@ func (s *Service) Versions(ctx context.Context, sc Scope, format, name string, f
 			Version: k.version, Prerelease: a.Prerelease(k.version), PublishedAt: shown.CreatedAt.Time, ArrivedBy: arrivalOf(shown),
 			SizeBytes: &files, Repositories: sc.topo.Names(sc.holders(g.repoIDs())), DownloadCount: g.downloads(),
 			LastDownloadedAt: g.lastDownload(), Unranked: k.unranked,
-			VersionID: g.primary().VersionID, Repo: sc.topo.Name(g.primary().RepoID),
+			VersionID: g.primary().VersionID, Repo: sc.topo.Name(g.primary().RepoID), ShownID: shown.VersionID,
 		})
 	}
 	if err := s.adapterSizes(ctx, sc, a, format, groupOf, out); err != nil {

@@ -16,6 +16,7 @@ import { TimeAgo } from '../../shared/ui/time-ago';
 import { formatSize } from '../../features/packages/format-size';
 import { ContentShape, contentShapeOf, emptyContentText } from '../repositories/content-shape';
 import { iconOf } from '../../features/repositories/content/file-paths';
+import { CleanupBadge } from '../packages/cleanup-badge';
 import { ClientCommandMenu } from '../packages/client-command-menu';
 
 /** `ui.browser.page_size` (R-UI-010, default 200): how many entries of a folder load at a time. The UI cannot read the setting. */
@@ -26,8 +27,9 @@ export const FILES_PAGE = 200;
  * table, folders and files by name in the order of their paths, in pages of 200 with **Load more** (R-API-025). A folder's name leads
  * to the folder, a file's name to its page; a file's row has **Download** with the panel of its address and every client's command in a
  * generic repository (R-GENERIC-017) and copies its download address in a package format's raw files, except in a system repository,
- * which answers no client (Q-UI-898). The filter narrows the entries loaded so far, because the server has no name filter on children
- * (Q-UI-513). The operations on the folder are no part of the view: the page that may act projects them as `[folderActs]` at the end of
+ * which answers no client (Q-UI-898). A file a cleanup rule scheduled for deletion has the badge of a version's row beside its name, with
+ * **Keep** where the page provides it (Q-STOR-798, Q-UI-2143). The filter narrows the entries loaded so far, because the server has no
+ * name filter on children (Q-UI-513). The operations on the folder are no part of the view: the page that may act projects them as `[folderActs]` at the end of
  * the toolbar (R-UI-011, Q-UI-512, Q-UI-1458); the Bastion's page projects none.
  *
  * In an unlisted repository a caller who reads it only by its level gets the 404 of every listing (R-GENERIC-018): the view says in a
@@ -35,7 +37,7 @@ export const FILES_PAGE = 200;
  */
 @Component({
   selector: 'quader-folder-view',
-  imports: [ClientCommandMenu, NgComponentOutlet, TimeAgo, RouterLink, CopyButton, DataTable, MalwareMark, NoValue],
+  imports: [CleanupBadge, ClientCommandMenu, NgComponentOutlet, TimeAgo, RouterLink, CopyButton, DataTable, MalwareMark, NoValue],
   template: `
     <div class="toolbar files-toolbar" [hidden]="refused()">
       <div class="filter">
@@ -87,6 +89,12 @@ export const FILES_PAGE = 200;
               <span class="material-icons entry-icon" aria-hidden="true">{{ icon(c) }}</span>
               <span class="entry-name" translate="no">{{ c.path }}</span>
             </a>
+            <!-- A cleanup rule scheduled the file for deletion (storage.md R-STOR-041, Q-STOR-798), with Keep for whoever may delete it. -->
+            @if (c.cleanup; as mark) {
+              <span class="cleanup-mark"
+                ><quader-cleanup-badge [cleanup]="mark" [repositories]="[holderOf(c)]" [file]="true" [changed]="kept" [compact]="true"
+              /></span>
+            }
             <!-- The member of a virtual repository's merged folder an entry comes from, a muted line under its name that leads to
                  the member's folder (formats/generic.md R-GENERIC-029, api-and-ui.md Q-UI-2011). -->
             @if (c.resolvedFrom; as member) {
@@ -272,9 +280,22 @@ export class FolderView {
    * `upstream/<key>` and any other by its key in the virtual repository's project.
    */
   protected memberLink(member: string): string[] {
-    const ref = member.includes('/') ? member : `${this.repository().split('/')[0]}/${member}`;
-    return filesCommands(ref, this.path().split('/'));
+    return filesCommands(this.memberRef(member), this.path().split('/'));
   }
+
+  private memberRef(member: string): string {
+    return member.includes('/') ? member : `${this.repository().split('/')[0]}/${member}`;
+  }
+
+  /** The repository that holds an entry's file: the member of a merged folder's entry, else the folder's own; Keep is decided there. */
+  protected holderOf(c: Child): string {
+    return c.resolvedFrom ? this.memberRef(c.resolvedFrom) : this.repository();
+  }
+
+  /** A file was kept against its cleanup rule: the entries shown are read again, without its badge. */
+  protected readonly kept = (): void => {
+    void this.list.refresh();
+  };
 
   protected icon(c: Child): string {
     return iconOf(c.kind);

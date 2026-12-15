@@ -174,6 +174,37 @@ func TestR_API_029_EachHolderSaysHowTheVersionArrivedThere(t *testing.T) {
 	}
 }
 
+// TestR_STOR_041_EachHolderNamesTheRowsWhoseMarksAreItsOwn: a physical repository names every row of the version it holds, two rows of
+// one repository included, whose cleanup marks the API reads for its entry; a virtual repository holds no row and names none
+// (Q-STOR-798, H-2580). No database; microseconds.
+func TestR_STOR_041_EachHolderNamesTheRowsWhoseMarksAreItsOwn(t *testing.T) {
+	a, c := repoOf("npm-a", repository.Local), repoOf("npm-remote", repository.Remote)
+	all := repository.Assemble(repoOf("npm-all", repository.Virtual), []repository.Repository{a, c}, nil, 0)
+	topo := NewTopology([]repository.Repository{a, c, all})
+	sc := Scope{topo: topo, virtualReadable: map[int64]bool{idOf(topo, "npm-all"): true}}
+	day := func(d int) pgtype.Timestamptz {
+		return pgtype.Timestamptz{Time: time.Date(2026, 12, d, 9, 0, 0, 0, time.UTC), Valid: true}
+	}
+	rows := []q.PackageViewVersionsRow{
+		{VersionID: 7, RepoID: idOf(topo, "npm-remote"), RepoClass: "remote", CreatedAt: day(1)},
+		{VersionID: 8, RepoID: idOf(topo, "npm-a"), RepoClass: "local", CreatedAt: day(2)},
+		{VersionID: 9, RepoID: idOf(topo, "npm-a"), RepoClass: "local", CreatedAt: day(3)},
+	}
+	got := map[string][]int64{}
+	for _, e := range holderEntries(sc, rows) {
+		got[e.Repo.Key] = e.VersionIDs
+	}
+	want := map[string][]int64{"npm-remote": {7}, "npm-a": {8, 9}, "npm-all": nil}
+	if len(got) != len(want) {
+		t.Fatalf("holders %v, want %v", got, want)
+	}
+	for k, w := range want {
+		if !slices.Equal(got[k], w) {
+			t.Errorf("%s names the rows %v, want %v", k, got[k], w)
+		}
+	}
+}
+
 // TestR_GENERIC_027_AGenericVirtualHoldsNoVersionOfItsMembers: a generic virtual repository with an npm member serves that member's
 // files by path, not its packages to npm's clients, so a version of the member does not name it among its repositories: a client's
 // command is never offered through it.

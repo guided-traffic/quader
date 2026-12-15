@@ -882,6 +882,11 @@ export class PackageVersionView {
   };
   /** The repositories that hold the version, for Keep: whoever may delete it in one of them keeps it. */
   protected readonly holders = computed(() => (this.detail()?.repositories ?? []).map((r) => r.key));
+  /**
+   * Several repositories hold rows of the version (a virtual repository holds none): Details › Repositories shows each one's cleanup mark
+   * beside it, since the head's is the described row's alone (storage.md Q-STOR-798, Q-UI-2143).
+   */
+  protected readonly marksPerRepository = computed(() => (this.detail()?.repositories ?? []).filter((r) => r.class !== 'virtual').length > 1);
   protected readonly links = computed(() => {
     const d = this.detail();
     if (!d) return [];

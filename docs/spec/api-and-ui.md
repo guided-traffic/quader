@@ -14579,7 +14579,9 @@ description are **Advanced settings**, every help is behind its info sign.
   branch or tag main". The editor's preview has the same fold for its first 20
   ([Q-UI-2136](#q-ui-2136--a-runs-kept-versions-are-a-count-in-its-outcome-and-a-fold-in-its-details)).
 - **The badge Deletion scheduled** with the time of the deletion on every format's version list, opened item and version page, its tooltip
-  naming the rule and when it was scheduled; **Keep** beside it for a reader who may delete the version (`CLEANUP_KEEP_ACT`).
+  naming the rule and when it was scheduled; **Keep** beside it for a reader who may delete the version (`CLEANUP_KEEP_ACT`). A version
+  several repositories hold shows each one's mark beside it in **Details › Repositories**; a generic file shows its mark as the fact
+  **Cleanup** of its page and beside its name in its folder ([Q-UI-2143](#q-ui-2143--a-mark-stands-beside-what-it-deletes-from)).
 - **Admin area › Cleanup rules** (the system role `admin`): the instance-wide rules, **Disable all** asking first, the runs of every rule.
 - Live (R-UI-213): fast while a run is open; a package's versions are read again for marks
   ([Q-UI-1707](#q-ui-1707--a-packages-versions-are-read-again-for-the-marks-of-a-cleanup-run)).
@@ -14595,7 +14597,9 @@ Built: [features/cleanup](../../web/src/app/features/cleanup), [cleanup-badge.ts
 [inherited-setting.ts](../../web/src/app/features/repositories/inherited-setting.ts). Tests: [cleanup.spec.ts](../../web/src/app/features/cleanup/cleanup.spec.ts),
 [cleanup-model.spec.ts](../../web/src/app/features/cleanup/cleanup-model.spec.ts). Rendered ([cleanup.ts](../../web/e2e/renders/cleanup.ts)):
 `cleanup-tab-*`, `cleanup-rule-*`, `cleanup-editor-*`, `cleanup-admin*`, `cleanup-badge-*`; the state `cleanup-run-kept`
-([cleanup.states.spec.ts](../../web/src/app/features/cleanup/cleanup.states.spec.ts)) holds a kept version of every reason kind.
+([cleanup.states.spec.ts](../../web/src/app/features/cleanup/cleanup.states.spec.ts)) holds a kept version of every reason kind; the
+states `cleanup-file`, `cleanup-folder` and `cleanup-version-repositories`
+([cleanup-marks.states.spec.ts](../../web/src/app/features/repositories/content/cleanup-marks.states.spec.ts)) the marks outside a list.
 
 Acceptance criteria:
 
@@ -40907,6 +40911,26 @@ Context: `GET …/items` answered `package: null` for every file while the file 
 **Choice:** (a). `null` for a file of no version, a folder and a deploy's answer. **Applied in the spec:** [storage.md](storage.md)
 R-STOR-016, R-UI-010, R-API-028; [H-2611](#h-2611--the-description-of-a-file-names-no-package-only-the-search-does) closed.
 
+### Q-UI-2143 · A mark stands beside what it deletes from
+
+Status: **Decided by the development agent** on 2026-12-15 (SW-7) — selected from the options below; it stands until the owner objects.
+Built: the fact **Cleanup** of [file-view.ts](../../web/src/app/views/files/file-view.ts), the row's badge of
+[folder-view.ts](../../web/src/app/views/files/folder-view.ts), `marksPerRepository` of
+[package-version-view.ts](../../web/src/app/views/packages/package-version-view.ts), the same
+[cleanup-badge.ts](../../web/src/app/views/packages/cleanup-badge.ts) everywhere; the reads of [storage.md](storage.md) Q-STOR-798.
+Component tests "R-STOR-041 a generic file a cleanup rule scheduled …", "R-STOR-041 a folder's marked file …", "R-STOR-041 a version
+held in several repositories …"; the states `cleanup-file`, `cleanup-folder`, `cleanup-version-repositories`.
+
+| Where | Shown (chosen) | Weighed and not taken |
+|---|---|---|
+| A generic file's page | The fact **Cleanup** with the badge and **Keep**, as **Malware scan** and **Signature** are facts | In the path's head beside the file's name: the head holds the path and the acts |
+| A folder's row | The compact badge beside the file's name, as a version list's row has it | A column: empty in nearly every folder |
+| A version page | The head the described row's mark (its date and files are that row's); **Details › Repositories** each repository's beside its name, where more than one non-virtual repository holds the version | The head the earliest mark of any row: "Deletion scheduled" on a version another repository keeps |
+
+**Choice:** a file's mark is the fact Cleanup of its page and a badge beside its name in its folder; a version page's head shows the
+described row's mark and Details › Repositories each repository's. **Keep** is decided in the repository whose row or file the mark names
+(a merged folder's member for its entry); after a file's Keep the page says "The file is kept". **Applied in the spec:** R-UI-282; [H-2584](#h-2584--a-file-of-a-generic-repository-shows-no-badge-deletion-scheduled) closed.
+
 ## What this does not cover
 
 ### H-2690 · A file of a disabled repository offers its address in the search
@@ -41410,9 +41434,19 @@ dependency until a client fetched it once; it costs the reader a search, never a
 
 ### H-2584 · A file of a generic repository shows no badge Deletion scheduled
 
+**Closed on 2026-12-15** by SW-7: a file's read and its folder's rows carry its mark ([storage.md](storage.md) Q-STOR-798), shown as the
+fact **Cleanup** and beside the name ([Q-UI-2143](#q-ui-2143--a-mark-stands-beside-what-it-deletes-from)).
+
 Stage: R-UI-282, storage.md R-STOR-039. A cleanup rule of a generic repository marks files, and its tab and its page list them with **Keep**;
 a file's page and a folder's rows show no badge, because a file's read carries no member `cleanup` (only a version's reads do). Live for every
 generic repository with a rule that schedules its deletions.
+
+### H-3689 · A file of a package version shows no mark of its version
+
+Stage: R-UI-282, [storage.md](storage.md) Q-STOR-798. A rule of a format with versions marks the version row, not its files: the raw
+files' page and folder of an npm tarball, a NuGet package or a Debian file show no badge, though the execution deletes the file with its
+version. Live for every format with versions whose files a reader browses under **Files**; the file's fact **Version** links the version
+page, which shows the mark. What makes it real: a reader who browses raw files and never opens the version.
 
 ### H-3073 · A model's latest commit is the highest hash, not the default branch's
 

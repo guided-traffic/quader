@@ -43306,6 +43306,12 @@ components:
           $ref: "#/components/schemas/MalwareStatus"
         signatures:
           $ref: "#/components/schemas/SignatureStatus"
+        cleanup:
+          $ref: "#/components/schemas/ScheduledDeletion"
+          description: |
+            Present while a cleanup rule has the file scheduled for deletion: a file of a format without versions (generic), which a rule
+            marks by itself (storage.md R-STOR-039, R-STOR-041, Q-STOR-798). A file of a package version carries none: its version's reads
+            carry the mark.
     Child:
       type: object
       required: [path, kind]
@@ -43335,6 +43341,9 @@ components:
         malware:
           $ref: "#/components/schemas/MalwareStatus"
           description: The member of a file (R-MAL-039, Q-API-466); absent for a folder, a generated file and while the scanning is off.
+        cleanup:
+          $ref: "#/components/schemas/ScheduledDeletion"
+          description: As the file's own read carries it (`Item.cleanup`, storage.md Q-STOR-798); absent for a folder.
     FileLink:
       type: object
       additionalProperties: false
@@ -44196,10 +44205,10 @@ components:
             The version's malware state (R-MAL-039): of the files of the row the version is described by, an image tag's of its
             manifests, config and layers; absent while the scanning is off.
         cleanup:
-          $ref: "#/components/schemas/VersionCleanup"
+          $ref: "#/components/schemas/ScheduledDeletion"
           description: |
-            Present while a cleanup rule has the row the version is described by scheduled for deletion (storage.md R-STOR-041); in a list
-            narrowed to one repository, that repository's row.
+            Present while a cleanup rule has the row whose date the entry shows scheduled for deletion (storage.md R-STOR-041): the oldest
+            row, and in a list narrowed to repositories the oldest row of those.
     PackageVersionRef:
       type: object
       additionalProperties: false
@@ -44263,6 +44272,11 @@ components:
             answer is read from may read the version through it, decided as the badge's address decides (the endpoint's anonymous gate,
             the repository's level, a virtual repository's members, the exposure rules). The page offers the panel Badge only for these;
             false while the badges are unavailable.
+        cleanup:
+          $ref: "#/components/schemas/ScheduledDeletion"
+          description: |
+            Present while a cleanup rule has the version's row in this repository scheduled for deletion (storage.md R-STOR-041,
+            Q-STOR-798); absent for a virtual repository, which holds no row: its member's entry carries the mark.
     VersionArrival:
       type: string
       enum: [upload, copy, fetch]
@@ -44434,8 +44448,10 @@ components:
           $ref: "#/components/schemas/MalwareSummary"
           description: The version's malware state, decided by its worst part (R-MAL-039); absent while the scanning is off.
         cleanup:
-          $ref: "#/components/schemas/VersionCleanup"
-          description: Present while a cleanup rule has the version's row scheduled for deletion (storage.md R-STOR-041).
+          $ref: "#/components/schemas/ScheduledDeletion"
+          description: |
+            Present while a cleanup rule has the row the version is described by (the oldest, whose files and date the page shows)
+            scheduled for deletion (storage.md R-STOR-041); each repository's own is in `repositories`.
         malwareParts:
           type: array
           description: |
@@ -56880,11 +56896,13 @@ components:
         exceptionId:
           type: string
           format: uuid
-    VersionCleanup:
+    ScheduledDeletion:
       type: object
       additionalProperties: false
       required: [scheduled, markId, rule, scope, markedAt, executeAt]
-      description: "The version is scheduled for deletion by a cleanup rule (R-STOR-041): the mark with the earliest time."
+      description: |
+        A version's row or a file is scheduled for deletion by a cleanup rule (storage.md R-STOR-041): of several marks, the one with the
+        earliest time; one the rule's button executes comes last. `POST /api/v1/cleanup-marks/{markId}/keep` keeps it.
       properties:
         scheduled:
           type: boolean

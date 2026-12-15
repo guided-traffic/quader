@@ -1,7 +1,16 @@
+import { vi } from 'vitest';
+import { signal } from '@angular/core';
+import { CleanupApi } from '../../api/cleanup-api';
 import { FileReads } from '../../api/file-reads';
 import { FilesApi, Item } from '../../api/files-api';
+import { SessionApi } from '../../api/session-api';
+import { FakeSessionApi } from '../../api/testing/fakes';
+import { FakeCleanupApi } from '../../api/testing/fakes-cleanup';
 import { FakeFilesApi } from '../../api/testing/fakes-catalog';
-import { renderScreen, text } from '../../testing/screen';
+import { Notifier } from '../../core/notifier';
+import { CleanupKeepAct } from '../../features/packages/cleanup-keep-act';
+import { answerOf, renderScreen, text } from '../../testing/screen';
+import { CLEANUP_KEEP_ACT } from '../acts';
 import { FileView } from './file-view';
 import { FilesHead } from './files-head';
 import { FolderView } from './folder-view';
@@ -89,6 +98,45 @@ describe('The views of a repository\'s files (R-UI-223)', () => {
     expect(text(sections[0]!)).not.toContain('The file as the API describes it');
     const { root: main } = await renderScreen(FileView, { inputs: { item: file() } });
     expect([...main.querySelectorAll('quader-disclosure')].map((d) => text(d.querySelector('.heading, button')!).replace('chevron_right', ''))).toEqual(['Signatures', 'Details']);
+  });
+
+  it('R-STOR-041 a generic file a cleanup rule scheduled has the badge of a version as its fact Cleanup, and Keep says the file is kept', async () => {
+    const mark: Item['cleanup'] = { scheduled: true, markId: 'f1', rule: 'old-builds', scope: 'repository', markedAt: '2026-12-01T02:30:00Z', executeAt: '2027-12-15T02:30:00Z' };
+    const { root, fixture, get } = await renderScreen(FileView, {
+      providers: [{ provide: CLEANUP_KEEP_ACT, useValue: { component: CleanupKeepAct, offered: signal(true) } }],
+      inputs: { item: file({ cleanup: mark }), signatures: false },
+    });
+    const changed = vi.spyOn(fixture.componentInstance.changed, 'emit');
+    const facts = [...root.querySelectorAll('dl.file-facts dt')].map((dt) => text(dt));
+    expect(facts).toEqual(['Size', 'Media type', 'Created', 'Last changed', 'Signature', 'Cleanup']);
+    expect(text(root.querySelector('[data-testid="cleanup-fact"] [data-testid="cleanup-badge"]')!)).toMatch(/^auto_deleteDeletion scheduled for 15\.12\.2027 \d\d:30$/);
+    await answerOf(fixture, () => root.querySelector<HTMLButtonElement>('[data-testid="cleanup-keep"]')!.click());
+    expect((get(CleanupApi) as FakeCleanupApi).calls).toEqual([{ op: 'keep', body: 'f1' }]);
+    expect(get(Notifier).notices().map((n) => n.text)).toContain('The file is kept: the rule no longer schedules it for deletion.');
+    expect(changed).toHaveBeenCalledTimes(1);
+    // A file without a mark has no such fact.
+    const { root: plain } = await renderScreen(FileView, { inputs: { item: file(), signatures: false } });
+    expect(plain.querySelector('[data-testid="cleanup-fact"]')).toBeNull();
+  });
+
+  it("R-STOR-041 a folder's marked file has the badge beside its name, Keep decided in the member a merged entry comes from", async () => {
+    const mark: Item['cleanup'] = { scheduled: true, markId: 'f2', rule: 'old-builds', scope: 'repository', markedAt: '2026-12-01T02:30:00Z', executeAt: '2027-12-15T02:30:00Z' };
+    const { root, get } = await renderScreen(FolderView, {
+      providers: [{ provide: CLEANUP_KEEP_ACT, useValue: { component: CleanupKeepAct, offered: signal(true) } }],
+      inputs: { repository: 'web/generic-all', path: 'tools', generic: true },
+      setup: (g) =>
+        (g(FilesApi) as FakeFilesApi).tree.set('web/generic-all', [
+          { path: 'tools', kind: 'folder' },
+          { path: 'tools/cli.tar.gz', kind: 'file', size: 512, resolvedFrom: 'generic-local', cleanup: mark },
+          { path: 'tools/cli.tar.gz.sha256', kind: 'file', size: 64, resolvedFrom: 'generic-local' },
+        ]),
+    });
+    const rows = [...root.querySelectorAll('tbody tr')];
+    expect(rows.map((r) => !!r.querySelector('th [data-testid="cleanup-badge"]'))).toEqual([true, false]);
+    // The row's badge names the day alone, as a version list's row does; its time is the tooltip's.
+    expect(text(rows[0]!.querySelector('[data-testid="cleanup-badge"]')!)).toMatch(/^auto_deleteDeletion 15\.12\.2027/);
+    expect(rows[0]!.querySelector('[data-testid="cleanup-keep"]')).not.toBeNull();
+    expect((get(SessionApi) as FakeSessionApi).checkCalls.flat()).toContainEqual({ repository: 'web/generic-local', action: 'delete' });
   });
 
   it("R-UI-223 the path names each folder, and a file's Download stands at its end without the page's Delete", async () => {

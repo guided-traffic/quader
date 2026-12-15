@@ -275,6 +275,7 @@ func (s *Service) imageSummaries(ctx context.Context, sc Scope, a Adapter, forma
 			SizeBytes:    &files,
 			Repositories: sc.topo.Names(sc.holders(g.repoIDs())), DownloadCount: g.downloads(), LastDownloadedAt: g.lastDownload(),
 			Unranked: e.key.unranked, Aliases: []string{}, VersionID: g.primary().VersionID, Repo: sc.topo.Name(g.primary().RepoID),
+			ShownID: shown.VersionID,
 		}
 		if e.digest != nil {
 			d := string(e.digest)

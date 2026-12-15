@@ -51,7 +51,7 @@ flowchart LR
 | [internal/meta/postgres/queries/cleanup.sql](../../internal/meta/postgres/queries/cleanup.sql) | Every statement; rows go out as JSON documents |
 | [internal/meta/postgres/migrations/00204_cleanup_rules.sql](../../internal/meta/postgres/migrations/00204_cleanup_rules.sql) | `cleanup_rules`, `cleanup_runs`, `cleanup_run_items`, `cleanup_marks`, `cleanup_exceptions`, `cleanup_run_gate` |
 | [internal/meta/postgres/migrations/00274_cleanup_kept.sql](../../internal/meta/postgres/migrations/00274_cleanup_kept.sql) | the run's count `kept`, an item's `reasons`, the item status `kept` |
-| [internal/api/v1/cleanup_api.go](../../internal/api/v1/cleanup_api.go) | The operations of the tag `cleanup`, their permission decisions, the member `cleanup` of a version's reads |
+| [internal/api/v1/cleanup_api.go](../../internal/api/v1/cleanup_api.go) | The operations of the tag `cleanup`, their permission decisions, the member `cleanup` of a version's, its repositories', a file's and a folder's rows' reads (storage.md Q-STOR-798) |
 | [internal/app/wire_cleanup.go](../../internal/app/wire_cleanup.go) | The engine built at its first use, the bridge to the formats, the job kind and the task, the metrics |
 | [internal/config/cleanup.go](../../internal/config/cleanup.go) | The keys `cleanup.*` |
 

@@ -1228,6 +1228,8 @@ export interface FakeNode {
   readonly resolvedFrom?: string;
   /** The package and version the file belongs to, as the description names it (R-STOR-016, Q-API-573); absent is none. */
   readonly package?: Item['package'];
+  /** A cleanup rule's mark of a generic file, in its read and its folder's row (storage.md Q-STOR-798); absent is none. */
+  readonly cleanup?: Item['cleanup'];
 }
 
 export class FakeFilesApi extends FilesApi {
@@ -1279,6 +1281,7 @@ export class FakeFilesApi extends FilesApi {
             downloadUrl: `https://quader.example.net/files/${repository}/${node.path}`,
             contentUrl: `${repositoryUrl(repository)}/content/${node.path}`,
             ...(node.malware ? { malware: node.malware } : {}),
+            ...(node.cleanup ? { cleanup: node.cleanup } : {}),
           }
         : {
             explicit: true,
@@ -1323,6 +1326,7 @@ export class FakeFilesApi extends FilesApi {
         modifiedAt: '2026-10-28T09:14:03Z',
         ...(n.kind === 'file' ? { sha256: 'a'.repeat(64) } : {}),
         ...(n.resolvedFrom ? { resolvedFrom: n.resolvedFrom } : {}),
+        ...(n.cleanup ? { cleanup: n.cleanup } : {}),
       }));
     const inner = paged(all);
     return async (cursor) => {

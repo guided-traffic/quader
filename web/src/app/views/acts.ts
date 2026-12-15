@@ -126,9 +126,11 @@ export interface VersionPropertiesInputs extends Readonly<Record<string, unknown
 /** The inputs of the component at {@link CLEANUP_KEEP_ACT}; `changed` is called once the version was kept, and the view reads again. */
 export interface CleanupKeepActInputs extends Readonly<Record<string, unknown>> {
   readonly markId: string;
-  /** `<project>/<key>` of the repositories that hold the version. */
+  /** `<project>/<key>` of the repositories that hold the version or the file. */
   readonly repositories: readonly string[];
   readonly changed: () => void;
+  /** The mark is a generic file's, not a version's: the sentence after Keep names the file. */
+  readonly file: boolean;
 }
 
 /**

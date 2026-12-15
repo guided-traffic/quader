@@ -118,11 +118,23 @@ func (s *Server) GetItem(w http.ResponseWriter, r *http.Request, projectKey, rep
 		// The badge of the file's signatures (R-SIG-034): absent for a folder and while signatures are off.
 		view.Signatures, err = s.signatureMember(r.Context(), it.Repository, it)
 	}
+	out := itemRep{ItemView: view}
+	if err == nil {
+		// A cleanup rule's mark of the file (storage.md Q-STOR-798).
+		out.Cleanup, err = s.itemCleanup(r.Context(), it)
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	writeJSON(w, r, http.StatusOK, view)
+	writeJSON(w, r, http.StatusOK, out)
+}
+
+// itemRep is a file's or a folder's description with the member cleanup of a file a cleanup rule scheduled for deletion (storage.md
+// Q-STOR-798), which only the management API answers.
+type itemRep struct {
+	edge.ItemView
+	Cleanup *gen.ScheduledDeletion `json:"cleanup,omitempty"`
 }
 
 // DeleteItem implements DELETE /api/v1/repositories/{repoKey}/items (R-STOR-018).
@@ -242,6 +254,9 @@ func (s *Server) ListChildren(w http.ResponseWriter, r *http.Request, projectKey
 		return
 	}
 	reps, err := s.childrenMalware(r.Context(), repoKey, page.Items)
+	if err == nil {
+		err = s.childrenCleanup(r.Context(), reps)
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return

@@ -32,7 +32,8 @@
         ><quader-signature-badge [state]="sig.state" [stale]="sig.stale"
       /></a>
     }
-    <!-- A cleanup rule scheduled the version for deletion (storage.md R-STOR-041): the time, and Keep for whoever may delete it. -->
+    <!-- A cleanup rule scheduled the row the page describes for deletion (storage.md R-STOR-041): the time, and Keep for whoever may delete
+         it; another repository's mark stands beside it in Details › Repositories (Q-UI-2143). -->
     @if (detail(); as d) {
       <quader-cleanup-badge [cleanup]="d.cleanup" [repositories]="holders()" [changed]="kept" />
     }
@@ -1339,7 +1340,16 @@
                   <quader-data-table [caption]="tableCaptionRepositories" [columns]="repositoryColumns()" [empty]="d.repositories.length === 0">
                     @for (r of d.repositories; track r.key) {
                       <tr>
-                        <th scope="row" translate="no"><a [routerLink]="repositoryLink(r.key)">{{ r.key }}</a></th>
+                        <th scope="row">
+                          <a [routerLink]="repositoryLink(r.key)" translate="no">{{ r.key }}</a>
+                          <!-- A rule scheduled the version's row in this repository for deletion, where several repositories hold rows: the
+                               head shows the mark of the row the page describes only (storage.md Q-STOR-798, Q-UI-2143). -->
+                          @if (marksPerRepository() && r.cleanup; as mark) {
+                            <span class="cleanup-mark"
+                              ><quader-cleanup-badge [cleanup]="mark" [repositories]="[r.key]" [changed]="kept" [compact]="true"
+                            /></span>
+                          }
+                        </th>
                         <td>{{ classText(r.class) }}</td>
                         <td>
                           <quader-time-ago [at]="r.publishedAt" absolute="title" />

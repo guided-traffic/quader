@@ -1,15 +1,16 @@
 import { NgComponentOutlet } from '@angular/common';
 import { Component, computed, inject, input } from '@angular/core';
-import type { VersionCleanup } from '../../api/cleanup-api';
+import type { ScheduledDeletion } from '../../api/cleanup-api';
 import { formatTime } from '../../shared/time-format';
 import { Tooltip } from '../../shared/ui/tooltip';
 import { CLEANUP_KEEP_ACT, CleanupKeepActInputs } from '../acts';
 
 /**
- * The badge of a version a cleanup rule scheduled for deletion (storage.md R-STOR-041, the owner's "geplante Löschung" of #82): **Deletion
- * scheduled** with the time it is deleted, or alone while the deletion waits for the rule's button; its tooltip names the rule, when it
- * was scheduled and what keeps it. Beside it the page's **Keep** (`CLEANUP_KEEP_ACT`), for a reader who may delete the version; the
- * Bastion provides no act and the version a Bastion shows carries no mark. Every format's version list and version page shows it.
+ * The badge of a version or a generic file a cleanup rule scheduled for deletion (storage.md R-STOR-041, Q-STOR-798, the owner's "geplante
+ * Löschung" of #82): **Deletion scheduled** with the time it is deleted, or alone while the deletion waits for the rule's button; its
+ * tooltip names the rule, when it was scheduled and what keeps it. Beside it the page's **Keep** (`CLEANUP_KEEP_ACT`), for a reader who
+ * may delete it; the Bastion provides no act and what a Bastion shows carries no mark. Every format's version list and version page shows
+ * it, a version page beside each repository that holds a marked row (Q-UI-2143), and a generic file's page and folder.
  */
 @Component({
   selector: 'quader-cleanup-badge',
@@ -31,10 +32,12 @@ import { CLEANUP_KEEP_ACT, CleanupKeepActInputs } from '../acts';
   `,
 })
 export class CleanupBadge {
-  /** The version's member `cleanup`; nothing is drawn without it. */
-  readonly cleanup = input<VersionCleanup | null | undefined>(null);
-  /** The repositories that hold the version: Keep is offered to a reader who may delete it in one of them. */
+  /** The member `cleanup` of the version's or the file's read; nothing is drawn without it. */
+  readonly cleanup = input<ScheduledDeletion | null | undefined>(null);
+  /** The repositories that hold the version or the file: Keep is offered to a reader who may delete it in one of them. */
   readonly repositories = input<readonly string[]>([]);
+  /** The mark is a file's, of a format without versions: Keep says that the file is kept. */
+  readonly file = input(false);
   /**
    * A row of a list: the day of the deletion without its time, so that the badge stays as narrow as the list's other marks (a table of
    * versions keeps its columns at 1,024 px, H-2173); the time is the tooltip's.
@@ -74,6 +77,6 @@ export class CleanupBadge {
 
   protected readonly keepInputs = computed<CleanupKeepActInputs | null>(() => {
     const c = this.cleanup();
-    return c ? { markId: c.markId, repositories: this.repositories(), changed: this.changed() } : null;
+    return c ? { markId: c.markId, repositories: this.repositories(), changed: this.changed(), file: this.file() } : null;
   });
 }

@@ -20089,6 +20089,12 @@ export interface components {
             resolvedFrom?: string;
             malware?: components["schemas"]["MalwareStatus"];
             signatures?: components["schemas"]["SignatureStatus"];
+            /**
+             * @description Present while a cleanup rule has the file scheduled for deletion: a file of a format without versions (generic), which a rule
+             *     marks by itself (storage.md R-STOR-039, R-STOR-041, Q-STOR-798). A file of a package version carries none: its version's reads
+             *     carry the mark.
+             */
+            cleanup?: components["schemas"]["ScheduledDeletion"];
         };
         Child: {
             /** @description Relative to the listed folder. */
@@ -20108,6 +20114,8 @@ export interface components {
             resolvedFrom?: string;
             /** @description The member of a file (R-MAL-039, Q-API-466); absent for a folder, a generated file and while the scanning is off. */
             malware?: components["schemas"]["MalwareStatus"];
+            /** @description As the file's own read carries it (`Item.cleanup`, storage.md Q-STOR-798); absent for a folder. */
+            cleanup?: components["schemas"]["ScheduledDeletion"];
         };
         /**
          * @description A link to one stored file (storage.md R-STOR-112, R-API-088). `url` and `address` carry the link itself: in the answer of
@@ -20671,10 +20679,10 @@ export interface components {
              */
             malware?: components["schemas"]["MalwareSummary"];
             /**
-             * @description Present while a cleanup rule has the row the version is described by scheduled for deletion (storage.md R-STOR-041); in a list
-             *     narrowed to one repository, that repository's row.
+             * @description Present while a cleanup rule has the row whose date the entry shows scheduled for deletion (storage.md R-STOR-041): the oldest
+             *     row, and in a list narrowed to repositories the oldest row of those.
              */
-            cleanup?: components["schemas"]["VersionCleanup"];
+            cleanup?: components["schemas"]["ScheduledDeletion"];
         };
         /**
          * @description A branch or a tag that resolves to a version (formats/huggingface.md R-HF-014): `revision` is a name a client asked for that
@@ -20712,6 +20720,11 @@ export interface components {
             unavailableReason?: "blocked" | "notAllowed" | "outsideRange";
             /** @description This repository's status badges of the version answer its state (R-API-087): a caller without credentials at the door the answer is read from may read the version through it, decided as the badge's address decides (the endpoint's anonymous gate, the repository's level, a virtual repository's members, the exposure rules). The page offers the panel Badge only for these; false while the badges are unavailable. */
             badge: boolean;
+            /**
+             * @description Present while a cleanup rule has the version's row in this repository scheduled for deletion (storage.md R-STOR-041,
+             *     Q-STOR-798); absent for a virtual repository, which holds no row: its member's entry carries the mark.
+             */
+            cleanup?: components["schemas"]["ScheduledDeletion"];
         };
         /**
          * @description How a version came to be in a repository (storage.md Q-STOR-797): `upload`, a client's push or publish to a local repository;
@@ -20847,8 +20860,11 @@ export interface components {
             files: components["schemas"]["PackageFile"][];
             /** @description The version's malware state, decided by its worst part (R-MAL-039); absent while the scanning is off. */
             malware?: components["schemas"]["MalwareSummary"];
-            /** @description Present while a cleanup rule has the version's row scheduled for deletion (storage.md R-STOR-041). */
-            cleanup?: components["schemas"]["VersionCleanup"];
+            /**
+             * @description Present while a cleanup rule has the row the version is described by (the oldest, whose files and date the page shows)
+             *     scheduled for deletion (storage.md R-STOR-041); each repository's own is in `repositories`.
+             */
+            cleanup?: components["schemas"]["ScheduledDeletion"];
             /**
              * @description The parts of an image that `files` does not list - each platform's manifest of an index, each manifest's config and layers -
              *     with their member `malware` (R-MAL-039), so that the image's details show each part's state; empty for a version of any other
@@ -29191,8 +29207,11 @@ export interface components {
             /** Format: uuid */
             exceptionId: string;
         };
-        /** @description The version is scheduled for deletion by a cleanup rule (R-STOR-041): the mark with the earliest time. */
-        VersionCleanup: {
+        /**
+         * @description A version's row or a file is scheduled for deletion by a cleanup rule (storage.md R-STOR-041): of several marks, the one with the
+         *     earliest time; one the rule's button executes comes last. `POST /api/v1/cleanup-marks/{markId}/keep` keeps it.
+         */
+        ScheduledDeletion: {
             scheduled: boolean;
             /** Format: uuid */
             markId: string;

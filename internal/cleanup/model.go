@@ -383,8 +383,9 @@ type Exception struct {
 	CreatedBy string
 }
 
-// VersionMark is the mark of a version as its reads show it: the badge "deletion scheduled".
-type VersionMark struct {
+// UnitMark is the mark of a unit as its reads show it, a version's or a file's of a format without versions: the badge "deletion
+// scheduled".
+type UnitMark struct {
 	MarkID    string
 	RuleKey   string
 	Scope     string

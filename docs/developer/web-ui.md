@@ -2735,7 +2735,8 @@ The cleanup rules of [cleanup.md](cleanup.md) (api-and-ui.md R-UI-282) in [featu
 | `cleanup-acts.ts` | The questions with numbers before a deletion, and a preview an act waits for |
 | `cleanup.states.spec.ts` | The state `cleanup-run-kept`: a preview's kept versions, one of every reason kind |
 
-The badge **Deletion scheduled** is a view ([views/packages/cleanup-badge.ts](../../web/src/app/views/packages/cleanup-badge.ts)); its **Keep** is
+The badge **Deletion scheduled** is a view ([views/packages/cleanup-badge.ts](../../web/src/app/views/packages/cleanup-badge.ts)) on a version's
+list, its page and each of its repositories there, a generic file's page and its folder's rows (Q-UI-2143); its **Keep** is
 the place `CLEANUP_KEEP_ACT` of `views/acts.ts`, which the package pages and a repository's page provide. The API is
 [cleanup-api.ts](../../web/src/app/api/cleanup-api.ts), its fake `api/testing/fakes-cleanup.ts`; the render seed's rules and runs are
 [e2e/renders/cleanup.ts](../../web/e2e/renders/cleanup.ts). A setting whose empty value follows the installation (a local OCI repository's

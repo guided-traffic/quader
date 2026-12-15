@@ -308,6 +308,9 @@ type VersionSummary struct {
 	// of the entry is that row's (R-MAL-039).
 	VersionID int64
 	Repo      qname.Repo
+	// ShownID is the id of the row whose date and arrival the entry shows: in a list narrowed to repositories, the oldest row of those;
+	// else VersionID. Its cleanup mark is the entry's (storage.md R-STOR-041).
+	ShownID int64
 }
 
 // RepositoryEntry is a repository that holds a version.
@@ -317,6 +320,9 @@ type RepositoryEntry struct {
 	PublishedAt time.Time
 	// ArrivedBy is how the version came to be in the repository; for a virtual repository, in the member whose date PublishedAt is.
 	ArrivedBy Arrival
+	// VersionIDs are the ids of the version's rows the repository holds, whose cleanup marks are its own (storage.md Q-STOR-798); nil
+	// for a virtual repository, which holds no row.
+	VersionIDs []int64
 }
 
 // Arrival is how a version came to be in a repository (Q-STOR-797): an upload to a local repository (a push, a publish), a copy from a

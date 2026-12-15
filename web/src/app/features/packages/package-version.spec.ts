@@ -423,6 +423,41 @@ describe('The page of a version (R-UI-111)', () => {
     expect(r.root.querySelector('.version-files a[download]')).toBeNull();
   });
 
+  it("R-STOR-041 a version held in several repositories shows each repository's cleanup mark beside it, the head the described row's alone", async () => {
+    const mark = { scheduled: true, markId: 'm9', rule: 'stale-cache', scope: 'repository', markedAt: '2026-12-01T02:30:00Z', executeAt: '2027-12-15T02:30:00Z' } as const;
+    const holders = (repositories: object[], cleanup?: typeof mark) => (fake: FakePackagesApi) => {
+      fake.versionList = fake.versionList.map((v) => (v.version !== '1.4.0' ? v : { ...v, repositories: repositories as never, ...(cleanup ? { cleanup } : {}) }));
+    };
+    const repositoriesTable = (r: Opened) =>
+      [...r.root.querySelectorAll('.version-tabs table')].find((t) => text(t.querySelector('caption')!) === 'Repositories that hold this version')!;
+    // The page describes the local row, which no rule marked; the remote's row is marked: its badge stands beside it, none in the head.
+    const r = await open(
+      { tab: 'details' },
+      holders([
+        { key: 'web/npm-local', class: 'local', publishedAt: '2026-11-01T00:00:00.000Z', arrivedBy: 'upload', available: true, badge: false },
+        { key: 'web/npm-remote', class: 'remote', publishedAt: '2026-11-02T00:00:00.000Z', arrivedBy: 'fetch', available: true, badge: false, cleanup: mark },
+      ]),
+    );
+    expect(r.root.querySelector('quader-page-header [data-testid="cleanup-badge"]')).toBeNull();
+    const rows = [...repositoriesTable(r).querySelectorAll('tbody tr')];
+    expect(rows.map((row) => !!row.querySelector('th [data-testid="cleanup-badge"]'))).toEqual([false, true]);
+    expect(text(rows[1]!.querySelector('th a')!)).toBe('web/npm-remote');
+    await expectAccessible(r.root);
+    // One repository holds the row, a virtual one shows it: the head's badge says it all, the table repeats it on no row.
+    const one = await open(
+      { tab: 'details' },
+      holders(
+        [
+          { key: 'web/npm-local', class: 'local', publishedAt: '2026-11-01T00:00:00.000Z', arrivedBy: 'upload', available: true, badge: false, cleanup: mark },
+          { key: 'web/npm', class: 'virtual', publishedAt: '2026-11-01T00:00:00.000Z', arrivedBy: 'upload', available: true, badge: false },
+        ],
+        mark,
+      ),
+    );
+    expect(one.root.querySelector('quader-page-header [data-testid="cleanup-badge"]')).not.toBeNull();
+    expect(repositoriesTable(one).querySelector('[data-testid="cleanup-badge"]')).toBeNull();
+  });
+
   it('R-UI-111 the open tab is a query parameter: selecting a tab navigates with ?tab=', async () => {
     const r = await open();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);

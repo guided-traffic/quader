@@ -17833,10 +17833,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-352 questions on [spec/storage.md](spec/storage.md).
+353 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 352 questions</summary>
+<summary>Q-STOR: 353 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18192,6 +18192,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-792](spec/storage.md#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can) | The platform journals every format's removal and restore, and its replay goes through the trash can | Decided by the development agent on 2026-12-14 (package SW-3) | (a) The item store journals the files of a person's removal and restore on `artifact.deleted` and `artifact.restored`, the replay moves the live files with the digests into the trash through the format's hooks and lifts only what such an operation holds | [ADR-569](#adr-569--a-format-states-in-its-descriptor-that-it-journals-its-removals-itself) |
 | [Q-STOR-795](spec/storage.md#q-stor-795--a-files-read-of-a-virtual-repository-serves-the-file-a-member-stores) | A `/files/` read of a virtual repository serves the file a member stores | Decided by the development agent on 2026-12-14 (SW-2) | (a) The members' stored files, walked as `servingMember` walks them: a generated item of the virtual repository's own first, then the routing's members that take part, local before remote, the first whose file the caller may read as a read through the virtual repository (the coordinate's `Addressed`: the member's grants, nested gates, a token scope that names the virtual repository, the endpoint's exposure of it); the holder's checks decide, a refusal ends the walk | — |
 | [Q-STOR-797](spec/storage.md#q-stor-797--how-a-version-arrived-is-read-from-the-repositorys-class-and-the-lead-items-upstream-address) | How a version arrived is read from the repository's class and the lead item's upstream address | Decided by the development agent on 2026-12-14 (SW-6b) | (a) Derive it in the view's read: remote is `fetch`, a local repository's lead item with an upstream address is `copy`, else `upload` | — |
+| [Q-STOR-798](spec/storage.md#q-stor-798--a-marks-read-is-the-row-or-the-file-it-marks-each-repository-its-own) | A mark's read is the row or the file it marks, each repository its own | Decided by the development agent on 2026-12-15 (SW-7) | (a) Each read carries the mark of what it shows: the version the described row's, each repository of `repositories` its own rows' (the deletion that comes first), a list's entry the row whose date it shows, a file and a folder's row the file's own | — |
 
 </details>
 
@@ -18326,10 +18327,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1061 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1062 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1061 questions</summary>
+<summary>Q-UI: 1062 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19394,6 +19395,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2138](spec/api-and-ui.md#q-ui-2138--a-new-ci-issuers-accepted-audiences-start-with-the-servers-two-defaults) | A new CI issuer's accepted audiences start with the server's two defaults | Decided by the development agent on 2026-12-14 (SW-6a) under the owner's rule "a default is a value in the field" (2026-11-12) | (a) The form builds the two values from the base URL every screen reads (`ServerAddress`, Q-UI-69): the base URL and `npm:<host>`, one per line; a system whose tokens never name this server (Entra) starts empty and required; the field follows the chosen system until the administrator edits it | — |
 | [Q-UI-2139](spec/api-and-ui.md#q-ui-2139--a-file-hit-of-a-disabled-repository-is-marked-and-offers-no-address-or-command) | A file hit of a disabled repository is marked and offers no address or command | Decided by the development agent on 2026-12-14 (SW-6b) | (a) The hit carries `disabled`; the row keeps the file, marks **Where** with the badge **Disabled** and offers no address and no command | — |
 | [Q-UI-2140](spec/api-and-ui.md#q-ui-2140--an-images-date-says-how-each-row-came-to-its-repository-and-mixed-rows-are-headed-stored) | An image's date says how each row came to its repository, and mixed rows are headed Stored | Decided by the development agent on 2026-12-14 (SW-6b) | (a) One word per row from `arrivedBy`: Pushed, Copied, Fetched; the column headed by the rows' one word where they share it, else **Stored** with the word under each date | — |
+| [Q-UI-2143](spec/api-and-ui.md#q-ui-2143--a-mark-stands-beside-what-it-deletes-from) | A mark stands beside what it deletes from | Decided by the development agent on 2026-12-15 (SW-7) | a file's mark is the fact Cleanup of its page and a badge beside its name in its folder; a version page's head shows the described row's mark and Details › Repositories each repository's. | — |
 
 </details>
 

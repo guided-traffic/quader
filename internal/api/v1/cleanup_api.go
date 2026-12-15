@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
+	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -1008,8 +1009,9 @@ func (s *Server) cleanupDecideKeep(ctx context.Context, m cleanup.MarkTarget) er
 	return hiddenOr(ctx, acc, m.Repo.Name, acc.Decide(ctx, c).Err())
 }
 
-// versionCleanup is the member cleanup of a version's read: the mark with the earliest time (one the button executes comes last).
-func versionCleanup(marks []cleanup.VersionMark) *gen.VersionCleanup {
+// scheduledDeletion is the member cleanup of a unit's read: the first of the unit's marks, which come in the order of their time (the
+// earliest deletion first, one the button executes last); nil without one.
+func scheduledDeletion(marks []cleanup.UnitMark) *gen.ScheduledDeletion {
 	if len(marks) == 0 {
 		return nil
 	}
@@ -1018,14 +1020,43 @@ func versionCleanup(marks []cleanup.VersionMark) *gen.VersionCleanup {
 	if err != nil {
 		return nil
 	}
-	return &gen.VersionCleanup{
-		Scheduled: true, MarkId: id, Rule: m.RuleKey, Scope: gen.VersionCleanupScope(m.Scope), MarkedAt: m.MarkedAt,
+	return &gen.ScheduledDeletion{
+		Scheduled: true, MarkId: id, Rule: m.RuleKey, Scope: gen.ScheduledDeletionScope(m.Scope), MarkedAt: m.MarkedAt,
 		ExecuteAt: m.ExecuteAt,
 	}
 }
 
-// addVersionListCleanup sets the member cleanup of a page of versions (R-STOR-041): one statement for the page's rows. A replica without
-// the engine sets none.
+// earliestMark is the mark of a repository's rows that is deleted first (storage.md Q-STOR-798): of their first marks, the earliest
+// time, one the button executes after every timed one, the earlier mark between equals.
+func earliestMark(ids []int64, marks map[int64][]cleanup.UnitMark) []cleanup.UnitMark {
+	var out []cleanup.UnitMark
+	for _, id := range ids {
+		ms := marks[id]
+		if len(ms) == 0 {
+			continue
+		}
+		if len(out) == 0 || markBefore(ms[0], out[0]) {
+			out = ms[:1]
+		}
+	}
+	return out
+}
+
+// markBefore reports whether a is deleted before b: a time before none, an earlier time, then the earlier mark.
+func markBefore(a, b cleanup.UnitMark) bool {
+	switch {
+	case a.ExecuteAt != nil && b.ExecuteAt == nil:
+		return true
+	case a.ExecuteAt == nil && b.ExecuteAt != nil:
+		return false
+	case a.ExecuteAt != nil && !a.ExecuteAt.Equal(*b.ExecuteAt):
+		return a.ExecuteAt.Before(*b.ExecuteAt)
+	}
+	return a.MarkedAt.Before(b.MarkedAt)
+}
+
+// addVersionListCleanup sets the member cleanup of a page of versions (R-STOR-041): one statement for the page's rows, each entry the
+// mark of the row whose date it shows (the filtered repository's in a narrowed list). A replica without the engine sets none.
 func (s *Server) addVersionListCleanup(ctx context.Context, page []view.VersionSummary, out []gen.PackageVersionSummary) error {
 	svc := s.o.Cleanup.Service
 	if svc == nil {
@@ -1033,8 +1064,8 @@ func (s *Server) addVersionListCleanup(ctx context.Context, page []view.VersionS
 	}
 	ids := make([]int64, 0, len(page))
 	for _, v := range page {
-		if v.VersionID > 0 {
-			ids = append(ids, v.VersionID)
+		if v.ShownID > 0 {
+			ids = append(ids, v.ShownID)
 		}
 	}
 	marks, err := svc.MarksOfVersions(ctx, ids)
@@ -1042,23 +1073,88 @@ func (s *Server) addVersionListCleanup(ctx context.Context, page []view.VersionS
 		return err
 	}
 	for i, v := range page {
-		out[i].Cleanup = versionCleanup(marks[v.VersionID])
+		out[i].Cleanup = scheduledDeletion(marks[v.ShownID])
 	}
 	return nil
 }
 
-// addVersionCleanup sets the member cleanup of a version's page (R-STOR-041).
+// addVersionCleanup sets the member cleanup of a version's page and of each repository that holds it (R-STOR-041, Q-STOR-798): one
+// statement for every row the caller sees.
 func (s *Server) addVersionCleanup(ctx context.Context, d view.VersionDetail, out *gen.PackageVersion) error {
 	svc := s.o.Cleanup.Service
-	if svc == nil || d.VersionID <= 0 {
+	if svc == nil {
 		return nil
 	}
-	marks, err := svc.MarksOfVersions(ctx, []int64{d.VersionID})
+	ids := []int64{}
+	if d.VersionID > 0 {
+		ids = append(ids, d.VersionID)
+	}
+	for _, r := range d.Repositories {
+		ids = append(ids, r.VersionIDs...)
+	}
+	marks, err := svc.MarksOfVersions(ctx, ids)
 	if err != nil {
 		return err
 	}
-	out.Cleanup = versionCleanup(marks[d.VersionID])
+	versionCleanups(d, marks, out)
 	return nil
+}
+
+// versionCleanups sets the members cleanup of a version's read from its rows' marks: the version's of the row it is described by, each
+// physical repository's the earliest of its rows'; a virtual repository's entry carries none, as it holds no row (Q-STOR-798).
+// out.Repositories are d.Repositories in their order.
+func versionCleanups(d view.VersionDetail, marks map[int64][]cleanup.UnitMark, out *gen.PackageVersion) {
+	out.Cleanup = scheduledDeletion(marks[d.VersionID])
+	for i, r := range d.Repositories {
+		if i >= len(out.Repositories) {
+			break
+		}
+		out.Repositories[i].Cleanup = scheduledDeletion(earliestMark(r.VersionIDs, marks))
+	}
+}
+
+// itemCleanup is the member cleanup of a file's read (Q-STOR-798): the file's own mark, which a rule of a format without versions sets
+// (R-STOR-039); nil for a folder, without a mark and on a replica without the engine.
+func (s *Server) itemCleanup(ctx context.Context, it items.Item) (*gen.ScheduledDeletion, error) {
+	svc := s.o.Cleanup.Service
+	if svc == nil || it.Kind != items.KindFile || it.ID <= 0 {
+		return nil, nil
+	}
+	marks, err := svc.MarksOfItems(ctx, []int64{it.ID})
+	if err != nil {
+		return nil, err
+	}
+	return scheduledDeletion(marks[it.ID]), nil
+}
+
+// childrenCleanup sets the member cleanup of each file of a folder's page (Q-STOR-798): one statement for the page's files. A replica
+// without the engine sets none.
+func (s *Server) childrenCleanup(ctx context.Context, reps []childRep) error {
+	svc := s.o.Cleanup.Service
+	if svc == nil {
+		return nil
+	}
+	ids := make([]int64, 0, len(reps))
+	for _, c := range reps {
+		if c.Kind == items.KindFile && c.ID > 0 {
+			ids = append(ids, c.ID)
+		}
+	}
+	marks, err := svc.MarksOfItems(ctx, ids)
+	if err != nil {
+		return err
+	}
+	childCleanups(reps, marks)
+	return nil
+}
+
+// childCleanups sets each file's member cleanup of a folder's page from the files' marks; a folder carries none.
+func childCleanups(reps []childRep, marks map[int64][]cleanup.UnitMark) {
+	for i, c := range reps {
+		if c.Kind == items.KindFile {
+			reps[i].Cleanup = scheduledDeletion(marks[c.ID])
+		}
+	}
 }
 
 // cleanupDraftPreviewRep is the answer of the preview of an unsaved rule (CleanupDraftPreview).

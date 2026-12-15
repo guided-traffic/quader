@@ -138,3 +138,14 @@ tr.expansion td {
   padding: 0;
   border-block-end: 0;
 }
+
+// A cleanup rule's scheduled deletion beside a name (Q-UI-2143): the badge and Keep a gap after the name and apart, on the name's line
+// and wrapping under it where the row is narrow.
+.cleanup-mark {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--quader-space-1) var(--quader-space-2);
+  margin-inline-start: var(--quader-space-2);
+  vertical-align: top;
+}

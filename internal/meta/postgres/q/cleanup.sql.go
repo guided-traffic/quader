@@ -541,6 +541,54 @@ func (q *Queries) CleanupMarksInsert(ctx context.Context, arg CleanupMarksInsert
 	return result.RowsAffected(), nil
 }
 
+const cleanupMarksOfItems = `-- name: CleanupMarksOfItems :many
+SELECT m.item_id::bigint AS item_id, m.id::text AS id, r.key AS rule_key, COALESCE(r.repo_id, 0)::bigint AS rule_repo_id,
+       (extract(epoch FROM m.marked_at) * 1000000)::bigint AS marked_us,
+       COALESCE((extract(epoch FROM m.execute_at) * 1000000)::bigint, 0)::bigint AS execute_us
+  FROM cleanup_marks m
+  JOIN cleanup_rules r ON r.id = m.rule_id
+ WHERE m.item_id = ANY($1::bigint[])
+ ORDER BY m.item_id, m.execute_at NULLS LAST, m.marked_at
+`
+
+type CleanupMarksOfItemsRow struct {
+	ItemID     int64
+	ID         string
+	RuleKey    string
+	RuleRepoID int64
+	MarkedUs   int64
+	ExecuteUs  int64
+}
+
+// The marks of files of a format without versions, for a file's read and a folder's rows (the badge "deletion scheduled"): the rule's
+// key and scope and the times.
+func (q *Queries) CleanupMarksOfItems(ctx context.Context, ids []int64) ([]CleanupMarksOfItemsRow, error) {
+	rows, err := q.db.Query(ctx, cleanupMarksOfItems, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CleanupMarksOfItemsRow{}
+	for rows.Next() {
+		var i CleanupMarksOfItemsRow
+		if err := rows.Scan(
+			&i.ItemID,
+			&i.ID,
+			&i.RuleKey,
+			&i.RuleRepoID,
+			&i.MarkedUs,
+			&i.ExecuteUs,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const cleanupMarksOfUnits = `-- name: CleanupMarksOfUnits :many
 SELECT COALESCE(version_id, 0)::bigint AS version_id, COALESCE(item_id, 0)::bigint AS item_id,
        COALESCE((extract(epoch FROM execute_at) * 1000000)::bigint, 0)::bigint AS execute_us

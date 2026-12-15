@@ -1,4 +1,4 @@
-import type { VersionCleanup } from '../../api/cleanup-api';
+import type { ScheduledDeletion } from '../../api/cleanup-api';
 import { MalwareSummary } from '../../api/malware-api';
 import { PackageDeprecation, PackageVersionRef, PackageVersionSummary, PackageYank } from '../../api/packages-api';
 import { SignatureStatus } from '../../api/signatures-api';
@@ -59,7 +59,7 @@ export interface VersionRow {
   /** Its malware state, its worst stored part's (R-MAL-039); null while the scanning is off. */
   readonly malware: MalwareSummary | null;
   /** The mark of a cleanup rule that scheduled it for deletion (storage.md R-STOR-041); null for none. */
-  readonly cleanup: VersionCleanup | null;
+  readonly cleanup: ScheduledDeletion | null;
   /**
    * The branches, tags and other revisions that resolve to it now (a Hugging Face commit, `include=refs`, formats/huggingface.md
    * R-HF-014), branches first; empty for a format without them.

@@ -7558,6 +7558,24 @@ func (e ScannerReplicaKind) Valid() bool {
 	}
 }
 
+// Defines values for ScheduledDeletionScope.
+const (
+	ScheduledDeletionScopeInstance   ScheduledDeletionScope = "instance"
+	ScheduledDeletionScopeRepository ScheduledDeletionScope = "repository"
+)
+
+// Valid indicates whether the value is a known member of the ScheduledDeletionScope enum.
+func (e ScheduledDeletionScope) Valid() bool {
+	switch e {
+	case ScheduledDeletionScopeInstance:
+		return true
+	case ScheduledDeletionScopeRepository:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ScimErrorScimType.
 const (
 	InvalidFilter ScimErrorScimType = "invalidFilter"
@@ -10633,24 +10651,6 @@ func (e VersionArrival) Valid() bool {
 	case VersionArrivalFetch:
 		return true
 	case VersionArrivalUpload:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for VersionCleanupScope.
-const (
-	VersionCleanupScopeInstance   VersionCleanupScope = "instance"
-	VersionCleanupScopeRepository VersionCleanupScope = "repository"
-)
-
-// Valid indicates whether the value is a known member of the VersionCleanupScope enum.
-func (e VersionCleanupScope) Valid() bool {
-	switch e {
-	case VersionCleanupScopeInstance:
-		return true
-	case VersionCleanupScopeRepository:
 		return true
 	default:
 		return false
@@ -15359,7 +15359,9 @@ type CheckResultStatus string
 
 // Child defines model for Child.
 type Child struct {
-	Kind ChildKind `json:"kind"`
+	// Cleanup As the file's own read carries it (`Item.cleanup`, storage.md Q-STOR-798); absent for a folder.
+	Cleanup *ScheduledDeletion `json:"cleanup,omitempty"`
+	Kind    ChildKind          `json:"kind"`
 
 	// Malware The member of a file (R-MAL-039, Q-API-466); absent for a folder, a generated file and while the scanning is off.
 	Malware    *MalwareStatus `json:"malware,omitempty"`
@@ -19636,6 +19638,10 @@ type HuggingfaceSettings struct {
 
 // Item The description of a file or folder (R-STOR-016, R-STOR-007).
 type Item struct {
+	// Cleanup Present while a cleanup rule has the file scheduled for deletion: a file of a format without versions (generic), which a rule
+	// marks by itself (storage.md R-STOR-039, R-STOR-041, Q-STOR-798). A file of a package version carries none: its version's reads
+	// carry the mark.
+	Cleanup       *ScheduledDeletion `json:"cleanup,omitempty"`
 	ContentStatus *ItemContentStatus `json:"contentStatus,omitempty"`
 
 	// ContentUrl Files only. The relative URL of the content route of the file (`/api/v1/projects/{projectKey}/repositories/{repoKey}/content/{path}`), which the session cookie authenticates on the role `api`; the UI's downloads use it (R-API-025, Q-UI-106).
@@ -22809,8 +22815,9 @@ type PackageVersion struct {
 	// ArrivedBy How the version came to be in the repository whose row `publishedAt` is, the one that holds it longest.
 	ArrivedBy VersionArrival `json:"arrivedBy"`
 
-	// Cleanup Present while a cleanup rule has the version's row scheduled for deletion (storage.md R-STOR-041).
-	Cleanup *VersionCleanup `json:"cleanup,omitempty"`
+	// Cleanup Present while a cleanup rule has the row the version is described by (the oldest, whose files and date the page shows)
+	// scheduled for deletion (storage.md R-STOR-041); each repository's own is in `repositories`.
+	Cleanup *ScheduledDeletion `json:"cleanup,omitempty"`
 
 	// Deprecation The version's deprecation, its own or its package's, in the repository its metadata was read from (R-API-085); absent when it
 	// is not deprecated. `alternatePackage.packageId` names the alternate package where the caller may read it.
@@ -23055,10 +23062,14 @@ type PackageVersionRepository struct {
 	Available bool `json:"available"`
 
 	// Badge This repository's status badges of the version answer its state (R-API-087): a caller without credentials at the door the answer is read from may read the version through it, decided as the badge's address decides (the endpoint's anonymous gate, the repository's level, a virtual repository's members, the exposure rules). The page offers the panel Badge only for these; false while the badges are unavailable.
-	Badge       bool                          `json:"badge"`
-	Class       PackageVersionRepositoryClass `json:"class"`
-	Key         string                        `json:"key"`
-	PublishedAt time.Time                     `json:"publishedAt"`
+	Badge bool                          `json:"badge"`
+	Class PackageVersionRepositoryClass `json:"class"`
+
+	// Cleanup Present while a cleanup rule has the version's row in this repository scheduled for deletion (storage.md R-STOR-041,
+	// Q-STOR-798); absent for a virtual repository, which holds no row: its member's entry carries the mark.
+	Cleanup     *ScheduledDeletion `json:"cleanup,omitempty"`
+	Key         string             `json:"key"`
+	PublishedAt time.Time          `json:"publishedAt"`
 
 	// UnavailableReason Why a remote repository's delivery rules do not deliver the stored version: a rule blocks it, the repository delivers
 	// only what is allowed and no rule allows it (R-CUR-014), or the version lies outside the range of versions of the package's
@@ -23088,9 +23099,9 @@ type PackageVersionSummary struct {
 	// ArrivedBy How the version came to be in the repository whose date `publishedAt` is.
 	ArrivedBy VersionArrival `json:"arrivedBy"`
 
-	// Cleanup Present while a cleanup rule has the row the version is described by scheduled for deletion (storage.md R-STOR-041); in a list
-	// narrowed to one repository, that repository's row.
-	Cleanup *VersionCleanup `json:"cleanup,omitempty"`
+	// Cleanup Present while a cleanup rule has the row whose date the entry shows scheduled for deletion (storage.md R-STOR-041): the oldest
+	// row, and in a list narrowed to repositories the oldest row of those.
+	Cleanup *ScheduledDeletion `json:"cleanup,omitempty"`
 
 	// CommitSummary With `include=refs` only, the summary of the commit the version is, from the format's metadata (the member `summary` of its
 	// details): a local Hugging Face commit's, which names it where no branch or tag does (formats/huggingface.md R-HF-037); absent
@@ -25568,6 +25579,22 @@ type ScannerReplica struct {
 
 // ScannerReplicaKind The kind the replica's client certificate names.
 type ScannerReplicaKind string
+
+// ScheduledDeletion A version's row or a file is scheduled for deletion by a cleanup rule (storage.md R-STOR-041): of several marks, the one with the
+// earliest time; one the rule's button executes comes last. `POST /api/v1/cleanup-marks/{markId}/keep` keeps it.
+type ScheduledDeletion struct {
+	ExecuteAt *time.Time         `json:"executeAt"`
+	MarkId    openapi_types.UUID `json:"markId"`
+	MarkedAt  time.Time          `json:"markedAt"`
+
+	// Rule The rule's key.
+	Rule      string                 `json:"rule"`
+	Scheduled bool                   `json:"scheduled"`
+	Scope     ScheduledDeletionScope `json:"scope"`
+}
+
+// ScheduledDeletionScope defines model for ScheduledDeletion.Scope.
+type ScheduledDeletionScope string
 
 // ScimDocument A SCIM resource or message (RFC 7643): a `User`, a `Group`, the service provider configuration. Its members are the RFC's;
 // `schemas` names what it is. Quader keeps of a user `userName`, `externalId`, `displayName` or `name`, the primary of
@@ -30188,21 +30215,6 @@ type Version struct {
 // them from; `fetch`, a remote repository's fetch from its upstream. A copy between two local repositories carries no upstream
 // address and reads `upload` (H-3680). An image's page and lists word the date by it: Pushed, Copied, Fetched (Q-UI-2140).
 type VersionArrival string
-
-// VersionCleanup The version is scheduled for deletion by a cleanup rule (R-STOR-041): the mark with the earliest time.
-type VersionCleanup struct {
-	ExecuteAt *time.Time         `json:"executeAt"`
-	MarkId    openapi_types.UUID `json:"markId"`
-	MarkedAt  time.Time          `json:"markedAt"`
-
-	// Rule The rule's key.
-	Rule      string              `json:"rule"`
-	Scheduled bool                `json:"scheduled"`
-	Scope     VersionCleanupScope `json:"scope"`
-}
-
-// VersionCleanupScope defines model for VersionCleanup.Scope.
-type VersionCleanupScope string
 
 // VersionCopyInput The copy of a version to another repository (R-STOR-119).
 type VersionCopyInput struct {

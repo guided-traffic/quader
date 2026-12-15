@@ -407,6 +407,17 @@ SELECT m.version_id::bigint AS version_id, m.id::text AS id, r.key AS rule_key, 
  WHERE m.version_id = ANY(sqlc.arg(ids)::bigint[])
  ORDER BY m.version_id, m.execute_at NULLS LAST, m.marked_at;
 
+-- name: CleanupMarksOfItems :many
+-- The marks of files of a format without versions, for a file's read and a folder's rows (the badge "deletion scheduled"): the rule's
+-- key and scope and the times.
+SELECT m.item_id::bigint AS item_id, m.id::text AS id, r.key AS rule_key, COALESCE(r.repo_id, 0)::bigint AS rule_repo_id,
+       (extract(epoch FROM m.marked_at) * 1000000)::bigint AS marked_us,
+       COALESCE((extract(epoch FROM m.execute_at) * 1000000)::bigint, 0)::bigint AS execute_us
+  FROM cleanup_marks m
+  JOIN cleanup_rules r ON r.id = m.rule_id
+ WHERE m.item_id = ANY(sqlc.arg(ids)::bigint[])
+ ORDER BY m.item_id, m.execute_at NULLS LAST, m.marked_at;
+
 -- name: CleanupExceptionInsert :execrows
 -- A person kept a unit against a rule; a unit kept already stays as it was.
 INSERT INTO cleanup_exceptions (id, rule_id, repo_id, version_id, item_id, created_at, created_by)
