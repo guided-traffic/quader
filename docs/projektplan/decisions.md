@@ -54,6 +54,9 @@ The questions, one at a time, each with its options and the recommendation:
 | Bytes passed through without being stored (generic `storeArtifacts: false`, the Go checksum database's relay) | "(a) Erlaubt" | as built |
 | A local repository's setup beside the client's default sources | "(a') Lassen + Hinweis" | LO-123 |
 | An external address in a package's own content | "(a) Inhalt gehört dem Autor" | LO-124 records it per format |
+| After LO-110, his question "Wieso können wir das nicht supporten? Können wir ein über ssh ausgeliefertes module nicht über https ausliefern?": which module sources a Terraform remote fetches itself | "SSH + S3 + GCS (Empfohlen)", then "Wieso können wir keine hg:: oder http Links mit Zugangsdaten verarbeiten?" | LO-112 fetches all of them; only a local path, an hg server without archives and a failed fetch stay refused |
+| A version the upstream deleted, which Quader still holds (his own point, not a question) | "soll eine Pille bekommen … Die Info soll durch Quader aber nicht aktiv beschafft werden", only from what another trigger brings | open.md §1 item 9; not built |
+| Q-TF-101: whether a module version Quader never stored, whose source cannot be fetched, stays in the remote's version list | "(a) Zeigen wie Registry", after his question whether versions the upstream removed are offered (they are, once stored: Q-TF-99) | as built: the list is the registry's, the download answers `502` with the reason |
 
 LO-125 writes the answers that keep a gap into the gap's own text, and then this entry leaves here.
 

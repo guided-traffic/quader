@@ -769,8 +769,31 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    it, Q-TF-99), LO-40 with LO-80 (a restore keeps a version cut into several journal entries removed, and reports a move it finds done
    as done, Q-STOR-805 to Q-STOR-807, Q-BAK-138, H-3672 closed), LO-42 (a download a remote serves without storing it is audited,
    Q-REPO-605, H-1290 narrowed), LO-83 (a crafted pickle stops with its check and no longer holds the replica's slot after ClamAV
-   answered, Q-MAL-162, Q-MAL-163, ADR-622, H-3666 narrowed to H-3733). In work: LO-110 (a Terraform remote serves every module version
-   from Quader), LO-84.
+   answered, Q-MAL-162, Q-MAL-163, ADR-622, H-3666 narrowed to H-3733), then LO-84 (a Bastion follows a bound host moved to another
+   repository at the main installation's next start, and serves nothing it kept for the old repository to a read of the new one, which
+   until then it did for up to ten minutes; Q-BAS-579, Q-BAS-580, H-1248 closed, H-3735 the rolling update's minute) and LO-110 (a
+   Terraform remote serves every module version from its own store and never sends a client elsewhere: a GitHub location, an HTTPS
+   archive and Git over HTTPS at a ref are fetched and stored, Git by a client of Quader's own, measured against github.com, gitlab.com
+   and bitbucket.org; Q-TF-100 to Q-TF-103, ADR-623, H-2963 closed, H-3734). In work: LO-112 (the sources LO-110 still refused, by the
+   owner's answers: SSH, `s3::`, `gcs::`, `hg::` through its archive endpoint, plain `http://`, credentials in the address, `.tar.xz`
+   and `.tar.bz2`), LO-120 (an OCI image with a foreign layer is refused, by the owner's answer). Landed with them: LO-121 (an Ansible
+   role answer a remote serves names no GitHub repository and no version `source`, so ansible-galaxy has no address of its own to fetch a
+   version Quader does not list; Q-ANS-165) and LO-122 (the go command checks modules against the checksum database only through
+   Quader: the setup names the database with the repository's address, and a `supported` question a repository cannot relay answers
+   `403 go_sumdb_not_relayed` instead of the 404 on which the go command went to sum.golang.org itself; Q-GO-43, Q-GO-44).
+9. **A version the upstream deleted carries a pill, from what Quader learns anyway** (the owner, 2026-12-15: "Eine für Quader bekannte
+   Version die im Remote gelöscht wurde, soll eine Pille bekommen die zeigt, dass die Version remote nicht mehr verfügbar ist. Die Info
+   soll durch Quader aber nicht aktiv beschafft werden. Vielmehr soll Quader diese Info dann bereitstellen, wenn er doch einen anderen
+   Trigger zufällig an diese Information gelangt."). A version a remote holds shows a pill that the upstream no longer offers it, on
+   the version's row and page, once Quader learned it from a request it made for another reason: the revalidation of a version list or
+   document after its TTL, an upstream's `404` or `410` to a client's read, a mirror pass, a background download, a fetch of
+   signatures. Quader never asks the upstream for this fact: no check, no job, no request of its own. What exists (read in the code on
+   2026-12-15): the proxy store records `GoneAt` when the upstream answers `404` or `410` for a stored document
+   (`internal/proxy/store.go`, `upstreamGoneAt` of a remote's cache entries, R-REPO-032), and a remote's version lists keep a held
+   version that a revalidated upstream document no longer names (Q-REPO-494). What does not exist: a fact per version that the
+   upstream dropped it, and any mark of it in the API or the UI. To settle in the build: where the fact is kept per version (from a
+   document's `GoneAt` and from a revalidated list that lacks a held version), that it clears when the upstream lists the version
+   again, and the pill's words. Not started.
 
 ## 2 · Open work
 
@@ -1012,6 +1035,23 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   recommendation; not yet seen in a PyPI provenance).
 
 ## 3 · Findings of tests and CI
+
+- **Chain 35's run (47a1ec4d3, 2026-12-15):** Semantic Release published v0.307.4, which the owner's installation runs. `integration
+  (shard c)` failed on `TestR_SIG_011_ARemotesSignatureWhoseLayerArrivesLaterIsChecked` ("the check without its layer spends an
+  attempt did not happen within 15s", the signature valid with no attempt spent). Its remote `oci-nofetch` had the fetch of signatures
+  off but `remote.downloadOnProbe` on, so the background download of R-REPO-065 stored the version's layers, the signature manifest's
+  layer among them, within a second of the client's manifest read: the check spent its attempt and was valid again about 100 ms
+  later, before the test's poll saw it pending (9 of 40 local runs under load). The remote now downloads nothing ahead, as the test
+  says; 75 of 75 runs of it and `TestR_SIG_026` passed under the same load.
+- **HA and Performance 49520075384 (728bbc5ff, the nightly of 2026-12-15):** `e2e (backup)` failed in the point-in-time restore drill,
+  as in the cancelled run of 2026-12-14: the collector never deleted the object of the file the drill deletes after t ("timed out
+  after 3m0s"). Since the trash can (746f5c57e, 2026-12-13) a delete through `/files/` keeps the file as a trashed row that holds its
+  blob for 14 days; the drill now empties the trash can of that file as the backup drill's load does (the trash can has no API yet,
+  R-STOR-022 is P1). Not run before the next nightly.
+  `UI layout checks (every screen, part 6 of 6)` failed one render of 202: `repository-quota-notice` as admin at 1024 px timed out
+  waiting for the storage-quota answer after the walk's second reload (`answerWith`, `web/e2e/renders/screens.ts`), and the page
+  showed the unchanged answer; the same walk passed at 1440 px and the first two states at 1024 px, and four local passes of the screen
+  were green. Cause not found; to watch in the next nightly.
 
 - **Chain 34's run (728bbc5ff, 2026-12-15):** Semantic Release published v0.307.3, which the owner's installation runs. `integration
   (shard c)` failed on `TestJobPickup` without Valkey: `n=40 p50=507ms p99=2.065s` against `jobs.poll_interval` + 1 s, the first failure

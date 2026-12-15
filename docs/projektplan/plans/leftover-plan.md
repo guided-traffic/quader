@@ -14,8 +14,8 @@ then correctness, CI and tests, screens, the documentation last; two packages th
 
 | State | Packages |
 |---|---|
-| Landed | LO-1, LO-2, LO-40 (with LO-80, which planned the same restore gap), LO-42, LO-83 (H-3666 narrowed to H-3733) |
-| In work | LO-84, LO-110 |
+| Landed | LO-1, LO-2, LO-40 (with LO-80, which planned the same restore gap), LO-42, LO-83 (H-3666 narrowed to H-3733), LO-84, LO-110, LO-121, LO-122 |
+| In work | LO-112, LO-120 |
 | Dropped | LO-45 (the owner kept H-3701's three channels), LO-80 (in LO-40), LO-82 (LO-1), LO-101 (LO-57); LO-96's first test (TestR_BAS_039) landed in chain 34 |
 | Open | every other row below |
 
@@ -26,6 +26,7 @@ then correctness, CI and tests, screens, the documentation last; two packages th
 | ID | Content | Closes | Files it owns | Tests: tier, data, seconds [I] | Days [I] | Depends on |
 |---|---|---|---|---|---|---|
 | LO-110 | A Terraform remote serves every module version from Quader: a location Quader does not serve is refused, never handed to the client; HTTPS archives and git over HTTPS at a ref are fetched and stored (the remote's credential only to its own upstream host) | H-2963 (heading goes) | `internal/formats/terraform/` (the module side), `test/terraformstub/`, `test/integration/terraformremote/`, the Terraform spec and security pages | unit per location form; integration `terraformremote`: an HTTPS-archive and a git-over-HTTPS module, about 1 s each | 3.0 | — |
+| LO-112 | A Terraform remote fetches and stores the module sources LO-110 still refused (the owner's answers of 2026-12-15): SSH (the forges' addresses over HTTPS, any other host over SSH with a key and a pinned host key per remote), `s3::` and `gcs::` with an optional credential per remote, `hg::` through the server's archive endpoint, plain `http://`, credentials in the address (used for the fetch, never stored), `.tar.xz` and `.tar.bz2`; what stays refused: a local path, an hg server without archives, a fetch that fails | — | `internal/formats/terraform/` (the module sources), the remote's advanced settings, `test/integration/terraformremote/`, the Terraform spec, security and manual pages | unit per form; integration `terraformremote`: one module each over SSH, from S3, from a GCS stub, a wrong host key refused, about 1 s each | 4.0 | LO-110 |
 | LO-111 | A chart copied or promoted out of a Helm remote keeps its signature: the `.prov` is fetched through the remote before the copy's transaction, as npm's shadowing check runs before it (Q-STOR-761) | H-3546 (heading goes) | the copy of `internal/formats/helm/`, `docs/spec/formats/helm.md` (Q-HELM-38/39) | unit: a copy from a remote without a cached `.prov` fetches it once (ms); integration `helmremote`: a signed chart of a few KiB copied, `helm verify`'s input present in the target (about 1 s) | 1.0 | — |
 | LO-123 | Each local repository's guide names the project's virtual repository as the one address for everything else (the owner's answer to the sweep's D-3) | — | the local guides under `internal/formats/*/guide/` that leave a client's defaults in place (Maven, Gradle, Terraform, npm's scope variant), the manual's setup pages | the guide tests of the touched formats (ms) | 0.5 | — |
 | LO-124 | A dependency address an author wrote into a package's own content is a recorded gap of its format where it is not yet one (npm git and tarball specs, PyPI direct URLs, Helm dependencies; Ansible's is H-844) | — | the security pages of npm, PyPI and Helm | `coverage -links` | 0.25 | — |
