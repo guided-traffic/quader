@@ -759,6 +759,18 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    versions-check` refuses a second (Q-ARCH-1280). SW-22: the owner's answers on a restored copy's tokens and a Bastion's sizing for
    Hugging Face stand in the spec, the manual and the Bastion chart's values. SW-23 (new, from the nightly): R-BAK-029's scenario 9
    reads each backup's numbers from its run record instead of a finished Job's log, and requires every blob in a fresh target.
+8. **The leftover sweep of 2026-12-15** (the owner: "Was ist mit den bewusst offen gelassenen Punkten? Wir sollten diese angehen und
+   abschließen."; [decisions.md](decisions.md#2026-12-15--the-leftover-sweep-and-its-answers)): three read-only planners checked every
+   point this plan recorded as left, accepted or not run against the code, a fourth searched every format for an answer that sends a
+   client outside Quader (the owner's rule of the same day); 289 points, 136 already closed, about 70 packages LO-1 to LO-125 in
+   [leftover-plan.md](plans/leftover-plan.md), and 22 answers of the owner. **How a slot is filled:** two builders; the plan's order,
+   data and security first; never two that own the same files. Landed: LO-1 (a support bundle's profiles and goroutine dumps carry no
+   profiling label, Q-OPS-494, H-3631 closed, H-3730), LO-2 (a Terraform remote serves a held module version after the upstream removed
+   it, Q-TF-99), LO-40 with LO-80 (a restore keeps a version cut into several journal entries removed, and reports a move it finds done
+   as done, Q-STOR-805 to Q-STOR-807, Q-BAK-138, H-3672 closed), LO-42 (a download a remote serves without storing it is audited,
+   Q-REPO-605, H-1290 narrowed), LO-83 (a crafted pickle stops with its check and no longer holds the replica's slot after ClamAV
+   answered, Q-MAL-162, Q-MAL-163, ADR-622, H-3666 narrowed to H-3733). In work: LO-110 (a Terraform remote serves every module version
+   from Quader), LO-84.
 
 ## 2 · Open work
 
@@ -1001,6 +1013,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **Chain 34's run (728bbc5ff, 2026-12-15):** Semantic Release published v0.307.3, which the owner's installation runs. `integration
+  (shard c)` failed on `TestJobPickup` without Valkey: `n=40 p50=507ms p99=2.065s` against `jobs.poll_interval` + 1 s, the first failure
+  of the test in 40 push runs, one sample that waited out a stall of the runner (two of its three nodes that day). Per change the test
+  now asks whether the poll carried the work (at most one sample in ten above the bound; a poll at a third of its rate fails it with
+  14 of 40), and the p99 bound is enforced in the nightly run, as with Valkey (Q-ARCH-1298); `TestChangePropagation` without Valkey
+  the same.
 - **Chain 33's run (2cf97d136, 2026-12-15):** `unit tests` failed on `TestR_BAS_039_ABatchGoesAtBatchSizeAndAPartialOneAtTheFlushInterval`
   ("a partial batch was sent before the flush interval: 13"): a flush that a full batch starts sends the whole buffer, as R-BAS-039
   says, and the test added three events right after it saw the full batch, while that flush could still run. The test now holds

@@ -5,6 +5,58 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-15 · The leftover sweep and its answers
+
+His instructions of the day: "Bitte nachdem alle pushen als Release gelandet sind und die ci des Projektes ohne Aufgaben ist, den
+nightly selbstständig starten und begleiten" (the development agent dispatches `performance.yml` once the last push is released and no
+run is queued or running, and works its red legs; the run of 2026-12-15 is 49520075384, on v0.307.3); "Was ist mit den bewusst offen
+gelassenen Punkten? Wir sollten diese angehen und abschließen." (every point left, accepted or not run is closed in code, by a
+measurement, by his answer, or named as his act or an external wait: [leftover-plan.md](plans/leftover-plan.md), open.md §1 item 8);
+"2 builder bitte" (at most two builders at a time).
+
+Two rules he stated while answering, which hold beyond their question:
+
+- **Insecure infrastructure on the user's side is not Quader's problem** (on H-3655): "Wir kümmern uns nicht um Probleme die entstehen
+  weil Nutzer unsicher Infrastruktur aufbauen. Ein Host bei dem sich mehrere User einen User teilen. Oder ein Host mit einem Admin der
+  jedes gespeicherte Secret der User auf dem Host lesen darf ist nicht unser Problem!" A gap whose only cause is a shared account or an
+  administrator of the client's machine who reads its users' secrets is accepted, not built against.
+- **No client is sent outside Quader** (on H-2963): "Das darf natürlich gar nicht passieren. Damit terraform modules remote als nicht
+  fertig umgesetzt. Unter keinen Umständen wird ein Client an einen Remote außerhalb von Quader weitergeleitet. Ein Download eines
+  Terraform modules muss durch Quader-interne Daten abgedeckt werden." No answer of a remote, a virtual repository or a Bastion names an
+  address outside Quader for an artifact's bytes. LO-110 builds it for Terraform modules; a search of every format found three more
+  cases (LO-120 to LO-122). His answers to that search's four questions read the rule: bytes passed through without being stored are
+  allowed, since the client talks only to Quader; a local repository's setup keeps the client's other sources, and its guide names the
+  project's virtual repository for everything else; an address an author wrote into a package's own content stays the author's.
+
+The questions, one at a time, each with its options and the recommendation:
+
+| Question | His answer | What follows |
+|---|---|---|
+| H-3654: a Terraform login's code reaches another user of a shared approving machine | "(a) So lassen" | the gap stays accepted |
+| H-3655: a Terraform login's token reads every Terraform repository of the person | the rule on insecure infrastructure | the gap stays accepted |
+| H-3630: a credential of an unknown shape in a support bundle's free text | "(a) So lassen" | the gap stays accepted |
+| H-3701: an asker learns of a request's examination from its usage, `malware_found` and the grade sort | "(a) Alle drei lassen" | the gap stays accepted; LO-45 is dropped |
+| H-3698: a remote's screens show a yank, deprecation or unlisting as last filled | "(b) Ansicht lädt nach" | LO-63: a view of a stale page refills it in the background and shows the new state in place |
+| H-3690: a generic remote of GitHub releases answers a `HEAD` without a digest until it stored the file | "(a) So lassen" | the gap stays accepted |
+| H-1290: a Bastion's counted mark on a streamed miss whose commit failed | "(a) So lassen" | LO-42 (landed) audits that delivery; the counts follow stored items |
+| H-3678: a new Bastion answers with its own release's format table before its first handshake | "(a) So lassen" | the gap stays accepted |
+| Q-CUR-279: a link to the provider's site leaves out the typed text on a remote that protects a term | "(a) So lassen" | as built |
+| Q-BAS-573: a Bastion's fill ends when its client leaves in the instant the answer arrives | "(a) So lassen" | as built |
+| R-SIG-028: a local npm document names a provenance its endpoint already refuses for seconds after a block | "(a) Fenster lassen" | as built |
+| H-3546: a Helm chart copied out of a remote that never cached its `.prov` | "(b) .prov vorher holen" | LO-111 |
+| H-3549: a copied provider version whose rows are lost | "(a) Restore reicht" | the gap stays accepted |
+| H-3574: the offline switch stops the remotes only | "(a) So lassen" | the gap stays accepted |
+| H-2963: Terraform module locations outside GitHub | the rule that no client is sent outside Quader | LO-110 |
+| H-2760: the approval page's address warning on wide egress pools and dual stack | "(c) Seite benennt Fall" | LO-62: the page says when the login started over the other address family, and names the equivalent ranges |
+| H-3443, H-3455: Maven cases no build tool or setup writes | "(a) Als Grenze lassen" | the gaps stay as stated limits |
+| H-3454: a Maven release the upstream replaced | "(a) So lassen" | the gap stays accepted |
+| An OCI image with a foreign layer, whose client fetches it from its `urls` | "(a) Solche Images ablehnen" | LO-120: push, remote, mirror and virtual refuse it |
+| Bytes passed through without being stored (generic `storeArtifacts: false`, the Go checksum database's relay) | "(a) Erlaubt" | as built |
+| A local repository's setup beside the client's default sources | "(a') Lassen + Hinweis" | LO-123 |
+| An external address in a package's own content | "(a) Inhalt gehört dem Autor" | LO-124 records it per format |
+
+LO-125 writes the answers that keep a gap into the gap's own text, and then this entry leaves here.
+
 ## 2026-12-14 · A restored copy keeps the source's tokens; the release job stays self-hosted; a Bastion's sizing for Hugging Face
 
 Three questions of the sweep (open.md §1 item 7), answered by the owner the same evening, one at a time:
