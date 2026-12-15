@@ -7044,6 +7044,36 @@ another road has no handler); the tag's former version row (the same hook rewrit
 
 **Spec:** [formats/oci.md](spec/formats/oci.md) R-OCI-058, Q-OCI-333; [architecture.md](spec/architecture.md) R-ARCH-025.
 
+### ADR-604 · The item lookup of a download is a function whose plan each server connection keeps
+
+**Status:** Decided by the development agent on 2026-12-15 while building SW-29
+([Q-HA-565](spec/ha-and-helm.md#q-ha-565--the-item-lookup-of-a-download-runs-on-a-plan-each-server-connection-keeps)) — it stands until
+the owner objects. Built: migration [00280_live_item](../internal/meta/postgres/migrations/00280_live_item.sql),
+[q/live_item.go](../internal/meta/postgres/q/live_item.go).
+
+**Context.** A download costs one statement, the item lookup `GetLiveItem` (R-ARCH-027), which joins about fifteen tables for the facts
+of every format. PostgreSQL planned it for every download: behind a transaction-mode pooler the request pool runs in pgx's Exec mode
+(Q-ARCH-14), which parses and plans each statement anew, and a prepared statement on a direct connection chose a custom plan every time in
+the integration stack. Planning took 1.3 to 2.5 ms of the server's statement time a download, running it 0.1 to 0.2 ms.
+
+**Decision.** The lookup is the PL/pgSQL function `live_item` with `SET plan_cache_mode = force_generic_plan`. PL/pgSQL keeps the plan of
+its statement for the session, so each server connection plans it once, behind any pooler; one generic plan serves every kind of facts,
+and a part whose kind is not asked is cut by a one-time filter or a `CASE` when it runs. `q.GetLiveItem` calls it and keeps its name, its
+parameters and its row; it is written by hand because sqlc reads no column of a function that returns a table.
+
+**Consequences.** One lookup costs 0.4 to 0.7 ms of the server's CPU instead of 3.3 to 4.1 ms through the Exec mode (pgbench, Q-HA-565);
+the count of statements is unchanged. A change of the lookup is a new migration that replaces the function, and a change of its columns
+also changes `q/live_item.go`. A plan made on the statistics of an empty table is made again when ANALYZE changes them, as a prepared
+statement's would be. `TestR_ARCH_027_TheItemLookupRunsOnThePlanItsConnectionKeeps` reads the plan through `auto_explain`.
+
+**Alternatives considered.** `SET LOCAL plan_cache_mode` in the lookup's transaction: it reaches the prepared statements of a direct
+connection only, never the Exec mode of a pooler. pgx's statement cache behind PgBouncer's `max_prepared_statements`: Q-ARCH-14 keeps the
+request pool working on every pooler. A leaner statement planned each time: cutting the principals' and the formats' joins left about
+0.6 ms of planning. A cache of the lookup in the replica: a tombstone, a block or a verdict must stop a download at once on every replica
+(R-ARCH-032).
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-027; [ha-and-helm.md](spec/ha-and-helm.md) Q-HA-565.
+
 ## Repositories and pull-through proxy
 
 
@@ -13954,7 +13984,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-11](spec/architecture.md#q-arch-11--url-layout-and-port-numbers-inv-6) | URL layout and port numbers (INV-6) | Decided by the development agent | (a) — INV-6 stays as it is: protocols under `/api/<format>/<repoKey>/`, the management API under `/api/v1/`, client port 8080 and operations port 8081. | [ADR-017](#adr-017--url-layout-on-two-listeners-inv-6) |
 | [Q-ARCH-12](spec/architecture.md#q-arch-12--repository-wide-indexes-rendered-per-request-or-built-by-jobs-and-does-a-publish-wait) | Repository-wide indexes: rendered per request or built by jobs, and does a publish wait? | Decided by the development agent | (d) — derived indexes are rendered per request by default, built by a job only by justified exception, and no publish ever waits for an index. | [ADR-089](#adr-089--derived-metadata-is-rendered-per-request-and-a-publish-never-waits-for-an-index) |
 | [Q-ARCH-13](spec/architecture.md#q-arch-13--valkey-client-library-and-supported-valkey-versions) | Valkey client library and supported Valkey versions | Decided by the development agent | (a) — valkey-go, against Valkey 9.0 and every later minor line, in Sentinel mode for production. | [ADR-099](#adr-099--valkey-client-valkey-go-against-valkey-90-and-later-sentinel-in-production) |
-| [Q-ARCH-14](spec/architecture.md#q-arch-14--postgresql-connection-model-for-n-replicas-and-transaction-mode-poolers) | PostgreSQL connection model for n replicas and transaction-mode poolers | Decided by the development agent | (b) — the `main` class is transaction-scoped and may run through a transaction-mode pooler from the MVP on; session connections exist only for the lease pool on `worker` replicas and for `quader migrate` and `quader backup`. | [ADR-023](#adr-023--high-availability-and-horizontal-scale-on-ha-postgresql-ha-valkey-and-s3-inv-12), [ADR-077](#adr-077--singleton-work-under-advisory-lock-leases-with-fencing), [ADR-101](#adr-101--connection-model-a-transaction-scoped-main-pool-behind-an-optional-pooler-sessions-only-on-workers) |
+| [Q-ARCH-14](spec/architecture.md#q-arch-14--postgresql-connection-model-for-n-replicas-and-transaction-mode-poolers) | PostgreSQL connection model for n replicas and transaction-mode poolers | Decided by the development agent | (b) — the `main` class is transaction-scoped and may run through a transaction-mode pooler from the MVP on; session connections exist only for the lease pool on `worker` replicas and for `quader migrate` and `quader backup`. | [ADR-023](#adr-023--high-availability-and-horizontal-scale-on-ha-postgresql-ha-valkey-and-s3-inv-12), [ADR-077](#adr-077--singleton-work-under-advisory-lock-leases-with-fencing), [ADR-101](#adr-101--connection-model-a-transaction-scoped-main-pool-behind-an-optional-pooler-sessions-only-on-workers), [ADR-604](#adr-604--the-item-lookup-of-a-download-is-a-function-whose-plan-each-server-connection-keeps) |
 | [Q-ARCH-15](spec/architecture.md#q-arch-15--cross-replica-invalidation-without-listennotify) | Cross-replica invalidation without LISTEN/NOTIFY | Decided by the development agent | (c) — a per-area epoch and change log in PostgreSQL, polled by every replica, with Valkey Pub/Sub as the fast path that can only evict early. | [ADR-014](#adr-014--postgresql-is-the-system-of-record-valkey-holds-only-shared-ephemeral-state-inv-3), [ADR-031](#adr-031--caches-validate-themselves-notifications-only-evict-early) |
 | [Q-ARCH-16](spec/architecture.md#q-arch-16--what-valkey-may-hold) | What Valkey may hold | Decided by the development agent | (b) — Valkey holds coordination state and the negative cache; nothing served to a client and no positive authentication or authorization result is ever read from Valkey. | [ADR-098](#adr-098--valkey-holds-coordination-and-the-negative-cache-nothing-served-and-nothing-that-grants), [ADR-113](#adr-113--authentication-state-lives-in-postgresql-and-in-process-caches-never-in-valkey) |
 | [Q-ARCH-17](spec/architecture.md#q-arch-17--rate-limit-counters-across-replicas) | Rate-limit counters across replicas | Decided by the development agent | (b) — the limiter of R-ARCH-034 counts cluster-wide in Valkey and falls back to per-replica shares; the owning pages choose the scope per class, and every class that limits callers uses cluster scope. | [ADR-102](#adr-102--cluster-wide-rate-limits-in-valkey-with-a-per-replica-fallback) |
@@ -15880,10 +15910,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HA
 
-292 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
+293 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
 
 <details>
-<summary>Q-HA: 292 questions</summary>
+<summary>Q-HA: 293 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16179,6 +16209,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-562](spec/ha-and-helm.md#q-ha-562--the-route-attaches-to-the-https-listeners-of-the-charts-gateway-alone) | The route attaches to the HTTPS listeners of the chart's Gateway alone | Decided by the development agent on 2026-12-14 | (a) The route attaches by `sectionName` to each `HTTPS` listener; to `HTTP` listeners too only with `gateway.create.routeHTTPListeners: true`; listeners none of which it attaches to are refused | — |
 | [Q-HA-563](spec/ha-and-helm.md#q-ha-563--the-npm-load-of-the-ha-legs-is-paced-and-its-k6-tarballs-are-small) | The npm load of the HA legs is paced and its k6 tarballs are small | Decided by the development agent on 2026-12-14 | (a) Every npm load of the HA legs starts an `npm ci` at most every 32 s per loop, the eight loops 4 s apart, and k6's tarballs are 128 to 640 KiB | — |
 | [Q-HA-564](spec/ha-and-helm.md#q-ha-564--a-pooler-that-refuses-a-login-with-bouncer-config-error-is-a-switchover-the-retry-rides-out) | A pooler that refuses a login with bouncer config error is a switchover the retry rides out | Decided by the development agent on 2026-12-14 | (a) `bouncer config error` at connect is retried like the switchover | — |
+| [Q-HA-565](spec/ha-and-helm.md#q-ha-565--the-item-lookup-of-a-download-runs-on-a-plan-each-server-connection-keeps) | The item lookup of a download runs on a plan each server connection keeps | Decided by the development agent on 2026-12-15 | (a) The lookup is the PL/pgSQL function `live_item` with `SET plan_cache_mode = force_generic_plan` | [ADR-604](#adr-604--the-item-lookup-of-a-download-is-a-function-whose-plan-each-server-connection-keeps) |
 
 </details>
 

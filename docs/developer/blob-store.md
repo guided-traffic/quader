@@ -222,7 +222,7 @@ Gaps against the specification, all visible at construction (nothing is silently
 
 `Store.Open(ctx, digest, size, OpenOptions)` takes the blob's copies from `OpenOptions.Copies` when the caller read them
 (`CopiesRead`), else reads them (`Store.Copies`, one indexed lookup). A download reads them with its item lookup: `GetLiveItem`
-([files.sql](../../internal/meta/postgres/queries/files.sql)) aggregates the copy rows of the item's blob into the JSON column
+(the function `live_item`, [00280_live_item.sql](../../internal/meta/postgres/migrations/00280_live_item.sql)) aggregates the copy rows of the item's blob into the JSON column
 `blob_copies`, `items.Item` carries them parsed (`blob.ParseCopies`), `items.Store.Open` hands them on, and `items.Store.Usable` drops them
 after a recheck that set a copy present, so every route that reads its item with the lookup costs that one statement (R-ARCH-027,
 Q-STOR-275). The NuGet view's ranged reader reads them once for all its ranges. `Open` returns a reader of the first copy that

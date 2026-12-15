@@ -1279,6 +1279,20 @@ per-version function costs about 13 µs a row and the set-based one a fraction o
 `rowfilter.Evaluator` is the same evaluation in Go, and `TestR_API_029_CompiledRowsAgreeInTheDatabase` holds both functions to the
 decision point's answers. Expand phase only.
 
+## The item lookup of a download (00280)
+
+[00280_live_item](../../internal/meta/postgres/migrations/00280_live_item.sql) makes the item lookup of every download route
+(`GetLiveItem`, R-ARCH-027) the PL/pgSQL function `live_item`, `SET plan_cache_mode = force_generic_plan`
+([ADR-604](../decisions.md#adr-604--the-item-lookup-of-a-download-is-a-function-whose-plan-each-server-connection-keeps)). As a statement of
+its own it was planned for every download: through a transaction-mode pooler the main pool runs in pgx's Exec mode, which plans each
+statement anew, and a prepared statement chose a custom plan every time as well. PL/pgSQL keeps the function's plan for the session, so a
+server connection plans it once, behind any pooler; a part of the statement whose kind of facts is not asked is cut when it runs (a
+one-time filter on the parameter, a `CASE`). The Go side is [q/live_item.go](../../internal/meta/postgres/q/live_item.go), written by hand
+(sqlc reads no column of a function that returns a table): a change of the columns drops and creates the function in a new migration and
+changes that file in the same change ([download-statements.md](download-statements.md#adding-a-formats-rows-to-the-lookup)).
+`TestR_ARCH_027_TheItemLookupRunsOnThePlanItsConnectionKeeps` (integration area `postgres`) reads the function's plan through
+`auto_explain`. Expand phase only.
+
 ## The rows of changes in the audit log (00144)
 
 [00144_audit_change_rows](../../internal/meta/postgres/migrations/00144_audit_change_rows.sql) replaces 00142's key and index with

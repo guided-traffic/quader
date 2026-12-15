@@ -6808,7 +6808,10 @@ Database budget per request, used to size P-1 to P-8:
   tombstone of npm and NuGet, the NuGet version row, Q-ARCH-291), the verdict of the vulnerability scanning
   ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-015) and the verdict of the malware scanning
   ([malware-scanning.md](malware-scanning.md) R-MAL-013); in a default installation (the malware scanning on, nothing strict) it is
-  measured with the scanning on;
+  measured with the scanning on. The lookup is the function `live_item`, whose generic plan each server connection makes once, through
+  a pooler as well ([ha-and-helm.md](ha-and-helm.md#q-ha-565--the-item-lookup-of-a-download-runs-on-a-plan-each-server-connection-keeps)
+  Q-HA-565, [ADR-604](../decisions.md#adr-604--the-item-lookup-of-a-download-is-a-function-whose-plan-each-server-connection-keeps)):
+  0.45 to 1.2 ms of the server's statement time a download, where the lookup planned for each took 1.4 to 2.6 ms;
 - a download that waits for its malware verdict, only where only checked artifacts are served (R-MAL-014): besides the lookup one
   transaction that asks for the scan (its row and the job's wake) and one read of the verdict per wake-up; it is the wait's cost, not
   a served download's. A route that is no download (an index by its suite's path, a manifest by tag) and a generated item never
@@ -6861,6 +6864,8 @@ Acceptance criteria:
   repository, all in one installation, each with the statements it ran and the budget above. The walk of a virtual repository is the same
   for every format (Q-ARCH-290: each tier is its member's one lookup, with the facts of the member's format), so it is counted
   once, with npm.
+- The lookup runs on a plan its server connection keeps (`TestR_ARCH_027_TheItemLookupRunsOnThePlanItsConnectionKeeps`, integration
+  area `postgres`): `auto_explain` shows its plan with the parameters as `$n` and the same plan for two kinds of facts.
 
 ### R-ARCH-028 · Resource limits for untrusted package content
 Priority: **MVP** · Covers: quader-only

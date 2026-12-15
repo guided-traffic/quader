@@ -92,7 +92,7 @@ type copyWrite struct {
 }
 
 // ParseCopies reads the copy rows of a blob that a statement of another package aggregated as one JSON array, the item
-// lookup of a download (files.sql GetLiveItem, Q-STOR-275): one object per copy with the keys connection, objectKey,
+// lookup of a download (GetLiveItem, the function live_item, Q-STOR-275): one object per copy with the keys connection, objectKey,
 // storedSize, storageKeyId, state, verifiedAt and checkedAt (null when never) and retired. An empty array is a blob without
 // copies.
 func ParseCopies(data string) ([]Copy, error) {

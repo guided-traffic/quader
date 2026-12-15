@@ -14079,6 +14079,43 @@ final.
 R-HA-058 (the pooler's answers during a switchover). Code: `classify` of [retry.go](../../internal/meta/postgres/retry.go), held by
 `TestClassify` ([connect_test.go](../../internal/meta/postgres/connect_test.go)).
 
+### Q-HA-565 · The item lookup of a download runs on a plan each server connection keeps
+
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects.
+
+Context: SW-13 read 8 to 13 ms of PostgreSQL's CPU a tarball request in the nightly's HA legs (R-HA-059). Measured on 2026-12-15 on an
+integration stack of its own with `pg_stat_statements` (the stack does not load it; a copy started for the measurement did), 300
+sequential and 1,200 concurrent `GET`s of four npm tarballs of about 200 bytes, with a token and anonymous, each window reset: a download
+sends one statement, the item lookup `GetLiveItem`, inside `BEGIN; SET LOCAL statement_timeout` and `COMMIT`; the batched writers
+(download statistics, usage) write once per flush, not per download. The lookup was planned for every download, directly and through
+PgBouncer: planning it cost 15 to 20 times running it.
+
+| Per download, host load 14 to 53 on 20 cores (two runs each) | Before | After |
+|---|---|---|
+| The lookup's statement time, `pg_stat_statements` (plan + run) | 1.4–2.6 ms (1.3–2.5 ms of it planning) | 0.45–1.2 ms (planning 0.05 ms) |
+| The PostgreSQL container's CPU, less its idle rate | 2.1–7.3 ms | 0.7–1.7 ms direct, 1.6–4.7 ms pooled |
+| One lookup in `pgbench`, one client: the container's CPU, Exec mode (unnamed statement) | 3.3–4.1 ms | 0.5–0.7 ms |
+| The same with a prepared statement | 0.4–0.6 ms (PostgreSQL chose a generic plan there) | 0.4–0.5 ms |
+
+The CPU of the container is the noisy row: four builders shared the host. One more run of the old lookup at load 45 to 87 planned for
+2.4 to 7 ms a download, and 87 of its 1,200 concurrent downloads answered `503 database_unavailable` (the pool's wait ran out); the new
+one answered every download in both runs. The rest of a download's CPU is the four round trips over TLS; PgBouncer spent about 0.5 ms
+a download besides in the concurrent windows.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The lookup is the PL/pgSQL function `live_item` with `SET plan_cache_mode = force_generic_plan` (chosen) | Each server connection plans it once, for every kind of facts | Works behind any pooler and on a direct connection; the count of statements stays one | A change of the lookup is a migration; its Go side is written by hand ([ADR-604](../decisions.md#adr-604--the-item-lookup-of-a-download-is-a-function-whose-plan-each-server-connection-keeps)) |
+| (b) `SET LOCAL plan_cache_mode` in the lookup's transaction | Prepared statements run on a generic plan | No migration | The Exec mode of a pooler prepares nothing (Q-ARCH-14) |
+| (c) A leaner statement, still planned each time | Fewer joins to plan | No new mechanism | About 0.6 ms of planning stays |
+| (d) As it is | — | — | Planning is the larger part of every download's cost |
+
+**Choice:** (a). The plan is made again when ANALYZE changes the statistics of a table it reads (checked by hand: a second plan after
+2,000 new items and ANALYZE). Not measured: the HA legs themselves; the next nightly's PostgreSQL CPU shows what of SW-13's figure was
+planning. **Applied in the spec:** [architecture.md](architecture.md#r-arch-027--performance-targets) R-ARCH-027 (the database budget).
+Code: migration [00280_live_item](../../internal/meta/postgres/migrations/00280_live_item.sql),
+[q/live_item.go](../../internal/meta/postgres/q/live_item.go), held by `TestR_ARCH_027_TheItemLookupRunsOnThePlanItsConnectionKeeps`
+(integration area `postgres`).
+
 ## What this does not cover
 
 

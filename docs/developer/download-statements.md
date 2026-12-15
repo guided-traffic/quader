@@ -48,10 +48,25 @@ when it ran in nine requests of ten (`RequestTransactions.PerRequest`): a name o
 vulnerability scanning's downloads ([querycount_test.go](../../test/integration/vulnblock/querycount_test.go)) counts the same way since 2026-11-23;
 no test reads the database's log any more.
 
+The count is not the cost. What one statement costs the server was measured on 2026-12-15 on an integration stack of its own with
+`pg_stat_statements` (300 sequential and 1,200 concurrent `GET`s of four npm tarballs of about 200 bytes, with a token and anonymous; host
+load 14 to 53 on 20 cores, [Q-HA-565](../spec/ha-and-helm.md#q-ha-565--the-item-lookup-of-a-download-runs-on-a-plan-each-server-connection-keeps)):
+
+| Per download | Planned for each download (before) | `live_item`, planned once per server connection |
+|---|---|---|
+| The lookup's statement time (plan + run) | 1.4–2.6 ms, 1.3–2.5 ms of it planning | 0.45–1.2 ms, planning 0.05 ms |
+| The PostgreSQL container's CPU, less its idle rate | 2.1–7.3 ms | 0.7–1.7 ms direct, 1.6–4.7 ms through PgBouncer |
+
+The rest of a download's database cost is the transaction around the lookup (`BEGIN`, `SET LOCAL statement_timeout`, `COMMIT`): four round
+trips where the lookup is one.
+
 ## How the one statement is built
 
-`GetLiveItem` ([files.sql](../../internal/meta/postgres/queries/files.sql)) is the item lookup of every download route. Besides the item, the blob digests and the blocking
-finding it reads, by parameter, what the route needs and a separate statement used to read:
+`GetLiveItem` is the item lookup of every download route: the call of the PL/pgSQL function `live_item`
+([00280_live_item.sql](../../internal/meta/postgres/migrations/00280_live_item.sql)), whose Go side
+([q/live_item.go](../../internal/meta/postgres/q/live_item.go)) is written by hand because sqlc reads no column of a function that returns a
+table. Besides the item, the blob digests and the blocking finding it reads, by parameter, what the route needs and a separate statement
+used to read:
 
 | Parameter of `GetLiveItem` | Set from | Reads | Replaces |
 |---|---|---|---|
@@ -99,7 +114,7 @@ removed, while the conditional request ran is refused (`TestR_VULN_015_AVersionB
 ## Adding a format's rows to the lookup
 
 1. Add the kind to [internal/servefacts](../../internal/servefacts/servefacts.go) (`Kind`, the fields of `Facts`), and its alias to the contract ([hooks.go](../../internal/formats/hooks.go)).
-2. Add the part of the statement to `GetLiveItem` in `files.sql` (a `CASE` branch or a lateral join with `facts_kind = '<kind>'` in its condition), run `make generate`, and map the columns in `itemFrom` ([item.go](../../internal/items/item.go)).
+2. Add the part of the statement to `live_item` in a new migration (a `CASE` branch or a lateral join with `p_facts_kind = '<kind>'` in its condition): `CREATE OR REPLACE FUNCTION` with the whole body, or `DROP FUNCTION` and `CREATE FUNCTION` when the columns change, keeping `SET plan_cache_mode = force_generic_plan`. Add new columns to `GetLiveItemRow` and its `Scan` in [q/live_item.go](../../internal/meta/postgres/q/live_item.go) in the function's order, and map them in `itemFrom` ([item.go](../../internal/items/item.go)).
 3. Implement `ServeFactsKey` on the format, use `it.Facts.For(key)` in `ServeCheck` and read the data port when it does not hold. Keep the data-port statement: it is the fallback and the reader of every route that passes no key.
 4. The contract is frozen ([Q-ARCH-280](../spec/architecture.md)): regenerate the surface file with `go test ./internal/formats -run TestR_ARCH_025 -update-contract` and name the new exported names in the contract blocks of R-ARCH-008 and in an ADR/Q block.
 5. Add the route to `TestR_ARCH_027_ADownloadCostsOneStatement`.
