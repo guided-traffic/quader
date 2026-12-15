@@ -40,8 +40,13 @@ func ReplayContent(cfg *config.Config, log *slog.Logger) func(ctx context.Contex
 }
 
 // restoreItemStore builds the item store of RestoreItems and ReplayContent. A storage hook's cascade (a Helm chart's provenance file)
-// removes through the store itself, in the removing transaction.
+// removes through the store itself, in the removing transaction. db is the restore's session or the database of `quader admin
+// post-restore`; both read outside a transaction, as the item store's lookup does (items.Runner).
 func restoreItemStore(cfg *config.Config, db meta.Runner, rec audit.Recorder, log *slog.Logger) (*items.Store, error) {
+	run, ok := db.(items.Runner)
+	if !ok {
+		return nil, errRestoreRunner
+	}
 	ports, err := formatPorts(db, rec, nil, refusedJobs{}, nil, config.Deb{}, config.OCI{}, signaturePorts{}, log, nil, nil)
 	if err != nil {
 		return nil, err
@@ -56,13 +61,16 @@ func restoreItemStore(cfg *config.Config, db meta.Runner, rec audit.Recorder, lo
 		Remover: func() formathost.ItemRemover { return store },
 	})
 	store, err = items.New(items.Options{
-		Runner: db, Blobs: refusedBlobs{}, Recorder: rec, Hooks: hooks, Storage: cfg.Storage, Log: log.With("component", "restore-items"),
+		Runner: run, Blobs: refusedBlobs{}, Recorder: rec, Hooks: hooks, Storage: cfg.Storage, Log: log.With("component", "restore-items"),
 		Units: changeUnits, OwnJournal: ownRemovalJournal,
 	})
 	return store, err
 }
 
-var errRestoreOnly = errors.New("the restore's item store only removes cached files")
+var (
+	errRestoreOnly   = errors.New("the restore's item store only removes cached files")
+	errRestoreRunner = errors.New("the restore's item store needs a session that reads outside a transaction")
+)
 
 // silentSignals publishes no change signal: no replica listens during a restore, and replicas that start afterwards read the
 // database (R-ARCH-018).

@@ -15,9 +15,10 @@ import (
 )
 
 // R-ARCH-019, Q-ARCH-650: every statement of a request ends after database.request_statement_timeout (here 500 ms) and the request
-// answers 503 database_timeout, in both shapes a request reads: a read outside a transaction (the audit list, DB.Read: a deadline on
-// the statement's context, which the driver cancels at the server) and a transaction (a file's download, the item store's InTx: SET
-// LOCAL statement_timeout in the query that opens it). The statement is held up by a lock the test takes on the table the request
+// answers 503 database_timeout, in both shapes a request reads: a read outside a transaction (a file's download, whose item lookup is
+// DB.Read since Q-ARCH-1292: a deadline on the statement's context, which the driver cancels at the server) and a transaction (the
+// properties of a file, the item store's InTx: SET LOCAL statement_timeout in the query that opens it; its item lookup before it is a
+// read of items, which the lock below does not hold). The statement is held up by a lock the test takes on the table the request
 // reads, which the session's lock_timeout (5 s) would end only ten times later; afterwards no statement of the request runs on and the
 // request answers again.
 func TestR_ARCH_019_ARequestsStatementEndsAtTheRequestBound(t *testing.T) {
@@ -32,8 +33,8 @@ func TestR_ARCH_019_ARequestsStatementEndsAtTheRequestBound(t *testing.T) {
 	for _, tc := range []struct {
 		name, table, path string
 	}{
-		{"a read outside a transaction", "audit_event", "/api/v1/audit/events?limit=5"},
-		{"a transaction", "items", filePath},
+		{"a read outside a transaction", "items", filePath},
+		{"a transaction", "item_properties", "/api/v1/projects/" + testenv.DefaultProject + "/repositories/files-bound/properties?path=a.txt"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			get := func() (int, string, time.Duration) {

@@ -6811,7 +6811,9 @@ Database budget per request, used to size P-1 to P-8:
   measured with the scanning on. The lookup is the function `live_item`, whose generic plan each server connection makes once, through
   a pooler as well ([ha-and-helm.md](ha-and-helm.md#q-ha-565--the-item-lookup-of-a-download-runs-on-a-plan-each-server-connection-keeps)
   Q-HA-565, [ADR-604](../decisions.md#adr-604--the-item-lookup-of-a-download-is-a-function-whose-plan-each-server-connection-keeps)):
-  0.45 to 1.2 ms of the server's statement time a download, where the lookup planned for each took 1.4 to 2.6 ms;
+  0.45 to 1.2 ms of the server's statement time a download, where the lookup planned for each took 1.4 to 2.6 ms. It is one read
+  outside a transaction, one round trip, bound by the deadline of the read
+  ([Q-ARCH-1292](#q-arch-1292--the-item-lookup-of-a-download-is-one-read-outside-a-transaction-bound-by-the-reads-deadline));
 - a download that waits for its malware verdict, only where only checked artifacts are served (R-MAL-014): besides the lookup one
   transaction that asks for the scan (its row and the job's wake) and one read of the verdict per wake-up; it is the wait's cost, not
   a served download's. A route that is no download (an index by its suite's path, a manifest by tag) and a generated item never
@@ -6866,6 +6868,9 @@ Acceptance criteria:
   once, with npm.
 - The lookup runs on a plan its server connection keeps (`TestR_ARCH_027_TheItemLookupRunsOnThePlanItsConnectionKeeps`, integration
   area `postgres`): `auto_explain` shows its plan with the parameters as `$n` and the same plan for two kinds of facts.
+- The lookup is one read outside a transaction (`TestR_ARCH_027_TheItemLookupIsOneReadOutsideATransaction`, unit), and a download through
+  a transaction-mode pooler costs the one statement as well (`TestR_ARCH_027_ADownloadThroughAPoolerCostsOneStatement`, integration area
+  `querybudget`, its replica behind the stack's PgBouncer).
 
 ### R-ARCH-028 · Resource limits for untrusted package content
 Priority: **MVP** · Covers: quader-only
@@ -14229,8 +14234,9 @@ object-store work runs outside every transaction; the settings' malware backlog 
 [timeout.go](../../internal/meta/timeout.go), [tx.go](../../internal/meta/postgres/tx.go) (`beginOptions`, `boundedConn`),
 [retry.go](../../internal/meta/postgres/retry.go) (a bound that passed is no outage), [chain.go](../../internal/httpserver/chain.go)
 (`RequestContext`), [wire_endpoints.go](../../internal/app/wire_endpoints.go), [database.go](../../internal/config/database.go). Tests:
-`TestR_ARCH_019_ARequestsStatementEndsAtTheRequestBound` (integration, `api`, 3.3 s, both shapes: the audit list through `DB.Read`, a
-file's download through the item store's transaction), the subtest R-ARCH-019 of `TestInTx` (integration, `postgres`), `TestBeginOptions`
+`TestR_ARCH_019_ARequestsStatementEndsAtTheRequestBound` (integration, `api`, 3.3 s, both shapes: a file's download, whose item lookup is
+`DB.Read` since [Q-ARCH-1292](#q-arch-1292--the-item-lookup-of-a-download-is-one-read-outside-a-transaction-bound-by-the-reads-deadline),
+and the properties of a file through the item store's transaction), the subtest R-ARCH-019 of `TestInTx` (integration, `postgres`), `TestBeginOptions`
 and `TestStatementBoundIsNoOutage` (unit).
 
 ### Q-ARCH-1041 · A statement whose cancel request is dropped ends when the server sees its client gone
@@ -16100,6 +16106,58 @@ owner's organisation publishes under new versions. `TestServerPinsHoldOneVersion
 [check-server-pins.sh](../../tools/check-server-pins.sh), [tools/versions.env](../../tools/versions.env), [renovate.json](../../renovate.json)
 (groups `cert-manager`, `internal-secrets-operator`, `haproxy-ingress`, `envoy-gateway`), [local-profile.md](../developer/local-profile.md),
 [build-and-test.md](../developer/build-and-test.md).
+
+### Q-ARCH-1292 · The item lookup of a download is one read outside a transaction, bound by the read's deadline
+
+Status: **Decided by the development agent on 2026-12-15**, building package SW-44 — selected from the options below; it stands until
+the owner objects.
+
+Context: a download sends one statement, the item lookup (R-ARCH-027), but the item store ran it in a transaction whose only purpose was
+the request's statement bound ([Q-ARCH-650](#q-arch-650--every-statement-of-an-http-request-ends-after-the-requests-bound-set-local-in-a-transaction-a-deadline-on-a-single-read)):
+
+```mermaid
+sequenceDiagram
+    participant R as Replica
+    participant P as PostgreSQL (or PgBouncer)
+    Note over R,P: before: three round trips, four statements
+    R->>P: BEGIN ISOLATION LEVEL READ COMMITTED; SET LOCAL statement_timeout = 5000
+    R->>P: SELECT * FROM live_item(…)
+    R->>P: COMMIT
+    Note over R,P: after: one round trip, one statement, a deadline on its context
+    R->>P: SELECT * FROM live_item(…)
+```
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `items.Store.Live` reads through `DB.Read`: the bound is a deadline on the statement's context, which the driver turns into a cancel request at the server, with the probe of [Q-ARCH-1082](#q-arch-1082--a-read-past-its-statement-bound-asks-the-database-whether-it-answers-before-it-ends) and the server's client check of [Q-ARCH-1041](#q-arch-1041--a-statement-whose-cancel-request-is-dropped-ends-when-the-server-sees-its-client-gone) behind it (chosen) | One round trip, one statement | The shape every other single read of a request has; nothing at the server or the pooler changes | A lookup past its bound costs a cancel request and a new connection where the server's timeout kept the connection; one that waits in a pooler's queue past the bound (a switchover) costs the probe |
+| (b) The bound as the pool's `statement_timeout`: a startup parameter of the request pool, or a pool of its own for downloads | The server ends the statement | No cancel | Through a transaction-mode pooler a startup parameter is refused and a role default is per login (R-HA-058): a second login and pool in the connection budget (R-HA-016) for one bound; the session's 30 s are the backstop already |
+| (c) The bound as a parameter of `live_item`, set inside it (`set_config('statement_timeout', …, true)`, or a `SET` clause of the function) | One statement | No cancel, no pool | Bounds nothing: PostgreSQL arms a statement's timer when the statement starts, so a value set inside bounds only later statements. Measured on PostgreSQL 18.7: a function that sets 100 ms and sleeps 1 s returned after 1.02 s, one with `SET statement_timeout = 100` after 1.01 s |
+| (d) As it was | — | The server's own timer | Three round trips and four statements a download |
+
+**Choice:** (a). Every caller of `Live` reads this way, not only the download routes; each is one statement, and none needs a snapshot of
+its own. The statement budget of R-ARCH-027 is unchanged: it counts one statement and no transaction control.
+
+**Measured** on an integration stack of its own with `pg_stat_statements`, before and after alternating, two rounds each direct and
+through PgBouncer (300 sequential and 2 × 1,200 concurrent `GET`s of four npm tarballs of about 200 bytes with a token; host load 23 to
+42 on 20 cores; the CPU of a container less its idle rate; one window of the second direct round after the change is left out, a
+measurement of Q-HA-566 ran on the same server during it):
+
+| Per download | Transaction (before) | One read (after) |
+|---|---|---|
+| Statements at the server | 4 (`BEGIN`, `SET LOCAL`, the lookup, `COMMIT`) | 1 |
+| Round trips | 3 | 1 |
+| PostgreSQL's CPU, direct | 0.92–1.88 ms | 0.64–0.76 ms |
+| PostgreSQL's CPU, through PgBouncer | 1.01–1.86 ms | 0.84–1.13 ms |
+| PgBouncer's CPU | 0.48–0.78 ms | 0.21–0.34 ms |
+| The lookup's statement time (`live_item`) | 0.43–0.84 ms | 0.42–0.55 ms |
+
+The three statements of the transaction took 0.02 to 0.05 ms of statement time together; what they cost is the rest of each round
+trip, the protocol and TLS on both sides. **Applied in the spec:** R-ARCH-027 (the database budget and its criteria), Q-ARCH-650 (its
+test's shapes). Code: [read.go](../../internal/items/read.go) (`Store.Live`), [items.go](../../internal/items/items.go) (`items.Runner`),
+[wire_restore_items.go](../../internal/app/wire_restore_items.go) (the restore's session). Tests:
+`TestR_ARCH_027_TheItemLookupIsOneReadOutsideATransaction` (unit), `TestR_ARCH_019_ARequestsStatementEndsAtTheRequestBound` (integration,
+`api`: the download as the read outside a transaction), `TestR_ARCH_027_ADownloadThroughAPoolerCostsOneStatement` (integration,
+`querybudget`, behind PgBouncer). [ADR-609](../decisions.md#adr-609--the-item-lookup-of-a-download-is-one-read-outside-a-transaction).
 
 ## What this does not cover
 

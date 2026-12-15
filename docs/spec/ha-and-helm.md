@@ -14099,8 +14099,9 @@ PgBouncer: planning it cost 15 to 20 times running it.
 
 The CPU of the container is the noisy row: four builders shared the host. One more run of the old lookup at load 45 to 87 planned for
 2.4 to 7 ms a download, and 87 of its 1,200 concurrent downloads answered `503 database_unavailable` (the pool's wait ran out); the new
-one answered every download in both runs. The rest of a download's CPU is the four round trips over TLS; PgBouncer spent about 0.5 ms
-a download besides in the concurrent windows.
+one answered every download in both runs. The rest of a download's CPU is the round trips of the transaction around the lookup over
+TLS (three; one since [Q-ARCH-1292](architecture.md#q-arch-1292--the-item-lookup-of-a-download-is-one-read-outside-a-transaction-bound-by-the-reads-deadline));
+PgBouncer spent about 0.5 ms a download besides in the concurrent windows.
 
 | Option | What it means | For | Against |
 |---|---|---|---|

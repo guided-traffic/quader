@@ -17,17 +17,23 @@ import (
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
-// countingRunner counts the transactions, one per query of a listing.
+// countingRunner counts the transactions and the reads outside one, one per query of a listing.
 type countingRunner struct {
-	meta.Runner
+	items.Runner
 	n atomic.Int64
 }
 
 func (c *countingRunner) InTx(ctx context.Context, fn func(tx meta.Tx) error) error {
 	c.n.Add(1)
 	return c.Runner.InTx(ctx, fn)
+}
+
+func (c *countingRunner) Read(ctx context.Context, fn func(q.DBTX) error) error {
+	c.n.Add(1)
+	return c.Runner.Read(ctx, fn)
 }
 
 // TestR_STOR_017_AListingOfAMostlyHiddenFolder lists a folder whose first

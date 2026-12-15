@@ -41,10 +41,13 @@ func (s *Store) read(ctx context.Context, fn func(*q.Queries) error) error {
 // Live reads the live item at a path from PostgreSQL alone (R-STOR-012: HEAD and
 // conditional requests never reach the object store); found is false when there
 // is none. A file whose object is missing or damaged is returned as it is; see
-// [ContentError].
+// [ContentError]. The lookup is one statement, so it runs outside a transaction:
+// one round trip, bound on a request path by the deadline of the runner's read
+// instead of a SET LOCAL in a BEGIN and a COMMIT of its own (R-ARCH-027,
+// Q-ARCH-1292).
 func (s *Store) Live(ctx context.Context, repo RepoRef, path string) (it Item, found bool, err error) {
-	err = s.read(ctx, func(qs *q.Queries) (err error) {
-		it, found, err = liveItem(ctx, qs, repo, path)
+	err = s.run.Read(ctx, func(db q.DBTX) (err error) {
+		it, found, err = liveItem(ctx, q.New(db), repo, path)
 		return err
 	})
 	return it, found, err

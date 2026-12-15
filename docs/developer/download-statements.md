@@ -57,8 +57,11 @@ load 14 to 53 on 20 cores, [Q-HA-565](../spec/ha-and-helm.md#q-ha-565--the-item-
 | The lookup's statement time (plan + run) | 1.4–2.6 ms, 1.3–2.5 ms of it planning | 0.45–1.2 ms, planning 0.05 ms |
 | The PostgreSQL container's CPU, less its idle rate | 2.1–7.3 ms | 0.7–1.7 ms direct, 1.6–4.7 ms through PgBouncer |
 
-The rest of a download's database cost is the transaction around the lookup (`BEGIN`, `SET LOCAL statement_timeout`, `COMMIT`): four round
-trips where the lookup is one.
+The lookup is a read outside a transaction (`items.Store.Live` through `DB.Read`), bound by a deadline on its context: one round trip
+where the transaction around it took three (`BEGIN …; SET LOCAL statement_timeout`, the lookup, `COMMIT`)
+([Q-ARCH-1292](../spec/architecture.md#q-arch-1292--the-item-lookup-of-a-download-is-one-read-outside-a-transaction-bound-by-the-reads-deadline)).
+Measured the same way, two rounds, host load 23 to 42: PostgreSQL's CPU a download 0.92–1.88 ms before and 0.64–0.76 ms after directly,
+1.01–1.86 and 0.84–1.13 ms through PgBouncer, whose own CPU fell from 0.48–0.78 to 0.21–0.34 ms.
 
 ## How the one statement is built
 

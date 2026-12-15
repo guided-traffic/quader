@@ -38,6 +38,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/servefacts"
 	"github.com/guided-traffic/quader/internal/vuln"
@@ -71,9 +72,16 @@ type JobEnqueuer interface {
 // ActivitySink receives "this repository was used" (repository.Activity).
 type ActivitySink interface{ Touch(repoID string) }
 
+// Runner is the database of the store: its transactions, and a read of one statement outside a transaction, which the item
+// lookup of a download runs on (architecture.md R-ARCH-027, Q-ARCH-1292). *postgres.DB and the restore's session implement it.
+type Runner interface {
+	meta.Runner
+	Read(ctx context.Context, fn func(q.DBTX) error) error
+}
+
 // Options configure [New].
 type Options struct {
-	Runner meta.Runner
+	Runner Runner
 	Blobs  Blobs
 	// Recorder records the artifact.* events; nil discards them.
 	Recorder audit.Recorder
@@ -109,7 +117,7 @@ type Options struct {
 
 // Store is the item store.
 type Store struct {
-	run      meta.Runner
+	run      Runner
 	blobs    Blobs
 	rec      audit.Recorder
 	jobs     JobEnqueuer
