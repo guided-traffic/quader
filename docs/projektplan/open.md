@@ -1001,6 +1001,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **Chain 33's run (2cf97d136, 2026-12-15):** `unit tests` failed on `TestR_BAS_039_ABatchGoesAtBatchSizeAndAPartialOneAtTheFlushInterval`
+  ("a partial batch was sent before the flush interval: 13"): a flush that a full batch starts sends the whole buffer, as R-BAS-039
+  says, and the test added three events right after it saw the full batch, while that flush could still run. The test now holds
+  the partial batch before any batch is full (30 runs with `-race` green; it fails when every event starts a flush). The
+  container scan passed in chains 32 and 33; Semantic Release skipped in both (32: main was ahead; 33: the failed job).
 - **Chain 29's run (f31677300, 2026-12-15):** `e2e (npm) / leg` failed: every client's search listed nothing for its row's
   packages, through `npm-all` and in the replicas' scenarios, while every other scenario passed. The run's random tag was
   `00e3f8`: PostgreSQL's parser builds the vector of `00e3f8` as `00e3` (a number in scientific notation) and `f8`, and npm's and
