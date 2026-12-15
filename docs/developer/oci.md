@@ -940,8 +940,10 @@ the job are [signatures.md](signatures.md)'s.
 
 The kit's OCI signature cases set `RemoveSubject`: the DELETE of the image takes each of them. Tests: unit
 [signatures_fetch_test.go](../../internal/formats/oci/signatures_fetch_test.go), [signatures_follow_test.go](../../internal/formats/oci/signatures_follow_test.go);
-integration `ocilocal` [signatures_test.go](../../test/integration/ocilocal/signatures_test.go) and `ociremote`
-[signatures_test.go](../../test/integration/ociremote/signatures_test.go) (a worker replica runs the job).
+integration `ocilocal` [signatures_test.go](../../test/integration/ocilocal/signatures_test.go), `ociremote`
+[signatures_test.go](../../test/integration/ociremote/signatures_test.go) (a worker replica runs the job) and `ocivirtual`
+[signatures_test.go](../../test/integration/ocivirtual/signatures_test.go) (R-SIG-027: the referrers' union and the version's entry over two
+members that serve the image).
 
 ## An image's facts (R-OCI-039 to R-OCI-041)
 

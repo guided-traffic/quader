@@ -1418,10 +1418,14 @@ Priority: **P1** · Covers: BEYOND-015
   the scope of the virtual repository's project (R-SIG-008).
 - The background fetch runs at the remote member that stored the manifest.
 
-Acceptance criteria: integration (area `ocivirtual`, about 2 s): through `docker-all`, an image of `docker-hub` whose signature `docker-local`
-holds as a referrer of the same digest lists both members' attachments in its signatures answer. Built of this: nothing new on the wire
-(the union of R-OCI-027 holds, and a remote member's fill queues its own fetch); the signatures answer is package 2's API, and the case is
-written with it.
+A member that holds an attachment of the digest and does not serve the image adds it to the referrers' union, not to the version's
+entry: the entry reads the members that hold the version.
+
+Acceptance criteria: integration (area `ocivirtual`, `TestR_SIG_027_AVirtualRepositoryShowsTheAttachmentsOfEveryMemberThatServesTheImage`,
+about 4 s, 12 KiB): an image `hub-a` stores with two referrers through the virtual repository `docker`, and the same image in
+`docker-local` with a cosign signature of its digest; the referrers through `docker` are the union of both members', and `docker`'s entry
+in the version's signatures answer lists both members' attachments. Nothing new on the wire: the union of R-OCI-027 holds, and a remote
+member's fill queues its own fetch.
 
 ### R-SIG-028 · npm: registry signatures, the keys endpoint, provenance and the attestations endpoint
 Priority: **P1** · Covers: BEYOND-021, PKG-NPM-024
