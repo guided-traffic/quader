@@ -13641,6 +13641,31 @@ to verify. No change: the page contradicts the pull.
 
 **Spec:** [signatures.md](spec/signatures.md) R-SIG-004, R-SIG-027, R-SIG-073, Q-SIG-500.
 
+### ADR-617 · The fetch of a remote's signatures ignores the signal mirror_yield
+
+**Status:** Decided by the development agent on 2026-12-15 while building SW-50
+([Q-SIG-501](spec/signatures.md#q-sig-501--the-fetch-of-a-remotes-signatures-ignores-the-signal-mirror_yield)) — it stands until the
+owner objects.
+
+**Context.** A client's pull of an image through a remote takes the probe's background download of its blobs over and raises
+`mirror_yield`, which keeps every background fetch of the remote from starting for 30 s. The job `signature-fetch` is one, so the fetch
+of the image's signatures waited 30 s inside its run (measured), longer than the 25 s a gated download waits for it; the download
+answered 503.
+
+**Decision.** The upstream of the job's run (`MirrorHost.BackgroundIgnoringYield`) marks its requests `IgnoresYield`: the background
+slots start them inside the signal's window and the signal does not pre-empt them. The share `B`, the replica's slots, a client that waits
+for a slot, the pre-emption of a client that finds none and the take-over of R-REPO-078 hold them as any background fetch.
+
+**Consequences.** The fetch ends in seconds after a pull, and the gate decides within its wait. While clients press, up to `B` of these
+small requests of a remote run beside them, bounded by `signatures.remote.requests_per_hour`. A mirror's pass, a download ahead and the
+other background runs still yield.
+
+**Alternatives considered.** Ignoring the signal only while a gate waits for the subject: a running job would have to be told, and an
+ungated badge still lags. A client's slot for the fetch: system work outside `B`. No change: a gated pull answers 503 for 30 s after
+another client's pull of the remote.
+
+**Spec:** [signatures.md](spec/signatures.md) R-SIG-067, Q-SIG-501; [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-055.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -17830,10 +17855,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-251 questions on [spec/signatures.md](spec/signatures.md).
+252 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 251 questions</summary>
+<summary>Q-SIG: 252 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18088,6 +18113,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-498](spec/signatures.md#q-sig-498--a-restored-signature-files-attachment-comes-back-with-it-hiding-a-trashed-carrier-stays-open) | A restored signature file's attachment comes back with it; hiding a trashed carrier stays open | Decided by the development agent on 2026-12-14 in building package M8-P2 | (a) The restore brings the row back as it is; the readers skipping a trashed carrier is a change of its own | — |
 | [Q-SIG-499](spec/signatures.md#q-sig-499--terraform-a-remotes-upstream-signature-is-a-registry-signature-of-the-sha256sums-that-covers-its-zips) | Terraform: a remote's upstream signature is a registry signature of the SHA256SUMS that covers its zips | Decided by the development agent on 2026-12-14 in building package FC-25 | (a) The signature is one of the role `registry` with the stored `SHA256SUMS` as its subject; the zip is covered by that `SHA256SUMS` in the panel (`formats.SignatureCoverage`) and at the gate; the integrity check takes the download answer's keys | — |
 | [Q-SIG-500](spec/signatures.md#q-sig-500--a-virtual-repository-reads-the-attachments-of-every-member-the-caller-reads) | A virtual repository reads the attachments of every member the caller reads | Decided by the development agent on 2026-12-15 in building package SW-49 | (a) The entry and its gate read every member the caller may read the version's paths through, as the download's gate does | [ADR-616](#adr-616--a-virtual-repository-reads-the-attachments-of-every-member-the-caller-reads) |
+| [Q-SIG-501](spec/signatures.md#q-sig-501--the-fetch-of-a-remotes-signatures-ignores-the-signal-mirror_yield) | The fetch of a remote's signatures ignores the signal `mirror_yield` | Decided by the development agent on 2026-12-15 in building package SW-50 | (a) The fetch's requests ignore the signal: it neither holds them back nor pre-empts them | [ADR-617](#adr-617--the-fetch-of-a-remotes-signatures-ignores-the-signal-mirror_yield) |
 
 </details>
 

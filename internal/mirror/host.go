@@ -61,6 +61,9 @@ type Pass struct {
 	// Ceiling is the background share B of R-REPO-055 for the repository (proxy.BackgroundShare): the most background
 	// fetches of the repository the replica runs at a time.
 	Ceiling int
+	// IgnoresYield makes the requests ignore the signal mirror_yield (proxy.Request.IgnoresYield): set for a run a client's download
+	// waits for, the background fetch of a remote's signatures (Q-SIG-501), never for a pass.
+	IgnoresYield bool
 }
 
 type tallyKey struct{}

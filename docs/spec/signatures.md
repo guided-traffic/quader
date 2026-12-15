@@ -1435,7 +1435,7 @@ as it refuses an unsigned one.
 
 Acceptance criteria: integration (area `ocivirtual`,
 `TestR_SIG_027_AVirtualRepositoryShowsAndGatesTheAttachmentsOfEveryMemberTheCallerReads`, about 4 s, 12 KiB, a key made in the test):
-an image `hub-a` (its background fetch off) stores with two referrers through the virtual repository `docker`, and a cosign signature of its digest, made with
+an image `hub-a` stores with two referrers (its background fetch on: it ends within 5 s of the pull, R-SIG-067) through the virtual repository `docker`, and a cosign signature of its digest, made with
 a key the installation trusts, pushed through `docker` into `docker-local`, which never holds the image; `docker`'s gate on. For the
 reader, who reads every member, the referrers through `docker` are both members', `docker`'s entry lists `docker-local`'s signature
 beside `hub-a`'s referrers and names `hub-a` as its member, its gate passes by that signature, and a pull of the tag is served; for the
@@ -3634,7 +3634,8 @@ line and waits a bounded time.
   coalesced job's priority: an enqueue of a key that waits returns the waiting job unchanged), and wakes the job `signature-verify` and the
   background fetch; the builder also raises `signature_verdict` after a run's commit. An asked fetch counts towards
   `signatures.remote.requests_per_hour`; while that bound is spent it waits like any. Many waiters of one subject share one check and one
-  fetch.
+  fetch. The fetch's requests ignore the signal `mirror_yield` ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-055), which
+  would hold them back for 30 s after a client's fetch of the remote took over a background fetch, longer than the wait ([Q-SIG-501](#q-sig-501--the-fetch-of-a-remotes-signatures-ignores-the-signal-mirror_yield)).
 - **The wait** ends at `signatures.gate.download_wait` (default 25 s) after the request arrived, the malware gate's bound and its reason
   (inside apt's 30 s, [malware-scanning.md](malware-scanning.md) Q-MAL-29), and is shared with a pending malware scan of the same request
   (R-SIG-069). The waiter learns of a decision from the signal area `signature_verdict` (the subject's digest, raised after the commit of a
@@ -3656,7 +3657,9 @@ subjects' pending signatures due at priority 0 now, the job `signature-verify` w
 signal area `signature_verdict` is raised after the commit of a verdict and after a fetch's run with the subject's digest, and with `*` after
 a batch of the trust step ([Q-SIG-139](#q-sig-139--the-trust-step-signals-every-waiting-download)). The held fill is `holdFill`; a body the
 remote engine would pass unstored during an outage of the object store answers pending where a gate applies
-([Q-SIG-140](#q-sig-140--an-unstored-body-through-a-gated-remote-answers-pending)).
+([Q-SIG-140](#q-sig-140--an-unstored-body-through-a-gated-remote-answers-pending)). Built 2026-12-15 (package SW-50, [Q-SIG-501](#q-sig-501--the-fetch-of-a-remotes-signatures-ignores-the-signal-mirror_yield)): the job's
+upstream is `MirrorHost.BackgroundIgnoringYield`, whose requests carry `proxy.Request.IgnoresYield`, which the background slots
+(`slots.acquireBackgroundJoined`, `yieldRuns`) read.
 
 Acceptance criteria:
 
@@ -3668,6 +3671,10 @@ Acceptance criteria:
   the fetch is asked and the manifest is served within the wait; with the job held, the same request answers `503 signature_check_pending`
   with `Retry-After: 30` after about 2 s, and the next request after the job ran is served; an unsigned image of the stub is refused 403
   once its fetch found nothing.
+- Unit (`internal/formathost`, `TestR_SIG_067_TheUpstreamOfTheSignatureFetchIgnoresTheYield`, microseconds): the upstream of the fetch
+  marks its `GET`, its `HEAD` and its fills as ignoring `mirror_yield`, a background run's none; the slots' side is R-REPO-055's unit test.
+- Integration (area `ocivirtual`, in `TestR_SIG_027_…`, seconds): with `hub-a`'s fetch on, its fetch of the image's signatures ends within
+  5 s of a pull whose blob requests raised `mirror_yield`, and the gates decide on it.
 
 ### R-SIG-068 · The answer each client gets
 Priority: **P1** · Covers: quader-only
@@ -8114,6 +8121,33 @@ read each path of the version through the virtual repository (its files', an ima
 `files.Service.ReadsThrough` answers for the download; `members` still names the members that hold the version. **Applied in the spec:**
 R-SIG-004, R-SIG-027, R-SIG-073. Code: `attachedMembers` of [signatures_views.go](../../internal/api/v1/signatures_views.go). Record:
 [ADR-616](../decisions.md#adr-616--a-virtual-repository-reads-the-attachments-of-every-member-the-caller-reads).
+
+### Q-SIG-501 · The fetch of a remote's signatures ignores the signal `mirror_yield`
+
+Status: **Decided by the development agent on 2026-12-15** in building package SW-50; it stands until the owner objects.
+
+Context: measured on SW-49's case (`ocivirtual`, R-SIG-027, `hub-a`'s fetch on, one replica of the role `all`). The pull's `GET` of the
+tag is a probe that queues the image's background download (R-REPO-065); the pull's own blob `GET`s take that download's flights over
+(R-REPO-078 rule 1) and raise `mirror_yield`, and the signal keeps every background fetch of `hub-a` from starting for 30 s
+(R-REPO-055). The job `signature-fetch` ran at once and waited inside its run for a background slot: its row stayed queued with 0
+attempts, the job running, and it fetched 30 s after the signal. Meanwhile the gate of a caller whose decision needed the fetch said
+`pending` and the pull answered 503 after the wait. With the chart's defaults (`download_wait` 25 s) the same holds for every gated pull of
+an image that a remote stored within 30 s of another client's pull through that remote, and a stream of pulls renews the window.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The fetch's requests ignore the signal: it neither holds them back nor pre-empts them (chosen) | One mark on the upstream of the job's run; the share `B`, the replica's slots, a client that waits for a slot and a client that finds none still hold it back or pre-empt it | The gate's wait ends in seconds; the fetch is a few requests of a few KiB, bounded by `signatures.remote.requests_per_hour` | Under a burst of client fetches, up to `B` small requests of the remote run beside them |
+| (b) The fetch ignores the signal only while a download waits at a gate for its subject | The gate tells the waiting run | Nothing changes without a gated download | A running job that waits for a slot has to be told; an ungated remote's badge still lags by 30 s or more |
+| (c) The fetch takes a client's slot | It queues as a client fetch | Clients' order | System work in the clients' share and queue timeout, outside `B` |
+| (d) No change, the case switches the fetch off | The 30 s stand | No code | A gated pull of a remote answers 503 for 30 s after another client's pull of it |
+
+**Choice:** (a). **Rationale:** the signal makes room for clients; a client's download that waits at a gate needs this fetch, so holding it
+back works against the client the signal serves, and its few bounded requests cost the upstream what one client's referrers read costs.
+The rules that bound the background (`B`, the slots, a waiting client, the pre-emption for a slot and the take-over of R-REPO-078) stay.
+**Applied in the spec:** R-SIG-067, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-055. Code: `IgnoresYield` of
+[types.go](../../internal/proxy/types.go) and [slots.go](../../internal/proxy/slots.go), `MirrorHost.BackgroundIgnoringYield` of
+[background_upstream.go](../../internal/formathost/background_upstream.go). Record:
+[ADR-617](../decisions.md#adr-617--the-fetch-of-a-remotes-signatures-ignores-the-signal-mirror_yield).
 
 ## What this does not cover
 

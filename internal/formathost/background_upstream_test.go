@@ -122,6 +122,37 @@ func TestR_REPO_055_BackgroundUpstreamRequestsCarryTheShareAndTheJob(t *testing.
 	}
 }
 
+// TestR_SIG_067_TheUpstreamOfTheSignatureFetchIgnoresTheYield: the upstream of a run a gated download waits for marks its GET, its
+// HEAD and the fills of its artifacts and documents as ignoring the signal mirror_yield (Q-SIG-501); a background run's marks none.
+// Unit, microseconds, no payload.
+func TestR_SIG_067_TheUpstreamOfTheSignatureFetchIgnoresTheYield(t *testing.T) {
+	eng := &getEngine{res: &proxy.GetResult{Status: 200, Header: http.Header{}, Body: []byte("ok")}}
+	repo := backgroundTestRepo(t, "16", "4")
+	h := backgroundTestHost(t, eng, byIDReader{repo: repo})
+	target, _ := url.Parse("https://registry.example.org/x")
+	for _, tc := range []struct {
+		name string
+		open func(context.Context, formats.RepoRef) (discover.Upstream, error)
+		want bool
+	}{{"a background run", h.BackgroundUpstream, false}, {"the signature fetch", h.BackgroundUpstreamIgnoringYield, true}} {
+		u, err := tc.open(t.Context(), formats.RepoRef{ID: 7})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := u.Get(t.Context(), target, "", 0); err != nil || eng.got.IgnoresYield != tc.want {
+			t.Fatalf("%s: the GET ignores the yield %v (%v), want %v", tc.name, eng.got.IgnoresYield, err, tc.want)
+		}
+		if _, err := u.(discover.Header).Head(t.Context(), target, ""); err != nil || eng.got.IgnoresYield != tc.want {
+			t.Fatalf("%s: the HEAD ignores the yield %v (%v), want %v", tc.name, eng.got.IgnoresYield, err, tc.want)
+		}
+		var preq proxy.Request
+		u.(*backgroundUpstream).facts().apply(t.Context(), &preq, &formats.Request{Repo: &repo}, formats.PathInfo{}, formats.Path{Path: "x"})
+		if preq.Priority != proxy.PriorityBackground || preq.IgnoresYield != tc.want {
+			t.Fatalf("%s: a fill's request is of priority %v and ignores the yield %v, want %v", tc.name, preq.Priority, preq.IgnoresYield, tc.want)
+		}
+	}
+}
+
 func TestR_REPO_054_BackgroundUpstreamRepeatsARequestTheUpstreamRateLimited(t *testing.T) {
 	limit := &upstream.RateLimitError{RateLimit: upstream.RateLimit{Status: 429, Reason: upstream.ReasonTooManyRequests, Wait: 0, Hinted: false}, Repo: "r"}
 	eng := &flakyEngine{getEngine: getEngine{res: &proxy.GetResult{Status: 200, Header: http.Header{}, Body: []byte("ok")}}, failFirst: limit}

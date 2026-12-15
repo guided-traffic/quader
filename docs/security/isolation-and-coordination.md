@@ -96,7 +96,8 @@ Two installations in one database with different schemas therefore compete for t
 
 The signal area `mirror_yield` ([R-REPO-055](../spec/repositories-and-proxy.md), Q-ARCH-286, Q-ARCH-309) tells every process that runs
 background fetches of a remote repository that a client fetch of it waits for a slot: the process cancels those background fetches no
-follower of its own joined and starts none of that repository for 30 seconds. It is a signal area like `jobs`: a message on Valkey
+follower of its own joined and starts none of that repository for 30 seconds; the fetch of the repository's signatures, which a gated
+download waits for, ignores it ([Q-SIG-501](../spec/signatures.md#q-sig-501--the-fetch-of-a-remotes-signatures-ignores-the-signal-mirror_yield)). It is a signal area like `jobs`: a message on Valkey
 Pub/Sub, at most once, nothing written to PostgreSQL. The payload is the repository's numeric id and nothing else; a payload that is
 not a number is ignored, and one that names a repository the process runs nothing for does nothing. A client reaches it only by
 making a fetch wait, which the fetch slots of R-REPO-040 bound per replica, and a replica raises it at most once a second per

@@ -290,7 +290,7 @@ func (e *Engine) holdBackground(ctx context.Context, rq Request) (Request, conte
 		ceiling = BackgroundShare(budget, rem.Settings.Mirror.Concurrency)
 	}
 	b := &bgSlot{path: rq.Path, variant: rq.Variant, kind: rq.Kind}
-	sctx, hold, err := e.slots.acquireBackgroundJoined(ctx, rem.id, budget, ceiling, b.joined)
+	sctx, hold, err := e.slots.acquireBackgroundJoined(ctx, rem.id, budget, ceiling, b.joined, rq.IgnoresYield)
 	if err != nil {
 		return rq, ctx, nil, err
 	}

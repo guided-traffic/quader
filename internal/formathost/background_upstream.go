@@ -35,6 +35,17 @@ func WithJobID(ctx context.Context, id string) context.Context {
 // An artifact it stores is counted by no pass. The repository is read by its id (a move does not change it) and must be a remote
 // repository. The upstream is for one run; the run's goroutines may share it.
 func (h *Host) BackgroundUpstream(ctx context.Context, ref formats.RepoRef) (discover.Upstream, error) {
+	return h.newBackgroundUpstream(ctx, ref, false)
+}
+
+// BackgroundUpstreamIgnoringYield is [Host.BackgroundUpstream] for a run a client's download waits for, the background fetch of a
+// remote's signatures that a gated download asks for (signatures.md R-SIG-067, Q-SIG-501): its requests ignore the signal mirror_yield,
+// which would hold them back for 30 s after a client's fetch of the same remote (R-REPO-055). Everything else is a background run's.
+func (h *Host) BackgroundUpstreamIgnoringYield(ctx context.Context, ref formats.RepoRef) (discover.Upstream, error) {
+	return h.newBackgroundUpstream(ctx, ref, true)
+}
+
+func (h *Host) newBackgroundUpstream(ctx context.Context, ref formats.RepoRef, ignoresYield bool) (discover.Upstream, error) {
 	eng, ok := h.o.Engine.(MirrorEngine)
 	if !ok {
 		return nil, errs.E(errs.NotImplemented, errs.CodeNotImplemented, "This process has no remote engine for background fetches.")
@@ -57,7 +68,7 @@ func (h *Host) BackgroundUpstream(ctx context.Context, ref formats.RepoRef) (dis
 	}
 	share := proxy.BackgroundShare(rem.Settings.Limits.MaxConcurrentFetches, rem.Settings.Mirror.Concurrency)
 	jobID, _ := ctx.Value(jobKey{}).(string)
-	pu, err := m.newPassUpstream(repo, rem, mirror.Pass{JobID: jobID, Ceiling: share}, hostsOf)
+	pu, err := m.newPassUpstream(repo, rem, mirror.Pass{JobID: jobID, Ceiling: share, IgnoresYield: ignoresYield}, hostsOf)
 	if err != nil {
 		return nil, err
 	}
@@ -117,6 +128,11 @@ func (b *backgroundUpstream) Artifact(ctx context.Context, path string, max int6
 // no format types (internal/formatdata/deb).
 func (m *MirrorHost) Background(ctx context.Context, repoID int64) (discover.Upstream, error) {
 	return m.h.BackgroundUpstream(ctx, formats.RepoRef{ID: repoID})
+}
+
+// BackgroundIgnoringYield is [Host.BackgroundUpstreamIgnoringYield] for a repository named by its id: the job signature-fetch's.
+func (m *MirrorHost) BackgroundIgnoringYield(ctx context.Context, repoID int64) (discover.Upstream, error) {
+	return m.h.BackgroundUpstreamIgnoringYield(ctx, formats.RepoRef{ID: repoID})
 }
 
 // StoredDocument reads the metadata document of the repository as the cache holds it, with no request to the upstream and outside the

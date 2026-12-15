@@ -71,7 +71,8 @@ type options struct {
 	plain bool
 	// autoClaim leaves the local repository its default, which claims the name of a first push (R-REPO-023).
 	autoClaim bool
-	// jobs runs the jobs in the replica (the role all), polled every 200 ms: a signature's check and its trust (R-SIG-011, R-SIG-008).
+	// jobs runs the jobs in the replica (the role all), polled every 200 ms: a signature's check and its trust (R-SIG-011, R-SIG-008), a
+	// remote's fetch of signatures (R-SIG-026).
 	jobs bool
 }
 

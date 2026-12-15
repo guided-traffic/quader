@@ -63,6 +63,8 @@ type bgRun struct {
 	cancel context.CancelCauseFunc
 	// joined reports whether a follower of this replica joined the fetch's flight: such a fetch is not pre-empted.
 	joined func() bool
+	// ignoresYield: the signal mirror_yield neither pre-empts the fetch nor kept it from starting (R-REPO-055, Q-SIG-501).
+	ignoresYield bool
 	// gone is true once the fetch was pre-empted: its slot was given up then, and its release does nothing.
 	gone bool
 }
@@ -336,7 +338,8 @@ func (s *slots) forget(r *bgRun) {
 }
 
 // yield is the signal mirror_yield for a repository (R-REPO-055): the running background fetches of it that no client of this
-// replica joined are pre-empted, and none starts for [yieldFor] after the last signal. It returns how many it pre-empted.
+// replica joined are pre-empted, and none starts for [yieldFor] after the last signal; a fetch that ignores the signal is neither.
+// It returns how many it pre-empted.
 func (s *slots) yield(repoID int64) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -375,11 +378,11 @@ func (s *slots) yieldAll() int {
 	return n
 }
 
-// yieldRuns pre-empts the unjoined background fetches of a repository. The caller holds mu.
+// yieldRuns pre-empts the unjoined background fetches of a repository that do not ignore the signal. The caller holds mu.
 func (s *slots) yieldRuns(repoID int64) int {
 	n := 0
 	for _, r := range append([]*bgRun(nil), s.runs[repoID]...) {
-		if r.joined == nil || !r.joined() {
+		if !r.ignoresYield && (r.joined == nil || !r.joined()) {
 			s.take(r)
 			n++
 		}
@@ -417,26 +420,29 @@ func (s *slots) broadcast() {
 // open. The returned context is ctx, cancelled with the cause ErrPreempted when a client fetch pre-empts this one; the fetch
 // runs under it, and the hold gives the slot back.
 func (s *slots) acquireBackground(ctx context.Context, repoID int64, budget, ceiling int) (context.Context, *slotHold, error) {
-	return s.acquireBackgroundJoined(ctx, repoID, budget, ceiling, nil)
+	return s.acquireBackgroundJoined(ctx, repoID, budget, ceiling, nil, false)
 }
 
 // acquireBackgroundJoined is acquireBackground for a fetch that leads a flight: joined reports whether a follower of this
-// replica has joined the flight, which exempts the fetch from pre-emption. The hold's wait is how long the fetch waited for
-// its slot, the yield windows included.
-func (s *slots) acquireBackgroundJoined(ctx context.Context, repoID int64, budget, ceiling int, joined func() bool) (context.Context, *slotHold, error) {
+// replica has joined the flight, which exempts the fetch from pre-emption. With ignoresYield the fetch starts while the yield
+// window of a signal is open, and the signal does not pre-empt it: a client's download waits for it (the background fetch of a
+// remote's signatures, R-REPO-055, Q-SIG-501); a client fetch that waits for a slot holds it back and one that finds no slot
+// pre-empts it, as any. The hold's wait is how long the fetch waited for its slot, the yield windows included.
+func (s *slots) acquireBackgroundJoined(ctx context.Context, repoID int64, budget, ceiling int, joined func() bool, ignoresYield bool,
+) (context.Context, *slotHold, error) {
 	ceiling = max(1, ceiling)
 	start := time.Now()
 	tick := time.NewTicker(250 * time.Millisecond)
 	defer tick.Stop()
 	for {
 		s.mu.Lock()
-		if s.waiting[repoID] == 0 && !s.yieldOpen(repoID, s.now()) && s.fits(repoID, budget) && s.bg[repoID] < ceiling {
+		if s.waiting[repoID] == 0 && (ignoresYield || !s.yieldOpen(repoID, s.now())) && s.fits(repoID, budget) && s.bg[repoID] < ceiling {
 			s.inUse++
 			s.repo[repoID]++
 			s.bg[repoID]++
 			bctx, cancel := context.WithCancelCause(ctx)
 			s.seq++
-			r := &bgRun{repo: repoID, seq: s.seq, cancel: cancel, joined: joined}
+			r := &bgRun{repo: repoID, seq: s.seq, cancel: cancel, joined: joined, ignoresYield: ignoresYield}
 			s.runs[repoID] = append(s.runs[repoID], r)
 			s.mu.Unlock()
 			return bctx, &slotHold{s: s, repo: repoID, run: r, cancel: cancel, wait: time.Since(start)}, nil

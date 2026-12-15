@@ -31,11 +31,12 @@ import (
 // entry of the version lists docker-local's signature beside hub-a's referrers, its gate passes by that signature, and the pull of the tag
 // through docker is served. For the guest, who reads docker and hub-a and not docker-local, all three leave the signature out: the
 // referrers hold hub-a's alone, the entry lists none of docker-local, its gate refuses, and the pull is refused (R-SIG-008, R-SIG-065,
-// R-SIG-073, Q-SIG-500). Integration, about 4 s, the stub's image of 12 KiB and a signature of a few hundred bytes, a key made in the test.
+// R-SIG-073, Q-SIG-500). hub-a's background fetch of the image's signatures is on, as a user has it: it ends within seconds of the pull,
+// although the pull's own blob requests took the probe's background download over and raised mirror_yield, which holds hub-a's other
+// background fetches back for 30 s (R-REPO-055, R-SIG-067, Q-SIG-501), so the guest's gate is a refusal, not pending. Integration, about
+// 4 s, the stub's image of 12 KiB and a signature of a few hundred bytes, a key made in the test.
 func TestR_SIG_027_AVirtualRepositoryShowsAndGatesTheAttachmentsOfEveryMemberTheCallerReads(t *testing.T) {
 	e := newEnv(t, options{jobs: true})
-	// hub-a's background fetch is off: the verdicts read what the client's reads stored, not a fetch still due (R-SIG-067).
-	e.signatures(rHubA, `{"fetch":false}`)
 	subject := e.stubDigest("acme/signed", "1.0")
 	if err := e.stubA.SetMode(ocistub.Mode{Referrers: true}); err != nil {
 		t.Fatal(err)
@@ -43,6 +44,11 @@ func TestR_SIG_027_AVirtualRepositoryShowsAndGatesTheAttachmentsOfEveryMemberThe
 
 	// hub-a: a client's pull through docker stores the image, then the referrers a verifier reads, each by its digest.
 	pulled := e.pull(rVirtual, "acme/signed", "1.0")
+	// hub-a's fetch of the image's signatures ends within seconds of the pull, not 30 s after its last blob request (Q-SIG-501).
+	testenv.WaitFor(t, "hub-a's fetch of the signatures of acme/signed:1.0", 5*time.Second, func() bool {
+		return e.st.Number(`SELECT count(*) FROM signature_fetches f JOIN repositories r ON r.id = f.repo_id
+			WHERE r.key = $1 AND f.subject_sha256 = decode($2, 'hex') AND f.fetched_at IS NOT NULL`, rHubA, strings.TrimPrefix(subject, "sha256:")) > 0
+	})
 	// A remote's tag is a version once the GET of its manifest is counted (R-API-081).
 	testenv.WaitFor(t, "the download of acme/signed:1.0 to be counted", 10*time.Second, func() bool {
 		return e.st.Number(`SELECT count(*) FROM item_download_stats s JOIN items i ON i.id = s.item_id JOIN repositories r ON r.id = i.repo_id

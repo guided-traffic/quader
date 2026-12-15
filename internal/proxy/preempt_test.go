@@ -53,7 +53,7 @@ func takeBackground(t *testing.T, s *slots, repoID int64, budget, ceiling int, j
 	}
 	got := make(chan taken, 1)
 	go func() {
-		c, h, err := s.acquireBackgroundJoined(ctx, repoID, budget, ceiling, joined)
+		c, h, err := s.acquireBackgroundJoined(ctx, repoID, budget, ceiling, joined, false)
 		got <- taken{c, h, err}
 	}()
 	select {
@@ -345,6 +345,54 @@ func TestYield(t *testing.T) {
 			t.Fatal("a background fetch started in the window of a coarse signal")
 		}
 	})
+}
+
+// TestR_REPO_055_AFetchAClientsDownloadWaitsForIgnoresTheYield: the background fetch of a remote's signatures, which a gated download
+// waits for (signatures.md R-SIG-067, Q-SIG-501), starts inside the window of the signal mirror_yield and is not pre-empted by a signal;
+// a client fetch that finds no slot pre-empts it, as any background fetch. Unit, about 0.3 s (one bounded wait that must not succeed),
+// no payload.
+func TestR_REPO_055_AFetchAClientsDownloadWaitsForIgnoresTheYield(t *testing.T) {
+	clk := newFakeClock()
+	s := newSlots(32, nil) // the repository's share is 8
+	s.now = clk.now
+	s.yield(1)
+	tryBackground := func(ignoresYield bool) (context.Context, *slotHold, error) {
+		short, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
+		t.Cleanup(cancel)
+		return s.acquireBackgroundJoined(short, 1, 8, 3, nil, ignoresYield)
+	}
+	if _, _, err := tryBackground(false); err == nil {
+		t.Fatal("a background fetch started inside the window of the signal")
+	}
+	c, hold, err := tryBackground(true)
+	if err != nil {
+		t.Fatalf("the fetch that ignores the signal did not start inside its window: %v", err)
+	}
+	if n := s.yield(1); n != 0 || preempted(c) {
+		t.Fatalf("a signal pre-empted %d fetches, the one that ignores it %v", n, preempted(c))
+	}
+
+	// A client fetch that finds the repository's share spent pre-empts it.
+	var clients []*slotHold
+	for range 7 {
+		h, _, err := s.acquire(t.Context(), 1, 8, time.Second)
+		if err != nil {
+			t.Fatal(err)
+		}
+		clients = append(clients, h)
+	}
+	if preempted(c) {
+		t.Fatal("pre-empted while the share had room")
+	}
+	last, _, err := s.acquire(t.Context(), 1, 8, time.Second)
+	if err != nil || !preempted(c) {
+		t.Fatalf("a client fetch that found no slot: %v, the fetch pre-empted %v", err, preempted(c))
+	}
+	hold.release()
+	last.release()
+	for _, h := range clients {
+		h.release()
+	}
 }
 
 // fakeSignals records what the engine publishes and hands its handler out.

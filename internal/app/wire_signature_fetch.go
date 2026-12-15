@@ -72,7 +72,8 @@ func (a *App) startSignatureFetch(in infra) {
 }
 
 // signatureBackground gives the job the upstream of a remote repository for one run, from the mirror host's builder, as the Debian
-// remote class's jobs take it (debBackground).
+// remote class's jobs take it (debBackground), with one difference: its requests ignore the signal mirror_yield, since a gated
+// download may wait for the run (R-SIG-067, Q-SIG-501).
 type signatureBackground struct{ a *App }
 
 var _ sigfetch.Background = signatureBackground{}
@@ -87,5 +88,5 @@ func (b signatureBackground) Upstream(ctx context.Context, repoID int64, jobID s
 	if err != nil {
 		return nil, err
 	}
-	return mh.Background(formathost.WithJobID(ctx, jobID), repoID)
+	return mh.BackgroundIgnoringYield(formathost.WithJobID(ctx, jobID), repoID)
 }

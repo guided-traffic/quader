@@ -5649,7 +5649,9 @@ budget (`limits.maxConcurrentFetches`, R-REPO-040, Q-REPO-8, Q-REPO-97), and cli
 - **Runs outside a pass** (Q-REPO-272, Q-REPO-305). The background fetches of a remote repository that no mirror pass runs - the parse job of a
   Debian remote's indexes, the fetch of the release documents a virtual build merges - are background fetches in the sense of this requirement:
   the same slots, the same pre-emption, the same ceiling `B`, the same flight rules and the same credential and egress rules as a pass's. They
-  have no pass, fence or window of the pass; each run has a window of its own below `B` (R-REPO-054).
+  have no pass, fence or window of the pass; each run has a window of its own below `B` (R-REPO-054). The background fetch of a remote's
+  signatures ([signatures.md](signatures.md) R-SIG-026) is one too, except that the signal below neither holds it back nor pre-empts it: a
+  gated download waits for it, and the signal holds a fetch back longer than that wait ([Q-SIG-501](signatures.md#q-sig-501--the-fetch-of-a-remotes-signatures-ignores-the-signal-mirror_yield)).
 - **Slots.** A background fetch takes a fetch slot of the replica it runs on: the replica's `proxy.max_concurrent_fetches`
   and a per-repository background counter; it never queues: it waits outside the slots until one is free. It takes the
   cross-replica flight of R-REPO-026 like any fetch, so a request that asks for the same item joins it as a follower or a
@@ -5674,7 +5676,7 @@ budget (`limits.maxConcurrentFetches`, R-REPO-040, Q-REPO-8, Q-REPO-97), and cli
 - **Pre-emption across replicas.** A client-serving replica whose client fetch of repository R has to wait for a slot raises the
   signal `mirror_yield` with R's id, at most once per second per repository ([architecture.md](architecture.md) R-ARCH-018,
   Q-ARCH-286). Every process that runs background fetches of R, the sender included, pre-empts those that no client of its own
-  has joined, and starts none of R for 30 s after the last signal (Q-ARCH-309, Q-ARCH-310). While Valkey is unavailable the signal is lost and the pass keeps
+  has joined, and starts none of R for 30 s after the last signal (Q-ARCH-309, Q-ARCH-310), the fetch of R's signatures excepted. While Valkey is unavailable the signal is lost and the pass keeps
   within B, which the bound above counts.
 - **What happens to a pre-empted fetch.** Its upstream request is cancelled and its partial body discarded: no blob, no cache
   entry, no negative entry; its flight is released with `failed`, so that a waiter fetches for itself at once (R-REPO-026);
@@ -5689,6 +5691,9 @@ Acceptance criteria:
   pre-empted tarball is stored once, later, by the pass. A background fetch whose upstream exchange has ended and whose
   commit is held back on purpose is pre-empted neither by a client fetch nor by the signal, holds no background count,
   and its item is stored once the commit is let go.
+- Unit (`internal/proxy`, `TestR_REPO_055_AFetchAClientsDownloadWaitsForIgnoresTheYield`, about 0.3 s): a background fetch that ignores
+  the signal starts inside its window while another does not, a signal does not pre-empt it, and a client fetch that finds the
+  repository's share spent does.
 - Integration (one client-serving replica and one process that claims the queue `mirror`, `maxConcurrentFetches: 8`, so
   B = 2; the stub delays every tarball by 2 s): the pass runs two background fetches; eight client fetches take the
   client-serving replica's eight slots without a wait; a ninth waits, the process that runs the pass pre-empts both

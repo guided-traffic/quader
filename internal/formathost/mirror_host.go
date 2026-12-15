@@ -227,7 +227,7 @@ func (m *MirrorHost) fillPath(ctx context.Context, repo repository.Repository, p
 	}
 	bf, ok := backgroundFrom(ctx)
 	if !ok || bf.h != m.h {
-		bf = &backgroundFacts{h: m.h, jobID: pass.JobID, ceiling: pass.Ceiling}
+		bf = &backgroundFacts{h: m.h, jobID: pass.JobID, ceiling: pass.Ceiling, ignoresYield: pass.IgnoresYield}
 		ctx = withBackground(ctx, bf)
 	}
 	fetch := &remote{h: m.h, e: m.e}
@@ -364,8 +364,10 @@ type backgroundFacts struct {
 	h       *Host
 	jobID   string
 	ceiling int
-	charge  *limits.Charge
-	fill    filler
+	// ignoresYield is the pass's IgnoresYield (mirror.Pass).
+	ignoresYield bool
+	charge       *limits.Charge
+	fill         filler
 	// queue holds the facts of the queue row a run fills for (its origin, id, version and starter); zero for a pass and the image
 	// database task. The downloads of the fills carry them (R-OPS-049).
 	queue proxy.DownloadCause
@@ -389,6 +391,7 @@ func backgroundFrom(ctx context.Context) (*backgroundFacts, bool) {
 // system as actor and mirror as reason (R-REPO-057, Q-REPO-145).
 func (b *backgroundFacts) apply(ctx context.Context, preq *proxy.Request, rq *formats.Request, info formats.PathInfo, p formats.Path) {
 	preq.Priority, preq.Ceiling, preq.JobID, preq.Mode = proxy.PriorityBackground, b.ceiling, b.jobID, proxy.Normal
+	preq.IgnoresYield = b.ignoresYield
 	preq.Charge = b.charge
 	preq.Cause = b.cause(discover.VersionOf(ctx))
 	actor, subject, reason := b.fill.who()
@@ -475,7 +478,9 @@ type passUpstream struct {
 
 // facts are the background facts of the upstream's requests.
 func (u *passUpstream) facts() *backgroundFacts {
-	return &backgroundFacts{h: u.m.h, jobID: u.pass.JobID, ceiling: u.pass.Ceiling, charge: u.charge, fill: u.fill, queue: u.queue}
+	return &backgroundFacts{
+		h: u.m.h, jobID: u.pass.JobID, ceiling: u.pass.Ceiling, ignoresYield: u.pass.IgnoresYield, charge: u.charge, fill: u.fill, queue: u.queue,
+	}
 }
 
 var _ discover.Upstream = (*passUpstream)(nil)
@@ -534,8 +539,9 @@ func (u *passUpstream) data() any {
 func (u *passUpstream) Get(ctx context.Context, target *url.URL, accept string, max int64) (*discover.Response, error) {
 	res, err := u.m.e.Get(ctx, proxy.Get{
 		Remote: u.rem, URL: target, Accept: accept, Max: max, MirrorHosts: u.hosts, Ceiling: u.pass.Ceiling, JobID: u.pass.JobID,
-		Auth:     handshakeOf(formats.RemoteCapabilities(formats.ID(u.repo.Format)), &u.repo, u.settings, nil, u.data()),
-		Exchange: exchangerOf(formats.RemoteCapabilities(formats.ID(u.repo.Format)), &u.repo, u.settings),
+		IgnoresYield: u.pass.IgnoresYield,
+		Auth:         handshakeOf(formats.RemoteCapabilities(formats.ID(u.repo.Format)), &u.repo, u.settings, nil, u.data()),
+		Exchange:     exchangerOf(formats.RemoteCapabilities(formats.ID(u.repo.Format)), &u.repo, u.settings),
 	})
 	if err != nil {
 		return nil, mapBackground(err)
@@ -549,8 +555,9 @@ var _ discover.Header = (*passUpstream)(nil)
 func (u *passUpstream) Head(ctx context.Context, target *url.URL, accept string) (*discover.Response, error) {
 	res, err := u.m.e.Get(ctx, proxy.Get{
 		Remote: u.rem, URL: target, Method: http.MethodHead, Accept: accept, MirrorHosts: u.hosts, Ceiling: u.pass.Ceiling, JobID: u.pass.JobID,
-		Auth:     handshakeOf(formats.RemoteCapabilities(formats.ID(u.repo.Format)), &u.repo, u.settings, nil, u.data()),
-		Exchange: exchangerOf(formats.RemoteCapabilities(formats.ID(u.repo.Format)), &u.repo, u.settings),
+		IgnoresYield: u.pass.IgnoresYield,
+		Auth:         handshakeOf(formats.RemoteCapabilities(formats.ID(u.repo.Format)), &u.repo, u.settings, nil, u.data()),
+		Exchange:     exchangerOf(formats.RemoteCapabilities(formats.ID(u.repo.Format)), &u.repo, u.settings),
 	})
 	if err != nil {
 		return nil, mapBackground(err)

@@ -39,9 +39,10 @@ type Get struct {
 	// Exchange is the format's exchange of the repository's credential at a single-sign-on realm (R-ANS-019): a request to the
 	// upstream's origin is sent with the exchanged token, as a fetch is. Nil sends the request with the credential as it is.
 	Exchange CredentialExchanger
-	// Ceiling and JobID are those of the pass, as on a [Request].
-	Ceiling int
-	JobID   string
+	// Ceiling, JobID and IgnoresYield are those of the pass, as on a [Request].
+	Ceiling      int
+	JobID        string
+	IgnoresYield bool
 }
 
 // GetResult is an answer of the upstream to a [Get] that is not a rate limit.
@@ -94,7 +95,7 @@ func (e *Engine) Get(ctx context.Context, g Get) (*GetResult, error) {
 	if ceiling <= 0 {
 		ceiling = BackgroundShare(budget, rem.Settings.Mirror.Concurrency)
 	}
-	ctx, hold, err := e.slots.acquireBackgroundJoined(ctx, rem.id, budget, ceiling, nil)
+	ctx, hold, err := e.slots.acquireBackgroundJoined(ctx, rem.id, budget, ceiling, nil, g.IgnoresYield)
 	if err != nil {
 		return nil, err
 	}

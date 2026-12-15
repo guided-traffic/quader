@@ -193,6 +193,9 @@ type Request struct {
 	// JobID is the id of the job that runs the pass a background request belongs to: the upstream log record names it
 	// (R-REPO-057).
 	JobID string
+	// IgnoresYield is set for a background request a client's download waits for (the fetch of a remote's signatures, Q-SIG-501):
+	// the signal mirror_yield neither holds it back nor pre-empts it (R-REPO-055). It counts for PriorityBackground only.
+	IgnoresYield bool
 	// Charge is what a background request is charged to: the charge a download a person started carries (limits.Engine.Resume,
 	// R-LIM-037), whose exchanges and uncached bytes count for the person's budget key. Nil, and every client request, which carries
 	// its charge in its context: a background request's exchanges are the system's (Q-LIM-19), a probe's background download's too.

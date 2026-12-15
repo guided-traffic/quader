@@ -261,7 +261,7 @@ func (e *Engine) acquireSlot(ctx context.Context, rq Request, fl *flight) (conte
 			ceiling = BackgroundShare(budget, rem.Settings.Mirror.Concurrency)
 		}
 		// A follower of this replica that joins the fetch's flight keeps it from being pre-empted (R-REPO-055).
-		return e.slots.acquireBackgroundJoined(ctx, rem.id, budget, ceiling, func() bool { return fl.joined.Load() > 0 })
+		return e.slots.acquireBackgroundJoined(ctx, rem.id, budget, ceiling, func() bool { return fl.joined.Load() > 0 }, rq.IgnoresYield)
 	}
 	hold, wait, err := e.slots.acquire(ctx, rem.id, budget, e.o.Config.QueueTimeout())
 	e.m.queueWait.WithLabelValues(rem.Repo.Name.String()).Observe(wait.Seconds())
@@ -296,7 +296,8 @@ func (f *fetcher) discover(ctx context.Context) error {
 	}
 	doc, err := f.e.Metadata(ctx, Request{
 		Remote: rq.Remote, Path: path, Variant: variant, Kind: Metadata, Mode: rq.Mode, Populate: pop,
-		MaxBytes: rq.MaxBytes, Adapter: rq.Adapter, Caller: rq.Caller, Priority: rq.Priority, Ceiling: rq.Ceiling, JobID: rq.JobID, slot: rq.slot,
+		MaxBytes: rq.MaxBytes, Adapter: rq.Adapter, Caller: rq.Caller, Priority: rq.Priority, Ceiling: rq.Ceiling, JobID: rq.JobID,
+		IgnoresYield: rq.IgnoresYield, slot: rq.slot,
 	})
 	if err != nil {
 		return err
