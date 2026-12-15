@@ -1,6 +1,7 @@
 package terraform
 
 import (
+	"bytes"
 	"context"
 	"encoding/hex"
 	"io"
@@ -242,5 +243,28 @@ func TestR_TF_017_AZipArchiveOfAnHTTPSLocationIsChecked(t *testing.T) {
 		case !ok && errs.KindOf(err) != errs.UpstreamFailed:
 			t.Errorf("%s: %v, want 502", name, err)
 		}
+	}
+}
+
+// TestR_TF_017_AForgesTarGzArchiveOfAnHTTPSLocationIsStored: the archive a forge answers for a tag (`git archive`, as GitLab writes it)
+// starts with a PAX global header that names the commit; go-getter passes it over, so it is stored as it arrives, with the location's
+// subdirectory recorded (Q-TF-99), and a global header in an archive of the uploads stays refused (R-TF-004). Microseconds; one archive
+// of five entries, under 1 KiB.
+func TestR_TF_017_AForgesTarGzArchiveOfAnHTTPSLocationIsStored(t *testing.T) {
+	ctx := context.Background()
+	top := "terraform-aws-network-" + moduleCommit
+	o := hostOptions()
+	o.Class, o.RemoteURL = formats.Remote, upstreamOrigin+"/"
+	o.Data.(*memStore).documents = map[string][]byte{
+		LocationPath(moduleUpstreamPkg, "1.0.0"): locationDoc("https://gitlab.example.com/acme/network/-/archive/v1.0.0/network-v1.0.0.tar.gz//" + top),
+	}
+	h := formattest.NewHost(Format{}, o)
+	path := formats.Path{Path: ArchivePath(moduleUpstreamPkg, "1.0.0", ArchiveTarGz)}
+	ins, err := (remoteAdapter{}).InspectFill(ctx, fillContext(h), path, formattest.Spool(githubArchive()))
+	if err != nil || ins.Payload.(*remoteModuleArchive).archive != ArchiveTarGz || ins.Properties[rows.PropertySubdirectory] != top {
+		t.Fatalf("%v %+v, want it stored as archive.tar.gz with its subdirectory", err, ins)
+	}
+	if _, err := tarNames(ctx, bytes.NewReader(githubArchive()), Format{}.Descriptor().Limits, nil); err == nil {
+		t.Errorf("an uploaded archive with a global header: %v, want it refused", err)
 	}
 }

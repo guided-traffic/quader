@@ -982,7 +982,8 @@ LO-110).
   carry `codeload.github.com` and `github.com`.
 - **The archive** is fetched once. GitHub's is rewritten as it arrives without its one top directory: every entry one level higher with
   its mode, the PAX global header of `git archive` left out ([Q-TF-61](#q-tf-61--the-archive-is-stored-without-githubs-top-directory),
-  [Q-TF-65](#q-tf-65--the-pax-global-header-of-git-archive-is-passed-over)); an HTTPS archive is stored as served; a Git location's ref
+  [Q-TF-65](#q-tf-65--the-pax-global-header-of-git-archive-is-passed-over)); an HTTPS archive is stored as served, its check passing over
+  a PAX global header as go-getter's unpacking does (a forge's archive of a tag starts with one); a Git location's ref
   is resolved by `ls-refs` into the stored document `modules/<ns>/<name>/<system>/<version>/refs` (a tag before a branch, a peeled
   annotated tag, a full commit id as it is), and the commit's tree, fetched with `deepen 1` and checked object by object against the
   commit's id, is written as a tar.gz whose entries carry the Unix epoch and the modes `0644` and `0755`; a symbolic link, a submodule
@@ -1018,7 +1019,8 @@ Acceptance criteria:
   (`TestR_TF_017_NoLocationOutsideQuaderReachesAClient`, which fails on the code before LO-110 for 13 of its 14 forms); the requests of a
   source (`TestR_TF_017_TheRequestsOfAModulesSource`); a Git ref resolved and its commit's tree stored, packs with deltas and every
   bound (`TestR_TF_017_AGitRefIsResolvedAndItsCommitStoredAsAnArchive`, `TestR_TF_017_APacksDeltasAndBoundsAreRead`); a zip checked
-  (`TestR_TF_017_AZipArchiveOfAnHTTPSLocationIsChecked`); the translation of the GitHub forms, the stored download answer of both
+  (`TestR_TF_017_AZipArchiveOfAnHTTPSLocationIsChecked`); a forge's tar.gz with its PAX global header stored
+  (`TestR_TF_017_AForgesTarGzArchiveOfAnHTTPSLocationIsStored`); the translation of the GitHub forms, the stored download answer of both
   upstream forms, the version list with a held version, the download answer with its subdirectory also of a held version, the archive's
   gate and the rewrite without the top directory with its refusals (unit, `TestR_TF_017_*`, and the kit's content cases).
 - Against the stub: the archive fetched once and stored with its rows, a held version answered without the upstream, a module of a
@@ -2248,6 +2250,9 @@ before the first entry. Quader's bounded tar reader refused every entry type but
 | (b) Pass over global headers in every reader | One rule | None | Simpler | Changes what every format admits, without a case that needs it |
 
 **Choice:** (a). The stub's codeload archives carry the header too, so the integration and the e2e cases read the form GitHub serves.
+Since LO-110 the check of an HTTPS archive asks for it as well: a forge's archive of a tag (GitLab's `/-/archive/<tag>/…`) is written by
+`git archive`, and go-getter passes the header over when it unpacks (`decompress_tar.go` of v1.8.10), so the stored archive keeps it as
+served. An uploaded archive still refuses it.
 
 **Applied in the spec:** R-TF-017.
 

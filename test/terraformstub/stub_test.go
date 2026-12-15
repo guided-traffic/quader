@@ -286,8 +286,8 @@ func tarNames(b []byte) ([]string, error) {
 	}
 }
 
-// TestR_TF_017_TheStubsArchiveAndGitModules: the module of an HTTPS archive answers its archive on the registry's host, the tree at the
-// archive's root; the module of a Git repository answers the repository at the version's tag, whose ls-refs names the tag; after
+// TestR_TF_017_TheStubsArchiveAndGitModules: the module of an HTTPS archive answers its archive on the registry's host, a PAX global
+// header first and the tree at the archive's root; the module of a Git repository answers the repository at the version's tag, whose ls-refs names the tag; after
 // DropModuleVersion both answer as unknown.
 func TestR_TF_017_TheStubsArchiveAndGitModules(t *testing.T) {
 	h := start(t)
@@ -299,8 +299,15 @@ func TestR_TF_017_TheStubsArchiveAndGitModules(t *testing.T) {
 	status, _, body := h.get(archive)
 	if gz, err := gzip.NewReader(bytes.NewReader(body)); status != http.StatusOK || err != nil {
 		t.Fatalf("archive: %d %v", status, err)
-	} else if first, err := tar.NewReader(gz).Next(); err != nil || first.Name != "main.tf" {
-		t.Fatalf("archive's first entry: %v %v, want main.tf at the root", first, err)
+	} else {
+		tr := tar.NewReader(gz)
+		global, err := tr.Next()
+		if err != nil || global.Typeflag != tar.TypeXGlobalHeader {
+			t.Fatalf("archive's header: %v %v, want the PAX global header of a forge's archive", global, err)
+		}
+		if first, err := tr.Next(); err != nil || first.Name != "main.tf" {
+			t.Fatalf("archive's first entry: %v %v, want main.tf at the root", first, err)
+		}
 	}
 
 	status, hdr, _ = h.get(h.run.URL + "/v1/modules/" + GitModule + "/4.0.0/download")

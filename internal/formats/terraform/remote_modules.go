@@ -509,7 +509,9 @@ func readRemoteArchive(ctx context.Context, sp formats.Spooled, l formats.Limits
 		if known {
 			doc = moduledoc.NewCollector(root)
 		}
-		if _, err := tarNames(ctx, io.MultiReader(bytes.NewReader(head), rd), l, doc); err != nil {
+		// An archive `git archive` wrote (a forge's archive of a tag) starts with a PAX global header that names the commit; go-getter
+		// passes it over when it unpacks (decompress_tar.go of v1.8.10), so it is no entry of the module here either (Q-TF-65).
+		if _, err := tarNames(ctx, io.MultiReader(bytes.NewReader(head), rd), l, doc, untrusted.GlobalHeaders()); err != nil {
 			return err
 		}
 		if doc != nil {

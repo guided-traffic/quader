@@ -115,9 +115,10 @@ func zipNames(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limit
 	return out, doc, nil
 }
 
-// tarNames reads the names of a gzip-compressed tar archive; doc, when it is given, keeps the READMEs among the files that pass.
-func tarNames(ctx context.Context, r io.Reader, l untrusted.Limits, doc *moduledoc.Collector) ([]string, error) {
-	t := untrusted.NewTarGz(ctx, r, l)
+// tarNames reads the names of a gzip-compressed tar archive; doc, when it is given, keeps the READMEs among the files that pass. opts are
+// the reader's options: an upstream's archive passes a PAX global header over (readRemoteArchive).
+func tarNames(ctx context.Context, r io.Reader, l untrusted.Limits, doc *moduledoc.Collector, opts ...untrusted.TarOption) ([]string, error) {
+	t := untrusted.NewTarGz(ctx, r, l, opts...)
 	var out []string
 	for {
 		e, err := t.Next()

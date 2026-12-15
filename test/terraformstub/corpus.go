@@ -266,12 +266,18 @@ func gitFiles(m *moduleDef, version string) []gitstub.File {
 }
 
 // plainArchive is the tar.gz of a module version of the archive source: the version's tree at the archive's root, as a release archive
-// has it.
+// has it, after the PAX global header a forge's archive of a tag starts with (`git archive`, as GitLab writes it).
 func plainArchive(m *moduleDef, version string) ([]byte, error) {
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
 	gz.ModTime = zipTime
 	tw := tar.NewWriter(gz)
+	if err := tw.WriteHeader(&tar.Header{
+		Name: "pax_global_header", Typeflag: tar.TypeXGlobalHeader,
+		PAXRecords: map[string]string{"comment": m.ref(version)},
+	}); err != nil {
+		return nil, err
+	}
 	for _, e := range moduleEntries(m, version) {
 		h := &tar.Header{Name: e.name, Mode: 0o644, ModTime: zipTime, Size: int64(len(e.body)), Typeflag: tar.TypeReg, Format: tar.FormatPAX}
 		if strings.HasSuffix(e.name, "/") {
