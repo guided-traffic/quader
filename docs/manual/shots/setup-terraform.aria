@@ -1,7 +1,8 @@
 - heading "Set up client" [level=1]
-- img "Private": lock
+- img "Public": public
 - link "platform/modules":
   - /url: /ui/projects/platform/repositories/modules
+- img "Also distributed through the Bastion ui-dev (localhost:<port>)": fort
 - text: Terraform Local
 - textbox "Client address": tf.nordwind-logistik.de
 - button "Copy client address"
@@ -9,6 +10,11 @@
 - combobox "Client":
   - option "Terraform" [selected]
   - option "OpenTofu (tofu)"
+- text: Install from
+- button "About Install from"
+- combobox "Install from":
+  - option "This installation (localhost:<port>)" [selected]
+  - option "Bastion ui-dev · localhost:<port>"
 - paragraph:
   - strong: Token
   - text: The snippets read it from

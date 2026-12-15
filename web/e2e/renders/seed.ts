@@ -269,8 +269,17 @@ export const repositories: readonly RepoSeed[] = [
   },
   { project: otherProject, key: 'galaxy', format: 'ansible', class: 'remote' },
   // The Terraform modules of the platform team (formats/terraform.md R-TF-013): the profile binds no host to it, so its setup shows how
-  // one is bound (setup-terraform-bound shows the snippets of a bound one).
-  { project: otherProject, key: 'modules', format: 'terraform', class: 'local', description: 'Terraform modules of the platform team.' },
+  // one is bound (setup-terraform-bound shows the snippets of a bound one). Public with a public wiki, so that the profile's Bastion, which
+  // distributes every public repository, holds the module's submodules and examples and the provider's documentation set (bastion.md
+  // Q-BAS-584; the renders bastion-terraform-*).
+  {
+    project: otherProject,
+    key: 'modules',
+    format: 'terraform',
+    class: 'local',
+    description: 'Terraform modules of the platform team.',
+    visibility: { artifacts: 'public', wiki: 'public' },
+  },
   // A remote of the Terraform Registry (formats/terraform.md R-TF-015): its setup writes the network mirror, not a host's address.
   { project: otherProject, key: 'terraform-registry', format: 'terraform', class: 'remote', description: 'Providers of the Terraform Registry, cached.' },
   // A remote of a stub of the Hugging Face Hub on this machine (models.ts, formats/huggingface.md R-HF-014): its model's commits are what

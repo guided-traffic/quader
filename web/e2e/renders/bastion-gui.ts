@@ -12,7 +12,7 @@ import { fileCommands } from './file-commands';
 import { descriptionOpened, repositoryItems } from './descriptions';
 import { expandHoldsColumns } from './expand-holds';
 import { badgeHead, rowCommandFromList } from './version-heads';
-import { Api, ansiblePackage, expectStatus, nugetPackage, otherProject, publicDownloads, remoteImage, remoteSource } from './seed';
+import { Api, ansiblePackage, expectStatus, nugetPackage, otherProject, publicDownloads, remoteImage, remoteSource, terraformModule, terraformProvider } from './seed';
 import { model } from './models';
 import type { Screen } from './screens';
 
@@ -322,6 +322,21 @@ export const bastionScreens: readonly Screen[] = [
   { id: 'bastion-version-nuget-readme', path: pkg(factsNugetReadme), kinds: ['anonymous'], expected: lookups, de: true },
   // The Debian package of debdocs.ts, whose file holds a changelog of thirty entries and a copyright.
   { id: 'bastion-version-deb-changelog', path: `${ver(docsDeb, docsDeb.version)}?tab=changelog`, kinds: ['anonymous'], expected: lookups, de: true },
+  // A Terraform version's documentation as the catalogue keeps it (Q-BAS-584, Q-BAS-586): the provider's index and one resource's page,
+  // and a module's example, each read from the catalogue alone.
+  { id: 'bastion-terraform-provider-docs', path: `${ver(terraformProvider, terraformProvider.version)}?tab=documentation`, kinds: ['anonymous'], de: true },
+  {
+    id: 'bastion-terraform-provider-doc-page',
+    path: `${ver(terraformProvider, terraformProvider.version)}?tab=documentation&doc=resources%2Fitem`,
+    kinds: ['anonymous'],
+    de: true,
+  },
+  {
+    id: 'bastion-terraform-module-example',
+    path: `${ver(terraformModule, terraformModule.versions[1])}?tab=examples&doc=examples%2Fbasic`,
+    kinds: ['anonymous'],
+    de: true,
+  },
   { id: 'bastion-imprint', path: `${B}/legal/imprint`, kinds: ['anonymous'], de: true },
   { id: 'bastion-privacy', path: `${B}/legal/privacy`, kinds: ['anonymous'], de: true },
   // The legal bar with "As of" and its drawer (R-UI-226, R-UI-227), each page opened in it.
