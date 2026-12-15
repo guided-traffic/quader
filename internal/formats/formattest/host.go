@@ -952,7 +952,7 @@ func (l links) File(repoKey qname.Repo, p string) string {
 }
 
 // Page is a screen of the web interface on the base URL: the in-memory Host has one endpoint, which serves it.
-func (l links) Page(route string) string { return l.Base() + "/ui/" + route }
+func (l links) Page(route string) string { return qname.Page(l.Base(), route) }
 
 // Links returns the link builder the Host hands a request for the key; the
 // kit's rewrite check uses it directly.

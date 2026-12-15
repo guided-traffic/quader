@@ -54,7 +54,13 @@ func TestR_CUR_002_ABlockedPackageStaysListedAndIsMarkedNotDelivered(t *testing.
 	docs := r.stub.Counts().Documents(p.Name)
 
 	t.Run("R-CUR-002 the package protocol refuses the blocked package without an upstream request", func(t *testing.T) {
-		refusal(t, r.view(rep, rRemote, p.Name, r.tokA), rRemote, p.Name, "")
+		a := r.view(rep, rRemote, p.Name, r.tokA)
+		refusal(t, a, rRemote, p.Name, "")
+		// R-CUR-004, Q-CUR-285: the page the text says to ask on is a page of the web interface a browser opens.
+		var b map[string]string
+		_ = json.Unmarshal(a.Body, &b)
+		_, ask, _ := strings.Cut(b["error"], " Ask for it at ")
+		r.st.OpenPage(rep, strings.TrimSuffix(ask, "."))
 		if n := r.stub.Counts().Documents(p.Name); n != docs {
 			t.Errorf("the upstream was asked %d times for the blocked package's document", n-docs)
 		}

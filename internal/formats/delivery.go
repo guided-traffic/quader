@@ -54,11 +54,16 @@ func RefusalOf(rq *Request, set *rules.Set, name, version string, reason rc.Reas
 	rf := &rules.Refusal{
 		RepoID: rq.Repo.NumericID(), Repo: rq.Repo.Name, Name: n, Version: v, Reason: reason, Kind: kind, Path: rq.Path.Path,
 	}
-	base := ""
-	if rq.Host != nil {
-		base = rq.Host.Links(rq).Base()
+	return rf.Err(askPage(rq))
+}
+
+// askPage is the builder of the page a refusal's text names to ask on: the request's link builder's, on the web interface's origin
+// (Q-EP-111); nil outside a host.
+func askPage(rq *Request) rules.Page {
+	if rq.Host == nil {
+		return nil
 	}
-	return rf.Err(base)
+	return rq.Host.Links(rq).Page
 }
 
 // MemberRules is the delivery rule set of a remote member of the request's virtual repository: what a format's merge filters that
@@ -104,11 +109,7 @@ func findMember(ms []repository.Repository, ref RepoRef, depth int) *MemberRules
 func (m *MemberRules) Refusal(rq *Request, name string) error {
 	n, _ := m.Set.Fold(name, "")
 	rf := &rules.Refusal{RepoID: m.Ref.ID, Repo: m.Ref.Name, Name: n, Reason: m.Set.EmptyReason(n), Kind: rules.KindDocument, Path: rq.Path.Path}
-	base := ""
-	if rq.Host != nil {
-		base = rq.Host.Links(rq).Base()
-	}
-	return rf.Err(base)
+	return rf.Err(askPage(rq))
 }
 
 // DeliveryView is the rules of the request's repository as a document's filter reads them, the shape of [ExposureView]: a package is

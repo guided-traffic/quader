@@ -175,7 +175,7 @@ func TestR_CUR_026_ARangeTheStoreCannotWriteDisablesTheRepository(t *testing.T) 
 func TestR_CUR_026_TheRefusalSaysOutsideTheRange(t *testing.T) {
 	rf := &Refusal{Repo: qname.Repo{Project: "web", Key: "npm-remote"}, Name: "lodash", Version: "2.0.0", Reason: rc.ReasonOutsideRange}
 	want := "lodash 2.0.0 is not allowed in web/npm-remote: outside the versions a rule of the repository allows. Ask for it at"
-	if got := rf.Text("https://q.example"); !strings.HasPrefix(got, want) {
+	if got := rf.Text(nil); !strings.HasPrefix(got, want) {
 		t.Errorf("text %q", got)
 	}
 	if got := EventReason(rc.ReasonOutsideRange); got != "outside_range" {

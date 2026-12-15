@@ -2194,8 +2194,8 @@ Dormancy bounds that window:
   Q-AUTH-5). It matches the default PAT lifetime (R-AUTH-026): a user who renews tokens at the
   default cadence logs in through the UI anyway, because creating a token needs a session.
 - The 401 for a dormant user's token carries `principal_disabled`, and its human-readable text
-  says that one sign-in at `<baseURL>/ui/` re-enables the account: the problem `detail` on
-  `/api/v1/…`, and the `error` and `message` fields on npm endpoints, which npm prints
+  says that one sign-in at `<web interface>/ui/` (its origin, [endpoints.md](endpoints.md) Q-EP-111) re-enables the account: the
+  problem `detail` on `/api/v1/…`, and the `error` and `message` fields on npm endpoints, which npm prints
   (R-NPM-005 in [formats/npm.md](formats/npm.md)). NuGet clients report only the status code;
   their users learn the reason from the UI. A user disabled for any other reason gets the same code
   without that hint.
@@ -3424,9 +3424,10 @@ OIDC session.
     "doneUrl":  "https://quader.example.com/auth/cli/<pollSecret>"}
    ```
 
-   Both URLs are absolute `https` URLs, as npm requires. `publicId` is 16 random bytes and
-   `pollSecret` 32 random bytes, both base64url; only their hashes are stored. The `pollSecret`
-   is known only to the requesting client.
+   Both URLs are absolute `https` URLs, as npm requires, on the web interface's origin: the page and `/auth/cli/` are the family `ui`,
+   which a further endpoint does not serve, so a login started there names `server.base_url` ([endpoints.md](endpoints.md) Q-EP-111).
+   `publicId` is 16 random bytes and `pollSecret` 32 random bytes, both base64url; only their hashes are stored. The `pollSecret` is
+   known only to the requesting client.
 
 2. **Approval.** The approval page needs a session. Without one, the UI starts the OIDC login
    with `return_to` set to the page. The page reads `GET /api/v1/auth/cli-logins/{publicId}` and
@@ -3655,7 +3656,7 @@ the terminal they are looking at.
 
 | Method and path | Request | Response |
 |---|---|---|
-| `POST /api/v1/auth/device/authorize` | form fields `client_id=<tool name>` (free text, shown on the approval page), optional `scope` (JSON scope, R-AUTH-024), optional `self_rotatable=true` | 200 `{"device_code", "user_code": "WDJB-MJHT", "verification_uri": "<base>/ui/device", "verification_uri_complete": "<base>/ui/device?code=WDJB-MJHT", "expires_in": 600, "interval": 5}` |
+| `POST /api/v1/auth/device/authorize` | form fields `client_id=<tool name>` (free text, shown on the approval page), optional `scope` (JSON scope, R-AUTH-024), optional `self_rotatable=true` | 200 `{"device_code", "user_code": "WDJB-MJHT", "verification_uri": "<web interface>/ui/device", "verification_uri_complete": "<web interface>/ui/device?code=WDJB-MJHT", "expires_in": 600, "interval": 5}` |
 | `POST /api/v1/auth/device/token` | `grant_type=urn:ietf:params:oauth:grant-type:device_code&device_code=…` | 200 `{"access_token": "qdr_pat_…", "token_type": "Bearer", "expires_in": …}`; 400 `authorization_pending`, `slow_down`, `access_denied` or `expired_token` (§3.5), `invalid_grant` for a device code that is unknown or whose token was collected ([Q-AUTH-646](#q-auth-646--an-unknown-or-collected-device-code-answers-invalid_grant)) |
 | `POST /api/v1/auth/device/verify` | JSON `{"userCode": "WDJB-MJHT"}` from the device page, with a UI session | 200 the login's record with the `publicId` the page addresses it by from now on ([Q-AUTH-642](#q-auth-642--the-device-page-addresses-a-login-by-a-public-id-the-typed-user-code-issues)); 404 for a wrong code, counted; 429 at the limit |
 

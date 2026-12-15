@@ -73,7 +73,7 @@ func TestR_CUR_001_AFormatWithoutPackageNamesDecidesByPath(t *testing.T) {
 	})
 	t.Run("the refusal names the path and no place to ask", func(t *testing.T) {
 		rf := &rules.Refusal{Repo: qname.Repo{Project: "it", Key: "files"}, Reason: rc.ReasonNotAllowed, Kind: rules.KindArtifact, Path: "nightly/tool.tar.gz"}
-		text := rf.Text("https://quader.example")
+		text := rf.Text(nil)
 		if text != "nightly/tool.tar.gz is not allowed in it/files: this repository delivers only what is allowed." || strings.Contains(text, "Ask") {
 			t.Errorf("text = %q", text)
 		}

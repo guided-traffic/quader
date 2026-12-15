@@ -7,7 +7,6 @@ import (
 	"net/netip"
 	"slices"
 	"strconv"
-	"strings"
 	"sync"
 
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
@@ -267,7 +266,7 @@ func (a *App) wireAuth(_ context.Context, id identityArea, lim limitsArea, ss se
 	}
 	opts := auth.Options{
 		Tokens: id.tokens, Sessions: sessions, Principals: id.principals, Limiter: lim.failures,
-		ExemptCIDRs: cfg.RateLimit.ExemptPrefixes(), ClientAddr: clientAddr, SignInURL: signInURL, BasicEnabled: cfg.Clients.Basic.Enabled,
+		ExemptCIDRs: cfg.RateLimit.ExemptPrefixes(), ClientAddr: clientAddr, Page: pageOf, BasicEnabled: cfg.Clients.Basic.Enabled,
 		APIKeyHeader: cfg.Clients.NuGetAPIKeyHeader,
 		// The token service validates and records the last use; it is checked above.
 		Uses:    id.tokens,
@@ -371,9 +370,10 @@ func (a *App) authStage() authArea {
 	return part[shellArea](a.parts).auth
 }
 
-// signInURL is the UI's URL as the request's client reaches it, which the refusal of a dormant user's token names (R-AUTH-021).
-func signInURL(r *http.Request) string {
-	return strings.TrimSuffix(httpserver.InfoFrom(r.Context()).BaseURL, "/") + "/ui/"
+// pageOf is a page of the web interface on the origin that serves it for the request's endpoint (Q-EP-111), which the authentication
+// stage's refusals name (R-AUTH-021, R-AUTH-049).
+func pageOf(r *http.Request, route string) string {
+	return httpserver.InfoFrom(r.Context()).Page(route)
 }
 
 // clientAddr is the client address after the trusted-proxy rule, resolved by the

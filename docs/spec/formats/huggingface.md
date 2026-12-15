@@ -1568,7 +1568,9 @@ By the owner's product rules ("simple by default, details on demand", R-UI-067):
 | Setup of a local or virtual repository | `export HF_ENDPOINT=<repo URL>`, `HF_TOKEN` as R-HF-013, `hf upload acme/my-model ./my-model`, and `hf download acme/my-model`, a model of the repository ([Q-HF-121](#q-hf-121--a-local-or-a-virtual-repositorys-download-example-names-a-model-of-the-repository)) | `HF_HUB_DISABLE_XET=1` for an upload by LFS |
 
 - The model's URL and the commit URL `hf upload` prints answer a browser with a redirect to the model's and the commit's page (R-HF-021,
-  [Q-HF-115](#q-hf-115--a-models-and-a-commits-url-answer-302-to-its-page-and-read-nothing)).
+  [Q-HF-115](#q-hf-115--a-models-and-a-commits-url-answer-302-to-its-page-and-read-nothing)), below `/ui/` on the web interface's
+  origin ([Q-HF-129](#q-hf-129--a-models-and-a-commits-url-redirect-to-the-page-on-the-web-interfaces-origin)): integration
+  `huggingfacelocal`, `TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes` follows the created model's URL to its page, three requests.
 - The guide names both ways a file travels and that Xet needs nothing set.
 - **Upload files** asks the model's ID, the branch (`main` in the field) and the summary (`Upload files` in the field), takes files or a
   folder, whose files keep their paths below it, and makes one commit; a file above 1 GB is left to `hf upload` (Q-HF-113).
@@ -3148,6 +3150,22 @@ gives the hook nothing: `delete_repo` alone removes it.
 
 **Applied in the spec:** R-HF-036; `emptyCommitsFollow` of [local.go](../../../internal/formats/huggingface/local.go),
 `removeEmptyCommits` of [repos.go](../../../internal/formats/huggingface/repos.go).
+
+### Q-HF-129 · A model's and a commit's URL redirect to the page on the web interface's origin
+
+Status: **Decided by the development agent on 2026-12-15** (package LO-140) — it stands until the owner objects. It corrects
+Q-HF-115's address.
+
+Context: the redirect named `<response base URL>/projects/<project>/packages/huggingface/<org>/<name>`: without `/ui/`, which the router
+answers `404`, and on a further endpoint the host of an endpoint that serves no web interface.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `LinkBuilder.Page("projects/<project>/packages/huggingface/<org>/<name>[@<commit>]")` (chosen) | The page opens, on the one origin of [endpoints.md](../endpoints.md) Q-EP-111; a Bastion's forward names the Bastion's own page | — |
+| (b) Answer the model's URL with `404` | Nothing to build | The URL `hf upload` prints leads nowhere |
+
+**Choice:** (a). **Applied in the spec:** R-HF-021, R-HF-037. Code: `pageRoute` of
+[routes_l3.go](../../../internal/formats/huggingface/routes_l3.go).
 
 ## What this does not cover
 

@@ -369,7 +369,7 @@ func (h *Handler) caller(r *http.Request, key qname.Repo) (files.Caller, error) 
 	return files.Caller{
 		Access: acc, Subject: acc.Subject,
 		Actor: edge.ActorFrom(caller.PrincipalFrom(ctx)), Source: caller.SourceFrom(ctx),
-		Received: httpserver.InfoFrom(ctx).Received, BaseURL: strings.TrimSuffix(httpserver.InfoFrom(ctx).BaseURL, "/"),
+		Received: httpserver.InfoFrom(ctx).Received, Page: httpserver.InfoFrom(ctx).Page,
 		// A write that waited for its body authenticates its credential again and decides again on a new index, for the subject
 		// with the groups its principal holds now (R-AUTHZ-015, Q-AUTH-612).
 		Recheck: func(ctx context.Context, key qname.Repo) (files.Access, error) {

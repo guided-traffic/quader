@@ -2194,7 +2194,7 @@ are [Q-NPM-99](#q-npm-99--a-search-matches-word-prefixes-and-scores-the-exact-na
       "package": {
         "name": "@acme/ui", "scope": "acme", "version": "1.2.0", "description": "Acme UI kit",
         "keywords": ["ui"], "date": "2026-10-28T09:12:44.512Z",
-        "links": { "npm": "https://quader.example.com/projects/web/packages/npm/@acme/ui" },
+        "links": { "npm": "https://quader.example.com/ui/projects/web/packages/npm/@acme/ui" },
         "publisher": { "username": "alice" }, "maintainers": [ { "username": "alice" } ]
       },
       "score": { "final": 1.0, "detail": { "quality": 1.0, "popularity": 1.0, "maintenance": 1.0 } },
@@ -2208,7 +2208,9 @@ are [Q-NPM-99](#q-npm-99--a-search-matches-word-prefixes-and-scores-the-exact-na
 
 - `size` defaults to 20, maximum 250 (a larger one is cut to 250, one below 1 is 1, an unreadable one is the default); `from` defaults to 0, and
   a `from` beyond 5,000 answers an empty page with the total (Q-NPM-100); `quality`, `popularity` and `maintenance` are accepted and
-  ignored. `links.npm` is the package's page in the project of the repository that supplied the hit.
+  ignored. `links.npm` is the package's page in the project of the repository that supplied the hit, on the web interface's origin
+  (`server.base_url` on a further endpoint, a Bastion's own host for its forward;
+  [Q-NPM-116](#q-npm-116--a-search-links-a-package-at-its-page-of-the-web-interface)).
 - Qualifiers `scope:<scope>` and `keywords:<k1,k2>` MUST be honoured; other qualifiers are free
   text. The free words are prefixes, every one required; a text of qualifiers only lists every package they admit (Q-NPM-99). The
   question is read by the parser that built the vector, so a word it cuts (`00e3f8` is the number `00e3` and the word `f8`) is found by
@@ -2241,6 +2243,9 @@ Acceptance criteria:
   one publish of a tarball of bytes).
 - Unit (`TestR_NPM_037_AVersionShownForAHiddenLatestIsFoundByItsOwnText`, microseconds): the shown version's own text decides the free
   words and `keywords:`.
+- `links.npm` of a search on the endpoint `customers` names `http://quader.test/ui/projects/it/packages/npm/@acme/sdk`, and a browser
+  that follows it gets the page (integration `npm`, the subtest `R-NPM-037 R-EP-005 …` of `TestR_NPM_048_DocumentsOnAnEndpointWithRules`,
+  three requests); unit `TestR_NPM_037_TheAnswerIsWhatNpmAndPnpmRead`.
 
 ### R-NPM-038 · Security audit endpoints
 Priority: **MVP** · Covers: PKG-NPM-049, PKG-NPM-059
@@ -6055,6 +6060,20 @@ URLs it served go to the internet again. Every document of the virtual repositor
 repository's id and the key; the map holds at most the 32 keys of each virtual repository whose remote went away while the process runs.
 **Rationale:** the change is the administrator's to notice, not a failure of a request. **Applied in the spec:** R-NPM-034. Code:
 `externalSkipped` in `external.go`; test: `TestR_NPM_034_AKeyWhoseRemoteWentAwayIsLoggedOnce` (unit).
+
+### Q-NPM-116 · A search links a package at its page of the web interface
+
+Status: **Decided by the development agent on 2026-12-15** (package LO-140) — it stands until the owner objects.
+
+Context: `links.npm` was `<response base URL>/projects/<project>/packages/npm/<name>`: without `/ui/`, which the router answers `404`,
+and on a further endpoint the host of an endpoint that serves no web interface.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The link builder's page, `LinkBuilder.Page("projects/<project>/packages/npm/<name>")` (chosen) | The page opens; the origin is the one rule of [endpoints.md](../endpoints.md) Q-EP-111 | A client on a further endpoint's network may not reach `server.base_url` |
+| (b) No `links` member | Names nothing a client cannot open | npm prints the link, and pnpm reads the member |
+
+**Choice:** (a). **Applied in the spec:** R-NPM-037. Code: `packageRoute` of [search.go](../../../internal/formats/npm/search.go).
 
 ## What this does not cover
 

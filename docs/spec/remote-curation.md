@@ -285,7 +285,9 @@ Priority: **P1** · Covers: SEC-007, SEC-032
 - **The text** names the package, the version (or "any version"), the repository, the reason and where to ask: "`<name>` `<version>`
   is not allowed in `<project>/<repo>`: blocked by a rule of the repository.", "… this repository delivers only what is allowed." or,
   for a version outside the range of its package's allow, "… outside the versions a rule of the repository allows." (R-CUR-026),
-  followed by "Ask for it at `<base URL>/ui/projects/<project>/repositories/<repo>/upstream?name=<name>`." It names no rule's note and
+  followed by "Ask for it at `<web interface>/ui/projects/<project>/repositories/<repo>/upstream?name=<name>`.", the page on the
+  web interface's origin, `server.base_url` on a further endpoint
+  ([Q-CUR-285](#q-cur-285--the-refusal-names-the-page-to-ask-on-at-the-web-interfaces-origin)). It names no rule's note and
   no other repository. For a format without package names (R-CUR-001) the text names the path in place of the name and version and has
   no "Ask for it" sentence, since no request can be made: "`nightly/tool.tar.gz` is not allowed in `it/files`: this repository delivers
   only what is allowed." (`Text` of [refusal.go](../../internal/remotecuration/rules/refusal.go)).
@@ -4897,6 +4899,22 @@ German page (R-UI-214).
 **Choice:** (a). The column's CHECK names the five codes; the migration clears the sentences stored before (pre-alpha, no data migration).
 **Applied in the spec:** R-CUR-015, R-CUR-018; [api-and-ui.md](api-and-ui.md) R-UI-214, Q-UI-2154. Code: `ExaminationRefusal` and
 `refusalOf` of [requests.go](../../internal/remotecuration/requests/requests.go).
+
+### Q-CUR-285 · The refusal names the page to ask on at the web interface's origin
+
+Status: **Decided by the development agent on 2026-12-15** (package LO-140) — it stands until the owner objects.
+
+Context: the text's "Ask for it at" link was built on the response base URL, which on a further endpoint (a format's protocol or
+`/files/`) names a host that serves no web interface ([endpoints.md](endpoints.md) Q-EP-13).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The page through the request's page builder (`rules.Page`: `LinkBuilder.Page` in a format, `RequestInfo.Page` for `/files/` and a virtual repository's remote member), on the origin of [endpoints.md](endpoints.md) Q-EP-111 (chosen) | The link opens wherever the refusal is answered | A client on a further endpoint's network may not reach `server.base_url` |
+| (b) No link on a further endpoint | Names nothing out of reach | A reader there learns no place to ask |
+
+**Choice:** (a). A Bastion's caller still reads no link (`ForwardText`, Q-BAS-387). **Applied in the spec:** R-CUR-004. Code: `Text` of
+[refusal.go](../../internal/remotecuration/rules/refusal.go); unit `TestR_CUR_004_TheRefusalsText`, integration `npm`
+(`TestR_CUR_002_ABlockedPackageStaysListedAndIsMarkedNotDelivered` opens the page, two requests).
 
 ### Q-CUR-200 · A switch shows the decision and writes a rule only where it departs from what is inherited
 

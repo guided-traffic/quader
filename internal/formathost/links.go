@@ -46,7 +46,7 @@ func newLinks(rq *formats.Request, template, boundBase string) linkBuilder {
 func (l linkBuilder) Base() string { return l.base }
 
 // Page implements [formats.LinkBuilder]: a screen below the web interface's mount path (webui.MountPath) on its origin.
-func (l linkBuilder) Page(route string) string { return l.ui + "/ui/" + route }
+func (l linkBuilder) Page(route string) string { return qname.Page(l.ui, route) }
 
 func (l linkBuilder) Registry(serving qname.Repo) string {
 	if l.bound {

@@ -8,7 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/npm/rows"
+	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // TestR_NPM_037_TheQualifiersAndTheBoundsOfASearch: scope: and keywords: are qualifiers, every other term free text whose words are
@@ -63,7 +65,8 @@ func TestR_NPM_037_TheQualifiersAndTheBoundsOfASearch(t *testing.T) {
 }
 
 // TestR_NPM_037_TheAnswerIsWhatNpmAndPnpmRead: objects[].package with the members npm's search output and pnpm 11's read
-// (maintainers on every hit, a date as text), score, searchScore, total and time.
+// (maintainers on every hit, a date as text), score, searchScore, total and time; links.npm is the package's page of the web interface,
+// below /ui/ on the origin the link builder's Page names, a scoped name in two segments (Q-NPM-116, R-EP-005).
 func TestR_NPM_037_TheAnswerIsWhatNpmAndPnpmRead(t *testing.T) {
 	at := time.Date(2026, 10, 28, 9, 12, 44, 512_000_000, time.UTC)
 	hits := []shownHit{
@@ -73,23 +76,24 @@ func TestR_NPM_037_TheAnswerIsWhatNpmAndPnpmRead(t *testing.T) {
 		}, score: 1, project: "web"},
 		{SearchHit: rows.SearchHit{Name: "left-pad", Version: "1.3.0"}, score: 0.25, project: "web"},
 	}
-	b, err := json.Marshal(renderSearch("https://quader.example.com", hits, 7, at))
+	page := formattest.Links("https://packages.example.com", ID, qname.Repo{Project: "web", Key: "npm-all"}).Page
+	b, err := json.Marshal(renderSearch(page, hits, 7, at))
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := `{"objects":[` +
 		`{"package":{"name":"@acme/ui","scope":"acme","version":"1.2.0","description":"Acme UI kit","keywords":["ui"],` +
-		`"date":"2026-10-28T09:12:44.512Z","links":{"npm":"https://quader.example.com/projects/web/packages/npm/@acme/ui"},` +
+		`"date":"2026-10-28T09:12:44.512Z","links":{"npm":"https://packages.example.com/ui/projects/web/packages/npm/@acme/ui"},` +
 		`"publisher":{"username":"alice"},"maintainers":[{"username":"alice"}]},` +
 		`"score":{"final":1,"detail":{"maintenance":1,"popularity":1,"quality":1}},"searchScore":1},` +
 		`{"package":{"name":"left-pad","scope":"unscoped","version":"1.3.0","keywords":[],` +
-		`"links":{"npm":"https://quader.example.com/projects/web/packages/npm/left-pad"},"maintainers":[]},` +
+		`"links":{"npm":"https://packages.example.com/ui/projects/web/packages/npm/left-pad"},"maintainers":[]},` +
 		`"score":{"final":0.25,"detail":{"maintenance":1,"popularity":1,"quality":1}},"searchScore":0.25}],` +
 		`"total":7,"time":"2026-10-28T09:12:44.512Z"}`
 	if string(b) != want {
 		t.Fatalf("got  %s\nwant %s", b, want)
 	}
-	empty, _ := json.Marshal(renderSearch("https://quader.example.com", nil, 0, at)) //nolint:errcheck // a struct of plain values
+	empty, _ := json.Marshal(renderSearch(page, nil, 0, at)) //nolint:errcheck // a struct of plain values
 	if !strings.HasPrefix(string(empty), `{"objects":[],"total":0,`) {
 		t.Fatalf("%s", empty)
 	}

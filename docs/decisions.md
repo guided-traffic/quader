@@ -8531,9 +8531,8 @@ when the copy runs: the source's job may still be queued.
 - What the publish leaves to a job, the copy leaves to the same job in the target, queued by the same store call the publish makes.
 - A row the source cannot give yet (a remote's file its describe job has not read) refuses the unit with a reason that says to copy again.
 - A row the source holds in another form than the target's publish writes (a remote's documentation, its upstream's HTML) is not copied;
-  the target's job writes it from the bytes (Ansible's reindex, NuGet's `.nuspec` extraction), and the copy's request does so itself for
-  its first versions after the commit ([Q-ANS-166](spec/formats/ansible.md#q-ans-166--a-restore-and-a-copy-reindex-their-first-versions-in-the-request-after-the-commit),
-  [Q-NUGET-193](spec/formats/nuget.md#q-nuget-193--a-version-copied-without-its-nuspec-gets-it-from-its-package-in-the-copys-request-or-by-a-job)).
+  the target's job writes it from the bytes (Ansible's reindex), and Ansible's copy request does so itself for its first versions after
+  the commit ([Q-ANS-166](spec/formats/ansible.md#q-ans-166--a-restore-and-a-copy-reindex-their-first-versions-in-the-request-after-the-commit)).
 
 ```mermaid
 flowchart LR
@@ -15799,10 +15798,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-153 questions on [spec/remote-curation.md](spec/remote-curation.md).
+154 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 153 questions</summary>
+<summary>Q-CUR: 154 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15959,6 +15958,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-282](spec/remote-curation.md#q-cur-282--a-readers-ask-asks-the-upstream-nothing-the-deciders-allow-checks-the-name) | A reader's ask asks the upstream nothing; the decider's allow checks the name | Decided by the development agent on 2026-12-15 | (a) The ask checks the upstream only where the reader's lookup would (mode `allExceptBlocked`, a name the guard passes); a name the guard withholds is not examined either; the allow looks the subject up as the decider's act where no examination stored it | — |
 | [Q-CUR-283](spec/remote-curation.md#q-cur-283--a-requests-examination-tells-only-the-deciders-what-the-upstream-has) | A request's examination tells only the deciders what the upstream has | Decided by the development agent on 2026-12-15 | (a) The examination stays and is the deciders' alone: an entry, the queue, the tab, the packages API and the files view show a reader who does not decide nothing of it before a decision | [ADR-600](#adr-600--what-a-requests-examination-withholds-is-one-leaf-value-read-once-per-call-by-each-surface) |
 | [Q-CUR-284](spec/remote-curation.md#q-cur-284--a-refused-examination-is-stored-as-a-code) | A refused examination is stored as a code | Decided by the development agent on 2026-12-15 | (a) A code of five (`guarded`, `budget`, `upstreamLimit`, `blocked`, `queueFull`), stored, answered as an enum and said by the screen | — |
+| [Q-CUR-285](spec/remote-curation.md#q-cur-285--the-refusal-names-the-page-to-ask-on-at-the-web-interfaces-origin) | The refusal names the page to ask on at the web interface's origin | Decided by the development agent on 2026-12-15 | (a) The page through the request's page builder (`rules.Page`: `LinkBuilder.Page` in a format, `RequestInfo.Page` for `/files/` and a virtual repository's remote member), on the origin of [endpoints.md](spec/endpoints.md) Q-EP-111 | — |
 
 </details>
 
@@ -16109,10 +16109,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-EP
 
-64 questions on [spec/endpoints.md](spec/endpoints.md).
+65 questions on [spec/endpoints.md](spec/endpoints.md).
 
 <details>
-<summary>Q-EP: 64 questions</summary>
+<summary>Q-EP: 65 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16180,6 +16180,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-EP-108](spec/endpoints.md#q-ep-108--a-format-other-than-the-registry-roots-may-serve-v2-on-a-host-bound-to-its-repository) | A format other than the registry root's may serve `/v2/` on a host bound to its repository | Decided by the development agent on 2026-12-11, planning Ollama (L2) | (a) A fact `BoundRegistry`: on a host bound to its repository the format serves `/v2/` | [ADR-381](#adr-381--a-format-other-than-the-registry-roots-serves-v2-on-a-host-bound-to-its-repository) |
 | [Q-EP-109](spec/endpoints.md#q-ep-109--a-registry-tokens-request-gets-a-grant-on-a-route-that-declares-it-bound-to-the-credential-it-narrows) | A registry token's request gets a grant on a route that declares it, bound to the credential it narrows | Decided by the development agent on 2026-12-11, planning Ollama (L2) | (a) On a declaring route, the grant names the credential the registry token narrows | [ADR-383](#adr-383--a-blobs-answer-carries-a-url-whose-grant-lives-24-hours) |
 | [Q-EP-110](spec/endpoints.md#q-ep-110--a-route-may-give-its-grants-a-life-of-up-to-24-hours) | A route may give its grants a life of up to 24 hours | Decided by the development agent on 2026-12-11, planning Ollama (L2) | (a) `Route.DownloadGrantTTL`, at most 24 hours, capped by the credential's expiry | [ADR-383](#adr-383--a-blobs-answer-carries-a-url-whose-grant-lives-24-hours) |
+| [Q-EP-111](spec/endpoints.md#q-ep-111--every-link-to-a-screen-is-built-on-the-web-interfaces-origin-below-ui) | Every link to a screen is built on the web interface's origin, below `/ui/` | Decided by the development agent on 2026-12-15 (package LO-140) | (a) One builder, `qname.Page(<UIBaseURL>, <route>)`, reached through `LinkBuilder.Page` and `RequestInfo.Page` | [ADR-642](#adr-642--a-protocol-answer-links-a-screen-of-the-web-interface-through-the-host-on-the-origin-that-serves-it) |
 
 </details>
 
@@ -16652,10 +16653,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-90 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+91 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 90 questions</summary>
+<summary>Q-HF: 91 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16749,6 +16750,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-126](spec/formats/huggingface.md#q-hf-126--a-deleted-models-commits-that-hold-no-file-follow-the-trashed-files-of-their-history) | A deleted model's commits that hold no file follow the trashed files of their history | Decided by the development agent on 2026-12-15 | (a) `delete_repo` trashes the empty commits with the files; a restore of a file of their history (the first commit they descend from, Q-HF-80) brings them back, the purge of its last trashed file deletes them | — |
 | [Q-HF-127](spec/formats/huggingface.md#q-hf-127--a-commits-body-is-read-as-it-arrives-and-each-regular-file-is-spooled-once) | A commit's body is read as it arrives, and each regular file is spooled once | Decided by the development agent on 2026-12-15 | (a) Read the body line by line through `Ingestor.Bound`, which counts its bytes against the upload limit; spool each regular file once | [ADR-629](#adr-629--a-format-reads-a-body-it-parses-as-it-arrives-held-to-the-upload-limit) |
 | [Q-HF-128](spec/formats/huggingface.md#q-hf-128--the-removal-of-a-models-last-file-takes-its-commits-that-hold-no-file) | The removal of a model's last file takes its commits that hold no file | Decided by the development agent on 2026-12-15 | (a) The hook takes the empty commits when the removal takes the model's last file, with Q-HF-126's rule | — |
+| [Q-HF-129](spec/formats/huggingface.md#q-hf-129--a-models-and-a-commits-url-redirect-to-the-page-on-the-web-interfaces-origin) | A model's and a commit's URL redirect to the page on the web interface's origin | Decided by the development agent on 2026-12-15 | (a) `LinkBuilder.Page("projects/<project>/packages/huggingface/<org>/<name>[@<commit>]")` | — |
 
 </details>
 
@@ -17074,10 +17076,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NPM
 
-109 questions on [spec/formats/npm.md](spec/formats/npm.md).
+110 questions on [spec/formats/npm.md](spec/formats/npm.md).
 
 <details>
-<summary>Q-NPM: 109 questions</summary>
+<summary>Q-NPM: 110 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17188,6 +17190,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NPM-113](spec/formats/npm.md#q-npm-113--a-url-is-rewritten-only-when-the-remote-fetches-it-exactly-as-written) | A URL is rewritten only when the remote fetches it exactly as written | Decided by the development agent on 2026-12-14 | (b); of several remotes the longest upstream path serves, the first listed on a tie. | — |
 | [Q-NPM-114](spec/formats/npm.md#q-npm-114--a-search-answers-a-hidden-latest-with-the-newest-visible-version-read-at-search-time) | A search answers a hidden latest with the newest visible version, read at search time | Decided by the development agent on 2026-12-15 | (b). | [ADR-488](#adr-488--npms-search-columns-are-written-with-every-write-of-a-packages-latest) |
 | [Q-NPM-115](spec/formats/npm.md#q-npm-115--a-searchs-question-is-read-by-the-parser-of-its-vector) | A search's question is read by the parser of its vector | Decided by the development agent on 2026-12-15 | (a). | [ADR-619](#adr-619--a-full-text-question-is-read-by-the-parser-of-its-vector) |
+| [Q-NPM-116](spec/formats/npm.md#q-npm-116--a-search-links-a-package-at-its-page-of-the-web-interface) | A search links a package at its page of the web interface | Decided by the development agent on 2026-12-15 | (a) The link builder's page, `LinkBuilder.Page("projects/<project>/packages/npm/<name>")` | — |
 | [Q-NPM-121](spec/formats/npm.md#q-npm-121--every-write-checks-every-key-a-key-the-stored-document-lists-included) | Every write checks every key, a key the stored document lists included | Decided by the development agent on 2026-12-15 | (a). | — |
 | [Q-NPM-122](spec/formats/npm.md#q-npm-122--a-key-whose-remote-went-away-is-logged-once-per-process-and-key) | A key whose remote went away is logged once per process and key | Decided by the development agent on 2026-12-15 | (b): level `WARN`, the fields `component` `npm-external` (registered, so an override of R-OPS-012 can raise it), `repo` and `remote`, held in a map of the npm format keyed by the virtual repository's id and the key; the map holds at most the 32 keys of each virtual repository whose remote went away while the process runs. | — |
 

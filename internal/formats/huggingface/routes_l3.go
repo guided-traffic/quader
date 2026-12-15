@@ -198,21 +198,23 @@ const (
 )
 
 // page answers the model's URL and the commit URL a client prints (create_repo's url, the commit's commitUrl) with a redirect to the
-// model's and the commit's page of the addressed repository's project (R-HF-021, R-HF-037): what a browser that follows the URL a
-// person copied from hf upload's output wants. It reads nothing: the page says whether the model and the commit exist, to whoever may
-// read them, so the redirect tells nobody more than the URL they hold.
+// model's and the commit's page of the addressed repository's project (R-HF-021, R-HF-037), on the web interface's origin
+// (formats.LinkBuilder.Page, Q-HF-129): what a browser that follows the URL a person copied from hf upload's output wants. It reads
+// nothing: the page says whether the model and the commit exist, to whoever may read them, so the redirect tells nobody more than the URL
+// they hold.
 func (f Format) page(_ context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	w.Header().Set("Location", pageURL(rq.Host.Links(rq).Base(), rq.Addressed().Project, rq.Params.Get(paramModel), rq.Params.Get(paramRev)))
+	route := pageRoute(rq.Addressed().Project, rq.Params.Get(paramModel), rq.Params.Get(paramRev))
+	w.Header().Set("Location", rq.Host.Links(rq).Page(route))
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusFound)
 	return nil
 }
 
-// pageURL is the address of a model's page in a project, "<base>/projects/<project>/packages/huggingface/<org>/<name>", and with a
-// commit the commit's page, "…/<name>@<commit>"; every segment escaped.
-func pageURL(base, project, id, commit string) string {
+// pageRoute is the route of a model's page in a project, "projects/<project>/packages/huggingface/<org>/<name>", and with a commit the
+// commit's page, "…/<name>@<commit>"; every segment escaped.
+func pageRoute(project, id, commit string) string {
 	var b strings.Builder
-	b.WriteString(base + "/projects/" + url.PathEscape(project) + "/packages/" + string(ID))
+	b.WriteString("projects/" + url.PathEscape(project) + "/packages/" + string(ID))
 	for _, seg := range strings.Split(id, "/") {
 		b.WriteString("/" + url.PathEscape(seg))
 	}

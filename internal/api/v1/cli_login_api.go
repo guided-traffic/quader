@@ -60,7 +60,7 @@ func (s *Server) AuthorizeDevice(w http.ResponseWriter, r *http.Request) {
 	info := httpserver.InfoFrom(r.Context())
 	grant, err := svc.AuthorizeDevice(r.Context(), clilogin.DeviceStart{
 		ClientID: form.Get("client_id"), Scope: []byte(form.Get("scope")), SelfRotatable: form.Get("self_rotatable") == "true",
-		BaseURL: info.BaseURL, Addr: info.Client, UserAgent: r.UserAgent(),
+		UIBaseURL: info.UIBaseURL, Addr: info.Client, UserAgent: r.UserAgent(),
 	})
 	if err != nil {
 		s.deviceFailure(w, r, err)

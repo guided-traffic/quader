@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // The errors of the device grant, the error codes of RFC 8628 §3.5 and RFC 6749 §5.2.
@@ -41,9 +42,11 @@ type DeviceStart struct {
 	Scope []byte
 	// SelfRotatable asks for a token that may rotate itself (R-AUTH-030); the approver may decline it.
 	SelfRotatable bool
-	BaseURL       string
-	Addr          netip.Addr
-	UserAgent     string
+	// UIBaseURL is the origin of the web interface for the request (httpserver.RequestInfo.UIBaseURL, endpoints.md Q-EP-111): the
+	// verification page opens there.
+	UIBaseURL string
+	Addr      netip.Addr
+	UserAgent string
 }
 
 // DeviceGrant is the device authorization response of RFC 8628 §3.2. DeviceCode is the poll secret, which exists nowhere else.
@@ -74,7 +77,7 @@ func (s *Service) AuthorizeDevice(ctx context.Context, in DeviceStart) (DeviceGr
 		}
 		sc = parsed.Marshal()
 	}
-	base, err := httpsBase(in.BaseURL)
+	base, err := httpsBase(in.UIBaseURL)
 	if err != nil {
 		return DeviceGrant{}, err
 	}
@@ -92,7 +95,7 @@ func (s *Service) AuthorizeDevice(ctx context.Context, in DeviceStart) (DeviceGr
 	s.m.logins.WithLabelValues(KindDevice, "started").Inc()
 	shown := FormatUserCode(code)
 	return DeviceGrant{
-		DeviceCode: poll, UserCode: shown, VerificationURI: base + "/ui/device", VerificationURIComplete: base + "/ui/device?code=" + shown,
+		DeviceCode: poll, UserCode: shown, VerificationURI: qname.Page(base, "device"), VerificationURIComplete: qname.Page(base, "device?code="+shown),
 		ExpiresIn: int64(s.o.Config.TTL / time.Second), Interval: int64(Interval / time.Second),
 	}, nil
 }

@@ -64,6 +64,10 @@ type RequestInfo struct {
 	Received time.Time
 }
 
+// Page is the address of a screen of the web interface on UIBaseURL (qname.Page,
+// endpoints.md Q-EP-111); outside the chain the path alone.
+func (i RequestInfo) Page(route string) string { return qname.Page(i.UIBaseURL, route) }
+
 // InfoFrom returns the resolved request information; the zero value outside the
 // chain.
 func InfoFrom(ctx context.Context) RequestInfo {

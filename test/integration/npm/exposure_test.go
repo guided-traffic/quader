@@ -3,6 +3,7 @@
 package npm
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"regexp"
@@ -151,6 +152,28 @@ func TestR_NPM_048_DocumentsOnAnEndpointWithRules(t *testing.T) {
 		if tgz := x.onCustomers(r, "GET", "@acme%2fsdk/-/sdk-2.1.0.tgz", nil); tgz.Status != http.StatusOK {
 			t.Fatalf("a listed tarball: %d %s", tgz.Status, tgz.Body)
 		}
+	})
+
+	t.Run("R-NPM-037 R-EP-005 the search's link to a package on customers is its page on the web interface's origin", func(t *testing.T) {
+		// The web interface is the default endpoint's alone (Q-EP-13): links.npm names server.base_url below /ui/, and a browser that
+		// follows it gets the page (Q-NPM-116, Q-EP-111).
+		a := x.onCustomers(r, "GET", "-/v1/search?text=sdk", nil)
+		var d struct {
+			Objects []struct {
+				Package struct {
+					Name  string            `json:"name"`
+					Links map[string]string `json:"links"`
+				} `json:"package"`
+			} `json:"objects"`
+		}
+		if a.Status != http.StatusOK || json.Unmarshal(a.Body, &d) != nil || len(d.Objects) == 0 || d.Objects[0].Package.Name != "@acme/sdk" {
+			t.Fatalf("search: %d %s", a.Status, a.Body)
+		}
+		link := d.Objects[0].Package.Links["npm"]
+		if link != "http://"+testenv.DefaultHost+"/ui/projects/it/packages/npm/@acme/sdk" {
+			t.Fatalf("links.npm %q", link)
+		}
+		x.st.OpenPage(r, link)
 	})
 
 	t.Run("R-EP-018 the ETag of the document differs per endpoint", func(t *testing.T) {

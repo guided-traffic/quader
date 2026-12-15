@@ -52,15 +52,24 @@ func (r *Refusal) Error() string {
 	return "rules: " + r.Name + " " + v + " is not delivered by " + r.Repo.String() + " (" + string(r.Reason) + ")"
 }
 
+// Page builds the address of a screen of the web interface from its route below a locale: the request's link builder's
+// (formats.LinkBuilder.Page) or its resolved information's (httpserver.RequestInfo.Page), on the origin that serves the web interface
+// (endpoints.md Q-EP-111).
+type Page func(route string) string
+
 // Text is the answer's text (R-CUR-004): the package, the version or "any version", the repository, the reason and where to ask. It
-// names no rule's note and no other repository. base is the response base URL without a trailing slash. A refusal of a path names the
-// path and no place to ask: a format without package names takes no request (Q-REPO-545).
-func (r *Refusal) Text(base string) string {
+// names no rule's note and no other repository. The page to ask on is built by page; a nil page names its path alone. A refusal of a
+// path names the path and no place to ask: a format without package names takes no request (Q-REPO-545).
+func (r *Refusal) Text(page Page) string {
 	if r.ByPath() {
 		return r.sentence(r.Repo.String())
 	}
-	ask := base + "/ui/projects/" + url.PathEscape(r.Repo.Project) + "/repositories/" + url.PathEscape(r.Repo.Key) +
-		"/upstream?name=" + url.QueryEscape(r.Name)
+	route := "projects/" + url.PathEscape(r.Repo.Project) + "/repositories/" + url.PathEscape(r.Repo.Key) + "/upstream?name=" +
+		url.QueryEscape(r.Name)
+	ask := qname.Page("", route)
+	if page != nil {
+		ask = page(route)
+	}
 	return r.sentence(r.Repo.String()) + " Ask for it at " + ask + "."
 }
 
@@ -91,8 +100,8 @@ func (r *Refusal) sentence(repo string) string {
 // Err is the client's error of the refusal: Forbidden with the code not_allowed_in_repository and Cache-Control: no-store, the text of
 // [Refusal.Text] (for a caller of a Bastion [Refusal.ForwardText]), the refusal its cause. Each format's WriteError renders it in its
 // client's shape.
-func (r *Refusal) Err(base string) error {
-	return errs.E(errs.Forbidden, errs.CodeNotAllowedInRepository, r.Text(base), errs.WithForwardDetail(r.ForwardText()),
+func (r *Refusal) Err(page Page) error {
+	return errs.E(errs.Forbidden, errs.CodeNotAllowedInRepository, r.Text(page), errs.WithForwardDetail(r.ForwardText()),
 		errs.WithHeader("Cache-Control", "no-store"), errs.WithCause(r))
 }
 

@@ -74,9 +74,10 @@ type Options struct {
 	// ClientAddr returns the client address after the trusted-proxy rule
 	// (httpserver.RequestInfo.Client); nil disables the throttle.
 	ClientAddr func(*http.Request) netip.Addr
-	// SignInURL returns the URL of the UI as the request's client reaches it (<base URL>/ui/), which the refusal of a dormant
-	// user's token names (R-AUTH-021); nil names none.
-	SignInURL func(*http.Request) string
+	// Page returns the address of a page of the web interface for the request, route below a locale ("" the start page), on the
+	// origin that serves it (httpserver.RequestInfo.Page, endpoints.md Q-EP-111): the sign-in the refusal of a dormant user's token
+	// names (R-AUTH-021) and the page an unknown Ollama key is added on (R-AUTH-049); nil names none.
+	Page func(r *http.Request, route string) string
 	// BasicEnabled is auth.clients.basic.enabled.
 	BasicEnabled bool
 	// APIKeyHeader is auth.clients.nuget_api_key_header: the stage examines
@@ -554,8 +555,8 @@ func (s *Stage) mapTokenErr(r *http.Request, path string, method Method, err err
 	case errors.Is(err, token.ErrOwnerDormant):
 		// The dormancy hint of R-AUTH-021: the problem detail, which npm prints from its error and message fields.
 		where := "in the web interface"
-		if s.o.SignInURL != nil {
-			where = "at " + s.o.SignInURL(r)
+		if s.o.Page != nil {
+			where = "at " + s.o.Page(r, "")
 		}
 		return s.fail(method, "principal_disabled", s.unauthenticated(r, path, errs.CodePrincipalDisabled,
 			"The owner of the token was disabled after a long time without signing in; one sign-in "+where+" enables the account again.", false))
@@ -764,9 +765,10 @@ func (s *Stage) byOllamaKey(r *http.Request, path string, ep EndpointRules, valu
 	}
 	info, err := hv.CheckSecretHash(ctx, key.Hash(), token.TypeOLK, s.tokenRequest(r))
 	if errors.Is(err, token.ErrUnknown) {
-		where := "/user-settings/ollama-keys"
-		if s.o.SignInURL != nil {
-			where = strings.TrimSuffix(s.o.SignInURL(r), "/") + where
+		const route = "user-settings/ollama-keys"
+		where := qname.Page("", route)
+		if s.o.Page != nil {
+			where = s.o.Page(r, route)
 		}
 		return rejectWith("unknown", "The Ollama key "+key.Fingerprint()+" is not registered; add it at "+where+".")
 	}

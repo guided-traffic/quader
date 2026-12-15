@@ -65,7 +65,7 @@ func TestR_LIM_020_TheDetailAndRetryAfterNameOneWait(t *testing.T) {
 	for _, c := range cases {
 		for _, wait := range waits {
 			ch := &Charge{}
-			e := (&Engine{}).refuse(ch, refusal{code: c.code, figure: c.figure, limit: 100, window: c.window, retry: wait, signed: true, baseURL: "https://q.example"}, 100)
+			e := (&Engine{}).refuse(ch, refusal{code: c.code, figure: c.figure, limit: 100, window: c.window, retry: wait, signed: true, usage: "https://q.example/ui/user-settings/usage"}, 100)
 			retry := e.RetryAfter
 			if got := waitIn(t, e.Detail); got != retry {
 				t.Errorf("%s %s, wait %s: the detail %q names %s, Retry-After is %s", c.code, c.figure, wait, e.Detail, got, retry)

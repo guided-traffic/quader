@@ -123,8 +123,9 @@ type Options struct {
 	Metrics       *Metrics
 	Log           *slog.Logger
 	Now           func() time.Time
-	// BaseURL is the instance's base URL for the "Your limits" link of a refusal; empty leaves it out.
-	BaseURL func(ctx context.Context) string
+	// Page builds the address of a page of the web interface on its origin for the "Your limits" link of a refusal
+	// (httpserver.RequestInfo.Page, endpoints.md Q-EP-111); nil leaves the link out.
+	Page func(ctx context.Context, route string) string
 }
 
 // Engine decides and counts the download limits of one replica.
@@ -510,7 +511,7 @@ func (e *Engine) checkBlock(ctx context.Context, c *Charge, mk string, st *Stage
 		c.mu.Unlock()
 		st.Err = e.refuse(c, refusal{
 			code: CodeCallerBlocked, figure: RefusedPerHour.String(), limit: f[RefusedPerHour], window: hour,
-			place: c.Resolution.Place, retry: retry, signed: c.Subject.Kind != KindAnonymous, baseURL: e.baseURL(ctx), forward: errs.BastionForward(ctx),
+			place: c.Resolution.Place, retry: retry, signed: c.Subject.Kind != KindAnonymous, usage: e.usagePage(ctx), forward: errs.BastionForward(ctx),
 		}, f[RefusedPerHour])
 	}
 }
@@ -541,7 +542,7 @@ func (e *Engine) checkWindow(ctx context.Context, c *Charge, at time.Time, w win
 	if enforce && st.Err == nil {
 		st.Err = refusal{
 			code: errs.CodeRateLimited, figure: w.fig.String(), limit: w.limit, window: w.w, place: c.Resolution.Place,
-			retry: kv.RoomAfter(s.Cur, s.Prev, el, w.w, lim, 1), signed: c.Subject.Kind != KindAnonymous, baseURL: e.baseURL(ctx), forward: errs.BastionForward(ctx),
+			retry: kv.RoomAfter(s.Cur, s.Prev, el, w.w, lim, 1), signed: c.Subject.Kind != KindAnonymous, usage: e.usagePage(ctx), forward: errs.BastionForward(ctx),
 		}.err()
 	}
 }
@@ -556,11 +557,12 @@ func (e *Engine) decided(c *Charge, figure string, enforce bool) {
 	c.note(figure, enforce)
 }
 
-func (e *Engine) baseURL(ctx context.Context) string {
-	if e.o.BaseURL == nil {
+// usagePage is the caller's page of their limits, the "Your limits" link of a refusal (R-LIM-020); "" without Options.Page.
+func (e *Engine) usagePage(ctx context.Context) string {
+	if e.o.Page == nil {
 		return ""
 	}
-	return strings.TrimSuffix(e.o.BaseURL(ctx), "/")
+	return e.o.Page(ctx, "user-settings/usage")
 }
 
 // markerRemaining reads a block marker's end and returns the time left; ok is false for a marker that has ended or does not
@@ -636,7 +638,7 @@ func (e *Engine) Admit(ctx context.Context, c *Charge) error {
 			return e.refuse(c, refusal{
 				code: CodeDownloadLimitReached, figure: chk.fig.String(), limit: f[chk.fig], window: chk.w,
 				place: c.Resolution.Place, retry: kv.RoomAfter(r.Cur, r.Prev, el, chk.w, lim, 1),
-				signed: c.Subject.Kind != KindAnonymous, baseURL: e.baseURL(ctx), forward: errs.BastionForward(ctx),
+				signed: c.Subject.Kind != KindAnonymous, usage: e.usagePage(ctx), forward: errs.BastionForward(ctx),
 			}, lim)
 		}
 	}
@@ -719,7 +721,7 @@ func (e *Engine) refuseParallel(ctx context.Context, c *Charge) error {
 	e.decided(c, ParallelTransfers.String(), true)
 	return e.refuse(c, refusal{
 		code: CodeTooManyParallelTransfers, figure: ParallelTransfers.String(), limit: f[ParallelTransfers],
-		place: c.Resolution.Place, retry: time.Second, signed: c.Subject.Kind != KindAnonymous, baseURL: e.baseURL(ctx), forward: errs.BastionForward(ctx),
+		place: c.Resolution.Place, retry: time.Second, signed: c.Subject.Kind != KindAnonymous, usage: e.usagePage(ctx), forward: errs.BastionForward(ctx),
 	}, e.scaledUp(f[ParallelTransfers], false))
 }
 
@@ -1017,7 +1019,7 @@ func (e *Engine) decideFetch(ctx context.Context, c *Charge, r kv.LimitResult, c
 			lim := e.scaled(k.limit, local)
 			rf := refusal{
 				code: CodeUpstreamLimitReached, figure: k.fig.String(), limit: k.limit, window: hour, place: c.Resolution.Place,
-				retry: kv.RoomAfter(s.Cur, s.Prev, el, hour, lim, 1), signed: c.Subject.Kind != KindAnonymous, baseURL: e.baseURL(ctx), forward: errs.BastionForward(ctx),
+				retry: kv.RoomAfter(s.Cur, s.Prev, el, hour, lim, 1), signed: c.Subject.Kind != KindAnonymous, usage: e.usagePage(ctx), forward: errs.BastionForward(ctx),
 			}
 			if k.ceiling {
 				rf.ceiling = class

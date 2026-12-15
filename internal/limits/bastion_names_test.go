@@ -17,7 +17,7 @@ import (
 func TestR_BAS_099_ALimitsRefusalOfABastionForwardNamesNoPlaceAndNoPage(t *testing.T) {
 	base := refusal{
 		code: CodeDownloadLimitReached, figure: CachedBytesPerHour.String(), limit: 100 * mb, window: time.Hour,
-		place: Place{Kind: PlaceInstance}, retry: time.Minute, signed: true, baseURL: "https://packages.example.com",
+		place: Place{Kind: PlaceInstance}, retry: time.Minute, signed: true, usage: "https://packages.example.com/ui/user-settings/usage",
 	}
 	own := base.err()
 	if own.Extensions["place"] == nil || !strings.Contains(own.Detail, "Your limits: https://packages.example.com/ui/user-settings/usage") {

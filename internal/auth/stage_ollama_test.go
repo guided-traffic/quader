@@ -100,7 +100,7 @@ func TestR_AUTH_050_TheTokenServiceAuthenticatesOllamasSignedRequest(t *testing.
 			}
 			return registrytoken.Realm("https://" + r.Host)
 		},
-		SignInURL: func(*http.Request) string { return "https://models.test/ui/" },
+		Page: func(_ *http.Request, route string) string { return "https://models.test/ui/" + route },
 	})
 	rules := defaultRules()
 	rules.TokenTypes = append(rules.TokenTypes, token.TypeOLK)

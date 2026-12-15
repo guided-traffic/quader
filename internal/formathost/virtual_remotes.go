@@ -2,7 +2,6 @@ package formathost
 
 import (
 	"context"
-	"strings"
 
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/authz"
@@ -139,7 +138,7 @@ func memberUndelivered(ctx context.Context, ports formats.DataPorts, rc virtual.
 		rk = rules.KindArtifact
 	}
 	rf := &rules.Refusal{RepoID: rc.Remote.NumericID(), Repo: rc.Remote.Name, Name: n, Version: ver, Reason: d.Reason, Kind: rk, Path: rc.Path}
-	return rf.Err(strings.TrimSuffix(httpserver.InfoFrom(ctx).BaseURL, "/"))
+	return rf.Err(httpserver.InfoFrom(ctx).Page)
 }
 
 // Cached implements [virtual.Remotes].

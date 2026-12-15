@@ -302,7 +302,7 @@ func (s *Service) rulesRefusal(c Caller, repo repository.Repository, it items.It
 	}
 	n, v := set.Fold(class.Package, version)
 	rf := &rules.Refusal{RepoID: repo.NumericID(), Repo: repo.Name, Name: n, Version: v, Reason: d.Reason, Kind: rules.KindArtifact, Path: it.Path}
-	return rf.Err(c.BaseURL)
+	return rf.Err(c.Page)
 }
 
 // Open opens the content of a resolved file for streaming ([items.Store.Open]).

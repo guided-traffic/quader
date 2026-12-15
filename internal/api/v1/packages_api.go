@@ -727,13 +727,13 @@ func (s *Server) withContentHold(r *http.Request, sc view.Scope) view.Scope {
 	if svc == nil {
 		return sc
 	}
-	base := httpserver.InfoFrom(r.Context()).BaseURL
+	page := httpserver.InfoFrom(r.Context()).Page
 	return sc.WithHold(func(ctx context.Context, repo qname.Repo, path string) (string, error) {
 		c, err := s.filesCaller(r, repo)
 		if err != nil {
 			return "", err
 		}
-		c.BaseURL = base
+		c.Page = page
 		return svc.Hold(ctx, c, repo, path)
 	})
 }

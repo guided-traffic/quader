@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // Terraform's login (identity-and-authentication.md R-AUTH-036, "Terraform's login"; formats/terraform.md R-TF-002, R-TF-009):
@@ -96,7 +97,7 @@ func (s *Service) StartCode(ctx context.Context, in CodeStart) (string, error) {
 		return "", err
 	}
 	s.m.logins.WithLabelValues(KindTerraform, "started").Inc()
-	return base + "/ui/cli-login/" + pub, nil
+	return qname.Page(base, "cli-login/"+pub), nil
 }
 
 // checkCodeStart refuses an authorization request the login does not take (Q-AUTH-690).

@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // NpmStart is the start of npm's web login (R-AUTH-034 step 1).
@@ -19,8 +20,9 @@ type NpmStart struct {
 	// Repository is the repository the login started at, "<projectKey>/<repoKey>": the approval page names it, and the scope "only
 	// this registry" reaches it.
 	Repository string
-	// BaseURL is the base URL of the request's endpoint: the two URLs of the answer are absolute https URLs below it.
-	BaseURL   string
+	// UIBaseURL is the origin of the web interface for the request (httpserver.RequestInfo.UIBaseURL, endpoints.md Q-EP-111): the
+	// two URLs of the answer are absolute https URLs on it, the approval page and the poll, whose /auth/ the same endpoint serves.
+	UIBaseURL string
 	Addr      netip.Addr
 	UserAgent string
 }
@@ -38,7 +40,7 @@ func (s *Service) StartNpm(ctx context.Context, in NpmStart) (NpmURLs, error) {
 		return NpmURLs{}, errs.E(errs.NotFound, errs.CodeNotFound,
 			"npm's web login is switched off on this installation (auth.cli_login.npm_web_login): log in with an access token as password.")
 	}
-	base, err := httpsBase(in.BaseURL)
+	base, err := httpsBase(in.UIBaseURL)
 	if err != nil {
 		return NpmURLs{}, err
 	}
@@ -52,7 +54,7 @@ func (s *Service) StartNpm(ctx context.Context, in NpmStart) (NpmURLs, error) {
 		return NpmURLs{}, err
 	}
 	s.m.logins.WithLabelValues(KindNpm, "started").Inc()
-	return NpmURLs{LoginURL: base + "/ui/cli-login/" + pub, DoneURL: base + "/auth/cli/" + poll}, nil
+	return NpmURLs{LoginURL: qname.Page(base, "cli-login/"+pub), DoneURL: base + "/auth/cli/" + poll}, nil
 }
 
 // httpsBase is the base URL without its trailing slash; npm requires both URLs of the start to be absolute https URLs, so another

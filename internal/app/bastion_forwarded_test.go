@@ -40,6 +40,13 @@ func (o *oneBastion) Authenticate(_ context.Context, raw string, req bastionmain
 // that answers what the chain made of the request. The request log's lines are written to the buffer.
 func forwardedChain(t *testing.T, serverProxies []string, egress ...string) (http.Handler, *oneBastion, *bytes.Buffer) {
 	t.Helper()
+	return forwardedChainOn(t, true, serverProxies, egress...)
+}
+
+// forwardedChainOn is forwardedChain on the default endpoint or, with def false, on a further endpoint whose base URL is
+// https://registry.example.com and whose resolver names server.base_url as the web interface's origin, as startEndpoint builds it.
+func forwardedChainOn(t *testing.T, def bool, serverProxies []string, egress ...string) (http.Handler, *oneBastion, *bytes.Buffer) {
+	t.Helper()
 	a := &App{cfg: &config.Config{}, parts: &wiring{}, log: slog.New(slog.DiscardHandler)}
 	a.cfg.Server.BaseURL = "https://quader.example.com"
 	a.cfg.Server.AdditionalBaseURLs = []string{"https://packages.example.com"}
@@ -55,11 +62,16 @@ func forwardedChain(t *testing.T, serverProxies []string, egress ...string) (htt
 		return nil
 	}
 	rt := &endpointRuntime{cfg: config.ResolvedEndpoint{Name: "default", Default: true, BaseURL: a.cfg.Server.BaseURL, TrustedProxies: serverProxies}}
+	var opts []httpserver.ResolverOption
+	if !def {
+		rt.cfg.Name, rt.cfg.Default, rt.cfg.BaseURL = "partners", false, "https://registry.example.com"
+		opts = append(opts, httpserver.WithUIBaseURL(a.cfg.Server.BaseURL))
+	}
 	forwarded, err := a.bastionForwarded(rt, egressOf)
 	if err != nil {
 		t.Fatal(err)
 	}
-	resolver, err := httpserver.NewResolver(serverProxies, a.cfg.Server.BaseURL, a.cfg.Server.AdditionalBaseURLs)
+	resolver, err := httpserver.NewResolver(serverProxies, rt.cfg.BaseURL, a.cfg.Server.AdditionalBaseURLs, opts...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +79,7 @@ func forwardedChain(t *testing.T, serverProxies []string, egress ...string) (htt
 	router := httpserver.NewClientRouter()
 	router.HandleFunc("GET /api/npm/{projectKey}/{repoKey}/{rest...}", func(w http.ResponseWriter, r *http.Request) {
 		info := httpserver.InfoFrom(r.Context())
-		_ = json.NewEncoder(w).Encode(map[string]string{"client": info.Client.String(), "base": info.BaseURL})
+		_ = json.NewEncoder(w).Encode(map[string]string{"client": info.Client.String(), "base": info.BaseURL, "ui": info.UIBaseURL})
 	})
 	var lines bytes.Buffer
 	log := slog.New(slog.NewJSONHandler(&lines, nil))
@@ -87,6 +99,14 @@ func forwardedChain(t *testing.T, serverProxies []string, egress ...string) (htt
 
 func through(t *testing.T, h http.Handler, peer, xff, bst string) (client, base string) {
 	t.Helper()
+	got := answerOf(t, h, peer, xff, bst)
+	return got["client"], got["base"]
+}
+
+// answerOf is what the chain resolved of a request through it: the client, the base URL and the web interface's origin, nil for
+// a request it refused.
+func answerOf(t *testing.T, h http.Handler, peer, xff, bst string) map[string]string {
+	t.Helper()
 	r := httptest.NewRequest(http.MethodGet, "/api/npm/it/npm-all/lodash", nil)
 	r.RemoteAddr = peer + ":40000"
 	r.Header.Set("X-Forwarded-For", xff)
@@ -99,13 +119,13 @@ func through(t *testing.T, h http.Handler, peer, xff, bst string) (client, base 
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
 	if w.Code != http.StatusOK {
-		return "", ""
+		return nil
 	}
 	var got map[string]string
 	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
-	return got["client"], got["base"]
+	return got
 }
 
 // TestR_BAS_017_TheBastionsForwardedHeadersCountOnlyForARecognizedBastionRequest: with the Bastion's address among its
@@ -168,4 +188,25 @@ func TestR_BAS_017_TheBastionsForwardedHeadersCountOnlyForARecognizedBastionRequ
 			t.Errorf("client %s", c)
 		}
 	})
+}
+
+// TestR_EP_005_ABastionsForwardLinksItsOwnPages: a link to a screen of the web interface (httpserver.RequestInfo.Page) names
+// server.base_url on a further endpoint, which serves no web interface; a recognized Bastion request names the Bastion's own host, whose
+// web interface serves the same addresses of a project's packages, on the default endpoint and on a further one (ADR-642, Q-EP-111).
+func TestR_EP_005_ABastionsForwardLinksItsOwnPages(t *testing.T) {
+	const egress, caller = "198.51.100.20", "203.0.113.7"
+	for _, def := range []bool{true, false} {
+		h, _, _ := forwardedChainOn(t, def, nil, egress+"/32")
+		own := answerOf(t, h, "192.0.2.50", "", "")
+		want := "https://registry.example.com"
+		if def {
+			want = "https://quader.example.com"
+		}
+		if own == nil || own["ui"] != "https://quader.example.com" || own["base"] != want {
+			t.Errorf("default %v, an own caller: %v", def, own)
+		}
+		if fwd := answerOf(t, h, egress, caller, forwardedBST); fwd == nil || fwd["ui"] != "https://packages.example.com" || fwd["base"] != fwd["ui"] {
+			t.Errorf("default %v, a Bastion's forward: %v", def, fwd)
+		}
+	}
 }

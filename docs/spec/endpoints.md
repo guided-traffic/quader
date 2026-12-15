@@ -415,10 +415,11 @@ An endpoint serves only the route families of its `surface`:
   `__Host-` cookies are bound to `server.base_url` (R-AUTH-003, Q-AUTH-2), so a sign-in started on
   another host could not complete there. A further endpoint that lists `ui` stops startup with
   `surface_not_supported`. Session cookies are not evaluated on any endpoint without `ui`
-  (R-EP-010). A protocol answer of a further endpoint that links a screen (`LinkBuilder.Page`) names `server.base_url`, never its
-  own base URL ([ADR-642](../decisions.md#adr-642--a-protocol-answer-links-a-screen-of-the-web-interface-through-the-host-on-the-origin-that-serves-it);
-  the subtest `R-EP-005 the web interface is at …` of `TestBaseURL` in [addr_test.go](../../internal/httpserver/addr_test.go), unit,
-  microseconds).
+  (R-EP-010). Every link Quader hands a client or a person to a screen is built by `qname.Page` on the request's
+  `UIBaseURL` (a format's through `LinkBuilder.Page`, everything else through `RequestInfo.Page`): on a further endpoint
+  `server.base_url`, never its own base URL ([ADR-642](../decisions.md#adr-642--a-protocol-answer-links-a-screen-of-the-web-interface-through-the-host-on-the-origin-that-serves-it),
+  [Q-EP-111](#q-ep-111--every-link-to-a-screen-is-built-on-the-web-interfaces-origin-below-ui); the subtest
+  `R-EP-005 the web interface is at …` of `TestBaseURL` in [addr_test.go](../../internal/httpserver/addr_test.go), unit, microseconds).
 - **`api` on a further endpoint** serves the management API to token callers. Its content
   operations are subject to the endpoint's exposure (R-EP-014); its capability operations need the
   capability as everywhere. Startup logs a warning that names the endpoint when `api` or
@@ -3139,6 +3140,40 @@ owner objects.
 
 **Choice:** (a). **Applied in the spec:** R-EP-023; [formats/ollama.md](formats/ollama.md) Q-OLL-6; ADR-383.
 
+### Q-EP-111 · Every link to a screen is built on the web interface's origin, below `/ui/`
+
+Status: **Decided by the development agent** on 2026-12-15 (package LO-140) — selected from the options below; it stands until the
+owner objects. It extends ADR-642 from NuGet's licence link to every link to a screen.
+
+Context: npm's search, Hugging Face's model URL and the delivery rules' refusal built their page links by hand on the response base
+URL; npm's and Hugging Face's without `/ui/`, which the router answers `404`, and all of them on a further endpoint's own host, which
+serves no web interface (Q-EP-13). The limits' refusal, the authentication stage's hints and npm's and the device's login did the same.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One builder, `qname.Page(<UIBaseURL>, <route>)`, reached through `LinkBuilder.Page` and `RequestInfo.Page` (chosen) | One place knows `/ui/` and the origin; a further endpoint's link names `server.base_url`, a Bastion's forward the Bastion's own pages (ADR-642) | Each caller still spells its route; a further endpoint's answer names `server.base_url` ([H-3785](#h-3785--an-answer-on-a-further-endpoint-names-serverbase_url)) |
+| (b) Fix each link where it is built | No new function | The next link repeats the mistake |
+
+**Choice:** (a). Where each link points:
+
+| Link | Route below `/ui/` | Through |
+|---|---|---|
+| npm's search `links.npm` | `projects/<project>/packages/npm/<name>` | `LinkBuilder.Page` ([formats/npm.md](formats/npm.md) Q-NPM-116) |
+| Hugging Face's model and commit URL, a `302` | `projects/<project>/packages/huggingface/<org>/<name>[@<commit>]` | `LinkBuilder.Page` ([formats/huggingface.md](formats/huggingface.md) Q-HF-129) |
+| NuGet's `licenseUrl` of an unserved licence file | `projects/<project>/packages/nuget/<id>@<version>` | `LinkBuilder.Page` (Q-NUGET-199) |
+| The delivery rules' "Ask for it at" | `projects/<project>/repositories/<repo>/upstream?name=<name>` | `LinkBuilder.Page`, `RequestInfo.Page` ([remote-curation.md](remote-curation.md) Q-CUR-285) |
+| The limits' "Your limits" | `user-settings/usage` | `RequestInfo.Page` |
+| A dormant owner's sign-in, an unknown Ollama key | `` (the start), `user-settings/ollama-keys` | `RequestInfo.Page` |
+| npm's `loginUrl`, the device's `verification_uri` | `cli-login/<id>`, `device` | `UIBaseURL`; npm's `doneUrl` (`/auth/cli/…`, family `ui`) on the same origin |
+| The vulnerability and the signature gates' "Details" | `vulnerabilities/…`, `projects/<project>/repositories/<repo>/files/<path>` | `server.base_url`, unchanged |
+
+**Applied in the spec:** R-EP-005; [formats/npm.md](formats/npm.md) R-NPM-037; [formats/huggingface.md](formats/huggingface.md) R-HF-037;
+[remote-curation.md](remote-curation.md) R-CUR-004; [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-034. Code:
+`Page` of [address.go](../../internal/qname/address.go) and [context.go](../../internal/httpserver/context.go). Tests:
+`TestR_EP_005_ARefusalLinksAPageOnTheWebInterfacesOrigin`, `TestR_EP_005_ABastionsForwardLinksItsOwnPages` (unit, microseconds); the
+pages a browser opens, `OpenPage` of [replica.go](../../test/integration/testenv/replica.go) (`npm`, `huggingfacelocal`, a request
+each).
+
 ## What this does not cover
 
 ### H-57 · A further endpoint runs with every credential of a `web` replica
@@ -3213,3 +3248,12 @@ the Ollama format's blob declares it (package OL-2). The `Location` of a blob ca
 that one blob with the credential's rights until the grant ends or the credential is revoked, which ends it at its next use within the bound of
 R-AUTH-023. Ollama's server log can hold the URL with its query, as Go prints a failed request's URL [I]. What makes it real: a log or a
 proxy log shared beyond the people who may read the model.
+
+### H-3785 · An answer on a further endpoint names `server.base_url`
+
+Component: the links to a screen of the web interface (Q-EP-111). Subject: the host of `server.base_url`. Live on every further endpoint:
+npm's search (`links.npm`), Hugging Face's model and commit URL, NuGet's link to an unserved licence file, a delivery refusal's "Ask for
+it at", the limits' "Your limits" and the hint of a dormant owner's token name the default endpoint's host, where an endpoint's
+documents otherwise name only its own (R-NPM-048). A caller of an endpoint for customers learns the address of the web interface and the
+management API's host, which is no credential and grants nothing. A Bastion's caller reads the Bastion's host instead. What makes it real:
+a `server.base_url` whose name itself is meant to stay inside the operator's network.

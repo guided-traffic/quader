@@ -31,6 +31,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/qname"
 	rc "github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	rulestore "github.com/guided-traffic/quader/internal/remotecuration/rules/store"
 
 	"github.com/guided-traffic/quader/internal/audit"
@@ -212,9 +213,9 @@ type Caller struct {
 	// Received is when the request arrived; a download that waits for its malware verdict waits until malware.download_wait
 	// after it (R-MAL-014, Q-MAL-29). The zero time is the moment the gate asks.
 	Received time.Time
-	// BaseURL is the response base URL, without a trailing slash: the origin of the link in the text of a refusal of the delivery
-	// rules (R-CUR-004).
-	BaseURL string
+	// Page builds the link in the text of a refusal of the delivery rules (R-CUR-004): a page of the web interface on its origin
+	// (httpserver.RequestInfo.Page, endpoints.md Q-EP-111); nil names the page's path alone.
+	Page rules.Page
 	// Recheck authenticates the request's credential again and begins a holder on
 	// the index the replica holds now, with the key made known. A deploy decides
 	// again after its body arrived, and that decision must see a grant removed, a

@@ -107,7 +107,7 @@ func (f *Format) handleSearch(ctx context.Context, rq *formats.Request, w http.R
 		return err
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	return writeJSON(w, http.StatusOK, renderSearch(rq.Host.Links(rq).Base(), hits, total, time.Now()))
+	return writeJSON(w, http.StatusOK, renderSearch(rq.Host.Links(rq).Page, hits, total, time.Now()))
 }
 
 // searchMember is one repository a search reads: the repository the client addressed, or a member of the plan of the virtual one.
@@ -516,14 +516,15 @@ type searchScore struct {
 }
 
 // renderSearch renders the answer (R-NPM-037). scope is the scope without "@", "unscoped" for an unscoped name, as the public
-// registry writes it; links.npm is the package's page in the project of the repository that supplied it. Quader keeps no quality,
-// popularity or maintenance figures: the three details are 1, so a client that weighs them keeps the text's order (Q-NPM-99).
-func renderSearch(base string, hits []shownHit, total int, now time.Time) searchResult {
+// registry writes it; links.npm is the package's page in the project of the repository that supplied it, built by page
+// (formats.LinkBuilder.Page, Q-NPM-116). Quader keeps no quality, popularity or maintenance figures: the three details are 1, so a client
+// that weighs them keeps the text's order (Q-NPM-99).
+func renderSearch(page func(route string) string, hits []shownHit, total int, now time.Time) searchResult {
 	out := searchResult{Objects: make([]searchResultObject, 0, len(hits)), Total: total, Time: now.UTC().Format("2006-01-02T15:04:05.000Z")}
 	for _, h := range hits {
 		pkg := searchPackage{
 			Name: h.Name, Scope: "unscoped", Version: h.Version, Description: h.Description, Keywords: h.Keywords,
-			Links: map[string]string{"npm": packagePage(base, h.project, h.Name)}, Maintainers: make([]searchUser, 0, len(h.Maintainers)),
+			Links: map[string]string{"npm": page(packageRoute(h.project, h.Name))}, Maintainers: make([]searchUser, 0, len(h.Maintainers)),
 		}
 		if pkg.Keywords == nil {
 			pkg.Keywords = []string{}
@@ -549,11 +550,11 @@ func renderSearch(base string, hits []shownHit, total int, now time.Time) search
 	return out
 }
 
-// packagePage is the address of a package's page in a project: "<base>/projects/<project>/packages/npm/<name>", every segment
-// escaped.
-func packagePage(base, project, name string) string {
+// packageRoute is the route of a package's page in a project, "projects/<project>/packages/npm/<name>", every segment escaped: a
+// scoped name is two segments, as the web interface's routes read it.
+func packageRoute(project, name string) string {
 	var b strings.Builder
-	b.WriteString(base + "/projects/" + url.PathEscape(project) + "/packages/npm")
+	b.WriteString("projects/" + url.PathEscape(project) + "/packages/" + string(ID))
 	for _, seg := range strings.Split(name, "/") {
 		b.WriteString("/" + url.PathEscape(seg))
 	}

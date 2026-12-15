@@ -83,7 +83,7 @@ func (h hostLogins) StartWeb(ctx context.Context, rq *formats.Request) (string, 
 	}
 	info := httpserver.InfoFrom(ctx)
 	out, err := svc.StartNpm(ctx, clilogin.NpmStart{
-		Repository: rq.Addressed().String(), BaseURL: info.BaseURL, Addr: info.Client, UserAgent: rq.UserAgent(),
+		Repository: rq.Addressed().String(), UIBaseURL: info.UIBaseURL, Addr: info.Client, UserAgent: rq.UserAgent(),
 	})
 	return out.LoginURL, out.DoneURL, err
 }

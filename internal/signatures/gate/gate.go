@@ -645,8 +645,8 @@ func (g *Gate) pageOf(d Download) string {
 	for i, s := range segs {
 		segs[i] = url.PathEscape(s)
 	}
-	return strings.TrimRight(g.o.BaseURL, "/") + "/ui/projects/" + url.PathEscape(d.Addressed.Name.Project) + "/repositories/" +
-		url.PathEscape(d.Addressed.Name.Key) + "/files/" + strings.Join(segs, "/")
+	return qname.Page(g.o.BaseURL, "projects/"+url.PathEscape(d.Addressed.Name.Project)+"/repositories/"+
+		url.PathEscape(d.Addressed.Name.Key)+"/files/"+strings.Join(segs, "/"))
 }
 
 // PendingText is the text of the pending answer of R-SIG-068; artifact is the artifact in its client's words.

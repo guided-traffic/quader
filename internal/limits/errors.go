@@ -27,7 +27,8 @@ type refusal struct {
 	retry   time.Duration
 	ceiling CeilingClass
 	signed  bool
-	baseURL string
+	// usage is the address of the caller's page of their limits, "" for none.
+	usage string
 	// forward is set for a recognized forward of a Bastion (errs.BastionForward): the refusal reaches a caller of the Bastion, so
 	// it names neither the place of the main installation that refused nor a page of the main installation (bastion.md R-BAS-099
 	// row 7). The figure, the limit, the window and the wait stay: they are the caller's own.
@@ -56,8 +57,8 @@ func (r refusal) err() *errs.Error {
 		opts = append(opts, errs.WithExtension("windowSeconds", int64(r.window/time.Second)))
 	}
 	detail := r.detail(retry)
-	if r.signed && r.baseURL != "" && !r.forward {
-		detail += " Your limits: " + r.baseURL + "/ui/user-settings/usage"
+	if r.signed && r.usage != "" && !r.forward {
+		detail += " Your limits: " + r.usage
 	}
 	return errs.E(errs.RateLimited, r.code, detail, opts...)
 }

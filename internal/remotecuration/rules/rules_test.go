@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/httpserver"
 	rc "github.com/guided-traffic/quader/internal/remotecuration"
 )
 
@@ -224,21 +225,23 @@ func TestR_CUR_002_TheSearchGuard(t *testing.T) {
 	}
 }
 
-// TestR_CUR_004_TheRefusalsText holds the text of a refusal and its error (R-CUR-004).
+// TestR_CUR_004_TheRefusalsText holds the text of a refusal and its error (R-CUR-004): the page to ask on is the one the request's
+// page builder names, on the web interface's origin, which a further endpoint's own base URL is not (Q-CUR-285, Q-EP-111).
 func TestR_CUR_004_TheRefusalsText(t *testing.T) {
 	r := &Refusal{Name: "left-pad", Version: "1.3.0", Reason: rc.ReasonBlocked}
 	r.Repo.Project, r.Repo.Key = "web", "npm-remote"
+	page := httpserver.RequestInfo{BaseURL: "https://packages.example.com", UIBaseURL: "https://q.example"}.Page
 	want := "left-pad 1.3.0 is not allowed in web/npm-remote: blocked by a rule of the repository. Ask for it at " +
 		"https://q.example/ui/projects/web/repositories/npm-remote/upstream?name=left-pad."
-	if got := r.Text("https://q.example"); got != want {
+	if got := r.Text(page); got != want {
 		t.Errorf("text\n%s\nwant\n%s", got, want)
 	}
 	r.Version, r.Reason, r.Name = "", rc.ReasonNotAllowed, "@acme/ui"
-	if got := r.Text("https://q.example"); !strings.Contains(got, "@acme/ui any version is not allowed") ||
+	if got := r.Text(page); !strings.Contains(got, "@acme/ui any version is not allowed") ||
 		!strings.Contains(got, "delivers only what is allowed") || !strings.Contains(got, "name=%40acme%2Fui") {
 		t.Errorf("text %s", got)
 	}
-	err := r.Err("https://q.example")
+	err := r.Err(page)
 	if got, ok := RefusalOf(err); !ok || got != r {
 		t.Fatal("the refusal is not the error's cause")
 	}

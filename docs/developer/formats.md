@@ -269,6 +269,11 @@ now as the request's, and decides every remembered write again on a new index
 was arriving refuses the write, the new decisions are the ones recorded, and the request decides on the new index from then on, so
 `Claim` and `AutoClaim` in the transaction see it too.
 
+A link an answer hands a person to a screen of the web interface (npm's `links.npm`, Hugging Face's redirect, NuGet's licence page, a
+delivery refusal's "Ask for it at") is `rq.Host.Links(rq).Page(route)`, never `Base()` and a hand-written path: the screens live below
+`/ui/` on the web interface's origin, which on a further endpoint is `server.base_url`, not the response base URL
+([Q-EP-111](../spec/endpoints.md#q-ep-111--every-link-to-a-screen-is-built-on-the-web-interfaces-origin-below-ui)).
+
 ## The storage hooks
 
 The item store ([items.md](items.md)) runs `items.Hooks` inside the transaction of a commit and of a removal. `formathost.Hooks` is the implementation:

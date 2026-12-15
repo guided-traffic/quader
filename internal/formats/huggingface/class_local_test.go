@@ -208,24 +208,25 @@ func TestR_HF_036_ACommitIsRemovedWholeAndNotWhileNamed(t *testing.T) {
 }
 
 // TestR_HF_037_TheModelsAndTheCommitsURLRedirectToTheirPages: the model's URL create_repo answers and the commit URL hf upload prints
-// redirect a browser to the model's and the commit's page of the addressed repository's project, on a local and on a remote repository,
-// whether or not the model exists (R-HF-021, R-HF-037). Unit tier, milliseconds, no data.
+// redirect a browser to the model's and the commit's page of the addressed repository's project, below /ui/ on the web interface's
+// origin the host's Page names, on a local and on a remote repository, whether or not the model exists (R-HF-021, R-HF-037, Q-HF-129).
+// Unit tier, milliseconds, no data.
 func TestR_HF_037_TheModelsAndTheCommitsURLRedirectToTheirPages(t *testing.T) {
 	remote := remoteHost(upstream(), formattest.HostOptions{})
 	for _, h := range []*formattest.Host{localHost(t), remote} {
-		base := "/projects/" + h.Ref().Name.Project + "/packages/huggingface/acme/tiny"
+		page := formattest.DefaultBaseURL + "/ui/projects/" + h.Ref().Name.Project + "/packages/huggingface/"
 		for p, want := range map[string]string{
-			testModel:                           base,
-			testModel + "/commit/" + keptCommit: base + "@" + keptCommit,
-			"acme/nope":                         "/projects/" + h.Ref().Name.Project + "/packages/huggingface/acme/nope",
+			testModel:                           page + "acme/tiny",
+			testModel + "/commit/" + keptCommit: page + "acme/tiny@" + keptCommit,
+			"acme/nope":                         page + "acme/nope",
 		} {
 			resp := get(t, h, http.MethodGet, p)
-			if loc := resp.Header().Get("Location"); resp.Code != http.StatusFound || !strings.HasSuffix(loc, want) {
-				t.Errorf("%s %s: %d to %q, want 302 to …%s", h.Ref().Class, p, resp.Code, loc, want)
+			if loc := resp.Header().Get("Location"); resp.Code != http.StatusFound || loc != want {
+				t.Errorf("%s %s: %d to %q, want 302 to %s", h.Ref().Class, p, resp.Code, loc, want)
 			}
 		}
 	}
-	if got := pageURL("https://q.example", "ml", "a b/c", ""); got != "https://q.example/projects/ml/packages/huggingface/a%20b/c" {
-		t.Errorf("pageURL escapes to %s", got)
+	if got := pageRoute("ml", "a b/c", ""); got != "projects/ml/packages/huggingface/a%20b/c" {
+		t.Errorf("pageRoute escapes to %s", got)
 	}
 }

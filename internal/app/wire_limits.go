@@ -70,15 +70,8 @@ func (a *App) wireDownloadLimits(ctx context.Context, in infra) (downloadLimitsA
 	o := limits.Options{
 		Index: idx.get, Replica: a.id.Instance, FlushInterval: cfg.FlushInterval, LeaseTTL: cfg.Parallel.Lease,
 		ParallelWait: cfg.Parallel.Wait, MinPacing: cfg.Pacing.MinBytesPerSecond, Usage: buf, Blocks: st, Metrics: metrics,
-		Log: log,
-		// The "Your limits" link of a refusal (R-LIM-020) names the base URL the caller reached the installation by: its
-		// endpoint's, else the instance's.
-		BaseURL: func(ctx context.Context) string {
-			if b := httpserver.InfoFrom(ctx).BaseURL; b != "" {
-				return b
-			}
-			return a.cfg.Server.BaseURL
-		},
+		Log:  log,
+		Page: pageOn(a.cfg.Server.BaseURL),
 		Share: func() int {
 			if f := share.Load(); f != nil {
 				return (*f)()
@@ -382,4 +375,16 @@ func (a *App) registerLimitsJobs(r *jobs.Registry) {
 		spec.Schedule, spec.Disabled = t.Schedule, !t.Enabled
 	}
 	r.RegisterTask(usage.TaskCleanup, spec)
+}
+
+// pageOn builds a page of the web interface for a link a refusal hands its caller, as the "Your limits" link of R-LIM-020: on the web
+// interface's origin the request's endpoint resolved (httpserver.RequestInfo.Page, Q-EP-111), server.base_url on a further endpoint;
+// outside a request on serverBase.
+func pageOn(serverBase string) func(ctx context.Context, route string) string {
+	return func(ctx context.Context, route string) string {
+		if info := httpserver.InfoFrom(ctx); info.UIBaseURL != "" {
+			return info.Page(route)
+		}
+		return qname.Page(serverBase, route)
+	}
 }

@@ -25,6 +25,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/vuln"
 	"github.com/guided-traffic/quader/internal/vuln/advisory"
@@ -532,14 +533,13 @@ func missingText(b vuln.Block, ecosystem string) string {
 // source, because the installation's advisory page answers the 404 of a missing advisory to whoever reads no finding of it
 // (Q-VULN-341, Q-VULN-342); the report otherwise.
 func link(baseURL string, d Download) string {
-	base := strings.TrimRight(baseURL, "/")
 	switch {
 	case d.Block.FindingID != "":
-		return base + "/ui/vulnerabilities/findings/" + url.PathEscape(d.Block.FindingID)
+		return qname.Page(baseURL, "vulnerabilities/findings/"+url.PathEscape(d.Block.FindingID))
 	case d.Block.AdvisoryID != "":
 		return advisory.SourceIn(d.Ecosystem, d.Block.AdvisoryID).URL
 	}
-	return base + "/ui/vulnerabilities"
+	return qname.Page(baseURL, "vulnerabilities")
 }
 
 // oneLine replaces control characters, so that a package name cannot split a header or a line of a body.

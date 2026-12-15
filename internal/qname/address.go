@@ -166,3 +166,14 @@ const FilesProtocol = "/files/{project}/{key}/"
 
 // FilesBase is the base path of the raw files of a repository, "/files/<project>/<key>/".
 func FilesBase(r Repo) string { return ProtocolBase(FilesProtocol, r) }
+
+// UIMount is the path the web interface is served below (webui.MountPath).
+const UIMount = "/ui/"
+
+// Page is the address of a screen of the web interface, "<ui>/ui/<route>" (endpoints.md R-EP-005, Q-EP-111): every link Quader hands a
+// client or a person to a screen is built here, on the origin ui of the web interface the request resolved
+// (httpserver.RequestInfo.UIBaseURL), a format's through its link builder's Page. route is the screen's address below a locale, its
+// segments escaped by the caller; /ui/<route> redirects to the reader's locale. An empty ui gives the path alone.
+func Page(ui, route string) string {
+	return strings.TrimSuffix(ui, "/") + UIMount + route
+}

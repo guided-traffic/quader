@@ -8,6 +8,7 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -433,4 +434,58 @@ func (s *Stack) DoAt(addr, host, method, path, token string, body any, hdr ...st
 		}
 	}
 	return a
+}
+
+// Redirect sends a GET to the replica's default endpoint, with an optional bearer token, without following a redirect: the status and
+// the Location of the answer.
+func (s *Stack) Redirect(r *Replica, path, token string) (int, string) {
+	s.tb.Helper()
+	status, hdr := s.getOnce(r, path, token)
+	return status, hdr.Get("Location")
+}
+
+// getOnce is a GET on the replica's default endpoint that follows no redirect: the status and the headers, the body read and closed.
+func (s *Stack) getOnce(r *Replica, path, token string) (int, http.Header) {
+	tb := s.tb
+	tb.Helper()
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, s.Origin(r.Addr("default"))+path, nil)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	req.Host = DefaultHost
+	req.Header.Set("Accept-Language", "en")
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	c := *s.client()
+	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	res, err := c.Do(req)
+	if err != nil {
+		tb.Fatalf("GET %s: %v", path, err)
+	}
+	defer res.Body.Close()
+	_, _ = io.Copy(io.Discard, res.Body)
+	return res.StatusCode, res.Header
+}
+
+// OpenPage follows a link a protocol answer hands a person to a screen of the web interface (endpoints.md R-EP-005, Q-EP-111) on the
+// replica's default endpoint, as a browser would: the link must name the default endpoint's host and lie below /ui/, its route
+// redirects to the reader's locale, and the page there answers 200 with an HTML document. It fails the test otherwise and returns the
+// path the page answered at.
+func (s *Stack) OpenPage(r *Replica, link string) string {
+	tb := s.tb
+	tb.Helper()
+	u, err := url.Parse(link)
+	if err != nil || u.Host != DefaultHost || !strings.HasPrefix(u.Path, "/ui/") {
+		tb.Fatalf("the link %q is no page of the web interface on %s", link, DefaultHost)
+	}
+	status, hdr := s.getOnce(r, u.RequestURI(), "")
+	at := hdr.Get("Location")
+	if status != http.StatusFound || !strings.HasPrefix(at, "/ui/en/") {
+		tb.Fatalf("GET %s: %d to %q, want 302 to the page below /ui/en/", u.RequestURI(), status, at)
+	}
+	if status, hdr := s.getOnce(r, at, ""); status != http.StatusOK || !strings.HasPrefix(hdr.Get("Content-Type"), "text/html") {
+		tb.Fatalf("GET %s: %d %s, want the web interface's page", at, status, hdr.Get("Content-Type"))
+	}
+	return at
 }

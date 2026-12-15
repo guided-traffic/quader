@@ -17,7 +17,7 @@ import (
 // (bastion.md R-BAS-114, Q-BAS-387).
 func TestR_BAS_114_ADeliveryRefusalThroughABastionNamesNoMemberAndNoPage(t *testing.T) {
 	ref := &Refusal{Repo: qname.Repo{Project: "web", Key: "npm-remote"}, Name: "left-pad", Version: "1.3.0", Reason: rc.ReasonNotAllowed}
-	err := ref.Err("https://packages.example.com")
+	err := ref.Err(nil)
 	r := httptest.NewRequest(http.MethodGet, "/api/npm/web/npm-all/left-pad", nil)
 	own, _ := errs.ProblemFor(r, err, "")
 	fwd, _ := errs.ProblemFor(r.WithContext(errs.WithBastionForward(r.Context())), err, "")

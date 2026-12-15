@@ -13,6 +13,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/journal"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // ndjson is a commit's body as huggingface_hub writes it: one JSON object of a key and a value per line.
@@ -46,6 +47,14 @@ func TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes(t *testing.T) {
 	}
 	if status, _, body := do(http.MethodPost, "api/repos/create", e.writer, create); status != http.StatusConflict || !strings.Contains(body, `"url":"`) {
 		t.Errorf("create_repo again: %d %s, want 409 with the url", status, body)
+	}
+	// The model's URL a person copies from the client's output redirects to the model's page on the web interface, which a browser
+	// opens (R-HF-037, Q-HF-129).
+	if status, loc := e.st.Redirect(e.r, base+model, e.token); status != http.StatusFound ||
+		loc != "http://"+testenv.DefaultHost+"/ui/projects/"+project+"/packages/huggingface/"+model {
+		t.Errorf("the model's URL: %d to %q", status, loc)
+	} else {
+		e.st.OpenPage(e.r, loc)
 	}
 	preupload := map[string]any{"files": []map[string]any{
 		{"path": "README.md", "sample": base64.StdEncoding.EncodeToString([]byte("# tiny\n")), "size": 7},

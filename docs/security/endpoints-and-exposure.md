@@ -154,6 +154,7 @@ The gaps of the spec pages whose mechanism this page describes:
 - [H-59](../spec/endpoints.md#h-59--traffic-routed-to-the-default-endpoints-port-bypasses-exposure): traffic routed to the default endpoint's port bypasses exposure.
 - [H-60](../spec/endpoints.md#h-60--package-level-metadata-reveals-activity-of-hidden-versions): package-level metadata reveals activity of hidden versions.
 - [H-61](../spec/endpoints.md#h-61--exposure-follows-the-members-of-an-addressed-virtual-repository): exposure follows the members of an addressed virtual repository.
+- [H-3785](../spec/endpoints.md#h-3785--an-answer-on-a-further-endpoint-names-serverbase_url): an answer on a further endpoint names `server.base_url` in its links to a screen.
 
 ### H-166 · A job that acts on behalf of a request decides without the request's endpoint
 
