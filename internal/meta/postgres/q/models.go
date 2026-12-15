@@ -2698,6 +2698,8 @@ type TfDocSet struct {
 	Listed     int32
 	License    string
 	LicenseUrl string
+	NotServed  []string
+	Resumes    int32
 }
 
 type TfFile struct {

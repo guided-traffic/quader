@@ -12,8 +12,8 @@ import (
 //	hashicorp/null  the overview, the resource "resource", the data source "data_source" and the guide "upgrade"
 //	acme/tiny       the overview, the resource "item" and the guide "missing", which the index lists and the host answers 404 for
 //
-// Mode.DocsFail makes every page of a provider but its overview answer 500; Mode.DocsWithheld answers its index as one of a provider
-// whose source has no OSI-approved licence.
+// Mode.DocsFail makes every page of a provider but its overview answer 500, Mode.DocsRefuse 403; Mode.DocsWithheld answers its index as
+// one of a provider whose source has no OSI-approved licence.
 
 // docPage is one page of a provider's documentation in the stub's corpus.
 type docPage struct {
@@ -95,6 +95,8 @@ func (s *Server) serveDocs(w http.ResponseWriter, _ *http.Request, seg []string)
 			writeText(w, http.StatusNotFound, "not found")
 		case pg.dir != "" && listed(s.Mode().DocsFail, p.name()):
 			writeText(w, http.StatusInternalServerError, "the test upstream fails this page")
+		case pg.dir != "" && listed(s.Mode().DocsRefuse, p.name()):
+			writeText(w, http.StatusForbidden, "the test upstream refuses this page")
 		default:
 			w.Header().Set("Content-Type", "text/markdown")
 			_, _ = w.Write([]byte(docMarkdown(p, v.version, pg)))

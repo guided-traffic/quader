@@ -108,7 +108,7 @@ flowchart LR
 | [signatures.go](../../internal/formats/terraform/signatures.go) | The publisher's signature over its `SHA256SUMS` (role `publisher`) and a remote's upstream signature over the stored one (role `registry`), the gate's kinds, the remote's `SHA256SUMS` as the document that covers its zips (`Covering`), every module archive and provider zip attested, a remote's below `mirror/` included ([signatures.md](../spec/signatures.md) R-SIG-002, R-SIG-044, R-SIG-063, Q-SIG-440, Q-SIG-499) |
 | [providerdocs/](../../internal/formats/terraform/providerdocs/read.go) | The documentation's reader (R-TF-023): `Read` over `untrusted.NewTarGz`, the two layouts and their kinds, `FrontMatter` (a subset of YAML, nothing resolved), `Callouts` (`->`, `~>`, `!>` as quotes), `Index` (the groups by kind, subcategory, slug); the fixture of `testdata` is `tfplugindocs`' output for terraform-provider-null v3.2.4 |
 | [providerdocs/fetch.go](../../internal/formats/terraform/providerdocs/fetch.go) | The OpenTofu Registry's documentation (R-TF-024): `SourceOf` (which origin has a source), `ParseIndex` (the entries in the screen's order, `MaxPages`, the licence, a withheld version), `Source.Index` and `Source.Page` over a `Getter` with their bounds, `RegistryPage` (an error page is not served) |
-| [internal/formatdata/terraform/docs_fetch.go](../../internal/formatdata/terraform/docs_fetch.go) | The job `terraform-provider-docs`: `ProviderDocsHandler`, its pace, batches and outcomes; `QueueProviderDocs`, `startRegistrySet` and `addRegistryPages` are in [docs.go](../../internal/formatdata/terraform/docs.go) |
+| [internal/formatdata/terraform/docs_fetch.go](../../internal/formatdata/terraform/docs_fetch.go) | The job `terraform-provider-docs`: `ProviderDocsHandler`, its pace, batches and outcomes; `QueueProviderDocs`, `startRegistrySet`, `addRegistryPages` and `ResumePort` (the entry of the task `describe`) are in [docs.go](../../internal/formatdata/terraform/docs.go) |
 | [internal/formatdata/terraform/docs.go](../../internal/formatdata/terraform/docs.go), [internal/api/v1/terraform_docs.go](../../internal/api/v1/terraform_docs.go) | The set's statements (`putDocSet`, `DocHead`, `DocIndex`, `DocPage`); the two operations, the candidates of a virtual repository by `docsCandidates` with the wiki's check per member, the page rendered by `readme` with a strong ETag |
 | [web/…/terraform-docs.ts](../../web/src/app/views/packages/terraform-docs.ts), [terraform-docs-model.ts](../../web/src/app/views/packages/terraform-docs-model.ts) | The tab **Documentation** of a provider version: the index with its filter from 12 pages, one page per `?doc=<kind>/<slug>` |
 | [view.go](../../internal/formats/terraform/view.go), [cleanup.go](../../internal/formats/terraform/cleanup.go) | The package view (precedence, stored versions; the details of a version: a module's archive, a provider's protocols, platforms with file, `zh:` and `h1:`, `signedBy` and `keyId`) and the release line of the cleanup |
@@ -157,7 +157,10 @@ flowchart LR
   transaction (`QueueProviderDocs`: queue `index`, coalesced per version, skipped while the set is complete) for a provider whose origin
   `providerdocs.SourceOf` knows: only `registry.opentofu.org`, read from `api.opentofu.org`, an extra host of the preset (Q-TF-94).
   `ProviderDocsHandler` ([docs_fetch.go](../../internal/formatdata/terraform/docs_fetch.go)) asks through `Host.BackgroundUpstream`:
-  the index, then each page not held, one at a time and `docsPace` apart, written `docsBatch` at a time.
+  the index, then each page neither held nor kept as not served, one at a time and `docsPace` apart, written `docsBatch` at a time. A
+  page the upstream does not serve goes into `not_served` and out of `listed`, for good (Q-TF-117). A set whose job ended after its
+  attempts is taken up by the task `describe` (`ResumePort` in [docs.go](../../internal/formatdata/terraform/docs.go), Q-TF-116): at most
+  five times without a run adding a page (`resumes`).
 
 ```mermaid
 sequenceDiagram
@@ -169,11 +172,12 @@ sequenceDiagram
   M->>Q: QueueProviderDocs (same tx)
   Q->>H: run
   H->>U: index.json
-  H->>D: startRegistrySet (listed, licence) → held slugs
-  loop each page not held, 50 ms apart
+  H->>D: startRegistrySet (listed less not_served, licence) → held, not served
+  loop each page neither, 50 ms apart
     H->>U: <kind>s/<name>.md
   end
-  H->>D: addRegistryPages per 50 (pages += n, listed -= not served)
+  H->>D: addRegistryPages per 50 (pages += n, listed -= not served, resumes = 0)
+  Note over Q,D: job ended after its attempts, set in part: describe's ResumePort queues it again, resumes += 1, at most 5
 ```
 | [module_location.go](../../internal/formats/terraform/module_location.go) | A remote module's location: `parseModuleSource` (every form as both clients' detection and go-getter read it, or refused with the reason, Q-TF-100), `parseGitHubLocation` (the GitHub forms Q-TF-60 translates), the codeload address, `withDirectory` (`//<dir>` before the grant), `quoteLocation` (a location in a problem, without query and user information) |
 | [remote_modules.go](../../internal/formats/terraform/remote_modules.go) | The remote's module documents: the upstream's addresses below `modules.v1`, `acceptLocation` (the download answer as `{"location":…}`), `prepareModule` (the URL map of each source), `moduleSourceRequest` (the archive's and the refs' requests, built from the stored location), the archive's gate (`moduleBeforeArtifact`, `gitCommitOf`), `acceptModuleArchive` (the reader by the first request: Git's pack, codeload's rewrite, an archive as served) and the inspection of the stored archive, tar.gz or zip |

@@ -68,13 +68,14 @@ WITH added AS (
 )
 UPDATE tf_doc_sets d
    SET pages = d.pages + (SELECT count(*) FROM added)::int,
-       listed = GREATEST(d.listed - $1::int, d.pages + (SELECT count(*) FROM added)::int)
+       listed = GREATEST(d.listed - cardinality($1::text[]), d.pages + (SELECT count(*) FROM added)::int),
+       not_served = d.not_served || $1::text[], resumes = 0
  WHERE d.repo_id = $2::bigint AND d.name = $3::text AND d.version = $4::text
    AND d.source = 'registry'
 `
 
 type TerraformAddDocPagesParams struct {
-	NotServed     int32
+	NotServed     []string
 	RepoID        int64
 	Name          string
 	Version       string
@@ -88,7 +89,8 @@ type TerraformAddDocPagesParams struct {
 }
 
 // Pages of a registry set as the job fetched them (R-TF-024): a page the set holds already stays; the head counts what the set holds
-// after the statement. listed drops by the pages the upstream did not serve.
+// after the statement. listed drops by the pages the upstream did not serve, which not_served keeps (Q-TF-117). A write is progress, so
+// the task describe may take the set up again five times from here (Q-TF-116).
 func (q *Queries) TerraformAddDocPages(ctx context.Context, arg TerraformAddDocPagesParams) (int64, error) {
 	result, err := q.db.Exec(ctx, terraformAddDocPages,
 		arg.NotServed,
@@ -496,6 +498,40 @@ func (q *Queries) TerraformDocEntries(ctx context.Context, arg TerraformDocEntri
 	return items, nil
 }
 
+const terraformDocNotServed = `-- name: TerraformDocNotServed :many
+SELECT unnest(d.not_served)::text AS page FROM tf_doc_sets d
+ WHERE d.repo_id = $1::bigint AND d.name = $2::text AND d.version = $3::text
+   AND d.source = 'registry'
+`
+
+type TerraformDocNotServedParams struct {
+	RepoID  int64
+	Name    string
+	Version string
+}
+
+// The pages of a registry set the upstream did not serve, as "<kind>/<slug>" (Q-TF-117): what a further run of the fetch neither asks
+// for again nor counts in listed. No row when the version has no set.
+func (q *Queries) TerraformDocNotServed(ctx context.Context, arg TerraformDocNotServedParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, terraformDocNotServed, arg.RepoID, arg.Name, arg.Version)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var page string
+		if err := rows.Scan(&page); err != nil {
+			return nil, err
+		}
+		items = append(items, page)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const terraformDocPage = `-- name: TerraformDocPage :many
 SELECT p.title, p.subcategory, p.description, p.body, p.truncated FROM tf_doc_pages p
  WHERE p.repo_id = $1::bigint AND p.name = $2::text AND p.version = $3::text
@@ -654,6 +690,80 @@ func (q *Queries) TerraformDocSetComplete(ctx context.Context, arg TerraformDocS
 	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const terraformDocSetResumed = `-- name: TerraformDocSetResumed :exec
+UPDATE tf_doc_sets SET resumes = resumes + 1
+ WHERE repo_id = $1::bigint AND name = $2::text AND version = $3::text AND source = 'registry'
+`
+
+type TerraformDocSetResumedParams struct {
+	RepoID  int64
+	Name    string
+	Version string
+}
+
+// The task describe queued the fetch of a set (Q-TF-116): one more take-up without progress.
+func (q *Queries) TerraformDocSetResumed(ctx context.Context, arg TerraformDocSetResumedParams) error {
+	_, err := q.db.Exec(ctx, terraformDocSetResumed, arg.RepoID, arg.Name, arg.Version)
+	return err
+}
+
+const terraformDocSetsToResume = `-- name: TerraformDocSetsToResume :many
+SELECT pv.id AS version_id, d.repo_id, d.name, d.version
+  FROM tf_doc_sets d
+  JOIN packages p ON p.repo_id = d.repo_id AND p.name = d.name COLLATE "default"
+  JOIN package_versions pv ON pv.package_id = p.id AND pv.version = d.version COLLATE "default"
+ WHERE d.source = 'registry' AND d.pages < LEAST(d.listed, 5000) AND d.resumes < $1::int
+   AND pv.id > $2::bigint AND pv.trashed_at IS NULL
+   AND NOT EXISTS (
+       SELECT 1 FROM job j
+        WHERE j.dedup_key = 'terraform-docs:' || d.repo_id::text || ':' || d.name || ':' || d.version
+          AND j.state IN ('queued', 'running', 'cancelling'))
+ ORDER BY pv.id
+ LIMIT $3::int
+`
+
+type TerraformDocSetsToResumeParams struct {
+	MaxResumes int32
+	After      int64
+	RowLimit   int32
+}
+
+type TerraformDocSetsToResumeRow struct {
+	VersionID int64
+	RepoID    int64
+	Name      string
+	Version   string
+}
+
+// The task describe's selection (R-TF-024, Q-TF-116): the registry sets after the cursor (their version's generic id) that hold fewer
+// pages than they list, up to the bound of a set, whose version is live, that the task took up fewer than max_resumes times since a run
+// last added a page, and whose fetch is not queued or running, in version order, at most row_limit. A job of a set ended after its
+// attempts, so nothing but another zip of the version would have queued it again.
+func (q *Queries) TerraformDocSetsToResume(ctx context.Context, arg TerraformDocSetsToResumeParams) ([]TerraformDocSetsToResumeRow, error) {
+	rows, err := q.db.Query(ctx, terraformDocSetsToResume, arg.MaxResumes, arg.After, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TerraformDocSetsToResumeRow{}
+	for rows.Next() {
+		var i TerraformDocSetsToResumeRow
+		if err := rows.Scan(
+			&i.VersionID,
+			&i.RepoID,
+			&i.Name,
+			&i.Version,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const terraformDocSlugs = `-- name: TerraformDocSlugs :many
@@ -1577,12 +1687,12 @@ func (q *Queries) TerraformSigningKeySecrets(ctx context.Context, repoID int64) 
 }
 
 const terraformStartRegistryDocSet = `-- name: TerraformStartRegistryDocSet :exec
-INSERT INTO tf_doc_sets (repo_id, name, version, source, pages, ignored, listed, license, license_url)
+INSERT INTO tf_doc_sets (repo_id, name, version, source, pages, ignored, listed, license, license_url, not_served)
 VALUES ($1::bigint, $2::text, $3::text, 'registry', 0, $4::int,
-        $5::int, $6::text, $7::text)
+        $5::int, $6::text, $7::text, $8::text[])
 ON CONFLICT (repo_id, name, version) DO UPDATE
    SET listed = GREATEST(EXCLUDED.listed, tf_doc_sets.pages), ignored = EXCLUDED.ignored, license = EXCLUDED.license,
-       license_url = EXCLUDED.license_url, built_at = now()
+       license_url = EXCLUDED.license_url, not_served = EXCLUDED.not_served, built_at = now()
  WHERE tf_doc_sets.source = 'registry'
 `
 
@@ -1594,11 +1704,13 @@ type TerraformStartRegistryDocSetParams struct {
 	Listed     int32
 	License    string
 	LicenseUrl string
+	NotServed  []string
 }
 
 // The head of a set a remote fetches from its upstream (R-TF-024, Q-TF-96): written before its first page, or brought up to date by a
-// later run with what the upstream lists now; the pages it holds stay. A version without a row writes nothing (the foreign key's
-// refusal is the caller's sign that the version is gone).
+// later run with what the upstream lists now; the pages it holds stay. listed is the index's count less the pages of not_served, the
+// pages the upstream did not serve that the index still lists (Q-TF-117), so a later run's listed is as low as the last run left it. A
+// version without a row writes nothing (the foreign key's refusal is the caller's sign that the version is gone).
 func (q *Queries) TerraformStartRegistryDocSet(ctx context.Context, arg TerraformStartRegistryDocSetParams) error {
 	_, err := q.db.Exec(ctx, terraformStartRegistryDocSet,
 		arg.RepoID,
@@ -1608,6 +1720,7 @@ func (q *Queries) TerraformStartRegistryDocSet(ctx context.Context, arg Terrafor
 		arg.Listed,
 		arg.License,
 		arg.LicenseUrl,
+		arg.NotServed,
 	)
 	return err
 }

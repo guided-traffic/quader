@@ -1467,7 +1467,9 @@ flowchart LR
   I -- entries --> H["tf_doc_sets: source registry,<br/>listed, licence"]
   H --> P["GET …/&lt;kind&gt;s/&lt;name&gt;.md<br/>one at a time, 50 ms apart"]
   P -- "batch of 50" --> T["tf_doc_pages, pages"]
-  P -- "404, error page" --> L["listed - 1"]
+  P -- "404, error page" --> L["listed - 1,<br/>not_served + page"]
+  J -- "attempts ran out, set in part" --> R["task describe<br/>(daily, at most 5 without progress)"]
+  R --> J
 ```
 
 - **Which remotes** ([Q-TF-94](#q-tf-94--no-documentation-is-fetched-from-registryterraformio-a-remote-of-the-opentofu-registry-fetches-it)):
@@ -1484,12 +1486,17 @@ flowchart LR
   the egress rules, the background share (R-REPO-055) and the waits of a rate-limit answer (R-REPO-054) apply. Pages are written 50 at a
   time; a failed attempt keeps them and the queue's next attempt (five, 2^n seconds apart) asks only for the rest. A server's failure, a
   transport failure and a rate limit are retried; any other refusal fails the job with the pages kept.
+- **A set left in part is completed without another zip**
+  ([Q-TF-116](#q-tf-116--a-set-left-in-part-is-taken-up-by-the-task-describe-at-most-five-times-without-progress)): the task `describe`
+  queues the fetch of every set that holds fewer pages than it lists (up to 5,000) and whose job is not queued or running, at most five
+  times without a run adding a page.
 - **Bounds:** 5,000 pages of a version (Q-TF-79), the index's further entries counted in `listed` and never fetched; the index at 8 MiB,
   a page's answer at 2 MiB, its Markdown cut at 500 KB (`truncated`); the outbound client's own limits; 30 minutes an attempt.
 - **What is shown.** The tab of R-TF-023 with "Taken from the upstream registry" and the licence linked; a set that holds fewer pages
   than its index lists (`pages < listed`, while the job runs or after it stopped) says how many it holds of how many and reads its index
   again by itself until it is complete (R-UI-213). A page the upstream does not serve (`404`, the registry's error page) is not in the
-  index and not counted in `listed`.
+  index, not counted in `listed` and not asked for again, so `listed` never rises during a later run
+  ([Q-TF-117](#q-tf-117--a-page-the-upstream-does-not-serve-is-kept-as-such-and-never-asked-for-again)).
 - **Patterns.** A remote's include and exclude patterns decide which versions are filled (R-TF-019), and so which are fetched.
 - **A virtual repository** shows the set of the member its route takes for the version
   ([Q-TF-98](#q-tf-98--a-virtual-repositorys-set-is-the-one-of-the-member-its-route-takes)).
@@ -1499,8 +1506,11 @@ Acceptance criteria:
 - The index is read in the screen's order, bounded at 5,000 entries, and a withheld version lists nothing; the page and index requests
   ask the right addresses with their bounds; an error page is not served, a server's failure is retried, another refusal is not (unit).
 - A remote of the OpenTofu Registry fetches a provider version's documentation after its zip: every page, the licence, `listed`; a set
-  whose pages fail in part says so, and the queue's next attempt completes it, asking only for the missing pages (integration area
-  `terraformremote`, against the stub's documentation host).
+  whose pages fail in part says so, and the queue's next attempt completes it, asking only for the missing pages and never again for a
+  page not served; a set whose job failed is taken up by the task `describe`, not once its five take-ups without progress are spent
+  (integration area `terraformremote`, against the stub's documentation host).
+- The task's selection reads the sets in part only, and the search by a resource's name reads the pages through the index
+  `tf_doc_pages_names` (integration area `postgres`, plans of 1,000 seeded pages).
 - The licence and the notice of a set fetched in part, and the index read again until the set is complete (web unit); both schemes,
   wide and narrow, English and German (renders `package-version-terraform-provider-docs-fetched`).
 
@@ -1511,6 +1521,16 @@ Acceptance criteria:
   (`listed`, `license`, `license_url`), the stub's documentation host in [docs.go](../../../test/terraformstub/docs.go). Unit:
   `TestR_TF_024_*` of `providerdocs`; web: the cases `R-TF-024` of `package-version.spec.ts`; integration:
   `TestR_TF_024_ARemoteFetchesItsProvidersDocumentation` (`terraformremote`).
+- **Built** (LO-53): migration `00285_terraform_doc_resume.sql` (`not_served`, `resumes`), `ResumePort` in
+  [docs.go](../../../internal/formatdata/terraform/docs.go) as an entry of the task `describe`
+  ([wire_remote_describe.go](../../../internal/app/wire_remote_describe.go)), `TerraformDocSetsToResume` and `TerraformDocNotServed` in
+  [terraform.sql](../../../internal/meta/postgres/queries/terraform.sql); the search by a resource's name takes the type from the last
+  segment of the provider's address, so a remote's set (`<hostname>/<namespace>/<type>`) is found as a published one is, and reads the
+  pages first, through `tf_doc_pages_names`, in a materialized step: its generic plan had started at the repositories and read every
+  page of each for each of its packages (measured on 1,000 pages)
+  ([terraform_docfind.sql](../../../internal/meta/postgres/queries/terraform_docfind.sql)). Integration:
+  `TestR_TF_024_ARemoteFetchesItsProvidersDocumentation` (`terraformremote`),
+  `TestR_TF_024_TheDocumentationStatementsReadTheirIndexes` (`postgres`).
 
 ## Test plan
 
@@ -1527,7 +1547,8 @@ packages measure them; payloads are bytes to kilobytes.
 | e2e `terraform` (its own leg) | Terraform 1.5.7, newest Terraform, newest OpenTofu: install of a module and a two-platform provider from the bound host, the key each names (Q-TF-38), a zip through a signed link and its altered bytes refused (R-STOR-071, about 6 s), each client at a refused download (R-LIM-039), the mirror and a remote module from the stub (TF-6, TF-7) | under 50 KB | about 1 to 2 minutes of tests in a leg of about 12 minutes |
 | Renders | creation, setup, repository with key panel, module version with its README, its inputs and outputs and a submodule's, provider version | one module, one provider | at most 12 pairs |
 | Unit, `providerdocs`; integration `terraformlocal`, `terraformvirtual` | the documentation's reader, index, publish, wiki rule, reindex, delete, virtual member (R-TF-023) | the null provider's `docs/` (6 KB), archives under 1 KB | under 1; 4.9 and 0.4 measured |
-| Unit, `providerdocs`; integration `terraformremote` | the registry's index and pages, bounds, withheld versions (R-TF-024); a remote's fetch, a set in part and its completion | index and pages under 2 KiB; the stub's two providers, 6 pages | 0.2 to 0.3 package; 5.3 to 7.7 measured |
+| Unit, `providerdocs`; integration `terraformremote` | the registry's index and pages, bounds, withheld versions (R-TF-024); a remote's fetch, a set in part, its completion by the queue and by the task `describe` (Q-TF-116, Q-TF-117) | index and pages under 2 KiB; the stub's two providers, 6 pages | 0.2 to 0.3 package; 5.3 to 7.7 measured before LO-53 |
+| Integration `postgres` | the plans of the task's selection and of the search by a resource's name, and what each reads (R-TF-024, Q-TF-82) | 1,000 seeded pages of about 100 B | about 1 [I] |
 
 - The tiny provider is a zip of a shell script named `terraform-provider-inventory_v0.3.0` per platform: `init` verifies and unpacks it
   but does not run it (`TestTerraformProviders`).
@@ -3015,6 +3036,41 @@ reindex before. The keys are the backup's, rotations after it are lost (R-BAK-00
 job signs it; one that lacks the primary key's is signed by `terraform-reindex` once `POST …/reindex` queues it, or by the next
 rotation's `terraform-resign`. **Applied in the spec:** R-TF-021. Code: `CanSign` of
 [port.go](../../../internal/formats/terraform/port.go) and `OnItemsRestored` of [hooks.go](../../../internal/formats/terraform/hooks.go).
+
+### Q-TF-116 · A set left in part is taken up by the task describe, at most five times without progress
+
+Status: **Decided by the development agent on 2026-12-15**, building LO-53 — selected from the options below; it stands until the owner
+objects. **Built.**
+
+A set holds fewer pages than it lists when its job ended after its five attempts (an upstream that failed for minutes, an offline switch,
+a refusal). Before LO-53 only another zip of the version queued its fetch again, and a version whose platforms were all fetched never did.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) An entry of the task `describe`, which already queues the jobs that ended after their attempts (`23 4 * * *`, `maintenance.tasks.describe`), bounded to five take-ups without a run adding a page (chosen) | Once a day; a worker that starts queues a run while a set waits | A statement, a column, one entry | No new task or setting: the period is the task's own schedule, which an operator already sets; a set the upstream never completes stops asking after five days | A set waits up to a day after its attempts |
+| (b) A task of its own, hourly | Faster completion | A task, its configuration, a chart entry | A set waits up to an hour | One more task for what `describe` does for every other format |
+| (c) A setting of the period per remote | Each remote its own period | A field, its validation, the screen | Fits a slow upstream | A detail nobody needs to tune (CLAUDE.md, "details on demand"), and the task's schedule already sets it for the installation |
+
+**Choice:** (a). The bound counts the take-ups since a run last wrote a page or found one not served (`tf_doc_sets.resumes`); each
+take-up is one job of five attempts, so a set that never progresses costs the upstream 25 runs of its index over five days and then
+nothing until another zip of its version queues it. A set whose version is in the trash is not taken up. **Applied in the spec:** R-TF-024.
+
+### Q-TF-117 · A page the upstream does not serve is kept as such and never asked for again
+
+Status: **Decided by the development agent on 2026-12-15**, building LO-53 — selected from the options below; it stands until the owner
+objects. **Built.**
+
+A later run wrote the index's count into `listed` and asked again for every page not held, so `listed` stood higher than the set could
+reach, by the pages not served, until the run came to them again, and stayed so when the run stopped before.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) Keep the keys of the pages not served on the set (`not_served`); a run counts `listed` without those the index still lists and does not ask for them (chosen) | `listed` never rises during a run | A column of at most 5,000 keys | Right at every moment; fewer requests | A page the upstream serves later is not fetched for that version |
+| (b) A run never raises `listed` | No column | — | Small | A page not served is subtracted again on each run, so `listed` falls below what the set reaches |
+| (c) Write `listed` only at the end of a run | No column | — | Small | Wrong during every run, and for good after a run that stops early |
+
+**Choice:** (a). A version's documentation is that of a tagged release, so a page its host does not serve stays so; a key the index no
+longer lists is dropped. **Applied in the spec:** R-TF-024.
 
 ## What this does not cover
 

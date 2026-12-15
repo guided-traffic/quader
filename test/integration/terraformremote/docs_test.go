@@ -163,7 +163,9 @@ func (e *docsEnv) awaitIndex(provider, ver string, until func(docIndex) bool) do
 
 // TestR_TF_024_ARemoteFetchesItsProvidersDocumentation: the first zip of a version queues the fetch; the set is the upstream's pages
 // with source registry and the licence the upstream names, shown as a published set is; a page the upstream does not serve is not in the
-// index; a page that fails leaves a set in part, which says so, and the queue's next attempt asks only for what is missing.
+// index; a page that fails leaves a set in part, which says so, and the queue's next attempt asks only for what is missing and never
+// again for a page not served (Q-TF-117). A set whose job failed is taken up by the task describe, not once its five take-ups without
+// progress are spent (Q-TF-116).
 func TestR_TF_024_ARemoteFetchesItsProvidersDocumentation(t *testing.T) {
 	e := newDocsEnv(t, "tf-tofu")
 
@@ -198,8 +200,68 @@ func TestR_TF_024_ARemoteFetchesItsProvidersDocumentation(t *testing.T) {
 	if got := d.slugs(); got != "overview/index resources/item" || d.Listed != 2 {
 		t.Errorf("the set fetched on: %s of %d, want the overview and the item of 2", got, d.Listed)
 	}
-	// Two attempts: each reads the index; the overview is asked once, the guide and the item twice.
-	if idx, pages := e.stub.Counts().OfKind(terraformstub.KindDocsIndex, http.MethodGet), e.stub.Counts().OfKind(terraformstub.KindDocsPage, http.MethodGet); idx != 2 || pages != 5 {
-		t.Errorf("%d index and %d page requests, want 2 and 5", idx, pages)
+	// Two attempts: each reads the index; the overview and the guide the host does not serve are asked once, the item twice.
+	if idx, pages := e.stub.Counts().OfKind(terraformstub.KindDocsIndex, http.MethodGet), e.stub.Counts().OfKind(terraformstub.KindDocsPage, http.MethodGet); idx != 2 || pages != 4 {
+		t.Errorf("%d index and %d page requests, want 2 and 4", idx, pages)
 	}
+
+	// A refusal fails the job of hashicorp/null 3.2.3 at once, with the overview kept: a set in part that no zip queues again.
+	e.stub.SetMode(terraformstub.Mode{DocsRefuse: []string{"hashicorp/null"}})
+	e.fetchZip("tf-tofu", "hashicorp/null", "3.2.3")
+	e.awaitIndex("hashicorp/null", "3.2.3", func(d docIndex) bool { return d.Pages == 1 && d.Listed == 4 })
+	e.awaitNoFetch()
+	e.stub.SetMode(terraformstub.Mode{})
+	const set = ` WHERE name = 'registry.opentofu.org/hashicorp/null' AND version = '3.2.3'`
+	e.st.Exec(`UPDATE tf_doc_sets SET resumes = 5` + set)
+	if queued := e.describe(); queued != 0 {
+		t.Errorf("the task describe took up a set whose five take-ups are spent: %d jobs", queued)
+	}
+	e.st.Exec(`UPDATE tf_doc_sets SET resumes = 4` + set)
+	if queued := e.describe(); queued != 1 {
+		t.Errorf("the task describe queued %d jobs for the set in part, want 1", queued)
+	}
+	d = e.awaitIndex("hashicorp/null", "3.2.3", func(d docIndex) bool { return d.Pages == 4 })
+	if d.Listed != 4 {
+		t.Errorf("the set the task took up: %d of %d pages, want 4 of 4", d.Pages, d.Listed)
+	}
+	if n := e.st.Number(`SELECT resumes FROM tf_doc_sets` + set); n != 0 {
+		t.Errorf("a run that added pages left %d take-ups counted, want 0", n)
+	}
+	e.awaitNoFetch()
+	if queued := e.describe(); queued != 0 {
+		t.Errorf("the task describe queued %d jobs over complete sets", queued)
+	}
+}
+
+// awaitNoFetch waits, at most 20 s, until no job terraform-provider-docs is queued or running: the last one ended, done or failed.
+func (e *docsEnv) awaitNoFetch() {
+	e.t.Helper()
+	deadline := time.Now().Add(20 * time.Second)
+	for e.st.Number(`SELECT count(*) FROM job WHERE kind = 'terraform-provider-docs' AND state IN ('queued', 'running', 'cancelling')`) > 0 {
+		if time.Now().After(deadline) {
+			e.t.Fatal("a documentation fetch is still queued or running after 20 s")
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
+// describe runs the task describe through the tasks API and returns how many jobs it queued.
+func (e *docsEnv) describe() int {
+	e.t.Helper()
+	e.st.WaitJobsOfKind(e.t, "describe")
+	a := e.st.Do(e.r, http.MethodPost, "/api/v1/system/tasks/describe/run", e.admin, nil)
+	if a.Status != http.StatusAccepted {
+		e.t.Fatalf("the run of describe: %d %s", a.Status, a.Body)
+	}
+	ref, _ := a.JSON(e.t)["job"].(map[string]any)
+	id, _ := ref["id"].(string)
+	end := e.st.WaitJob(e.t, id)
+	var res struct {
+		State  string `json:"state"`
+		Queued int    `json:"queued"`
+	}
+	if err := json.Unmarshal([]byte(end.Result), &res); err != nil || res.State != "done" {
+		e.t.Fatalf("the run of describe %s: result %q (%v)", id, end.Result, err)
+	}
+	return res.Queued
 }

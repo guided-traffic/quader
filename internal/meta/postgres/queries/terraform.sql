@@ -328,19 +328,28 @@ VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(version)::text
 
 -- name: TerraformStartRegistryDocSet :exec
 -- The head of a set a remote fetches from its upstream (R-TF-024, Q-TF-96): written before its first page, or brought up to date by a
--- later run with what the upstream lists now; the pages it holds stay. A version without a row writes nothing (the foreign key's
--- refusal is the caller's sign that the version is gone).
-INSERT INTO tf_doc_sets (repo_id, name, version, source, pages, ignored, listed, license, license_url)
+-- later run with what the upstream lists now; the pages it holds stay. listed is the index's count less the pages of not_served, the
+-- pages the upstream did not serve that the index still lists (Q-TF-117), so a later run's listed is as low as the last run left it. A
+-- version without a row writes nothing (the foreign key's refusal is the caller's sign that the version is gone).
+INSERT INTO tf_doc_sets (repo_id, name, version, source, pages, ignored, listed, license, license_url, not_served)
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(version)::text, 'registry', 0, sqlc.arg(ignored)::int,
-        sqlc.arg(listed)::int, sqlc.arg(license)::text, sqlc.arg(license_url)::text)
+        sqlc.arg(listed)::int, sqlc.arg(license)::text, sqlc.arg(license_url)::text, sqlc.arg(not_served)::text[])
 ON CONFLICT (repo_id, name, version) DO UPDATE
    SET listed = GREATEST(EXCLUDED.listed, tf_doc_sets.pages), ignored = EXCLUDED.ignored, license = EXCLUDED.license,
-       license_url = EXCLUDED.license_url, built_at = now()
+       license_url = EXCLUDED.license_url, not_served = EXCLUDED.not_served, built_at = now()
  WHERE tf_doc_sets.source = 'registry';
+
+-- name: TerraformDocNotServed :many
+-- The pages of a registry set the upstream did not serve, as "<kind>/<slug>" (Q-TF-117): what a further run of the fetch neither asks
+-- for again nor counts in listed. No row when the version has no set.
+SELECT unnest(d.not_served)::text AS page FROM tf_doc_sets d
+ WHERE d.repo_id = sqlc.arg(repo_id)::bigint AND d.name = sqlc.arg(name)::text AND d.version = sqlc.arg(version)::text
+   AND d.source = 'registry';
 
 -- name: TerraformAddDocPages :execrows
 -- Pages of a registry set as the job fetched them (R-TF-024): a page the set holds already stays; the head counts what the set holds
--- after the statement. listed drops by the pages the upstream did not serve.
+-- after the statement. listed drops by the pages the upstream did not serve, which not_served keeps (Q-TF-117). A write is progress, so
+-- the task describe may take the set up again five times from here (Q-TF-116).
 WITH added AS (
   INSERT INTO tf_doc_pages (repo_id, name, version, kind, slug, title, subcategory, description, body, truncated)
   SELECT sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(version)::text, p.kind, p.slug, p.title, p.subcategory,
@@ -354,7 +363,8 @@ WITH added AS (
 )
 UPDATE tf_doc_sets d
    SET pages = d.pages + (SELECT count(*) FROM added)::int,
-       listed = GREATEST(d.listed - sqlc.arg(not_served)::int, d.pages + (SELECT count(*) FROM added)::int)
+       listed = GREATEST(d.listed - cardinality(sqlc.arg(not_served)::text[]), d.pages + (SELECT count(*) FROM added)::int),
+       not_served = d.not_served || sqlc.arg(not_served)::text[], resumes = 0
  WHERE d.repo_id = sqlc.arg(repo_id)::bigint AND d.name = sqlc.arg(name)::text AND d.version = sqlc.arg(version)::text
    AND d.source = 'registry';
 
@@ -364,6 +374,29 @@ UPDATE tf_doc_sets d
 SELECT EXISTS (SELECT 1 FROM tf_doc_sets d
                 WHERE d.repo_id = sqlc.arg(repo_id)::bigint AND d.name = sqlc.arg(name)::text AND d.version = sqlc.arg(version)::text
                   AND (d.source = 'publish' OR d.pages >= LEAST(d.listed, 5000)))::boolean;
+
+-- name: TerraformDocSetsToResume :many
+-- The task describe's selection (R-TF-024, Q-TF-116): the registry sets after the cursor (their version's generic id) that hold fewer
+-- pages than they list, up to the bound of a set, whose version is live, that the task took up fewer than max_resumes times since a run
+-- last added a page, and whose fetch is not queued or running, in version order, at most row_limit. A job of a set ended after its
+-- attempts, so nothing but another zip of the version would have queued it again.
+SELECT pv.id AS version_id, d.repo_id, d.name, d.version
+  FROM tf_doc_sets d
+  JOIN packages p ON p.repo_id = d.repo_id AND p.name = d.name COLLATE "default"
+  JOIN package_versions pv ON pv.package_id = p.id AND pv.version = d.version COLLATE "default"
+ WHERE d.source = 'registry' AND d.pages < LEAST(d.listed, 5000) AND d.resumes < sqlc.arg(max_resumes)::int
+   AND pv.id > sqlc.arg(after)::bigint AND pv.trashed_at IS NULL
+   AND NOT EXISTS (
+       SELECT 1 FROM job j
+        WHERE j.dedup_key = 'terraform-docs:' || d.repo_id::text || ':' || d.name || ':' || d.version
+          AND j.state IN ('queued', 'running', 'cancelling'))
+ ORDER BY pv.id
+ LIMIT sqlc.arg(row_limit)::int;
+
+-- name: TerraformDocSetResumed :exec
+-- The task describe queued the fetch of a set (Q-TF-116): one more take-up without progress.
+UPDATE tf_doc_sets SET resumes = resumes + 1
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text AND source = 'registry';
 
 -- name: TerraformDocSlugs :many
 -- The pages a set holds, by kind and slug: what a further run of the fetch does not ask for again.

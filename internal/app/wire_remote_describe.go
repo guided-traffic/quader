@@ -46,8 +46,9 @@ import (
 // R-DEB-037), a Debian repository a package file whose data archive the current reader has not read (R-DEB-039), or an OCI repository a
 // stored manifest with a stored configuration not read (R-OCI-040), or an Ansible Galaxy repository a version whose
 // documentation or changelog an older generator made or never read (R-ANS-044, R-ANS-053; the job is ansible-reindex), or a NuGet
-// symbol package that waits for its indexing without a job (R-NUGET-021, Q-NUGET-181): what a job that ended after its attempts, a
-// restore or a raised reader left undescribed is described without a change at the upstream.
+// symbol package that waits for its indexing without a job (R-NUGET-021, Q-NUGET-181), or a remote Terraform provider's documentation
+// set in part (R-TF-024, Q-TF-116): what a job that ended after its attempts, a restore or a raised reader left undescribed is described
+// without a change at the upstream.
 func (a *App) startRemoteDescribe(ctx context.Context, in infra, ports map[formats.ID]any) error {
 	npm, ok := ports[npmformat.ID].(*npmdata.Store)
 	if !ok {
@@ -68,6 +69,10 @@ func (a *App) startRemoteDescribe(ctx context.Context, in infra, ports map[forma
 	nuget, ok := ports[nugetformat.ID].(*nugetdata.Store)
 	if !ok {
 		return fmt.Errorf("formats: the NuGet data port is not the PostgreSQL store")
+	}
+	terraform, ok := ports[terraformformat.ID].(*terraformdata.Store)
+	if !ok {
+		return fmt.Errorf("formats: the Terraform data port is not the PostgreSQL store")
 	}
 	a.nugetDescribe.set(nugetdata.DescribeHandler(nugetBackground{a}, func(ctx context.Context, up discover.Upstream, repoID int64, id string) error {
 		return nugetformat.DescribeCached(ctx, up, nuget, repoID, id)
@@ -103,6 +108,9 @@ func (a *App) startRemoteDescribe(ctx context.Context, in infra, ports map[forma
 			// The NuGet symbol packages that wait for their indexing without a job: their job failed after its attempts (R-NUGET-021,
 			// Q-NUGET-181).
 			{Kind: nugetdata.IndexJobKind, Port: nugetdata.SymbolIndexPort{S: nuget}},
+			// The documentation sets of remote Terraform providers left in part: their fetch ended after its attempts (R-TF-024,
+			// Q-TF-116). The job reads the upstream's documentation host, at most five take-ups without progress.
+			{Kind: terraformdata.ProviderDocsJobKind, Port: terraformdata.ResumePort{S: terraform}},
 		},
 	})
 	if err != nil {

@@ -19,11 +19,13 @@ import (
 // documentation is fetched from the upstream's documentation host, one request for the index and one per page, as background requests
 // of the remote (Host.BackgroundUpstream): its egress rules and outbound proxy, its offline switch, its background share and the pace a
 // rate-limit answer sets apply, and the documentation's host must be one of its extra hosts. One request at a time, docsPace apart. The pages are written as they arrive, a
-// batch at a time, so that an attempt that ends early keeps them and the queue's next attempt asks only for the rest.
+// batch at a time, so that an attempt that ends early keeps them and the queue's next attempt asks only for the rest; a page the upstream
+// did not serve is kept as such (not_served) and never asked for again (Q-TF-117). A set whose job ended after its attempts is taken up
+// by the task describe (ResumePort, Q-TF-116).
 //
 //	index.json ──▶ withheld (no OSI-approved licence, blocked): nothing is stored
 //	           ──▶ head: listed, licence ──▶ page by page ──▶ batch of docsBatch pages ──▶ tf_doc_pages, head.pages
-//	                                       └▶ not served (404, an error page): head.listed - 1
+//	                                       └▶ not served (404, an error page): head.listed - 1, head.not_served + key
 
 // Background gives the job the upstream of one remote repository for one run (Host.BackgroundUpstream, Q-REPO-272).
 type Background interface {
@@ -96,7 +98,7 @@ type docsFetch struct {
 	a       ProviderDocsArgs
 	ns, typ string
 	batch   []rows.DocPage
-	skipped int
+	skipped []string
 	res     docsResult
 }
 
@@ -110,13 +112,18 @@ func (f *docsFetch) run(ctx context.Context) (docsResult, error) {
 	case l.Withheld != "":
 		return docsResult{Outcome: "withheld-" + l.Withheld}, nil
 	}
-	held, found, err := f.st.startRegistrySet(ctx, f.a.RepoID, f.a.Name, f.a.Version, registrySet{listed: l.Listed, ignored: l.Ignored, license: l.License})
+	keys := make([]string, len(l.Entries))
+	for i, e := range l.Entries {
+		keys[i] = e.Key()
+	}
+	held, notServed, found, err := f.st.startRegistrySet(ctx, f.a.RepoID, f.a.Name, f.a.Version,
+		registrySet{listed: l.Listed, ignored: l.Ignored, keys: keys, license: l.License})
 	if err != nil || !found {
 		return docsResult{Outcome: "gone"}, err
 	}
-	f.res = docsResult{Outcome: "fetched", Listed: l.Listed}
+	f.res = docsResult{Outcome: "fetched", Listed: l.Listed - len(notServed)}
 	for _, e := range l.Entries {
-		if held[e.Key()] {
+		if held[e.Key()] || notServed[e.Key()] {
 			continue
 		}
 		if err := pace(ctx); err != nil {
@@ -130,9 +137,9 @@ func (f *docsFetch) run(ctx context.Context) (docsResult, error) {
 		if served {
 			f.batch = append(f.batch, p)
 		} else {
-			f.skipped++
+			f.skipped = append(f.skipped, e.Key())
 		}
-		if len(f.batch)+f.skipped >= docsBatch {
+		if len(f.batch)+len(f.skipped) >= docsBatch {
 			if err := f.flush(ctx); err != nil {
 				return f.res, err
 			}
@@ -147,8 +154,8 @@ func (f *docsFetch) flush(ctx context.Context) error {
 		return err
 	}
 	f.res.Fetched += len(f.batch)
-	f.res.NotServed += f.skipped
-	f.batch, f.skipped = f.batch[:0], 0
+	f.res.NotServed += len(f.skipped)
+	f.batch, f.skipped = f.batch[:0], f.skipped[:0]
 	return nil
 }
 

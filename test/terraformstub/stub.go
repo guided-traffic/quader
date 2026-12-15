@@ -94,6 +94,8 @@ type Mode struct {
 	LooseArchive []string `json:"looseArchive,omitempty"`
 	// DocsFail answers 500 for every documentation page of a provider but its overview.
 	DocsFail []string `json:"docsFail,omitempty"`
+	// DocsRefuse answers 403 for every documentation page of a provider but its overview: a refusal no retry changes.
+	DocsRefuse []string `json:"docsRefuse,omitempty"`
 	// DocsWithheld answers the documentation index of a provider as one whose source has no OSI-approved licence.
 	DocsWithheld []string `json:"docsWithheld,omitempty"`
 	// Down answers 503 to every request but the control API's.
@@ -104,7 +106,7 @@ func (m Mode) clone() Mode {
 	return Mode{
 		AlteredZip: slices.Clone(m.AlteredZip), AlteredSums: slices.Clone(m.AlteredSums), UnknownKey: slices.Clone(m.UnknownKey),
 		NoKeys: slices.Clone(m.NoKeys), LooseArchive: slices.Clone(m.LooseArchive), DocsFail: slices.Clone(m.DocsFail),
-		DocsWithheld: slices.Clone(m.DocsWithheld), Down: m.Down,
+		DocsRefuse: slices.Clone(m.DocsRefuse), DocsWithheld: slices.Clone(m.DocsWithheld), Down: m.Down,
 	}
 }
 

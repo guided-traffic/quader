@@ -157,15 +157,19 @@ func (s *Store) QueueProviderDocs(ctx context.Context, tx meta.Tx, repoID int64,
 	return err
 }
 
-// registrySet is the head a fetch starts or goes on with: what the upstream lists, the entries it skipped and the licence it names.
+// registrySet is the head a fetch starts or goes on with: what the upstream lists, the keys ("<kind>/<slug>") of the entries it will ask
+// for, the entries it skipped and the licence it names.
 type registrySet struct {
 	listed, ignored int
+	keys            []string
 	license         rows.DocLicense
 }
 
-// startRegistrySet writes or updates the head of a remote's set and returns the keys ("<kind>/<slug>") of the pages it holds; found is
-// false when the version's row, or the remote, is gone.
-func (s *Store) startRegistrySet(ctx context.Context, repoID int64, name, ver string, h registrySet) (held map[string]bool, found bool, err error) {
+// startRegistrySet writes or updates the head of a remote's set and returns the keys ("<kind>/<slug>") of the pages it holds and of the
+// pages the upstream did not serve (Q-TF-117); found is false when the version's row, or the remote, is gone. listed counts no page the
+// upstream did not serve that the index still lists, so a later run starts from the count the last one left; a page the index no longer
+// lists is dropped from not_served.
+func (s *Store) startRegistrySet(ctx context.Context, repoID int64, name, ver string, h registrySet) (held, notServed map[string]bool, found bool, err error) {
 	err = s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		qs, err := txQueries(tx)
 		if err != nil {
@@ -176,9 +180,25 @@ func (s *Store) startRegistrySet(ctx context.Context, repoID int64, name, ver st
 			return err
 		}
 		found = true
+		was, err := qs.TerraformDocNotServed(ctx, q.TerraformDocNotServedParams{RepoID: repoID, Name: name, Version: ver})
+		if err != nil {
+			return err
+		}
+		listed := make(map[string]bool, len(h.keys))
+		for _, k := range h.keys {
+			listed[k] = true
+		}
+		keep := make([]string, 0, len(was))
+		notServed = make(map[string]bool, len(was))
+		for _, k := range was {
+			if listed[k] && !notServed[k] {
+				keep = append(keep, k)
+				notServed[k] = true
+			}
+		}
 		if err := qs.TerraformStartRegistryDocSet(ctx, q.TerraformStartRegistryDocSetParams{
-			RepoID: repoID, Name: name, Version: ver, Listed: int32(min(h.listed, 1<<30)), Ignored: int32(min(h.ignored, 1<<30)), //nolint:gosec // bounded
-			License: h.license.SPDX, LicenseUrl: h.license.URL,
+			RepoID: repoID, Name: name, Version: ver, Listed: int32(min(h.listed-len(keep), 1<<30)), Ignored: int32(min(h.ignored, 1<<30)), //nolint:gosec // bounded
+			License: h.license.SPDX, LicenseUrl: h.license.URL, NotServed: keep,
 		}); err != nil {
 			return err
 		}
@@ -192,17 +212,19 @@ func (s *Store) startRegistrySet(ctx context.Context, repoID int64, name, ver st
 		}
 		return nil
 	})
-	return held, found, err
+	return held, notServed, found, err
 }
 
-// addRegistryPages adds fetched pages to a remote's set and takes the pages the upstream did not serve off what it lists.
-func (s *Store) addRegistryPages(ctx context.Context, repoID int64, name, ver string, pages []rows.DocPage, notServed int) error {
-	if len(pages) == 0 && notServed == 0 {
+// addRegistryPages adds fetched pages to a remote's set, takes the pages the upstream did not serve (their keys, "<kind>/<slug>") off
+// what it lists and keeps them in not_served.
+func (s *Store) addRegistryPages(ctx context.Context, repoID int64, name, ver string, pages []rows.DocPage, notServed []string) error {
+	if len(pages) == 0 && len(notServed) == 0 {
 		return nil
 	}
 	n := len(pages)
 	p := q.TerraformAddDocPagesParams{
-		RepoID: repoID, Name: name, Version: ver, NotServed: int32(min(notServed, 1<<30)), //nolint:gosec // bounded
+		// Never nil: a nil slice is NULL, whose cardinality is NULL, and GREATEST would set listed to pages.
+		RepoID: repoID, Name: name, Version: ver, NotServed: append([]string{}, notServed...),
 		Kinds: make([]string, n), Slugs: make([]string, n), Titles: make([]string, n), Subcategories: make([]string, n),
 		Descriptions: make([]string, n), Bodies: make([]string, n), Truncated: make([]bool, n),
 	}
@@ -218,4 +240,64 @@ func (s *Store) addRegistryPages(ctx context.Context, repoID int64, name, ver st
 		_, err = qs.TerraformAddDocPages(ctx, p)
 		return err
 	})
+}
+
+// maxResumes is how often the task describe takes up a set in part without a run adding a page in between (Q-TF-116): the queue's own
+// attempts of R-TF-024 once more, a set's five fetches without progress over five runs of the task.
+const maxResumes = 5
+
+// ResumePort is the Terraform entry of the task describe (remotedescribe.Port, R-TF-024, Q-TF-116): it queues the fetch of every remote
+// set in part whose job ended after its attempts, so that the set is completed without another zip of its version, at most maxResumes
+// times without progress.
+type ResumePort struct{ S *Store }
+
+// QueueUndescribed implements remotedescribe.Port: one batch of sets after the cursor, each fetch queued and counted on its set.
+func (p ResumePort) QueueUndescribed(ctx context.Context, after int64, limit, priority int) (next int64, queued int, done bool, err error) {
+	if p.S.o.Jobs == nil {
+		return after, 0, true, errNotBuilt("the documentation fetch queue")
+	}
+	err = p.S.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		next, queued, done = after, 0, false
+		qs, err := txQueries(tx)
+		if err != nil {
+			return err
+		}
+		list, err := qs.TerraformDocSetsToResume(ctx, q.TerraformDocSetsToResumeParams{
+			MaxResumes: maxResumes, After: after, RowLimit: int32(min(limit, 1<<20)), //nolint:gosec // bounded above
+		})
+		if err != nil {
+			return err
+		}
+		done = len(list) < limit
+		for _, r := range list {
+			res, err := p.S.o.Jobs.Enqueue(ctx, tx, jobs.EnqueueSpec{
+				Kind: ProviderDocsJobKind, DedupKey: ProviderDocsKey(r.RepoID, r.Name, r.Version), Priority: priority,
+				Args: ProviderDocsArgs{RepoID: r.RepoID, Name: r.Name, Version: r.Version}, TargetKind: "repository",
+				TargetKey: strconv.FormatInt(r.RepoID, 10),
+			})
+			if err != nil {
+				return err
+			}
+			if res.Created {
+				queued++
+				if err := qs.TerraformDocSetResumed(ctx, q.TerraformDocSetResumedParams{RepoID: r.RepoID, Name: r.Name, Version: r.Version}); err != nil {
+					return err
+				}
+			}
+			next = r.VersionID
+		}
+		return nil
+	})
+	return next, queued, done, err
+}
+
+// HasUndescribed implements remotedescribe.Port: whether a set in part waits to be taken up.
+func (p ResumePort) HasUndescribed(ctx context.Context) (bool, error) {
+	var left bool
+	err := p.S.read(ctx, nil, func(qs *q.Queries) error {
+		list, err := qs.TerraformDocSetsToResume(ctx, q.TerraformDocSetsToResumeParams{MaxResumes: maxResumes, After: 0, RowLimit: 1})
+		left = len(list) > 0
+		return err
+	})
+	return left, err
 }

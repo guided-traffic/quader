@@ -11,6 +11,10 @@
 // with a version whose documentation or changelog an older generator made or never read: the reindex reads the stored archives.
 // A NuGet entry queues nuget-symbol-index (R-NUGET-021, Q-NUGET-181) for every symbol package that waits for its indexing without a
 // queued or running job: its job failed after its attempts.
+// A Terraform entry queues terraform-provider-docs (R-TF-024, Q-TF-116) for every remote provider version whose documentation set holds
+// fewer pages than its upstream lists and whose fetch is not queued or running, at most five times without a run adding a page: unlike
+// the other entries its job reads the upstream's documentation host, so the bound keeps a set the upstream never completes from asking
+// it once a day for good.
 // An entry of internal/packages/dependents (dependents.Fill, api-and-ui.md R-API-086) writes the rows of who depends on what for every
 // version of npm, NuGet, Debian, Ansible Galaxy, PyPI, Helm, Go and Maven whose dependencies the current extractor has not read, from the
 // formats' stored rows; it queues no job and reports none queued, so the run's bounds are its batches.

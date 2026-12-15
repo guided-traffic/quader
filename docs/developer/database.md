@@ -1321,6 +1321,16 @@ for a remote's tag ([storage.md](../spec/storage.md) Q-STOR-797, Q-STOR-810). `I
 `packages.Copying` that `Hooks.OnItemsCopied` binds, else `fetch` in a remote and `upload` in a local repository. The stored rows are
 filled as the read had derived them. Expand phase only.
 
+## A remote's documentation set in part is taken up again (00285)
+
+[00285_terraform_doc_resume](../../internal/meta/postgres/migrations/00285_terraform_doc_resume.sql) adds to `tf_doc_sets`
+`not_served` (the keys `<kind>/<slug>` of the pages the upstream lists and does not serve, at most 5,000) and `resumes` (the take-ups of the
+task `describe` since a run last added a page). `TerraformStartRegistryDocSet` counts `listed` without the pages of `not_served`, so a later
+run of the fetch never raises it; `TerraformDocSetsToResume` is the task's selection, at most five take-ups without progress
+([formats/terraform.md](../spec/formats/terraform.md) Q-TF-116, Q-TF-117). `TestR_TF_024_TheDocumentationStatementsReadTheirIndexes`
+(integration area `postgres`) holds the selection and the search by a resource's name to what they read; the search reads the pages
+through `tf_doc_pages_names` in a materialized step, since its generic plan otherwise started at the repositories. Expand phase only.
+
 ## The rows of changes in the audit log (00144)
 
 [00144_audit_change_rows](../../internal/meta/postgres/migrations/00144_audit_change_rows.sql) replaces 00142's key and index with
