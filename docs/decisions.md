@@ -18073,10 +18073,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-252 questions on [spec/signatures.md](spec/signatures.md).
+254 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 252 questions</summary>
+<summary>Q-SIG: 254 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18332,6 +18332,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-499](spec/signatures.md#q-sig-499--terraform-a-remotes-upstream-signature-is-a-registry-signature-of-the-sha256sums-that-covers-its-zips) | Terraform: a remote's upstream signature is a registry signature of the SHA256SUMS that covers its zips | Decided by the development agent on 2026-12-14 in building package FC-25 | (a) The signature is one of the role `registry` with the stored `SHA256SUMS` as its subject; the zip is covered by that `SHA256SUMS` in the panel (`formats.SignatureCoverage`) and at the gate; the integrity check takes the download answer's keys | — |
 | [Q-SIG-500](spec/signatures.md#q-sig-500--a-virtual-repository-reads-the-attachments-of-every-member-the-caller-reads) | A virtual repository reads the attachments of every member the caller reads | Decided by the development agent on 2026-12-15 in building package SW-49 | (a) The entry and its gate read every member the caller may read the version's paths through, as the download's gate does | [ADR-616](#adr-616--a-virtual-repository-reads-the-attachments-of-every-member-the-caller-reads) |
 | [Q-SIG-501](spec/signatures.md#q-sig-501--the-fetch-of-a-remotes-signatures-ignores-the-signal-mirror_yield) | The fetch of a remote's signatures ignores the signal `mirror_yield` | Decided by the development agent on 2026-12-15 in building package SW-50 | (a) The fetch's requests ignore the signal: it neither holds them back nor pre-empts them | [ADR-617](#adr-617--the-fetch-of-a-remotes-signatures-ignores-the-signal-mirror_yield) |
+| [Q-SIG-502](spec/signatures.md#q-sig-502--the-preview-of-a-virtual-repository-reads-a-member-where-the-caller-pulls-through-it) | The preview of a virtual repository reads a member where the caller pulls through it | Decided by the development agent on 2026-12-15 in building package LO-5 | (a) An item counts where the caller may read its path through the virtual repository in its holder, judged over the members the caller reads that path in; a holder of `content:metadata-read`, who pulls nothing, reads a path where its metadata read admits it | — |
+| [Q-SIG-503](spec/signatures.md#q-sig-503--a-release-judges-the-stored-files-of-the-artifact-that-the-caller-reads) | A release judges the stored files of the artifact that the caller reads | Decided by the development agent on 2026-12-15 in building package LO-5 | (a) A virtual repository's read is its read as its listing decides it; the release judges the stored files with the digest that the caller reads (through a virtual repository: whose path the caller may read through it), each as the caller's pull judges it, at most 100; the first that does not pass gives the reason, none read answers 404 `not_found` | — |
 
 </details>
 

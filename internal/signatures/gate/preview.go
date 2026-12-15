@@ -3,6 +3,8 @@ package gate
 import (
 	"context"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -24,7 +26,7 @@ type StoredItem struct {
 }
 
 // PreviewRequest is one preview: Repo with the setting to judge (switched on by the caller), Members for a virtual Repo (the members the
-// caller may read, whose items it judges), at most Limit items until Deadline.
+// caller may read, whose items it reads), at most Limit items read until Deadline.
 type PreviewRequest struct {
 	Repo     Repo
 	Members  []Repo
@@ -32,6 +34,10 @@ type PreviewRequest struct {
 	Deadline time.Time
 	// Batch is the items one read takes; zero is previewBatch.
 	Batch int
+	// Through, for a virtual Repo, answers the members whose attachments its gate reads for an item at the path: those the caller may
+	// read the path through Repo in, as the download's gate reads them (R-SIG-065, Q-SIG-502). An item whose holder is not among them is
+	// one the caller cannot pull through Repo: it is read and neither examined nor counted. Nil judges every item over Members.
+	Through func(ctx context.Context, path string) ([]Repo, error)
 }
 
 // Example is a refused artifact a preview shows.
@@ -62,7 +68,7 @@ const (
 )
 
 // Preview judges the repository's stored items as Assess does, batch by batch: a remote judges its cache, a virtual repository the items
-// of its members the request names (R-SIG-072).
+// of its members the request names, each over the members Through answers for its path (R-SIG-072, Q-SIG-502).
 func (g *Gate) Preview(ctx context.Context, req PreviewRequest) (Preview, error) {
 	p := Preview{Refused: map[Reason]int{}, Complete: true}
 	holders := map[int64]Repo{req.Repo.ID: req.Repo}
@@ -82,12 +88,13 @@ func (g *Gate) Preview(ctx context.Context, req PreviewRequest) (Preview, error)
 		return p, nil
 	}
 	var after ItemCursor
+	read := 0
 	for {
-		if p.Examined >= req.Limit || (!req.Deadline.IsZero() && g.o.Now().After(req.Deadline)) {
+		if read >= req.Limit || (!req.Deadline.IsZero() && g.o.Now().After(req.Deadline)) {
 			p.Complete = false
 			return p, nil
 		}
-		n := min(batch, req.Limit-p.Examined)
+		n := min(batch, req.Limit-read)
 		items, err := g.o.Store.GateItems(ctx, ids, after, n)
 		if err != nil {
 			return p, err
@@ -95,6 +102,7 @@ func (g *Gate) Preview(ctx context.Context, req PreviewRequest) (Preview, error)
 		if len(items) == 0 {
 			return p, nil
 		}
+		read += len(items)
 		if err := g.previewBatch(ctx, req, holders, items, &p); err != nil {
 			return p, err
 		}
@@ -107,31 +115,90 @@ func (g *Gate) Preview(ctx context.Context, req PreviewRequest) (Preview, error)
 }
 
 func (g *Gate) previewBatch(ctx context.Context, req PreviewRequest, holders map[int64]Repo, items []StoredItem, p *Preview) error {
-	in := make([]AssessItem, len(items))
-	for i, it := range items {
-		in[i] = AssessItem{Holder: holders[it.RepoID], Path: it.Path, Blob: it.Blob}
-	}
-	got, err := g.Assess(ctx, Assessment{Repo: req.Repo, Members: req.Members, Items: in})
+	groups, err := previewGroups(ctx, req, holders, items)
 	if err != nil {
 		return err
 	}
-	p.Examined += len(items)
-	for i, a := range got {
-		if !a.Artifact {
-			continue
+	for _, gr := range groups {
+		in := make([]AssessItem, len(gr.items))
+		for i, it := range gr.items {
+			in[i] = AssessItem{Holder: holders[it.RepoID], Path: it.Path, Blob: it.Blob}
 		}
-		p.Artifacts++
-		switch a.Outcome {
-		case Pass:
-			p.Pass++
-		case Pending:
-			p.Pending++
-		default:
-			p.Refused[a.Reason]++
-			p.addExample(Example{Holder: in[i].Holder, Path: in[i].Path, Reason: a.Reason, itemID: items[i].ID})
+		got, err := g.Assess(ctx, Assessment{Repo: req.Repo, Members: gr.members, Items: in})
+		if err != nil {
+			return err
+		}
+		p.Examined += len(in)
+		for i, a := range got {
+			p.count(a, Example{Holder: in[i].Holder, Path: in[i].Path, Reason: a.Reason, itemID: gr.items[i].ID})
 		}
 	}
 	return nil
+}
+
+// count adds one judged item to the preview: an artifact to its outcome, a refused one also as an example.
+func (p *Preview) count(a Assessed, e Example) {
+	if !a.Artifact {
+		return
+	}
+	p.Artifacts++
+	switch a.Outcome {
+	case Pass:
+		p.Pass++
+	case Pending:
+		p.Pending++
+	default:
+		p.Refused[a.Reason]++
+		p.addExample(e)
+	}
+}
+
+// previewGroup is the items of a batch whose gate reads the same members.
+type previewGroup struct {
+	members []Repo
+	items   []StoredItem
+}
+
+// previewGroups parts a batch by the members the gate reads for each item (PreviewRequest.Through), in the order the items came, and
+// leaves out an item whose holder the caller does not read the path in; without Through, one group of every item over Members.
+func previewGroups(ctx context.Context, req PreviewRequest, holders map[int64]Repo, items []StoredItem) ([]previewGroup, error) {
+	if req.Through == nil || req.Repo.Class != "virtual" {
+		return []previewGroup{{members: req.Members, items: items}}, nil
+	}
+	byPath := map[string][]Repo{}
+	at := map[string]int{}
+	var out []previewGroup
+	for _, it := range items {
+		ms, ok := byPath[it.Path]
+		if !ok {
+			var err error
+			if ms, err = req.Through(ctx, it.Path); err != nil {
+				return nil, err
+			}
+			byPath[it.Path] = ms
+		}
+		if !slices.ContainsFunc(ms, func(m Repo) bool { return m.ID == holders[it.RepoID].ID }) {
+			continue
+		}
+		key := memberKey(ms)
+		i, seen := at[key]
+		if !seen {
+			i, at[key] = len(out), len(out)
+			out = append(out, previewGroup{members: ms})
+		}
+		out[i].items = append(out[i].items, it)
+	}
+	return out, nil
+}
+
+// memberKey names a set of members by their ids in order.
+func memberKey(ms []Repo) string {
+	var b strings.Builder
+	for _, m := range ms {
+		b.WriteString(strconv.FormatInt(m.ID, 10))
+		b.WriteByte(',')
+	}
+	return b.String()
 }
 
 // addExample keeps the MaxExamples refused artifacts stored last (the highest item ids), the newest first.

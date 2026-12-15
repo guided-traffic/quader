@@ -24443,7 +24443,8 @@ paths:
         The preview before the gate is switched on (R-SIG-072): the gate applied to the repository's stored items as if
         `signatures.onlyVerified` were on, with the anchors of `anchors` (the stored `signatures.anchors` when the parameter is
         absent; present and empty: any anchor), the formats' classification and the decision of R-SIG-062, without the wait. A remote
-        repository previews its cache, a virtual repository the items of its members the caller may read. It reads at most
+        repository previews its cache, a virtual repository the items of its members whose path the caller may read through it, each
+        over the members the caller reads that path in, as the caller's download would judge it (Q-SIG-502). It reads at most
         `signatures.gate.preview_limit` items or for 10 s; beyond either `complete` is false and the counts are lower bounds.
         `examples` are up to 20 refused artifacts, the newest first. A reference that names no anchor in force matches nothing (fail
         closed). `422 not_applicable` on a Debian repository and a system repository of `upstream`, `409 signatures_not_enabled`
@@ -24533,9 +24534,9 @@ paths:
       description: |
         Passes the artifact (a stored file's SHA-256, an image's manifest or index) through this repository's gate until the release is
         withdrawn, whatever its signatures say; a released index passes its platform manifests (R-SIG-070). No other repository's gate
-        is affected. The repository (for a virtual repository, a member the caller may read) must hold a stored item with the digest
-        (`404` otherwise). The gate is judged as if it were on, with the stored anchors, so a release can be granted before the gate is
-        switched on (Q-SIG-196); an artifact the gate passes answers `409 nothing_to_release`, one a release passes already `409
+        is affected. The repository must hold a stored item with the digest that the caller reads (through a virtual repository: whose
+        path the caller may read through it), each judged as the caller's download judges it (`404` otherwise, Q-SIG-503). The gate
+        is judged as if it were on, with the stored anchors, so a release can be granted before the gate is switched on (Q-SIG-196); an artifact the gate passes answers `409 nothing_to_release`, one a release passes already `409
         already_released`. A pending artifact can be released (Q-SIG-197). Needs `vulnerabilities:triage` together with `read` on the
         repository or `content:metadata-read` (the roles `admin`, `security-admin` and `auditor`); a project's Owner cannot. Records
         `signature.release.granted`.

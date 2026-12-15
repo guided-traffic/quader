@@ -349,18 +349,22 @@ func projectOf(repository string) string {
 	return ""
 }
 
-// BlobItem answers a live stored file of the repositories with the blob: the item a release names (R-SIG-070); ok is false for none.
-func (s *Store) BlobItem(ctx context.Context, repoIDs []int64, blob [32]byte) (repoID int64, path string, ok bool, err error) {
-	if len(repoIDs) == 0 {
-		return 0, "", false, nil
+// BlobItems answers the live stored files of the repositories with the blob, at most limit, in the order of repository and path: the
+// items a release names (R-SIG-070), of which the API judges those the caller reads (Q-SIG-503).
+func (s *Store) BlobItems(ctx context.Context, repoIDs []int64, blob [32]byte, limit int) ([]gate.StoredItem, error) {
+	var out []gate.StoredItem
+	if len(repoIDs) == 0 || limit <= 0 {
+		return out, nil
 	}
-	err = s.in(ctx, func(qs *q.Queries, _ meta.Tx) error {
-		rs, err := qs.SignatureGateBlobItem(ctx, q.SignatureGateBlobItemParams{Blob: blob[:], RepoIds: repoIDs})
-		if err != nil || len(rs) == 0 {
-			return err
+	err := s.in(ctx, func(qs *q.Queries, _ meta.Tx) error {
+		rs, err := qs.SignatureGateBlobItems(ctx, q.SignatureGateBlobItemsParams{
+			Blob: blob[:], RepoIds: repoIDs, MaxRows: int32(min(limit, 1<<20)), //nolint:gosec // bounded above
+		})
+		out = out[:0]
+		for _, r := range rs {
+			out = append(out, gate.StoredItem{ID: r.ID, RepoID: r.RepoID, Path: r.Path, Blob: blob})
 		}
-		repoID, path, ok = rs[0].RepoID, rs[0].Path, true
-		return nil
+		return err
 	})
-	return repoID, path, ok, err
+	return out, err
 }

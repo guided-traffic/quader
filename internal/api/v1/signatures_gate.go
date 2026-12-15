@@ -3,11 +3,15 @@ package v1
 import (
 	"context"
 	"encoding/hex"
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/authz"
@@ -38,8 +42,8 @@ type SignatureGateStore interface {
 	// RefusalHolders answers the repositories with a refused download; Refusals one page of them (Limit+1 rows when more follow).
 	RefusalHolders(ctx context.Context) ([]signatures.Holder, error)
 	Refusals(ctx context.Context, q signatures.RefusalsQuery) ([]signatures.Refusal, error)
-	// BlobItem answers a live stored file of the repositories with the blob.
-	BlobItem(ctx context.Context, repoIDs []int64, blob [32]byte) (repoID int64, path string, ok bool, err error)
+	// BlobItems answers the live stored files of the repositories with the blob, at most limit, by repository and path.
+	BlobItems(ctx context.Context, repoIDs []int64, blob [32]byte, limit int) ([]sgate.StoredItem, error)
 }
 
 // The bounds of the gate's operations: the releases one list answers, and how long a preview reads (R-SIG-072).
@@ -95,7 +99,7 @@ func (s *Server) readableOf(ctx context.Context, sv SignatureServices, repos []r
 	}
 	var out []repository.Repository
 	for _, r := range repos {
-		if sc.all[r.NumericID()] || sc.part[r.NumericID()] != (qname.Repo{}) {
+		if sc.reads(r.NumericID()) {
 			out = append(out, r)
 		}
 	}
@@ -103,34 +107,136 @@ func (s *Server) readableOf(ctx context.Context, sv SignatureServices, repos []r
 }
 
 // requireGateRead answers 404 unless the caller reads the repository or holds content:metadata-read: the read of the releases and the
-// second half of the permission of a release (the triage rule of R-VULN-013).
+// second half of the permission of a release (the triage rule of R-VULN-013). A virtual repository stores no rows of its own, so its read
+// is the repository's read as its listing decides it (Q-SIG-503).
 func (s *Server) requireGateRead(ctx context.Context, sv SignatureServices, repo repository.Repository) (context.Context, error) {
-	ctx, seen, err := s.readableOf(ctx, sv, []repository.Repository{repo})
-	if err != nil {
-		return ctx, err
+	var seen bool
+	if repo.Class == repository.Virtual {
+		var acc *edge.Access
+		var err error
+		if ctx, acc, err = requestHolder(ctx, sv.Decider, repo.Name); err != nil {
+			return ctx, err
+		}
+		if acc == nil {
+			return ctx, errNoDecisionPoint()
+		}
+		readable, err := acc.Readable(ctx, []qname.Repo{repo.Name})
+		if err != nil {
+			return ctx, err
+		}
+		seen = len(readable) == 1
+	} else {
+		var readable []repository.Repository
+		var err error
+		if ctx, readable, err = s.readableOf(ctx, sv, []repository.Repository{repo}); err != nil {
+			return ctx, err
+		}
+		seen = len(readable) == 1
 	}
-	if len(seen) == 0 {
+	if !seen {
 		return ctx, errs.E(errs.NotFound, errs.CodeRepositoryNotFound, "no repository is named "+strconv.Quote(repo.Name.String()))
 	}
 	return ctx, nil
 }
 
-// gateView is a repository's gate as the API judges it: the repository, and for a virtual repository the members the caller reads,
-// whose attachments its gate reads (R-SIG-065).
-func (s *Server) gateView(ctx context.Context, sv SignatureServices, repo repository.Repository) (context.Context, sgate.Repo, []sgate.Repo, error) {
-	gr := files.GateRepo(repo)
-	if repo.Class != repository.Virtual {
-		return ctx, gr, nil, nil
+// gateReader is a repository's gate as the API judges it for the caller (R-SIG-065): the repository and, for a virtual repository, the
+// members the caller reads in full or in part. A member counts for an item exactly where the caller may read the item's path through the
+// virtual repository, the question the download's gate asks (Files.ReadsThrough), so the preview and a release decide as the pull does
+// (Q-SIG-502, Q-SIG-503). A holder of content:metadata-read pulls nothing; it reads a path where its metadata read admits it.
+type gateReader struct {
+	repo    repository.Repository
+	gr      sgate.Repo
+	members []repository.Repository
+	// metadata marks a holder of content:metadata-read; scope is the caller's read of the repository, or of a virtual one's members.
+	metadata bool
+	scope    *malwareScope
+	files    *files.Service
+	// caller is the caller as the files service decides it, resolved once at its first use.
+	caller func() (files.Caller, error)
+}
+
+// gateView is the repository's gate for the caller (gateReader).
+func (s *Server) gateView(ctx context.Context, r *http.Request, sv SignatureServices, repo repository.Repository) (context.Context, gateReader, error) {
+	g := gateReader{repo: repo, gr: files.GateRepo(repo), files: s.o.Files}
+	read := []repository.Repository{repo}
+	if repo.Class == repository.Virtual {
+		read = repo.Members()
 	}
-	ctx, seen, err := s.readableOf(ctx, sv, repo.Members())
+	holders := make([]malware.Holder, len(read))
+	for i, m := range read {
+		holders[i] = malware.Holder{RepoID: m.NumericID(), ProjectKey: m.Name.Project, RepoKey: m.Name.Key}
+	}
+	var err error
+	if ctx, g.scope, err = s.malwareScopeOf(ctx, MalwareServices{Decider: sv.Decider}, holders); err != nil {
+		return ctx, g, err
+	}
+	keys := []qname.Repo{repo.Name}
+	for _, m := range read {
+		if repo.Class == repository.Virtual && g.scope.reads(m.NumericID()) {
+			g.members = append(g.members, m)
+			keys = append(keys, m.Name)
+		}
+	}
+	at := ctx
+	g.caller = sync.OnceValues(func() (files.Caller, error) { return s.filesCallerFor(r.WithContext(at), keys...) })
+	g.metadata, err = s.holds(ctx, string(authz.ContentMetadataRead))
+	return ctx, g, err
+}
+
+// gateMembers are the members as the gate takes them.
+func (g gateReader) gateMembers() []sgate.Repo {
+	out := make([]sgate.Repo, len(g.members))
+	for i, m := range g.members {
+		out[i] = files.GateRepo(m)
+	}
+	return out
+}
+
+// reads reports whether the caller may read the path of the repository m through the repository g.repo (m itself for a repository that is
+// not virtual).
+func (g gateReader) reads(ctx context.Context, m repository.Repository, path string) (bool, error) {
+	if g.metadata {
+		if key, part := g.scope.part[m.NumericID()]; part {
+			ok, err := g.scope.partPaths(ctx, key, []string{path})
+			return err == nil && ok[0], err
+		}
+		return g.scope.all[m.NumericID()], nil
+	}
+	if g.files == nil {
+		return false, unavailable("The files service")
+	}
+	c, err := g.caller()
 	if err != nil {
-		return ctx, gr, nil, err
+		return false, err
 	}
-	members := make([]sgate.Repo, len(seen))
-	for i, m := range seen {
-		members[i] = files.GateRepo(m)
+	return g.files.ReadsThrough(ctx, c, g.repo, m, path)
+}
+
+// through answers the members whose attachments a virtual repository's gate reads for an item at the path: those the caller reads the
+// path through it in, as the download's gate (R-SIG-065).
+func (g gateReader) through(ctx context.Context, path string) ([]sgate.Repo, error) {
+	var out []sgate.Repo
+	for _, m := range g.members {
+		ok, err := g.reads(ctx, m, path)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			out = append(out, files.GateRepo(m))
+		}
 	}
-	return ctx, gr, members, nil
+	return out, nil
+}
+
+// itemView answers the members the gate reads for a stored item of the holder at the path, and whether the caller reads the item at all:
+// through a virtual repository when the holder is among those members, in the repository itself when the caller may read the path there.
+func (g gateReader) itemView(ctx context.Context, holder int64, path string) ([]sgate.Repo, bool, error) {
+	if g.repo.Class != repository.Virtual {
+		ok, err := g.reads(ctx, g.repo, path)
+		return nil, ok, err
+	}
+	ms, err := g.through(ctx, path)
+	return ms, slices.ContainsFunc(ms, func(m sgate.Repo) bool { return m.ID == holder }), err
 }
 
 // ---- the preview (R-SIG-072)
@@ -147,16 +253,19 @@ func (s *Server) PreviewRepositorySignatureGate(w http.ResponseWriter, r *http.R
 	if err == nil && params.Anchors != nil {
 		setting.Anchors, err = previewAnchors(*params.Anchors)
 	}
-	var gr sgate.Repo
-	var members []sgate.Repo
+	var g gateReader
 	if err == nil {
-		ctx, gr, members, err = s.gateView(ctx, sv, repo)
+		ctx, g, err = s.gateView(ctx, r, sv, repo)
 	}
 	var p sgate.Preview
 	if err == nil {
 		setting.OnlyVerified = true
-		gr.Setting = setting
-		p, err = sv.Gate.Preview(ctx, sgate.PreviewRequest{Repo: gr, Members: members, Limit: sv.PreviewLimit, Deadline: time.Now().Add(previewTime)})
+		g.gr.Setting = setting
+		req := sgate.PreviewRequest{Repo: g.gr, Members: g.gateMembers(), Limit: sv.PreviewLimit, Deadline: time.Now().Add(previewTime)}
+		if repo.Class == repository.Virtual {
+			req.Through = g.through
+		}
+		p, err = sv.Gate.Preview(ctx, req)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -295,7 +404,7 @@ func (s *Server) CreateSignatureRelease(w http.ResponseWriter, r *http.Request, 
 	}
 	var refused string
 	if err == nil {
-		refused, err = s.releasable(ctx, sv, repo, d)
+		refused, err = s.releasable(ctx, r, sv, repo, d)
 	}
 	var rel signatures.GateRelease
 	if err == nil {
@@ -314,11 +423,12 @@ func (s *Server) CreateSignatureRelease(w http.ResponseWriter, r *http.Request, 
 	writeJSON(w, r, http.StatusCreated, reps[0])
 }
 
-// releasable decides whether the repository's gate passes the artifact (R-SIG-070): it judges the stored item with the digest as the gate
-// switched on with the stored anchors (Q-SIG-196), and answers the reason it does not pass, "pending" for one that waits (Q-SIG-197).
-// 404 when the repository (a virtual one: a member the caller reads) holds no item with the digest, 409 already_released when a release
-// passes it, 409 nothing_to_release when the gate passes it.
-func (s *Server) releasable(ctx context.Context, sv SignatureServices, repo repository.Repository, d blob.Digest) (string, error) {
+// releasable decides whether the repository's gate passes the artifact (R-SIG-070): it judges the stored items with the digest that the
+// caller reads, each as the gate switched on with the stored anchors (Q-SIG-196) and, through a virtual repository, over the members the
+// caller reads its path through (Q-SIG-503), and answers the reason of the first that does not pass, "pending" for one that waits
+// (Q-SIG-197). 404 when the repository holds no item with the digest that the caller reads, 409 already_released when a release passes
+// it, 409 nothing_to_release when the gate passes every such item.
+func (s *Server) releasable(ctx context.Context, r *http.Request, sv SignatureServices, repo repository.Repository, d blob.Digest) (string, error) {
 	have, err := sv.GateStore.Releases(ctx, []int64{repo.NumericID()}, [][32]byte{d}, 1)
 	if err != nil {
 		return "", err
@@ -327,40 +437,54 @@ func (s *Server) releasable(ctx context.Context, sv SignatureServices, repo repo
 		return "", errs.E(errs.Conflict, errs.CodeAlreadyReleased,
 			"A release already passes this artifact in this repository; withdraw it first to grant another.")
 	}
-	ctx, gr, members, err := s.gateView(ctx, sv, repo)
+	ctx, g, err := s.gateView(ctx, r, sv, repo)
 	if err != nil {
 		return "", err
 	}
-	holders := map[int64]sgate.Repo{gr.ID: gr}
-	ids := []int64{gr.ID}
+	holders := map[int64]repository.Repository{repo.NumericID(): repo}
 	if repo.Class == repository.Virtual {
-		holders, ids = map[int64]sgate.Repo{}, nil
-		for _, m := range members {
-			holders[m.ID], ids = m, append(ids, m.ID)
+		holders = map[int64]repository.Repository{}
+		for _, m := range g.members {
+			holders[m.NumericID()] = m
 		}
 	}
-	holder, path, ok, err := sv.GateStore.BlobItem(ctx, ids, d)
+	its, err := sv.GateStore.BlobItems(ctx, slices.Collect(maps.Keys(holders)), d, maxReleaseItems)
 	if err != nil {
 		return "", err
 	}
-	if !ok {
+	g.gr.Setting.OnlyVerified = true
+	read := false
+	for _, it := range its {
+		members, ok, err := g.itemView(ctx, it.RepoID, it.Path)
+		if err != nil {
+			return "", err
+		}
+		if !ok {
+			continue
+		}
+		read = true
+		item := sgate.AssessItem{Holder: files.GateRepo(holders[it.RepoID]), Path: it.Path, Blob: d}
+		got, err := sv.Gate.Assess(ctx, sgate.Assessment{Repo: g.gr, Members: members, Items: []sgate.AssessItem{item}})
+		if err != nil {
+			return "", err
+		}
+		switch a := got[0]; {
+		case !a.Artifact || a.Outcome == sgate.Pass:
+		case a.Outcome == sgate.Pending:
+			return refusedPending, nil
+		default:
+			return string(a.Reason), nil
+		}
+	}
+	if !read {
 		return "", errs.E(errs.NotFound, errs.CodeNotFound, "The repository holds no stored file with this SHA-256.")
 	}
-	gr.Setting.OnlyVerified = true
-	got, err := sv.Gate.Assess(ctx, sgate.Assessment{Repo: gr, Members: members, Items: []sgate.AssessItem{{Holder: holders[holder], Path: path, Blob: d}}})
-	if err != nil {
-		return "", err
-	}
-	switch a := got[0]; {
-	case !a.Artifact || a.Outcome == sgate.Pass:
-		return "", errs.E(errs.Conflict, errs.CodeNothingToRelease,
-			"The repository's signature gate passes this artifact: a release is for an artifact the gate refuses or holds pending.")
-	case a.Outcome == sgate.Pending:
-		return refusedPending, nil
-	default:
-		return string(a.Reason), nil
-	}
+	return "", errs.E(errs.Conflict, errs.CodeNothingToRelease,
+		"The repository's signature gate passes this artifact: a release is for an artifact the gate refuses or holds pending.")
 }
+
+// maxReleaseItems bounds the stored items with an artifact's digest that a release judges (Q-SIG-503).
+const maxReleaseItems = 100
 
 // refusedPending is the reason of an artifact that waits for a check (R-SIG-068, R-SIG-073).
 const refusedPending = "pending"

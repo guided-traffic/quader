@@ -104,13 +104,14 @@ SELECT f.repo_id, pr.key AS project_key, r.key AS repo_key, r.format, f.subject_
  ORDER BY f.last_at DESC, f.repo_id DESC, f.subject_sha256 DESC
  LIMIT sqlc.arg(max_rows)::int;
 
--- name: SignatureGateBlobItem :many
--- A live stored file with the blob in the repositories (R-SIG-070: the artifact a release names), through the index items_blob.
-SELECT i.repo_id, i.path::text AS path
+-- name: SignatureGateBlobItems :many
+-- The live stored files with the blob in the repositories (R-SIG-070: the artifact a release names), at most max_rows, through the index
+-- items_blob: the release judges those the caller reads (Q-SIG-503).
+SELECT i.id, i.repo_id, i.path::text AS path
   FROM items i
  WHERE i.blob_sha256 = sqlc.arg(blob)::bytea AND i.repo_id = ANY(sqlc.arg(repo_ids)::bigint[]) AND i.kind = 'file' AND i.trashed_at IS NULL
  ORDER BY i.repo_id, i.path
- LIMIT 1;
+ LIMIT sqlc.arg(max_rows)::int;
 
 -- name: SignatureReleaseHolders :many
 -- The repositories with a release (Q-SIG-424), whose readable ones scope the installation's list of releases.

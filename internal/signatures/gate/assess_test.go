@@ -2,6 +2,7 @@ package gate
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -94,7 +95,8 @@ func TestR_SIG_070_AReleasePassesInItsRepositoryAlone(t *testing.T) {
 // by the configuration's anchor, one unsigned and a signature file the verifier read: with any anchor two pass and one is missing,
 // with only the release key's anchor chosen one passes, one is not_chosen and one is missing; the newest refused artifact comes first;
 // a limit below the items answers complete false with lower counts; a virtual repository previews its members' items over their
-// attachments. Unit, milliseconds.
+// attachments, and for a caller who reads a member in part only the items it reads, each over the members it reads its path in. Unit,
+// milliseconds.
 func TestR_SIG_072_ThePreviewJudgesTheStoredItemsInBatches(t *testing.T) {
 	st := &fakeStore{
 		files: map[[32]byte]FileState{blobD: FileRead},
@@ -147,6 +149,23 @@ func TestR_SIG_072_ThePreviewJudgesTheStoredItemsInBatches(t *testing.T) {
 	last := st.rowRepos[len(st.rowRepos)-1]
 	if all.Examined != 5 || all.Refused[ReasonMissing] != 2 || len(last) != 2 || last[0] != 7 || last[1] != 8 || all.Examples[0].Holder.ID != 8 {
 		t.Errorf("a virtual repository: %+v, rows read in %v", all, last)
+	}
+	// For a caller who reads b.bin and c.bin only in files-other (a path grant of files-internal), the two items of files-internal are left
+	// out, and e.bin of files-other is judged over files-other alone, as the download's gate reads the members (Q-SIG-502).
+	through := func(_ context.Context, path string) ([]Repo, error) {
+		if path == "tools/a.bin" || path == "tools/a.bin.asc" {
+			return []Repo{filesInternal, filesOther}, nil
+		}
+		return []Repo{filesOther}, nil
+	}
+	st.rowRepos = nil
+	part, err := g.Preview(ctx, PreviewRequest{Repo: virtual, Members: []Repo{filesInternal, filesOther}, Limit: 100, Through: through})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if part.Examined != 3 || part.Artifacts != 2 || part.Pass != 1 || part.Refused[ReasonMissing] != 1 || len(part.Examples) != 1 ||
+		part.Examples[0].Path != "tools/e.bin" || len(st.rowRepos) != 2 || !slices.Equal(st.rowRepos[0], []int64{7, 8}) || !slices.Equal(st.rowRepos[1], []int64{8}) {
+		t.Errorf("a virtual repository read in part: %+v, rows read in %v", part, st.rowRepos)
 	}
 }
 

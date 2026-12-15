@@ -11,35 +11,38 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const signatureGateBlobItem = `-- name: SignatureGateBlobItem :many
-SELECT i.repo_id, i.path::text AS path
+const signatureGateBlobItems = `-- name: SignatureGateBlobItems :many
+SELECT i.id, i.repo_id, i.path::text AS path
   FROM items i
  WHERE i.blob_sha256 = $1::bytea AND i.repo_id = ANY($2::bigint[]) AND i.kind = 'file' AND i.trashed_at IS NULL
  ORDER BY i.repo_id, i.path
- LIMIT 1
+ LIMIT $3::int
 `
 
-type SignatureGateBlobItemParams struct {
+type SignatureGateBlobItemsParams struct {
 	Blob    []byte
 	RepoIds []int64
+	MaxRows int32
 }
 
-type SignatureGateBlobItemRow struct {
+type SignatureGateBlobItemsRow struct {
+	ID     int64
 	RepoID int64
 	Path   string
 }
 
-// A live stored file with the blob in the repositories (R-SIG-070: the artifact a release names), through the index items_blob.
-func (q *Queries) SignatureGateBlobItem(ctx context.Context, arg SignatureGateBlobItemParams) ([]SignatureGateBlobItemRow, error) {
-	rows, err := q.db.Query(ctx, signatureGateBlobItem, arg.Blob, arg.RepoIds)
+// The live stored files with the blob in the repositories (R-SIG-070: the artifact a release names), at most max_rows, through the index
+// items_blob: the release judges those the caller reads (Q-SIG-503).
+func (q *Queries) SignatureGateBlobItems(ctx context.Context, arg SignatureGateBlobItemsParams) ([]SignatureGateBlobItemsRow, error) {
+	rows, err := q.db.Query(ctx, signatureGateBlobItems, arg.Blob, arg.RepoIds, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []SignatureGateBlobItemRow{}
+	items := []SignatureGateBlobItemsRow{}
 	for rows.Next() {
-		var i SignatureGateBlobItemRow
-		if err := rows.Scan(&i.RepoID, &i.Path); err != nil {
+		var i SignatureGateBlobItemsRow
+		if err := rows.Scan(&i.ID, &i.RepoID, &i.Path); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
