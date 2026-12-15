@@ -80,6 +80,9 @@ type Options struct {
 	Settings func() Settings
 	// Lookup is the catalogue's guard and lookup; nil asks nothing and guards nothing (Q-CUR-145).
 	Lookup Lookup
+	// Decider is the delivery rules of the replica's snapshot, which say what an examination withholds (Q-CUR-283); nil delivers
+	// everything, so nothing is withheld.
+	Decider rc.Decider
 }
 
 // Service is the requests' service.

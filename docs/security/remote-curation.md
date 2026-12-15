@@ -24,7 +24,7 @@ who can make Quader download how much, and what is kept of content that no clien
 
 | Party | Trusted with | Not trusted with |
 |---|---|---|
-| A reader of the repository (signed in) | browsing the catalogue (in mode `onlyAllowed`: what is delivered; a lookup of anything else names it without its versions), asking for an allow, downloading one delivered version at its own charge | the rules' notes; examination fetches; bulks |
+| A reader of the repository (signed in) | browsing the catalogue (in mode `onlyAllowed`: what is delivered; a lookup of anything else names it without its versions), asking for an allow, downloading one delivered version at its own charge | the rules' notes; examination fetches; bulks; what a request's examination found, its own included |
 | A holder of `manage` (Maintainer, Owner) and the administrator | the rules, requests, examination fetches and bulks within their bounds | the mode and the repository's switches (configuration: Owner, `repositories:write-config`); a gate's release (triage) |
 | The upstream and the hosts its preset declares | the answers the catalogue shows, as text within bounds | anything stored by a catalogue call; a host a person names |
 
@@ -212,9 +212,30 @@ What the tab Upstream shows of a package that is not stored (R-CUR-028): the fac
 - Who removes it: the holders of `manage` and the administrator (a discard, a decline), and the task as `system:examination-cleanup`.
   A reader who asks for an allow starts an examination charged to the reader's own budget, at most one per entry it opens and 20 open
   entries per repository; none for a name the search guard withholds.
-- Who sees it: whoever reads the repository sees the stored version as not delivered, with its verdicts
-  ([H-1729](#h-1729--a-reader-learns-what-is-being-examined)), and the examination's row in the queue
-  ([H-3700](#h-3700--a-requests-examination-tells-the-asker-whether-the-upstream-has-the-name)).
+- Who sees it: whoever reads the repository sees a version a person downloaded ahead as not delivered, with its verdicts
+  ([H-1729](#h-1729--a-reader-learns-what-is-being-examined)). What a request's examination stored, its rows and bulks and the entry's
+  examination are the deciders' alone until an allow delivers it or a decline discards it (R-CUR-015, Q-CUR-283; H-3700 closed on
+  2026-12-15), so an ask tells its asker no more of the upstream than a lookup:
+
+  ```mermaid
+  flowchart LR
+    ask[reader's ask] --> exam[examination stores a version]
+    exam --> d["manage / admin: entry, rows, version, verdicts, files"]
+    exam -. "withheld (rc.Withheld)" .-> r["other readers, the asker: Waiting for a decision"]
+  ```
+
+  | Surface | Withheld from a reader who does not decide | Where |
+  |---|---|---|
+  | an entry (ask, list) | `examination`, `examined`, `examinationRefused` | `requestView` |
+  | the queue | rows and bulks of origin `request`, their counts; a read, retry or cancel answers `404` | `hiddenOrigin`, `rowHidden`, `bulkHidden` |
+  | the tab Upstream | the stored versions and verdicts, rows `queued` of origin `request` | `storedOf`, `packageRow` |
+  | the packages API, package page, embedded documents | the versions, and the package while none is delivered (a row filter) | `Scope.withhold` |
+  | the files view, its search, a download through the API | the files, and a folder that holds nothing else | `files.hides` |
+
+  What is withheld is read per request from the open entries with an asker and the requests' examination rows, the stored versions
+  of their names and the files their examinations recorded, against the rules of the answering replica; a system subject and a
+  decider read everything. What still tells an asker of its examination:
+  [H-3701](#h-3701--an-asker-learns-of-its-examination-through-what-the-examination-is-not).
 
 ## The link to a provider's own search
 
@@ -313,9 +334,10 @@ since the examination (R2b) is built. What makes it real: a malicious package fe
 ### H-1729 · A reader learns what is being examined
 
 Component: the listing of a remote (R-API-081, R-CUR-014, Q-CUR-26). Subject: what a project's deciders are considering. Live since the
-examination (R2b) is built. A stored version that the rules do not deliver is listed to every reader of the repository, marked not delivered, with its
-verdicts; so is an open request's examination. A reader therefore learns which packages are being looked at before a decision. What
-makes it real: an examination that is confidential to its deciders, such as a package considered for a security product.
+examination (R2b) is built. A stored version that the rules do not deliver because a person downloaded it ahead is listed to every reader
+of the repository, marked not delivered, with its verdicts; a request's examination is not (Q-CUR-283). A reader therefore learns which
+packages a decider is looking at before a decision. What makes it real: an examination that is confidential to its deciders, such as a
+package considered for a security product.
 
 ### H-1730 · A catalogue call holds a whole document in memory
 
@@ -409,13 +431,18 @@ Live. A click carries the field's text to the site's operator from the person's 
 rules and the logs of Quader. What makes it real: a person who types an internal package's name into the field and then clicks the
 link, and an operator that logs searches per visitor.
 
-### H-3700 · A request's examination tells the asker whether the upstream has the name
+### H-3701 · An asker learns of its examination through what the examination is not
 
-Component: the examination at once of a request (R-CUR-015, Q-CUR-23) and the queue's rows (R-CUR-012). Subject: a reader of a remote in
-mode `onlyAllowed` whose upstream is private (a credential), with `remote.delivery.examineOnRequest` on (the default). Live. The ask
-itself answers `201` for any name (Q-CUR-282), but its examination downloads what was asked, and its row or bulk in the queue, which
-the asker and every reader of the queue see, stores a version for a name the upstream has and fails with the class `upstream_not_found`
-for one it lacks; one guess per entry, at most 20 open entries per person and repository, each an audited entry the deciders see. A name the search
-guard withholds is not examined. Turning `examineOnRequest` off on such a remote closes it, at the cost of the verdicts before a
-decision. What makes it real: a private registry whose names are confidential to its deciders.
+Component: the examination at once of a request (R-CUR-015, Q-CUR-283). Subject: a reader of a remote in mode `onlyAllowed` whose
+upstream is private, with `remote.delivery.examineOnRequest` on (the default). Live. The entry, the queue, the tab Upstream, the packages
+API and the files view keep what the examination found from the asker; three channels stay:
 
+| Channel | What it tells | Why it stays |
+|---|---|---|
+| the asker's own usage (`GET /api/v1/users/me/usage`, R-LIM-034) | a background download and its bytes, charged to the asker in the repository | a person's charges are shown to that person |
+| a client's request for the examined version | `malware_found` before `not_allowed_in_repository` where the stored copy has malware (Q-CUR-7) | the finding comes first so nobody asks for malware |
+| the vulnerability findings lists (R-VULN-019) | the findings of the examined version, to a reader of the repository | they read their scope from the findings store, not from the package view |
+
+Each answers one guess per entry, at most 20 open entries per person and repository, each an audited entry the deciders see.
+Turning `examineOnRequest` off on such a remote closes it, at the cost of the verdicts before a decision. What makes it real: a private
+registry whose names are confidential to its deciders, and an asker who reads their own usage or a client's error to probe it.

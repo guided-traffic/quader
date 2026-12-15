@@ -273,7 +273,9 @@ func (m *memStore) PruneLimits(_ context.Context, now time.Time) (int64, error) 
 
 func (m *memStore) List(context.Context, Filter) ([]Row, error) { return nil, nil }
 
-func (m *memStore) StateCounts(context.Context, int64, string) (Counts, error) { return Counts{}, nil }
+func (m *memStore) StateCounts(context.Context, int64, string, string) (Counts, error) {
+	return Counts{}, nil
+}
 
 func (m *memStore) Active(_ context.Context, repoID int64, name string, versions []string) ([]Row, error) {
 	m.mu.Lock()

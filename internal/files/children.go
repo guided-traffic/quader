@@ -102,6 +102,12 @@ func (s *Service) Children(ctx context.Context, c Caller, repoKey qname.Repo, cq
 		if !found || it.Kind != items.KindFolder {
 			return items.ChildrenPage{}, notFound()
 		}
+		if hidden, err := s.hidesFor(ctx, c, repo, cq.Path, true); err != nil || hidden {
+			if err != nil {
+				return items.ChildrenPage{}, err
+			}
+			return items.ChildrenPage{}, notFound()
+		}
 	}
 	return s.items.Children(ctx, ref, items.ChildrenQuery{
 		Path: cq.Path, Recursive: cq.Recursive, MaxDepth: cq.MaxDepth, Folders: cq.Folders, FoldersOnly: cq.FoldersOnly, After: cq.After, Limit: cq.Limit,
@@ -111,8 +117,13 @@ func (s *Service) Children(ctx context.Context, c Caller, repoKey qname.Repo, cq
 }
 
 // visibleRows says which entries the caller may read, each on the coordinate its
-// format gives it, and for /files which the repository's patterns admit.
+// format gives it, and for /files which the repository's patterns admit; an entry a
+// request's examination withholds from the caller is not listed (Q-CUR-283).
 func (s *Service) visibleRows(ctx context.Context, c Caller, repo repository.Repository, repoKey qname.Repo, strict bool, rows []items.Child) ([]bool, error) {
+	w, err := s.withheldIn(ctx, c, repo)
+	if err != nil {
+		return nil, err
+	}
 	paths := make([]string, len(rows))
 	classes := make(map[string]PathClass, len(rows))
 	for i, r := range rows {
@@ -129,6 +140,13 @@ func (s *Service) visibleRows(ctx context.Context, c Caller, repo repository.Rep
 	out := make([]bool, len(rows))
 	for i, r := range rows {
 		out[i] = allowed[i] && (!strict || admits(repo, r.Abs, r.Kind == items.KindFolder, classes[r.Abs]))
+		if out[i] && !w.Empty() {
+			hidden, err := s.hides(ctx, repo, w, r.Abs, r.Kind == items.KindFolder)
+			if err != nil {
+				return nil, err
+			}
+			out[i] = !hidden
+		}
 	}
 	return out, nil
 }

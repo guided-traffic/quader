@@ -255,6 +255,7 @@ import {
   upstreamVersions,
 } from './upstream';
 import { readmeExpected, readmeTab, upstreamReadmeGalaxyWalk, upstreamReadmeNpmWalk, upstreamReadmeNuGetWalk } from './upstream-docs';
+import { requestWaitingWalk } from './request-waiting';
 
 /**
  * Every screen of the app (web/src/app/app.routes.ts and the route files of the feature areas), with the parameters of the
@@ -5014,6 +5015,9 @@ export const screens: readonly Screen[] = [
     de: true,
     tables: upstreamVersions,
   },
+  // The requests as each caller sees their examination (request-waiting.ts, R-CUR-015, Q-CUR-283): the deciders' with an examination
+  // stored, running and failed, the asker's with "Waiting for a decision" and nothing of it.
+  { id: 'repository-npm-upstream-requests', path: `${P}/repositories/npmjs/upstream`, kinds: ['plain', 'power'], walk: requestWaitingWalk, expected: upstreamExpected, de: true },
   // The loads of R-UI-217 held open (loading.ts): a list's load in the table's place, the busy Search button, an opened row's line, a
   // dialog's line and a page's load, each with the spinner of the mark, in both languages; a held call is not waited for (`isHeld`).
   { id: 'loading-states', path: `${P}/repositories/npmjs/upstream`, kinds: ['power'], walk: loadingWalk, expected: upstreamExpected, de: ['power'], states: { list: { widths: [1440, 390] }, 'search-busy': { widths: [1440, 390] }, package: { widths: [1440, 390] }, preview: { widths: [1440, 390] }, page: { widths: [1440, 390] } } },

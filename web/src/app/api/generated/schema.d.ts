@@ -10295,7 +10295,8 @@ export interface paths {
          *     an entry starts its examination when the repository's `remote.delivery.examineOnRequest` is on: a download ahead of the version,
          *     or of the newest versions of a package that are no prereleases (`proxy.delivery.examine_versions_per_request`), charged to the
          *     caller (R-CUR-010); a refusal by the caller's budget, or a name the guard withholds, starts nothing and the entry says so in
-         *     `examinationRefused`. Writes `remote.request.created`. Needs `read` on the repository and no right to set its rules: a holder of
+         *     `examinationRefused`. The answer shows the examination only to those who decide; the asker reads `examination` null, `examined`
+         *     empty and `examinationRefused` null (Q-CUR-283). Writes `remote.request.created`. Needs `read` on the repository and no right to set its rules: a holder of
          *     `manage` or the system role `admin` sets the rule instead (`403`).
          */
         post: operations["askDeliveryRequest"];
@@ -12045,7 +12046,8 @@ export interface paths {
          *     within each, with `counts` of the waiting, running, failed and done rows. `state`, `class` (a failure's class), `origin`, `bulk`
          *     and `name` (an exact package name) filter. Cursor pagination (R-API-010). Needs `read` on the repository; a repository hidden
          *     from the caller answers `404`, a local or virtual one `400 not_applicable`. `startedBy` names a person only to those who may
-         *     set rules and to that person.
+         *     set rules and to that person. The rows of a request's examination (origin `request`) are listed and counted only for those who
+         *     decide (Q-CUR-283).
          */
         get: operations["listRemoteDownloads"];
         put?: never;
@@ -12110,7 +12112,7 @@ export interface paths {
         };
         /**
          * Read one row of the download queue
-         * @description One row with its failure (R-CUR-012). Needs `read` on the repository.
+         * @description One row with its failure (R-CUR-012). Needs `read` on the repository; a row of a request's examination answers `404` to a caller who does not decide (Q-CUR-283).
          */
         get: operations["getRemoteDownload"];
         put?: never;
@@ -12172,7 +12174,8 @@ export interface paths {
          * Cancel a download
          * @description A waiting row is cancelled at once; a running row stops after the file it stores and ends cancelled (R-CUR-012). A row that
          *     ended is answered as it is. Needs the person who started the row, `manage` or the system role `admin`; a row a probe or a
-         *     client caused, who may download that version. Writes `remote.download.cancelled`.
+         *     client caused, who may download that version. A row of a request's examination is the deciders' alone: to anyone else it
+         *     answers `404`, as it does to a retry (Q-CUR-283), and its asker withdraws the request instead. Writes `remote.download.cancelled`.
          */
         post: operations["cancelRemoteDownload"];
         delete?: never;
@@ -12198,7 +12201,8 @@ export interface paths {
          * @description The repository's bulk downloads (R-CUR-010, R-CUR-012), newest first, each with its counters, its failure and the counts of its
          *     rows by state: a bulk whose expansion failed before it queued a row is seen here, where no row names it (Q-CUR-168). Cursor
          *     pagination (R-API-010). Needs `read` on the repository; a repository hidden from the caller answers `404`, a local or virtual one
-         *     `400 not_applicable`. `startedBy` names a person only to those who may set rules and to that person.
+         *     `400 not_applicable`. `startedBy` names a person only to those who may set rules and to that person. A bulk of a request's
+         *     examination (origin `request`) is listed only for those who decide (Q-CUR-283).
          */
         get: operations["listRemoteDownloadBulks"];
         put?: never;
@@ -12225,7 +12229,7 @@ export interface paths {
         };
         /**
          * Read a bulk download
-         * @description The bulk with its counters and the counts of its rows by state (R-CUR-012). Needs `read` on the repository.
+         * @description The bulk with its counters and the counts of its rows by state (R-CUR-012). Needs `read` on the repository; a bulk of a request's examination answers `404` to a caller who does not decide (Q-CUR-283).
          */
         get: operations["getRemoteDownloadBulk"];
         put?: never;
@@ -12255,7 +12259,8 @@ export interface paths {
         /**
          * Cancel a bulk download
          * @description Stops the bulk's expansion and cancels its waiting rows (R-CUR-012); running rows end on their own. Needs the person who
-         *     started it, `manage` or the system role `admin`. Writes `remote.download.cancelled`.
+         *     started it, `manage` or the system role `admin`; a bulk of a request's examination answers `404` to anyone who does not decide
+         *     (Q-CUR-283). Writes `remote.download.cancelled`.
          */
         post: operations["cancelRemoteDownloadBulk"];
         delete?: never;
@@ -26250,7 +26255,9 @@ export interface components {
         };
         /**
          * @description A request entry (R-CUR-015): one per subject, with the people who ask in it (`askerCount`) and the refusals clients met
-         *     (`refusals`, R-CUR-004), its examination and its decision.
+         *     (`refusals`, R-CUR-004), its examination and its decision. The examination (`examination`, `examined`, `examinationRefused`)
+         *     tells what the upstream has and is shown only to those who decide (`manage` on the repository or the system role `admin`); to
+         *     anyone else it reads null, empty and null in every state (Q-CUR-283).
          */
         DeliveryRequest: {
             /** Format: uuid */

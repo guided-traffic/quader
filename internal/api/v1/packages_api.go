@@ -123,7 +123,12 @@ func (s *Server) packageScopes(r *http.Request, ps PackageServices) (context.Con
 		return ctx, nil, err
 	}
 	readable := topo.IDs(virtuals)
-	return ctx, func(req view.ScopeRequest) (view.Scope, error) { return ps.View.Scope(ctx, rs, topo, readable, req) }, nil
+	// What a request's examination stored of a remote is the deciders' until an allow (remote-curation.md Q-CUR-283).
+	decides := func(id int64) bool { return acc != nil && downloadManager(ctx, acc, topo.Name(id)) }
+	return ctx, func(req view.ScopeRequest) (view.Scope, error) {
+		req.Decides = decides
+		return ps.View.Scope(ctx, rs, topo, readable, req)
+	}, nil
 }
 
 func packageNotFound() error {

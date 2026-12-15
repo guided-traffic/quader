@@ -5,6 +5,7 @@ package npm
 import (
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -165,8 +166,9 @@ func TestR_CUR_014_AnExaminationIsStoredScannedAndNotDelivered(t *testing.T) {
 // TestR_CUR_015_ARequestIsExaminedAllowedOrDeclined: alice asks for a package; the newest version that is no prerelease is downloaded
 // for examination, charged to alice; lead's list shows the entry with alice and, after a client's refused request, the refusal; lead
 // allows it: the rule exists, the entry is allowed, a client fetches the examined tarball without an upstream request. A second entry
-// (a version) is declined with a reason and its examined tarball is gone; alice reads both states, carol sees none. Alice's asks for a
-// blocked name and for one the stub lacks are accepted without the stub being asked for the blocked one, and lead's allow of the
+// (a version) is declined with a reason and its examined tarball is gone; alice reads both states, carol sees none. Alice reads nothing
+// of an examination: her entry waits, and the examined package is not in her packages API before a decision (Q-CUR-283). Alice's asks
+// for a blocked name and for one the stub lacks are accepted without the stub being asked for the blocked one, and lead's allow of the
 // missing one is refused (Q-CUR-282). About 7 s.
 func TestR_CUR_015_ARequestIsExaminedAllowedOrDeclined(t *testing.T) {
 	r, rep := requestsEnv(t)
@@ -204,6 +206,19 @@ func TestR_CUR_015_ARequestIsExaminedAllowedOrDeclined(t *testing.T) {
 		})
 		if a := r.st.Do(rep, http.MethodPost, reqs, r.tokA, map[string]any{"name": p.Name}); a.Status != http.StatusOK {
 			t.Errorf("alice's second ask of the same package: %d %s, want 200 unchanged", a.Status, a.Body)
+		}
+	})
+	t.Run("R-CUR-015 alice reads no examination: her entry waits, the examined package is not hers to see before a decision", func(t *testing.T) {
+		if e := entryOf(r.requestsList(rep, r.tokA, ""), allowID); e == nil || e["state"] != "open" || e["examination"] != nil ||
+			len(e["examined"].([]any)) != 0 || e["examinationRefused"] != nil {
+			t.Errorf("alice's entry: %v, want open with no examination", e)
+		}
+		lookup := "/api/v1/packages/lookup?format=npm&name=" + url.QueryEscape(p.Name)
+		testenv.WaitFor(t, "the examined package in lead's packages API", 10*time.Second, func() bool {
+			return r.st.Do(rep, http.MethodGet, lookup, r.tokL, nil).Status == http.StatusOK
+		})
+		if a := r.st.Do(rep, http.MethodGet, lookup, r.tokA, nil); a.Status != http.StatusNotFound {
+			t.Errorf("alice's lookup of the examined package: %d %.300s, want 404", a.Status, a.Body)
 		}
 	})
 	t.Run("R-CUR-015 lead's list shows the entry with alice and a client's refusal", func(t *testing.T) {
@@ -251,9 +266,9 @@ func TestR_CUR_015_ARequestIsExaminedAllowedOrDeclined(t *testing.T) {
 			t.Fatalf("alice's ask for %s@%s: %d %s", o.Name, v, a.Status, a.Body)
 		}
 		declineID = a.JSON(t)["id"].(string)
-		row, _ := a.JSON(t)["examination"].(map[string]any)
+		row, _ := entryOf(r.requestsList(rep, r.tokL, ""), declineID)["examination"].(map[string]any)
 		if row == nil || row["origin"] != "request" {
-			t.Fatalf("the ask's examination: %v", a.JSON(t))
+			t.Fatalf("the entry's examination in lead's list: %v", entryOf(r.requestsList(rep, r.tokL, ""), declineID))
 		}
 		waitRow(t, r, rep, row["id"].(string), "the version's examination done", func(m map[string]any) bool { return m["state"] == "done" })
 		if r.itemCount(rRemote, remoteTarball(o.Name, v)) != 1 || r.examined(o.Name, v) != 1 {
@@ -292,8 +307,11 @@ func TestR_CUR_015_ARequestIsExaminedAllowedOrDeclined(t *testing.T) {
 			return a.Status == http.StatusOK && a.JSON(t)["reason"] == "blocked"
 		})
 		a := r.st.Do(rep, http.MethodPost, reqs, r.tokA, map[string]any{"name": blocked})
-		if e := a.JSON(t); a.Status != http.StatusCreated || e["examination"] != nil || e["examinationRefused"] == nil {
-			t.Errorf("alice's ask for a blocked name: %d %s, want 201, not examined, and why", a.Status, a.Body)
+		if e := a.JSON(t); a.Status != http.StatusCreated || e["examination"] != nil || e["examinationRefused"] != nil {
+			t.Errorf("alice's ask for a blocked name: %d %s, want 201 and nothing of an examination", a.Status, a.Body)
+		}
+		if e := entryOf(r.requestsList(rep, r.tokL, ""), a.JSON(t)["id"].(string)); e == nil || e["examination"] != nil || e["examinationRefused"] == nil {
+			t.Errorf("the blocked name's entry in lead's list: %v, want not examined, and why", e)
 		}
 		if n := r.stub.Counts().Documents(blocked); n != 0 {
 			t.Errorf("the blocked name was asked of the upstream %d times", n)

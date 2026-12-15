@@ -2253,7 +2253,9 @@ a row is true ([Q-API-343](#q-api-343--a-remote-lists-a-version-once-a-client-fe
   rules do not deliver (fetched for examination, or blocked after it was fetched) is listed like every stored version, and its
   repository entry says `available: false` with `unavailableReason` `blocked`, `notAllowed` or `outsideRange` (a version outside the
   range of versions of its package's allow, [remote-curation.md](remote-curation.md) R-CUR-026), so no install command is offered through
-  it ([remote-curation.md](remote-curation.md) R-CUR-014, Q-CUR-26). A client that only checked a version lists it once its background download stored the content. Per format:
+  it ([remote-curation.md](remote-curation.md) R-CUR-014, Q-CUR-26). What a request's examination stored is not listed to a reader who
+  does not decide the repository's requests until a decision ([remote-curation.md](remote-curation.md) R-CUR-015, Q-CUR-283). A client
+  that only checked a version lists it once its background download stored the content. Per format:
 
   | Format | A version is listed once | The upstream's metadata alone lists nothing |
   |---|---|---|
@@ -41131,6 +41133,23 @@ remotes' connection state is read from requests that no longer happen; it was no
 something else. Measured on the development machine on 2026-12-15: the check reads the full pass's backend log of 139 MB (11 requests found) in 0.5 s.
 
 **Applied in the spec:** none (development tooling).
+
+### Q-UI-2152 · An asker's open request reads "Waiting for a decision" and nothing of its examination
+
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects. Built:
+the template of [delivery-requests-panel.ts](../../web/src/app/features/repositories/upstream/delivery-requests-panel.ts).
+
+Context: the examination of a request is the deciders' alone ([remote-curation.md](remote-curation.md) R-CUR-015, Q-CUR-283); the API
+answers it null to the asker. **Your requests** showed an open entry as the badge **Open** and a line of its examination ("Examination:
+Waiting", "Examined 1.4.0 · Verdicts", "Not examined").
+
+| Option | For | Against |
+|---|---|---|
+| (a) An open entry: one plain line "Waiting for a decision" under its subject and time, no badge, no examination line; a decided one the badge **Allowed** or **Declined** with the reason (chosen) | Says what the asker waits for; no state that could tell what the upstream has | One unit to translate |
+| (b) The badge **Open** without the examination line | No new text | "Open" does not say who acts next |
+| (c) The examination's state in neutral words ("Being checked") | The asker sees activity | Still tells when the check ended, which follows the upstream's answer |
+
+**Choice:** (a). **Applied in the spec:** [remote-curation.md](remote-curation.md) R-CUR-018.
 
 ## What this does not cover
 

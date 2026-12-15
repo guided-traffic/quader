@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/qname"
+	rc "github.com/guided-traffic/quader/internal/remotecuration"
 	rulestore "github.com/guided-traffic/quader/internal/remotecuration/rules/store"
 
 	"github.com/guided-traffic/quader/internal/audit"
@@ -135,7 +136,10 @@ type Options struct {
 	// WakeTrust wakes the job signature-trust in a copy's transaction that attached a checked signature in a repository that held none
 	// of it (storage.md Q-STOR-764); nil wakes nothing, and the trust rows a copy forgot wait for the next run of the job.
 	WakeTrust func(ctx context.Context, tx meta.Tx) error
-	Log       *slog.Logger
+	// Examined reads what the requests' examinations keep from a caller who may not decide a remote's requests (remote-curation.md
+	// Q-CUR-283); nil withholds nothing.
+	Examined rc.WithheldReader
+	Log      *slog.Logger
 }
 
 // WriteGate is the question the read-only maintenance mode puts to every write: nil while writes are allowed, the 503 otherwise.
@@ -160,6 +164,7 @@ type Service struct {
 	sidecarTTL time.Duration
 	byChecksum config.StorageDeployByChecksum
 	wakeTrust  func(ctx context.Context, tx meta.Tx) error
+	examined   rc.WithheldReader
 	log        *slog.Logger
 }
 
@@ -191,7 +196,7 @@ func New(o Options) (*Service, error) {
 	return &Service{
 		items: o.Items, repos: o.Repos, formats: o.Formats, enforce: o.Enforce, writes: o.Writes, malware: o.Malware, sigs: o.Signatures,
 		refusals: o.Refusals, quota: o.Quota, catalog: catalog.Or(o.Catalog), router: o.Router, sidecarTTL: o.SidecarTTL,
-		byChecksum: o.DeployByChecksum, wakeTrust: o.WakeTrust, log: o.Log,
+		byChecksum: o.DeployByChecksum, wakeTrust: o.WakeTrust, examined: o.Examined, log: o.Log,
 	}, nil
 }
 

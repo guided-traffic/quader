@@ -58,6 +58,9 @@ func (s *Service) sidecarRead(ctx context.Context, c Caller, repoKey qname.Repo,
 	if err != nil || !found || it.Kind != items.KindFile {
 		return Resolved{}, false, err
 	}
+	if hidden, err := s.hidesFor(ctx, c, repo, file, false); err != nil || hidden {
+		return Resolved{}, false, err // the checksum of a file a request's examination withholds is none either (Q-CUR-283)
+	}
 	return Resolved{Repo: repo, Item: it, Sidecar: alg}, true, nil
 }
 

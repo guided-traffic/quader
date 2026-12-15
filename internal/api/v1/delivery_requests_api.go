@@ -133,7 +133,9 @@ func requestCursor(key []string) (*requests.Entry, error) {
 }
 
 // requestView is an entry as the API answers it (R-CUR-015 "The list"): another asker's id, name and note only to those who may set
-// rules; the decider's name to them and to the askers.
+// rules; the decider's name to them and to the askers. The examination (its row, the versions it stored and why it did not start) is
+// the deciders' alone: to anyone else it reads null and [] in every state, so an entry tells its asker nothing of the upstream while
+// it waits for a decision (Q-CUR-283).
 func (s *Server) requestView(ctx context.Context, acc *edge.Access, t downloadTarget, manager bool, v requests.View) map[string]any {
 	me := callerID(ctx)
 	askers := make([]map[string]any, 0, len(v.Askers))
@@ -145,12 +147,17 @@ func (s *Server) requestView(ctx context.Context, acc *edge.Access, t downloadTa
 		}
 	}
 	examined := make([]map[string]any, 0, len(v.Examined))
-	for _, x := range v.Examined {
-		examined = append(examined, map[string]any{"version": x.Version, "fetchedAt": x.FetchedAt, "files": x.Files})
-	}
-	var examination any
-	if v.Examination != nil {
-		examination = s.downloadView(ctx, acc, t, *v.Examination)
+	var examination, refused any
+	if manager {
+		for _, x := range v.Examined {
+			examined = append(examined, map[string]any{"version": x.Version, "fetchedAt": x.FetchedAt, "files": x.Files})
+		}
+		if v.Examination != nil {
+			examination = s.downloadView(ctx, acc, t, *v.Examination)
+		}
+		if v.ExaminationRefused != nil {
+			refused = *v.ExaminationRefused
+		}
 	}
 	var decidedBy any
 	if v.DecidedBy != nil && *v.DecidedBy != "" {
@@ -159,7 +166,7 @@ func (s *Server) requestView(ctx context.Context, acc *edge.Access, t downloadTa
 	return map[string]any{
 		"id": v.ID, "name": v.Name, "version": v.Version, "state": v.State, "askers": askers, "askerCount": v.Entry.Askers,
 		"refusals": v.Refusals, "firstAt": v.FirstAt.UTC(), "lastAt": v.LastAt.UTC(), "examination": examination, "examined": examined,
-		"examinationRefused": v.ExaminationRefused, "decidedBy": decidedBy, "decidedAt": nullTime(v.DecidedAt), "declineReason": v.DeclineReason,
+		"examinationRefused": refused, "decidedBy": decidedBy, "decidedAt": nullTime(v.DecidedAt), "declineReason": v.DeclineReason,
 	}
 }
 

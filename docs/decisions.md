@@ -13506,6 +13506,34 @@ finding: every finding's revision and `ETag` moved daily.
 **Spec:** [vulnerability-scanning.md](spec/vulnerability-scanning.md) R-VULN-030, Q-VULN-372, Q-VULN-373; [api-and-ui.md](spec/api-and-ui.md)
 Q-API-574, Q-UI-2141.
 
+### ADR-600 · What a request's examination withholds is one leaf value, read once per call by each surface
+
+**Status:** Decided by the development agent on 2026-12-15, building package SW-39 of the sweep
+([Q-CUR-283](spec/remote-curation.md#q-cur-283--a-requests-examination-tells-only-the-deciders-what-the-upstream-has)).
+
+**Context.** A request's examination stores a version a reader who does not decide must not see before a decision. Five surfaces show
+stored content (an entry, the queue, the tab Upstream, the package view, the files view), in three layers: the domain's `requests`,
+`packages/view` and `files`, and the edge's `api/v1`. The package view and the files view may not import `requests` (archtest), and the
+rules that decide what is delivered are the replica's snapshot.
+
+**Decision.** `remotecuration.Withheld` (the leaf) holds, per remote, the open entries' names with an asker, their stored versions the
+rules do not deliver and the files their examinations recorded, and answers `Version`, `Package` and `Above`; `WithheldReader` is a
+function type the composition root builds from `requests.Service.Withheld` (two queries in one transaction and the catalogue's stored
+versions per repository) and hands to the package view, the files view and the catalogue's API. Each asks it once per call and only for a
+caller who does not decide; the package view turns it into row-filter factors (a name excluded, or a name's versions excluded case
+insensitive), so the database's `row_readable` and the Go filter decide the same rows. The queue filters by origin in its SQL
+(`HideOrigin`).
+
+**Consequences.** A reader's call on remotes costs two indexed reads more, and one read of stored versions per remote with an open entry. A version
+written between the item's commit and its examination row is covered by the entry's name. The vulnerability findings lists read their
+own scope and do not ask it (H-3701).
+
+**Alternatives considered.** A column on the package rows marking an examination's content: a write on every examination, allow and
+decline, and a backfill of the rules' changes. A filter in each surface of its own: five readings of the same rule.
+
+**Spec:** [remote-curation.md](spec/remote-curation.md) R-CUR-012, R-CUR-015, Q-CUR-283; [api-and-ui.md](spec/api-and-ui.md) R-API-081,
+Q-UI-2152.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -15360,10 +15388,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-151 questions on [spec/remote-curation.md](spec/remote-curation.md).
+152 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 151 questions</summary>
+<summary>Q-CUR: 152 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15518,6 +15546,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-280](spec/remote-curation.md#q-cur-280--a-lookup-is-guarded-and-hides-from-a-reader-what-the-search-hides) | A lookup is guarded, and hides from a reader what the search hides | Decided by the development agent on 2026-12-15 | (a) The engine asks the guard of the name and each level above it, as of a level, and answers a withheld lookup, its versions and its README from what the repository holds; the API answers a reader's lookup of a package that is not delivered in `onlyAllowed` with its name and state, `note: notAllowed`, and asks the engine nothing | [ADR-585](#adr-585--the-catalogues-notes-are-codes-and-the-format-contract-drops-a-search-pages-note) |
 | [Q-CUR-281](spec/remote-curation.md#q-cur-281--the-explicit-act-passes-the-guard-and-the-notes-are-codes) | The explicit act passes the guard, and the notes are codes | Decided by the development agent on 2026-12-15 | (a) `Target.Explicit` (was `DownloadAhead`) marks a person's explicit act, a preview or an ask's check, which the guard passes; a page's `note` is a code (`guarded`, `notAllowed`) and `withheldNote` goes, the screen writes each sentence | [ADR-585](#adr-585--the-catalogues-notes-are-codes-and-the-format-contract-drops-a-search-pages-note) |
 | [Q-CUR-282](spec/remote-curation.md#q-cur-282--a-readers-ask-asks-the-upstream-nothing-the-deciders-allow-checks-the-name) | A reader's ask asks the upstream nothing; the decider's allow checks the name | Decided by the development agent on 2026-12-15 | (a) The ask checks the upstream only where the reader's lookup would (mode `allExceptBlocked`, a name the guard passes); a name the guard withholds is not examined either; the allow looks the subject up as the decider's act where no examination stored it | — |
+| [Q-CUR-283](spec/remote-curation.md#q-cur-283--a-requests-examination-tells-only-the-deciders-what-the-upstream-has) | A request's examination tells only the deciders what the upstream has | Decided by the development agent on 2026-12-15 | (a) The examination stays and is the deciders' alone: an entry, the queue, the tab, the packages API and the files view show a reader who does not decide nothing of it before a decision | [ADR-600](#adr-600--what-a-requests-examination-withholds-is-one-leaf-value-read-once-per-call-by-each-surface) |
 
 </details>
 
@@ -18446,10 +18475,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1069 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1070 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1069 questions</summary>
+<summary>Q-UI: 1070 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19522,6 +19551,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2148](spec/api-and-ui.md#q-ui-2148--a-remotes-yank-is-said-to-be-its-upstreams-by-the-arrival-of-the-version) | A remote's yank is said to be its upstream's by the arrival of the version | Decided by the development agent on 2026-12-15 (SW-30) | (a) The banner says **Yanked upstream.** where the version's details arrived by `fetch`; every mark stays **Yanked** | [ADR-595](#adr-595--a-pypi-remote-records-its-upstreams-yank-on-its-version-rows-at-each-fill) |
 | [Q-UI-2149](spec/api-and-ui.md#q-ui-2149--no-render-reaches-the-internet-and-a-pass-whose-quader-asked-a-host-outside-the-machine-fails) | No render reaches the internet, and a pass whose quader asked a host outside the machine fails | Decided by the development agent on 2026-12-15 (SW-37) | (a) After the screens, read the log of the quader the run started and fail on an upstream request to a host other than loopback or `localhost`, naming the request and the API call whose trace asked it | — |
 | [Q-UI-2151](spec/api-and-ui.md#q-ui-2151--an-ollama-rules-unit-is-a-models-tag) | An Ollama rule's unit is a model's tag | Decided by the development agent on 2026-12-15 (SW-35) | (a) A unit of its own, a model's tag: "Model" and "Tag", "tags", "all but the newest tag of each model", "The newest tag of its model" | — |
+| [Q-UI-2152](spec/api-and-ui.md#q-ui-2152--an-askers-open-request-reads-waiting-for-a-decision-and-nothing-of-its-examination) | An asker's open request reads "Waiting for a decision" and nothing of its examination | Decided by the development agent on 2026-12-15 | (a) An open entry: one plain line "Waiting for a decision" under its subject and time, no badge, no examination line; a decided one the badge **Allowed** or **Declined** with the reason | [ADR-600](#adr-600--what-a-requests-examination-withholds-is-one-leaf-value-read-once-per-call-by-each-surface) |
 
 </details>
 

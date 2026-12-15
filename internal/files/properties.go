@@ -105,6 +105,12 @@ func (s *Service) resolveItem(ctx context.Context, c Caller, repo repository.Rep
 		return s.servingItem(ctx, c, repo, path, false)
 	}
 	it, found, err := s.items.Live(ctx, items.RepoOf(repo), path)
+	if err == nil && found {
+		var hidden bool
+		if hidden, err = s.hidesFor(ctx, c, repo, path, it.Kind == items.KindFolder); hidden {
+			found = false // a request's examination's file reads as none to who may not decide (Q-CUR-283)
+		}
+	}
 	return served{repo: repo, item: it}, found, err
 }
 
@@ -152,6 +158,14 @@ func (s *Service) servingMember(ctx context.Context, c Caller, v repository.Repo
 			return served{}, false, err
 		}
 		if found && (!download || it.Kind == items.KindFile) {
+			// What a request's examination stored in a remote member is not served to who may not decide (Q-CUR-283): the next
+			// member answers, as for a member that holds nothing at the path.
+			if hidden, err := s.hidesFor(ctx, c, m, path, it.Kind == items.KindFolder); err != nil || hidden {
+				if err != nil {
+					return served{}, false, err
+				}
+				continue
+			}
 			return served{repo: m, item: it, class: pc}, true, nil
 		}
 	}

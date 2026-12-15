@@ -67,8 +67,8 @@ type Tx interface {
 type Reader interface {
 	// List returns one page of a repository's rows (R-CUR-012).
 	List(ctx context.Context, f Filter) ([]Row, error)
-	// StateCounts are the rows of a repository (or of one of its bulks) by state.
-	StateCounts(ctx context.Context, repoID int64, bulkID string) (Counts, error)
+	// StateCounts are the rows of a repository (or of one of its bulks) by state, without the rows of hideOrigin ("" for none).
+	StateCounts(ctx context.Context, repoID int64, bulkID, hideOrigin string) (Counts, error)
 	// Active returns the waiting and running rows of the versions of a package.
 	Active(ctx context.Context, repoID int64, name string, versions []string) ([]Row, error)
 	// GetRow reads one row; repoID 0 reads it in any repository.
@@ -144,6 +144,9 @@ type Maintenance interface {
 type Filter struct {
 	RepoID                             int64
 	State, Class, Origin, BulkID, Name string
+	// HideOrigin leaves the rows of that origin out; "" leaves none out (a request's examination for a caller who may not decide,
+	// Q-CUR-283).
+	HideOrigin string
 	// After is the last row of the previous page; nil for the first.
 	After *Row
 	Limit int
@@ -152,6 +155,8 @@ type Filter struct {
 // BulkFilter selects a page of a repository's bulks (GET download-bulks).
 type BulkFilter struct {
 	RepoID int64
+	// HideOrigin leaves the bulks of that origin out; "" leaves none out.
+	HideOrigin string
 	// After is the last bulk of the previous page (its creation time and ID); nil for the first.
 	After *Bulk
 	Limit int

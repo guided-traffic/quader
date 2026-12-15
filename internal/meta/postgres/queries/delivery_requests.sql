@@ -127,6 +127,22 @@ SELECT e.id::text AS id, COALESCE(e.version, '')::text AS version, e.askers, e.r
  WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.name = sqlc.arg(name)::text AND e.state = 'open'
    AND (e.version IS NULL OR e.version = ANY(sqlc.arg(versions)::text[]));
 
+-- name: DeliveryRequestsPendingNames :many
+-- The names of the open entries a person asks in, in the repositories given: their examination waits, runs or stored, and is the
+-- deciders' (R-CUR-015, Q-CUR-283). Bounded by proxy.delivery.open_requests_per_person.
+SELECT e.repo_id, e.name
+  FROM remote_delivery_requests e
+ WHERE e.repo_id = ANY(sqlc.arg(repo_ids)::bigint[]) AND e.state = 'open' AND e.askers > 0
+ ORDER BY e.repo_id, e.name;
+
+-- name: DeliveryRequestsExamined :many
+-- The examination rows of a request in the repositories given, whatever became of the request (a decline without discard keeps what
+-- it stored), with the paths their runs stored (Q-CUR-283). Bounded by the retention of R-CUR-016.
+SELECT x.repo_id, x.name, x.version, x.files
+  FROM remote_examinations x
+ WHERE x.repo_id = ANY(sqlc.arg(repo_ids)::bigint[]) AND x.request_id IS NOT NULL
+ ORDER BY x.repo_id, x.name, x.version;
+
 -- name: DeliveryRequestsPrune :execrows
 -- The retention of entries nobody asks in any more (R-CUR-015 "Withdraw"): an open or withdrawn entry without an asker whose last ask
 -- or refusal is older than proxy.delivery.request_retention; one batch.

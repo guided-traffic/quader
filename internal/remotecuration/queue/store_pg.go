@@ -400,7 +400,7 @@ func (t *pgTx) CancelBulk(ctx context.Context, b Bulk) error {
 // List implements [Reader].
 func (s *PGStore) List(ctx context.Context, f Filter) (out []Row, err error) {
 	p := q.RemoteDownloadListParams{
-		RepoID: f.RepoID, State: f.State, Class: f.Class, Origin: f.Origin, BulkID: f.BulkID, Name: f.Name, AfterRank: -1,
+		RepoID: f.RepoID, State: f.State, Class: f.Class, Origin: f.Origin, HideOrigin: f.HideOrigin, BulkID: f.BulkID, Name: f.Name, AfterRank: -1,
 		MaxRows: int32(min(max(f.Limit, 1), 1000)), //nolint:gosec // bounded
 	}
 	if f.After != nil {
@@ -422,9 +422,9 @@ func (s *PGStore) List(ctx context.Context, f Filter) (out []Row, err error) {
 }
 
 // StateCounts implements [Reader].
-func (s *PGStore) StateCounts(ctx context.Context, repoID int64, bulkID string) (c Counts, err error) {
+func (s *PGStore) StateCounts(ctx context.Context, repoID int64, bulkID, hideOrigin string) (c Counts, err error) {
 	err = s.read(ctx, func(qs *q.Queries) error {
-		r, e := qs.RemoteDownloadStateCounts(ctx, q.RemoteDownloadStateCountsParams{RepoID: repoID, BulkID: bulkID})
+		r, e := qs.RemoteDownloadStateCounts(ctx, q.RemoteDownloadStateCountsParams{RepoID: repoID, BulkID: bulkID, HideOrigin: hideOrigin})
 		c = Counts{Waiting: r.Waiting, Running: r.Running, Failed: r.Failed, Done: r.Done}
 		return e
 	})
@@ -485,7 +485,7 @@ func (s *PGStore) GetBulk(ctx context.Context, id string, repoID int64) (b Bulk,
 
 // ListBulks implements [Reader].
 func (s *PGStore) ListBulks(ctx context.Context, f BulkFilter) (out []Bulk, counts map[string]map[string]int64, err error) {
-	p := q.RemoteDownloadBulkListParams{RepoID: f.RepoID, MaxRows: int32(min(max(f.Limit, 1), 1000))} //nolint:gosec // bounded
+	p := q.RemoteDownloadBulkListParams{RepoID: f.RepoID, HideOrigin: f.HideOrigin, MaxRows: int32(min(max(f.Limit, 1), 1000))} //nolint:gosec // bounded
 	if f.After != nil {
 		p.AfterUs, p.AfterID = f.After.CreatedAt.UnixMicro(), f.After.ID
 	}

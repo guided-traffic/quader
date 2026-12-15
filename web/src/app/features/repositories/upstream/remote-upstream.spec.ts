@@ -590,7 +590,7 @@ describe('The tab Upstream of a remote repository', () => {
     expect(button(d, 'Keep in sync').disabled).toBe(true);
   });
 
-  it('R-CUR-018 R-CUR-009 a reader in mode onlyAllowed reads the withheld hits, its own requests, and requests a version; no rules, no bulk', async () => {
+  it('R-CUR-018 R-CUR-009 R-CUR-015 a reader in mode onlyAllowed reads the withheld hits, its own requests without their examination, and requests a version; no rules, no bulk', async () => {
     const { root, fixture, requests } = await open({
       manage: false,
       url: '/projects/web/repositories/npmjs/upstream?q=gitlab',
@@ -600,7 +600,7 @@ describe('The tab Upstream of a remote repository', () => {
         c.withheld = 14;
         c.packages['@gitlab/ui'] = upstreamPackage({ name: '@gitlab/ui', delivery: NOT_ALLOWED, versions: [upstreamVersion({ version: '124.0.3', delivery: NOT_ALLOWED })] });
         reqs.requests = [
-          deliveryRequest({ id: 'mine-1', name: 'axios', version: '0.21.1', askers: [{ id: '00000000-0000-0000-0000-000000000001', name: 'Alice', note: null, askedAt: '2026-11-24T07:00:00Z' }], refusals: 0, examined: [] }),
+          deliveryRequest({ id: 'mine-1', name: 'axios', version: '0.21.1', askers: [{ id: '00000000-0000-0000-0000-000000000001', name: 'Alice', note: null, askedAt: '2026-11-24T07:00:00Z' }], refusals: 0 }),
           deliveryRequest({ id: 'mine-2', name: 'left-pad', state: 'declined', declineReason: 'Use padStart.', refusals: 0, examined: [] }),
         ];
       },
@@ -612,7 +612,11 @@ describe('The tab Upstream of a remote repository', () => {
     expect(requests.listCalls.at(-1)).toEqual({ mine: true });
     const panel = root.querySelector<HTMLElement>('[data-testid="upstream-requests"]')!;
     expect(text(panel)).toContain('Your requests 2');
-    expect(text(panel)).toContain('axios 0.21.1 Open');
+    // An open request reads one plain line and nothing of an examination, which only those who decide see (R-CUR-015); the panel
+    // shows none even where an answer carried one.
+    expect(text(panel.querySelector('[data-testid="request-waiting"]')!)).toBe('Waiting for a decision');
+    expect(text(panel)).not.toContain('xamin');
+    expect(text(panel)).toContain('left-pad every version Declined');
     expect(text(panel)).toContain('Declined: Use padStart.');
     expect(button(panel, 'Withdraw')).toBeDefined();
     hitRow(root, '@gitlab/ui').querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();

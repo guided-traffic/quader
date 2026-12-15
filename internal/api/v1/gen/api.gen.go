@@ -17999,7 +17999,9 @@ type DeliveryRangeInput struct {
 }
 
 // DeliveryRequest A request entry (R-CUR-015): one per subject, with the people who ask in it (`askerCount`) and the refusals clients met
-// (`refusals`, R-CUR-004), its examination and its decision.
+// (`refusals`, R-CUR-004), its examination and its decision. The examination (`examination`, `examined`, `examinationRefused`)
+// tells what the upstream has and is shown only to those who decide (`manage` on the repository or the system role `admin`); to
+// anyone else it reads null, empty and null in every state (Q-CUR-283).
 type DeliveryRequest struct {
 	AskerCount    int                    `json:"askerCount"`
 	Askers        []DeliveryRequestAsker `json:"askers"`
@@ -18053,7 +18055,9 @@ type DeliveryRequestAllowed struct {
 	Downloads []RemoteDownload `json:"downloads"`
 
 	// Request A request entry (R-CUR-015): one per subject, with the people who ask in it (`askerCount`) and the refusals clients met
-	// (`refusals`, R-CUR-004), its examination and its decision.
+	// (`refusals`, R-CUR-004), its examination and its decision. The examination (`examination`, `examined`, `examinationRefused`)
+	// tells what the upstream has and is shown only to those who decide (`manage` on the repository or the system role `admin`); to
+	// anyone else it reads null, empty and null in every state (Q-CUR-283).
 	Request DeliveryRequest     `json:"request"`
 	Rule    DeliveryRuleWritten `json:"rule"`
 }
@@ -18078,7 +18082,9 @@ type DeliveryRequestDeclined struct {
 	Discarded ExaminationDiscarded `json:"discarded"`
 
 	// Request A request entry (R-CUR-015): one per subject, with the people who ask in it (`askerCount`) and the refusals clients met
-	// (`refusals`, R-CUR-004), its examination and its decision.
+	// (`refusals`, R-CUR-004), its examination and its decision. The examination (`examination`, `examined`, `examinationRefused`)
+	// tells what the upstream has and is shown only to those who decide (`manage` on the repository or the system role `admin`); to
+	// anyone else it reads null, empty and null in every state (Q-CUR-283).
 	Request DeliveryRequest `json:"request"`
 }
 

@@ -31,7 +31,8 @@ func (a *App) wirePackagesAPI(_ context.Context, in infra, az authzArea, repo re
 		given("repository reader", repo.reader), given("format view adapters", fp.views)); err != nil {
 		return packagesAPIArea{}, err
 	}
-	svc, err := view.New(view.Options{DB: in.db, Adapters: fp.views})
+	// What a request's examination stored is the deciders' until an allow (remote-curation.md Q-CUR-283).
+	svc, err := view.New(view.Options{DB: in.db, Adapters: fp.views, Withheld: a.examinedReader()})
 	if err != nil {
 		return packagesAPIArea{}, fmt.Errorf("%s: the read model: %w", AreaPackagesAPI, err)
 	}

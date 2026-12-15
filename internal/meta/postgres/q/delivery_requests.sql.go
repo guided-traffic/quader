@@ -430,6 +430,47 @@ func (q *Queries) DeliveryRequestSetState(ctx context.Context, arg DeliveryReque
 	return err
 }
 
+const deliveryRequestsExamined = `-- name: DeliveryRequestsExamined :many
+SELECT x.repo_id, x.name, x.version, x.files
+  FROM remote_examinations x
+ WHERE x.repo_id = ANY($1::bigint[]) AND x.request_id IS NOT NULL
+ ORDER BY x.repo_id, x.name, x.version
+`
+
+type DeliveryRequestsExaminedRow struct {
+	RepoID  int64
+	Name    string
+	Version string
+	Files   []string
+}
+
+// The examination rows of a request in the repositories given, whatever became of the request (a decline without discard keeps what
+// it stored), with the paths their runs stored (Q-CUR-283). Bounded by the retention of R-CUR-016.
+func (q *Queries) DeliveryRequestsExamined(ctx context.Context, repoIds []int64) ([]DeliveryRequestsExaminedRow, error) {
+	rows, err := q.db.Query(ctx, deliveryRequestsExamined, repoIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DeliveryRequestsExaminedRow{}
+	for rows.Next() {
+		var i DeliveryRequestsExaminedRow
+		if err := rows.Scan(
+			&i.RepoID,
+			&i.Name,
+			&i.Version,
+			&i.Files,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deliveryRequestsList = `-- name: DeliveryRequestsList :many
 SELECT to_jsonb(e.*)::text AS doc
   FROM remote_delivery_requests e
@@ -558,6 +599,40 @@ func (q *Queries) DeliveryRequestsOpenOf(ctx context.Context, arg DeliveryReques
 			&i.Askers,
 			&i.Refusals,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const deliveryRequestsPendingNames = `-- name: DeliveryRequestsPendingNames :many
+SELECT e.repo_id, e.name
+  FROM remote_delivery_requests e
+ WHERE e.repo_id = ANY($1::bigint[]) AND e.state = 'open' AND e.askers > 0
+ ORDER BY e.repo_id, e.name
+`
+
+type DeliveryRequestsPendingNamesRow struct {
+	RepoID int64
+	Name   string
+}
+
+// The names of the open entries a person asks in, in the repositories given: their examination waits, runs or stored, and is the
+// deciders' (R-CUR-015, Q-CUR-283). Bounded by proxy.delivery.open_requests_per_person.
+func (q *Queries) DeliveryRequestsPendingNames(ctx context.Context, repoIds []int64) ([]DeliveryRequestsPendingNamesRow, error) {
+	rows, err := q.db.Query(ctx, deliveryRequestsPendingNames, repoIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DeliveryRequestsPendingNamesRow{}
+	for rows.Next() {
+		var i DeliveryRequestsPendingNamesRow
+		if err := rows.Scan(&i.RepoID, &i.Name); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

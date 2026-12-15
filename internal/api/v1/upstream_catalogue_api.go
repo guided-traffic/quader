@@ -43,6 +43,8 @@ type UpstreamCatalogueServices struct {
 	Stored StoredVersions
 	// Verdicts are the vulnerability verdicts of versions not stored; the zero value covers no format.
 	Verdicts vuln.MissVerdicts
+	// Withheld reads what the requests' examinations keep from a caller who may not decide (Q-CUR-283); nil withholds nothing.
+	Withheld rc.WithheldReader
 }
 
 // StoredVersions reads which versions of a page's packages a repository holds (catalogue.Stored).
@@ -127,7 +129,7 @@ func (s *Server) GetUpstreamCatalogue(w http.ResponseWriter, r *http.Request, pr
 	}
 	var counts queue.Counts
 	if err == nil && s.o.UpstreamCatalogue.Queue != nil {
-		counts, err = s.o.UpstreamCatalogue.Queue.Reader().StateCounts(c.ctx, c.t.RepoID, "")
+		counts, err = s.o.UpstreamCatalogue.Queue.Reader().StateCounts(c.ctx, c.t.RepoID, "", hiddenOrigin(c.manager))
 	}
 	if err != nil {
 		httpserver.Problem(w, r, errs.Wrap(err, "api.getUpstreamCatalogue"))
@@ -507,6 +509,11 @@ func (s *Server) packageRow(c catalogueCall, page catalogue.PackagePage) (map[st
 			return nil, err
 		}
 	}
+	for v, d := range queued {
+		if !c.manager && d.Origin == rc.OriginRequest {
+			delete(queued, v) // a request's examination is the deciders' (Q-CUR-283)
+		}
+	}
 	requests := s.o.UpstreamCatalogue.Requests
 	if requests == nil {
 		requests = rc.NoRequests{}
@@ -581,11 +588,29 @@ func (s *Server) upstreamMalware(c catalogueCall, versions []discover.VersionFac
 	return s.malwareSummaries(c.ctx, units)
 }
 
+// storedOf reads the versions the repository stores of the names. To a caller who may not decide, a version a request's examination
+// withholds is not stored (Q-CUR-283): the row, its malware state and its verdict read as for a version the repository lacks.
 func (s *Server) storedOf(c catalogueCall, names []string) (map[string]map[string]int64, error) {
 	if s.o.UpstreamCatalogue.Stored == nil {
 		return map[string]map[string]int64{}, nil
 	}
-	return s.o.UpstreamCatalogue.Stored.Versions(c.ctx, c.t.RepoID, names)
+	stored, err := s.o.UpstreamCatalogue.Stored.Versions(c.ctx, c.t.RepoID, names)
+	if err != nil || c.manager || s.o.UpstreamCatalogue.Withheld == nil {
+		return stored, err
+	}
+	all, err := s.o.UpstreamCatalogue.Withheld(c.ctx, []int64{c.t.RepoID})
+	if err != nil {
+		return nil, err
+	}
+	w := all[c.t.RepoID]
+	for name, versions := range stored {
+		for v := range versions {
+			if w.Version(name, v) {
+				delete(versions, v)
+			}
+		}
+	}
+	return stored, nil
 }
 
 // requestsOf reads the open package-level request entry of each name.

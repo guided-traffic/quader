@@ -96,6 +96,16 @@ func downloadManager(ctx context.Context, acc *edge.Access, key qname.Repo) bool
 	return acc.Decide(ctx, manageCoordinate(key)).Allowed()
 }
 
+// hiddenOrigin is the origin of the queue's rows and bulks a caller is not shown: a request's examination, to whoever may not decide
+// the repository's requests (R-CUR-012, Q-CUR-283), asker included, since what the run met (stored, upstream_not_found, its size)
+// would say whether the upstream has the name; "" for a decider.
+func hiddenOrigin(manager bool) string {
+	if manager {
+		return ""
+	}
+	return string(remotecuration.OriginRequest)
+}
+
 // downloadPopulate is the person's populate right on one version (R-CUR-010, Q-CUR-27): read and the action of cacheFillAction, with
 // the endpoint's cache_fill, asked without the session cookie's refusal: the POST needs the session's CSRF token, so it is an act the
 // person meant, not a navigation or an image.
@@ -816,8 +826,11 @@ func (s *Server) ListRemoteDownloads(w http.ResponseWriter, r *http.Request, pro
 		}
 	}
 	f := queue.Filter{RepoID: t.ID, Limit: lq.Limit + 1}
+	manager := false
 	if err == nil {
+		manager = downloadManager(ctx, acc, t.Key)
 		f.State, f.Class, f.Origin, f.BulkID, f.Name = p["state"], p["class"], p["origin"], p["bulk"], p["name"]
+		f.HideOrigin = hiddenOrigin(manager)
 		if lq.After != nil {
 			f.After, err = downloadCursor(lq.After)
 		}
@@ -828,7 +841,7 @@ func (s *Server) ListRemoteDownloads(w http.ResponseWriter, r *http.Request, pro
 	}
 	var counts queue.Counts
 	if err == nil {
-		counts, err = svc.Reader().StateCounts(ctx, t.ID, f.BulkID)
+		counts, err = svc.Reader().StateCounts(ctx, t.ID, f.BulkID, f.HideOrigin)
 	}
 	var limit queue.Limit
 	var limited bool
@@ -863,7 +876,7 @@ func (s *Server) ListRemoteDownloads(w http.ResponseWriter, r *http.Request, pro
 	writeJSON(w, r, http.StatusOK, map[string]any{
 		"items": items, "nextCursor": next,
 		"counts": map[string]int64{"waiting": counts.Waiting, "running": counts.Running, "failed": counts.Failed, "done": counts.Done},
-		"limit":  limitView(t, limit, limited, limited && downloadManager(ctx, acc, t.Key), time.Now()),
+		"limit":  limitView(t, limit, limited, limited && manager, time.Now()),
 	})
 }
 
@@ -919,7 +932,7 @@ func (s *Server) GetRemoteDownload(w http.ResponseWriter, r *http.Request, proje
 	if err == nil {
 		var found bool
 		row, found, err = svc.Reader().GetRow(ctx, downloadID, t.ID)
-		if err == nil && !found {
+		if err == nil && (!found || s.rowHidden(ctx, acc, t, row)) {
 			err = queue.ErrNotFound
 		}
 	}
@@ -964,7 +977,7 @@ func (s *Server) rowAct(w http.ResponseWriter, r *http.Request, key qname.Repo, 
 	if err == nil {
 		var found bool
 		row, found, err = svc.Reader().GetRow(ctx, id, t.ID)
-		if err == nil && !found {
+		if err == nil && (!found || s.rowHidden(ctx, acc, t, row)) {
 			err = queue.ErrNotFound
 		}
 	}
@@ -1078,8 +1091,8 @@ func (s *Server) GetRemoteDownloadBulk(w http.ResponseWriter, r *http.Request, p
 	if err == nil {
 		var found bool
 		b, rows, found, err = svc.Reader().GetBulk(ctx, bulkID, t.ID)
-		if err == nil && !found {
-			err = errs.E(errs.NotFound, errs.CodeNotFound, "The bulk download does not exist in this repository.")
+		if err == nil && (!found || bulkHidden(ctx, acc, key, b)) {
+			err = noBulk()
 		}
 	}
 	if err != nil {
@@ -1099,6 +1112,9 @@ func (s *Server) ListRemoteDownloadBulks(w http.ResponseWriter, r *http.Request,
 		lq, err = ParseList(r, ListSpec{}, s.o.API.Config)
 	}
 	f := queue.BulkFilter{RepoID: t.ID, Limit: lq.Limit + 1}
+	if err == nil {
+		f.HideOrigin = hiddenOrigin(downloadManager(ctx, acc, key))
+	}
 	if err == nil && lq.After != nil {
 		f.After, err = bulkCursor(lq.After)
 	}
@@ -1126,6 +1142,21 @@ func (s *Server) ListRemoteDownloadBulks(w http.ResponseWriter, r *http.Request,
 	writeJSON(w, r, http.StatusOK, map[string]any{"items": items, "nextCursor": next})
 }
 
+// rowHidden reports whether a row is not shown to the caller: a request's examination, to whoever may not decide (hiddenOrigin), who
+// gets the 404 of a row that does not exist.
+func (s *Server) rowHidden(ctx context.Context, acc *edge.Access, t downloadTarget, row queue.Row) bool {
+	return row.Origin == remotecuration.OriginRequest && !downloadManager(ctx, acc, t.Key)
+}
+
+// bulkHidden is rowHidden of a bulk.
+func bulkHidden(ctx context.Context, acc *edge.Access, key qname.Repo, b queue.Bulk) bool {
+	return b.Origin == remotecuration.OriginRequest && !downloadManager(ctx, acc, key)
+}
+
+func noBulk() error {
+	return errs.E(errs.NotFound, errs.CodeNotFound, "The bulk download does not exist in this repository.")
+}
+
 // bulkCursor reads the keyset position of the bulks' list: the last bulk's creation time and ID.
 func bulkCursor(key []string) (*queue.Bulk, error) {
 	if len(key) != 2 {
@@ -1149,8 +1180,8 @@ func (s *Server) CancelRemoteDownloadBulk(w http.ResponseWriter, r *http.Request
 	if err == nil {
 		var found bool
 		b, _, found, err = svc.Reader().GetBulk(ctx, bulkID, t.ID)
-		if err == nil && !found {
-			err = errs.E(errs.NotFound, errs.CodeNotFound, "The bulk download does not exist in this repository.")
+		if err == nil && (!found || bulkHidden(ctx, acc, key, b)) {
+			err = noBulk()
 		}
 	}
 	if err == nil && (b.StartedBy == "" || b.StartedBy != callerID(ctx)) && !downloadManager(ctx, acc, key) {

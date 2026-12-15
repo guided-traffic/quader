@@ -2,10 +2,12 @@ package files
 
 import (
 	"context"
+	"slices"
 
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/qname"
+	rc "github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -26,6 +28,19 @@ type SearchRepo struct {
 func (s *Service) Search(ctx context.Context, c Caller, repos []SearchRepo, sq items.SearchQuery) (items.SearchPage, error) {
 	byID := make(map[int64]SearchRepo, len(repos))
 	sq.Repos, sq.Whole = make([]int64, 0, len(repos)), make(map[int64]bool, len(repos))
+	withheld := map[int64]rc.Withheld{}
+	repos = slices.Clone(repos)
+	for i, r := range repos {
+		// A repository in which a request's examination withholds something from the caller is decided hit by hit (Q-CUR-283).
+		w, err := s.withheldIn(ctx, c, r.Repo)
+		if err != nil {
+			return items.SearchPage{}, err
+		}
+		if !w.Empty() {
+			withheld[r.Repo.NumericID()] = w
+			repos[i].Whole = false
+		}
+	}
 	for _, r := range repos {
 		if _, seen := byID[r.Repo.NumericID()]; seen {
 			if r.Whole {
@@ -44,7 +59,17 @@ func (s *Service) Search(ctx context.Context, c Caller, repos []SearchRepo, sq i
 		return items.SearchPage{Hits: []items.Hit{}}, nil
 	}
 	return s.items.Search(ctx, sq, func(ctx context.Context, hits []items.Hit) ([]bool, error) {
-		return s.visibleHits(ctx, c, byID, hits)
+		out, err := s.visibleHits(ctx, c, byID, hits)
+		for i, h := range hits {
+			w, ok := withheld[h.RepoID]
+			if err != nil || !ok || !out[i] {
+				continue
+			}
+			var hidden bool
+			hidden, err = s.hides(ctx, byID[h.RepoID].Repo, w, h.Path, false)
+			out[i] = !hidden
+		}
+		return out, err
 	})
 }
 

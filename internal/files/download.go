@@ -79,6 +79,14 @@ func (s *Service) Stat(ctx context.Context, c Caller, repoKey qname.Repo, p repo
 		sv, found, err = s.servingItem(ctx, c, repo, p.Path, true)
 	} else {
 		sv.item, found, err = s.items.Live(ctx, s.liveRef(repo, p.Path, true), p.Path)
+		if err == nil && found {
+			// What a request's examination stored reads as nothing to who may not decide (Q-CUR-283): the 404 of a missing path,
+			// before the gates, whose refusals (not allowed, malware found) would say that it is stored.
+			var hidden bool
+			if hidden, err = s.hidesFor(ctx, c, repo, p.Path, sv.item.Kind == items.KindFolder); hidden {
+				return Resolved{}, s.noFile(ctx, c, repoKey, p, t.class)
+			}
+		}
 	}
 	if err != nil {
 		return Resolved{}, err
@@ -161,7 +169,11 @@ func (s *Service) Folder(ctx context.Context, c Caller, repoKey qname.Repo, path
 		return len(members) > 0, err
 	}
 	it, found, err := s.items.Live(ctx, items.RepoOf(repo), path)
-	return found && it.Kind == items.KindFolder, err
+	if err != nil || !found || it.Kind != items.KindFolder {
+		return false, err
+	}
+	hidden, err := s.hidesFor(ctx, c, repo, path, true)
+	return !hidden, err
 }
 
 // noFile is the answer of a read that found no file at the path: the 404 of a missing path. A file's read that the caller may not list

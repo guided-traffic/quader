@@ -1155,6 +1155,8 @@ Below `/api/v1/projects/{projectKey}/repositories/{repoKey}` (tag `remote-curati
   nor one the configuration of the answering replica declares ([api-and-ui.md](api-and-ui.md)
   [Q-UI-1160](api-and-ui.md#q-ui-1160--a-limit-an-account-would-lift-offers-one-to-each-reader-where-that-reader-adds-it)). Every reader of the queue gets it; its
   failure's upstream members only a holder of `manage` (above).
+- The rows and bulks of a request's examination (origin `request`) are the deciders' (R-CUR-015, [Q-CUR-283](#q-cur-283--a-requests-examination-tells-only-the-deciders-what-the-upstream-has)): to
+  another reader the list and its `counts` leave them out, and reading, retrying or cancelling one answers `404`.
 - Retry and cancel write `remote.download.retried` and `remote.download.cancelled` (R-CUR-019).
 
 Acceptance criteria:
@@ -1232,7 +1234,8 @@ it deliverable.
 - **The listing.** A version a remote stores and its rules do not deliver is listed by R-API-081 like every stored version, with
   `available: false` and `unavailableReason` (`blocked`, `notAllowed`) in its repository entry (`PackageVersionRepository`,
   [api-and-ui.md](api-and-ui.md) R-API-081, the member that a disabled repository already sets); no install command and no **Download**
-  are offered through that repository (Q-CUR-26).
+  are offered through that repository (Q-CUR-26). What a request's examination stored is the exception: a reader who does not decide
+  does not see it before a decision (R-CUR-015, [Q-CUR-283](#q-cur-283--a-requests-examination-tells-only-the-deciders-what-the-upstream-has)).
 - **Not a download:** a fetch for examination writes no download statistics and no usage download; whoever downloads the stored file
   through a gate that lets it through counts one, as always.
 
@@ -1303,11 +1306,28 @@ CREATE INDEX remote_delivery_request_askers_principal ON remote_delivery_request
   download ahead of origin `request` (R-CUR-010): the version asked for, or of a package the newest version that is no prerelease
   (`proxy.delivery.examine_versions_per_request`, 1), charged to the asker. A refusal by the asker's budget starts nothing and the entry
   says so (`examinationRefused`), as does a name the search guard withholds, which a reader's ask does not send to the upstream. A second
-  asker starts nothing more. What the examination finds, every reader of the queue sees ([H-3700](../security/remote-curation.md#h-3700--a-requests-examination-tells-the-asker-whether-the-upstream-has-the-name)). The newest versions of a package are named by the worker that
-  expands a bulk of them (Q-CUR-141), whose rows carry the origin `request`, the entry and the asker's charge.
+  asker starts nothing more. The newest versions of a package are named by the worker that expands a bulk of them (Q-CUR-141), whose
+  rows carry the origin `request`, the entry and the asker's charge. What the examination finds tells what the upstream has, so it is
+  the deciders' alone ([Q-CUR-283](#q-cur-283--a-requests-examination-tells-only-the-deciders-what-the-upstream-has), below).
 - **Who sees them:** those who may set rules see every entry of the repository; the tab **Upstream** shows the count of open entries in
   its label and lists them first, set apart (R-CUR-018); an asker sees the entries they asked in, with the state and the reason of a
   decline.
+- **The examination is the deciders'** ([Q-CUR-283](#q-cur-283--a-requests-examination-tells-only-the-deciders-what-the-upstream-has)). Those who decide (`manage` on the repository or the system role `admin`,
+  R-CUR-005) see an entry's examination, what it stored and its verdicts. Anyone else, the asker included, learns nothing of it before a
+  decision:
+
+  | Where | What a reader who does not decide gets |
+  |---|---|
+  | an entry (the ask's answer, the list) | `examination` null, `examined` `[]`, `examinationRefused` null in every state; the tab reads "Waiting for a decision" |
+  | the queue (R-CUR-012) | rows and bulks of origin `request` neither listed nor counted; one of them read, retried or cancelled answers `404` |
+  | the tab **Upstream** (R-CUR-009) | the stored versions and verdicts of a hit and of a lookup leave out what the examination stored; its rows are not `queued` |
+  | the packages API and the package page (R-API-081) | an examined version not listed; a package with no delivered version not found |
+  | the files view, its search, a download through the API (R-API-025, R-UI-010) | the examined files not listed and answered `404`; a folder that holds nothing else not listed |
+
+  What is withheld is what an open entry with an asker, or a request's examination row, names and the rules do not deliver: of its name
+  every stored version that is not delivered (also one its examination is still writing), and the package itself while none of its
+  versions is delivered. An allow delivers it and it shows; a decline discards it. A download ahead by a person (origin `person`,
+  R-CUR-014) stays visible as before.
 - **Allow** (`POST delivery-requests/{id}/allow`, `{"as": "asked" | "package", "downloadEveryVersion": false, "note"?}`): writes the rule of
   the subject (`allow`, `request_id` set; `as: package` widens a version's entry to its package), sets the entry `allowed`, and starts the
   download at once: nothing more where the examination stored the version (it is delivered from that moment), else a row of origin `allow`
@@ -1327,7 +1347,7 @@ CREATE INDEX remote_delivery_request_askers_principal ON remote_delivery_request
 - **The list** (`GET delivery-requests?state=&origin=person|client&mine=&cursor=`): `{"id", "name", "version", "state", "askers": [{"id",
   "name", "note", "askedAt"}] (names only for those who may set rules and for the asker themselves), "askerCount", "refusals", "firstAt",
   "lastAt", "examination": <queue row>, "examined": [{"version", "fetchedAt", "files"}], "examinationRefused", "decidedBy", "decidedAt",
-  "declineReason"}`. A caller without `manage` sees only the entries it asks in. The verdicts of an examined version are the stored
+  "declineReason"}`. A caller without `manage` sees only the entries it asks in, without their examination (above). The verdicts of an examined version are the stored
   version's, read where every stored version's are (R-API-081; Q-CUR-146).
 - **Audit:** `remote.request.created`, `remote.request.allowed`, `remote.request.declined`, `remote.request.withdrawn`, transactional and
   webhook events (R-OPS-037), so an installation can tell people outside the page; Quader sends no mail of its own.
@@ -1339,11 +1359,17 @@ Acceptance criteria:
   `refusals: 1`; the Maintainer allows it: the rule exists, the entry is `allowed`, a client fetches the tarball without an upstream
   request; a second entry is declined with a reason and its examined tarball is gone; the Developer reads both states. The Developer's
   asks for a blocked name and for one the stub lacks answer `201`, the blocked one not examined and never asked of the stub; the
-  Maintainer's allow of the missing one answers `404 catalogue_not_found` and leaves the entry open without a rule.
+  Maintainer's allow of the missing one answers `404 catalogue_not_found` and leaves the entry open without a rule. While the first entry
+  waits, the Developer's entry has no examination and the Developer's package lookup of `@acme/b` answers `404`.
 - Unit (`internal/remotecuration/requests`, `TestR_CUR_015_AnAskTellsTheAskerNoMoreOfTheUpstreamThanALookup`,
   `TestR_CUR_015_AnAllowOfASubjectTheUpstreamLacksAllowsNothing`, microseconds, a stub catalogue that fails the test when asked for a
   reader's ask): each row of the table above; an allow looks up only an open entry its examination stored nothing of. Unit
   (`internal/remotecuration/catalogue`, `TestR_CUR_015_AnAskIsGuardedAsALookup`): the guard of an ask asks the name's levels.
+- Unit, microseconds each, of what each kind of caller sees: `TestR_CUR_015_WhatARequestsExaminationWithholds`
+  (`internal/remotecuration`: the versions, the package and the folders withheld), `TestR_CUR_015_TheExaminationIsTheDecidersAlone`
+  (`internal/api/v1`: an entry's examination for the decider, the asker and another reader in each state, the queue's rows and bulks,
+  the tab's stored versions), `TestR_CUR_015_ThePackageViewWithholdsWhatAnExaminationStored` (`internal/packages/view`) and
+  `TestR_CUR_015_TheFilesViewWithholdsWhatAnExaminationStored` (`internal/files`).
 
 ### R-CUR-016 · What was fetched for examination is not kept for ever
 Priority: **P1** · Covers: quader-only
@@ -1454,7 +1480,8 @@ style guide's; every screen is rendered in both schemes, wide and narrow, with r
     rule list.
   - For those who may set rules and while open entries exist, the section **Requests** first, set apart (a bordered panel with its count):
     each entry's subject, who asked or how often clients were refused, the examination's state and verdicts, and **Allow** and
-    **Decline**; an asker sees **Your requests** in the same place.
+    **Decline**; an asker sees **Your requests** in the same place, an open one as "Waiting for a decision" and nothing of its
+    examination (R-CUR-015, [api-and-ui.md](api-and-ui.md) Q-UI-2152).
   - The search: a field as wide as a name, the toggle **Names only** where the format has it (Debian), and under it one sentence in the
     screen's language of what a person can type and find, by the code `searchHint` ("Search for an image name, for example nginx;
     official images are under library/<name>."); where the capability is `none`, the field becomes **Look up by name** and the sentence
@@ -1656,7 +1683,8 @@ Narrow (375 px), the same, a Reader without `manage`:
 │ ═════════════════════════════════ │
 │ Delivers only what is allowed.    │
 │ Your requests                     │
-│  axios 0.21.1 · open              │
+│  axios 0.21.1                     │
+│  Waiting for a decision           │
 │ Search [ gitlab        ]          │
 │ 2 hits. 14 hits are not allowed   │
 │ in this repository; look a        │
@@ -2407,6 +2435,9 @@ Made in the same change as this page, each named in a decision block below or on
   closes H-1721 and H-3669 and records H-3688.
 - Q-CUR-282 (2026-12-15): R-CUR-008 (the ask's row), R-CUR-015 (asking, the examination, the allow's check);
   [../security/remote-curation.md](../security/remote-curation.md) closes H-3688 and records H-3700.
+- Q-CUR-283 (2026-12-15): R-CUR-012 (the rows of a request's examination), R-CUR-014 (the listing), R-CUR-015 (the examination is the
+  deciders'); [api-and-ui.md](api-and-ui.md) R-API-081 and Q-UI-2152; [../security/remote-curation.md](../security/remote-curation.md)
+  closes H-3700 and records H-3701.
 - The format pages: R-NPM-037, R-NPM-049, R-NUGET-016, R-NUGET-035, R-OCI-017, R-OCI-038, R-DEB-036, R-ANS-017, R-ANS-047, and the
   sections "Mirror discovery" and the mirror settings (R-OCI-026, R-DEB-024, R-ANS-021), whose include patterns become
   `remote.mirror.include`.
@@ -4787,7 +4818,7 @@ examination's download after it (H-3688). One rule for one question, as for the 
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The ask checks the upstream only where the reader's lookup would (mode `allExceptBlocked`, a name the guard passes); a name the guard withholds is not examined either; the allow looks the subject up as the decider's act where no examination stored it (chosen) | The ask's answer is the same for any name; the check moves to the decider | No name a block protects leaves on a reader's act; an allow of a typo writes no rule that a later upstream package of that name would meet | A typo becomes an entry: the decider learns at the examination or at the allow; with `examineOnRequest` on, the examination tells the asker what the check told (H-3700) |
+| (a) The ask checks the upstream only where the reader's lookup would (mode `allExceptBlocked`, a name the guard passes); a name the guard withholds is not examined either; the allow looks the subject up as the decider's act where no examination stored it (chosen) | The ask's answer is the same for any name; the check moves to the decider | No name a block protects leaves on a reader's act; an allow of a typo writes no rule that a later upstream package of that name would meet | A typo becomes an entry: the decider learns at the examination or at the allow; with `examineOnRequest` on, the examination told the asker what the check told (H-3700, closed by Q-CUR-283) |
 | (b) As (a), and no examination of a reader's ask in mode `onlyAllowed` before a decider acts | Nothing reaches the upstream on a reader's act | Closes H-3700 too | The decider decides without verdicts, which Q-CUR-23 chose against; the switch `examineOnRequest` does this already where an upstream's names are confidential |
 | (c) Keep the check and answer `201` either way | One call | A typo is still found | The upstream is still asked on a reader's act; a blocked name still leaves |
 
@@ -4796,6 +4827,40 @@ repository and the API's class `write` (R-API-016); the catalogue's budget per p
 request. **Applied in the spec:** R-CUR-008, R-CUR-015. Code: `Check`, `CheckAllow` and `AskTx` of
 [requests.go](../../internal/remotecuration/requests/requests.go), `Withholds` of [the engine](../../internal/remotecuration/catalogue/catalogue.go),
 `catalogueLookup` of [wire_upstream_catalogue.go](../../internal/app/wire_upstream_catalogue.go).
+
+### Q-CUR-283 · A request's examination tells only the deciders what the upstream has
+
+Status: **Decided by the development agent on 2026-12-15** — selected from the options below; it stands until the owner objects.
+R-CUR-012, R-CUR-014, R-CUR-015; revisits Q-CUR-282 and, for what a request's examination stored, Q-CUR-26. With the ask answering the
+same for any name (Q-CUR-282), the examination it starts still told the asker whether the upstream has the name: its row in the queue
+failed `upstream_not_found` or stored a version, the entry named it, and the stored version was listed with its verdicts (H-3700). A
+reader who guessed names learned what a private upstream holds, one ask at a time.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The examination stays and is the deciders' alone: an entry, the queue, the tab, the packages API and the files view show a reader who does not decide nothing of it before a decision (chosen) | One line between deciders and the rest | The decider keeps the verdicts at the decision (Q-CUR-23); a reader learns of the upstream only what search and lookup tell (R-CUR-009) | Five surfaces filter what one examination stored; side channels remain (H-3701) |
+| (b) No examination of a reader's ask in mode `onlyAllowed` before a decider acts (Q-CUR-282's option b) | Nothing reaches the upstream on a reader's act | Nothing to hide | The decider decides without verdicts, which Q-CUR-23 chose against |
+| (c) The entry hides its examination, the stored version stays listed (Q-CUR-26) | Smaller | One surface | The packages API and the files view still answer whether the upstream had the name |
+
+**Choice:** (a). The flow:
+
+```mermaid
+flowchart LR
+  ask[reader asks] --> entry[open entry] --> exam[examination stores a version]
+  exam --> decider[decider: entry, row, version, verdicts]
+  exam -. withheld .-> reader[reader: Waiting for a decision]
+  decider -->|allow| shown[delivered: every reader sees it]
+  decider -->|decline| gone[discarded]
+```
+
+What is withheld is read per request: the names of open entries with an asker and of a request's examination rows, their stored
+versions the rules do not deliver, and the files the examinations recorded; a download ahead by a person is not withheld (H-1729). **Applied in the spec:** R-CUR-012, R-CUR-014,
+R-CUR-015; [api-and-ui.md](api-and-ui.md) R-API-081, Q-UI-2152. Code: `Withheld` of
+[withheld.go](../../internal/remotecuration/withheld.go), `Withheld` of [list.go](../../internal/remotecuration/requests/list.go),
+`requestView` of [delivery_requests_api.go](../../internal/api/v1/delivery_requests_api.go), `hiddenOrigin` of
+[remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go), `storedOf` of
+[upstream_catalogue_api.go](../../internal/api/v1/upstream_catalogue_api.go), `withhold` of
+[service.go](../../internal/packages/view/service.go), [examined.go](../../internal/files/examined.go).
 
 ### Q-CUR-200 · A switch shows the decision and writes a rule only where it departs from what is inherited
 

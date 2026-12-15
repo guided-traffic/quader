@@ -100,10 +100,10 @@ tags** finds a version by it. An image's tags are its versions.
 
 1. On the tab **Upstream**, look the package up by its exact name.
 2. Select **Request** for a version, or **Request every version**, and say why you need it.
-3. Follow the request under **Your requests**: **Open**, **Allowed** or **Declined** with the reason. **Withdraw** takes back an open one.
+3. Follow the request under **Your requests**: **Waiting for a decision**, **Allowed** or **Declined** with the reason. **Withdraw** takes back an open one.
 
-Quader usually downloads what you asked for at once, charged to your download budget, to scan it before anyone decides. It is delivered once it is
-allowed; an allow checks that the upstream has it.
+Quader usually fetches it at once, charged to your download budget, and scans it for those who decide; you see it once it is
+allowed, and an allow checks that the upstream has it.
 
 ## Allow and block
 

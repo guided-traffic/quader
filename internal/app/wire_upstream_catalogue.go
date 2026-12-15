@@ -144,6 +144,7 @@ func (a *App) upstreamCatalogueAPI() v1.UpstreamCatalogueServices {
 			open, err := req.List(ctx, repoID, requests.Filter{State: string(remotecuration.RequestOpen), Limit: maxOpenCounted})
 			return len(open), err
 		}
+		out.Withheld = req.Withheld
 	}
 	vz := part[vulnArea](a.parts)
 	if vz.evaluator != nil {

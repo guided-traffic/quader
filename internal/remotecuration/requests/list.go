@@ -3,6 +3,7 @@ package requests
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strconv"
 	"time"
 
@@ -193,4 +194,71 @@ func (s *Service) Open(ctx context.Context, repoID, name string, versions []stri
 		return err
 	})
 	return out, err
+}
+
+// Withheld implements [remotecuration.WithheldReader] (R-CUR-015, Q-CUR-283): what the requests' examinations keep, in the remote
+// repositories given, from a caller who may not decide them. The pending names are those of an open entry a person asks in and of an
+// examination row of a request; of each, the versions the repository stores and the rules do not deliver, and the files an examination
+// row names of them. Two statements, and one more per repository with a pending name, in one transaction.
+func (s *Service) Withheld(ctx context.Context, repoIDs []int64) (map[int64]rc.Withheld, error) {
+	out := map[int64]rc.Withheld{}
+	if len(repoIDs) == 0 {
+		return out, nil
+	}
+	dec := s.o.Decider
+	if dec == nil {
+		dec = rc.DeliverAll{}
+	}
+	err := s.o.Runner.InTx(ctx, func(tx meta.Tx) error {
+		qs, err := queries(tx)
+		if err != nil {
+			return err
+		}
+		open, err := qs.DeliveryRequestsPendingNames(ctx, repoIDs)
+		if err != nil {
+			return err
+		}
+		examined, err := qs.DeliveryRequestsExamined(ctx, repoIDs)
+		if err != nil {
+			return err
+		}
+		pending := map[int64][]string{}
+		for _, r := range open {
+			pending[r.RepoID] = append(pending[r.RepoID], r.Name)
+		}
+		for _, x := range examined {
+			pending[x.RepoID] = append(pending[x.RepoID], x.Name)
+		}
+		for id, names := range pending {
+			names = uniqueSorted(names)
+			stored, err := qs.CatalogueStoredVersions(ctx, q.CatalogueStoredVersionsParams{RepoID: id, Names: names})
+			if err != nil {
+				return err
+			}
+			versions := map[string][]string{}
+			for _, v := range stored {
+				versions[v.Name] = append(versions[v.Name], v.Version)
+			}
+			repo := strconv.FormatInt(id, 10)
+			w := rc.NewWithheld(names, versions, func(name, version string) bool {
+				if version == "" {
+					return dec.Package(ctx, repo, name).Delivered
+				}
+				return dec.Decide(ctx, repo, name, version).Delivered
+			})
+			for _, x := range examined {
+				if x.RepoID == id {
+					w.AddPaths(x.Name, x.Version, x.Files)
+				}
+			}
+			out[id] = w
+		}
+		return nil
+	})
+	return out, err
+}
+
+func uniqueSorted(in []string) []string {
+	slices.Sort(in)
+	return slices.Compact(in)
 }

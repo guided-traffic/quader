@@ -76,11 +76,26 @@ func (a *App) buildRequests() (*requests.Service, *retention.Service, error) {
 		Runner: db, Recorder: a.auditRecorder(), Rules: rules, Queue: q, Retention: ret, Settings: a.requestSettings,
 		// The upstream catalogue guards an ask and checks the subject of an allow (R-CUR-015, Q-CUR-282, wire_upstream_catalogue.go).
 		Lookup: catalogueLookup{a},
+		// The rules say what of a request's examination a caller who may not decide does not see (Q-CUR-283).
+		Decider: part[deliveryRulesArea](a.parts).decider,
 	})
 	if err != nil {
 		return nil, nil, err
 	}
 	return req, ret, nil
+}
+
+// examinedReader reads what the requests' examinations keep from a caller who may not decide (Q-CUR-283), for the package view and
+// the files view: the requests' service, built at its first use, answers; a process that cannot build it answers the reads that ask
+// with its error rather than show what it would withhold.
+func (a *App) examinedReader() rc.WithheldReader {
+	return func(ctx context.Context, ids []int64) (map[int64]rc.Withheld, error) {
+		req, _, err := a.curationRequests()
+		if err != nil {
+			return nil, err
+		}
+		return req.Withheld(ctx, ids)
+	}
 }
 
 // requestSettings are the bounds of proxy.delivery and of a bulk (R-CUR-020).

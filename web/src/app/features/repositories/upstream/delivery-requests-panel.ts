@@ -25,8 +25,9 @@ const PANEL_PAGE = 20;
  * The requests of the tab **Upstream** (remote-curation.md R-CUR-015, R-CUR-018), set apart in a bordered panel with its count: for
  * those who may set rules the open entries of the repository, each with its subject, who asked (and their notes) or how often clients
  * were refused, its examination with the versions it stored and a link to their verdicts, and **Allow…** and **Decline…** in the
- * row's menu; for anyone else **Your requests**, each with its state, the reason of a decline and **Withdraw** while it is open. The
- * panel is not shown while it has nothing to list.
+ * row's menu; for anyone else **Your requests**, each with "Waiting for a decision" while it is open, its state once decided, the reason
+ * of a decline and **Withdraw** while it is open, and nothing of its examination, which tells only those who decide what the upstream
+ * has (Q-CUR-283). The panel is not shown while it has nothing to list.
  */
 @Component({
   selector: 'quader-delivery-requests-panel',
@@ -57,7 +58,7 @@ const PANEL_PAGE = 20;
                   } @else {
                     &ngsp;<span class="muted" i18n="@@requests.every-version">every version</span>
                   }
-                  @if (!actions.manager()) {
+                  @if (!actions.manager() && r.state !== 'open') {
                     &ngsp;<span class="badge">{{ stateText(r.state) }}</span>
                   }
                 </p>
@@ -70,30 +71,32 @@ const PANEL_PAGE = 20;
                   }
                   <span><quader-time-ago [at]="r.lastAt" absolute="title" /></span>
                 </p>
-                <p class="request-facts dot-separated">
-                  @if (r.examined.length > 0) {
-                    @for (x of r.examined; track x.version) {
-                      <span
-                        ><ng-container i18n="@@requests.examined">Examined <code translate="no">{{ x.version }}</code></ng-container>&ngsp;<a [routerLink]="versionLink(r.name, x.version)" i18n="@@requests.verdicts">Verdicts</a></span
-                      >
-                    }
-                  }
-                  @if (r.examination; as e) {
-                    @if (e.state !== 'done' || r.examined.length === 0) {
-                      <span
-                        ><ng-container i18n="@@requests.examination">Examination</ng-container>: {{ downloadState(e.state) }}@if (e.failure; as f) {&ngsp;·&ngsp;{{ failureText(f) }}}</span
-                      >
-                    }
-                  } @else if (r.examinationRefused; as why) {
-                    <span><ng-container i18n="@@requests.examination-refused">Not examined</ng-container>: {{ why }}</span>
-                  } @else if (r.examined.length === 0) {
-                    <span i18n="@@requests.not-examined">Not examined</span>
-                  }
-                </p>
                 @if (actions.manager()) {
+                  <p class="request-facts dot-separated">
+                    @if (r.examined.length > 0) {
+                      @for (x of r.examined; track x.version) {
+                        <span
+                          ><ng-container i18n="@@requests.examined">Examined <code translate="no">{{ x.version }}</code></ng-container>&ngsp;<a [routerLink]="versionLink(r.name, x.version)" i18n="@@requests.verdicts">Verdicts</a></span
+                        >
+                      }
+                    }
+                    @if (r.examination; as e) {
+                      @if (e.state !== 'done' || r.examined.length === 0) {
+                        <span
+                          ><ng-container i18n="@@requests.examination">Examination</ng-container>: {{ downloadState(e.state) }}@if (e.failure; as f) {&ngsp;·&ngsp;{{ failureText(f) }}}</span
+                        >
+                      }
+                    } @else if (r.examinationRefused; as why) {
+                      <span><ng-container i18n="@@requests.examination-refused">Not examined</ng-container>: {{ why }}</span>
+                    } @else if (r.examined.length === 0) {
+                      <span i18n="@@requests.not-examined">Not examined</span>
+                    }
+                  </p>
                   @for (a of notes(r); track $index) {
                     <p class="request-note"><span class="note-by">{{ a.name }}</span>:&ngsp;<span translate="no">{{ a.note }}</span></p>
                   }
+                } @else if (r.state === 'open') {
+                  <p class="request-facts" data-testid="request-waiting">{{ stateText(r.state) }}</p>
                 }
                 @if (r.state === 'declined' && r.declineReason) {
                   <p class="request-note"><ng-container i18n="@@requests.declined-because">Declined</ng-container>:&ngsp;<span translate="no">{{ r.declineReason }}</span></p>
@@ -276,7 +279,7 @@ export class DeliveryRequestsPanel {
   protected stateText(state: DeliveryRequestState): string {
     switch (state) {
       case 'open':
-        return $localize`:@@requests.state.open:Open`;
+        return $localize`:@@requests.state.waiting:Waiting for a decision`;
       case 'allowed':
         return $localize`:@@requests.state.allowed:Allowed`;
       case 'declined':

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -19,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
+	rc "github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/rowfilter"
 	"github.com/guided-traffic/quader/internal/textfold"
@@ -42,6 +44,9 @@ type Options struct {
 	Adapters Adapters
 	// MaxRows and MaxMatches override the defaults; zero keeps them.
 	MaxRows, MaxMatches int
+	// Withheld reads what the requests' examinations keep from a caller who may not decide a remote's requests (remote-curation.md
+	// Q-CUR-283); nil withholds nothing.
+	Withheld rc.WithheldReader
 }
 
 // Service is the read model.
@@ -50,6 +55,7 @@ type Service struct {
 	adapters   Adapters
 	maxRows    int
 	maxMatches int
+	examined   rc.WithheldReader
 }
 
 // New creates the service.
@@ -57,7 +63,7 @@ func New(o Options) (*Service, error) {
 	if o.DB == nil || o.Adapters == nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "view: a transaction runner and the adapters are required")
 	}
-	s := &Service{db: o.DB, adapters: o.Adapters, maxRows: o.MaxRows, maxMatches: o.MaxMatches}
+	s := &Service{db: o.DB, adapters: o.Adapters, maxRows: o.MaxRows, maxMatches: o.MaxMatches, examined: o.Withheld}
 	if s.maxRows <= 0 {
 		s.maxRows = DefaultMaxRows
 	}
@@ -217,6 +223,9 @@ type ScopeRequest struct {
 	Formats    []string
 	NamePrefix string
 	ExactName  string
+	// Decides reports whether the caller decides the requests of a remote repository (manage, remote-curation.md R-CUR-005); nil
+	// decides none. Of a remote it does not decide, the caller is not shown what a request's examination withholds (Q-CUR-283).
+	Decides func(repoID int64) bool
 }
 
 // Scope builds the scope of a caller: the repositories that need no per-row
@@ -259,6 +268,11 @@ func (s *Service) Scope(ctx context.Context, rs authz.ReadScope, topo Topology, 
 			rowIDs = append(rowIDs, id)
 		}
 	}
+	examined, err := s.examinedOf(ctx, topo, append(append(slices.Clone(sc.whole), sc.compiled...), rowIDs...), r.Decides)
+	if err != nil {
+		return Scope{}, err
+	}
+	sc.withhold(examined)
 	sc.readableJSON = sc.readable.JSON()
 	if len(rowIDs) == 0 {
 		return sc, nil
@@ -268,7 +282,7 @@ func (s *Service) Scope(ctx context.Context, rs authz.ReadScope, topo Topology, 
 		return sc, nil
 	}
 	var cands []q.PackageViewCandidatesRow
-	err := s.read(ctx, func(qs *q.Queries) (err error) {
+	err = s.read(ctx, func(qs *q.Queries) (err error) {
 		cands, err = qs.PackageViewCandidates(ctx, q.PackageViewCandidatesParams{
 			Keys: ids(rowIDs), Formats: keys(formats), NamePrefix: textfold.Fold(r.NamePrefix), ExactName: r.ExactName, MaxRows: rows32(s.maxRows + 1),
 		})
@@ -281,7 +295,7 @@ func (s *Service) Scope(ctx context.Context, rs authz.ReadScope, topo Topology, 
 		return Scope{}, tooBroad("The repositories you may read only in part")
 	}
 	for _, c := range cands {
-		if !topo.Admits(c.RepoID, c.Name) {
+		if !topo.Admits(c.RepoID, c.Name) || examined[c.RepoID].Version(c.Name, c.Version) {
 			continue
 		}
 		if name := topo.Name(c.RepoID); rs.Shape(name) == authz.ReadAll || rs.MayRead(name, c.Name, c.Version) {
@@ -292,6 +306,75 @@ func (s *Service) Scope(ctx context.Context, rs authz.ReadScope, topo Topology, 
 	slices.Sort(sc.rowRepos)
 	sc.rowRepos = slices.Compact(sc.rowRepos)
 	return sc, nil
+}
+
+// examinedOf reads what the requests' examinations withhold in the remote repositories of ids the caller does not decide.
+func (s *Service) examinedOf(ctx context.Context, topo Topology, ids []int64, decides func(int64) bool) (map[int64]rc.Withheld, error) {
+	if s.examined == nil {
+		return nil, nil
+	}
+	var remotes []int64
+	for _, id := range ids {
+		if c, _ := topo.Class(id); c == repository.Remote && (decides == nil || !decides(id)) {
+			remotes = append(remotes, id)
+		}
+	}
+	if len(remotes) == 0 {
+		return nil, nil
+	}
+	return s.examined(ctx, remotes)
+}
+
+// withhold narrows the row decision of each repository by what is withheld in it (Q-CUR-283): a repository read whole is then decided
+// row by row with that factor, one decided with a filter gets the factor added. A package withheld whole is excluded by its name, the
+// withheld versions of another by its name and their versions (an exclude of either holds the row back only where both match).
+func (sc *Scope) withhold(withheld map[int64]rc.Withheld) {
+	for id, w := range withheld {
+		factors := withheldFactors(w)
+		if len(factors) == 0 {
+			continue
+		}
+		var f rowfilter.Repo
+		switch {
+		case slices.Contains(sc.whole, id):
+			sc.whole = slices.DeleteFunc(sc.whole, func(x int64) bool { return x == id })
+			sc.compiled = append(sc.compiled, id)
+			slices.Sort(sc.compiled)
+			f = rowfilter.All()
+		default:
+			var ok bool
+			if f, ok = sc.readable[id]; !ok {
+				continue // decided row by row: the candidates leave the withheld rows out
+			}
+		}
+		for _, factor := range factors {
+			f = f.And(factor)
+		}
+		sc.readable[id] = f
+	}
+}
+
+// withheldFactors are the factors of a row decision that hold back what w withholds.
+func withheldFactors(w rc.Withheld) [][]rowfilter.Set {
+	var out [][]rowfilter.Set
+	for _, name := range w.Names() {
+		exact := "^" + regexp.QuoteMeta(name) + "$"
+		if w.Package(name) {
+			out = append(out, []rowfilter.Set{{NameExclude: exact}})
+			continue
+		}
+		versions := w.Versions(name)
+		if len(versions) == 0 {
+			continue
+		}
+		quoted := make([]string, len(versions))
+		for i, v := range versions {
+			quoted[i] = regexp.QuoteMeta(v)
+		}
+		// Versions compare without case (rc.Withheld.Version); (?i) leads the expression, where both PostgreSQL and Go read it.
+		out = append(out, []rowfilter.Set{{NameExclude: exact}, {VersionExclude: "(?i)^(?:" + strings.Join(quoted, "|") + ")$"}})
+	}
+	return out
 }
 
 // compiledRows is the row decision of a repository the caller reads whole or row by row, with the repository's include and exclude
