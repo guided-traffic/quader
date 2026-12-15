@@ -24,7 +24,7 @@ who can make Quader download how much, and what is kept of content that no clien
 
 | Party | Trusted with | Not trusted with |
 |---|---|---|
-| A reader of the repository (signed in) | browsing the catalogue (in mode `onlyAllowed`: what is delivered, and a lookup by exact name), asking for an allow, downloading one delivered version at its own charge | the rules' notes; examination fetches; bulks |
+| A reader of the repository (signed in) | browsing the catalogue (in mode `onlyAllowed`: what is delivered; a lookup of anything else names it without its versions), asking for an allow, downloading one delivered version at its own charge | the rules' notes; examination fetches; bulks |
 | A holder of `manage` (Maintainer, Owner) and the administrator | the rules, requests, examination fetches and bulks within their bounds | the mode and the repository's switches (configuration: Owner, `repositories:write-config`); a gate's release (triage) |
 | The upstream and the hosts its preset declares | the answers the catalogue shows, as text within bounds | anything stored by a catalogue call; a host a person names |
 
@@ -40,18 +40,27 @@ who can make Quader download how much, and what is kept of content that no clien
 
   | What the catalogue would send | Asked of the guard | Withheld |
   |---|---|---|
-  | a search | the query, each word, the level searched in and each level above it | an empty page with a note |
-  | the listing of a level | the level and each level above it | answered from what the repository holds, with a note |
+  | a search | the query, each word, the level searched in and each level above it | an empty page with the note `guarded` |
+  | the listing of a level | the level and each level above it | answered from what the repository holds, with the note `guarded` |
+  | a lookup by exact name, its versions, a version's README | the name and each level above it | answered from what the repository holds, with the note `guarded`; never "the upstream has no such name" (Q-CUR-280) |
   | the link to a provider's site | not per term: the guard cannot see the typed text | the link carries no text wherever something can be protected (Q-CUR-279) |
-  | a lookup by exact name | not asked | sent ([H-3669](#h-3669--a-lookup-by-exact-name-sends-a-blocked-name-to-the-upstream)) |
+  | the check of an ask, a download ahead's preview | not asked: a person's explicit act | sent ([H-3688](#h-3688--the-check-of-an-ask-tells-the-asker-whether-the-upstream-has-a-name)) |
 
   A virtual repository's forwarded search and NuGet's remote search also withhold, in mode `onlyAllowed`, every term no allowing rule
   covers (`Routing.KeepsAway`); the catalogue does not, since a reader finds there what is not allowed yet and asks for it (R-CUR-009). A
-  download ahead's preview of a section is not held back: the download is a person's explicit act for what the rules keep away
-  (R-CUR-014). A block of part of a namespace (`acme/internal-*`) protects its names, not the namespace, which stays browsable.
+  download ahead's preview of a section and the check of an ask are not held back: each is a person's explicit act for what the rules
+  keep away (R-CUR-014, Q-CUR-281), and an ask's examination downloads the version from the upstream anyway. A block of part of a namespace (`acme/internal-*`) protects its names, not the namespace, which stays browsable.
 - With an upstream credential the catalogue shows what that credential sees: a private registry's packages to every signed-in reader of
-  the repository in mode `allExceptBlocked`, to its deciders in mode `onlyAllowed`, and by exact name to every reader in either mode
-  ([H-1722](#h-1722--the-catalogue-shows-what-the-upstream-credential-sees), [H-1721](#h-1721--a-reader-of-a-remote-that-delivers-only-what-is-allowed-can-look-up-names-one-by-one)).
+  the repository in mode `allExceptBlocked`, and to its deciders in mode `onlyAllowed`
+  ([H-1722](#h-1722--the-catalogue-shows-what-the-upstream-credential-sees)). In mode `onlyAllowed` a reader's search and levels list
+  what is delivered and count the rest, and a reader's lookup hides what the search hides: a package that is not delivered answers its
+  name, its state and `note: notAllowed`, with no version, no description and no README, and nothing is asked of the upstream
+  (R-CUR-009, Q-CUR-280):
+
+  | Caller in mode `onlyAllowed` | Search, levels | Lookup of a delivered package | Lookup of one not delivered |
+  |---|---|---|---|
+  | reader | delivered hits, a count of the rest | versions, README | name and state, `notAllowed`; README `404` |
+  | `manage` (who decides) | every hit | versions, README | versions, README |
 - Every text the upstream sends (a description, a version's flags) is shown as plain text, cut at 1,000 characters; no markup of an
   upstream is rendered. The search requires a signed-in caller: an anonymous caller cannot drive upstream searches through Quader.
 
@@ -115,7 +124,8 @@ What the tab Upstream shows of a package that is not stored (R-CUR-028): the fac
 - **The wiki.** The README is wiki content (R-AUTHZ-034): the handler asks the wiki of the repository for the package before anything is
   sent, and a reader who may not read it gets the `404` of a package without one; the facts, which are no wiki content, show to every
   reader of the tab. The delivery rules decide what is delivered, not what is read: a blocked package shows its README to who may
-  decide on it (Q-CUR-267).
+  decide on it (Q-CUR-267). In mode `onlyAllowed` a reader asking the README of a package that is not delivered gets the same `404`, and a
+  name the search guard protects is answered from what the repository holds, never asked upstream (Q-CUR-280).
 - **Nothing is stored.** No cache entry, no item, no row, no audit event; the README's text is kept in the catalogue's per-replica cache for
   its period, at most 1 MiB each within its 32 MiB, and served only to a reader the handler let through. It spends the catalogue's budget
   like every request, and waits while the upstream's rate limit holds the queue.
@@ -234,14 +244,6 @@ remote whose upstream answers a search. The query, from Quader's address and wit
 credential where the upstream receives it, reaches the upstream's operator, who learns the names and words an organisation looks for. The
 search guard withholds only terms a rule protects. What makes it real: an operator that logs queries per account, and a search for an
 internal project's name that no rule protects.
-
-### H-1721 · A reader of a remote that delivers only what is allowed can look up names one by one
-
-Component: the catalogue's lookup by exact name (R-CUR-009). Subject: a remote in mode `onlyAllowed` whose upstream is private (a
-credential). Live. Search and levels show a reader only what is delivered, but a lookup by exact name answers any package
-with its versions, so that a reader can ask for it; a reader who guesses names learns which exist in the private upstream and their
-versions, bounded by the catalogue's budget per person (30 requests a minute). What makes it real: a private registry whose names are
-confidential to its deciders.
 
 ### H-1722 · The catalogue shows what the upstream credential sees
 
@@ -403,10 +405,13 @@ Live. A click carries the field's text to the site's operator from the person's 
 rules and the logs of Quader. What makes it real: a person who types an internal package's name into the field and then clicks the
 link, and an operator that logs searches per visitor.
 
-### H-3669 · A lookup by exact name sends a blocked name to the upstream
+### H-3688 · The check of an ask tells the asker whether the upstream has a name
 
-Component: the catalogue's lookup (`Package` of [the engine](../../internal/remotecuration/catalogue/catalogue.go), R-CUR-009). Subject: a
-remote with a block that protects an internal name. Live. The search guard holds back searches and listings; a lookup is not asked of
-it, so a person who types `acme/secret` or `@acme/secret` into the field sends the name, and with it the namespace, to the upstream's
-operator from Quader's address. What makes it real: a blocked internal name looked up on purpose or by a pasted command line, and an
-operator that logs what is asked.
+Component: the check of an ask (`catalogueLookup.Exists` of [wire_upstream_catalogue.go](../../internal/app/wire_upstream_catalogue.go),
+`POST delivery-requests`, R-CUR-015). Subject: a reader of a remote in mode `onlyAllowed` whose upstream is private (a credential), and a
+remote with a block that protects an internal name. Live. The check asks the upstream for the name past the search guard, as a person's
+explicit act (Q-CUR-281), and answers `404` for a name the upstream does not have and `201` with a request for one it has: a reader who
+guesses names learns which exist in the private upstream, one request per guess, bounded by the catalogue's budget per person; an ask for
+a blocked name sends it to the upstream's operator. The versions are not answered. What makes it real: a private registry whose names are
+confidential to its deciders, and a person who asks for a blocked internal name.
+

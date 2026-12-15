@@ -156,7 +156,8 @@ func (a *App) upstreamCatalogueAPI() v1.UpstreamCatalogueServices {
 }
 
 // catalogueLookup is the requests' check of an ask against the upstream (requests.Lookup, R-CUR-015 "Asking"): the catalogue's lookup by
-// exact name, spent from the asker's budget; a version is looked for among the package's versions that hold its text.
+// exact name, spent from the asker's budget; a version is looked for among the package's versions that hold its text. The ask is an
+// explicit act that starts its examination's download ahead, so the search guard does not hold the check back (Q-CUR-281).
 type catalogueLookup struct{ a *App }
 
 var _ requests.Lookup = catalogueLookup{}
@@ -177,7 +178,7 @@ func (l catalogueLookup) Exists(ctx context.Context, repoID int64, name, version
 	rs, _ := repo.Remote()
 	t := catalogue.Target{
 		RepoID: repoID, Repo: repo.Name.String(), Format: repo.Format, Upstream: rs.URL,
-		Person: principal.IDOrEmpty(caller.PrincipalFrom(ctx).ID),
+		Person: principal.IDOrEmpty(caller.PrincipalFrom(ctx).ID), Explicit: true,
 	}
 	rq := discover.VersionsRequest{Limit: 1}
 	if version != "" {

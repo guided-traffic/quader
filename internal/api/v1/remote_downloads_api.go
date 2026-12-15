@@ -1187,7 +1187,7 @@ func (s *Server) downloadCatalogueTarget(ctx context.Context, t downloadTarget) 
 		return catalogue.Target{}, err
 	}
 	rs, _ := st.Repository.Remote()
-	return catalogue.Target{RepoID: t.ID, Repo: t.Key.String(), Format: t.Format, Upstream: rs.URL, Person: callerID(ctx), DownloadAhead: true}, nil
+	return catalogue.Target{RepoID: t.ID, Repo: t.Key.String(), Format: t.Format, Upstream: rs.URL, Person: callerID(ctx), Explicit: true}, nil
 }
 
 // sectionOffered refuses a sub-section of an upstream whose catalogue lists no levels, and a level that is not spelled as one (R-CUR-010).

@@ -13435,6 +13435,29 @@ enough to run whole, and a dry run does the work of the run.
 
 **Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-016, Q-REPO-603; [api-and-ui.md](spec/api-and-ui.md) Q-API-575.
 
+### ADR-585 · The catalogue's notes are codes, and the format contract drops a search page's note
+
+**Status:** Decided by the development agent on 2026-12-15, building package SW-20 of the sweep. A field leaves the contract:
+`ContractVersion` rises to 25.
+
+**Context.** A page of the upstream catalogue carried English sentences of the server: the search guard's note, the format's note of a cut
+search (`discover.SearchPage.Note`, set by npm and NuGet) and `withheldNote`. A German screen showed them in English (R-UI-214), and the
+guarded lookup and a reader's hidden package of Q-CUR-280 need notes of their own.
+
+**Decision.** A page's `note` is a code: `guarded` (the search guard kept the call from the upstream, R-CUR-008) and `notAllowed` (a
+reader's lookup of a package mode `onlyAllowed` does not deliver, R-CUR-009), else `null`; `withheldNote` goes, `withheld` stays the
+count. The engine answers `Guarded` on its pages (`catalogue.SearchPage`, `LevelPage`, `PackagePage`); the screen writes one sentence per
+code. `discover.SearchPage.Note` goes: a cut search says so by `Truncated`.
+
+**Consequences.** Every format moves with the version (`formats.ContractVersion`); npm's and NuGet's catalogues set no note.
+`internal/formats/testdata/contract.txt` records the removal. The OpenAPI document's `note` members are enums.
+
+**Alternatives considered.** Codes beside the sentences: two sources of one sentence, and no compatibility is kept before the first
+stable release. The field kept in the contract and left unset: a member no format writes and no reader reads.
+
+**Spec:** [remote-curation.md](spec/remote-curation.md) R-CUR-008, R-CUR-009, Q-CUR-280, Q-CUR-281;
+[api-and-ui.md](spec/api-and-ui.md) Q-UI-2142; [architecture.md](spec/architecture.md) R-ARCH-008.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -15285,10 +15308,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-148 questions on [spec/remote-curation.md](spec/remote-curation.md).
+150 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 148 questions</summary>
+<summary>Q-CUR: 150 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15305,7 +15328,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-11](spec/remote-curation.md#q-cur-11--who-the-holders-of-manage-and-the-administrator-allow-the-mode-is-configuration-triage-stays-separate) | Who: the holders of `manage` and the administrator allow; the mode is configuration; triage stays separate | Decided by the development agent | (a) Rules and requests: `manage` or `admin`; the mode: configuration (write-config, Owner); gates' releases stay triage | — |
 | [Q-CUR-12](spec/remote-curation.md#q-cur-12--the-catalogue-is-a-declared-part-of-the-format-contract-the-contract-version-rises-to-11) | The catalogue is a declared part of the format contract; the contract version rises to 11 | Decided by the development agent | (a) Every remote format declares its catalogue or a reason per call, as it declares its probes; version 11 | [ADR-228](#adr-228--the-format-contract-declares-every-formats-signatures-and-a-signature-is-never-a-version) |
 | [Q-CUR-13](spec/remote-curation.md#q-cur-13--the-catalogue-stores-nothing-in-the-cache) | The catalogue stores nothing in the cache | Decided by the development agent | (a) The catalogue reads stored documents and fetches the rest without storing; its own short cache keeps parsed pages | — |
-| [Q-CUR-14](spec/remote-curation.md#q-cur-14--who-browses-what-signed-in-readers-in-mode-onlyallowed-a-reader-sees-what-is-delivered-and-looks-up-by-name) | Who browses what: signed-in readers; in mode `onlyAllowed` a reader sees what is delivered and looks up by name | Decided by the development agent | (a) Signed-in readers; in `onlyAllowed` search and levels show readers the delivered hits with the count of the others, a lookup by exact name shows any package | — |
+| [Q-CUR-14](spec/remote-curation.md#q-cur-14--who-browses-what-signed-in-readers-in-mode-onlyallowed-a-reader-sees-what-is-delivered-and-looks-up-by-name) | Who browses what: signed-in readers; in mode `onlyAllowed` a reader sees what is delivered and looks up by name | Decided by the development agent | (a) Signed-in readers; in `onlyAllowed` search and levels show readers the delivered hits with the count of the others, a lookup by exact name shows a reader what the search shows and names the rest, Q-CUR-280 | — |
 | [Q-CUR-15](spec/remote-curation.md#q-cur-15--second-hosts-come-from-the-preset-and-docker-hubs-undocumented-search-is-used-with-a-fallback) | Second hosts come from the preset, and Docker Hub's undocumented search is used with a fallback | Decided by the development agent | (a) `catalogueHosts` of a preset; an undocumented endpoint only where no documented one answers the need, and its failure turns the capability off for the period | — |
 | [Q-CUR-16](spec/remote-curation.md#q-cur-16--debian-quader-searches-the-indexes-it-read-by-words-as-apt-search-does) | Debian: Quader searches the indexes it read, by words, as `apt search` does | Decided by the development agent | (a) Words AND-ed, each a case-insensitive substring of the name, `Provides`, the short description and the long description of `Translation-en` where read; `Names only` | — |
 | [Q-CUR-17](spec/remote-curation.md#q-cur-17--one-version-is-charged-to-the-person-a-bulk-is-bounded-system-work-by-a-projects-decider) | One version is charged to the person; a bulk is bounded system work by a project's decider | Decided by the development agent | (a) One version and a request's examination charged to the person (R-LIM-037's shape); a bulk and an allow's download system work, previewed and bounded, by `manage` | — |
@@ -15440,6 +15463,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-277](spec/remote-curation.md#q-cur-277--the-other-formats-take-what-their-sites-show-and-refuse-what-they-cannot-read) | The other formats take what their sites show and refuse what they cannot read | Decided by the development agent on 2026-12-13 | (a) Each lookup reads the form its site's copy line shows: Maven `g:a:v` and a Gradle plugin ID, PyPI `name==version`, Ollama a bare name, a tag and a site's host, OCI a pull reference; each refuses a name of no shape | [ADR-475](#adr-475--a-lookup-refuses-a-name-of-no-shape-and-the-catalogue-names-a-guide-and-the-sites-search) |
 | [Q-CUR-278](spec/remote-curation.md#q-cur-278--a-namespace-a-block-covers-whole-is-kept-from-the-upstream-in-search-and-listing) | A namespace a block covers whole is kept from the upstream in search and listing | Decided by the development agent on 2026-12-14 | (a) The catalogue's guard also withholds a namespace whose every name a block, an exclude pattern or a global claim covers (the pattern matches the namespace and `/` alone), for npm the scope with and without `@`; the engine asks it of a level and every level above it, and answers a withheld level from what the repository holds | — |
 | [Q-CUR-279](spec/remote-curation.md#q-cur-279--a-sites-search-carries-the-typed-text-only-where-nothing-can-be-protected) | A site's search carries the typed text only where nothing can be protected | Decided by the development agent on 2026-12-14 | (a) Where the configuration can protect any term from the upstream (a package's or a section's block, an exclude pattern, a global claim under the remote refusal), the engine drops the site's parameter | — |
+| [Q-CUR-280](spec/remote-curation.md#q-cur-280--a-lookup-is-guarded-and-hides-from-a-reader-what-the-search-hides) | A lookup is guarded, and hides from a reader what the search hides | Decided by the development agent on 2026-12-15 | (a) The engine asks the guard of the name and each level above it, as of a level, and answers a withheld lookup, its versions and its README from what the repository holds; the API answers a reader's lookup of a package that is not delivered in `onlyAllowed` with its name and state, `note: notAllowed`, and asks the engine nothing | [ADR-585](#adr-585--the-catalogues-notes-are-codes-and-the-format-contract-drops-a-search-pages-note) |
+| [Q-CUR-281](spec/remote-curation.md#q-cur-281--the-explicit-act-passes-the-guard-and-the-notes-are-codes) | The explicit act passes the guard, and the notes are codes | Decided by the development agent on 2026-12-15 | (a) `Target.Explicit` (was `DownloadAhead`) marks a person's explicit act, a preview or an ask's check, which the guard passes; a page's `note` is a code (`guarded`, `notAllowed`) and `withheldNote` goes, the screen writes each sentence | [ADR-585](#adr-585--the-catalogues-notes-are-codes-and-the-format-contract-drops-a-search-pages-note) |
 
 </details>
 
@@ -18357,10 +18382,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1062 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1063 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1062 questions</summary>
+<summary>Q-UI: 1063 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19425,6 +19450,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2138](spec/api-and-ui.md#q-ui-2138--a-new-ci-issuers-accepted-audiences-start-with-the-servers-two-defaults) | A new CI issuer's accepted audiences start with the server's two defaults | Decided by the development agent on 2026-12-14 (SW-6a) under the owner's rule "a default is a value in the field" (2026-11-12) | (a) The form builds the two values from the base URL every screen reads (`ServerAddress`, Q-UI-69): the base URL and `npm:<host>`, one per line; a system whose tokens never name this server (Entra) starts empty and required; the field follows the chosen system until the administrator edits it | — |
 | [Q-UI-2139](spec/api-and-ui.md#q-ui-2139--a-file-hit-of-a-disabled-repository-is-marked-and-offers-no-address-or-command) | A file hit of a disabled repository is marked and offers no address or command | Decided by the development agent on 2026-12-14 (SW-6b) | (a) The hit carries `disabled`; the row keeps the file, marks **Where** with the badge **Disabled** and offers no address and no command | — |
 | [Q-UI-2140](spec/api-and-ui.md#q-ui-2140--an-images-date-says-how-each-row-came-to-its-repository-and-mixed-rows-are-headed-stored) | An image's date says how each row came to its repository, and mixed rows are headed Stored | Decided by the development agent on 2026-12-14 (SW-6b) | (a) One word per row from `arrivedBy`: Pushed, Copied, Fetched; the column headed by the rows' one word where they share it, else **Stored** with the word under each date | — |
+| [Q-UI-2142](spec/api-and-ui.md#q-ui-2142--the-tab-upstream-says-per-code-why-it-did-not-ask-the-upstream) | The tab Upstream says per code why it did not ask the upstream | Decided by the development agent on 2026-12-15 | (a) One sentence per code above the list or the package, a status line, the empty list's own sentence; a `notAllowed` package shows **Request** and no version table, documentation or filter | [ADR-585](#adr-585--the-catalogues-notes-are-codes-and-the-format-contract-drops-a-search-pages-note) |
 | [Q-UI-2143](spec/api-and-ui.md#q-ui-2143--a-mark-stands-beside-what-it-deletes-from) | A mark stands beside what it deletes from | Decided by the development agent on 2026-12-15 (SW-7) | a file's mark is the fact Cleanup of its page and a badge beside its name in its folder; a version page's head shows the described row's mark and Details › Repositories each repository's. | — |
 
 </details>

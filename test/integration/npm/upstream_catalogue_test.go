@@ -80,9 +80,10 @@ func TestR_CUR_008_TheCatalogueReadsWithoutStoringAndAnswersFromItsCache(t *test
 }
 
 // TestR_CUR_009_TheRowsCarryTheRepositorysStateAndAReaderSeesWhatIsDelivered: in the mode onlyAllowed, a reader's search answers the
-// delivered package with its stored state and withholds the one no rule allows, with the count and its sentence; the Maintainer sees
-// both; any reader looks up a package that is not allowed and sees its versions; the capabilities say who may set rules; the verdicts of
-// versions not stored say the format's coverage. About 3 s, the stub's corpus and one tarball.
+// delivered package with its stored state and withholds the one no rule allows, with the count; the Maintainer sees both; a reader's
+// lookup of a package that is not allowed answers its name and state without its versions and asks nothing of the upstream, the
+// Maintainer's its versions (Q-CUR-280); the capabilities say who may set rules; the verdicts of versions not stored say the format's
+// coverage. About 3 s, the stub's corpus and one tarball.
 func TestR_CUR_009_TheRowsCarryTheRepositorysStateAndAReaderSeesWhatIsDelivered(t *testing.T) {
 	p := upstreamPackage(t, 3)
 	q := otherPackage(t, 2, p.Name)
@@ -103,7 +104,7 @@ func TestR_CUR_009_TheRowsCarryTheRepositorysStateAndAReaderSeesWhatIsDelivered(
 	t.Run("R-CUR-009 the reader is not answered a hit no rule allows, and its count says so", func(t *testing.T) {
 		a := r.st.Do(rep, http.MethodGet, upstreamPath+"/search?q="+url.QueryEscape(q.Name), r.tokA, nil)
 		page := a.JSON(t)
-		if a.Status != http.StatusOK || hitNamed(t, page, "hits", q.Name) != nil || page["withheld"].(float64) < 1 || page["withheldNote"] == nil {
+		if a.Status != http.StatusOK || hitNamed(t, page, "hits", q.Name) != nil || page["withheld"].(float64) < 1 || page["note"] != nil {
 			t.Fatalf("%d %s", a.Status, a.Body)
 		}
 		a = r.st.Do(rep, http.MethodGet, upstreamPath+"/search?q="+url.QueryEscape(q.Name), r.tokL, nil)
@@ -129,10 +130,19 @@ func TestR_CUR_009_TheRowsCarryTheRepositorysStateAndAReaderSeesWhatIsDelivered(
 			t.Fatalf("the open requests: %v", m)
 		}
 	})
-	t.Run("R-CUR-009 any reader looks a package up by its exact name and sees its versions", func(t *testing.T) {
+	t.Run("R-CUR-009 a reader's lookup hides what the search hides, the Maintainer's answers the versions", func(t *testing.T) {
+		docs := r.upstreamDocs(q.Name)
 		a := r.st.Do(rep, http.MethodGet, upstreamPath+"/package?name="+url.QueryEscape(q.Name), r.tokA, nil)
+		m := a.JSON(t)
+		if vs, _ := m["versions"].([]any); a.Status != http.StatusOK || len(vs) != 0 || m["note"] != "notAllowed" || m["name"] != q.Name {
+			t.Fatalf("alice's lookup: %d %s", a.Status, a.Body)
+		}
+		if n := r.upstreamDocs(q.Name); n != docs {
+			t.Errorf("alice's lookup read the upstream's document %d times", n-docs)
+		}
+		a = r.st.Do(rep, http.MethodGet, upstreamPath+"/package?name="+url.QueryEscape(q.Name), r.tokL, nil)
 		if vs, _ := a.JSON(t)["versions"].([]any); a.Status != http.StatusOK || len(vs) != len(q.Versions) {
-			t.Fatalf("%d %s", a.Status, a.Body)
+			t.Fatalf("the Maintainer's lookup: %d %s", a.Status, a.Body)
 		}
 		a = r.st.Do(rep, http.MethodGet, upstreamPath+"/package?name="+url.QueryEscape(p.Name)+"&filter="+url.QueryEscape(stored), r.tokA, nil)
 		vs, _ := a.JSON(t)["versions"].([]any)

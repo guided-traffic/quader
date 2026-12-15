@@ -45,6 +45,12 @@ func (s *Server) GetUpstreamReadme(w http.ResponseWriter, r *http.Request, proje
 	if err == nil && !mayReadUpstreamWiki(c, p.Name) {
 		err = errs.E(errs.NotFound, errs.CodeNotFound, "The package has no README.")
 	}
+	// A package the caller is not shown has no README either, the same answer whatever the upstream holds (Q-CUR-280).
+	if err == nil {
+		if _, hide := s.hidden(c, p.Name); hide {
+			err = errs.E(errs.NotFound, errs.CodeNotFound, "The package has no README.")
+		}
+	}
 	// While the upstream's rate limit holds the repository's queue (R-CUR-011), the README waits for it as the downloads do, and says so;
 	// the package and its versions are another call and show.
 	var until time.Time

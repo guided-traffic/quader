@@ -469,7 +469,6 @@ async function answerGalaxy(page: Page): Promise<void> {
       truncated: false,
       note: null,
       withheld: null,
-      withheldNote: null,
     }),
   );
   await page.route(levelsUrl, (r) =>
@@ -498,7 +497,6 @@ async function answerGalaxy(page: Page): Promise<void> {
       done: true,
       note: null,
       withheld: null,
-      withheldNote: null,
       unknown: null,
     }),
   );
@@ -520,6 +518,7 @@ async function answerGalaxy(page: Page): Promise<void> {
       total: 162,
       nextCursor: 'bW9yZQ',
       done: false,
+      note: null,
     }),
   );
 }

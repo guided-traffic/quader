@@ -84,7 +84,7 @@ func (remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discover
 	}
 	from := discover.Offset(q.Cursor)
 	if from >= searchWindow {
-		return discover.SearchPage{Total: -1, Done: true, Truncated: true, Note: "The registry's search reaches 5,250 hits; narrow the query."}, nil
+		return discover.SearchPage{Total: -1, Done: true, Truncated: true}, nil
 	}
 	limit = min(limit, searchWindow-from)
 	target := u.Base().ResolveReference(&url.URL{Path: "-/v1/search", RawQuery: "text=" + url.QueryEscape(text) +
@@ -126,7 +126,6 @@ func (remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discover
 		page.Done = true
 	case next >= searchWindow:
 		page.Done, page.Truncated = true, true
-		page.Note = "The registry's search reaches 5,250 hits; narrow the query."
 	default:
 		page.Cursor = discover.OffsetCursor(next)
 	}

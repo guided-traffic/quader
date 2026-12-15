@@ -1533,9 +1533,10 @@ package formats
 // (ADR-325), version 21 the checksum sidecars' (ADR-336). Version 22 is the declared length of an upload session (ADR-407, storage.md
 // R-STOR-117): UploadSessions.Start takes the length the client announced at the start. Version 23 is the protocol /files/ (ADR-410,
 // Q-ARCH-1172, repositories-and-proxy.md Q-REPO-545): a format whose protocol is /files/ may declare routes, a file's GET of its remote
-// and virtual classes, and a remote format without package names declares no catalogue and no version canon. A format declares the
-// literal it was written against.
-const ContractVersion = 24
+// and virtual classes, and a remote format without package names declares no catalogue and no version canon. Version 25 is the
+// catalogue's notes as codes (ADR-585, remote-curation.md Q-CUR-281): discover.SearchPage.Note goes. A format declares the literal it
+// was written against.
+const ContractVersion = 25
 
 // The types of other packages under the names a format spells them: one type each, no mirrors
 // (Q-ARCH-188, Q-ARCH-189). A format imports this package and nothing else of the core.

@@ -246,6 +246,9 @@
       @if (totalText(p); as total) {
         <p class="list-facts muted" role="status">{{ total }}</p>
       }
+      @if (guardText(p); as g) {
+        <p class="list-facts" role="status" data-testid="upstream-guarded">{{ g }}</p>
+      }
       @if (withheldText(p); as w) {
         <p class="list-facts" role="status" data-testid="upstream-withheld">{{ w }}</p>
       }

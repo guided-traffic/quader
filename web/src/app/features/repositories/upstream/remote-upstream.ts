@@ -52,6 +52,8 @@ interface ListPage {
   readonly total: number | null;
   readonly truncated: boolean;
   readonly withheld: number | null;
+  /** The search guard kept the search or the level from the upstream (R-CUR-008, Q-CUR-278): the page is what the repository holds. */
+  readonly guarded: boolean;
   readonly next: string | null;
   /** The upstream does not have the level (Q-CUR-165); null for a search and for a level it has or does not tell apart. */
   readonly unknown: UpstreamUnknownLevel | null;
@@ -290,7 +292,17 @@ export class RemoteUpstream {
   private async readPage(listing: 'search' | 'level', q: string, level: readonly string[], namesOnly: boolean, cursor: string | null): Promise<ListPage> {
     if (listing === 'search') {
       const p = await this.api.search(this.repository(), { q, namesOnly, cursor });
-      return { hits: this.settle(p.hits), levels: [], unread: [], total: p.total, truncated: p.truncated, withheld: p.withheld, next: p.done ? null : p.nextCursor, unknown: null };
+      return {
+        hits: this.settle(p.hits),
+        levels: [],
+        unread: [],
+        total: p.total,
+        truncated: p.truncated,
+        withheld: p.withheld,
+        guarded: p.note === 'guarded',
+        next: p.done ? null : p.nextCursor,
+        unknown: null,
+      };
     }
     const p = await this.api.level(this.repository(), level, cursor);
     return {
@@ -300,6 +312,7 @@ export class RemoteUpstream {
       total: p.total,
       truncated: false,
       withheld: p.withheld,
+      guarded: p.note === 'guarded',
       next: p.done ? null : p.nextCursor,
       unknown: p.unknown,
     };
@@ -575,7 +588,9 @@ export class RemoteUpstream {
 
   /** "11,235 hits", and where the upstream's window ends before its total, how far it reaches. */
   protected totalText(p: ListPage): string | null {
-    if (this.listing() !== 'search' || p.total === null) return null;
+    // A search the guard kept from the upstream counts nothing: its sentence says why (Q-UI-2142).
+    // A search the guard kept from the upstream counts nothing: its sentence says why (Q-UI-2142).
+    if (this.listing() !== 'search' || p.total === null || p.guarded) return null;
     const window = this.caps()?.searchWindow ?? null;
     if (p.truncated && window !== null) {
       return $localize`:@@upstream.results.total-window:${groupedCount(p.total)}:total:\u00a0hits; the upstream shows at most the first ${groupedCount(window)}:window:`;
@@ -592,6 +607,14 @@ export class RemoteUpstream {
       : $localize`:@@upstream.results.withheld:${n}:count:\u00a0hits are not allowed in this repository; look a package up by its exact name to ask for it.`;
   }
 
+  /** Why the upstream was not asked (R-UI-214, Q-UI-2142): the search guard kept the search or the level from it (R-CUR-008, Q-CUR-278). */
+  protected guardText(p: ListPage): string | null {
+    if (!p.guarded) return null;
+    return this.listing() === 'search'
+      ? $localize`:@@upstream.results.guarded:The search was not sent to the upstream: a word of it names what this repository keeps away from its upstream.`
+      : $localize`:@@upstream.level.guarded:This level was not asked of the upstream: it names what this repository keeps away from its upstream. The list shows what the repository holds of it.`;
+  }
+
   /** What the list reads while it loads a new question (R-UI-217). */
   protected loadingText(): string {
     if (this.listing() === 'search') return $localize`:@@upstream.results.loading:Searching the upstream for “${this.q()}:query:”.`;
@@ -599,7 +622,13 @@ export class RemoteUpstream {
   }
 
   protected emptyText(): string {
-    if (this.listing() === 'search') return $localize`:@@upstream.results.empty:No package of the upstream matches “${this.q()}:query:”.`;
+    const guarded = this.page()?.guarded ?? false;
+    if (this.listing() === 'search') {
+      return guarded
+        ? $localize`:@@upstream.results.empty-guarded:Nothing was searched.`
+        : $localize`:@@upstream.results.empty:No package of the upstream matches “${this.q()}:query:”.`;
+    }
+    if (guarded) return $localize`:@@upstream.level.empty-guarded:This repository holds no package of this level.`;
     const unknown = this.page()?.unknown;
     const path = this.level();
     if (unknown && path.length > 0) {

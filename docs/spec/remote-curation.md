@@ -203,7 +203,8 @@ Priority: **P1** · Covers: quader-only
   with `block` matches, as it withheld one an exclude pattern matched, and, in mode `onlyAllowed`, every term that no `allow` rule's
   pattern or name covers. The catalogue asks only the first half (`Protects`, R-CUR-008), and with it a namespace a block covers whole
   ([Q-CUR-278](#q-cur-278--a-namespace-a-block-covers-whole-is-kept-from-the-upstream-in-search-and-listing)): it is where a person finds
-  what no rule allows yet (R-CUR-009), and its lookup by exact name sends any name.
+  what no rule allows yet (R-CUR-009). Its lookup by exact name is guarded the same way and, for a reader in mode `onlyAllowed`, hides what
+  the search hides ([Q-CUR-280](#q-cur-280--a-lookup-is-guarded-and-hides-from-a-reader-what-the-search-hides)).
 - **The mirror's scope** is `remote.mirror.include` (R-CUR-017), no longer the include patterns.
 
 Acceptance criteria:
@@ -326,7 +327,7 @@ Priority: **P1** · Covers: SEC-035
 
 | Act | Least | On a repository of the project `upstream` |
 |---|---|---|
-| Read the catalogue (search, levels, a package and its versions) | a signed-in caller with `read` on the repository; in mode `onlyAllowed` a reader without `manage` sees what is delivered and looks up by exact name (R-CUR-009) | a signed-in caller who may read it |
+| Read the catalogue (search, levels, a package and its versions) | a signed-in caller with `read` on the repository; in mode `onlyAllowed` a reader without `manage` sees what is delivered, and a lookup of what is not names it without its versions (R-CUR-009) | a signed-in caller who may read it |
 | Read the rules with their notes | `manage` on the repository, `repositories:read-config`, or the system role `admin` | `repositories:read-config` |
 | Ask which rule decides a name and version (`delivery-rules/check`) | `read` | `read` |
 | Add, change or remove a rule | `manage` on the repository (the roles Maintainer and Owner, R-AUTHZ-026), or the system role `admin` | `admin` only: such a repository has no members (R-REPO-066) |
@@ -685,12 +686,20 @@ Priority: **P1** · Covers: ART-044
 
   | Call | Terms asked | Withheld answer |
   |---|---|---|
-  | Search of an upstream that answers searches | the query, each word, the level searched in and each level above it | an empty page with the note "The search was not sent to the upstream: …" |
-  | Listing of a level | the level and each level above it (`acme`, `acme/team`) | what the repository holds of it (a stored document, Debian's parsed rows), never `unknown`, with the note "The level was not asked of the upstream: …" |
-  | A download ahead's preview of a section (R-CUR-010) | none: a person's explicit act asks for what the rules keep away (R-CUR-014) | — |
+  | Search of an upstream that answers searches | the query, each word, the level searched in and each level above it | an empty page with `note: guarded` |
+  | Listing of a level | the level and each level above it (`acme`, `acme/team`) | what the repository holds of it (a stored document, Debian's parsed rows), never `unknown`, with `note: guarded` |
+  | Lookup by exact name, its versions and a version's README | the name and each level above it (`@acme`, `@acme/secret`) | what the repository holds of it, with `note: guarded`: the stored versions, else the name with no version and no `404` (the page never says the upstream lacks it); a README the repository does not hold is `none` ([Q-CUR-280](#q-cur-280--a-lookup-is-guarded-and-hides-from-a-reader-what-the-search-hides)) |
+  | A download ahead's preview of a section (R-CUR-010), the check of an ask (R-CUR-015) | none: a person's explicit act asks for what the rules keep away (R-CUR-014, [Q-CUR-281](#q-cur-281--the-explicit-act-passes-the-guard-and-the-notes-are-codes)) | — |
 
-  Each withheld call counts the outcome `withheld`. A search over an index Quader holds (Debian's) leaves nothing for the upstream. The
-  lookup by exact name is not guarded (R-CUR-009).
+  Each withheld call counts the outcome `withheld`. A search over an index Quader holds (Debian's) leaves nothing for the upstream.
+
+  ```mermaid
+  flowchart LR
+    call[search, level, lookup, README] --> g{a term protected?}
+    g -- no --> up[upstream]
+    g -- yes --> st[what the repository holds] --> note["note: guarded"]
+    act[preview, ask's check] --> up
+  ```
 
 Acceptance criteria:
 
@@ -709,6 +718,10 @@ Acceptance criteria:
 - Unit (`internal/remotecuration/catalogue`, `TestR_CUR_008_ALevelTheGuardWithholdsIsListedFromWhatTheRepositoryHolds`, milliseconds,
   a fake format and a fake upstream): a withheld level and a search inside it send no request, the level answers an empty page or an
   index's stored row with the note and never `unknown`; a download ahead's preview and a level the guard passes reach the upstream.
+- Unit (`internal/remotecuration/catalogue`, `TestR_CUR_008_ALookupOfANameTheGuardWithholdsIsAnsweredFromWhatTheRepositoryHolds`,
+  milliseconds, a fake format, an upstream fake that fails the test when asked): a lookup of a blocked name, of a name in a blocked scope
+  and of a name the repository holds answers what is stored with the note and sends nothing; a name the guard passes and an explicit act's
+  versions reach the upstream; the versions of a withheld name nothing holds answer `404 catalogue_not_found`, its README `none`.
 - Integration (area `npm`, `TestR_CUR_008_…`, about 2 s, the counting npm stub with a search route added): a search through the API
   reaches the stub once for two identical calls; the packument of a package no client fetched is read and not stored
   (`remote_cache_entries` unchanged).
@@ -723,8 +736,8 @@ Below `/api/v1/projects/{projectKey}/repositories/{repoKey}` (tag `remote-curati
 |---|---|
 | `upstream` | the capabilities (R-CUR-007, with `guide` and `sites` of R-CUR-029) for this repository, the mode, the counts of rules, open requests (for those who may see them) and of the queue by state, and `"hosts"`; a remote of a format without package names answers `search: none` and no levels without asking its upstream ([api-and-ui.md](api-and-ui.md) Q-UI-2014) |
 | `upstream/search?q=&namesOnly=&level=&cursor=&limit=` | a page of hits; `400 catalogue_not_offered` where the capability is `none` |
-| `upstream/levels?level=&cursor=&limit=` | a page of a level (`level` is the path joined by `/`, each part URL-encoded); `unknown` when the upstream does not have it: `upstream` (the preset's display name, else the URL's host), `rule`, `forbidden`, `suggestion` (Q-CUR-165); `note` where the guard withheld the level (R-CUR-008) |
-| `upstream/package?name=&cursor=&limit=&filter=` | the package and a page of its versions; `filter` keeps the versions whose text or whose tag's name holds it, over the whole list ([Q-CUR-182](#q-cur-182--the-version-filter-of-the-catalogue-finds-a-version-by-the-name-of-its-tag)); `404 catalogue_not_found` when the upstream does not have it; `400 validation_failed` on `/name` for a name of no shape the format reads ([R-CUR-029](#r-cur-029--where-the-upstream-answers-no-search-the-tab-upstream-links-the-providers-own-search-and-says-how-to-enter-a-name)) |
+| `upstream/levels?level=&cursor=&limit=` | a page of a level (`level` is the path joined by `/`, each part URL-encoded); `unknown` when the upstream does not have it: `upstream` (the preset's display name, else the URL's host), `rule`, `forbidden`, `suggestion` (Q-CUR-165); `note: guarded` where the guard withheld the level (R-CUR-008) |
+| `upstream/package?name=&cursor=&limit=&filter=` | the package and a page of its versions; `filter` keeps the versions whose text or whose tag's name holds it, over the whole list ([Q-CUR-182](#q-cur-182--the-version-filter-of-the-catalogue-finds-a-version-by-the-name-of-its-tag)); `note`: `guarded` (R-CUR-008), `notAllowed` (a reader's lookup of a package mode `onlyAllowed` does not deliver: its name and state, no version, nothing asked of the upstream), else `null`; `404 catalogue_not_found` when the upstream does not have it; `400 validation_failed` on `/name` for a name of no shape the format reads ([R-CUR-029](#r-cur-029--where-the-upstream-answers-no-search-the-tab-upstream-links-the-providers-own-search-and-says-how-to-enter-a-name)) |
 | `upstream/readme?name=&version=` | the README of a version of the package, read through and not stored, rendered and sanitized, or why there is none (`none`, `unreachable` with the host, `limited` with `until`); asked after the wiki check, `404` for a reader who may not read the wiki; `400 catalogue_not_offered` for a format whose packages carry none ([R-CUR-028](#r-cur-028--an-opened-package-of-the-tab-upstream-shows-its-documentation-and-the-facts-of-its-newest-version-read-through-and-not-stored)) |
 | `upstream/vulnerabilities` (`POST`, `{"name", "versions": [≤ 50]}`) | the vulnerability verdict of each version that is not stored, computed as the miss gate computes it (`Evaluator.EvaluateMiss`, nothing written, [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-015); a format the vulnerability scanning does not cover answers `"notCovered": true` (R-CUR-014) |
 
@@ -740,10 +753,14 @@ Below `/api/v1/projects/{projectKey}/repositories/{repoKey}` (tag `remote-curati
   which are cache entries and no version rows (R-OCI-036,
   [Q-CUR-156](#q-cur-156--an-oci-remotes-stored-tags-are-the-tags-its-package-screens-list)).
 - **What a reader sees in mode `onlyAllowed`.** A caller who may not set rules sees in search and level answers only the hits whose
-  package is delivered, with `"withheld": <count>` and the sentence "N hits are not allowed in this repository; look a package up by its
-  exact name to ask for it." A lookup by exact name answers every package with its versions and its state, so the person can ask for it
-  (R-CUR-015). Those who may set rules see every hit. In mode `allExceptBlocked` every reader sees every hit, a blocked one marked
-  (Q-CUR-14).
+  package is delivered, with `"withheld": <count>`; the screen writes the sentence "N hits are not allowed in this repository; look a
+  package up by its exact name to ask for it." A lookup by exact name hides what the search hides: a package that is not delivered
+  answers its name, its state and an open request with `note: notAllowed`, no version, no description and no README, and asks nothing of
+  the upstream, so the person can still ask for it (R-CUR-015); its README answers `404`
+  ([Q-CUR-280](#q-cur-280--a-lookup-is-guarded-and-hides-from-a-reader-what-the-search-hides)). Those who may set rules see every hit and
+  every package's versions. In mode `allExceptBlocked` every reader sees every hit, a blocked one marked (Q-CUR-14).
+- **A page's `note` is a code** (`guarded`, `notAllowed`, `null`); the screen writes its sentence in the reader's language (R-CUR-018,
+  [Q-CUR-281](#q-cur-281--the-explicit-act-passes-the-guard-and-the-notes-are-codes)).
 - A name in the answers is the format's normalized name; a version the canonical one (R-CUR-006); every text from the upstream is plain
   text.
 - **A version's platforms** are the images' platforms or a package's architectures as the upstream names them, without the platform
@@ -759,8 +776,12 @@ Acceptance criteria:
   names `unknown/unknown` twice among its platforms is answered with its two real platforms.
 - Integration (area `repository` with the npm stub, `TestR_CUR_009_…`, about 3 s): a search answers the stub's hits with their states (one
   stored, one blocked, one with an open request); in mode `onlyAllowed` the Reader of `web` sees one hit and `withheld: 2`, the Maintainer
-  three; a lookup of a not-allowed package answers its versions to the Reader; `upstream/vulnerabilities` answers the verdict of a test
-  `MAL-` record for an unstored version and writes no row.
+  three; a lookup of a not-allowed package answers the Reader its name with `note: notAllowed`, no version and no upstream request, the
+  Maintainer its versions; `upstream/vulnerabilities` answers the verdict of a test `MAL-` record for an unstored version and writes no
+  row.
+- Unit (`internal/api/v1`, `TestR_CUR_009_ALookupHidesFromAReaderWhatTheSearchHides`, milliseconds, a counting fake upstream): a
+  reader's lookup of a package no rule allows answers the hidden page and lends nothing; an allowed package and a decider's lookup answer
+  the versions.
 
 ### R-CUR-010 · Downloads ahead of a client: levels, preview, bounds, who and whose budget
 Priority: **P1** · Covers: RMT-027
@@ -1437,7 +1458,14 @@ style guide's; every screen is rendered in both schemes, wide and narrow, with r
     retries then." with the circuit's time), the budget used up ("The upstream catalogue's budget of this repository is used up; try again
     in 40 s."), a document too large ("This package's document is larger than 64 MiB; Quader does not read it for browsing."), a format
     without search, a long name, a package with thousands of versions (the filter and the paging; "Showing 100 of 3,893"), a reader in mode
-    `onlyAllowed` ("14 hits are not allowed in this repository; look a package up by its exact name to ask for it.").
+    `onlyAllowed` ("14 hits are not allowed in this repository; look a package up by its exact name to ask for it."), and per `note` code
+    one sentence in the reader's language: a search the guard kept ("The search was not sent to the upstream: a word of it names what
+    this repository keeps away from its upstream.", with "Nothing was searched."), a level ("This level was not asked of the upstream: …
+    The list shows what the repository holds of it."), a package ("This name was not looked up at the upstream, because this repository
+    keeps it away from its upstream. The versions are those the repository holds.") and a package a reader may not see ("This package is
+    not allowed in this repository. Its versions at the upstream are shown to those who decide what it delivers; you can request it.",
+    with **Request** and no version table)
+    ([Q-CUR-281](#q-cur-281--the-explicit-act-passes-the-guard-and-the-notes-are-codes), [api-and-ui.md](api-and-ui.md) Q-UI-2142).
   - **As built (R5b).** The line about the mode with **Change** (to `…/settings#delivery`, which opens the section **Delivery**) for
     those who may set the configuration, and **Rules** with the count as a badge for those who may read the rules. The requests panel
     under it ([Q-CUR-153](#q-cur-153--the-requests-panel-answers-by-a-rows-menu-and-dialogs-the-rule-list-is-a-dialog-that-adds-sub-sections)).
@@ -2354,8 +2382,10 @@ Made in the same change as this page, each named in a decision block below or on
   [terraform.md](formats/terraform.md) R-TF-016, [maven.md](formats/maven.md) R-MVN-015, [pypi.md](formats/pypi.md),
   [ollama.md](formats/ollama.md), [oci.md](formats/oci.md) R-OCI-038 and [go.md](formats/go.md) R-GO-013 name the forms their lookup takes;
   [../security/remote-curation.md](../security/remote-curation.md) H-3484.
-- Q-CUR-278 and Q-CUR-279 (2026-12-14): R-CUR-002, R-CUR-008, R-CUR-009 (`note` of a level), R-CUR-029;
-  [../security/remote-curation.md](../security/remote-curation.md) records what stays as H-3669.
+- Q-CUR-278 and Q-CUR-279 (2026-12-14): R-CUR-002, R-CUR-008, R-CUR-009 (`note` of a level), R-CUR-029.
+- Q-CUR-280 and Q-CUR-281 (2026-12-15): R-CUR-002, R-CUR-005, R-CUR-008 (the lookup's row), R-CUR-009 (the codes of `note`, a reader's
+  lookup), R-CUR-018 (the sentences); [api-and-ui.md](api-and-ui.md) Q-UI-2142; [../security/remote-curation.md](../security/remote-curation.md)
+  closes H-1721 and H-3669 and records H-3688.
 - The format pages: R-NPM-037, R-NPM-049, R-NUGET-016, R-NUGET-035, R-OCI-017, R-OCI-038, R-DEB-036, R-ANS-017, R-ANS-047, and the
   sections "Mirror discovery" and the mirror settings (R-OCI-026, R-DEB-024, R-ANS-021), whose include patterns become
   `remote.mirror.include`.
@@ -2635,7 +2665,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Signed-in readers; in `onlyAllowed` search and levels show readers the delivered hits with the count of the others, a lookup by exact name shows any package (chosen) | R-CUR-009 | A reader finds what is allowed and can ask for anything named; with a credential on a private upstream, casual browsing of it stays with the deciders | A reader can still look up names one by one (H-1721) |
+| (a) Signed-in readers; in `onlyAllowed` search and levels show readers the delivered hits with the count of the others, a lookup by exact name shows a reader what the search shows and names the rest, Q-CUR-280 (chosen) | R-CUR-009 | A reader finds what is allowed and can ask for anything named; with a credential on a private upstream, casual browsing of it stays with the deciders | — |
 | (b) Every reader sees the whole upstream in both modes | Simple | — | Against the coordinator's D6; a private upstream's whole catalogue for every reader |
 | (c) Anonymous callers too | Public remotes | Complete | An internet caller drives upstream searches through Quader |
 
@@ -3649,8 +3679,9 @@ word in the name, its Provides or its short description; a suite whose indexes a
 | `noSearch` | an upstream without a search and without a hint of its own (the engine's fallback for a search turned off without one) | This upstream offers no search; enter a package's exact name. | Dieser Upstream bietet keine Suche; geben Sie den genauen Namen eines Pakets ein. |
 
 The upstream's own name (Docker Hub, ghcr.io, GitLab) is not translated. `searchHint` is null where a format names none or one the API
-does not know; the screen then shows no sentence. `levelsReason`, a page's `note` and the detail of `400 catalogue_not_offered` stay
-English sentences of the API: the screen shows none of them (the refusal has its own sentence, Q-CUR-155). The contract's version stays
+does not know; the screen then shows no sentence. `levelsReason` and the detail of `400 catalogue_not_offered` stay English sentences
+of the API: the screen shows neither (a page's `note` became a code the screen writes,
+[Q-CUR-281](#q-cur-281--the-explicit-act-passes-the-guard-and-the-notes-are-codes)) (the refusal has its own sentence, Q-CUR-155). The contract's version stays
 11: two fields of `discover.CatalogueCaps` became one and `discover.UnavailableError` gained one, no method changed its meaning or left,
 and every format moved in the same change (ADR-277). **Rationale:** a hint a person reads is in the screen's language and says what to
 type, as the unknown level's sentence does; the development agent would revisit (b) if the API ever answers more than a handful of
@@ -4683,6 +4714,44 @@ never sees, so a name a block protects reached the site's operator on a click.
 **Choice:** (a). A remote without a block keeps the text in its links. **Applied in the spec:** R-CUR-029. Code: `ProtectsSome` of
 [withheld.go](../../internal/repository/withheld.go), `HasBlock` of [rules.go](../../internal/remotecuration/rules/rules.go),
 `siteText` of [the engine](../../internal/remotecuration/catalogue/catalogue.go).
+
+### Q-CUR-280 · A lookup is guarded, and hides from a reader what the search hides
+
+Status: **Decided by the development agent on 2026-12-15** — selected from the options below; it stands until the owner objects.
+R-CUR-008, R-CUR-009. The lookup by exact name was the one call of the catalogue the guard did not ask: a person who typed a blocked name
+sent it to the upstream's operator (H-3669), and in mode `onlyAllowed` a reader saw by name every package the search withheld (H-1721).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The engine asks the guard of the name and each level above it, as of a level, and answers a withheld lookup, its versions and its README from what the repository holds; the API answers a reader's lookup of a package that is not delivered in `onlyAllowed` with its name and state, `note: notAllowed`, and asks the engine nothing (chosen) | The search's two rules applied to the lookup | No call of the catalogue sends a protected name; a reader sees no more by name than by search; a deciders' view is unchanged | A reader cannot judge an unallowed package's versions before asking |
+| (b) Keep the lookup open and count it against a smaller budget | A rate | The reader sees versions | Names still leave and still list one by one |
+| (c) Refuse a reader's lookup with `403` | Simple | Clear | The request link of R-CUR-004 ends in a failure, and the person cannot ask from the page |
+
+**Choice:** (a). The reader keeps the way to ask (R-CUR-015): the page names the package and its open request and offers **Request**. The
+guard's answer never says the upstream lacks a name: a lookup nothing holds is the name with no version, its versions call
+`404 catalogue_not_found` with a detail that says it was not looked up. **Applied in the spec:** R-CUR-002, R-CUR-005, R-CUR-008,
+R-CUR-009. Code: `pkg`, `stored` and `Readme` of [the engine](../../internal/remotecuration/catalogue/catalogue.go), `hidden` and
+`hiddenPackage` of [upstream_catalogue_api.go](../../internal/api/v1/upstream_catalogue_api.go).
+
+### Q-CUR-281 · The explicit act passes the guard, and the notes are codes
+
+Status: **Decided by the development agent on 2026-12-15** — selected from the options below; it stands until the owner objects.
+R-CUR-008, R-CUR-009, R-CUR-015, R-CUR-018. With the lookup guarded, the check of an ask (`POST delivery-requests` asks the catalogue
+whether the upstream has the name) would answer `404` for every blocked name; and the guard's notes were English sentences of the API,
+`withheldNote` one more, which a German screen showed in English.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `Target.Explicit` (was `DownloadAhead`) marks a person's explicit act, a preview or an ask's check, which the guard passes; a page's `note` is a code (`guarded`, `notAllowed`) and `withheldNote` goes, the screen writes each sentence (chosen) | One flag for both acts, codes as R-UI-214 has them | An ask for a blocked name is still possible, as its examination's download asks the upstream anyway (R-CUR-014); a sentence in the reader's language | The ask's check still tells an asker whether the upstream has a name (H-3688) |
+| (b) Guard the ask's check too | Strict | No name leaves on an ask | An ask for a blocked name could never be made |
+| (c) Keep the English sentences beside codes | Both | — | Two sources for one sentence (no backward compatibility before the first stable release) |
+
+**Choice:** (a). The format contract drops `discover.SearchPage.Note` ([decisions.md](../decisions.md) ADR-585). **Applied in the spec:** R-CUR-008, R-CUR-009, R-CUR-018; [api-and-ui.md](api-and-ui.md) Q-UI-2142. Code: `Explicit` of
+[the engine](../../internal/remotecuration/catalogue/catalogue.go), `catalogueLookup.Exists` of
+[wire_upstream_catalogue.go](../../internal/app/wire_upstream_catalogue.go), `guardNote` of
+[upstream_catalogue_api.go](../../internal/api/v1/upstream_catalogue_api.go), `guardText` and `upstreamPackageNoteText` of the tab
+([remote-upstream.ts](../../web/src/app/features/repositories/upstream/remote-upstream.ts),
+[upstream-package.ts](../../web/src/app/features/repositories/upstream/upstream-package.ts)).
 
 ### Q-CUR-200 · A switch shows the decision and writes a rule only where it departs from what is inherited
 

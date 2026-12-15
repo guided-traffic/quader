@@ -63,7 +63,7 @@ func (remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discover
 	}
 	skip := discover.Offset(q.Cursor)
 	if skip > catalogueSkipMax {
-		return discover.SearchPage{Total: -1, Done: true, Truncated: true, Note: "The upstream's search reaches 3,050 hits; narrow the query."}, nil
+		return discover.SearchPage{Total: -1, Done: true, Truncated: true}, nil
 	}
 	target, _ := d.SearchURL(url.Values{
 		"q": {strings.TrimSpace(q.Text)}, "prerelease": {"true"}, "semVerLevel": {"2.0.0"},
@@ -124,7 +124,6 @@ func (remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discover
 		page.Done = true
 	case next > catalogueSkipMax:
 		page.Done, page.Truncated = true, true
-		page.Note = "The upstream's search reaches 3,050 hits; narrow the query."
 	default:
 		page.Cursor = discover.OffsetCursor(next)
 	}

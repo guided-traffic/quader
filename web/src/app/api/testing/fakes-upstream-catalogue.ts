@@ -97,6 +97,7 @@ export function upstreamPackage(over: Partial<UpstreamPackage> = {}): UpstreamPa
     total: 2,
     nextCursor: null,
     done: true,
+    note: null,
     ...over,
   };
 }
@@ -109,6 +110,8 @@ export class FakeUpstreamCatalogueApi extends UpstreamCatalogueApi {
   hits: UpstreamHit[] = [upstreamHit()];
   searchError: ApiError | null = null;
   withheld: number | null = null;
+  /** The note of every search's answer: `guarded` where the search guard kept it from the upstream (R-CUR-008). */
+  searchNote: UpstreamSearchPage['note'] = null;
   levels: Record<string, UpstreamLevelPage> = {};
   packages: Record<string, UpstreamPackage> = { lodash: upstreamPackage() };
   /** Versions of a package past its first page: only a filter reaches them, as the server's filter reads the whole list. */
@@ -127,14 +130,15 @@ export class FakeUpstreamCatalogueApi extends UpstreamCatalogueApi {
     this.calls.push(`search ${query.q}${query.namesOnly ? ' names' : ''}`);
     if (this.searchError) throw this.searchError;
     const hits = this.hits.filter((h) => h.name.includes(query.q) || h.description.includes(query.q));
-    return { hits, total: hits.length, nextCursor: null, done: true, truncated: false, note: null, withheld: this.withheld, withheldNote: null };
+    if (this.searchNote === 'guarded') return { hits: [], total: 0, nextCursor: null, done: true, truncated: false, note: 'guarded', withheld: this.withheld };
+    return { hits, total: hits.length, nextCursor: null, done: true, truncated: false, note: null, withheld: this.withheld };
   }
 
   /** A level's page by its path, a later page by its path and cursor: `levels['trixie#c1']`. */
   override async level(repository: string, path: readonly string[], cursor: string | null): Promise<UpstreamLevelPage> {
     this.calls.push(`level ${path.join('/')}${cursor ? ` #${cursor}` : ''}`);
     const key = path.join('/') + (cursor ? `#${cursor}` : '');
-    return this.levels[key] ?? { levels: [], unread: [], packages: [], total: 0, nextCursor: null, done: true, note: null, withheld: null, withheldNote: null, unknown: null };
+    return this.levels[key] ?? { levels: [], unread: [], packages: [], total: 0, nextCursor: null, done: true, note: null, withheld: null, unknown: null };
   }
 
   override async package(repository: string, name: string, cursor: string | null, filter: string): Promise<UpstreamPackage> {

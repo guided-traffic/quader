@@ -40948,6 +40948,31 @@ held in several repositories …"; the states `cleanup-file`, `cleanup-folder`, 
 described row's mark and Details › Repositories each repository's. **Keep** is decided in the repository whose row or file the mark names
 (a merged folder's member for its entry); after a file's Keep the page says "The file is kept". **Applied in the spec:** R-UI-282; [H-2584](#h-2584--a-file-of-a-generic-repository-shows-no-badge-deletion-scheduled) closed.
 
+### Q-UI-2142 · The tab Upstream says per code why it did not ask the upstream
+
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects. Built:
+`guardText` of [remote-upstream.ts](../../web/src/app/features/repositories/upstream/remote-upstream.ts), `upstreamPackageNoteText` of
+[upstream-package.ts](../../web/src/app/features/repositories/upstream/upstream-package.ts).
+
+Context: a search, a level and a package the search guard keeps from the upstream answer `note: guarded`, and a reader's lookup of a
+package mode `onlyAllowed` does not deliver `note: notAllowed` ([remote-curation.md](remote-curation.md) R-CUR-009, Q-CUR-281). Before,
+the API's English sentence stood on a German screen.
+
+| Code | Where | The sentence (English; German in `messages.de.xlf`) |
+|---|---|---|
+| `guarded` | a search | The search was not sent to the upstream: a word of it names what this repository keeps away from its upstream. — empty: Nothing was searched. |
+| `guarded` | a level | This level was not asked of the upstream: it names what this repository keeps away from its upstream. The list shows what the repository holds of it. — empty: This repository holds no package of this level. |
+| `guarded` | a package | This name was not looked up at the upstream, because this repository keeps it away from its upstream. The versions are those the repository holds. — empty: This repository holds no version of this package. |
+| `notAllowed` | a reader's package | This package is not allowed in this repository. Its versions at the upstream are shown to those who decide what it delivers; you can request it. |
+
+| Option | For | Against |
+|---|---|---|
+| (a) One sentence per code above the list or the package, a status line, the empty list's own sentence; a `notAllowed` package shows **Request** and no version table, documentation or filter (chosen) | The reader learns why the list is short and what to do; nothing hidden is drawn as empty | Four sentences more to translate |
+| (b) One general sentence for every code | One unit | Does not say whether the list is what the repository holds |
+| (c) No sentence, an empty list | Nothing to translate | An empty answer reads as "the upstream has nothing" |
+
+**Choice:** (a). **Applied in the spec:** R-UI-214, [remote-curation.md](remote-curation.md) R-CUR-018.
+
 ## What this does not cover
 
 ### H-2690 · A file of a disabled repository offers its address in the search

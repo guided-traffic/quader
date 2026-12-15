@@ -165,6 +165,10 @@ export class UpstreamPackageView {
   });
 
   protected readonly noVersions = $localize`:@@upstream.versions.empty:The upstream lists no version of this package.`;
+  /** The empty list of a lookup the search guard kept from the upstream (Q-CUR-280): what the repository holds, nothing here. */
+  protected readonly noVersionsHeld = $localize`:@@upstream.versions.empty-guarded:This repository holds no version of this package.`;
+  /** The sentence of the answer's note (Q-UI-2142): why the upstream was not asked; null for an answer the upstream gave. */
+  protected readonly noteText = computed(() => upstreamPackageNoteText(this.pkg()?.note ?? null));
   protected readonly noVersionMatches = $localize`:@@upstream.versions.empty-filtered:No version matches.`;
 
   // Three columns (Q-CUR-157 as revised by Q-CUR-201): the published time and the size stand under the version, the switch beside the
@@ -482,4 +486,20 @@ export class UpstreamPackageView {
 
   /** The npm tags of the package by the version they name, `latest` first (Q-UI-1190); empty for every other format. */
   protected readonly tags = computed(() => tagsByVersion(this.pkg()?.tags));
+}
+
+/**
+ * The sentence of a lookup's note, in the screen's language (R-UI-214, Q-UI-2142): `guarded`, the name is one the repository keeps away
+ * from its upstream, so what it shows is what the repository holds (Q-CUR-280); `notAllowed`, a reader is not shown a package the rules
+ * do not deliver, which they can still request (Q-CUR-280).
+ */
+export function upstreamPackageNoteText(note: UpstreamPackage['note']): string | null {
+  switch (note) {
+    case 'guarded':
+      return $localize`:@@upstream.package.note.guarded:This name was not looked up at the upstream, because this repository keeps it away from its upstream. The versions are those the repository holds.`;
+    case 'notAllowed':
+      return $localize`:@@upstream.package.note.not-allowed:This package is not allowed in this repository. Its versions at the upstream are shown to those who decide what it delivers; you can request it.`;
+    default:
+      return null;
+  }
 }

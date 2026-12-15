@@ -638,6 +638,52 @@ describe('The tab Upstream of a remote repository', () => {
     await expectAccessible(root);
   });
 
+  it('R-CUR-008 R-CUR-009 a search, a level and a lookup the guard kept from the upstream say so; a reader looks up a package not allowed and may request it', async () => {
+    const search = await open({ url: '/projects/web/repositories/npmjs/upstream?q=acme', fake: (c) => (c.searchNote = 'guarded') });
+    expect(text(search.root.querySelector('[data-testid="upstream-guarded"]')!)).toBe(
+      'The search was not sent to the upstream: a word of it names what this repository keeps away from its upstream.',
+    );
+    expect(text(search.root)).toContain('Nothing was searched.');
+    expect(text(search.root)).not.toContain('No package of the upstream matches');
+    expect(search.root.querySelector('.list-facts.muted'), 'a hit count of a search not sent').toBeNull();
+
+    const level = await open({
+      url: '/projects/web/repositories/npmjs/upstream?level=%40acme',
+      fake: (c) => {
+        c.levels['@acme'] = { levels: [], unread: [], packages: [upstreamHit({ name: '@acme/held' })], total: 1, nextCursor: null, done: true, note: 'guarded', withheld: null, unknown: null };
+      },
+    });
+    expect(text(level.root.querySelector('[data-testid="upstream-guarded"]')!)).toBe(
+      'This level was not asked of the upstream: it names what this repository keeps away from its upstream. The list shows what the repository holds of it.',
+    );
+    expect(hitRow(level.root, '@acme/held')).toBeDefined();
+
+    const held = await open({
+      url: '/projects/web/repositories/npmjs/upstream?name=%40acme%2Fsecret',
+      fake: (c) => (c.packages['@acme/secret'] = upstreamPackage({ name: '@acme/secret', description: '', tags: {}, versions: [], total: null, note: 'guarded' })),
+    });
+    expect(text(held.root.querySelector('[data-testid="upstream-package-note"]')!)).toBe(
+      'This name was not looked up at the upstream, because this repository keeps it away from its upstream. The versions are those the repository holds.',
+    );
+    expect(text(held.root)).toContain('This repository holds no version of this package.');
+
+    const reader = await open({
+      manage: false,
+      url: '/projects/web/repositories/npmjs/upstream?name=internal-tool',
+      fake: (c) => {
+        c.capsAnswer = catalogueCaps({ mode: 'onlyAllowed', maySetRules: false, openRequests: null });
+        c.packages['internal-tool'] = upstreamPackage({ name: 'internal-tool', description: '', tags: {}, delivery: NOT_ALLOWED, versions: [], total: null, note: 'notAllowed' });
+      },
+    });
+    const pkg = reader.root.querySelector<HTMLElement>('quader-upstream-package')!;
+    expect(text(pkg.querySelector('[data-testid="upstream-package-note"]')!)).toBe(
+      'This package is not allowed in this repository. Its versions at the upstream are shown to those who decide what it delivers; you can request it.',
+    );
+    expect(pkg.querySelector('quader-data-table')).toBeNull();
+    expect(button(pkg, 'Request every version')).toBeDefined();
+    await expectAccessible(reader.root);
+  });
+
   it('R-CUR-007 R-CUR-018 an upstream without a search offers the lookup by name and says why; the refusal link ?name= opens the package', async () => {
     const { root, catalogue } = await open({
       format: 'oci',
@@ -746,7 +792,7 @@ describe('The tab Upstream of a remote repository', () => {
       format: 'deb',
       fake: (c) => {
         c.capsAnswer = catalogueCaps({ search: 'index', levels: ['suite', 'component', 'architecture'], searchHint: 'aptIndex' });
-        c.levels[''] = { levels: ['trixie', 'bookworm'], unread: [], packages: [], total: 2, nextCursor: null, done: true, note: null, withheld: null, withheldNote: null, unknown: null };
+        c.levels[''] = { levels: ['trixie', 'bookworm'], unread: [], packages: [], total: 2, nextCursor: null, done: true, note: null, withheld: null, unknown: null };
       },
     });
     const bar = root.querySelector<HTMLElement>('[data-testid="upstream-levels"]')!;
@@ -765,7 +811,7 @@ describe('The tab Upstream of a remote repository', () => {
       format: 'deb',
       fake: (c) => {
         c.capsAnswer = catalogueCaps({ search: 'index', levels: ['suite', 'component', 'architecture'], searchHint: 'aptIndex' });
-        const page = { total: 3, note: null, withheld: null, withheldNote: null, unknown: null };
+        const page = { total: 3, note: null, withheld: null, unknown: null };
         c.levels[''] = { ...page, levels: ['trixie'], unread: [], packages: [upstreamHit({ name: 'a-pkg' }), upstreamHit({ name: 'b-pkg' })], nextCursor: 'c1', done: false };
         c.levels['#c1'] = { ...page, levels: ['trixie', 'bookworm'], unread: [], packages: [upstreamHit({ name: 'b-pkg' }), upstreamHit({ name: 'c-pkg' })], nextCursor: null, done: true };
       },
@@ -783,7 +829,7 @@ describe('The tab Upstream of a remote repository', () => {
       format: 'deb',
       fake: (c) => {
         c.capsAnswer = catalogueCaps({ search: 'index', levels: ['suite', 'component', 'architecture'], searchHint: 'aptIndex' });
-        c.levels[''] = { levels: ['trixie'], unread: [], packages: [upstreamHit({ name: 'common-lisp-controller' })], total: 38655, nextCursor: null, done: true, note: null, withheld: null, withheldNote: null, unknown: null };
+        c.levels[''] = { levels: ['trixie'], unread: [], packages: [upstreamHit({ name: 'common-lisp-controller' })], total: 38655, nextCursor: null, done: true, note: null, withheld: null, unknown: null };
         c.hits = [upstreamHit({ name: 'common-files' })];
       },
     });
@@ -812,7 +858,7 @@ describe('The tab Upstream of a remote repository', () => {
       fake: (c) => {
         c.capsAnswer = catalogueCaps({ search: 'upstream', levels: ['namespace'], searchHint: 'dockerHub' });
         c.levels['guided-traffic'] = {
-          levels: [], unread: [], packages: [], total: 0, nextCursor: null, done: true, note: null, withheld: null, withheldNote: null,
+          levels: [], unread: [], packages: [], total: 0, nextCursor: null, done: true, note: null, withheld: null,
           unknown: { upstream: 'Docker Hub', rule: 'lowercaseDigits', forbidden: '-', suggestion: 'guidedtraffic' },
         };
       },
@@ -828,7 +874,7 @@ describe('The tab Upstream of a remote repository', () => {
     const plain = await open({ format: 'oci', url: '/projects/web/repositories/npmjs/upstream?level=guidedtraffik', fake: (c) => {
       c.capsAnswer = catalogueCaps({ search: 'upstream', levels: ['namespace'], searchHint: 'dockerHub' });
       c.levels['guidedtraffik'] = {
-        levels: [], unread: [], packages: [], total: 0, nextCursor: null, done: true, note: null, withheld: null, withheldNote: null,
+        levels: [], unread: [], packages: [], total: 0, nextCursor: null, done: true, note: null, withheld: null,
         unknown: { upstream: 'Docker Hub', rule: null, forbidden: null, suggestion: null },
       };
     } });
@@ -1094,7 +1140,7 @@ describe('Read the index of a Debian remote (R-DEB-036)', () => {
       c.levels['trixie'] = {
         levels: ['contrib', 'main', 'non-free'], unread: ['contrib', 'non-free'], packages: [], total: 3, nextCursor: null, done: true,
         note: null,
-        withheld: null, withheldNote: null, unknown: null,
+        withheld: null, unknown: null,
       };
     };
     const { root, fixture, downloads } = await open({ format: 'deb', url: '/projects/web/repositories/npmjs/upstream?level=trixie', fake: suite });

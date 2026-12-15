@@ -75,9 +75,10 @@ type Target struct {
 	Format, Upstream string
 	// Person is the caller's principal ID, the bucket of the person's budget; "" for a call that no person makes.
 	Person string
-	// DownloadAhead marks the preview of a download ahead (R-CUR-010): a person's explicit act, which asks the upstream for what the
-	// rules keep from it (R-CUR-014), so the search guard does not hold its listing of a level back.
-	DownloadAhead bool
+	// Explicit marks a person's explicit act that asks the upstream for what the rules keep from it, so the search guard holds back
+	// neither its listing of a level nor its lookup by name (Q-CUR-281): the preview of a download ahead (R-CUR-010, R-CUR-014) and the
+	// check of an ask for an allow, which starts the examination's download ahead (R-CUR-015).
+	Explicit bool
 }
 
 // Lend is what the engine asks of the upstream it is lent for one call.
@@ -198,33 +199,41 @@ func (e *Engine) Caps(ctx context.Context, t Target) (discover.CatalogueCaps, er
 	return caps, nil
 }
 
+// SearchPage is one page of a search as the engine answers it: the format's page and whether the search guard kept it from the upstream.
+type SearchPage struct {
+	discover.SearchPage
+	// Guarded says that the search was not sent to the upstream because a word of it, or the level it searches in, names what the
+	// repository keeps away from its upstream (R-CUR-008); the page is then empty.
+	Guarded bool
+}
+
 // Search answers one page of a text query (R-CUR-007): 400 catalogue_not_offered where the repository has no search.
-func (e *Engine) Search(ctx context.Context, t Target, q discover.SearchQuery) (discover.SearchPage, error) {
+func (e *Engine) Search(ctx context.Context, t Target, q discover.SearchQuery) (SearchPage, error) {
 	q.Text = strings.TrimSpace(q.Text)
 	if n := utf8.RuneCountInString(q.Text); n < 1 || n > MaxQueryRunes {
-		return discover.SearchPage{}, errs.E(errs.Invalid, errs.CodeValidation, fmt.Sprintf("A search's text is 1 to %d characters.", MaxQueryRunes),
+		return SearchPage{}, errs.E(errs.Invalid, errs.CodeValidation, fmt.Sprintf("A search's text is 1 to %d characters.", MaxQueryRunes),
 			errs.WithFields(errs.FieldError{Pointer: "/q", Code: errs.CodeValidation, Detail: "1 to 128 characters"}))
 	}
 	q.Limit = clamp(q.Limit, discover.MaxSearchHits)
 	caps, err := e.Caps(ctx, t)
 	if err != nil {
-		return discover.SearchPage{}, err
+		return SearchPage{}, err
 	}
 	if caps.Search == discover.SearchNone {
 		e.o.Metrics.count(t.Repo, CallSearch, OutcomeNotOffered)
 		o, _ := e.isOff(t, CallSearch)
-		return discover.SearchPage{}, notOffered(o.reason, "This repository's upstream offers no search; look a package up by its exact name.")
+		return SearchPage{}, notOffered(o.reason, "This repository's upstream offers no search; look a package up by its exact name.")
 	}
 	cat, err := e.catalogue(t)
 	if err != nil {
-		return discover.SearchPage{}, err
+		return SearchPage{}, err
 	}
 	if caps.Search == discover.SearchUpstream {
 		if withheld, err := e.withheld(ctx, t, searchTerms(q)); err != nil || withheld {
 			if withheld {
 				e.o.Metrics.count(t.Repo, CallSearch, OutcomeWithheld)
 			}
-			return discover.SearchPage{Total: 0, Done: true, Note: WithheldNote}, err
+			return SearchPage{SearchPage: discover.SearchPage{Total: 0, Done: true}, Guarded: withheld}, err
 		}
 	}
 	var page discover.SearchPage
@@ -234,19 +243,10 @@ func (e *Engine) Search(ctx context.Context, t Target, q discover.SearchQuery) (
 			return nil, err
 		}
 		p.Hits = cutHits(p.Hits, q.Limit)
-		p.Note = cut(p.Note)
 		return p, nil
 	})
-	return page, err
+	return SearchPage{SearchPage: page}, err
 }
-
-// WithheldNote is the note of a search the guard did not send (R-CUR-008).
-const WithheldNote = "The search was not sent to the upstream: a word of it names a package this repository keeps away from its upstream. " +
-	"Look the package up by its exact name."
-
-// WithheldLevelNote is the note of a level the guard did not ask of the upstream (Q-CUR-278).
-const WithheldLevelNote = "The level was not asked of the upstream: it names a namespace this repository keeps away from its upstream. " +
-	"What is listed is what this repository holds of it."
 
 // searchTerms are what a search sends of itself: the query as a whole, each of its words, and the level it searches in with each level
 // above it (levelTerms).
@@ -274,10 +274,10 @@ func levelTerms(l discover.LevelRef) []string {
 	return out
 }
 
-// withheld asks the search guard about each term before anything of it leaves for the upstream (R-CUR-002, R-CUR-008, Q-CUR-278): a
-// term a blocking rule or an exclude pattern covers, or a namespace one covers whole, is not sent; a term only the allow list of mode
-// onlyAllowed leaves out is, as a lookup by its exact name would send it (R-CUR-009). A search over an index the format holds itself
-// (Debian's) is no upstream's and needs no guard.
+// withheld asks the search guard about each term before anything of it leaves for the upstream (R-CUR-002, R-CUR-008, Q-CUR-278,
+// Q-CUR-280): a term a blocking rule or an exclude pattern covers, or a namespace one covers whole, is not sent; a term only the allow
+// list of mode onlyAllowed leaves out is, since the catalogue is where a decider finds what no rule allows yet (R-CUR-009). A search over
+// an index the format holds itself (Debian's) is no upstream's and needs no guard.
 func (e *Engine) withheld(ctx context.Context, t Target, terms []string) (bool, error) {
 	if e.o.Withheld == nil {
 		return false, nil
@@ -311,12 +311,12 @@ func (e *Engine) siteText(ctx context.Context, t Target, sites []discover.SiteSe
 	return out
 }
 
-// LevelPage is one page of a level as the engine answers it: the format's page and the engine's note.
+// LevelPage is one page of a level as the engine answers it: the format's page and whether the search guard kept it from the upstream.
 type LevelPage struct {
 	discover.LevelPage
-	// Note says, one sentence, that the level was not asked of the upstream because the search guard withholds it (Q-CUR-278);
-	// "" for a level the upstream was asked for.
-	Note string
+	// Guarded says that the level was not asked of the upstream because the search guard withholds it (Q-CUR-278): the page is what the
+	// repository holds of it.
+	Guarded bool
 }
 
 // Children answers one page of a level (R-CUR-007): 400 catalogue_not_offered where the repository's upstream lists none.
@@ -340,7 +340,7 @@ func (e *Engine) Children(ctx context.Context, t Target, rq discover.LevelReques
 		return LevelPage{}, err
 	}
 	withheld := false
-	if !t.DownloadAhead {
+	if !t.Explicit {
 		if withheld, err = e.withheld(ctx, t, levelTerms(rq.Level)); err != nil {
 			return LevelPage{}, err
 		}
@@ -356,36 +356,45 @@ func (e *Engine) Children(ctx context.Context, t Target, rq discover.LevelReques
 }
 
 // storedLevel answers a level the guard withholds from what the repository holds alone (Q-CUR-278): the call's upstream refuses every
-// request to the network, so a format answers from a stored document or from the rows it parsed (Debian's) and asks the upstream
-// nothing. A listing that would need the upstream answers an empty page; either answer carries the note, and none says that the
+// request to the network (stored), so a format answers from a stored document or from the rows it parsed (Debian's) and asks the
+// upstream nothing. A listing that would need the upstream answers an empty page; either answer is Guarded, and none says that the
 // upstream does not have the level, since it was not asked. Kept under a key of its own, so a page the upstream answered before the
 // block is not shown for it.
 func (e *Engine) storedLevel(ctx context.Context, t Target, cat discover.Catalogue, rq discover.LevelRequest) (LevelPage, error) {
-	var refused atomic.Bool
-	refuse := func(context.Context) error {
-		refused.Store(true)
-		return errLevelWithheld
-	}
 	var page discover.LevelPage
-	err := e.callWith(ctx, t, CallChildren, struct {
-		Withheld bool
-		RQ       discover.LevelRequest
-	}{true, rq}, &page, callHow{spend: refuse, outcome: OutcomeWithheld}, func(ctx context.Context, u discover.Upstream) (any, error) {
-		p, err := children(ctx, cat, u, rq)
-		if err != nil && refused.Load() {
-			return discover.LevelPage{Total: 0, Done: true}, nil
-		}
-		return p, err
-	})
+	err := stored(ctx, e, t, CallChildren, rq, &page, func(ctx context.Context, u discover.Upstream) (discover.LevelPage, error) {
+		return children(ctx, cat, u, rq)
+	}, discover.LevelPage{Total: 0, Done: true})
 	if err != nil {
 		return LevelPage{}, err
 	}
 	page.Unknown = nil
-	return LevelPage{LevelPage: page, Note: WithheldLevelNote}, nil
+	return LevelPage{LevelPage: page, Guarded: true}, nil
 }
 
-// errLevelWithheld is the answer of a withheld level's upstream to a request it would send to the network.
-var errLevelWithheld = errors.New("catalogue: the level is withheld from the upstream")
+// stored runs a call the guard withholds from what the repository holds alone (Q-CUR-278, Q-CUR-280): its upstream refuses every request
+// to the network, and a call that failed because it was refused answers none, the answer of nothing held. The page is kept under a key of
+// its own, apart from one the upstream answered.
+func stored[P any](ctx context.Context, e *Engine, t Target, call string, args any, into *P, run func(context.Context, discover.Upstream) (P, error), none P) error {
+	var refused atomic.Bool
+	refuse := func(context.Context) error {
+		refused.Store(true)
+		return errGuarded
+	}
+	return e.callWith(ctx, t, call, struct {
+		Withheld bool
+		Args     any
+	}{true, args}, into, callHow{spend: refuse, outcome: OutcomeWithheld}, func(ctx context.Context, u discover.Upstream) (any, error) {
+		p, err := run(ctx, u)
+		if err != nil && refused.Load() {
+			return none, nil
+		}
+		return p, err
+	})
+}
+
+// errGuarded is the answer of a withheld call's upstream to a request it would send to the network.
+var errGuarded = errors.New("catalogue: the call is withheld from the upstream")
 
 // children reads one page of a level through the format and holds it to the page's bounds.
 func children(ctx context.Context, cat discover.Catalogue, u discover.Upstream, rq discover.LevelRequest) (discover.LevelPage, error) {
@@ -405,23 +414,48 @@ func children(ctx context.Context, cat discover.Catalogue, u discover.Upstream, 
 	return p, nil
 }
 
+// PackagePage is a package as the engine answers a lookup: the format's package and whether the search guard kept the lookup from the
+// upstream.
+type PackagePage struct {
+	discover.PackageInfo
+	// Guarded says that the name, or a namespace it lies in, is one the search guard withholds (Q-CUR-280): the lookup was answered from
+	// what the repository holds and was not asked of the upstream, so a package not Found is not one the upstream lacks.
+	Guarded bool
+}
+
 // Package looks a package up by its exact name and answers one page of its versions (R-CUR-007): 404 catalogue_not_found when the
-// upstream does not have it.
-func (e *Engine) Package(ctx context.Context, t Target, name string, rq discover.VersionsRequest) (discover.PackageInfo, error) {
+// upstream does not have it. A name the search guard withholds is answered from what the repository holds, Guarded, and not Found where
+// it holds nothing of it (Q-CUR-280).
+func (e *Engine) Package(ctx context.Context, t Target, name string, rq discover.VersionsRequest) (PackagePage, error) {
 	return e.pkg(ctx, t, name, rq, discover.MaxVersionsOnPage)
 }
 
-// Versions reads one page of a package's versions of any size, for a preview that counts them (R-CUR-010): a page of the bulk's bound,
-// so that a document is read once where the format holds the list whole.
+// Versions reads one page of a package's versions of any size, for a preview that counts them (R-CUR-010) and the check of an ask
+// (R-CUR-015): a page of the bulk's bound, so that a document is read once where the format holds the list whole. Their targets are
+// Explicit; a name the guard withholds from another answers 404 catalogue_not_found where the repository holds nothing of it.
 func (e *Engine) Versions(ctx context.Context, t Target, name string, rq discover.VersionsRequest) (discover.PackageInfo, error) {
-	return e.pkg(ctx, t, name, rq, max(rq.Limit, 1))
+	p, err := e.pkg(ctx, t, name, rq, max(rq.Limit, 1))
+	if err == nil && p.Guarded && !p.Found {
+		return p.PackageInfo, errs.E(errs.NotFound, errs.CodeCatalogueNotFound,
+			t.Repo+" keeps "+strings.TrimSpace(name)+" away from its upstream and holds nothing of it; it was not looked up there.")
+	}
+	return p.PackageInfo, err
 }
 
-func (e *Engine) pkg(ctx context.Context, t Target, name string, rq discover.VersionsRequest, bound int) (discover.PackageInfo, error) {
+// CheckName reads the name of a lookup: trimmed, not empty and at most 512 bytes; 400 validation_failed on /name otherwise.
+func CheckName(name string) (string, error) {
 	name = strings.TrimSpace(name)
 	if name == "" || len(name) > 512 {
-		return discover.PackageInfo{}, errs.E(errs.Invalid, errs.CodeValidation, "A lookup names a package of at most 512 bytes.",
+		return "", errs.E(errs.Invalid, errs.CodeValidation, "A lookup names a package of at most 512 bytes.",
 			errs.WithFields(errs.FieldError{Pointer: "/name", Code: errs.CodeValidation, Detail: "a package name"}))
+	}
+	return name, nil
+}
+
+func (e *Engine) pkg(ctx context.Context, t Target, name string, rq discover.VersionsRequest, bound int) (PackagePage, error) {
+	name, err := CheckName(name)
+	if err != nil {
+		return PackagePage{}, err
 	}
 	rq.Limit = clamp(rq.Limit, bound)
 	if len(rq.Filter) > 128 {
@@ -429,42 +463,66 @@ func (e *Engine) pkg(ctx context.Context, t Target, name string, rq discover.Ver
 	}
 	cat, err := e.catalogue(t)
 	if err != nil {
-		return discover.PackageInfo{}, err
+		return PackagePage{}, err
 	}
-	var info discover.PackageInfo
-	err = e.call(ctx, t, CallPackage, struct {
+	guarded := false
+	if !t.Explicit {
+		// A lookup sends the name and every namespace it lies in (`@acme` of `@acme/secret`), as a level's listing does.
+		if guarded, err = e.withheld(ctx, t, levelTerms(discover.LevelRef{Path: []string{name}})); err != nil {
+			return PackagePage{}, err
+		}
+	}
+	args := struct {
 		Name string
 		RQ   discover.VersionsRequest
-	}{name, rq}, &info, func(ctx context.Context, u discover.Upstream) (any, error) {
+	}{name, rq}
+	run := func(ctx context.Context, u discover.Upstream) (discover.PackageInfo, error) {
 		p, err := cat.Package(ctx, u, name, rq)
 		if err != nil {
-			return nil, err
+			return discover.PackageInfo{}, err
 		}
-		p.Description = discover.CutText(p.Description)
-		p.Keywords = discover.CutKeywords(p.Keywords)
-		p.About = discover.CutAbout(p.About)
-		if p.Readme != nil {
-			// A README the lookup's answers carried (npm's package document) is kept for the README call, never answered with the
-			// package: the package is every reader's, the README the wiki's (R-CUR-028).
-			e.keepReadme(t, p.Name, *p.Readme)
-			p.Readme = nil
+		return e.bound(t, p, rq), nil
+	}
+	var info discover.PackageInfo
+	if guarded {
+		if err := stored(ctx, e, t, CallPackage, args, &info, run, discover.PackageInfo{}); err != nil {
+			return PackagePage{}, err
 		}
-		if len(p.Versions) > rq.Limit {
-			p.Versions = p.Versions[:rq.Limit]
+		if !info.Found {
+			info = discover.PackageInfo{Name: name}
 		}
-		// An attestation manifest is no platform of the image, whichever format's catalogue named it.
-		for i := range p.Versions {
-			p.Versions[i].Platforms = platformsOf(p.Versions[i].Platforms)
-		}
-		return p, nil
-	})
+		return PackagePage{PackageInfo: info, Guarded: true}, nil
+	}
+	err = e.call(ctx, t, CallPackage, args, &info, func(ctx context.Context, u discover.Upstream) (any, error) { return run(ctx, u) })
 	if err != nil {
-		return discover.PackageInfo{}, err
+		return PackagePage{}, err
 	}
 	if !info.Found {
-		return info, errs.E(errs.NotFound, errs.CodeCatalogueNotFound, "The upstream of "+t.Repo+" does not have a package named "+name+".")
+		return PackagePage{PackageInfo: info}, errs.E(errs.NotFound, errs.CodeCatalogueNotFound, "The upstream of "+t.Repo+" does not have a package named "+name+".")
 	}
-	return info, nil
+	return PackagePage{PackageInfo: info}, nil
+}
+
+// bound holds a package to the bounds of a lookup's answer: its texts cut, at most the page's versions, no attestation among a version's
+// platforms; a README it carried is kept for the README call and not answered with the package.
+func (e *Engine) bound(t Target, p discover.PackageInfo, rq discover.VersionsRequest) discover.PackageInfo {
+	p.Description = discover.CutText(p.Description)
+	p.Keywords = discover.CutKeywords(p.Keywords)
+	p.About = discover.CutAbout(p.About)
+	if p.Readme != nil {
+		// A README the lookup's answers carried (npm's package document) is kept for the README call, never answered with the
+		// package: the package is every reader's, the README the wiki's (R-CUR-028).
+		e.keepReadme(t, p.Name, *p.Readme)
+		p.Readme = nil
+	}
+	if len(p.Versions) > rq.Limit {
+		p.Versions = p.Versions[:rq.Limit]
+	}
+	// An attestation manifest is no platform of the image, whichever format's catalogue named it.
+	for i := range p.Versions {
+		p.Versions[i].Platforms = platformsOf(p.Versions[i].Platforms)
+	}
+	return p
 }
 
 // readmeArgs are the arguments of a README call, part of its key in the cache.
@@ -478,7 +536,8 @@ const MaxReadmeVersionBytes = 256
 // Readme answers the README of a package's version, read through and not stored (R-CUR-028): one request at most beyond the lookup,
 // within the budget, the timeout and the bounds of every call, kept in the cache for its period like a page. 400 catalogue_not_offered
 // for a format whose upstream serves no README (OCI, Debian); a version without one is a Readme with Found false, and a README on a
-// host the repository does not reach one with Unreachable set.
+// host the repository does not reach one with Unreachable set. A name the search guard withholds is answered from what the repository
+// holds (Q-CUR-280).
 func (e *Engine) Readme(ctx context.Context, t Target, name, version string) (discover.Readme, error) {
 	name, version = strings.TrimSpace(name), strings.TrimSpace(version)
 	if name == "" || len(name) > 512 || len(version) > MaxReadmeVersionBytes {
@@ -494,18 +553,30 @@ func (e *Engine) Readme(ctx context.Context, t Target, name, version string) (di
 		e.o.Metrics.count(t.Repo, CallReadme, OutcomeNotOffered)
 		return discover.Readme{}, notOffered("The format "+t.Format+" has no README its upstream serves.", "")
 	}
-	var r discover.Readme
-	err = e.call(ctx, t, CallReadme, readmeArgs{name, version}, &r, func(ctx context.Context, u discover.Upstream) (any, error) {
+	run := func(ctx context.Context, u discover.Upstream) (discover.Readme, error) {
 		got, err := doc.Readme(ctx, u, name, version)
 		if err != nil {
-			return nil, err
+			return discover.Readme{}, err
 		}
 		if got.Version == "" {
 			got.Version = version
 		}
 		got.Unreachable = cut(got.Unreachable)
 		return discover.CutReadme(got), nil
-	})
+	}
+	var r discover.Readme
+	guarded := false
+	if !t.Explicit {
+		if guarded, err = e.withheld(ctx, t, levelTerms(discover.LevelRef{Path: []string{name}})); err != nil {
+			return discover.Readme{}, err
+		}
+	}
+	if guarded {
+		// The README of a name the guard withholds is the one the repository holds, as its lookup is (Q-CUR-280).
+		err = stored(ctx, e, t, CallReadme, readmeArgs{name, version}, &r, run, discover.Readme{Version: version})
+		return r, err
+	}
+	err = e.call(ctx, t, CallReadme, readmeArgs{name, version}, &r, func(ctx context.Context, u discover.Upstream) (any, error) { return run(ctx, u) })
 	return r, err
 }
 
@@ -530,7 +601,8 @@ func (e *Engine) catalogue(t Target) (discover.Catalogue, error) {
 }
 
 // call runs one call: from the cache when it holds the page, else through a lent upstream within the budget, the timeout and the
-// bounds, keeping a page it answers unless the page found nothing and no request reached the network (foundNothing). into receives
+// bounds, keeping a page it answers unless the page found nothing and no request reached the network (foundNothing; a request the
+// spender refused reached none). into receives
 // the page.
 func (e *Engine) call(ctx context.Context, t Target, call string, args any, into any, run func(context.Context, discover.Upstream) (any, error)) error {
 	return e.callWith(ctx, t, call, args, into, callHow{spend: e.spender(t), outcome: OutcomeOK}, run)
@@ -566,8 +638,11 @@ func (e *Engine) callWith(
 	defer cancel()
 	var asked atomic.Bool
 	u, err := e.o.Lender.Lend(cctx, t, Lend{MaxBytes: st.MaxDocumentBytes, Spend: func(ctx context.Context) error {
+		if err := how.spend(ctx); err != nil {
+			return err
+		}
 		asked.Store(true)
-		return how.spend(ctx)
+		return nil
 	}})
 	if err != nil {
 		return e.fail(t, call, err, st, cctx)

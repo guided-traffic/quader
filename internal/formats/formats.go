@@ -67,8 +67,10 @@ import (
 // Version 23 is the protocol /files/ (architecture.md Q-ARCH-1172, ADR-410): a format whose protocol is /files/ may declare routes, of
 // a file's GET for its classes remote and virtual alone, which the raw handler hands over; and a format without package names that has
 // the class remote declares no catalogue and no version canon, which Register refuses for it.
+// Version 25 is the catalogue's notes as codes (remote-curation.md Q-CUR-281, ADR-585): discover.SearchPage.Note goes, since a search
+// page says it was cut by Truncated and the screen writes the sentence; npm and NuGet set it no more.
 // A format declares the literal it was written against in [Descriptor.ContractVersion], and Register panics on a mismatch.
-const ContractVersion = 24
+const ContractVersion = 25
 
 // The types of other packages under the names a format spells them: one type
 // each, no mirrors (Q-ARCH-188, Q-ARCH-189). A format imports this package and

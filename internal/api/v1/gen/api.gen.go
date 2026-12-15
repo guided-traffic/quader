@@ -9787,6 +9787,45 @@ func (e UpstreamHitStored) Valid() bool {
 	}
 }
 
+// Defines values for UpstreamLevelPageNote.
+const (
+	UpstreamLevelPageNoteGuarded     UpstreamLevelPageNote = "guarded"
+	UpstreamLevelPageNoteLessThannil UpstreamLevelPageNote = "<nil>"
+)
+
+// Valid indicates whether the value is a known member of the UpstreamLevelPageNote enum.
+func (e UpstreamLevelPageNote) Valid() bool {
+	switch e {
+	case UpstreamLevelPageNoteGuarded:
+		return true
+	case UpstreamLevelPageNoteLessThannil:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpstreamPackageNote.
+const (
+	UpstreamPackageNoteGuarded     UpstreamPackageNote = "guarded"
+	UpstreamPackageNoteLessThannil UpstreamPackageNote = "<nil>"
+	UpstreamPackageNoteNotAllowed  UpstreamPackageNote = "notAllowed"
+)
+
+// Valid indicates whether the value is a known member of the UpstreamPackageNote enum.
+func (e UpstreamPackageNote) Valid() bool {
+	switch e {
+	case UpstreamPackageNoteGuarded:
+		return true
+	case UpstreamPackageNoteLessThannil:
+		return true
+	case UpstreamPackageNoteNotAllowed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for UpstreamPackageStored.
 const (
 	UpstreamPackageStoredNone    UpstreamPackageStored = "none"
@@ -10009,6 +10048,24 @@ func (e UpstreamRepositoryStateRequestState) Valid() bool {
 	case UpstreamRepositoryStateRequestStateOff:
 		return true
 	case UpstreamRepositoryStateRequestStateOn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpstreamSearchPageNote.
+const (
+	UpstreamSearchPageNoteGuarded     UpstreamSearchPageNote = "guarded"
+	UpstreamSearchPageNoteLessThannil UpstreamSearchPageNote = "<nil>"
+)
+
+// Valid indicates whether the value is a known member of the UpstreamSearchPageNote enum.
+func (e UpstreamSearchPageNote) Valid() bool {
+	switch e {
+	case UpstreamSearchPageNoteGuarded:
+		return true
+	case UpstreamSearchPageNoteLessThannil:
 		return true
 	default:
 		return false
@@ -29018,11 +29075,12 @@ type UpstreamLevelPage struct {
 	Levels     []string `json:"levels"`
 	NextCursor *string  `json:"nextCursor"`
 
-	// Note Why the page lists only what this repository holds: the level names a namespace a block keeps away from the upstream, so
-	// it was not asked of the upstream (Q-CUR-278); `null` for a level the upstream was asked for.
-	Note     *string       `json:"note"`
-	Packages []UpstreamHit `json:"packages"`
-	Total    *int          `json:"total"`
+	// Note The code of the sentence the screen says in its own language (R-UI-214, Q-UI-2142): `guarded`, the page lists only what this
+	// repository holds, since the level names a namespace a block keeps away from the upstream and was not asked of it (Q-CUR-278);
+	// `null` for a level the upstream was asked for.
+	Note     *UpstreamLevelPageNote `json:"note"`
+	Packages []UpstreamHit          `json:"packages"`
+	Total    *int                   `json:"total"`
 
 	// Unknown The upstream does not have this level, told apart from a level it has that lists nothing (Q-CUR-165); `null` where the
 	// level lists something or where the upstream does not tell the two apart.
@@ -29031,10 +29089,16 @@ type UpstreamLevelPage struct {
 	// Unread The levels of this page the upstream names and whose index Quader has not read yet, each one of `levels`, where the search
 	// reads the index Quader holds (Debian: a component or an architecture the suite's release names, a suite of the mirror; its
 	// **Read the index** reads it, Q-CUR-272). Empty for every other format.
-	Unread       []string `json:"unread"`
-	Withheld     *int     `json:"withheld"`
-	WithheldNote *string  `json:"withheldNote"`
+	Unread []string `json:"unread"`
+
+	// Withheld In the mode onlyAllowed, the packages of this page a caller who may not set rules does not see (Q-CUR-14).
+	Withheld *int `json:"withheld"`
 }
+
+// UpstreamLevelPageNote The code of the sentence the screen says in its own language (R-UI-214, Q-UI-2142): `guarded`, the page lists only what this
+// repository holds, since the level names a namespace a block keeps away from the upstream and was not asked of it (Q-CUR-278);
+// `null` for a level the upstream was asked for.
+type UpstreamLevelPageNote string
 
 // UpstreamPackage A package looked up by its exact name and one page of its versions (R-CUR-007, R-CUR-009).
 type UpstreamPackage struct {
@@ -29064,9 +29128,17 @@ type UpstreamPackage struct {
 	Name       string            `json:"name"`
 	NextCursor *string           `json:"nextCursor"`
 
+	// Note The code of the sentence the screen says in its own language (R-UI-214, Q-UI-2142): `guarded`, the name or a namespace it
+	// lies in is one this repository keeps away from its upstream, so the lookup was answered from what the repository holds and
+	// not asked of the upstream (R-CUR-008), with no version where it holds nothing; `notAllowed`, in the mode onlyAllowed a
+	// caller who may not set rules is not shown a package the rules do not deliver, as the search leaves out its hit: its name
+	// and the repository's state only, the upstream not asked (Q-CUR-280); `null` for a package the upstream was asked for.
+	Note *UpstreamPackageNote `json:"note"`
+
 	// Readme Whether the screen asks `upstream/readme` for the package (R-CUR-028): the format's upstream serves a README (npm, NuGet,
 	// Ansible Galaxy) and the caller may read the wiki of the repository (R-AUTHZ-034). `false` for a caller who may not, who is
-	// told what a stored version without a README tells, and for a format whose packages carry none (OCI, Debian).
+	// told what a stored version without a README tells, for a format whose packages carry none (OCI, Debian) and for a package
+	// not found or not shown.
 	Readme *bool `json:"readme,omitempty"`
 
 	// Request The open request entry of a subject (R-CUR-015), null for none.
@@ -29084,6 +29156,13 @@ type UpstreamPackage struct {
 	VersionRules *DeliveryRuleCounts `json:"versionRules,omitempty"`
 	Versions     []UpstreamVersion   `json:"versions"`
 }
+
+// UpstreamPackageNote The code of the sentence the screen says in its own language (R-UI-214, Q-UI-2142): `guarded`, the name or a namespace it
+// lies in is one this repository keeps away from its upstream, so the lookup was answered from what the repository holds and
+// not asked of the upstream (R-CUR-008), with no version where it holds nothing; `notAllowed`, in the mode onlyAllowed a
+// caller who may not set rules is not shown a package the rules do not deliver, as the search leaves out its hit: its name
+// and the repository's state only, the upstream not asked (Q-CUR-280); `null` for a package the upstream was asked for.
+type UpstreamPackageNote string
 
 // UpstreamPackageStored defines model for UpstreamPackage.Stored.
 type UpstreamPackageStored string
@@ -29477,7 +29556,11 @@ type UpstreamSearchPage struct {
 	Done       bool          `json:"done"`
 	Hits       []UpstreamHit `json:"hits"`
 	NextCursor *string       `json:"nextCursor"`
-	Note       *string       `json:"note"`
+
+	// Note The code of the sentence the screen says in its own language (R-UI-214, Q-UI-2142): `guarded`, the search was not sent to the
+	// upstream because a word of it, or the level searched in, names what this repository keeps away from its upstream, so the page
+	// is empty (R-CUR-008); `null` for a search the upstream answered.
+	Note *UpstreamSearchPageNote `json:"note"`
 
 	// Total The upstream's count; null when it does not say.
 	Total *int `json:"total"`
@@ -29485,10 +29568,15 @@ type UpstreamSearchPage struct {
 	// Truncated The upstream's window ends before its total.
 	Truncated bool `json:"truncated"`
 
-	// Withheld In the mode onlyAllowed, the hits of this page a caller who may not set rules does not see (Q-CUR-14).
-	Withheld     *int    `json:"withheld"`
-	WithheldNote *string `json:"withheldNote"`
+	// Withheld In the mode onlyAllowed, the hits of this page a caller who may not set rules does not see (Q-CUR-14), which the screen counts
+	// in its own sentence; `null` for a caller who sees every hit.
+	Withheld *int `json:"withheld"`
 }
+
+// UpstreamSearchPageNote The code of the sentence the screen says in its own language (R-UI-214, Q-UI-2142): `guarded`, the search was not sent to the
+// upstream because a word of it, or the level searched in, names what this repository keeps away from its upstream, so the page
+// is empty (R-CUR-008); `null` for a search the upstream answered.
+type UpstreamSearchPageNote string
 
 // UpstreamSiteSearch A search on the provider's own site (R-CUR-029): the screen opens `url` in a new tab, with the text of the lookup field as the
 // parameter `query` where the site takes one.

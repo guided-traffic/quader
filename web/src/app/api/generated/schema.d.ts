@@ -12453,8 +12453,9 @@ export interface paths {
          * Search the upstream of a remote repository
          * @description One page of a text query (R-CUR-007, R-CUR-009), answered by the upstream or over an index Quader holds; nothing is stored in the
          *     cache (R-CUR-008). Every hit carries the repository's state beside the upstream's facts: `delivery`, `stored`, `request`. In the
-         *     mode `onlyAllowed` a caller who may not set rules sees only the hits whose package is delivered, with `withheld` and its sentence
-         *     (Q-CUR-14). `400 catalogue_not_offered` where the repository has no search, `429 catalogue_budget_exhausted` with `Retry-After`
+         *     mode `onlyAllowed` a caller who may not set rules sees only the hits whose package is delivered, with their count in `withheld`
+         *     (Q-CUR-14). A search the search guard keeps from the upstream answers an empty page with `note: guarded` (R-CUR-008).
+         *     `400 catalogue_not_offered` where the repository has no search, `429 catalogue_budget_exhausted` with `Retry-After`
          *     when the catalogue's budget of the repository or of the person is used up or the upstream rate limits Quader, `502
          *     catalogue_answer_too_large` above a bound. Needs `read`; a local or virtual repository answers `400 not_applicable`.
          */
@@ -12515,8 +12516,11 @@ export interface paths {
          * @description A package by its exact name and one page of its versions, newest first by the format's order (R-CUR-007, R-CUR-009): what the
          *     upstream tells of each without a download (time, size, flags, platforms, digest) and the repository's state of each (`delivery`,
          *     `stored`, `queued`, `request`). The package document is read from the repository's store when it holds one and otherwise without
-         *     storing it (R-CUR-008). Every reader may look up any package, in either mode, so that a person can ask for it (Q-CUR-14). The
-         *     name is taken in the shapes the provider's site shows (R-CUR-029: a Terraform provider's `<namespace>/<type>`, a module's
+         *     storing it (R-CUR-008). In the mode `onlyAllowed` a caller who may not set rules is answered a package the rules do not deliver
+         *     with its name and the repository's state only, no version and `note: notAllowed`, without the upstream being asked, so that the
+         *     person can still ask for it (R-CUR-015) and learns nothing of the upstream (Q-CUR-280). A name the search guard withholds, or a
+         *     namespace it lies in, is answered from what the repository holds with `note: guarded`, an empty page where it holds nothing
+         *     (R-CUR-008). The name is taken in the shapes the provider's site shows (R-CUR-029: a Terraform provider's `<namespace>/<type>`, a module's
          *     `<namespace>/<name>/<system>`), and the answer's `name` is the one the repository stores. `400 validation_failed` on the field `/name`
          *     for a name of no shape the format reads, its detail naming the shapes with an example; `404 catalogue_not_found` when the
          *     upstream does not have a well-formed name. Needs `read`; a local or virtual repository answers `400 not_applicable`.
@@ -28735,10 +28739,18 @@ export interface components {
             done: boolean;
             /** @description The upstream's window ends before its total. */
             truncated: boolean;
-            note: string | null;
-            /** @description In the mode onlyAllowed, the hits of this page a caller who may not set rules does not see (Q-CUR-14). */
+            /**
+             * @description The code of the sentence the screen says in its own language (R-UI-214, Q-UI-2142): `guarded`, the search was not sent to the
+             *     upstream because a word of it, or the level searched in, names what this repository keeps away from its upstream, so the page
+             *     is empty (R-CUR-008); `null` for a search the upstream answered.
+             * @enum {string|null}
+             */
+            note: "guarded" | null;
+            /**
+             * @description In the mode onlyAllowed, the hits of this page a caller who may not set rules does not see (Q-CUR-14), which the screen counts
+             *     in its own sentence; `null` for a caller who sees every hit.
+             */
             withheld: number | null;
-            withheldNote: string | null;
         };
         /** @description One page of a level (R-CUR-007, R-CUR-009). */
         UpstreamLevelPage: {
@@ -28754,12 +28766,14 @@ export interface components {
             nextCursor: string | null;
             done: boolean;
             /**
-             * @description Why the page lists only what this repository holds: the level names a namespace a block keeps away from the upstream, so
-             *     it was not asked of the upstream (Q-CUR-278); `null` for a level the upstream was asked for.
+             * @description The code of the sentence the screen says in its own language (R-UI-214, Q-UI-2142): `guarded`, the page lists only what this
+             *     repository holds, since the level names a namespace a block keeps away from the upstream and was not asked of it (Q-CUR-278);
+             *     `null` for a level the upstream was asked for.
+             * @enum {string|null}
              */
-            note: string | null;
+            note: "guarded" | null;
+            /** @description In the mode onlyAllowed, the packages of this page a caller who may not set rules does not see (Q-CUR-14). */
             withheld: number | null;
-            withheldNote: string | null;
             /**
              * @description The upstream does not have this level, told apart from a level it has that lists nothing (Q-CUR-165); `null` where the
              *     level lists something or where the upstream does not tell the two apart.
@@ -28854,9 +28868,19 @@ export interface components {
             /**
              * @description Whether the screen asks `upstream/readme` for the package (R-CUR-028): the format's upstream serves a README (npm, NuGet,
              *     Ansible Galaxy) and the caller may read the wiki of the repository (R-AUTHZ-034). `false` for a caller who may not, who is
-             *     told what a stored version without a README tells, and for a format whose packages carry none (OCI, Debian).
+             *     told what a stored version without a README tells, for a format whose packages carry none (OCI, Debian) and for a package
+             *     not found or not shown.
              */
             readme?: boolean;
+            /**
+             * @description The code of the sentence the screen says in its own language (R-UI-214, Q-UI-2142): `guarded`, the name or a namespace it
+             *     lies in is one this repository keeps away from its upstream, so the lookup was answered from what the repository holds and
+             *     not asked of the upstream (R-CUR-008), with no version where it holds nothing; `notAllowed`, in the mode onlyAllowed a
+             *     caller who may not set rules is not shown a package the rules do not deliver, as the search leaves out its hit: its name
+             *     and the repository's state only, the upstream not asked (Q-CUR-280); `null` for a package the upstream was asked for.
+             * @enum {string|null}
+             */
+            note: "guarded" | "notAllowed" | null;
         };
         /**
          * @description What the answers the lookup read tell of the package's newest version besides its versions (R-CUR-028): npm's latest dist-tag,
@@ -54533,8 +54557,7 @@ export interface operations {
                      *       "done": false,
                      *       "truncated": false,
                      *       "note": null,
-                     *       "withheld": null,
-                     *       "withheldNote": null
+                     *       "withheld": null
                      *     }
                      */
                     "application/json": components["schemas"]["UpstreamSearchPage"];
@@ -54604,7 +54627,6 @@ export interface operations {
                      *       "done": true,
                      *       "note": null,
                      *       "withheld": null,
-                     *       "withheldNote": null,
                      *       "unknown": null
                      *     }
                      */
@@ -54710,7 +54732,8 @@ export interface operations {
                      *           "alternateRange": null
                      *         }
                      *       },
-                     *       "readme": true
+                     *       "readme": true,
+                     *       "note": null
                      *     }
                      */
                     "application/json": components["schemas"]["UpstreamPackage"];

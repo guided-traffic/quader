@@ -1,4 +1,4 @@
-contract version 24
+contract version 25
 formats.Action: alias authz.Action
 formats.AttestationAnswer: field Checked bool
 formats.AttestationAnswer: field Publisher []byte
@@ -972,7 +972,7 @@ formats.ActionRead: value = authz.Read
 formats.Admin: value = (repeated, place 5 of its group)
 formats.Computed: value = (repeated, place 2 of its group)
 formats.Content: value PathKind = iota + 1 (place 0 of its group)
-formats.ContractVersion: value = 24
+formats.ContractVersion: value = 25
 formats.Current: value Currency = iota + 1 (place 0 of its group)
 formats.Delete: value = (repeated, place 4 of its group)
 formats.DeprecatePackage: value DeprecationSubject = "package"
@@ -1471,7 +1471,6 @@ discover.SearchKind: type string
 discover.SearchPage: field Cursor Cursor
 discover.SearchPage: field Done bool
 discover.SearchPage: field Hits []Hit
-discover.SearchPage: field Note string
 discover.SearchPage: field Total int
 discover.SearchPage: field Truncated bool
 discover.SearchQuery: field Cursor Cursor

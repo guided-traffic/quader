@@ -152,6 +152,7 @@ function npmPackage(name: string, over: Partial<Schema<'UpstreamPackage'>> = {})
     total: 3893,
     nextCursor: 'bW9yZQ',
     done: false,
+    note: null,
     ...over,
   };
 }
@@ -327,10 +328,10 @@ export async function answerNpm(p: Page, over: { caps?: (r: Route) => Promise<vo
   await p.route(capsUrl, over.caps ?? ((r) => answer<'UpstreamCatalogue'>(r, npmCaps())));
   await p.route(searchUrl, over.search ?? ((r) => {
     const q = new URL(r.request().url()).searchParams.get('q') ?? '';
-    if (q === 'zzqx') return answer<'UpstreamSearchPage'>(r, { hits: [], total: 0, nextCursor: null, done: true, truncated: false, note: null, withheld: null, withheldNote: null });
-    return answer<'UpstreamSearchPage'>(r, { hits: npmHits(), total: 11235, nextCursor: 'bW9yZQ', done: false, truncated: true, note: null, withheld: null, withheldNote: null });
+    if (q === 'zzqx') return answer<'UpstreamSearchPage'>(r, { hits: [], total: 0, nextCursor: null, done: true, truncated: false, note: null, withheld: null });
+    return answer<'UpstreamSearchPage'>(r, { hits: npmHits(), total: 11235, nextCursor: 'bW9yZQ', done: false, truncated: true, note: null, withheld: null });
   }));
-  await p.route(levelsUrl, (r) => answer<'UpstreamLevelPage'>(r, { levels: [], unread: [], packages: [], total: null, nextCursor: null, done: true, note: null, withheld: null, withheldNote: null, unknown: null }));
+  await p.route(levelsUrl, (r) => answer<'UpstreamLevelPage'>(r, { levels: [], unread: [], packages: [], total: null, nextCursor: null, done: true, note: null, withheld: null, unknown: null }));
   await p.route(packageUrl, over.pkg ?? ((r) => answer<'UpstreamPackage'>(r, packageOf(new URL(r.request().url()).searchParams.get('name') ?? 'gitlab-ai-provider'))));
   await p.route(verdictsUrl, (r) => answer<'UpstreamVulnerabilities'>(r, verdicts(r.request().postDataJSON())));
   await p.route(requestsUrl, (r) => {
@@ -409,7 +410,8 @@ export const tab = 'main quader-remote-upstream';
  * The tab as it opens (the seed's offline remote: the offline mode's sentence), then answered as an npm remote: a search with every
  * state of a hit and the requests set apart (a reader sees its own), a package opened to its versions, the rule list and the preview
  * of a bulk for those who decide, a lookup by name, the upstream assumed offline, the budget used up, a document too large, a search
- * without a hit, and a reader in mode `onlyAllowed` with hits withheld. The controls by their place, never their words: the German
+ * without a hit, a reader in mode `onlyAllowed` with hits withheld and a lookup of a package not allowed, and a search, a level and a
+ * lookup the guard kept from the upstream. The controls by their place, never their words: the German
  * pass walks the tab too (UI_RENDERS_LOCALE=de).
  */
 export async function* upstreamTabWalk(p: Page): AsyncGenerator<string> {
@@ -453,7 +455,7 @@ export async function* upstreamTabWalk(p: Page): AsyncGenerator<string> {
   // Mode allExceptBlocked without a rule: the package's switch and every version's on, the cache's Download (R-CUR-024).
   await answerNpm(p, {
     caps: (r) => answer<'UpstreamCatalogue'>(r, npmCaps({ mode: 'allExceptBlocked', rules: 0, openRequests: 0 })),
-    search: (r) => answer<'UpstreamSearchPage'>(r, { hits: npmHits().map((h) => ({ ...h, delivery: allExceptBlocked, level: allExceptBlocked })), total: 11235, nextCursor: null, done: true, truncated: true, note: null, withheld: null, withheldNote: null }),
+    search: (r) => answer<'UpstreamSearchPage'>(r, { hits: npmHits().map((h) => ({ ...h, delivery: allExceptBlocked, level: allExceptBlocked })), total: 11235, nextCursor: null, done: true, truncated: true, note: null, withheld: null }),
     pkg: (r) => answer<'UpstreamPackage'>(r, deliveredByMode(new URL(r.request().url()).searchParams.get('name') ?? 'gitlab-ai-provider')),
   });
   await open(p, '?q=gitlab');
@@ -489,12 +491,68 @@ export async function* upstreamTabWalk(p: Page): AsyncGenerator<string> {
   await answerNpm(p, {
     caps: (r) => answer<'UpstreamCatalogue'>(r, npmCaps({ openRequests: null, maySetRules: false })),
     search: (r) =>
-      answer<'UpstreamSearchPage'>(r, { hits: npmHits().filter((h) => h.delivery.delivered), total: 11235, nextCursor: null, done: true, truncated: true, note: null, withheld: 14, withheldNote: null }),
+      answer<'UpstreamSearchPage'>(r, { hits: npmHits().filter((h) => h.delivery.delivered), total: 11235, nextCursor: null, done: true, truncated: true, note: null, withheld: 14 }),
   });
   await open(p, '?q=gitlab');
   await expect(p.locator(`${tab} [data-testid="upstream-withheld"]`)).toBeVisible();
   yield 'withheld';
+  // The same reader looks up a package that is not allowed: its name and the way to ask, no versions (Q-CUR-280).
+  await answerNpm(p, {
+    caps: (r) => answer<'UpstreamCatalogue'>(r, npmCaps({ openRequests: null, maySetRules: false })),
+    pkg: (r) => answer<'UpstreamPackage'>(r, hiddenPackage(new URL(r.request().url()).searchParams.get('name') ?? 'gitlab-ai-provider')),
+  });
+  await open(p, '?name=gitlab-ai-provider');
+  await expect(p.locator(`${tab} [data-testid="upstream-package-note"]`)).toBeVisible();
+  yield 'not-allowed';
+  // What the guard keeps from the upstream (R-CUR-008, Q-UI-2142): a search naming the blocked scope @acme, the level @acme answered
+  // from the two packages the repository holds, and a lookup of a blocked name answered by its one stored version.
+  await answerNpm(p, {
+    search: (r) => answer<'UpstreamSearchPage'>(r, { hits: [], total: 0, nextCursor: null, done: true, truncated: false, note: 'guarded', withheld: null }),
+    pkg: (r) => answer<'UpstreamPackage'>(r, guardedPackage(new URL(r.request().url()).searchParams.get('name') ?? '@acme/billing-client')),
+  });
+  await p.route(levelsUrl, (r) => answer<'UpstreamLevelPage'>(r, guardedLevel()));
+  await open(p, '?q=acme+billing');
+  await expect(p.locator(`${tab} [data-testid="upstream-guarded"]`)).toBeVisible();
+  yield 'guarded-search';
+  await open(p, '?level=%40acme');
+  await expect(p.locator(`${tab} [data-testid="upstream-guarded"]`)).toBeVisible();
+  yield 'guarded-level';
+  await open(p, '?name=%40acme%2Fbilling-client');
+  await expect(p.locator(`${tab} [data-testid="upstream-package-note"]`)).toBeVisible();
+  yield 'guarded-lookup';
   await p.unrouteAll({ behavior: 'ignoreErrors' });
+}
+
+/** A reader's lookup of a package mode onlyAllowed does not deliver: its name and state, no version, nothing asked of the upstream. */
+function hiddenPackage(name: string): Schema<'UpstreamPackage'> {
+  return {
+    name, description: '', tags: {}, delivery: notAllowed, stored: 'none', request: null, versions: [], total: null, nextCursor: null,
+    done: true, about: null, readme: false, note: 'notAllowed',
+  };
+}
+
+/** A blocked name answered from the repository: the one version a client fetched before the block, stored whole. */
+function guardedPackage(name: string): Schema<'UpstreamPackage'> {
+  const blocked: Decision = { delivered: false, reason: 'blocked', decidedBy: { kind: 'section', subject: '@acme/*', effect: 'block' } };
+  const version: Schema<'UpstreamVersion'> = {
+    version: '2.14.0', published: at(-60 * 24 * 40), size: 48213, unpackedSize: null, flags: [], platforms: [], digest: null, delivery: blocked, stored: 'whole', queued: null, request: null,
+  };
+  return {
+    name, description: 'The billing service client of the customer portal', tags: { latest: '2.14.0' }, delivery: blocked, stored: 'partial',
+    request: null, versions: [version], total: 1, nextCursor: null, done: true, about: null, readme: false, note: 'guarded',
+  };
+}
+
+/** The level @acme a block covers whole, answered from the two packages the repository holds of it. */
+function guardedLevel(): Schema<'UpstreamLevelPage'> {
+  const blocked: Decision = { delivered: false, reason: 'blocked', decidedBy: { kind: 'section', subject: '@acme/*', effect: 'block' } };
+  return {
+    levels: [], unread: [], total: 2, nextCursor: null, done: true, note: 'guarded', withheld: null, unknown: null,
+    packages: [
+      hit('@acme/billing-client', { description: 'The billing service client of the customer portal', latest: '2.14.0', delivery: blocked, level: blocked, stored: 'partial' }),
+      hit('@acme/design-tokens', { description: 'Colours, spacing and type of the Acme design system', latest: '0.9.3', delivery: blocked, level: blocked, stored: 'partial' }),
+    ],
+  };
 }
 
 /**
@@ -552,7 +610,7 @@ export async function* upstreamLookupWalk(p: Page): AsyncGenerator<string> {
   await p.route(capsUrl, (r) => answer<'UpstreamCatalogue'>(r, ghcrCaps));
   await p.route(requestsUrl, (r) => answer<'DeliveryRequestPage'>(r, { items: [], nextCursor: null }));
   await p.route(packageUrl, (r) =>
-    answer<'UpstreamPackage'>(r, { name: 'fluxcd/flux-cli', description: '', tags: {}, delivery: allExceptBlocked, stored: 'partial', request: null, versions: ociTags(), total: 5, nextCursor: null, done: true }),
+    answer<'UpstreamPackage'>(r, { name: 'fluxcd/flux-cli', description: '', tags: {}, delivery: allExceptBlocked, stored: 'partial', request: null, versions: ociTags(), total: 5, nextCursor: null, done: true, note: null }),
   );
   await p.route(verdictsUrl, (r) => answer<'UpstreamVulnerabilities'>(r, { notCovered: true, versions: [] }));
   await p.reload();
@@ -574,7 +632,7 @@ export async function* upstreamLookupWalk(p: Page): AsyncGenerator<string> {
   await p.route(packageUrl, (r) =>
     answer<'UpstreamPackage'>(r, {
       name: 'fluxcd/flux-cli', description: '', tags: {}, delivery: level, level, inherited: allExceptBlocked,
-      versionRules: { allow: 0, block: 0 }, stored: 'partial', request: null, versions: ranged, total: 5, nextCursor: null, done: true,
+      versionRules: { allow: 0, block: 0 }, stored: 'partial', request: null, versions: ranged, total: 5, nextCursor: null, done: true, note: null,
     }),
   );
   await p.reload();
@@ -611,7 +669,7 @@ const hubCaps: Schema<'UpstreamCatalogue'> = {
   hosts: ['hub.docker.com'],
 };
 
-const emptyLevel: Schema<'UpstreamLevelPage'> = { levels: [], unread: [], packages: [], total: 0, nextCursor: null, done: true, note: null, withheld: null, withheldNote: null, unknown: null };
+const emptyLevel: Schema<'UpstreamLevelPage'> = { levels: [], unread: [], packages: [], total: 0, nextCursor: null, done: true, note: null, withheld: null, unknown: null };
 
 const hubLevels: Record<string, Schema<'UpstreamLevelPage'>> = {
   '': emptyLevel,
@@ -658,9 +716,9 @@ const debCaps: Schema<'UpstreamCatalogue'> = {
 };
 
 const debLevels: Record<string, Schema<'UpstreamLevelPage'>> = {
-  '': { levels: ['trixie', 'trixie-updates', 'trixie-security', 'bookworm'], unread: [], packages: [], total: 4, nextCursor: null, done: true, note: null, withheld: null, withheldNote: null, unknown: null },
+  '': { levels: ['trixie', 'trixie-updates', 'trixie-security', 'bookworm'], unread: [], packages: [], total: 4, nextCursor: null, done: true, note: null, withheld: null, unknown: null },
   // main is read; the other components the release names are not yet (Q-CUR-272).
-  trixie: { levels: ['contrib', 'main', 'non-free', 'non-free-firmware'], unread: ['contrib', 'non-free', 'non-free-firmware'], packages: [], total: 4, nextCursor: null, done: true, note: null, withheld: null, withheldNote: null, unknown: null },
+  trixie: { levels: ['contrib', 'main', 'non-free', 'non-free-firmware'], unread: ['contrib', 'non-free', 'non-free-firmware'], packages: [], total: 4, nextCursor: null, done: true, note: null, withheld: null, unknown: null },
 };
 
 function debHits(): Schema<'UpstreamHit'>[] {
@@ -678,10 +736,11 @@ export async function* upstreamDebWalk(p: Page): AsyncGenerator<string> {
   await p.route(capsUrl, (r) => answer<'UpstreamCatalogue'>(r, debCaps));
   await p.route(requestsUrl, (r) => answer<'DeliveryRequestPage'>(r, { items: [], nextCursor: null }));
   await p.route(levelsUrl, (r) => answer<'UpstreamLevelPage'>(r, debLevels[decodeURIComponent(new URL(r.request().url()).searchParams.get('level') ?? '')] ?? debLevels['']!));
-  await p.route(searchUrl, (r) => answer<'UpstreamSearchPage'>(r, { hits: debHits(), total: 3, nextCursor: null, done: true, truncated: false, note: null, withheld: null, withheldNote: null }));
+  await p.route(searchUrl, (r) => answer<'UpstreamSearchPage'>(r, { hits: debHits(), total: 3, nextCursor: null, done: true, truncated: false, note: null, withheld: null }));
   await p.route(packageUrl, (r) =>
     answer<'UpstreamPackage'>(r, {
       name: 'libssl3t64',
+      note: null,
       description: 'Secure Sockets Layer toolkit - shared libraries',
       tags: {},
       delivery: allExceptBlocked,
@@ -743,7 +802,7 @@ export async function* upstreamDebWalk(p: Page): AsyncGenerator<string> {
   await expect(status.locator('.banner-warning')).toBeVisible({ timeout: 15_000 });
   yield 'index-failed';
   // A remote nothing has read yet: its root lists no suite, and a suite is entered by its name to open it or to read its index.
-  await p.route(levelsUrl, (r) => answer<'UpstreamLevelPage'>(r, { levels: [], unread: [], packages: [], total: 0, nextCursor: null, done: true, note: null, withheld: null, withheldNote: null, unknown: null }));
+  await p.route(levelsUrl, (r) => answer<'UpstreamLevelPage'>(r, { levels: [], unread: [], packages: [], total: 0, nextCursor: null, done: true, note: null, withheld: null, unknown: null }));
   await open(p, '');
   await expect(p.locator(`${tab} [data-testid="upstream-read-index-root"]`)).toBeVisible();
   yield 'unread';
@@ -880,6 +939,7 @@ export async function* upstreamTerraformGuideWalk(p: Page): AsyncGenerator<strin
       const versions = providerVersions();
       return answer<'UpstreamPackage'>(r, {
         name: 'registry.terraform.io/gitlabhq/gitlab',
+        note: null,
         description: '',
         tags: {},
         delivery: allExceptBlocked,

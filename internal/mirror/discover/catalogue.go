@@ -267,9 +267,8 @@ type SearchPage struct {
 	Total  int
 	Cursor Cursor
 	Done   bool
-	// Truncated says that the upstream's window ends before its total; Note says why, one sentence.
+	// Truncated says that the upstream's window ends before its total (CatalogueCaps.SearchWindow).
 	Truncated bool
-	Note      string
 }
 
 // LevelRef names a level by its path, outermost first (["trixie", "main", "amd64"]); empty for the root.

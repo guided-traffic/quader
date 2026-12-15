@@ -71,11 +71,10 @@ the allow rules stay.
 | An opened package | Its versions, newest first, 100 at a time: published, size, state, the deciding rule, the cache's state and the verdicts |
 | What the registry tells | For npm, NuGet and Ansible Galaxy before a version is stored: deprecation, licence, links, **README** and **Dependencies**, read live and not kept; NuGet and Galaxy switch to an older version's README with the button beside its heading |
 
-Where only allowed packages are delivered, a search shows those and counts the rest. The address keeps the search. When
-the registry cannot be asked, the tab says why and until when.
+The address keeps the search. When the registry cannot be asked, the tab says why and until when.
 
-A search or level naming what a block protects (`acme` of `acme/*`) is not sent to the registry and shows only what Quader holds; a
-lookup by exact name is sent.
+Where only allowed packages are delivered, other readers see those and a count; one they look up that is not allowed offers only
+**Request every version**. A search, level or lookup naming what a block protects (`acme` of `acme/*`) is not sent to the registry.
 
 ### When the registry has no search
 

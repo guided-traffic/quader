@@ -51,8 +51,20 @@ type StoredVersions interface {
 	Versions(ctx context.Context, repoID int64, names []string) (map[string]map[string]int64, error)
 }
 
-// withheldNote is the sentence of the hits a reader does not see in the mode onlyAllowed (Q-CUR-14).
-const withheldNote = " hits are not allowed in this repository; look a package up by its exact name to ask for it."
+// The codes of an answer's note, which the screen says in its language (R-UI-214, Q-CUR-280): guarded, the search guard kept the call
+// from the upstream and the answer is what the repository holds; notAllowed, a package the caller is not shown (Q-CUR-14).
+const (
+	noteGuarded    = "guarded"
+	noteNotAllowed = "notAllowed"
+)
+
+// guardNote is the note of an answer the search guard kept from the upstream, else null.
+func guardNote(guarded bool) any {
+	if guarded {
+		return noteGuarded
+	}
+	return nil
+}
 
 // catalogueCall is what every operation starts with: the decisions, read on the repository, the remote repository, the engine's target.
 type catalogueCall struct {
@@ -184,7 +196,7 @@ func (s *Server) SearchUpstreamCatalogue(w http.ResponseWriter, r *http.Request,
 	if err == nil {
 		q.Cursor, err = parseCatalogueCursor(p.Cursor)
 	}
-	var page discover.SearchPage
+	var page catalogue.SearchPage
 	if err == nil {
 		page, err = s.o.UpstreamCatalogue.Engine.Search(c.ctx, c.t, q)
 	}
@@ -199,7 +211,7 @@ func (s *Server) SearchUpstreamCatalogue(w http.ResponseWriter, r *http.Request,
 	}
 	out := map[string]any{
 		"hits": hits, "total": nullTotal(page.Total), "nextCursor": catalogueCursor(page.Cursor, page.Done), "done": page.Done,
-		"truncated": page.Truncated, "note": nullString(page.Note), "withheld": nil, "withheldNote": nil,
+		"truncated": page.Truncated, "note": guardNote(page.Guarded), "withheld": nil,
 	}
 	withholding(out, c, withheld)
 	writeJSON(w, r, http.StatusOK, out)
@@ -230,7 +242,7 @@ func (s *Server) ListUpstreamLevel(w http.ResponseWriter, r *http.Request, proje
 	}
 	out := map[string]any{
 		"levels": listOf(page.Levels), "unread": listOf(page.Unread), "packages": pkgs, "total": nullTotal(page.Total), "nextCursor": catalogueCursor(page.Cursor, page.Done),
-		"done": page.Done, "note": nullString(page.Note), "withheld": nil, "withheldNote": nil, "unknown": unknownLevel(c, page.Unknown),
+		"done": page.Done, "note": guardNote(page.Guarded), "withheld": nil, "unknown": unknownLevel(c, page.Unknown),
 	}
 	withholding(out, c, withheld)
 	writeJSON(w, r, http.StatusOK, out)
@@ -261,15 +273,20 @@ func upstreamName(format, upstream string) string {
 	return upstream
 }
 
-// withholding adds the count and the sentence of the hits a reader does not see (Q-CUR-14).
+// withholding adds the count of the hits a reader does not see (Q-CUR-14); the screen says it in its language.
 func withholding(out map[string]any, c catalogueCall, withheld int) {
 	if c.manager || c.repo.Delivery().Mode() != rc.OnlyAllowed {
 		return
 	}
 	out["withheld"] = withheld
-	if withheld > 0 {
-		out["withheldNote"] = strconv.Itoa(withheld) + withheldNote
-	}
+}
+
+// hidden is the one rule of what the catalogue does not show a caller (R-CUR-009, Q-CUR-14, Q-CUR-280): in mode onlyAllowed, to a
+// caller who may not set rules, a package the rules do not deliver, whether a search's or a level's hit or a lookup by its exact name.
+// It answers the package's decision as well.
+func (s *Server) hidden(c catalogueCall, name string) (rc.Decision, bool) {
+	d := s.catalogueDecider().Package(c.ctx, strconv.FormatInt(c.t.RepoID, 10), name)
+	return d, !c.manager && c.repo.Delivery().Mode() == rc.OnlyAllowed && !d.Delivered
 }
 
 // GetUpstreamPackage implements GET …/upstream/package (R-CUR-007, R-CUR-009).
@@ -282,19 +299,32 @@ func (s *Server) GetUpstreamPackage(w http.ResponseWriter, r *http.Request, proj
 	if err == nil {
 		rq.Cursor, err = parseCatalogueCursor(p.Cursor)
 	}
-	var info discover.PackageInfo
-	if err == nil {
-		info, err = s.o.UpstreamCatalogue.Engine.Package(c.ctx, c.t, p.Name, rq)
-	}
 	var out map[string]any
 	if err == nil {
-		out, err = s.packageRow(c, info)
+		out, err = s.upstreamPackage(c, p.Name, rq)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, errs.Wrap(err, "api.getUpstreamPackage"))
 		return
 	}
 	writeJSON(w, r, http.StatusOK, out)
+}
+
+// upstreamPackage answers a lookup by exact name (R-CUR-009). What the search and the levels do not show the caller, its lookup does not
+// either: answered without asking the upstream, the same whether the upstream has the package or not (Q-CUR-280).
+func (s *Server) upstreamPackage(c catalogueCall, name string, rq discover.VersionsRequest) (map[string]any, error) {
+	name, err := catalogue.CheckName(name)
+	if err != nil {
+		return nil, err
+	}
+	if d, hide := s.hidden(c, name); hide {
+		return s.hiddenPackage(c, name, d)
+	}
+	page, err := s.o.UpstreamCatalogue.Engine.Package(c.ctx, c.t, name, rq)
+	if err != nil {
+		return nil, err
+	}
+	return s.packageRow(c, page)
 }
 
 // EvaluateUpstreamVulnerabilities implements POST …/upstream/vulnerabilities (R-CUR-009).
@@ -382,13 +412,11 @@ func (s *Server) hitRows(c catalogueCall, hits []discover.Hit) ([]map[string]any
 	if err != nil {
 		return nil, 0, err
 	}
-	restrict := !c.manager && c.repo.Delivery().Mode() == rc.OnlyAllowed
-	repoID := strconv.FormatInt(c.t.RepoID, 10)
 	out := make([]map[string]any, 0, len(hits))
 	withheld := 0
 	for _, h := range hits {
-		d := s.catalogueDecider().Package(c.ctx, repoID, h.Name)
-		if restrict && !d.Delivered {
+		d, hide := s.hidden(c, h.Name)
+		if hide {
 			withheld++
 			continue
 		}
@@ -436,8 +464,33 @@ func switchFacts(c catalogueCall, row map[string]any, name string) {
 	row["versionRules"] = map[string]int{"allow": allow, "block": block}
 }
 
-// packageRow is a package with the repository's state of it and of every version of the page.
-func (s *Server) packageRow(c catalogueCall, info discover.PackageInfo) (map[string]any, error) {
+// hiddenPackage is the answer of a package the caller is not shown (Q-CUR-280): its name, the repository's own state of it (the
+// decision, what is stored, the open request entry) and no word of the upstream's, so the person can still ask for it (R-CUR-015).
+func (s *Server) hiddenPackage(c catalogueCall, name string, d rc.Decision) (map[string]any, error) {
+	name = canonicalName(c.repo.Format, name)
+	stored, err := s.storedOf(c, []string{name})
+	if err != nil {
+		return nil, err
+	}
+	opened, err := s.requestsOf(c, []string{name})
+	if err != nil {
+		return nil, err
+	}
+	st := "none"
+	if len(stored[name]) > 0 {
+		st = "partial"
+	}
+	return map[string]any{
+		"name": name, "description": "", "tags": map[string]string{}, "delivery": toDeliveryDecision(d, c.repo.Delivery().Mode()),
+		"stored": st, "request": requestRow(opened[name]), "versions": []map[string]any{}, "total": nil, "nextCursor": nil, "done": true,
+		"about": nil, "readme": false, "note": noteNotAllowed,
+	}, nil
+}
+
+// packageRow is a package with the repository's state of it and of every version of the page; a package the search guard kept from the
+// upstream carries the note guarded (Q-CUR-280).
+func (s *Server) packageRow(c catalogueCall, page catalogue.PackagePage) (map[string]any, error) {
+	info := page.PackageInfo
 	name := info.Name
 	stored, err := s.storedOf(c, []string{name})
 	if err != nil {
@@ -510,7 +563,8 @@ func (s *Server) packageRow(c catalogueCall, info discover.PackageInfo) (map[str
 		// The newest version's facts and whether the screen asks for the README (R-CUR-028): the facts are every reader's, the README
 		// the wiki's (R-AUTHZ-034).
 		"about":  aboutRow(info.About),
-		"readme": s.o.UpstreamCatalogue.Engine.ServesReadme(c.repo.Format) && mayReadUpstreamWiki(c, name),
+		"readme": info.Found && s.o.UpstreamCatalogue.Engine.ServesReadme(c.repo.Format) && mayReadUpstreamWiki(c, name),
+		"note":   guardNote(page.Guarded),
 	}
 	popularity(out, info.Popularity)
 	switchFacts(c, out, name)

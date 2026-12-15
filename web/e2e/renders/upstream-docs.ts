@@ -123,7 +123,6 @@ async function answer(p: Page, a: Answers): Promise<void> {
       truncated: false,
       note: null,
       withheld: null,
-      withheldNote: null,
     }),
   );
   await p.route(packageUrl, (r) =>
@@ -144,6 +143,7 @@ async function answer(p: Page, a: Answers): Promise<void> {
       done: true,
       about: a.about,
       readme: a.readme,
+      note: null,
     }),
   );
   await p.route(readmeUrl, a.answer);
