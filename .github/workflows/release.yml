@@ -612,8 +612,17 @@ jobs:
       - name: make web-generate-check (the web's generated files against a fresh generation)
         run: make web-generate-check
 
-      # The JUnit report of the Angular unit tests (angular.json), the evidence of the R-UI requirements the specs name.
-      - name: Upload the Vitest JUnit report
+      - name: make web-embed (build both applications and embed them into internal/webui and internal/bastion/gui)
+        run: make web-embed
+
+      # The notices of the bundled software in the embedded build (R-UI-001, R-BAS-116, Q-UI-144). Only this job holds a built UI;
+      # the unit job runs the same tests on the placeholder, where they are skipped, so only this job's report holds them passed.
+      - name: make web-embed-test (the embedded notices)
+        run: make web-embed-test
+
+      # The reports the coverage evidence reads (artifact test-web): the Angular unit tests' JUnit (angular.json), the lint rules'
+      # and the embedded build's go test -json stream. Uploaded whatever became of the steps before, so a red test still vetoes.
+      - name: Upload the test reports
         if: always()
         uses: actions/upload-artifact@v7
         with:
@@ -621,16 +630,9 @@ jobs:
           path: |
             .out/test-web.xml
             .out/test-web-lint.xml
+            .out/test-web-embed.json
           if-no-files-found: warn
           retention-days: 14
-
-      - name: make web-embed (build both applications and embed them into internal/webui and internal/bastion/gui)
-        run: make web-embed
-
-      # The notices of the bundled software in the embedded build (R-UI-001, Q-UI-144). Only this job holds a built UI;
-      # the unit job runs the same test on the placeholder, where it is skipped.
-      - name: go test of the embedded notices
-        run: QUADER_UI_BUILT=1 go test -count=1 -run 'TestR_UI_001_ThirdPartyNotices|TestR_BAS_116_TheEmbeddedBundleCarriesItsNotices' ./internal/webui/ ./internal/bastion/gui/
 
   # The layout checks of the renders (R-UI-170 to R-UI-176; owner, 2026-11-19: "Ja, die Renderprüfung soll auch in der CI
   # laufen."): their own fixture pages and the states of the dialogs here, once, without a stack; every screen of the render set as
@@ -3111,6 +3113,10 @@ jobs:
               exit 1
             fi
           done
+          if [ ! -s .out/reports/test-web/test-web-embed.json ]; then
+            echo "::error::report artifact test-web holds no report of the embedded build (test-web-embed.json)"
+            exit 1
+          fi
           ls -l .out/reports/*/*.json .out/reports/*/*.xml
           if compgen -G ".out/reports-e2e/*/*.json" >/dev/null; then ls -l .out/reports-e2e/*/*.json; fi
 

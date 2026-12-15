@@ -173,10 +173,12 @@ What CI produces, by tier:
 | Angular unit (Vitest) | JUnit, `.out/test-web.xml` | `ng test` through the reporters in [angular.json](../../web/angular.json) | `test-web` |
 | Angular lint rules (R-UI-046), the render selection and the renders' egress check | JUnit, `.out/test-web-lint.xml` | `npm run test:lint` ([lint-rules.test.mjs](../../web/scripts/lint-rules.test.mjs), [render-selection.test.mjs](../../web/scripts/render-selection.test.mjs), [render-egress.test.mjs](../../web/scripts/render-egress.test.mjs), `node --test`) | `test-web` |
 | Layout checks without the stack: the fixtures and the dialog states | JUnit, `.out/test-ui-layout.xml`, `.out/test-ui-states.xml`, `.out/test-ui-states-de.xml` (the German pass) | `make ui-layout-test` ([playwright.layout.config.ts](../../web/e2e/playwright.layout.config.ts)), `make ui-states` (the target `states` of [angular.json](../../web/angular.json)) | `test-ui-layout` |
+| Go tests on the built UI (R-UI-001, R-BAS-116; skipped on the placeholder elsewhere) | `go test -json`, `.out/test-web-embed.json` | `make web-embed-test` after `make web-embed` | `test-web` |
 | Chart and promtool | `go test -json` | `make chart-test` | `test-chart` |
 | Integration | `go test -json` | `make test-integration` | `test-integration-a`, `-b`, `-c`, `-d` |
 | Kind legs (Go e2e sets, with the Playwright journeys as subtests named by their titles) | `go test -json`, `.out/test-e2e.json` | `make e2e SET=…` ([e2e.sh](../../deploy/dev/e2e.sh)) | `e2e-report-<set>`, `e2e-<group>-report-<set>`, `e2e-backup-report` |
 | Nightly latency gates | `go test -json` | `make test-performance` | `test-performance` |
+| Nightly platform matrix (R-HA-049), a script per leg | `go test -json` of one test, `.out/test-e2e.json` | [step-report.sh](../../tools/step-report.sh) from the leg's step outcome | `e2e-platform-report-<leg>` |
 
 The Playwright journeys are run by a Go test (`TestE1_11Journeys`, a format's journeys through `runFormatJourney`, and the bastion, vulnerability, mirror and upgrade counterparts), which
 reads Playwright's JSON report and turns every spec into a subtest named by the spec's title. The Playwright configurations therefore need no

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Fetches the `go test -json` reports of the end-to-end legs (and of the nightly latency gates) that have no whole report in this
-# workflow run (Q-ROAD-11, Q-ARCH-811):
+# Fetches the `go test -json` reports of the end-to-end legs (and of the nightly latency gates and platform matrix) that have no whole
+# report in this workflow run (Q-ROAD-11, Q-ARCH-811):
 #
 #   fetch-e2e-reports.sh <reports of this run> <destination>
 #
@@ -45,7 +45,8 @@ dest="${2:-}"
 api="${GITHUB_API_URL:-https://api.github.com}"
 head="$(git rev-parse --verify "${GITHUB_SHA:-HEAD}^{commit}")"
 max_age_hours="${QUADER_E2E_REPORT_MAX_AGE_HOURS:-168}"
-# The reports of the kind legs, and the one of the latency gates of the nightly (make test-performance).
+# The reports of the kind legs (the platform matrix's e2e-platform-report-<leg> among them), and the one of the latency gates of the
+# nightly (make test-performance).
 name_re='^(e2e(-[a-z]+)*-report(-.+)?|test-performance)$'
 
 tmp="$(mktemp -d)"

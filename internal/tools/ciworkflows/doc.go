@@ -17,6 +17,10 @@
 // of every shard of the matrix, each package runs in exactly one, no shard is empty, a letter past the matrix is refused, and the
 // coverage evidence requires the report of every shard (docs/developer/build-and-test.md).
 //
+// Two reports the coverage evidence would otherwise miss reach it (docs/developer/coverage.md#report-formats): the web job's Go tests on
+// the built UI in the artifact test-web, which the evidence job requires, and each leg of the nightly's platform matrix as one test of
+// tools/step-report.sh, under a name tools/fetch-e2e-reports.sh carries; the script runs here.
+//
 // A failed kind leg collects its cluster state with deploy/dev/cluster-state.sh alone, so the namespaces it reads are named in
 // the scripts and never in a copy of a workflow step (docs/developer/releasing.md).
 //

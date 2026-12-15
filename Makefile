@@ -182,6 +182,14 @@ web-i18n-check: ## Fail when the translation source differs from a fresh extract
 web-embed: ## Build the two Angular applications and embed them into internal/webui/dist and internal/bastion/gui/dist (after web-ci)
 	cd web && npm run build:embed
 
+# The tests that need the built UI (R-UI-001, R-BAS-116): skipped on the placeholder elsewhere, a failure here. Their go test -json
+# stream is the report the coverage generator reads of them (artifact test-web).
+.PHONY: web-embed-test
+web-embed-test: ## The notices of the embedded build of both applications (after web-embed; CI: web); .out/test-web-embed.json for the coverage generator
+	@mkdir -p .out
+	@set -o pipefail; QUADER_UI_BUILT=1 go test -count=1 -json -run 'TestR_UI_001_ThirdPartyNotices|TestR_BAS_116_TheEmbeddedBundleCarriesItsNotices' \
+	  ./internal/webui/ ./internal/bastion/gui/ | tee .out/test-web-embed.json | $(TESTLOG)
+
 .PHONY: web
 web: web-ci web-embed ## web-ci, then web-embed (what a local build of the UI needs)
 

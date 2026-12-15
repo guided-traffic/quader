@@ -7673,7 +7673,7 @@ Priority: **P1** · Covers: quader-only
 
 Acceptance criteria:
 
-- The web job of CI (`make web-embed`, then `QUADER_UI_BUILT=1 go test`): `TestR_BAS_116_TheEmbeddedBundleCarriesItsNotices`
+- The web job of CI (`make web-embed`, then `make web-embed-test`): `TestR_BAS_116_TheEmbeddedBundleCarriesItsNotices`
   ([gui_test.go](../../internal/bastion/gui/gui_test.go)) reads the embedded bundle's notices and page in both locales and finds neither
   the main installation's CSRF header nor its read of who is signed in in any script; skipped on the placeholder elsewhere.
 - Unit (`web/scripts/lint-rules.test.mjs`, milliseconds): the check names the client, an API class, the session, a screen of the

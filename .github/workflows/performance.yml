@@ -410,12 +410,31 @@ jobs:
         run: make dev-charts
 
       - name: Run the leg (deploy/dev/k8s-matrix.sh)
+        id: matrix
         if: steps.leg.outputs.run == 'true'
         timeout-minutes: 35
         env:
           NODE_IMAGE: ${{ matrix.kubernetes == 'min' && env.K8S_MIN_KIND_NODE_IMAGE || env.DEV_KIND_NODE_IMAGE }}
           HELM_MAJOR: ${{ matrix.helm }}
         run: deploy/dev/k8s-matrix.sh "$NODE_IMAGE" "$HELM_MAJOR"
+
+      # The leg as a test the coverage evidence record reads (R-HA-049): one test per leg, passed or failed as the leg's step ended. The
+      # record of Test and Release carries the newest report of each leg for a week (tools/fetch-e2e-reports.sh, artifact e2e-*-report-*).
+      - name: The leg's test report
+        if: always() && steps.leg.outputs.run == 'true'
+        env:
+          OUTCOME: ${{ steps.matrix.outcome }}
+          LEG: ${{ matrix.leg }}
+        run: tools/step-report.sh .out/test-e2e.json deploy/dev/k8s-matrix "TestR_HA_049_TheChartInstallsAndRunsOnTheKubernetesAndHelmOfTheLeg/$LEG" "$OUTCOME"
+
+      - name: Upload the leg's test report
+        if: always() && steps.leg.outputs.run == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-platform-report-${{ matrix.leg }}
+          path: .out/test-e2e.json
+          if-no-files-found: ignore
+          retention-days: 30
 
       # The dry-run manifests, the smoke's files and the cluster state, which the script collects with deploy/dev/cluster-state.sh
       # before it removes the cluster.

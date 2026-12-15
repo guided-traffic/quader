@@ -1008,7 +1008,7 @@ The second application is the Bastion's read-only web interface ([The Bastion's 
   charset=utf-8`, `no-cache`. The shared asset store does not hold it, since the store takes hashed names only. With
   `QUADER_UI_BUNDLE_MARK=1` a second build that only extracts the licences provides the file, so every binary has one.
   The web job of [release.yml](../../.github/workflows/release.yml) runs `TestR_UI_001_ThirdPartyNotices` on the built tree
-  with `QUADER_UI_BUILT=1`, where the unit job skips it on the placeholder.
+  (`make web-embed-test`, `QUADER_UI_BUILT=1`), where the unit job skips it on the placeholder; its report goes to the artifact `test-web`.
 - The Go package does not compress. Compression belongs to the edge or a middleware of the server
   shell.
 

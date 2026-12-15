@@ -6883,8 +6883,9 @@ Priority: **MVP** · Covers: HA-068, HA-008
 ([performance.yml](../../.github/workflows/performance.yml), [deploy/dev/k8s-matrix.sh](../../deploy/dev/k8s-matrix.sh),
 [Q-HA-274](#q-ha-274--the-platform-matrix-is-a-kind-leg-per-kubernetes-version-and-helm-major-the-install-on-the-api-server-then-the-smoke-subset-on-the-dev-profiles-dependencies))
 installs the chart on kind with Kubernetes 1.34 and 1.37, each with Helm 4 and Helm 3: first the objects each API server admits and
-stores, then Quader on the dev profile's dependencies with R-HA-052's smoke subset. Missing: the legs are a script that writes no test
-report, so no test of the evidence record names this requirement.
+stores, then Quader on the dev profile's dependencies with R-HA-052's smoke subset. Each leg writes its report as the test
+`TestR_HA_049_TheChartInstallsAndRunsOnTheKubernetesAndHelmOfTheLeg/<leg>` ([tools/step-report.sh](../../tools/step-report.sh)), which the
+evidence record carries from the nightly.
 
 | Requirement | Value |
 |---|---|
