@@ -67,3 +67,40 @@ func TestR_CUR_028_TheReadmeOfANuGetPackageIsAskedWhereTheTemplateNamesIt(t *tes
 		t.Fatalf("R-CUR-028 a template that is no web address: %+v %v", r, err)
 	}
 }
+
+// TestR_CUR_028_TheTabUpstreamLinksANuGetLicenceByTheVersionPagesRule: the newest leaf's licence is linked by licenseLink, the rule of a
+// stored version's page (Q-NUGET-196, Q-NUGET-197): never NuGet's deprecation notice, which a feed serving a packed licence file answers
+// (another installation of Quader for a file outside its limits); an expression keeps the licence service's address, and a feed's link of
+// a licence file (nuget.org's licence page) stays. Leaves of bytes, microseconds.
+func TestR_CUR_028_TheTabUpstreamLinksANuGetLicenceByTheVersionPagesRule(t *testing.T) {
+	for _, c := range []struct {
+		name, entry, license, link string
+	}{
+		{"a licence file and the notice", `{"licenseUrl":"https://aka.ms/deprecateLicenseUrl"}`, "", ""},
+		{"the notice in another case", `{"licenseUrl":" HTTPS://AKA.MS/deprecateLicenseUrl "}`, "", ""},
+		{"an expression and the notice", `{"licenseExpression":"MIT","licenseUrl":"https://aka.ms/deprecateLicenseUrl"}`, "MIT", ""},
+		{
+			"an expression and the licence service's address", `{"licenseExpression":"MIT","licenseUrl":"https://licenses.nuget.org/MIT"}`,
+			"MIT", "https://licenses.nuget.org/MIT",
+		},
+		{
+			"nuget.org's page of a licence file", `{"licenseUrl":"https://www.nuget.org/packages/Acme.Tools/2.0.0/license"}`, "",
+			"https://www.nuget.org/packages/Acme.Tools/2.0.0/license",
+		},
+		{"an older package's address", `{"licenseUrl":"https://acme.example/license"}`, "", "https://acme.example/license"},
+		{"none", `{}`, "", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			a := newestLeaf{version: "2.0.0", entry: json.RawMessage(c.entry)}.about()
+			link := ""
+			for _, l := range a.Links {
+				if l.Kind == discover.LinkLicense {
+					link = l.URL
+				}
+			}
+			if a.License != c.license || link != c.link {
+				t.Errorf("licence %q linked to %q, want %q linked to %q", a.License, link, c.license, c.link)
+			}
+		})
+	}
+}

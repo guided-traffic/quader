@@ -47,7 +47,10 @@ export function aboutLinks(about: UpstreamAbout | null | undefined, format: stri
     });
 }
 
-/** The address of the licence (NuGet's licenseUrl), which the licence on the facts line links to, as on a stored version's page. */
+/**
+ * The address of the licence (NuGet's licenseUrl), which the licence on the facts line links to: the server answers it by the rule of a
+ * stored version's page, never NuGet's deprecation notice (Q-NUGET-197).
+ */
 export function licenseHref(about: UpstreamAbout | null | undefined): string | null {
   const l = about?.links.find((x) => x.kind === 'license');
   return l ? safeHttpUrl(l.url) : null;

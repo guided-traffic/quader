@@ -44,7 +44,7 @@ const (
 	LinkRepository    LinkKind = "repository"
 	LinkIssues        LinkKind = "issues"
 	LinkDocumentation LinkKind = "documentation"
-	// LinkLicense is the address of the licence's text, where the upstream names one instead of an expression (NuGet's licenseUrl).
+	// LinkLicense is the address of the licence's text, where the upstream names one (NuGet's licenseUrl, never its deprecation notice).
 	LinkLicense LinkKind = "license"
 )
 

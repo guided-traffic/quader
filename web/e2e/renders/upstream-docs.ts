@@ -250,7 +250,10 @@ export async function* upstreamReadmeNuGetWalk(p: Page): AsyncGenerator<string> 
     about: {
       version: '13.0.4',
       license: 'MIT',
-      links: [{ kind: 'homepage', url: 'https://www.newtonsoft.com/json' }],
+      links: [
+        { kind: 'homepage', url: 'https://www.newtonsoft.com/json' },
+        { kind: 'license', url: 'https://www.nuget.org/packages/Newtonsoft.Json/13.0.4/license' },
+      ],
       dependencies: [
         { name: 'Microsoft.CSharp', range: '[4.3.0, )', group: '.NETStandard1.0' },
         { name: 'NETStandard.Library', range: '[1.6.1, )', group: '.NETStandard1.0' },

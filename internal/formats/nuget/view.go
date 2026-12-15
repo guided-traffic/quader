@@ -361,19 +361,25 @@ func licenseExpression(raw json.RawMessage) []string {
 // NuGet.Packaging's LicenseMetadata): a page saying that licenseUrl is deprecated, never a package's licence.
 const licenseDeprecationNotice = "https://aka.ms/deprecateLicenseUrl"
 
-// licenseAddress is the licenseUrl the page links the licence to (R-NUGET-038, Q-NUGET-196), "" for none: never NuGet's deprecation
-// notice, and nothing beside a licence of the type file, which the page offers itself or names in its details (offeredFiles). Beside
-// an expression it is the address the package wrote (a pack writes https://licenses.nuget.org/<expression>); alone it is an older
-// package's only licence information.
+// licenseAddress is the licenseUrl the version page links the licence to (R-NUGET-038, Q-NUGET-196), "" for none: licenseLink of
+// what the package wrote, beside a licence of the type file when the .nuspec names one.
 func licenseAddress(rawURL, rawLicense json.RawMessage) string {
-	u := text(rawURL)
-	if u == "" || strings.EqualFold(u, licenseDeprecationNotice) {
-		return ""
-	}
 	var l struct {
 		Type string `json:"type"`
 	}
-	if json.Unmarshal(rawLicense, &l) == nil && strings.EqualFold(l.Type, "file") {
+	file := json.Unmarshal(rawLicense, &l) == nil && strings.EqualFold(l.Type, "file")
+	return licenseLink(text(rawURL), file)
+}
+
+// licenseLink is the one rule of the address a NuGet licence links to, on a stored version's page and on the tab Upstream (Q-NUGET-196,
+// Q-NUGET-197), "" for none: never NuGet's deprecation notice, and nothing beside a licence file, which the version page offers itself
+// or names in its details (offeredFiles). Beside an expression it is the address the package wrote (a pack writes
+// https://licenses.nuget.org/<expression>); alone it is an older package's only licence information. A registration leaf of an
+// upstream names no licence file (its catalog entry has no license element), so the tab asks with file false and keeps the address a
+// feed links a licence file to (nuget.org's licence page, another installation's flat container), but never the notice.
+func licenseLink(address string, file bool) string {
+	u := strings.TrimSpace(address)
+	if u == "" || file || strings.EqualFold(u, licenseDeprecationNotice) {
 		return ""
 	}
 	return u

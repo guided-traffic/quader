@@ -26,7 +26,7 @@ type newestLeaf struct {
 	entry                json.RawMessage
 }
 
-// about reads the facts of the newest leaf: the licence expression (else the licence's address as a link), the project's address, the
+// about reads the facts of the newest leaf: the licence expression and the licence's address as its link, the project's address, the
 // dependencies of every target framework and the deprecation.
 func (l newestLeaf) about() discover.About {
 	if l.version == "" {
@@ -57,8 +57,9 @@ func (l newestLeaf) about() discover.About {
 	if e.ProjectURL != "" {
 		a.Links = append(a.Links, discover.Link{Kind: discover.LinkHomepage, URL: e.ProjectURL})
 	}
-	if a.License == "" && e.LicenseURL != "" {
-		a.Links = append(a.Links, discover.Link{Kind: discover.LinkLicense, URL: e.LicenseURL})
+	// The licence's address by the rule of a stored version's page (licenseLink, Q-NUGET-197): never NuGet's deprecation notice.
+	if u := licenseLink(e.LicenseURL, false); u != "" {
+		a.Links = append(a.Links, discover.Link{Kind: discover.LinkLicense, URL: u})
 	}
 	for _, g := range e.DependencyGroups {
 		for _, d := range g.Dependencies {

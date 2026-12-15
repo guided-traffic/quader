@@ -2217,7 +2217,8 @@ verwendet und dargestellt werden. Das gilt immer: Doku die mit zum Format gehör
 werden." A person who decides on the tab **Upstream** whether to allow, block or download a package reads its documentation first.
 
 - **The facts of the newest version** (`discover.About` on `PackageInfo`, the package answer's `about`): the version they are of, the
-  licence, the links (homepage, source repository, issue tracker, documentation, a licence's address), the dependencies with their ranges
+  licence, the links (homepage, source repository, issue tracker, documentation, a licence's address, never NuGet's deprecation notice:
+  [Q-NUGET-197](formats/nuget.md#q-nuget-197--the-tab-upstream-links-a-packages-licence-by-the-version-pages-rule)), the dependencies with their ranges
   and groups, and the deprecation with its message, reasons and the package to use instead. They are what the answers the lookup reads
   anyway hold, so no format sends a request for them
   ([Q-CUR-260](#q-cur-260--the-readme-is-a-call-of-its-own-the-facts-ride-on-the-lookup)); the keywords ride on the package's
@@ -2284,10 +2285,12 @@ Acceptance criteria:
 - Unit (`internal/remotecuration/catalogue`, `TestR_CUR_028_TheReadmeCall`, milliseconds): a README the lookup handed over costs no
   request and is not on the package; an asked one is read once within the period and cut at the bound; an unreachable host, a failure
   (not kept) and a format without READMEs; the budget.
-- Unit (`internal/formats/nuget`, `TestR_CUR_028_TheReadmeOfANuGetPackageIsAskedWhereTheTemplateNamesIt`; `internal/formats/ansible`,
+- Unit (`internal/formats/nuget`, `TestR_CUR_028_TheReadmeOfANuGetPackageIsAskedWhereTheTemplateNamesIt` and
+  `TestR_CUR_028_TheTabUpstreamLinksANuGetLicenceByTheVersionPagesRule`; `internal/formats/ansible`,
   `TestR_CUR_028_AGalaxysFactsAndReadmes`; `internal/mirror/discover`, `TestR_CUR_028_AnAddressIsALinkOnlyForHTTPAndHTTPS`;
   `internal/api/v1`, `TestR_CUR_028_TheFactsOfAnUpstreamPackageAreTheSchemas`; microseconds): the template's address, a 404, a host the
-  repository does not reach (nothing asked), a template that is no web address; a Galaxy's facts and a role's README; the links' rule.
+  repository does not reach (nothing asked), a template that is no web address; a NuGet licence's link (Q-NUGET-197); a Galaxy's facts
+  and a role's README; the links' rule.
 - Integration (area `nuget`, `TestR_CUR_028_ANuGetPackagesReadmeIsReadThroughOnTheRolesAPIAndWeb`, about 3 s, the stub's corpus, whose
   service index names `ReadmeUriTemplate/6.13.0`): the README read once and sanitized, a template on a host the remote does not reach
   (`unreachable`), a README that fails (`502 upstream_error`), a holding limit (`limited`). Each integration case of this requirement

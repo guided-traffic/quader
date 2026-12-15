@@ -2901,7 +2901,7 @@ the protocol research of 2026-11-23:
 | Levels | none: IDs are flat ("NuGet IDs have no levels; search for a prefix with `id:`."). Dotted prefixes and nuget.org's reserved prefixes are a naming rule, not a listing |
 | Lookup and versions | the registration index and its pages (`listed`, `published`, `deprecation`, `vulnerabilities`) with the flat container's version list, which names unlisted versions too (`unlisted` flag); the stored documents when the remote holds them |
 | Sizes | `unknown`: nuget.org's registrations carry no `packageSize`; only a catalog leaf does, one request per version, which the catalogue does not send |
-| Documentation ([R-CUR-028](../remote-curation.md#r-cur-028--an-opened-package-of-the-tab-upstream-shows-its-documentation-and-the-facts-of-its-newest-version-read-through-and-not-stored)) | the facts of the newest registration leaf the lookup reads (`licenseExpression`, else `licenseUrl` as a link; `projectUrl`; `tags`; the `dependencyGroups` per target framework; `deprecation` with its reasons, message and alternate package), and the README at the address `ReadmeUriTemplate/6.13.0` of the service index names (`{lower_id}`, `{lower_version}`; nuget.org's flat container `…/{id}/{version}/readme`): one request, at most 1 MiB, `404` a version without one; a feed that announces no template has none. The address is asked only on a host the repository reaches (the upstream's, an `extraHosts` entry; `formats.UnreachedHost`) |
+| Documentation ([R-CUR-028](../remote-curation.md#r-cur-028--an-opened-package-of-the-tab-upstream-shows-its-documentation-and-the-facts-of-its-newest-version-read-through-and-not-stored)) | the facts of the newest registration leaf the lookup reads (`licenseExpression`; `licenseUrl` as the licence's link, never NuGet's deprecation notice, [Q-NUGET-197](#q-nuget-197--the-tab-upstream-links-a-packages-licence-by-the-version-pages-rule); `projectUrl`; `tags`; the `dependencyGroups` per target framework; `deprecation` with its reasons, message and alternate package), and the README at the address `ReadmeUriTemplate/6.13.0` of the service index names (`{lower_id}`, `{lower_version}`; nuget.org's flat container `…/{id}/{version}/readme`): one request, at most 1 MiB, `404` a version without one; a feed that announces no template has none. The address is asked only on a host the repository reaches (the upstream's, an `extraHosts` entry; `formats.UnreachedHost`) |
 | Version canon | the URL form of R-NUGET-003, the identity of a version (`1.0` and `1.0.0.0` are `1.0.0`, `1.0.0-Beta` is `1.0.0-beta`), so a rule on `1.0.0` meets a request for `1.0` ([Q-CUR-3](../remote-curation.md#q-cur-3--one-rule-model-the-narrowest-decides-a-block-wins-at-equal-width-exact-versions-only)) |
 | One version's download | the `.nupkg` |
 
@@ -6827,8 +6827,38 @@ The documents a client reads are unchanged: the registration and the search send
 licence file within its limits (R-NUGET-024). NuGet's protocol makes `licenseUrl` optional and says nothing of its value
 ([H-3704](#h-3704--a-client-is-linked-to-nugets-deprecation-notice-for-a-licence-file-quader-does-not-link)).
 
-**Applied in the spec:** R-NUGET-038, Q-NUGET-48. Code: `licenseAddress` of [view.go](../../../internal/formats/nuget/view.go). Tests:
+**Applied in the spec:** R-NUGET-038, Q-NUGET-48. Code: `licenseAddress` and `licenseLink` of [view.go](../../../internal/formats/nuget/view.go). Tests:
 `TestR_NUGET_038_TheLicenceIsNeverLinkedToNuGetsDeprecationNotice` (unit, milliseconds).
+
+### Q-NUGET-197 · The tab Upstream links a package's licence by the version page's rule
+
+Status: **Decided by the development agent** on 2026-12-15 (package SW-42) — selected from the options below; it stands until the owner
+objects. **Built.**
+
+Context: R-NUGET-035, [R-CUR-028](../remote-curation.md#r-cur-028--an-opened-package-of-the-tab-upstream-shows-its-documentation-and-the-facts-of-its-newest-version-read-through-and-not-stored).
+The facts of an upstream's package linked the newest registration leaf's `licenseUrl` where the leaf had no `licenseExpression`. A feed
+that serves a packed licence file without its own link (another Quader installation for a file outside its limits, H-3704) answers NuGet's
+deprecation notice there, and the tab linked **License** to it.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) One rule on the server, `licenseLink` of view.go, which the version page and the catalogue's facts both ask; the catalogue asks without a licence file, which a leaf does not name (chosen)** | The notice is dropped in one place for both screens; an expression is linked to its address on both | A leaf's address beside a licence file is linked (nuget.org's licence page, another installation's flat container): the leaf does not say it is a file's |
+| (b) The tab drops the notice in the browser | No change of the API | Two copies of one rule; the API answers a link nobody should follow |
+| (c) Drop only the notice and keep the expression unlinked | Smallest change | The tab and the version page differ for the same package |
+
+**Choice:** (a). **Rationale:** the answer is the one place every screen reads; a leaf's address beside a licence file is the feed's link
+to that file's text, which is the licence.
+
+| A registration leaf's `licenseExpression` | `licenseUrl` | The facts line of the tab Upstream |
+|---|---|---|
+| none | the notice | nothing |
+| none | another address (nuget.org's `…/packages/<id>/<version>/license`) | **License**, linked to it |
+| an expression | the notice | the expression, no link |
+| an expression | another address | the expression, linked to it |
+
+**Applied in the spec:** R-NUGET-035, [Q-UI-1340](../api-and-ui.md#q-ui-1340--an-upstream-packages-readme-shows-its-first-24-rem-and-the-versions-follow), H-3704. Code: `licenseLink` of
+[view.go](../../../internal/formats/nuget/view.go), `newestLeaf.about` of [catalogue_about.go](../../../internal/formats/nuget/catalogue_about.go). Tests:
+`TestR_CUR_028_TheTabUpstreamLinksANuGetLicenceByTheVersionPagesRule` (unit, microseconds).
 
 ## What this does not cover
 
@@ -6864,7 +6894,8 @@ icon, as for a missing one.
 
 The registration and the search replace a package's `licenseUrl` by the flat container's link only for a licence file within its limits
 (Q-NUGET-194). For one outside them, or of a version read before the check, they send what the pack wrote, NuGet's deprecation notice, and
-a client that shows `licenseUrl` links it. The version page shows no such link (Q-NUGET-196). Live today for such a version; no data
+a client that shows `licenseUrl` links it. Neither the version page nor the tab Upstream of a remote reading such a feed shows the link
+(Q-NUGET-196, Q-NUGET-197). Live today for such a version; no data
 leaves Quader. Which client shows it was not checked.
 
 ### H-1682 · No client that asks for the embedded files was run against them

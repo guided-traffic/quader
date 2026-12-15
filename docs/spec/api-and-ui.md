@@ -33599,7 +33599,8 @@ out of reach, with one scrollbar per page (R-UI-215).
 | (d) The README after the versions | — | The switches stay first | The documentation behind a table of up to 100 rows |
 
 **Choice:** (a). The opened package reads like a stored version's page where it shows the same thing (R-UI-221): the facts line names
-the version they are of and the licence, which links to its address where the upstream names one (NuGet's `licenseUrl`); the links stand
+the version they are of and the licence, which links to its address where the upstream names one (NuGet's `licenseUrl`, by the rule of a
+stored version's page, [Q-NUGET-197](formats/nuget.md#q-nuget-197--the-tab-upstream-links-a-packages-licence-by-the-version-pages-rule)); the links stand
 in the row a stored version has under its facts (`VersionLinks`: Homepage, Documentation or an Ansible collection's Docs site, Source
 repository, Issue tracker); the keywords are the chips of every list (`PackageTags` with the format and no limit, a chip opening the
 project's packages filtered by the format and the keyword); the dependencies are the block `DependencyList` in the format's own words

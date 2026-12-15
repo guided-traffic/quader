@@ -16825,10 +16825,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NUGET
 
-155 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
+156 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
 
 <details>
-<summary>Q-NUGET: 155 questions</summary>
+<summary>Q-NUGET: 156 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16987,6 +16987,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-194](spec/formats/nuget.md#q-nuget-194--the-reading-of-a-package-checks-the-limits-of-its-icon-and-its-license-file-and-the-documents-link-only-a-file-within-them) | The reading of a package checks the limits of its icon and its license file, and the documents link only a file within them | Decided by the development agent on 2026-12-15 (package SW-11, H-1681 closed) | (a). | — |
 | [Q-NUGET-195](spec/formats/nuget.md#q-nuget-195--the-version-page-offers-the-icon-and-the-licence-file-by-the-verdict-the-documents-link-by) | The version page offers the icon and the licence file by the verdict the documents link by | Decided by the development agent on 2026-12-15 (package SW-27) | (a). | — |
 | [Q-NUGET-196](spec/formats/nuget.md#q-nuget-196--the-version-page-never-links-the-licence-to-nugets-deprecation-notice) | The version page never links the licence to NuGet's deprecation notice | Decided by the development agent on 2026-12-15 (package SW-38) | (a). | — |
+| [Q-NUGET-197](spec/formats/nuget.md#q-nuget-197--the-tab-upstream-links-a-packages-licence-by-the-version-pages-rule) | The tab Upstream links a package's licence by the version page's rule | Decided by the development agent on 2026-12-15 (package SW-42) | (a). | — |
 
 </details>
 
