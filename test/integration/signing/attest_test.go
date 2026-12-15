@@ -214,7 +214,8 @@ func (f *attestFixture) verdict(digest [32]byte, state, database string) {
 // and, at the bound of wait_for_checks, is made with pending; the verdict clean makes it again with clean and the database; a second
 // rescan with the same verdict changes nothing; the bundle verifies against the trusted root the API serves for the identity's URI; the
 // client setup shows the tab verify with the cosign command, and npm's client npm audit signatures before it; deleting the file removes
-// the attestation. Integration, about 6 s, a file of 16 bytes.
+// the attestation; a file overwritten in place gets the attestation of its new bytes (Q-SIG-508). Integration, about 7 s, files of 16
+// bytes.
 func TestR_SIG_053_AFilesAttestationWaitsForItsVerdictAndFollowsTheMalwareState(t *testing.T) {
 	f := newAttestFixture(t, "attestfile")
 	body := []byte("a file of bytes.")
@@ -234,9 +235,26 @@ func TestR_SIG_053_AFilesAttestationWaitsForItsVerdictAndFollowsTheMalwareState(
 	if !pending() && f.attestation("files", "tools/a.bin") == nil {
 		t.Error("a receipt that waits for the checks is not named")
 	}
+	// tools/b.bin is overwritten in place once attested (Q-SIG-508): both contents are pending, so only the digest tells the attestation
+	// of the old bytes from the one the new bytes need.
+	pathB := "/files/" + testenv.DefaultProject + "/files/tools/b.bin"
+	if a := f.st.Do(f.web, "PUT", pathB, f.admin, []byte("b's first bytes.")); a.Status/100 != 2 {
+		t.Fatalf("PUT b: %d %s", a.Status, a.Body)
+	}
 	raw, p := f.await("the attestation at the bound of wait_for_checks", "files", "tools/a.bin", func(raw []byte, p receipt) bool { return raw != nil })
 	if p.Malware.State != statement.MalwarePending || p.Origin.Kind != statement.OriginUpload || p.Artifact.Name != "tools/a.bin" {
 		t.Fatalf("the first attestation: %+v", p)
+	}
+	f.await("b's first attestation", "files", "tools/b.bin", func(raw []byte, _ receipt) bool { return raw != nil })
+	second := []byte("b's other bytes.")
+	if a := f.st.Do(f.web, "PUT", pathB, f.admin, second); a.Status/100 != 2 {
+		t.Fatalf("PUT b again: %d %s", a.Status, a.Body)
+	}
+	f.await("b's attestation names the bytes it holds now", "files", "tools/b.bin", func(raw []byte, _ receipt) bool {
+		return raw != nil && f.verifies(raw, sha256.Sum256(second)) == nil
+	})
+	if a := f.st.Do(f.web, "DELETE", pathB, f.admin, nil); a.Status/100 != 2 {
+		t.Fatalf("DELETE b: %d %s", a.Status, a.Body)
 	}
 	if err := f.verifies(raw, digest); err != nil {
 		t.Fatalf("the bundle does not verify against the trusted root Quader serves: %v", err)

@@ -91,3 +91,24 @@ func TestR_SIG_053_ARestoreAndACopyWriteTheWorkACommitWrites(t *testing.T) {
 		}
 	}
 }
+
+// TestR_SIG_053_AnAttestationOfBytesTheItemNoLongerHoldsIsMadeAgain: an item's attestation is kept only while it names the bytes the
+// item holds, by the current identity, with the malware state and release of now; an item overwritten in place under the same id, with
+// the scanning off (not_scanned before and after), holds other bytes and is attested again (Q-SIG-508). Unit, microseconds.
+func TestR_SIG_053_AnAttestationOfBytesTheItemNoLongerHoldsIsMadeAgain(t *testing.T) {
+	old, now := [32]byte{1}, [32]byte{2}
+	off := statement.Malware{State: statement.MalwareNotScanned}
+	cur := q.SigningAttestationRow{SubjectSha256: old[:], IdentityID: 7, MalwareState: statement.MalwareNotScanned}
+	if !upToDate(cur, old, 7, off) {
+		t.Error("an attestation of the bytes the item holds is made again")
+	}
+	if upToDate(cur, now, 7, off) {
+		t.Error("an attestation of the bytes the item held before its overwrite is kept")
+	}
+	if upToDate(cur, old, 8, off) {
+		t.Error("an attestation of another identity is kept")
+	}
+	if upToDate(cur, old, 7, statement.Malware{State: "clean"}) || upToDate(cur, old, 7, statement.Malware{State: statement.MalwareNotScanned, Released: true}) {
+		t.Error("an attestation of another malware state or release is kept")
+	}
+}

@@ -240,7 +240,7 @@ const signingAttestation = `-- name: SigningAttestation :many
 SELECT sa.item_id, sa.repo_id, sa.signature_id, sa.identity_id, sa.malware_state, sa.released, sa.scanned, sa.served_as, sa.referrer,
        COALESCE(sa.api_reason, '')::text AS api_reason,
        to_char(sa.issued_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS issued_at,
-       s.object_sha256, si.state AS identity_state
+       s.object_sha256, s.subject_sha256, si.state AS identity_state
   FROM signing_attestations sa
   JOIN signatures s ON s.id = sa.signature_id
   JOIN signing_identities si ON si.id = sa.identity_id
@@ -260,10 +260,12 @@ type SigningAttestationRow struct {
 	ApiReason     string
 	IssuedAt      string
 	ObjectSha256  []byte
+	SubjectSha256 []byte
 	IdentityState string
 }
 
-// The attestation the job issued for an item, with the digest of its bundle (the object's SHA-256) and the state of its identity.
+// The attestation the job issued for an item, with the digest of its bundle (the object's SHA-256), the digest it attests (an item
+// overwritten in place holds other bytes, Q-SIG-508) and the state of its identity.
 func (q *Queries) SigningAttestation(ctx context.Context, itemID int64) ([]SigningAttestationRow, error) {
 	rows, err := q.db.Query(ctx, signingAttestation, itemID)
 	if err != nil {
@@ -286,6 +288,7 @@ func (q *Queries) SigningAttestation(ctx context.Context, itemID int64) ([]Signi
 			&i.ApiReason,
 			&i.IssuedAt,
 			&i.ObjectSha256,
+			&i.SubjectSha256,
 			&i.IdentityState,
 		); err != nil {
 			return nil, err
@@ -302,7 +305,7 @@ const signingAttestationOf = `-- name: SigningAttestationOf :many
 SELECT i.id AS item_id, o.raw, sa.served_as, COALESCE(sa.api_reason, '')::text AS api_reason
   FROM items i
   JOIN signing_attestations sa ON sa.item_id = i.id
-  JOIN signatures s ON s.id = sa.signature_id
+  JOIN signatures s ON s.id = sa.signature_id AND s.subject_sha256 = i.blob_sha256
   JOIN signature_objects o ON o.sha256 = s.object_sha256
   JOIN signing_identities si ON si.id = sa.identity_id
  WHERE i.repo_id = $1::bigint AND i.path = $2::text AND i.kind = 'file' AND i.trashed_at IS NULL
@@ -322,7 +325,8 @@ type SigningAttestationOfRow struct {
 }
 
 // The API's route (R-SIG-054): the bundle of the attestation of the live file at a path of a repository, served while its identity is
-// current or previous; a retired identity's is not served (R-SIG-048).
+// current or previous; a retired identity's is not served (R-SIG-048), nor one of bytes the file held before it was overwritten in place
+// (Q-SIG-508).
 func (q *Queries) SigningAttestationOf(ctx context.Context, arg SigningAttestationOfParams) ([]SigningAttestationOfRow, error) {
 	rows, err := q.db.Query(ctx, signingAttestationOf, arg.RepoID, arg.Path)
 	if err != nil {

@@ -18154,10 +18154,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-258 questions on [spec/signatures.md](spec/signatures.md).
+259 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 258 questions</summary>
+<summary>Q-SIG: 259 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18419,6 +18419,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-505](spec/signatures.md#q-sig-505--a-list-of-releases-names-a-release-by-a-file-the-caller-reads-and-leaves-out-the-others) | A list of releases names a release by a file the caller reads, and leaves out the others | Decided by the development agent on 2026-12-15 in building package LO-130 | (a) The read per path: a release is named by a stored file the caller may read in the repository and left out where it reads none | — |
 | [Q-SIG-506](spec/signatures.md#q-sig-506--the-preview-says-always-that-it-counts-only-what-the-reader-may-read) | The preview says always that it counts only what the reader may read | Decided by the development agent on 2026-12-15 in building package LO-131 | (b) The sentence always, under the state line | — |
 | [Q-SIG-507](spec/signatures.md#q-sig-507--a-restore-and-a-copy-write-their-signing-work-at-once) | A restore and a copy write their signing work at once | Decided by the development agent on 2026-12-15 in building package LO-134 | (a) The restore and the copy write the work a commit writes, in their transaction | — |
+| [Q-SIG-508](spec/signatures.md#q-sig-508--an-attestation-names-the-bytes-its-item-holds-an-overwrite-makes-it-again) | An attestation names the bytes its item holds; an overwrite makes it again | Decided by the development agent on 2026-12-15 in building package LO-134 | (a) The job makes it again when its subject is not the item's blob, and the route serves only an attestation of the item's blob | — |
 
 </details>
 

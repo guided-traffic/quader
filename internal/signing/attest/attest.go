@@ -13,6 +13,7 @@
 package attest
 
 import (
+	"bytes"
 	"context"
 	"crypto"
 	"encoding/hex"
@@ -214,10 +215,17 @@ func (a *Attester) Sign(ctx context.Context, tx meta.Tx, id signing.Identity, ke
 				return &signing.Later{Until: a.poll(it.receivedAt, deadline)}
 			}
 		}
-	case cur.IdentityID == id.ID && cur.MalwareState == ck.malware.State && cur.Released == ck.malware.Released:
+	case upToDate(cur, it.blob, id.ID, ck.malware):
 		return a.place(ctx, tx, qs, it, sub, cur)
 	}
 	return a.issue(ctx, tx, qs, id, key, it, sub, ck, cur, attested)
+}
+
+// upToDate reports whether an item's attestation is as it should be: of the bytes the item holds (an item overwritten in place holds
+// others, Q-SIG-508), by the current identity, with the malware state and release the checks answer now (R-SIG-053). Otherwise it is
+// made again, and the new one replaces it.
+func upToDate(cur q.SigningAttestationRow, blob [32]byte, identity int64, m statement.Malware) bool {
+	return bytes.Equal(cur.SubjectSha256, blob[:]) && cur.IdentityID == identity && cur.MalwareState == m.State && cur.Released == m.Released
 }
 
 // poll is when a new attestation that waits for its checks looks again: a quarter of the item's age, between minPoll and maxPoll, never

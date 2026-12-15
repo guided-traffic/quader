@@ -2713,8 +2713,10 @@ Priority: **P1** · Covers: quader-only
   of the signatures attached at the commit (none `pending`); or after `signing.attestations.wait_for_checks` (default 1 h) with what there
   is, a `pending` state signed as such.
 - **Made again**, replacing the item's attestation in its repository: when the malware state changes (`clean` to `infected`, a release of
-  R-MAL-021), when the identity changes (R-SIG-048), and when the identity that made it is retired. Not when a rescan keeps the state, not
-  when advisories change the vulnerability state, not when anchors change (no trust state is in it).
+  R-MAL-021), when the identity changes (R-SIG-048), when the identity that made it is retired, and when the item's bytes change in place
+  (an overwrite; the route serves no attestation of bytes the item no longer holds,
+  [Q-SIG-508](#q-sig-508--an-attestation-names-the-bytes-its-item-holds-an-overwrite-makes-it-again)). Not when a rescan keeps the state,
+  not when advisories change the vulnerability state, not when anchors change (no trust state is in it).
 - **One attestation per item and repository:** a replaced one is removed in the transaction that stores its successor; for OCI the new
   referrer is stored first and the old one removed after.
 - **Removed with the item:** a delete, an unpublish, the eviction of a remote's cache; the trash keeps it while it keeps the item, and a
@@ -8318,6 +8320,32 @@ closes the window. The rows carry the reason and priority of a commit (`upload`,
 [store/work.go](../../internal/signing/store/work.go), `Restored` and `Copied` of [attest/work.go](../../internal/signing/attest/work.go),
 `OnItemsRestored` of [formathost/hooks.go](../../internal/formathost/hooks.go) and `OnItemsCopied` of
 [formathost/copy.go](../../internal/formathost/copy.go).
+
+### Q-SIG-508 · An attestation names the bytes its item holds; an overwrite makes it again
+
+Status: **Decided by the development agent on 2026-12-15** in building package LO-134; it stands until the owner objects.
+
+Context: an overwrite in place (a `PUT` over a generic file, a copy with overwrite) keeps the item's id and so its row of
+`signing_attestations`. The commit writes the item's work, but the job kept an attestation by the current identity whose malware state
+and release were unchanged, so with the scanning off (`not_scanned` both times), or both contents still `pending`, the item kept an
+attestation of the bytes it held before, and the route served it. Measured in the area `signing` before the change: twenty seconds after
+the overwrite the route still served the statement of the old digest. npm's registry signature is not affected: a local version is never
+stored again with other bytes (a publish of the number, a republish after an unpublish and a copy with overwrite are refused,
+`npm_version_exists`, `npm_version_unpublished`, R-NPM-008), no raw upload reaches an npm repository, and the signed message names the
+version's integrity.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The job makes it again when its subject is not the item's blob, and the route serves only an attestation of the item's blob (chosen) | `Sign` compares the signature's `subject_sha256` with the item's bytes; `SigningAttestationOf` joins on it | No statement about bytes the item does not hold is served, also in the moment before the job | A column more read per operation |
+| (b) The overwrite drops the attestation in its transaction | | No stale row at all | The storage's commit learns the job's tables; an overwrite while no identity is current leaves the item without one until discovery |
+| (c) Kept as a gap | | | A signed statement names bytes nobody can download from that path |
+
+**Choice:** (a). **Rationale:** a receipt is a fact about the bytes received; an attestation of other bytes is wrong, not stale. The new
+one replaces the old as every remade attestation does: its signature's attachment is dropped in the same transaction, the index row is
+overwritten, and an image's old referrer is removed after the new one is stored (R-SIG-053). An image's manifest is stored by its digest
+and never changes its bytes in place, so no referrer names the old bytes afterwards. **Applied in the spec:** R-SIG-053. Code: `upToDate`
+in [attest/attest.go](../../internal/signing/attest/attest.go), `SigningAttestation` and `SigningAttestationOf` in
+[signing_attest.sql](../../internal/meta/postgres/queries/signing_attest.sql).
 
 ## What this does not cover
 
