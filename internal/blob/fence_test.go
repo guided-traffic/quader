@@ -117,7 +117,7 @@ func TestR_BAK_025_TheMarkerNamesTheIncarnation(t *testing.T) {
 	})
 }
 
-func TestR_BAK_025_ADisplacedReplicaDeletesNothing(t *testing.T) {
+func TestR_BAK_025_ADisplacedReplicaWritesAndDeletesNothing(t *testing.T) {
 	ctx := context.Background()
 	setup := func(t *testing.T) (*blobtest.Store, *blob.Fence, *blob.Guard, *blob.MarkerWatch) {
 		t.Helper()
@@ -150,7 +150,7 @@ func TestR_BAK_025_ADisplacedReplicaDeletesNothing(t *testing.T) {
 			t.Fatalf("a replica that is not displaced wrote %v", keys)
 		}
 	})
-	t.Run("R-BAK-025 once a restore claimed the marker the replica is displaced: deletes are refused before a request, readiness fails, a sign of life is written", func(t *testing.T) {
+	t.Run("R-BAK-025 once a restore claimed the marker the replica is displaced: writes and deletes are refused before a request, readiness fails, a sign of life is written", func(t *testing.T) {
 		m, fence, g, w := setup(t)
 		m.Set(blobKey, []byte("x"), time.Now())
 		if _, err := blob.ClaimMarker(ctx, m, "quader", "", fenceInstallation, "archive", newIncarnation, time.Now()); err != nil {
@@ -180,6 +180,33 @@ func TestR_BAK_025_ADisplacedReplicaDeletesNothing(t *testing.T) {
 		}
 		if err := w.Check(ctx); !errors.Is(err, blob.ErrDisplaced) || !strings.Contains(err.Error(), newIncarnation) {
 			t.Fatalf("readiness: %v", err)
+		}
+		// Q-BAK-137: every write outside _probe/ is refused too, an upload's object, its parts and a copy alike.
+		upload := "quader/sha256/ef/01/ef01"
+		puts := m.Count("put")
+		if err := g.Put(ctx, upload, strings.NewReader("y"), 1, object.Checksum{}, nil); !errors.Is(err, blob.ErrDisplaced) || !errors.Is(err, object.ErrCircuitOpen) {
+			t.Fatalf("put: %v", err)
+		}
+		if _, err := g.CreateMultipart(ctx, upload, "", nil); !errors.Is(err, blob.ErrDisplaced) {
+			t.Fatalf("multipart: %v", err)
+		}
+		if _, err := g.UploadPart(ctx, upload, "u", 1, strings.NewReader("y"), 1, object.Checksum{}); !errors.Is(err, blob.ErrDisplaced) {
+			t.Fatalf("part: %v", err)
+		}
+		if err := g.CompleteMultipart(ctx, upload, "u", nil); !errors.Is(err, blob.ErrDisplaced) {
+			t.Fatalf("complete: %v", err)
+		}
+		if err := g.AbortMultipart(ctx, upload, "u"); !errors.Is(err, blob.ErrDisplaced) {
+			t.Fatalf("abort: %v", err)
+		}
+		if err := g.Copy(ctx, blobKey, upload, 1, nil); !errors.Is(err, blob.ErrDisplaced) {
+			t.Fatalf("copy: %v", err)
+		}
+		if _, ok := m.Data(upload); ok || m.Count("put") != puts {
+			t.Fatal("the displaced replica wrote an object")
+		}
+		if err := g.Put(ctx, "quader/_probe/web-0", strings.NewReader("p"), 1, object.Checksum{}, nil); err != nil {
+			t.Fatalf("the readiness probe's object was refused: %v", err)
 		}
 		sign, ok := m.Data(blob.PredecessorKey("quader", oldIncarnation))
 		if !ok || !strings.Contains(string(sign), `"displacedBy":"`+newIncarnation+`"`) || !strings.Contains(string(sign), `"replica":"web-0"`) {

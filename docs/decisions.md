@@ -14589,10 +14589,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAK
 
-80 questions on [spec/backup-and-restore.md](spec/backup-and-restore.md).
+81 questions on [spec/backup-and-restore.md](spec/backup-and-restore.md).
 
 <details>
-<summary>Q-BAK: 80 questions</summary>
+<summary>Q-BAK: 81 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14676,6 +14676,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAK-134](spec/backup-and-restore.md#q-bak-134--a-replica-whose-marker-names-another-incarnation-deletes-nothing-and-is-not-ready) | A replica whose marker names another incarnation deletes nothing and is not ready | Decided by the development agent | (a) Each replica reads its markers once a minute in the background; once one names another installation, connection or incarnation, its guards refuse every delete outside `_probe/` and `objectStoreMarker` fails until it stops | — |
 | [Q-BAK-135](spec/backup-and-restore.md#q-bak-135--resume-deletions-is-refused-while-a-displaced-installation-still-signals) | Resume deletions is refused while a displaced installation still signals | Decided by the development agent | (a) A displaced replica (Q-BAK-134) writes `<prefix>/_probe/predecessor-<incarnation>` on every connection each minute; a resume lists `_probe/predecessor-` per connection and is refused while one younger than 10 minutes names another incarnation | — |
 | [Q-BAK-136](spec/backup-and-restore.md#q-bak-136--a-copy-restored-from-a-backup-keeps-the-sources-quader-tokens) | A copy restored from a backup keeps the source's Quader tokens | Decided by the owner on 2026-12-14 | (b) Keep them always (chosen by the owner) | — |
+| [Q-BAK-137](spec/backup-and-restore.md#q-bak-137--a-displaced-replica-writes-nothing-its-uploads-and-its-journal-objects-are-refused) | A displaced replica writes nothing: its uploads and its journal objects are refused | Decided by the development agent on 2026-12-15 (package SW-24) | (a) The guard refuses every write outside `_probe/` as it refuses a delete: a put, a multipart upload's start, part, completion and abort, a copy; the journal shipper, which writes through the guard (R-STOR-059), fails the target as for a connection that is down and keeps the row | — |
 
 </details>
 

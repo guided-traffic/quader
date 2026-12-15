@@ -38,7 +38,7 @@ defaults. It has no sign-in; the chart's NetworkPolicy admits it only from the n
 | `database`, `schema`, `invalidation` | PostgreSQL is unreachable, the schema is behind this version, or the change log cannot be read; after the first readiness an outage within `health.database_outage_grace` only shows as degraded |
 | `tls`, `outbound` | a listener certificate, or a CA file of `proxy.outbound.tls.ca_files`, has not loaded once |
 | `objectStore` | the start check has not passed on a connection without `drain: true`; later only with `health.require_object_store: true`, otherwise a failing connection is degraded (`unavailable: <id>`) |
-| `objectStoreMarker` | a restore replaced this installation: a connection's marker names another incarnation, so it deletes nothing; its start is refused too. Stop it for good; until 10 minutes after, **Resume deletions** is refused (exit `6`) |
+| `objectStoreMarker` | a restore replaced this installation: a connection's marker names another incarnation, so it writes and deletes nothing (an upload answers `503`); its start is refused too. Stop it for good; until 10 minutes after, **Resume deletions** is refused (exit `6`) |
 | `valkey` | never, but for a configuration error at start (`auth_failed`, `config_error`); otherwise degraded with a reason such as `connecting`, `no_sentinel` or `circuit_open` |
 | `draining` | a shutdown has begun |
 | `vulnScannerGrype` or `vulnScannerTrivy`, `malwareScannerClamav`, `malwareUpdaterFreshclam` | on a scanner pod: its certificate or its tool has not loaded (ClamAV: also its first signature database), or it drains. A worker reports a missing scanner as degraded |

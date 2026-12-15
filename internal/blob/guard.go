@@ -32,7 +32,7 @@ type Guard struct {
 	conn      string // the connection's id, the label connection of the metrics and the log
 	source    string // the connection's credentials_source, named in the log line of a rejected credential
 	onChange  func(conn string, open bool, err error)
-	fence     *Fence // refuses the deletes of a displaced replica (backup-and-restore.md Q-BAK-134); nil refuses none
+	fence     *Fence // refuses the writes and deletes of a displaced replica (backup-and-restore.md Q-BAK-134, Q-BAK-137); nil refuses none
 
 	mu        sync.Mutex
 	failures  int
@@ -67,8 +67,8 @@ func WithGuardTransitions(f func(conn string, open bool, err error)) GuardOption
 	return func(g *Guard) { g.onChange = f }
 }
 
-// WithGuardFence makes the Guard refuse every delete outside _probe/ once f is displaced, before any request leaves and without
-// touching the circuit (backup-and-restore.md Q-BAK-134).
+// WithGuardFence makes the Guard refuse every write and every delete outside _probe/ once f is displaced, before any request leaves
+// and without touching the circuit (backup-and-restore.md Q-BAK-134, Q-BAK-137): an upload, a part, a copy and a journal object alike.
 func WithGuardFence(f *Fence) GuardOption { return func(g *Guard) { g.fence = f } }
 
 // WithGuardClock replaces the clock; tests use it.
@@ -256,6 +256,9 @@ func (g *Guard) call(op string, f func() error) error {
 
 // Put implements ObjectStore.
 func (g *Guard) Put(ctx context.Context, key string, body io.ReadSeeker, size int64, sum object.Checksum, md object.Metadata) error {
+	if err := g.fence.refuse(key); err != nil {
+		return err
+	}
 	err := g.call("put", func() error { return g.inner.Put(ctx, key, body, size, sum, md) })
 	if err == nil {
 		g.metrics.bytes(g.conn, "up", size)
@@ -265,12 +268,18 @@ func (g *Guard) Put(ctx context.Context, key string, body io.ReadSeeker, size in
 
 // CreateMultipart implements ObjectStore.
 func (g *Guard) CreateMultipart(ctx context.Context, key, algorithm string, md object.Metadata) (id string, err error) {
+	if err := g.fence.refuse(key); err != nil {
+		return "", err
+	}
 	err = g.call("create_multipart", func() (e error) { id, e = g.inner.CreateMultipart(ctx, key, algorithm, md); return })
 	return id, err
 }
 
 // UploadPart implements ObjectStore.
 func (g *Guard) UploadPart(ctx context.Context, key, uploadID string, number int, body io.ReadSeeker, size int64, sum object.Checksum) (p object.Part, err error) {
+	if err := g.fence.refuse(key); err != nil {
+		return object.Part{}, err
+	}
 	err = g.call("upload_part", func() (e error) {
 		p, e = g.inner.UploadPart(ctx, key, uploadID, number, body, size, sum)
 		return
@@ -283,16 +292,25 @@ func (g *Guard) UploadPart(ctx context.Context, key, uploadID string, number int
 
 // CompleteMultipart implements ObjectStore.
 func (g *Guard) CompleteMultipart(ctx context.Context, key, uploadID string, parts []object.Part) error {
+	if err := g.fence.refuse(key); err != nil {
+		return err
+	}
 	return g.call("complete_multipart", func() error { return g.inner.CompleteMultipart(ctx, key, uploadID, parts) })
 }
 
 // AbortMultipart implements ObjectStore.
 func (g *Guard) AbortMultipart(ctx context.Context, key, uploadID string) error {
+	if err := g.fence.refuse(key); err != nil {
+		return err
+	}
 	return g.call("abort_multipart", func() error { return g.inner.AbortMultipart(ctx, key, uploadID) })
 }
 
 // Copy implements ObjectStore.
 func (g *Guard) Copy(ctx context.Context, srcKey, dstKey string, size int64, md object.Metadata) error {
+	if err := g.fence.refuse(dstKey); err != nil {
+		return err
+	}
 	return g.call("copy", func() error { return g.inner.Copy(ctx, srcKey, dstKey, size, md) })
 }
 
@@ -397,6 +415,9 @@ func (g *Guard) Location() (endpoint, bucket string) {
 // CopyFrom implements [BucketCopier] under the breaker; a guarded store without it answers errNoBucketCopy, which is no
 // failure of the store.
 func (g *Guard) CopyFrom(ctx context.Context, srcBucket, srcKey, dstKey string, size int64, md object.Metadata) error {
+	if err := g.fence.refuse(dstKey); err != nil {
+		return err
+	}
 	c, ok := g.inner.(object.BucketCopier)
 	if !ok {
 		return &object.StoreError{Op: "CopyObject", Key: srcKey, Code: "NotImplemented", Status: 501, Kind: object.KindOther, Err: errNoBucketCopy}

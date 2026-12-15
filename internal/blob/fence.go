@@ -16,8 +16,9 @@ import (
 // The fence of a displaced installation (backup-and-restore.md R-BAK-025, Q-BAK-134): a restore that keeps an installation's
 // locations writes its new incarnation into every connection's marker (Q-BAK-133). A replica that still runs on the old database
 // reads its markers at an interval (MarkerWatch); once one names another incarnation it is displaced for the rest of its life: its
-// guards refuse every delete outside _probe/, its readiness check objectStoreMarker fails, and it writes the sign of life that a
-// resume of deletions on the restored installation is refused on (Q-BAK-135).
+// guards refuse every write and every delete outside _probe/, so it uploads nothing and ships no journal entry (Q-BAK-137), its
+// readiness check objectStoreMarker fails, and it writes the sign of life that a resume of deletions on the restored installation is
+// refused on (Q-BAK-135).
 
 // MarkerWatchInterval is how often a replica reads its connections' markers, and how often a displaced replica writes its sign of
 // life: a predecessor deletes at most this long, plus one request in flight, after a restore wrote its marker.
@@ -48,10 +49,11 @@ type Displacement struct {
 	At           time.Time
 }
 
-// ErrDisplaced is the error of a delete a displaced replica's guard refused before any request left (Q-BAK-134). It also answers
-// errors.Is(err, object.ErrCircuitOpen), so every caller stops as it does for a guard that refuses: the collection keeps the copy for
-// a later run, the sweep ends its walk, and nothing is marked deleted.
-var ErrDisplaced = errors.New("this installation was displaced by a restore and deletes nothing")
+// ErrDisplaced is the error of a write or a delete a displaced replica's guard refused before any request left (Q-BAK-134, Q-BAK-137).
+// It also answers errors.Is(err, object.ErrCircuitOpen), so every caller stops as it does for a guard that refuses: the collection keeps
+// the copy for a later run, the sweep ends its walk, nothing is marked deleted, an upload answers 503 with nothing stored, and the
+// journal's shipper keeps the outbox row.
+var ErrDisplaced = errors.New("this installation was displaced by a restore and writes and deletes nothing")
 
 type displacedError struct{ d Displacement }
 
@@ -83,8 +85,8 @@ func (f *Fence) Displaced() (Displacement, bool) {
 	return *d, true
 }
 
-// refuse is the guard's question before a delete: nil while the replica is not displaced or for a key below _probe/, which holds
-// nothing of a database's.
+// refuse is the guard's question before a write or a delete: nil while the replica is not displaced or for a key below _probe/, which
+// holds nothing of a database's: the readiness probe's object and the sign of life stay writable.
 func (f *Fence) refuse(key string) error {
 	d, ok := f.Displaced()
 	if !ok || isProbeKey(key) {
@@ -196,7 +198,7 @@ func (w *MarkerWatch) Tick(ctx context.Context) {
 		}
 		d := Displacement{Connection: c.ID(), Installation: m.InstallationID, Incarnation: m.Incarnation, At: w.o.Now().UTC()}
 		if w.o.Fence.Displace(d) {
-			w.o.Log.Error("the marker of a connection names another installation, connection or incarnation: a restore took this installation's locations over; this replica deletes nothing more and is not ready, stop it (backup-and-restore.md R-BAK-025)",
+			w.o.Log.Error("the marker of a connection names another installation, connection or incarnation: a restore took this installation's locations over; this replica writes and deletes nothing more on its object store and is not ready, stop it (backup-and-restore.md R-BAK-025)",
 				"connection", c.ID(), "marker", m.Key, "markerInstallation", m.InstallationID, "markerConnection", m.ConnectionID,
 				"markerIncarnation", m.Incarnation, "incarnation", w.o.Incarnation)
 		}

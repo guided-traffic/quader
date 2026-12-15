@@ -1820,11 +1820,13 @@ and a resumed restore with another value refuses (exit `6`).
   refuses a marker of another incarnation, also when a GitOps controller brings it back. After claiming a reused location the restore
   waits 90 s (one interval of the marker watch and 30 s) before step 3 looks at its objects. Every restore does this, with or without
   reuse, and so does `quader admin post-restore` for the incarnation of its clean-up.
-- **A predecessor that still runs deletes nothing more**
-  ([Q-BAK-134](#q-bak-134--a-replica-whose-marker-names-another-incarnation-deletes-nothing-and-is-not-ready)). Every replica reads its
-  connections' markers once a minute. Once one names another incarnation, the replica is displaced until it stops: its guards refuse
-  every delete outside `_probe/` before a request leaves, its orphan sweep leaves the connection, its readiness check
-  `objectStoreMarker` fails, and an `ERROR` line names the marker.
+- **A predecessor that still runs writes and deletes nothing more**
+  ([Q-BAK-134](#q-bak-134--a-replica-whose-marker-names-another-incarnation-deletes-nothing-and-is-not-ready),
+  [Q-BAK-137](#q-bak-137--a-displaced-replica-writes-nothing-its-uploads-and-its-journal-objects-are-refused)). Every replica reads
+  its connections' markers once a minute. Once one names another incarnation, the replica is displaced until it stops: its guards refuse
+  every write and every delete outside `_probe/` before a request leaves, so an upload answers `503` and its journal shipper keeps the
+  outbox's rows; its orphan sweep leaves the connection, its readiness check `objectStoreMarker` fails, and an `ERROR` line names the
+  marker.
 - **Resume deletions waits for it**
   ([Q-BAK-135](#q-bak-135--resume-deletions-is-refused-while-a-displaced-installation-still-signals)). A displaced replica writes
   `<prefix>/_probe/predecessor-<incarnation>` on every connection each minute. A resume is refused (`409 predecessor_running`, exit `6`)
@@ -1839,7 +1841,7 @@ sequenceDiagram
     R->>S: step 2: draw incarnation B
     R->>S: claim: _connection names B
     O->>S: watch (each minute): marker names B, not A
-    O-->>O: displaced: no delete, not ready
+    O-->>O: displaced: no write, no delete, not ready
     O->>S: _probe/predecessor-A (each minute)
     R->>R: wait 90 s, then steps 3 to 9
     N->>S: start check: B passes
@@ -1849,8 +1851,9 @@ sequenceDiagram
 
 Acceptance criteria (`TestR_BAK_025_Checks`, `TestR_BAK_025_KeepRules`, `TestR_BAK_025_Finish`,
 `TestR_BAK_025_TheRestoreClaimsTheLocations` in [reuse_test.go](../../internal/backup/restore/reuse_test.go);
-`TestR_BAK_025_TheMarkerNamesTheIncarnation`, `TestR_BAK_025_ADisplacedReplicaDeletesNothing`,
+`TestR_BAK_025_TheMarkerNamesTheIncarnation`, `TestR_BAK_025_ADisplacedReplicaWritesAndDeletesNothing`,
 `TestR_BAK_025_ThePredecessorsSignOfLife` in [fence_test.go](../../internal/blob/fence_test.go);
+`TestR_BAK_025_ADisplacedReplicaShipsNoJournalEntry` in [connections_test.go](../../internal/journal/ship/connections_test.go);
 `TestR_BAK_025_RestoreOntoAnExistingBlobStore` in [restore_reuse_test.go](../../test/integration/backup/restore_reuse_test.go)):
 
 - After the old installation's database is dropped, `--existing-blobs reuse` against its buckets keeps the objects of the blobs present
@@ -1861,6 +1864,8 @@ Acceptance criteria (`TestR_BAK_025_Checks`, `TestR_BAK_025_KeepRules`, `TestR_B
 - An object written into the reused store after step 3 fails the restore with exit `6`; the next pod resumes and finishes.
 - After the restore both markers name the restored incarnation. The old installation's start check is refused, a replica of it that
   still runs is displaced and writes its sign of life, and a resume is refused while that sign is younger than 10 minutes.
+- A displaced replica's upload, part, copy and journal object are refused before a request leaves, its circuit stays closed, the
+  journal's row stays in its outbox, and its readiness probe's object and sign of life are still written.
 
 ### R-BAK-030 · Backup and restore with several object-store connections
 Priority: **P1** · Covers: quader-only
@@ -3865,7 +3870,7 @@ and runs the cleanup rules, and the cleanup rules delete through the collection.
 
 **Choice:** (a). The fence stays for the life of the process, also when the marker changes back. A replica that could not read its
 incarnation at start asks the database each round until it can. The orphan sweep also compares the incarnation when it reads the
-marker before a walk (Q-STOR-262).
+marker before a walk (Q-STOR-262). Extended to every write on 2026-12-15 (Q-BAK-137).
 
 **Cost, measured** on the integration stack's object store, 2026-12-14: one marker read takes 2.0 ms (median of 200,
 5.3 ms at the 99th percentile), a few hundred bytes. With 2 connections and 10 replicas that is 20 reads a minute, about 864,000 a
@@ -3898,6 +3903,31 @@ then. The refusal names the connection and the time of the last sign and says to
 `Predecessors` in [fence.go](../../internal/blob/fence.go), `ResumeAs` and `PredecessorError` in
 [deletions.go](../../internal/maintenance/deletions.go), [system_deletions_api.go](../../internal/api/v1/system_deletions_api.go),
 [deletions-section.ts](../../web/src/app/features/settings/storage/deletions-section.ts).
+
+### Q-BAK-137 · A displaced replica writes nothing: its uploads and its journal objects are refused
+
+Status: **Decided by the development agent** on 2026-12-15 (package SW-24) — selected from the options below; it stands until the owner
+objects. Closes H-3671.
+
+Context: the fence of Q-BAK-134 stopped deletes only. A displaced replica's uploads landed in the restored installation's locations as
+orphans, which its orphan sweep removes once deletions resume (Q-BAK-135), and its journal shipper wrote the old database's entries below
+`_journal/`, which a later restore of the restored installation would replay there (H-3671).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The guard refuses every write outside `_probe/` as it refuses a delete: a put, a multipart upload's start, part, completion and abort, a copy; the journal shipper, which writes through the guard (R-STOR-059), fails the target as for a connection that is down and keeps the row (chosen) | One check in memory per write, at the place every writer passes | A displaced replica fails each write at once, so its clients and its operator see it; no orphan and no sweep; the old database keeps every row; the readiness probe and the sign of life under `_probe/` still pass | Its clients' writes fail until it stops; the shipping job fails each `ship_interval` while the old database still records revocations |
+| (b) Fence the shipper only; it drops a row the fence refuses | The old outbox empties | Uploads keep working | The old database changes because another one was restored, and a row is lost should the restore be abandoned and the marker deleted (Q-BAK-133's way back); the uploads still become orphans |
+| (c) Let it write; the sweep removes the orphans after the resume, the shipper asks the fence before each run | — | — | Bytes and requests nobody keeps, a client that believes it stored something, and a second check beside the guard's |
+
+**Choice:** (a). The refusal answers like an open circuit (`ErrDisplaced` is `ErrCircuitOpen`): an upload falls over to the next
+connection, which refuses as well, and answers `503` with nothing stored; the circuit stays closed and no request leaves. A journal row
+stays as long as the database that recorded it runs displaced; if the restore is abandoned and the old installation starts again, its
+next run ships it.
+
+**Applied in the spec:** R-BAK-025, [operations-and-observability.md](operations-and-observability.md) R-OPS-001 (`objectStoreMarker`),
+[ha-and-helm.md](ha-and-helm.md) R-HA-054. Code: `refuse` in [fence.go](../../internal/blob/fence.go), the writes of
+[guard.go](../../internal/blob/guard.go); tests `TestR_BAK_025_ADisplacedReplicaWritesAndDeletesNothing`,
+`TestR_BAK_025_ADisplacedReplicaShipsNoJournalEntry`.
 
 ## What this does not cover
 
@@ -3997,7 +4027,10 @@ Component: **Resume deletions** on Settings › Storage and `quader admin mainte
 
 ### H-3671 · A displaced replica keeps writing into the restored installation's locations
 
-Component: the fence of Q-BAK-134. Subject: the reused connections and the revocation journal on them. The fence stops deletes only.
+Component: the fence of Q-BAK-134. **Closed on 2026-12-15** by Q-BAK-137: a displaced replica's guards refuse its
+uploads and its journal objects as they refuse its deletes; its outbox keeps the rows. What it wrote before the watch read the claim
+(up to a minute and a request in flight) lies before step 3, which the restore's wait of Q-BAK-133 covers. The text as it was found:
+the reused connections and the revocation journal on them. The fence stopped deletes only.
 A displaced worker that still runs jobs uploads what they fetch, and its journal shipper writes the old database's entries below
 `_journal/`. The uploads are orphans for the restored installation, which its sweep removes after the resume (Q-BAK-135 holds the
 resume while the writer signals). A journal entry stays: a later restore of the restored installation replays it, and the replay

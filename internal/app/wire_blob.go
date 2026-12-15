@@ -84,8 +84,8 @@ func (a *App) wireBlob(ctx context.Context, keys keysArea, pg postgresArea, au a
 		hist.Circuit(conn, open, err)
 		released.Circuit(conn, open, err)
 	}
-	// The fence of a replica a restore displaced (backup-and-restore.md Q-BAK-134): every connection's guard asks it before a delete,
-	// the marker watch below sets it.
+	// The fence of a replica a restore displaced (backup-and-restore.md Q-BAK-134, Q-BAK-137): every connection's guard asks it before a
+	// write and a delete, the journal's shipper among the writers, and the marker watch below sets it.
 	fence := &blob.Fence{}
 	clients := map[string]*s3.Client{}
 	var list []*blob.Connection

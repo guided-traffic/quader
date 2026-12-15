@@ -420,9 +420,11 @@ source's registry tokens ([oci-registry.md](oci-registry.md#keys)); the copy acc
   before anything of the restored installation runs there (`TestR_BAK_025_RestoreOntoAnExistingBlobStore`).
 - **The old installation is shut out.** Before step 3 the restore writes its new incarnation into every connection's marker and waits
   90 s ([claim.go](../../internal/backup/restore/claim.go)). A replica of the old installation reads the change within a minute, refuses
-  every delete outside `_probe/` and fails its readiness; its next start is refused ([fence.go](../../internal/blob/fence.go),
-  [startcheck.go](../../internal/blob/startcheck.go), `TestR_BAK_025_ADisplacedReplicaDeletesNothing`). Who can write the marker with
-  the runtime credential can do the same to a running installation; that stops its deletions, not its reads or writes.
+  every write and every delete outside `_probe/`, its uploads and its journal objects included, and fails its readiness; its next start
+  is refused ([fence.go](../../internal/blob/fence.go), [startcheck.go](../../internal/blob/startcheck.go),
+  `TestR_BAK_025_ADisplacedReplicaWritesAndDeletesNothing`, `TestR_BAK_025_ADisplacedReplicaShipsNoJournalEntry`). Who can write the
+  marker with the runtime credential can do the same to a running installation: that stops its writes and deletions, not its reads, and
+  needs no more than that credential already allows (it can delete every object).
 
 ## The version repair of a platform restore
 
@@ -484,8 +486,6 @@ The mechanisms of this page add:
 - [H-566](../spec/backup-and-restore.md#h-566--the-drill-uses-one-s3-login-for-the-blob-store-the-backup-target-and-the-restore): the drill uses one S3 login for the blob store, the backup target and the restore.
 - [H-567](../spec/backup-and-restore.md#h-567--hand-written-journal-objects-are-tried-at-replay-level-not-through-the-restore-job-on-a-cluster): hand-written journal objects are tried at replay level, not through the restore Job on a cluster.
 - [H-568](../spec/backup-and-restore.md#h-568--the-restore-across-releases-and-across-postgresql-major-versions-is-not-run-by-the-drill): the restore across releases and across PostgreSQL major versions is not run by the drill.
-- [H-3671](../spec/backup-and-restore.md#h-3671--a-displaced-replica-keeps-writing-into-the-restored-installations-locations): a displaced
-  replica keeps writing into the restored installation's locations.
 - [H-2883](#h-2883--a-copy-restored-from-a-backup-accepts-the-originals-quader-tokens): a copy restored from a backup accepts the
   original's Quader tokens.
 
