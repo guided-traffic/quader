@@ -74,7 +74,7 @@ test('R-CUR-018 R-CUR-015 a reader looks a package up and asks for it, a Maintai
     await expectAccessible(alice.page, 'tab Upstream, a package looked up by a reader');
   });
 
-  await test.step('alice asks for the package with a note; her requests list it as open', async () => {
+  await test.step('alice asks for the package with a note; her requests list it as waiting for a decision', async () => {
     await alice.page.getByRole('button', { name: 'Request every version' }).click();
     const dialog = alice.page.getByRole('dialog', { name: `Request ${pkg}`, exact: true });
     await dialog.getByLabel('Why you need it (optional)').fill('For the journey of the tab Upstream.');
@@ -83,7 +83,7 @@ test('R-CUR-018 R-CUR-015 a reader looks a package up and asks for it, a Maintai
     await expect(alice.page.getByText(`Your request for ${pkg} is sent to those who may allow it.`)).toBeVisible();
     const mine = alice.page.getByTestId('upstream-requests');
     await expect(mine.getByRole('heading', { name: /^Your requests/ })).toBeVisible();
-    await expect(mine.getByRole('listitem').filter({ hasText: pkg })).toContainText('Open');
+    await expect(mine.getByRole('listitem').filter({ hasText: pkg })).toContainText('Waiting for a decision');
   });
 
   await test.step('bob sees the request set apart with alice\'s note and allows the package', async () => {
