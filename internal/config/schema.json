@@ -3187,7 +3187,7 @@
           "properties": {
             "max_in_flight": {
               "default": 256,
-              "description": "Calls the scan controller, the one job malware-scan of the installation, has open at most, whatever the replicas offer: the replicas the host of malware.scanner.url lists times malware.scanner.slots, one slot kept for blobs a download waits for (R-MAL-004, R-MAL-038). It bounds the worker, not the scanning; 256 is 128 replicas of the default 2 slots.",
+              "description": "Calls the scan controller, the one job malware-scan of the installation, has open at most, whatever the replicas offer: the replicas the host of malware.scanner.url lists times malware.scanner.slots, one slot kept for blobs a download waits for (R-MAL-004, R-MAL-038). Model checks that outlast their calls have as many places again (Q-MAL-163). It bounds the worker, not the scanning; 256 is 128 replicas of the default 2 slots.",
               "maximum": 4096,
               "minimum": 1,
               "type": "integer",

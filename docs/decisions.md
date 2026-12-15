@@ -5234,14 +5234,40 @@ keeps the judgments of its first 4,096 distinct imports ([Q-MAL-160](spec/malwar
 
 **Consequences.** A crafted pickle ends `model_unreadable` after at most about 30 s on the development machine, the same verdict on every
 worker; refused under **Only checked artifacts can be downloaded**, served otherwise. A data pickle of more than about 134 million objects
-ends the same way. The row still keeps its slot until the walk ends
-([H-3666](security/malware-scanning.md#h-3666--a-crafted-pickle-holds-a-scan-slot-for-up-to-half-a-minute-after-its-call-ended)).
+ends the same way. The row kept its replica's slot until the walk ended, until
+[ADR-622](#adr-622--a-model-check-that-outlasts-its-call-frees-the-replicas-slot).
 
 **Alternatives considered.** A deadline of the walk's own whose end is `past_bound` (the verdict would depend on the worker and its
 load); a bound per stream (a tar's entries multiply it); freeing the replica's slot when ClamAV answers and running the walks under a
 budget of their own (a second capacity to configure and show, for a hold the bound already caps).
 
 **Spec:** [malware-scanning.md](spec/malware-scanning.md) R-MAL-044, Q-MAL-160, Q-MAL-161.
+
+### ADR-622 · A model check that outlasts its call frees the replica's slot
+
+**Status:** Decided by the development agent on 2026-12-15, building package LO-83
+([Q-MAL-163](spec/malware-scanning.md#q-mal-163--a-model-check-that-outlasts-its-call-waits-in-a-place-of-its-own)); it stands until the
+owner objects.
+
+**Context.** ClamAV's call and the model check run beside each other on the worker. The row kept its call's place and its replica's slot
+until both had ended, and a blob above `malware.max_size` took a call's place for its check alone, so a crafted pickle that walks to the
+bound of ADR-563 (about 30 s) held an idle replica and the next upload's call waited that long. ADR-563 left this because a budget of the
+walks' own looked like a second capacity to configure and show.
+
+**Decision.** When ClamAV answers, the call's place and the replica's slot are freed and a check still running ends in a place of the
+model checks. There are as many as the calls' places, `min(capacity, max_in_flight)`; a blob above `max_size` takes one too. While they
+are taken, a check keeps its call's place as before. The walk also ends with its check's context, as a read that failed
+([Q-MAL-162](spec/malware-scanning.md#q-mal-162--a-walk-ends-with-its-checks-context-as-a-read-that-failed)).
+
+**Consequences.** One crafted pickle holds no replica; a burst of more than the places still holds call places
+([H-3733](security/malware-scanning.md#h-3733--a-burst-of-crafted-pickles-more-than-the-controllers-calls-holds-the-lane-new-up-to-half-a-minute)).
+No setting is added. A worker walks at most twice as many files at once as it has calls. Every verdict stays the file's.
+
+**Alternatives considered.** Ending the walk with ClamAV's call (the verdict would depend on ClamAV's time, and a model file ClamAV does
+not read whole would lose its clean verdict); places bounded by `max_in_flight` alone (a worker of one replica would walk up to 256 files
+at once).
+
+**Spec:** [malware-scanning.md](spec/malware-scanning.md) R-MAL-038, R-MAL-044, Q-MAL-162, Q-MAL-163.
 
 ### ADR-574 · A chart's files are kept in one replica cache by the archive's digest, which the OCI and the Helm data ports share
 
@@ -16641,10 +16667,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MAL
 
-130 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
+132 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
 
 <details>
-<summary>Q-MAL: 130 questions</summary>
+<summary>Q-MAL: 132 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16778,6 +16804,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-159](spec/malware-scanning.md#q-mal-159--a-compressed-joblib-file-is-read-inside) | A compressed joblib file is read inside | Decided by the development agent on 2026-12-14 in building package RS-23 | (a) A container of joblib's whose decompressed first bytes begin a pickle is walked as one, bounded by `max_uncompressed_size` | — |
 | [Q-MAL-160](spec/malware-scanning.md#q-mal-160--a-walk-judges-each-of-its-first-4096-distinct-imports-once-and-searches-the-list-as-one) | A walk judges each of its first 4,096 distinct imports once, and searches the list as one | Decided by the development agent on 2026-12-14 in building package RS-39 | (a) The seven groups searched as one sorted list, and the judgment of each of a walk's first 4,096 distinct imports of up to 64 bytes kept | [ADR-563](#adr-563--the-model-checks-walk-is-bounded-by-its-opcodes-not-by-a-time) |
 | [Q-MAL-161](spec/malware-scanning.md#q-mal-161--a-check-walks-at-most-227-opcodes-of-one-blob) | A check walks at most 2^27 opcodes of one blob | Decided by the development agent on 2026-12-14 in building package RS-39 | (a) At most 2^27 opcodes of one blob, every stream and both readings of a joblib file together; beyond it `past_bound` | [ADR-563](#adr-563--the-model-checks-walk-is-bounded-by-its-opcodes-not-by-a-time) |
+| [Q-MAL-162](spec/malware-scanning.md#q-mal-162--a-walk-ends-with-its-checks-context-as-a-read-that-failed) | A walk ends with its check's context, as a read that failed | Decided by the development agent on 2026-12-15 in building package LO-83 | (a) The walk looks at the context every 65,536 opcodes and ends with its error | [ADR-563](#adr-563--the-model-checks-walk-is-bounded-by-its-opcodes-not-by-a-time), [ADR-622](#adr-622--a-model-check-that-outlasts-its-call-frees-the-replicas-slot) |
+| [Q-MAL-163](spec/malware-scanning.md#q-mal-163--a-model-check-that-outlasts-its-call-waits-in-a-place-of-its-own) | A model check that outlasts its call waits in a place of its own | Decided by the development agent on 2026-12-15 in building package LO-83 | (a) When ClamAV answers, the call's place and the replica's slot are freed and the check ends in a place of the model checks, as many as the calls' places; a blob above `max_size` takes one too; while they are taken, the check keeps its call's place | [ADR-563](#adr-563--the-model-checks-walk-is-bounded-by-its-opcodes-not-by-a-time), [ADR-622](#adr-622--a-model-check-that-outlasts-its-call-frees-the-replicas-slot) |
 
 </details>
 
