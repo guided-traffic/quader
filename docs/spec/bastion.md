@@ -7156,8 +7156,8 @@ Priority: **P1** · Covers: quader-only
   holds or newly does, a base URL that moved) and starts a run when they differ, none when they agree
   ([Q-BAS-496](#q-bas-496--a-replica-that-claims-jobs-starts-a-run-at-its-start-only-when-the-store-differs-from-what-a-run-would-leave)).
 - **The reconciliation.** The task `bastion-catalogue` runs the same job every hour (`41 * * * *`, `maintenance.tasks.bastion-catalogue`,
-  R-OPS-019), so a change a trigger missed stays at most an hour. A run renders only what changed: a unit (a package, a generic repository)
-  is rendered again only when its fingerprint differs from the one it was rendered at. The fingerprint is read from the database in one
+  R-OPS-019), so a change a trigger missed stays at most an hour. A run renders only what changed: a unit (a package, a generic repository,
+  a Terraform version's documentation, [Q-BAS-586](#q-bas-586--a-terraform-versions-documentation-is-a-unit-of-its-own)) is rendered again only when its fingerprint differs from the one it was rendered at. The fingerprint is read from the database in one
   statement per run, not rendered: the package's revision and versions, its findings (status, severity, what the page shows of them), its
   files' verdicts and releases, the Debian contents' state, its signatures with their trust, the Ansible documentation built for it, its
   image scans' outcome, the runtimes its versions declare with the digest of the lines of the end-of-life data that have ended
@@ -7202,7 +7202,10 @@ a rescan also writes the versions' states and the moved files' descriptions (`ve
 `include=refs` and `include=declaredSize` (`versions` of builder.go; revision `catalogue/5`). *Built on 2026-12-15 (SW-52):* the
 search words of a documentation entry hold the words of its search text beside the lexemes (Q-BAS-418; revision `catalogue/6`). *Built on
 2026-12-15 (LO-51):* a Terraform provider version's documentation set in the fingerprint and a Terraform version's documentation among
-the documents (Q-BAS-584; revision `catalogue/7`).
+the documents (Q-BAS-584; revision `catalogue/7`). *Built on 2026-12-15 (LO-51 rework):* a Terraform version's documentation is a unit of
+its own, `tfdocs/<package>/<version>`, by the statement `BastionCatalogueTerraformDocFacts`, rendered after the packages (`versionDocs`,
+`runUnits` of builder.go; Q-BAS-586; revision `catalogue/8`); unit `TestR_BAS_105_ATerraformVersionsDocumentationIsAUnitOfItsOwn`
+(milliseconds, two packages with three pages of a few bytes).
 
 Acceptance criteria:
 
@@ -7944,9 +7947,10 @@ The priority is the one of R-BAS-101 to R-BAS-120.
 - **A Terraform version's documentation** ([Q-BAS-584](#q-bas-584--a-terraform-versions-documentation-travels-in-the-catalogue-as-an-ansible-collections-does)),
   by the same rule and its own announcement: a provider's index (`GET …/provider-docs`) where the version carries
   `metadata.providerDocs`, and every page the index lists; a module's submodule or example (`GET …/module-views/<kind>/<name>`) for each
-  path of `metadata.moduleDocs.views`. A module's README is the version's README. A provider's documentation set, which a remote fetches
-  after the version and fills over its runs (formats/terraform.md R-TF-024), is in the package's fingerprint, so its arrival renders the
-  package again.
+  path of `metadata.moduleDocs.views`. A module's README is the version's README. A version's documentation is a unit of its own
+  ([Q-BAS-586](#q-bas-586--a-terraform-versions-documentation-is-a-unit-of-its-own)): a provider's set, which a remote fetches after the version and fills over its runs
+  (formats/terraform.md R-TF-024), is rendered when it changes and never because its package renders; the package's fingerprint reads only
+  what the version's document says of it (its source, pages and listed pages). The index keeps its `builtAt`, which moves with the set.
 - **The tree only where the version announces it** ([Q-BAS-574](#q-bas-574--the-builder-asks-for-a-versions-documentation-tree-only-where-the-version-announces-it)).
   The builder asks `GET …/docs` only of a version whose answer carries `metadata.docs`; the main installation gives that member exactly
   where the tree's operation answers (R-ANS-036, Q-API-263), so no version of a format without the operation is asked.
@@ -7964,8 +7968,9 @@ The priority is the one of R-BAS-101 to R-BAS-120.
   from the build information, [api-and-ui.md](api-and-ui.md) R-UI-008, so a library upgrade renders every unit again), the renderer's version and the Ansible markup
   converter's (`docgen.MarkupVersion`): the main installation converts on every read, so no stored fact changes with them, and a change
   renders every document again (W-35's D1). A package's fingerprint reads the documentation built for each version (its generator, its
-  entries and its bytes; a Terraform provider version's set: its source, pages, listed and ignored pages, licence and build), so a rebuild
-  that changes the search words renders the package again. The builder's revision is `catalogue/7`.
+  entries and its bytes), so a rebuild that changes the search words renders the package again; a Terraform version's documentation
+  unit reads its provider's set (source, pages, listed and ignored pages, licence and build) and its module's views (Q-BAS-586). The
+  builder's revision is `catalogue/8`.
 
 *Built on 2026-11-26 (W-35's P11):* `publicWiki`, `withoutWiki`, `TreeWithSearchWords` and `SearchWords` of
 [builder.go](../../internal/bastionmain/catalogue/builder.go), `DocSearchWords` of [store.go](../../internal/bastionmain/catalogue/store.go),
@@ -7990,7 +7995,7 @@ Acceptance criteria:
   two pages with docs on and a public wiki; none of them, and neither `metadata.moduleDocs` nor `metadata.providerDocs`, with docs off or
   an internal wiki; 0.3 s).
 - Unit (web, [bastion.docs.spec.ts](../../web/src/bastion/bastion.docs.spec.ts), milliseconds): `R-BAS-124 a Terraform version's index,
-  page and view are read from the catalogue with their times, and a missing index is none`.
+  page and view are read from the catalogue as kept, without the version's state, and a missing index is none`.
 - Integration (area `bastion`, inside `TestR_BAS_104_TheCatalogueFollowsPublishesLevelsAndTheSwitch`, no world of its own): the npm
   READMEs are in the catalogue and their versions announce them; docs off leaves no README and no version that announces one; docs on
   again with the npm repositories' wiki internal, a run that started after both builds none either (two runs, 6.9 s of the case,
@@ -18755,8 +18760,8 @@ one format holds for every format ([rules.md](../projektplan/rules.md), the owne
 
 **Choice:** (a). The builder asks only where the version announces it (Q-BAS-574's rule): the index where `metadata.providerDocs` is an
 object, a view for each path of `metadata.moduleDocs.views`; a version without docs on and a public wiki carries neither member
-(Q-BAS-417). A provider's documentation set, which a remote fetches after the version (R-TF-024), enters the package's fingerprint, so a
-set that arrives or grows renders the package again. **Applied in the spec:** R-BAS-103, R-BAS-124.
+(Q-BAS-417). *Amended on 2026-12-15 by Q-BAS-586:* a version's documentation is a unit of its own, so a set that arrives or grows
+renders that set and not the package. **Applied in the spec:** R-BAS-103, R-BAS-124.
 
 ### Q-BAS-585 · The package search at a Bastion finds a provider by a resource's name in its newest version's index
 
@@ -18775,6 +18780,31 @@ Bastion's search matched the name, the description and the keywords alone.
 | (c) Not built | — | — | `aws_s3_bucket` finds nothing at a Bastion |
 
 **Choice:** (a). **Applied in the spec:** R-BAS-125.
+
+### Q-BAS-586 · A Terraform version's documentation is a unit of its own
+
+Status: **Decided by the development agent** on 2026-12-15, building package LO-51 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-BAS-105, R-BAS-124, Q-BAS-584. A provider version's documentation set holds up to 5,000 pages (R-TF-023's bound) and a
+remote fetches one for every version it holds (R-TF-024). Rendered with its package, every render of the package (a new version, a
+finding, a set of another version that grows) read every page of every version again: a package of 20 versions with full sets is up to
+100,000 reads at one finding.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A unit per Terraform version's documentation, `tfdocs/<package>/<version>`, by its own fingerprint (chosen) | The statement `BastionCatalogueTerraformDocFacts` reads per version its provider set's head and its module views' paths and stored sizes; the unit reads the version's document for its announcement and its holders, then its index, pages and views | A package render reads no page; a set renders when it changes, alone | One more statement per run; the index keeps its `builtAt`, since the unit has no version state |
+| (b) Keep the documentation in the package's unit | — | No new unit | Every package render reads every page of every version |
+| (c) A unit per page | — | The finest change | A fingerprint per page read at every run (up to 5,000 per version), for sets that change whole |
+
+**Choice:** (a). The documentation units run after the package units, so a path a package held before `catalogue/8` is the documentation
+unit's before that unit writes it. The bound: a unit holds at most 5,002 documents (an index, 5,000 pages, or a module's at most 64 views,
+00271), and a package has one unit per version with a set or a view. *Measured once on 2026-12-15* (the builder over the in-memory store,
+the main installation's answers served from memory, so the main installation's own cost of a read is not in it; a synthetic provider
+version of 1,500 pages of 6.1 KB, 9.4 MB read, 11.9 MB kept; best of 5 runs on the development machine): one package render read 1,520
+documents and 9,438,368 bytes in 129 ms before, and 19 documents and 747 bytes in 0.28 ms after; one render of the version's documentation
+reads 1,513 documents and 9,438,320 bytes in 80 ms, where before a change of the set rendered the package, at the package's 129 ms and
+1,520 reads. **Applied in the spec:** R-BAS-105, R-BAS-124, Q-BAS-584.
 
 ## What this does not cover
 

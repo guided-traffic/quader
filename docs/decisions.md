@@ -15077,10 +15077,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-488 questions on [spec/bastion.md](spec/bastion.md).
+489 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 488 questions</summary>
+<summary>Q-BAS: 489 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15572,6 +15572,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-583](spec/bastion.md#q-bas-583--a-handover-whose-request-ended-before-its-read-counts-abandoned-and-tells-no-connection) | A handover whose request ended before its read counts abandoned and tells no connection | Decided by the development agent on 2026-12-15, building package LO-50 | (a) The outcome `abandoned` in `quader_bastion_handovers_total` and the request log's `bastion_handover`; not in the connection's account nor the alert | — |
 | [Q-BAS-584](spec/bastion.md#q-bas-584--a-terraform-versions-documentation-travels-in-the-catalogue-as-an-ansible-collections-does) | A Terraform version's documentation travels in the catalogue as an Ansible collection's does | Decided by the development agent on 2026-12-15, building package LO-51 | (a) Every version's index, every page it lists and every view, by the version's announcement | — |
 | [Q-BAS-585](spec/bastion.md#q-bas-585--the-package-search-at-a-bastion-finds-a-provider-by-a-resources-name-in-its-newest-versions-index) | The package search at a Bastion finds a provider by a resource's name in its newest version's index | Decided by the development agent on 2026-12-15, building package LO-51 | (a) The names of the newest version's index, whole and in lower case, while docs is on and the index's repository has a public wiki, ranked below every other match | — |
+| [Q-BAS-586](spec/bastion.md#q-bas-586--a-terraform-versions-documentation-is-a-unit-of-its-own) | A Terraform version's documentation is a unit of its own | Decided by the development agent on 2026-12-15, building package LO-51 | (a) A unit per Terraform version's documentation, `tfdocs/<package>/<version>`, by its own fingerprint | — |
 
 </details>
 

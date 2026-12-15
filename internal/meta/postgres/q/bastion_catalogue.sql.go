@@ -267,12 +267,10 @@ SELECT r.format, p.name,
                      FROM ansible_version_docs vd WHERE vd.repo_id = p.repo_id AND vd.name = p.name), '') || '/' ||
          COALESCE((SELECT string_agg(af.version || ' ' || af.state, ',' ORDER BY af.version)
                      FROM ansible_doc_fetches af WHERE af.repo_id = p.repo_id AND af.name = p.name), '') || '/' ||
-         -- A Terraform provider version's documentation set (bastion.md Q-BAS-584): a remote fetches it after the version and adds
-         -- pages over its runs (formats/terraform.md R-TF-024), and a publish replaces it whole, so its head and its build renders the
-         -- package again.
-         COALESCE((SELECT string_agg(ds.version || ' ' || ds.source || ' ' || ds.pages::text || ' ' || ds.listed::text || ' '
-                                     || ds.ignored::text || ' ' || ds.license || ' ' || ds.license_url || ' '
-                                     || extract(epoch FROM ds.built_at)::text, ',' ORDER BY ds.version)
+         -- What a Terraform provider version's document says of its documentation set (metadata.providerDocs: its source, its pages
+         -- and those its index lists, bastion.md Q-BAS-584); the set itself is a unit of its own (BastionCatalogueTerraformDocFacts).
+         COALESCE((SELECT string_agg(ds.version || ' ' || ds.source || ' ' || ds.pages::text || ' ' || ds.listed::text,
+                                     ',' ORDER BY ds.version)
                      FROM tf_doc_sets ds WHERE r.format = 'terraform' AND ds.repo_id = p.repo_id AND ds.name = p.name), '') || '/' ||
          COALESCE((SELECT string_agg(encode(vs.digest, 'hex') || ' ' || vs.state || ' ' || vs.os_eosl::text || ' ' || vs.packages::text
                                      || ' ' || vs.java_archives::text, ','
@@ -596,6 +594,57 @@ func (q *Queries) BastionCatalogueSweep(ctx context.Context) (int64, error) {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const bastionCatalogueTerraformDocFacts = `-- name: BastionCatalogueTerraformDocFacts :many
+SELECT v.name, v.version,
+       md5(string_agg(
+         v.repo_id::text || ' ' ||
+         EXISTS (SELECT 1 FROM packages p JOIN package_versions pv ON pv.package_id = p.id AND pv.trashed_at IS NULL
+                  WHERE p.repo_id = v.repo_id AND p.name = v.name AND pv.version = v.version)::text || ' ' ||
+         COALESCE((SELECT ds.source || ' ' || ds.pages::text || ' ' || ds.listed::text || ' ' || ds.ignored::text || ' '
+                          || ds.license || ' ' || ds.license_url || ' ' || extract(epoch FROM ds.built_at)::text
+                     FROM tf_doc_sets ds WHERE ds.repo_id = v.repo_id AND ds.name = v.name AND ds.version = v.version), '') || ' ' ||
+         COALESCE((SELECT string_agg(mv.path || ' ' || COALESCE(pg_column_size(mv.readme), 0)::text || ' '
+                                     || COALESCE(pg_column_size(mv.interface), 0)::text, ',' ORDER BY mv.path)
+                     FROM tf_module_views mv WHERE mv.repo_id = v.repo_id AND mv.name = v.name AND mv.version = v.version), ''),
+         '|' ORDER BY v.repo_id)) AS fingerprint
+  FROM tf_versions v
+ WHERE EXISTS (SELECT 1 FROM tf_doc_sets ds WHERE ds.repo_id = v.repo_id AND ds.name = v.name AND ds.version = v.version)
+    OR EXISTS (SELECT 1 FROM tf_module_views mv WHERE mv.repo_id = v.repo_id AND mv.name = v.name AND mv.version = v.version)
+ GROUP BY v.name, v.version
+`
+
+type BastionCatalogueTerraformDocFactsRow struct {
+	Name        string
+	Version     string
+	Fingerprint string
+}
+
+// The fingerprint of every Terraform version's documentation by its package's name and its version (bastion.md R-BAS-105, Q-BAS-586),
+// over every repository that holds it: a unit of its own, so that a set of up to 5,000 pages is rendered when it changes and never
+// because its package renders. A provider version's set by its head (a remote fetches it after the version and adds pages over its
+// runs, formats/terraform.md R-TF-024, and a publish replaces it whole, so its build time moves with every change), a module version's
+// views by their paths and the stored size of their README and interface (a reindex fills the interface), and whether the version is
+// live, so that its trash takes its documentation. Only versions with a set or a view have a row.
+func (q *Queries) BastionCatalogueTerraformDocFacts(ctx context.Context) ([]BastionCatalogueTerraformDocFactsRow, error) {
+	rows, err := q.db.Query(ctx, bastionCatalogueTerraformDocFacts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BastionCatalogueTerraformDocFactsRow{}
+	for rows.Next() {
+		var i BastionCatalogueTerraformDocFactsRow
+		if err := rows.Scan(&i.Name, &i.Version, &i.Fingerprint); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const bastionCatalogueUnitDelete = `-- name: BastionCatalogueUnitDelete :exec

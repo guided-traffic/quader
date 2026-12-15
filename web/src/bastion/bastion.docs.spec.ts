@@ -82,7 +82,7 @@ describe('The documentation at a Bastion (R-UI-232)', () => {
     await expect(short).rejects.toMatchObject({ status: 422 });
   });
 
-  it("R-BAS-124 a Terraform version's index, page and view are read from the catalogue with their times, and a missing index is none", async () => {
+  it("R-BAS-124 a Terraform version's index, page and view are read from the catalogue as kept, without the version's state, and a missing index is none", async () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -96,11 +96,9 @@ describe('The documentation at a Bastion (R-UI-232)', () => {
     const version = `/ui/data/v1/packages/${ID}/versions/1.0.0`;
     const builtAt = '2026-12-15T10:00:00Z';
 
-    // The builder took the index's builtAt out into the version's state (R-BAS-103); the read puts it back.
+    // The documentation is a unit of its own whose index keeps its builtAt (Q-BAS-586): no version state is read.
     const index = reads.providerDocs(ID, '1.0.0');
-    backend.expectOne(`${version}/provider-docs`).flush({ repository: 'it/tf', source: 'publish', pages: 1, groups: [] });
-    await turn();
-    backend.expectOne(`${version}/state`).flush({ times: { providerDocs: { '/builtAt': builtAt } } });
+    backend.expectOne(`${version}/provider-docs`).flush({ repository: 'it/tf', source: 'publish', pages: 1, builtAt, groups: [] });
     expect(await index).toMatchObject({ repository: 'it/tf', builtAt });
 
     const page = reads.providerDocPage(ID, '1.0.0', 'resources', 'item');
@@ -115,6 +113,8 @@ describe('The documentation at a Bastion (R-UI-232)', () => {
     const none = reads.providerDocs(ID, '2.0.0');
     backend.expectOne(`/ui/data/v1/packages/${ID}/versions/2.0.0/provider-docs`).flush({ code: 'not_found' }, notFound);
     expect(await none).toBeNull();
+    await turn();
+    backend.expectNone(`${version}/state`);
   });
 
   it("R-UI-232 a project's search finds the documentation's entries below its packages, each opening its page, and only while docs is on", async () => {

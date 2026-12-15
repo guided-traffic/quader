@@ -175,12 +175,12 @@ export class BastionPackageReads extends PackageReads {
 
   /**
    * A Terraform provider version's documentation index (formats/terraform.md R-TF-023), which the catalogue keeps with every page it lists
-   * while docs is on and the wiki is public (bastion.md Q-BAS-584); none otherwise, as the main installation answers.
+   * while docs is on and the wiki is public (bastion.md Q-BAS-584); none otherwise, as the main installation answers. The documentation
+   * is a unit of its own that keeps the index's builtAt (Q-BAS-586), so no version state is read for it.
    */
   override async providerDocs(packageId: string, version: string): Promise<TerraformProviderDocIndex | null> {
     try {
-      const index = this.data.get<TerraformProviderDocIndex>(`${versionPath(packageId, version)}/provider-docs`);
-      return await this.times.with(packageId, version, 'providerDocs', index);
+      return await this.data.get<TerraformProviderDocIndex>(`${versionPath(packageId, version)}/provider-docs`);
     } catch (e) {
       if (missing(e)) return null;
       throw e;
@@ -188,14 +188,12 @@ export class BastionPackageReads extends PackageReads {
   }
 
   override providerDocPage(packageId: string, version: string, kind: string, slug: string): Promise<TerraformProviderDocPage> {
-    const page = this.data.get<TerraformProviderDocPage>(`${versionPath(packageId, version)}/provider-docs/${seg(kind)}/${seg(slug)}`);
-    return this.times.with(packageId, version, 'providerDocPage', page);
+    return this.data.get<TerraformProviderDocPage>(`${versionPath(packageId, version)}/provider-docs/${seg(kind)}/${seg(slug)}`);
   }
 
   /** A Terraform module's submodule or example with its README (R-TF-022), kept as the provider's pages are. */
   override moduleView(packageId: string, version: string, kind: TerraformModuleViewKind, name: string): Promise<TerraformModuleView> {
-    const view = this.data.get<TerraformModuleView>(`${versionPath(packageId, version)}/module-views/${seg(kind)}/${seg(name)}`);
-    return this.times.with(packageId, version, 'moduleView', view);
+    return this.data.get<TerraformModuleView>(`${versionPath(packageId, version)}/module-views/${seg(kind)}/${seg(name)}`);
   }
 
   override async namespace(): Promise<PackageNamespace> {

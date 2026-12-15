@@ -104,6 +104,9 @@ type Store interface {
 	PackageFacts(ctx context.Context) (map[PackageKey]Facts, error)
 	// RepositoryFacts answers the facts of every repository of the formats by its qualified name.
 	RepositoryFacts(ctx context.Context, formats []string) (map[string]Facts, error)
+	// TerraformDocFacts answers the fingerprint of every Terraform version's documentation (a provider's set, a module's views) by
+	// the package's name and the version (Q-BAS-586): what the unit of the version's documentation is rendered by.
+	TerraformDocFacts(ctx context.Context) (map[string]map[string]string, error)
 	// DocSearchWords answers the words of the search vector of every entry of a version's documentation in the repository
 	// "<project>/<repo>" by "<type>/<name>" (formats/ansible.md R-ANS-036): what the tree's searchWords are made of (R-BAS-124).
 	DocSearchWords(ctx context.Context, repository, name, version string) (map[string][]string, error)
@@ -322,6 +325,22 @@ func (s *DB) RepositoryFacts(ctx context.Context, formats []string) (map[string]
 		rows, err := qs.BastionCatalogueRepositoryFacts(ctx, formats)
 		for _, r := range rows {
 			out[r.Repository] = Facts{Content: r.Fingerprint, Checks: r.Checks}
+		}
+		return err
+	})
+	return out, err
+}
+
+// TerraformDocFacts implements [Store].
+func (s *DB) TerraformDocFacts(ctx context.Context) (map[string]map[string]string, error) {
+	out := map[string]map[string]string{}
+	err := s.read(ctx, func(qs *q.Queries) error {
+		rows, err := qs.BastionCatalogueTerraformDocFacts(ctx)
+		for _, r := range rows {
+			if out[r.Name] == nil {
+				out[r.Name] = map[string]string{}
+			}
+			out[r.Name][r.Version] = r.Fingerprint
 		}
 		return err
 	})

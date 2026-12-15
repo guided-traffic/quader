@@ -36,7 +36,7 @@ const CodeAnonymousRefused = "anonymous_requests_refused"
 
 // revision is the builder's own part of every fingerprint: a change of what the builder makes of an answer (the strip, the paths)
 // raises it, and every registration's catalogue is rendered again at its next run.
-const revision = "catalogue/7"
+const revision = "catalogue/8"
 
 // indexPage is the number of packages of one page of the index (index/<n>).
 const indexPage = 100
@@ -450,6 +450,10 @@ func (r *run) units(ctx context.Context, repos []repo) error {
 	if err != nil {
 		return err
 	}
+	tfDocs, err := store.TerraformDocFacts(ctx)
+	if err != nil {
+		return err
+	}
 	kept, err := store.Units(ctx, id)
 	if err != nil {
 		return err
@@ -459,14 +463,7 @@ func (r *run) units(ctx context.Context, repos []repo) error {
 		return err
 	}
 	want := map[string]bool{"": true}
-	type task struct {
-		unit string
-		fp   []byte
-		// lists: what of the unit carries a check is rendered (renderLists), and the rest of what it holds is kept.
-		lists bool
-		do    func(context.Context) ([]rendered, error)
-	}
-	var tasks []task
+	var tasks, docTasks []task
 	for _, e := range entries {
 		want[e.ID] = true
 		f := facts[PackageKey{Format: e.Format, Name: e.Name}]
@@ -476,6 +473,21 @@ func (r *run) units(ctx context.Context, repos []repo) error {
 			tasks = append(tasks, task{unit: e.ID, fp: fp, lists: true, do: func(ctx context.Context) ([]rendered, error) { return r.lists(ctx, e) }})
 		case renderAll:
 			tasks = append(tasks, task{unit: e.ID, fp: fp, do: func(ctx context.Context) ([]rendered, error) { return r.pkg(ctx, e, repos) }})
+		}
+		// A Terraform version's documentation is a unit of its own (Q-BAS-586): its set is rendered when its fingerprint changes, and
+		// the package's render reads nothing of it. Only while docs is on; a wiki that is not public renders it empty.
+		if e.Format != "terraform" || !r.reg.Docs {
+			continue
+		}
+		for version, content := range tfDocs[e.Name] {
+			unit := "tfdocs/" + e.ID + "/" + version
+			want[unit] = true
+			fp := r.unitPrint(digest(hex.EncodeToString(r.salt), string(e.raw), content), "")
+			if renderOf(kept, unit, fp) != renderNone {
+				docTasks = append(docTasks, task{unit: unit, fp: fp, do: func(ctx context.Context) ([]rendered, error) {
+					return r.versionDocs(ctx, e, version, repos)
+				}})
+			}
 		}
 	}
 	for _, rp := range repos {
@@ -494,11 +506,59 @@ func (r *run) units(ctx context.Context, repos []repo) error {
 		}
 	}
 
-	// The units, in parallel.
+	// The units, in parallel: the documentation of Terraform versions after the packages, so that a page a package held before
+	// catalogue/8 is the documentation unit's before that unit writes it, and the package's render deletes none of its rows.
 	refs := map[string][]string{}
 	for u, k := range kept {
 		refs[u] = k.Refs
 	}
+	for _, batch := range [][]task{tasks, docTasks} {
+		if err := r.runUnits(ctx, batch, kept, refs); err != nil {
+			return err
+		}
+	}
+
+	// The units that are gone: every row deleted.
+	live, err := store.LiveUnits(ctx, id)
+	if err != nil {
+		return err
+	}
+	for u := range kept {
+		if !slices.Contains(live, u) {
+			live = append(live, u)
+		}
+	}
+	for _, u := range live {
+		if want[u] {
+			continue
+		}
+		if _, err := r.write(ctx, u, nil, nil); err != nil {
+			return err
+		}
+		delete(refs, u)
+	}
+
+	// The documents of the registration as a whole: the index, the set-up of every repository, the anchors, the signature objects
+	// the units name, and the state.
+	more, err := r.wholeRegistration(ctx, repos, refs)
+	if err != nil {
+		return err
+	}
+	return r.writeGlobal(ctx, append(global, more...))
+}
+
+// task is a unit to render at a run.
+type task struct {
+	unit string
+	fp   []byte
+	// lists: what of the unit carries a check is rendered (renderLists), and the rest of what it holds is kept.
+	lists bool
+	do    func(context.Context) ([]rendered, error)
+}
+
+// runUnits renders the tasks with the builder's workers and records each unit's signature objects in refs. A unit that fails stays as
+// it was until the next run; the error of a run whose context ended is answered.
+func (r *run) runUnits(ctx context.Context, tasks []task, kept map[string]Unit, refs map[string][]string) error {
 	var (
 		wg   sync.WaitGroup
 		next = make(chan task)
@@ -551,37 +611,7 @@ func (r *run) units(ctx context.Context, repos []repo) error {
 	}
 	close(next)
 	wg.Wait()
-	if err := errors.Join(errs...); err != nil {
-		return err
-	}
-
-	// The units that are gone: every row deleted.
-	live, err := store.LiveUnits(ctx, id)
-	if err != nil {
-		return err
-	}
-	for u := range kept {
-		if !slices.Contains(live, u) {
-			live = append(live, u)
-		}
-	}
-	for _, u := range live {
-		if want[u] {
-			continue
-		}
-		if _, err := r.write(ctx, u, nil, nil); err != nil {
-			return err
-		}
-		delete(refs, u)
-	}
-
-	// The documents of the registration as a whole: the index, the set-up of every repository, the anchors, the signature objects
-	// the units name, and the state.
-	more, err := r.wholeRegistration(ctx, repos, refs)
-	if err != nil {
-		return err
-	}
-	return r.writeGlobal(ctx, append(global, more...))
+	return errors.Join(errs...)
 }
 
 // rendered is one document before it is kept.
@@ -1018,13 +1048,6 @@ func (r *run) version(ctx context.Context, e entry, f format, version string, re
 			return nil, nil, err
 		}
 	}
-	// A Terraform version's documentation beside its README, by the same rule (Q-BAS-584): a provider's index and its pages where the
-	// version announces metadata.providerDocs, a module's submodules and examples where metadata.moduleDocs names them.
-	if wiki {
-		if err := r.terraformDocs(ctx, e, version, vt, vd.body, times, &omitted, &out); err != nil {
-			return nil, nil, err
-		}
-	}
 	holders := r.holders(vd.body, repos)
 	for _, h := range holders {
 		if err := r.setups(ctx, h, f, e, version, &out); err != nil {
@@ -1140,12 +1163,32 @@ func (r *run) docs(ctx context.Context, e entry, version, vt string, times map[s
 	return nil
 }
 
-// terraformDocs renders a Terraform version's documentation beside its README (Q-BAS-584): the provider's index (formats/terraform.md
-// R-TF-023) and every page it lists where the version announces metadata.providerDocs, and every submodule and example metadata.moduleDocs
-// names (R-TF-022). A version of another format announces neither and asks for nothing. A name the grammar does not admit has no path.
-func (r *run) terraformDocs(ctx context.Context, e entry, version, vt string, versionDoc []byte, times map[string]any, omitted *[]string,
-	out *[]rendered,
-) error {
+// versionDocs renders the unit of a Terraform version's documentation (Q-BAS-586): the version's document is read for what it announces
+// and which repositories hold it, and nothing else of the package. None for a version the anonymous caller does not read, and none while
+// no repository of the public set that holds it has a public wiki (R-BAS-124), the rule of the version's README.
+func (r *run) versionDocs(ctx context.Context, e entry, version string, repos []repo) ([]rendered, error) {
+	vt := "/api/v1/packages/" + esc(e.ID) + "/versions/" + esc(version)
+	a, ok, err := r.rd.get(ctx, vt)
+	if err != nil || !ok || !r.publicWiki(a.Body, repos) {
+		return nil, err
+	}
+	var out []rendered
+	var omitted []string
+	if err := r.terraformDocs(ctx, e, version, vt, a.Body, &omitted, &out); err != nil {
+		return nil, err
+	}
+	if len(omitted) > 0 {
+		r.b.o.Log.Warn("a page of a Terraform version's documentation is above the catalogue's bound and is left out", "bastion", r.reg.Name,
+			"package", e.ID, "version", version, "kinds", omitted)
+	}
+	return out, nil
+}
+
+// terraformDocs renders a Terraform version's documentation (Q-BAS-584): the provider's index (formats/terraform.md R-TF-023) and every
+// page it lists where the version announces metadata.providerDocs, and every submodule and example metadata.moduleDocs names (R-TF-022).
+// The index keeps its builtAt, which moves only with the set and so with the unit's fingerprint: the unit has no state of its own. A
+// name the grammar does not admit has no path.
+func (r *run) terraformDocs(ctx context.Context, e entry, version, vt string, versionDoc []byte, omitted *[]string, out *[]rendered) error {
 	var vd struct {
 		Metadata struct {
 			ProviderDocs json.RawMessage `json:"providerDocs"`
@@ -1163,7 +1206,7 @@ func (r *run) terraformDocs(ctx context.Context, e entry, version, vt string, ve
 		if _, err := iface.ParseCataloguePath(p.String()); err != nil {
 			return nil, nil //nolint:nilerr // a name the grammar does not admit has no path
 		}
-		d, err := r.doc(ctx, p, target, times, omitted)
+		d, err := r.docKeeping(ctx, p, target, nil, omitted, func(ptr string) bool { return ptr == "/builtAt" })
 		if d != nil {
 			*out = append(*out, *d)
 		}

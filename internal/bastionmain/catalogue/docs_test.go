@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -270,7 +271,7 @@ func TestR_BAS_124_ATerraformVersionsDocumentationTravelsAsAnAnsibleCollections(
 		{"an internal wiki", "internal", true, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			store := cataloguetest.New()
+			store := terraformStore()
 			run(t, builder(store, terraformAPI{wiki: c.wiki}), reg(true, c.docs))
 			docs := store.Raw(regID)
 			for _, p := range wikiPaths {
@@ -289,5 +290,98 @@ func TestR_BAS_124_ATerraformVersionsDocumentationTravelsAsAnAnsibleCollections(
 				t.Errorf("the versions lost what is no wiki: %s %s", module, provider)
 			}
 		})
+	}
+}
+
+// terraformStore is a store whose facts hold terraformAPI's two packages and the documentation of each one's 1.0.0.
+func terraformStore() *cataloguetest.Memory {
+	store := cataloguetest.New()
+	for _, name := range []string{"acme/network/aws", "acme/inventory"} {
+		store.Packages[catalogue.PackageKey{Format: "terraform", Name: name}] = catalogue.Facts{Content: "p1"}
+		store.TerraformDocs[name] = map[string]string{"1.0.0": "d1"}
+	}
+	return store
+}
+
+// askedAPI records the paths a Renderer was asked for.
+type askedAPI struct {
+	catalogue.Renderer
+	mu    sync.Mutex
+	paths []string
+}
+
+func (a *askedAPI) Get(ctx context.Context, bastion, base, target string) (catalogue.Answer, error) {
+	if u, err := url.Parse(target); err == nil {
+		a.mu.Lock()
+		a.paths = append(a.paths, u.Path)
+		a.mu.Unlock()
+	}
+	return a.Renderer.Get(ctx, bastion, base, target)
+}
+
+// take answers the paths asked for since the last take.
+func (a *askedAPI) take() []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	out := a.paths
+	a.paths = nil
+	return out
+}
+
+// TestR_BAS_105_ATerraformVersionsDocumentationIsAUnitOfItsOwn: a Terraform version's documentation is rendered by its own fingerprint
+// (Q-BAS-586): a package that renders again reads no page of it and keeps it, a set that changes renders the set and not the package,
+// and a set that is gone takes its pages (R-BAS-105). Unit tier, milliseconds; two packages with three pages of a few bytes.
+func TestR_BAS_105_ATerraformVersionsDocumentationIsAUnitOfItsOwn(t *testing.T) {
+	store, api := terraformStore(), &askedAPI{Renderer: terraformAPI{wiki: "public"}}
+	b := builder(store, api)
+	pv := "packages/pkg_prov/versions/1.0.0"
+	pages := []string{pv + "/provider-docs", pv + "/provider-docs/overview/index", pv + "/provider-docs/resources/item"}
+	docsAsked := func(paths []string) (n int) {
+		for _, p := range paths {
+			if strings.Contains(p, "/provider-docs") || strings.Contains(p, "/module-views/") {
+				n++
+			}
+		}
+		return n
+	}
+	run(t, b, reg(true, true))
+	if n := docsAsked(api.take()); n != 4 {
+		t.Fatalf("the first run read %d documents of the documentation, want 4 (an index, two pages, a view)", n)
+	}
+
+	// The package renders again (a new finding, a new version): its render reads nothing of the documentation, which stays.
+	store.Packages[catalogue.PackageKey{Format: "terraform", Name: "acme/inventory"}] = catalogue.Facts{Content: "p2"}
+	run(t, b, reg(true, true))
+	asked := api.take()
+	if !slices.Contains(asked, "/api/v1/packages/pkg_prov") || docsAsked(asked) != 0 {
+		t.Fatalf("the package's render asked %v", asked)
+	}
+	docs := store.Raw(regID)
+	for _, p := range pages {
+		if _, ok := docs[p]; !ok {
+			t.Errorf("%s was lost by the package's render", p)
+		}
+	}
+
+	// The set changes (a remote fetched more pages): the set renders, the package does not.
+	store.TerraformDocs["acme/inventory"] = map[string]string{"1.0.0": "d2"}
+	run(t, b, reg(true, true))
+	asked = api.take()
+	if slices.Contains(asked, "/api/v1/packages/pkg_prov") || slices.Contains(asked, "/api/v1/packages/pkg_mod/versions/1.0.0/module-views/examples/basic") ||
+		docsAsked(asked) != 3 {
+		t.Fatalf("the set's render asked %v, want the provider's index and its two pages without the package", asked)
+	}
+
+	// The set is gone (its version deleted): its pages go with it, the module's view stays.
+	delete(store.TerraformDocs, "acme/inventory")
+	run(t, b, reg(true, true))
+	docs = store.Raw(regID)
+	for _, p := range pages {
+		if _, ok := docs[p]; ok {
+			t.Errorf("%s is held after its set is gone", p)
+		}
+	}
+	if _, ok := docs["packages/pkg_mod/versions/1.0.0/module-views/examples/basic"]; !ok {
+		t.Error("the module's view went with the provider's set")
 	}
 }

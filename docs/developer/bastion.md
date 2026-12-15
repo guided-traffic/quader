@@ -2275,12 +2275,14 @@ W-35's P11, built on 2026-11-26 ([spec](../spec/bastion.md#the-documentation-of-
 [api-and-ui.md](../spec/api-and-ui.md) R-UI-232; the security perspective is
 [security/bastion.md](../security/bastion.md#the-web-interface)). The README, an Ansible collection's documentation and a Debian
 package's changelog reach a Bastion's pages while its switch `docs` is on and the repository's wiki is public; since LO-51 also a
-Terraform provider's index and pages and a module's submodules and examples (Q-BAS-584), and the package search finds a provider by a
-resource of its newest version's index (Q-BAS-585).
+Terraform provider's index and pages and a module's submodules and examples (Q-BAS-584), each version's in a unit of its own that renders
+only when its set changes (Q-BAS-586), and the package search finds a provider by a resource of its newest version's index (Q-BAS-585).
 
 ```mermaid
 flowchart LR
-  V["version document<br/>metadata.providerDocs / moduleDocs"] -->|announces| B["builder: terraformDocs"]
+  F["BastionCatalogueTerraformDocFacts<br/>per version: set head, views"] -->|fingerprint moved| U["unit tfdocs/&lt;package&gt;/&lt;version&gt;<br/>versionDocs, after the packages"]
+  U --> V["version document<br/>metadata.providerDocs / moduleDocs"]
+  V -->|announces| B["terraformDocs"]
   B --> I["…/provider-docs (index)"]
   B --> P["…/provider-docs/&lt;kind&gt;/&lt;slug&gt; per page"]
   B --> M["…/module-views/&lt;kind&gt;/&lt;name&gt; per view"]
@@ -2290,8 +2292,8 @@ flowchart LR
 
 | File | Responsibility |
 |---|---|
-| [bastionmain/catalogue/builder.go](../../internal/bastionmain/catalogue/builder.go) | `publicWiki` (a holder of the public set with a public wiki), `announcesDocs` (the tree is asked for only where the version carries `metadata.docs`, Q-BAS-574), `terraformDocs` (a provider's index and its pages, a module's views, by `metadata.providerDocs` and `metadata.moduleDocs`, Q-BAS-584), `withoutWiki` (`hasReadme` false, no `metadata.docs`, `metadata.providerDocs` or `metadata.moduleDocs`), `searchWords` and `TreeWithSearchWords` (each entry's `searchWords`), `SearchWords` (lower case, sorted, without a word another begins); the salt with `Options.DocsPolicy`; revision `catalogue/7` |
-| [bastionmain/catalogue/store.go](../../internal/bastionmain/catalogue/store.go) | `DocSearchWords`: the statement `BastionCatalogueDocSearchWords` (the vector's lexemes and the search text's words, one per version, Q-BAS-418) |
+| [bastionmain/catalogue/builder.go](../../internal/bastionmain/catalogue/builder.go) | `publicWiki` (a holder of the public set with a public wiki), `announcesDocs` (the tree is asked for only where the version carries `metadata.docs`, Q-BAS-574), `versionDocs` (the unit `tfdocs/<package>/<version>` of a Terraform version's documentation, rendered by its own fingerprint after the packages by `runUnits`, Q-BAS-586) and `terraformDocs` (a provider's index, which keeps its `builtAt`, and its pages, a module's views, by `metadata.providerDocs` and `metadata.moduleDocs`, Q-BAS-584), `withoutWiki` (`hasReadme` false, no `metadata.docs`, `metadata.providerDocs` or `metadata.moduleDocs`), `searchWords` and `TreeWithSearchWords` (each entry's `searchWords`), `SearchWords` (lower case, sorted, without a word another begins); the salt with `Options.DocsPolicy`; revision `catalogue/8` |
+| [bastionmain/catalogue/store.go](../../internal/bastionmain/catalogue/store.go) | `DocSearchWords`: the statement `BastionCatalogueDocSearchWords` (the vector's lexemes and the search text's words, one per version, Q-BAS-418); `TerraformDocFacts`: the statement `BastionCatalogueTerraformDocFacts` (per Terraform version its provider set's head and its views' paths and stored sizes, Q-BAS-586) |
 | [app/wire_bastion_catalogue.go](../../internal/app/wire_bastion_catalogue.go) | `docsPolicy`: `readme.Version` and `docgen.MarkupVersion` |
 | [bastion/catalogue/docs.go](../../internal/bastion/catalogue/docs.go) | the index of the documentation (`docsOf`, built in `sync` and `take` from the trees of the index's `latestVersion`, a tree parsed once by its SHA-256), `SearchDocs` (R-ANS-058's rule and order: the sorted word list's range of the rarest query word, `hitMatches` on its entries, the best
 `limit+1` in a bounded heap), `DocEntries` (the sitemap's source for P10), `DocHit`; `parseProviderIndex` and `namedBy` (a provider's resources and data sources of its newest index, which `Search` of reader.go matches whole, Q-BAS-585) |
@@ -2299,7 +2301,7 @@ flowchart LR
 | [bastion/gui/data.go](../../internal/bastion/gui/data.go) | `search/documentation`; a Debian package's contents without its changelog and copyright while `docs` is off (`withoutDocumentation`); `malware/signatures` and `vulnerabilities/database` from the catalogue's state (`iface.CatalogueStateDocument`, W-36's P8, R-MAL-042, R-VULN-052) |
 | [web/src/app/views/packages/docs-model.ts](../../web/src/app/views/packages/docs-model.ts) | `narrowDocTree`, `docEntryMatches`, `docTerms`: the main installation's search of a version, in the browser |
 | [web/src/app/shared/text-fold.ts](../../web/src/app/shared/text-fold.ts) | `textFold`: the server's case fold (`textfold.Fold`, Q-HA-511) in the browser, held to it by the cases of [fold.cases.json](../../internal/textfold/fold.cases.json) that the Go test and `text-fold.spec.ts` both read |
-| [web/src/bastion/](../../web/src/bastion) | `docs` of `data/reads.ts` (narrows with `q`), `providerDocs`, `providerDocPage` and `moduleView` (the catalogue's documents with their times), `pages/documentation-hits.ts` (the section below a project's packages), the version page's `documentation` from the state |
+| [web/src/bastion/](../../web/src/bastion) | `docs` of `data/reads.ts` (narrows with `q`), `providerDocs`, `providerDocPage` and `moduleView` (the catalogue's documents as kept, without the version's state), `pages/documentation-hits.ts` (the section below a project's packages), the version page's `documentation` from the state |
 
 **The fixture.** [docs-search-fixture.ts](../../web/src/app/api/testing/docs-search-fixture.ts) holds a collection's tree with its
 search words and the main installation's answers to fourteen texts; `TestR_BAS_124_TheBrowsersSearchOfAVersionIsTheMainInstallations`
@@ -2313,6 +2315,7 @@ narrows the same tree in the browser. A change of the search's rule on either si
 | `TestR_BAS_124_TheDocumentationTravelsOnlyWithDocsOnAndAPublicWiki`, `…_TheTreeCarriesTheSearchWordsOfTheMainInstallation`, `…_SearchWordsKeepTheWordsThatNoOtherBegins` ([docs_test.go](../../internal/bastionmain/catalogue/docs_test.go)) | unit, a fake management API of one collection | milliseconds | bytes |
 | `TestR_BAS_124_OnlyAVersionThatAnnouncesItsDocumentationIsAskedForItsTree` ([docs_test.go](../../internal/bastionmain/catalogue/docs_test.go)) | unit, a fake management API of five versions (npm, NuGet, Hugging Face, an Ansible collection and role) | milliseconds | bytes |
 | `TestR_BAS_124_ATerraformVersionsDocumentationTravelsAsAnAnsibleCollections` ([docs_test.go](../../internal/bastionmain/catalogue/docs_test.go)) | unit, a fake management API of a module and a provider | 0.3 s | bytes |
+| `TestR_BAS_105_ATerraformVersionsDocumentationIsAUnitOfItsOwn` ([docs_test.go](../../internal/bastionmain/catalogue/docs_test.go)) | unit, the same fake API, four runs | milliseconds | bytes |
 | `TestR_BAS_125_TheDocumentationIsSearchedAcrossThePackagesNewestVersions` ([docs_test.go](../../internal/bastion/catalogue/docs_test.go)) | unit against `maintest` | 0.1 s | two packages, three trees of a few entries |
 | `TestR_BAS_125_ThePackageSearchFindsAProviderByAResourceOfItsNewestVersion` ([docs_test.go](../../internal/bastion/catalogue/docs_test.go)) | unit against `maintest` | 0.03 s | three packages, two indexes of a few names |
 | `R-BAS-125 a provider is found by a resource of its documentation` in `TestR_BAS_109_…` ([terraform_docs_test.go](../../test/integration/bastion/terraform_docs_test.go)) | integration, no world of its own | 7.9 s inside the case: the builder's debounce of 5 s, a run and a poll (measured 2026-12-15) | one provider: two fixture zips of a few hundred bytes, a documentation archive under 1 KB |

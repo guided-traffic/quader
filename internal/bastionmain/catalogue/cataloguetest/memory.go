@@ -38,6 +38,9 @@ type Memory struct {
 	// database.
 	Packages     map[catalogue.PackageKey]catalogue.Facts
 	Repositories map[string]catalogue.Facts
+	// TerraformDocs are the fingerprints of the Terraform versions' documentation by the package's name and the version
+	// (TerraformDocFacts).
+	TerraformDocs map[string]map[string]string
 	// SearchWords are the words of the search vectors of a version's documentation entries by "<repository>\x00<name>\x00<version>",
 	// each by "<type>/<name>" (DocSearchWords).
 	SearchWords map[string]map[string][]string
@@ -49,7 +52,8 @@ type Memory struct {
 func New(regs ...catalogue.Registered) *Memory {
 	return &Memory{
 		regs: regs, by: map[string]*registration{}, docs: map[string][]byte{},
-		Packages: map[catalogue.PackageKey]catalogue.Facts{}, Repositories: map[string]catalogue.Facts{}, SearchWords: map[string]map[string][]string{},
+		Packages: map[catalogue.PackageKey]catalogue.Facts{}, Repositories: map[string]catalogue.Facts{},
+		TerraformDocs: map[string]map[string]string{}, SearchWords: map[string]map[string][]string{},
 	}
 }
 
@@ -234,6 +238,20 @@ func (m *Memory) RepositoryFacts(context.Context, []string) (map[string]catalogu
 	out := map[string]catalogue.Facts{}
 	for k, v := range m.Repositories {
 		out[k] = v
+	}
+	return out, nil
+}
+
+// TerraformDocFacts implements catalogue.Store.
+func (m *Memory) TerraformDocFacts(context.Context) (map[string]map[string]string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := map[string]map[string]string{}
+	for name, versions := range m.TerraformDocs {
+		out[name] = map[string]string{}
+		for v, fp := range versions {
+			out[name][v] = fp
+		}
 	}
 	return out, nil
 }
