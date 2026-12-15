@@ -94,7 +94,10 @@ func (f *Format) Descriptor() formats.Descriptor {
 			Layout:           Layout,
 			ProtocolBasePath: catalog.RegistryRootBasePath,
 			RegistryRoot:     true,
-			UpstreamPresets:  upstreamPresets(),
+			// A Helm chart's README, read from its content layer, is wiki content (R-OCI-042, R-AUTHZ-034); a registry serves no
+			// documentation apart from the blobs.
+			Wiki:            true,
+			UpstreamPresets: upstreamPresets(),
 			// The upstream test requests /v2/, the version check of the distribution API; a registry answers it 401 with a Bearer
 			// challenge, which reads as reachable (R-REPO-024).
 			ProbePath:                 "v2/",

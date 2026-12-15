@@ -92,7 +92,7 @@ descriptor; `GET /api/v1/formats` returns it:
 | `patternSubject`, `packageNames` | `name`, `true` | patterns, claims and rules act on the normalized project name |
 | `priorityMembers`, `pinsAndClaims`, `ownershipDefault` | `true`, `true`, `enforce` | a local project's name keeps remotes away from it (R-PYPI-017) |
 | `checksumAlwaysVerified`, `VerifyAnnouncedDigests` | `true` | a page's SHA-256 binds the file (R-PYPI-013) |
-| `wiki`, `unlistable`, `namespaces`, `checksumSidecars` | `false`, `false`, none, `false` | a description is metadata of the version, the clients read listings, no namespaces, digests are in the pages |
+| `wiki`, `unlistable`, `namespaces`, `checksumSidecars` | `true`, `false`, none, `false` | a release's long description is wiki content (R-PYPI-021, [authorization.md](../authorization.md) R-AUTHZ-034), so a repository's settings offer its wiki level; the clients read listings, no namespaces, digests are in the pages |
 | `clients` | `pip` (pip and Twine), `uv`, `poetry` | R-PYPI-019, R-PYPI-020; Twine publishes only, so it is one client with pip (Q-PYPI-35) |
 | `PropertyPrefix` | `pypi.` | `pypi.name`, `pypi.version`, `pypi.summary` on every file (R-PYPI-005) |
 | `VersionCanon` | PEP 440's normal form (R-PYPI-004) | delivery rules and the catalogue |

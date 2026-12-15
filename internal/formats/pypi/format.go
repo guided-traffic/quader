@@ -59,6 +59,9 @@ func (f *Format) Descriptor() formats.Descriptor {
 			PatternSubject: formats.SubjectName,
 			PackageNames:   true,
 			PinsAndClaims:  true,
+			// A release's long description is wiki content (R-PYPI-021, R-AUTHZ-034); the one inside a file and its .metadata is the
+			// artifact's.
+			Wiki: true,
 			// A local project's name keeps remotes away from it: a write passes the ownership check with the project as the package.
 			OwnershipDefault: catalog.OwnershipEnforce,
 			Bastion:          bastionFacts(),

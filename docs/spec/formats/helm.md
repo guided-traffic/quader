@@ -106,7 +106,7 @@ descriptor; `GET /api/v1/formats` returns it:
 | `noPackageDocument` | "a chart repository has one index for all its charts" | R-HELM-015 |
 | `priorityMembers`, `pinsAndClaims`, `ownershipDefault` | `true`, `true`, `enforce` | a local chart's name keeps remotes away from it (R-HELM-017) |
 | `checksumAlwaysVerified`, `VerifyAnnouncedDigests` | `true` | an entry's `digest` binds its archive (R-HELM-013) |
-| `wiki`, `unlistable`, `namespaces`, `checksumSidecars` | `false`, `false`, none, `false` | the README is inside the archive, as an OCI chart's (R-OCI-042); clients read the index; no namespaces; the digest is in the index |
+| `wiki`, `unlistable`, `namespaces`, `checksumSidecars` | `true`, `false`, none, `false` | the README read from the archive is wiki content (R-HELM-005, [authorization.md](../authorization.md) R-AUTHZ-034), so a repository's settings offer its wiki level; clients read the index; no namespaces; the digest is in the index |
 | `clients` | `helm`, `helm-push` | R-HELM-019 |
 | `PropertyPrefix` | `helm.` | `helm.name`, `helm.version`, `helm.appVersion` on every archive (R-HELM-005) |
 | `MaxDocumentBytes` | 32 MiB | a remote's upstream index (Q-HELM-14) |

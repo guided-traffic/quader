@@ -2,6 +2,7 @@ package formattest_test
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -88,6 +89,22 @@ func TestR_ARCH_010_Check15HoldsAFormatWithWikiContentToTheWikiRules(t *testing.
 		ok := withRoute(base, "tf.doc.get", func(r *formats.Route) { r.Wiki = true })
 		if got := check(ok, wikiFixture()); strings.Contains(got, "a wiki route is a Metadata") {
 			t.Errorf("a Metadata read declared Wiki is refused: %q", got)
+		}
+	})
+	t.Run("R-ARCH-010 only a file of an artifact may hold the wiki text it carries", func(t *testing.T) {
+		// The leak is in the package document, a Metadata route: naming it the wiki text of an artifact fails, and so does the leak
+		// it would hide; a tarball, a Download route, may name it and passes.
+		fx := wikiFixture()
+		fx.Content = slices.Clone(fx.Content)
+		for i := range fx.Content {
+			if fx.Content[i].Name == "package document" || fx.Content[i].Name == "tarball" {
+				fx.Content[i].WikiInArtifact = "the README inside the tarball is the artifact's"
+			}
+		}
+		got := check(testformat.New(string(testformat.WithWiki), string(testformat.LeaksWiki)), fx)
+		if !strings.Contains(got, `content case "package document" (route "tf.doc.get") names the wiki text of an artifact`) ||
+			strings.Contains(got, `content case "tarball"`) {
+			t.Fatalf("got %q", got)
 		}
 	})
 	t.Run("R-ARCH-010 a format with wiki content may not skip the check", func(t *testing.T) {

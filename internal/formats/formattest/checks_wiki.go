@@ -22,7 +22,8 @@ func (r *run) hasWiki() bool { return r.d.Wiki || len(r.fx.WikiSamples) > 0 }
 //   - A format with wiki content has wiki samples in its fixture, the texts its content cases seed.
 //   - Every content case is served again with the kit host answering as for a caller who reads the artifacts and not the wiki
 //     (HostOptions.WikiDenied): a Wiki route is refused by the dispatcher's coarse check before its handler runs, so the kit
-//     serves none; every other answer holds no byte of any sample, in its body or its headers.
+//     serves none; every other answer holds no byte of any sample, in its body or its headers, but a file of an artifact that holds
+//     the wiki text as written (ContentCase.WikiInArtifact, a Download route: H-880).
 //   - A format whose package search finds a version by its wiki text (formats.ViewWikiFinder, api-and-ui.md R-API-029) has wiki
 //     content and a WikiSearch case; see wikiSearch.
 //   - A format with a package view never finds a version by a wiki sample through its description search (ViewAdapter.Find): the
@@ -78,6 +79,12 @@ func (r *run) wiki() {
 		served++
 		if c.Seed != nil && r.wikiFind(h, "content case "+quoteName(c.Name), r.fx.WikiSamples) {
 			searched++
+		}
+		if c.WikiInArtifact != "" {
+			if rq.Route.Kind != formats.Download {
+				r.failf("%s: content case %q (route %q) names the wiki text of an artifact (WikiInArtifact) and its route is a %s route: only a file of an artifact, a Download route, reads the wiki text it holds with the artifact", CheckWiki, c.Name, rq.Route.Name, rq.Route.Kind)
+			}
+			continue
 		}
 		for _, s := range r.fx.WikiSamples {
 			if s == "" {

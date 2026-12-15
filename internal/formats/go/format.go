@@ -60,6 +60,9 @@ func (f *Format) Descriptor() formats.Descriptor {
 			PatternSubject: formats.SubjectName,
 			PackageNames:   true,
 			PinsAndClaims:  true,
+			// The README kept from a module's zip is wiki content (R-GO-005, R-AUTHZ-034); no route of the module proxy serves it apart
+			// from the zip.
+			Wiki: true,
 			// A local module keeps remotes away from its path: a write passes the ownership check with the module as the package.
 			OwnershipDefault: catalog.OwnershipEnforce,
 			// A remote's checksum database and its private paths (R-GO-012, R-GO-014); a remote binds its fills to the database's

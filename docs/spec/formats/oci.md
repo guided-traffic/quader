@@ -176,8 +176,9 @@ Acceptance criteria:
   an escaped literal.
 - While some repository is `public` ([authorization.md](../authorization.md) R-AUTHZ-033), `curl -si <base>/v2/` answers the same
   401 from the version check's own handler, and the anonymous registry token of the token service opens it (Q-OCI-20). The
-  format has no wiki content ([authorization.md](../authorization.md) R-AUTHZ-034): a repository's wiki level is stored and
-  decides nothing for it.
+  registry serves no wiki content apart from the blobs; a Helm chart's README is wiki content of the version's page (R-OCI-042,
+  [authorization.md](../authorization.md) R-AUTHZ-034), so the format's facts say `Wiki: true` and a repository's settings offer its
+  wiki level.
 
 ### R-OCI-004 · Authentication challenge and token service
 Priority: **P1** · Covers: PKG-DOCKER-011, PKG-DOCKER-012, PKG-DOCKER-015, PKG-DOCKER-052, PKG-OCI-005

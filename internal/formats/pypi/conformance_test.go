@@ -42,6 +42,8 @@ func conformance() formattest.Fixture {
 		}
 	}
 	six := seed(wheel("six", "1.17.0"), sdist("six", "1.17.0"))
+	// The core metadata a wheel carries, and serves apart (PEP 658), holds the long description as the artifact's (H-880).
+	const inArtifact = "the core metadata of a wheel holds the long description as the artifact's"
 	versions := []string{"1.1", "1.2rc1", "1.2", "2.1.dev1", "2.1"}
 	trashed := seed(six, func(h *formattest.Host) error {
 		return h.Remove(context.Background(), nil, "trash", FilePath("six", sixWheel))
@@ -80,11 +82,14 @@ func conformance() formattest.Fixture {
 			formattest.InspectZip(FilePath("six", sixWheel), "six-1.17.0.dist-info/METADATA"),
 			formattest.InspectTarGz(FilePath("six", sixSdist), "six-1.17.0/PKG-INFO")...,
 		),
+		// A release's long description is wiki content (R-PYPI-021, R-AUTHZ-034): the version's README and hasReadme, never a page of the
+		// simple index. A file and its core metadata hold it as the artifact's (H-880).
+		WikiSamples: []string{readmeSample},
 		Content: []formattest.ContentCase{
 			{Name: "a wheel", Path: "packages/six/" + sixWheel, Seed: six},
 			{Name: "a wheel, HEAD", Method: http.MethodHead, Path: "packages/six/" + sixWheel, Seed: six},
 			{Name: "an sdist", Path: "packages/six/" + sixSdist, Seed: six},
-			{Name: "a wheel's core metadata", Path: "packages/six/" + sixWheel + ".metadata", Seed: six},
+			{Name: "a wheel's core metadata", Path: "packages/six/" + sixWheel + ".metadata", Seed: six, WikiInArtifact: inArtifact},
 			{Name: "a file's provenance", Path: "packages/six/" + sixWheel + ".provenance", Seed: attestedSix},
 			{Name: "a file without provenance", Path: "packages/six/" + sixSdist + ".provenance", Seed: six, Status: http.StatusNotFound},
 			{Name: "a file the repository does not hold", Path: "packages/six/six-9.0.tar.gz", Seed: six, Status: http.StatusNotFound},
@@ -150,9 +155,6 @@ func conformance() formattest.Fixture {
 		Probes:    remoteProbes(),
 		// The virtual class (R-PYPI-017): virtual_test.go.
 		Merge: mergeFixture(),
-		Skip: map[formattest.Check]string{
-			formattest.CheckWiki: "no wiki content: a project's description is metadata of its version",
-		},
 	}
 }
 

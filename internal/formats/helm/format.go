@@ -65,6 +65,8 @@ func (f *Format) Descriptor() formats.Descriptor {
 			// A chart repository has one index for all its charts: no chart has a document of its own (R-HELM-001, R-HELM-015).
 			NoPackageDocument: "a chart repository has one index for all its charts",
 			PinsAndClaims:     true,
+			// The README read from a chart's archive is wiki content (R-HELM-005, R-AUTHZ-034); index.yaml carries the description alone.
+			Wiki: true,
 			// A local chart's name keeps remotes away from it: a write passes the ownership check with the chart as the package.
 			OwnershipDefault: catalog.OwnershipEnforce,
 			Bastion:          bastionFacts(),

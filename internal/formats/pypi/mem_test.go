@@ -318,9 +318,14 @@ func hostOptions() formattest.HostOptions {
 
 func twinOf(h *formattest.Host) *twin { return h.FormatData(ID).(*twin) }
 
-// meta is a core metadata file of a few lines.
+// readmeSample is the long description of every release, the fixture's wiki sample (R-PYPI-021, R-AUTHZ-034): no page of the simple
+// index holds it; a file and its core metadata hold it as the artifact's.
+const readmeSample = "A project of the tests."
+
+// meta is a core metadata file of a few lines, with the long description in its body.
 func meta(name, version string) string {
-	return "Metadata-Version: 2.4\nName: " + name + "\nVersion: " + version + "\nSummary: The " + name + " project\nRequires-Python: >=3.9\n"
+	return "Metadata-Version: 2.4\nName: " + name + "\nVersion: " + version + "\nSummary: The " + name + " project\nRequires-Python: >=3.9\n" +
+		"Description-Content-Type: text/markdown\n\n# " + name + "\n\n" + readmeSample + "\n"
 }
 
 // wheelOf builds a wheel of a few hundred bytes whose .dist-info names the project and the version as a build tool writes them; seed

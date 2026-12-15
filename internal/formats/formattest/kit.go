@@ -353,6 +353,10 @@ type ContentCase struct {
 	// Remote runs the case on a remote repository over a fake upstream, for a route that only the class remote serves; nil runs it on
 	// the repository of the fixture's Host.
 	Remote *ContentRemote
+	// WikiInArtifact names why the answer is a file of an artifact that holds the wiki text as written and is read with the artifact
+	// (authorization.md R-AUTHZ-034, H-880: a PyPI wheel's core metadata, which carries the release's long description): check 15 does
+	// not look for the wiki samples in it. Only a case of a Download route names one.
+	WikiInArtifact string
 }
 
 // ContentRemote is the remote repository a content case runs on.

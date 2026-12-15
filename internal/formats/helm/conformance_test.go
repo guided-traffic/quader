@@ -79,6 +79,9 @@ func conformance() formattest.Fixture {
 		// Check 31 copies a signed version: the archive leads the target's version and the provenance file joins it (R-HELM-012).
 		Copy:    &formattest.CopyFixture{Package: "nginx", Version: "1.0.0", Seed: signed},
 		Inspect: formattest.InspectTarGz(ArchivePath("nginx", "1.0.0"), "nginx/Chart.yaml"),
+		// The README read from a chart's archive is wiki content (R-HELM-005, R-AUTHZ-034): the version's README and hasReadme, never
+		// the index, whose description is the Chart.yaml's.
+		WikiSamples: []string{readmeSample},
 		Content: []formattest.ContentCase{
 			{Name: "the index", Path: fileIndex, Seed: nginx},
 			{Name: "the index, HEAD", Method: http.MethodHead, Path: fileIndex, Seed: nginx},
@@ -154,9 +157,6 @@ func conformance() formattest.Fixture {
 				}
 				return nil
 			},
-		},
-		Skip: map[formattest.Check]string{
-			formattest.CheckWiki: "no wiki content: a chart's README is inside its archive (R-HELM-001)",
 		},
 	}
 }

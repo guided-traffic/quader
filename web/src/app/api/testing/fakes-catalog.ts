@@ -409,6 +409,8 @@ export const OCI_FORMAT: FormatDescriptor = {
   ...GENERIC_FORMAT,
   unlistable: false,
   passThrough: false,
+  // A Helm chart's README is wiki content (R-OCI-042, R-AUTHZ-034).
+  wiki: true,
   name: 'oci',
   namespaces: { kind: 'path', separator: '/', marker: '', nested: true },
   signatureKinds: [
@@ -633,7 +635,7 @@ export const PYPI_FORMAT: FormatDescriptor = {
   yanks: true,
   mirror: false,
   settingsSchema: null,
-  wiki: false,
+  wiki: true,
   signatureKinds: [],
 };
 
@@ -715,7 +717,7 @@ export const GO_FORMAT: FormatDescriptor = {
   yanks: true,
   mirror: false,
   settingsSchema: GO_SETTINGS_SCHEMA,
-  wiki: false,
+  wiki: true,
   signatureKinds: [],
 };
 
@@ -734,7 +736,7 @@ export const HELM_FORMAT: FormatDescriptor = {
   yanks: false,
   mirror: true,
   settingsSchema: null,
-  wiki: false,
+  wiki: true,
   signatureKinds: [{ name: 'provenance file', role: 'publisher' }],
 };
 

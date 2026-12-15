@@ -44,10 +44,15 @@ func conformance() formattest.Fixture {
 	zipPath := func(v string) string { p, _ := ZipPath(lib, v); return p }
 	modPath := func(v string) string { p, _ := ModPath(lib, v); return p }
 	pseudo := "v1.0.1-0.20261213101500-0123456789ab"
+	// A short README is deflated to its own bytes, and the zip is the module as its author wrote it (H-880).
+	const zipReadme = "the README inside the module zip is the artifact's"
 	versions := []string{"v0.9.0", "v1.0.0-rc.1", "v1.0.0", pseudo, "v1.1.0"}
 	fx := formattest.Fixture{
 		Host:        hostOptions,
 		OptionNames: optionNames(),
+		// The README kept from a module's zip is wiki content (R-GO-005, R-AUTHZ-034): the version's README and hasReadme, never an
+		// answer of the module proxy.
+		WikiSamples: []string{readmeSample},
 		Rejects: []string{
 			"git.example.com/acme/lib/@v/v1.0.0.tar", "git.example.com/acme/lib/@v/list/extra", "git.example.com/acme/lib/@latest/x",
 			"@v/list", "Git.example.com/acme/lib/@v/list", "git.example.com/acme/lib/@v/", "git.example.com/acme/lib",
@@ -79,7 +84,7 @@ func conformance() formattest.Fixture {
 			{Name: "a version's .info", Path: lib + "/@v/v1.0.0.info", Seed: held},
 			{Name: "the .info of a version the repository does not hold", Path: lib + "/@v/v9.0.0.info", Seed: held, Status: http.StatusNotFound},
 			{Name: "a version's .mod", Path: modPath("v1.0.0"), Seed: held},
-			{Name: "a version's .zip", Path: zipPath("v1.0.0"), Seed: held},
+			{Name: "a version's .zip", Path: zipPath("v1.0.0"), Seed: held, WikiInArtifact: zipReadme},
 			{Name: "a version's .zip, HEAD", Method: http.MethodHead, Path: zipPath("v1.0.0"), Seed: held},
 			{Name: "a zip the repository does not hold", Path: zipPath("v9.0.0"), Seed: held, Status: http.StatusNotFound},
 		},
@@ -137,9 +142,6 @@ func conformance() formattest.Fixture {
 				}
 				return nil
 			},
-		},
-		Skip: map[formattest.Check]string{
-			formattest.CheckWiki: "no wiki content: a module's README is inside its zip (R-GO-001)",
 		},
 	}
 	remoteConformance(&fx)

@@ -98,7 +98,7 @@ The format `go` is registered in `internal/formats/all` ([all.go](../../../inter
 | `defaultMetadataTtlSeconds`, `defaultNotFoundTtlSeconds` | `600`, `600` | Q-GO-10 |
 | `patternSubject`, `packageNames` | `name`, `true` | patterns, claims and rules act on the module path as written |
 | `priorityMembers`, `pinsAndClaims`, `ownershipDefault` | `true`, `true`, `enforce` | a local module keeps remotes away from its path (R-GO-015) |
-| `wiki`, `unlistable`, `namespaces`, `checksumSidecars` | `false`, `false`, none, `false` | the README is in the zip; clients read `@v/list`; the `h1:` hashes are the checksum database's |
+| `wiki`, `unlistable`, `namespaces`, `checksumSidecars` | `true`, `false`, none, `false` | the README kept from the zip is wiki content (R-GO-005, [authorization.md](../authorization.md) R-AUTHZ-034), so a repository's settings offer its wiki level; clients read `@v/list`; the `h1:` hashes are the checksum database's |
 | `clients` | `go`, whose publish snippet is `git archive` and `curl` | R-GO-018 |
 | `PropertyPrefix` | `go.` | `go.module`, `go.version`, `go.goVersion` on every zip (R-GO-005) |
 | `settingsSchema` | the member `go`: a remote's `checksumDatabase` and `privatePaths` | R-GO-012, R-GO-014 |

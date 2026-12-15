@@ -222,10 +222,16 @@ func chartYAML(name, version string) string {
 		"\nappVersion: \"1.16.0\"\nkubeVersion: \">=1.25.0-0\"\n"
 }
 
-// chartOf builds a chart archive of a few hundred bytes as helm package writes it: the chart's directory with its Chart.yaml and a
-// values.yaml; seed makes its bytes its own.
+// readmeSample is the body of every chart's README, the fixture's wiki sample (R-HELM-005, R-AUTHZ-034): no answer of the chart
+// repository holds it, the gzipped archive included.
+const readmeSample = "A chart of the tests."
+
+// chartOf builds a chart archive of a few hundred bytes as helm package writes it: the chart's directory with its Chart.yaml, a
+// values.yaml and a README; seed makes its bytes its own.
 func chartOf(name, version, seed string) []byte {
-	return tarOf(name, map[string]string{"Chart.yaml": chartYAML(name, version), "values.yaml": "# " + seed + "\nreplicaCount: 1\n"})
+	return tarOf(name, map[string]string{
+		"Chart.yaml": chartYAML(name, version), "values.yaml": "# " + seed + "\nreplicaCount: 1\n", "README.md": "# " + name + "\n\n" + readmeSample + "\n",
+	})
 }
 
 // tarOf builds a gzipped tar of the files below the directory dir.

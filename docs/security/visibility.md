@@ -270,8 +270,10 @@ of a lookup that finds a row against one that finds none is not promised equal e
 Component: the wiki part of R-AUTHZ-034. Subject: a repository whose wiki is less open than its artifacts. Live once such a
 repository holds packages that carry their README inside the artifact: an npm tarball's `README.md`, the file a `.nupkg` names, the
 README and the plugin sources of an Ansible collection archive, a Hugging Face commit's `README.md` (its model card, which `hf download`
-fetches with the commit, [Q-HF-122](../spec/formats/huggingface.md#q-hf-122--the-model-cards-body-is-wiki-content-and-the-format-says-so)).
-Whoever may download the artifact reads them, whatever the wiki
+fetches with the commit, [Q-HF-122](../spec/formats/huggingface.md#q-hf-122--the-model-cards-body-is-wiki-content-and-the-format-says-so)),
+a Go module's zip, a Helm chart's archive and an OCI chart's content layer, and a PyPI file with its core metadata (`.metadata`), which
+holds the long description as written. Kit check 15 names such a file of its fixtures (`ContentCase.WikiInArtifact`) instead of
+judging it. Whoever may download the artifact reads them, whatever the wiki
 level says; Quader cannot change an artifact's bytes without breaking every digest a client verifies. What makes it real: a README or
 documentation that is meant to stay inside while the package is public.
 

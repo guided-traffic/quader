@@ -3894,11 +3894,14 @@ own tests:
 14. From M4b, for a format that implements `VulnerabilityAdapter`: the matching corpus of
     [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-009 (the event table test and the
     frozen real-record corpus) gives the expected results (Q-VULN-15).
-15. For a format whose catalog entry says it has wiki content (`Entry.Wiki`, [authorization.md](authorization.md) R-AUTHZ-034):
+15. For a format whose catalog entry says it has wiki content (`Facts.Wiki`, [authorization.md](authorization.md) R-AUTHZ-034):
     every route declared `Wiki` is a `Metadata` or `Computed` route with the action `read`; every content case is served again
     with the kit host's `WikiReadable` answering false and `Authorize` refusing a coordinate whose part is the wiki: a `Wiki`
     route answers the refusal, and no other answer holds a byte of the fixture's wiki samples (`Fixture.WikiSamples`, the README
-    texts it seeds). A format whose entry says it has none declares no `Wiki` route.
+    texts it seeds), but a file of an artifact that holds the text as written (`ContentCase.WikiInArtifact`, a `Download` route:
+    a Go module's zip, a PyPI wheel's core metadata, H-880). A format whose entry says it has none declares no `Wiki` route.
+    `Facts.Wiki` says that the format has wiki content, wherever it is shown (a README of the version's page counts, a protocol
+    route need not serve one); it is the row of R-AUTHZ-034's table (`TestR_AUTHZ_034_EveryFormatSaysWhetherItHasWikiContentAsItsRowOfTheSpecification`).
 16. Download admission: [usage-and-limits.md](usage-and-limits.md) R-LIM-036.
 17. For a format with a `Download` route: every content case of a `Download` route that the fixture serves with `GET` is served
     again on a host whose `Serve` answers each of the malware gate's three answers ([malware-scanning.md](malware-scanning.md)

@@ -338,6 +338,10 @@ func zipOf(entries ...zipEntry) []byte {
 	return b.Bytes()
 }
 
+// readmeSample is the body of every module's README, the fixture's wiki sample (R-GO-005, R-AUTHZ-034): no answer of the module proxy
+// holds it, the deflated zip included.
+const readmeSample = "A module of the tests."
+
 // moduleZip is the zip of a module of a few hundred bytes: its go.mod, a README and one Go file below `<module>@<version>/`; seed makes
 // its files its own.
 func moduleZip(module, version, seed string, extra map[string]string) []byte {
@@ -348,7 +352,7 @@ func moduleZip(module, version, seed string, extra map[string]string) []byte {
 func zipOfModule(module, version, seed string, modified time.Time, extra ...map[string]string) []byte {
 	files := map[string]string{
 		"go.mod":    "module " + module + "\n\ngo 1.24\n",
-		"README.md": "# " + module + "\n\nA module of the tests.\n",
+		"README.md": "# " + module + "\n\n" + readmeSample + "\n",
 		"lib.go":    "package lib\n\n// Seed is " + seed + ".\nconst Seed = " + fmt.Sprintf("%q", seed) + "\n",
 	}
 	for _, x := range extra {

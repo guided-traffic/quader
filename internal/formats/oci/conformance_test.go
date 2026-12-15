@@ -1,12 +1,16 @@
 package oci
 
 import (
+	"archive/tar"
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -14,6 +18,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/oci/manifest"
 	"github.com/guided-traffic/quader/internal/formats/oci/rows"
 	"github.com/guided-traffic/quader/internal/qname"
 )
@@ -36,6 +41,46 @@ var (
 	// kitSession is the upload session the content cases of a session's state, chunk, finish and cancel address.
 	kitSession = uuid.MustParse("0e4b8d38-39a4-4d3e-9c1e-5a0d0f6c2a11")
 )
+
+// readmeSample is the body of the README of the Helm chart the fixtures seed, the fixture's wiki sample (R-OCI-042, R-AUTHZ-034): no
+// answer of the registry holds it, the gzipped content layer included.
+const readmeSample = "A chart of the registry's tests."
+
+// The Helm chart the fixtures seed under "web": its config, its content layer with a Chart.yaml and a README, and the manifest over them
+// as helm push writes it.
+var (
+	webConfig   = []byte(`{"apiVersion":"v2","name":"web","version":"1.0.0"}`)
+	webLayer    = tgzOf("web", map[string]string{"Chart.yaml": "apiVersion: v2\nname: web\nversion: 1.0.0\n", "README.md": "# web\n\n" + readmeSample + "\n"})
+	webManifest = signatureManifest("", descOf(manifest.MediaTypeHelmConfig, webConfig), nil, nil, descOf(manifest.MediaTypeHelmContent, webLayer))
+)
+
+// tgzOf is a chart's content layer: the files below the chart's directory, a gzipped tar of a few hundred bytes.
+func tgzOf(dir string, files map[string]string) []byte {
+	var b bytes.Buffer
+	gw := gzip.NewWriter(&b)
+	tw := tar.NewWriter(gw)
+	for _, n := range slices.Sorted(maps.Keys(files)) {
+		if err := tw.WriteHeader(&tar.Header{Name: dir + "/" + n, Mode: 0o644, Size: int64(len(files[n])), Typeflag: tar.TypeReg}); err != nil {
+			panic(err)
+		}
+		_, _ = tw.Write([]byte(files[n]))
+	}
+	if err := tw.Close(); err != nil {
+		panic(err)
+	}
+	if err := gw.Close(); err != nil {
+		panic(err)
+	}
+	return b.Bytes()
+}
+
+// seedChart stores the blobs of the Helm chart under "web" and pushes its manifest as the tag "1.0.0" the way helm push does.
+func seedChart(h *formattest.Host) error {
+	bind(h)
+	h.PutItem(BlobPath("web", sha(webConfig)), "application/octet-stream", webConfig)
+	h.PutItem(BlobPath("web", sha(webLayer)), "application/octet-stream", webLayer)
+	return pushManifest(h, "web/manifests/1.0.0", webManifest)
+}
 
 // sessions binds the host's upload-session port to the host and, when open is set, opens kitSession under the image name "app",
 // so that a content case can address a session the seed started.
@@ -116,8 +161,13 @@ func conformance() formattest.Fixture {
 			h.PutItem(BlobPath("other", sha(seedLayer)), "application/octet-stream", seedLayer)
 			return pushManifest(h, "other/manifests/1", seedManifest)
 		}},
+		// A Helm chart's README, read from its content layer, is wiki content (R-OCI-042, R-AUTHZ-034): the version's README and
+		// hasReadme, never an answer of the registry.
+		WikiSamples: []string{readmeSample},
 		Content: []formattest.ContentCase{
 			{Name: "manifest by tag", Path: "app/manifests/1", Seed: seed},
+			{Name: "a Helm chart's manifest", Path: "web/manifests/1.0.0", Seed: seedChart},
+			{Name: "a Helm chart's content layer", Path: "web/blobs/" + sha(webLayer), Seed: seedChart},
 			{Name: "manifest by tag, HEAD", Method: http.MethodHead, Path: "app/manifests/1", Seed: seed},
 			{Name: "manifest by digest", Path: "app/manifests/" + seedDigest, Seed: seed},
 			{Name: "blob", Path: "app/blobs/" + sha(seedLayer), Seed: seed},

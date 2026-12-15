@@ -478,7 +478,11 @@ This requirement is the one place that says what is wiki; a format page marks it
 | Generic | none: every file is an artifact | — |
 
 The README operation and `hasReadme` are gated by the core for every format (`ReadmeOf` and the version details of
-[service.go](../../internal/packages/view/service.go)); a row names a format's protocol surfaces besides them.
+[service.go](../../internal/packages/view/service.go)); a row names a format's protocol surfaces besides them. A format whose row names
+wiki content says so in its facts (`catalog.Facts.Wiki`, held to this table by
+`TestR_AUTHZ_034_EveryFormatSaysWhetherItHasWikiContentAsItsRowOfTheSpecification`): the fact means "the format has wiki content",
+not "its protocol serves some"; it gates nothing itself, and decides that a repository's settings offer the wiki level and that kit
+check 15 holds the format's protocol answers to it.
 
 - **Not wiki.** The description, keywords, licenses, authors, links and release notes, every member a client reads to resolve,
   install or list a package, and every file inside an artifact: a README inside an npm tarball, a `.nupkg` or a collection
@@ -511,7 +515,8 @@ The README operation and `hasReadme` are gated by the core for every format (`Re
   `docs` alone ([bastion.md](bastion.md) Q-BAS-416).
 - **The format kit holds every format to it** ([architecture.md](architecture.md) R-ARCH-010): a route with `Wiki: true` is a read
   (`Metadata` or `Computed`, action `read`); for each format with wiki content a kit test fetches every surface of this table
-  as a caller who reads the artifacts and not the wiki and finds no wiki byte in any answer; a format whose package search finds by wiki
+  as a caller who reads the artifacts and not the wiki and finds no wiki byte in any answer but a file of an artifact that holds it as
+  written (a Go module's zip, a PyPI wheel's core metadata: H-880); a format whose package search finds by wiki
   text (`formats.ViewWikiFinder`) answers only stored versions of the repositories asked, and with the core's rule that caller finds
   nothing by the text while a reader of both does.
 
@@ -525,6 +530,8 @@ Acceptance criteria:
 - A NuGet local repository with the same levels: an anonymous `GET …/flatcontainer/acme.widgets/1.5.0/readme` answers 401 with
   the `Basic` challenge, and the same request with an internal user's token 200.
 - The format kit fails for a test format whose route serves README bytes without `Wiki: true`.
+- Unit (`internal/formats/all`, `TestR_AUTHZ_034_EveryFormatSaysWhetherItHasWikiContentAsItsRowOfTheSpecification`, milliseconds):
+  every registered format has a row in the table above, and its `Facts.Wiki` is that row's.
 
 ### R-AUTHZ-035 · How a visibility level enters the decision
 Priority: **MVP** · Covers: IAM-005
