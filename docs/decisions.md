@@ -13881,10 +13881,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-342 questions on [spec/architecture.md](spec/architecture.md).
+343 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 342 questions</summary>
+<summary>Q-ARCH: 343 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14230,6 +14230,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1277](spec/architecture.md#q-arch-1277--a-stack-schedules-no-sync-of-an-advisory-source-or-a-scanners-database) | A stack schedules no sync of an advisory source or a scanner's database | Decided by the development agent on 2026-12-14 | (a) The stack's environment disables the six scheduled syncs, and the harness merges a test's task list over the stack's | — |
 | [Q-ARCH-1278](spec/architecture.md#q-arch-1278--the-conformance-kits-time-bounds-run-after-the-plain-build-not-after-the-unit-run) | The conformance kit's time bounds run after the plain build, not after the unit run | Decided by the development agent on 2026-12-14 | (a) `make test-kit-bounds` with the build's flags (`CGO_ENABLED=0`, `-trimpath`), run by the job `build-no-node` after its `make build` | — |
 | [Q-ARCH-1280](spec/architecture.md#q-arch-1280--every-tier-runs-one-valkey-pin-and-one-postgresql-version-the-newest-the-owners-installation-runs) | Every tier runs one Valkey pin and one PostgreSQL version, the newest the owner's installation runs | Decided by the development agent on 2026-12-14 | (b) One pin `VALKEY_IMAGE` read by every tier, PostgreSQL's two images held to one version by `make versions-check`, the dev profile on CloudNativePG's minimal image | — |
+| [Q-ARCH-1290](spec/architecture.md#q-arch-1290--one-seaweedfs-pin-and-the-valkey-operators-chart-and-image-on-one-version-the-newest) | One SeaweedFS pin, and the Valkey operator's chart and image on one version, the newest | Decided by the development agent on 2026-12-15 | (a) One pin `SEAWEEDFS_IMAGE` read by every tier; the operator's image tag held to its chart's version by `make versions-check`, both moved by one Renovate group | — |
 
 </details>
 

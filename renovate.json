@@ -415,6 +415,18 @@
       "groupSlug": "dotnet-sdk"
     },
     {
+      "description": "The Valkey operator of the dev profile: DEV_VALKEY_OPERATOR_CHART_VERSION and DEV_VALKEY_OPERATOR_IMAGE in tools/versions.env are one release; make versions-check (tools/check-server-pins.sh, Q-ARCH-1290) fails when the image's tag is not the chart's version, so one pull request moves both",
+      "matchFileNames": [
+        "tools/versions.env"
+      ],
+      "matchDepNames": [
+        "valkey-operator",
+        "docker.io/guidedtraffic/valkey-operator"
+      ],
+      "groupName": "valkey-operator",
+      "groupSlug": "valkey-operator"
+    },
+    {
       "description": "The .NET 8 and .NET 9 SDKs of the NuGet clients image (E2E_NUGETCLIENTS_SDK8_IMAGE, E2E_NUGETCLIENTS_SDK9_IMAGE) stay on their major; make versions-check (test/e2e/nugetclients/check-pins.mjs) fails when a tag leaves it",
       "matchFileNames": [
         "tools/versions.env"

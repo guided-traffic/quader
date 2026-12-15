@@ -16032,10 +16032,31 @@ the UI profile and the Compose setup; CloudNativePG's standard image for the dev
 
 **Choice:** (b). **Rationale:** the one-version rule asks for one pin, not two lines kept equal by hand. The minimal image is the one the
 owner's installation runs; it carries the C locale and the contrib extensions (`pg_trgm`, checked against the pinned image).
-`TestDatabasePinsHoldOneVersion` holds the check. The installation's own manifests stay outside the repository: they follow the pins by
+`TestServerPinsHoldOneVersion` holds the check. The installation's own manifests stay outside the repository: they follow the pins by
 hand until they are pinned by digest. **Applied:** [tools/versions.env](../../tools/versions.env),
-[check-database-pins.sh](../../tools/check-database-pins.sh), [up.sh](../../test/integration/up.sh), R-ARCH-031, R-HA-013,
+[check-server-pins.sh](../../tools/check-server-pins.sh), [up.sh](../../test/integration/up.sh), R-ARCH-031, R-HA-013,
 [build-and-test.md](../developer/build-and-test.md).
+
+### Q-ARCH-1290 · One SeaweedFS pin, and the Valkey operator's chart and image on one version, the newest
+
+Status: **Decided by the development agent on 2026-12-15**, building package SW-26 — selected from the options below; it stands until
+the owner objects.
+
+Context: the integration stack and the UI profile ran `SEAWEEDFS_IMAGE`, the dev profile `DEV_SEAWEEDFS_IMAGE`; the two were equal and
+nothing held them so. The dev profile pinned the Valkey operator 1.14.12 (chart and image, two lines) while the owner's cluster ran
+1.15.11 and 1.15.13 was released; the operator's releases since 1.14.12 add the status condition `SentinelMasterDiverged` and change
+nothing in the `Valkey` resource's spec or the chart's values (both charts compared).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) One pin `SEAWEEDFS_IMAGE` read by every tier; the operator's image tag held to its chart's version by `make versions-check`, both moved by one Renovate group (chosen) | The dev profile renders `${SEAWEEDFS_IMAGE}`; [check-server-pins.sh](../../tools/check-server-pins.sh) refuses a second SeaweedFS pin and an operator image apart from its chart | Nothing can drift: a second SeaweedFS line fails the release, and the operator's two lines move in one pull request | The chart's version and the image remain two lines, because `versions.env` takes literal values only |
+| (b) Keep both SeaweedFS pins and have the check refuse them unequal | No file of the dev profile changes | — | Two lines for one image, which every bump edits twice; the same check the one pin needs anyway |
+
+**Choice:** (a). **Rationale:** one pin holds by itself, as `VALKEY_IMAGE` does (Q-ARCH-1280); a check on two equal lines only reports
+the drift the one pin cannot have. The operator moves to 1.15.13, the newest release, which the owner's cluster also runs (its chart
+`"*"` follows every release). `TestServerPinsHoldOneVersion` holds the check. **Applied:** [tools/versions.env](../../tools/versions.env),
+[check-server-pins.sh](../../tools/check-server-pins.sh), [s3.yaml](../../deploy/dev/s3.yaml), [renovate.json](../../renovate.json)
+(group `valkey-operator`), [local-profile.md](../developer/local-profile.md), [build-and-test.md](../developer/build-and-test.md).
 
 ## What this does not cover
 

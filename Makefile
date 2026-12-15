@@ -529,7 +529,7 @@ compat-check: $(OASDIFF_BIN) ## R-ARCH-025 (OpenAPI breaking changes), R-ARCH-02
 # One version per tool (E0.2): every pin of a tool that is installed on PATH is compared with the
 # pin, so a copy of another version can never be the one a check ran with.
 .PHONY: versions-check
-versions-check: ## One version per tool (E0.2): go, Node, sqlc, oapi-codegen, the linters, the CI tools, the npm and NuGet client pins against their pins, one Valkey and one PostgreSQL version (tools/check-database-pins.sh)
+versions-check: ## One version per tool (E0.2): go, Node, sqlc, oapi-codegen, the linters, the CI tools, the npm and NuGet client pins against their pins, one Valkey, SeaweedFS, PostgreSQL and Valkey operator version (tools/check-server-pins.sh)
 	@set -e; fail=0; \
 	have="$$(go env GOVERSION | sed 's/^go//')"; \
 	if [ "$$have" != "$(GO_MOD_GO)" ]; then echo "go: running $$have, go.mod pins $(GO_MOD_GO)"; fail=1; fi; \
@@ -574,7 +574,7 @@ versions-check: ## One version per tool (E0.2): go, Node, sqlc, oapi-codegen, th
 	if docker buildx version >/dev/null 2>&1; then have="$$(docker buildx version | awk '{print $$2}')"; \
 	  if [ "$$have" != "$(BUILDX_VERSION)" ]; then echo "docker buildx: installed $$have, pin is $(BUILDX_VERSION)"; fail=1; fi; fi; \
 	tools/sbom-generator/check-pins.sh || fail=1; \
-	tools/check-database-pins.sh || fail=1; \
+	tools/check-server-pins.sh || fail=1; \
 	node test/e2e/clients/check-pins.mjs "$(NODE_VERSION)" "$(E2E_CLIENTS_NODE_IMAGE)" "$(E2E_CLIENTS_CURL_VERSION)" "$(E2E_CLIENTS_JQ_VERSION)" || fail=1; \
 	node test/e2e/nugetclients/check-pins.mjs "$(E2E_NUGETCLIENTS_SDK_IMAGE)" "$(NUGETVECTORS_SDK_IMAGE)" "$(E2E_NUGETCLIENTS_MONO_VERSION)" "$(E2E_NUGETCLIENTS_NUGET_EXE_VERSION)" "$(E2E_NUGETCLIENTS_NUGET_EXE_SHA256)" "$(E2E_NUGETCLIENTS_JQ_VERSION)" "$(E2E_NUGETCLIENTS_SDK8_IMAGE)" "$(E2E_NUGETCLIENTS_SDK9_IMAGE)" "$(E2E_NUGETCLIENTS_DOTNET_SYMBOL_VERSION)" "$(E2E_NUGETCLIENTS_DOTNET_SYMBOL_SHA256)" || fail=1; \
 	node test/e2e/ociclients/check-pins.mjs "$(E2E_OCICLIENTS_DOCKER_IMAGE)" "$(E2E_OCICLIENTS_PODMAN_IMAGE)" "$(E2E_OCICLIENTS_COSIGN_IMAGE)" "$(E2E_OCICLIENTS_DMR_VERSION)" "$(E2E_OCICLIENTS_DMR_SUM)" || fail=1; \

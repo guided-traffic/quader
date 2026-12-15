@@ -7835,8 +7835,8 @@ the profile then moves to (a), provided the failover scenarios of R-HA-057 pass 
 Valkey targets and the validity bullet. R-HA-056: the bullet on what the chart does not bundle.
 
 **Owner decision, 2026-10-29 (revisits this question).** The owner's standard is the guided-traffic
-[valkey-operator](https://github.com/guided-traffic/valkey-operator) (chart 1.14.12, custom resource `Valkey`
-of `vko.gtrfc.com/v1`, checked on 2026-10-29). Option (c) is therefore the owner's constraint, not the development
+[valkey-operator](https://github.com/guided-traffic/valkey-operator) (custom resource `Valkey` of `vko.gtrfc.com/v1`,
+checked on 2026-10-29 with chart 1.14.12; the dev profile's pin is `DEV_VALKEY_OPERATOR_CHART_VERSION`, Q-ARCH-1290). Option (c) is therefore the owner's constraint, not the development
 agent's choice, and the local profile moves from `deploy/dev/valkey.yaml` to the operator's resource with
 cert-manager as its certificate source. The operator gives Sentinel mode, TLS only, no persistence, PodDisruptionBudgets
 and zone anti-affinity, and it lacks three things this page requires: ACL users (R-ARCH-031, R-HA-056), a Sentinel
@@ -14669,7 +14669,7 @@ Live today for the restore's PostgreSQL connection: what bounds a load or a stat
 
 ### H-793 · A changed object-store Secret was not shown to reach the pods
 
-Component: the e2e run of R-HA-007's row "S3 credentials fail" (the first version of `TestHAFaults_ObjectStoreCredentialRejected`, removed). The pinned SeaweedFS of the dev profile rejects a wrong secret key: `TestS3RejectsWrongCredentials` ([s3_test.go](../../test/integration/smoke/s3_test.go)) runs against the same image (`SEAWEEDFS_IMAGE` = `DEV_SEAWEEDFS_IMAGE` in [versions.env](../../tools/versions.env)). The removed test replaced `secret-access-key` in the Secret `quader-s3` under load; in the nightly dispatches 42587147342 and 42595613488 no request failed for five minutes, so the changed Secret did not reach the pods within that time.
+Component: the e2e run of R-HA-007's row "S3 credentials fail" (the first version of `TestHAFaults_ObjectStoreCredentialRejected`, removed). The pinned SeaweedFS of the dev profile rejects a wrong secret key: `TestS3RejectsWrongCredentials` ([s3_test.go](../../test/integration/smoke/s3_test.go)) runs against the same image, the one pin `SEAWEEDFS_IMAGE` of [versions.env](../../tools/versions.env) (Q-ARCH-1290). The removed test replaced `secret-access-key` in the Secret `quader-s3` under load; in the nightly dispatches 42587147342 and 42595613488 no request failed for five minutes, so the changed Secret did not reach the pods within that time.
 
 Live today for that row: whether and when a changed Secret reaches the pods is not shown; the circuit, the log line and the credential codes are proven by unit tests ([guard_test.go](../../internal/blob/guard_test.go), [client_test.go](../../internal/blob/s3/client_test.go)) against a fake store.
 
