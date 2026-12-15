@@ -193,6 +193,15 @@ export class UpstreamDocs {
   protected readonly readmeHeading = computed(() =>
     this.format() === 'huggingface' ? $localize`:@@pkg.model-card:Model card` : $localize`:@@upstream.docs.readme:README`,
   );
+  /**
+   * What the tab says where it shows no README: a model has no README but its model card, which the heading names, so the sentence
+   * names the card and the model, the card being the default branch's (formats/huggingface.md R-HF-018, Q-HF-125).
+   */
+  protected readonly noReadme = computed(() =>
+    this.format() === 'huggingface'
+      ? $localize`:@@upstream.docs.no-model-card:This model has no model card to show.`
+      : $localize`:@@pkg.readme.none:This version has no README to show.`,
+  );
   /** The sentence around the host the upstream keeps the README on, which stands as a value of its own (Q-UI-1213). */
   protected readonly unreachable = computed(() =>
     aroundValue((host) => $localize`:@@upstream.docs.unreachable:The upstream keeps this README on ${host}:host:, a host this repository does not reach; Quader did not ask there.`),

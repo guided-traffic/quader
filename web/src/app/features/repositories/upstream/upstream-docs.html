@@ -76,7 +76,7 @@
   }
 } @else if (readmeFormat()) {
   <!-- A package the reader may not read the wiki of says what a stored version without a README says (R-AUTHZ-034). -->
-  <p class="docs-note muted" data-testid="upstream-no-readme" i18n="@@pkg.readme.none">This version has no README to show.</p>
+  <p class="docs-note muted" data-testid="upstream-no-readme">{{ noReadme() }}</p>
 } @else if (format() === 'oci') {
   <p class="docs-note muted" data-testid="upstream-no-readme" i18n="@@upstream.docs.oci-none">
     An image carries no README. Its description, licence and links are read from its manifest once a version is stored.
@@ -159,7 +159,7 @@
         </p>
       }
       @default {
-        <p class="docs-note muted" data-testid="upstream-no-readme" i18n="@@pkg.readme.none">This version has no README to show.</p>
+        <p class="docs-note muted" data-testid="upstream-no-readme">{{ noReadme() }}</p>
       }
     }
   }

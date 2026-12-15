@@ -458,7 +458,7 @@
                 <!-- A role without a README yet: the role's note below says why and when it comes (R-ANS-056, Q-ANS-111). -->
               } @else if (!d.hasReadme || (readme.hasValue() && readme.value() === null)) {
                 <!-- A format that leads with its documentation keeps the tab where the version carries none, and says so (Q-UI-1245). -->
-                <p class="version-note" data-testid="no-readme" i18n="@@pkg.readme.none">This version has no README to show.</p>
+                <p class="version-note" data-testid="no-readme">{{ noReadme() }}</p>
               } @else {
                 <quader-package-readme [readme]="readme.hasValue() ? (readme.value() ?? null) : null" />
               }

@@ -16293,10 +16293,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-86 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+87 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 86 questions</summary>
+<summary>Q-HF: 87 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16386,6 +16386,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-122](spec/formats/huggingface.md#q-hf-122--the-model-cards-body-is-wiki-content-and-the-format-says-so) | The model card's body is wiki content, and the format says so | Decided by the development agent on 2026-12-14 | (a) `Wiki: true` | — |
 | [Q-HF-123](spec/formats/huggingface.md#q-hf-123--a-xet-reconstruction-starts-its-files-download-whatever-downloadonprobe-says) | A Xet reconstruction starts its file's download whatever `downloadOnProbe` says | Decided by the development agent on 2026-12-14 | (a) The reconstruction and its links start the download as a download, not a probe (`formats.Probe.Download`, ADR-578) | [ADR-578](#adr-578--a-request-that-downloads-a-file-starts-its-background-download-whatever-downloadonprobe-says) |
 | [Q-HF-124](spec/formats/huggingface.md#q-hf-124--a-model-id-is-what-the-pinned-clients-validate_repo_id-takes) | A model ID is what the pinned client's `validate_repo_id` takes | Decided by the development agent on 2026-12-14 | (a) The client's rule: 96 characters a segment, its characters, `--`, `..`, a leading or trailing `-` or `.`, a trailing `.git` | — |
+| [Q-HF-125](spec/formats/huggingface.md#q-hf-125--a-model-without-a-card-says-so-in-the-cards-words) | A model without a card says so in the card's words | Decided by the development agent on 2026-12-15 | (a) The sentence names the card and what has none: "This commit has no model card to show." on a commit's page, "This model has no model card to show." on the tab Upstream | — |
 
 </details>
 

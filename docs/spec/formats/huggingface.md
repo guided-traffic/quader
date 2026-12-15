@@ -725,7 +725,7 @@ Status: **Built** (HF-7): [card.go](../../../internal/formats/huggingface/card.g
 read through the data port's `File`, the upstream's card in [catalogue_card.go](../../../internal/formats/huggingface/catalogue_card.go);
 unit `TestR_HF_018_*`, `TestR_CUR_028_TheCardOfAModelTheRemoteDoesNotHoldIsReadAtItsCommit`, kit check 15 of `TestR_ARCH_010_Conformance`
 (no protocol answer of a content case holds the card's body for a caller who may not read the wiki, Q-HF-122); integration
-`TestR_HF_018_AModelCardIsHeldWithItsCommit`; the web unit tests of `package-detail.spec.ts` and `package-version.spec.ts`; the render
+`TestR_HF_018_AModelCardIsHeldWithItsCommit`; the web unit tests of `package-detail.spec.ts`, `package-version.spec.ts` and `upstream-docs.spec.ts`; the render
 `package-version-huggingface-card`. The card's relative images: `ReadmeBase` of screens.go, `ReadmeOf` of
 [service.go](../../../internal/packages/view/service.go), the images resolver of [render.go](../../../internal/packages/readme/render.go);
 unit `TestR_HF_018_ALinkedImageIsTheResolversOrItsAlternativeText` (renderer), `TestR_HF_018_ACardsRelativeImageIsItsStoredFileOrItsAlternativeText`
@@ -774,6 +774,8 @@ flowchart LR
   lookup read. One request beyond the lookup, `{org}/{name}/resolve/{commit}/README.md` with the remote's account, at most 1 MiB
   (`discover.MaxReadmeBytes`); a 404 or 410, or a card that is all front matter, shows none. A relative image of such a card is its
   alternative text, as a stored card's image the remote has not stored ([api-and-ui.md Q-UI-2067](../api-and-ui.md#q-ui-2067--a-model-card-the-remote-does-not-hold-shows-its-relative-images-as-their-alternative-text)).
+- **No card.** Where a commit's tab **Model card** or the tab Upstream shows no card, its sentence names the card: "This commit has no
+  model card to show.", "This model has no model card to show." ([Q-HF-125](#q-hf-125--a-model-without-a-card-says-so-in-the-cards-words)).
 
 Acceptance criteria:
 
@@ -3034,6 +3036,22 @@ in `.git`.
 | (b) 96 in all | — | — | A model with a long organization is out of reach |
 
 **Choice:** (a). **Applied in the spec:** R-HF-002; [names.go](../../../internal/formats/huggingface/names.go).
+
+### Q-HF-125 · A model without a card says so in the card's words
+
+Status: **Decided by the development agent on 2026-12-15** (package SW-45) — selected from the options below; it stands until the owner
+objects.
+
+A commit whose card the server answers none for keeps its tab **Model card** (Q-UI-2156), and the tab Upstream heads a model without a
+card **Model card**; both said "This version has no README to show.", which names neither the heading nor the thing.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The sentence names the card and what has none: "This commit has no model card to show." on a commit's page, "This model has no model card to show." on the tab Upstream (chosen) | Each place names what it shows: a commit's page one commit, the tab Upstream the model at its default branch | The heading, the tab and the sentence say the same thing | Two sentences more |
+| (b) One sentence for both, "No model card to show." | — | One sentence | Says less than every other format's sentence |
+
+**Choice:** (a). **Applied in the spec:** R-HF-018; `noReadme` of [package-version-view.ts](../../../web/src/app/views/packages/package-version-view.ts)
+and of [upstream-docs.ts](../../../web/src/app/features/repositories/upstream/upstream-docs.ts).
 
 ## What this does not cover
 

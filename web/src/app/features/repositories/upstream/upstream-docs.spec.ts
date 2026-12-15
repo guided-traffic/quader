@@ -115,6 +115,20 @@ describe('An upstream package before a version is stored (R-CUR-028)', () => {
     expect(root.querySelector('[data-testid="upstream-about"]')).not.toBeNull();
   });
 
+  it('R-CUR-028 R-HF-018 a model without a card says so under the heading Model card, in the card\'s words', async () => {
+    // The upstream answers none: no README.md at the default branch's commit, or one of front matter alone (Q-HF-125).
+    const model = await open(LOOKUP, (c) => {
+      c.packages['lodash'] = upstreamPackage({ readme: true, about: upstreamAbout() });
+      c.readmes['lodash'] = { version: '4.17.21', state: 'none', host: null, until: null, readme: null };
+    }, 'huggingface');
+    const section = model.root.querySelector<HTMLElement>('[data-testid="upstream-readme"]')!;
+    expect(text(section.querySelector('h3')!)).toMatch(/^Model card/);
+    expect(text(section.querySelector('[data-testid="upstream-no-readme"]')!)).toBe('This model has no model card to show.');
+    // A reader who may not read the wiki is told the same.
+    const closed = await open(LOOKUP, (c) => (c.packages['lodash'] = upstreamPackage({ readme: false, about: upstreamAbout() })), 'huggingface');
+    expect(text(closed.root.querySelector('[data-testid="upstream-no-readme"]')!)).toBe('This model has no model card to show.');
+  });
+
   it('R-CUR-028 a README on a host the repository does not reach, a rate limit and a failure are said in place; the versions show', async () => {
     const far = await open(LOOKUP, (c) => {
       c.packages['lodash'] = upstreamPackage({ readme: true, about: upstreamAbout() });

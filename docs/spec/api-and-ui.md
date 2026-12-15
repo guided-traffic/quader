@@ -33082,10 +33082,10 @@ that there is none, and a README of nothing but white space, in any format and o
 | Page | Where a README tab or section stands without a README | What it shows |
 |---|---|---|
 | A version's page, npm and NuGet | always (Q-UI-1245) | "This version has no README to show."; the page opens on its first tab with content |
-| A version's page, the other formats but Ansible | where the version names a README the server answers none for | the same sentence; the page does not open on it |
+| A version's page, the other formats but Ansible | where the version names a README the server answers none for | the same sentence, a model's in its card's words ([Q-HF-125](formats/huggingface.md#q-hf-125--a-model-without-a-card-says-so-in-the-cards-words)); the page does not open on it |
 | A version's page, Ansible | a collection: never (its README is its documentation's first page); a role: always | a role's note why it has none yet (R-ANS-056) |
 | A package's versions (`…/-/versions`) | never: the README section stands only where one is read | — |
-| The tab Upstream's package (npm, NuGet, Ansible Galaxy, Hugging Face) | wherever the reader may read the wiki ([Q-UI-1340](#q-ui-1340--an-upstream-packages-readme-shows-its-first-24-rem-and-the-versions-follow)) | the heading and the same sentence |
+| The tab Upstream's package (npm, NuGet, Ansible Galaxy, Hugging Face) | wherever the reader may read the wiki ([Q-UI-1340](#q-ui-1340--an-upstream-packages-readme-shows-its-first-24-rem-and-the-versions-follow)) | the heading and the same sentence, a model's in its card's words |
 
 | Option | For | Against |
 |---|---|---|

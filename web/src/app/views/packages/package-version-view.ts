@@ -632,6 +632,15 @@ export class PackageVersionView {
     const d = this.detail();
     return d ? commitName(refsOf(d.metadata), this.committedAt(), d.publishedAt, summaryOf(d.metadata)) : null;
   });
+  /**
+   * What the README tab says where it shows none: a model's tab is its model card, so the sentence names the card and the commit
+   * (formats/huggingface.md R-HF-018, Q-HF-125).
+   */
+  protected readonly noReadme = computed(() =>
+    this.format() === MODEL_FORMAT
+      ? $localize`:@@pkg.readme.no-model-card:This commit has no model card to show.`
+      : $localize`:@@pkg.readme.none:This version has no README to show.`,
+  );
   /** The whole hash of the model's commit the page shows, a fact of its Details with its copy action; null for another format. */
   protected readonly commit = computed(() => (this.format() === MODEL_FORMAT ? this.shown() : null));
   protected readonly copyCommit = $localize`:@@pkg.ver.copy-commit:Copy commit hash`;

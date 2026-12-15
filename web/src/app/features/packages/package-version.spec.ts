@@ -1775,6 +1775,18 @@ describe("A Hugging Face commit's page (formats/huggingface.md R-HF-014)", () =>
     expect(other.root.querySelector('[data-testid="model-task"]')).toBeNull();
   });
 
+  it('R-HF-018 a commit whose card the server answers none for keeps the tab Model card, which says so in the card\'s words', async () => {
+    // A card the commit's listing names but the server does not answer (beyond 1 MiB, nothing but white space): the tab reads Model
+    // card, so its sentence names the card, not a README (Q-HF-125).
+    const r = await open({ format: 'huggingface', version: 'a'.repeat(40) }, (fake) => {
+      modelFixture(fake);
+      fake.versionList.find((v) => v.version === 'a'.repeat(40))!.readme = null;
+    }, 'acme/tiny-llm');
+    expect(text(r.root.querySelector('[role="tab"][aria-selected="true"]')!)).toBe('Files');
+    await set(r, { tab: 'readme' });
+    expect(text(r.root.querySelector('[data-testid="no-readme"]')!)).toBe('This commit has no model card to show.');
+  });
+
   it('R-HF-014 a listing of more files than the page lists says how many of them it shows', async () => {
     const r = await open({ format: 'huggingface', version: 'a'.repeat(40), tab: 'files' }, (fake) => {
       modelFixture(fake);
