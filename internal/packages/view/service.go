@@ -2027,7 +2027,7 @@ func (s *Service) ReadmeOf(ctx context.Context, sc Scope, format, name, version 
 		return Readme{}, false, err
 	}
 	data, ok := got[pri.VersionID]
-	if !ok || data.Readme == "" {
+	if !ok || blankReadme(data.Readme) {
 		return Readme{}, false, nil
 	}
 	rd := Readme{Source: data.Readme, FileName: data.ReadmeFile, HTML: data.ReadmeHTML, Text: data.ReadmeText}
@@ -2050,6 +2050,10 @@ func (s *Service) ReadmeOf(ctx context.Context, sc Scope, format, name, version 
 	}
 	return rd, true, nil
 }
+
+// blankReadme says that a README is none: no text, or nothing but white space, which would render an empty tab (Q-UI-2156). Every
+// format's README is asked through ReadmeOf, so the rule is one for all of them.
+func blankReadme(source string) bool { return strings.TrimSpace(source) == "" }
 
 // EmbeddedOf reads a file the package of a version embeds (formats/nuget.md R-NUGET-038: "icon", "license") from the version as the
 // scope holds it, the copy of the repository the details are read from; found false when the scope does not hold the version, its

@@ -18537,10 +18537,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1072 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1073 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1072 questions</summary>
+<summary>Q-UI: 1073 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19616,6 +19616,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2152](spec/api-and-ui.md#q-ui-2152--an-askers-open-request-reads-waiting-for-a-decision-and-nothing-of-its-examination) | An asker's open request reads "Waiting for a decision" and nothing of its examination | Decided by the development agent on 2026-12-15 | (a) An open entry: one plain line "Waiting for a decision" under its subject and time, no badge, no examination line; a decided one the badge **Allowed** or **Declined** with the reason | [ADR-600](#adr-600--what-a-requests-examination-withholds-is-one-leaf-value-read-once-per-call-by-each-surface) |
 | [Q-UI-2153](spec/api-and-ui.md#q-ui-2153--a-marks-acts-are-decided-in-its-repository-and-the-rule-is-a-link-for-who-may-open-it) | A mark's acts are decided in its repository, and the rule is a link for who may open it | Decided by the development agent on 2026-12-15 (SW-31) | as the table's middle column. | — |
 | [Q-UI-2154](spec/api-and-ui.md#q-ui-2154--the-deciders-queue-says-per-code-why-a-request-was-not-examined) | The deciders' queue says per code why a request was not examined | Decided by the development agent on 2026-12-15 | (a) One sentence per code, in the reader's language, after "Not examined:" | — |
+| [Q-UI-2156](spec/api-and-ui.md#q-ui-2156--the-readme-the-server-answers-decides-the-readme-tab-for-every-format-by-one-rule) | The README the server answers decides the README tab, for every format by one rule | Decided by the development agent on 2026-12-15 (package SW-42) | (a). | — |
 
 </details>
 

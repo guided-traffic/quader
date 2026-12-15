@@ -12015,7 +12015,9 @@ regelmäßig vorhanden ist, soll auch bei uns umgesetzt werden. Schau zum Beispi
 - **The documentation first** ([Q-UI-1245](#q-ui-1245--a-version-without-documentation-opens-on-its-first-tab-with-content-and-its-readme-tab-says-so)): the tab of the documentation is the first of the version's page (**Documentation**
   and **Contents** of a collection, **README** of an npm and a NuGet package), and the page opens on it. Where the version carries none,
   the page opens on its first tab with content, and an npm or NuGet version's tab **README** stays and says "This version has no README
-  to show."; a collection without documentation (a role archive) opens on the tab it has.
+  to show."; a collection without documentation (a role archive) opens on the tab it has. A version carries none also where the server
+  answers no README for the one it names, or the README is nothing but white space, in every format
+  ([Q-UI-2156](#q-ui-2156--the-readme-the-server-answers-decides-the-readme-tab-for-every-format-by-one-rule)).
 - **The switch between the versions** ([Q-UI-1243](#q-ui-1243--the-switch-between-the-versions-is-a-menu-of-the-ten-newest-in-the-head-with-a-link-to-all)) in the head of the version's page, before the verb's button: a button that
   names the version shown, whose menu lists the ten newest versions by the format's order, the one shown marked as the current page,
   the newest marked **Latest**, a pre-release marked **Pre-release**, and under them **All 30 versions**, the table. A version switched
@@ -12036,7 +12038,10 @@ Acceptance criteria:
   1.4.0" with the breadcrumb Projects, web, Packages, @team-a/ui; `…/-/versions` is the table, titled **Versions**, the breadcrumb's
   package a link to `…/npm/@team-a/ui`; an image's own address is its table and `…/-/versions` names no image's table; the switch lists
   1.5.0-beta.1 (**Pre-release**), 1.4.0 (**Latest**, the current page), 1.3.0 and **All 3 versions**, and keeps `?tab=details`; a
-  version without a README opens on **Files**, its README tab saying so; a graded npm version opens on its README;
+  version without a README opens on **Files**, its README tab saying so, and so does one whose README the server answers none for; a
+  graded npm version opens on its README; every format's README tab by `readmeTabOf`
+  ([package-version-view.spec.ts](../../web/src/app/views/packages/package-version-view.spec.ts)); a README of white space is none
+  (`TestR_UI_218_AReadmeOfNothingButWhiteSpaceIsNone`, unit);
   `/projects/web/packages/ansible/acme.tools?tab=documentation&doc=module%2Fcheck_host_reachable#parameter-host` shows that page of
   1.2.0 with the address, query and fragment unchanged, and the switch's 1.0.0 is the same address with `@1.0.0`; `acme.tools@1.0.0` with
   the same query and fragment opens 1.0.0.
@@ -33060,6 +33065,39 @@ first tab, as before.
 [package-version.ts](../../web/src/app/features/packages/package-version.ts). Tests:
 [package-version.spec.ts](../../web/src/app/features/packages/package-version.spec.ts) (opens on Files, the tab's sentence, no README
 asked), the journey `21-visibility`.
+
+### Q-UI-2156 · The README the server answers decides the README tab, for every format by one rule
+
+Status: **Decided by the development agent** on 2026-12-15 (package SW-42) — selected from the options below; it stands until the owner
+objects. **Built.**
+
+Context: R-UI-218, Q-UI-1245. A render showed NuGet versions without a README offering the tab **README**: that is Q-UI-1245's choice, and
+the tab says so. Beside it the page decided by `hasReadme` (the version names a README) whether to open on the tab, so a version whose
+README the server does not answer (NuGet: a file the package does not hold, one over 1 MiB or not UTF-8) opened on a tab that said only
+that there is none, and a README of nothing but white space, in any format and on the tab Upstream, showed an empty tab or frame.
+
+| Page | Where a README tab or section stands without a README | What it shows |
+|---|---|---|
+| A version's page, npm and NuGet | always (Q-UI-1245) | "This version has no README to show."; the page opens on its first tab with content |
+| A version's page, the other formats but Ansible | where the version names a README the server answers none for | the same sentence; the page does not open on it |
+| A version's page, Ansible | a collection: never (its README is its documentation's first page); a role: always | a role's note why it has none yet (R-ANS-056) |
+| A package's versions (`…/-/versions`) | never: the README section stands only where one is read | — |
+| The tab Upstream's package (npm, NuGet, Ansible Galaxy, Hugging Face) | wherever the reader may read the wiki ([Q-UI-1340](#q-ui-1340--an-upstream-packages-readme-shows-its-first-24-rem-and-the-versions-follow)) | the heading and the same sentence |
+
+| Option | For | Against |
+|---|---|---|
+| **(a) One rule for every format: a README of nothing but white space is none on the server (`ReadmeOf`, `discover.CutReadme`); the page opens on the README tab only where it shows a README, and fixes the tab it opened on after the README's answer (`readmeTabOf`) (chosen)** | Two server lines and one function for all formats; Q-UI-1245's tab and sentence stay | A version whose named README is unreadable shows the README tab while it is asked, then opens on Files |
+| (b) Drop the tab where the README answers none | No tab with one sentence | The strip changes after it was drawn; against Q-UI-1245 for npm and NuGet |
+| (c) Each format makes `hasReadme` exact | The answer of the version is right | A read of the stored package for every version a list names, per format |
+
+**Choice:** (a). **Rationale:** Q-UI-1245 already says a version without a README opens on its first tab with content and its tab says
+so; a README the server answers none for, or one of white space, is such a version.
+
+**Applied in the spec:** R-UI-218. Code: `readmeTabOf` and `firstTab` of
+[package-version-view.ts](../../web/src/app/views/packages/package-version-view.ts), `blankReadme` of
+[service.go](../../internal/packages/view/service.go), `CutReadme` of [about.go](../../internal/mirror/discover/about.go). Tests:
+`package-version-view.spec.ts` and `package-version.spec.ts` (web unit), `TestR_UI_218_AReadmeOfNothingButWhiteSpaceIsNone`,
+`TestR_CUR_028_AnUpstreamsReadmeOfNothingButWhiteSpaceIsNone` (unit, microseconds).
 
 ### Q-UI-1246 · An entry's parameters and return values are two columns, as the documentation site has them
 

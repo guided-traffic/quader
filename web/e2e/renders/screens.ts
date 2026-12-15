@@ -165,7 +165,7 @@ import { debUpload } from './deb-upload';
 import { brokenDeb, debRelationLookups, docLinkedDeb, docsDeb, forwarderDeb, manyFilesDeb } from './debdocs';
 import { managePanels } from './manage-panels';
 import { nugetReindex } from './nuget-reindex';
-import { nugetOutsideLimits, nugetPackedLicence } from './nuget-limits';
+import { nugetOutsideLimits, nugetPackedLicence, nugetReadmeNone } from './nuget-limits';
 import { npmReindex } from './npm-reindex';
 import { deleteRemoteCache, deleteRemoteCacheAlone, deleteRemoteCacheWellKnown } from './remote-cache';
 import { factsCollection, factsImage, factsNpm, factsNuget, factsNugetPlain, factsNugetTemplate, factsNugetTool } from './facts';
@@ -5605,8 +5605,8 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-nuget-template-head', path: ver(O, factsNugetTemplate, factsNugetTemplate.version), kinds: ['plain'], walk: formsHead },
   { id: 'package-version-nuget-plain-details', path: `${ver(O, factsNugetPlain, factsNugetPlain.version)}?tab=details`, kinds: ['plain'], de: true },
   // An icon and a licence file outside their limits (R-NUGET-038, Q-NUGET-195): no picture, no link, the licence file named in Details.
-  { id: 'package-version-nuget-outside-limits', path: ver(O, nugetOutsideLimits, nugetOutsideLimits.version), kinds: ['plain'], de: true },
-  { id: 'package-version-nuget-outside-limits-details', path: `${ver(O, nugetOutsideLimits, nugetOutsideLimits.version)}?tab=details`, kinds: ['plain'], de: true },
+  { id: 'package-version-nuget-outside-limits', path: ver(O, nugetOutsideLimits, nugetOutsideLimits.version), kinds: ['plain'], de: true, expected: nugetReadmeNone },
+  { id: 'package-version-nuget-outside-limits-details', path: `${ver(O, nugetOutsideLimits, nugetOutsideLimits.version)}?tab=details`, kinds: ['plain'], de: true, expected: nugetReadmeNone },
   // A licence with the licenseUrl a pack writes beside it (Q-NUGET-196): the file's link and the expression's page, never NuGet's deprecation notice.
   { id: 'package-version-nuget-licence-file-packed', path: ver(O, nugetPackedLicence, nugetPackedLicence.versions[0]), kinds: ['plain'] },
   { id: 'package-version-nuget-licence-expression-packed', path: ver(O, nugetPackedLicence, nugetPackedLicence.versions[1]), kinds: ['plain'] },

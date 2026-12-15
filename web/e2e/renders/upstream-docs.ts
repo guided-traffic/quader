@@ -238,7 +238,11 @@ export async function* upstreamReadmeNpmWalk(p: Page): AsyncGenerator<string> {
   await p.unrouteAll({ behavior: 'ignoreErrors' });
 }
 
-/** A NuGet remote: a package looked up by name with its README, its licence expression, its project's address and its dependencies per target framework. */
+/**
+ * A NuGet remote: a package looked up by name with its README, its licence expression linked to nuget.org's licence page, its project's
+ * address and its dependencies per target framework; then a package packed with a licence file whose feed answers NuGet's deprecation
+ * notice as its licenseUrl, which the server drops (Q-NUGET-197), and that has no README (Q-UI-2156).
+ */
 export async function* upstreamReadmeNuGetWalk(p: Page): AsyncGenerator<string> {
   const list = ['13.0.4', '13.0.3', '13.0.2', '13.0.1', '12.0.3'];
   await answer(p, {
@@ -273,6 +277,18 @@ export async function* upstreamReadmeNuGetWalk(p: Page): AsyncGenerator<string> 
   await expect(p.locator('.readme-menu .menu-item').first()).toBeVisible();
   yield 'readme-versions';
   await p.keyboard.press('Escape');
+  await answer(p, {
+    format: 'nuget',
+    name: 'acme.platform.options',
+    description: "Options binding of the platform's services, validated at start.",
+    list: ['1.0.0'],
+    about: { version: '1.0.0', license: null, links: [], dependencies: [], deprecation: null },
+    readme: true,
+    answer: (r) => respond<'UpstreamReadme'>(r, { version: '1.0.0', state: 'none', host: null, until: null, readme: null }),
+  });
+  await open(p, '?name=acme.platform.options');
+  await expect(p.locator(`${tab} [data-testid="upstream-no-readme"]`)).toBeVisible();
+  yield 'readme-none';
   await p.unrouteAll({ behavior: 'ignoreErrors' });
 }
 

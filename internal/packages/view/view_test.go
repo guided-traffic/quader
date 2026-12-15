@@ -643,3 +643,17 @@ func TestR_API_029_TheListReadsItsPageFirstOnlyInTheOrderOfTheName(t *testing.T)
 		}
 	}
 }
+
+// TestR_UI_218_AReadmeOfNothingButWhiteSpaceIsNone: ReadmeOf answers a README of nothing but white space as none, for every format
+// (Q-UI-2156): the version's page then says there is no README and opens on its first tab with content, never on an empty tab.
+// Strings, microseconds.
+func TestR_UI_218_AReadmeOfNothingButWhiteSpaceIsNone(t *testing.T) {
+	for _, c := range []struct {
+		source string
+		blank  bool
+	}{{"", true}, {" \n\t\r\n", true}, {" \n", true}, {"# Acme", false}, {"\n.\n", false}} {
+		if got := blankReadme(c.source); got != c.blank {
+			t.Errorf("%q: blank %v, want %v", c.source, got, c.blank)
+		}
+	}
+}

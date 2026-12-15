@@ -194,9 +194,14 @@ type Documented interface {
 	Readme(ctx context.Context, u Upstream, name, version string) (Readme, error)
 }
 
-// CutReadme bounds a README's text to [MaxReadmeBytes] of valid UTF-8, setting Truncated where it cut.
+// CutReadme bounds a README's text to [MaxReadmeBytes] of valid UTF-8, setting Truncated where it cut. A README of nothing but white
+// space is none (Found false): the tab would show an empty frame under its heading (Q-UI-2156).
 func CutReadme(r Readme) Readme {
 	r.Text = strings.ToValidUTF8(r.Text, "�")
+	if strings.TrimSpace(r.Text) == "" {
+		r.Found, r.Text, r.Truncated = false, "", false
+		return r
+	}
 	if len(r.Text) > MaxReadmeBytes {
 		cut := MaxReadmeBytes
 		for cut > 0 && !utf8.RuneStart(r.Text[cut]) {

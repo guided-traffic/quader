@@ -2248,8 +2248,9 @@ werden." A person who decides on the tab **Upstream** whether to allow, block or
     says that the upstream keeps the README on a host the repository does not reach
     ([Q-CUR-265](#q-cur-265--a-readme-on-a-host-the-repository-does-not-reach-is-an-answer-not-a-failure)). The Galaxy's docs-blob and a
     role's content are read at the address the remote derives for the document as a fill does (R-ANS-035, R-ANS-056).
-  - *Bounds.* At most 1 MiB of a README is read (`discover.MaxReadmeBytes`) and the renderer cuts at `ui.readme.max_source_bytes`; a call
-    takes at most `proxy.catalogue.timeout`. A failure answers every fact its answer carried (R-UI-216) and never fails the package's view:
+  - *Bounds.* At most 1 MiB of a README is read (`discover.MaxReadmeBytes`), one of nothing but white space is none
+    ([Q-UI-2156](api-and-ui.md#q-ui-2156--the-readme-the-server-answers-decides-the-readme-tab-for-every-format-by-one-rule)), and the
+    renderer cuts at `ui.readme.max_source_bytes`; a call takes at most `proxy.catalogue.timeout`. A failure answers every fact its answer carried (R-UI-216) and never fails the package's view:
     the package and its versions are another call and show.
   - *Nothing is stored.* No cache entry, no item, no row, no audit event of a fetch; the README is kept in the catalogue's per-replica cache
     for `proxy.catalogue.cache_ttl` like a page (R-CUR-008), within `proxy.catalogue.cache_bytes`.

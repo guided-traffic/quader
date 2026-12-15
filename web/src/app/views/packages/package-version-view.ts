@@ -6,7 +6,7 @@ import { TimePipe } from '../../shared/time-pipe';
 import { ValueTextView } from '../../shared/value-list';
 import { Component, computed, effect, inject, input, output, resource, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { PackageDeprecation, PackageDocTree, PackageSummary, PackageVersion, PackageVersionDocs, PackageYank } from '../../api/packages-api';
+import { PackageDeprecation, PackageDocTree, PackageReadme, PackageSummary, PackageVersion, PackageVersionDocs, PackageYank } from '../../api/packages-api';
 import { PackageReads } from '../../api/package-reads';
 import { VulnerabilityVersionReport } from '../../api/vulnerabilities-api';
 import { VulnerabilityReads } from '../../api/vulnerability-reads';
@@ -158,6 +158,25 @@ export type VersionTab =
   | 'changelog'
   | 'import-log'
   | 'model';
+
+/**
+ * What a version's README tab is, for every format by one rule (R-UI-218, Q-UI-1245, Q-UI-2156): `none` where the page offers no tab
+ * (the application shows no documentation; an Ansible collection, whose README is its documentation's first page; a format that does
+ * not lead with its documentation and a version without a README), `empty` where the tab stands and says only that there is no README,
+ * which the page does not open on, and `content` where it shows a README, or a role's note why it has none yet (R-ANS-056). A README
+ * the version names but the server answers none for (`readme` null: a file the package does not hold, one beyond its limits, one of
+ * nothing but white space) is `empty`, as a version that names none; while the README is read, or after its read failed, the tab is
+ * `content`.
+ */
+export function readmeTabOf(
+  v: { readonly format: string; readonly hasReadme: boolean } | null | undefined,
+  o: { readonly documentation: boolean; readonly leads: boolean; readonly role: boolean; readonly readme: PackageReadme | null | undefined },
+): 'none' | 'empty' | 'content' {
+  if (!v || !o.documentation) return 'none';
+  if (o.role) return 'content';
+  if (v.format === 'ansible' || (!v.hasReadme && !o.leads)) return 'none';
+  return v.hasReadme && o.readme !== null ? 'content' : 'empty';
+}
 
 /** The content routes of the system repositories, `/api/v1/projects/upstream/repositories/<key>/content/` (R-API-025, Q-UI-898). */
 const SYSTEM_CONTENT = systemRepositoryNames().map((name) => contentPath(name, ''));
@@ -456,6 +475,16 @@ export class PackageVersionView {
     return d?.format === 'ansible' && this.importLog?.offered() ? (d.repositories.find((r) => r.class === 'local')?.key ?? null) : null;
   });
 
+  /** What the README tab is (Q-UI-2156): offered or not, and whether the page may open on it. */
+  private readonly readmeTab = computed(() =>
+    readmeTabOf(this.detail(), {
+      documentation: this.documentation(),
+      leads: this.leads(),
+      role: roleFacts(this.detail()) !== null,
+      readme: this.readme.hasValue() ? this.readme.value() : undefined,
+    }),
+  );
+
   /** Every tab the version could show, in their order (Q-UI-456). */
   private readonly announcedTabs = computed<readonly TabEntry[]>(() => {
     const d = this.detail();
@@ -469,10 +498,7 @@ export class PackageVersionView {
     // A role's README tab is there before its README is: it says why there is none yet (R-ANS-056). A model's README is its model card,
     // and its tab says so (formats/huggingface.md R-HF-018).
     const readmeLabel = d?.format === MODEL_FORMAT ? $localize`:@@pkg.tab.model-card:Model card` : $localize`:@@pkg.tab.readme:README`;
-    const readme: TabEntry[] =
-      d && this.documentation() && ((d.format !== 'ansible' && (d.hasReadme || this.leads())) || roleFacts(d) !== null)
-        ? [{ id: 'readme', label: readmeLabel }]
-        : [];
+    const readme: TabEntry[] = this.readmeTab() !== 'none' ? [{ id: 'readme', label: readmeLabel }] : [];
     // An Ollama tag opens on what a person reads of its model, or on the models of its list (formats/ollama.md R-OLL-018).
     const ollama = this.ollama();
     const model: TabEntry[] =
@@ -518,7 +544,7 @@ export class PackageVersionView {
     // A Terraform provider's documentation is no tree: its tab reads its own index (R-TF-023).
     if (!this.docsAnnounced()) return false;
     const tabs = this.announcedTabs();
-    const first = tabs.find((t) => t.id !== 'readme' || this.detail()?.hasReadme === true)?.id;
+    const first = tabs.find((t) => t.id !== 'readme' || this.readmeTab() === 'content')?.id;
     const open = tabs.find((t) => t.id === this.tab())?.id ?? first;
     // In the state none the tree is read only for the changelog it names with its source (H-2143).
     return (open === 'documentation' || open === 'contents') && (!this.docsNone() || this.docsAnnouncement()?.changelog === true);
@@ -570,13 +596,11 @@ export class PackageVersionView {
   /** The version the page shows, by value. */
   private readonly shownVersion = computed(() => `${this.format()}\n${this.name()}\n${this.shown() ?? ''}`);
   /**
-   * The tab the page opens on: the first, but a README tab of a version without a README (Q-UI-1245), which says only that there is
-   * none: a format that leads with its documentation opens such a version on its first tab with content. A role opens on its README
-   * tab all the same, whose note says why it has none yet and how a role is published (R-ANS-056, Q-ANS-111).
+   * The tab the page opens on: the first, but a README tab that says only that there is none (Q-UI-1245, Q-UI-2156): a version without
+   * a README, or one whose README the server answers none for, opens on its first tab with content. A role opens on its README tab all
+   * the same, whose note says why it has none yet and how a role is published (R-ANS-056, Q-ANS-111).
    */
-  private readonly firstTab = computed(
-    () => this.tabs().find((t) => t.id !== 'readme' || this.detail()?.hasReadme === true || this.role() !== null)?.id,
-  );
+  private readonly firstTab = computed(() => this.tabs().find((t) => t.id !== 'readme' || this.readmeTab() === 'content')?.id);
   /**
    * The tab the page opened on without a tab in its address, fixed once the version and its scanning have answered: the page reads
    * the version again while it is open (R-UI-213), and a scan that finishes meanwhile adds the tab Vulnerabilities in front, which
@@ -1518,7 +1542,8 @@ export class PackageVersionView {
   constructor() {
     effect(() => {
       const key = this.shownVersion();
-      const settled = this.details.hasValue() && !this.vulnerabilities.isLoading() && !this.summary.isLoading();
+      // The README is read before the landing is fixed: one the server answers none for is no tab to open on (Q-UI-2156).
+      const settled = this.details.hasValue() && !this.vulnerabilities.isLoading() && !this.summary.isLoading() && !this.readme.isLoading();
       const first = this.firstTab();
       untracked(() => {
         if (settled && first && this.landingTab()?.key !== key) this.landingTab.set({ key, id: first });

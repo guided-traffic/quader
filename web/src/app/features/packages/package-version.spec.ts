@@ -183,6 +183,19 @@ describe('The page of a version (R-UI-111)', () => {
     expect(text(r.root.querySelector('[data-testid="no-readme"]')!)).toBe('This version has no README to show.');
   });
 
+  it('R-UI-218 a version whose README the server answers none for keeps the tab, which says so, and opens on its first tab with content', async () => {
+    // The version names a README (hasReadme) the server does not answer, a file the package does not hold or one beyond its limits
+    // (Q-UI-2156): the page opens on Files, as for a version that names none, after the one question for the README.
+    const r = await open({}, (fake) => {
+      fake.versionList.find((v) => v.packageId === 'pkg_01JBQ6V7S3K9' && v.version === '1.4.0')!.readme = null;
+    });
+    expect(tabLabels(r)).toEqual(['README', 'Files', 'Details']);
+    expect(text(r.root.querySelector('[role="tab"][aria-selected="true"]')!)).toBe('Files');
+    expect(r.fake.readmeCalls).toEqual(['pkg_01JBQ6V7S3K9@1.4.0']);
+    await set(r, { tab: 'readme' });
+    expect(text(r.root.querySelector('[data-testid="no-readme"]')!)).toBe('This version has no README to show.');
+  });
+
   it('R-UI-218 on the package\'s own address (no version) the page shows its newest version, and the head switches between the versions', async () => {
     const r = await open({ version: undefined });
     expect(text(r.root.querySelector('h1')!)).toBe('@team-a/ui 1.4.0');

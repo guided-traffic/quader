@@ -42,3 +42,16 @@ func TestR_CUR_028_AnAddressIsALinkOnlyForHTTPAndHTTPS(t *testing.T) {
 		t.Fatal("R-CUR-028 facts without a version are kept")
 	}
 }
+
+// TestR_CUR_028_AnUpstreamsReadmeOfNothingButWhiteSpaceIsNone: a README an upstream answers or a lookup hands over with nothing but white
+// space is a package without one (Q-UI-2156), so the tab says so instead of an empty frame; any other text is kept. Bytes, microseconds.
+func TestR_CUR_028_AnUpstreamsReadmeOfNothingButWhiteSpaceIsNone(t *testing.T) {
+	for _, blank := range []string{"", " ", "\n\n", "\t \r\n", "  \n"} {
+		if r := CutReadme(Readme{Version: "1.0.0", Found: true, Text: blank}); r.Found || r.Text != "" || r.Version != "1.0.0" {
+			t.Errorf("%q: %+v, want none of 1.0.0", blank, r)
+		}
+	}
+	if r := CutReadme(Readme{Version: "1.0.0", Found: true, Text: "\n# Acme\n"}); !r.Found || r.Text != "\n# Acme\n" {
+		t.Errorf("a README: %+v", r)
+	}
+}
