@@ -85,8 +85,16 @@ perspective.
   row and its item are stored with that digest, so it brings back the same bytes and never admits new ones; it writes `oci.reinstate`
   (not journaled, because it restores access rather than removing it). An administrator who confirms the withdrawal deletes the
   manifest through the management item API: the mark stays, so the digest stays refused.
+- A manifest stored before foreign layers were refused, brought back by a restore of an older backup or from the trash can, is not
+  served again: a pull answers what the push would (400 `MANIFEST_INVALID` naming the layer, 502 on a remote), a copy and a restore
+  from the trash can are refused with `oci_manifest_invalid` (R-OCI-056,
+  [Q-OCI-346](../spec/formats/oci.md#q-oci-346--what-is-stored-already-is-refused-by-the-layers-its-row-records)). The check reads the
+  layer media types the manifest's row records.
 
 ## What this does not cover
+
+- [H-3740](../spec/formats/oci.md#h-3740--a-foreign-layer-the-manifests-row-does-not-record-is-not-seen-when-the-manifest-is-served): a
+  foreign layer beyond what the row records, or an index entry of a foreign type, is not seen by that check.
 
 - [H-2576](../spec/bastion.md#h-2576--a-bastion-replica-that-ends-without-its-drain-loses-its-count-of-cache-hits-since-its-last-report): a Bastion replica that ends without its drain loses the cache hits since its last report, so a pull through it in that minute does not count as a use of an untagged image; the window's sweep holds back only while a Bastion's reports are overdue.
 - [H-608](../spec/formats/oci.md#h-608--pushes-and-removals-take-their-locks-in-different-orders-and-rely-on-the-retry): pushes and removals take their locks in different orders and rely on the retry.

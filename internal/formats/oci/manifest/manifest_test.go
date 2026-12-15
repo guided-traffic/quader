@@ -65,10 +65,10 @@ func dockerManifest() string {
   "config": {"mediaType": "application/vnd.docker.container.image.v1+json", "size": 7023, "digest": %q},
   "layers": [
     {"mediaType": "application/vnd.docker.image.rootfs.diff.tar.gzip", "size": 32654, "digest": %q},
-    {"mediaType": "application/vnd.docker.image.rootfs.foreign.diff.tar.gzip", "size": 1000, "digest": %q,
-     "urls": ["https://mcr.example.com/layer"]}
+    {"mediaType": "application/vnd.docker.image.rootfs.diff.tar.gzip", "size": 1000, "digest": %q,
+     "urls": ["https://mirror.example.com/layer"]}
   ]
-}`, dg("dconfig"), dg("dlayer"), dg("dforeign"))
+}`, dg("dconfig"), dg("dlayer"), dg("durls"))
 }
 
 func dockerList() string {
@@ -146,7 +146,7 @@ func TestParseValidDocuments(t *testing.T) {
 		}
 		want := []string{"linux/ppc64le", "linux/amd64/v2", "unknown/unknown"}
 		for i, r := range refs {
-			if r.Kind != KindManifest || r.Platform != want[i] || !r.Required {
+			if r.Kind != KindManifest || r.Platform != want[i] {
 				t.Errorf("ref %d = %+v, want platform %s", i, r, want[i])
 			}
 		}
@@ -154,14 +154,13 @@ func TestParseValidDocuments(t *testing.T) {
 			t.Fatalf("an index has no artifact type of its own: %q", m.EffectiveArtifactType())
 		}
 	})
-	t.Run("a Docker schema 2 manifest with a foreign layer", func(t *testing.T) {
+	t.Run("a Docker schema 2 manifest whose layer carries urls", func(t *testing.T) {
 		m, err := parse(t, dockerManifest(), tDm)
 		if err != nil {
 			t.Fatal(err)
 		}
-		refs := m.References()
-		if len(refs) != 3 || !refs[0].Required || !refs[1].Required || refs[2].Required {
-			t.Fatalf("refs = %+v; the foreign layer is not required", refs)
+		if refs := m.References(); len(refs) != 3 || refs[2].Digest != dg("durls") {
+			t.Fatalf("refs = %+v; the layer with urls is a reference as any other", refs)
 		}
 	})
 	t.Run("a Docker manifest list", func(t *testing.T) {
@@ -375,24 +374,16 @@ func TestR_OCI_020_CraftedBounds(t *testing.T) {
 
 // Mechanism of R-OCI-013, not a proof of its criteria: it checks the parser, one step of the commit transaction or a store query;
 // the criteria are the refusals by size and media type, the foreign layer, the artifact round trip and the concurrent tag.
-func TestReferencesAreDistinctAndRequiredByAnyDistributableUse(t *testing.T) {
-	foreign := fmt.Sprintf(`{"mediaType":%q,"digest":%q,"size":9,"urls":["https://example.com/l"]}`, MediaTypeDockerForeignLayer, dg("f"))
+func TestReferencesAreDistinct(t *testing.T) {
 	plain := fmt.Sprintf(`{"mediaType":"application/vnd.oci.image.layer.v1.tar","digest":%q,"size":9}`, dg("f"))
 	cfg := fmt.Sprintf(`{"mediaType":"a/b","digest":%q,"size":2}`, dg("cfg"))
-	m, err := parse(t, `{"schemaVersion":2,"config":`+cfg+`,"layers":[`+foreign+`,`+cfg+`]}`, tImage)
+	m, err := parse(t, `{"schemaVersion":2,"config":`+cfg+`,"layers":[`+plain+`,`+cfg+`,`+plain+`]}`, tImage)
 	if err != nil {
 		t.Fatal(err)
 	}
 	refs := m.References()
-	if len(refs) != 2 || refs[0].Digest != dg("cfg") || refs[1].Digest != dg("f") || refs[1].Required {
+	if len(refs) != 2 || refs[0].Digest != dg("cfg") || refs[1].Digest != dg("f") {
 		t.Fatalf("refs = %+v", refs)
-	}
-	m, err = parse(t, `{"schemaVersion":2,"config":`+cfg+`,"layers":[`+foreign+`,`+plain+`]}`, tImage)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if refs := m.References(); len(refs) != 2 || !refs[1].Required {
-		t.Fatalf("a digest named as a foreign layer and as a distributable one is required: %+v", refs)
 	}
 	for _, mt := range []string{"application/vnd.oci.image.layer.nondistributable.v1.tar", "application/vnd.oci.image.layer.nondistributable.v1.tar+gzip", "application/vnd.oci.image.layer.nondistributable.v1.tar+zstd"} {
 		if !(Descriptor{MediaType: mt}).Foreign() {

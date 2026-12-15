@@ -155,8 +155,8 @@ func TestR_OCI_026_ATagOfAnIndexNamesThePlatformsOfTheRepositorysList(t *testing
 }
 
 // TestR_REPO_065_TheContentOfAProbedVersion: ProbeContent reads every manifest through the upstream and returns what it names: of an
-// index the manifests of the platforms of oci.platforms with their attestations, of each image its config and its layers, without a
-// foreign layer and without the platforms the list leaves out.
+// index the manifests of the platforms of oci.platforms with their attestations, of each image its config and its layers, without the
+// platforms the list leaves out; an image with a foreign layer names nothing (R-OCI-056).
 func TestR_REPO_065_TheContentOfAProbedVersion(t *testing.T) {
 	amd, amdD := imageManifest("amd", "base", "amd")
 	arm, armD := imageManifest("arm", "base", "arm")
@@ -185,8 +185,7 @@ func TestR_REPO_065_TheContentOfAProbedVersion(t *testing.T) {
 		},
 		"an image with a foreign layer": {
 			settings: `{}`, files: []string{ManifestPath("img", sha(foreign))},
-			want: []string{"img/_blobs/" + digestOfString("wcfg")},
-			not:  []string{"img/_blobs/" + digestOfString("wlayer")},
+			not: []string{"img/_blobs/" + digestOfString("wcfg"), "img/_blobs/" + digestOfString("wlayer")},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

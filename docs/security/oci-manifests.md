@@ -53,8 +53,9 @@ repository adds are [oci-remote.md](oci-remote.md) and [oci-virtual.md](oci-virt
 6. Every config, layer and index entry must be stored under the same name (`MANIFEST_BLOB_UNKNOWN` otherwise): bytes that another name or
    repository holds do not count, and each must have the size its descriptor declares (`MANIFEST_INVALID` otherwise), so a screen never
    sums a claimed size of a stored blob. An index entry is what its media type says: a child manifest, or a blob such as a build cache's
-   layers (R-OCI-053). A layer of a foreign media type and the `subject` are not required; `urls` make nothing foreign, and no URL a
-   descriptor names is ever requested (R-OCI-056). An index entry the replay withheld is refused the same way. The answers name the first reference missing, and the stored size of one whose size differs
+   layers (R-OCI-053). The `subject` is not required. A config, layer or index entry of a foreign media type makes the manifest
+   `MANIFEST_INVALID`: a client would fetch its bytes from outside Quader; `urls` make nothing foreign, and no URL a descriptor names is
+   ever requested (R-OCI-056, [Q-OCI-344](../spec/formats/oci.md#q-oci-344--an-image-with-a-foreign-layer-is-refused-and-foreign-is-the-media-type)). An index entry the replay withheld is refused the same way. The answers name the first reference missing, and the stored size of one whose size differs
    ([H-2466](#h-2466--a-holder-of-deploy-without-read-learns-from-a-manifest-push-which-blobs-an-image-holds-and-their-sizes)).
 7. The shadowing check of R-REPO-048 runs while the name has no live version.
 8. The commit (below).
@@ -97,9 +98,12 @@ repository adds are [oci-remote.md](oci-remote.md) and [oci-virtual.md](oci-virt
 - [attachment_move_test.go](../../internal/formats/oci/attachment_move_test.go) and [manifest/extends_test.go](../../internal/formats/oci/manifest/extends_test.go):
   the growing attachment tag with `deploy`, every other move with `overwrite`, and the move decided again after a concurrent one (`TestR_OCI_055_…`).
 - [manifest](../../internal/formats/oci/manifest): the parser's refusals and bounds (`TestParseRefusals`, `TestR_OCI_020_CraftedBounds`),
-  an index entry by its media type and foreign by media type only (`TestR_OCI_053_…`, `TestR_OCI_056_…`).
-- [test/integration/oci](../../test/integration/oci): an unstored layer or index entry with `urls` refused, and no request to a URL a
-  descriptor names (`TestProtocol`, [foreign_test.go](../../test/integration/oci/foreign_test.go)).
+  an index entry by its media type and a foreign layer refused by media type only (`TestR_OCI_053_…`, `TestR_OCI_056_…`).
+- [foreign_test.go](../../internal/formats/oci/foreign_test.go): a stored image whose row records a foreign layer is not served, copied
+  or restored (`TestR_OCI_056_…`).
+- [test/integration/oci](../../test/integration/oci): an unstored layer or index entry with `urls` refused, a foreign layer refused at the
+  push and a stored one at the pull, and no request to a URL a descriptor names (`TestProtocol`,
+  [foreign_test.go](../../test/integration/oci/foreign_test.go)).
 - [parse_charge_test.go](../../internal/formats/oci/parse_charge_test.go): the parse's charge, and a refused charge that answers 503 and stores
   nothing (`TestR_OCI_013_APushChargesTheParseOfItsManifestToTheMemoryGuard`).
 - [test/integration/ocilocal](../../test/integration/ocilocal): the push against the sweep on a real database
@@ -107,9 +111,8 @@ repository adds are [oci-remote.md](oci-remote.md) and [oci-virtual.md](oci-virt
 
 ## What this does not cover
 
-- [H-600](../spec/formats/oci.md#h-600--a-foreign-layers-size-is-the-pushers-claim): a foreign layer's declared size is not checked
-  and counts in the size the package screen shows. H-672 (an index of indexes left out a child with `urls` pushed after the inner index)
-  is closed: an entry with `urls` is required since R-OCI-056.
+- [H-3740](../spec/formats/oci.md#h-3740--a-foreign-layer-the-manifests-row-does-not-record-is-not-seen-when-the-manifest-is-served): a
+  manifest stored before foreign layers were refused is still served when its foreign layer is one its row does not record.
 - [H-602](../spec/formats/oci.md#h-602--the-first-push-of-a-name-by-digest-can-claim-the-name-for-a-caller-that-never-pushes-a-tag): a
   push by digest claims an unclaimed name for a holder of `deploy` that never pushes a tag.
 - [H-604](../spec/formats/oci.md#h-604--the-shadowing-check-is-asked-once-per-push-until-the-name-has-a-tag): each child push of a fresh

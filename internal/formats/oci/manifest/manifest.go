@@ -39,17 +39,31 @@ const (
 	mediaTypeSchema1Signed = "application/vnd.docker.distribution.manifest.v1+prettyjws"
 )
 
-// The layer types that are not distributed through a registry (foreign layers, R-OCI-056, Q-OCI-315).
+// The layer types that are not distributed through a registry (foreign layers, R-OCI-056, Q-OCI-315, Q-OCI-344).
 const (
 	MediaTypeDockerForeignLayer = "application/vnd.docker.image.rootfs.foreign.diff.tar.gzip"
 	mediaTypeOCINonDistributed  = "application/vnd.oci.image.layer.nondistributable.v1.tar"
 )
 
+// ForeignMediaTypes are the four media types of a foreign layer: the Docker foreign layer and the OCI non-distributable layer in its
+// three compressions.
+func ForeignMediaTypes() []string {
+	return []string{MediaTypeDockerForeignLayer, mediaTypeOCINonDistributed, mediaTypeOCINonDistributed + "+gzip", mediaTypeOCINonDistributed + "+zstd"}
+}
+
+// ForeignLayerError is the refusal of a manifest that names a foreign layer (R-OCI-056): MANIFEST_INVALID, naming the layer and why. A
+// client fetches such a layer from the addresses its descriptor names and never from the registry, so the registry serves no image
+// that has one, whether it is pushed, fetched, copied or was stored before (Q-OCI-344, Q-OCI-346).
+func ForeignLayerError(digest, mediaType string) error {
+	return invalidf("the layer %s has the media type %s: its bytes are outside the registry, and a client would fetch them from "+
+		"elsewhere; the registry does not accept an image with such a layer", digest, mediaType)
+}
+
 // The bounds of R-OCI-020 that are not the descriptor's.
 const (
 	// MaxDescriptors is the number of descriptors one manifest may name.
 	MaxDescriptors = 10_000
-	// MaxURLs and MaxURLBytes bound the urls of one foreign layer.
+	// MaxURLs and MaxURLBytes bound the urls of one descriptor.
 	MaxURLs     = 16
 	MaxURLBytes = 2048
 	// MaxPlatformBytes is the longest "os/arch/variant" of the references table (oci_references.platform).
@@ -88,7 +102,7 @@ type Descriptor struct {
 	Digest string
 	Size   int64
 	// URLs are where a client may fetch the content from. They are the pusher's text: they make nothing foreign, and the registry
-	// never fetches them (R-OCI-056).
+	// never fetches them; the content they name must be stored as any other (R-OCI-056).
 	URLs         []string
 	ArtifactType string
 	// Platform is set on an index entry that names one.
@@ -103,14 +117,28 @@ func pathAnnotations() []string {
 	return []string{"org.cncf.model.filepath", "org.cnai.model.filepath", "org.opencontainers.image.title"}
 }
 
-// Foreign reports whether the descriptor names a layer the registry is not asked to hold: one of the media types of a layer that is
-// not distributed (R-OCI-056, Q-OCI-315). urls alone make nothing foreign; the image specification says they must not.
-func (d Descriptor) Foreign() bool {
-	switch d.MediaType {
-	case MediaTypeDockerForeignLayer, mediaTypeOCINonDistributed, mediaTypeOCINonDistributed + "+gzip", mediaTypeOCINonDistributed + "+zstd":
-		return true
+// Foreign reports whether the descriptor names a foreign layer: one of the [ForeignMediaTypes], a layer that is not distributed
+// through a registry (R-OCI-056, Q-OCI-315). urls alone make nothing foreign; the image specification says they must not. [Parse]
+// refuses a manifest that names one.
+func (d Descriptor) Foreign() bool { return IsForeignMediaType(d.MediaType) }
+
+// IsForeignMediaType reports whether mt is one of the [ForeignMediaTypes].
+func IsForeignMediaType(mt string) bool {
+	for _, f := range ForeignMediaTypes() {
+		if mt == f {
+			return true
+		}
 	}
 	return false
+}
+
+// content checks a descriptor whose content a client pulls (the config, a layer, an index entry): one of a foreign media type is the
+// refusal of the manifest (R-OCI-056). The subject is no such descriptor.
+func content(d Descriptor) error {
+	if d.Foreign() {
+		return ForeignLayerError(d.Digest, d.MediaType)
+	}
+	return nil
 }
 
 // IsManifestType reports whether mt is the media type of a manifest the registry accepts. An index entry of such a type is a child
@@ -164,16 +192,14 @@ type Reference struct {
 	// Platform is the platform of the first index entry that names the target as a manifest and has one; "" otherwise (a blob has
 	// none).
 	Platform string
-	// Required says the repository must hold the target for the manifest to be accepted: every target but a foreign layer
-	// that no other descriptor of the manifest names as a distributable one (R-OCI-056).
-	Required bool
 	// Size is the size the first descriptor that names the target declares.
 	Size int64
 }
 
 // References lists what the manifest names, each digest once, in the order of first appearance: the config, the layers, or the
 // index entries. An index entry is what its media type says (Q-OCI-310): a child manifest, or a blob without a platform. The subject
-// is no reference.
+// is no reference. The repository must hold every reference for the manifest to be accepted (R-OCI-013 step 4): a manifest that
+// names a foreign layer is refused by [Parse] (R-OCI-056).
 func (m *Manifest) References() []Reference {
 	var out []Reference
 	at := map[string]int{}
@@ -181,15 +207,12 @@ func (m *Manifest) References() []Reference {
 		i, seen := at[d.Digest]
 		if !seen {
 			at[d.Digest] = len(out)
-			ref := Reference{Digest: d.Digest, Kind: kind, Required: !d.Foreign(), Size: d.Size}
+			ref := Reference{Digest: d.Digest, Kind: kind, Size: d.Size}
 			if d.Platform != nil && kind == KindManifest {
 				ref.Platform = d.Platform.String()
 			}
 			out = append(out, ref)
 			return
-		}
-		if !d.Foreign() {
-			out[i].Required = true
 		}
 		if d.Platform != nil && kind == KindManifest && out[i].Platform == "" {
 			out[i].Platform = d.Platform.String()
@@ -346,7 +369,7 @@ func quote(s string) string {
 // Parse reads a manifest pushed (or fetched) as contentType. data is the whole document, exactly as received: the digest is the
 // SHA-256 of it. lim are the limits of the descriptor of the format (the document bound, the nesting, the number of values); a
 // bound that is crossed is errs.TooLarge with the code SIZE_INVALID, anything else that is wrong is errs.Invalid with the code
-// MANIFEST_INVALID.
+// MANIFEST_INVALID, a config, a layer or an index entry of a foreign media type included (R-OCI-056).
 func Parse(data []byte, contentType string, lim untrusted.Limits) (*Manifest, error) {
 	m, _, err := parseTree(data, contentType, lim)
 	return m, err
@@ -498,6 +521,9 @@ func (p *parser) image(root node, m *Manifest) error {
 	if err != nil {
 		return err
 	}
+	if err := content(c); err != nil {
+		return err
+	}
 	m.Config = &c
 	layers, ok := obj["layers"]
 	if !ok || layers.kind != kindArray {
@@ -507,6 +533,9 @@ func (p *parser) image(root node, m *Manifest) error {
 	for i, l := range layers.arr {
 		d, err := p.descriptor(l, "layer "+strconv.Itoa(i), false)
 		if err != nil {
+			return err
+		}
+		if err := content(d); err != nil {
 			return err
 		}
 		m.Layers = append(m.Layers, d)
@@ -532,6 +561,9 @@ func (p *parser) index(root node, m *Manifest) error {
 	for i, e := range list.arr {
 		d, err := p.descriptor(e, "manifest "+strconv.Itoa(i), true)
 		if err != nil {
+			return err
+		}
+		if err := content(d); err != nil {
 			return err
 		}
 		m.Manifests = append(m.Manifests, d)

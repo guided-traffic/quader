@@ -15,8 +15,6 @@ export interface ImageBlob {
   readonly digest: string;
   readonly mediaType: string;
   readonly size: number | null;
-  /** The layer is not distributed through a registry (urls, a non-distributable media type). */
-  readonly foreign: boolean;
   /** The file the layer's annotations name (a model's, an ORAS file's, formats/oci.md R-OCI-049); '' for none. */
   readonly path: string;
   readonly pathCut: boolean;
@@ -134,7 +132,6 @@ function blob(v: unknown): ImageBlob | null {
         digest,
         mediaType: text(b['mediaType']),
         size: num(b['size']),
-        foreign: b['foreign'] === true,
         path: text(b['path']),
         pathCut: b['pathCut'] === true,
       };

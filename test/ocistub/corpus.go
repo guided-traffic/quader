@@ -66,6 +66,8 @@ type Descriptor struct {
 	ArtifactType string            `json:"artifactType,omitempty"`
 	Platform     *Platform         `json:"platform,omitempty"`
 	Annotations  map[string]string `json:"annotations,omitempty"`
+	// URLs are the addresses a client may fetch the content from (a foreign layer's, R-OCI-056).
+	URLs []string `json:"urls,omitempty"`
 }
 
 // Platform is the platform of an index entry.

@@ -92,7 +92,7 @@ export function ollamaModelOf(metadata: Rec | undefined): OllamaModel | null {
  */
 export function ollamaPart(m: OllamaModel | null): ImagePart | null {
   if (!m || m.kind !== 'model' || !m.manifest) return null;
-  const blob = (digest: string, mediaType: string, size: number) => ({ digest, mediaType, size, foreign: false, path: '', pathCut: false });
+  const blob = (digest: string, mediaType: string, size: number) => ({ digest, mediaType, size, path: '', pathCut: false });
   const layers = m.layers.map((l) => blob(l.digest, l.mediaType, l.size));
   return {
     digest: m.manifest.digest,

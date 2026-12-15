@@ -5,8 +5,10 @@ package ociremote
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -220,6 +222,37 @@ func TestR_OCI_022_AManifestWhoseBytesAreNotTheirAnnouncedDigestIsNotStored(t *t
 	eventually(t, 15*time.Second, "the integrity event", func() bool {
 		return e.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'proxy.integrity_mismatch'`) >= 1
 	})
+}
+
+// TestR_OCI_056_AnUpstreamImageWithAForeignLayerIsRefusedAndItsURLNeverAsked: the stub serves a tag whose image has a Docker foreign
+// layer with urls naming a listener of the test; a pull by the tag and by the digest answers 502 with MANIFEST_INVALID and the layer in
+// the detail, nothing is stored, and the listener sees no request. One manifest of a few hundred bytes.
+func TestR_OCI_056_AnUpstreamImageWithAForeignLayerIsRefusedAndItsURLNeverAsked(t *testing.T) {
+	e := newEnv(t, options{})
+	rep := e.start(1)[0]
+	var asked atomic.Int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		asked.Add(1)
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer srv.Close()
+	digest, layers := e.stub.PutLayers("acme/win", "ltsc", "application/vnd.oci.image.config.v1+json", []byte(`{"os":"windows"}`),
+		ocistub.Layer{MediaType: "application/vnd.docker.image.rootfs.foreign.diff.tar.gzip", Data: []byte("base"), URLs: []string{srv.URL + "/base"}})
+	for _, ref := range []string{"ltsc", digest} {
+		a := e.get(rep, rAnon, "acme/win/manifests/"+ref)
+		if a.Status != http.StatusBadGateway || !strings.Contains(string(a.Body), "MANIFEST_INVALID") || !strings.Contains(string(a.Body), layers[0]) {
+			t.Fatalf("%s: %d %s, want 502 naming the foreign layer", ref, a.Status, a.Body)
+		}
+	}
+	if n := e.itemCount(rAnon, "acme/win/"); n != 0 {
+		t.Errorf("%d items after a refused manifest", n)
+	}
+	if n := e.manifestRows(rAnon, "acme/win"); n != 0 {
+		t.Errorf("%d manifest rows after a refused manifest", n)
+	}
+	if n := asked.Load(); n != 0 {
+		t.Errorf("the URL of the foreign layer saw %d requests", n)
+	}
 }
 
 func TestR_OCI_023_ABlobFromTheCDNIsFetchedWithoutACredentialAndABlobWithTheWrongBytesIsNotStored(t *testing.T) {

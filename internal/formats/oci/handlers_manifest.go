@@ -134,7 +134,8 @@ func serveStored(ctx context.Context, rq *formats.Request, w http.ResponseWriter
 }
 
 // handleManifestGet is GET and HEAD of a manifest by tag or by digest (R-OCI-009): the stored bytes with their media type, whatever
-// Accept says, so the digest stays the one the client verifies (Q-OCI-8).
+// Accept says, so the digest stays the one the client verifies (Q-OCI-8). A manifest that names a foreign layer is refused (R-OCI-056),
+// then one the scanning blocks; the item read once serves (Q-OCI-346).
 func (f *Format) handleManifestGet(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	switch rq.Repo.Class {
 	case formats.Remote:
@@ -171,12 +172,17 @@ func (f *Format) handleManifestGet(ctx context.Context, rq *formats.Request, w h
 	if err != nil {
 		return err
 	}
-	if found && len(it.Digests.SHA256) == 32 {
-		if err := refuseBlockedImage(ctx, rq, name, [32]byte(it.Digests.SHA256)); err != nil {
-			return err
-		}
+	if !found || it.Folder || len(it.Digests.SHA256) != 32 {
+		return errManifestUnknown()
 	}
-	return serveStored(ctx, rq, w, path, "", errManifestUnknown)
+	if err := refuseForeignImage(ctx, rq, name, [32]byte(it.Digests.SHA256)); err != nil {
+		return err
+	}
+	if err := refuseBlockedImage(ctx, rq, name, [32]byte(it.Digests.SHA256)); err != nil {
+		return err
+	}
+	vw := validatorWriter{ResponseWriter: w, digest: digestOf(it.Digests.SHA256)}
+	return rq.Host.Items().Serve(ctx, storedValidators(rq), vw, it, formats.ServeStored)
 }
 
 // refuseBlockedImage asks the scanning whether the manifest about to be served is blocked (R-VULN-015); the refusal is rendered by
@@ -470,17 +476,13 @@ func readItem(ctx context.Context, rq *formats.Request, it formats.Item) ([]byte
 }
 
 // checkReferences is R-OCI-013 step 4: everything the manifest names must be stored under the name at the size its descriptor
-// declares, a layer of a foreign media type and the subject excepted (an index entry of no manifest type is a blob, R-OCI-053), and a
-// child of an index must not be a manifest the journal replay withheld. With a transaction the rows are held against a removal until it ends.
+// declares, the subject excepted (an index entry of no manifest type is a blob, R-OCI-053; a foreign layer refused the parse, R-OCI-056),
+// and a child of an index must not be a manifest the journal replay withheld. With a transaction the rows are held against a removal until it ends.
 func checkReferences(ctx context.Context, st Store, tx formats.Tx, repoID int64, name string, m *manifest.Manifest) error {
 	var paths []string
-	var required []manifest.Reference
+	required := m.References()
 	var children [][32]byte
-	for _, r := range m.References() {
-		if !r.Required {
-			continue
-		}
-		required = append(required, r)
+	for _, r := range required {
 		if r.Kind == manifest.KindManifest {
 			sum, _ := manifest.ParseDigest(r.Digest)
 			children = append(children, sum)

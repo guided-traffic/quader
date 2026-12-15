@@ -48,8 +48,8 @@ func TestR_OCI_053_ABuildCacheNamesItsLayersAndConfigAsBlobs(t *testing.T) {
 				t.Fatalf("references %+v, want the two layers and the cache config", refs)
 			}
 			for _, r := range refs {
-				if r.Kind != KindBlob || !r.Required || r.Platform != "" {
-					t.Errorf("reference %+v: want a required blob without a platform", r)
+				if r.Kind != KindBlob || r.Platform != "" {
+					t.Errorf("reference %+v: want a blob without a platform", r)
 				}
 			}
 			if got := m.ContentSize(); got != want {
@@ -74,10 +74,10 @@ func TestR_OCI_053_AnIndexEntryIsWhatItsMediaTypeSays(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []Reference{
-		{Digest: dg("child"), Kind: KindManifest, Platform: "linux/amd64", Required: true, Size: 500},
-		{Digest: dg("inner"), Kind: KindManifest, Required: true, Size: 600},
-		{Digest: dg("cfg"), Kind: KindBlob, Required: true, Size: 70},
-		{Digest: dg("layer"), Kind: KindBlob, Required: true, Size: 30},
+		{Digest: dg("child"), Kind: KindManifest, Platform: "linux/amd64", Size: 500},
+		{Digest: dg("inner"), Kind: KindManifest, Size: 600},
+		{Digest: dg("cfg"), Kind: KindBlob, Size: 70},
+		{Digest: dg("layer"), Kind: KindBlob, Size: 30},
 	}
 	refs := m.References()
 	if fmt.Sprint(refs) != fmt.Sprint(want) {
@@ -93,41 +93,5 @@ func TestR_OCI_053_AnIndexEntryIsWhatItsMediaTypeSays(t *testing.T) {
 	}
 	if IsManifestType("application/vnd.oci.artifact.manifest.v1+json") {
 		t.Error("the withdrawn artifact manifest is no type the registry accepts")
-	}
-}
-
-// TestR_OCI_056_ALayerIsForeignByItsMediaTypeOnly: urls make nothing foreign. A distributable layer, a config and an index entry with
-// urls are required as any other; the two foreign media types are not, with or without urls (Q-OCI-315).
-func TestR_OCI_056_ALayerIsForeignByItsMediaTypeOnly(t *testing.T) {
-	urls := `"urls":["https://example.com/l"]`
-	img := fmt.Sprintf(`{"schemaVersion":2,"mediaType":%q,`+
-		`"config":{"mediaType":"application/vnd.oci.image.config.v1+json","digest":%q,"size":2,%s},"layers":[`+
-		`{"mediaType":"application/vnd.oci.image.layer.v1.tar+gzip","digest":%q,"size":3,%s},`+
-		`{"mediaType":%q,"digest":%q,"size":4,%s},`+
-		`{"mediaType":"application/vnd.oci.image.layer.nondistributable.v1.tar+gzip","digest":%q,"size":5}]}`,
-		MediaTypeImageManifest, dg("c"), urls, dg("l"), urls, MediaTypeDockerForeignLayer, dg("f"), urls, dg("n"))
-	m, err := Parse([]byte(img), MediaTypeImageManifest, limits())
-	if err != nil {
-		t.Fatal(err)
-	}
-	required := map[string]bool{}
-	for _, r := range m.References() {
-		required[r.Digest] = r.Required
-	}
-	if !required[dg("c")] || !required[dg("l")] || required[dg("f")] || required[dg("n")] {
-		t.Errorf("required %v: want the config and the distributable layer with urls, not the two foreign layers", required)
-	}
-	if m.Layers[0].Foreign() || len(m.Layers[0].URLs) != 1 {
-		t.Errorf("a distributable layer with urls keeps its urls and is no foreign layer: %+v", m.Layers[0])
-	}
-
-	idx := fmt.Sprintf(`{"schemaVersion":2,"mediaType":%q,"manifests":[{"mediaType":%q,"digest":%q,"size":400,%s}]}`,
-		MediaTypeImageIndex, MediaTypeImageManifest, dg("child"), urls)
-	m, err = Parse([]byte(idx), MediaTypeImageIndex, limits())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if refs := m.References(); len(refs) != 1 || refs[0].Kind != KindManifest || !refs[0].Required {
-		t.Errorf("an index entry with urls: %+v, want a required child manifest", refs)
 	}
 }

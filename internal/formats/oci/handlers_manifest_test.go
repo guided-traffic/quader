@@ -298,7 +298,7 @@ func TestR_OCI_013_PushRefusals(t *testing.T) {
 		{"not JSON", "app/manifests/1", ctImage, []byte("FROM scratch"), 400, "MANIFEST_INVALID"},
 		{"a layer that was never uploaded", "app/manifests/1", ctImage, imageManifestBytes(cfg, lonely), 400, "MANIFEST_BLOB_UNKNOWN"},
 		{"a config that was never uploaded", "app/manifests/1", ctImage, imageManifestBytes(lonely, layer), 400, "MANIFEST_BLOB_UNKNOWN"},
-		{"a foreign layer needs no upload", "app/manifests/foreign", ctImage, foreign, 201, ""},
+		{"a foreign layer", "app/manifests/foreign", ctImage, foreign, 400, "MANIFEST_INVALID"},
 		{"a layer declared at another size than stored", "app/manifests/1", ctImage, wrongSize, 400, "MANIFEST_INVALID"},
 		{"4 MiB is accepted", "app/manifests/big", ctIndex, pad(4 << 20), 201, ""},
 		{"4 MiB and a byte is refused", "app/manifests/big2", ctIndex, pad(4<<20 + 1), 413, "SIZE_INVALID"},
@@ -319,8 +319,10 @@ func TestR_OCI_013_PushRefusals(t *testing.T) {
 		})
 	}
 	// What was refused left nothing behind.
-	if _, ok, _ := fx.h.Items().Stat(context.Background(), fx.h.Ref(), formats.Path{Path: TagPath("app", "1")}); ok {
-		t.Fatal("a refused push left a tag")
+	for _, tag := range []string{"1", "foreign"} {
+		if _, ok, _ := fx.h.Items().Stat(context.Background(), fx.h.Ref(), formats.Path{Path: TagPath("app", tag)}); ok {
+			t.Fatalf("a refused push left the tag %s", tag)
+		}
 	}
 }
 

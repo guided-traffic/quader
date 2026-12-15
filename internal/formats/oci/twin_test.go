@@ -183,6 +183,25 @@ func (t *twin) Manifest(_ context.Context, repo int64, name string, d [32]byte) 
 	return m, ok, nil
 }
 
+// LayerOfTypes reads the layers of the row's blobs, as the port's statement does.
+func (t *twin) LayerOfTypes(_ context.Context, _ formats.Tx, repo int64, name string, d [32]byte, mediaTypes []string) (rows.BlobDescriptor, bool, error) {
+	t.note("LayerOfTypes")
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var ib rows.ImageBlobs
+	if m, ok := t.manifests[mkey{repo, name, d}]; !ok || len(m.Blobs) == 0 || json.Unmarshal(m.Blobs, &ib) != nil {
+		return rows.BlobDescriptor{}, false, nil
+	}
+	for _, l := range ib.Layers {
+		for _, mt := range mediaTypes {
+			if l.MediaType == mt {
+				return rows.BlobDescriptor{Digest: l.Digest, MediaType: l.MediaType}, true, nil
+			}
+		}
+	}
+	return rows.BlobDescriptor{}, false, nil
+}
+
 func (t *twin) References(_ context.Context, _ formats.Tx, repo int64, name string, d [32]byte) ([]rows.Reference, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()

@@ -8,6 +8,16 @@ SELECT repo_id, name, digest, media_type, artifact_type, subject, size, content_
 FROM oci_manifests
 WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND digest = sqlc.arg(digest)::bytea;
 
+-- name: OCIManifestLayerOfTypes :one
+-- The first layer an image manifest's row records whose media type is one of the given (R-OCI-056, Q-OCI-346): a manifest stored with
+-- a foreign layer is served, copied and restored by no path. No row for a manifest that records none, or that is not recorded.
+SELECT (l ->> 'digest')::text AS digest, (l ->> 'mediaType')::text AS media_type
+FROM oci_manifests m
+CROSS JOIN LATERAL jsonb_array_elements(COALESCE(m.blobs -> 'layers', '[]'::jsonb)) AS l
+WHERE m.repo_id = sqlc.arg(repo_id)::bigint AND m.name = sqlc.arg(name)::text AND m.digest = sqlc.arg(digest)::bytea
+  AND l ->> 'mediaType' = ANY (sqlc.arg(media_types)::text[])
+LIMIT 1;
+
 -- name: OCIListReferences :many
 -- What a manifest names: its manifests and blobs (R-OCI-007).
 SELECT target, kind, COALESCE(platform, '')::text AS platform

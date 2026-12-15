@@ -316,9 +316,12 @@ func (f *Format) serveCached(ctx context.Context, mrq *formats.Request, w http.R
 		return l.unknown()
 	}
 	if sum, ok := manifest.ParseDigest(digest); ok && l.contentType == "" {
-		// A manifest about to be served from a member's cache is decided by the member's delivery rules (R-OCI-038) and gated like one
-		// served from the member itself (R-VULN-015).
+		// A manifest about to be served from a member's cache is decided by the member's delivery rules (R-OCI-038) and refused and
+		// gated like one served from the member itself (R-OCI-056, R-VULN-015).
 		if err := manifestUndelivered(ctx, mrq, remoteName(mrq, client), digest, rules.KindArtifact); err != nil {
+			return err
+		}
+		if err := refuseForeignImage(ctx, mrq, remoteName(mrq, client), sum); err != nil {
 			return err
 		}
 		if err := refuseBlockedImage(ctx, mrq, remoteName(mrq, client), sum); err != nil {

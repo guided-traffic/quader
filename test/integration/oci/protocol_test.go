@@ -49,7 +49,7 @@ func TestProtocol(t *testing.T) {
 		{"R-OCI-033_a_withheld_manifest_is_refused_on_the_pull_and_the_push", withheld},
 		{"R-OCI-053_both_forms_of_a_build_cache_are_pushed_and_pulled_back", buildCaches},
 		{"R-OCI-055_an_attachment_tag_that_only_grows_moves_with_deploy", attachmentTagMoves},
-		{"R-OCI-056_only_a_foreign_media_type_spares_an_upload", foreignLayers},
+		{"R-OCI-056_an_image_with_a_foreign_layer_is_refused", foreignLayers},
 		{"R-AUTHZ-005_path_patterns_decide_the_protocol_routes_like_the_files_routes", pathPatterns},
 		{"R-OCI-057_an_endpoint_with_rules_exposes_tags_by_range_and_digests_by_what_reaches_them", exposureRules},
 		{"R-OCI-057_a_virtual_behind_a_range_exposes_what_its_rule_admits_of_its_members", exposureVirtual},
@@ -343,14 +343,14 @@ func pushes(t *testing.T, p *proto) {
 	}
 	want(t, put(pad(4<<20+1), manifestType), 413, "SIZE_INVALID")
 	want(t, put(pad(4<<20), manifestType), 201, "")
-	// A layer that was never uploaded; the same layer with urls and the foreign media type is accepted.
+	// A layer that was never uploaded; the same layer with urls and the foreign media type is refused (R-OCI-056).
 	ghost := []byte("never uploaded")
 	missing := newImage("missing", ghost)
 	want(t, put(missing.manifest, manifestType), 400, "MANIFEST_BLOB_UNKNOWN")
 	foreign := fmt.Sprintf(`{"schemaVersion":2,"mediaType":%q,"config":{"mediaType":"application/vnd.oci.image.config.v1+json","digest":%q,"size":%d},`+
 		`"layers":[{"mediaType":"application/vnd.docker.image.rootfs.foreign.diff.tar.gzip","digest":%q,"size":%d,"urls":["https://example.test/layer"]}]}`,
 		manifestType, digestOf(img.config), len(img.config), digestOf(ghost), len(ghost))
-	want(t, put([]byte(foreign), manifestType), 201, "")
+	want(t, put([]byte(foreign), manifestType), 400, "MANIFEST_INVALID")
 	// An artifact manifest with an artifactType and the empty config is accepted and pulled back byte for byte.
 	empty := []byte("{}")
 	want(t, p.uploadBlob(p.next(), pusher, repoLocal, "psh/app", empty), 201, "")

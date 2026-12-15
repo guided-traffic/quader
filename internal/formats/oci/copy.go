@@ -2,7 +2,6 @@ package oci
 
 import (
 	"context"
-	"encoding/json"
 	"sort"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -31,7 +30,7 @@ const closureReferrersPage = 1000
 // the manifest it names; an index's children at every depth; the config and the layers of each image manifest; the referrers of every
 // copied digest and its attachment tags (the referrers tag, cosign's .sig, .att and .sbom) with what they name, each with its own
 // closure. Each item lands at the same place under v.TargetPackage, the tag itself as v.TargetVersion; digests do not change, so every
-// signature still holds. A foreign layer is no item and is left out.
+// signature still holds. A manifest whose row records a foreign layer refuses the copy as its pull is refused (R-OCI-056).
 //
 // A local repository holds every item its manifests name. A remote holds what its clients pulled: an item of the closure its cache
 // does not hold is refused with oci_not_cached, and so is the copy. A remote's tags and attachment tags are cached documents, no items:
@@ -54,7 +53,7 @@ func (f *Format) VersionClosure(ctx context.Context, ports formats.DataPorts, re
 	if !ok {
 		return nil, errs.E(errs.NotFound, errs.CodeNotFound, "The repository holds no tag "+v.Version+" of "+v.Package+".")
 	}
-	w := &closureWalk{st: st, repo: repo, name: v.Package, seen: map[[32]byte]bool{}, blobSeen: map[[32]byte]bool{}}
+	w := &closureWalk{st: st, repo: repo, name: v.Package, seen: map[[32]byte]bool{}, foreign: map[[32]byte]error{}, blobSeen: map[[32]byte]bool{}}
 	if err := w.walk(ctx, root); err != nil {
 		return nil, err
 	}
@@ -83,15 +82,11 @@ type closureWalk struct {
 	seen map[[32]byte]bool
 	// held are the recorded manifests in walk order; missing the digests a held one names that are not recorded.
 	held, missing [][32]byte
-	blobs         []closureBlob
-	blobSeen      map[[32]byte]bool
-	tags          []closureTag
-}
-
-// closureBlob is a blob a held manifest names; foreign says its descriptor is a layer no registry is asked to hold.
-type closureBlob struct {
-	digest  [32]byte
-	foreign bool
+	// foreign are the refusals of the held manifests whose rows record a foreign layer.
+	foreign  map[[32]byte]error
+	blobs    [][32]byte
+	blobSeen map[[32]byte]bool
+	tags     []closureTag
 }
 
 // closureTag is an attachment tag of a copied digest and the manifest it names.
@@ -131,22 +126,27 @@ func (w *closureWalk) walk(ctx context.Context, root [32]byte) error {
 	return nil
 }
 
-// edges records the blobs a manifest names and returns the manifests it leads to: its children, its referrers and the manifests its
-// attachment tags name.
+// edges records the blobs a manifest names and a foreign layer its row records, and returns the manifests it leads to: its children,
+// its referrers and the manifests its attachment tags name.
 func (w *closureWalk) edges(ctx context.Context, m rows.Manifest) ([][32]byte, error) {
 	var next [][32]byte
+	if err := foreignRefusal(ctx, w.st, nil, w.repo.ID, w.name, m.Digest); err != nil {
+		if errs.KindOf(err) != errs.Invalid {
+			return nil, err
+		}
+		w.foreign[m.Digest] = err
+	}
 	refs, err := w.st.References(ctx, nil, w.repo.ID, w.name, m.Digest)
 	if err != nil {
 		return nil, err
 	}
-	foreign := foreignLayers(m.Blobs)
 	for _, r := range refs {
 		switch {
 		case r.Kind == rows.KindManifest:
 			next = append(next, r.Target)
 		case !w.blobSeen[r.Target]:
 			w.blobSeen[r.Target] = true
-			w.blobs = append(w.blobs, closureBlob{digest: r.Target, foreign: foreign[digestText(r.Target)]})
+			w.blobs = append(w.blobs, r.Target)
 		}
 	}
 	var after *[32]byte
@@ -175,24 +175,6 @@ func (w *closureWalk) edges(ctx context.Context, m rows.Manifest) ([][32]byte, e
 	return next, nil
 }
 
-// foreignLayers are the digests of the layers an image's stored descriptors name as foreign (R-OCI-056).
-func foreignLayers(blobs json.RawMessage) map[string]bool {
-	out := map[string]bool{}
-	if len(blobs) == 0 {
-		return out
-	}
-	var ib rows.ImageBlobs
-	if json.Unmarshal(blobs, &ib) != nil {
-		return out
-	}
-	for _, l := range ib.Layers {
-		if l.Foreign {
-			out[l.Digest] = true
-		}
-	}
-	return out
-}
-
 func sortedKeys(m map[string][32]byte) []string {
 	out := make([]string, 0, len(m))
 	for k := range m {
@@ -219,7 +201,7 @@ func (w *closureWalk) items(ctx context.Context, root [32]byte, v formats.CopyVe
 		paths = append(paths, ManifestPath(w.name, digestText(d)))
 	}
 	for _, b := range w.blobs {
-		paths = append(paths, BlobPath(w.name, digestText(b.digest)))
+		paths = append(paths, BlobPath(w.name, digestText(b)))
 	}
 	held, err := w.st.ExistingItems(ctx, nil, w.repo.ID, paths)
 	if err != nil {
@@ -253,8 +235,11 @@ func (w *closureWalk) items(ctx context.Context, root [32]byte, v formats.CopyVe
 	}
 	for _, d := range w.held {
 		ci := item(ManifestPath(w.name, digestText(d)), ManifestPath(v.TargetPackage, digestText(d)))
-		if refused[d] {
+		switch {
+		case refused[d]:
 			ci.Refusal = errs.E(errs.NotFound, errs.CodeOCIManifestUnknown, "The manifest "+digestText(d)+" is withheld since a restore and is not served; it is not copied.")
+		case w.foreign[d] != nil:
+			ci.Refusal = w.foreign[d]
 		}
 		out = append(out, ci)
 	}
@@ -263,11 +248,7 @@ func (w *closureWalk) items(ctx context.Context, root [32]byte, v formats.CopyVe
 		out = append(out, formats.ClosureItem{Source: p, Target: ManifestPath(v.TargetPackage, digestText(d)), Refusal: notHeld(p)})
 	}
 	for _, b := range w.blobs {
-		p := BlobPath(w.name, digestText(b.digest))
-		if _, ok := held[p]; !ok && b.foreign {
-			continue // a foreign layer is fetched from where its descriptor points, never from a registry (R-OCI-056)
-		}
-		out = append(out, item(p, BlobPath(v.TargetPackage, digestText(b.digest))))
+		out = append(out, item(BlobPath(w.name, digestText(b)), BlobPath(v.TargetPackage, digestText(b))))
 	}
 	return out, nil
 }

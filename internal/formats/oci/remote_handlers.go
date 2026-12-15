@@ -163,6 +163,9 @@ func (f *Format) remoteManifestGet(ctx context.Context, rq *formats.Request, w h
 			return cmp.Or(err, errManifestUnknown())
 		}
 		if sum, ok := manifest.ParseDigest(ref); ok {
+			if err := refuseForeignImage(ctx, rq, name, sum); err != nil {
+				return err
+			}
 			if err := refuseBlockedImage(ctx, rq, name, sum); err != nil {
 				return err
 			}
@@ -203,6 +206,9 @@ func (f *Format) remoteManifestGet(ctx context.Context, rq *formats.Request, w h
 	}
 	if doc.Status.Negative {
 		return missing(errs.E(errs.NotFound, errs.CodeNotFound, "", errs.WithHeader("Cache-Status", doc.Status.Header)), errManifestUnknown)
+	}
+	if err := refuseForeignImage(ctx, rq, name, doc.Digest); err != nil {
+		return err
 	}
 	if err := refuseBlockedImage(ctx, rq, name, doc.Digest); err != nil {
 		return err

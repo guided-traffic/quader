@@ -115,7 +115,9 @@ const maxIndexDepth = 2
 
 // indexItems adds the blob entries of an index and its selected children: each child manifest, the config and layers of an image child,
 // and the blob entries and children of an index child while depth allows. A child is read and walked once per tag however many entries name it, so an upstream that
-// repeats one child in every entry of every level costs one read per distinct child, not the product of the entries per level.
+// repeats one child in every entry of every level costs one read per distinct child, not the product of the entries per level. A child
+// the registry refuses (one that names a foreign layer, R-OCI-056, Q-OCI-345) is left out with what it names; the index and its other
+// children stay.
 func (a remoteAdapter) indexItems(ctx context.Context, u discover.Upstream, b *itemBuilder, name string, doc []byte, m *manifest.Manifest, platforms []string, depth int) error {
 	children, err := selectChildren(doc, m, platforms)
 	if err != nil {
@@ -123,22 +125,26 @@ func (a remoteAdapter) indexItems(ctx context.Context, u discover.Upstream, b *i
 	}
 	b.indexBlobs(m)
 	for _, d := range children {
-		b.manifest(d)
 		if b.read[d.Digest] {
 			continue
 		}
 		b.read[d.Digest] = true
 		body, found, err := u.Artifact(ctx, ManifestPath(name, d.Digest), MaxDocumentBytes)
 		if err != nil {
+			if invalidManifest(err) {
+				continue
+			}
 			return err
 		}
 		if !found || body == nil {
+			b.manifest(d)
 			continue // the child is gone, or too large to read: its blobs cannot be named
 		}
 		child, err := a.f.readFetched(name, body)
 		if err != nil {
 			continue
 		}
+		b.manifest(d)
 		switch {
 		case child.m.Type == manifest.TypeImage:
 			b.image(child.m)
@@ -182,24 +188,22 @@ func (b *itemBuilder) manifest(d manifest.Descriptor) {
 	b.add(ManifestPath(b.name, d.Digest), d.Size)
 }
 
-// image adds the config and the layers of an image manifest. A layer of a foreign media type is not held, and its urls are never
-// fetched; a layer with urls and any other type is held as every layer (R-OCI-056).
+// image adds the config and the layers of an image manifest; a layer with urls is held as every layer, and its urls are never fetched
+// (R-OCI-056).
 func (b *itemBuilder) image(m *manifest.Manifest) {
-	if m.Config != nil && !m.Config.Foreign() {
+	if m.Config != nil {
 		b.add(BlobPath(b.name, m.Config.Digest), m.Config.Size)
 	}
 	for _, l := range m.Layers {
-		if !l.Foreign() {
-			b.add(BlobPath(b.name, l.Digest), l.Size)
-		}
+		b.add(BlobPath(b.name, l.Digest), l.Size)
 	}
 }
 
 // indexBlobs adds the entries of an index that are no manifest (Q-OCI-310: a build cache's layers and its cache config), whatever the
-// platforms: the index needs every one. A foreign entry is not held.
+// platforms: the index needs every one.
 func (b *itemBuilder) indexBlobs(m *manifest.Manifest) {
 	for _, d := range m.Manifests {
-		if !manifest.IsManifestType(d.MediaType) && !d.Foreign() {
+		if !manifest.IsManifestType(d.MediaType) {
 			b.add(BlobPath(b.name, d.Digest), d.Size)
 		}
 	}

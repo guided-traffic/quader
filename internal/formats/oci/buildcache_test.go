@@ -100,40 +100,75 @@ func TestR_OCI_053_TheMirrorAndTheProbeReadACacheIndexsEntriesAsBlobs(t *testing
 	})
 }
 
-// TestR_OCI_056_AMirrorPlanAndAProbeHoldADistributableLayerWithURLsAndFetchNoURL: a layer of a distributable type with urls is planned and
-// probed as every layer; a layer of a foreign type is neither; no request goes to a URL a descriptor names (Q-OCI-315).
-func TestR_OCI_056_AMirrorPlanAndAProbeHoldADistributableLayerWithURLsAndFetchNoURL(t *testing.T) {
-	doc := fmt.Appendf(nil, `{"schemaVersion":2,"mediaType":"application/vnd.oci.image.manifest.v1+json",`+
-		`"config":{"mediaType":"application/vnd.oci.image.config.v1+json","digest":%q,"size":10},"layers":[`+
-		`{"mediaType":"application/vnd.oci.image.layer.v1.tar+gzip","digest":%q,"size":20,"urls":["https://layers.example.net/l"]},`+
-		`{"mediaType":"application/vnd.docker.image.rootfs.foreign.diff.tar.gzip","digest":%q,"size":30,"urls":["https://layers.example.net/f"]}]}`,
-		digestOfString("c"), digestOfString("l"), digestOfString("f"))
-	want := []string{BlobPath("app", digestOfString("c")), BlobPath("app", digestOfString("l"))}
+// TestR_OCI_056_AMirrorPlanAndAProbeLeaveAForeignImageOutAndFetchNoURL: a layer of a distributable type with urls is planned and probed
+// as every layer (Q-OCI-315); a tag whose image has a foreign layer is skipped with the refusal as its reason, and an index's platform
+// that has one is left out with its blobs while the index and its other platform stay (Q-OCI-345); the probe names nothing below a
+// foreign image; no request goes to a URL a descriptor names.
+func TestR_OCI_056_AMirrorPlanAndAProbeLeaveAForeignImageOutAndFetchNoURL(t *testing.T) {
+	image := func(seed, layerType string) []byte {
+		return fmt.Appendf(nil, `{"schemaVersion":2,"mediaType":"application/vnd.oci.image.manifest.v1+json",`+
+			`"config":{"mediaType":"application/vnd.oci.image.config.v1+json","digest":%q,"size":10},"layers":[`+
+			`{"mediaType":%q,"digest":%q,"size":20,"urls":["https://layers.example.net/%s"]}]}`,
+			digestOfString("c"+seed), layerType, digestOfString("l"+seed), seed)
+	}
+	plain := image("1", "application/vnd.oci.image.layer.v1.tar+gzip")
+	foreign := image("2", "application/vnd.docker.image.rootfs.foreign.diff.tar.gzip")
+	foreignChild := image("3", "application/vnd.oci.image.layer.nondistributable.v1.tar+gzip")
+	refusedChild := image("4", "application/vnd.oci.image.layer.nondistributable.v1.tar")
+	index := imageIndex(
+		indexEntry{digest: sha(plain), platform: "linux/amd64"},
+		indexEntry{digest: sha(foreignChild), platform: "linux/arm64"},
+		indexEntry{digest: sha(refusedChild), platform: "linux/arm/v7"},
+	)
 
-	f := newFake(t, "https://registry.example.com/", `{"mirror":{"tags":["1"]}}`)
-	f.get = func(*url.URL) *discover.Response { return tagsAnswer("1") }
-	f.docs[TagPath("app", "1")] = doc
+	f := newFake(t, "https://registry.example.com/", `{"mirror":{"tags":["1","2","3"],"platforms":[]}}`)
+	f.get = func(*url.URL) *discover.Response { return tagsAnswer("1", "2", "3") }
+	f.docs[TagPath("app", "1")] = plain
+	f.docs[TagPath("app", "2")] = foreign
+	f.docs[TagPath("app", "3")] = index
+	f.artifacts[ManifestPath("app", sha(plain))] = plain
+	f.artifacts[ManifestPath("app", sha(foreignChild))] = foreignChild
+	// The engine's fill of a manifest by digest runs the parser before it stores (InspectFill) and answers its refusal.
+	f.refused = map[string]bool{ManifestPath("app", sha(refusedChild)): true}
 	plan, err := adapter().MirrorPlan(context.Background(), f, "app")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := pathsOf(plan.Items); !reflect.DeepEqual(got, want) {
-		t.Errorf("planned %v, want %v", got, want)
+	// The tag 1, and the tag 3 with its platform: an item is listed once per tag.
+	want := []string{
+		BlobPath("app", digestOfString("c1")), BlobPath("app", digestOfString("l1")),
+		BlobPath("app", digestOfString("c1")), BlobPath("app", digestOfString("l1")), ManifestPath("app", sha(plain)),
 	}
+	sort.Strings(want)
+	got := pathsOf(plan.Items)
+	sort.Strings(got)
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("planned %v, want the image with urls and the index's platform without a foreign layer: %v", got, want)
+	}
+	if len(plan.Skipped) != 1 || plan.Skipped[0].Version != "2" || !strings.Contains(plan.Skipped[0].Reason, digestOfString("l2")) {
+		t.Errorf("skipped %+v, want the tag 2 with the refusal that names its foreign layer", plan.Skipped)
+	}
+
 	u := newFake(t, "https://registry.example.com/", `{}`)
-	u.artifacts[ManifestPath("app", sha(doc))] = doc
-	items, err := adapter().ProbeContent(context.Background(), u, formats.Probe{
-		Name: "app", Version: "1",
-		Files: []formats.Path{{Path: ManifestPath("app", sha(doc))}},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := pathsOf(items)[1:]; !reflect.DeepEqual(got, want) {
-		t.Errorf("probed %v, want %v", got, want)
+	u.artifacts[ManifestPath("app", sha(plain))] = plain
+	u.artifacts[ManifestPath("app", sha(foreign))] = foreign
+	for doc, want := range map[string][]string{
+		string(plain):   {BlobPath("app", digestOfString("c1")), BlobPath("app", digestOfString("l1"))},
+		string(foreign): {},
+	} {
+		items, err := adapter().ProbeContent(context.Background(), u, formats.Probe{
+			Name: "app", Version: "1",
+			Files: []formats.Path{{Path: ManifestPath("app", sha([]byte(doc)))}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := pathsOf(items)[1:]; !reflect.DeepEqual(got, want) {
+			t.Errorf("probed %v, want %v", got, want)
+		}
 	}
 	for _, r := range append(append(f.gets, f.asked...), u.asked...) {
-		if strings.Contains(r, "layers.example.net") || strings.HasSuffix(r, "/l") || strings.HasSuffix(r, "/f") {
+		if strings.Contains(r, "layers.example.net") {
 			t.Errorf("a URL of a descriptor was asked for: %s", r)
 		}
 	}

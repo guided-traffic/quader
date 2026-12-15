@@ -20,7 +20,8 @@ var _ formats.ItemsRestorer = (*Format)(nil)
 //
 // A manifest in the trash holds nothing against a deletion (Q-OCI-340), so what it names may have gone while it lay there: a restored
 // manifest whose config, layer or child is not live, and a restored tag whose manifest is not, is refused with
-// oci_manifest_blob_unknown, and the item store skips the unit whole (R-STOR-023). The person restores what it names first.
+// oci_manifest_blob_unknown, and the item store skips the unit whole (R-STOR-023). The person restores what it names first. A restored
+// manifest whose row records a foreign layer is refused as its pull is (R-OCI-056).
 func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	if e.Repo.Class != formats.Local {
 		return nil
@@ -70,16 +71,18 @@ func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.I
 func restoredWhole(ctx context.Context, tx formats.Tx, st Store, repoID int64, name string, g *removedName) error {
 	type need struct {
 		path, what, of string
-		blob, from     [32]byte // a blob's digest and the manifest that names it; zero for a manifest
 	}
 	var needs []need
 	for _, d := range sortedDigests(g.manifests) {
+		if err := foreignRefusal(ctx, st, tx, repoID, name, d); err != nil {
+			return err
+		}
 		refs, err := st.References(ctx, tx, repoID, name, d)
 		if err != nil {
 			return err
 		}
 		for _, r := range refs {
-			n := need{path: BlobPath(name, digestText(r.Target)), what: "the blob " + digestText(r.Target), of: "The manifest " + digestText(d), blob: r.Target, from: d}
+			n := need{path: BlobPath(name, digestText(r.Target)), what: "the blob " + digestText(r.Target), of: "The manifest " + digestText(d)}
 			if r.Kind == rows.KindManifest {
 				n = need{path: ManifestPath(name, digestText(r.Target)), what: "the manifest " + digestText(r.Target), of: "The index " + digestText(d)}
 			}
@@ -116,16 +119,6 @@ func restoredWhole(ctx context.Context, tx formats.Tx, st Store, repoID int64, n
 	for _, n := range needs {
 		if _, ok := live[n.path]; ok {
 			continue
-		}
-		if n.blob != ([32]byte{}) {
-			// A foreign layer is no item (R-OCI-056); the row says which layers are, read only for a blob that is missing.
-			m, found, err := st.Manifest(ctx, repoID, name, n.from)
-			if err != nil {
-				return err
-			}
-			if found && foreignLayers(m.Blobs)[digestText(n.blob)] {
-				continue
-			}
 		}
 		return errs.E(errs.Invalid, errs.CodeOCIManifestBlobUnknown,
 			n.of+" of "+name+" names "+n.what+", which is not in the repository; restore it from the trash can first.")

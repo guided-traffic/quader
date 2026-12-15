@@ -34,6 +34,10 @@ type Store interface {
 
 	// Manifest reads the row of a manifest; found is false for one that is not recorded.
 	Manifest(ctx context.Context, repoID int64, name string, digest [32]byte) (m rows.Manifest, found bool, err error)
+	// LayerOfTypes reads the first layer the row of an image manifest records whose media type is one of mediaTypes (its digest and
+	// media type); found is false for a manifest that records none, or that is not recorded. The format asks it for the foreign media
+	// types before it serves, copies or restores a stored manifest (R-OCI-056, Q-OCI-346). With a transaction it reads in it.
+	LayerOfTypes(ctx context.Context, tx formats.Tx, repoID int64, name string, digest [32]byte, mediaTypes []string) (layer rows.BlobDescriptor, found bool, err error)
 	// References lists what a manifest names. With a transaction it reads in it.
 	References(ctx context.Context, tx formats.Tx, repoID int64, name string, manifest [32]byte) ([]rows.Reference, error)
 	// ReferencedBy lists the manifests of the name that name target, those in the trash can included: the check of a deletion that

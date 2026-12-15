@@ -25,7 +25,7 @@ func ImageBlobs(m *Manifest) []byte {
 	}
 	desc := func(d Descriptor) rows.BlobDescriptor {
 		path, cut := clipTo(d.Path, rows.MaxLayerPath)
-		return rows.BlobDescriptor{Digest: d.Digest, MediaType: d.MediaType, Size: d.Size, Foreign: d.Foreign(), Path: path, PathCut: cut}
+		return rows.BlobDescriptor{Digest: d.Digest, MediaType: d.MediaType, Size: d.Size, Path: path, PathCut: cut}
 	}
 	out := rows.ImageBlobs{Layers: make([]rows.BlobDescriptor, 0, min(len(m.Layers), rows.MaxLayers))}
 	if m.Config != nil {

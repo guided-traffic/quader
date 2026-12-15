@@ -206,6 +206,41 @@ func (q *Queries) OCIListReferrers(ctx context.Context, arg OCIListReferrersPara
 	return items, nil
 }
 
+const oCIManifestLayerOfTypes = `-- name: OCIManifestLayerOfTypes :one
+SELECT (l ->> 'digest')::text AS digest, (l ->> 'mediaType')::text AS media_type
+FROM oci_manifests m
+CROSS JOIN LATERAL jsonb_array_elements(COALESCE(m.blobs -> 'layers', '[]'::jsonb)) AS l
+WHERE m.repo_id = $1::bigint AND m.name = $2::text AND m.digest = $3::bytea
+  AND l ->> 'mediaType' = ANY ($4::text[])
+LIMIT 1
+`
+
+type OCIManifestLayerOfTypesParams struct {
+	RepoID     int64
+	Name       string
+	Digest     []byte
+	MediaTypes []string
+}
+
+type OCIManifestLayerOfTypesRow struct {
+	Digest    string
+	MediaType string
+}
+
+// The first layer an image manifest's row records whose media type is one of the given (R-OCI-056, Q-OCI-346): a manifest stored with
+// a foreign layer is served, copied and restored by no path. No row for a manifest that records none, or that is not recorded.
+func (q *Queries) OCIManifestLayerOfTypes(ctx context.Context, arg OCIManifestLayerOfTypesParams) (OCIManifestLayerOfTypesRow, error) {
+	row := q.db.QueryRow(ctx, oCIManifestLayerOfTypes,
+		arg.RepoID,
+		arg.Name,
+		arg.Digest,
+		arg.MediaTypes,
+	)
+	var i OCIManifestLayerOfTypesRow
+	err := row.Scan(&i.Digest, &i.MediaType)
+	return i, err
+}
+
 const oCIReferencedBy = `-- name: OCIReferencedBy :many
 SELECT manifest
 FROM oci_references

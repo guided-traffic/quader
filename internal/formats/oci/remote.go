@@ -537,11 +537,7 @@ func (f *Format) readFetched(name string, data []byte) (*fillManifest, error) {
 	}
 	m, err := manifest.Parse(data, fetchedMediaType(data), f.parseLimits())
 	if err != nil {
-		detail := "The upstream served a manifest the registry does not accept (MANIFEST_INVALID)"
-		if e, ok := errs.As(err); ok && e.Detail != "" {
-			detail += ": " + e.Detail
-		}
-		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, detail+".", errs.WithCause(err))
+		return nil, upstreamRefused(err)
 	}
 	return &fillManifest{name: name, m: m, attachment: attachmentManifest(data)}, nil
 }

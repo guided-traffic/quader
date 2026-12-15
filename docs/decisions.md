@@ -17193,10 +17193,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-173 questions on [spec/formats/oci.md](spec/formats/oci.md).
+177 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 173 questions</summary>
+<summary>Q-OCI: 177 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17373,6 +17373,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-341](spec/formats/oci.md#q-oci-341--a-charts-readme-and-values-are-read-once-per-digest-and-replica) | A chart's README and values are read once per digest and replica | Decided by the development agent on 2026-12-14 | (a). | [ADR-574](#adr-574--a-charts-files-are-kept-in-one-replica-cache-by-the-archives-digest-which-the-oci-and-the-helm-data-ports-share) |
 | [Q-OCI-342](spec/formats/oci.md#q-oci-342--a-rule-on-a-remote-oci-repository-selects-the-tags-it-lists-and-removes-them-as-the-cache-evicts) | A rule on a remote OCI repository selects the tags it lists and removes them as the cache evicts | Decided by the development agent on 2026-12-15 | (a) The unit is each tag the repository lists (`oci_remote_tags`), named by the negative id of its entry as the listing names it; its removal is the entry and what no other tag entry of the name reaches, as the cache's eviction removes | — |
 | [Q-OCI-343](spec/formats/oci.md#q-oci-343--a-mark-and-an-exception-on-a-cached-tag-name-its-cache-entry) | A mark and an exception on a cached tag name its cache entry | Decided by the development agent on 2026-12-15 | (a) A third column `entry_id` on `cleanup_marks` and `cleanup_exceptions`, deleted with the entry | — |
+| [Q-OCI-344](spec/formats/oci.md#q-oci-344--an-image-with-a-foreign-layer-is-refused-and-foreign-is-the-media-type) | An image with a foreign layer is refused, and foreign is the media type | Decided by the owner on 2026-12-15 | — | — |
+| [Q-OCI-345](spec/formats/oci.md#q-oci-345--an-index-keeps-its-platforms-only-the-one-with-a-foreign-layer-is-refused) | An index keeps its platforms; only the one with a foreign layer is refused | Decided by the development agent on 2026-12-15 | (a) Refuse the platform manifest only | — |
+| [Q-OCI-346](spec/formats/oci.md#q-oci-346--what-is-stored-already-is-refused-by-the-layers-its-row-records) | What is stored already is refused by the layers its row records | Decided by the development agent on 2026-12-15 | (a), query `OCIManifestLayerOfTypes` over `oci_manifests.blobs`. | — |
+| [Q-OCI-347](spec/formats/oci.md#q-oci-347--a-bastion-passes-the-refusal-through-and-keeps-nothing-of-it) | A Bastion passes the refusal through and keeps nothing of it | Decided by the development agent on 2026-12-15 | — | — |
 
 </details>
 

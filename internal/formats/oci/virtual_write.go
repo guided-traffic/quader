@@ -114,13 +114,9 @@ func (f *Format) linkFromMembers(ctx context.Context, orq, trq *formats.Request,
 	if depth >= maxLinkDepth {
 		return nil
 	}
-	var missing []manifest.Reference
+	missing := m.References()
 	var paths []string
-	for _, r := range m.References() {
-		if !r.Required {
-			continue
-		}
-		missing = append(missing, r)
+	for _, r := range missing {
 		if r.Kind == manifest.KindManifest {
 			paths = append(paths, ManifestPath(name, r.Digest))
 		} else {

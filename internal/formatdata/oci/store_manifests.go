@@ -222,6 +222,25 @@ func (s *Store) Manifest(ctx context.Context, repoID int64, name string, digest 
 	return out, found, err
 }
 
+// LayerOfTypes reads the first layer a manifest's row records of one of the media types.
+func (s *Store) LayerOfTypes(ctx context.Context, tx meta.Tx, repoID int64, name string, digest [32]byte, mediaTypes []string) (rows.BlobDescriptor, bool, error) {
+	var out rows.BlobDescriptor
+	found := false
+	err := s.read(ctx, tx, func(qs *q.Queries) error {
+		out, found = rows.BlobDescriptor{}, false
+		l, err := qs.OCIManifestLayerOfTypes(ctx, q.OCIManifestLayerOfTypesParams{RepoID: repoID, Name: name, Digest: digest[:], MediaTypes: mediaTypes})
+		if postgres.IsNoRows(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		out, found = rows.BlobDescriptor{Digest: l.Digest, MediaType: l.MediaType}, true
+		return nil
+	})
+	return out, found, err
+}
+
 // References lists what a manifest names.
 func (s *Store) References(ctx context.Context, tx meta.Tx, repoID int64, name string, manifest [32]byte) ([]rows.Reference, error) {
 	var out []rows.Reference

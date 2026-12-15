@@ -116,12 +116,7 @@ export const HISTORY_SHOWN = 50;
               <code translate="no" [attr.title]="l.digest">{{ cut(l.digest) }}</code>
               <quader-copy-button [value]="l.digest" [label]="copyLayer(i + 1)" />
             </th>
-            <td class="media-type wrap" translate="no">
-              {{ l.mediaType }}
-              @if (l.foreign) {
-                <span class="muted block" i18n="@@pkg.layers.foreign">Not held by a registry</span>
-              }
-            </td>
+            <td class="media-type wrap" translate="no">{{ l.mediaType }}</td>
             <td class="num nowrap">
               @if (l.size !== null) {
                 <span [attr.title]="l.size + ' B'">{{ size(l.size) }}</span>

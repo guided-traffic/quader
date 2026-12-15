@@ -25,10 +25,12 @@ type fakeUpstream struct {
 	settings  json.RawMessage
 	docs      map[string][]byte
 	artifacts map[string][]byte
-	get       func(u *url.URL) *discover.Response
-	getErr    error // answered by Get instead of a response
-	gets      []string
-	asked     []string
+	// refused are the artifact paths whose fill the registry refuses, as the engine's fill of a manifest the parser refuses answers.
+	refused map[string]bool
+	get     func(u *url.URL) *discover.Response
+	getErr  error // answered by Get instead of a response
+	gets    []string
+	asked   []string
 	// sig answers the requests of the signature fetch (referrers and HEADs of attachment tags, R-SIG-025); nil answers 404. They are
 	// recorded in sigGets, not in gets.
 	sig     func(u *url.URL) *discover.Response
@@ -87,6 +89,9 @@ func (f *fakeUpstream) Document(_ context.Context, path, _ string) ([]byte, bool
 
 func (f *fakeUpstream) Artifact(_ context.Context, path string, max int64) ([]byte, bool, error) {
 	f.asked = append(f.asked, "artifact "+path)
+	if f.refused[path] {
+		return nil, false, upstreamRefused(errs.E(errs.Invalid, errs.CodeOCIManifestInvalid, "refused"))
+	}
 	a, ok := f.artifacts[path]
 	if ok && int64(len(a)) > max {
 		return nil, true, nil
@@ -445,25 +450,21 @@ func TestR_OCI_026_AnIndexInsideAnIndexIsPlannedOneLevelDeep(t *testing.T) {
 	}
 }
 
-// R-OCI-026: a layer with urls is a foreign layer the registry is not asked to hold; a tag whose manifest the registry does not accept
-// has no items and does not fail the name.
+// R-OCI-026: a tag whose manifest the registry does not accept (Docker schema 1) has no items and does not fail the name.
 //
 // Mechanism of R-OCI-026, not a proof of its criteria: it checks the mirror plan against fixtures; the criteria are the defaults,
 // the 422 for a platform and the restriction, and the pass itself is proven under R-REPO-051 in test/integration/mirror.
-func TestForeignLayersAndInvalidManifestsAreSkipped(t *testing.T) {
+func TestInvalidManifestsAreSkipped(t *testing.T) {
 	f := newFake(t, "https://registry.example.com/", `{"mirror":{"tags":["*"]}}`)
 	f.get = func(*url.URL) *discover.Response { return tagsAnswer("good", "old") }
-	foreign := fmt.Sprintf(`{"schemaVersion":2,"mediaType":"application/vnd.oci.image.manifest.v1+json","config":{"mediaType":"application/vnd.oci.image.config.v1+json","digest":%q,"size":10},`+
-		`"layers":[{"mediaType":"application/vnd.oci.image.layer.nondistributable.v1.tar+gzip","digest":%q,"size":20,"urls":["https://elsewhere.example/blob"]},`+
-		`{"mediaType":"application/vnd.oci.image.layer.v1.tar+gzip","digest":%q,"size":30}]}`,
-		digestOfString("c"), digestOfString("f"), digestOfString("l"))
-	f.docs[TagPath("acme/c", "good")] = []byte(foreign)
+	good, _ := imageManifest("c", "l")
+	f.docs[TagPath("acme/c", "good")] = good
 	f.docs[TagPath("acme/c", "old")] = []byte(`{"schemaVersion":1,"name":"acme/c"}`)
 	plan, err := adapter().MirrorPlan(context.Background(), f, "acme/c")
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"acme/c/_blobs/" + digestOfString("c"), "acme/c/_blobs/" + digestOfString("l")}
+	want := []string{"acme/c/_blobs/" + digestOfString("config-c"), "acme/c/_blobs/" + digestOfString("layer-l")}
 	if got := pathsOf(plan.Items); !reflect.DeepEqual(got, want) {
 		t.Errorf("items %v, want %v", got, want)
 	}
