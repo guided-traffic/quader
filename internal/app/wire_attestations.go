@@ -50,6 +50,14 @@ func (w attestationWork) Committed(ctx context.Context, tx meta.Tx, repoID, item
 	return w.h.Committed(ctx, tx, repoID, itemID, fill)
 }
 
+func (w attestationWork) Restored(ctx context.Context, tx meta.Tx, itemIDs []int64) error {
+	return w.h.Restored(ctx, tx, itemIDs)
+}
+
+func (w attestationWork) Copied(ctx context.Context, tx meta.Tx, itemIDs []int64) error {
+	return w.h.Copied(ctx, tx, itemIDs)
+}
+
 func (w attestationWork) SignatureTagArrived(ctx context.Context, tx meta.Tx, repoID int64, subjects [][32]byte) ([]formathost.DisplacedReferrer, error) {
 	got, err := w.h.SignatureTagArrived(ctx, tx, repoID, subjects)
 	out := make([]formathost.DisplacedReferrer, len(got))

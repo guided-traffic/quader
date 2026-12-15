@@ -9,6 +9,47 @@ import (
 	"context"
 )
 
+const signingAttestArrivals = `-- name: SigningAttestArrivals :many
+SELECT i.id, (r.class = 'remote' OR COALESCE(i.upstream_url, '') <> '')::boolean AS fill,
+       EXISTS (SELECT 1 FROM signing_attestations sa JOIN signing_identities si ON si.id = sa.identity_id
+                WHERE sa.item_id = i.id AND si.state IN ('current', 'previous'))::boolean AS attested
+  FROM items i
+  JOIN repositories r ON r.id = i.repo_id
+ WHERE i.id = ANY($1::bigint[]) AND i.kind = 'file' AND NOT i.generated AND i.trashed_at IS NULL
+   AND NOT EXISTS (SELECT 1 FROM upstream_repository u WHERE u.repository_id = i.repo_id AND u.kind = 'system')
+   AND NOT EXISTS (SELECT 1 FROM signing_attestations q WHERE q.repo_id = i.repo_id AND q.referrer = i.blob_sha256)
+ ORDER BY i.id
+`
+
+type SigningAttestArrivalsRow struct {
+	ID       int64
+	Fill     bool
+	Attested bool
+}
+
+// Of the items a restore brought back or a copy linked (R-SIG-053, Q-SIG-507), the files discovery would read: live, not generated, not
+// of a system repository of upstream, no referrer the job wrote. fill: from an upstream, as the job tells a fill; attested: an
+// attestation of a listed identity (current or previous) stands for it.
+func (q *Queries) SigningAttestArrivals(ctx context.Context, itemIds []int64) ([]SigningAttestArrivalsRow, error) {
+	rows, err := q.db.Query(ctx, signingAttestArrivals, itemIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SigningAttestArrivalsRow{}
+	for rows.Next() {
+		var i SigningAttestArrivalsRow
+		if err := rows.Scan(&i.ID, &i.Fill, &i.Attested); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const signingAttestItem = `-- name: SigningAttestItem :many
 
 SELECT i.id, i.repo_id, i.path, i.blob_sha256, COALESCE(i.size, 0)::bigint AS size, i.generated, (i.trashed_at IS NULL)::boolean AS live,

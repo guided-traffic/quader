@@ -545,6 +545,40 @@ func TestR_NPM_008_RestoreBringsBackTheOriginalBytes(t *testing.T) {
 	})
 }
 
+// TestR_SIG_050_ARestoredTarballWritesTheWorkOfItsSignature: the restore of a version's tarball from the trash hands the tarball to
+// the data port's signing in the restore's transaction, so that a version a retirement passed by while it lay in the trash is signed
+// at a publish's priority instead of by discovery (signatures.md Q-SIG-507); the port's statement leaves out what carries a served
+// signature (area signing). A trashed version that stays in the trash hands nothing. Unit over the conformance kit's host, milliseconds, two tarballs of a few
+// hundred bytes.
+func TestR_SIG_050_ARestoredTarballWritesTheWorkOfItsSignature(t *testing.T) {
+	rf := newRepo(t)
+	rf.publish("lodash", "4.17.20")
+	rf.publish("lodash", "4.17.21")
+	ctx := context.Background()
+	rq, _ := rf.h.NewRequest(ctx, http.MethodGet, "lodash", nil)
+	rq.Subject = alice()
+	for _, v := range []string{"4.17.20", "4.17.21"} {
+		if err := rf.h.Remove(ctx, rq, "trash", "lodash/-/lodash-"+v+".tgz"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(rf.st.SignedRestored) != 0 {
+		t.Fatalf("a removal wrote signing work: %v", rf.st.SignedRestored)
+	}
+	if err := rf.h.Restore(ctx, rq, "lodash/-/lodash-4.17.21.tgz"); err != nil {
+		t.Fatal(err)
+	}
+	var want int64
+	for _, p := range rf.st.Published {
+		if p.Version == "4.17.21" {
+			want = p.ItemID
+		}
+	}
+	if want == 0 || !slices.Equal(rf.st.SignedRestored, []int64{want}) {
+		t.Fatalf("the restore handed %v, want the tarball %d", rf.st.SignedRestored, want)
+	}
+}
+
 // TestR_NPM_018_NpmDeprecateSetsAndClearsTheMessage: npm deprecate sends the document it read with ?write=true back as a
 // PUT without an attachment. Only `versions[v].deprecated` of live versions is applied (a changed dependency is not), in
 // one revision; a stale _rev is 409 unless the request changes nothing; an empty message clears; a message over 1,024

@@ -89,6 +89,23 @@ func (s *Store) EnqueueWhileCurrent(ctx context.Context, tx meta.Tx, kind, reaso
 	return s.wake(ctx, tx)
 }
 
+// EnqueueUnsignedNPM writes npm's work of the tarballs named that carry no served signature, as EnqueueWhileCurrent does (R-SIG-050,
+// Q-SIG-507): a restore brings back versions a retirement or the first identity passed by while they lay in the trash.
+func (s *Store) EnqueueUnsignedNPM(ctx context.Context, tx meta.Tx, reason string, priority int, items []int64) error {
+	if len(items) == 0 {
+		return nil
+	}
+	qs, err := queries(tx)
+	if err != nil {
+		return err
+	}
+	unsigned, err := qs.SigningNPMUnserved(ctx, items)
+	if err != nil {
+		return err
+	}
+	return s.EnqueueWhileCurrent(ctx, tx, signing.WorkNPM, reason, priority, unsigned)
+}
+
 // Served answers the ids of the identities whose signatures of a kind the documents served when the job last compared (Q-SIG-160);
 // found is false before the first comparison.
 func (s *Store) Served(ctx context.Context, kind string) (ids []int64, found bool, err error) {

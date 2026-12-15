@@ -18154,10 +18154,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-257 questions on [spec/signatures.md](spec/signatures.md).
+258 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 257 questions</summary>
+<summary>Q-SIG: 258 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18418,6 +18418,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-504](spec/signatures.md#q-sig-504--every-repositorys-preview-counts-only-what-the-caller-may-read) | Every repository's preview counts only what the caller may read | Decided by the development agent on 2026-12-15 in building package LO-129 | (a) Every class asks the pull's read per item; a caller who reads nothing gets the empty answer, not a refusal | — |
 | [Q-SIG-505](spec/signatures.md#q-sig-505--a-list-of-releases-names-a-release-by-a-file-the-caller-reads-and-leaves-out-the-others) | A list of releases names a release by a file the caller reads, and leaves out the others | Decided by the development agent on 2026-12-15 in building package LO-130 | (a) The read per path: a release is named by a stored file the caller may read in the repository and left out where it reads none | — |
 | [Q-SIG-506](spec/signatures.md#q-sig-506--the-preview-says-always-that-it-counts-only-what-the-reader-may-read) | The preview says always that it counts only what the reader may read | Decided by the development agent on 2026-12-15 in building package LO-131 | (b) The sentence always, under the state line | — |
+| [Q-SIG-507](spec/signatures.md#q-sig-507--a-restore-and-a-copy-write-their-signing-work-at-once) | A restore and a copy write their signing work at once | Decided by the development agent on 2026-12-15 in building package LO-134 | (a) The restore and the copy write the work a commit writes, in their transaction | — |
 
 </details>
 

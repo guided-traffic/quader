@@ -240,8 +240,9 @@ func (e *env) verified(repo, name, version string) {
 // npm-local and npm-all carry the current keyid and pacote's check passes against each one's keys, npm-all's keys hold the upstream's
 // key and Quader's, npm-remote's the upstream's alone, and the signatures answer names the identity (R-SIG-050, R-SIG-055); after a
 // rotation the old signature stays with its key's expiry after the version's time and a new publish carries the new keyid; a retirement
-// takes the old key and its signatures off the wire at once and the job signs those versions again; a removal leaves no key and no
-// signature (R-SIG-048). Integration, about 10 s, the npm test upstream, packages of a few hundred bytes.
+// takes the old key and its signatures off the wire at once and the job signs those versions again, and a version that lay in the trash
+// can meanwhile right after its restore (Q-SIG-507); a removal leaves no key and no signature (R-SIG-048). Integration, about 10 s, the
+// npm test upstream, packages of a few hundred bytes.
 func TestR_SIG_050_QuaderSignsTheVersionsOfLocalNpmRepositories(t *testing.T) {
 	e := newNPMEnv(t)
 	ca := signingtest.NewCA(t, "Example")
@@ -363,12 +364,37 @@ func TestR_SIG_050_QuaderSignsTheVersionsOfLocalNpmRepositories(t *testing.T) {
 		e.verified(npmLocal, "@acme/ui", "1.1.0")
 
 		t.Run("R-SIG-048 a retirement takes the old key off the wire and the job signs its versions again", func(t *testing.T) {
+			// early@1.0.0 lies in the trash can while its identity is retired: the retirement passes it by, and its restore writes the
+			// work of its signature and its attestation at once (Q-SIG-507).
+			if a := e.st.Do(e.web, "DELETE", "/files/it/"+npmLocal+"/early/-/early-1.0.0.tgz", e.admin, nil); a.Status != http.StatusNoContent {
+				t.Fatalf("delete early@1.0.0: %d %s", a.Status, a.Body)
+			}
 			e.call("POST", "/api/v1/signing/identities/"+strconv.FormatInt(first.ID, 10)+"/retire", e.admin, nil, http.StatusOK)
 			e.eventually("the old key leaves the keys", func() bool { return !slices.Contains(keyIDs(e.keys(npmLocal)), first.NpmKeyID) })
 			e.eventually("the old versions carry the new keyid", func() bool {
-				return slices.Equal(e.doc(npmLocal, "@acme/ui").keyIDsOf("1.0.0"), []string{second.NpmKeyID}) &&
-					slices.Equal(e.doc(npmLocal, "early").keyIDsOf("1.0.0"), []string{second.NpmKeyID})
+				return slices.Equal(e.doc(npmLocal, "@acme/ui").keyIDsOf("1.0.0"), []string{second.NpmKeyID})
 			})
+			op := e.st.Text(`SELECT t.id::text FROM trash_operations t JOIN repositories r ON r.id = t.repo_id WHERE r.key = $1`, npmLocal)
+			if a := e.st.Do(e.web, "POST", "/api/v1/trash-can/restorations", e.admin, map[string]any{"operationId": op}); a.Status != http.StatusOK {
+				t.Fatalf("restore early@1.0.0: %d %s", a.Status, a.Body)
+			}
+			// The restore wrote the work of a publish for both kinds: each row waits at a commit's priority or is done already. Discovery
+			// would write priority 3, and only at the job's next run.
+			tarball := e.st.Number(`SELECT i.id FROM items i JOIN repositories r ON r.id = i.repo_id
+				WHERE r.key = $1 AND i.path = 'early/-/early-1.0.0.tgz' AND i.trashed_at IS NULL`, npmLocal)
+			if n := e.st.Number(`SELECT count(*) FROM signing_work WHERE item_id = $1 AND kind = 'npm' AND priority = 0`, tarball); n == 0 &&
+				!slices.Equal(e.doc(npmLocal, "early").keyIDsOf("1.0.0"), []string{second.NpmKeyID}) {
+				t.Error("the restore wrote no npm work of early@1.0.0 at a publish's priority")
+			}
+			if n := e.st.Number(`SELECT count(*) FROM signing_work WHERE item_id = $1 AND kind = 'attestation' AND priority = 1`, tarball); n == 0 &&
+				e.st.Number(`SELECT count(*) FROM signing_attestations WHERE item_id = $1 AND identity_id = $2`, tarball, second.ID) == 0 {
+				t.Error("the restore wrote no attestation work of early@1.0.0 at an upload's priority")
+			}
+			took := e.eventually("the restored early@1.0.0 carries the new keyid", func() bool {
+				return slices.Equal(e.doc(npmLocal, "early").keyIDsOf("1.0.0"), []string{second.NpmKeyID})
+			})
+			t.Logf("the restored version was signed %s after the restore's answer", took.Round(10*time.Millisecond))
+			e.verified(npmAll, "early", "1.0.0")
 			e.verified(npmAll, "@acme/ui", "1.0.0")
 			// Its receipt attestations are made again at the same priority by the kind attestation, so they may follow the npm signatures.
 			e.eventually("no attachment of the retired identity's signatures stays", func() bool {

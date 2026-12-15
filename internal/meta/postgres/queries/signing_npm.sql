@@ -44,6 +44,20 @@ SELECT i.id AS item_id, i.path::text AS path, pv.version, nv.integrity
                     WHERE a.item_id = i.id AND a.source = 'issued')
  ORDER BY pv.id;
 
+-- name: SigningNPMUnserved :many
+-- Of the live items named, those that carry no served signature (R-SIG-050): the tarballs a restore writes work for at once (Q-SIG-507),
+-- a version a retirement left while it lay in the trash or one stored before an identity existed. The job decides the rest.
+SELECT i.id
+  FROM items i
+ WHERE i.id = ANY(sqlc.arg(item_ids)::bigint[]) AND i.kind = 'file' AND i.trashed_at IS NULL
+   AND NOT EXISTS (SELECT 1
+                     FROM signature_attachments a
+                     JOIN signatures s ON s.id = a.signature_id
+                     JOIN signature_objects o ON o.sha256 = s.object_sha256 AND o.scheme = 'npm-registry'
+                     JOIN signing_identities si ON si.id = s.identity_id AND si.state IN ('current', 'previous')
+                    WHERE a.item_id = i.id AND a.source = 'issued')
+ ORDER BY i.id;
+
 -- name: SigningNPMDoneWork :exec
 -- The npm work of the tarballs an operation signed beside its own row, whose locks it holds.
 DELETE FROM signing_work WHERE kind = 'npm' AND item_id = ANY(sqlc.arg(item_ids)::bigint[]);

@@ -183,13 +183,28 @@ func (h *Hooks) signaturesOf(ctx context.Context, tx meta.Tx, f formats.Format, 
 // fill stores in a format that declares what it attests. Which of them is a subject is the format's to say when the job signs, since
 // some formats can tell only from rows written in this very transaction (an image's manifest and the indexes that list it).
 func (h *Hooks) attestationOf(ctx context.Context, tx meta.Tx, f formats.Format, e items.CommitEvent) error {
-	if h.d.Attestations == nil || e.Generated || e.Item.ID == 0 {
-		return nil
-	}
-	if sa := f.Signatures(); sa == nil || sa.Declaration().Attests == "" {
+	if h.d.Attestations == nil || e.Generated || e.Item.ID == 0 || !attests(f) {
 		return nil
 	}
 	return h.d.Attestations.Committed(ctx, tx, e.Repo.ID, e.Item.ID, e.Origin == items.OriginFill)
+}
+
+// attests reports whether a format declares what it attests (signatures.md R-SIG-044).
+func attests(f formats.Format) bool {
+	sa := f.Signatures()
+	return sa != nil && sa.Declaration().Attests != ""
+}
+
+// attestationsArrived tells the job signing of the files a restore brought back or a copy linked, in a format that attests something
+// (signatures.md R-SIG-053, Q-SIG-507): the work a commit of them writes, written at once instead of left to discovery.
+func (h *Hooks) attestationsArrived(ctx context.Context, tx meta.Tx, f formats.Format, ids []int64, restored bool) error {
+	if h.d.Attestations == nil || len(ids) == 0 || !attests(f) {
+		return nil
+	}
+	if restored {
+		return h.d.Attestations.Restored(ctx, tx, ids)
+	}
+	return h.d.Attestations.Copied(ctx, tx, ids)
 }
 
 // systemRemoval is the actor of a cascade of a removal that had no request: a retention run, the purge of the trash, a job.
@@ -248,12 +263,24 @@ func (h *Hooks) OnItemsRemoved(ctx context.Context, tx meta.Tx, e items.RemovedE
 var _ items.Restorer = (*Hooks)(nil)
 
 // OnItemsRestored implements [items.Restorer]: the format's optional restore hook (formats.ItemsRestorer, storage.md R-STOR-023) with
-// the reason "restore", in the restoring transaction. A format without one keeps no state for a restored file.
+// the reason "restore", in the restoring transaction, then the attestation work of the restored files (Q-SIG-507). A format without a
+// restore hook keeps no state for a restored file.
 func (h *Hooks) OnItemsRestored(ctx context.Context, tx meta.Tx, e items.RestoredEvent) error {
 	f, ok := h.d.lookup(e.Repo.Format)
 	if !ok {
 		return nil
 	}
+	if err := h.formatRestored(ctx, tx, f, e); err != nil {
+		return err
+	}
+	ids := make([]int64, len(e.Items))
+	for i, it := range e.Items {
+		ids[i] = it.Item.ID
+	}
+	return h.attestationsArrived(ctx, tx, f, ids, true)
+}
+
+func (h *Hooks) formatRestored(ctx context.Context, tx meta.Tx, f formats.Format, e items.RestoredEvent) error {
 	r := formats.CapabilitiesOf(f).ItemsRestorer
 	if r == nil {
 		return nil

@@ -148,6 +148,16 @@ func (p npmSigningPort) Published(ctx context.Context, tx meta.Tx, itemID int64)
 	return sg.store.EnqueueWhileCurrent(ctx, tx, signing.WorkNPM, signing.ReasonUpload, signing.PriorityPublish, []int64{itemID})
 }
 
+// Restored implements [npmdata.RegistrySigning]: the work of restored tarballs without a served signature, as a publish writes it
+// (Q-SIG-507).
+func (p npmSigningPort) Restored(ctx context.Context, tx meta.Tx, itemIDs []int64) error {
+	sg := part[signingArea](p.a.parts)
+	if sg.store == nil || !p.a.cfg.Signing.Enabled {
+		return nil
+	}
+	return sg.store.EnqueueUnsignedNPM(ctx, tx, signing.ReasonUpload, signing.PriorityPublish, itemIDs)
+}
+
 // registerSigningJobs registers the kind signing and its task (R-SIG-049) on the job registry, which every role builds. The handler
 // finds the job at run time; a role that builds none answers the run as skipped.
 func (a *App) registerSigningJobs(r *jobs.Registry) {

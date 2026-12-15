@@ -301,6 +301,41 @@ func (q *Queries) SigningNPMTouch(ctx context.Context, arg SigningNPMTouchParams
 	return err
 }
 
+const signingNPMUnserved = `-- name: SigningNPMUnserved :many
+SELECT i.id
+  FROM items i
+ WHERE i.id = ANY($1::bigint[]) AND i.kind = 'file' AND i.trashed_at IS NULL
+   AND NOT EXISTS (SELECT 1
+                     FROM signature_attachments a
+                     JOIN signatures s ON s.id = a.signature_id
+                     JOIN signature_objects o ON o.sha256 = s.object_sha256 AND o.scheme = 'npm-registry'
+                     JOIN signing_identities si ON si.id = s.identity_id AND si.state IN ('current', 'previous')
+                    WHERE a.item_id = i.id AND a.source = 'issued')
+ ORDER BY i.id
+`
+
+// Of the live items named, those that carry no served signature (R-SIG-050): the tarballs a restore writes work for at once (Q-SIG-507),
+// a version a retirement left while it lay in the trash or one stored before an identity existed. The job decides the rest.
+func (q *Queries) SigningNPMUnserved(ctx context.Context, itemIds []int64) ([]int64, error) {
+	rows, err := q.db.Query(ctx, signingNPMUnserved, itemIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const signingNPMUnsigned = `-- name: SigningNPMUnsigned :many
 SELECT i.id AS item_id, i.path::text AS path, pv.version, nv.integrity
   FROM package_versions pv

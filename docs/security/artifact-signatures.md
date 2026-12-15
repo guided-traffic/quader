@@ -561,9 +561,10 @@ Quader's receipt for every image, and images pulled through remotes.
 
 Component: the retirement of an identity (R-SIG-048, Q-SIG-191). Subject: verifiers of a local image's attestation after an administrator
 retired the identity that made it, for a key believed taken. Live since package 3 of stage 2. The route stops serving the retired identity's
-attestations at once and the retirement writes each of them as work at priority 2, but the referrer of an image stays in the registry until
-the job replaces it, minutes for a backlog of thousands; a verifier that still trusts the retired identity's chain (an old trusted root, a CA
-anchor of your own) verifies it meanwhile. The certificate's chain is the trust a verifier holds, not Quader's list. What makes it real: a
+attestations at once and the retirement writes each of them as work at priority 2 (an image in the trash gets it at its restore, at
+priority 1, [Q-SIG-507](../spec/signatures.md#q-sig-507--a-restore-and-a-copy-write-their-signing-work-at-once)), but the referrer of an
+image stays in the registry until the job replaces it, minutes for a backlog of thousands; a verifier that still trusts the retired
+identity's chain (an old trusted root, a CA anchor of your own) verifies it meanwhile. The certificate's chain is the trust a verifier holds, not Quader's list. What makes it real: a
 retirement of a key that was taken, a large backlog, and verifiers that do not refresh the trusted root.
 
 *Kept on 2026-12-02 by the development agent (decision #46):* the referrer stays until the job replaces it. Whoever holds the retired key

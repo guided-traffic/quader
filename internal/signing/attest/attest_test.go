@@ -1,6 +1,7 @@
 package attest
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -65,5 +66,28 @@ func TestR_SIG_051_AnUploadNamesItsPrincipalAndAFillItsUpstream(t *testing.T) {
 	fill := item{SigningAttestItemRow: q.SigningAttestItemRow{Class: "remote", UpstreamUrl: "https://registry.npmjs.org/lodash/-/lodash-4.17.21.tgz"}, receivedAt: at}
 	if o := originOf(fill); o.Kind != statement.OriginFill || o.Upstream == "" || !o.FetchedAt.Equal(at) {
 		t.Errorf("fill: %+v", o)
+	}
+}
+
+// TestR_SIG_053_ARestoreAndACopyWriteTheWorkACommitWrites: of the files a restore brought back, one an attestation of a listed identity
+// stands for is no work and the others are the work of an upload or, from an upstream, of a fill; a copy's files are work whatever
+// stands for them, since an overwrite keeps the row of the bytes it replaced; with fills off a fill is no work (Q-SIG-507). Unit,
+// microseconds.
+func TestR_SIG_053_ARestoreAndACopyWriteTheWorkACommitWrites(t *testing.T) {
+	rows := []q.SigningAttestArrivalsRow{{ID: 1}, {ID: 2, Attested: true}, {ID: 3, Fill: true}, {ID: 4, Fill: true, Attested: true}}
+	for _, c := range []struct {
+		name              string
+		restored, fills   bool
+		wantUp, wantFills []int64
+	}{
+		{"a restore", true, true, []int64{1}, []int64{3}},
+		{"a restore, fills off", true, false, []int64{1}, nil},
+		{"a copy", false, true, []int64{1, 2}, []int64{3, 4}},
+		{"a copy, fills off", false, false, []int64{1, 2}, nil},
+	} {
+		up, fills := arrivals(rows, c.restored, c.fills)
+		if !slices.Equal(up, c.wantUp) || !slices.Equal(fills, c.wantFills) {
+			t.Errorf("%s: uploads %v, fills %v; want %v, %v", c.name, up, fills, c.wantUp, c.wantFills)
+		}
 	}
 }

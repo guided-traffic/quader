@@ -57,12 +57,26 @@ func (h *Hooks) VersionClosure(ctx context.Context, repo items.RepoRef, v items.
 // OnItemsCopied implements [items.CopyHooks]: the target format's copier (formats.ItemsCopier, Q-STOR-741) with a package writer bound
 // to the target, whose versions arrived by a copy (Q-STOR-810), and, through the copy's binding (files.CopyBinding), to the caller, so
 // that ownership and the auto claim are decided as a publish decides them (Q-STOR-762), and with the target's configuration, whose settings a publish applies (Q-NPM-101). A copy without a binding gets the writer bound to no request, whose Claim and AutoClaim fail
-// closed. A target without a copier keeps no rows of its own (generic) or was refused before the copy began.
+// closed. A target without a copier keeps no rows of its own (generic) or was refused before the copy began. Then each file the copy
+// linked, not one the target held with the same bytes, becomes the attestation work a commit of it writes (signatures.md Q-SIG-507).
 func (h *Hooks) OnItemsCopied(ctx context.Context, tx meta.Tx, e items.CopiedEvent) error {
 	f, ok := h.d.lookup(e.Target.Format)
 	if !ok {
 		return nil
 	}
+	if err := h.formatCopied(ctx, tx, f, e); err != nil {
+		return err
+	}
+	var ids []int64
+	for _, it := range e.Items {
+		if !it.Unchanged && it.Target.ID != 0 {
+			ids = append(ids, it.Target.ID)
+		}
+	}
+	return h.attestationsArrived(ctx, tx, f, ids, false)
+}
+
+func (h *Hooks) formatCopied(ctx context.Context, tx meta.Tx, f formats.Format, e items.CopiedEvent) error {
 	c := formats.CapabilitiesOf(f).ItemsCopier
 	if c == nil {
 		return nil

@@ -69,6 +69,18 @@ type RegistrySigning interface {
 	Keys(ctx context.Context) ([]rows.RegistryKey, error)
 	// Published writes the work of signing the tarball of a published version in the publish's transaction.
 	Published(ctx context.Context, tx meta.Tx, itemID int64) error
+	// Restored writes, in the restore's transaction, the work of signing the restored tarballs that carry no served signature
+	// (signatures.md Q-SIG-507).
+	Restored(ctx context.Context, tx meta.Tx, itemIDs []int64) error
+}
+
+// SignRestored writes the work of Quader's registry signature of tarballs a restore brought back (signatures.md R-SIG-050,
+// Q-SIG-507) through the signing the composition root wired; a replica without it writes none.
+func (s *Store) SignRestored(ctx context.Context, tx meta.Tx, itemIDs []int64) error {
+	if s.o.Signing == nil || len(itemIDs) == 0 {
+		return nil
+	}
+	return s.o.Signing.Restored(ctx, tx, itemIDs)
 }
 
 // RegistryKeys implements the read of the keys of a local repository (R-SIG-050) through the signing the composition root wired; a

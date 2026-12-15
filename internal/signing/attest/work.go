@@ -129,6 +129,74 @@ func (h *Hooks) Committed(ctx context.Context, tx meta.Tx, repoID, itemID int64,
 	return h.wakeIn(ctx, tx)
 }
 
+// Restored is files a restore brought back, in the restore's transaction (R-SIG-053, Q-SIG-507): each that no attestation of a listed
+// identity stands for (a retirement or the first identity passed it by in the trash) becomes the work a commit of it writes, so that it is
+// attested at once rather than by discovery.
+func (h *Hooks) Restored(ctx context.Context, tx meta.Tx, itemIDs []int64) error {
+	return h.arrived(ctx, tx, itemIDs, true)
+}
+
+// Copied is files a copy or a move linked into a repository, in the copy's transaction (R-SIG-053, Q-SIG-507): each becomes the work a
+// commit of it writes, as an upload's would; the format says when the job signs whether it is a subject.
+func (h *Hooks) Copied(ctx context.Context, tx meta.Tx, itemIDs []int64) error {
+	return h.arrived(ctx, tx, itemIDs, false)
+}
+
+func (h *Hooks) arrived(ctx context.Context, tx meta.Tx, itemIDs []int64, restored bool) error {
+	if h == nil || !h.enabled || len(itemIDs) == 0 {
+		return nil
+	}
+	qs, err := queries(tx)
+	if err != nil {
+		return err
+	}
+	rows, err := qs.SigningAttestArrivals(ctx, itemIDs)
+	if err != nil {
+		return err
+	}
+	uploads, fills := arrivals(rows, restored, h.fills)
+	wrote := false
+	for _, w := range []struct {
+		reason   string
+		priority int16
+		items    []int64
+	}{{signing.ReasonUpload, signing.PriorityUpload, uploads}, {signing.ReasonFill, signing.PriorityFill, fills}} {
+		if len(w.items) == 0 {
+			continue
+		}
+		// Only while an identity is current, as a commit's work (Q-SIG-158).
+		n, err := qs.SigningEnqueueWorkWhileCurrent(ctx, q.SigningEnqueueWorkWhileCurrentParams{
+			Kind: signing.WorkAttestation, Reason: w.reason, Priority: w.priority, ItemIds: w.items,
+		})
+		if err != nil {
+			return err
+		}
+		wrote = wrote || n > 0
+	}
+	if !wrote {
+		return nil
+	}
+	return h.wakeIn(ctx, tx)
+}
+
+// arrivals splits the files a restore or a copy brought into the work of an upload and of a fill: a restore leaves out a file an
+// attestation of a listed identity stands for, and with fills off a fill is no work. A copy's file is work whatever stands for it, since
+// an overwrite keeps the row of the bytes it replaced.
+func arrivals(rows []q.SigningAttestArrivalsRow, restored, withFills bool) (uploads, fills []int64) {
+	for _, r := range rows {
+		switch {
+		case restored && r.Attested:
+		case r.Fill:
+			if withFills {
+				fills = append(fills, r.ID)
+			}
+		default:
+			uploads = append(uploads, r.ID)
+		}
+	}
+	return uploads, fills
+}
+
 // Unplaced is an attestation's referrer that an older cosign signature tag displaced: the attested item, the referrer manifest's digest
 // and the bundle's, which name the referrer's paths.
 type Unplaced struct {

@@ -83,7 +83,9 @@ type Store struct {
 	// Deprecations log the changes of a version's deprecation (R-NPM-018).
 	Deprecations []rows.DeprecateInput
 	Cleared      []string
-	FoldClashes  int
+	// SignedRestored logs the tarballs SignRestored was handed, in order (signatures.md Q-SIG-507).
+	SignedRestored []int64
+	FoldClashes    int
 	// Dropped logs the names DropDocuments was called with, in order.
 	Dropped []string
 	// Fills logs the documents ApplyFill recorded, in order.
@@ -403,6 +405,14 @@ func (s *Store) ClearTombstone(_ context.Context, _ formats.Tx, in rows.ClearTom
 		}
 	}
 	return false, nil
+}
+
+// SignRestored logs the restored tarballs whose signing work the format wrote (signatures.md Q-SIG-507).
+func (s *Store) SignRestored(_ context.Context, _ formats.Tx, itemIDs []int64) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.SignedRestored = append(s.SignedRestored, itemIDs...)
+	return nil
 }
 
 // rev is the revision a document is read at. The caller holds the lock.

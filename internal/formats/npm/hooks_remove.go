@@ -234,6 +234,9 @@ func (f *Format) removeVersions(ctx context.Context, tx formats.Tx, st Store, pw
 // trash journaled the deletion, so the restore journals npm.version.restored, whose
 // replay after a backup restore lifts the tombstone the deletion's replay wrote
 // (storage.md Q-STOR-777). A package that has no latest tag gets one (R-NPM-016).
+// A restored tarball without a served signature gets the work of a publish, so that
+// npm audit signatures finds it signed as soon as after a publish (signatures.md
+// R-SIG-050, Q-SIG-507).
 func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	if e.Repo.Class != formats.Local {
 		return nil
@@ -247,9 +250,11 @@ func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.I
 		return err
 	}
 	ids := map[string]formats.VersionID{} // package/version -> the version row the event names
+	var tarballs []int64
 	for _, it := range e.Items {
 		if info := f.Classify(formats.Path{Path: it.Item.Path}); it.Version != 0 && strings.HasSuffix(it.Item.Path, tarballSuffix) {
 			ids[info.Package+"@"+info.Version] = it.Version
+			tarballs = append(tarballs, it.Item.ID)
 		}
 	}
 	pkgs := make([]string, 0, len(groups))
@@ -291,7 +296,7 @@ func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.I
 			}
 		}
 	}
-	return nil
+	return st.SignRestored(ctx, tx, tarballs)
 }
 
 // restoreLatest gives a package that came back from nothing its latest tag.

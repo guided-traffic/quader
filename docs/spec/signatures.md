@@ -2436,7 +2436,7 @@ Only the worker holds and opens the key ([Q-SIG-56](#q-sig-56--only-the-worker-h
   commit, by the verdicts R-SIG-053 waits for, and by an identity's change.
 - **Discovery** (the job's first step and the task `signing`, default `*/10 * * * *`) finds, in batches of 10,000 in item order, the npm
   versions of local repositories without a served signature and the attestation subjects without an attestation of the current identity:
-  what was stored before an identity existed, what a restore loaded, what a rotation or a retirement left.
+  what was stored before an identity existed, what a restore of the database loaded, what a rotation or a retirement left.
 - **Attempts:** an operation that could not run (the object store for an OCI referrer, the database) spends one of `signing.max_attempts`
   (default 5) and is due again after a doubling back-off from one minute; after the last it is `failed`, recorded once an hour per kind and
   code (`signing.failed`), and discovery makes it due once a day.
@@ -2490,9 +2490,11 @@ What Quader does ([Q-SIG-58](#q-sig-58--npm-quader-signs-the-versions-of-local-r
   version entry is its winning member's (R-NPM-030), with that member's signatures.
 - **When:** at priority 0, woken by the commit; within 2 s of the publish's answer on an idle installation (a target the package that
   builds it measures). Until then the version has no signature and reads as missing
-  ([H-1183](#h-1183--npm-audit-signatures-reports-a-local-version-as-missing-until-quader-has-signed-it)). Signing raises the package's
-  revision and `modified_at` like a dist-tag change (R-NPM-009, R-NPM-012), once per package and job run, so every replica's rendition and
-  every virtual repository's merge carries it.
+  ([H-1183](#h-1183--npm-audit-signatures-reports-a-local-version-as-missing-until-quader-has-signed-it)). A restore from the trash writes
+  the same work in its transaction for each restored version without a served signature, such as one a retirement passed by while it lay
+  there; a copy is a publish and writes it as one ([Q-SIG-507](#q-sig-507--a-restore-and-a-copy-write-their-signing-work-at-once)).
+  Signing raises the package's revision and `modified_at` like a dist-tag change (R-NPM-009, R-NPM-012), once per package and job run, so
+  every replica's rendition and every virtual repository's merge carries it.
 - **What was published before the identity existed** is signed by discovery with the first current identity: a million versions are
   about a minute of one worker's CPU and a revision per package (an estimate).
 - **The keys endpoint** of a local repository (R-SIG-028's `{"keys": []}` replaced while an identity with a P-256 key is current) lists the
@@ -2716,13 +2718,18 @@ Priority: **P1** · Covers: quader-only
 - **One attestation per item and repository:** a replaced one is removed in the transaction that stores its successor; for OCI the new
   referrer is stored first and the old one removed after.
 - **Removed with the item:** a delete, an unpublish, the eviction of a remote's cache; the trash keeps it while it keeps the item, and a
-  restore from the trash brings it back. Quader attests no deletion.
+  restore from the trash brings it back. Quader attests no deletion. A restored file that no attestation of a listed identity stands for
+  (a retirement or the first identity passed it by in the trash) gets the work of its commit in the restore's transaction
+  ([Q-SIG-507](#q-sig-507--a-restore-and-a-copy-write-their-signing-work-at-once)). Until the job has made it, a verifier finds a retired
+  identity's attestation as after any retirement: the route answers 404, and an image's referrer stays among its referrers
+  ([H-1216](../security/artifact-signatures.md#h-1216--a-retired-identitys-referrer-stays-among-an-images-referrers-until-the-job-made-it-again)).
 - **Off:** `signing.attestations.enabled: false` makes no attestation (npm signing goes on); `signing.attestations.fills: false` attests
   uploads only, for an installation whose remotes cache more than it wants to sign.
 
-- **Built** ([internal/signing/attest](../../internal/signing/attest/attest.go)): every file a client or a fill stores in a format that
-  attests something becomes work of the kind `attestation` in the commit's transaction (priority 1 an upload, 2 a fill), written by the
-  statement of npm's publish only while signing is on and an identity is current (Q-SIG-158's rule: discovery attests what came before),
+- **Built** ([internal/signing/attest](../../internal/signing/attest/attest.go)): every file a client or a fill stores, and every file a
+  copy or a move links (Q-SIG-507), in a format that attests something becomes work of the kind `attestation` in the commit's or the
+  copy's transaction (priority 1 an upload, 2 a fill), written by the statement of npm's publish only while signing is on and an
+  identity is current (Q-SIG-158's rule: discovery attests what came before),
   and the format says whether it is a subject when the job signs ([Q-SIG-186](#q-sig-186--every-committed-file-of-a-format-that-attests-is-work-the-format-decides-when-the-job-signs));
   a new attestation whose checks have not answered waits without spending an attempt and looks again after a quarter of the item's age
   (5 s to 5 min), woken at once by a changed malware verdict, and the job wakes itself for the earliest waiting row
@@ -8286,6 +8293,31 @@ that refuses a team's files it cannot see. The answer says nothing of what it le
 **Choice:** (b). **Rationale:** the plan named the empty preview, but an empty one is the rarer and the less misleading case; the
 sentence must stand wherever a count may be partial, and without (c) that is every count. **Applied in the spec:** R-SIG-072, R-SIG-074.
 Code: `gate-scope` of [repository-signatures.ts](../../web/src/app/features/repositories/repository-signatures.ts).
+
+### Q-SIG-507 · A restore and a copy write their signing work at once
+
+Status: **Decided by the development agent on 2026-12-15** in building package LO-134; it stands until the owner objects.
+
+Context: the work a retirement writes skips an item in the trash (`SigningNPMItemsOf`; an attestation's row ends at once with nothing to
+sign), discovery reads live items only, and a restore wrote no work: a restored npm version carried no served signature, and `npm audit
+signatures` reported it as missing, until the task `signing` (every 10 minutes) found it, against the 2 s of a publish (H-1183). A copy
+wrote no attestation work either: its files were attested by discovery, not after the copy, while npm's copy, a publish, wrote its
+signature's work.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The restore and the copy write the work a commit writes, in their transaction (chosen) | npm: each restored tarball without a served signature, priority 0; attestations: each restored file no attestation of a listed identity stands for, and each file a copy links but one the target held with the same bytes, priority 1 (2 from an upstream) | Signed and attested as soon as after a publish; the reason and priority of a commit | A statement more per restored or copied unit |
+| (b) Leave it to discovery | | Nothing to build | Up to 10 minutes of a missing signature after a restore; a copy's file attested later than an upload's |
+| (c) Never attest a copy | | | Discovery attests it anyway: the copy would only wait longer |
+
+**Choice:** (a). **Rationale:** a restored or copied file is what discovery would sign anyway; writing it at once costs one statement and
+closes the window. The rows carry the reason and priority of a commit (`upload`, `fill` from an upstream), so no reason is added to
+`signing_work`. A copy writes a file's work whatever attestation stands for it, since an overwrite keeps the row of the bytes it replaced.
+**Applied in the spec:** R-SIG-049, R-SIG-050, R-SIG-053. Code: `OnItemsRestored` of
+[npm/hooks_remove.go](../../internal/formats/npm/hooks_remove.go), `EnqueueUnsignedNPM` of
+[store/work.go](../../internal/signing/store/work.go), `Restored` and `Copied` of [attest/work.go](../../internal/signing/attest/work.go),
+`OnItemsRestored` of [formathost/hooks.go](../../internal/formathost/hooks.go) and `OnItemsCopied` of
+[formathost/copy.go](../../internal/formathost/copy.go).
 
 ## What this does not cover
 

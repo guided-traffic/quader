@@ -104,6 +104,10 @@ type Store interface {
 	// records npm.version.restored with the journal entry whose replay lifts the
 	// tombstone a backup's replay of the deletion wrote (storage.md Q-STOR-777).
 	ClearTombstone(ctx context.Context, tx formats.Tx, in rows.ClearTombstoneInput) (bool, error)
+	// SignRestored writes, in the restore's transaction, the work of Quader's registry signature of the restored tarballs that carry no
+	// served signature (signatures.md R-SIG-050, Q-SIG-507), at a publish's priority: a retirement or the first identity passed them by
+	// while they lay in the trash.
+	SignRestored(ctx context.Context, tx formats.Tx, itemIDs []int64) error
 	// <<< M2 npm-read
 
 	// >>> M2 npm-remote

@@ -122,6 +122,20 @@ SELECT i.id, i.repo_id, i.path, i.blob_sha256, r.key AS repo_key, p.key AS proje
  ORDER BY i.id
  LIMIT sqlc.arg(row_limit)::int;
 
+-- name: SigningAttestArrivals :many
+-- Of the items a restore brought back or a copy linked (R-SIG-053, Q-SIG-507), the files discovery would read: live, not generated, not
+-- of a system repository of upstream, no referrer the job wrote. fill: from an upstream, as the job tells a fill; attested: an
+-- attestation of a listed identity (current or previous) stands for it.
+SELECT i.id, (r.class = 'remote' OR COALESCE(i.upstream_url, '') <> '')::boolean AS fill,
+       EXISTS (SELECT 1 FROM signing_attestations sa JOIN signing_identities si ON si.id = sa.identity_id
+                WHERE sa.item_id = i.id AND si.state IN ('current', 'previous'))::boolean AS attested
+  FROM items i
+  JOIN repositories r ON r.id = i.repo_id
+ WHERE i.id = ANY(sqlc.arg(item_ids)::bigint[]) AND i.kind = 'file' AND NOT i.generated AND i.trashed_at IS NULL
+   AND NOT EXISTS (SELECT 1 FROM upstream_repository u WHERE u.repository_id = i.repo_id AND u.kind = 'system')
+   AND NOT EXISTS (SELECT 1 FROM signing_attestations q WHERE q.repo_id = i.repo_id AND q.referrer = i.blob_sha256)
+ ORDER BY i.id;
+
 -- name: SigningDiscoveryEnd :one
 -- The last item id discovery would look at: a step that reaches it starts the next pass at the first.
 -- trash: an id bound only; discovery reads the live items below it.

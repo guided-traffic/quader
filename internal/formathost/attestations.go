@@ -23,6 +23,12 @@ var SigningActor = audit.Actor{Kind: "system", Name: "signing"}
 type AttestationWork interface {
 	// Committed is a file a client or a fill stored in a format that attests something, in the commit's transaction.
 	Committed(ctx context.Context, tx meta.Tx, repoID, itemID int64, fill bool) error
+	// Restored is files a restore brought back in a format that attests something, in the restore's transaction: those no attestation
+	// of a listed identity stands for become the work a commit writes (Q-SIG-507).
+	Restored(ctx context.Context, tx meta.Tx, itemIDs []int64) error
+	// Copied is files a copy or a move linked into a repository of a format that attests something, in the copy's transaction: each
+	// becomes the work a commit writes (Q-SIG-507).
+	Copied(ctx context.Context, tx meta.Tx, itemIDs []int64) error
 	// SignatureTagArrived is an older cosign signature tag of the repository recorded for the subjects, in the commit's transaction: it
 	// answers the referrers of Quader's attestations of those subjects, which the hook removes in the same transaction (R-SIG-054).
 	SignatureTagArrived(ctx context.Context, tx meta.Tx, repoID int64, subjects [][32]byte) ([]DisplacedReferrer, error)

@@ -601,7 +601,8 @@ signatures answers); the decisions are Q-SIG-156 to Q-SIG-163 of the specificati
 1. **Publish.** The npm data port's `Publish`, in the commit's transaction, calls `RegistrySigning.Published` with the tarball's item:
    `EnqueueWhileCurrent` writes the row (`npm`, `upload`, priority 0) while `signing.enabled` is true and an identity with a P-256 key
    (npm's keyid) is current, and wakes the job (Q-SIG-158, Q-SIG-429); under another key discovery queues the version once a P-256 identity
-   is current again.
+   is current again. A restore from the trash writes the same row for each restored tarball without a served signature
+   (`SignRestored` of the port, `RegistrySigning.Restored`, `store.EnqueueUnsignedNPM` over `SigningNPMUnserved`; Q-SIG-507).
 2. **Sign.** The job's operation holds the row and the current identity's row shared; `npmsign.Sign` locks the package
    (`SigningNPMLockPackage`), takes the package's other due npm rows that no other operation holds (`FOR UPDATE SKIP LOCKED`, at most 999),
    signs every one of those versions that a document holds and that carries no served signature (`SigningNPMUnsigned`), removes a retired
@@ -616,14 +617,15 @@ signatures answers); the decisions are Q-SIG-156 to Q-SIG-163 of the specificati
    transaction, and queues a retired identity's versions (`retired`, priority 2) while the current identity signs npm (Q-SIG-429); then the
    set is stored (Q-SIG-160).
 5. **Discovery** (`npmsign.Discover`) walks the tarballs of the live versions of local repositories in item order and queues those without a
-   served signature (`discovery`, priority 3): what was published before the identity, what a restore loaded, what a retirement left.
+   served signature (`discovery`, priority 3): what was published before the identity, what a retirement left, what a restore of a
+   database loaded.
 
 #### Tests and what they cost
 
 | Tier | What | Run time | Data |
 |---|---|---|---|
-| Unit | `internal/signing`: a signature of `SignNPM` verified by pacote's check in Go and refused for another message, key or a cut signature; `NPMServed` per combination of states. `internal/signing/job`: `Kind.Served` once per run with signing on, off and without a current identity, its error failing the run. `internal/formats/npm`: the keys of a local repository with and without keys, a virtual repository's union in member order with a disabled local member and with remotes alone, `dist.signatures` in the full, the abbreviated and the version document, the publish handing the tarball's item. `test/npmstub`: the control call `POST /-/stub/keys` | see R-SIG-060 of the specification | keys made by the tests, documents of bytes |
-| Integration | area `signing` ([npm_test.go](../../test/integration/signing/npm_test.go)): no signature and no keys before an identity; discovery signs an earlier version; a publish signed 0.33 s after its answer; the documents of `npm-local` and `npm-all` verified with pacote's check against each one's keys; the keys of `npm-all` and `npm-remote`; the signatures answer's `issued` and `issuedBy`; the gate of `npm-local` refusing the tarball Quader signed as `missing` while the document keeps the signature; a rotation, a retirement and a removal; and, in `TestR_SIG_046_…`, a publish signed with the key of the files of the Helm values | 5.3 s for the new test and under a second added to `TestR_SIG_046_…` (the area 11.6 s before, about 17 s now), shard `b` | packages of a few hundred bytes, the npm stub |
+| Unit | `internal/signing`: a signature of `SignNPM` verified by pacote's check in Go and refused for another message, key or a cut signature; `NPMServed` per combination of states. `internal/signing/job`: `Kind.Served` once per run with signing on, off and without a current identity, its error failing the run. `internal/formats/npm`: the keys of a local repository with and without keys, a virtual repository's union in member order with a disabled local member and with remotes alone, `dist.signatures` in the full, the abbreviated and the version document, the publish handing the tarball's item, a restore handing the restored tarball (Q-SIG-507). `test/npmstub`: the control call `POST /-/stub/keys` | see R-SIG-060 of the specification | keys made by the tests, documents of bytes |
+| Integration | area `signing` ([npm_test.go](../../test/integration/signing/npm_test.go)): no signature and no keys before an identity; discovery signs an earlier version; a publish signed 0.33 s after its answer; the documents of `npm-local` and `npm-all` verified with pacote's check against each one's keys; the keys of `npm-all` and `npm-remote`; the signatures answer's `issued` and `issuedBy`; the gate of `npm-local` refusing the tarball Quader signed as `missing` while the document keeps the signature; a rotation, a retirement (with a version in the trash meanwhile, signed again after its restore) and a removal; and, in `TestR_SIG_046_…`, a publish signed with the key of the files of the Helm values | 5.3 s for the new test and under a second added to `TestR_SIG_046_…` (the area 11.6 s before, about 17 s now), shard `b` | packages of a few hundred bytes, the npm stub |
 | End to end | `e2e (npm)`, [npm_signing_test.go](../../test/e2e/npm_signing_test.go): npm publishes to `npm-local` through a virtual repository of its own, a project installs it and left-pad of the test upstream, and `npm audit signatures` verifies both | see R-SIG-060 | a package of a few hundred bytes, left-pad's recorded tarball |
 
 ### Package 4: the section Signing identity (built)
@@ -672,7 +674,7 @@ Every artifact a user's repository receives gets Quader's signed receipt (R-SIG-
 | Kit check 18: `GateCase.Attested`, the defect `AttestsSignature` | [checks_signatures.go](../../internal/formats/formattest/checks_signatures.go), [testformat/signatures.go](../../internal/formats/formattest/testformat/signatures.go) |
 | The statement (in-toto v1, receipt v1) and its bounds | [signing/statement](../../internal/signing/statement/statement.go), golden files in `testdata/` |
 | The bundle (DSSE in a Sigstore bundle v0.3 with the leaf) | [signing/bundle](../../internal/signing/bundle/bundle.go) |
-| The kind `attestation`: `Sign` (reconcile: make, make again, place, drop), `Discover`, the hooks (`Committed`, `SignatureTagArrived`, `VerdictChanged`) | [signing/attest](../../internal/signing/attest/attest.go), [work.go](../../internal/signing/attest/work.go) |
+| The kind `attestation`: `Sign` (reconcile: make, make again, place, drop), `Discover`, the hooks (`Committed`, `Restored`, `Copied`, `SignatureTagArrived`, `VerdictChanged`) | [signing/attest](../../internal/signing/attest/attest.go), [work.go](../../internal/signing/attest/work.go) |
 | The frame's additions: `signing.Later` (a row due again later, no attempt spent), `signing.ErrNothing` (done without a signature), the job's wake for the earliest waiting row (`store.NextDue`), `store.PostponeWork`, `store.Attestation`, the retirement's work | [signing.go](../../internal/signing/signing.go), [job/job.go](../../internal/signing/job/job.go), [store/work.go](../../internal/signing/store/work.go), [store/store.go](../../internal/signing/store/store.go) |
 | The rows of an attestation in stage 1's store: the signature and its attachment `issued` through package 2's `RecordIssued`, which takes the predicate type, the signer, the claimed time and `Replace` (the item's earlier attestation loses its attachment, `SignatureDetachIssuedExcept`) | [store/issued.go](../../internal/signatures/store/issued.go), [queries/signatures.sql](../../internal/meta/postgres/queries/signatures.sql) `SignatureInsertIssued` |
 | The statements | [queries/signing_attest.sql](../../internal/meta/postgres/queries/signing_attest.sql); the receipt is attached with the source `issued`, which no batch of stage 1 names, so no batch replaces it (Q-SIG-217's rule, no exception of its own); the trust job's `SignatureTrustBatch` and `SignatureTrustBacklog` skip a signature with `identity_id`; `SignatureDiscoverItems` leaves the job's referrer manifests out, so stage 1 never records Quader's referrer as a signature of the image; migration 00105 ([database.md](database.md#the-receipt-attestations-00105)) |
@@ -689,6 +691,9 @@ Every artifact a user's repository receives gets Quader's signed receipt (R-SIG-
    attests something (not generated, not of a system repository, not the job's own write `system:signing`): a row of `signing_work`
    (`attestation`, priority 1 an upload, 2 a fill) in the commit's transaction, written by `SigningEnqueueWorkWhileCurrent` only while
    `signing.enabled` is true and an identity is current (as npm's publish, Q-SIG-158), which wakes the job; discovery attests the rest.
+   A restore from the trash (`Hooks.OnItemsRestored`) and a copy or a move (`Hooks.OnItemsCopied`, not a file the target held with the
+   same bytes) write the same rows for their files through `Restored` and `Copied`, read by `SigningAttestArrivals`; a restore leaves out a
+   file an attestation of a listed identity stands for (Q-SIG-507).
 2. **The operation** (`Attester.Sign`, in the job's transaction that holds the current identity's row): the item and its repository; the
    format's subject (`AttestationSubjects` through the format host; a worker builds a host of the item store and the data ports at its first
    operation); the checks: the malware verdicts of the blobs the subject names (an image's config and layers), the version's evaluation by
@@ -699,7 +704,7 @@ Every artifact a user's repository receives gets Quader's signed receipt (R-SIG-
    dropped (an npm signature of the same tarball stays: it is of another scheme), then `signing_attestations`; an earlier referrer is
    removed last (`RemoveReferrer`, `items.RemoveIn` in the same transaction).
 3. **Made again:** a changed verdict or release (`VerdictChanged` → `SigningWakeVerdict`), the identity (discovery, `rotation`), a
-   retirement (`SigningWakeRetired` in `Retire`). An attestation that is as it should be is only placed (`place`): a referrer that was
+   retirement (`SigningWakeRetired` in `Retire`; an item in the trash then gets its row at its restore). An attestation that is as it should be is only placed (`place`): a referrer that was
    deleted is made again from the stored bundle with the same digest. When stage 1 records a `cosign_tag` (an older `.sig` or `.att`), the
    commit hook takes Quader's referrer of its subject in the tag's own transaction (`SignatureTagArrived` → `SigningUnplaceReferrers`,
    `Deps.removeDisplaced`), with no identity needed, and the attestation is served through the API from then on.
@@ -714,7 +719,7 @@ Nothing removes it but the image's removal (a rare case: the database failing be
 
 | Tier | What | Run time (the job's mode, `-race -covermode=atomic -coverpkg=./...`, load 15 to 40) | Data |
 |---|---|---|---|
-| Unit | `statement`: five golden statements, the bounds; `bundle`: verification against the trusted root Quader builds with sigstore-go (a flipped byte, another artifact, another CA, another identity, an expired leaf); `attest`: the malware snapshot, the poll, the origin; `job`: `Later` and `ErrNothing`; the API's verify snippet | 0.03 s, 0.03 s, under 0.01 s and under 0.01 s of test time; each of the three new packages about 1.4 s with its binary's start (measured 2026-11-21 at a load of 24 to 36) | bytes, a CA of the test |
+| Unit | `statement`: five golden statements, the bounds; `bundle`: verification against the trusted root Quader builds with sigstore-go (a flipped byte, another artifact, another CA, another identity, an expired leaf); `attest`: the malware snapshot, the poll, the origin, the split of a restore's and a copy's files (Q-SIG-507); `formathost`: a restore and a copy hand their files to the hooks; `job`: `Later` and `ErrNothing`; the API's verify snippet | 0.03 s, 0.03 s, under 0.01 s and under 0.01 s of test time; each of the three new packages about 1.4 s with its binary's start (measured 2026-11-21 at a load of 24 to 36) | bytes, a CA of the test |
 | Kit | check 18's attestation question over every `GateCase` of every format, the defect `AttestsSignature`, the contract's declaration rule | milliseconds per format | the fixtures' cases |
 | Web unit | the step Verify with and without an identity (axe) | about 1 s | the fake's answers |
 | Integration | area `signing`, [attest_test.go](../../test/integration/signing/attest_test.go): a generic file's attestation through the wait, the verdict, the rescan, the route, the verification against the served trusted root, the tab verify (npm's `npm.verify.signatures` first) and the deletion; a local image's referrer in a gated repository, which the preview, the file's answer and its member gate do not count as a publisher's signature, and its removal after a `.sig` tag | about 6 s and 3 s, shard `d` | a file of 16 bytes, manifests of bytes |
