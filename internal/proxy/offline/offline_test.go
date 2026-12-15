@@ -122,3 +122,39 @@ func TestR_REPO_031_TheReplayRefusesAnEntryThatDidNotSwitchOn(t *testing.T) {
 		}
 	}
 }
+
+// TestR_OPS_024_AHoldEndsTheEpochAsTheSwitchDoes: read-only maintenance without cache filling holds the epoch: holding ends the running
+// one with ErrHeld, releasing begins a new one, and a release while the switch is on leaves the epoch ended; Hold reports a change
+// once, and a nil switch has nothing to hold (Q-OPS-495). Unit tier, milliseconds, no data.
+func TestR_OPS_024_AHoldEndsTheEpochAsTheSwitchDoes(t *testing.T) {
+	s := New(Options{})
+	first := s.Cut()
+	if !s.Hold(true) || s.Hold(true) {
+		t.Fatal("Hold does not report the change once")
+	}
+	if !errors.Is(context.Cause(first), ErrHeld) || s.Cut().Err() == nil {
+		t.Fatalf("after the hold: the running epoch ends with %v, a new one is live: %v", context.Cause(first), s.Cut().Err() == nil)
+	}
+	if s.On() {
+		t.Error("a hold puts the global offline mode on")
+	}
+	s.Hold(false)
+	second := s.Cut()
+	if second.Err() != nil {
+		t.Fatal("releasing the hold did not begin a new epoch")
+	}
+	s.Hold(true)
+	s.apply(true)
+	s.Hold(false)
+	if s.Cut().Err() == nil {
+		t.Error("releasing the hold while the switch is on begins an epoch")
+	}
+	s.apply(false)
+	if s.Cut().Err() != nil {
+		t.Error("switching off with no hold begins no epoch")
+	}
+	var none *Switch
+	if none.Hold(true) {
+		t.Error("a nil switch reports a hold")
+	}
+}

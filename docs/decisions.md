@@ -17518,10 +17518,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OPS
 
-148 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
+149 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
 
 <details>
-<summary>Q-OPS: 148 questions</summary>
+<summary>Q-OPS: 149 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17673,6 +17673,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OPS-492](spec/operations-and-observability.md#q-ops-492--a-readiness-checks-own-request-that-passes-is-logged-at-debug) | A readiness check's own request that passes is logged at debug | Decided by the development agent on 2026-12-14, building package SW-12 | (a) The check's own request logs at `debug` while it passes, at `info` when it fails | — |
 | [Q-OPS-493](spec/operations-and-observability.md#q-ops-493--a-bastions-client-listener-logs-a-broken-tls-handshake-at-debug-without-the-address) | A Bastion's client listener logs a broken TLS handshake at DEBUG, without the address | Decided by the development agent on 2026-12-14, building package SW-5 | (a) The Bastion's client listener writes it at `DEBUG` and every net/http line of the listener without the peer's address; the ops listener and the main installation keep `WARN` | — |
 | [Q-OPS-494](spec/operations-and-observability.md#q-ops-494--a-bundle-drops-every-profiling-label-at-the-writer) | A bundle drops every profiling label at the writer | Decided by the development agent on 2026-12-15, building package LO-1 | (a) The writer drops every label with a string value from `heap.pb.gz` and `cpu.pb.gz`, empties the strings of the table only such labels named, and cuts the labels out of each header of `goroutines-<n>.txt` | — |
+| [Q-OPS-495](spec/operations-and-observability.md#q-ops-495--read-only-maintenance-without-cache-filling-cuts-the-fetches-already-running) | Read-only maintenance without cache filling cuts the fetches already running | Decided by the development agent on 2026-12-15 (package LO-81) | (a) Cut like the switch | — |
 
 </details>
 

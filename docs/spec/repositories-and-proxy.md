@@ -3945,6 +3945,9 @@ sequenceDiagram
   whose status line is out is aborted (R-REPO-041). A mirror's pass ends `offline` and keeps the item's package without a failure.
   The writing replica's epoch is its commit; every other replica's is its read of the note, within the change log's poll
   (`cluster.epoch_poll_interval`, 1 s by default), and what it receives within that second may still be stored.
+  Read-only maintenance with cache filling switched off ends the same epoch, at each replica's read of its note, and a new one begins
+  when it ends ([operations-and-observability.md](operations-and-observability.md#q-ops-495--read-only-maintenance-without-cache-filling-cuts-the-fetches-already-running)
+  R-OPS-024, Q-OPS-495).
 
 | Method and path | Body | Response | Permission |
 |---|---|---|---|
@@ -13179,7 +13182,9 @@ what it received, so an operator who cut a compromised upstream kept the answers
 | (c) The commit asks the switch, the transfer is left alone | One check per commit | Nothing stored after the switch on this replica | The transfer runs to its end, holding its slot and its connection to an upstream the operator cut |
 
 **Choice:** (a). The fetch the cut ends answers as a request after the switch does: its failure is the cut's, so nothing reaches the circuit
-or the negative cache and a background fill does not repeat it. **Applied in the spec:** R-REPO-031.
+or the negative cache and a background fill does not repeat it. Read-only maintenance with cache filling switched off holds the same
+epoch (`Switch.Hold`, [Q-OPS-495](operations-and-observability.md#q-ops-495--read-only-maintenance-without-cache-filling-cuts-the-fetches-already-running)).
+**Applied in the spec:** R-REPO-031, [operations-and-observability.md](operations-and-observability.md) R-OPS-024.
 
 ## What this does not cover
 

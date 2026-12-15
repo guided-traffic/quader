@@ -15,13 +15,14 @@ propagation, since every deleter reads it before each batch.
 | File | Responsibility |
 |---|---|
 | [internal/sysstate/store.go](../../internal/sysstate/store.go) | `Store`: `Read` (PostgreSQL), `Get`/`Maintenance` (the cached copy, gated by the freshness of the change log), `RefuseWrite`, `SetBanner`, `SetMaintenance` (validate, write the key, `Notify` the area `cache` with kind `system_state`, record the audit event, in one transaction), `Refusal` |
+| [internal/sysstate/maintenance_follower.go](../../internal/sysstate/maintenance_follower.go) | `MaintenanceFollower`: reads the mode from PostgreSQL at start, on the note of kind `system_state` and every 30 s, and holds the offline switch's fetch epoch (`Switch.Hold`) while it is `read_only` with `cacheFill: false`, so the upstream fetches running are cut (Q-OPS-495) |
 | [queries/system_state.sql](../../internal/meta/postgres/queries/system_state.sql) | `SystemStateRead`, `SystemStateWrite`; the keys are `banner` and `maintenance_mode` |
 | [internal/api/v1/system_state_api.go](../../internal/api/v1/system_state_api.go) | the four operations and `maintenanceGate` |
 | [internal/api/v1/document.go](../../internal/api/v1/document.go) | `x-quader-maintenance: allowed` into `Operation.MaintenanceAllowed` |
 | [internal/api/dispatch/dispatcher.go](../../internal/api/dispatch/dispatcher.go) | `Options.Writes`: routes of kind Upload, Delete and Admin |
 | [internal/files/files.go](../../internal/files/files.go) | `Options.Writes`: `Deploy` and `Delete` |
 | [internal/jobs/scheduler.go](../../internal/jobs/scheduler.go) | `TaskSpec.Mutating`, `WorkerOptions.ReadOnly` |
-| [internal/app/wire_keys.go](../../internal/app/wire_keys.go) | builds the store in `wireInfra` (`infra.sys`), `readOnlyMode`, `offlineForMaintenance` (`cacheFill: false` as the proxy engine's `GlobalOffline`) |
+| [internal/app/wire_keys.go](../../internal/app/wire_keys.go) | builds the store in `wireInfra` (`infra.sys`), `readOnlyMode`, `offlineForMaintenance` (`cacheFill: false` as the proxy engine's `GlobalOffline`), and starts the `MaintenanceFollower` on the offline switch |
 
 ## How to refuse a new write path
 
@@ -31,5 +32,5 @@ propagation, since every deleter reads it before each batch.
 
 ## Tests
 
-Unit: [store_test.go](../../internal/sysstate/store_test.go), [maintenance_gate_test.go](../../internal/api/v1/maintenance_gate_test.go). Integration, three web replicas and a worker with Valkey stopped, run through the
+Unit: [store_test.go](../../internal/sysstate/store_test.go), [maintenance_follower_test.go](../../internal/sysstate/maintenance_follower_test.go), [maintenance_gate_test.go](../../internal/api/v1/maintenance_gate_test.go). Integration, three web replicas and a worker with Valkey stopped, run through the
 slot wrapper: `TestR_OPS_024_ReadOnlyMaintenanceMode` and `TestR_OPS_025_SystemBanner` in [test/integration/api](../../test/integration/api/system_state_test.go).

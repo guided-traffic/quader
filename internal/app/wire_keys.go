@@ -61,6 +61,13 @@ func (a *App) wireInfra(ctx context.Context, keys keysArea, pg postgresArea, au 
 	if err := a.startComponent(ctx, in.offline); err != nil {
 		return infra{}, err
 	}
+	// Read-only maintenance with cache filling switched off ends the same epoch as the switch: the fetches running are cut the moment
+	// the poll delivers the mode (R-OPS-024, Q-OPS-495).
+	if err := a.startComponent(ctx, sysstate.NewMaintenanceFollower(sysstate.MaintenanceFollowerOptions{
+		Store: in.sys, Hold: in.offline.Hold, Caches: in.caches, Log: a.log.With("component", "proxy"),
+	})); err != nil {
+		return infra{}, err
+	}
 	// The exported accessors of the replica (Blobs, Queue, Caches, Changes, Signals)
 	// and the scheduler's read-only check read these; wireInfra is their only writer.
 	a.mu.Lock()
@@ -95,7 +102,8 @@ func (a *App) globalOffline(in infra) func() bool {
 }
 
 // offlineCut is proxy.Options.OfflineCut: the epoch of the runtime switch on this replica, which ends the upstream exchanges running
-// when the switch takes hold (Q-REPO-606). A replica built without the switch has none; its configuration's key never changes.
+// when the switch takes hold (Q-REPO-606), or when read-only maintenance with cache filling switched off does, the condition of
+// offlineForMaintenance (Q-OPS-495). A replica built without the switch has none; its configuration's key never changes.
 func (a *App) offlineCut(in infra) func() context.Context {
 	if in.offline == nil {
 		return nil

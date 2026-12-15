@@ -3619,7 +3619,10 @@ In `read_only` mode:
   mode on.
 - **Pull-through caching** continues while `cacheFill: true`. With `cacheFill: false`, remote
   repositories serve only what they already cache, as in global offline mode
-  ([repositories-and-proxy.md](repositories-and-proxy.md), RMT-031).
+  ([repositories-and-proxy.md](repositories-and-proxy.md), RMT-031), and the fetches already running are cut as the switch cuts
+  them: the moment a replica reads the mode, every upstream exchange of a remote running there ends and stores nothing; a new
+  epoch begins when the mode ends or cache filling is switched on ([Q-OPS-495](#q-ops-495--read-only-maintenance-without-cache-filling-cuts-the-fetches-already-running),
+  `MaintenanceFollower` of [maintenance_follower.go](../../internal/sysstate/maintenance_follower.go)).
 - **Background work.** The scheduler does not enqueue mutating tasks (`gc`, `gc-full`,
   `orphan-sweep`, retention, reindex, `remote-cache-cleanup`, `remote-examination-cleanup`). Runs already in progress finish.
   A replica's scheduler that does not know the mode yet (its first tick can come before the start-up has read the system state)
@@ -8644,6 +8647,29 @@ where nothing drops them ([H-3730](../security/data-and-secret-flow.md#h-3730--a
 R-OPS-027. Code: [profile_labels.go](../../internal/support/profile_labels.go), `partWriter.profile` and `goroutines` of
 [replica.go](../../internal/support/replica.go), [pproflabels.go](../../internal/archtest/pproflabels.go);
 `TestR_OPS_027_AProfileLosesItsStringLabels`, `TestR_OPS_027_AGoroutineDumpCarriesNoProfilingLabel`.
+
+### Q-OPS-495 · Read-only maintenance without cache filling cuts the fetches already running
+
+Status: **Decided by the development agent** on 2026-12-15 (package LO-81); it stands until the owner objects. Built: `Switch.Hold`
+of [offline.go](../../internal/proxy/offline/offline.go), `MaintenanceFollower` of
+[maintenance_follower.go](../../internal/sysstate/maintenance_follower.go), started in `wireInfra` of
+[wire_keys.go](../../internal/app/wire_keys.go). Tests: `TestR_OPS_024_AHoldEndsTheEpochAsTheSwitchDoes`,
+`TestR_OPS_024_ReadOnlyWithoutCacheFillingHoldsTheFetchEpoch` (unit).
+
+R-OPS-024 has a remote serve "only what they already cache, as in global offline mode" while the installation is read-only with
+`cacheFill: false`. The global offline switch cuts the fetches already running at its epoch on each replica
+([repositories-and-proxy.md](repositories-and-proxy.md#q-repo-606--the-switch-cuts-the-fetches-running-on-a-replica-at-its-epoch-there)
+Q-REPO-606); the mode was read only when a request decided to fetch, so a fetch sent before it went on and stored what it received.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Cut like the switch (chosen) | The mode holds the switch's epoch on each replica: a follower reads `maintenance_mode` at start, on the poll's note of kind `system_state` and every 30 s, and holds the epoch while the mode is `read_only` without cache filling; the hold is released when the mode ends or cache filling is switched on | "As in global offline mode" holds for what already runs too; one epoch and one cut path for both modes | A storage migration that switches the mode on ends the downloads that were filling the cache at that second; their clients get `404 not_cached_offline` |
+| (b) Let the running fetches finish | Nothing changes | A transfer that began before the window completes and its client gets the artifact | A fill commits after the operator froze the content, during the window the mode exists for |
+
+**Choice:** (a). The mode exists to stop writes while an operator works on the storage; a fill that commits afterwards is such a write.
+The follower reads PostgreSQL, not the store's cached copy, because the note flushes that copy in the same poll in an order the
+follower does not know. A failed read keeps what is in force; the requests ask the mode themselves, so a new fetch is refused from the
+first request on. **Applied in the spec:** R-OPS-024, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-031 and Q-REPO-606.
 
 ## What this does not cover
 

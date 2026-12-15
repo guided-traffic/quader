@@ -244,7 +244,9 @@ and `proxy.tls_untrusted`, at most once a minute per repository, kind and host (
   stop with it. It also cuts what runs: the moment a replica puts it in force, every upstream exchange running there ends and a fill
   that has not committed stores nothing (`Switch.Cut`, `fetcher.cutOff`,
   [Q-REPO-606](../spec/repositories-and-proxy.md#q-repo-606--the-switch-cuts-the-fetches-running-on-a-replica-at-its-epoch-there));
-  another replica gets there within its poll, and what it receives in that second may still be stored.
+  another replica gets there within its poll, and what it receives in that second may still be stored. Read-only maintenance with
+  `cacheFill: false` cuts the same way (`Switch.Hold`,
+  [Q-OPS-495](../spec/operations-and-observability.md#q-ops-495--read-only-maintenance-without-cache-filling-cuts-the-fetches-already-running)).
 
 ```mermaid
 flowchart LR

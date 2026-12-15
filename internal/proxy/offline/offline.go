@@ -9,7 +9,8 @@
 // replica also reads it once a minute in case a note is lost.
 //
 // The moment a replica puts the switch in force is its epoch: [Switch.Cut] ends then, and with it every upstream exchange the remote
-// engine runs under it, so a fetch already sent stores nothing that arrives afterwards (Q-REPO-606).
+// engine runs under it, so a fetch already sent stores nothing that arrives afterwards (Q-REPO-606). Read-only maintenance with cache
+// filling switched off ends the same epoch through [Switch.Hold] (R-OPS-024, Q-OPS-495).
 package offline
 
 import (
@@ -100,14 +101,20 @@ type State struct {
 // ErrSwitchedOn is the cause with which [Switch.Cut] ends: the global offline mode took hold on this replica.
 var ErrSwitchedOn = errors.New("the global offline switch turned on")
 
+// ErrHeld is the cause with which [Switch.Cut] ends when a hold took hold while the switch is off: read-only maintenance with cache
+// filling switched off (R-OPS-024, Q-OPS-495).
+var ErrHeld = errors.New("read-only maintenance without cache filling took hold")
+
 // Switch is the store of the runtime switch and the replica's copy of it.
 type Switch struct {
 	o    Options
 	on   atomic.Bool
 	kick chan struct{}
 
-	// emu orders a change of on with the epoch: Cut never hands out a live epoch while the switch is on.
-	emu      sync.Mutex
+	// emu orders a change of on or held with the epoch: Cut never hands out a live epoch while the switch or a hold is in force.
+	emu sync.Mutex
+	// held is a hold of the epoch by another mode in which every remote serves only what it caches ([Switch.Hold]).
+	held     bool
 	epoch    context.Context
 	endEpoch context.CancelCauseFunc
 
@@ -125,9 +132,7 @@ func New(o Options) *Switch {
 	}
 	s := &Switch{o: o, kick: make(chan struct{}, 1)}
 	s.epoch, s.endEpoch = context.WithCancelCause(context.Background())
-	if o.Configured {
-		s.endEpoch(ErrSwitchedOn) // the key holds for the replica's life: no epoch of it is ever live
-	}
+	s.settle() // the configuration's key holds for the replica's life: no epoch of it is ever live
 	if o.Caches != nil {
 		cache.Register(o.Caches, CacheName, cache.Options[struct{}, struct{}]{
 			MaxEntries: 1, SafetyTTL: Reload, Areas: []string{cluster.AreaUpstreamState},
@@ -148,9 +153,9 @@ func (s *Switch) On() bool {
 	return s != nil && (s.o.Configured || s.on.Load())
 }
 
-// Cut is the epoch of the mode as this replica holds it: a context that ends, with the cause [ErrSwitchedOn], at the moment the
-// switch next takes hold here, and that has ended already while the mode is on. An upstream exchange that runs under it ends at that
-// moment, and a fill that sees it ended stores nothing (Q-REPO-606). A nil switch's never ends.
+// Cut is the epoch of the mode as this replica holds it: a context that ends, with the cause [ErrSwitchedOn] (or [ErrHeld]), at the
+// moment the switch or a hold next takes hold here, and that has ended already while either is in force. An upstream exchange that
+// runs under it ends at that moment, and a fill that sees it ended stores nothing (Q-REPO-606, Q-OPS-495). A nil switch's never ends.
 func (s *Switch) Cut() context.Context {
 	if s == nil {
 		return context.Background()
@@ -158,6 +163,37 @@ func (s *Switch) Cut() context.Context {
 	s.emu.Lock()
 	defer s.emu.Unlock()
 	return s.epoch
+}
+
+// Hold puts a hold of the epoch in force on this replica, or releases it: read-only maintenance with cache filling switched off, in
+// which every remote serves only what it caches as in the global offline mode (R-OPS-024). Holding ends the epoch as switching on
+// does; releasing begins a new one unless the switch is in force (Q-OPS-495). It reports whether the hold changed. A nil switch has
+// no epoch to hold.
+func (s *Switch) Hold(on bool) bool {
+	if s == nil {
+		return false
+	}
+	s.emu.Lock()
+	defer s.emu.Unlock()
+	changed := s.held != on
+	s.held = on
+	s.settle()
+	return changed
+}
+
+// settle ends the epoch while the switch or a hold is in force and begins a new one when neither is. It runs under emu.
+func (s *Switch) settle() {
+	in := s.o.Configured || s.on.Load() || s.held
+	switch {
+	case in && s.epoch.Err() == nil:
+		cause := ErrSwitchedOn
+		if !s.o.Configured && !s.on.Load() {
+			cause = ErrHeld
+		}
+		s.endEpoch(cause)
+	case !in && s.epoch.Err() != nil:
+		s.epoch, s.endEpoch = context.WithCancelCause(context.Background())
+	}
 }
 
 // Configured reports proxy.global_offline of this replica's configuration.
@@ -227,17 +263,11 @@ func (s *Switch) load(ctx context.Context) error {
 }
 
 // apply puts the runtime switch in force on this replica and logs a transition. Turning on ends the epoch, and with it the exchanges
-// that run under it; turning off begins a new one, unless the configuration's key holds.
+// that run under it; turning off begins a new one, unless the configuration's key or a hold is in force.
 func (s *Switch) apply(enabled bool) {
 	s.emu.Lock()
 	changed := s.on.Swap(enabled) != enabled
-	switch {
-	case !changed, s.o.Configured:
-	case enabled:
-		s.endEpoch(ErrSwitchedOn)
-	default:
-		s.epoch, s.endEpoch = context.WithCancelCause(context.Background())
-	}
+	s.settle()
 	s.emu.Unlock()
 	if !changed {
 		return
