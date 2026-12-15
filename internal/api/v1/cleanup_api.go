@@ -1064,7 +1064,8 @@ func (s *Server) addVersionListCleanup(ctx context.Context, page []view.VersionS
 	}
 	ids := make([]int64, 0, len(page))
 	for _, v := range page {
-		if v.ShownID > 0 {
+		// A remote OCI repository's cached tag is named by the negative id of its cache entry (formats/oci.md Q-OCI-342).
+		if v.ShownID != 0 {
 			ids = append(ids, v.ShownID)
 		}
 	}
@@ -1086,7 +1087,7 @@ func (s *Server) addVersionCleanup(ctx context.Context, d view.VersionDetail, ou
 		return nil
 	}
 	ids := []int64{}
-	if d.VersionID > 0 {
+	if d.VersionID != 0 {
 		ids = append(ids, d.VersionID)
 	}
 	for _, r := range d.Repositories {

@@ -315,7 +315,7 @@ SELECT i.path, i.size, encode(i.blob_sha256, 'hex')::text AS sha256, encode(b.sh
   JOIN blobs b ON b.sha256 = i.blob_sha256
  WHERE i.version_id = $1::bigint AND i.kind = 'file' AND i.trashed_at IS NULL
 UNION ALL
-SELECT i.path, i.size, encode(i.blob_sha256, 'hex')::text AS sha256, encode(b.sha1, 'hex')::text AS sha1, false AS lead, i.created_at
+SELECT i.path, i.size, encode(i.blob_sha256, 'hex')::text AS sha256, encode(b.sha1, 'hex')::text AS sha1, true AS lead, i.created_at
   FROM remote_cache_entries e
   JOIN items i ON i.repo_id = e.repo_id AND i.path = e.tag_name || '/_manifests/sha256:' || encode(e.blob_sha256, 'hex')
               AND i.kind = 'file' AND i.trashed_at IS NULL
@@ -337,7 +337,8 @@ type PackageViewFilesRow struct {
 // tag of ollama_remote_tags), whose id is the negative id of its cache entry (00067, 00245), and owns no item: its file is the live item of the manifest document the tag names, as
 // a local tag's file is the tag item whose content is that document, so that its malware scan and its signature stand where a local
 // image's do (malware-scanning.md R-MAL-024, Q-MAL-111; formats/oci.md R-OCI-036). `lead` marks the version's lead item, whose
-// properties are the version's (storage.md R-STOR-020, Q-STOR-621); a remote tag has none (H-2811). `created_at` is when the item was
+// properties are the version's (storage.md R-STOR-020, Q-STOR-621): a remote tag's is that manifest's item, so its properties are its
+// manifest's, which every tag of the same digest shares (Q-STOR-799). `created_at` is when the item was
 // stored, the upload time of a PyPI file's row (formats/pypi.md Q-UI-2017). `sha1` is the blob's, computed at ingest for every file
 // (storage.md R-STOR-002), never over the bytes at this read.
 func (q *Queries) PackageViewFiles(ctx context.Context, versionID int64) ([]PackageViewFilesRow, error) {

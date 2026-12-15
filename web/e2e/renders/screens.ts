@@ -5525,6 +5525,8 @@ export const screens: readonly Screen[] = [
   { id: 'anonymous-package-grades', path: table(O, publicGradedPackage), kinds: ['anonymous'], expected: noSession, tables: versionList },
   { id: 'package-oci-cache', path: pkg(O, { format: 'oci', name: remoteImage.name }), kinds: all },
   { id: 'package-version-oci-cache-partial', path: `${ver(O, { format: 'oci', name: remoteImage.name }, remoteImage.partial)}?tab=details`, kinds: all },
+  // A cached tag a rule marked (storage.md R-STOR-039, Q-STOR-799): Deletion scheduled in the header, its manifest's properties in Details.
+  { id: 'package-version-oci-cache-marked', path: `${ver(O, { format: 'oci', name: remoteImage.name }, remoteImage.single)}?tab=details`, kinds: ['plain'], walk: versionProperties, de: true },
   { id: 'package-version-oci-cache-unknown', path: `${ver(O, { format: 'oci', name: remoteImage.name }, remoteImage.unknown)}?tab=details`, kinds: ['plain'] },
   // A cached tag's file is the manifest document it names, with its malware scan, as a local tag's (R-MAL-024, Q-MAL-111).
   {

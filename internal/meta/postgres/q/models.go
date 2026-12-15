@@ -721,6 +721,7 @@ type CleanupException struct {
 	ItemID    pgtype.Int8
 	CreatedAt pgtype.Timestamptz
 	CreatedBy pgtype.UUID
+	EntryID   pgtype.Int8
 }
 
 type CleanupMark struct {
@@ -732,6 +733,7 @@ type CleanupMark struct {
 	RunID     pgtype.UUID
 	MarkedAt  pgtype.Timestamptz
 	ExecuteAt pgtype.Timestamptz
+	EntryID   pgtype.Int8
 }
 
 type CleanupRule struct {

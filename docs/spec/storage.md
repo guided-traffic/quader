@@ -7261,7 +7261,8 @@ Priority: **P1** · Covers: RET-003, RET-004, RET-005, RET-006, RET-007, RET-008
   dist-tag set, a push) waits for the lock, so what it committed before counts. The removal takes the version's files and its
   lead item through the item store (`RemoveIn`) with the actor `system:cleanup`; the format's storage hook updates its documents and
   writes its journal entries; `gc` frees the content after `storage.gc.grace_period` and the backup hold. An OCI version is its tag: the
-  tag goes, the manifest stays until its own retention (W82-D) and a workload pinned by digest keeps pulling.
+  tag goes, the manifest stays until its own retention ([formats/oci.md](formats/oci.md) R-OCI-018) and a workload pinned by digest keeps
+  pulling. A remote OCI repository's cached tag goes as the cache evicts it (R-STOR-039).
 
 What each format declares ([ADR-331](../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules), package W82-B):
 
@@ -7270,7 +7271,7 @@ What each format declares ([ADR-331](../decisions.md#adr-331--the-format-contrac
 | npm | SemVer: major, minor, patch; one line; a pre-release in its release's numbers | every version a dist-tag names (local) | the tarball and the provenance bundle |
 | NuGet | the first three numbers (a missing one `0`); a fourth sorts below the patch; one line | – | `.nupkg`, `.nuspec`, `.snupkg` |
 | Ansible | SemVer: major, minor, patch; one line | – | the collection archive |
-| OCI | a tag with two or three numbers (`v1.2`, `1.25.3`); a variant suffix is its line (`1.25-alpine` in line `alpine`), a pre-release suffix (`-rc.1`) its release's line; `latest`, a single number (`20`, a date `20240315`) and four numbers have none and are never selected by the two conditions | – | the tag only; the manifest goes by the untagged retention after its window |
+| OCI | a tag with two or three numbers (`v1.2`, `1.25.3`); a variant suffix is its line (`1.25-alpine` in line `alpine`), a pre-release suffix (`-rc.1`) its release's line; `latest`, a single number (`20`, a date `20240315`) and four numbers have none and are never selected by the two conditions | – | the tag only; the manifest goes by the untagged retention after its window; in a remote repository the tag's cache entry and what no other cached tag of the image reaches (R-STOR-039) |
 | Debian | none: the upstream part is free text (`2024a`, a date `20230311`) | the newest version each suite lists per component and architecture (`all` a group of its own; local) | the package file of every architecture |
 | Maven | the leading numbers: major, minor, patch, each a dot-separated run of digits (`1.0.0.RELEASE` 1.0.0, `4.3-SNAPSHOT` 4.3.0); one line; `RELEASE`, `v1.0` have none ([formats/maven.md](formats/maven.md) R-MVN-004, R-MVN-025) | – | every file of the version, each build of a snapshot version included |
 | Generic | none: no versions (each file its own unit); in a local repository whose `generic.moduleLayout` is `maven`, a repository's own rule may name versions, and the module's versions have Maven's lines ([formats/generic.md](formats/generic.md) R-GENERIC-012) | – | the file; with a module layout, every file of the version |
@@ -7294,7 +7295,39 @@ Priority: **P1** · Covers: RET-009, RET-010
 - The unit of a format with package names is the version (`package_versions`); its files are the items linked to it and its lead
   item. The unit of a format without package names (generic) is each file: age, downloads and path patterns apply, the conditions of
   versions and package or version patterns answer `422 not_applicable`, and a path pattern on a format with versions does too.
-- A remote OCI repository's tags are cache entries, not version rows (R-OCI-036): a rule selects none of them (H-2577).
+- **A remote OCI repository's tags** are cache entries, not version rows ([formats/oci.md](formats/oci.md) R-OCI-036). There the unit is
+  each tag the repository lists ([Q-OCI-342](formats/oci.md#q-oci-342--a-rule-on-a-remote-oci-repository-selects-the-tags-it-lists-and-removes-them-as-the-cache-evicts)):
+  the conditions read the tag's order as a version's, the fetch of its stored tag document where a version's creation stands, and the
+  last pull of its manifest by the tag or by its digest where a version's last download stands; the protections of R-STOR-038 hold (the
+  image name's latest tag, a tag a person kept). A mark and an exception name the tag's cache entry
+  ([Q-OCI-343](formats/oci.md#q-oci-343--a-mark-and-an-exception-on-a-cached-tag-name-its-cache-entry)), which a tag that moved upstream keeps
+  and an eviction takes along. The removal is the cache's eviction (R-STOR-045) under the package's lock: permanent, no trash can, the actor
+  `system:cleanup`; a later pull fetches the tag again from the upstream.
+
+  ```mermaid
+  flowchart LR
+    T1["tag 1.0 (selected)"] --> M1[manifest A] --> L1[layer only A names]
+    T2["tag 2.0"] --> M2[manifest B] --> L2[layer A and B share]
+    M1 --> L2
+    M1 -. referrer .-> S["signature of A, its tag sha256-…"]
+  ```
+
+  | The removal takes | It keeps |
+  |---|---|
+  | the tag's entry; the manifest it names, an index's children, the referrers of each and their attachment tags (A, its signature) | what another tag entry of the image name reaches, listed or not (B, the shared layer) |
+  | the blob items no remaining manifest names (the layer only A names) | a manifest pulled by digest alone that the tag does not reach |
+  | | a file an examination row names, and the image scanning's database in use (R-STOR-045) |
+
+  A blob another repository or item also holds loses only this repository's item; its content stays. The preview and the run name the
+  tag as `version`, its image as `package`; an item's `sizeBytes` is what the cache holds of the tag's image, its `bytesFreed` what its
+  removal alone frees (content nothing else holds), and the run's `bytes` and `bytesFreed` add them up. Built on 2026-12-15 (SW-19): [ocicache.go](../../internal/cleanup/ocicache.go),
+  [cleanup.sql](../../internal/meta/postgres/queries/cleanup.sql) `CleanupCachedTag*`, migration 00278; unit
+  `TestR_STOR_039_ARuleSelectsARemoteOCIRepositorysCachedTagsByItsConditions`,
+  `TestR_STOR_039_ARemovedCachedTagTakesOnlyWhatNoOtherCachedTagReaches` (milliseconds), integration
+  `TestR_STOR_039_ARuleCleansARemoteOCIRepositorysCachedTags` (area `ociremote`, about 15 s with its replica's start, two images of a few hundred bytes).
+- **Which remotes a rule cleans.** A remote whose fill writes version rows is cleaned as a local repository: Ansible, Debian, Go, Helm,
+  Hugging Face, Maven, npm, NuGet, PyPI and Terraform; a generic remote's units are its files; OCI's are its cached tags. A remote Ollama
+  repository's tags are cache entries a rule does not select (H-3691).
 
 ### R-STOR-040 · Runs, scheduling, limits and concurrency
 Priority: **P1** · Covers: RET-011, RET-012, RET-018
@@ -13233,7 +13266,7 @@ row; the version page wants properties, and a version has no row of its own in `
 
 | Option | For | Against |
 |---|---|---|
-| (a) A version's properties are those of its lead item; the root has none (chosen) | No new table, no new API: the version page edits the lead file's path; the model is the item's as the spec says | A version without a lead item (a remote OCI tag) shows none (H-2811) |
+| (a) A version's properties are those of its lead item; the root has none (chosen) | No new table, no new API: the version page edits the lead file's path; the model is the item's as the spec says | A remote image tag has no version row; its lead is its manifest's item ([Q-STOR-799](#q-stor-799--a-remote-image-tags-properties-are-its-manifests)) |
 | (b) Package- and root-wide properties in tables of their own | A property per package | Two more models, two more APIs, and the search would read three tables; nobody asked for it (no invented options) |
 
 **Applied in the spec:** R-STOR-016 (the root has no properties), R-STOR-020.
@@ -14724,6 +14757,28 @@ read described it by its oldest row and named that row's mark alone; a file's re
 **Choice:** (a). A virtual repository holds no row and carries no mark; its member's entry does. A file of a package version carries
 none: the rule marks its version, whose reads carry it (api-and-ui.md H-3689).
 
+### Q-STOR-799 · A remote image tag's properties are its manifest's
+
+Status: **Decided by the development agent** on 2026-12-15 (SW-19) — selected from the options below; it stands until the owner objects.
+Built: `PackageViewFiles` of [package_view.sql](../../internal/meta/postgres/queries/package_view.sql) answers `lead` on the manifest's item
+of a remote tag; the version page reads and edits its properties as a local version's (`propertiesInputs` of
+[package-version-view.ts](../../web/src/app/views/packages/package-version-view.ts)); component test "a remote repository's cached tag
+shows its manifest's properties and the mark a rule set on it" of
+[package-version.spec.ts](../../web/src/app/features/packages/package-version.spec.ts), integration
+`TestR_STOR_039_ARuleCleansARemoteOCIRepositorysCachedTags` (`files[0].lead`). Closes H-2811.
+
+Context: a version's properties are its lead item's (Q-STOR-621). A remote repository's image tag (an Ollama model's tag too) is a cache
+entry with no version row and so had no lead item: its version page offered no properties, while its one file, the item of the manifest
+the tag names, had its own.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The tag's lead file is its manifest's item (chosen) | No new table: the page edits what a person can already edit by path; a moved tag shows the new manifest's, as its digest and findings do | Two tags of one digest share one set of properties |
+| (b) Properties on the tag's cache entry | One set per tag | A new store beside the items' model; lost with every revalidation that stores a new document and every eviction |
+| (c) None, as before | Nothing to build | The page of a pulled image shows no properties, a local one's does |
+
+**Choice:** (a). A tag that moves upstream shows the properties of the manifest it names then; the manifest's properties stay with it.
+
 ## What this does not cover
 
 ### H-11 · Object-store principals bypass Quader's authorization and integrity checks
@@ -14790,11 +14845,15 @@ confidential files of projects apart; closing it then means answering a hit no s
 
 ### H-2577 · A remote OCI repository's tags are not selected by a cleanup rule
 
+**Closed on 2026-12-15** by SW-19: a rule's unit in a remote OCI repository is each tag it lists, removed as the cache evicts it
+(R-STOR-039, [formats/oci.md](formats/oci.md) Q-OCI-342, `TestR_STOR_039_ARuleCleansARemoteOCIRepositorysCachedTags`). A remote
+Ollama repository's tags stay unselected (H-3691).
+
 Stage: R-STOR-039. Subject: every remote OCI repository with a cleanup rule. A remote's tags are cache entries (R-OCI-036), not rows of
 `package_versions`, so the engine finds no version of an image name in such a repository and a rule there selects nothing; the images
 stay cached, as D11 keeps them without a rule. Live from the owner's answer to O2 of W-82 (2026-12-05) for every remote OCI repository a
 rule is written for; what makes it real is an operator who expects the rule to shrink that cache. What would close it: units of the
-remote's tag entries beside the version rows, removed through the remote's eviction (package W82-D, with the untagged-image retention).
+remote's tag entries beside the version rows, removed through the remote's eviction.
 
 ### H-2578 · An instance-wide cleanup rule reaches a repository created again under an included name
 
@@ -14895,6 +14954,10 @@ week of W-STOR did not take. Closed when matrix parameters are read in a format'
 
 ### H-2811 · A version without a lead file has no properties
 
+**Closed on 2026-12-15** by SW-19: a remote image tag's lead file is the item of the manifest it names, whose properties the version page
+shows and edits ([Q-STOR-799](#q-stor-799--a-remote-image-tags-properties-are-its-manifests)); the page shows the mark a rule set on the tag
+(R-STOR-039).
+
 Component: the properties of a package version (R-STOR-020, Q-STOR-621). Subject: a tag of a remote OCI repository, which owns no
 version row and therefore no lead item. Live today: the version page offers no properties for such a tag; its manifest's file has its
 own (`…/properties?path=<the manifest's path>`). What makes it real: a team that annotates images pulled through a remote by their tag.
@@ -14992,3 +15055,12 @@ the source item's `upstream_url`; a file uploaded to a local repository has none
 exactly as an upload and reads `upload`, Pushed for an image. Live for every copy between local repositories; nothing of access or
 content depends on it, the word is the only effect. What would end it: a stored arrival on the version row (Q-STOR-797 option b), written
 by the copy.
+
+### H-3691 · A remote Ollama repository's tags are not selected by a cleanup rule
+
+Stage: R-STOR-039. Subject: every remote Ollama repository with a cleanup rule. Its tags are cache entries
+(`ollama_remote_tags`, [formats/ollama.md](formats/ollama.md)), not rows of `package_versions`, so a rule there selects nothing and the
+models stay cached as they would without a rule; the unused-cache expiry (R-STOR-045) still removes what nobody pulled. Live for every
+remote Ollama repository a rule is written for; what makes it real is an operator who expects the rule to shrink that cache. What would
+end it: the units and the removal of a remote OCI repository's tags (Q-OCI-342) over Ollama's tag entries and its manifest rows
+(`ollama_manifests`).

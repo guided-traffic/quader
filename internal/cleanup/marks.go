@@ -52,7 +52,8 @@ func (s *Service) MarkCount(ctx context.Context, ruleID string) (int64, error) {
 	return n, err
 }
 
-// MarkTarget is a mark with what a decision on it needs: its rule and what it marks.
+// MarkTarget is a mark with what a decision on it needs: its rule and what it marks; a remote OCI repository's cached tag has the
+// negative id of its cache entry as its VersionID, as the listing names it.
 type MarkTarget struct {
 	ID         string
 	RuleID     string
@@ -98,10 +99,15 @@ func (s *Service) Keep(ctx context.Context, m MarkTarget, c Caller) (string, err
 		if n == 0 {
 			return notFound("The mark")
 		}
-		if _, err := qs.CleanupExceptionInsert(ctx, q.CleanupExceptionInsertParams{
+		// A remote OCI repository's cached tag is its cache entry, named by the entry's negative id (Q-OCI-342).
+		p := q.CleanupExceptionInsertParams{
 			ID: id, RuleID: m.RuleID, RepoID: m.Repo.NumericID(), VersionID: m.VersionID, ItemID: m.ItemID, NowUs: s.o.Now().UnixMicro(),
 			Actor: c.PrincipalID,
-		}); err != nil {
+		}
+		if m.VersionID < 0 {
+			p.VersionID, p.EntryID = 0, -m.VersionID
+		}
+		if _, err := qs.CleanupExceptionInsert(ctx, p); err != nil {
 			return err
 		}
 		return s.event(ctx, tx, c, audit.EventCleanupVersionKept, Rule{ID: m.RuleID, Key: m.RuleKey, RepoID: m.RuleRepoID},

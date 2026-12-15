@@ -3838,8 +3838,8 @@ als Permanente Regel oder einmalige Regel … direkt zu löschen oder als "gepla
 Zeitpunkt die geplante Löschung durchzuführen", [the plan's decisions](projektplan/decisions.md#2026-12-05--cleanup-rules-over-every-format-82)) and his answer "b" to O2 (rules on a remote's cache,
 none by default); the form by the development agent ([Q-STOR-546](spec/storage.md#q-stor-546--a-cleanup-rule-is-enabled-when-created-and-schedules-its-deletions-unless-it-says-delete)
 to [Q-STOR-552](spec/storage.md#q-stor-552--the-bounds-are-keys-of-cleanup-and-a-runs-duration-is-one-key-not-a-field-of-each-rule)).
-Built: the engine and the API (package W82-A); the formats' release lines and protections (W82-B), the screens (W82-C) and the
-untagged-image retention (W82-D) are packages of their own.
+Built: the engine and the API (package W82-A); the formats' release lines and protections (W82-B), the screens (W82-C), the
+untagged-image retention and a remote OCI repository's cached tags (W82-D, SW-19) were packages of their own.
 
 **Context.** Nothing removed an item that existed: an image's old tags, CI pre-releases and old patch levels stayed forever. The
 specified retention policies (R-STOR-037 to R-STOR-042) were instance-wide, by creation time, and named a `RemoveVersion` hook per format.
@@ -16872,10 +16872,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-171 questions on [spec/formats/oci.md](spec/formats/oci.md).
+173 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 171 questions</summary>
+<summary>Q-OCI: 173 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17050,6 +17050,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-339](spec/formats/oci.md#q-oci-339--a-restore-from-the-trash-journals-the-manifests-it-brings-back) | A restore from the trash journals the manifests it brings back | Decided by the development agent on 2026-12-14 in building package M8-P2 | (a), as Ansible's `ansible.tombstone.cleared` does for its tombstone. | — |
 | [Q-OCI-340](spec/formats/oci.md#q-oci-340--a-manifest-in-the-trash-can-holds-nothing-against-a-deletion) | A manifest in the trash can holds nothing against a deletion | Decided by the development agent on 2026-12-14 after CI's conformance run of v0.287.0 | (a) The refusals count only live manifests; a restore of a manifest whose config, layer or child is not live, or of a tag whose manifest is not, is refused with `oci_manifest_blob_unknown` and the unit stays in the trash | — |
 | [Q-OCI-341](spec/formats/oci.md#q-oci-341--a-charts-readme-and-values-are-read-once-per-digest-and-replica) | A chart's README and values are read once per digest and replica | Decided by the development agent on 2026-12-14 | (a). | [ADR-574](#adr-574--a-charts-files-are-kept-in-one-replica-cache-by-the-archives-digest-which-the-oci-and-the-helm-data-ports-share) |
+| [Q-OCI-342](spec/formats/oci.md#q-oci-342--a-rule-on-a-remote-oci-repository-selects-the-tags-it-lists-and-removes-them-as-the-cache-evicts) | A rule on a remote OCI repository selects the tags it lists and removes them as the cache evicts | Decided by the development agent on 2026-12-15 | (a) The unit is each tag the repository lists (`oci_remote_tags`), named by the negative id of its entry as the listing names it; its removal is the entry and what no other tag entry of the name reaches, as the cache's eviction removes | — |
+| [Q-OCI-343](spec/formats/oci.md#q-oci-343--a-mark-and-an-exception-on-a-cached-tag-name-its-cache-entry) | A mark and an exception on a cached tag name its cache entry | Decided by the development agent on 2026-12-15 | (a) A third column `entry_id` on `cleanup_marks` and `cleanup_exceptions`, deleted with the entry | — |
 
 </details>
 
@@ -17913,10 +17915,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-353 questions on [spec/storage.md](spec/storage.md).
+354 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 353 questions</summary>
+<summary>Q-STOR: 354 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18273,6 +18275,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-795](spec/storage.md#q-stor-795--a-files-read-of-a-virtual-repository-serves-the-file-a-member-stores) | A `/files/` read of a virtual repository serves the file a member stores | Decided by the development agent on 2026-12-14 (SW-2) | (a) The members' stored files, walked as `servingMember` walks them: a generated item of the virtual repository's own first, then the routing's members that take part, local before remote, the first whose file the caller may read as a read through the virtual repository (the coordinate's `Addressed`: the member's grants, nested gates, a token scope that names the virtual repository, the endpoint's exposure of it); the holder's checks decide, a refusal ends the walk | — |
 | [Q-STOR-797](spec/storage.md#q-stor-797--how-a-version-arrived-is-read-from-the-repositorys-class-and-the-lead-items-upstream-address) | How a version arrived is read from the repository's class and the lead item's upstream address | Decided by the development agent on 2026-12-14 (SW-6b) | (a) Derive it in the view's read: remote is `fetch`, a local repository's lead item with an upstream address is `copy`, else `upload` | — |
 | [Q-STOR-798](spec/storage.md#q-stor-798--a-marks-read-is-the-row-or-the-file-it-marks-each-repository-its-own) | A mark's read is the row or the file it marks, each repository its own | Decided by the development agent on 2026-12-15 (SW-7) | (a) Each read carries the mark of what it shows: the version the described row's, each repository of `repositories` its own rows' (the deletion that comes first), a list's entry the row whose date it shows, a file and a folder's row the file's own | — |
+| [Q-STOR-799](spec/storage.md#q-stor-799--a-remote-image-tags-properties-are-its-manifests) | A remote image tag's properties are its manifest's | Decided by the development agent on 2026-12-15 (SW-19) | (a) The tag's lead file is its manifest's item | — |
 
 </details>
 

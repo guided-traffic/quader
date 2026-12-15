@@ -300,10 +300,12 @@ SELECT i.id, CASE WHEN EXISTS (SELECT 1 FROM items j WHERE j.blob_sha256 = i.blo
  WHERE i.id = ANY(sqlc.arg(ids)::bigint[]);
 
 -- name: CleanupMarksInsert :execrows
--- Marks of a run, a JSON array of {"id", "versionId", "itemId", "executeUs"}; a unit the rule has marked already keeps its mark.
-INSERT INTO cleanup_marks (id, rule_id, repo_id, version_id, item_id, run_id, marked_at, execute_at)
+-- Marks of a run, a JSON array of {"id", "versionId", "itemId", "entryId", "executeUs"}; a unit the rule has marked already keeps its
+-- mark. entryId is a remote OCI repository's cached tag (Q-OCI-342).
+INSERT INTO cleanup_marks (id, rule_id, repo_id, version_id, item_id, entry_id, run_id, marked_at, execute_at)
 SELECT (d ->> 'id')::uuid, sqlc.arg(rule_id)::text::uuid, sqlc.arg(repo_id)::bigint, NULLIF((d ->> 'versionId')::bigint, 0),
-       NULLIF((d ->> 'itemId')::bigint, 0), sqlc.arg(run_id)::text::uuid, to_timestamp(sqlc.arg(now_us)::bigint / 1000000.0),
+       NULLIF((d ->> 'itemId')::bigint, 0), NULLIF((d ->> 'entryId')::bigint, 0), sqlc.arg(run_id)::text::uuid,
+       to_timestamp(sqlc.arg(now_us)::bigint / 1000000.0),
        CASE WHEN (d ->> 'executeUs')::bigint = 0 THEN NULL ELSE to_timestamp((d ->> 'executeUs')::bigint / 1000000.0) END
   FROM jsonb_array_elements(sqlc.arg(marks)::text::jsonb) AS d
 ON CONFLICT DO NOTHING;
@@ -312,32 +314,45 @@ ON CONFLICT DO NOTHING;
 -- A rule's marks of the given units go: they no longer match, or they were removed.
 DELETE FROM cleanup_marks
  WHERE rule_id = sqlc.arg(rule_id)::text::uuid
-   AND (version_id = ANY(sqlc.arg(version_ids)::bigint[]) OR item_id = ANY(sqlc.arg(item_ids)::bigint[]));
+   AND (version_id = ANY(sqlc.arg(version_ids)::bigint[]) OR item_id = ANY(sqlc.arg(item_ids)::bigint[])
+        OR entry_id = ANY(sqlc.arg(entry_ids)::bigint[]));
 
 -- name: CleanupMarksOfUnits :many
--- A rule's marks of the given units, with their times.
-SELECT COALESCE(version_id, 0)::bigint AS version_id, COALESCE(item_id, 0)::bigint AS item_id,
+-- A rule's marks of the given units, with their times; a cached tag's (entry_id) by the negative id of its entry, as the listing names
+-- it (Q-OCI-342).
+SELECT COALESCE(version_id, -entry_id, 0)::bigint AS version_id, COALESCE(item_id, 0)::bigint AS item_id,
        COALESCE((extract(epoch FROM execute_at) * 1000000)::bigint, 0)::bigint AS execute_us
   FROM cleanup_marks
  WHERE rule_id = sqlc.arg(rule_id)::text::uuid
-   AND (version_id = ANY(sqlc.arg(version_ids)::bigint[]) OR item_id = ANY(sqlc.arg(item_ids)::bigint[]));
+   AND (version_id = ANY(sqlc.arg(version_ids)::bigint[]) OR item_id = ANY(sqlc.arg(item_ids)::bigint[])
+        OR entry_id = ANY(sqlc.arg(entry_ids)::bigint[]));
 
 -- name: CleanupExceptionsOfUnits :many
--- A rule's exceptions among the given units.
-SELECT COALESCE(version_id, 0)::bigint AS version_id, COALESCE(item_id, 0)::bigint AS item_id
+-- A rule's exceptions among the given units; a cached tag's by the negative id of its entry.
+SELECT COALESCE(version_id, -entry_id, 0)::bigint AS version_id, COALESCE(item_id, 0)::bigint AS item_id
   FROM cleanup_exceptions
  WHERE rule_id = sqlc.arg(rule_id)::text::uuid
-   AND (version_id = ANY(sqlc.arg(version_ids)::bigint[]) OR item_id = ANY(sqlc.arg(item_ids)::bigint[]));
+   AND (version_id = ANY(sqlc.arg(version_ids)::bigint[]) OR item_id = ANY(sqlc.arg(item_ids)::bigint[])
+        OR entry_id = ANY(sqlc.arg(entry_ids)::bigint[]));
 
 -- name: CleanupMarkedPackages :many
--- The packages of a rule's marks in a repository whose time came (every mark, with all set: the button), by package id.
-SELECT DISTINCT pv.package_id
-  FROM cleanup_marks m
-  JOIN package_versions pv ON pv.id = m.version_id
- WHERE m.rule_id = sqlc.arg(rule_id)::text::uuid AND m.repo_id = sqlc.arg(repo_id)::bigint
-   AND (sqlc.arg(all_marks)::bool OR m.execute_at <= to_timestamp(sqlc.arg(now_us)::bigint / 1000000.0))
-   AND pv.package_id > sqlc.arg(after_id)::bigint
- ORDER BY pv.package_id
+-- The packages of a rule's marks in a repository whose time came (every mark, with all set: the button), by package id: a version's
+-- package, or the image name of a remote OCI repository's cached tag (Q-OCI-342).
+SELECT x.package_id::bigint AS package_id
+  FROM (SELECT pv.package_id
+          FROM cleanup_marks m
+          JOIN package_versions pv ON pv.id = m.version_id
+         WHERE m.rule_id = sqlc.arg(rule_id)::text::uuid AND m.repo_id = sqlc.arg(repo_id)::bigint
+           AND (sqlc.arg(all_marks)::bool OR m.execute_at <= to_timestamp(sqlc.arg(now_us)::bigint / 1000000.0))
+        UNION
+        SELECT p.id
+          FROM cleanup_marks m
+          JOIN remote_cache_entries e ON e.id = m.entry_id
+          JOIN packages p ON p.repo_id = e.repo_id AND p.name = e.tag_name
+         WHERE m.rule_id = sqlc.arg(rule_id)::text::uuid AND m.repo_id = sqlc.arg(repo_id)::bigint
+           AND (sqlc.arg(all_marks)::bool OR m.execute_at <= to_timestamp(sqlc.arg(now_us)::bigint / 1000000.0))) x
+ WHERE x.package_id > sqlc.arg(after_id)::bigint
+ ORDER BY x.package_id
  LIMIT sqlc.arg(max_rows)::int;
 
 -- name: CleanupMarkedItems :many
@@ -357,14 +372,15 @@ SELECT DISTINCT repo_id FROM cleanup_marks WHERE rule_id = sqlc.arg(rule_id)::te
 -- name: CleanupMarksPage :many
 -- One page of a rule's marks, oldest first, with what a list shows of each.
 -- trash: a marked item is named by its path whether or not it went to the trash since.
-SELECT m.id::text AS id, m.repo_id, COALESCE(m.version_id, 0)::bigint AS version_id, COALESCE(m.item_id, 0)::bigint AS item_id,
-       COALESCE(p.name, i.path, '')::text AS package, COALESCE(pv.version, '')::text AS version,
+SELECT m.id::text AS id, m.repo_id, COALESCE(m.version_id, -m.entry_id, 0)::bigint AS version_id, COALESCE(m.item_id, 0)::bigint AS item_id,
+       COALESCE(p.name, i.path, ce.tag_name, '')::text AS package, COALESCE(pv.version, ce.tag, '')::text AS version,
        (extract(epoch FROM m.marked_at) * 1000000)::bigint AS marked_us,
        COALESCE((extract(epoch FROM m.execute_at) * 1000000)::bigint, 0)::bigint AS execute_us
   FROM cleanup_marks m
   LEFT JOIN package_versions pv ON pv.id = m.version_id
   LEFT JOIN packages p ON p.id = pv.package_id
   LEFT JOIN items i ON i.id = m.item_id
+  LEFT JOIN remote_cache_entries ce ON ce.id = m.entry_id
  WHERE m.rule_id = sqlc.arg(rule_id)::text::uuid
    AND (sqlc.arg(repo_id)::bigint = 0 OR m.repo_id = sqlc.arg(repo_id)::bigint)
    AND (sqlc.arg(after_us)::bigint = 0
@@ -383,29 +399,33 @@ SELECT count(*)::bigint AS n FROM cleanup_marks;
 -- One mark with its rule's key and scope and what it marks.
 -- trash: a marked item is named by its path whether or not it went to the trash since.
 SELECT m.id::text AS id, m.rule_id::text AS rule_id, r.key AS rule_key, COALESCE(r.repo_id, 0)::bigint AS rule_repo_id, m.repo_id,
-       COALESCE(m.version_id, 0)::bigint AS version_id, COALESCE(m.item_id, 0)::bigint AS item_id,
-       COALESCE(p.name, '')::text AS package, COALESCE(pv.version, '')::text AS version,
-       COALESCE(li.path, i.path, '')::text AS path
+       COALESCE(m.version_id, -m.entry_id, 0)::bigint AS version_id, COALESCE(m.item_id, 0)::bigint AS item_id,
+       COALESCE(p.name, ce.tag_name, '')::text AS package, COALESCE(pv.version, ce.tag, '')::text AS version,
+       COALESCE(li.path, i.path, ce.path, '')::text AS path
   FROM cleanup_marks m
   JOIN cleanup_rules r ON r.id = m.rule_id
   LEFT JOIN package_versions pv ON pv.id = m.version_id
   LEFT JOIN packages p ON p.id = pv.package_id
   LEFT JOIN items li ON li.id = pv.lead_item_id
   LEFT JOIN items i ON i.id = m.item_id
+  LEFT JOIN remote_cache_entries ce ON ce.id = m.entry_id
  WHERE m.id = sqlc.arg(id)::text::uuid;
 
 -- name: CleanupMarkDelete :execrows
 DELETE FROM cleanup_marks WHERE id = sqlc.arg(id)::text::uuid;
 
 -- name: CleanupMarksOfVersions :many
--- The marks of versions, for their reads (the badge "deletion scheduled"): the rule's key and scope and the times.
-SELECT m.version_id::bigint AS version_id, m.id::text AS id, r.key AS rule_key, COALESCE(r.repo_id, 0)::bigint AS rule_repo_id,
+-- The marks of versions, for their reads (the badge "deletion scheduled"): the rule's key and scope and the times. A remote OCI
+-- repository's cached tag is asked and answered by the negative id of its entry, as the listing names it (Q-OCI-342).
+SELECT COALESCE(m.version_id, -m.entry_id)::bigint AS version_id, m.id::text AS id, r.key AS rule_key,
+       COALESCE(r.repo_id, 0)::bigint AS rule_repo_id,
        (extract(epoch FROM m.marked_at) * 1000000)::bigint AS marked_us,
        COALESCE((extract(epoch FROM m.execute_at) * 1000000)::bigint, 0)::bigint AS execute_us
   FROM cleanup_marks m
   JOIN cleanup_rules r ON r.id = m.rule_id
  WHERE m.version_id = ANY(sqlc.arg(ids)::bigint[])
- ORDER BY m.version_id, m.execute_at NULLS LAST, m.marked_at;
+    OR m.entry_id = ANY(SELECT -x FROM unnest(sqlc.arg(ids)::bigint[]) AS x WHERE x < 0)
+ ORDER BY 1, m.execute_at NULLS LAST, m.marked_at;
 
 -- name: CleanupMarksOfItems :many
 -- The marks of files of a format without versions, for a file's read and a folder's rows (the badge "deletion scheduled"): the rule's
@@ -420,21 +440,23 @@ SELECT m.item_id::bigint AS item_id, m.id::text AS id, r.key AS rule_key, COALES
 
 -- name: CleanupExceptionInsert :execrows
 -- A person kept a unit against a rule; a unit kept already stays as it was.
-INSERT INTO cleanup_exceptions (id, rule_id, repo_id, version_id, item_id, created_at, created_by)
+INSERT INTO cleanup_exceptions (id, rule_id, repo_id, version_id, item_id, entry_id, created_at, created_by)
 VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(rule_id)::text::uuid, sqlc.arg(repo_id)::bigint, NULLIF(sqlc.arg(version_id)::bigint, 0),
-        NULLIF(sqlc.arg(item_id)::bigint, 0), to_timestamp(sqlc.arg(now_us)::bigint / 1000000.0), NULLIF(sqlc.arg(actor)::text, '')::uuid)
+        NULLIF(sqlc.arg(item_id)::bigint, 0), NULLIF(sqlc.arg(entry_id)::bigint, 0), to_timestamp(sqlc.arg(now_us)::bigint / 1000000.0),
+        NULLIF(sqlc.arg(actor)::text, '')::uuid)
 ON CONFLICT DO NOTHING;
 
 -- name: CleanupExceptionsPage :many
 -- One page of a rule's exceptions, newest first.
 -- trash: an excepted item is named by its path whether or not it went to the trash since.
-SELECT e.id::text AS id, e.repo_id, COALESCE(e.version_id, 0)::bigint AS version_id, COALESCE(e.item_id, 0)::bigint AS item_id,
-       COALESCE(p.name, i.path, '')::text AS package, COALESCE(pv.version, '')::text AS version,
+SELECT e.id::text AS id, e.repo_id, COALESCE(e.version_id, -e.entry_id, 0)::bigint AS version_id, COALESCE(e.item_id, 0)::bigint AS item_id,
+       COALESCE(p.name, i.path, ce.tag_name, '')::text AS package, COALESCE(pv.version, ce.tag, '')::text AS version,
        (extract(epoch FROM e.created_at) * 1000000)::bigint AS created_us, COALESCE(e.created_by::text, '')::text AS created_by
   FROM cleanup_exceptions e
   LEFT JOIN package_versions pv ON pv.id = e.version_id
   LEFT JOIN packages p ON p.id = pv.package_id
   LEFT JOIN items i ON i.id = e.item_id
+  LEFT JOIN remote_cache_entries ce ON ce.id = e.entry_id
  WHERE e.rule_id = sqlc.arg(rule_id)::text::uuid
    AND (sqlc.arg(after_us)::bigint = 0
         OR (e.created_at, e.id) < (to_timestamp(sqlc.arg(after_us)::bigint / 1000000.0), sqlc.arg(after_id)::text::uuid))
@@ -443,3 +465,71 @@ SELECT e.id::text AS id, e.repo_id, COALESCE(e.version_id, 0)::bigint AS version
 
 -- name: CleanupExceptionDelete :execrows
 DELETE FROM cleanup_exceptions WHERE id = sqlc.arg(id)::text::uuid AND rule_id = sqlc.arg(rule_id)::text::uuid;
+
+-- A remote OCI repository's cached tags (formats/oci.md R-OCI-036, Q-OCI-342): a rule's unit there is a tag the repository lists, a
+-- metadata cache entry `<name>/_tags/<tag>` with no version row, named by the negative id of its entry as the listing names it. Its
+-- removal is the cache's: the entry, and the manifests and blobs of its image no other cached tag of the name reaches (internal/cleanup
+-- ocicache.go).
+
+-- name: CleanupCachedTagUnits :many
+-- The tags of image names a remote OCI repository lists (the view oci_remote_tags: fetched by a client, or the repository is a mirror,
+-- never an attachment tag) with what the conditions read: the tag's order, its fetch date where a version's creation stands, its entry's
+-- path and document, and its last download: the latest of the repository's items that hold the document (the manifest pulled by the
+-- tag or by its digest, Q-OCI-222).
+SELECT t.id, t.package_id, t.name::text AS name, t.version, t.sort_key, COALESCE(t.prerelease, false)::boolean AS prerelease,
+       (extract(epoch FROM t.created_at) * 1000000)::bigint AS created_us,
+       e.path::text AS lead_path, e.blob_sha256 AS digest,
+       COALESCE((extract(epoch FROM (SELECT max(s.last_download_at)
+                                        FROM items i JOIN item_download_stats s ON s.item_id = i.id
+                                       WHERE i.repo_id = e.repo_id AND i.blob_sha256 = e.blob_sha256
+                                         AND i.trashed_at IS NULL)) * 1000000)::bigint, 0)::bigint AS last_download_us
+  FROM oci_remote_tags t
+  JOIN remote_cache_entries e ON e.id = -t.id
+ WHERE t.package_id = ANY(sqlc.arg(package_ids)::bigint[])
+ ORDER BY t.package_id, t.id;
+
+-- name: CleanupCachedTagEntries :many
+-- Every tag entry of the image names, listed or not (a HEAD's, an attachment tag's, one the upstream deleted, each variant): the roots
+-- that keep the content of their image cached.
+SELECT e.id::bigint AS id, e.tag_name::text AS name, e.tag::text AS tag, e.path::text AS path, e.blob_sha256 AS digest
+  FROM remote_cache_entries e
+ WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.tag_name = ANY(sqlc.arg(names)::text[]) AND e.kind = 'metadata'
+ ORDER BY e.id;
+
+-- name: CleanupCachedManifests :many
+-- The manifest rows of the image names with their subject (a referrer's), and the references each names.
+SELECT m.name::text AS name, m.digest, COALESCE(m.subject, '\x'::bytea)::bytea AS subject, COALESCE(r.target, '\x'::bytea)::bytea AS target,
+       COALESCE(r.kind, '')::text AS kind
+  FROM oci_manifests m
+  LEFT JOIN oci_references r ON r.repo_id = m.repo_id AND r.name = m.name AND r.manifest = m.digest
+ WHERE m.repo_id = sqlc.arg(repo_id)::bigint AND m.name = ANY(sqlc.arg(names)::text[])
+ ORDER BY m.name, m.digest, r.target;
+
+-- name: CleanupCachedItems :many
+-- The live manifest and blob items of the image names with what their removal frees: shared is set when another item, or a cache entry
+-- other than an entry of the image name's own tags, holds the content; kept when an examination row names the path or the content is the
+-- image scanning's database in use, which the cache's own eviction never removes (R-STOR-045, R-CUR-016).
+WITH folders AS (
+  SELECT n || '/_manifests' AS folder FROM unnest(sqlc.arg(names)::text[]) AS n
+  UNION ALL
+  SELECT n || '/_blobs' FROM unnest(sqlc.arg(names)::text[]) AS n
+), examined AS (
+  SELECT DISTINCT unnest(x.files) AS path FROM remote_examinations x WHERE x.repo_id = sqlc.arg(repo_id)::bigint
+)
+SELECT i.id, i.path::text AS path, i.blob_sha256 AS digest, COALESCE(i.size, 0)::bigint AS size,
+       (EXISTS (SELECT 1 FROM items j WHERE j.blob_sha256 = i.blob_sha256 AND j.id <> i.id)
+        OR EXISTS (SELECT 1 FROM remote_cache_entries x
+                    WHERE x.blob_sha256 = i.blob_sha256 AND x.item_id IS DISTINCT FROM i.id
+                      AND NOT (x.repo_id = i.repo_id AND x.kind = 'metadata' AND x.tag_name IS NOT NULL
+                               AND x.tag_name || '/_manifests' = i.parent_path)))::boolean AS shared,
+       (EXISTS (SELECT 1 FROM examined x WHERE x.path = i.path) OR vuln_image_database_in_use(i.blob_sha256))::boolean AS kept
+  FROM items i
+ WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.parent_path IN (SELECT folder FROM folders)
+   AND i.kind = 'file' AND i.trashed_at IS NULL
+ ORDER BY i.path;
+
+-- name: CleanupCachedTagsDelete :execrows
+-- The tag entries a removal takes, every variant of each, in the transaction that removes their images' items; their marks and
+-- exceptions go with them (00278), and the trigger of the table releases each document's blob for R-STOR-024.
+DELETE FROM remote_cache_entries
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND kind = 'metadata' AND id = ANY(sqlc.arg(ids)::bigint[]);

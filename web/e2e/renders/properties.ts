@@ -1,6 +1,6 @@
 import { Page, expect } from '@playwright/test';
 import { problem } from './answer';
-import { Api, ansiblePackage, expectStatus, mainProject, npmPackage, otherProject } from './seed';
+import { Api, ansiblePackage, expectStatus, mainProject, npmPackage, otherProject, remoteCache, remoteImage } from './seed';
 
 /*
  * The properties of files and folders and the administrator's property sets (storage.md R-STOR-020, R-STOR-021; api-and-ui.md
@@ -21,6 +21,9 @@ export const propertiesFolder = { repository: `${mainProject}/assets`, path: 're
 
 /** The npm tarball of the version whose properties the virtual repository's view reads (Q-STOR-626). */
 export const propertiesTarball = { repository: `${mainProject}/npm-internal`, path: `${npmPackage.name}/-/ui-kit-1.1.0.tgz`, version: '1.1.0' } as const;
+
+/** A remote image's cached tag, whose properties are those of the manifest it names (storage.md Q-STOR-799); the cleanup seed marks it. */
+export const propertiesCachedTag = { repository: `${otherProject}/${remoteCache.key}`, name: remoteImage.name, tag: remoteImage.single } as const;
 
 /** The set the editor's renders open. */
 export const buildSet = 'build';
@@ -68,6 +71,16 @@ export async function seedProperties(admin: Api): Promise<void> {
   await change(propertiesFile, { 'build.number': '4711', 'build.pipeline': 'https://git.example.invalid/acme/platform/-/pipelines/88213', 'qa.status': 'passed', targets: ['linux', 'darwin'] });
   await change(propertiesFolder, { 'release.channel': 'stable', team: 'design-system' }, true);
   await change(propertiesTarball, { 'build.number': '2311', 'qa.status': 'passed' });
+  // The cached tag's lead file is its manifest's item, whose path names the digest: read from the version's files.
+  const t = propertiesCachedTag;
+  const lookup = await admin.get(`/api/v1/packages/lookup?format=oci&name=${encodeURIComponent(t.name)}`);
+  await expectStatus(lookup, [200], `look up ${t.name}`);
+  const id = ((await lookup.json()) as { id: string }).id;
+  const version = await admin.get(`/api/v1/packages/${id}/versions/${t.tag}?repository=${encodeURIComponent(t.repository)}`);
+  await expectStatus(version, [200], `${t.repository} ${t.name}:${t.tag}`);
+  const lead = ((await version.json()) as { files?: { path: string; lead: boolean }[] }).files?.find((f) => f.lead);
+  if (!lead) throw new Error(`${t.repository} ${t.name}:${t.tag} has no lead file`);
+  await change({ repository: t.repository, path: lead.path }, { 'approved-by': 'platform-security', 'review.ticket': 'SEC-2291' });
 }
 
 /** The section Details of a file or a folder, opened by its place (the German pass has no English word to look for). */

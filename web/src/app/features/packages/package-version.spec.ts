@@ -953,6 +953,35 @@ describe('The page of a version (R-UI-111)', () => {
       await expectAccessible(r.root);
     });
 
+    it("R-STOR-020 R-STOR-041 a remote repository's cached tag shows its manifest's properties and the mark a rule set on it", async () => {
+      // A remote holds the tag as a cache entry with no version row: its one file, the manifest, is its lead file (storage.md Q-STOR-799).
+      const manifest = `team/app/_manifests/sha256:${"a4d64".padStart(64, "0")}`;
+      const mark = { scheduled: true, markId: 'm7', rule: 'old-tags', scope: 'repository', markedAt: '2026-12-01T02:30:00Z', executeAt: '2027-01-15T02:30:00Z' } as const;
+      const r = await image({ version: '1.1.0', tab: 'details' }, (fake) => {
+        fake.versionList = fake.versionList.map((v) =>
+          v.format !== 'oci' || v.version !== '1.1.0'
+            ? v
+            : {
+                ...v,
+                arrivedBy: 'fetch',
+                cleanup: mark,
+                repositories: [{ key: 'web/oci-remote', class: 'remote', publishedAt: '2026-11-04T00:00:00.000Z', arrivedBy: 'fetch', available: true, badge: false, cleanup: mark }],
+                files: v.files.map((f) => ({
+                  ...f,
+                  path: manifest,
+                  lead: true,
+                  contentUrl: `/api/v1/projects/web/repositories/oci-remote/content/${manifest}`,
+                  downloadUrl: `https://quader.example/api/v1/projects/web/repositories/oci-remote/content/${manifest}`,
+                })),
+              },
+        );
+      });
+      expect(r.root.querySelector('quader-item-properties')).not.toBeNull();
+      expect((r.get(PropertiesApi) as FakePropertiesApi).calls).toContainEqual({ op: 'read', repository: 'web/oci-remote', path: manifest });
+      expect(r.root.querySelector('quader-page-header [data-testid="cleanup-badge"]')).not.toBeNull();
+      await expectAccessible(r.root);
+    });
+
     it('R-OCI-041 the Files tab names the tag item the manifest, whose checksum is the manifest digest', async () => {
       const r = await image({ version: '1.1.0', tab: 'files' });
       const rows = cells(r);

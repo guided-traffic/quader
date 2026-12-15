@@ -88,9 +88,13 @@ type Unit struct {
 	// LastDownload is the latest download of the version's files, zero when none was ever downloaded.
 	LastDownload time.Time
 	Size         int64
+	// Freed is what the unit's removal alone frees, read with the unit where its content is a graph a statement per unit does not read (a
+	// remote OCI repository's cached tag, Q-OCI-342); for every other unit the run reads it when it records the unit (freed).
+	Freed int64
 }
 
-// id is the unit's id: the version's, or the file's.
+// id is the unit's id: the version's, or the file's. A remote OCI repository's cached tag has the negative id of its cache entry, as the
+// listing names it.
 func (u Unit) id() int64 {
 	if u.VersionID != 0 {
 		return u.VersionID

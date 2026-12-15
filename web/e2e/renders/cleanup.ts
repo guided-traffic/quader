@@ -1,5 +1,5 @@
 import { Page, Route, expect } from '@playwright/test';
-import { Api, expectStatus, longDebKey, mainProject, otherProject } from './seed';
+import { Api, expectStatus, longDebKey, mainProject, otherProject, remoteCache, remoteImage } from './seed';
 import { malwarePackage } from './malware';
 import { answer } from './answer';
 
@@ -27,6 +27,8 @@ export const npmRule = { repository: 'npm-internal', key: 'stale-versions', pack
 export const npmOnceRule = { repository: 'npm-internal', key: 'prerelease-sweep' } as const;
 /** The rule of images that marks all but the newest three tags of portal/worker, executed by the button. */
 export const ociRule = { repository: 'images', key: 'worker-tags', image: 'portal/worker' } as const;
+/** The rule of the remote image-cache that marks all but the newest two cached tags of tools/agent: 1.9 (formats/oci.md Q-OCI-342). */
+export const cachedRule = { repository: remoteCache.key, key: 'cached-agent-tags', image: remoteImage.name } as const;
 /** The rule of the Debian repository with the long key that marks all but the newest version of each package. */
 export const debRule = { repository: longDebKey, key: 'old-agents' } as const;
 /** The instance-wide rule of the admin area. */
@@ -75,6 +77,19 @@ function rules(): readonly SeedRule[] {
         action: 'schedule',
         execute: { mode: 'button' },
         spec: { conditions: { keepNewest: 3 }, packages: { include: [ociRule.image] } },
+      },
+    },
+    {
+      scope: repo(otherProject, cachedRule.repository),
+      run: 'apply',
+      body: {
+        key: cachedRule.key,
+        description: 'Older cached tags of the agent, deleted from the cache by the button; a later pull fetches them again.',
+        lifetime: 'permanent',
+        schedule: `0 ${hour} * * 0`,
+        action: 'schedule',
+        execute: { mode: 'button' },
+        spec: { conditions: { keepNewest: 2 }, packages: { include: [cachedRule.image] } },
       },
     },
     {

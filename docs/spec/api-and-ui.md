@@ -1950,8 +1950,8 @@ remain as their owners define them.)
   holds it (`PackageFile.contentUrl` is built from the pair, and so is `downloadUrl`, below the protocol URL at the path the format's
 `DownloadPath` answers where it stores a file at a path no route of its own matches, a Hugging Face file at its `resolve` URL by commit,
 [formats/huggingface.md](formats/huggingface.md#q-hf-116--a-stored-files-download-url-is-its-resolve-url-by-commit)). `PackageFile.lead` is true on the version's lead
-  file, whose properties are the version's ([storage.md](storage.md) R-STOR-020, Q-STOR-621), and false on every other file and on a
-  remote image tag's, which has none (H-2811).
+  file, whose properties are the version's ([storage.md](storage.md) R-STOR-020, Q-STOR-621), and false on every other file; a remote
+  image tag's lead file is the item of the manifest it names ([storage.md](storage.md) Q-STOR-799).
 - The package summary, the version details and the README carry a strong `ETag` (a hash of the representation sent
   for the details and the summary, so two callers who see different versions never share one) and answer `304`
   for `If-None-Match`. The README tag is computed from its source, the renderer version and the hash of the
@@ -14586,7 +14586,7 @@ description are **Advanced settings**, every help is behind its info sign.
 - Live (R-UI-213): fast while a run is open; a package's versions are read again for marks
   ([Q-UI-1707](#q-ui-1707--a-packages-versions-are-read-again-for-the-marks-of-a-cleanup-run)).
 
-Two settings of the same topic (package W82-D): **Admin area › Settings › Storage › Untagged images**, the installation's days, read only with
+Two settings of the same topic ([formats/oci.md](formats/oci.md) R-OCI-018): **Admin area › Settings › Storage › Untagged images**, the installation's days, read only with
 where it is set while the Helm configuration declares it; and a repository's own value, a choice that names the installation's figure
 ([Q-UI-1705](#q-ui-1705--a-setting-that-follows-the-installation-is-a-choice-that-names-the-installations-figure)); a remote's
 **Remove cached content no client used** in its upstream details ([Q-UI-1706](#q-ui-1706--a-remotes-cache-expiry-is-a-choice-whose-default-keeps-every-file)).
@@ -38132,7 +38132,7 @@ owner objects. R-UI-282.
 Status: **Decided by the development agent** under the owner's rule "a default is a value in the field" (2026-11-12); it stands until the
 owner objects. R-UI-282, R-UI-084.
 
-Context: a local OCI repository's `oci.untaggedManifestRetentionDays` (W82-D) is empty for the installation's value, which the schema-built
+Context: a local OCI repository's `oci.untaggedManifestRetentionDays` ([formats/oci.md](formats/oci.md) R-OCI-018) is empty for the installation's value, which the schema-built
 form showed as an empty number field. The repository settings already had one inherited value, **Hide existence**, a select whose first option
 is "Use the installation setting".
 

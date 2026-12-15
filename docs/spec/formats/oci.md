@@ -1503,6 +1503,9 @@ and the content page of [R-UI-052](../api-and-ui.md#r-ui-052--repository-content
 - **Virtual repositories** list the union of their members' versions as before; a tag held by a local and a remote member is one version
   with both repositories.
 - Findings (R-VULN-020) of a remote image are counted per tag as for a local one.
+- **A cleanup rule** on the repository selects the listed tags by its conditions and removes a selected one as the cache evicts it: the
+  entry, and the manifests and blobs no other tag entry of the image name reaches ([storage.md](../storage.md) R-STOR-039, Q-OCI-342). A
+  listed tag's version page shows its manifest's properties ([storage.md](../storage.md) Q-STOR-799) and the mark a rule set on it.
 
 Acceptance criteria:
 
@@ -6162,6 +6165,39 @@ Context: `chartDocs` opened the content layer and walked it on every view of a c
 **Choice:** (a). **Applied:** `chartDocs` of [view_facts.go](../../../internal/formats/oci/view_facts.go) through the port's `ChartFiles`,
 [chartfiles.go](../../../internal/formatdata/chartfiles/chartfiles.go). Tests: `TestR_OCI_042_AChartsFilesAreReadOncePerDigest`,
 `…_TheChartFilesCacheIsBoundedByEntriesAndBytes`, `…_AFailedReadOfTheBlobIsNotKept` (unit, milliseconds, archives of 100 bytes to 4 KiB).
+
+### Q-OCI-342 · A rule on a remote OCI repository selects the tags it lists and removes them as the cache evicts
+
+Status: **Decided by the development agent on 2026-12-15** (package SW-19, [storage.md](../storage.md) H-2577 closed) — selected from the
+options below; it stands until the owner objects. **Built.** [storage.md](../storage.md) R-STOR-039.
+
+Context: a remote repository keeps a tag as the metadata cache entry `<name>/_tags/<tag>` (R-OCI-036), not as a version row, so a cleanup
+rule on it selected nothing, while the owner's answer to O2 of W-82 lets a rule clean a remote's cache.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The unit is each tag the repository lists (`oci_remote_tags`), named by the negative id of its entry as the listing names it; its removal is the entry and what no other tag entry of the name reaches, as the cache's eviction removes (chosen) | The rule selects what the screens show, by the same conditions and protections; a removal never takes what another cached tag, a pin by digest or another repository needs; the next pull fetches it again | The reachability is computed per image name at each evaluation (the name's entries, manifest rows and items) |
+| (b) Every tag entry, listed or not | Cleans what a `HEAD` stored | Selects tags nobody sees: an attachment tag, a tag fetched by a `HEAD` alone |
+| (c) Refuse a rule on a remote OCI repository | Nothing to build | Against O2: the operator's way to bound such a cache stays the unused-cache expiry alone |
+
+**Choice:** (a). A removed manifest's attachment tags (R-SIG-024) go with it; a remote keeps no trash can (R-STOR-045); a mirror fetches
+a removed tag again on its next pass (R-REPO-050). **Applied:** [ocicache.go](../../../internal/cleanup/ocicache.go); tests in R-STOR-039.
+
+### Q-OCI-343 · A mark and an exception on a cached tag name its cache entry
+
+Status: **Decided by the development agent on 2026-12-15** (package SW-19) — selected from the options below; it stands until the owner
+objects. **Built.** Migration `00278_cleanup_cached_tags.sql`.
+
+Context: a rule's mark and a person's exception (storage.md R-STOR-041) name a version row or a file item; a cached tag has neither.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A third column `entry_id` on `cleanup_marks` and `cleanup_exceptions`, deleted with the entry (chosen) | A revalidation that stores a moved tag's new document keeps the entry, its mark and its exception; an eviction takes them along | One more nullable column and check |
+| (b) The manifest's item | No schema change | Two tags of one digest share a mark; a moved tag loses its mark and keeps the old manifest's |
+| (c) No marks on cached tags | Nothing to build | A rule that schedules deletions cannot mark a remote's tags; the page shows no scheduled deletion |
+
+**Choice:** (a). The API names the tag by the negative id of its entry wherever it names a version (the version page's `cleanup`, a
+run's items, a rule's marks); keeping a marked tag (`POST /api/v1/cleanup-marks/{markId}/keep`) writes the exception on the entry.
 
 ## What this does not cover
 

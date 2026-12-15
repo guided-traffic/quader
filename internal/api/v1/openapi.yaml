@@ -44341,9 +44341,8 @@ components:
         lead:
           type: boolean
           description: |
-            The version's lead file (the npm tarball, the NuGet package, an image's tag item), whose properties are the version's
-            (storage.md R-STOR-020, Q-STOR-621); false for every other file and for each file of a remote image tag, which has no
-            lead file (H-2811).
+            The version's lead file (the npm tarball, the NuGet package, an image's tag item, a remote image tag's manifest), whose
+            properties are the version's (storage.md R-STOR-020, Q-STOR-621, Q-STOR-799); false for every other file.
         malware:
           $ref: "#/components/schemas/MalwareStatus"
         signatures:

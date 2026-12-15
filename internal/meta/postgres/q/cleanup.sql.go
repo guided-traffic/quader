@@ -9,6 +9,255 @@ import (
 	"context"
 )
 
+const cleanupCachedItems = `-- name: CleanupCachedItems :many
+WITH folders AS (
+  SELECT n || '/_manifests' AS folder FROM unnest($2::text[]) AS n
+  UNION ALL
+  SELECT n || '/_blobs' FROM unnest($2::text[]) AS n
+), examined AS (
+  SELECT DISTINCT unnest(x.files) AS path FROM remote_examinations x WHERE x.repo_id = $1::bigint
+)
+SELECT i.id, i.path::text AS path, i.blob_sha256 AS digest, COALESCE(i.size, 0)::bigint AS size,
+       (EXISTS (SELECT 1 FROM items j WHERE j.blob_sha256 = i.blob_sha256 AND j.id <> i.id)
+        OR EXISTS (SELECT 1 FROM remote_cache_entries x
+                    WHERE x.blob_sha256 = i.blob_sha256 AND x.item_id IS DISTINCT FROM i.id
+                      AND NOT (x.repo_id = i.repo_id AND x.kind = 'metadata' AND x.tag_name IS NOT NULL
+                               AND x.tag_name || '/_manifests' = i.parent_path)))::boolean AS shared,
+       (EXISTS (SELECT 1 FROM examined x WHERE x.path = i.path) OR vuln_image_database_in_use(i.blob_sha256))::boolean AS kept
+  FROM items i
+ WHERE i.repo_id = $1::bigint AND i.parent_path IN (SELECT folder FROM folders)
+   AND i.kind = 'file' AND i.trashed_at IS NULL
+ ORDER BY i.path
+`
+
+type CleanupCachedItemsParams struct {
+	RepoID int64
+	Names  []string
+}
+
+type CleanupCachedItemsRow struct {
+	ID     int64
+	Path   string
+	Digest []byte
+	Size   int64
+	Shared bool
+	Kept   bool
+}
+
+// The live manifest and blob items of the image names with what their removal frees: shared is set when another item, or a cache entry
+// other than an entry of the image name's own tags, holds the content; kept when an examination row names the path or the content is the
+// image scanning's database in use, which the cache's own eviction never removes (R-STOR-045, R-CUR-016).
+func (q *Queries) CleanupCachedItems(ctx context.Context, arg CleanupCachedItemsParams) ([]CleanupCachedItemsRow, error) {
+	rows, err := q.db.Query(ctx, cleanupCachedItems, arg.RepoID, arg.Names)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CleanupCachedItemsRow{}
+	for rows.Next() {
+		var i CleanupCachedItemsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Path,
+			&i.Digest,
+			&i.Size,
+			&i.Shared,
+			&i.Kept,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const cleanupCachedManifests = `-- name: CleanupCachedManifests :many
+SELECT m.name::text AS name, m.digest, COALESCE(m.subject, '\x'::bytea)::bytea AS subject, COALESCE(r.target, '\x'::bytea)::bytea AS target,
+       COALESCE(r.kind, '')::text AS kind
+  FROM oci_manifests m
+  LEFT JOIN oci_references r ON r.repo_id = m.repo_id AND r.name = m.name AND r.manifest = m.digest
+ WHERE m.repo_id = $1::bigint AND m.name = ANY($2::text[])
+ ORDER BY m.name, m.digest, r.target
+`
+
+type CleanupCachedManifestsParams struct {
+	RepoID int64
+	Names  []string
+}
+
+type CleanupCachedManifestsRow struct {
+	Name    string
+	Digest  []byte
+	Subject []byte
+	Target  []byte
+	Kind    string
+}
+
+// The manifest rows of the image names with their subject (a referrer's), and the references each names.
+func (q *Queries) CleanupCachedManifests(ctx context.Context, arg CleanupCachedManifestsParams) ([]CleanupCachedManifestsRow, error) {
+	rows, err := q.db.Query(ctx, cleanupCachedManifests, arg.RepoID, arg.Names)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CleanupCachedManifestsRow{}
+	for rows.Next() {
+		var i CleanupCachedManifestsRow
+		if err := rows.Scan(
+			&i.Name,
+			&i.Digest,
+			&i.Subject,
+			&i.Target,
+			&i.Kind,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const cleanupCachedTagEntries = `-- name: CleanupCachedTagEntries :many
+SELECT e.id::bigint AS id, e.tag_name::text AS name, e.tag::text AS tag, e.path::text AS path, e.blob_sha256 AS digest
+  FROM remote_cache_entries e
+ WHERE e.repo_id = $1::bigint AND e.tag_name = ANY($2::text[]) AND e.kind = 'metadata'
+ ORDER BY e.id
+`
+
+type CleanupCachedTagEntriesParams struct {
+	RepoID int64
+	Names  []string
+}
+
+type CleanupCachedTagEntriesRow struct {
+	ID     int64
+	Name   string
+	Tag    string
+	Path   string
+	Digest []byte
+}
+
+// Every tag entry of the image names, listed or not (a HEAD's, an attachment tag's, one the upstream deleted, each variant): the roots
+// that keep the content of their image cached.
+func (q *Queries) CleanupCachedTagEntries(ctx context.Context, arg CleanupCachedTagEntriesParams) ([]CleanupCachedTagEntriesRow, error) {
+	rows, err := q.db.Query(ctx, cleanupCachedTagEntries, arg.RepoID, arg.Names)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CleanupCachedTagEntriesRow{}
+	for rows.Next() {
+		var i CleanupCachedTagEntriesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Tag,
+			&i.Path,
+			&i.Digest,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const cleanupCachedTagUnits = `-- name: CleanupCachedTagUnits :many
+
+SELECT t.id, t.package_id, t.name::text AS name, t.version, t.sort_key, COALESCE(t.prerelease, false)::boolean AS prerelease,
+       (extract(epoch FROM t.created_at) * 1000000)::bigint AS created_us,
+       e.path::text AS lead_path, e.blob_sha256 AS digest,
+       COALESCE((extract(epoch FROM (SELECT max(s.last_download_at)
+                                        FROM items i JOIN item_download_stats s ON s.item_id = i.id
+                                       WHERE i.repo_id = e.repo_id AND i.blob_sha256 = e.blob_sha256
+                                         AND i.trashed_at IS NULL)) * 1000000)::bigint, 0)::bigint AS last_download_us
+  FROM oci_remote_tags t
+  JOIN remote_cache_entries e ON e.id = -t.id
+ WHERE t.package_id = ANY($1::bigint[])
+ ORDER BY t.package_id, t.id
+`
+
+type CleanupCachedTagUnitsRow struct {
+	ID             int64
+	PackageID      int64
+	Name           string
+	Version        string
+	SortKey        []byte
+	Prerelease     bool
+	CreatedUs      int64
+	LeadPath       string
+	Digest         []byte
+	LastDownloadUs int64
+}
+
+// A remote OCI repository's cached tags (formats/oci.md R-OCI-036, Q-OCI-342): a rule's unit there is a tag the repository lists, a
+// metadata cache entry `<name>/_tags/<tag>` with no version row, named by the negative id of its entry as the listing names it. Its
+// removal is the cache's: the entry, and the manifests and blobs of its image no other cached tag of the name reaches (internal/cleanup
+// ocicache.go).
+// The tags of image names a remote OCI repository lists (the view oci_remote_tags: fetched by a client, or the repository is a mirror,
+// never an attachment tag) with what the conditions read: the tag's order, its fetch date where a version's creation stands, its entry's
+// path and document, and its last download: the latest of the repository's items that hold the document (the manifest pulled by the
+// tag or by its digest, Q-OCI-222).
+func (q *Queries) CleanupCachedTagUnits(ctx context.Context, packageIds []int64) ([]CleanupCachedTagUnitsRow, error) {
+	rows, err := q.db.Query(ctx, cleanupCachedTagUnits, packageIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CleanupCachedTagUnitsRow{}
+	for rows.Next() {
+		var i CleanupCachedTagUnitsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.PackageID,
+			&i.Name,
+			&i.Version,
+			&i.SortKey,
+			&i.Prerelease,
+			&i.CreatedUs,
+			&i.LeadPath,
+			&i.Digest,
+			&i.LastDownloadUs,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const cleanupCachedTagsDelete = `-- name: CleanupCachedTagsDelete :execrows
+DELETE FROM remote_cache_entries
+ WHERE repo_id = $1::bigint AND kind = 'metadata' AND id = ANY($2::bigint[])
+`
+
+type CleanupCachedTagsDeleteParams struct {
+	RepoID int64
+	Ids    []int64
+}
+
+// The tag entries a removal takes, every variant of each, in the transaction that removes their images' items; their marks and
+// exceptions go with them (00278), and the trigger of the table releases each document's blob for R-STOR-024.
+func (q *Queries) CleanupCachedTagsDelete(ctx context.Context, arg CleanupCachedTagsDeleteParams) (int64, error) {
+	result, err := q.db.Exec(ctx, cleanupCachedTagsDelete, arg.RepoID, arg.Ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const cleanupExceptionDelete = `-- name: CleanupExceptionDelete :execrows
 DELETE FROM cleanup_exceptions WHERE id = $1::text::uuid AND rule_id = $2::text::uuid
 `
@@ -27,9 +276,10 @@ func (q *Queries) CleanupExceptionDelete(ctx context.Context, arg CleanupExcepti
 }
 
 const cleanupExceptionInsert = `-- name: CleanupExceptionInsert :execrows
-INSERT INTO cleanup_exceptions (id, rule_id, repo_id, version_id, item_id, created_at, created_by)
+INSERT INTO cleanup_exceptions (id, rule_id, repo_id, version_id, item_id, entry_id, created_at, created_by)
 VALUES ($1::text::uuid, $2::text::uuid, $3::bigint, NULLIF($4::bigint, 0),
-        NULLIF($5::bigint, 0), to_timestamp($6::bigint / 1000000.0), NULLIF($7::text, '')::uuid)
+        NULLIF($5::bigint, 0), NULLIF($6::bigint, 0), to_timestamp($7::bigint / 1000000.0),
+        NULLIF($8::text, '')::uuid)
 ON CONFLICT DO NOTHING
 `
 
@@ -39,6 +289,7 @@ type CleanupExceptionInsertParams struct {
 	RepoID    int64
 	VersionID int64
 	ItemID    int64
+	EntryID   int64
 	NowUs     int64
 	Actor     string
 }
@@ -51,6 +302,7 @@ func (q *Queries) CleanupExceptionInsert(ctx context.Context, arg CleanupExcepti
 		arg.RepoID,
 		arg.VersionID,
 		arg.ItemID,
+		arg.EntryID,
 		arg.NowUs,
 		arg.Actor,
 	)
@@ -61,16 +313,18 @@ func (q *Queries) CleanupExceptionInsert(ctx context.Context, arg CleanupExcepti
 }
 
 const cleanupExceptionsOfUnits = `-- name: CleanupExceptionsOfUnits :many
-SELECT COALESCE(version_id, 0)::bigint AS version_id, COALESCE(item_id, 0)::bigint AS item_id
+SELECT COALESCE(version_id, -entry_id, 0)::bigint AS version_id, COALESCE(item_id, 0)::bigint AS item_id
   FROM cleanup_exceptions
  WHERE rule_id = $1::text::uuid
-   AND (version_id = ANY($2::bigint[]) OR item_id = ANY($3::bigint[]))
+   AND (version_id = ANY($2::bigint[]) OR item_id = ANY($3::bigint[])
+        OR entry_id = ANY($4::bigint[]))
 `
 
 type CleanupExceptionsOfUnitsParams struct {
 	RuleID     string
 	VersionIds []int64
 	ItemIds    []int64
+	EntryIds   []int64
 }
 
 type CleanupExceptionsOfUnitsRow struct {
@@ -78,9 +332,14 @@ type CleanupExceptionsOfUnitsRow struct {
 	ItemID    int64
 }
 
-// A rule's exceptions among the given units.
+// A rule's exceptions among the given units; a cached tag's by the negative id of its entry.
 func (q *Queries) CleanupExceptionsOfUnits(ctx context.Context, arg CleanupExceptionsOfUnitsParams) ([]CleanupExceptionsOfUnitsRow, error) {
-	rows, err := q.db.Query(ctx, cleanupExceptionsOfUnits, arg.RuleID, arg.VersionIds, arg.ItemIds)
+	rows, err := q.db.Query(ctx, cleanupExceptionsOfUnits,
+		arg.RuleID,
+		arg.VersionIds,
+		arg.ItemIds,
+		arg.EntryIds,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -100,13 +359,14 @@ func (q *Queries) CleanupExceptionsOfUnits(ctx context.Context, arg CleanupExcep
 }
 
 const cleanupExceptionsPage = `-- name: CleanupExceptionsPage :many
-SELECT e.id::text AS id, e.repo_id, COALESCE(e.version_id, 0)::bigint AS version_id, COALESCE(e.item_id, 0)::bigint AS item_id,
-       COALESCE(p.name, i.path, '')::text AS package, COALESCE(pv.version, '')::text AS version,
+SELECT e.id::text AS id, e.repo_id, COALESCE(e.version_id, -e.entry_id, 0)::bigint AS version_id, COALESCE(e.item_id, 0)::bigint AS item_id,
+       COALESCE(p.name, i.path, ce.tag_name, '')::text AS package, COALESCE(pv.version, ce.tag, '')::text AS version,
        (extract(epoch FROM e.created_at) * 1000000)::bigint AS created_us, COALESCE(e.created_by::text, '')::text AS created_by
   FROM cleanup_exceptions e
   LEFT JOIN package_versions pv ON pv.id = e.version_id
   LEFT JOIN packages p ON p.id = pv.package_id
   LEFT JOIN items i ON i.id = e.item_id
+  LEFT JOIN remote_cache_entries ce ON ce.id = e.entry_id
  WHERE e.rule_id = $1::text::uuid
    AND ($2::bigint = 0
         OR (e.created_at, e.id) < (to_timestamp($2::bigint / 1000000.0), $3::text::uuid))
@@ -298,15 +558,16 @@ func (q *Queries) CleanupMarkDelete(ctx context.Context, id string) (int64, erro
 
 const cleanupMarkGet = `-- name: CleanupMarkGet :many
 SELECT m.id::text AS id, m.rule_id::text AS rule_id, r.key AS rule_key, COALESCE(r.repo_id, 0)::bigint AS rule_repo_id, m.repo_id,
-       COALESCE(m.version_id, 0)::bigint AS version_id, COALESCE(m.item_id, 0)::bigint AS item_id,
-       COALESCE(p.name, '')::text AS package, COALESCE(pv.version, '')::text AS version,
-       COALESCE(li.path, i.path, '')::text AS path
+       COALESCE(m.version_id, -m.entry_id, 0)::bigint AS version_id, COALESCE(m.item_id, 0)::bigint AS item_id,
+       COALESCE(p.name, ce.tag_name, '')::text AS package, COALESCE(pv.version, ce.tag, '')::text AS version,
+       COALESCE(li.path, i.path, ce.path, '')::text AS path
   FROM cleanup_marks m
   JOIN cleanup_rules r ON r.id = m.rule_id
   LEFT JOIN package_versions pv ON pv.id = m.version_id
   LEFT JOIN packages p ON p.id = pv.package_id
   LEFT JOIN items li ON li.id = pv.lead_item_id
   LEFT JOIN items i ON i.id = m.item_id
+  LEFT JOIN remote_cache_entries ce ON ce.id = m.entry_id
  WHERE m.id = $1::text::uuid
 `
 
@@ -404,13 +665,21 @@ func (q *Queries) CleanupMarkedItems(ctx context.Context, arg CleanupMarkedItems
 }
 
 const cleanupMarkedPackages = `-- name: CleanupMarkedPackages :many
-SELECT DISTINCT pv.package_id
-  FROM cleanup_marks m
-  JOIN package_versions pv ON pv.id = m.version_id
- WHERE m.rule_id = $1::text::uuid AND m.repo_id = $2::bigint
-   AND ($3::bool OR m.execute_at <= to_timestamp($4::bigint / 1000000.0))
-   AND pv.package_id > $5::bigint
- ORDER BY pv.package_id
+SELECT x.package_id::bigint AS package_id
+  FROM (SELECT pv.package_id
+          FROM cleanup_marks m
+          JOIN package_versions pv ON pv.id = m.version_id
+         WHERE m.rule_id = $1::text::uuid AND m.repo_id = $2::bigint
+           AND ($3::bool OR m.execute_at <= to_timestamp($4::bigint / 1000000.0))
+        UNION
+        SELECT p.id
+          FROM cleanup_marks m
+          JOIN remote_cache_entries e ON e.id = m.entry_id
+          JOIN packages p ON p.repo_id = e.repo_id AND p.name = e.tag_name
+         WHERE m.rule_id = $1::text::uuid AND m.repo_id = $2::bigint
+           AND ($3::bool OR m.execute_at <= to_timestamp($4::bigint / 1000000.0))) x
+ WHERE x.package_id > $5::bigint
+ ORDER BY x.package_id
  LIMIT $6::int
 `
 
@@ -423,7 +692,8 @@ type CleanupMarkedPackagesParams struct {
 	MaxRows  int32
 }
 
-// The packages of a rule's marks in a repository whose time came (every mark, with all set: the button), by package id.
+// The packages of a rule's marks in a repository whose time came (every mark, with all set: the button), by package id: a version's
+// package, or the image name of a remote OCI repository's cached tag (Q-OCI-342).
 func (q *Queries) CleanupMarkedPackages(ctx context.Context, arg CleanupMarkedPackagesParams) ([]int64, error) {
 	rows, err := q.db.Query(ctx, cleanupMarkedPackages,
 		arg.RuleID,
@@ -491,18 +761,25 @@ func (q *Queries) CleanupMarksCountAll(ctx context.Context) (int64, error) {
 const cleanupMarksDeleteUnits = `-- name: CleanupMarksDeleteUnits :execrows
 DELETE FROM cleanup_marks
  WHERE rule_id = $1::text::uuid
-   AND (version_id = ANY($2::bigint[]) OR item_id = ANY($3::bigint[]))
+   AND (version_id = ANY($2::bigint[]) OR item_id = ANY($3::bigint[])
+        OR entry_id = ANY($4::bigint[]))
 `
 
 type CleanupMarksDeleteUnitsParams struct {
 	RuleID     string
 	VersionIds []int64
 	ItemIds    []int64
+	EntryIds   []int64
 }
 
 // A rule's marks of the given units go: they no longer match, or they were removed.
 func (q *Queries) CleanupMarksDeleteUnits(ctx context.Context, arg CleanupMarksDeleteUnitsParams) (int64, error) {
-	result, err := q.db.Exec(ctx, cleanupMarksDeleteUnits, arg.RuleID, arg.VersionIds, arg.ItemIds)
+	result, err := q.db.Exec(ctx, cleanupMarksDeleteUnits,
+		arg.RuleID,
+		arg.VersionIds,
+		arg.ItemIds,
+		arg.EntryIds,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -510,9 +787,10 @@ func (q *Queries) CleanupMarksDeleteUnits(ctx context.Context, arg CleanupMarksD
 }
 
 const cleanupMarksInsert = `-- name: CleanupMarksInsert :execrows
-INSERT INTO cleanup_marks (id, rule_id, repo_id, version_id, item_id, run_id, marked_at, execute_at)
+INSERT INTO cleanup_marks (id, rule_id, repo_id, version_id, item_id, entry_id, run_id, marked_at, execute_at)
 SELECT (d ->> 'id')::uuid, $1::text::uuid, $2::bigint, NULLIF((d ->> 'versionId')::bigint, 0),
-       NULLIF((d ->> 'itemId')::bigint, 0), $3::text::uuid, to_timestamp($4::bigint / 1000000.0),
+       NULLIF((d ->> 'itemId')::bigint, 0), NULLIF((d ->> 'entryId')::bigint, 0), $3::text::uuid,
+       to_timestamp($4::bigint / 1000000.0),
        CASE WHEN (d ->> 'executeUs')::bigint = 0 THEN NULL ELSE to_timestamp((d ->> 'executeUs')::bigint / 1000000.0) END
   FROM jsonb_array_elements($5::text::jsonb) AS d
 ON CONFLICT DO NOTHING
@@ -526,7 +804,8 @@ type CleanupMarksInsertParams struct {
 	Marks  string
 }
 
-// Marks of a run, a JSON array of {"id", "versionId", "itemId", "executeUs"}; a unit the rule has marked already keeps its mark.
+// Marks of a run, a JSON array of {"id", "versionId", "itemId", "entryId", "executeUs"}; a unit the rule has marked already keeps its
+// mark. entryId is a remote OCI repository's cached tag (Q-OCI-342).
 func (q *Queries) CleanupMarksInsert(ctx context.Context, arg CleanupMarksInsertParams) (int64, error) {
 	result, err := q.db.Exec(ctx, cleanupMarksInsert,
 		arg.RuleID,
@@ -590,17 +869,19 @@ func (q *Queries) CleanupMarksOfItems(ctx context.Context, ids []int64) ([]Clean
 }
 
 const cleanupMarksOfUnits = `-- name: CleanupMarksOfUnits :many
-SELECT COALESCE(version_id, 0)::bigint AS version_id, COALESCE(item_id, 0)::bigint AS item_id,
+SELECT COALESCE(version_id, -entry_id, 0)::bigint AS version_id, COALESCE(item_id, 0)::bigint AS item_id,
        COALESCE((extract(epoch FROM execute_at) * 1000000)::bigint, 0)::bigint AS execute_us
   FROM cleanup_marks
  WHERE rule_id = $1::text::uuid
-   AND (version_id = ANY($2::bigint[]) OR item_id = ANY($3::bigint[]))
+   AND (version_id = ANY($2::bigint[]) OR item_id = ANY($3::bigint[])
+        OR entry_id = ANY($4::bigint[]))
 `
 
 type CleanupMarksOfUnitsParams struct {
 	RuleID     string
 	VersionIds []int64
 	ItemIds    []int64
+	EntryIds   []int64
 }
 
 type CleanupMarksOfUnitsRow struct {
@@ -609,9 +890,15 @@ type CleanupMarksOfUnitsRow struct {
 	ExecuteUs int64
 }
 
-// A rule's marks of the given units, with their times.
+// A rule's marks of the given units, with their times; a cached tag's (entry_id) by the negative id of its entry, as the listing names
+// it (Q-OCI-342).
 func (q *Queries) CleanupMarksOfUnits(ctx context.Context, arg CleanupMarksOfUnitsParams) ([]CleanupMarksOfUnitsRow, error) {
-	rows, err := q.db.Query(ctx, cleanupMarksOfUnits, arg.RuleID, arg.VersionIds, arg.ItemIds)
+	rows, err := q.db.Query(ctx, cleanupMarksOfUnits,
+		arg.RuleID,
+		arg.VersionIds,
+		arg.ItemIds,
+		arg.EntryIds,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -631,13 +918,15 @@ func (q *Queries) CleanupMarksOfUnits(ctx context.Context, arg CleanupMarksOfUni
 }
 
 const cleanupMarksOfVersions = `-- name: CleanupMarksOfVersions :many
-SELECT m.version_id::bigint AS version_id, m.id::text AS id, r.key AS rule_key, COALESCE(r.repo_id, 0)::bigint AS rule_repo_id,
+SELECT COALESCE(m.version_id, -m.entry_id)::bigint AS version_id, m.id::text AS id, r.key AS rule_key,
+       COALESCE(r.repo_id, 0)::bigint AS rule_repo_id,
        (extract(epoch FROM m.marked_at) * 1000000)::bigint AS marked_us,
        COALESCE((extract(epoch FROM m.execute_at) * 1000000)::bigint, 0)::bigint AS execute_us
   FROM cleanup_marks m
   JOIN cleanup_rules r ON r.id = m.rule_id
  WHERE m.version_id = ANY($1::bigint[])
- ORDER BY m.version_id, m.execute_at NULLS LAST, m.marked_at
+    OR m.entry_id = ANY(SELECT -x FROM unnest($1::bigint[]) AS x WHERE x < 0)
+ ORDER BY 1, m.execute_at NULLS LAST, m.marked_at
 `
 
 type CleanupMarksOfVersionsRow struct {
@@ -649,7 +938,8 @@ type CleanupMarksOfVersionsRow struct {
 	ExecuteUs  int64
 }
 
-// The marks of versions, for their reads (the badge "deletion scheduled"): the rule's key and scope and the times.
+// The marks of versions, for their reads (the badge "deletion scheduled"): the rule's key and scope and the times. A remote OCI
+// repository's cached tag is asked and answered by the negative id of its entry, as the listing names it (Q-OCI-342).
 func (q *Queries) CleanupMarksOfVersions(ctx context.Context, ids []int64) ([]CleanupMarksOfVersionsRow, error) {
 	rows, err := q.db.Query(ctx, cleanupMarksOfVersions, ids)
 	if err != nil {
@@ -678,14 +968,15 @@ func (q *Queries) CleanupMarksOfVersions(ctx context.Context, ids []int64) ([]Cl
 }
 
 const cleanupMarksPage = `-- name: CleanupMarksPage :many
-SELECT m.id::text AS id, m.repo_id, COALESCE(m.version_id, 0)::bigint AS version_id, COALESCE(m.item_id, 0)::bigint AS item_id,
-       COALESCE(p.name, i.path, '')::text AS package, COALESCE(pv.version, '')::text AS version,
+SELECT m.id::text AS id, m.repo_id, COALESCE(m.version_id, -m.entry_id, 0)::bigint AS version_id, COALESCE(m.item_id, 0)::bigint AS item_id,
+       COALESCE(p.name, i.path, ce.tag_name, '')::text AS package, COALESCE(pv.version, ce.tag, '')::text AS version,
        (extract(epoch FROM m.marked_at) * 1000000)::bigint AS marked_us,
        COALESCE((extract(epoch FROM m.execute_at) * 1000000)::bigint, 0)::bigint AS execute_us
   FROM cleanup_marks m
   LEFT JOIN package_versions pv ON pv.id = m.version_id
   LEFT JOIN packages p ON p.id = pv.package_id
   LEFT JOIN items i ON i.id = m.item_id
+  LEFT JOIN remote_cache_entries ce ON ce.id = m.entry_id
  WHERE m.rule_id = $1::text::uuid
    AND ($2::bigint = 0 OR m.repo_id = $2::bigint)
    AND ($3::bigint = 0

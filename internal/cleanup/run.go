@@ -374,17 +374,20 @@ func versionUnits(rows []q.CleanupVersionUnitsRow) map[int64][]Unit {
 	return out
 }
 
-// unitIDs are the version and the item ids of units.
-func unitIDs(us []Unit) (versions, files []int64) {
-	versions, files = []int64{}, []int64{}
+// unitIDs are the version, the item and the cache entry ids of units: a remote OCI repository's cached tag is its entry (Q-OCI-342).
+func unitIDs(us []Unit) (versions, files, entries []int64) {
+	versions, files, entries = []int64{}, []int64{}, []int64{}
 	for _, u := range us {
-		if u.VersionID != 0 {
+		switch {
+		case u.VersionID > 0:
 			versions = append(versions, u.VersionID)
-		} else {
+		case u.VersionID < 0:
+			entries = append(entries, -u.VersionID)
+		default:
 			files = append(files, u.ItemID)
 		}
 	}
-	return versions, files
+	return versions, files, entries
 }
 
 // ruleState is what a rule holds of units: its exceptions and its marks (with their times).
@@ -394,20 +397,20 @@ type ruleState struct {
 }
 
 func (x *executor) stateOf(ctx context.Context, qs *q.Queries, us []Unit) (ruleState, error) {
-	vs, fs := unitIDs(us)
+	vs, fs, es := unitIDs(us)
 	st := ruleState{kept: map[int64]bool{}, marked: map[int64]int64{}}
 	if x.ruleID == "" {
 		// An unsaved rule has no exceptions and no marks.
 		return st, nil
 	}
-	ex, err := qs.CleanupExceptionsOfUnits(ctx, q.CleanupExceptionsOfUnitsParams{RuleID: x.ruleID, VersionIds: vs, ItemIds: fs})
+	ex, err := qs.CleanupExceptionsOfUnits(ctx, q.CleanupExceptionsOfUnitsParams{RuleID: x.ruleID, VersionIds: vs, ItemIds: fs, EntryIds: es})
 	if err != nil {
 		return st, err
 	}
 	for _, e := range ex {
 		st.kept[e.VersionID+e.ItemID] = true
 	}
-	ms, err := qs.CleanupMarksOfUnits(ctx, q.CleanupMarksOfUnitsParams{RuleID: x.ruleID, VersionIds: vs, ItemIds: fs})
+	ms, err := qs.CleanupMarksOfUnits(ctx, q.CleanupMarksOfUnitsParams{RuleID: x.ruleID, VersionIds: vs, ItemIds: fs, EntryIds: es})
 	if err != nil {
 		return st, err
 	}
@@ -541,11 +544,10 @@ func (x *executor) versionPage(ctx context.Context, repo repository.Repository, 
 	var byPkg map[int64][]Unit
 	var st ruleState
 	err := x.s.inTx(ctx, func(_ meta.Tx, qs *q.Queries) error {
-		rows, err := qs.CleanupVersionUnits(ctx, pkgs)
-		if err != nil {
+		var err error
+		if byPkg, err = unitsOf(ctx, qs, repo, pkgs); err != nil {
 			return err
 		}
-		byPkg = versionUnits(rows)
 		var all []Unit
 		for _, us := range byPkg {
 			all = append(all, us...)
@@ -637,10 +639,15 @@ func (x *executor) keep(ctx context.Context, repo repository.Repository, held []
 	}
 }
 
-// freed reads what the removal of units frees, by unit id.
+// freed reads what the removal of units frees, by unit id; a cached tag's was read with it (Unit.Freed).
 func freed(ctx context.Context, qs *q.Queries, us []Unit) (map[int64]int64, error) {
-	vs, fs := unitIDs(us)
+	vs, fs, _ := unitIDs(us)
 	out := map[int64]int64{}
+	for _, u := range us {
+		if u.VersionID < 0 {
+			out[u.VersionID] = u.Freed
+		}
+	}
 	if len(vs) > 0 {
 		rows, err := qs.CleanupVersionsFreed(ctx, vs)
 		if err != nil {
@@ -710,7 +717,19 @@ type markRow struct {
 	ID        string `json:"id"`
 	VersionID int64  `json:"versionId"`
 	ItemID    int64  `json:"itemId"`
+	EntryID   int64  `json:"entryId"`
 	ExecuteUs int64  `json:"executeUs"`
+}
+
+// markOf is the mark of a unit: a version's, a file's or a cached tag's entry's.
+func markOf(u Unit, at int64) markRow {
+	m := markRow{ID: uuid.Must(uuid.NewV7()).String(), ItemID: u.ItemID, ExecuteUs: at}
+	if u.VersionID < 0 {
+		m.EntryID = -u.VersionID
+	} else {
+		m.VersionID = u.VersionID
+	}
+	return m
 }
 
 // mark marks what the rule selects and removes the marks of what it no longer selects and of what it matched but keeps, in one
@@ -730,7 +749,7 @@ func (x *executor) mark(ctx context.Context, repo repository.Repository, picked,
 			bytes += u.Size
 			free += fr[u.id()]
 			if _, already := st.marked[u.id()]; !already {
-				marks = append(marks, markRow{ID: uuid.Must(uuid.NewV7()).String(), VersionID: u.VersionID, ItemID: u.ItemID, ExecuteUs: at})
+				marks = append(marks, markOf(u, at))
 			}
 		}
 		if len(marks) > 0 {
@@ -754,8 +773,8 @@ func (x *executor) mark(ctx context.Context, repo repository.Repository, picked,
 			}
 		}
 		if len(drop) > 0 {
-			vs, fs := unitIDs(drop)
-			if _, err := qs.CleanupMarksDeleteUnits(ctx, q.CleanupMarksDeleteUnitsParams{RuleID: x.ruleID, VersionIds: vs, ItemIds: fs}); err != nil {
+			vs, fs, es := unitIDs(drop)
+			if _, err := qs.CleanupMarksDeleteUnits(ctx, q.CleanupMarksDeleteUnitsParams{RuleID: x.ruleID, VersionIds: vs, ItemIds: fs, EntryIds: es}); err != nil {
 				return err
 			}
 		}
@@ -809,8 +828,8 @@ func (x *executor) removePackage(ctx context.Context, repo repository.Repository
 	// One by one: the versions the batch would have taken.
 	var units []Unit
 	if rerr := x.s.inTx(ctx, func(_ meta.Tx, qs *q.Queries) error {
-		rows, err := qs.CleanupVersionUnits(ctx, []int64{pkgID})
-		units = versionUnits(rows)[pkgID]
+		byPkg, err := unitsOf(ctx, qs, repo, []int64{pkgID})
+		units = byPkg[pkgID]
 		return err
 	}); rerr != nil {
 		x.fail(rerr)
@@ -820,7 +839,7 @@ func (x *executor) removePackage(ctx context.Context, repo repository.Repository
 		if !x.check(ctx) {
 			return
 		}
-		if err := x.removeIn(ctx, repo, f, pkgID, withheld, map[int64]bool{u.VersionID: true}); err != nil {
+		if err := x.removeIn(ctx, repo, f, pkgID, withheld, map[int64]bool{u.id(): true}); err != nil {
 			if ctx.Err() != nil {
 				x.fail(err)
 				return
@@ -857,11 +876,11 @@ func (x *executor) removeIn(ctx context.Context, repo repository.Repository, f F
 		if err != nil || len(locked) == 0 {
 			return err
 		}
-		rows, err := qs.CleanupVersionUnits(ctx, []int64{pkgID})
+		byPkg, err := unitsOf(ctx, qs, repo, []int64{pkgID})
 		if err != nil {
 			return err
 		}
-		units := versionUnits(rows)[pkgID]
+		units := byPkg[pkgID]
 		if len(units) == 0 {
 			return nil
 		}
@@ -918,20 +937,8 @@ func (x *executor) removeUnits(ctx context.Context, tx meta.Tx, qs *q.Queries, r
 		if err != nil {
 			return err
 		}
-		// Each unit is one deletion of the trash can, restored as a whole (storage.md Q-STOR-745, Q-STOR-748); a system repository's
-		// files are never the trash's.
-		for _, u := range sel {
-			paths, err := x.pathsOf(ctx, qs, []Unit{u})
-			if err != nil {
-				return err
-			}
-			if len(paths) == 0 {
-				continue
-			}
-			spec := items.RemoveSpec{Repo: items.RepoOf(repo), Paths: paths, Actor: SystemActor, Trash: !repo.Upstream.System(), Cause: items.CauseCleanup}
-			if err := rm.RemoveIn(ctx, tx, spec); err != nil {
-				return err
-			}
+		if err := x.removeSelected(ctx, tx, qs, rm, repo, sel); err != nil {
+			return err
 		}
 		for _, u := range sel {
 			rows = append(rows, rowOf(repo, u, fr[u.id()], ItemRemoved, ""))
@@ -949,8 +956,8 @@ func (x *executor) removeUnits(ctx context.Context, tx meta.Tx, qs *q.Queries, r
 		drop = append(drop, heldUnits(held)...)
 	}
 	if len(drop) > 0 {
-		vs, fs := unitIDs(drop)
-		if _, err := qs.CleanupMarksDeleteUnits(ctx, q.CleanupMarksDeleteUnitsParams{RuleID: x.ruleID, VersionIds: vs, ItemIds: fs}); err != nil {
+		vs, fs, es := unitIDs(drop)
+		if _, err := qs.CleanupMarksDeleteUnits(ctx, q.CleanupMarksDeleteUnitsParams{RuleID: x.ruleID, VersionIds: vs, ItemIds: fs, EntryIds: es}); err != nil {
 			return err
 		}
 	}
@@ -973,9 +980,32 @@ func (x *executor) removeUnits(ctx context.Context, tx meta.Tx, qs *q.Queries, r
 	return nil
 }
 
+// removeSelected removes the selected units in tx: a remote OCI repository's cached tags the way its cache's eviction does
+// (removeCached); every other unit through the item store as one deletion of the trash can each, restored as a whole (storage.md
+// Q-STOR-745, Q-STOR-748), a system repository's files never the trash's.
+func (x *executor) removeSelected(ctx context.Context, tx meta.Tx, qs *q.Queries, rm Remover, repo repository.Repository, sel []Unit) error {
+	if cachedTags(repo) {
+		return removeCached(ctx, tx, qs, rm, repo, sel)
+	}
+	for _, u := range sel {
+		paths, err := x.pathsOf(ctx, qs, []Unit{u})
+		if err != nil {
+			return err
+		}
+		if len(paths) == 0 {
+			continue
+		}
+		spec := items.RemoveSpec{Repo: items.RepoOf(repo), Paths: paths, Actor: SystemActor, Trash: !repo.Upstream.System(), Cause: items.CauseCleanup}
+		if err := rm.RemoveIn(ctx, tx, spec); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // pathsOf are the paths of the files the removal of units takes: a version's files and lead item, a file itself.
 func (x *executor) pathsOf(ctx context.Context, qs *q.Queries, us []Unit) ([]string, error) {
-	vs, _ := unitIDs(us)
+	vs, _, _ := unitIDs(us)
 	var paths []string
 	seen := map[string]bool{}
 	if len(vs) > 0 {
