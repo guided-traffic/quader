@@ -25329,7 +25329,7 @@ type RepositoryStorageQuota struct {
 	// Repository The repository's qualified name `<project>/<key>`.
 	Repository string `json:"repository"`
 
-	// ScheduledBytes The gross bytes of the files its cleanup rules hold marked for a scheduled deletion (R-STOR-041), which their execution would free.
+	// ScheduledBytes The gross bytes of the files its cleanup rules hold marked for a scheduled deletion (R-STOR-041), and of the manifest each marked cached tag of a remote names (storage.md Q-STOR-802), which their execution would free.
 	ScheduledBytes int64 `json:"scheduledBytes"`
 
 	// UsedBytes The repository's gross size (R-STOR-049), the number its quota is measured against.

@@ -39,6 +39,8 @@ import {
   skippedRepositories,
   skippedText,
   unitOf,
+  packageColumn,
+  versionColumn,
 } from './cleanup-model';
 
 /** An input as a preview compares it: a preview is current while the form says what it was taken of. */
@@ -192,8 +194,8 @@ export class CleanupRuleEditor implements HasUnsavedChanges {
   protected readonly sampleCaption = $localize`:@@cleanup.preview.caption:What the preview selected`;
   protected readonly sampleColumns = computed<readonly TableColumn[]>(() => [
     ...(this.scope().kind === 'instance' ? [{ id: 'repository', label: $localize`:@@cleanup.col.repository:Repository` }] : []),
-    { id: 'package', label: this.unit() === 'file' ? $localize`:@@cleanup.col.file:File` : this.unit() === 'tag' ? $localize`:@@cleanup.col.image:Image` : $localize`:@@cleanup.col.package:Package`, wrap: true },
-    ...(this.unit() === 'file' ? [] : [{ id: 'version', label: this.unit() === 'tag' ? $localize`:@@cleanup.col.tag:Tag` : $localize`:@@cleanup.col.version:Version` }]),
+    { id: 'package', label: packageColumn(this.unit()), wrap: true },
+    ...(this.unit() === 'file' ? [] : [{ id: 'version', label: versionColumn(this.unit()) }]),
     { id: 'size', label: $localize`:@@cleanup.col.size:Size`, numeric: true },
     { id: 'downloaded', label: $localize`:@@cleanup.col.downloaded:Last download` },
   ]);

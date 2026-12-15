@@ -78,6 +78,7 @@ import { issuedFile, issuedImage, issuedVersion, pendingReceiptFile } from './re
 import { signingAnswer } from './signing';
 import { withVerify } from './verify';
 import { boundRepository, boundSetup, ciSnippetTerraform, fetchedProviderDocs, keyRotation, upstreamSignature } from './terraform';
+import { ollamaCacheRule, ollamaCachePreview } from './ollama-cleanup';
 import { ollamaCached, ollamaKeysPage, ollamaModel, ollamaRemoteForm, ollamaRemoteKey, ollamaRepos, ollamaSetup } from './ollama';
 import { localModel, model, modelCommits } from './models';
 import { routeTooMany } from './suggestions';
@@ -5312,6 +5313,11 @@ export const screens: readonly Screen[] = [
   },
   { id: 'cleanup-rule-preview', path: `${cleanupTab(mainProject, npmOnceRule.repository)}/${npmOnceRule.key}`, kinds: ['power'], de: true },
   { id: 'cleanup-rule-oci', path: `${cleanupTab(mainProject, ociRule.repository)}/${ociRule.key}`, kinds: ['power'] },
+  // A remote Ollama repository's cached tags (R-STOR-039, formats/ollama.md Q-OLL-64, ollama-cleanup.ts): its tab, the rule that marked a
+  // tag and the one-time rule's preview, each naming the model's tag and its bytes.
+  { id: 'cleanup-tab-ollama-cache', path: cleanupTab(otherProject, ollamaCacheRule.repository), kinds: admins, de: true },
+  { id: 'cleanup-rule-ollama-cache', path: `${cleanupTab(otherProject, ollamaCacheRule.repository)}/${ollamaCacheRule.key}`, kinds: admins },
+  { id: 'cleanup-rule-ollama-cache-preview', path: `${cleanupTab(otherProject, ollamaCachePreview.repository)}/${ollamaCachePreview.key}`, kinds: admins, de: true },
   { id: 'cleanup-editor-npm', path: `${cleanupTab(mainProject, npmRule.repository)}/new`, kinds: ['power'], walk: editorWalk, states: refusedStates, de: true },
   { id: 'cleanup-editor-deb', path: `${cleanupTab(otherProject, debRule.repository)}/new`, kinds: admins },
   { id: 'cleanup-editor-remote', path: `${cleanupTab(mainProject, 'npmjs')}/new`, kinds: ['power'] },
@@ -5355,6 +5361,9 @@ export const screens: readonly Screen[] = [
   // A model an Ollama remote fetched (cached.ts): its tag is a version with the page of a pushed model, its time the fetch's.
   { id: 'package-ollama-remote-versions', path: pkg(O, ollamaCached), kinds: ['plain'], tables: versionList },
   { id: 'package-version-ollama-remote', path: ver(O, ollamaCached, ollamaCached.tag), kinds: ['plain'], de: true },
+  // The tag a rule marked (ollama-cleanup.ts): Deletion scheduled in the header, its manifest's properties in Details (storage.md Q-STOR-799).
+  { id: 'package-version-ollama-remote-marked', path: `${ver(O, ollamaCached, ollamaCached.tag)}?tab=details`, kinds: ['plain', 'admin'], walk: versionProperties, de: true },
+  { id: 'package-version-ollama-remote-files', path: `${ver(O, ollamaCached, ollamaCached.tag)}?tab=files`, kinds: ['plain'] },
   // A PyPI version (formats/pypi.md R-PYPI-021, pypi.ts): its files in words, its facts and dependencies, its README of reStructuredText
   // as written; the version a remote stored from its sdist alone; the yanked version among the versions; the remote's versions in its
   // opened row and its version its upstream yanked (Q-PYPI-63).

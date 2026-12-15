@@ -17086,10 +17086,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OLL
 
-30 questions on [spec/formats/ollama.md](spec/formats/ollama.md).
+31 questions on [spec/formats/ollama.md](spec/formats/ollama.md).
 
 <details>
-<summary>Q-OLL: 30 questions</summary>
+<summary>Q-OLL: 31 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17123,6 +17123,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OLL-61](spec/formats/ollama.md#q-oll-61--a-copied-tag-takes-its-manifest-a-lists-children-and-their-blobs-and-may-be-renamed) | A copied tag takes its manifest, a list's children and their blobs, and may be renamed | Decided by the development agent on 2026-12-14 (package M8-12) | (a) A `VersionCopier` that walks the source's rows from the tag: the manifest, a list's children as blobs, every config and layer, bounded at 4096 manifests; the target's rows copied by SQL; renames allowed | — |
 | [Q-OLL-62](spec/formats/ollama.md#q-oll-62--a-remote-copies-only-what-it-cached) | A remote copies only what it cached | Decided by the development agent on 2026-12-14 (package M8-12) | (a) An item of the closure the cache does not hold refuses the copy, item by item, with `ollama_not_cached` | — |
 | [Q-OLL-63](spec/formats/ollama.md#q-oll-63--a-tag-the-remote-stores-serves-the-name-in-the-shadowing-check) | A tag the remote stores serves the name in the shadowing check | Decided by the development agent on 2026-12-15 (package SW-10, H-3226 closed) | (a) The remote adapter declares its document a folder (`formats.FolderDocument`), and an entry stored below it counts as the stored document: one indexed read of the cache's rows | [ADR-581](#adr-581--the-format-contract-gains-the-package-document-that-is-a-folder-of-entries) |
+| [Q-OLL-64](spec/formats/ollama.md#q-oll-64--a-rule-on-a-remote-ollama-repository-cleans-its-cached-tags-as-ocis-are-cleaned) | A rule on a remote Ollama repository cleans its cached tags as OCI's are cleaned | Decided by the development agent on 2026-12-15 (package SW-35, [storage.md](spec/storage.md) H-3691 closed) | (a) The OCI units, marks and graph over both views and both manifest tables, with what differs as a layout of the format (a child's item is its blob, no attachments, the removal drops the rows and a row without a live item holds nothing) | — |
 
 </details>
 
@@ -17945,10 +17946,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-356 questions on [spec/storage.md](spec/storage.md).
+357 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 356 questions</summary>
+<summary>Q-STOR: 357 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18308,6 +18309,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-799](spec/storage.md#q-stor-799--a-remote-image-tags-properties-are-its-manifests) | A remote image tag's properties are its manifest's | Decided by the development agent on 2026-12-15 (SW-19) | (a) The tag's lead file is its manifest's item | — |
 | [Q-STOR-800](spec/storage.md#q-stor-800--an-overwrite-is-journaled-on-its-own-event-and-an-entry-holds-whole-versions) | An overwrite is journaled on its own event, and an entry holds whole versions | Decided by the development agent on 2026-12-15 (package SW-24) | (a) The overwrite's own event carries the entry: `artifact.deployed` for `/files/`, `artifact.copied` or `artifact.moved` for a copy's target, `{repository, operation, actorId, files: [{path, sha256}]}` with the replaced digest and the trash operation that keeps it; the replay withholds it as a removal's file; (a) The overwrite's own event carries the entry: `artifact.deployed` for `/files/`, `artifact.copied` or `artifact.moved` for a copy's target, `{repository, operation, actorId, files: [{path, sha256}]}` with the replaced digest and the trash operation that keeps it; the replay withholds it as a removal's file | — |
 | [Q-STOR-801](spec/storage.md#q-stor-801--a-move-journals-its-sources-removal-on-its-own-artifactmoved) | A move journals its source's removal on its own artifact.moved | Decided by the development agent on 2026-12-15 (package SW-34) | (a) `artifact.moved` carries `{removed, replaced}`, each a removal's entry: the source's removal cut by version onto the last moved file of each version as `artifact.deleted`'s, the target's overwrite on the file's own event; the replay withholds each | — |
+| [Q-STOR-802](spec/storage.md#q-stor-802--the-scheduled-figure-counts-a-marked-cached-tags-manifest-as-a-local-tags-mark-counts-its-tag) | The scheduled figure counts a marked cached tag's manifest as a local tag's mark counts its tag | Decided by the development agent on 2026-12-15 (SW-35) | (a) The live item of the manifest the marked tag names, each item once | — |
 
 </details>
 
@@ -18442,10 +18444,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1067 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1068 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1067 questions</summary>
+<summary>Q-UI: 1068 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19516,6 +19518,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2145](spec/api-and-ui.md#q-ui-2145--a-column-of-stamps-holds-the-widest-stamp-of-the-readers-form) | A column of stamps holds the widest stamp of the reader's form | Decided by the development agent on 2026-12-15 (SW-33) | (a) A column whose cells start with a stamp holds the widest stamp of the reader's form and language, today's or a day's, measured in its cells' font | — |
 | [Q-UI-2147](spec/api-and-ui.md#q-ui-2147--the-render-check-contrast-measures-every-text-and-icon-against-what-it-is-painted-on-in-both-schemes) | The render check contrast measures every text and icon against what it is painted on, in both schemes | Decided by the development agent on 2026-12-15 | (a) A check of the renders: every visible text and icon glyph against its ancestors' fills composited, 4.5:1 (3:1 for large text and icons), in the light and the dark picture | — |
 | [Q-UI-2148](spec/api-and-ui.md#q-ui-2148--a-remotes-yank-is-said-to-be-its-upstreams-by-the-arrival-of-the-version) | A remote's yank is said to be its upstream's by the arrival of the version | Decided by the development agent on 2026-12-15 (SW-30) | (a) The banner says **Yanked upstream.** where the version's details arrived by `fetch`; every mark stays **Yanked** | [ADR-595](#adr-595--a-pypi-remote-records-its-upstreams-yank-on-its-version-rows-at-each-fill) |
+| [Q-UI-2151](spec/api-and-ui.md#q-ui-2151--an-ollama-rules-unit-is-a-models-tag) | An Ollama rule's unit is a model's tag | Decided by the development agent on 2026-12-15 (SW-35) | (a) A unit of its own, a model's tag: "Model" and "Tag", "tags", "all but the newest tag of each model", "The newest tag of its model" | — |
 
 </details>
 

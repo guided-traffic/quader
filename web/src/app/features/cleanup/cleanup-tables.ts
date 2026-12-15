@@ -19,6 +19,8 @@ import {
   stoppedByPause,
   unitOf,
   whenText,
+  packageColumn,
+  versionColumn,
 } from './cleanup-model';
 
 /**
@@ -290,10 +292,8 @@ export class CleanupMarks {
       : $localize`:@@cleanup.marks.empty:No version is scheduled for deletion.`,
   );
   protected readonly columns = computed<readonly TableColumn[]>(() => [
-    this.unit() === 'file'
-      ? { id: 'package', label: $localize`:@@cleanup.col.file:File`, wrap: true }
-      : { id: 'package', label: this.unit() === 'tag' ? $localize`:@@cleanup.col.image:Image` : $localize`:@@cleanup.col.package:Package`, wrap: true },
-    ...(this.unit() === 'file' ? [] : [{ id: 'version', label: this.unit() === 'tag' ? $localize`:@@cleanup.col.tag:Tag` : $localize`:@@cleanup.col.version:Version` }]),
+    { id: 'package', label: packageColumn(this.unit()), wrap: true },
+    ...(this.unit() === 'file' ? [] : [{ id: 'version', label: versionColumn(this.unit()) }]),
     ...(this.ruleOf() ? [{ id: 'rule', label: $localize`:@@cleanup.col.rule:Rule` }] : []),
     { id: 'marked', label: $localize`:@@cleanup.col.marked:Scheduled on` },
     {
@@ -402,10 +402,8 @@ export class CleanupKept {
   protected readonly caption = $localize`:@@cleanup.kept.caption:What the rule matched but kept, and why`;
   protected readonly columns = computed<readonly TableColumn[]>(() => [
     ...(this.showRepository() ? [{ id: 'repository', label: $localize`:@@cleanup.col.repository:Repository` }] : []),
-    this.unit() === 'file'
-      ? { id: 'package', label: $localize`:@@cleanup.col.file:File`, wrap: true }
-      : { id: 'package', label: this.unit() === 'tag' ? $localize`:@@cleanup.col.image:Image` : $localize`:@@cleanup.col.package:Package`, wrap: true },
-    ...(this.unit() === 'file' ? [] : [{ id: 'version', label: this.unit() === 'tag' ? $localize`:@@cleanup.col.tag:Tag` : $localize`:@@cleanup.col.version:Version` }]),
+    { id: 'package', label: packageColumn(this.unit()), wrap: true },
+    ...(this.unit() === 'file' ? [] : [{ id: 'version', label: versionColumn(this.unit()) }]),
     { id: 'why', label: $localize`:@@cleanup.col.why:Why it was kept`, wrap: true },
   ]);
 

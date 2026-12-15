@@ -677,7 +677,8 @@ port's `StoredFile`; the version's size, the model's and not the tag file's, by 
 [00245](../../../internal/meta/postgres/migrations/00245_ollama_remote_tags.sql) and the statements that restate it
 ([Q-OLL-59](#q-oll-59--a-remotes-tag-is-listed-with-the-key-of-a-tag-the-format-does-not-rank)); unit
 `TestR_OLL_018_ARemotesFetchedTagHasTheModelPage`, integration `TestR_OLL_018_ARemotesFetchedTagsAreVersionsWithTheModelPage`
-([versions_test.go](../../../test/integration/ollamaremote/versions_test.go)); renders `package-ollama-remote-versions`, `package-version-ollama-remote`.
+([versions_test.go](../../../test/integration/ollamaremote/versions_test.go)); renders `package-ollama-remote-versions`, `package-version-ollama-remote*`
+(the tag a rule marked, its manifest's properties: storage.md Q-STOR-799, Q-OLL-64).
 
 A model is named by its name and a version by its tag; a digest is a detail with a copy action ([api-and-ui.md](../api-and-ui.md)
 R-UI-283).
@@ -765,6 +766,9 @@ Status: **Built** (OL-7): [delete.go](../../../internal/formats/ollama/delete.go
 
 - A version (a tag) or a manifest is deleted through the management API and the screens (R-STOR-018); no Ollama command deletes on a
   registry. The hooks remove what no other manifest of the name references (R-OLL-005).
+- A remote's cached tag is removed by a cleanup rule as its cache evicts it, with the rows of what goes and no journal entry: a replay
+  writes no mark in a remote ([Q-OLL-64](#q-oll-64--a-rule-on-a-remote-ollama-repository-cleans-its-cached-tags-as-ocis-are-cleaned),
+  storage.md R-STOR-039).
 - R-OCI-033 applies with the format's names: `ollama_manifests`, `ollama_references` and `ollama_tombstones` have the backup export
   class `data`; the deletion of a manifest writes `ollama.manifest.deleted` into the revocation journal; the replay withholds a manifest
   the restored repository holds (`ollama_tombstones`), its serve check answers `MANIFEST_UNKNOWN` and its blobs that no kept manifest
@@ -1313,6 +1317,28 @@ claimed the name and hid `8b` in the virtual repository.
 `TestR_REPO_048_AStoredTagOfAnOllamaRemoteIsItsStoredDocument` (unit, microseconds, paths only) and the subtest "a tag the remote stores
 keeps a writer's first push of the name out while the upstream answers none" of `TestR_OLL_015_OllamaPushesAndPullsThroughAVirtualRepository`
 (integration `ollamavirtual`, a model of 256 B, the statement against PostgreSQL).
+
+### Q-OLL-64 · A rule on a remote Ollama repository cleans its cached tags as OCI's are cleaned
+
+Status: **Decided by the development agent** on 2026-12-15 (package SW-35, [storage.md](../storage.md) H-3691 closed) — selected from the
+options below; it stands until the owner objects. **Built.** [storage.md](../storage.md) R-STOR-039.
+
+Context: a remote's tag is a cache entry listed by `ollama_remote_tags` (Q-OLL-59), not a version row, so a cleanup rule on a remote
+Ollama repository selected nothing. A remote OCI repository's tags are cleaned since SW-19 (oci.md Q-OCI-342): its units, marks on the
+cache entry (Q-OCI-343) and a removal that takes what no other cached tag reaches. Ollama's cache has the same paths; three things differ:
+a list's child is a blob of the name (Q-OLL-8), there are no attachments, and the format's storage hook keeps a remote's rows (it is a
+local repository's, R-OLL-005), so `ollama_manifests` keeps a row whose item the unused-cache expiry took.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The OCI units, marks and graph over both views and both manifest tables, with what differs as a layout of the format (a child's item is its blob, no attachments, the removal drops the rows and a row without a live item holds nothing) (chosen) | One engine for both caches; the rule, the preview, the marks, the page and the figure work alike; a stale row never keeps a layer | A per-format layout in the cleanup engine |
+| (b) Ollama's storage hook acts in a remote too and the removal leans on it | The rows go wherever a remote's manifest item goes | Changes the unused-cache expiry: a blob it takes while a kept manifest names it would be refused (409), and a tag entry outliving its manifest's item would lose its rows and its listing |
+| (c) A cleanup of Ollama's own | Free to differ | Two copies of one reachability |
+
+**Choice:** (a). A tag's last download is the latest of the items that hold its manifest, as OCI's; no tag is ranked (Q-OLL-17), so the
+order and the latest are its fetch's. **Applied:** `cacheLayouts` of [cachedtags.go](../../../internal/cleanup/cachedtags.go), the
+statements `CleanupCachedTagUnits`, `CleanupCachedManifests` and `CleanupCachedOllamaManifestsDelete` of
+[cleanup.sql](../../../internal/meta/postgres/queries/cleanup.sql); tests in storage.md R-STOR-039.
 
 ## What this does not cover
 

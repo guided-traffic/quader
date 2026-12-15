@@ -22,9 +22,9 @@ flowchart LR
 - **A unit** is a version (`package_versions`) of a format with package names, or a file (`items`) of one without (generic). A
   repository's rule that names versions in a generic repository whose setting names a module layout (`Format.Modules`, R-GENERIC-012)
   reads the files twice: `moduleFiles` gathers each module's versions and decides over them as over a package's, then `files` acts on
-  the files of the selected versions. A remote OCI repository's unit is a tag it lists, a cache entry named by its negative id
-  (`cachedTags`, formats/oci.md Q-OCI-342): `unitsOf` answers it, and `removeSelected` removes it as the cache evicts (`removeCached`)
-  instead of through `pathsOf` and the trash can.
+  the files of the selected versions. A remote OCI or Ollama repository's unit is a tag it lists, a cache entry named by its negative
+  id (`cacheLayoutOf`, formats/oci.md Q-OCI-342, formats/ollama.md Q-OLL-64): `unitsOf` answers it, and `removeSelected` removes it
+  as the cache evicts (`removeCached`) instead of through `pathsOf` and the trash can.
 - **A rule never removes the package's latest version**, a version its format protects, one the format withholds, or one a person
   kept. Everything else is the conditions' (AND) and the patterns'.
 - **Matched, then selected or kept** (Q-STOR-790): `eval.matched` is what the conditions and patterns pick (the newest N of
@@ -48,7 +48,7 @@ flowchart LR
 | [internal/cleanup/draft.go](../../internal/cleanup/draft.go) | The preview of an unsaved rule (`PreviewDraft`, Q-STOR-554): the executor of a stored preview with its items kept in memory, nothing written |
 | [internal/cleanup/run.go](../../internal/cleanup/run.go) | The job's handler: the executor, its checks before every batch, preview, mark, the removal of a package, files, finish, the report |
 | [internal/cleanup/marks.go](../../internal/cleanup/marks.go) | Marks, Keep, exceptions, the marks of versions for their reads, the selectors of an instance-wide rule |
-| [internal/cleanup/ocicache.go](../../internal/cleanup/ocicache.go) | A remote OCI repository's cached tags: the units, the graph of an image name's tag entries, manifests and items (`readCacheGraph`), what a removal takes and frees (`removal`, `freed`), `removeCached` |
+| [internal/cleanup/cachedtags.go](../../internal/cleanup/cachedtags.go) | A remote OCI or Ollama repository's cached tags: the units, the graph of a name's tag entries, manifests and items (`readCacheGraph`), what a removal takes and frees (`removal`, `freed`), `removeCached`; what the two formats do differently (`cacheLayouts`: OCI's attachments, Ollama's children stored as blobs and its rows) |
 | [internal/cleanup/served.go](../../internal/cleanup/served.go) | A Bastion's reports (bastion.md R-BAS-140): `skipServed` notes a repository as `skipped` while a registration that distributes it is overdue with its reports of cache hits or lost one within the rule's days (`BastionServedUnknown`), only for a rule with `notDownloadedForDays` |
 | [internal/cleanup/dispatch.go](../../internal/cleanup/dispatch.go) | The task `cleanup-dispatch`: lost runs, due rules, due marks, waiting runs, the history's retention, the gauge |
 | [internal/meta/postgres/queries/cleanup.sql](../../internal/meta/postgres/queries/cleanup.sql) | Every statement; rows go out as JSON documents |
@@ -100,10 +100,10 @@ document, nil for none.
 |---|---|---|---|
 | [select_test.go](../../internal/cleanup/select_test.go): each condition, their AND, the latest, keep newest, protected and kept versions, release lines per line, patterns, the order of unranked strings, files, the versions of modules (`TestR_GENERIC_012_*`), the execution's re-check | unit | milliseconds | none |
 | [kept_test.go](../../internal/cleanup/kept_test.go): a kept version of every reason kind in a preview, an apply and an execution; a withheld version matched in the order of all; a module's file with its version's reasons; the unsaved preview's kept sample (`TestR_STOR_042_*`) | unit | milliseconds | none |
-| [ocicache_test.go](../../internal/cleanup/ocicache_test.go): a remote OCI repository's cached tags selected by fetch date, last pull and keep newest, kept by an exception; what a removed tag takes (its manifest, an index's children, attachments, a blob only it names) and keeps (a shared layer, another tag's manifest, a pin by digest, a file the eviction keeps) (`TestR_STOR_039_*`) | unit | milliseconds | none |
+| [cachedtags_test.go](../../internal/cleanup/cachedtags_test.go): a remote OCI or Ollama repository's cached tags selected by fetch date, last pull and keep newest (Ollama's unranked), kept by an exception; what a removed tag takes (its manifest, an index's or a list's children, OCI's attachments, a blob only it names, the rows that go) and keeps (a shared layer, another tag's manifest, a pin by digest, a file the eviction keeps); an Ollama row without its item holds nothing (`TestR_STOR_039_*`) | unit | milliseconds | none |
 | [validate_test.go](../../internal/cleanup/validate_test.go): the defaults, the required condition, schedules, executions per lifetime, conditions per format, scopes, the reserved key, the remote warning | unit | milliseconds | none |
 | [test/integration/cleanup](../../test/integration/cleanup): preview, mark, the badge, Keep, the execution with a download since; a deleting rule, a mark whose time came through the dispatch, the gate at one run, a generic repository, one in the Maven 2 layout (keep the newest two, the latest-version lookup), an instance-wide rule, disable-all with a queued and a running run; the kept latest version with its reasons in the items and the report, the exception after Keep | integration | about 25 s with two replica starts | 11 npm versions and 11 files of a few hundred bytes at most |
-| [test/integration/ociremote/cleanup_test.go](../../test/integration/ociremote/cleanup_test.go): a rule on a remote OCI repository previews, marks and removes the older of two cached tags; the shared layer stays, the other tag is served from the cache with its manifest as lead file, the removed tag is fetched again | integration | about 15 s with one replica start | two images of a few hundred bytes |
+| [test/integration/ociremote/cleanup_test.go](../../test/integration/ociremote/cleanup_test.go), [test/integration/ollamaremote/cleanup_test.go](../../test/integration/ollamaremote/cleanup_test.go): a rule on a remote OCI or Ollama repository previews, marks and removes the older of two cached tags; the scheduled figure counts the marked tag's manifest; the shared layer stays, the other tag is served from the cache with its manifest as lead file, the removed tag is fetched again | integration | about 10 to 20 s each with one replica start | two images or models of a few hundred bytes |
 
 ## The screens
 

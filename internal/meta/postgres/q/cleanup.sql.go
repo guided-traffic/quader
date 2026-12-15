@@ -80,7 +80,13 @@ SELECT m.name::text AS name, m.digest, COALESCE(m.subject, '\x'::bytea)::bytea A
   FROM oci_manifests m
   LEFT JOIN oci_references r ON r.repo_id = m.repo_id AND r.name = m.name AND r.manifest = m.digest
  WHERE m.repo_id = $1::bigint AND m.name = ANY($2::text[])
- ORDER BY m.name, m.digest, r.target
+UNION ALL
+SELECT m.name::text, m.digest, '\x'::bytea, COALESCE(r.target, '\x'::bytea)::bytea,
+       (CASE r.kind WHEN 'child' THEN 'manifest' ELSE COALESCE(r.kind, '') END)::text
+  FROM ollama_manifests m
+  LEFT JOIN ollama_references r ON r.repo_id = m.repo_id AND r.name = m.name AND r.manifest = m.digest
+ WHERE m.repo_id = $1::bigint AND m.name = ANY($2::text[])
+ ORDER BY 1, 2, 4
 `
 
 type CleanupCachedManifestsParams struct {
@@ -96,7 +102,9 @@ type CleanupCachedManifestsRow struct {
 	Kind    string
 }
 
-// The manifest rows of the image names with their subject (a referrer's), and the references each names.
+// The manifest rows of the names with their subject (an OCI referrer's), and the references each names: `manifest` an OCI index's child
+// or an Ollama list's (`child`, a model stored as a blob of the name, Q-OLL-8), `blob` a config or a layer. A repository is of one
+// format, so one branch answers.
 func (q *Queries) CleanupCachedManifests(ctx context.Context, arg CleanupCachedManifestsParams) ([]CleanupCachedManifestsRow, error) {
 	rows, err := q.db.Query(ctx, cleanupCachedManifests, arg.RepoID, arg.Names)
 	if err != nil {
@@ -121,6 +129,27 @@ func (q *Queries) CleanupCachedManifests(ctx context.Context, arg CleanupCachedM
 		return nil, err
 	}
 	return items, nil
+}
+
+const cleanupCachedOllamaManifestsDelete = `-- name: CleanupCachedOllamaManifestsDelete :execrows
+DELETE FROM ollama_manifests
+ WHERE repo_id = $1::bigint AND name = $2::text AND digest = ANY($3::bytea[])
+`
+
+type CleanupCachedOllamaManifestsDeleteParams struct {
+	RepoID  int64
+	Name    string
+	Digests [][]byte
+}
+
+// The rows of the manifests a removal of an Ollama remote's tags takes, with their references: the format's storage hook keeps a
+// remote's rows (it is a local repository's, formats/ollama.md R-OLL-005), so the removal that takes their items drops them (Q-OLL-64).
+func (q *Queries) CleanupCachedOllamaManifestsDelete(ctx context.Context, arg CleanupCachedOllamaManifestsDeleteParams) (int64, error) {
+	result, err := q.db.Exec(ctx, cleanupCachedOllamaManifestsDelete, arg.RepoID, arg.Name, arg.Digests)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const cleanupCachedTagEntries = `-- name: CleanupCachedTagEntries :many
@@ -173,16 +202,19 @@ func (q *Queries) CleanupCachedTagEntries(ctx context.Context, arg CleanupCached
 
 const cleanupCachedTagUnits = `-- name: CleanupCachedTagUnits :many
 
-SELECT t.id, t.package_id, t.name::text AS name, t.version, t.sort_key, COALESCE(t.prerelease, false)::boolean AS prerelease,
-       (extract(epoch FROM t.created_at) * 1000000)::bigint AS created_us,
+SELECT t.id::bigint AS id, t.package_id::bigint AS package_id, t.name::text AS name, t.version::text AS version, t.sort_key::bytea AS sort_key,
+       COALESCE(t.prerelease, false)::boolean AS prerelease, (extract(epoch FROM t.created_at) * 1000000)::bigint AS created_us,
        e.path::text AS lead_path, e.blob_sha256 AS digest,
        COALESCE((extract(epoch FROM (SELECT max(s.last_download_at)
                                         FROM items i JOIN item_download_stats s ON s.item_id = i.id
                                        WHERE i.repo_id = e.repo_id AND i.blob_sha256 = e.blob_sha256
                                          AND i.trashed_at IS NULL)) * 1000000)::bigint, 0)::bigint AS last_download_us
-  FROM oci_remote_tags t
+  FROM (SELECT o.id, o.package_id, o.name, o.version, o.sort_key, o.prerelease, o.created_at FROM oci_remote_tags o
+         WHERE o.package_id = ANY($1::bigint[])
+        UNION ALL
+        SELECT l.id, l.package_id, l.name, l.version, l.sort_key, l.prerelease, l.created_at FROM ollama_remote_tags l
+         WHERE l.package_id = ANY($1::bigint[])) t
   JOIN remote_cache_entries e ON e.id = -t.id
- WHERE t.package_id = ANY($1::bigint[])
  ORDER BY t.package_id, t.id
 `
 
@@ -199,14 +231,14 @@ type CleanupCachedTagUnitsRow struct {
 	LastDownloadUs int64
 }
 
-// A remote OCI repository's cached tags (formats/oci.md R-OCI-036, Q-OCI-342): a rule's unit there is a tag the repository lists, a
-// metadata cache entry `<name>/_tags/<tag>` with no version row, named by the negative id of its entry as the listing names it. Its
-// removal is the cache's: the entry, and the manifests and blobs of its image no other cached tag of the name reaches (internal/cleanup
-// ocicache.go).
-// The tags of image names a remote OCI repository lists (the view oci_remote_tags: fetched by a client, or the repository is a mirror,
-// never an attachment tag) with what the conditions read: the tag's order, its fetch date where a version's creation stands, its entry's
-// path and document, and its last download: the latest of the repository's items that hold the document (the manifest pulled by the
-// tag or by its digest, Q-OCI-222).
+// A remote OCI or Ollama repository's cached tags (formats/oci.md R-OCI-036, Q-OCI-342; formats/ollama.md Q-OLL-64): a rule's unit
+// there is a tag the repository lists, a metadata cache entry `<name>/_tags/<tag>` with no version row, named by the negative id of its
+// entry as the listing names it. Its removal is the cache's: the entry, and the manifests and blobs of its image no other cached tag of
+// the name reaches (internal/cleanup cachedtags.go).
+// The tags of names a remote OCI or Ollama repository lists (the views oci_remote_tags and ollama_remote_tags: fetched by a client, or
+// the repository is a mirror, never an attachment tag; a package is of one repository, so one branch answers) with what the conditions
+// read: the tag's order, its fetch date where a version's creation stands, its entry's path and document, and its last download: the
+// latest of the repository's items that hold the document (the manifest pulled by the tag or by its digest, Q-OCI-222).
 func (q *Queries) CleanupCachedTagUnits(ctx context.Context, packageIds []int64) ([]CleanupCachedTagUnitsRow, error) {
 	rows, err := q.db.Query(ctx, cleanupCachedTagUnits, packageIds)
 	if err != nil {

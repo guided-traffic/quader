@@ -11,12 +11,14 @@ import {
   itemVersion,
   keptReasonText,
   newDraft,
+  packageColumn,
   ruleSentence,
   runOutcome,
   scheduleOf,
   scheduleText,
   skippedRepositories,
   unitOf,
+  versionColumn,
 } from './cleanup-model';
 
 const repo = { kind: 'repository', repository: 'web/npm-internal' } as const;
@@ -50,6 +52,13 @@ describe('The cleanup rules in words and as a form (R-STOR-037, R-STOR-038)', ()
       'Schedules for deletion: not downloaded for 180\u00a0days, all but the newest 5\u00a0versions of each package, pre-releases only',
     );
     expect(conditionTexts({ olderThanDays: 1, keepNewest: 1 }, 'tag')).toEqual(['older than 1\u00a0day', 'all but the newest tag of each image']);
+    // An Ollama model is named by its tags, as its screens name it (formats/ollama.md R-OLL-018, api-and-ui.md Q-UI-2151).
+    expect(unitOf(['ollama'])).toBe('model-tag');
+    expect(conditionTexts({ keepNewest: 1 }, 'model-tag')).toEqual(['all but the newest tag of each model']);
+    expect(conditionTexts({ keepNewest: 3 }, 'model-tag')).toEqual(['all but the newest 3\u00a0tags of each model']);
+    expect([packageColumn('model-tag'), versionColumn('model-tag')]).toEqual(['Model', 'Tag']);
+    expect([packageColumn('tag'), packageColumn('file'), packageColumn('version'), versionColumn('version')]).toEqual(['Image', 'File', 'Package', 'Version']);
+    expect(keptReasonText({ kind: 'latest', detail: '' }, 'model-tag')).toBe('The newest tag of its model');
     expect(ruleSentence(cleanupRule({ action: 'delete', spec: { conditions: { notInCurrentMajor: true } } }), 'version')).toBe(
       'Deletes: not in the current major version',
     );

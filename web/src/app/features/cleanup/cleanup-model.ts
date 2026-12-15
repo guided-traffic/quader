@@ -84,13 +84,36 @@ export function capsOfAll(formats: readonly string[]): ConditionCaps {
   };
 }
 
-/** What a rule's unit is called: an image's tag (OCI), a file (a format without versions), else a version. */
-export type CleanupUnit = 'version' | 'tag' | 'file';
+/**
+ * What a rule's unit is called: an image's tag (OCI), a model's tag (Ollama, whose screens name a model by its tags, formats/ollama.md
+ * R-OLL-018; api-and-ui.md Q-UI-2151), a file (a format without versions), else a version.
+ */
+export type CleanupUnit = 'version' | 'tag' | 'model-tag' | 'file';
 
 export function unitOf(formats: readonly string[]): CleanupUnit {
   if (formats.length === 1 && formats[0] === 'oci') return 'tag';
+  if (formats.length === 1 && formats[0] === 'ollama') return 'model-tag';
   if (formats.length > 0 && formats.every((f) => !capsOf(f).versioned)) return 'file';
   return 'version';
+}
+
+/** The heading of the column that names a unit's package: the image, the model, the file or the package. */
+export function packageColumn(unit: CleanupUnit): string {
+  switch (unit) {
+    case 'tag':
+      return $localize`:@@cleanup.col.image:Image`;
+    case 'model-tag':
+      return $localize`:@@cleanup.col.model:Model`;
+    case 'file':
+      return $localize`:@@cleanup.col.file:File`;
+    default:
+      return $localize`:@@cleanup.col.package:Package`;
+  }
+}
+
+/** The heading of the column that names a unit's version: a tag or a version (a file has none). */
+export function versionColumn(unit: CleanupUnit): string {
+  return unit === 'tag' || unit === 'model-tag' ? $localize`:@@cleanup.col.tag:Tag` : $localize`:@@cleanup.col.version:Version`;
 }
 
 /** "1 day", "180 days". */
@@ -104,6 +127,7 @@ export function units(n: number, unit: CleanupUnit): string {
   const count = n.toLocaleString(locale());
   switch (unit) {
     case 'tag':
+    case 'model-tag':
       return n === 1 ? $localize`:@@cleanup.unit.tag-one:1\u00a0tag` : $localize`:@@cleanup.unit.tag-other:${count}:count:\u00a0tags`;
     case 'file':
       return n === 1 ? $localize`:@@cleanup.unit.file-one:1\u00a0file` : $localize`:@@cleanup.unit.file-other:${count}:count:\u00a0files`;
@@ -141,14 +165,18 @@ export function conditionTexts(c: CleanupConditions, unit: CleanupUnit): string[
     out.push(
       unit === 'tag'
         ? $localize`:@@cleanup.cond.keep-newest-tags-one:all but the newest tag of each image`
-        : $localize`:@@cleanup.cond.keep-newest-one:all but the newest version of each package`,
+        : unit === 'model-tag'
+          ? $localize`:@@cleanup.cond.keep-newest-model-tags-one:all but the newest tag of each model`
+          : $localize`:@@cleanup.cond.keep-newest-one:all but the newest version of each package`,
     );
   } else if (c.keepNewest) {
     const n = units(c.keepNewest, unit);
     out.push(
       unit === 'tag'
         ? $localize`:@@cleanup.cond.keep-newest-tags:all but the newest ${n}:units: of each image`
-        : $localize`:@@cleanup.cond.keep-newest:all but the newest ${n}:units: of each package`,
+        : unit === 'model-tag'
+          ? $localize`:@@cleanup.cond.keep-newest-model-tags:all but the newest ${n}:units: of each model`
+          : $localize`:@@cleanup.cond.keep-newest:all but the newest ${n}:units: of each package`,
     );
   }
   if (c.notInCurrentMajor) out.push($localize`:@@cleanup.cond.not-current-major:not in the current major version`);
@@ -311,6 +339,7 @@ export function keptReasonText(r: CleanupKeptReason, unit: CleanupUnit): string 
   switch (r.kind) {
     case 'latest':
       if (unit === 'tag') return $localize`:@@cleanup.reason.latest-tag:The newest tag of its image`;
+      if (unit === 'model-tag') return $localize`:@@cleanup.reason.latest-model-tag:The newest tag of its model`;
       if (unit === 'file') return $localize`:@@cleanup.reason.latest-module:The latest version of its module`;
       return $localize`:@@cleanup.reason.latest:The latest version of its package`;
     case 'exception':

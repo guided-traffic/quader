@@ -13,13 +13,15 @@ import { answer } from './answer';
  */
 
 /** The rules, each with the run the seed gives it. */
-interface SeedRule {
+export interface SeedRule {
   readonly scope: string;
   readonly body: Record<string, unknown>;
   readonly run: 'apply' | 'preview';
 }
 
-const repo = (project: string, key: string): string => `/api/v1/projects/${project}/repositories/${key}/cleanup-rules`;
+/** The address of a repository's rules. */
+export const rulesOf = (project: string, key: string): string => `/api/v1/projects/${project}/repositories/${key}/cleanup-rules`;
+const repo = rulesOf;
 
 /** The rule of npm-internal whose marks are deleted 14 days after each: the version list shows the date. */
 export const npmRule = { repository: 'npm-internal', key: 'stale-versions', package: malwarePackage.name } as const;
@@ -34,14 +36,23 @@ export const debRule = { repository: longDebKey, key: 'old-agents' } as const;
 /** The instance-wide rule of the admin area. */
 export const instanceRule = { key: 'stale-everywhere' } as const;
 
-function rules(): readonly SeedRule[] {
-  // A date weeks ahead, at 03:00 UTC: the one-time rule that deletes never runs while the seed's instance lives.
+/** A date weeks ahead, at 03:00 UTC: a one-time rule that deletes never runs while the seed's instance lives. */
+export function weeksAhead(): Date {
   const later = new Date(Date.now() + 40 * 86_400_000);
   later.setUTCHours(3, 0, 0, 0);
-  // The schedules' hour, twelve hours from the seed: a rule that ran by its schedule during a render pass took the place of the seed's
-  // run, and the tab showed "0 versions scheduled" (CI ran across 02:30 UTC on 2026-12-14, the hour the rules had fixed). The pictures
-  // mask the hour.
-  const hour = (new Date().getUTCHours() + 12) % 24;
+  return later;
+}
+
+/**
+ * The schedules' hour, twelve hours from the seed: a rule that ran by its schedule during a render pass took the place of the seed's run,
+ * and the tab showed "0 versions scheduled" (CI ran across 02:30 UTC on 2026-12-14, the hour the rules had fixed). The pictures mask the
+ * hour.
+ */
+export const scheduleHour = (): number => (new Date().getUTCHours() + 12) % 24;
+
+function rules(): readonly SeedRule[] {
+  const later = weeksAhead();
+  const hour = scheduleHour();
   return [
     {
       scope: repo(mainProject, npmRule.repository),
@@ -162,7 +173,12 @@ function asSeeded(rule: { nextRunAt: string | null }, runs: readonly { kind: str
  * again. After the content: the rules mark the seed's versions.
  */
 export async function seedCleanup(admin: Api): Promise<void> {
-  for (const r of rules()) {
+  await seedRules(admin, rules());
+}
+
+/** Seeds rules as {@link seedCleanup} does: a format's file adds its own (ollama-cleanup.ts). */
+export async function seedRules(admin: Api, seeded: readonly SeedRule[]): Promise<void> {
+  for (const r of seeded) {
     const what = `cleanup rule ${r.body['key'] as string}`;
     const at = `${r.scope}/${r.body['key'] as string}`;
     const found = await admin.get(at);

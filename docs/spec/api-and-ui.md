@@ -14584,6 +14584,8 @@ description are **Advanced settings**, every help is behind its info sign.
   a restore, for an administrator to decide", "Named by the npm tag next", "The newest version in bookworm/main/amd64", "Named by the
   branch or tag main". The editor's preview has the same fold for its first 20
   ([Q-UI-2136](#q-ui-2136--a-runs-kept-versions-are-a-count-in-its-outcome-and-a-fold-in-its-details)).
+- **The unit's words** follow the format: an image's tag ("Image", "Tag"), a model's tag of Ollama ("Model", "Tag",
+  [Q-UI-2151](#q-ui-2151--an-ollama-rules-unit-is-a-models-tag)), a generic file, else a package's version.
 - **The badge Deletion scheduled** with the time of the deletion on every format's version list, opened item and version page, its tooltip
   naming the rule and when it was scheduled; **Keep** beside it for a reader who may delete the version (`CLEANUP_KEEP_ACT`). A version
   several repositories hold shows each one's mark beside it in **Details › Repositories**; a generic file shows its mark as the fact
@@ -41082,6 +41084,25 @@ the API's English sentence stood on a German screen.
 | (c) No sentence, an empty list | Nothing to translate | An empty answer reads as "the upstream has nothing" |
 
 **Choice:** (a). **Applied in the spec:** R-UI-214, [remote-curation.md](remote-curation.md) R-CUR-018.
+
+### Q-UI-2151 · An Ollama rule's unit is a model's tag
+
+Status: **Decided by the development agent** on 2026-12-15 (SW-35) — selected from the options below; it stands until the owner objects.
+Built: `unitOf`, `packageColumn` and `versionColumn` of [cleanup-model.ts](../../web/src/app/features/cleanup/cleanup-model.ts); unit test
+"R-STOR-038 says a rule as one sentence" of `cleanup-model.spec.ts`; renders `cleanup-tab-ollama-cache`, `cleanup-rule-ollama-cache*`.
+
+Context: the screens of the cleanup rules (R-UI-282) name a unit by its format: an OCI image's tag ("Image", "Tag", "all but the newest tag
+of each image"), a file, else a version of a package. An Ollama repository's screens name a model and its tags (formats/ollama.md R-OLL-018),
+so a rule there read "all but the newest version of each package" over a table of a "Package" and its "Version", now that a remote's tags are
+selected (storage.md R-STOR-039).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A unit of its own, a model's tag: "Model" and "Tag", "tags", "all but the newest tag of each model", "The newest tag of its model" (chosen) | The words of the model's own screens; four sentences more | One more case in the words |
+| (b) OCI's unit, "Image" and "Tag" | No new sentence | An Ollama model is no image |
+| (c) A version of a package, as before | Nothing to change | Words no other screen of Ollama uses |
+
+**Choice:** (a). The heading of the marks stays "Versions scheduled for deletion", as for an image's tags.
 
 ## What this does not cover
 

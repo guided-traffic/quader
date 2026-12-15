@@ -91,12 +91,16 @@ DELETE FROM storage_limit_state WHERE scope = sqlc.arg(scope)::text AND scope_id
 
 -- name: RepositoryScheduledBytes :one
 -- The gross bytes the repository's scheduled deletions would free (storage.md R-STOR-041, R-STOR-029): the untrashed files of the
--- versions and files its cleanup rules hold marked, each once, through the marks' and the items' indexes.
+-- versions and files its cleanup rules hold marked, and the manifest item a marked cached tag of a remote OCI or Ollama repository names,
+-- as a local tag's mark counts its tag item (Q-STOR-802); each file once, through the marks' and the items' indexes.
 SELECT COALESCE(sum(i.size), 0)::bigint AS bytes
   FROM items i
  WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.kind = 'file' AND i.trashed_at IS NULL
    AND (i.id IN (SELECT m.item_id FROM cleanup_marks m WHERE m.repo_id = sqlc.arg(repo_id)::bigint AND m.item_id IS NOT NULL)
-     OR i.version_id IN (SELECT m.version_id FROM cleanup_marks m WHERE m.repo_id = sqlc.arg(repo_id)::bigint AND m.version_id IS NOT NULL));
+     OR i.version_id IN (SELECT m.version_id FROM cleanup_marks m WHERE m.repo_id = sqlc.arg(repo_id)::bigint AND m.version_id IS NOT NULL)
+     OR i.path IN (SELECT e.tag_name || '/_manifests/sha256:' || encode(e.blob_sha256, 'hex')
+                     FROM cleanup_marks m JOIN remote_cache_entries e ON e.id = m.entry_id
+                    WHERE m.repo_id = sqlc.arg(repo_id)::bigint AND m.entry_id IS NOT NULL));
 
 -- name: CapacityStateRecorded :many
 -- The capacity guard's state quota-watch last recorded ('warning', 'limit' or 'none'); no row is none. :many, so the caller never

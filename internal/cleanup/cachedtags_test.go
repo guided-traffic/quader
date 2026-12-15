@@ -8,8 +8,8 @@ import (
 	"time"
 )
 
-// The selection over a remote OCI repository's cached tags and what their removal keeps (formats/oci.md Q-OCI-342): unit, milliseconds,
-// no data.
+// The selection over a remote OCI or Ollama repository's cached tags and what their removal keeps (formats/oci.md Q-OCI-342,
+// formats/ollama.md Q-OLL-64): unit, milliseconds, no data.
 
 // dg is the digest of a name, a stand-in for a manifest's or a blob's.
 func dg(s string) digest { return sha256.Sum256([]byte(s)) }
@@ -139,7 +139,7 @@ func itemPaths(name string, manifests []string, blobs []string) []string {
 func TestR_STOR_039_ARemovedCachedTagTakesOnlyWhatNoOtherCachedTagReaches(t *testing.T) {
 	const n = "acme/app"
 	two := func() *cacheGraph {
-		g := newCacheGraph()
+		g := newCacheGraph(layoutOf(t, "oci"))
 		g.image(n, "m1", "c1", "shared", "only1")
 		g.image(n, "m2", "c2", "shared", "only2")
 		g.tag(1, n, "1.0", "m1")
@@ -148,7 +148,8 @@ func TestR_STOR_039_ARemovedCachedTagTakesOnlyWhatNoOtherCachedTagReaches(t *tes
 	}
 	t.Run("the tag's manifest and the blobs no other image of the name names", func(t *testing.T) {
 		g := two()
-		entries, got := g.removal(n, map[int64]bool{1: true})
+		r := g.removal(n, map[int64]bool{1: true})
+		entries, got := r.entries, r.paths
 		if !slices.Equal(entries, []int64{1}) {
 			t.Errorf("entries %v, want [1]", entries)
 		}
@@ -162,7 +163,8 @@ func TestR_STOR_039_ARemovedCachedTagTakesOnlyWhatNoOtherCachedTagReaches(t *tes
 	t.Run("a manifest another tag names stays, and its blobs", func(t *testing.T) {
 		g := two()
 		g.tag(3, n, "latest", "m1")
-		entries, got := g.removal(n, map[int64]bool{1: true})
+		r := g.removal(n, map[int64]bool{1: true})
+		entries, got := r.entries, r.paths
 		if !slices.Equal(entries, []int64{1}) || len(got) != 0 {
 			t.Errorf("entries %v paths %v, want the entry alone", entries, got)
 		}
@@ -170,13 +172,13 @@ func TestR_STOR_039_ARemovedCachedTagTakesOnlyWhatNoOtherCachedTagReaches(t *tes
 	t.Run("a manifest fetched by its digest alone keeps the blobs it names", func(t *testing.T) {
 		g := two()
 		g.image(n, "pinned", "c1")
-		_, got := g.removal(n, map[int64]bool{1: true})
+		got := g.removal(n, map[int64]bool{1: true}).paths
 		if want := itemPaths(n, []string{"m1"}, []string{"only1"}); !slices.Equal(got, want) {
 			t.Errorf("paths %v, want %v", got, want)
 		}
 	})
 	t.Run("an index takes the children no other tag reaches", func(t *testing.T) {
-		g := newCacheGraph()
+		g := newCacheGraph(layoutOf(t, "oci"))
 		g.image(n, "amd64", "ca", "la")
 		g.image(n, "arm64", "cb", "lb")
 		g.image(n, "index")
@@ -184,7 +186,7 @@ func TestR_STOR_039_ARemovedCachedTagTakesOnlyWhatNoOtherCachedTagReaches(t *tes
 		ix.children = []digest{dg("amd64"), dg("arm64")}
 		g.tag(1, n, "1.0", "index")
 		g.tag(2, n, "1.0-amd64", "amd64")
-		_, got := g.removal(n, map[int64]bool{1: true})
+		got := g.removal(n, map[int64]bool{1: true}).paths
 		if want := itemPaths(n, []string{"index", "arm64"}, []string{"cb", "lb"}); !slices.Equal(got, want) {
 			t.Errorf("paths %v, want %v", got, want)
 		}
@@ -198,7 +200,8 @@ func TestR_STOR_039_ARemovedCachedTagTakesOnlyWhatNoOtherCachedTagReaches(t *tes
 		subject := dg("m1")
 		g.manifest(n, dg("sig")).subject = &subject
 		g.tag(9, n, attachmentPrefix+hex.EncodeToString(subject[:])+".sig", "sig")
-		entries, got := g.removal(n, map[int64]bool{1: true})
+		r := g.removal(n, map[int64]bool{1: true})
+		entries, got := r.entries, r.paths
 		if !slices.Equal(entries, []int64{1, 9}) {
 			t.Errorf("entries %v, want the tag and its signature's tag", entries)
 		}
@@ -209,7 +212,7 @@ func TestR_STOR_039_ARemovedCachedTagTakesOnlyWhatNoOtherCachedTagReaches(t *tes
 	t.Run("an item the eviction keeps stays with what it names", func(t *testing.T) {
 		g := two()
 		g.items[manifestPath(n, dg("m1"))] = cacheItem{size: 1, kept: true}
-		_, got := g.removal(n, map[int64]bool{1: true})
+		got := g.removal(n, map[int64]bool{1: true}).paths
 		if len(got) != 0 {
 			t.Errorf("paths %v, want none: an examination names the manifest", got)
 		}
@@ -225,7 +228,7 @@ func TestR_STOR_039_ARemovedCachedTagTakesOnlyWhatNoOtherCachedTagReaches(t *tes
 		g := two()
 		g.image("other", "m1", "c1")
 		g.tag(5, "other", "1.0", "m1")
-		_, got := g.removal(n, map[int64]bool{1: true, 5: true})
+		got := g.removal(n, map[int64]bool{1: true, 5: true}).paths
 		for _, p := range got {
 			if p[:len(n)] != n {
 				t.Errorf("the removal of %s takes %s", n, p)
@@ -245,4 +248,142 @@ func TestR_STOR_039_ARemovedCachedTagTakesOnlyWhatNoOtherCachedTagReaches(t *tes
 			}
 		}
 	})
+}
+
+// unranked is the key of an Ollama tag, a string the format does not rank (formats/ollama.md Q-OLL-17, Q-OLL-59).
+func unranked(tag string) []byte { return append(append([]byte{0x00}, tag...), 0x00, 0x01) }
+
+func TestR_STOR_039_ARuleSelectsARemoteOllamaRepositorysCachedTagsByItsConditions(t *testing.T) {
+	model := func(entry int64, tag string, fetchedDaysAgo, pulledDaysAgo int) Unit {
+		u := cachedTag(entry, tag, fetchedDaysAgo, pulledDaysAgo)
+		u.Package, u.SortKey = "library/qwen3", unranked(tag)
+		return u
+	}
+	tags := []Unit{
+		model(21, "0.6b", 200, 150),
+		model(22, "1.7b", 120, 2),   // pulled two days ago
+		model(23, "latest", 90, 90), // fetched last: the newest string, the name's latest
+		model(24, "4b", 100, -1),    // never pulled
+	}
+	cases := []struct {
+		name string
+		cond Conditions
+		want []string
+		held []string
+	}{
+		{"keep the newest two by their fetch: no tag is ranked", Conditions{KeepNewest: 2}, []string{"1.7b", "0.6b"}, nil},
+		{"the fetch date stands where a version's creation does", Conditions{OlderThanDays: 110}, []string{"1.7b", "0.6b"}, nil},
+		{"the tag fetched last is the latest whatever its name", Conditions{NotDownloadedForDays: 30}, []string{"4b", "0.6b"}, []string{"latest"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			ev, err := newEval(Spec{Conditions: c.cond}, NoFormat{}, now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			sel, held := ev.Package(tags, nil, nil)
+			var got, gotHeld []string
+			for _, u := range sel {
+				got = append(got, u.Version)
+			}
+			for _, h := range held {
+				gotHeld = append(gotHeld, h.Version)
+			}
+			if !slices.Equal(got, c.want) || !slices.Equal(gotHeld, c.held) {
+				t.Errorf("selected %v held %v, want %v and %v", got, gotHeld, c.want, c.held)
+			}
+		})
+	}
+}
+
+// list adds an Ollama model list of the name whose children are models stored as blobs of the name (Q-OLL-8): each child's item is
+// `_blobs/<child>` of size 2, its config and layers blob items of size 10.
+func (g *cacheGraph) list(name, l string, children map[string][]string) {
+	ls := g.manifest(name, dg(l))
+	g.items[manifestPath(name, dg(l))] = cacheItem{size: 1}
+	for c, blobs := range children {
+		ls.children = append(ls.children, dg(c))
+		ch := g.manifest(name, dg(c))
+		g.items[blobPath(name, dg(c))] = cacheItem{size: 2}
+		for _, b := range blobs {
+			ch.blobs = append(ch.blobs, dg(b))
+			g.items[blobPath(name, dg(b))] = cacheItem{size: 10}
+		}
+	}
+}
+
+func TestR_STOR_039_ARemovedOllamaTagTakesOnlyWhatNoOtherCachedTagReaches(t *testing.T) {
+	const n = "library/qwen3"
+	two := func() *cacheGraph {
+		g := newCacheGraph(layoutOf(t, "ollama"))
+		g.image(n, "m1", "c1", "template", "gguf1")
+		g.image(n, "m2", "c2", "template", "gguf2")
+		g.tag(1, n, "0.6b", "m1")
+		g.tag(2, n, "1.7b", "m2")
+		return g
+	}
+	t.Run("the model's manifest and the blobs no other model of the name names, and its row", func(t *testing.T) {
+		g := two()
+		r := g.removal(n, map[int64]bool{1: true})
+		if want := itemPaths(n, []string{"m1"}, []string{"c1", "gguf1"}); !slices.Equal(r.entries, []int64{1}) || !slices.Equal(r.paths, want) {
+			t.Errorf("entries %v paths %v, want [1] and %v", r.entries, r.paths, want)
+		}
+		if !slices.Equal(r.manifests, []digest{dg("m1")}) {
+			t.Errorf("the rows that go: %v, want m1's", r.manifests)
+		}
+		if size, freed := g.size(n, dg("m1")), g.freed(n, 1); size != 31 || freed != 21 {
+			t.Errorf("size %d freed %d, want the model's 31 and the 21 the removal takes", size, freed)
+		}
+	})
+	t.Run("a list takes its children, stored as blobs, and their blobs", func(t *testing.T) {
+		g := two()
+		g.list(n, "multi", map[string][]string{"llamacpp": {"cl", "gguf3", "template"}, "mlx": {"cm", "tensor"}})
+		g.tag(3, n, "multi", "multi")
+		r := g.removal(n, map[int64]bool{3: true})
+		want := itemPaths(n, []string{"multi"}, []string{"llamacpp", "mlx", "cl", "gguf3", "cm", "tensor"})
+		if !slices.Equal(r.paths, want) {
+			t.Errorf("paths %v, want %v (the template another model names stays)", r.paths, want)
+		}
+		if len(r.manifests) != 3 {
+			t.Errorf("the rows that go: %d, want the list's and its two children's", len(r.manifests))
+		}
+		if size := g.size(n, dg("multi")); size != 1+2*2+5*10 {
+			t.Errorf("the list holds %d bytes, want its manifest, its two children and their five blobs: 55", size)
+		}
+	})
+	t.Run("a child another list names stays", func(t *testing.T) {
+		g := two()
+		g.list(n, "multi", map[string][]string{"llamacpp": {"cl", "gguf3"}})
+		g.list(n, "multi2", map[string][]string{"llamacpp": {"cl", "gguf3"}})
+		g.tag(3, n, "multi", "multi")
+		g.tag(4, n, "multi-copy", "multi2")
+		if r := g.removal(n, map[int64]bool{3: true}); !slices.Equal(r.paths, itemPaths(n, []string{"multi"}, nil)) {
+			t.Errorf("paths %v, want the list's manifest alone", r.paths)
+		}
+	})
+	t.Run("a row whose item the expiry took holds nothing", func(t *testing.T) {
+		g := two()
+		g.image(n, "expired", "gguf1")
+		delete(g.items, manifestPath(n, dg("expired")))
+		if r := g.removal(n, map[int64]bool{1: true}); !slices.Equal(r.paths, itemPaths(n, []string{"m1"}, []string{"c1", "gguf1"})) {
+			t.Errorf("paths %v, want gguf1 with m1: no stored manifest names it", r.paths)
+		}
+	})
+	t.Run("a tag shaped like an attachment is a tag like any other", func(t *testing.T) {
+		g := two()
+		subject := dg("m1")
+		g.tag(9, n, attachmentPrefix+hex.EncodeToString(subject[:]), "m2")
+		if r := g.removal(n, map[int64]bool{1: true}); !slices.Equal(r.entries, []int64{1}) {
+			t.Errorf("entries %v, want the removed tag alone", r.entries)
+		}
+	})
+}
+
+func layoutOf(t *testing.T, format string) cacheLayout {
+	t.Helper()
+	l, ok := cacheLayoutFor(format)
+	if !ok {
+		t.Fatalf("no cache layout for %s", format)
+	}
+	return l
 }

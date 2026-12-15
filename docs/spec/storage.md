@@ -3888,7 +3888,9 @@ asked before the project's.
   cause in the status code (Q-STOR-7).
 - **Nothing is deleted at a limit,** and no quota starts a cleanup. A quota below what is held is accepted; uploads are refused until the
   figure is below it. The repository's page says so when the repository or its project holds 80 % of its quota or more, and links to
-  its tab Cleanup with the bytes its scheduled deletions would free (`GET …/repositories/{repoKey}/storage-quota`, `scheduledBytes`).
+  its tab Cleanup with the bytes its scheduled deletions would free (`GET …/repositories/{repoKey}/storage-quota`, `scheduledBytes`: the
+  files of the marked versions and files, and the manifest a marked cached tag of a remote names,
+  [Q-STOR-802](#q-stor-802--the-scheduled-figure-counts-a-marked-cached-tags-manifest-as-a-local-tags-mark-counts-its-tag)).
 - **A project above its quota through its remotes.** A remote's cache fill is never refused and counts (Q-STOR-575), so a project can
   hold more than its quota; `cachedBytes` of the project's quota read says how much of its figure its remotes' caches hold, and the
   project's settings say that cached content took it there.
@@ -7266,7 +7268,7 @@ Priority: **P1** · Covers: RET-003, RET-004, RET-005, RET-006, RET-007, RET-008
   lead item through the item store (`RemoveIn`) with the actor `system:cleanup`; the format's storage hook updates its documents and
   writes its journal entries; `gc` frees the content after `storage.gc.grace_period` and the backup hold. An OCI version is its tag: the
   tag goes, the manifest stays until its own retention ([formats/oci.md](formats/oci.md) R-OCI-018) and a workload pinned by digest keeps
-  pulling. A remote OCI repository's cached tag goes as the cache evicts it (R-STOR-039).
+  pulling. A remote OCI or Ollama repository's cached tag goes as the cache evicts it (R-STOR-039).
 
 What each format declares ([ADR-331](../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules), package W82-B):
 
@@ -7299,8 +7301,10 @@ Priority: **P1** · Covers: RET-009, RET-010
 - The unit of a format with package names is the version (`package_versions`); its files are the items linked to it and its lead
   item. The unit of a format without package names (generic) is each file: age, downloads and path patterns apply, the conditions of
   versions and package or version patterns answer `422 not_applicable`, and a path pattern on a format with versions does too.
-- **A remote OCI repository's tags** are cache entries, not version rows ([formats/oci.md](formats/oci.md) R-OCI-036). There the unit is
-  each tag the repository lists ([Q-OCI-342](formats/oci.md#q-oci-342--a-rule-on-a-remote-oci-repository-selects-the-tags-it-lists-and-removes-them-as-the-cache-evicts)):
+- **A remote OCI or Ollama repository's tags** are cache entries, not version rows ([formats/oci.md](formats/oci.md) R-OCI-036,
+  [formats/ollama.md](formats/ollama.md) R-OLL-018). There the unit is each tag the repository lists
+  ([Q-OCI-342](formats/oci.md#q-oci-342--a-rule-on-a-remote-oci-repository-selects-the-tags-it-lists-and-removes-them-as-the-cache-evicts),
+  [Q-OLL-64](formats/ollama.md#q-oll-64--a-rule-on-a-remote-ollama-repository-cleans-its-cached-tags-as-ocis-are-cleaned)):
   the conditions read the tag's order as a version's, the fetch of its stored tag document where a version's creation stands, and the
   last pull of its manifest by the tag or by its digest where a version's last download stands; the protections of R-STOR-038 hold (the
   image name's latest tag, a tag a person kept). A mark and an exception name the tag's cache entry
@@ -7323,15 +7327,28 @@ Priority: **P1** · Covers: RET-009, RET-010
   | | a file an examination row names, and the image scanning's database in use (R-STOR-045) |
 
   A blob another repository or item also holds loses only this repository's item; its content stays. The preview and the run name the
-  tag as `version`, its image as `package`; an item's `sizeBytes` is what the cache holds of the tag's image, its `bytesFreed` what its
-  removal alone frees (content nothing else holds), and the run's `bytes` and `bytesFreed` add them up. Built on 2026-12-15 (SW-19): [ocicache.go](../../internal/cleanup/ocicache.go),
-  [cleanup.sql](../../internal/meta/postgres/queries/cleanup.sql) `CleanupCachedTag*`, migration 00278; unit
+  tag as `version`, its image or model as `package`; an item's `sizeBytes` is what the cache holds of the tag's content, its `bytesFreed`
+  what its removal alone frees (content nothing else holds), and the run's `bytes` and `bytesFreed` add them up. Ollama's cache has the
+  same layout and graph; where it differs:
+
+  | | OCI | Ollama |
+  |---|---|---|
+  | Listed tags | `oci_remote_tags` | `ollama_remote_tags`; no tag is ranked, so the newest fetch is the latest and `keepNewest` counts by fetch date |
+  | A list's child | an index's child, a manifest item | a model stored as the blob `<name>/_blobs/<digest>` (formats/ollama.md Q-OLL-8), taken as a manifest |
+  | Attachments | the referrers and attachment tags of a removed manifest go with it | none; a tag `sha256-<hex>` is a tag |
+  | Manifest rows | the storage hook drops them with the manifest's item | the removal drops them (the hook keeps a remote's); a row whose item the unused-cache expiry took holds nothing |
+
+  Built on 2026-12-15 (SW-19, OCI; SW-35, Ollama): [cachedtags.go](../../internal/cleanup/cachedtags.go),
+  [cleanup.sql](../../internal/meta/postgres/queries/cleanup.sql) `CleanupCached*`, migration 00278; unit
   `TestR_STOR_039_ARuleSelectsARemoteOCIRepositorysCachedTagsByItsConditions`,
-  `TestR_STOR_039_ARemovedCachedTagTakesOnlyWhatNoOtherCachedTagReaches` (milliseconds), integration
-  `TestR_STOR_039_ARuleCleansARemoteOCIRepositorysCachedTags` (area `ociremote`, about 15 s with its replica's start, two images of a few hundred bytes).
+  `TestR_STOR_039_ARemovedCachedTagTakesOnlyWhatNoOtherCachedTagReaches`,
+  `TestR_STOR_039_ARuleSelectsARemoteOllamaRepositorysCachedTagsByItsConditions`,
+  `TestR_STOR_039_ARemovedOllamaTagTakesOnlyWhatNoOtherCachedTagReaches` (milliseconds), integration
+  `TestR_STOR_039_ARuleCleansARemoteOCIRepositorysCachedTags` (area `ociremote`) and
+  `TestR_STOR_039_ARuleCleansARemoteOllamaRepositorysCachedTags` (area `ollamaremote`), each about 10 to 20 s with its replica's start,
+  two images or models of a few hundred bytes.
 - **Which remotes a rule cleans.** A remote whose fill writes version rows is cleaned as a local repository: Ansible, Debian, Go, Helm,
-  Hugging Face, Maven, npm, NuGet, PyPI and Terraform; a generic remote's units are its files; OCI's are its cached tags. A remote Ollama
-  repository's tags are cache entries a rule does not select (H-3691).
+  Hugging Face, Maven, npm, NuGet, PyPI and Terraform; a generic remote's units are its files; OCI's and Ollama's are their cached tags.
 
 ### R-STOR-040 · Runs, scheduling, limits and concurrency
 Priority: **P1** · Covers: RET-011, RET-012, RET-018
@@ -14864,6 +14881,25 @@ R-HA-054, [operations-and-observability.md](operations-and-observability.md) R-O
 [formats/huggingface.md](formats/huggingface.md) R-HF-036. Tests: unit `TestR_STOR_022_AMoveJournalsTheRemovalOfItsSource`; integration
 `TestR_STOR_019_CopyAndMove` (`files`: a move between repositories and a rename over a file, each replayed).
 
+### Q-STOR-802 · The scheduled figure counts a marked cached tag's manifest as a local tag's mark counts its tag
+
+Status: **Decided by the development agent** on 2026-12-15 (SW-35) — selected from the options below; it stands until the owner objects.
+Built: `RepositoryScheduledBytes` of [quota.sql](../../internal/meta/postgres/queries/quota.sql); integration
+`TestR_STOR_039_ARuleCleansARemoteOCIRepositorysCachedTags` (area `ociremote`) and `TestR_STOR_039_ARuleCleansARemoteOllamaRepositorysCachedTags`
+(area `ollamaremote`) read `scheduledBytes` after the mark and after the execution.
+
+Context: `scheduledBytes` (R-STOR-029) summed the files of the marked versions and files; a mark on a remote OCI or Ollama repository's
+cached tag names its cache entry (formats/oci.md Q-OCI-343), which owns no file, so a remote's figure left its marked tags out. Only the
+repository page's quota line of a local repository shows the figure; a remote's is the API's answer.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The live item of the manifest the marked tag names, each item once (chosen) | The measure of a local tag, whose version's file is its tag item, the manifest's bytes; one indexed read in the statement every quota read runs | Says less than the execution frees: the layers only that tag reaches |
+| (b) What the tag's removal alone frees (the graph's `bytesFreed`) | The bytes the execution frees | A graph read per name at every read of the figure; another measure than a local tag's |
+| (c) Nothing | Nothing to build | A remote's scheduled deletions are invisible |
+
+**Choice:** (a). Two marked tags of one digest count their manifest once; a rule's run report names each tag's `bytesFreed` (R-STOR-042).
+
 ## What this does not cover
 
 ### H-11 · Object-store principals bypass Quader's authorization and integrity checks
@@ -14931,8 +14967,8 @@ confidential files of projects apart; closing it then means answering a hit no s
 ### H-2577 · A remote OCI repository's tags are not selected by a cleanup rule
 
 **Closed on 2026-12-15** by SW-19: a rule's unit in a remote OCI repository is each tag it lists, removed as the cache evicts it
-(R-STOR-039, [formats/oci.md](formats/oci.md) Q-OCI-342, `TestR_STOR_039_ARuleCleansARemoteOCIRepositorysCachedTags`). A remote
-Ollama repository's tags stay unselected (H-3691).
+(R-STOR-039, [formats/oci.md](formats/oci.md) Q-OCI-342, `TestR_STOR_039_ARuleCleansARemoteOCIRepositorysCachedTags`); Ollama's
+followed with SW-35 (H-3691).
 
 Stage: R-STOR-039. Subject: every remote OCI repository with a cleanup rule. A remote's tags are cache entries (R-OCI-036), not rows of
 `package_versions`, so the engine finds no version of an image name in such a repository and a rule there selects nothing; the images
@@ -15142,6 +15178,9 @@ content depends on it, the word is the only effect. What would end it: a stored 
 by the copy.
 
 ### H-3691 · A remote Ollama repository's tags are not selected by a cleanup rule
+
+**Closed on 2026-12-15** by SW-35: a rule's unit in a remote Ollama repository is each tag it lists, removed as the cache evicts it
+(R-STOR-039, [formats/ollama.md](formats/ollama.md) Q-OLL-64, `TestR_STOR_039_ARuleCleansARemoteOllamaRepositorysCachedTags`).
 
 Stage: R-STOR-039. Subject: every remote Ollama repository with a cleanup rule. Its tags are cache entries
 (`ollama_remote_tags`, [formats/ollama.md](formats/ollama.md)), not rows of `package_versions`, so a rule there selects nothing and the

@@ -40,6 +40,7 @@ import { LinkDownloads, seedFileLinks, seedForeignFileLinks } from './file-links
 import { seedOllamaKeys } from './ollama';
 import { seedSizes } from './sizes';
 import { seedCleanup } from './cleanup';
+import { seedOllamaCacheTags, seedOllamaCleanup } from './ollama-cleanup';
 import { seedProperties } from './properties';
 import { seedOutboundProxies } from './outbound-proxies';
 import { seedTrash } from './trash';
@@ -123,6 +124,8 @@ export default async function setup(): Promise<void> {
     seedSignatures();
     // A few cleanup rules and their runs, after the content they mark: no run deletes (storage.md R-STOR-037 to R-STOR-042).
     await seedCleanup(admin);
+    // A remote Ollama repository's rules, after its two cached tags (ollama-cleanup.ts, R-STOR-039).
+    await seedOllamaCleanup(admin);
     // The claims and reservations of the section Names, after the power user's publishes under them (R-UI-087, Q-UI-1730).
     await seedNames(admin);
     // A name published under a reservation and a package of five owners (R-API-048), after the reservations they lie under.
@@ -250,6 +253,8 @@ async function publishAsPowerUser(browser: Browser): Promise<LinkDownloads> {
     try {
       await seedContent(context.request, edge, value);
       await seedCachedVersions(context.request, edge, value);
+      // A second cached tag of the remote model, pulled after the first while its source stands (ollama-cleanup.ts).
+      await seedOllamaCacheTags(context.request, value);
       await seedDebDocs(context.request, value);
       await seedDeprecations(context.request, value);
       await seedFacts(context.request, edge, value);

@@ -6181,7 +6181,8 @@ rule on it selected nothing, while the owner's answer to O2 of W-82 lets a rule 
 | (c) Refuse a rule on a remote OCI repository | Nothing to build | Against O2: the operator's way to bound such a cache stays the unused-cache expiry alone |
 
 **Choice:** (a). A removed manifest's attachment tags (R-SIG-024) go with it; a remote keeps no trash can (R-STOR-045); a mirror fetches
-a removed tag again on its next pass (R-REPO-050). **Applied:** [ocicache.go](../../../internal/cleanup/ocicache.go); tests in R-STOR-039.
+a removed tag again on its next pass (R-REPO-050). **Applied:** [cachedtags.go](../../../internal/cleanup/cachedtags.go), which cleans a remote
+Ollama repository's tags as well ([ollama.md](ollama.md) Q-OLL-64); tests in R-STOR-039.
 
 ### Q-OCI-343 · A mark and an exception on a cached tag name its cache entry
 

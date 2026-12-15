@@ -980,12 +980,12 @@ func (x *executor) removeUnits(ctx context.Context, tx meta.Tx, qs *q.Queries, r
 	return nil
 }
 
-// removeSelected removes the selected units in tx: a remote OCI repository's cached tags the way its cache's eviction does
+// removeSelected removes the selected units in tx: a remote OCI or Ollama repository's cached tags the way its cache's eviction does
 // (removeCached); every other unit through the item store as one deletion of the trash can each, restored as a whole (storage.md
 // Q-STOR-745, Q-STOR-748), a system repository's files never the trash's.
 func (x *executor) removeSelected(ctx context.Context, tx meta.Tx, qs *q.Queries, rm Remover, repo repository.Repository, sel []Unit) error {
-	if cachedTags(repo) {
-		return removeCached(ctx, tx, qs, rm, repo, sel)
+	if layout, ok := cacheLayoutOf(repo); ok {
+		return removeCached(ctx, tx, qs, rm, repo, layout, sel)
 	}
 	for _, u := range sel {
 		paths, err := x.pathsOf(ctx, qs, []Unit{u})

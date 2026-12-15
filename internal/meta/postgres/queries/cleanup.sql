@@ -466,26 +466,29 @@ SELECT e.id::text AS id, e.repo_id, COALESCE(e.version_id, -e.entry_id, 0)::bigi
 -- name: CleanupExceptionDelete :execrows
 DELETE FROM cleanup_exceptions WHERE id = sqlc.arg(id)::text::uuid AND rule_id = sqlc.arg(rule_id)::text::uuid;
 
--- A remote OCI repository's cached tags (formats/oci.md R-OCI-036, Q-OCI-342): a rule's unit there is a tag the repository lists, a
--- metadata cache entry `<name>/_tags/<tag>` with no version row, named by the negative id of its entry as the listing names it. Its
--- removal is the cache's: the entry, and the manifests and blobs of its image no other cached tag of the name reaches (internal/cleanup
--- ocicache.go).
+-- A remote OCI or Ollama repository's cached tags (formats/oci.md R-OCI-036, Q-OCI-342; formats/ollama.md Q-OLL-64): a rule's unit
+-- there is a tag the repository lists, a metadata cache entry `<name>/_tags/<tag>` with no version row, named by the negative id of its
+-- entry as the listing names it. Its removal is the cache's: the entry, and the manifests and blobs of its image no other cached tag of
+-- the name reaches (internal/cleanup cachedtags.go).
 
 -- name: CleanupCachedTagUnits :many
--- The tags of image names a remote OCI repository lists (the view oci_remote_tags: fetched by a client, or the repository is a mirror,
--- never an attachment tag) with what the conditions read: the tag's order, its fetch date where a version's creation stands, its entry's
--- path and document, and its last download: the latest of the repository's items that hold the document (the manifest pulled by the
--- tag or by its digest, Q-OCI-222).
-SELECT t.id, t.package_id, t.name::text AS name, t.version, t.sort_key, COALESCE(t.prerelease, false)::boolean AS prerelease,
-       (extract(epoch FROM t.created_at) * 1000000)::bigint AS created_us,
+-- The tags of names a remote OCI or Ollama repository lists (the views oci_remote_tags and ollama_remote_tags: fetched by a client, or
+-- the repository is a mirror, never an attachment tag; a package is of one repository, so one branch answers) with what the conditions
+-- read: the tag's order, its fetch date where a version's creation stands, its entry's path and document, and its last download: the
+-- latest of the repository's items that hold the document (the manifest pulled by the tag or by its digest, Q-OCI-222).
+SELECT t.id::bigint AS id, t.package_id::bigint AS package_id, t.name::text AS name, t.version::text AS version, t.sort_key::bytea AS sort_key,
+       COALESCE(t.prerelease, false)::boolean AS prerelease, (extract(epoch FROM t.created_at) * 1000000)::bigint AS created_us,
        e.path::text AS lead_path, e.blob_sha256 AS digest,
        COALESCE((extract(epoch FROM (SELECT max(s.last_download_at)
                                         FROM items i JOIN item_download_stats s ON s.item_id = i.id
                                        WHERE i.repo_id = e.repo_id AND i.blob_sha256 = e.blob_sha256
                                          AND i.trashed_at IS NULL)) * 1000000)::bigint, 0)::bigint AS last_download_us
-  FROM oci_remote_tags t
+  FROM (SELECT o.id, o.package_id, o.name, o.version, o.sort_key, o.prerelease, o.created_at FROM oci_remote_tags o
+         WHERE o.package_id = ANY(sqlc.arg(package_ids)::bigint[])
+        UNION ALL
+        SELECT l.id, l.package_id, l.name, l.version, l.sort_key, l.prerelease, l.created_at FROM ollama_remote_tags l
+         WHERE l.package_id = ANY(sqlc.arg(package_ids)::bigint[])) t
   JOIN remote_cache_entries e ON e.id = -t.id
- WHERE t.package_id = ANY(sqlc.arg(package_ids)::bigint[])
  ORDER BY t.package_id, t.id;
 
 -- name: CleanupCachedTagEntries :many
@@ -497,13 +500,21 @@ SELECT e.id::bigint AS id, e.tag_name::text AS name, e.tag::text AS tag, e.path:
  ORDER BY e.id;
 
 -- name: CleanupCachedManifests :many
--- The manifest rows of the image names with their subject (a referrer's), and the references each names.
+-- The manifest rows of the names with their subject (an OCI referrer's), and the references each names: `manifest` an OCI index's child
+-- or an Ollama list's (`child`, a model stored as a blob of the name, Q-OLL-8), `blob` a config or a layer. A repository is of one
+-- format, so one branch answers.
 SELECT m.name::text AS name, m.digest, COALESCE(m.subject, '\x'::bytea)::bytea AS subject, COALESCE(r.target, '\x'::bytea)::bytea AS target,
        COALESCE(r.kind, '')::text AS kind
   FROM oci_manifests m
   LEFT JOIN oci_references r ON r.repo_id = m.repo_id AND r.name = m.name AND r.manifest = m.digest
  WHERE m.repo_id = sqlc.arg(repo_id)::bigint AND m.name = ANY(sqlc.arg(names)::text[])
- ORDER BY m.name, m.digest, r.target;
+UNION ALL
+SELECT m.name::text, m.digest, '\x'::bytea, COALESCE(r.target, '\x'::bytea)::bytea,
+       (CASE r.kind WHEN 'child' THEN 'manifest' ELSE COALESCE(r.kind, '') END)::text
+  FROM ollama_manifests m
+  LEFT JOIN ollama_references r ON r.repo_id = m.repo_id AND r.name = m.name AND r.manifest = m.digest
+ WHERE m.repo_id = sqlc.arg(repo_id)::bigint AND m.name = ANY(sqlc.arg(names)::text[])
+ ORDER BY 1, 2, 4;
 
 -- name: CleanupCachedItems :many
 -- The live manifest and blob items of the image names with what their removal frees: shared is set when another item, or a cache entry
@@ -527,6 +538,12 @@ SELECT i.id, i.path::text AS path, i.blob_sha256 AS digest, COALESCE(i.size, 0):
  WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.parent_path IN (SELECT folder FROM folders)
    AND i.kind = 'file' AND i.trashed_at IS NULL
  ORDER BY i.path;
+
+-- name: CleanupCachedOllamaManifestsDelete :execrows
+-- The rows of the manifests a removal of an Ollama remote's tags takes, with their references: the format's storage hook keeps a
+-- remote's rows (it is a local repository's, formats/ollama.md R-OLL-005), so the removal that takes their items drops them (Q-OLL-64).
+DELETE FROM ollama_manifests
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND digest = ANY(sqlc.arg(digests)::bytea[]);
 
 -- name: CleanupCachedTagsDelete :execrows
 -- The tag entries a removal takes, every variant of each, in the transaction that removes their images' items; their marks and

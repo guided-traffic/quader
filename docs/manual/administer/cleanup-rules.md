@@ -32,8 +32,8 @@ The newest version of every package, a version an npm tag names, the newest vers
 A Hugging Face remote keeps every commit a branch or tag names, and a version withheld since a restore waits for an administrator.
 On a local repository a deleted version goes to the trash can and is removed for good after its retention (14 days by default).
 On a remote repository a deleted version is fetched again on the next request, unless the upstream no longer has it.
-On a remote OCI repository a rule deletes cached tags: a tag's image layers go only where no other cached tag of the image uses them.
-A remote Ollama repository's tags are not cleaned by a rule; **Remove cached content no client used** bounds that cache.
+On a remote OCI or Ollama repository a rule deletes cached tags: a tag's layers go only where no other cached tag of the image or model
+uses them.
 
 ## Scheduled deletions
 

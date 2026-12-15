@@ -16080,7 +16080,7 @@ export interface components {
             usedBytes: number;
             /**
              * Format: int64
-             * @description The gross bytes of the files its cleanup rules hold marked for a scheduled deletion (R-STOR-041), which their execution would free.
+             * @description The gross bytes of the files its cleanup rules hold marked for a scheduled deletion (R-STOR-041), and of the manifest each marked cached tag of a remote names (storage.md Q-STOR-802), which their execution would free.
              */
             scheduledBytes: number;
             /** @description `usedBytes` is at or above `quotaBytes`. */

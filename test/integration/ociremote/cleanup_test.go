@@ -15,14 +15,15 @@ import (
 // TestR_STOR_039_ARuleCleansARemoteOCIRepositorysCachedTags: a cleanup rule on a remote OCI repository selects its cached tags (storage.md
 // R-STOR-039, formats/oci.md Q-OCI-342). Of two cached tags of one image name that share a layer, `keepNewest: 1` selects the older one: the
 // preview names it with the bytes of its image, a run marks it and its version page carries the mark (R-STOR-041), the execution removes
-// its entry, its manifest and the layer only it names, and keeps the shared layer. The other tag is still served from the cache, its page
+// its entry, its manifest and the layer only it names, and keeps the shared layer. The repository's scheduled figure counts the marked
+// tag's manifest until the execution (Q-STOR-802). The other tag is still served from the cache, its page
 // shows its manifest's properties (Q-STOR-799), and a pull of the removed tag fetches it again from the upstream. Integration, about
 // 15 s with its replica's start, two images of a few hundred bytes.
 func TestR_STOR_039_ARuleCleansARemoteOCIRepositorysCachedTags(t *testing.T) {
 	e := newEnv(t, options{})
 	const name, cfg, layer = "acme/clean", "application/vnd.oci.image.config.v1+json", "application/vnd.oci.image.layer.v1.tar"
 	shared := ocistub.Layer{MediaType: layer, Data: []byte("a layer both tags name")}
-	_, old := e.stub.PutLayers(name, "1.0", cfg, []byte(`{"v":"1.0"}`), shared, ocistub.Layer{MediaType: layer, Data: []byte("only 1.0")})
+	oldManifest, old := e.stub.PutLayers(name, "1.0", cfg, []byte(`{"v":"1.0"}`), shared, ocistub.Layer{MediaType: layer, Data: []byte("only 1.0")})
 	e.stub.PutLayers(name, "2.0", cfg, []byte(`{"v":"2.0"}`), shared, ocistub.Layer{MediaType: layer, Data: []byte("only 2.0")})
 	rep := e.st.Start(t, testenv.ReplicaOptions{
 		Name: "all-1", Role: "all", DialOverride: e.dial,
@@ -86,6 +87,15 @@ func TestR_STOR_039_ARuleCleansARemoteOCIRepositorysCachedTags(t *testing.T) {
 	if c, _ := page("1.0")["cleanup"].(map[string]any); c == nil || c["rule"] != "older-tags" {
 		t.Fatalf("the marked tag's page carries no mark: %v", page("1.0")["cleanup"])
 	}
+	scheduled := func() int64 {
+		t.Helper()
+		return num(api("GET", "/api/v1/projects/"+testenv.DefaultProject+"/repositories/"+rAnon+"/storage-quota", nil, 200)["scheduledBytes"])
+	}
+	manifestSize := e.st.Number(`SELECT i.size FROM items i JOIN repositories r ON r.id = i.repo_id WHERE r.key = $1 AND i.path = $2`,
+		rAnon, name+"/_manifests/"+oldManifest)
+	if got := scheduled(); manifestSize <= 0 || got != manifestSize {
+		t.Errorf("the scheduled figure is %d bytes, want the marked tag's manifest of %d", got, manifestSize)
+	}
 
 	run = wait(api("POST", rules+"/older-tags/execute", nil, 202)["id"].(string))
 	if run["status"] != "completed" || num(run["removed"]) != 1 {
@@ -99,6 +109,9 @@ func TestR_STOR_039_ARuleCleansARemoteOCIRepositorysCachedTags(t *testing.T) {
 	}
 	if n := e.itemCount(rAnon, name+"/_blobs/"+old[0]); n != 1 {
 		t.Error("the shared layer went with the removed tag")
+	}
+	if got := scheduled(); got != 0 {
+		t.Errorf("the scheduled figure is %d bytes after the execution, want 0", got)
 	}
 
 	before := e.stub.Counts()

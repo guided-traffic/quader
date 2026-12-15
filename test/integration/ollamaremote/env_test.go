@@ -48,6 +48,12 @@ type tenv struct {
 // the replica starts, as quader migrate writes the presets of the project upstream: without the repository service's creation hook.
 func newEnv(t *testing.T, written ...string) *tenv {
 	t.Helper()
+	return newEnvWith(t, nil, written...)
+}
+
+// newEnvWith is newEnv with further settings of the replica.
+func newEnvWith(t *testing.T, replicaEnv []string, written ...string) *tenv {
+	t.Helper()
 	ss, err := stubkit.NewSelfSigned("ollamaremote", ollamastub.LoopbackHosts...)
 	if err != nil {
 		t.Fatal(err)
@@ -76,7 +82,7 @@ func newEnv(t *testing.T, written ...string) *tenv {
 	for _, key := range written {
 		e.st.Repository(key, "remote", "ollama", `{"remote":{"url":"`+e.registry()+`"}}`)
 	}
-	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: "all-1", Role: "all", DialOverride: e.run.DialOverride()})
+	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: "all-1", Role: "all", DialOverride: e.run.DialOverride(), Env: replicaEnv})
 	return e
 }
 

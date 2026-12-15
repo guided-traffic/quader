@@ -44,6 +44,8 @@ import {
   unitOf,
   units,
   whenText,
+  packageColumn,
+  versionColumn,
 } from './cleanup-model';
 import { CleanupExceptions, CleanupKept, CleanupMarks, CleanupRuns } from './cleanup-tables';
 
@@ -250,10 +252,8 @@ export class CleanupRulePage {
 
   protected readonly sampleColumns = computed<readonly TableColumn[]>(() => [
     ...(this.scope().kind === 'instance' ? [{ id: 'repository', label: $localize`:@@cleanup.col.repository:Repository` }] : []),
-    this.unit() === 'file'
-      ? { id: 'package', label: $localize`:@@cleanup.col.file:File`, wrap: true }
-      : { id: 'package', label: this.unit() === 'tag' ? $localize`:@@cleanup.col.image:Image` : $localize`:@@cleanup.col.package:Package`, wrap: true },
-    ...(this.unit() === 'file' ? [] : [{ id: 'version', label: this.unit() === 'tag' ? $localize`:@@cleanup.col.tag:Tag` : $localize`:@@cleanup.col.version:Version` }]),
+    { id: 'package', label: packageColumn(this.unit()), wrap: true },
+    ...(this.unit() === 'file' ? [] : [{ id: 'version', label: versionColumn(this.unit()) }]),
     { id: 'size', label: $localize`:@@cleanup.col.size:Size`, numeric: true },
     { id: 'created', label: $localize`:@@cleanup.col.created:Stored` },
     { id: 'downloaded', label: $localize`:@@cleanup.col.downloaded:Last download` },
