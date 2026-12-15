@@ -261,6 +261,7 @@ Read-Only:
 - `private_addresses` (Boolean) Whether a remote of a format without package names (generic) may connect to the private ranges (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10`, `fc00::/7`, their IPv4-mapped and NAT64 forms), checked on every connection; `allow_cidrs` does not lift it, and a refused address is 502 `egress_denied` (R-GENERIC-033). Such a format stores `false` by default. Only a holder of `repositories:write-config` sets `true`; a project's Owner keeps a stored `true` only while `url` and `extraHosts` stay, otherwise 422 `outbound_path_restricted`. `null` for every other format, whose remote reaches them as R-REPO-038 says; a value there is 422 `not_applicable`.
 - `read_timeout_ms` (Number)
 - `source_network` (String) An IPv4 or IPv6 CIDR prefix; each replica binds its upstream connections to the first of its own interface addresses inside it (Q-REPO-9). Stored as the network. A prefix that holds a single address is saved with the warning `source_network_single_address`; a value that is not a prefix is `422 invalid_source_network`.
+- `sources` (Attributes) The remote's access to the sources its upstream's documents name on other hosts (Terraform's module locations, formats/terraform.md R-TF-017, Q-TF-105 to Q-TF-107). Every member is returned for a format whose catalog entry fetches such sources (Terraform); `null` for every other format, where a value is 422 `not_applicable`. Each credential is a secret field given as `{"value": …}`, sealed at once and read back as `{"set": true}`; a `secretRef` is refused (422 `invalid_secret`). Without a member a source is fetched anonymous; an SSH host without a pinned key is not fetched. `{"set": true}` keeps the SSH key only while `knownHosts` names no new host, and the S3 key only while no extra host with `sendCredentials` is added (422 `secret_value_required`, Q-REPO-503). (see [below for nested schema](#nestedatt--repository--remote--sources))
 - `syncs` (Attributes) The downloads a remote repository keeps in sync (`remote.syncs`, remote-curation.md R-CUR-020, R-CUR-027): configuration, which `repositories:write-config` and the project's Owner set. The syncs themselves are set up through `…/download-syncs` by the holders of `manage`. (see [below for nested schema](#nestedatt--repository--remote--syncs))
 - `url` (String) The upstream base URL (NuGet: the service index URL): absolute `http` or `https`, without user information, a query (a lone `?` included) or a fragment (422 `invalid_upstream_url`, Q-REPO-195). Stored normalized: scheme and host in lower case, the default port removed, an empty path as `/`. Required unless the format proposes an upstream. A plain `http` URL is saved with the warning `plain_http_upstream`.
 - `username` (String) Sent with `basic`; ignored with `bearer`. It must not contain a colon.
@@ -350,6 +351,45 @@ Read-Only:
 
 - `mode` (String)
 - `name` (String) The outbound proxy of mode `named`; absent for the other modes.
+
+
+<a id="nestedatt--repository--remote--sources"></a>
+### Nested Schema for `repository.remote.sources`
+
+Read-Only:
+
+- `gcs` (Attributes) (see [below for nested schema](#nestedatt--repository--remote--sources--gcs))
+- `s3` (Attributes) (see [below for nested schema](#nestedatt--repository--remote--sources--s3))
+- `ssh` (Attributes) (see [below for nested schema](#nestedatt--repository--remote--sources--ssh))
+
+<a id="nestedatt--repository--remote--sources--gcs"></a>
+### Nested Schema for `repository.remote.sources.gcs`
+
+Read-Only:
+
+- `service_account_key_secret_ref` (String) The reference of serviceAccountKey, if it is one.
+- `service_account_key_set` (Boolean) Whether the server holds a sealed value of serviceAccountKey.
+
+
+<a id="nestedatt--repository--remote--sources--s3"></a>
+### Nested Schema for `repository.remote.sources.s3`
+
+Read-Only:
+
+- `access_key_id` (String)
+- `secret_access_key_secret_ref` (String) The reference of secretAccessKey, if it is one.
+- `secret_access_key_set` (Boolean) Whether the server holds a sealed value of secretAccessKey.
+
+
+<a id="nestedatt--repository--remote--sources--ssh"></a>
+### Nested Schema for `repository.remote.sources.ssh`
+
+Read-Only:
+
+- `known_hosts` (String) The host keys Quader pins, in OpenSSH's known_hosts form: one `<host>[,<host>…] <type> <base64 key>` per line, a host as a name, an address or `[host]:port`. Hashed names, wildcards, negations, `@cert-authority` and `@revoked` are refused; at most 100 entries. An SSH host it does not name is not fetched (502 `foreign_host_denied`), and one that shows another key is refused (502 `upstream_ssh_host_key_refused`); there is no trust on first use. Stored canonical, without comments.
+- `private_key_secret_ref` (String) The reference of privateKey, if it is one.
+- `private_key_set` (Boolean) Whether the server holds a sealed value of privateKey.
+
 
 
 <a id="nestedatt--repository--remote--syncs"></a>

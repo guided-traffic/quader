@@ -120,6 +120,8 @@ export function repositoryConflictFields(nodes: readonly SettingNode[]): (pointe
         return { label: $localize`:@@upstream.client-certificate:Client certificate`, show: (v) => (v ? String(v) : $localize`:@@upstream.client-certificate.none:None`) };
       case '/remote/headers':
         return { label: $localize`:@@upstream.headers:Custom headers`, secret: true };
+      case '/remote/sources':
+        return { label: $localize`:@@upstream.sources:Access to module sources`, secret: true };
       case '/remote/mode':
         return { label: $localize`:@@mirror.field.mode:Mode`, show: (v) => remoteModeLabel(String(v)) };
       case '/remote/mirror/discovery':

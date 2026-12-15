@@ -2918,6 +2918,30 @@ const createStates: Screen[] = [
 ];
 
 /**
+ * The creation form of a Terraform remote with its Upstream details open at **Access to module sources** (formats/terraform.md R-TF-017,
+ * Q-TF-105 to Q-TF-107): the SSH key, the host keys, the S3 key and the service account's key, empty; then the host keys and an S3 key
+ * typed. Nothing is created.
+ */
+async function* terraformSourcesForm(page: Page): AsyncGenerator<string> {
+  await expect(page.locator('main h1')).toBeVisible();
+  await chooseProject(page);
+  await page.locator('main #class-remote').check();
+  await expect(page.locator('main #f-remote-url')).toHaveValue('https://registry.terraform.io/');
+  await page.locator('main quader-upstream-settings quader-disclosure.upstream-details button.inline-toggle').click();
+  const sources = page.locator('main quader-source-access');
+  await expect(sources).toBeVisible();
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  await sources.scrollIntoViewIfNeeded();
+  yield 'source-access';
+  await page.locator('main #f-remote-sources-ssh-knownHosts').fill(
+    'git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl',
+  );
+  await page.locator('main #f-remote-sources-s3-accessKeyId').fill('AKID' + 'EXAMPLE');
+  await page.locator('main #f-remote-sources-s3-secretAccessKey').fill('render-example-secret');
+  yield 'source-access-filled';
+}
+
+/**
  * The creation form of a Terraform repository (formats/terraform.md R-TF-013): the plain path, a local repository asks nothing else; a
  * remote offers the two public registries, the Terraform Registry with the sentence of its terms (R-TF-018); a virtual asks its members
  * and the repository that takes publishes (R-TF-020).
@@ -2925,6 +2949,8 @@ const createStates: Screen[] = [
 const terraformCreate: Screen[] = [
   { id: 'new-terraform-local', path: `/ui/projects/${mainProject}/repositories/new/terraform`, kinds: ['power'], walk: createForm('Local'), de: true },
   { id: 'new-terraform-remote', path: `/ui/projects/${mainProject}/repositories/new/terraform`, kinds: ['power'], walk: createForm('Remote'), de: true },
+  // The access to module sources in its Upstream details (R-TF-017, Q-TF-105 to Q-TF-107): empty, then filled.
+  { id: 'new-terraform-remote-sources', path: `/ui/projects/${mainProject}/repositories/new/terraform`, kinds: ['power'], walk: terraformSourcesForm, de: true },
   // In the project of the seeded Terraform repositories, so the members offered are its local repository and its remote.
   { id: 'new-terraform-virtual', path: `/ui/projects/${otherProject}/repositories/new/terraform`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
   // A Hugging Face local holds the models its clients upload (formats/huggingface.md R-HF-020): the plain form.

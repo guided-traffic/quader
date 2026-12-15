@@ -26,6 +26,10 @@ const (
 // that answer nor the upstream is needed once the archive is stored. An archive whose fill did not know the subdirectory carries none.
 const PropertySubdirectory = "terraform.subdirectory"
 
+// PropertyUnencryptedSource is the property of a remote's module archive that Quader fetched over HTTP without TLS, because the
+// upstream's download answer named it so (Q-TF-109): "true". The version's details show it; an archive fetched over TLS carries none.
+const PropertyUnencryptedSource = "terraform.unencryptedSource"
+
 // Version is the row of a stored version and its files.
 type Version struct {
 	RepoID int64

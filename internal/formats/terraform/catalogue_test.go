@@ -107,7 +107,7 @@ func TestR_CUR_029_AModuleVersionIsDownloadedByItsStoredArchive(t *testing.T) {
 	if _, ok, err := (remoteAdapter{}).VersionProbe(ctx, u, "terraform-aws-modules/vpc/aws", "9.9.9"); ok || err != nil {
 		t.Errorf("the probe of 9.9.9 = %v %v, want not there", ok, err)
 	}
-	u.docs[LocationPath("terraform-aws-modules/vpc/aws", "5.21.0")] = `{"location":"git::ssh://git@example.com/vpc.git?ref=v5.21.0"}`
+	u.docs[LocationPath("terraform-aws-modules/vpc/aws", "5.21.0")] = `{"location":"./modules/vpc"}`
 	if _, ok, err := (remoteAdapter{}).VersionProbe(ctx, u, "terraform-aws-modules/vpc/aws", "5.21.0"); ok || err != nil {
 		t.Errorf("the probe of a refused source = %v %v, want not there", ok, err)
 	}

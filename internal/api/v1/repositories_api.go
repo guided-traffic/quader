@@ -482,7 +482,9 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 		PatternSubject          string `json:"patternSubject"`
 		// PackageNames is the catalog fact Facts.PackageNames: the format's content has package names; a remote of a format without
 		// them delivers by path sections and refuses what names a package (Q-REPO-545).
-		PackageNames    bool `json:"packageNames"`
+		PackageNames bool `json:"packageNames"`
+		// SourceAccess is the catalog fact Facts.SourceAccess: a remote of the format has remote.sources (formats/terraform.md R-TF-017).
+		SourceAccess    bool `json:"sourceAccess"`
 		PriorityMembers bool `json:"priorityMembers"`
 		PinsAndClaims   bool `json:"pinsAndClaims"`
 		// ChecksumSidecars is the catalog fact Facts.ChecksumSidecars: the format answers and checks checksum files beside a file (R-STOR-010).
@@ -538,7 +540,7 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 			Name: string(d.ID), DisplayName: d.DisplayName, Classes: []string{}, Clients: []client{}, Layout: d.Layout,
 			UpstreamPresets:  presetsOf(d.UpstreamPresets),
 			ProtocolBasePath: d.ProtocolBasePath, DefaultMetadataTTLSeconds: d.DefaultMetadataTTLSeconds,
-			DefaultNotFoundTTLSeconds: d.DefaultNotFoundTTLSeconds, DefaultMaxArtifactBytes: d.DefaultMaxArtifactBytes, PatternSubject: string(d.PatternSubject), PackageNames: d.PackageNames, PathPatterns: d.NoPackageDocument == "",
+			DefaultNotFoundTTLSeconds: d.DefaultNotFoundTTLSeconds, DefaultMaxArtifactBytes: d.DefaultMaxArtifactBytes, PatternSubject: string(d.PatternSubject), PackageNames: d.PackageNames, SourceAccess: d.SourceAccess, PathPatterns: d.NoPackageDocument == "",
 			PriorityMembers: d.PriorityMembers, PinsAndClaims: d.PinsAndClaims, ChecksumSidecars: d.ChecksumSidecars, PassThrough: d.PassThrough, Wiki: d.Wiki, Unlistable: d.Unlistable, SystemOnly: d.SystemOnly, SettingsSchema: json.RawMessage("null"),
 			SignatureKinds: []gen.FormatSignatureKind{},
 		}

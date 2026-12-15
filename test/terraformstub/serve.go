@@ -283,6 +283,11 @@ func (s *Server) serveModuleDownload(w http.ResponseWriter, r *http.Request, ns,
 		return
 	}
 	var loc string
+	if set, ok := s.locationOf(m.path(), ver); ok {
+		w.Header().Set("X-Terraform-Get", set)
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	switch m.source {
 	case sourceArchive:
 		loc = "https://" + r.Host + "/archives/" + m.path() + "/" + ver + ".tar.gz"

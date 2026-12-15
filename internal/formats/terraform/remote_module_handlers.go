@@ -141,7 +141,7 @@ func remoteModuleLocation(ctx context.Context, rq *formats.Request, m Module, ve
 			return "", err
 		}
 	}
-	loc, err := parseLocation(raw)
+	loc, _, err := parseLocation(raw)
 	if err != nil {
 		return "", err
 	}

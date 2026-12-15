@@ -13828,6 +13828,38 @@ would build its own counting reader and its own 413.
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-009 (the `Ingestor` paragraphs); [formats/huggingface.md](spec/formats/huggingface.md)
 R-HF-025, R-HF-038, Q-HF-127.
 
+### ADR-626 · A remote signs an S3 request and mints a Google token itself
+
+**Status:** Decided by the development agent on 2026-12-15 while building LO-112
+([Q-TF-106](spec/formats/terraform.md#q-tf-106--an-s3-object-is-fetched-signed-in-house-or-anonymous),
+[Q-TF-107](spec/formats/terraform.md#q-tf-107--a-gcs-object-is-fetched-over-the-json-api-with-a-token-quader-mints)) — it stands until
+the owner objects.
+
+**Context.** The owner chose on 2026-12-15 that a Terraform remote fetches a module of S3 and of Google Cloud Storage itself, with an
+optional key per remote. R-ARCH-002 keeps the AWS SDK in `internal/blob/s3`; Google's client is not in `go.mod`. A source's request must
+go through the remote's egress address policy, outbound proxy, hop policy and request log like every other request of the remote.
+
+**Decision.** Two small pieces in `internal/proxy/upstream`: Signature Version 4 of one S3 `GET` (the headers `host`,
+`x-amz-content-sha256`, `x-amz-date`, `x-amz-security-token`), and the token of a Google service account, an RS256 JWT of RFC 7523
+exchanged at Google's token endpoint through the remote's exchange client. Both apply to the request's first hop only, as a source
+credential of `internal/outbound` that replaces the remote's credential. Git over SSH is a transport of `internal/outbound` on
+`golang.org/x/crypto/ssh`, already in `go.mod`.
+
+The format contract gains what carries a source's access from the format to the engine and back: `formats.SourceAccess` with
+`AWSKey`, `SignS3`, `SignGCS`, `WithSourceAccess` and `SourceAccessOf`, and the catalog fact `Facts.SourceAccess` that gives a format
+`remote.sources`. These are additions; `ContractVersion` stays 25 (R-ARCH-025), and no other format changes.
+
+**Consequences.** No module joins `go.mod`. The signer is tested against the SDK's signer (a test may import it); the token against a
+stub endpoint that checks the signature. A feature of the SDKs beyond one `GET` (multipart, a profile, instance credentials, workload
+identity) is not offered.
+
+**Alternatives considered.** The AWS SDK's S3 client in the Terraform format: the rule of R-ARCH-002 opened, and its own HTTP client
+outside the remote's policies. `cloud.google.com/go/storage` with `golang.org/x/oauth2/google`: about 30 modules for one `GET`, with
+the same HTTP client problem.
+
+**Spec:** [formats/terraform.md](spec/formats/terraform.md) R-TF-017, Q-TF-105, Q-TF-106, Q-TF-107;
+[architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH-025; [security/terraform.md](security/terraform.md) H-3738.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -18677,10 +18709,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TF
 
-75 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
+82 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
 
 <details>
-<summary>Q-TF: 75 questions</summary>
+<summary>Q-TF: 82 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18756,9 +18788,16 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TF-98](spec/formats/terraform.md#q-tf-98--a-virtual-repositorys-set-is-the-one-of-the-member-its-route-takes) | A virtual repository's set is the one of the member its route takes | Decided by the development agent on 2026-12-14 | (a) The member its route takes for the version, as for the files (R-TF-020); a local member that holds the version without a set shows none | — |
 | [Q-TF-99](spec/formats/terraform.md#q-tf-99--a-held-module-archive-carries-its-subdirectory) | A held module archive carries its subdirectory | Decided by the development agent on 2026-12-15 | (a) The fill writes `terraform.subdirectory` on the archive, a file property of the format's reserved namespace (`""` at the root); the held version's download answer reads it | — |
 | [Q-TF-100](spec/formats/terraform.md#q-tf-100--no-location-outside-quader-reaches-a-client-an-https-archive-is-fetched-and-stored) | No location outside Quader reaches a client; an HTTPS archive is fetched and stored | Decided by the owner on 2026-12-15 for the rule ("Unter keinen Umständen wird ein Client an einen Remote außerhalb von Quader weitergeleitet. Ein Download eines Terraform modules muss durch Quader-interne Daten abgedeckt werden.") | (a) Fetch what can be fetched as the client would (GitHub, an HTTPS archive by `archive=` or its suffix, Git over HTTPS), refuse the rest with `502 terraform_module_source_refused` naming the form | [ADR-623](#adr-623--quader-fetches-a-git-repository-with-a-client-of-its-own-not-a-git-library-or-binary) |
-| [Q-TF-101](spec/formats/terraform.md#q-tf-101--the-version-list-stays-the-upstreams-a-refused-version-is-refused-at-its-download) | The version list stays the upstream's; a refused version is refused at its download | Decided by the development agent building LO-110 | (a) The list stays as it is; the download of a version whose location Quader refuses answers `502 terraform_module_source_refused` | — |
+| [Q-TF-101](spec/formats/terraform.md#q-tf-101--the-version-list-stays-the-upstreams-a-refused-version-is-refused-at-its-download) | The version list stays the upstream's; a refused version is refused at its download | Decided by the owner on 2026-12-15 | (a), the owner's. | — |
 | [Q-TF-102](spec/formats/terraform.md#q-tf-102--quader-fetches-a-git-location-over-smart-http-with-a-client-of-its-own) | Quader fetches a Git location over smart HTTP with a client of its own | Decided by the development agent building LO-110 ([ADR-623](#adr-623--quader-fetches-a-git-repository-with-a-client-of-its-own-not-a-git-library-or-binary)) | (a) A client of Git's smart HTTP, protocol version 2, `ls-refs` and one `fetch` with `deepen 1`, of its own | [ADR-623](#adr-623--quader-fetches-a-git-repository-with-a-client-of-its-own-not-a-git-library-or-binary) |
 | [Q-TF-103](spec/formats/terraform.md#q-tf-103--a-git-ref-is-stored-as-the-commit-it-named-at-the-first-fetch) | A Git ref is stored as the commit it named at the first fetch | Decided by the development agent building LO-110 | (a) The first fetch's commit is the version: its archive is held and served, and the refs document is not read again for it | [ADR-623](#adr-623--quader-fetches-a-git-repository-with-a-client-of-its-own-not-a-git-library-or-binary) |
+| [Q-TF-104](spec/formats/terraform.md#q-tf-104--an-ssh-address-of-github-gitlab-or-bitbucket-is-fetched-over-https) | An SSH address of GitHub, GitLab or Bitbucket is fetched over HTTPS | Decided by the owner on 2026-12-15 | (a) An SSH address of github.com, gitlab.com or bitbucket.org on port 22 is the same repository over HTTPS, fetched as Q-TF-102 | — |
+| [Q-TF-105](spec/formats/terraform.md#q-tf-105--git-over-ssh-with-the-remotes-key-and-a-pinned-host-key) | Git over SSH with the remote's key and a pinned host key | Decided by the owner on 2026-12-15 | (a) Git's protocol version 2 over an SSH transport of `golang.org/x/crypto/ssh` (already in `go.mod`): `git-upload-pack '<path>'` with `GIT_PROTOCOL=version=2`, the same `ls-refs` and `fetch` as Q-TF-102 | [ADR-623](#adr-623--quader-fetches-a-git-repository-with-a-client-of-its-own-not-a-git-library-or-binary), [ADR-626](#adr-626--a-remote-signs-an-s3-request-and-mints-a-google-token-itself) |
+| [Q-TF-106](spec/formats/terraform.md#q-tf-106--an-s3-object-is-fetched-signed-in-house-or-anonymous) | An S3 object is fetched, signed in house or anonymous | Decided by the owner on 2026-12-15 | (a) One `GET` of S3's REST API, signed with Signature Version 4 in house | [ADR-626](#adr-626--a-remote-signs-an-s3-request-and-mints-a-google-token-itself) |
+| [Q-TF-107](spec/formats/terraform.md#q-tf-107--a-gcs-object-is-fetched-over-the-json-api-with-a-token-quader-mints) | A GCS object is fetched over the JSON API with a token Quader mints | Decided by the owner on 2026-12-15 | (a) `GET https://www.googleapis.com/storage/v1/b/<bucket>/o/<object>?alt=media`; the token minted in house from the account's JSON key, an RS256 JWT of RFC 7523 exchanged at `oauth2.googleapis.com/token` | [ADR-626](#adr-626--a-remote-signs-an-s3-request-and-mints-a-google-token-itself) |
+| [Q-TF-108](spec/formats/terraform.md#q-tf-108--a-credential-in-the-location-is-used-for-its-one-fetch-and-never-stored) | A credential in the location is used for its one fetch and never stored | Decided by the owner on 2026-12-15 | (a) The stored download answer holds the location without its credential and `"credentials": true`; the archive's request reads the location from the upstream again and holds it for that request alone | — |
+| [Q-TF-109](spec/formats/terraform.md#q-tf-109--an-http-source-is-fetched-and-the-version-says-it-came-unencrypted) | An HTTP source is fetched, and the version says it came unencrypted | Decided by the owner on 2026-12-15 | (a), the owner's. | — |
+| [Q-TF-110](spec/formats/terraform.md#q-tf-110--mercurial-through-hgwebs-archive-tarxz-and-tarbz2-transcoded) | Mercurial through hgweb's archive; tar.xz and tar.bz2 transcoded | Decided by the owner on 2026-12-15 | (a) `hg::` as hgweb's `/archive/<rev>.tar.gz`, stored without its top directory and `.hg_archival.txt`; `tar.xz` and `tar.bz2` decompressed and stored as `tar.gz` as they arrive | — |
 
 </details>
 

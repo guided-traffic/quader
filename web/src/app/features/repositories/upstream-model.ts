@@ -79,6 +79,79 @@ export interface UpstreamForm {
   readonly clientCertificate: string;
   /** `remote.headers` (R-REPO-036), in their order. */
   readonly headers: readonly UpstreamHeader[];
+  /**
+   * `remote.sources` (formats/terraform.md R-TF-017, Q-TF-105 to Q-TF-107): the access to the sources the upstream's documents name on
+   * other hosts, for a format with `sourceAccess`; null for every other format, which has no such member.
+   */
+  readonly sources: UpstreamSources | null;
+}
+
+/**
+ * `remote.sources` as the form holds it. Each key is write-only, as the password is: the typed text is sent as `{"value": ...}`, a
+ * stored one is kept with `{"set": true}` while nothing is typed, and removed with `null` on request.
+ */
+export interface UpstreamSources {
+  readonly sshKey: SourceSecret;
+  /** `ssh.knownHosts`: the host keys Quader pins, in the form of OpenSSH's known_hosts. */
+  readonly knownHosts: string;
+  readonly s3AccessKeyId: string;
+  readonly s3Secret: SourceSecret;
+  readonly gcsKey: SourceSecret;
+}
+
+/** A secret of `remote.sources`: what was typed, whether the document holds one, and whether to remove it. */
+export interface SourceSecret {
+  readonly typed: string;
+  readonly stored: boolean;
+  readonly clear: boolean;
+}
+
+const NO_SECRET: SourceSecret = { typed: '', stored: false, clear: false };
+
+export const EMPTY_SOURCES: UpstreamSources = {
+  sshKey: NO_SECRET,
+  knownHosts: '',
+  s3AccessKeyId: '',
+  s3Secret: NO_SECRET,
+  gcsKey: NO_SECRET,
+};
+
+/** The form of a stored `remote.sources`: a secret is `{"set": true}` or null. */
+export function sourcesFormOf(v: unknown): UpstreamSources | null {
+  if (typeof v !== 'object' || v === null) return null;
+  const s = v as {
+    ssh?: { privateKey?: unknown; knownHosts?: string };
+    s3?: { accessKeyId?: string; secretAccessKey?: unknown };
+    gcs?: { serviceAccountKey?: unknown };
+  };
+  const secret = (x: unknown): SourceSecret => ({ ...NO_SECRET, stored: typeof x === 'object' && x !== null });
+  return {
+    sshKey: secret(s.ssh?.privateKey),
+    knownHosts: s.ssh?.knownHosts ?? '',
+    s3AccessKeyId: s.s3?.accessKeyId ?? '',
+    s3Secret: secret(s.s3?.secretAccessKey),
+    gcsKey: secret(s.gcs?.serviceAccountKey),
+  };
+}
+
+function secretJson(s: SourceSecret): JsonObject | null {
+  if (s.typed.trim() !== '') return { value: s.typed };
+  return s.stored && !s.clear ? { set: true } : null;
+}
+
+/**
+ * The member `remote.sources` the form writes (R-UI-021): on a create only when something is set, on the settings page always and whole,
+ * so that its merge patch names every member and removes a key with `null`.
+ */
+export function sourcesJson(s: UpstreamSources, write: RemoteWrite): JsonObject | null {
+  const out: JsonObject = {
+    ssh: { privateKey: secretJson(s.sshKey), knownHosts: s.knownHosts.trim() },
+    s3: { accessKeyId: s.s3AccessKeyId.trim(), secretAccessKey: secretJson(s.s3Secret) },
+    gcs: { serviceAccountKey: secretJson(s.gcsKey) },
+  };
+  const empty = s.sshKey.typed.trim() === '' && s.knownHosts.trim() === '' && s.s3AccessKeyId.trim() === '' &&
+    s.s3Secret.typed.trim() === '' && s.gcsKey.typed.trim() === '';
+  return write === 'structural' || !empty ? out : null;
 }
 
 /**
@@ -116,6 +189,7 @@ export const EMPTY_UPSTREAM: UpstreamForm = {
   proxyName: '',
   clientCertificate: '',
   headers: [],
+  sources: null,
 };
 
 /**
@@ -248,7 +322,8 @@ function hostsJson(hosts: readonly UpstreamHost[]): JsonObject[] {
 export function initialUpstream(format: FormatDescriptor | null | undefined): UpstreamForm {
   const url = defaultPreset(format)?.url;
   const privateAddresses = withoutPackageNames(format) ? false : null;
-  return { ...EMPTY_UPSTREAM, ...(url ? { url } : {}), privateAddresses };
+  const sources = format?.sourceAccess ? EMPTY_SOURCES : null;
+  return { ...EMPTY_UPSTREAM, ...(url ? { url } : {}), privateAddresses, sources };
 }
 
 /** `https://Host:443/path` and `https://host/path` name the same upstream: compare as the server stores it. */
@@ -344,6 +419,8 @@ export function upstreamOf(
   // page always, so that the merge patch removes a stored name (null) and replaces the list whole.
   if (form.clientCertificate !== '' || write === 'structural') out['clientCertificate'] = form.clientCertificate === '' ? null : form.clientCertificate;
   if (form.headers.length > 0 || write === 'structural') out['headers'] = form.headers.map(headerJson);
+  const sources = form.sources ? sourcesJson(form.sources, write) : null;
+  if (sources) out['sources'] = sources;
   return out;
 }
 
@@ -382,8 +459,10 @@ export function upstreamTestBody(
     else delete remote['headers'];
   }
   if (remote['clientCertificate'] === null) delete remote['clientCertificate'];
-  // What a probe starts and how large a file may be are no part of the connection the test checks.
+  // What a probe starts and how large a file may be are no part of the connection the test checks; nor is the access to the sources on
+  // other hosts, which the test does not fetch.
   delete remote['downloadOnProbe'];
+  delete remote['sources'];
   delete remote['limits'];
   for (const name of ['cache', 'availability']) {
     const member = remote[name] as JsonObject | undefined;

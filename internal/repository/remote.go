@@ -102,6 +102,9 @@ type RemoteSettings struct {
 	// package names may connect to the private ranges. Such a format stores false or true, false by default; nil is every other
 	// format's, whose remote reaches them as R-REPO-038 says ([RemoteSettings.PrivateAddressesDenied]).
 	PrivateAddresses *bool `json:"privateAddresses"`
+	// Sources is remote.sources (formats/terraform.md R-TF-017): the access to the sources the upstream's documents name on other hosts,
+	// for a format whose catalog entry has SourceAccess; nil for every other format.
+	Sources *RemoteSources `json:"sources"`
 }
 
 // PrivateAddressesDenied reports whether the remote's connections refuse the private ranges: a format without package names
@@ -394,6 +397,7 @@ type remoteInput struct {
 	DownloadOnProbe       *bool                 `json:"downloadOnProbe"`
 	Delivery              *deliveryInput        `json:"delivery"`
 	Syncs                 *syncsInput           `json:"syncs"`
+	Sources               *sourcesInput         `json:"sources"`
 }
 
 type syncsInput struct {
@@ -539,7 +543,7 @@ func upstreamIdentityChanged(before, after Document, secretWritten bool) bool {
 // upstreamChanged calls the invalidation hook inside the transaction of an update.
 func (s *Service) upstreamChanged(ctx context.Context, tx meta.Tx, c Caller, before, after Document, repo Repository) error {
 	hook := s.remoteDeps().OnUpstreamChanged
-	if hook == nil || (c.product.account == nil && !upstreamIdentityChanged(before, after, hasSecretWrites(after.pending))) {
+	if hook == nil || (c.product.account == nil && !upstreamIdentityChanged(before, after, hasUpstreamSecretWrites(after.pending))) {
 		return nil
 	}
 	return hook(ctx, tx, c, repo)

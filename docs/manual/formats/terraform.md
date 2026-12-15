@@ -126,16 +126,8 @@ EOF
 
 A configuration's `required_providers` stays unchanged. Before a version's first zip is fetched, Quader verifies the signature over its `SHA256SUMS` with the keys the registry names, and the zip against its line; **Signatures** lists it as the registry's. A zip is fetched once and kept after the registry drops the version.
 
-A remote's bound host also serves the registry's modules, always as Quader's copy of the source, fetched once:
-
-| Source | Fetched |
-|---|---|
-| GitHub at a ref | GitHub's archive |
-| HTTPS `.tar.gz`, `.tgz`, `.zip`, `?archive=` | the archive |
-| `git::https://…`, `bitbucket.org/…` | the ref's tree |
-| SSH, S3, GCS, HTTP | nothing |
-
-The remote's token goes only to the registry's host; other hosts must be extra hosts.
+A remote's bound host also serves the registry's modules, always as Quader's copy of the source, fetched once; the remote's token goes
+only to the registry's host. [Module sources of a Terraform remote](terraform-module-sources.md) lists the sources and their keys.
 
 | What happens | Why | What to do |
 |---|---|---|
@@ -143,7 +135,7 @@ The remote's token goes only to the registry's host; other hosts must be extra h
 | `401` from the mirror | no `credentials` block with a valid token for the mirror's host | write the block again as the snippet spells it |
 | `404` for a provider | its hostname is not the remote's registry | install it through a `direct` block or a remote of its registry |
 | `502 terraform_upstream_unverified` | the registry's release did not verify; nothing is stored | pin another version, tell your administrator |
-| `502 terraform_module_source_refused` | Quader does not fetch the module's source | pin another version, or publish it |
+| `502 terraform_module_source_refused` | Quader does not fetch the module's source, or the source refused it | see [Module sources](terraform-module-sources.md) |
 
 ## A virtual repository: one address for a team's modules and providers
 

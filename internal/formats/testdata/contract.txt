@@ -1,4 +1,7 @@
 contract version 25
+formats.AWSKey: field ID string
+formats.AWSKey: field Secret string
+formats.AWSKey: field Token string
 formats.Action: alias authz.Action
 formats.AttestationAnswer: field Checked bool
 formats.AttestationAnswer: field Publisher []byte
@@ -780,6 +783,13 @@ formats.SignaturePublishers: method Publishers(context.Context, Tx, any, Signatu
 formats.SignatureVerdicts: method CheckAttestations(context.Context, *Request, RepoRef, AttestationCheck) (AttestationAnswer, error)
 formats.SignatureVerdicts: method PublicProvenance(context.Context, RepoRef, []string) (map[string]string, error)
 formats.SignatureVerdicts: method Refuse(context.Context, *Request, RepoRef, string, [32]byte) error
+formats.SourceAccess: field AWS AWSKey
+formats.SourceAccess: field Basic *url.Userinfo
+formats.SourceAccess: field Cleartext bool
+formats.SourceAccess: field Note string
+formats.SourceAccess: field Region string
+formats.SourceAccess: field SSHKey []byte
+formats.SourceAccess: field Sign string
 formats.SourceRef: field Path string
 formats.SourceRef: field Repo qname.Repo
 formats.SourceSpeller: method SourceSpellings(string, Path) []Path
@@ -960,6 +970,7 @@ formats.SignatureFetchLimitsFrom: func(context.Context) SignatureFetchLimits
 formats.SignatureRoleValid: func(string) bool
 formats.SignatureSchemeValid: func(string) bool
 formats.SignatureSourceValid: func(string) bool
+formats.SourceAccessOf: func(context.Context) (SourceAccess, bool)
 formats.SystemRead: func(*Request) bool
 formats.Template: func(string) (func(string) (Params, bool))
 formats.Undelivered: func(*Request, string, string, rules.RefusalKind) error
@@ -967,6 +978,7 @@ formats.UnreachedHost: func(error, *url.URL) (string, bool)
 formats.Validate: func(Format) error
 formats.WithRefusal: func(*http.Request, Refusal) *http.Request
 formats.WithSignatureFetchLimits: func(context.Context, SignatureFetchLimits) context.Context
+formats.WithSourceAccess: func(context.Context, SourceAccess) context.Context
 formats.ActionAnnotate: value = authz.Annotate
 formats.ActionDelete: value = authz.Delete
 formats.ActionDeploy: value = authz.Deploy
@@ -1071,6 +1083,8 @@ formats.SetupTokenRefPS: value = "$env:QUADER_TOKEN"
 formats.SetupTokenRefProp: value = "${env.QUADER_TOKEN}"
 formats.SetupTokenRefWin: value = "%QUADER_TOKEN%"
 formats.SetupVersionRef: value = "<version>"
+formats.SignGCS: value = "gcs"
+formats.SignS3: value = "s3"
 formats.SignatureLocatorCleartext: value = "cleartext"
 formats.SignatureLocatorEntryPrefix: value = "entry:"
 formats.SignatureLocatorProvenancePrefix: value = "provenance:"
@@ -1177,6 +1191,7 @@ catalog.Facts: field ProbePath string
 catalog.Facts: field ProtocolBasePath string
 catalog.Facts: field RegistryRoot bool
 catalog.Facts: field SettingsSchema []byte
+catalog.Facts: field SourceAccess bool
 catalog.Facts: field SystemOnly bool
 catalog.Facts: field Unlistable bool
 catalog.Facts: field UpstreamPresets []UpstreamPreset

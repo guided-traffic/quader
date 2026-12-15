@@ -25,14 +25,14 @@ import (
 )
 
 // The upstream's module of the remote cases: acme/network/aws with 1.0.0, whose location is a GitHub source at a commit, and 1.1.0, whose
-// location is a Git repository over SSH, which Quader does not fetch. The archive is the GitHub form: one top directory with a main.tf, a
+// location is a Subversion repository, which neither Quader nor go-getter fetches. The archive is the GitHub form: one top directory with a main.tf, a
 // few hundred bytes.
 const (
 	moduleUpstreamPkg = "acme/network/aws"
 	moduleGitHub      = "1.0.0"
 	moduleRefused     = "1.1.0"
 	moduleCommit      = "0123456789abcdef0123456789abcdef01234567"
-	moduleRefusedLoc  = "git::ssh://git@git.example.com/acme/network.git?ref=v1.1.0"
+	moduleRefusedLoc  = "svn::https://svn.example.com/acme/network?rev=1100"
 )
 
 // moduleGitHubLoc is the location the upstream answers for moduleGitHub, as registry.terraform.io writes it.
@@ -356,7 +356,7 @@ func TestR_TF_017_TheUpstreamsDownloadAnswer(t *testing.T) {
 			}
 			continue
 		}
-		got, perr := parseLocation(body)
+		got, _, perr := parseLocation(body)
 		if err != nil || perr != nil || got != tc.want || resp.ContentLength != int64(len(body)) {
 			t.Errorf("%s: %v %v %q (length %d of %d), want %q", tc.name, err, perr, got, resp.ContentLength, len(body), tc.want)
 		}
@@ -420,7 +420,7 @@ func TestR_TF_017_TheModuleProtocolOfARemote(t *testing.T) {
 	}
 	r, _ = h.Serve(ctx, http.MethodGet, base+moduleRefused+"/download", nil, false)
 	if r.Code != http.StatusBadGateway || r.Header().Get("X-Terraform-Get") != "" || !strings.Contains(r.Body.String(), "terraform_module_source_refused") ||
-		!strings.Contains(r.Body.String(), "not an HTTPS address") {
+		!strings.Contains(r.Body.String(), `getter \"svn\"`) {
 		t.Errorf("download of %s: %d %q %s, want the refusal naming why", moduleRefused, r.Code, r.Header().Get("X-Terraform-Get"), r.Body)
 	}
 

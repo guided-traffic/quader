@@ -185,6 +185,17 @@ func (s *Service) writeSecrets(ctx context.Context, tx meta.Tx, repoID int64, pe
 // hasSecretWrites reports whether the document carries a secret that must be
 // written even when the stored configuration is unchanged: a new value, whose
 // marker reads the same as the old one, or a reference.
+// hasUpstreamSecretWrites is hasSecretWrites for the secrets the upstream is asked with: a source credential of remote.sources makes
+// nothing the cache holds evidence of anything else.
+func hasUpstreamSecretWrites(pending []pendingSecret) bool {
+	for _, p := range pending {
+		if p.op != secretKeep && !IsSourceSecret(p.field) {
+			return true
+		}
+	}
+	return false
+}
+
 func hasSecretWrites(pending []pendingSecret) bool {
 	for _, p := range pending {
 		if p.op != secretKeep {

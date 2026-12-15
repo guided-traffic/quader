@@ -91,6 +91,7 @@ published 2026-11-30). No client was run against Quader; the e2e set (R-TF-014) 
 | The location forms: Terraform's `detect_remote_shorthands.go` detects GitHub (`github.com/<o>/<r>[/<a>]` becomes `git::https://github.com/<o>/<r>.git//<a>`, query kept), Git over SSH (`git@host:path`), Bitbucket (`bitbucket.org/<p>` becomes `git::https://bitbucket.org/<p>.git`), GCS and S3; OpenTofu's `getter.go` the same through go-getter's detectors, Bitbucket's after asking its API for the SCM; **neither detects GitLab** | [V] 2026-12-15, `internal/getmodules/moduleaddrs/` of Terraform `main` ff79b3b4, `internal/getmodules/getter.go` of OpenTofu `main` 08bf77f8 | R-TF-017, Q-TF-100 |
 | go-getter's client takes the archive type from `archive=` (taken off the address; `false` turns it off) or the longest path suffix of the decompressors (Terraform: `bz2`, `tbz2`, `tar.bz2`, `tar.tbz2`, `gz`, `tar.gz`, `tgz`, `xz`, `tar.xz`, `txz`, `zip`; OpenTofu the same without `tbz2`), checks `checksum=`, splits `//<dir>` before the query; its HTTP getter without an archive type reads another location from `X-Terraform-Get` or a `terraform-get` meta tag; its Git getter reads `ref`, `sshkey` and `depth`, checks out the ref as `git` resolves a name (a tag before a branch), no ref as the default branch, and clones submodules | [V] 2026-12-15, `client.go`, `get_http.go`, `get_git.go` of go-getter v1.8.6, v1.8.8 and v1.8.10 (the checkout identical) | Q-TF-100, Q-TF-102, Q-TF-103 |
 | GitLab's module registry answers a download `204` with `X-Terraform-Get: /api/v4/packages/terraform/modules/v1/<ns>/<name>/<system>/<version>/file?token=<jwt>&archive=tgz`, relative to its own host | [V] 2026-12-15, `lib/api/terraform/modules/v1/namespace_packages.rb` of gitlabhq `master` d7b9a617 | R-TF-017 |
+| The getters both clients register: `file`, `gcs`, `git`, `hg`, `http`, `https`, `s3` (Terraform), the same and `oci` (OpenTofu). go-getter's S3 getter reads the region and bucket from `s3[-<region>].amazonaws.com/<bucket>/<key>`, `<bucket>.s3[-.]<region>.amazonaws.com/<key>`, else the bucket from the path and `region=`, `version=` as the object's version and `aws_access_key_id`, `aws_access_key_secret`, `aws_access_token` as its key; its GCS getter a host `*.googleapis.com` with the path `/storage/v1/<bucket>/<object>` and `#<generation>`; its Mercurial getter `rev=`, `hg update` to the default branch without one | [V] 2026-12-15, `internal/getmodules/getter.go` of Terraform and OpenTofu `main`, `get_s3.go` `parseUrl`, `get_gcs.go` `parseURL`, `get_hg.go` of go-getter v1.8.10 | Q-TF-105 to Q-TF-110 |
 | Git's smart HTTP, protocol version 2: `POST <repo>/git-upload-pack` with `Git-Protocol: version=2` and `command=ls-refs` answers without a `GET …/info/refs` first on github.com, gitlab.com and bitbucket.org; gitlab.com names an annotated tag's commit as `peeled:`; bitbucket.org advertises `fetch=shallow` and `object-format=sha1` | [V] 2026-12-15, one `curl` each | Q-TF-102 |
 | Provider versions and download: the fields of the protocol (`protocols`, `os`, `arch`, `filename`, `download_url`, `shasums_url`, `shasums_signature_url` as a binary detached signature, `shasum`, `signing_keys.gpg_public_keys[]` with `key_id` and `ascii_armor`); Terraform `main` resolves the three URLs against the response's URL | the provider protocol; `internal/getproviders/registry_client.go` | R-TF-007 |
 | Terraform fetches `SHA256SUMS`, its signature and the zip without registry credentials (`getFile` with the plain HTTP client; the zip through go-getter with `Netrc: true`); OpenTofu fetches the zip with its own HTTP client (`PackageHTTPURL`) without credentials unless the newer `use_registry_credentials` says so | `internal/getproviders/registry_client.go`, `internal/providercache/package_install.go` (Terraform `main`); `internal/getproviders/package_location_http_archive.go` (OpenTofu `main`) | R-EP-021, R-TF-009 |
@@ -933,7 +934,7 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-TF-005, PKG-TF-006, PKG-TF-011
 
 Status: **Built** (TF-7; a location with a subdirectory FC-27; HTTPS archives, Git over HTTPS and no location handed to a client
-LO-110).
+LO-110; SSH, S3, GCS, Mercurial, HTTP, credentials in the location, `tar.xz` and `tar.bz2` LO-112).
 
 - A remote answers the module protocol of R-TF-005 for its upstream's modules, on a host bound to it as a local repository does; its
   discovery document names `modules.v1` alone (its providers go through the network mirror, R-TF-015).
@@ -956,18 +957,31 @@ LO-110).
   | `git::https://github.com/<owner>/<repo>[.git][//<dir>]?ref=<ref>`, `github.com/<owner>/<repo>[.git][/<a>][//<b>]?ref=<ref>` (Q-TF-60) | `https://codeload.github.com/<owner>/<repo>/tar.gz/<ref>`, without its top directory (Q-TF-61) | `archive.tar.gz` |
   | `https://<host>/<path>.tar.gz`, `.tgz`, `.zip`, or any HTTPS address with `archive=tar.gz`, `tgz` or `zip` (GitLab's module registry, another Quader, a release asset), `[//<dir>]` | the address without `archive` and `checksum`, every other parameter as written | `archive.tar.gz` or `archive.zip` |
   | `git::https://<host>/<path>[//<dir>][?ref=<ref>][&depth=<n>]`, the GitHub forms above with anything else, `bitbucket.org/<path>[//<dir>][?ref=<ref>]` | the commit's tree over Git's smart HTTP, protocol version 2 ([Q-TF-102](#q-tf-102--quader-fetches-a-git-location-over-smart-http-with-a-client-of-its-own)) | `archive.tar.gz` |
-  | SSH (`git::ssh://`, `git@host:path`), `s3::`, `gcs::`, `hg::`, every other getter, `http://`, credentials in the address, an `sshkey` or unknown Git parameter, an HTTPS address of no archive type or of `tar.xz`, `tar.bz2`, `gz`, a shorthand of another host (GitLab's `gitlab.com/…` included: neither client detects one), a subdirectory outside the grammar below | nothing | refused |
+  | `git::ssh://git@github.com/<path>`, `git@gitlab.com:<path>`, any SSH address of github.com, gitlab.com or bitbucket.org on port 22 | the same repository over HTTPS, as the row above ([Q-TF-104](#q-tf-104--an-ssh-address-of-github-gitlab-or-bitbucket-is-fetched-over-https)) | `archive.tar.gz` |
+  | `git::ssh://<user>@<host>[:<port>]/<path>[//<dir>][?ref=<ref>][&sshkey=<base64>]`, `<user>@<host>:<path>` | the commit's tree over Git's protocol version 2 on SSH, with the host key the remote pins ([Q-TF-105](#q-tf-105--git-over-ssh-with-the-remotes-key-and-a-pinned-host-key)) | `archive.tar.gz` |
+  | `s3::https://s3[-<region>].amazonaws.com/<bucket>/<key>`, `s3::https://<bucket>.s3[-.]<region>.amazonaws.com/<key>`, `<bucket>.s3.amazonaws.com/<key>`, `s3::https://<endpoint>/<bucket>/<key>?region=<r>`, with an archive type | the object, a `GET` signed with Signature Version 4 or anonymous ([Q-TF-106](#q-tf-106--an-s3-object-is-fetched-signed-in-house-or-anonymous)) | as its type |
+  | `gcs::https://www.googleapis.com/storage/v1/<bucket>/<object>[#<generation>]`, with an archive type | the object over the JSON API (`?alt=media`), with a token of the remote's service account or anonymous ([Q-TF-107](#q-tf-107--a-gcs-object-is-fetched-over-the-json-api-with-a-token-quader-mints)) | as its type |
+  | `hg::https://<host>/<path>[//<dir>][?rev=<rev>]` | hgweb's `/archive/<rev>.tar.gz` (`default` without `rev`), without its top directory and `.hg_archival.txt`; a server without archives answers `403`, refused with that reason ([Q-TF-110](#q-tf-110--mercurial-through-hgwebs-archive-tarxz-and-tarbz2-transcoded)) | `archive.tar.gz` |
+  | any of the HTTPS forms above as `http://` | the same over HTTP without TLS, the version marked `terraform.unencryptedSource` ([Q-TF-109](#q-tf-109--an-http-source-is-fetched-and-the-version-says-it-came-unencrypted)) | as above |
+  | an archive of the type `tar.xz`, `txz`, `tar.bz2`, `tbz2`, `tar.tbz2` | the archive, transcoded as it arrives ([Q-TF-110](#q-tf-110--mercurial-through-hgwebs-archive-tarxz-and-tarbz2-transcoded)) | `archive.tar.gz` |
+  | `file::`, a local path, `oci::` and every other getter, a password in an SSH address, an `aws_profile`, an S3 or GCS key without an archive type (a folder), a single compressed file (`gz`, `xz`, `bz2`: go-getter unpacks it into no directory), an unknown Git parameter, an HTTPS address of no archive type, a shorthand of another host (GitLab's `gitlab.com/…` included: neither client detects one), a subdirectory outside the grammar below, a credential over `http://` | nothing | refused |
 
   ```mermaid
   flowchart LR
     L[stored download answer] --> F{location form}
     F -->|GitHub| C[codeload.github.com archive]
     F -->|HTTPS archive| A[the archive as served]
-    F -->|Git over HTTPS| G[ls-refs, fetch of the commit]
+    F -->|Git over HTTPS, SSH of a forge| G[ls-refs, fetch of the commit]
+    F -->|Git over SSH| H[git-upload-pack, pinned host key]
+    F -->|s3:: or gcs::| O[the object, signed or anonymous]
+    F -->|hg::| M[hgweb's archive]
     F -->|anything else| R[502 terraform_module_source_refused]
     C --> S[stored archive.tar.gz or archive.zip]
     A --> S
     G --> S
+    H --> S
+    O --> S
+    M --> S
     S --> Q[client fetches Quader's archive address]
   ```
 
@@ -978,8 +992,22 @@ LO-110).
   neither the upstream's nor one of its extra hosts answers `502 foreign_host_denied` and nothing is sent. The remote's credential goes to
   the upstream's host alone (and to an extra host with `sendCredentials`), so a relative location of the upstream (GitLab's
   `/api/v4/packages/terraform/modules/v1/…/file?token=…&archive=tgz`, another Quader's archive) is fetched with it and a location on
-  any other host without it; a host that demands one answers the fetch `401` or `403`, `502` to the client. Both presets of R-TF-018
-  carry `codeload.github.com` and `github.com`.
+  any other host without it; a host that demands one answers the fetch `401` or `403`, `502 terraform_module_source_refused` to the client
+  naming the access a private source needs. Both presets of R-TF-018 carry `codeload.github.com` and `github.com`. A source of S3, GCS,
+  Mercurial or HTTP is on a host that must be the upstream's or an extra host as well; an SSH host needs no extra host, only its key in
+  `remote.sources.ssh.knownHosts`, which is the list of the SSH hosts the remote fetches from. The remote's own source access is
+  `remote.sources` ([Q-TF-105](#q-tf-105--git-over-ssh-with-the-remotes-key-and-a-pinned-host-key) to
+  [Q-TF-107](#q-tf-107--a-gcs-object-is-fetched-over-the-json-api-with-a-token-quader-mints)), a detail setting of the remote; a credential
+  the location itself carries is used for that one fetch and never stored
+  ([Q-TF-108](#q-tf-108--a-credential-in-the-location-is-used-for-its-one-fetch-and-never-stored)):
+
+  | Credential | Goes to | Never to |
+  |---|---|---|
+  | `remote.sources.ssh.privateKey`, a location's `sshkey` | an SSH host whose key `knownHosts` pins, after the host showed that key | any other host; a host showing another key gets nothing (`502 upstream_ssh_host_key_refused`) |
+  | `remote.sources.s3` | an S3 host of AWS and an extra host with `sendCredentials`, over HTTPS, signing the first hop | a redirect target, any other host |
+  | `remote.sources.gcs` | a token it mints, to `www.googleapis.com` and `storage.googleapis.com`, over HTTPS | any other host |
+  | the location's user information, its `aws_access_key_*` | the location's own host and port, over HTTPS, on the first hop | a redirect target; over HTTP the location is refused |
+  | the remote's password and headers | the upstream's host and the extra hosts with `sendCredentials` | the request of a source that carries its own credential |
 - **The archive** is fetched once. GitHub's is rewritten as it arrives without its one top directory: every entry one level higher with
   its mode, the PAX global header of `git archive` left out ([Q-TF-61](#q-tf-61--the-archive-is-stored-without-githubs-top-directory),
   [Q-TF-65](#q-tf-65--the-pax-global-header-of-git-archive-is-passed-over)); an HTTPS archive is stored as served, its check passing over
@@ -1006,6 +1034,8 @@ LO-110).
   module archive ([Q-TF-63](#q-tf-63--checksumpolicy-require-refuses-a-module-archive)).
 - **The version list** keeps the versions whose location Quader refuses: the refusal comes with the version's download
   ([Q-TF-101](#q-tf-101--the-version-list-stays-the-upstreams-a-refused-version-is-refused-at-its-download)).
+- **A version fetched over HTTP without TLS** carries the property `terraform.unencryptedSource` `true`, shown in the version's details
+  ([Q-TF-109](#q-tf-109--an-http-source-is-fetched-and-the-version-says-it-came-unencrypted)).
 
 Acceptance criteria:
 
@@ -1023,6 +1053,20 @@ Acceptance criteria:
   (`TestR_TF_017_AForgesTarGzArchiveOfAnHTTPSLocationIsStored`); the translation of the GitHub forms, the stored download answer of both
   upstream forms, the version list with a held version, the download answer with its subdirectory also of a held version, the archive's
   gate and the rewrite without the top directory with its refusals (unit, `TestR_TF_017_*`, and the kit's content cases).
+- Every new form read, its credential taken off the stored answer and its request built (`TestR_TF_017_EveryLocationFormIsFetchedOrRefused`,
+  `TestR_TF_017_ALocationsCredentialIsNeverStored`, `TestR_TF_017_TheRequestsOfAModulesSource`); a `tar.xz` and a `tar.bz2` stored as
+  `tar.gz` against their checksum and bound (`TestR_TF_017_ATarXzOrTarBz2IsStoredAsTarGz`); the unencrypted mark
+  (`TestR_TF_017_AnUnencryptedSourceIsMarkedOnTheVersion`); a source's 401 or 403 (`TestR_TF_017_ASourcesRefusalNamesWhy`); the S3
+  signature against the AWS SDK's signer, the hosts and credential of each source, a service account's token
+  (`TestR_TF_017_AnS3RequestIsSignedAsTheAWSSignerSignsIt`, `TestR_TF_017_TheHostsASourceIsFetchedFrom`,
+  `TestR_TF_017_TheCredentialOfASource`, `TestR_TF_017_AServiceAccountMintsItsOwnToken`); Git over SSH, its quoting and where a source's
+  credential goes (`TestR_TF_017_GitOverSSHSignsInWithTheRemotesKey`, `TestR_TF_017_TheSSHCommandIsQuotedAsGitQuotesIt`,
+  `TestR_TF_017_ASourcesCredentialGoesToItsOriginAlone`); `remote.sources` and a kept key that would move
+  (`TestR_TF_017_TheSourcesOfARemote`, `TestR_TF_017_AKeptSourceKeyThatWouldGoElsewhereIsGivenAgain`) (unit).
+- Against the stubs: a module over SSH with a pinned host key, a host showing another key refused before a session, a private S3
+  `tar.xz`, a private GCS `zip`, a Mercurial archive over HTTP and Basic credentials of the location sent once and stored nowhere
+  (integration area `terraformremote`, `TestR_TF_017_ARemoteFetchesModulesFromEverySource`, the stub
+  [sourcestub](../../../test/sourcestub/sourcestub.go)).
 - Against the stub: the archive fetched once and stored with its rows, a held version answered without the upstream, a module of a
   subdirectory answered with `//modules/subnet` and its whole repository stored, an archive with a file beside its top directory
   refused with `502` and nothing stored, and a module at an HTTPS archive and one at a Git tag answered with Quader's archive and served
@@ -2750,7 +2794,7 @@ upstream failure, so a virtual repository's walk goes on to its next member.
 
 ### Q-TF-101 · The version list stays the upstream's; a refused version is refused at its download
 
-Status: **Decided by the development agent** building LO-110 — selected from the options below; it stands until the owner objects.
+Status: **Decided by the owner on 2026-12-15** ("(a) Zeigen wie Registry"): the list shows what the registry shows.
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
@@ -2758,8 +2802,7 @@ Status: **Decided by the development agent** building LO-110 — selected from t
 | (b) Leave out a version whose stored download answer is a refused location | The list reads the stored answers | A query per list | A refused version does not look installable once someone asked for it | The list depends on what earlier clients asked; a constraint then resolves to another version without a word |
 | (c) Read every version's download answer before the list | One upstream request per version | Hundreds of requests for a long list | The list is exact | Against the registries' terms on load (Q-TF-13); a slow list |
 
-**Choice:** (a). The owner's rule is about where the bytes come from, which (a) holds; that a refused version stays in the list is a
-product question the owner may decide otherwise (the report of LO-110).
+**Choice:** (a), the owner's. The rule of Q-TF-100 is about where the bytes come from, which (a) holds; the list is the registry's.
 
 **Applied in the spec:** R-TF-017.
 
@@ -2800,10 +2843,143 @@ annotated tag by its peeled commit, no ref by `HEAD`.
 **Applied in the spec:** R-TF-017. Code: `resolveRef` of [git_source.go](../../../internal/formats/terraform/git_source.go),
 `gitCommitOf` of [remote_modules.go](../../../internal/formats/terraform/remote_modules.go).
 
+### Q-TF-104 · An SSH address of GitHub, GitLab or Bitbucket is fetched over HTTPS
+
+Status: **Decided by the owner on 2026-12-15** ("SSH + S3 + GCS"), the rewrite to HTTPS in his words of the same day; the details
+**decided by the development agent** building LO-112 — they stand until the owner objects.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) An SSH address of github.com, gitlab.com or bitbucket.org on port 22 is the same repository over HTTPS, fetched as Q-TF-102 (chosen) | The path is the same on both | A table of three hosts | No key, no host key: a public repository installs; a private one with the remote's credential where the extra host sends it | A forge that serves SSH and HTTPS under different paths is not in the table |
+| (b) Fetch these over SSH as every other host | One path for every SSH address | A key and a pinned host key for every remote using them | The location as written | A public module from GitHub needs an SSH key |
+
+**Choice:** (a). GitHub's "About remote repositories", GitLab's `ssh_url_to_repo` and `http_url_to_repo`, and Bitbucket's "Clone a Git
+repository" name one path for both. A location's `sshkey` means nothing to the HTTPS address and is dropped; a private repository is
+fetched with the remote's credential only where the forge is an extra host with `sendCredentials`.
+
+**Applied in the spec:** R-TF-017. Code: `sshSource` and `sshForges` of
+[module_sources.go](../../../internal/formats/terraform/module_sources.go).
+
+### Q-TF-105 · Git over SSH with the remote's key and a pinned host key
+
+Status: **Decided by the owner on 2026-12-15** ("SSH + S3 + GCS"), with a key per remote, pinned host keys and no trust on first use;
+the details **decided by the development agent** building LO-112 — they stand until the owner objects.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) Git's protocol version 2 over an SSH transport of `golang.org/x/crypto/ssh` (already in `go.mod`): `git-upload-pack '<path>'` with `GIT_PROTOCOL=version=2`, the same `ls-refs` and `fetch` as Q-TF-102 (chosen) | One more transport under the Git client | LO-112 | No binary; the pack reader and its bounds are the ones of HTTPS | A server of protocol version 0 or 1 only is refused |
+| (b) The `ssh` and `git` binaries | The client's own tools | A binary in every image | Every server | A foreign program on untrusted input (ADR-623) |
+
+**Choice:** (a). The remote holds `remote.sources.ssh`: `privateKey`, a secret field (a value, sealed at once, write-only, at most 8 KiB,
+without a passphrase), and `knownHosts`, the host keys in the form of OpenSSH's `known_hosts`, named in plain (no hashed names,
+wildcards or markers), at most 100 lines. A host and port without a pinned key is `502 foreign_host_denied` before a connection; a host
+showing another key is `502 upstream_ssh_host_key_refused` and nothing is sent; the key goes to the hosts `knownHosts` names and to no
+other. A location's own `sshkey` replaces the remote's for that one fetch (Q-TF-108). The connection is dialled as every connection of
+the remote (the egress address policy, the source network) and goes through no outbound proxy, which speaks HTTP. A changed
+`knownHosts` that adds a host asks for the key again (`secret_value_required`, Q-REPO-503).
+
+**Applied in the spec:** R-TF-017. Code: [ssh.go](../../../internal/outbound/ssh.go),
+[remote_sources.go](../../../internal/repository/remote_sources.go), `AllowedSource` and `SourceContext` of
+[source.go](../../../internal/proxy/upstream/source.go).
+
+### Q-TF-106 · An S3 object is fetched, signed in house or anonymous
+
+Status: **Decided by the owner on 2026-12-15** ("SSH + S3 + GCS"), with an optional key per remote and anonymous without; the details
+**decided by the development agent** building LO-112 ([ADR-626](../../decisions.md#adr-626--a-remote-signs-an-s3-request-and-mints-a-google-token-itself))
+— they stand until the owner objects.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) One `GET` of S3's REST API, signed with Signature Version 4 in house (chosen) | About 100 lines, checked against the SDK's signer in a test | LO-112 | The fetch goes through the remote's egress and hop policy like every other; the SDK stays in `internal/blob/s3` (R-ARCH-002) | A second signer to keep |
+| (b) The AWS SDK's client in the Terraform format | The SDK's own requests | A rule of R-ARCH-002 opened | Every S3 feature | Its own HTTP client, outside the remote's egress, proxy and credential policy |
+
+**Choice:** (a). The object is addressed as the S3 getter does: the region and bucket of an AWS host, else the bucket from the path and
+`region=` (`us-east-1` without one) on an S3-compatible endpoint; `version=` is `versionId`. A key without an archive type is a folder,
+refused. The remote's `remote.sources.s3` (`accessKeyId` and the secret field `secretAccessKey`) signs a request to an S3 host of AWS
+or to an extra host with `sendCredentials`, over HTTPS; a location's `aws_access_key_*` signs its own; without either the request is
+anonymous. An `aws_profile` is the client machine's and refused.
+
+**Applied in the spec:** R-TF-017. Code: `s3Source` of [module_sources.go](../../../internal/formats/terraform/module_sources.go),
+[sigv4.go](../../../internal/proxy/upstream/sigv4.go).
+
+### Q-TF-107 · A GCS object is fetched over the JSON API with a token Quader mints
+
+Status: **Decided by the owner on 2026-12-15** ("SSH + S3 + GCS"), with an optional service-account key and anonymous without; the
+details **decided by the development agent** building LO-112
+([ADR-626](../../decisions.md#adr-626--a-remote-signs-an-s3-request-and-mints-a-google-token-itself)) — they stand until the owner
+objects.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) `GET https://www.googleapis.com/storage/v1/b/<bucket>/o/<object>?alt=media`; the token minted in house from the account's JSON key, an RS256 JWT of RFC 7523 exchanged at `oauth2.googleapis.com/token` (chosen) | About 80 lines | LO-112 | No new module; the exchange goes through the remote's egress | A token flow to keep |
+| (b) `cloud.google.com/go/storage` with `golang.org/x/oauth2/google` | Google's client | About 30 modules and an ADR | Every GCS feature | Its own HTTP client outside the remote's policy, for one `GET` |
+
+**Choice:** (a). The key of `remote.sources.gcs.serviceAccountKey` (a secret field) is a key of the type `service_account` with an RSA
+key and Google's token endpoint or none; another endpoint is refused, so a key cannot send its assertion elsewhere. The token has the
+scope `devstorage.read_only`, lives at most an hour, is kept in the replica's memory and goes to `www.googleapis.com` and
+`storage.googleapis.com` alone. `#<generation>` is the object's generation.
+
+**Applied in the spec:** R-TF-017. Code: `gcsSource` of [module_sources.go](../../../internal/formats/terraform/module_sources.go),
+`gcsToken` of [source.go](../../../internal/proxy/upstream/source.go).
+
+### Q-TF-108 · A credential in the location is used for its one fetch and never stored
+
+Status: **Decided by the owner on 2026-12-15** (a credential the location carries is used for that fetch only, never stored or logged);
+the details **decided by the development agent** building LO-112 — they stand until the owner objects.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) The stored download answer holds the location without its credential and `"credentials": true`; the archive's request reads the location from the upstream again and holds it for that request alone (chosen) | One more upstream request per first fetch of such a version | LO-112 | Nothing secret in the store, the URL map, the refs document or a log | The fetch needs the upstream at that moment |
+| (b) Seal the location as a secret of the repository | A secret row per version | A migration | No second request | A credential the upstream hands every anonymous client kept as if it were the operator's |
+
+**Choice:** (a). Taken off are the user information of an HTTP address and the parameters `token`, `access_token`, `private_token`,
+`sshkey`, `aws_access_key_id`, `aws_access_key_secret`, `aws_access_token` and the signatures of S3, GCS and Azure. The user
+information goes as Basic credentials to the location's own host on the first hop, over HTTPS; a credential over `http://` is refused.
+A held version is served from the store without the location and without its credential; a version not yet held asks the upstream
+again, and while it cannot the answer is `502 upstream_error` with `Retry-After`.
+
+**Applied in the spec:** R-TF-017. Code: `stripLocationSecrets` of
+[module_sources.go](../../../internal/formats/terraform/module_sources.go), [location_hold.go](../../../internal/formats/terraform/location_hold.go),
+`moduleSourceOf` of [remote_modules.go](../../../internal/formats/terraform/remote_modules.go).
+
+### Q-TF-109 · An HTTP source is fetched, and the version says it came unencrypted
+
+Status: **Decided by the owner on 2026-12-15** (`http://` is fetched, `checksum=` binds it, the version's details say it came
+unencrypted); the details **decided by the development agent** building LO-112 — they stand until the owner objects.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) Fetch an `http://` archive (and `hg::http://`, an S3 endpoint over HTTP) on the upstream's host or an extra host, mark the version `terraform.unencryptedSource` (chosen) | The clients fetch it the same way | LO-112 | An internal server without TLS installs through Quader | Without `checksum=` anyone on the path can change the bytes once, and Quader keeps them (H-3739) |
+| (b) Refuse it | As before LO-112 | None | No cleartext source | Such a module does not install through a remote |
+
+**Choice:** (a), the owner's. No credential goes over HTTP: the remote's is never sent there, a location's own is refused. With
+`checksum=sha256:` the fetched bytes are checked before anything is stored.
+
+**Applied in the spec:** R-TF-017. Code: `AllowedSource` of [source.go](../../../internal/proxy/upstream/source.go),
+`inspectRemoteModule` of [remote_modules.go](../../../internal/formats/terraform/remote_modules.go).
+
+### Q-TF-110 · Mercurial through hgweb's archive; tar.xz and tar.bz2 transcoded
+
+Status: **Decided by the owner on 2026-12-15** (`hg::` through the archive endpoint, a server without archives refused with that
+reason; `.tar.xz` and `.tar.bz2` supported, a single compressed file refused); the details **decided by the development agent**
+building LO-112 — they stand until the owner objects.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) `hg::` as hgweb's `/archive/<rev>.tar.gz`, stored without its top directory and `.hg_archival.txt`; `tar.xz` and `tar.bz2` decompressed and stored as `tar.gz` as they arrive (chosen) | No Mercurial client; one stored type | LO-112 | Every archive is checked and served as one type | A server whose `web.allow-archive` lacks `gz` answers `403` and is refused |
+| (b) Store `tar.xz` and `tar.bz2` as they came | Two more archive types | Every reader of an archive | The bytes as fetched | Every reader of the format learns two types |
+
+**Choice:** (a). A `403` or `401` of a source is `502 terraform_module_source_refused` naming a private source and a server without
+archives. `checksum=` is checked over the fetched bytes, before transcoding; the format's bound of uncompressed bytes holds. A single
+`gz`, `xz` or `bz2` is refused: go-getter's decompressors unpack it into no directory.
+
+**Applied in the spec:** R-TF-017. Code: `hgSource` of [module_sources.go](../../../internal/formats/terraform/module_sources.go),
+[module_transcode.go](../../../internal/formats/terraform/module_transcode.go), [refusal.go](../../../internal/formats/terraform/refusal.go).
+
 ## What this does not cover
 
 The gaps of what is built are on the security page [terraform.md](../../security/terraform.md#what-this-does-not-cover), the remote
-modules' H-2965, H-3046 and H-3734 among them. Below are H-2962 and H-2964, gaps of the design that are live since TF-4 built
+modules' H-2965, H-3046, H-3734, H-3738 and H-3739 among them. Below are H-2962 and H-2964, gaps of the design that are live since TF-4 built
 the provider publish, and the gaps of mechanisms that are not built.
 
 ### H-2962 · A deploy permission on a Terraform repository runs code in every pipeline that installs from it

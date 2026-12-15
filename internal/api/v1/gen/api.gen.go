@@ -19444,6 +19444,12 @@ type FormatDescriptor struct {
 	// signatures (the ClamAV definitions). `name` is the format's own word for the kind and is not translated.
 	SignatureKinds []FormatSignatureKind `json:"signatureKinds"`
 
+	// SourceAccess Whether a remote of the format fetches sources its upstream's documents name on other hosts and has `remote.sources`, the
+	// access to them (formats/terraform.md R-TF-017, Q-TF-105 to Q-TF-107): an SSH key with the host keys it pins, an S3 access
+	// key, a Google service account's key. `true` for Terraform; every other format answers `422 not_applicable` at
+	// `/remote/sources`.
+	SourceAccess bool `json:"sourceAccess"`
+
 	// SystemOnly Whether the format's only repository is one Quader declares in the project `upstream` (`clamav`, R-CLAMAV-001, ADR-225): no
 	// repository of it is created (`422 validation_failed` with `format_system_only` at `/format`), and the create form does
 	// not offer it.
@@ -24608,6 +24614,41 @@ type RemoteSettings struct {
 	// single address is saved with the warning `source_network_single_address`; a value that is not
 	// a prefix is `422 invalid_source_network`.
 	SourceNetwork *string `json:"sourceNetwork,omitempty"`
+
+	// Sources The remote's access to the sources its upstream's documents name on other hosts (Terraform's module locations,
+	// formats/terraform.md R-TF-017, Q-TF-105 to Q-TF-107). Every member is returned for a format whose catalog entry fetches
+	// such sources (Terraform); `null` for every other format, where a value is 422 `not_applicable`. Each
+	// credential is a secret field given as `{"value": …}`, sealed at once and read back as `{"set": true}`; a `secretRef` is
+	// refused (422 `invalid_secret`). Without a member a source is fetched anonymous; an SSH host without a pinned key is not
+	// fetched. `{"set": true}` keeps the SSH key only while `knownHosts` names no new host, and the S3 key only while no extra host
+	// with `sendCredentials` is added (422 `secret_value_required`, Q-REPO-503).
+	Sources *struct {
+		Gcs *struct {
+			// ServiceAccountKey The JSON key of a Google service account (type `service_account`, an RSA key, `token_uri`
+			// `https://oauth2.googleapis.com/token` or none), at most 8 KiB. Its tokens, of the scope `devstorage.read_only`, go to
+			// `www.googleapis.com` and `storage.googleapis.com` alone, for `gcs::` locations (Q-TF-107).
+			ServiceAccountKey *SecretField `json:"serviceAccountKey,omitempty"`
+		} `json:"gcs,omitempty"`
+		S3 *struct {
+			AccessKeyId *string `json:"accessKeyId,omitempty"`
+
+			// SecretAccessKey Signs the requests of `s3::` locations (AWS Signature Version 4) to S3's hosts of AWS and to the extra hosts with
+			// `sendCredentials`, over https only (Q-TF-106); every other host gets the request anonymous. Given with
+			// `accessKeyId` or not at all.
+			SecretAccessKey *SecretField `json:"secretAccessKey,omitempty"`
+		} `json:"s3,omitempty"`
+		Ssh *struct {
+			// KnownHosts The host keys Quader pins, in OpenSSH's known_hosts form: one `<host>[,<host>…] <type> <base64 key>` per line, a host
+			// as a name, an address or `[host]:port`. Hashed names, wildcards, negations, `@cert-authority` and `@revoked` are refused;
+			// at most 100 entries. An SSH host it does not name is not fetched (502 `foreign_host_denied`), and one that shows another
+			// key is refused (502 `upstream_ssh_host_key_refused`); there is no trust on first use. Stored canonical, without comments.
+			KnownHosts *string `json:"knownHosts,omitempty"`
+
+			// PrivateKey An unencrypted private key in OpenSSH's or PEM form, at most 8 KiB, used for the hosts `knownHosts` names and no
+			// other (Q-TF-105). A module location's own `sshkey` takes its place for that location.
+			PrivateKey *SecretField `json:"privateKey,omitempty"`
+		} `json:"ssh,omitempty"`
+	} `json:"sources,omitempty"`
 
 	// Syncs The downloads a remote repository keeps in sync (`remote.syncs`, remote-curation.md R-CUR-020, R-CUR-027): configuration, which
 	// `repositories:write-config` and the project's Owner set. The syncs themselves are set up through `…/download-syncs` by the

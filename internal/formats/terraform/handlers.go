@@ -204,6 +204,7 @@ func archiveOf(raw json.RawMessage) string {
 // archive is GET and HEAD v1/modules/<ns>/<name>/<system>/<version>/archive.<type> (R-TF-005): the stored archive with the streaming,
 // range and conditional rules of the core; the suffix of the other type answers 404.
 func (f Format) archive(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	ctx = withHeldLocations(ctx)
 	m := moduleOf(rq.Params)
 	pkg, ver := m.Package(), rq.Params.Get(paramVersion)
 	path := ArchivePath(pkg, ver, rq.Params.Get(paramArchive))

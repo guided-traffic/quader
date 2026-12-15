@@ -183,6 +183,7 @@ func (r *remoteResolver) resolve(in remoteInput) RemoteSettings {
 	r.rng("/remote/readTimeoutMs", s.ReadTimeoutMs, 1000, 600000)
 	r.sourceNetwork(&s, in)
 	r.privateAddresses(&s, in)
+	r.sources(&s, in)
 	r.oneOf("/remote/cacheFillAction", s.CacheFillAction, FillRead, FillDeploy)
 	r.cache(&s, in)
 	r.integrity(&s, in)

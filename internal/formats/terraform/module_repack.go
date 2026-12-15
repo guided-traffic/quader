@@ -43,7 +43,7 @@ func acceptGitHubArchive(p formats.Path, resp *http.Response) {
 	if resp.Request != nil {
 		log = observability.LoggerFrom(resp.Request.Context())
 	}
-	resp.Body = stripTopDirectory(log, resp.Body, Format{}.Descriptor().Limits, p)
+	resp.Body = stripTopDirectory(log, resp.Body, Format{}.Descriptor().Limits, p, nil)
 	resp.ContentLength = -1
 	resp.Header.Del("Content-Length")
 	resp.Header.Del("Content-Encoding")
@@ -53,11 +53,11 @@ func acceptGitHubArchive(p formats.Path, resp *http.Response) {
 
 // stripTopDirectory returns the rewritten archive of body as a reader; a refusal is the reader's error, and so is a panic of the
 // rewrite, which log records. Closing the reader stops the rewrite and closes body.
-func stripTopDirectory(log *slog.Logger, body io.ReadCloser, l untrusted.Limits, p formats.Path) io.ReadCloser {
+func stripTopDirectory(log *slog.Logger, body io.ReadCloser, l untrusted.Limits, p formats.Path, skip func(name string) bool) io.ReadCloser {
 	pr, pw := io.Pipe()
 	var err error
 	panics.Go(log, "the rewrite of a module archive of a Terraform remote", func() {
-		err = repackModule(context.Background(), body, pw, l)
+		err = repackModule(context.Background(), body, pw, l, skip)
 	}, func(panicked error) {
 		_ = body.Close()
 		switch {
@@ -71,10 +71,10 @@ func stripTopDirectory(log *slog.Logger, body io.ReadCloser, l untrusted.Limits,
 	return pr
 }
 
-// repackModule writes the archive of r to w without its one top directory. Every entry passes the rules of an uploaded archive
-// (R-TF-004) and the bounds of l; an entry beside the top directory, or a file at the root, refuses the archive: it is not one of
-// GitHub's.
-func repackModule(ctx context.Context, r io.Reader, w io.Writer, l untrusted.Limits) error {
+// repackModule writes the archive of r to w without its one top directory, and without the entries below it that skip names (nil for
+// none: Mercurial's .hg_archival.txt, Q-TF-110). Every entry passes the rules of an uploaded archive (R-TF-004) and the bounds of l; an
+// entry beside the top directory, or a file at the root, refuses the archive: it is not one of GitHub's or Mercurial's.
+func repackModule(ctx context.Context, r io.Reader, w io.Writer, l untrusted.Limits, skip func(name string) bool) error {
 	actx, cancel := l.Context(ctx)
 	defer cancel()
 	t := untrusted.NewTarGz(actx, r, l, untrusted.GlobalHeaders())
@@ -101,11 +101,17 @@ func repackModule(ctx context.Context, r io.Reader, w io.Writer, l untrusted.Lim
 		case top == "":
 			top = first
 		case first != top:
-			return invalidArchive("The archive has more than one entry at its root (" + quote(top) + " and " + quote(first) + "): a GitHub archive has one top directory.")
+			return invalidArchive("The archive has more than one entry at its root (" + quote(top) + " and " + quote(first) + "): a GitHub or Mercurial archive has one top directory.")
 		}
 		if rest == "" {
 			if !e.Dir {
-				return invalidArchive("The entry " + quote(name) + " lies at the archive's root: a GitHub archive has one top directory.")
+				return invalidArchive("The entry " + quote(name) + " lies at the archive's root: a GitHub or Mercurial archive has one top directory.")
+			}
+			continue
+		}
+		if skip != nil && skip(rest) {
+			if _, err := t.Stream(io.Discard); err != nil {
+				return err
 			}
 			continue
 		}

@@ -213,6 +213,39 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// Repo is the repository served at path, nil for none.
+func (s *Server) Repo(path string) *Repo {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.repos[path]
+}
+
+// Advertise writes the capability advertisement of protocol version 2 that a server sends first over SSH (gitprotocol-v2).
+func Advertise(w io.Writer) {
+	writePkt(w, "version 2\n")
+	writePkt(w, "agent=gitstub\n")
+	writePkt(w, "ls-refs\n")
+	writePkt(w, "fetch\n")
+	_, _ = io.WriteString(w, "0000")
+}
+
+// Serve reads one command of protocol version 2 (ls-refs or fetch) from r and writes its answer to w, as ServeHTTP does over HTTP.
+func (r *Repo) Serve(w io.Writer, in io.Reader) error {
+	cmd, args, err := readCommand(in)
+	if err != nil {
+		return err
+	}
+	switch cmd {
+	case "ls-refs":
+		r.lsRefs(w, args)
+	case "fetch":
+		r.fetch(w, args)
+	default:
+		writePkt(w, "ERR unknown command "+cmd+"\n")
+	}
+	return nil
+}
+
 // readCommand reads a request: command=<name>, the capabilities, a delimiter, the arguments, a flush.
 func readCommand(r io.Reader) (string, []string, error) {
 	br := bufio.NewReader(r)

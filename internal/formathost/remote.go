@@ -518,10 +518,29 @@ func (a *adapter) remoteContext() formats.RemoteContext {
 }
 
 func (a *adapter) UpstreamRequest(ctx context.Context, b proxy.UpstreamBase, path, variant string) (*http.Request, error) {
-	return a.ra.UpstreamRequest(ctx, a.context(b), formats.Path{Path: path}, variant)
+	req, err := a.ra.UpstreamRequest(ctx, a.context(b), formats.Path{Path: path}, variant)
+	if err != nil || req == nil {
+		return req, err
+	}
+	// The access a format's request of a source needs (formats/terraform.md R-TF-017) is the engine's to apply.
+	if sa, ok := formats.SourceAccessOf(req.Context()); ok {
+		req = req.WithContext(proxy.WithSourceAccess(req.Context(), proxy.SourceAccess{
+			Cleartext: sa.Cleartext, Basic: sa.Basic, SSHKey: sa.SSHKey, Sign: sa.Sign, Region: sa.Region,
+			AWS: proxy.AWSKey{ID: sa.AWS.ID, Secret: sa.AWS.Secret, Token: sa.AWS.Token}, Note: sa.Note,
+		}))
+	}
+	return req, nil
 }
 
 func (a *adapter) AcceptResponse(path string, resp *http.Response) error {
+	// The answer of a source's request hands the format its own access back, which carries its note (formats.SourceAccess.Note).
+	if resp.Request != nil {
+		if sa, ok := proxy.SourceAccessOf(resp.Request.Context()); ok {
+			resp.Request = resp.Request.WithContext(formats.WithSourceAccess(resp.Request.Context(), formats.SourceAccess{
+				Cleartext: sa.Cleartext, Sign: sa.Sign, Region: sa.Region, Note: sa.Note,
+			}))
+		}
+	}
 	return a.ra.AcceptResponse(formats.Path{Path: path}, resp)
 }
 

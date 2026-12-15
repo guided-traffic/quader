@@ -54,12 +54,16 @@ func remoteWriteRules(v *validation, c Caller, cur, nd *Document) {
 		// checked like a create.
 		stored, _ = parseStoredRemote(cur.Remote)
 	}
-	moves := stored != nil && (credentialHostsWiden(*stored, *next) || ansibleAuthURL(cur) != ansibleAuthURL(nd))
+	m := credentialMoves{
+		upstream: stored != nil && (credentialHostsWiden(*stored, *next) || ansibleAuthURL(cur) != ansibleAuthURL(nd)),
+		ssh:      stored != nil && knownHostsWiden(*stored, *next),
+		s3:       stored != nil && sendHostsWiden(*stored, *next),
+	}
 	if !c.Restricted {
-		checkKeptCredential(v, nd.pending, moves)
+		checkKeptCredential(v, nd.pending, m)
 		return
 	}
-	checkDelegatedRemote(v, stored, next, nd.pending, moves)
+	checkDelegatedRemote(v, stored, next, nd.pending, m)
 	checkDelegatedMirror(v, stored, next)
 	checkDelegatedFormatMirror(v, cur, nd)
 	if cur != nil {
@@ -67,30 +71,74 @@ func remoteWriteRules(v *validation, c Caller, cur, nd *Document) {
 	}
 }
 
-// credentialMoves is the refusal of a kept credential whose places changed.
-const credentialMoves = "the write changes where the stored credential goes (url, an extra host with sendCredentials, " +
-	"forwardAuthOnRedirect, ansible.authUrl): give the value again, or remove it"
+// credentialMovesDetail is the refusal of a kept credential whose places changed.
+const credentialMovesDetail = "the write changes where the stored credential goes (url, an extra host with sendCredentials, " +
+	"forwardAuthOnRedirect, ansible.authUrl, a host of remote.sources.ssh.knownHosts): give the value again, or remove it"
+
+// credentialMoves says which credentials a write sends to a host they did not go to: the upstream's (password and sensitive headers),
+// the SSH key of remote.sources (the hosts of its known hosts) and the S3 key (the extra hosts with sendCredentials). The service
+// account's tokens go to Google's hosts alone and never move.
+type credentialMoves struct{ upstream, ssh, s3 bool }
+
+func (m credentialMoves) of(field string) bool {
+	switch field {
+	case FieldSourcesSSHKey:
+		return m.ssh
+	case FieldSourcesS3Secret:
+		return m.s3
+	case FieldSourcesGCSKey:
+		return false
+	}
+	return m.upstream
+}
 
 // checkKeptCredential refuses a kept sealed value ({"set": true}) when the write moves where it goes (Q-REPO-503).
-func checkKeptCredential(v *validation, pending []pendingSecret, moves bool) {
+func checkKeptCredential(v *validation, pending []pendingSecret, m credentialMoves) {
 	for _, p := range pending {
-		if p.op == secretKeep && moves {
-			v.add(p.at(), errs.CodeSecretValueRequired, credentialMoves)
+		if p.op == secretKeep && m.of(p.field) {
+			v.add(p.at(), errs.CodeSecretValueRequired, credentialMovesDetail)
 		}
 	}
+}
+
+// knownHostsWiden reports whether next pins a host stored does not, to which the stored SSH key would go.
+func knownHostsWiden(stored, next RemoteSettings) bool {
+	if next.Sources == nil || next.Sources.SSH.KnownHosts == "" {
+		return false
+	}
+	had := map[string]bool{}
+	if stored.Sources != nil {
+		for _, h := range knownHostNames(stored.Sources.SSH.KnownHosts) {
+			had[h] = true
+		}
+	}
+	for _, h := range knownHostNames(next.Sources.SSH.KnownHosts) {
+		if !had[h] {
+			return true
+		}
+	}
+	return false
+}
+
+// sendHostsWiden reports whether next has an extra host with sendCredentials that stored has not.
+func sendHostsWiden(stored, next RemoteSettings) bool {
+	return slices.ContainsFunc(next.ExtraHosts, func(h ExtraHost) bool {
+		return h.SendCredentials && !slices.ContainsFunc(stored.ExtraHosts, func(o ExtraHost) bool { return o.SendCredentials && o.Pattern == h.Pattern })
+	})
 }
 
 // checkDelegatedRemote adds the violations of an Owner's remote section to v. stored is the section the repository
 // holds (nil for none), next the validated section, pending its secret fields and moves whether the write changes
 // where the stored credential goes.
-func checkDelegatedRemote(v *validation, stored, next *RemoteSettings, pending []pendingSecret, moves bool) {
+func checkDelegatedRemote(v *validation, stored, next *RemoteSettings, pending []pendingSecret, m credentialMoves) {
+	moves := m.upstream
 	for _, p := range pending {
 		switch {
 		case p.op == secretReference && !holdsReference(stored, p.ref):
 			v.add(p.at()+"/secretRef", errs.CodeSecretValueRequired,
 				"an Owner gives the secret as a value: a secretRef names a secret of the installation, and only the reference the repository holds may be sent back unchanged")
-		case p.op != secretSeal && moves:
-			v.add(p.at(), errs.CodeSecretValueRequired, credentialMoves)
+		case p.op != secretSeal && m.of(p.field):
+			v.add(p.at(), errs.CodeSecretValueRequired, credentialMovesDetail)
 		}
 	}
 	pathMoves := stored == nil || pathHostsWiden(*stored, *next)

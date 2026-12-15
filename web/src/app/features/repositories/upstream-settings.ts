@@ -22,6 +22,7 @@ import {
   UpstreamForm,
   UpstreamHeader,
   UpstreamHost,
+  UpstreamSources,
   credentialHosts,
   effectiveUrl,
   normalizedUrl,
@@ -40,6 +41,7 @@ import { ClientCertificatesApi } from '../../api/client-certificates-api';
 import { certificateChoices, upstreamHost } from './certificate-choice';
 import { OutboundProxiesApi } from '../../api/outbound-proxies-api';
 import { valueOf } from '../../shared/paged-resource';
+import { SourceAccess } from './upstream/source-access';
 
 /** The id of the section; a server error at a pointer of the upstream settings that has no control lands here. */
 export const UPSTREAM_SECTION_ID = 'f-remote-upstream';
@@ -60,6 +62,7 @@ const MEMBER_POINTERS = [
   '/remote/outboundProxy',
   '/remote/clientCertificate',
   '/remote/headers',
+  '/remote/sources',
 ];
 
 /** The pointers whose controls sit in the region Upstream details: an error at one of them opens it (R-UI-083). */
@@ -73,6 +76,7 @@ const DETAIL_POINTERS = [
   '/remote/outboundProxy',
   '/remote/clientCertificate',
   '/remote/headers',
+  '/remote/sources',
 ];
 
 /**
@@ -114,6 +118,7 @@ export function upstreamPointerLabel(pointer: string): string | null {
   if (pointer.startsWith('/remote/outboundProxy')) return $localize`:@@upstream.proxy:Outbound proxy`;
   if (pointer.startsWith('/remote/clientCertificate')) return $localize`:@@upstream.client-certificate:Client certificate`;
   if (pointer.startsWith('/remote/headers')) return $localize`:@@upstream.headers:Custom headers`;
+  if (pointer.startsWith('/remote/sources')) return $localize`:@@upstream.sources:Access to module sources`;
   return $localize`:@@upstream.heading:Upstream`;
 }
 
@@ -151,7 +156,7 @@ export function upstreamAuthLabel(mode: string): string {
  */
 @Component({
   selector: 'quader-upstream-settings',
-  imports: [Busy, Loading, Disclosure, ErrorNotice, RouterLink, UpstreamTestResultView, ValueList],
+  imports: [Busy, Loading, Disclosure, ErrorNotice, RouterLink, SourceAccess, UpstreamTestResultView, ValueList],
   template: `
     <section class="upstream" [id]="sectionId" tabindex="-1" aria-labelledby="upstream-heading">
       <h2 id="upstream-heading" i18n="@@upstream.heading">Upstream</h2>
@@ -814,6 +819,12 @@ export function upstreamAuthLabel(mode: string): string {
             </div>
           </div>
 
+          <!-- The access to the sources the upstream's documents name on other hosts, for a format that has it (formats/terraform.md
+               R-TF-017, Q-TF-105 to Q-TF-107): an expert's setting, so it stays in the details. -->
+          @if (upstream().sources; as sources) {
+            <quader-source-access [sources]="sources" [fieldErrors]="fieldErrors()" (sourcesChange)="setSources($event)" />
+          }
+
           @if (edit()) {
             <div class="field">
               <label class="check-row" for="f-remote-availability-mode">
@@ -1256,6 +1267,12 @@ export class UpstreamSettings {
   }
 
   /** A change of the settings makes an earlier test result stale: it goes. */
+  /** A change of remote.sources, merged into the form's current one. */
+  protected setSources(change: Partial<UpstreamSources>): void {
+    const current = this.upstream().sources;
+    if (current) this.set({ sources: { ...current, ...change } });
+  }
+
   protected set(change: Partial<UpstreamForm>): void {
     this.result.set(null);
     this.failure.set(null);

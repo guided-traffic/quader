@@ -2759,6 +2759,7 @@ R-CUR-017). Clients cannot deploy into it. Every setting below is a member of th
 | `password` | Password or token; secret field | unset | ≤ 8 KiB | RMT-005 | R-REPO-033 |
 | `clientCertificate` | Name of a stored client certificate whose hosts hold the upstream's host | `null` | | RMT-007 | R-REPO-034 |
 | `headers` | Extra request headers | `[]` | ≤ 32 | RMT-009 | R-REPO-036 |
+| `sources` | The access to the sources the upstream's documents name on other hosts, for a format with `sourceAccess` (Terraform): `ssh.privateKey`, `ssh.knownHosts`, `s3.accessKeyId`, `s3.secretAccessKey`, `gcs.serviceAccountKey`; each key a secret field given as a value; `null` and `422 not_applicable` for every other format | every member empty: a source is fetched anonymously, an SSH host not at all | keys ≤ 8 KiB, `knownHosts` ≤ 64 KiB and 100 lines | — | [formats/terraform.md](formats/terraform.md) Q-TF-105 to Q-TF-107 |
 | `forwardAuthOnRedirect` | Send credentials to other origins on redirects | `false` | | RMT-012 | R-REPO-039 |
 | `outboundProxy` | `{"mode": "default"\|"named"\|"direct", "name": …}` | `{"mode": "default"}` | | RMT-016 | R-REPO-037 |
 | `connectTimeoutMs` | TCP and TLS connection establishment | `10000` | 1000–120000 | RMT-015 | here |

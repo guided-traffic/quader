@@ -175,6 +175,10 @@ type Facts struct {
 	// Galaxy, Terraform). A repository of such a format has a wiki level worth setting; the kit holds the format to the wiki rules with
 	// check 15 (R-ARCH-010), and a format without wiki content declares no Wiki route.
 	Wiki bool
+	// SourceAccess is true for a format whose remote fetches sources its upstream's documents name on other hosts, over SSH and from
+	// the object stores S3 and Google Cloud Storage (Terraform's module locations, formats/terraform.md R-TF-017): the remote's
+	// remote.sources holds the access to them. Every other format's remote has no such member (null).
+	SourceAccess bool
 	// Unlistable is true for a format whose clients fetch every file by its exact address and read no listing of the repository: the
 	// generic format, whose protocol is the raw view /files/ (formats/generic.md R-GENERIC-018). A repository of such a format may be
 	// unlisted, so that whoever reads it only by its visibility level fetches a file by its path and learns nothing else; the repository

@@ -264,7 +264,7 @@ func moduleProbe(ctx context.Context, u discover.Upstream, pkg, ver string) (for
 	if err != nil || !found {
 		return formats.Probe{}, false, err
 	}
-	loc, err := parseLocation(doc)
+	loc, _, err := parseLocation(doc)
 	if err != nil {
 		return formats.Probe{}, false, err
 	}

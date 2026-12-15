@@ -2,7 +2,7 @@ import { FormatDescriptor, Repository, RepositoryVisibility } from '../../api/re
 import { protocolPath } from '../../core/server-address';
 import { JsonObject } from '../../shared/merge-patch';
 import { SettingSchema, pruneDefaults } from './settings-schema';
-import { EMPTY_UPSTREAM, RemoteWrite, UpstreamDefaults, UpstreamForm, upstreamOf } from './upstream-model';
+import { EMPTY_UPSTREAM, RemoteWrite, UpstreamDefaults, UpstreamForm, sourcesFormOf, upstreamOf } from './upstream-model';
 
 /** The key pattern of R-REPO-002 (INV-5), checked in the creation form; the server decides. */
 export const KEY_PATTERN = /^(?=.{2,64}$)[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$/;
@@ -152,6 +152,7 @@ function upstreamFormOf(repo: Repository): UpstreamForm {
       sensitive: h.sensitive ?? false,
       stored: typeof h.value === 'object' && h.value !== null,
     })),
+    sources: sourcesFormOf(r.sources),
   };
 }
 

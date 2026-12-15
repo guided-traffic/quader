@@ -1,7 +1,6 @@
 package terraform
 
 import (
-	"encoding/hex"
 	"net/url"
 	"slices"
 	"strconv"
@@ -178,10 +177,20 @@ const (
 	sourceRefused sourceKind = iota
 	// sourceGitHub is a GitHub repository at one ref, fetched as codeload's archive (Q-TF-60).
 	sourceGitHub
-	// sourceArchive is an archive over HTTPS, fetched and stored as it is (Q-TF-100).
+	// sourceArchive is an archive over HTTPS or HTTP, fetched and stored as it is (Q-TF-100), a tar.xz or tar.bz2 one as tar.gz
+	// (Q-TF-110).
 	sourceArchive
-	// sourceGit is a Git repository over HTTPS at a ref, fetched over the smart HTTP protocol (Q-TF-102).
+	// sourceGit is a Git repository over HTTPS or HTTP at a ref, fetched over the smart HTTP protocol (Q-TF-102), an SSH address of
+	// GitHub, GitLab or Bitbucket among them (Q-TF-104).
 	sourceGit
+	// sourceSSH is a Git repository at a ref on any other host over SSH, fetched with the remote's pinned host keys (Q-TF-105).
+	sourceSSH
+	// sourceS3 is an archive in an S3 bucket (Q-TF-106).
+	sourceS3
+	// sourceGCS is an archive in a Google Cloud Storage bucket (Q-TF-107).
+	sourceGCS
+	// sourceHg is a Mercurial repository at a revision, fetched as its server's tar.gz archive (Q-TF-110).
+	sourceHg
 )
 
 // moduleSource is what a location names, read as the clients read it.
@@ -189,17 +198,26 @@ type moduleSource struct {
 	Kind sourceKind
 	// GitHub is the repository of sourceGitHub.
 	GitHub githubSource
-	// URL is the address Quader fetches: the archive's, without the parameters archive and checksum, which go-getter takes off too; or
-	// the Git repository's, without its query.
+	// URL is the address Quader fetches: the archive's, without the parameters archive and checksum, which go-getter takes off too; the
+	// Git repository's, without its query; the object's of a bucket; the archive endpoint of a Mercurial repository.
 	URL string
 	// Archive is the type the version's archive is stored as: ArchiveTarGz or ArchiveZip.
 	Archive string
+	// Packed is the decompressor's key of the archive as it is fetched when it is not stored as it comes: "tar.xz" and "tar.bz2" are
+	// stored as tar.gz (Q-TF-110); "" for an archive stored as fetched.
+	Packed string
 	// SHA256 is the digest a location's checksum=sha256:<hex> gives the archive, which binds the fetch.
 	SHA256 []byte
-	// Ref is the ref of sourceGit, "" for the repository's default branch.
+	// Ref is the ref of sourceGit and sourceSSH, "" for the repository's default branch; the revision of sourceHg.
 	Ref string
 	// Dir is the subdirectory of the module, "" for the archive's root.
 	Dir string
+	// Region is the region an S3 request is signed for (sourceS3).
+	Region string
+	// Cleartext is true for a source fetched over HTTP without TLS (Q-TF-109).
+	Cleartext bool
+	// Secret is what the location itself gives as a credential (Q-TF-108): used for the fetch of this one location, never stored.
+	Secret sourceSecret
 	// Reason says why a location is refused.
 	Reason string
 }
@@ -215,36 +233,51 @@ func archiveSuffixes() []string {
 	return []string{"tar.gz", "tgz", "zip", "gz", "bz2", "tbz2", "tar.bz2", "tar.tbz2", "xz", "tar.xz", "txz"}
 }
 
-// archiveTypeOf is the type Quader stores an archive of a decompressor's key as; "" for a type it does not read, and known false for a
-// key no decompressor has.
-func archiveTypeOf(key string) (stored string, known bool) {
+// archiveTypeOf is the type Quader stores an archive of a decompressor's key as, and the key of the packing it transcodes from ("" for
+// one stored as fetched); stored is "" for a type it does not read, and known false for a key no decompressor has. A single file of gz,
+// bz2 or xz is no module: go-getter's decompressors of these keys refuse to unpack into a directory (decompress_gzip.go of v1.8.10).
+func archiveTypeOf(key string) (stored, packed string, known bool) {
 	switch key {
 	case "tar.gz", "tgz":
-		return ArchiveTarGz, true
+		return ArchiveTarGz, "", true
 	case "zip":
-		return ArchiveZip, true
+		return ArchiveZip, "", true
+	case "tar.xz", "txz":
+		return ArchiveTarGz, packedXz, true
+	case "tar.bz2", "tbz2", "tar.tbz2":
+		return ArchiveTarGz, packedBzip2, true
 	}
-	return "", slices.Contains(archiveSuffixes(), key)
+	return "", "", slices.Contains(archiveSuffixes(), key)
 }
+
+// The packings Quader transcodes into tar.gz as an archive arrives (Q-TF-110).
+const (
+	packedXz    = "tar.xz"
+	packedBzip2 = "tar.bz2"
+)
 
 // maxGitPath bounds the path of a Git repository's address.
 const maxGitPath = 1024
 
-// parseModuleSource reads a location of an upstream's download answer (Q-TF-100).
+// parseModuleSource reads a location of an upstream's download answer (Q-TF-100): the forms both clients' detection makes of a
+// shorthand, then the getter a forced prefix or the scheme names.
 func parseModuleSource(loc string) moduleSource {
 	if g, ok := parseGitHubLocation(loc); ok {
 		return moduleSource{Kind: sourceGitHub, GitHub: g, Archive: ArchiveTarGz, Dir: g.Dir}
 	}
 	forced, rest := forcedGetter(loc)
 	if forced == "" && !strings.Contains(rest, "://") {
-		// A shorthand: the detectors both clients share (Terraform's detectGitHub and detectBitBucket, OpenTofu's go-getter GitHub and
-		// Bitbucket detectors) make it a Git address over HTTPS; every other one (SSH's git@host:path, S3, GCS, a path) is not fetched.
+		// A shorthand, read by the detectors both clients share in their order (Terraform's moduleaddrs detectors, OpenTofu's
+		// goGetterDetectors): GitHub, Git's SCP-like SSH address, Bitbucket, GCS, S3; a path is a file address.
 		addr, ok := detectShorthand(rest)
 		if !ok {
-			return refusedSource("The location " + quoteLocation(loc) + " is a shorthand that names neither github.com nor bitbucket.org: " +
-				"the clients would read it as an SSH, S3, GCS or file address, which Quader does not fetch.")
+			return refusedSource("The location " + quoteLocation(loc) + " is a local path or a shorthand no client reads as a remote " +
+				"address, which Quader does not fetch: a module of a remote comes from a host.")
 		}
 		forced, rest = forcedGetter(addr)
+	}
+	if forced == "file" || strings.HasPrefix(strings.ToLower(rest), "file:") {
+		return refusedSource("The location " + quoteLocation(loc) + " is a file on the client's own machine, which Quader cannot fetch.")
 	}
 	addr, dir := splitSubdir(rest)
 	u, err := url.Parse(addr)
@@ -253,29 +286,41 @@ func parseModuleSource(loc string) moduleSource {
 	}
 	scheme := strings.ToLower(u.Scheme)
 	switch {
-	case forced != "" && forced != "git":
-		return refusedSource("The location " + quoteLocation(loc) + " is fetched by go-getter's getter " + strconv.Quote(forced) +
-			" (S3, GCS, Mercurial, a file or an OCI registry), which Quader does not speak: it fetches archives over HTTPS and Git repositories over HTTPS.")
-	case scheme != "https":
-		return refusedSource("The location " + quoteLocation(loc) + " is not an HTTPS address (" + strconv.Quote(scheme) +
-			"): Quader fetches a module over HTTPS only, never over SSH or cleartext.")
-	case u.User != nil:
-		return refusedSource("The location " + quoteLocation(loc) + " carries credentials in its address, which Quader never sends on.")
-	case u.Fragment != "" || strings.Contains(addr, "#"):
+	case u.Fragment != "" && forced != "gcs" || strings.Contains(addr, "#") && forced != "gcs":
 		return refusedSource("The location " + quoteLocation(loc) + " has a fragment, which no client fetches as written.")
 	case dir != "" && !validDirectory(dir):
 		return refusedSource("The location " + quoteLocation(loc) + " names the subdirectory " + strconv.Quote(dir) +
 			", which the clients would not read as written (a glob, an escape, an empty, \".\" or \"..\" segment).")
 	}
 	var src moduleSource
-	if forced == "git" {
+	switch {
+	case forced == "git" && scheme == "ssh":
+		src = sshSource(loc, u)
+	case forced == "git" && (scheme == "https" || scheme == "http"):
 		src = gitSource(loc, u)
-	} else {
+	case forced == "s3":
+		src = s3Source(loc, u)
+	case forced == "gcs":
+		src = gcsSource(loc, u)
+	case forced == "hg":
+		src = hgSource(loc, u)
+	case forced == "" && (scheme == "https" || scheme == "http"):
 		src = archiveSource(loc, u)
+	case forced != "":
+		return refusedSource("The location " + quoteLocation(loc) + " is fetched by go-getter's getter " + strconv.Quote(forced) +
+			", which Quader does not speak (it speaks git, s3, gcs, hg and archives over HTTP).")
+	default:
+		return refusedSource("The location " + quoteLocation(loc) + " has the scheme " + strconv.Quote(scheme) +
+			", for which neither client has a getter.")
 	}
-	if src.Kind != sourceRefused {
-		src.Dir = dir
+	if src.Kind == sourceRefused {
+		return src
 	}
+	if src.Cleartext && !src.Secret.empty() {
+		return refusedSource("The location " + quoteLocation(loc) + " carries a credential over HTTP without TLS, which Quader never sends " +
+			"in cleartext.")
+	}
+	src.Dir = joinDir(src.Dir, dir)
 	return src
 }
 
@@ -312,45 +357,6 @@ func splitSubdir(s string) (addr, dir string) {
 	return s[:i] + s[stop:], s[i+2 : stop]
 }
 
-// detectShorthand is the address both clients make of a GitHub or Bitbucket shorthand; ok is false for every other string. GitHub's
-// is Terraform's detectGitHub (OpenTofu's withoutQueryParams around go-getter's GitHubDetector reads the same):
-// github.com/<o>/<r>[/<a>] becomes git::https://github.com/<o>/<r>.git//<a>, the query kept. Bitbucket's is Terraform's detectBitBucket:
-// bitbucket.org/<path> becomes git::https://bitbucket.org/<path>.git; OpenTofu's go-getter detector asks Bitbucket's API whether the
-// repository is Git or Mercurial, and Bitbucket serves Git alone.
-func detectShorthand(s string) (string, bool) {
-	addr, dir := splitSubdir(s)
-	path, query, _ := strings.Cut(addr, "?")
-	var out string
-	switch {
-	case strings.HasPrefix(path, githubHost+"/"):
-		parts := strings.Split(path, "/")
-		if len(parts) < 3 {
-			return "", false
-		}
-		out = "https://" + strings.Join(parts[:3], "/")
-		if !strings.HasSuffix(out, ".git") {
-			out += ".git"
-		}
-		if len(parts) > 3 {
-			dir = joinDir(strings.Join(parts[3:], "/"), dir)
-		}
-	case strings.HasPrefix(path, "bitbucket.org/"):
-		out = "https://" + path
-		if !strings.HasSuffix(out, ".git") {
-			out += ".git"
-		}
-	default:
-		return "", false
-	}
-	if dir != "" {
-		out += "//" + dir
-	}
-	if query != "" {
-		out += "?" + query
-	}
-	return "git::" + out, true
-}
-
 // joinDir joins a detected subdirectory and the one the location gave, the detected one first, as both clients join them.
 func joinDir(detected, given string) string {
 	switch {
@@ -360,81 +366,6 @@ func joinDir(detected, given string) string {
 		return given
 	}
 	return detected + "/" + given
-}
-
-// gitSource reads a forced Git address over HTTPS: a repository at a ref. go-getter's Git getter takes the parameters ref, depth and
-// sshkey off and clones the address with the rest; Quader fetches the tree at the ref, which depth does not change, and refuses an SSH
-// key and every other parameter.
-func gitSource(loc string, u *url.URL) moduleSource {
-	if !validGitPath(u.EscapedPath()) || !validHost(u.Host) {
-		return refusedSource("The location " + quoteLocation(loc) + " names a Git repository whose host or path Quader does not fetch from as written.")
-	}
-	q, err := url.ParseQuery(u.RawQuery)
-	if err != nil {
-		return refusedSource("The location " + quoteLocation(loc) + " has a query that does not parse.")
-	}
-	for k, v := range q {
-		switch {
-		case k == "ref" && len(v) == 1 && (v[0] == "" || validRef(v[0])):
-		case k == "depth" && len(v) == 1:
-		case k == "sshkey":
-			return refusedSource("The location " + quoteLocation(loc) + " carries an SSH key, which Quader never uses.")
-		default:
-			return refusedSource("The location " + quoteLocation(loc) + " has the parameter " + strconv.Quote(k) +
-				", which Quader does not read: a Git address is fetched at its ref alone.")
-		}
-	}
-	repo := *u
-	repo.RawQuery, repo.Fragment = "", ""
-	return moduleSource{Kind: sourceGit, URL: repo.String(), Archive: ArchiveTarGz, Ref: q.Get("ref")}
-}
-
-// archiveSource reads an HTTPS address: an archive by the parameter archive or by the path's suffix, as go-getter's client tells one.
-// Without an archive type go-getter's HTTP getter reads another location from the answer (X-Terraform-Get or a terraform-get meta
-// tag), which Quader does not follow.
-func archiveSource(loc string, u *url.URL) moduleSource {
-	if !validHost(u.Host) {
-		return refusedSource("The location " + quoteLocation(loc) + " names a host Quader does not fetch from as written.")
-	}
-	q, err := url.ParseQuery(u.RawQuery)
-	if err != nil {
-		return refusedSource("The location " + quoteLocation(loc) + " has a query that does not parse.")
-	}
-	typ := q.Get("archive")
-	q.Del("archive")
-	if typ == "" {
-		longest := 0
-		for _, k := range archiveSuffixes() {
-			if strings.HasSuffix(u.Path, "."+k) && len(k) > longest {
-				typ, longest = k, len(k)
-			}
-		}
-	}
-	stored, known := archiveTypeOf(typ)
-	switch {
-	case typ == "" || !known && isFalse(typ):
-		return refusedSource("The location " + quoteLocation(loc) + " names no archive (a path ending in .tar.gz, .tgz or .zip, or the " +
-			"parameter archive): the clients would read yet another location from its answer, which Quader does not follow.")
-	case stored == "":
-		return refusedSource("The location " + quoteLocation(loc) + " names an archive of the type " + strconv.Quote(typ) +
-			", which Quader does not store: it stores tar.gz, tgz and zip.")
-	case strings.EqualFold(u.Hostname(), codeloadHost):
-		return refusedSource("The location " + quoteLocation(loc) + " names codeload.github.com directly; Quader reads GitHub's archives " +
-			"in their git::https://github.com/<owner>/<repo>?ref=<ref> form only.")
-	}
-	src := moduleSource{Kind: sourceArchive, Archive: stored}
-	if c := q.Get("checksum"); c != "" {
-		hexSum, ok := strings.CutPrefix(c, "sha256:")
-		sum, err := hex.DecodeString(hexSum)
-		if !ok || err != nil || len(sum) != 32 {
-			return refusedSource("The location " + quoteLocation(loc) + " gives a checksum Quader does not check (it checks sha256:<64 hex digits>).")
-		}
-		src.SHA256 = sum
-	}
-	a := *u
-	a.RawQuery, a.Fragment = withoutParams(u.RawQuery, "archive", "checksum"), ""
-	src.URL = a.String()
-	return src
 }
 
 // withoutParams is a raw query without the parameters names, every other pair as written: a signed address (an S3 or a CDN signature,
@@ -503,6 +434,9 @@ func quoteLocation(loc string) string {
 		if at := strings.LastIndex(host[:end], "@"); at >= 0 {
 			addr = addr[:i+3] + "…@" + host[at+1:]
 		}
+	} else if at := strings.LastIndex(strings.SplitN(addr, "/", 2)[0], "@"); at >= 0 {
+		// An SCP-like address (user:password@host:path) keeps its user information before the first "/".
+		addr = "…@" + addr[at+1:]
 	}
 	if found {
 		addr += "?…"

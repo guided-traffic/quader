@@ -993,6 +993,74 @@ func repositoryFields() []field {
 					maxLength:   49,
 				},
 				{
+					name:        "sources",
+					json:        "sources",
+					kind:        kindObject,
+					description: "The remote's access to the sources its upstream's documents name on other hosts (Terraform's module locations, formats/terraform.md R-TF-017, Q-TF-105 to Q-TF-107). Every member is returned for a format whose catalog entry fetches such sources (Terraform); `null` for every other format, where a value is 422 `not_applicable`. Each credential is a secret field given as `{\"value\": …}`, sealed at once and read back as `{\"set\": true}`; a `secretRef` is refused (422 `invalid_secret`). Without a member a source is fetched anonymous; an SSH host without a pinned key is not fetched. `{\"set\": true}` keeps the SSH key only while `knownHosts` names no new host, and the S3 key only while no extra host with `sendCredentials` is added (422 `secret_value_required`, Q-REPO-503).",
+					fields: []field{
+						{
+							name: "gcs",
+							json: "gcs",
+							kind: kindObject,
+							fields: []field{
+								{
+									name:        "service_account_key",
+									json:        "serviceAccountKey",
+									kind:        kindSecret,
+									description: "The JSON key of a Google service account (type `service_account`, an RSA key, `token_uri` `https://oauth2.googleapis.com/token` or none), at most 8 KiB. Its tokens, of the scope `devstorage.read_only`, go to `www.googleapis.com` and `storage.googleapis.com` alone, for `gcs::` locations (Q-TF-107).",
+									pattern:     "^[^/]{1,253}/[A-Za-z0-9][A-Za-z0-9._-]{0,254}$",
+									maxLength:   8192,
+								},
+							},
+						},
+						{
+							name: "s3",
+							json: "s3",
+							kind: kindObject,
+							fields: []field{
+								{
+									name:      "access_key_id",
+									json:      "accessKeyId",
+									kind:      kindString,
+									def:       "\"\"",
+									maxLength: 128,
+								},
+								{
+									name:        "secret_access_key",
+									json:        "secretAccessKey",
+									kind:        kindSecret,
+									description: "Signs the requests of `s3::` locations (AWS Signature Version 4) to S3's hosts of AWS and to the extra hosts with `sendCredentials`, over https only (Q-TF-106); every other host gets the request anonymous. Given with `accessKeyId` or not at all.",
+									pattern:     "^[^/]{1,253}/[A-Za-z0-9][A-Za-z0-9._-]{0,254}$",
+									maxLength:   8192,
+								},
+							},
+						},
+						{
+							name: "ssh",
+							json: "ssh",
+							kind: kindObject,
+							fields: []field{
+								{
+									name:        "known_hosts",
+									json:        "knownHosts",
+									kind:        kindString,
+									description: "The host keys Quader pins, in OpenSSH's known_hosts form: one `<host>[,<host>…] <type> <base64 key>` per line, a host as a name, an address or `[host]:port`. Hashed names, wildcards, negations, `@cert-authority` and `@revoked` are refused; at most 100 entries. An SSH host it does not name is not fetched (502 `foreign_host_denied`), and one that shows another key is refused (502 `upstream_ssh_host_key_refused`); there is no trust on first use. Stored canonical, without comments.",
+									def:         "\"\"",
+									maxLength:   65536,
+								},
+								{
+									name:        "private_key",
+									json:        "privateKey",
+									kind:        kindSecret,
+									description: "An unencrypted private key in OpenSSH's or PEM form, at most 8 KiB, used for the hosts `knownHosts` names and no other (Q-TF-105). A module location's own `sshkey` takes its place for that location.",
+									pattern:     "^[^/]{1,253}/[A-Za-z0-9][A-Za-z0-9._-]{0,254}$",
+									maxLength:   8192,
+								},
+							},
+						},
+					},
+				},
+				{
 					name:        "syncs",
 					json:        "syncs",
 					kind:        kindObject,

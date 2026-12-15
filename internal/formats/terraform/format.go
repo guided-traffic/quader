@@ -90,6 +90,9 @@ func (Format) Descriptor() formats.Descriptor {
 			PinsAndClaims:   true,
 			// The documentation a provider publish carries is wiki content (R-TF-023, R-AUTHZ-034); the protocol serves none of it.
 			Wiki: true,
+			// A remote fetches a module's source where the upstream's download answer points: over SSH and from S3 and GCS with the
+			// access of remote.sources (R-TF-017, Q-TF-105 to Q-TF-107).
+			SourceAccess: true,
 			// The public registries as one-click choices (R-TF-018): the hosts their download answers name for the zips, SHA256SUMS
 			// and its signature, which receive no credential of the remote. The Terraform Registry's terms bound it to a cache of what
 			// is installed (Q-TF-13); no format of Quader mirrors a provider registry whole.

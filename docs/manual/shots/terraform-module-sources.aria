@@ -1,0 +1,23 @@
+- group "Access to module sources":
+  - text: Access to module sources
+  - paragraph: "A module's download may name a source on another host: a Git repository over SSH, an S3 bucket or a Cloud Storage bucket. Quader fetches it with these keys and serves it from its own store; without a key a source is fetched anonymously."
+  - text: SSH private key
+  - textbox "SSH private key":
+    - /placeholder: ""
+  - paragraph: A key without a passphrase. It is used only for the hosts below.
+  - text: SSH host keys
+  - textbox "SSH host keys":
+    - /placeholder: git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA…
+    - text: git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
+  - paragraph: One line per host in the form of known_hosts, such as the output of ssh-keyscan. Quader connects only to a host listed here and only while it shows this key.
+  - text: S3 access key ID
+  - textbox "S3 access key ID": AKIDEXAMPLE
+  - text: S3 secret access key
+  - textbox "S3 secret access key":
+    - /placeholder: ""
+    - text: render-example-secret
+  - paragraph: Signs the requests to Amazon S3 and to the further hosts that receive the credential, such as an S3-compatible store.
+  - text: Google service account key
+  - textbox "Google service account key":
+    - /placeholder: ""
+  - paragraph: The JSON key of a service account that may read the buckets. Its tokens go to Google's storage alone.

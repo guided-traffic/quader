@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/proxy/upstream"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/servefacts"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
@@ -311,6 +312,22 @@ type ProbeResult struct {
 // UpstreamBase is what an adapter builds an upstream URL from: the normalized url
 // of the repository's settings.
 type UpstreamBase struct{ URL *url.URL }
+
+// SourceAccess is what an adapter's request of a source on another host needs beside itself (formats/terraform.md R-TF-017): the
+// adapter puts it on the request's context ([WithSourceAccess]); the engine checks the address against it and sends the request with
+// the source's credential, and the answer's request carries it back ([SourceAccessOf]).
+type SourceAccess = upstream.SourceAccess
+
+// AWSKey is an AWS access key of a [SourceAccess].
+type AWSKey = upstream.AWSKey
+
+// WithSourceAccess returns ctx carrying a.
+func WithSourceAccess(ctx context.Context, a SourceAccess) context.Context {
+	return upstream.WithSourceAccess(ctx, a)
+}
+
+// SourceAccessOf is the access of WithSourceAccess; false when ctx carries none.
+func SourceAccessOf(ctx context.Context) (SourceAccess, bool) { return upstream.SourceAccessOf(ctx) }
 
 // Path returns the upstream URL for a canonical path (R-REPO-025): the base path plus every segment percent-encoded again
 // (upstreamurl.Path, the one builder the formats use too). A canonical path is never concatenated into a URL as it is.

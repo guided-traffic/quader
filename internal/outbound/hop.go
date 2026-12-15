@@ -121,6 +121,13 @@ func (p *CredentialPolicy) Decorate(req *http.Request, hop int) {
 	for k := range creds {
 		req.Header.Del(k)
 	}
+	if sc, ok := req.Context().Value(sourceCredentialKey{}).(SourceCredential); ok {
+		// The source's own credential replaces the repository's: on the first hop, to the source's origin over https, and nowhere else.
+		if hop == 0 && !withoutCredentials(req) && sc.Origin != nil && sameOrigin(sc.Origin, req.URL) && isHTTPS(req.URL) && sc.Apply != nil {
+			sc.Apply(req)
+		}
+		return
+	}
 	if withoutCredentials(req) || (hop > 0 && firstHopOnly(req)) || !p.allowed(req.URL, hop) {
 		return
 	}
@@ -168,6 +175,22 @@ func portOf(u *url.URL) string {
 }
 
 type authorizationKey struct{}
+
+type sourceCredentialKey struct{}
+
+// SourceCredential is a credential of the source a request names rather than of the repository (formats/terraform.md Q-TF-106 to
+// Q-TF-108): a location's own user information, the signature of an S3 request, the token of a Google service account. Apply sets it on
+// the request's first hop when that hop goes to Origin over https; no hop of the request carries the repository's credential or custom
+// headers, and no redirect target gets either.
+type SourceCredential struct {
+	Origin *url.URL
+	Apply  func(req *http.Request)
+}
+
+// WithSourceCredential makes the requests made with the returned context carry c in place of the repository's credential.
+func WithSourceCredential(ctx context.Context, c SourceCredential) context.Context {
+	return context.WithValue(ctx, sourceCredentialKey{}, c)
+}
 
 type firstHopOnlyKey struct{}
 

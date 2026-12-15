@@ -155,6 +155,7 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
         proxyName: '',
         clientCertificate: '',
         headers: [],
+        sources: null,
       });
       const reference = { ...repo, remote: { ...repo.remote, password: { secretRef: { file: 'registry.npmjs.org/npm-token' } } } } as unknown as Repository;
       expect(formOf(reference).upstream.passwordStored).toBe('reference');
@@ -486,6 +487,36 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
       expect(control(r.root, 'f-remote-url').value).toBe('https://registry.opentofu.org/');
       expect(r.root.querySelector('[data-testid="upstream-terms"]')).toBeNull();
       await expectAccessible(r.root);
+    });
+
+    it('R-TF-017 a Terraform remote has the access to module sources in its details, written only when set; another format has none', async () => {
+      const r = await section(TERRAFORM_FORMAT);
+      const details = r.root.querySelector('.upstream-details')!;
+      expect(details.querySelector('quader-source-access')).not.toBeNull();
+      expect(created(r, TERRAFORM_FORMAT)).toEqual({});
+      type(control(r.root, 'f-remote-sources-ssh-knownHosts'), 'git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE');
+      type(control(r.root, 'f-remote-sources-s3-accessKeyId'), 'AKID' + 'EXAMPLE');
+      type(control(r.root, 'f-remote-sources-s3-secretAccessKey'), SECRET);
+      await settle(r.fixture);
+      expect(created(r, TERRAFORM_FORMAT)['sources']).toEqual({
+        ssh: { privateKey: null, knownHosts: 'git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE' },
+        s3: { accessKeyId: 'AKIDEXAMPLE', secretAccessKey: { value: SECRET } },
+        gcs: { serviceAccountKey: null },
+      });
+      expect(upstreamTestBody(upstreamOfSection(r), TERRAFORM_FORMAT).remote['sources']).toBeUndefined();
+      await expectAccessible(r.root);
+      const npm = await section(NPM);
+      expect(npm.root.querySelector('quader-source-access')).toBeNull();
+    });
+
+    it('R-TF-017 a stored source key is kept unseen, replaced when typed and removed on request', async () => {
+      const stored = { ...initialUpstream(TERRAFORM_FORMAT), sources: { ...initialUpstream(TERRAFORM_FORMAT).sources!, gcsKey: { typed: '', stored: true, clear: false } } };
+      const write = (u: UpstreamForm) => upstreamOf(u, upstreamDefaultsOf(TERRAFORM_FORMAT), 'structural')['sources'] as { gcs: unknown };
+      expect(write(stored).gcs).toEqual({ serviceAccountKey: { set: true } });
+      expect(write({ ...stored, sources: { ...stored.sources, gcsKey: { typed: '{"type":"service_account"}', stored: true, clear: false } } }).gcs).toEqual({
+        serviceAccountKey: { value: '{"type":"service_account"}' },
+      });
+      expect(write({ ...stored, sources: { ...stored.sources, gcsKey: { typed: '', stored: true, clear: true } } }).gcs).toEqual({ serviceAccountKey: null });
     });
 
     it('R-UI-082 pressing GitLab sets its URL and shows gitlab.com receiving the credential; the create names the URL only', async () => {

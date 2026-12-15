@@ -44,7 +44,7 @@ func gitServer(t *testing.T) (*httptest.Server, *gitstub.Repo) {
 // post sends a protocol version 2 command to the repository and returns the answer's body.
 func post(t *testing.T, base string, body []byte) io.ReadCloser {
 	t.Helper()
-	req, err := gitRequest(t.Context(), base+"/acme/storage.git", body)
+	req, err := gitRequest(t.Context(), moduleSource{Kind: sourceGit, URL: base + "/acme/storage.git"}, body)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestR_TF_017_AGitRefIsResolvedAndItsCommitStoredAsAnArchive(t *testing.T) {
 	}
 
 	// The engine's answer: the fetch is a POST whose body the request can read again; the archive replaces the body, without length.
-	req, _ := gitRequest(t.Context(), srv.URL+"/acme/storage.git", fetchRequest(commit))
+	req, _ := gitRequest(t.Context(), moduleSource{Kind: sourceGit, URL: srv.URL + "/acme/storage.git"}, fetchRequest(commit))
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)

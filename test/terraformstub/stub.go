@@ -121,6 +121,30 @@ type Server struct {
 	modules   []*moduleDef
 	releases  map[string]*Release
 	git       *gitstub.Server
+	// locations are the locations SetModuleLocation set, by "<module>@<version>".
+	locations map[string]string
+}
+
+// SetModuleLocation makes the download answer of a module version name loc, a source on another host (formats/terraform.md R-TF-017:
+// SSH, S3, GCS, Mercurial, HTTP, credentials in the address); "" answers the corpus's location again.
+func (s *Server) SetModuleLocation(module, ver, loc string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.locations == nil {
+		s.locations = map[string]string{}
+	}
+	if loc == "" {
+		delete(s.locations, module+"@"+ver)
+		return
+	}
+	s.locations[module+"@"+ver] = loc
+}
+
+func (s *Server) locationOf(module, ver string) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	loc, ok := s.locations[module+"@"+ver]
+	return loc, ok
 }
 
 // ErrUnknown reports a provider or a version the stub does not have.
@@ -166,6 +190,7 @@ func (s *Server) resetAllLocked() {
 	s.providers, s.modules = defaultCorpus()
 	s.releases = map[string]*Release{}
 	s.git = &gitstub.Server{}
+	s.locations = nil
 	for _, m := range s.modules {
 		s.putGitLocked(m)
 	}

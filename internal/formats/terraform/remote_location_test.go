@@ -55,9 +55,10 @@ func TestR_TF_017_NoLocationOutsideQuaderReachesAClient(t *testing.T) {
 }
 
 // TestR_TF_017_EveryLocationFormIsFetchedOrRefused: every form of an upstream's location, read as Terraform's and OpenTofu's detection
-// and go-getter's client read it, is a GitHub source Quader fetches from codeload.github.com, an HTTPS archive, a Git repository over HTTPS
-// at a ref, or refused with the reason the problem names. The address Quader fetches decides who gets the remote's credential: the
-// upstream's own host does, every other host is reached only as an extraHosts entry and without it (R-REPO-043). Microseconds.
+// and go-getter's getters read it, is a GitHub source Quader fetches from codeload.github.com, an archive over HTTPS or HTTP, a Git
+// repository over HTTPS, HTTP or SSH at a ref, an object of S3 or Google Cloud Storage, a Mercurial server's archive, or refused with the
+// reason the problem names (Q-TF-104 to Q-TF-110). The address Quader fetches decides who gets the remote's credential: the upstream's
+// own host does, every other host is reached only as an extraHosts entry and without it (R-REPO-043). Microseconds.
 func TestR_TF_017_EveryLocationFormIsFetchedOrRefused(t *testing.T) {
 	sum := strings.Repeat("ab", 32)
 	for _, tc := range []struct {
@@ -67,6 +68,9 @@ func TestR_TF_017_EveryLocationFormIsFetchedOrRefused(t *testing.T) {
 		url, typ, ref, dir string
 		// credential is true for an address on the upstream's host, the only one the remote's credential goes to
 		credential bool
+		// clear marks a fetch without TLS, packed an archive stored as other bytes than fetched, secret a location's own credential
+		clear, secret bool
+		packed        string
 		// reason is a part of a refusal's detail
 		reason string
 	}{
@@ -75,19 +79,27 @@ func TestR_TF_017_EveryLocationFormIsFetchedOrRefused(t *testing.T) {
 		// HTTPS archives
 		{loc: upstreamOrigin + "/archives/net-1.0.0.tar.gz", kind: sourceArchive, url: upstreamOrigin + "/archives/net-1.0.0.tar.gz", typ: ArchiveTarGz, credential: true},
 		{loc: upstreamOrigin + "/archives/net.tgz//modules/vpc", kind: sourceArchive, url: upstreamOrigin + "/archives/net.tgz", typ: ArchiveTarGz, dir: "modules/vpc", credential: true},
-		{loc: "https://cdn.example.com/net.zip?X-Amz-Signature=s", kind: sourceArchive, url: "https://cdn.example.com/net.zip?X-Amz-Signature=s", typ: ArchiveZip},
-		{loc: "https://cdn.example.com/net?archive=tgz&token=t", kind: sourceArchive, url: "https://cdn.example.com/net?token=t", typ: ArchiveTarGz},
+		{loc: "https://cdn.example.com/net.zip?X-Amz-Signature=s", kind: sourceArchive, url: "https://cdn.example.com/net.zip?X-Amz-Signature=s", typ: ArchiveZip, secret: true},
+		{loc: "https://cdn.example.com/net?archive=tgz&token=t", kind: sourceArchive, url: "https://cdn.example.com/net?token=t", typ: ArchiveTarGz, secret: true},
 		{
 			loc:  "https://cdn.example.com/net.zip?X-Amz-Credential=a%2Fb&checksum=sha256:" + sum + "&X-Amz-Date=1",
-			kind: sourceArchive, url: "https://cdn.example.com/net.zip?X-Amz-Credential=a%2Fb&X-Amz-Date=1", typ: ArchiveZip,
+			kind: sourceArchive, url: "https://cdn.example.com/net.zip?X-Amz-Credential=a%2Fb&X-Amz-Date=1", typ: ArchiveZip, secret: true,
 		},
 		{loc: "https://cdn.example.com/net.tar.gz?checksum=sha256:" + sum, kind: sourceArchive, url: "https://cdn.example.com/net.tar.gz", typ: ArchiveTarGz},
 		// GitLab's module registry: a location on its own host with the file route's token and archive=tgz
 		{
 			loc: upstreamOrigin + "/api/v4/packages/terraform/modules/v1/acme/net/aws/1.0.0/file?token=jwt&archive=tgz", kind: sourceArchive,
-			url: upstreamOrigin + "/api/v4/packages/terraform/modules/v1/acme/net/aws/1.0.0/file?token=jwt", typ: ArchiveTarGz, credential: true,
+			url: upstreamOrigin + "/api/v4/packages/terraform/modules/v1/acme/net/aws/1.0.0/file?token=jwt", typ: ArchiveTarGz, credential: true, secret: true,
 		},
-		// Git over HTTPS
+		// the archive types of go-getter's decompressors that hold a directory (Q-TF-110)
+		{loc: "https://cdn.example.com/net.tar.xz", kind: sourceArchive, url: "https://cdn.example.com/net.tar.xz", typ: ArchiveTarGz, packed: packedXz},
+		{loc: "https://cdn.example.com/net.txz", kind: sourceArchive, url: "https://cdn.example.com/net.txz", typ: ArchiveTarGz, packed: packedXz},
+		{loc: "https://cdn.example.com/net.tbz2", kind: sourceArchive, url: "https://cdn.example.com/net.tbz2", typ: ArchiveTarGz, packed: packedBzip2},
+		{loc: "https://cdn.example.com/net?archive=tar.bz2", kind: sourceArchive, url: "https://cdn.example.com/net", typ: ArchiveTarGz, packed: packedBzip2},
+		// HTTP without TLS (Q-TF-109) and a location's own credential (Q-TF-108)
+		{loc: "http://cdn.example.com/net.tar.gz", kind: sourceArchive, url: "http://cdn.example.com/net.tar.gz", typ: ArchiveTarGz, clear: true},
+		{loc: "https://user:secret@cdn.example.com/net.tar.gz", kind: sourceArchive, url: "https://cdn.example.com/net.tar.gz", typ: ArchiveTarGz, secret: true},
+		// Git over HTTPS and HTTP
 		{loc: "git::https://git.example.com/acme/net.git?ref=v1.0.0", kind: sourceGit, url: "https://git.example.com/acme/net.git", typ: ArchiveTarGz, ref: "v1.0.0"},
 		{loc: "git::https://git.example.com/acme/net.git//modules/vpc?ref=v1.0.0&depth=1", kind: sourceGit, url: "https://git.example.com/acme/net.git", typ: ArchiveTarGz, ref: "v1.0.0", dir: "modules/vpc"},
 		{loc: "git::https://gitlab.com/acme/net.git", kind: sourceGit, url: "https://gitlab.com/acme/net.git", typ: ArchiveTarGz},
@@ -95,24 +107,57 @@ func TestR_TF_017_EveryLocationFormIsFetchedOrRefused(t *testing.T) {
 		{loc: "bitbucket.org/acme/net//vpc?ref=v1", kind: sourceGit, url: "https://bitbucket.org/acme/net.git", typ: ArchiveTarGz, ref: "v1", dir: "vpc"},
 		{loc: "github.com/acme/net/modules/vpc?ref=v1&depth=1", kind: sourceGit, url: "https://github.com/acme/net.git", typ: ArchiveTarGz, ref: "v1", dir: "modules/vpc"},
 		{loc: "git::https://github.com/acme/net", kind: sourceGit, url: "https://github.com/acme/net", typ: ArchiveTarGz},
+		{loc: "git::http://git.example.com/acme/net.git", kind: sourceGit, url: "http://git.example.com/acme/net.git", typ: ArchiveTarGz, clear: true},
+		{loc: "git::https://user@git.example.com/acme/net.git", kind: sourceGit, url: "https://git.example.com/acme/net.git", typ: ArchiveTarGz, secret: true},
+		{loc: "git::https://git.example.com/acme/net.git?ref=v1&sshkey=a2V5", kind: sourceGit, url: "https://git.example.com/acme/net.git", typ: ArchiveTarGz, ref: "v1"},
+		// SSH on GitHub, GitLab and Bitbucket: the same repository over HTTPS (Q-TF-104)
+		{loc: "git@github.com:acme/net.git?ref=v1", kind: sourceGit, url: "https://github.com/acme/net.git", typ: ArchiveTarGz, ref: "v1"},
+		{loc: "git::ssh://git@gitlab.com/acme/group/net.git?ref=v1", kind: sourceGit, url: "https://gitlab.com/acme/group/net.git", typ: ArchiveTarGz, ref: "v1"},
+		{loc: "git@bitbucket.org:acme/net.git//vpc?ref=v1", kind: sourceGit, url: "https://bitbucket.org/acme/net.git", typ: ArchiveTarGz, ref: "v1", dir: "vpc"},
+		{loc: "git::ssh://git@github.com:22/acme/net.git?sshkey=a2V5", kind: sourceGit, url: "https://github.com/acme/net.git", typ: ArchiveTarGz},
+		// SSH on any other host (Q-TF-105)
+		{loc: "git::ssh://git@git.example.com/acme/net.git?ref=v1", kind: sourceSSH, url: "ssh://git@git.example.com/acme/net.git", typ: ArchiveTarGz, ref: "v1"},
+		{loc: "git@git.example.com:acme/net.git//vpc", kind: sourceSSH, url: "ssh://git@git.example.com/acme/net.git", typ: ArchiveTarGz, dir: "vpc"},
+		{loc: "git::ssh://deploy@git.example.com:2222/net.git?sshkey=a2V5", kind: sourceSSH, url: "ssh://deploy@git.example.com:2222/net.git", typ: ArchiveTarGz, secret: true},
+		// S3 (Q-TF-106), as go-getter's S3Getter reads its address
+		{loc: "s3::https://s3.amazonaws.com/modules/net.zip", kind: sourceS3, url: "https://modules.s3.us-east-1.amazonaws.com/net.zip", typ: ArchiveZip},
+		{loc: "s3::https://s3-eu-west-1.amazonaws.com/my.modules/net/v1.tar.gz?version=3", kind: sourceS3, url: "https://s3.eu-west-1.amazonaws.com/my.modules/net/v1.tar.gz?versionId=3", typ: ArchiveTarGz},
+		{loc: "s3::https://modules.s3-eu-west-1.amazonaws.com/net.zip//vpc", kind: sourceS3, url: "https://modules.s3.eu-west-1.amazonaws.com/net.zip", typ: ArchiveZip, dir: "vpc"},
+		{loc: "s3::https://modules.s3.eu-central-1.amazonaws.com/net.tgz", kind: sourceS3, url: "https://modules.s3.eu-central-1.amazonaws.com/net.tgz", typ: ArchiveTarGz},
+		{loc: "modules.s3-eu-west-1.amazonaws.com/net.zip", kind: sourceS3, url: "https://modules.s3.eu-west-1.amazonaws.com/net.zip", typ: ArchiveZip},
+		{loc: "s3::https://minio.example.com/modules/net.zip?region=eu-1", kind: sourceS3, url: "https://minio.example.com/modules/net.zip", typ: ArchiveZip},
+		{loc: "s3::http://minio.example.com:9000/modules/net.zip", kind: sourceS3, url: "http://minio.example.com:9000/modules/net.zip", typ: ArchiveZip, clear: true},
+		{loc: "s3::https://s3.amazonaws.com/modules/net.zip?aws_access_key_id=a&aws_access_key_secret=b", kind: sourceS3, url: "https://modules.s3.us-east-1.amazonaws.com/net.zip", typ: ArchiveZip, secret: true},
+		// Google Cloud Storage (Q-TF-107)
+		{loc: "gcs::https://www.googleapis.com/storage/v1/modules/net/v1.zip", kind: sourceGCS, url: "https://www.googleapis.com/storage/v1/b/modules/o/net%2Fv1.zip?alt=media", typ: ArchiveZip},
+		{loc: "www.googleapis.com/storage/v1/modules/net.tar.gz#17", kind: sourceGCS, url: "https://www.googleapis.com/storage/v1/b/modules/o/net.tar.gz?alt=media&generation=17", typ: ArchiveTarGz},
+		// Mercurial through the server's archive (Q-TF-110)
+		{loc: "hg::https://hg.example.com/net?rev=v1.0", kind: sourceHg, url: "https://hg.example.com/net/archive/v1.0.tar.gz", typ: ArchiveTarGz, ref: "v1.0", packed: packedHg},
+		{loc: "hg::https://hg.example.com/net//vpc", kind: sourceHg, url: "https://hg.example.com/net/archive/default.tar.gz", typ: ArchiveTarGz, ref: "default", dir: "vpc", packed: packedHg},
 		// refused
-		{loc: "git::ssh://git@git.example.com/acme/net.git?ref=v1", reason: "not an HTTPS address"},
-		{loc: "git@github.com:acme/net.git?ref=v1", reason: "shorthand"},
 		{loc: "gitlab.com/acme/net?ref=v1", reason: "shorthand"},
 		{loc: "./modules/vpc", reason: "shorthand"},
-		{loc: "s3::https://s3.amazonaws.com/bucket/net.zip", reason: `getter "s3"`},
-		{loc: "gcs::https://www.googleapis.com/storage/v1/bucket/net.zip", reason: `getter "gcs"`},
-		{loc: "hg::https://hg.example.com/net", reason: `getter "hg"`},
-		{loc: "http://cdn.example.com/net.tar.gz", reason: "not an HTTPS address"},
-		{loc: "git::http://git.example.com/acme/net.git", reason: "not an HTTPS address"},
-		{loc: "https://user:secret@cdn.example.com/net.tar.gz", reason: "credentials"},
-		{loc: "git::https://user@git.example.com/acme/net.git", reason: "credentials"},
-		{loc: "git::https://git.example.com/acme/net.git?ref=v1&sshkey=a2V5", reason: "SSH key"},
+		{loc: "file::/srv/modules/net", reason: "client's own machine"},
+		{loc: "svn::https://svn.example.com/net", reason: `getter "svn"`},
+		{loc: "git::ssh://git:pw@git.example.com/acme/net.git", reason: "password"},
+		{loc: "git::ssh://git@git.example.com:99999/acme/net.git", reason: "port"},
+		{loc: "git::ssh://git@git.example.com/acme/net.git?sshkey=!!", reason: "sshkey"},
+		{loc: "http://user:secret@cdn.example.com/net.tar.gz", reason: "without TLS"},
+		{loc: "git::http://git.example.com/acme/net.git?sshkey=a2V5&ref=v1", reason: "", kind: sourceGit, url: "http://git.example.com/acme/net.git", typ: ArchiveTarGz, ref: "v1", clear: true},
+		{loc: "s3::https://s3.amazonaws.com/modules/net.zip?aws_profile=ops", reason: "AWS profile"},
+		{loc: "s3::https://s3.amazonaws.com/modules/net", reason: "names no archive"},
+		{loc: "s3::https://s3.amazonaws.com/modules", reason: "no S3 address"},
+		{loc: "gcs::https://storage.example.com/storage/v1/modules/net.zip", reason: "no GCS address"},
+		{loc: "gcs::https://www.googleapis.com/storage/v1/modules/net.zip#latest", reason: "generation"},
+		{loc: "hg::ssh://hg.example.com/net", reason: "Mercurial repository over"},
+		{loc: "hg::https://hg.example.com/net?rev=a/b", reason: `parameter "rev"`},
 		{loc: "git::https://git.example.com/acme/net.git?ref=v1&x=1", reason: `parameter "x"`},
 		{loc: "git::https://git.example.com/acme/../net.git?ref=v1", reason: "host or path"},
 		{loc: "https://cdn.example.com/net", reason: "names no archive"},
 		{loc: "https://cdn.example.com/net.tar.gz?archive=false", reason: "names no archive"},
-		{loc: "https://cdn.example.com/net.tar.xz", reason: `type "tar.xz"`},
+		{loc: "https://cdn.example.com/net.gz", reason: `type "gz"`},
+		{loc: "https://cdn.example.com/net.xz", reason: `type "xz"`},
+		{loc: "https://cdn.example.com/net.bz2", reason: `type "bz2"`},
 		{loc: "https://codeload.github.com/acme/net/tar.gz/v1?archive=tgz", reason: "codeload.github.com directly"},
 		{loc: "https://cdn.example.com/net.tar.gz?checksum=md5:00", reason: "checksum"},
 		{loc: "https://cdn.example.com/net.tar.gz#x", reason: "fragment"},
@@ -138,9 +183,36 @@ func TestR_TF_017_EveryLocationFormIsFetchedOrRefused(t *testing.T) {
 			t.Errorf("%s: %s %s ref %q dir %q, want %s %s ref %q dir %q (credential %v)", tc.loc, addr, src.Archive, src.Ref, src.Dir,
 				tc.url, tc.typ, tc.ref, tc.dir, tc.credential)
 		}
+		if src.Cleartext != tc.clear || src.Packed != tc.packed || src.Secret.empty() == tc.secret {
+			t.Errorf("%s: cleartext %v packed %q secret %+v, want %v %q %v", tc.loc, src.Cleartext, src.Packed, src.Secret, tc.clear, tc.packed, tc.secret)
+		}
 	}
 	if src := parseModuleSource("https://cdn.example.com/net.tar.gz?checksum=sha256:" + sum); hex.EncodeToString(src.SHA256) != sum {
 		t.Errorf("checksum=sha256: binds %x, want %s", src.SHA256, sum)
+	}
+}
+
+// TestR_TF_017_ALocationsCredentialIsNeverStored: the stored download answer holds the location without its user information (an SSH
+// address keeps its user name) and without a credential parameter, and says that it left one out (Q-TF-108). Microseconds.
+func TestR_TF_017_ALocationsCredentialIsNeverStored(t *testing.T) {
+	for loc, want := range map[string]string{
+		"https://user:pw@cdn.example.com/net.tar.gz?archive=tgz":                                     "https://cdn.example.com/net.tar.gz?archive=tgz",
+		"git::https://tok@git.example.com/acme/net.git//vpc?ref=v1":                                  "git::https://git.example.com/acme/net.git//vpc?ref=v1",
+		"git::ssh://git:pw@git.example.com/net.git":                                                  "git::ssh://git@git.example.com/net.git",
+		"git::ssh://git@git.example.com/net.git?ref=v1&sshkey=a2V5":                                  "git::ssh://git@git.example.com/net.git?ref=v1",
+		"https://cdn.example.com/net.zip?Token=t&checksum=sha256:00":                                 "https://cdn.example.com/net.zip?checksum=sha256:00",
+		"s3::https://s3.amazonaws.com/b/n.zip?aws_access_key_id=a&aws_access_key_secret=b&version=2": "s3::https://s3.amazonaws.com/b/n.zip?version=2",
+		"https://cdn.example.com/net.zip?X-Amz-Signature=s&X-Amz-Date=1":                             "https://cdn.example.com/net.zip?X-Amz-Date=1",
+	} {
+		got, had := stripLocationSecrets(loc)
+		if got != want || !had {
+			t.Errorf("%s stored as %s (%v), want %s", loc, got, had, want)
+		}
+	}
+	for _, loc := range []string{"git@github.com:acme/net.git?ref=v1", "git::ssh://git@git.example.com/net.git", moduleGitHubLoc} {
+		if got, had := stripLocationSecrets(loc); got != loc || had {
+			t.Errorf("%s stored as %s (%v), want it as it is", loc, got, had)
+		}
 	}
 }
 
@@ -175,12 +247,21 @@ func TestR_TF_017_TheRequestsOfAModulesSource(t *testing.T) {
 		LocationPath(moduleUpstreamPkg, "2.0.0"): locationDoc(gitLoc),
 		RefsPath(moduleUpstreamPkg, "2.0.0"):     refs,
 		LocationPath(moduleUpstreamPkg, "3.0.0"): locationDoc(moduleRefusedLoc),
+		LocationPath(moduleUpstreamPkg, "5.0.0"): []byte(`{"location":"https://cdn.example.com/net.tar.gz","credentials":true}`),
+		LocationPath(moduleUpstreamPkg, "6.0.0"): locationDoc("s3::https://s3-eu-west-1.amazonaws.com/modules/net.tar.xz"),
+		LocationPath(moduleUpstreamPkg, "7.0.0"): locationDoc("git::ssh://git@git.example.com/acme/net.git?ref=" + commit),
+		LocationPath(moduleUpstreamPkg, "8.0.0"): locationDoc("http://cdn.example.com/net.zip"),
 	})
+	held := withHeldLocations(ctx)
+	holdLocation(held, moduleUpstreamPkg, "5.0.0", "https://u:p@cdn.example.com/net.tar.gz")
 
 	pack := "https://git.example.com/acme/net.git/git-upload-pack"
 	for _, tc := range []struct {
 		path, method, url, body string
 		code                    string
+		// held is a request whose gate read the location again; access what the request carries for the remote's client
+		held   bool
+		access formats.SourceAccess
 	}{
 		{path: ArchivePath(moduleUpstreamPkg, "1.0.0", ArchiveZip), method: http.MethodGet, url: "https://cdn.example.com/net.zip?token=t"},
 		{path: ArchivePath(moduleUpstreamPkg, "1.0.0", ArchiveTarGz), code: "not_found"},
@@ -188,9 +269,27 @@ func TestR_TF_017_TheRequestsOfAModulesSource(t *testing.T) {
 		{path: ArchivePath(moduleUpstreamPkg, "2.0.0", ArchiveTarGz), method: http.MethodPost, url: pack, body: "want " + commit},
 		{path: ArchivePath(moduleUpstreamPkg, "3.0.0", ArchiveTarGz), code: "terraform_module_source_refused"},
 		{path: ArchivePath(moduleUpstreamPkg, "4.0.0", ArchiveTarGz), code: "upstream_error"},
+		{path: ArchivePath(moduleUpstreamPkg, "5.0.0", ArchiveTarGz), code: "upstream_error"},
+		{
+			path: ArchivePath(moduleUpstreamPkg, "5.0.0", ArchiveTarGz), held: true, method: http.MethodGet, url: "https://cdn.example.com/net.tar.gz",
+			access: formats.SourceAccess{Basic: url.UserPassword("u", "p")},
+		},
+		{
+			path: ArchivePath(moduleUpstreamPkg, "6.0.0", ArchiveTarGz), method: http.MethodGet, url: "https://modules.s3.eu-west-1.amazonaws.com/net.tar.xz",
+			access: formats.SourceAccess{Sign: formats.SignS3, Region: "eu-west-1", Note: packingNote(moduleSource{Packed: packedXz})},
+		},
+		{path: ArchivePath(moduleUpstreamPkg, "7.0.0", ArchiveTarGz), method: http.MethodPost, url: "ssh://git@git.example.com/acme/net.git", body: "want " + commit},
+		{
+			path: ArchivePath(moduleUpstreamPkg, "8.0.0", ArchiveZip), method: http.MethodGet, url: "http://cdn.example.com/net.zip",
+			access: formats.SourceAccess{Cleartext: true},
+		},
 	} {
 		s, _ := ParsePath(tc.path)
-		req, err := moduleSourceRequest(ctx, rc, s)
+		rctx := ctx
+		if tc.held {
+			rctx = held
+		}
+		req, err := moduleSourceRequest(rctx, rc, s)
 		if tc.code != "" {
 			if e, ok := errs.As(err); !ok || e.Code != tc.code {
 				t.Errorf("%s: %v, want %s", tc.path, err, tc.code)
@@ -209,10 +308,19 @@ func TestR_TF_017_TheRequestsOfAModulesSource(t *testing.T) {
 			(tc.method == http.MethodPost && req.Header.Get("Git-Protocol") != "version=2") {
 			t.Errorf("%s: %s %s %q %v, want %s %s with %q", tc.path, req.Method, req.URL, body, req.Header, tc.method, tc.url, tc.body)
 		}
+		got, _ := formats.SourceAccessOf(req.Context())
+		if got.Cleartext != tc.access.Cleartext || got.Sign != tc.access.Sign || got.Region != tc.access.Region ||
+			!strings.HasPrefix(got.Note, tc.access.Note) || got.Basic.String() != tc.access.Basic.String() {
+			t.Errorf("%s: carries %+v, want %+v", tc.path, got, tc.access)
+		}
 	}
 
 	for loc, want := range map[string][]formats.URLMapping{
-		"https://cdn.example.com/net.zip//vpc?token=t": {{Path: formats.Path{Path: ArchivePath(moduleUpstreamPkg, "1.0.0", ArchiveZip)}, Upstream: "https://cdn.example.com/net.zip?token=t"}},
+		"https://cdn.example.com/net.zip//vpc?token=t":       nil,
+		"https://cdn.example.com/net.zip//vpc":               {{Path: formats.Path{Path: ArchivePath(moduleUpstreamPkg, "1.0.0", ArchiveZip)}, Upstream: "https://cdn.example.com/net.zip"}},
+		"s3::https://s3.amazonaws.com/modules/net.zip":       {{Path: formats.Path{Path: ArchivePath(moduleUpstreamPkg, "1.0.0", ArchiveZip)}, Upstream: "https://modules.s3.us-east-1.amazonaws.com/net.zip"}},
+		"hg::https://hg.example.com/net?rev=v1":              {{Path: formats.Path{Path: ArchivePath(moduleUpstreamPkg, "1.0.0", ArchiveTarGz)}, Upstream: "https://hg.example.com/net/archive/v1.tar.gz"}},
+		"git::ssh://git@git.example.com/acme/net.git?ref=v1": nil,
 		gitLoc: {
 			{Path: formats.Path{Path: ArchivePath(moduleUpstreamPkg, "1.0.0", ArchiveTarGz)}, Upstream: pack},
 			{Path: formats.Path{Path: RefsPath(moduleUpstreamPkg, "1.0.0")}, Upstream: pack},

@@ -28,6 +28,7 @@ type Client struct {
 	exchange *http.Client // the same policy, without the repository's read timeout (ExchangeHTTP)
 	cred     *credential
 	policy   *outbound.CredentialPolicy
+	src      sources // remote.sources, resolved
 }
 
 // BearerSecret returns the repository's stored secret when its authMode is bearer, for a caller that must put it into a body (the
@@ -103,6 +104,11 @@ func (c *Client) Allowed(u *url.URL) error {
 			"The upstream document of the repository "+c.key+" points to "+u.Scheme+"://"+u.Host+"; an https upstream is never left for cleartext.",
 			refusedTarget(u))
 	}
+	return c.allowedHost(u)
+}
+
+// allowedHost is the host rule of [Client.Allowed]: the upstream's host or an extraHosts entry.
+func (c *Client) allowedHost(u *url.URL) error {
 	if sameHost(c.origin, u) {
 		return nil
 	}

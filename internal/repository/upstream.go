@@ -281,6 +281,8 @@ func (s *Service) UpstreamTestUnsaved(ctx context.Context, c Caller, body []byte
 		case ps.op == secretSeal && ps.field == fieldRemotePassword:
 			val := ps.value
 			probe.Password = &val
+		case ps.op == secretSeal && IsSourceSecret(ps.field):
+			// The access to a module's sources is no request of the upstream's: the test sends none of it.
 		case ps.op == secretSeal:
 			if probe.Headers == nil {
 				probe.Headers = HeaderValues{}

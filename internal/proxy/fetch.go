@@ -89,6 +89,9 @@ type fetcher struct {
 	waitReported bool
 	// plain is the GET plainRequest built, kept for the request that follows a revalidation.
 	plain *http.Request
+	// access is what the format's request of a source on another host needs beside itself (upstream.SourceAccess, formats/terraform.md
+	// R-TF-017); nil for every other request.
+	access *upstream.SourceAccess
 	// unconditional: the next GET carries no validators of the stored copy (a revalidation said the document moved).
 	unconditional bool
 	// charge is what the fetch charges to the download limits: the leader's charge, or the system's for a background request
@@ -358,7 +361,14 @@ func (f *fetcher) buildRequest(ctx context.Context) (*http.Request, error) {
 		}
 		req.URL, req.Host = u, ""
 	}
-	if err := f.cl.Allowed(req.URL); err != nil {
+	if a, ok := upstream.SourceAccessOf(req.Context()); ok {
+		// A source the upstream's document names (formats/terraform.md R-TF-017): an ssh:// address on a pinned host, an http:// one the
+		// format marked; its credential is the client's to add (sendOnce).
+		if err := f.cl.AllowedSource(req.URL, a); err != nil {
+			return nil, err
+		}
+		f.access = &a
+	} else if err := f.cl.Allowed(req.URL); err != nil {
 		return nil, err
 	}
 	req.Header.Del("Authorization") // the client's hop policy alone adds the credential
@@ -442,6 +452,11 @@ func (f *fetcher) sendOnce(ctx context.Context, req *http.Request) (resp *http.R
 	rem := rq.Remote
 	idle = new(atomic.Bool)
 	f.sentAt = e.now()
+	if f.access != nil {
+		if ctx, err = f.cl.SourceContext(ctx, req.URL, *f.access); err != nil {
+			return nil, nil, idle, err
+		}
+	}
 	for attempt := 1; ; attempt++ {
 		rctx, rcancel := context.WithCancel(ctx)
 		var wrote atomic.Bool

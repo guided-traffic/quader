@@ -20,6 +20,7 @@ function format(f: Entry & Pick<FormatDescriptor, 'name'>): FormatDescriptor {
     defaultMaxArtifactBytes: null,
     patternSubject: 'name',
     packageNames: true,
+    sourceAccess: false,
     pathPatterns: true,
     priorityMembers: false,
     pinsAndClaims: false,

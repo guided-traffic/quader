@@ -343,7 +343,16 @@ func (c *Clients) ephemeral(key string, s repository.RemoteSettings, password *o
 		}
 		custom = append(custom, ch)
 	}
-	return c.build(key, s, sec, nil, custom)
+	// The unsaved upstream test asks the upstream alone: no source of a module is fetched with it, so the source credentials stay out.
+	return c.build(key, s, sec, nil, custom, sources{knownHosts: knownHostsOf(s)})
+}
+
+// knownHostsOf is remote.sources.ssh.knownHosts, "" for none.
+func knownHostsOf(s repository.RemoteSettings) string {
+	if s.Sources == nil {
+		return ""
+	}
+	return s.Sources.SSH.KnownHosts
 }
 
 // buildSaved resolves the secrets of the stored rows and builds the client. A repository of the project upstream whose key the
@@ -355,7 +364,7 @@ func (c *Clients) buildSaved(ctx context.Context, id int64, r repository.Reposit
 	}
 	needPassword := s.AuthMode != repository.AuthNone && s.Password != nil
 	var rows []repository.StoredSecret
-	if needPassword || hasSensitiveHeader(s) {
+	if needPassword || hasSensitiveHeader(s) || hasSources(s) {
 		var err error
 		rows, err = c.o.Store.Secrets(ctx, id)
 		if err != nil {
@@ -376,7 +385,22 @@ func (c *Clients) buildSaved(ctx context.Context, id int64, r repository.Reposit
 	if err != nil {
 		return nil, err
 	}
-	return c.build(key, s, sec, nil, custom)
+	src, err := c.sourcesOf(id, key, s, rows)
+	if err != nil {
+		return nil, err
+	}
+	return c.build(key, s, sec, nil, custom, src)
+}
+
+// sourcesOf is resolveSources with the failure of a secret that cannot be resolved.
+func (c *Clients) sourcesOf(id int64, key string, s repository.RemoteSettings, rows []repository.StoredSecret) (sources, error) {
+	src, err := c.resolveSources(id, key, s, rows)
+	if err != nil {
+		c.o.Log.Warn("upstream: a secret of the repository cannot be resolved; its fetches fail until it can",
+			"repo", key, "field", "/remote/sources", "error", err)
+		return sources{}, secretUnavailable(key, err)
+	}
+	return src, nil
 }
 
 // hasSensitiveHeader reports whether a custom header of the settings is a secret field.
@@ -430,7 +454,7 @@ func (c *Clients) buildConfigured(ctx context.Context, id int64, r repository.Re
 		}
 	}
 	var rows []repository.StoredSecret
-	if hasSensitiveHeader(s) {
+	if hasSensitiveHeader(s) || hasSources(s) {
 		var err error
 		if rows, err = c.o.Store.Secrets(ctx, id); err != nil {
 			return nil, fmt.Errorf("upstream: read the secrets of repository %q: %w", key, err)
@@ -440,7 +464,11 @@ func (c *Clients) buildConfigured(ctx context.Context, id int64, r repository.Re
 	if err != nil {
 		return nil, err
 	}
-	return c.build(key, s, sec, user, custom)
+	src, err := c.sourcesOf(id, key, s, rows)
+	if err != nil {
+		return nil, err
+	}
+	return c.build(key, s, sec, user, custom, src)
 }
 
 // seen is the hook that hands a value read from a file of a declared account to the audit trail's ledger; nil without one.
@@ -478,7 +506,7 @@ func (c *Clients) secretOf(id int64, key string, rows []repository.StoredSecret,
 }
 
 // build applies the settings to an outbound client. user is the username from a declared account's file, nil for the settings'.
-func (c *Clients) build(key string, s repository.RemoteSettings, sec, user *secretValue, custom []customHeader) (*Client, error) {
+func (c *Clients) build(key string, s repository.RemoteSettings, sec, user *secretValue, custom []customHeader, src sources) (*Client, error) {
 	origin, err := url.Parse(s.URL)
 	if err != nil {
 		return nil, fmt.Errorf("upstream: the url of repository %q: %w", key, err)
@@ -531,5 +559,5 @@ func (c *Clients) build(key string, s repository.RemoteSettings, sec, user *secr
 	// answer: the caller's context bounds it, not the repository's read timeout, which is about silence in a transfer.
 	ex := c.o.Factory.Client(outbound.PurposeRemote, opts(ExchangeHeaderTimeout)...)
 	ex.Transport = &guard{next: ex.Transport, repo: key, cred: cred}
-	return &Client{key: key, settings: s, origin: origin, http: hc, exchange: ex, cred: cred, policy: policy}, nil
+	return &Client{key: key, settings: s, origin: origin, http: hc, exchange: ex, cred: cred, policy: policy, src: src}, nil
 }

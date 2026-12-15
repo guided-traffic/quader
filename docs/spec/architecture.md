@@ -2001,6 +2001,36 @@ type UpstreamRefusal struct {
 	Err     *errs.Error
 }
 
+// SourceAccess is what an upstream request of a remote needs beside the request when it fetches a source the upstream's document named
+// on another host (formats/terraform.md R-TF-017, Q-TF-104 to Q-TF-110, ADR-626): the format puts it on the context of the request
+// UpstreamRequest returns (WithSourceAccess), the host hands it to the remote's client and back on the context of the answer's request
+// (SourceAccessOf). Cleartext lets an http:// source pass; Basic, SSHKey and AWS are the location's own credential for that one request,
+// sent to the request's host alone in place of the remote's; Sign names the remote's key of remote.sources that signs it (SignS3 with
+// Region, SignGCS); Note is the format's own and never sent. The zero value asks for nothing.
+type SourceAccess struct {
+	Cleartext bool
+	Basic     *url.Userinfo
+	SSHKey    []byte
+	Sign      string
+	Region    string
+	AWS       AWSKey
+	Note      string
+}
+
+type AWSKey struct {
+	ID     string
+	Secret string
+	Token  string
+}
+
+const (
+	SignS3  = "s3"
+	SignGCS = "gcs"
+)
+
+func WithSourceAccess(ctx context.Context, a SourceAccess) context.Context
+func SourceAccessOf(ctx context.Context) (SourceAccess, bool)
+
 // CredentialExchanger: an optional interface of the remote adapter, found by type assertion: the upstream is called with a short-lived
 // token that a single-sign-on realm issues for the repository's stored credential (a refresh token, R-ANS-019, Q-ANS-51). It is the one
 // place a format is handed the credential: ExchangeRequest receives it for the form of the request to the realm and for nothing else

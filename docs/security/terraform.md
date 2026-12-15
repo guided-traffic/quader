@@ -338,7 +338,12 @@ every answer names Quader's archive, or refuses the version.
       ├─ GitHub at a ref ─────────▶ GET https://codeload.github.com/<o>/<r>/tar.gz/<ref>, without its top directory
       ├─ HTTPS archive ───────────▶ GET the address (archive and checksum taken off, the rest as written), stored as served
       ├─ Git over HTTPS ──────────▶ POST <repo>/git-upload-pack: ls-refs ──▶ stored refs ──▶ fetch of the commit, deepen 1
-      │                              every object checked against the commit's id, the tree written as a tar.gz
+      │  (SSH of GitHub,             every object checked against the commit's id, the tree written as a tar.gz
+      │   GitLab, Bitbucket)
+      ├─ Git over SSH ────────────▶ the pinned host key, then git-upload-pack '<path>' with the same ls-refs and fetch
+      ├─ s3:: / gcs:: ────────────▶ GET the object, signed (SigV4, a minted Google token) or anonymous
+      ├─ hg:: ────────────────────▶ GET hgweb's /archive/<rev>.tar.gz, without its top directory and .hg_archival.txt
+      ├─ http:// ─────────────────▶ as the HTTPS form, the version marked terraform.unencryptedSource
       └─ anything else ───────────▶ 502 terraform_module_source_refused, the form named, the query and user information left out
       │
       ▼  every fetch through the remote's egress: a host that is neither the upstream's nor an extra host is 502 foreign_host_denied
@@ -354,11 +359,40 @@ upstream's host alone, and to an extra host only where the operator set `sendCre
 | GitHub at a ref | `codeload.github.com`, an extra host of both presets | never |
 | GitLab's module registry, another Quader, a relative location | the upstream's own host | yes, with the location's own `token=` or grant |
 | an HTTPS archive or a Git repository on another host | that host, which must be an extra host | only with `sendCredentials`; a host that demands one answers `401` or `403`, `502` to the client |
-| credentials in the location (`https://user:pass@…`), an SSH key (`sshkey=`) | none | refused; never sent on, never named in the problem |
+| Git over SSH on any other host | a host whose key `remote.sources.ssh.knownHosts` pins | never; the remote's SSH key or the location's `sshkey`, only after the host showed the pinned key |
+| `s3::` | the object's host, which must be the upstream's or an extra host | never; the S3 key of `remote.sources.s3` for an S3 host of AWS or an extra host with `sendCredentials`, over HTTPS; the location's own key; else anonymous |
+| `gcs::` | `www.googleapis.com`, which must be an extra host | never; a token of `remote.sources.gcs`, minted at `oauth2.googleapis.com` and sent to Google's storage hosts alone; else anonymous |
+| credentials in the location (`https://user:pass@…`, `token=`, `sshkey=`, `aws_access_key_*`) | the location's host | in place of the remote's: the location's own, on the first hop to its host over HTTPS; over HTTP refused |
+
+**Where the source credentials live.** The remote's own source access is `remote.sources`, three secret fields and the pinned host keys,
+behind the advanced settings of the remote. Each secret is a value only (a `secretRef` is refused), sealed with the installation's key
+ring at the write like the remote's password and shown again only as `{"set": true}` ([remote_sources.go](../../internal/repository/remote_sources.go)).
+The client of the remote opens them when it is built and keeps them in the replica's memory, the minted Google token with them for at
+most an hour; a key that does not open fails the remote as its password would (`502 upstream_secret_unavailable`), never into an
+anonymous request. A write that pins a new SSH host or adds an extra host with `sendCredentials` asks for the kept key again
+(Q-REPO-503). A location's own credential is never stored
+([Q-TF-108](../spec/formats/terraform.md#q-tf-108--a-credential-in-the-location-is-used-for-its-one-fetch-and-never-stored)):
+
+```mermaid
+flowchart LR
+  U[upstream download answer] -->|credential taken off, credentials: true| D[stored download answer]
+  U -->|read again for the archive's request| H[held for that request alone]
+  H --> F[fetch of the source, the credential on its first hop]
+  F --> A[stored archive]
+  A --> C[client: Quader's archive address]
+  D -.->|no credential| C
+```
+
+A held version is served from its stored archive, which needs neither the location nor its credential; a version not held yet reads
+the location from the upstream again, and while the upstream cannot answer it is `502 upstream_error` with `Retry-After`. The URL map,
+the refs document, the refusal's detail and the request log carry no credential: the log's addresses lose every query value and the
+user information, a refusal names the location without its query and user information.
 
 **What a location can make Quader do.** It is the upstream's word. A hostile upstream can name any repository or archive on a host the
-remote's egress reaches, as it could for a client without Quader; it cannot name a host outside the upstream and the extra hosts, a
-scheme other than HTTPS, a getter other than Git, a subdirectory outside the archive, or a credential of its own making. The GitHub
+remote's egress reaches, as it could for a client without Quader; it cannot name a host outside the upstream, the extra hosts and the
+pinned SSH hosts, a getter other than Git, S3, GCS and Mercurial, a subdirectory outside the archive, or a credential of its own making
+that Quader keeps. It can name any object or repository the remote's own source keys read on those hosts (H-3738), and an `http://`
+source, which Quader fetches as the owner decided (H-3739). The GitHub
 form's `ref` is a name codeload's path carries as it is (no `..`, no leading `-`, no escaped segment), so its address is built from
 validated parts only. A subdirectory never reaches a fetch: it goes into Quader's answer, after the archive's path, and the client
 resolves it inside the archive it unpacked; its grammar (plain segments, none `.` or `..`, no glob, no escape) keeps it inside that
@@ -554,6 +588,23 @@ Live with R-TF-017 (LO-110). Quader checks every object of a Git fetch against i
 upstream that holds a chosen-prefix collision pair of a blob can serve the other blob under the same commit to Quader than it serves to
 `git`. Real only for a repository whose author or host made such a pair on purpose; a repository of SHA-256 objects is refused, not
 read.
+
+### H-3738 · A remote's source keys read whatever its upstream names on their hosts
+
+Live with R-TF-017 (LO-112), real for a remote whose `remote.sources` holds a key. The upstream's download answer decides which object,
+bucket or repository is fetched; the remote's SSH key reads any repository its pinned hosts let it read, its S3 key any object of an AWS
+S3 host or an extra host with `sendCredentials`, its service account any object of Google's storage. A hostile or compromised upstream
+can therefore name a private object the key reads, and Quader stores it as a module version and serves it to every reader of the remote,
+provided it passes as a module archive. Give a remote a key that reads only the buckets and repositories of its modules. Quader does not
+narrow a key to a bucket or a path.
+
+### H-3739 · An HTTP source without a checksum can be changed on its way, once, for good
+
+Live with R-TF-017 (LO-112, Q-TF-109), real for a location of `http://` (`hg::http://`, an S3 endpoint over HTTP) without
+`checksum=sha256:`. Anyone on the network path between Quader and that host can change the archive at the first fetch; Quader keeps
+what it got (H-2965) and serves it to every reader. The version carries `terraform.unencryptedSource` `true`, shown in its details, and
+a remote with `checksumPolicy: require` refuses such an archive. A client fetching the same location directly has the same exposure on
+every install.
 
 ### H-3048 · Without a claim, a later publish into an earlier member changes a module version's bytes through a virtual repository
 

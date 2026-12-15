@@ -102,6 +102,12 @@ resource "quader_repository" "npm_partner" {
 - `remote` (Attributes) The `remote` section of a remote repository (R-REPO-024). Every member is returned, the defaults of the format applied. Omitted members of a request take their defaults. The password is a secret field: it is never returned (R-REPO-033). (see [below for nested schema](#nestedatt--remote))
 - `remote_password_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The value of /remote/password, write-only (Terraform and OpenTofu 1.11 and later): never in the plan or the state. Sent on create, when remote_password_wo_version changes and when the upstream that receives it changes; otherwise the stored value stays (R-TFP-008).
 - `remote_password_wo_version` (Number) Raise it to send remote_password_wo again, for a rotation.
+- `remote_sources_gcs_service_account_key_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The value of /remote/sources/gcs/serviceAccountKey, write-only (Terraform and OpenTofu 1.11 and later): never in the plan or the state. Sent on create, when remote_sources_gcs_service_account_key_wo_version changes and when the upstream that receives it changes; otherwise the stored value stays (R-TFP-008).
+- `remote_sources_gcs_service_account_key_wo_version` (Number) Raise it to send remote_sources_gcs_service_account_key_wo again, for a rotation.
+- `remote_sources_s3_secret_access_key_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The value of /remote/sources/s3/secretAccessKey, write-only (Terraform and OpenTofu 1.11 and later): never in the plan or the state. Sent on create, when remote_sources_s3_secret_access_key_wo_version changes and when the upstream that receives it changes; otherwise the stored value stays (R-TFP-008).
+- `remote_sources_s3_secret_access_key_wo_version` (Number) Raise it to send remote_sources_s3_secret_access_key_wo again, for a rotation.
+- `remote_sources_ssh_private_key_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The value of /remote/sources/ssh/privateKey, write-only (Terraform and OpenTofu 1.11 and later): never in the plan or the state. Sent on create, when remote_sources_ssh_private_key_wo_version changes and when the upstream that receives it changes; otherwise the stored value stays (R-TFP-008).
+- `remote_sources_ssh_private_key_wo_version` (Number) Raise it to send remote_sources_ssh_private_key_wo again, for a rotation.
 - `signatures` (Attributes) The member `signatures` of a repository document (R-SIG-040, R-SIG-061, R-REPO-004). `fetch`, on a remote repository, lets the background fetch ask the upstream for the signatures of what the remote stored (R-SIG-026): `false` for an upstream whose rate limits are tight (Docker Hub without an account). On a local or a virtual repository it answers `422 not_applicable` at `/signatures/fetch`. An absent member, or one without `fetch`, is the default (on). `onlyVerified` switches the repository's gate on (stage 3 of the signatures): only artifacts with a signature of their publisher or build that a trust anchor of the repository accepts are served from it, every other download answers `403 signature_not_verified` (or `503 signature_check_pending` while the signatures are checked). `anchors`, empty for any anchor of the repository's scope (the shipped public ones included), names the anchors it accepts as `<scope>/<key>`, the scope one of `shipped`, `configuration`, `installation` and `project` (the repository's own project); at most 32, none twice, each an anchor of the scope at the write (`422 invalid_value` at its index); a reference to an anchor removed later stays and matches nothing. `anchors` while `onlyVerified` is false is stored and does nothing. On a Debian repository both answer `422 not_applicable`: no package carries its publisher's signature. Every writer of the settings may narrow the gate; switching it off, accepting any anchor instead of a list, or adding a reference needs `repositories:write-config` or `vulnerabilities:triage` (`403 signature_weakening_refused` for a project Owner). It belongs in the closed section **Signatures** of a repository's settings, never in the form that creates one. (see [below for nested schema](#nestedatt--signatures))
 - `storage` (Attributes) The member `storage` of a repository document (storage.md R-STOR-014, Q-STOR-283), a closed object: any other member answers `422 invalid_value` at its pointer. `downloadLinks: false` keeps every download of the repository away from a signed link of the object store, whatever the installation's switch says, also while it is off; it is taken on a format with a route whose clients all check a digest (the `formats` of `GET /api/v1/download-links/switch`) and answered `422 not_applicable` on any other. `false` records `repository.narrowed`. An absent member is the default. (see [below for nested schema](#nestedatt--storage))
 - `timeouts` (Block, Optional) How long a write that answers with a job waits for it (R-TFP-004). (see [below for nested schema](#nestedblock--timeouts))
@@ -282,6 +288,7 @@ Optional:
 - `private_addresses` (Boolean) Whether a remote of a format without package names (generic) may connect to the private ranges (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10`, `fc00::/7`, their IPv4-mapped and NAT64 forms), checked on every connection; `allow_cidrs` does not lift it, and a refused address is 502 `egress_denied` (R-GENERIC-033). Such a format stores `false` by default. Only a holder of `repositories:write-config` sets `true`; a project's Owner keeps a stored `true` only while `url` and `extraHosts` stay, otherwise 422 `outbound_path_restricted`. `null` for every other format, whose remote reaches them as R-REPO-038 says; a value there is 422 `not_applicable`.
 - `read_timeout_ms` (Number)
 - `source_network` (String) An IPv4 or IPv6 CIDR prefix; each replica binds its upstream connections to the first of its own interface addresses inside it (Q-REPO-9). Stored as the network. A prefix that holds a single address is saved with the warning `source_network_single_address`; a value that is not a prefix is `422 invalid_source_network`.
+- `sources` (Attributes) The remote's access to the sources its upstream's documents name on other hosts (Terraform's module locations, formats/terraform.md R-TF-017, Q-TF-105 to Q-TF-107). Every member is returned for a format whose catalog entry fetches such sources (Terraform); `null` for every other format, where a value is 422 `not_applicable`. Each credential is a secret field given as `{"value": …}`, sealed at once and read back as `{"set": true}`; a `secretRef` is refused (422 `invalid_secret`). Without a member a source is fetched anonymous; an SSH host without a pinned key is not fetched. `{"set": true}` keeps the SSH key only while `knownHosts` names no new host, and the S3 key only while no extra host with `sendCredentials` is added (422 `secret_value_required`, Q-REPO-503). (see [below for nested schema](#nestedatt--remote--sources))
 - `syncs` (Attributes) The downloads a remote repository keeps in sync (`remote.syncs`, remote-curation.md R-CUR-020, R-CUR-027): configuration, which `repositories:write-config` and the project's Owner set. The syncs themselves are set up through `…/download-syncs` by the holders of `manage`. (see [below for nested schema](#nestedatt--remote--syncs))
 - `url` (String) The upstream base URL (NuGet: the service index URL): absolute `http` or `https`, without user information, a query (a lone `?` included) or a fragment (422 `invalid_upstream_url`, Q-REPO-195). Stored normalized: scheme and host in lower case, the default port removed, an empty path as `/`. Required unless the format proposes an upstream. A plain `http` URL is saved with the warning `plain_http_upstream`.
 - `username` (String) Sent with `basic`; ignored with `bearer`. It must not contain a colon.
@@ -378,6 +385,54 @@ Optional:
 
 - `mode` (String)
 - `name` (String) The outbound proxy of mode `named`; absent for the other modes.
+
+
+<a id="nestedatt--remote--sources"></a>
+### Nested Schema for `remote.sources`
+
+Optional:
+
+- `gcs` (Attributes) (see [below for nested schema](#nestedatt--remote--sources--gcs))
+- `s3` (Attributes) (see [below for nested schema](#nestedatt--remote--sources--s3))
+- `ssh` (Attributes) (see [below for nested schema](#nestedatt--remote--sources--ssh))
+
+<a id="nestedatt--remote--sources--gcs"></a>
+### Nested Schema for `remote.sources.gcs`
+
+Optional:
+
+- `service_account_key_secret_ref` (String) A file under the server's config_as_code.secrets_dir, <domain>/<name>, read in place of a stored value (a reference is no secret). The JSON key of a Google service account (type `service_account`, an RSA key, `token_uri` `https://oauth2.googleapis.com/token` or none), at most 8 KiB. Its tokens, of the scope `devstorage.read_only`, go to `www.googleapis.com` and `storage.googleapis.com` alone, for `gcs::` locations (Q-TF-107).
+
+Read-Only:
+
+- `service_account_key_set` (Boolean) Whether the server holds a sealed value; the value is never read.
+
+
+<a id="nestedatt--remote--sources--s3"></a>
+### Nested Schema for `remote.sources.s3`
+
+Optional:
+
+- `access_key_id` (String)
+- `secret_access_key_secret_ref` (String) A file under the server's config_as_code.secrets_dir, <domain>/<name>, read in place of a stored value (a reference is no secret). Signs the requests of `s3::` locations (AWS Signature Version 4) to S3's hosts of AWS and to the extra hosts with `sendCredentials`, over https only (Q-TF-106); every other host gets the request anonymous. Given with `accessKeyId` or not at all.
+
+Read-Only:
+
+- `secret_access_key_set` (Boolean) Whether the server holds a sealed value; the value is never read.
+
+
+<a id="nestedatt--remote--sources--ssh"></a>
+### Nested Schema for `remote.sources.ssh`
+
+Optional:
+
+- `known_hosts` (String) The host keys Quader pins, in OpenSSH's known_hosts form: one `<host>[,<host>…] <type> <base64 key>` per line, a host as a name, an address or `[host]:port`. Hashed names, wildcards, negations, `@cert-authority` and `@revoked` are refused; at most 100 entries. An SSH host it does not name is not fetched (502 `foreign_host_denied`), and one that shows another key is refused (502 `upstream_ssh_host_key_refused`); there is no trust on first use. Stored canonical, without comments.
+- `private_key_secret_ref` (String) A file under the server's config_as_code.secrets_dir, <domain>/<name>, read in place of a stored value (a reference is no secret). An unencrypted private key in OpenSSH's or PEM form, at most 8 KiB, used for the hosts `knownHosts` names and no other (Q-TF-105). A module location's own `sshkey` takes its place for that location.
+
+Read-Only:
+
+- `private_key_set` (Boolean) Whether the server holds a sealed value; the value is never read.
+
 
 
 <a id="nestedatt--remote--syncs"></a>

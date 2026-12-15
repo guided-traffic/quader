@@ -175,11 +175,15 @@ sequenceDiagram
   end
   H->>D: addRegistryPages per 50 (pages += n, listed -= not served)
 ```
-| [module_location.go](../../internal/formats/terraform/module_location.go) | A remote module's location: `parseModuleSource` (every form as both clients' detection and go-getter read it: GitHub, an HTTPS archive, Git over HTTPS, or refused with the reason, Q-TF-100), `parseGitHubLocation` (the GitHub forms Q-TF-60 translates), the codeload address, `withDirectory` (`//<dir>` before the grant), `quoteLocation` (a location in a problem, without query and user information) |
+| [module_location.go](../../internal/formats/terraform/module_location.go) | A remote module's location: `parseModuleSource` (every form as both clients' detection and go-getter read it, or refused with the reason, Q-TF-100), `parseGitHubLocation` (the GitHub forms Q-TF-60 translates), the codeload address, `withDirectory` (`//<dir>` before the grant), `quoteLocation` (a location in a problem, without query and user information) |
 | [remote_modules.go](../../internal/formats/terraform/remote_modules.go) | The remote's module documents: the upstream's addresses below `modules.v1`, `acceptLocation` (the download answer as `{"location":…}`), `prepareModule` (the URL map of each source), `moduleSourceRequest` (the archive's and the refs' requests, built from the stored location), the archive's gate (`moduleBeforeArtifact`, `gitCommitOf`), `acceptModuleArchive` (the reader by the first request: Git's pack, codeload's rewrite, an archive as served) and the inspection of the stored archive, tar.gz or zip |
 | [git_source.go](../../internal/formats/terraform/git_source.go) | Git's smart HTTP, protocol version 2 (Q-TF-102): pkt-lines, `lsRefsRequest` and `parseLsRefs` into the stored refs document, `resolveRef` (Q-TF-103), `fetchRequest`, the side bands of the fetch's answer |
 | [git_pack.go](../../internal/formats/terraform/git_pack.go) | The pack reader: header, objects, offset and reference deltas, the trailer, the bounds (`gitBounds`); `commitTree` and `treeArchive` (the commit's tree as a tar.gz, links, submodules and `.git` refused); `acceptGitPack`, the reader `AcceptResponse` puts around a fetch |
 | [module_repack.go](../../internal/formats/terraform/module_repack.go) | `acceptGitHubArchive`: codeload's archive rewritten as it arrives, without its top directory and the PAX global header, each entry checked and kept with its mode (Q-TF-61, Q-TF-65); the bounded reader's option `GlobalHeaders` is in [untrusted/tar.go](../../internal/formats/untrusted/tar.go) |
+| [module_sources.go](../../internal/formats/terraform/module_sources.go) | The forms beyond GitHub's archive (Q-TF-104 to Q-TF-110): `detectShorthand`, `gitSource`, `sshSource`, `archiveSource`, `s3Source`, `gcsSource`, `hgSource`; `stripLocationSecrets` (the stored location without its credential, Q-TF-108) |
+| [location_hold.go](../../internal/formats/terraform/location_hold.go) | The full location of a credential-carrying download answer, held for one archive request (`withHeldLocations` in the `archive` handler, `holdLocation`, `heldLocation`) |
+| [module_transcode.go](../../internal/formats/terraform/module_transcode.go) | `tar.xz` and `tar.bz2` into `tar.gz` as they arrive, the checksum over the fetched bytes; the packing note the request carries to its answer (`packingNote`) |
+| [refusal.go](../../internal/formats/terraform/refusal.go) | `ReadRefusal`: a source's `401` or `403` becomes `terraform_module_source_refused` |
 | [remote_module_handlers.go](../../internal/formats/terraform/remote_module_handlers.go) | The module routes of a remote (version list, download answer, archive) and `commitRemoteModule`, the commit of a fetched archive |
 
 ## A virtual repository
@@ -345,10 +349,12 @@ sequenceDiagram
   Q->>U: GET …/1.0.0/download (204 X-Terraform-Get, stored as location)
   Q-->>C: 204 X-Terraform-Get: <repo URL>…/archive.tar.gz?qdr_…
   C->>Q: GET …/archive.tar.gz?qdr_… (no credential)
-  alt GitHub or an HTTPS archive
-    Q->>G: GET the archive (once)
+  alt GitHub, an HTTP(S) archive, S3, GCS or hgweb
+    Q->>G: GET the archive (once), signed for S3, a minted token for GCS
   else Git over HTTPS
     Q->>G: POST git-upload-pack: ls-refs (stored as refs), then fetch of the commit (once)
+  else Git over SSH
+    Q->>G: the pinned host key, git-upload-pack '<path>': the same ls-refs and fetch
   end
   Q-->>C: the archive, checked and stored (GitHub's without its top directory, Git's commit tree as a tar.gz)
 ```
@@ -379,6 +385,18 @@ sequenceDiagram
   registry path does not.
 - **A module's host needs to be in the remote's egress**: the upstream's host or an extra host (the presets carry `codeload.github.com`);
   any other host answers `502 foreign_host_denied`. The remote's credential goes to the upstream's host alone.
+- **A source's access travels on the request's context.** The engine clones a request with its own context, so the format cannot hand
+  it a value there: `withAccess` puts a `formats.SourceAccess` on the request (cleartext, the location's credential, which signer, the
+  region, a note for the answer), formathost turns it into `proxy.SourceAccess`, `buildRequest` checks the address with `AllowedSource`
+  (an SSH host by its pinned key, `http://` only when marked) and `sendOnce` sets the source credential with `SourceContext`
+  ([source.go](../../internal/proxy/upstream/source.go)). `outbound.CredentialPolicy.Decorate` applies a source credential on the first
+  hop to its origin over HTTPS and then sends none of the remote's; an `ssh://` request goes to the transport of
+  [ssh.go](../../internal/outbound/ssh.go), registered for the purpose `remote`. The answer's request carries the access back, so
+  `acceptModuleArchive` reads the packing note from it.
+- **A location's credential is never stored** (Q-TF-108). `acceptLocation` stores it without, with `"credentials": true`; the gate
+  (`moduleSourceOf`) then asks the upstream for the download answer again (`freshLocation`) and holds the full location in the request's
+  context (`location_hold.go`), which the flight's detached context keeps; `moduleSourceRequest` reads it there, and without it answers
+  `502 upstream_error` with `Retry-After`.
 
 The guide of a remote says what a team writes in `source`: the remote's bound host, `<host>/<ns>/<name>/<system>`, with a `version`
 constraint ([install.md](../../internal/formats/terraform/guide/install.md)).
@@ -458,6 +476,8 @@ flowchart LR
 | Integration | `TestR_TF_023_AProviderVersionShowsItsDocumentation` ([terraformlocal](../../test/integration/terraformlocal/docs_test.go)); the subtest `memberDocs` of `terraformvirtual` | 4.9 s, most of it the replica of role `api`; `memberDocs` 0.37 s [V, 2026-12-11] | archives of three pages and of one, under 1 KB; a replica of role `api` |
 | Unit | `TestR_TF_024_*` of [providerdocs](../../internal/formats/terraform/providerdocs/fetch_test.go) | the package 0.2 to 0.3 s [V, 2026-12-14] | indexes and pages under 2 KiB written in the tests; one generated index of 5,001 entries for the bound |
 | Integration | `TestR_TF_024_ARemoteFetchesItsProvidersDocumentation` ([terraformremote](../../test/integration/terraformremote/docs_test.go)) | 5.3 to 7.7 s, most of it waiting for the queue's retry of the failed pages [V, 2026-12-14, two runs] | the stub's documentation host as api.opentofu.org (DialOverride): hashicorp/null with four pages and acme/tiny with two listed, one absent, each under 1 KB; `Mode.DocsFail` fails the pages for a run |
+| Unit | `module_transcode_test.go`, `remote_location_test.go`; [source_test.go](../../internal/proxy/upstream/source_test.go); [ssh_test.go](../../internal/outbound/ssh_test.go); [remote_sources_test.go](../../internal/repository/remote_sources_test.go) | each under 0.1 s, the service account's RSA key 0.08 s, the SSH test 0.01 s [V, 2026-12-15] | the testdata module as `tar.bz2` (305 B, bzip2 1.0.8) and as `tar.xz` made in the test; an ed25519 key and an RSA-2048 key made per run; `sourcestub`'s SSH listener in process |
+| Integration | `TestR_TF_017_ARemoteFetchesModulesFromEverySource` ([terraformremote](../../test/integration/terraformremote/sources_test.go)) | 3.6 s, its six cases 0.16 to 0.41 s, the rest the replica's start [V, 2026-12-15, one run] | [test/sourcestub](../../test/sourcestub/sourcestub.go) in process as sources.localhost, www.googleapis.com, oauth2.googleapis.com and an SSH listener (DialOverride); modules of a few hundred bytes |
 | e2e | `TestTerraformRemoteModules` of the set `terraform` | 1.0 s, two `init` of 0.18 to 0.30 s; the stub's step 8 s warm, 18 s cold ([e2e.md](e2e.md#the-terraform-tests)) | the stub of `deploy/dev/terraformstub.yaml`; two `init` of one module of about 300 bytes |
 
 The bound host and the module's grant are cases of `TestR_TF_004_AModuleIsPublishedAndReadByPath` on the same replica: the discovery

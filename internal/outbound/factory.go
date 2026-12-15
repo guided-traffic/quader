@@ -440,6 +440,10 @@ func (f *Factory) transport(purpose string, s clientSettings, roots *x509.CertPo
 	if s.streamWindow > 0 {
 		tr.HTTP2 = &http.HTTP2Config{MaxReceiveBufferPerStream: s.streamWindow}
 	}
+	if purpose == PurposeRemote {
+		// Git over SSH, for a source a remote's upstream names (formats/terraform.md Q-TF-105): dialed as every connection of the client.
+		tr.RegisterProtocol("ssh", &sshTransport{dial: dial, timeout: s.responseHeader})
+	}
 	if s.namedCert != "" {
 		tr.TLSClientConfig.Certificates = nil
 		tr.TLSClientConfig.GetClientCertificate = f.namedCertGetter(s.namedCert)
