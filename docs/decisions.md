@@ -13906,10 +13906,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-343 questions on [spec/architecture.md](spec/architecture.md).
+344 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 343 questions</summary>
+<summary>Q-ARCH: 344 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14256,6 +14256,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1278](spec/architecture.md#q-arch-1278--the-conformance-kits-time-bounds-run-after-the-plain-build-not-after-the-unit-run) | The conformance kit's time bounds run after the plain build, not after the unit run | Decided by the development agent on 2026-12-14 | (a) `make test-kit-bounds` with the build's flags (`CGO_ENABLED=0`, `-trimpath`), run by the job `build-no-node` after its `make build` | — |
 | [Q-ARCH-1280](spec/architecture.md#q-arch-1280--every-tier-runs-one-valkey-pin-and-one-postgresql-version-the-newest-the-owners-installation-runs) | Every tier runs one Valkey pin and one PostgreSQL version, the newest the owner's installation runs | Decided by the development agent on 2026-12-14 | (b) One pin `VALKEY_IMAGE` read by every tier, PostgreSQL's two images held to one version by `make versions-check`, the dev profile on CloudNativePG's minimal image | — |
 | [Q-ARCH-1290](spec/architecture.md#q-arch-1290--one-seaweedfs-pin-and-the-valkey-operators-chart-and-image-on-one-version-the-newest) | One SeaweedFS pin, and the Valkey operator's chart and image on one version, the newest | Decided by the development agent on 2026-12-15 | (a) One pin `SEAWEEDFS_IMAGE` read by every tier; the operator's image tag held to its chart's version by `make versions-check`, both moved by one Renovate group | — |
+| [Q-ARCH-1291](spec/architecture.md#q-arch-1291--every-chart-of-the-dev-profile-and-its-images-are-one-release-and-an-amd64-only-pin-stays-on-its-amd64-manifest) | Every chart of the dev profile and its images are one release, and an amd64-only pin stays on its amd64 manifest | Decided by the development agent on 2026-12-15 | (a) [check-server-pins.sh](../tools/check-server-pins.sh) holds each image's tag to its chart's `appVersion`; one Renovate group per chart; Renovate takes no digest-only update of the two amd64-only images | — |
 
 </details>
 

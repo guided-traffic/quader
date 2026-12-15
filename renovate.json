@@ -427,6 +427,72 @@
       "groupSlug": "valkey-operator"
     },
     {
+      "description": "The secret generator of the dev profile: DEV_ISO_CHART_VERSION and DEV_ISO_IMAGE in tools/versions.env are one release; make versions-check (tools/check-server-pins.sh, Q-ARCH-1291) fails when the image's tag is not the chart's version, so one pull request moves both",
+      "matchFileNames": [
+        "tools/versions.env"
+      ],
+      "matchDepNames": [
+        "internal-secrets-operator",
+        "docker.io/guidedtraffic/internal-secrets-operator"
+      ],
+      "groupName": "internal-secrets-operator",
+      "groupSlug": "internal-secrets-operator"
+    },
+    {
+      "description": "cert-manager of the dev profile: DEV_CERT_MANAGER_CHART_VERSION and its four images (DEV_CERT_MANAGER_*_IMAGE) in tools/versions.env are one release; make versions-check (tools/check-server-pins.sh, Q-ARCH-1291) fails when an image's tag is not the chart's version, so one pull request moves all five",
+      "matchFileNames": [
+        "tools/versions.env"
+      ],
+      "matchDepNames": [
+        "cert-manager",
+        "quay.io/jetstack/cert-manager-controller",
+        "quay.io/jetstack/cert-manager-webhook",
+        "quay.io/jetstack/cert-manager-cainjector",
+        "quay.io/jetstack/cert-manager-startupapicheck"
+      ],
+      "groupName": "cert-manager",
+      "groupSlug": "cert-manager"
+    },
+    {
+      "description": "HAProxy Ingress of the dev profile: DEV_HAPROXY_INGRESS_CHART_VERSION and DEV_HAPROXY_INGRESS_IMAGE in tools/versions.env are one release, the image tagged with the chart's appVersion (its version with a leading v); make versions-check (tools/check-server-pins.sh, Q-ARCH-1291) fails when they differ, so one pull request moves both. DEV_HAPROXY_INGRESS_CHART_SHA256 is edited by hand in that pull request",
+      "matchFileNames": [
+        "tools/versions.env"
+      ],
+      "matchDepNames": [
+        "haproxy-ingress",
+        "quay.io/jcmoraisjr/haproxy-ingress"
+      ],
+      "groupName": "haproxy-ingress",
+      "groupSlug": "haproxy-ingress"
+    },
+    {
+      "description": "Envoy Gateway of the dev profile: DEV_ENVOY_GATEWAY_CHART_VERSION and DEV_ENVOY_GATEWAY_IMAGE in tools/versions.env are one release; make versions-check (tools/check-server-pins.sh, Q-ARCH-1291) fails when the image's tag is not the chart's version, so one pull request moves both. DEV_ENVOY_GATEWAY_CHART_SHA256 is edited by hand in that pull request. Only the tags with a leading v count: the chart's repository also carries each release without it (1.10.1 beside v1.10.1, another archive), and the image's tag has the v",
+      "matchFileNames": [
+        "tools/versions.env"
+      ],
+      "matchDepNames": [
+        "docker.io/envoyproxy/gateway-helm",
+        "docker.io/envoyproxy/gateway"
+      ],
+      "versioning": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$",
+      "groupName": "envoy-gateway",
+      "groupSlug": "envoy-gateway"
+    },
+    {
+      "description": "The two images published for linux/amd64 only (DEV_VALKEY_OPERATOR_IMAGE, DEV_ISO_IMAGE in tools/versions.env) are pinned to their amd64 manifest, because their index has no arm64 entry and does not resolve on an arm64 node: no digest-only update of a tag (Q-ARCH-1291). A new version keeps the amd64 manifest, because Renovate takes the new tag's entry of the current digest's architecture; it writes the index only when it cannot read the current digest (H-3703)",
+      "matchFileNames": [
+        "tools/versions.env"
+      ],
+      "matchDepNames": [
+        "docker.io/guidedtraffic/valkey-operator",
+        "docker.io/guidedtraffic/internal-secrets-operator"
+      ],
+      "matchUpdateTypes": [
+        "digest"
+      ],
+      "enabled": false
+    },
+    {
       "description": "The .NET 8 and .NET 9 SDKs of the NuGet clients image (E2E_NUGETCLIENTS_SDK8_IMAGE, E2E_NUGETCLIENTS_SDK9_IMAGE) stay on their major; make versions-check (test/e2e/nugetclients/check-pins.mjs) fails when a tag leaves it",
       "matchFileNames": [
         "tools/versions.env"

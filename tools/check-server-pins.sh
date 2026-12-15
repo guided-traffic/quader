@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# One version of each server every tier runs (Q-ARCH-1280, Q-ARCH-1290), part of `make versions-check`:
+# One version of each server every tier runs, and of each chart and its images (Q-ARCH-1280, Q-ARCH-1290, Q-ARCH-1291), part of
+# `make versions-check`:
 #
 #   tools/check-server-pins.sh [versions.env]     default tools/versions.env of this checkout
 #
@@ -8,7 +9,8 @@
 # - SeaweedFS is one pin, SEAWEEDFS_IMAGE.
 # - PostgreSQL has two images, the project's (INTEGRATION_POSTGRES_IMAGE: integration stack, UI profile, Docker Compose setup) and
 #   CloudNativePG's (DEV_CNPG_POSTGRES_IMAGE: dev profile); their tags must name the same <major>.<minor>, and no third pin exists.
-# - The Valkey operator's image tag is its chart's version (DEV_VALKEY_OPERATOR_IMAGE, DEV_VALKEY_OPERATOR_CHART_VERSION).
+# - A chart of the dev profile and the images the profile gives it are one release: each image's tag is the chart's appVersion, which
+#   is the chart's version, with a leading v for HAProxy Ingress (chart 0.16.3, appVersion v0.16.3).
 set -euo pipefail
 
 env_file="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/versions.env}"
@@ -41,10 +43,24 @@ if [ -z "$pg" ] || [ "$pg" != "$cnpg" ]; then
   echo "postgres: INTEGRATION_POSTGRES_IMAGE runs '$pg', DEV_CNPG_POSTGRES_IMAGE '$cnpg': one PostgreSQL version in every tier"
   fail=1
 fi
-chart="$(pin DEV_VALKEY_OPERATOR_CHART_VERSION)"
-image="$(pin DEV_VALKEY_OPERATOR_IMAGE | sed -nE 's|^[^:]+:([^@]+)@.*|\1|p')"
-if [ -z "$chart" ] || [ "$chart" != "$image" ]; then
-  echo "valkey-operator: DEV_VALKEY_OPERATOR_CHART_VERSION is '$chart', DEV_VALKEY_OPERATOR_IMAGE runs '$image': one operator version"
-  fail=1
-fi
+# release WHAT CHART_PIN PREFIX IMAGE_PIN...: the tag of every IMAGE_PIN is PREFIX followed by the version of CHART_PIN.
+release() {
+  local what="$1" chart_pin="$2" prefix="$3" chart name tag
+  shift 3
+  chart="$(pin "$chart_pin")"
+  for name in "$@"; do
+    tag="$(pin "$name" | sed -nE 's|^[^:]+:([^@]+)@.*|\1|p')"
+    if [ -z "$chart" ] || [ "$tag" != "$prefix$chart" ]; then
+      echo "$what: $chart_pin is '$chart', $name runs '$tag' instead of '$prefix$chart': one release of chart and image"
+      fail=1
+    fi
+  done
+}
+
+release valkey-operator DEV_VALKEY_OPERATOR_CHART_VERSION '' DEV_VALKEY_OPERATOR_IMAGE
+release internal-secrets-operator DEV_ISO_CHART_VERSION '' DEV_ISO_IMAGE
+release cert-manager DEV_CERT_MANAGER_CHART_VERSION '' DEV_CERT_MANAGER_CONTROLLER_IMAGE DEV_CERT_MANAGER_WEBHOOK_IMAGE \
+  DEV_CERT_MANAGER_CAINJECTOR_IMAGE DEV_CERT_MANAGER_STARTUPAPICHECK_IMAGE
+release haproxy-ingress DEV_HAPROXY_INGRESS_CHART_VERSION v DEV_HAPROXY_INGRESS_IMAGE
+release envoy-gateway DEV_ENVOY_GATEWAY_CHART_VERSION '' DEV_ENVOY_GATEWAY_IMAGE
 exit "$fail"

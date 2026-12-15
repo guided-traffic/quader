@@ -529,7 +529,7 @@ compat-check: $(OASDIFF_BIN) ## R-ARCH-025 (OpenAPI breaking changes), R-ARCH-02
 # One version per tool (E0.2): every pin of a tool that is installed on PATH is compared with the
 # pin, so a copy of another version can never be the one a check ran with.
 .PHONY: versions-check
-versions-check: ## One version per tool (E0.2): go, Node, sqlc, oapi-codegen, the linters, the CI tools, the npm and NuGet client pins against their pins, one Valkey, SeaweedFS, PostgreSQL and Valkey operator version (tools/check-server-pins.sh)
+versions-check: ## One version per tool (E0.2): go, Node, sqlc, oapi-codegen, the linters, the CI tools, the npm and NuGet client pins against their pins, one Valkey, SeaweedFS and PostgreSQL version, each dev-profile chart and its images on one release (tools/check-server-pins.sh)
 	@set -e; fail=0; \
 	have="$$(go env GOVERSION | sed 's/^go//')"; \
 	if [ "$$have" != "$(GO_MOD_GO)" ]; then echo "go: running $$have, go.mod pins $(GO_MOD_GO)"; fail=1; fi; \

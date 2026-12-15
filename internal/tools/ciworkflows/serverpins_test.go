@@ -8,9 +8,9 @@ import (
 	"testing"
 )
 
-// tools/check-server-pins.sh, a step of `make versions-check` (Q-ARCH-1280, Q-ARCH-1290): every tier runs one Valkey, one SeaweedFS
-// and one PostgreSQL version, and the Valkey operator's chart and image are one version. It runs here against tools/versions.env and
-// against copies that break the rule once each.
+// tools/check-server-pins.sh, a step of `make versions-check` (Q-ARCH-1280, Q-ARCH-1290, Q-ARCH-1291): every tier runs one Valkey,
+// one SeaweedFS and one PostgreSQL version, and each chart of the dev profile and its images are one release. It runs here against
+// tools/versions.env and against copies that break the rule once each.
 func TestServerPinsHoldOneVersion(t *testing.T) {
 	t.Parallel()
 	raw, err := os.ReadFile(filepath.Join(repoRoot, "tools", "versions.env"))
@@ -20,6 +20,12 @@ func TestServerPinsHoldOneVersion(t *testing.T) {
 	pins := string(raw)
 	pg := envLine(t, pins, "INTEGRATION_POSTGRES_IMAGE=")
 	operator := envLine(t, pins, "DEV_VALKEY_OPERATOR_CHART_VERSION=")
+	// retag replaces the tag of the image pin name, keeping its digest.
+	retag := func(name, tag string) string {
+		line := envLine(t, pins, name+"=")
+		ref, digest, _ := strings.Cut(line, "@")
+		return strings.Replace(pins, line, ref[:strings.LastIndex(ref, ":")+1]+tag+"@"+digest, 1)
+	}
 	cases := []struct {
 		name, env, want string
 	}{
@@ -46,6 +52,24 @@ func TestServerPinsHoldOneVersion(t *testing.T) {
 			strings.Replace(pins, operator, "DEV_VALKEY_OPERATOR_CHART_VERSION=1.14.12", 1),
 			"DEV_VALKEY_OPERATOR_CHART_VERSION is '1.14.12'",
 		},
+		{
+			"the secret generator's image on another version than its chart", retag("DEV_ISO_IMAGE", "1.6.13"),
+			"DEV_ISO_IMAGE runs '1.6.13' instead of '" + envValue(t, pins, "DEV_ISO_CHART_VERSION") + "'",
+		},
+		{
+			"one of cert-manager's four images on another version than its chart", retag("DEV_CERT_MANAGER_STARTUPAPICHECK_IMAGE", "v1.21.2"),
+			"DEV_CERT_MANAGER_STARTUPAPICHECK_IMAGE runs 'v1.21.2' instead of '" + envValue(t, pins, "DEV_CERT_MANAGER_CHART_VERSION") + "'",
+		},
+		{
+			// The chart's appVersion is its version with a leading v: the bare version is another tag.
+			"HAProxy Ingress's image tagged with the chart's version instead of its appVersion",
+			retag("DEV_HAPROXY_INGRESS_IMAGE", envValue(t, pins, "DEV_HAPROXY_INGRESS_CHART_VERSION")),
+			"DEV_HAPROXY_INGRESS_IMAGE runs '" + envValue(t, pins, "DEV_HAPROXY_INGRESS_CHART_VERSION") + "' instead of 'v",
+		},
+		{
+			"Envoy Gateway's image on another version than its chart", retag("DEV_ENVOY_GATEWAY_IMAGE", "v1.9.9"),
+			"DEV_ENVOY_GATEWAY_IMAGE runs 'v1.9.9' instead of '" + envValue(t, pins, "DEV_ENVOY_GATEWAY_CHART_VERSION") + "'",
+		},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -64,6 +88,12 @@ func TestServerPinsHoldOneVersion(t *testing.T) {
 			}
 		})
 	}
+}
+
+// envValue returns the value of the line of text that sets name.
+func envValue(t *testing.T, text, name string) string {
+	t.Helper()
+	return strings.TrimPrefix(envLine(t, text, name+"="), name+"=")
 }
 
 // envLine returns the line of text that starts with prefix.

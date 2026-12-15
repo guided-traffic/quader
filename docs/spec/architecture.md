@@ -16058,6 +16058,44 @@ the drift the one pin cannot have. The operator moves to 1.15.13, the newest rel
 [check-server-pins.sh](../../tools/check-server-pins.sh), [s3.yaml](../../deploy/dev/s3.yaml), [renovate.json](../../renovate.json)
 (group `valkey-operator`), [local-profile.md](../developer/local-profile.md), [build-and-test.md](../developer/build-and-test.md).
 
+### Q-ARCH-1291 · Every chart of the dev profile and its images are one release, and an amd64-only pin stays on its amd64 manifest
+
+Status: **Decided by the development agent on 2026-12-15**, building package SW-36 — selected from the options below; it stands until
+the owner objects.
+
+Context: four charts of the dev profile and the images it gives them were equal and held by nothing. Each image's tag is the chart's
+`appVersion` (read from each chart on 2026-12-15):
+
+| Chart (pin) | Version | `appVersion` | Image pins |
+|---|---|---|---|
+| cert-manager (`DEV_CERT_MANAGER_CHART_VERSION`) | v1.21.3 | v1.21.3 | `DEV_CERT_MANAGER_{CONTROLLER,WEBHOOK,CAINJECTOR,STARTUPAPICHECK}_IMAGE` |
+| internal-secrets-operator (`DEV_ISO_CHART_VERSION`) | 1.6.14 | 1.6.14 | `DEV_ISO_IMAGE` |
+| HAProxy Ingress (`DEV_HAPROXY_INGRESS_CHART_VERSION`) | 0.16.3 | v0.16.3 | `DEV_HAPROXY_INGRESS_IMAGE` |
+| Envoy Gateway (`DEV_ENVOY_GATEWAY_CHART_VERSION`) | v1.10.0 | v1.10.0 | `DEV_ENVOY_GATEWAY_IMAGE` |
+| Valkey operator (Q-ARCH-1290) | 1.15.13 | 1.15.13 | `DEV_VALKEY_OPERATOR_IMAGE` |
+
+The Valkey operator's and the secret generator's images are published for `linux/amd64` only: each tag's index holds the amd64 manifest
+and an attestation, no arm64 entry, so the pins are the amd64 manifests (checked on 2026-12-15). Renovate keeps such a pin on its
+architecture: it reads the current digest's architecture and takes the new tag's entry of it (`getDigest` of its Docker datasource, in
+44.0.0, the major the workflow runs, and in its newest source; measured with 44.264.1, which proposed the secret generator 1.6.21 by its
+amd64 manifest). It writes the index only when it cannot read the current digest (H-3703).
+
+| Option | For | Against |
+|---|---|---|
+| (a) [check-server-pins.sh](../../tools/check-server-pins.sh) holds each image's tag to its chart's `appVersion`; one Renovate group per chart; Renovate takes no digest-only update of the two amd64-only images (chosen) | Offline, in `make versions-check`; the likeliest way to lose the amd64 manifest goes: a tag pushed again leaves the pinned manifest untagged, and a deleted one is the digest Renovate cannot read | A rebuild under the same tag is not taken; a version bump still depends on Renovate reading the current digest (H-3703) |
+| (b) The pin check refuses an index digest for the amd64-only images | Holds whatever wrote the pin | A digest does not say whether it names an index: the check would ask the registry on every run, so `make versions-check` would need the network and Docker Hub's rate limit |
+| (c) Nothing for the digests | — | A digest-only update stays the case in which Renovate is likeliest to write the index |
+
+**Choice:** (a). **Rationale:** the pairs are held where every other one-version rule is held, at release time and offline; HAProxy
+Ingress's tag is `v` and the chart's version, which is the chart's `appVersion`. Envoy Gateway's chart repository carries each release
+twice, `1.10.1` beside `v1.10.1` (two archives), and Renovate proposed the bare one, which the check refuses beside the image's `v1.10.1`:
+the group reads only the tags with a leading v (measured: it then proposed `v1.10.1` for both). For the digests, (b) costs the network on every run for a
+case Renovate handles correctly; (a) removes the update in which it does not, at the price of a same-tag rebuild of two operators the
+owner's organisation publishes under new versions. `TestServerPinsHoldOneVersion` holds the check. **Applied:**
+[check-server-pins.sh](../../tools/check-server-pins.sh), [tools/versions.env](../../tools/versions.env), [renovate.json](../../renovate.json)
+(groups `cert-manager`, `internal-secrets-operator`, `haproxy-ingress`, `envoy-gateway`), [local-profile.md](../developer/local-profile.md),
+[build-and-test.md](../developer/build-and-test.md).
+
 ## What this does not cover
 
 
@@ -16313,3 +16351,15 @@ documentation Docker Engine there resolves `host.docker.internal` only for a con
 host's loopback, where the scan listener is bound; so the scanner's container would not reach it, and no blob would be read. Live for nobody
 known today: the owner and the builders run the profile on macOS, and the render runs of CI run no scanner (`UI_SCANNERS=0`). What
 would close it: the container on the host's network on Linux (`--network host`, where `127.0.0.1` is the host's), proven there.
+
+### H-3703 · A version bump of an amd64-only image takes its index when Renovate cannot read the current digest
+
+Component: the pins `DEV_VALKEY_OPERATOR_IMAGE` and `DEV_ISO_IMAGE` of [tools/versions.env](../../tools/versions.env) and Renovate's version
+updates of them ([Q-ARCH-1291](#q-arch-1291--every-chart-of-the-dev-profile-and-its-images-are-one-release-and-an-amd64-only-pin-stays-on-its-amd64-manifest)).
+Subject: a developer who runs the dev profile on an arm64 host. Renovate takes the new tag's amd64 entry only when it can read the
+architecture of the current digest; when that request fails (the manifest deleted from the registry, a server error), it writes the new
+tag's index digest (measured on 2026-12-15 with Renovate 44.264.1 and an unreadable digest under the tag 1.15.13: it proposed the index,
+and with the rule of Q-ARCH-1291 it proposed nothing). The update passes CI, whose runners are amd64 and resolve the index, and merges by itself; `make dev-up` on an arm64
+host then fails in the operator's pod with no manifest for `linux/arm64`. Dormant today: both pins are amd64 manifests (checked on
+2026-12-15), and digest-only updates of the two are off. What would close it: a check that asks the registry for the media type of the
+pinned digest, which `make versions-check` does not do because it runs offline.
