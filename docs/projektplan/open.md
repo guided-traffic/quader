@@ -314,7 +314,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    closure another kept tag shares answers `409 ollama_referenced` for the whole request, a status `content/move` does not list (OCI very
    likely the same; to make a source's refusal a unit's refusal, or let the format's cascade take what nothing else names); the copy
    dialog maps `ollama_not_cached` and Terraform's refusals to "The target refused it."; a public Go module copied into a virtual's member
-   counts as private to the checksum relay (H-3545); a Helm chart copied from a remote without its `.prov` arrives unsigned (H-3546); an
+   counts as private to the checksum relay (H-3545); an
    Ansible version copied from a remote takes no upstream signature along (H-3548) and shows its documentation after the target's reindex
    (H-3547); a refused Debian unit can leave a spurious index build (`pendingRaises` survives the savepoint); a copied Terraform version
    whose row is lost cannot be reindexed (H-3549); `package.published` details are not held to the event's schema. M8-P5 landed on
