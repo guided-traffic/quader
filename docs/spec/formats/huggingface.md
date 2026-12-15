@@ -826,7 +826,7 @@ commit, listing and names); unit `TestR_HF_020_LocalReadsAnswerFromTheCommitRows
 `OnCommit` raises the version, records the commit and its listing, moves the branch and decides the claim (R-AUTHZ-018); a file without a
 commit is refused 409 ([Q-HF-87](#q-hf-87--a-file-of-a-local-repository-arrives-only-in-a-commit)). A commit that holds no file, the
 first commit of `create_repo` among them, is a version without an item
-([Q-HF-92](#q-hf-92--a-commit-that-holds-no-file-is-a-version-without-an-item-and-delete_repo-deletes-it-for-good)). The format declares
+([Q-HF-92](#q-hf-92--a-commit-that-holds-no-file-is-a-version-without-an-item)). The format declares
 `NoCopy` (Q-STOR-741): a copy into a local repository answers 422 `copy_not_supported`, because a model's file exists only in a commit its
 client made.
 
@@ -1011,15 +1011,16 @@ Priority: **P2** · Covers: PKG-HF-005
 
 Status: **Built** (FC-12, FC-13 the `lfsFile` from an upload): [commit.go](../../../internal/formats/huggingface/commit.go);
 unit `TestR_HF_025_CommitReaderHoldsTheBodyToItsForm`, `TestR_HF_025_CommitWritesOnTheBranchHead`, `TestR_HF_025_AMovedHeadAnswers412`,
-`TestR_HF_028_ObjectsTravelIntoUploadSessions`, `FuzzR_HF_038_CommitReader`, the kit's check 9; integration
+`TestR_HF_028_ObjectsTravelIntoUploadSessions`, `TestR_HF_025_ACommitSpoolsEachFileOnce`, `FuzzR_HF_038_CommitReader`, the kit's check 9;
+integration
 `TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes`, its LFS file seeded through the item store, and
 `TestR_HF_028_ObjectsAreUploadedByLFSAndCommitted`. An `lfsFile` takes first the caller's own upload of its SHA-256 for the model, assembled
 ([Q-HF-102](#q-hf-102--an-lfs-objects-session-is-found-by-the-caller-the-model-and-the-sha-256)), which the commit links and so ends; else
 a file a live commit of the model stores and the caller may read (Q-HF-65): to anyone else the answer is the 400 of an unknown file. A file kept from the parent and an LFS file the model stores reach the commit by their digests, no
 byte copied ([ADR-532](../../decisions.md#adr-532--a-format-commits-a-file-its-repository-stores-by-the-files-digests-without-its-bytes)).
-The body is spooled whole before it is read, for the upload limit's 413
-([H-3619](#h-3619--a-commit-stages-its-regular-files-twice)); a commit without `parentCommit` whose branch moves meanwhile is built
-again on the new head ([Q-HF-95](#q-hf-95--a-commit-without-parentcommit-is-built-again-on-a-moved-head-three-times-at-most)).
+The body is read line by line as it arrives, held to the upload limit as its bytes arrive, and each regular file is spooled once
+([Q-HF-127](#q-hf-127--a-commits-body-is-read-as-it-arrives-and-each-regular-file-is-spooled-once)); a commit without `parentCommit` whose
+branch moves meanwhile is built again on the new head ([Q-HF-95](#q-hf-95--a-commit-without-parentcommit-is-built-again-on-a-moved-head-three-times-at-most)).
 
 `POST api/models/{org}/{name}/commit/{rev}`, `Content-Type: application/x-ndjson`, one JSON object `{"key", "value"}` per line:
 
@@ -1051,7 +1052,8 @@ again on the new head ([Q-HF-95](#q-hf-95--a-commit-without-parentcommit-is-buil
 Acceptance criteria:
 
 - Unit: the reader over every kind of line; a second `header`, an unknown key, a line above its bound, a `file` above 10,000,000 bytes;
-  a stale and a five-character `parentCommit`.
+  a stale and a five-character `parentCommit`; a commit of 200 one-byte files stages 200 bytes; a body past the upload limit answers 413,
+  counted as it arrives or refused by its `Content-Length`.
 - Integration (`huggingfacelocal`, about 3 s with R-HF-022 and R-HF-026, files of a few KiB): `create_repo`, preupload, a commit of a
   regular file, an LFS file of R-HF-028 and a `README.md` after its check; a stale `parentCommit` refused; the second commit's listing
   keeps the first's unchanged file without a new blob.
@@ -1503,12 +1505,13 @@ kit's removal replay (FC-11). `delete_repo` and `OnItemsRestored` in [repos.go](
 tells a model created again by the first commit of its history
 ([Q-HF-93](#q-hf-93--a-model-created-again-is-told-by-the-first-commit-of-its-history)); unit
 `TestR_HF_036_RestoreOverARecreatedModelAnswersModelExists`, integration `TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes` (FC-12). A
-commit that holds no file has no item for the trash: `delete_repo` deletes it for good
-([H-3618](#h-3618--a-models-commits-that-hold-no-file-do-not-come-back-from-the-trash)).
+commit that holds no file follows the trashed files of its history, with its names (LO-3,
+[Q-HF-126](#q-hf-126--a-deleted-models-commits-that-hold-no-file-follow-the-trashed-files-of-their-history)); integration
+`TestR_HF_036_AnEmptiedModelComesBackFromTheTrashWithItsNames`.
 
 | What | How | The trash (R-STOR-022) |
 |---|---|---|
-| a model | `delete_repo`, or its delete on the screen | every commit, file, branch and tag in one trash operation |
+| a model | `delete_repo`, or its delete on the screen | every commit, file, branch and tag in one trash operation; `delete_repo` trashes a commit that holds no file with them (Q-HF-126), the screen's delete leaves it live (H-3745) |
 | a commit | the version's delete on the screen or the API (R-STOR-018), a cleanup rule | its files and its version row; a commit a branch or a tag names answers 409 naming them, and a cleanup rule keeps it (the protection `ref` of R-HF-004, which reads the local's refs once FC-11 stores them) |
 | a branch, a tag | R-HF-026 | none: a name holds no content |
 | a file | `deletedFile`, `deletedFolder` in a commit | none: the new commit leaves it out, earlier commits keep it |
@@ -1590,7 +1593,7 @@ Every upload is untrusted input (R-ARCH-028):
 | `create_repo`, `delete_repo`, branch and tag bodies | 64 KiB | 413 |
 | `validate-yaml` body | 16 MiB | 413 |
 | preupload | 1,000 files (the client sends 256 [V-code]), 1 MiB of body, a sample of 512 bytes | 400 |
-| commit: one line, the operations, the body | 16 MiB, 100,000, `storage.uploads.max_size` | 400, 400, 413 |
+| commit: one line, the operations, the body | 16 MiB, 100,000, the repository's `storage.maxUploadSize` and `storage.upload.max_size`, counted as it arrives | 400, 400, 413 |
 | commit: a `file` decoded, `summary`, `description` | 10,000,000 bytes, 1 KiB, 64 KiB | 400 |
 | commit: the listing it makes | R-HF-016's 100,000 entries | 400 |
 | LFS batch | 1,000 objects, 1 MiB of body | 400 |
@@ -2717,7 +2720,7 @@ objects.
 
 **Choice:** (a). **Applied in the spec:** R-HF-034.
 
-### Q-HF-92 · A commit that holds no file is a version without an item, and delete_repo deletes it for good
+### Q-HF-92 · A commit that holds no file is a version without an item
 
 Status: **Decided by the development agent on 2026-12-14** (package FC-12) — selected from the options below; it stands until the owner
 objects.
@@ -2727,7 +2730,7 @@ version is made by the ingest commit of its first file.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) A version row without a lead item, written with its commit, its listing and the branch in one transaction of its own; `delete_repo` trashes the items and deletes the itemless versions (chosen) | The ingest commit is for files; an empty commit needs none | Model info, refs and a branch work at once; no placeholder file in the tree | The trash holds items, so an empty commit does not come back with a restore ([H-3618](#h-3618--a-models-commits-that-hold-no-file-do-not-come-back-from-the-trash)) |
+| (a) A version row without a lead item, written with its commit, its listing and the branch in one transaction of its own (chosen) | The ingest commit is for files; an empty commit needs none | Model info, refs and a branch work at once; no placeholder file in the tree | The trash holds items, so an empty commit follows the trashed files of its history ([Q-HF-126](#q-hf-126--a-deleted-models-commits-that-hold-no-file-follow-the-trashed-files-of-their-history)) |
 | (b) A hidden placeholder item per empty commit | Every commit has a lead | The trash takes and restores it | A file no listing names, kept out of every read, count and quota by a rule of its own |
 | (c) An empty commit refused | — | Nothing to keep | `create_repo` has no commit to put `main` on (Q-HF-73) |
 
@@ -3058,6 +3061,56 @@ card **Model card**; both said "This version has no README to show.", which name
 **Choice:** (a). **Applied in the spec:** R-HF-018; `noReadme` of [package-version-view.ts](../../../web/src/app/views/packages/package-version-view.ts)
 and of [upstream-docs.ts](../../../web/src/app/features/repositories/upstream/upstream-docs.ts).
 
+### Q-HF-126 · A deleted model's commits that hold no file follow the trashed files of their history
+
+Status: **Decided by the development agent on 2026-12-15** (package LO-3) — selected from the options below; it stands until the owner
+objects.
+
+A commit that holds no file (`create_repo`'s first commit, a commit that deletes every file) is a version without an item (Q-HF-92). The
+trash can holds files: a restore and a purge take the files of one deletion and one model, with their version rows (R-STOR-023).
+`delete_repo` deleted the itemless versions for good, so a model whose `main` or a tag named one came back without that name and answered
+404 to its model info.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `delete_repo` trashes the empty commits with the files; a restore of a file of their history (the first commit they descend from, Q-HF-80) brings them back, the purge of its last trashed file deletes them (chosen) | The version row is trashed and restored as every version row; the commit, its empty listing and its names hang on it (migration 00268) | No table or column; the names come back from rows they never left | Restoring a commit deleted on its own before brings the model's empty commits back with it |
+| (b) Record the names in the trash operation and write them back at the restore | A column of `trash_operations` | Precise to the deletion | A migration; the names point at commits that are gone, so the commits would be recorded too |
+| (c) A trash operation on `package_versions`, set by the writer that trashes a version | Every version knows its deletion | Precise for every format | A migration and every format's writer changed for one format's case |
+| (d) A hidden placeholder item per empty commit | Q-HF-92's option (b) | The trash takes it | Refused there: a file no listing names |
+
+**Choice:** (a). What is kept: the version row, the commit row, its empty listing and every branch and tag on it, while a trashed file of
+its history lies in the trash can, because only then can a restore bring the model back. A model that never held a file, and any model
+while the trash can is off, leaves no file to restore by: its empty commits are deleted for good.
+
+| When | The model's commits that hold no file |
+|---|---|
+| `delete_repo`, a file of their history goes to the trash can | trashed with their names |
+| `delete_repo`, the trash can off or the model never held a file | deleted |
+| a restore of a file of their history | back with their names |
+| the purge of the last trashed file of their history | deleted |
+
+**Applied in the spec:** R-HF-036; `removeEmptyCommits`, `restoreEmptyCommits` of [repos.go](../../../internal/formats/huggingface/repos.go),
+`purgeEmptyCommits` of [local.go](../../../internal/formats/huggingface/local.go).
+
+### Q-HF-127 · A commit's body is read as it arrives, and each regular file is spooled once
+
+Status: **Decided by the development agent on 2026-12-15** (package LO-3,
+[ADR-629](../../decisions.md#adr-629--a-format-reads-a-body-it-parses-as-it-arrives-held-to-the-upload-limit)) — selected from the options
+below; it stands until the owner objects.
+
+The commit spooled its NDJSON body whole for the upload limit's 413, then spooled each regular file again from it: a file stood in the
+replica's spool about 2.3 times (its base64 line and its decoded copy) against the budget and the caller's share of it (R-STOR-004).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Read the body line by line through `Ingestor.Bound`, which counts its bytes against the upload limit; spool each regular file once (chosen) | The limit as before, checked as the bytes arrive | Each file staged once, nothing of the body | The contract grows by one method (ADR-629) |
+| (b) Spool the body whole, then read it | As built by FC-12 | No contract change | A file staged 2.3 times |
+| (c) Read the body unbounded, each file's spool bounded alone | — | No contract change | 100,000 lines of 16 MiB pass; no 413 for the body |
+
+**Choice:** (a). The answer stays: a body past the repository's `storage.maxUploadSize` and `storage.upload.max_size` answers 413 in the
+Hub's error shape, before a byte is read when its `Content-Length` says so; `huggingface_hub` raises it with the message. **Applied in the
+spec:** R-HF-025, R-HF-038.
+
 ## What this does not cover
 
 ### H-2921 · Files over 50 GB are out of reach for `huggingface_hub`
@@ -3195,22 +3248,25 @@ frees that commit. Live for a Hugging Face remote with a rule. What makes it rea
 `preview` per week) read through the remote; the commits stay until a person deletes their files (R-STOR-018) or the remote's cache is
 emptied.
 
-### H-3618 · A model's commits that hold no file do not come back from the trash
+### H-3744 · A backup's replay of a model's deletion leaves the model's commits that hold no file
 
-Stage: R-HF-036 ([Q-HF-92](#q-hf-92--a-commit-that-holds-no-file-is-a-version-without-an-item-and-delete_repo-deletes-it-for-good)).
-`delete_repo` trashes the model's files and deletes the commits that hold none, with the branches and tags on them. A restore brings back
-every commit that holds a file and the names on those; a model whose `main` named an empty commit (created and never uploaded to, or
-emptied by a commit) comes back without `main`, and its model info answers 404 `RevisionNotFound` until someone creates `main` from one of
-its commits (`hf repos branch create <model> main --revision <commit>`). Live since FC-12. What makes it real: a model emptied before it was
-deleted, then restored.
+Stage: R-HF-036 ([Q-HF-126](#q-hf-126--a-deleted-models-commits-that-hold-no-file-follow-the-trashed-files-of-their-history)),
+[storage.md](../storage.md#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can)
+Q-STOR-792. The journal holds a deletion's files, and the replay withholds them through the format's hooks; `delete_repo` takes the commits
+that hold no file beside that removal, so a backup restored from before a model's deletion keeps them live after the replay. A model whose
+`main` named such a commit answers its model info and refs again, with no file; any other keeps a model without `main` that answers 404
+`RevisionNotFound`. No file the deletion withheld is served. Live since FC-12 (derived from the code, not run). What makes it real: a
+backup restore from before a model's deletion.
 
-### H-3619 · A commit stages its regular files twice
+### H-3745 · A model removed on the screen keeps its commits that hold no file
 
-Stage: R-HF-025. The commit's body is spooled whole for the upload limit's 413, and each regular file is spooled again from it, so a commit
-counts its regular files about 2.3 times (base64 and the copy) toward `storage.uploads.max_staged_bytes` (R-STOR-117) while it runs.
-Regular files are at most 10,000,000 bytes each, so a commit reaches the bound only with tens of thousands of them. Live since FC-12. What
-makes it real: one commit of very many text files beside other uploads near the bound; the uploader splits such a folder into several
-commits.
+Stage: R-HF-036 ([Q-HF-126](#q-hf-126--a-deleted-models-commits-that-hold-no-file-follow-the-trashed-files-of-their-history)). The
+screen removes a model by deleting its files ([files-api.ts](../../../web/src/app/api/files-api.ts)); the removal's hook
+(`onLocalItemsRemoved` of [local.go](../../../internal/formats/huggingface/local.go)) takes the commits whose files it took, and a commit
+that holds no file has none, so it stays live with the branches and tags that name it. Only `delete_repo` takes them
+(`removeEmptyCommits` of [repos.go](../../../internal/formats/huggingface/repos.go)). A model whose `main` named such a commit still answers
+its model info, with no file; no file the removal took is served. Live since FC-12 (derived from the code, not run). What makes it real: a
+model with an empty commit removed on the screen instead of by `delete_repo`.
 
 ### H-3635 · A Xet upload through a Bastion is refused at its first CAS request
 

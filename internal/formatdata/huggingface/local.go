@@ -272,6 +272,42 @@ func (s *Store) LiveVersionFiles(ctx context.Context, tx meta.Tx, versionID int6
 	return found, wrap(err, "the live files of a commit")
 }
 
+// TrashedHistories implements the port.
+func (s *Store) TrashedHistories(ctx context.Context, tx meta.Tx, repoID int64, model string) ([]string, error) {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return nil, err
+	}
+	found, err := qs.HuggingFaceTrashedHistories(ctx, q.HuggingFaceTrashedHistoriesParams{RepoID: repoID, Model: model})
+	return found, wrap(err, "the trashed histories of "+model)
+}
+
+// RestoreEmptyCommits implements the port.
+func (s *Store) RestoreEmptyCommits(ctx context.Context, tx meta.Tx, repoID int64, model string, roots []string) ([]int64, error) {
+	if len(roots) == 0 {
+		return nil, nil
+	}
+	qs, err := txQueries(tx)
+	if err != nil {
+		return nil, err
+	}
+	back, err := qs.HuggingFaceRestoreEmptyCommits(ctx, q.HuggingFaceRestoreEmptyCommitsParams{RepoID: repoID, Model: model, Roots: roots})
+	if err != nil {
+		return nil, fmt.Errorf("huggingface: restore the empty commits of %q: %w", model, err)
+	}
+	return back, nil
+}
+
+// EmptyCommitsWithoutHistory implements the port.
+func (s *Store) EmptyCommitsWithoutHistory(ctx context.Context, tx meta.Tx, repoID int64, model string) ([]int64, error) {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return nil, err
+	}
+	found, err := qs.HuggingFaceEmptyCommitsWithoutHistory(ctx, q.HuggingFaceEmptyCommitsWithoutHistoryParams{RepoID: repoID, Model: model})
+	return found, wrap(err, "the empty commits of "+model+" in the trash")
+}
+
 // inTx runs fn in a transaction of its own.
 func (s *Store) inTx(ctx context.Context, fn func(qs *q.Queries) error) error {
 	return s.db.InTx(ctx, func(tx meta.Tx) error {

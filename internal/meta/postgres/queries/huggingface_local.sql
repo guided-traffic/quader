@@ -128,3 +128,45 @@ SELECT path::text AS path
  WHERE version_id = sqlc.arg(version_id)::bigint AND kind = 'file' AND trashed_at IS NULL
  ORDER BY path
  LIMIT sqlc.arg(max_rows)::int;
+
+-- name: HuggingFaceTrashedHistories :many
+-- The histories of a model, each named by its first commit (the version's attributes.root, Q-HF-80), whose trashed commits hold a
+-- trashed file: an empty commit of a deleted model goes to the trash while its history has one there, and is deleted for good otherwise
+-- (Q-HF-126). trash: reads the trashed commits and files on purpose.
+SELECT DISTINCT (pv.attributes ->> 'root')::text AS root
+  FROM huggingface_commits c
+  JOIN package_versions pv ON pv.id = c.version_id
+ WHERE c.repo_id = sqlc.arg(repo_id)::bigint AND c.model = sqlc.arg(model)::text AND pv.trashed_at IS NOT NULL
+   AND pv.attributes ->> 'root' IS NOT NULL
+   AND EXISTS (SELECT 1 FROM items i WHERE i.version_id = pv.id AND i.trashed_at IS NOT NULL)
+ ORDER BY 1;
+
+-- name: HuggingFaceRestoreEmptyCommits :many
+-- Brings the trashed commits of a model that hold no file back with a restore of a commit of their history (Q-HF-126), with the commit
+-- rows, the empty listing and the names that hang on them, where no live row of their version exists; the restored version rows come
+-- back. trash: a commit holds no file when no item row, live or trashed, names its version.
+UPDATE package_versions pv
+   SET trashed_at = NULL
+  FROM huggingface_commits c
+ WHERE c.version_id = pv.id AND c.repo_id = sqlc.arg(repo_id)::bigint AND c.model = sqlc.arg(model)::text
+   AND pv.trashed_at IS NOT NULL AND pv.attributes ->> 'root' = ANY(sqlc.arg(roots)::text[])
+   AND NOT EXISTS (SELECT 1 FROM items i WHERE i.version_id = pv.id)
+   AND NOT EXISTS (SELECT 1 FROM package_versions l WHERE l.package_id = pv.package_id AND l.version = pv.version AND l.trashed_at IS NULL)
+RETURNING pv.id;
+
+-- name: HuggingFaceEmptyCommitsWithoutHistory :many
+-- The trashed commits of a model that hold no file and whose history has no trashed commit with a file left: the purge of the trash that
+-- took the last of those deletes them (Q-HF-126). trash: reads the trashed commits and files on purpose.
+SELECT pv.id
+  FROM huggingface_commits c
+  JOIN package_versions pv ON pv.id = c.version_id
+ WHERE c.repo_id = sqlc.arg(repo_id)::bigint AND c.model = sqlc.arg(model)::text AND pv.trashed_at IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM items i WHERE i.version_id = pv.id)
+   AND NOT EXISTS (
+         SELECT 1
+           FROM huggingface_commits fc
+           JOIN package_versions fv ON fv.id = fc.version_id
+          WHERE fc.repo_id = c.repo_id AND fc.model = c.model AND fv.trashed_at IS NOT NULL
+            AND fv.attributes ->> 'root' IS NOT DISTINCT FROM pv.attributes ->> 'root'
+            AND EXISTS (SELECT 1 FROM items i WHERE i.version_id = fv.id AND i.trashed_at IS NOT NULL))
+ ORDER BY pv.id;

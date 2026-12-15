@@ -13800,6 +13800,34 @@ configuration and submodules to turn off and a sandbox to keep.
 **Spec:** [formats/terraform.md](spec/formats/terraform.md) R-TF-017, Q-TF-100, Q-TF-102, Q-TF-103;
 [security/terraform.md](security/terraform.md) H-3734.
 
+### ADR-629 · A format reads a body it parses as it arrives, held to the upload limit
+
+**Status:** Decided by the development agent on 2026-12-15 while building LO-3
+([Q-HF-127](spec/formats/huggingface.md#q-hf-127--a-commits-body-is-read-as-it-arrives-and-each-regular-file-is-spooled-once)) — it
+stands until the owner objects. An addition to the frozen format contract: `ContractVersion` stays 25. Built: `Ingestor.Bound` in
+[internal/formats/host.go](../internal/formats/host.go), [internal/formathost/ingest.go](../internal/formathost/ingest.go),
+`blob.Store.Bound` in [internal/blob/store.go](../internal/blob/store.go), the kit's twin.
+
+**Context.** `Ingestor.Spool` is the only road a format had to hold a request's body to the repository's and the system's upload limit
+(the 413 of R-STOR-004). A Hugging Face commit carries its regular files base64-encoded in NDJSON lines; it spooled the whole body for the
+413 and then each decoded file again, so every file stood in the replica's spool about 2.3 times while the commit ran.
+
+**Decision.** `Ingestor.Bound(ctx, rq, body, length)` hands back the body as a reader held to the limit `Spool` would apply: the
+repository's `storage.maxUploadSize` and `storage.upload.max_size`, the smaller one. A declared length above it is refused before a byte
+is read, and the read that crosses it fails, both with `Spool`'s `413 too_large`. It reserves no spool budget and admits no quota: what the
+format keeps of the body it spools with `Spool`, each part once, which admits both.
+
+**Consequences.** A commit stages its regular files once and nothing of its body; a commit's answer to a body past the limit is unchanged.
+An npm publish, whose JSON body carries its tarball in base64 too, could read its body the same way. The limit lives in one place
+(`blob.Store`), shared by `Ingest` and `Bound`.
+
+**Alternatives considered.** Keep spooling the body whole: the staging cost stays. Read the body unbounded and bound each file's spool
+alone: a body of many lines passes every file's bound and is never refused as a whole. Hand the format the limit as a number: each format
+would build its own counting reader and its own 413.
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-009 (the `Ingestor` paragraphs); [formats/huggingface.md](spec/formats/huggingface.md)
+R-HF-025, R-HF-038, Q-HF-127.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -16513,10 +16541,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-87 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+89 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 87 questions</summary>
+<summary>Q-HF: 89 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16581,7 +16609,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-87](spec/formats/huggingface.md#q-hf-87--a-file-of-a-local-repository-arrives-only-in-a-commit) | A file of a local repository arrives only in a commit | Decided by the development agent on 2026-12-14 | (a) The storage hook refuses a file that comes without its commit with 409; the commit route hands the commit to the first file's commit | — |
 | [Q-HF-88](spec/formats/huggingface.md#q-hf-88--a-route-of-l3-not-yet-built-answers-501-a-xet-read-or-a-page-404) | A route of L3 not yet built answers 501, a Xet read or a page 404 | Decided by the development agent on 2026-12-14 | (a) A write answers 501 once the caller holds the route's action on the model, `create_pr` 400 first; the Xet token, the Xet reads and the pages answer 404 `EntryNotFound` | — |
 | [Q-HF-91](spec/formats/huggingface.md#q-hf-91--the-bastions-list-of-a-models-commits-carries-their-refs-dates-and-declared-sizes) | The Bastion's list of a model's commits carries their refs, dates and declared sizes | Decided by the development agent on 2026-12-14 | (a) The builder reads every package's list with `include=refs` and `include=declaredSize`, as the main installation's model page asks | — |
-| [Q-HF-92](spec/formats/huggingface.md#q-hf-92--a-commit-that-holds-no-file-is-a-version-without-an-item-and-delete_repo-deletes-it-for-good) | A commit that holds no file is a version without an item, and delete_repo deletes it for good | Decided by the development agent on 2026-12-14 | (a) A version row without a lead item, written with its commit, its listing and the branch in one transaction of its own; `delete_repo` trashes the items and deletes the itemless versions | — |
+| [Q-HF-92](spec/formats/huggingface.md#q-hf-92--a-commit-that-holds-no-file-is-a-version-without-an-item) | A commit that holds no file is a version without an item | Decided by the development agent on 2026-12-14 | (a) A version row without a lead item, written with its commit, its listing and the branch in one transaction of its own | — |
 | [Q-HF-93](spec/formats/huggingface.md#q-hf-93--a-model-created-again-is-told-by-the-first-commit-of-its-history) | A model created again is told by the first commit of its history | Decided by the development agent on 2026-12-14 | (a) Every commit's version records `root`, the first commit of its model's history; a restored version whose root differs from a live one's refuses the restore | — |
 | [Q-HF-94](spec/formats/huggingface.md#q-hf-94--a-local-recursive-tree-lists-no-folder-entry) | A local recursive tree lists no folder entry | Decided by the development agent on 2026-12-14 | (a) The files alone, as FC-11 built | — |
 | [Q-HF-95](spec/formats/huggingface.md#q-hf-95--a-commit-without-parentcommit-is-built-again-on-a-moved-head-three-times-at-most) | A commit without parentCommit is built again on a moved head, three times at most | Decided by the development agent on 2026-12-14 | (a) A head that moved meanwhile refuses the transaction; without `parentCommit` the commit is built again on the new head, at most three times, then 412; with it, 412 at once | — |
@@ -16607,6 +16635,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-123](spec/formats/huggingface.md#q-hf-123--a-xet-reconstruction-starts-its-files-download-whatever-downloadonprobe-says) | A Xet reconstruction starts its file's download whatever `downloadOnProbe` says | Decided by the development agent on 2026-12-14 | (a) The reconstruction and its links start the download as a download, not a probe (`formats.Probe.Download`, ADR-578) | [ADR-578](#adr-578--a-request-that-downloads-a-file-starts-its-background-download-whatever-downloadonprobe-says) |
 | [Q-HF-124](spec/formats/huggingface.md#q-hf-124--a-model-id-is-what-the-pinned-clients-validate_repo_id-takes) | A model ID is what the pinned client's `validate_repo_id` takes | Decided by the development agent on 2026-12-14 | (a) The client's rule: 96 characters a segment, its characters, `--`, `..`, a leading or trailing `-` or `.`, a trailing `.git` | — |
 | [Q-HF-125](spec/formats/huggingface.md#q-hf-125--a-model-without-a-card-says-so-in-the-cards-words) | A model without a card says so in the card's words | Decided by the development agent on 2026-12-15 | (a) The sentence names the card and what has none: "This commit has no model card to show." on a commit's page, "This model has no model card to show." on the tab Upstream | — |
+| [Q-HF-126](spec/formats/huggingface.md#q-hf-126--a-deleted-models-commits-that-hold-no-file-follow-the-trashed-files-of-their-history) | A deleted model's commits that hold no file follow the trashed files of their history | Decided by the development agent on 2026-12-15 | (a) `delete_repo` trashes the empty commits with the files; a restore of a file of their history (the first commit they descend from, Q-HF-80) brings them back, the purge of its last trashed file deletes them | — |
+| [Q-HF-127](spec/formats/huggingface.md#q-hf-127--a-commits-body-is-read-as-it-arrives-and-each-regular-file-is-spooled-once) | A commit's body is read as it arrives, and each regular file is spooled once | Decided by the development agent on 2026-12-15 | (a) Read the body line by line through `Ingestor.Bound`, which counts its bytes against the upload limit; spool each regular file once | [ADR-629](#adr-629--a-format-reads-a-body-it-parses-as-it-arrives-held-to-the-upload-limit) |
 
 </details>
 

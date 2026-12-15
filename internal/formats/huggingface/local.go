@@ -291,7 +291,27 @@ func onLocalItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEven
 				return err
 			}
 		}
+		if e.Reason == "purge" {
+			if err := purgeEmptyCommits(ctx, tx, st, e, id); err != nil {
+				return err
+			}
+		}
 		if _, _, err := e.Packages.BumpRevision(ctx, pkg); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// purgeEmptyCommits deletes the trashed commits of a model that hold no file once the purge took the last trashed commit of their history
+// that holds one (Q-HF-126): they went to the trash with a model's delete and follow its files.
+func purgeEmptyCommits(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEvent, id string) error {
+	orphaned, err := st.EmptyCommitsWithoutHistory(ctx, tx, e.Repo.ID, id)
+	if err != nil {
+		return err
+	}
+	for _, v := range orphaned {
+		if err := e.Packages.TrashOrDeleteVersion(ctx, formats.VersionID(v), true); err != nil {
 			return err
 		}
 	}

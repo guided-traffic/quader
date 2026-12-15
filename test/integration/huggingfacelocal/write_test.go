@@ -202,6 +202,61 @@ func TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes(t *testing.T) {
 	}
 }
 
+// TestR_HF_036_AnEmptiedModelComesBackFromTheTrashWithItsNames: a model whose main and a tag name a commit that holds no file (a commit
+// deleted its one file) is deleted with delete_repo and restored from the trash can: its model info answers main at that commit and its
+// refs name main and the tag again; deleted once more and purged from the trash can, it leaves no commit row behind (formats/huggingface.md
+// R-HF-036, Q-HF-126; storage.md R-STOR-023). Integration; one file of 5 bytes, about 1 s beside the stack's start.
+func TestR_HF_036_AnEmptiedModelComesBackFromTheTrashWithItsNames(t *testing.T) {
+	e := newEnv(t)
+	do := func(method, path, token string, body any) (int, string) {
+		t.Helper()
+		a := e.st.Do(e.r, method, base+path, token, body)
+		return a.Status, string(a.Body)
+	}
+	api, create := "api/models/"+model, map[string]any{"name": "tiny", "organization": "acme"}
+	if status, body := do(http.MethodPost, "api/repos/create", e.writer, create); status != http.StatusOK {
+		t.Fatalf("create_repo: %d %s", status, body)
+	}
+	if status, body := do(http.MethodPost, api+"/commit/main", e.writer, ndjson(`{"key":"header","value":{"summary":"Add"}}`, fileLine("a.txt", "hello"))); status != http.StatusOK {
+		t.Fatalf("the commit of a file: %d %s", status, body)
+	}
+	status, body := do(http.MethodPost, api+"/commit/main", e.writer, ndjson(`{"key":"header","value":{"summary":"Empty it"}}`, `{"key":"deletedFile","value":{"path":"a.txt"}}`))
+	var emptied struct{ CommitOID string }
+	if status != http.StatusOK || json.Unmarshal([]byte(body), &emptied) != nil || len(emptied.CommitOID) != 40 {
+		t.Fatalf("the commit that empties the model: %d %s", status, body)
+	}
+	if status, body := do(http.MethodPost, api+"/tag/main", e.writer, map[string]string{"tag": "v0"}); status != http.StatusOK {
+		t.Fatalf("a tag on the empty commit: %d %s", status, body)
+	}
+	refs := `{"branches":[{"name":"main","ref":"refs/heads/main","targetCommit":"` + emptied.CommitOID + `"}],"tags":[{"name":"v0","ref":"refs/tags/v0","targetCommit":"` +
+		emptied.CommitOID + `"}],"converts":[]}`
+	operation := func() string {
+		t.Helper()
+		if status, body := do(http.MethodDelete, "api/repos/delete", e.writer, create); status != http.StatusOK {
+			t.Fatalf("delete_repo: %d %s", status, body)
+		}
+		return e.st.Text(`SELECT t.id::text FROM trash_operations t JOIN repositories r ON r.id = t.repo_id WHERE r.key = $1
+			ORDER BY t.trashed_at DESC LIMIT 1`, repo)
+	}
+	a := e.st.Do(e.r, http.MethodPost, "/api/v1/trash-can/restorations", e.admin, map[string]any{"operationId": operation()})
+	if a.Status != http.StatusOK || !strings.Contains(string(a.Body), `"restored":1`) {
+		t.Fatalf("restore of the model: %d %s", a.Status, a.Body)
+	}
+	if status, body := do(http.MethodGet, api, e.token, nil); status != http.StatusOK || !strings.Contains(body, `"sha":"`+emptied.CommitOID+`"`) {
+		t.Errorf("model info after the restore: %d %s, want main at the empty commit %s", status, body, emptied.CommitOID)
+	}
+	if status, body := do(http.MethodGet, api+"/refs", e.token, nil); status != http.StatusOK || body != refs {
+		t.Errorf("refs after the restore: %d %s, want %s", status, body, refs)
+	}
+	purge := e.st.Do(e.r, http.MethodDelete, "/api/v1/trash-can/items?operationId="+operation(), e.admin, nil)
+	if purge.Status != http.StatusNoContent {
+		t.Fatalf("the purge of the model: %d %s", purge.Status, purge.Body)
+	}
+	if n := e.st.Number(`SELECT count(*) FROM huggingface_commits WHERE model = $1`, model); n != 0 {
+		t.Errorf("%d commit rows of the purged model, want none", n)
+	}
+}
+
 // TestR_HF_026_ABranchWithASlashIsWrittenAndReadByItsEncodedName: as hf upload --revision feature/x does, a writer creates the branch
 // feature/x and commits a file on it, each route naming the branch as one encoded segment (feature%2Fx); the file, the model info and the
 // tree read back by that encoded name at the commit, the refs name refs/heads/feature/x, and main is unmoved. The create and the commit

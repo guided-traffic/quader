@@ -32,6 +32,49 @@ func (q *Queries) HuggingFaceDeleteLocalRef(ctx context.Context, arg HuggingFace
 	return result.RowsAffected(), nil
 }
 
+const huggingFaceEmptyCommitsWithoutHistory = `-- name: HuggingFaceEmptyCommitsWithoutHistory :many
+SELECT pv.id
+  FROM huggingface_commits c
+  JOIN package_versions pv ON pv.id = c.version_id
+ WHERE c.repo_id = $1::bigint AND c.model = $2::text AND pv.trashed_at IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM items i WHERE i.version_id = pv.id)
+   AND NOT EXISTS (
+         SELECT 1
+           FROM huggingface_commits fc
+           JOIN package_versions fv ON fv.id = fc.version_id
+          WHERE fc.repo_id = c.repo_id AND fc.model = c.model AND fv.trashed_at IS NOT NULL
+            AND fv.attributes ->> 'root' IS NOT DISTINCT FROM pv.attributes ->> 'root'
+            AND EXISTS (SELECT 1 FROM items i WHERE i.version_id = fv.id AND i.trashed_at IS NOT NULL))
+ ORDER BY pv.id
+`
+
+type HuggingFaceEmptyCommitsWithoutHistoryParams struct {
+	RepoID int64
+	Model  string
+}
+
+// The trashed commits of a model that hold no file and whose history has no trashed commit with a file left: the purge of the trash that
+// took the last of those deletes them (Q-HF-126). trash: reads the trashed commits and files on purpose.
+func (q *Queries) HuggingFaceEmptyCommitsWithoutHistory(ctx context.Context, arg HuggingFaceEmptyCommitsWithoutHistoryParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, huggingFaceEmptyCommitsWithoutHistory, arg.RepoID, arg.Model)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const huggingFaceLiveVersionFiles = `-- name: HuggingFaceLiveVersionFiles :many
 SELECT path::text AS path
   FROM items
@@ -530,6 +573,46 @@ func (q *Queries) HuggingFacePutLocalFiles(ctx context.Context, arg HuggingFaceP
 	return err
 }
 
+const huggingFaceRestoreEmptyCommits = `-- name: HuggingFaceRestoreEmptyCommits :many
+UPDATE package_versions pv
+   SET trashed_at = NULL
+  FROM huggingface_commits c
+ WHERE c.version_id = pv.id AND c.repo_id = $1::bigint AND c.model = $2::text
+   AND pv.trashed_at IS NOT NULL AND pv.attributes ->> 'root' = ANY($3::text[])
+   AND NOT EXISTS (SELECT 1 FROM items i WHERE i.version_id = pv.id)
+   AND NOT EXISTS (SELECT 1 FROM package_versions l WHERE l.package_id = pv.package_id AND l.version = pv.version AND l.trashed_at IS NULL)
+RETURNING pv.id
+`
+
+type HuggingFaceRestoreEmptyCommitsParams struct {
+	RepoID int64
+	Model  string
+	Roots  []string
+}
+
+// Brings the trashed commits of a model that hold no file back with a restore of a commit of their history (Q-HF-126), with the commit
+// rows, the empty listing and the names that hang on them, where no live row of their version exists; the restored version rows come
+// back. trash: a commit holds no file when no item row, live or trashed, names its version.
+func (q *Queries) HuggingFaceRestoreEmptyCommits(ctx context.Context, arg HuggingFaceRestoreEmptyCommitsParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, huggingFaceRestoreEmptyCommits, arg.RepoID, arg.Model, arg.Roots)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const huggingFaceSetLocalRef = `-- name: HuggingFaceSetLocalRef :exec
 INSERT INTO huggingface_refs (repo_id, model, name, kind, version_id, message)
 VALUES ($1::bigint, $2::text, $3::text, $4::text, $5::bigint,
@@ -559,4 +642,42 @@ func (q *Queries) HuggingFaceSetLocalRef(ctx context.Context, arg HuggingFaceSet
 		arg.Message,
 	)
 	return err
+}
+
+const huggingFaceTrashedHistories = `-- name: HuggingFaceTrashedHistories :many
+SELECT DISTINCT (pv.attributes ->> 'root')::text AS root
+  FROM huggingface_commits c
+  JOIN package_versions pv ON pv.id = c.version_id
+ WHERE c.repo_id = $1::bigint AND c.model = $2::text AND pv.trashed_at IS NOT NULL
+   AND pv.attributes ->> 'root' IS NOT NULL
+   AND EXISTS (SELECT 1 FROM items i WHERE i.version_id = pv.id AND i.trashed_at IS NOT NULL)
+ ORDER BY 1
+`
+
+type HuggingFaceTrashedHistoriesParams struct {
+	RepoID int64
+	Model  string
+}
+
+// The histories of a model, each named by its first commit (the version's attributes.root, Q-HF-80), whose trashed commits hold a
+// trashed file: an empty commit of a deleted model goes to the trash while its history has one there, and is deleted for good otherwise
+// (Q-HF-126). trash: reads the trashed commits and files on purpose.
+func (q *Queries) HuggingFaceTrashedHistories(ctx context.Context, arg HuggingFaceTrashedHistoriesParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, huggingFaceTrashedHistories, arg.RepoID, arg.Model)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var root string
+		if err := rows.Scan(&root); err != nil {
+			return nil, err
+		}
+		items = append(items, root)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

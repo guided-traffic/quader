@@ -125,8 +125,10 @@ func shadowCheck(ctx context.Context, rq *formats.Request, id string) (formats.S
 const levelPrivate = "private"
 
 // repoDelete is DELETE api/repos/delete (R-HF-022, R-HF-036): every file of the model goes in one removal, to the trash while it is
-// enabled, its storage hook taking every commit with its version and the names on them; a commit that holds no file has no item to take
-// and is deleted with its row. An unknown model is 404 RepoNotFound, which the client with missing_ok passes.
+// enabled, its storage hook taking every commit with its version and the names on them. A commit that holds no file has no item to take:
+// it goes to the trash with its names while a commit of its history holds a file there, and comes back and goes for good with them;
+// otherwise (the trash can off, a model that never held a file) it is deleted with its row (Q-HF-126). An unknown model is 404
+// RepoNotFound, which the client with missing_ok passes.
 func (f Format) repoDelete(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	if err := refusePullRequest(rq); err != nil {
 		return err
@@ -153,7 +155,7 @@ func (f Format) repoDelete(ctx context.Context, rq *formats.Request, w http.Resp
 	if !exists {
 		return repoNotFound(id)
 	}
-	err = rq.Host.Write(ctx, rq, func(_ formats.Tx, pw formats.PackageWriter) error {
+	err = rq.Host.Write(ctx, rq, func(tx formats.Tx, pw formats.PackageWriter) error {
 		pkg, _, err := pw.EnsureLocked(ctx, rq.RepoRef(), id, id)
 		if err != nil {
 			return err
@@ -161,14 +163,8 @@ func (f Format) repoDelete(ctx context.Context, rq *formats.Request, w http.Resp
 		if err := pw.DeleteItems(ctx, rq.RepoRef(), dirModels+"/"+id); err != nil {
 			return err
 		}
-		empty, err := pw.Versions(ctx, pkg)
-		if err != nil {
+		if err := removeEmptyCommits(ctx, tx, pw, st, rq.RepoRef().ID, id, pkg); err != nil {
 			return err
-		}
-		for _, v := range empty {
-			if err := pw.TrashOrDeleteVersion(ctx, v.ID, true); err != nil {
-				return err
-			}
 		}
 		_, _, err = pw.BumpRevision(ctx, pkg)
 		return err
@@ -179,11 +175,32 @@ func (f Format) repoDelete(ctx context.Context, rq *formats.Request, w http.Resp
 	return writeJSON(w, http.StatusOK, struct{}{})
 }
 
+// removeEmptyCommits removes the commits a model's removal of its files left, those that hold no file (Q-HF-126): to the trash, with the
+// names on them, where the trash now holds a file of a commit of their history, which their restore and their purge follow; for good
+// otherwise.
+func removeEmptyCommits(ctx context.Context, tx formats.Tx, pw formats.PackageWriter, st Store, repoID int64, id string, pkg formats.PackageRef) error {
+	empty, err := pw.Versions(ctx, pkg)
+	if err != nil || len(empty) == 0 {
+		return err
+	}
+	kept, err := st.TrashedHistories(ctx, tx, repoID, id)
+	if err != nil {
+		return err
+	}
+	for _, v := range empty {
+		if err := pw.TrashOrDeleteVersion(ctx, v.ID, !slices.Contains(kept, attributesOf(v.Attributes).Root)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // OnItemsRestored runs in the transaction that restored files of a local repository from the trash (R-HF-036, R-STOR-023): the item
-// store made their commits' versions live again, and with them the commits, listings and names that hang on those rows. A commit of a
+// store made their commits' versions live again, and with them the commits, listings and names that hang on those rows; the commits of
+// their history that hold no file, which a model's delete trashed with them, come back here with their names (Q-HF-126). A commit of a
 // model whose ID was created again since descends from another first commit than a live commit of the model: the restore of its unit is
 // refused with 409 model_exists, so two histories never mix (Q-HF-80). The package's revision rises.
-func (Format) OnItemsRestored(ctx context.Context, _ formats.Tx, e formats.ItemsEvent) error {
+func (Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	if e.Repo.Class != formats.Local {
 		return nil
 	}
@@ -205,11 +222,34 @@ func (Format) OnItemsRestored(ctx context.Context, _ formats.Tx, e formats.Items
 		if err := sameHistory(id, live, restored[id]); err != nil {
 			return err
 		}
+		if err := restoreEmptyCommits(ctx, tx, e, id, live, restored[id]); err != nil {
+			return err
+		}
 		if _, _, err := e.Packages.BumpRevision(ctx, pkg); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// restoreEmptyCommits brings back the trashed commits of the model that hold no file and descend from the first commit of a restored one
+// (Q-HF-126).
+func restoreEmptyCommits(ctx context.Context, tx formats.Tx, e formats.ItemsEvent, id string, live []formats.VersionRow, restored []formats.VersionID) error {
+	var roots []string
+	for _, v := range live {
+		if root := attributesOf(v.Attributes).Root; root != "" && slices.Contains(restored, v.ID) && !slices.Contains(roots, root) {
+			roots = append(roots, root)
+		}
+	}
+	if len(roots) == 0 {
+		return nil
+	}
+	st, ok := e.Data.(Store)
+	if !ok || st == nil {
+		return errs.E(errs.Internal, errs.CodeInternal, "huggingface: no data port is bound")
+	}
+	_, err := st.RestoreEmptyCommits(ctx, tx, e.Repo.ID, id, roots)
+	return err
 }
 
 // sameHistory refuses a restore whose commits descend from another first commit than a live commit of the model it does not restore.

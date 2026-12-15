@@ -114,7 +114,8 @@ caller's own uploads. A caller with `deploy` in one place cannot test by hash wh
 - **The commit** takes an LFS file only from the caller's own assembled upload for that model or from a file a live commit of the model
   stores and the caller may read (Q-HF-75, Q-HF-65; built by FC-12 and FC-13): to anyone else the hash answers as unknown, so knowing a hash yields
   nothing and a commit is no test of what the model holds.
-- **Untrusted input** is bounded before it is read: R-HF-038's table; a chunk's declared lengths before it is decompressed, its LZ4
+- **Untrusted input** is bounded before it is read: R-HF-038's table; a commit's body counted against the upload limit as it arrives,
+  each regular file staged once ([Q-HF-127](../spec/formats/huggingface.md#q-hf-127--a-commits-body-is-read-as-it-arrives-and-each-regular-file-is-spooled-once)); a chunk's declared lengths before it is decompressed, its LZ4
   frame stopped at the first byte past them, a shard's counts never trusted beyond its bytes ([xet](../../internal/formats/huggingface/xet),
   R-HF-032); the staged bytes and open sessions per principal (R-STOR-117); fuzz targets over the NDJSON, xorb and shard readers
   (R-ARCH-028).
@@ -166,8 +167,8 @@ each after a conditional request that verifies that xorb's grant (Q-HF-118). A `
 - [H-3636](../spec/formats/huggingface.md#h-3636--a-later-shard-of-a-xet-upload-cannot-read-a-xorb-an-earlier-shard-read): a later shard cannot read a xorb an earlier one read.
 - [H-3637](../spec/formats/huggingface.md#h-3637--a-shard-whose-files-return-to-many-xorbs-in-turn-is-refused): a shard whose files return to many xorbs in turn is refused.
 - [H-3646](#h-3646--a-xet-upload-token-works-for-whoever-holds-it-until-it-expires): a Xet upload's token works for whoever holds it for up to 900 s.
-- [H-3618](../spec/formats/huggingface.md#h-3618--a-models-commits-that-hold-no-file-do-not-come-back-from-the-trash): a model's empty commits do not come back from the trash.
-- [H-3619](../spec/formats/huggingface.md#h-3619--a-commit-stages-its-regular-files-twice): a commit stages its regular files twice.
+- [H-3744](../spec/formats/huggingface.md#h-3744--a-backups-replay-of-a-models-deletion-leaves-the-models-commits-that-hold-no-file): a backup's replay of a model's deletion leaves its empty commits live.
+- [H-3745](../spec/formats/huggingface.md#h-3745--a-model-removed-on-the-screen-keeps-its-commits-that-hold-no-file): a model removed on the screen keeps its empty commits live.
 
 ### H-3518 · An upload URL works for whoever holds it until its session ends
 

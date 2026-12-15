@@ -257,6 +257,22 @@ func (m *memStore) LiveVersionFiles(_ context.Context, _ formats.Tx, versionID i
 	return out[:min(len(out), max)], nil
 }
 
+// TrashedHistories names none: the kit host keeps no trashed version row the twin could find, so delete_repo deletes a model's empty
+// commits for good here. The integration case of R-HF-036 holds the trash's way (Q-HF-126).
+func (m *memStore) TrashedHistories(context.Context, formats.Tx, int64, string) ([]string, error) {
+	return nil, nil
+}
+
+// RestoreEmptyCommits restores none, as TrashedHistories trashes none.
+func (m *memStore) RestoreEmptyCommits(context.Context, formats.Tx, int64, string, []string) ([]int64, error) {
+	return nil, nil
+}
+
+// EmptyCommitsWithoutHistory finds none, as TrashedHistories trashes none.
+func (m *memStore) EmptyCommitsWithoutHistory(context.Context, formats.Tx, int64, string) ([]int64, error) {
+	return nil, nil
+}
+
 func (m *memStore) RecordPublished(_ context.Context, _ formats.Tx, p rows.Published) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
