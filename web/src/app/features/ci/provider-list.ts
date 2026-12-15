@@ -104,7 +104,7 @@ export class ProviderList {
     { id: 'address', label: $localize`:@@ci.providers.col.address:Address`, width: '11rem' },
     { id: 'connect', label: $localize`:@@ci.providers.col.connect:Users connect with`, width: '9rem' },
     { id: 'callback', label: $localize`:@@ci.providers.col.callback:Callback URL`, width: '16rem' },
-    { id: 'accounts', label: $localize`:@@ci.providers.col.accounts:Accounts`, width: '5rem' },
+    { id: 'accounts', label: $localize`:@@ci.providers.col.accounts:Accounts`, numeric: true, width: '5rem' },
   ];
 
   constructor() {

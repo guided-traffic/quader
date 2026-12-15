@@ -124,7 +124,7 @@ interface RowFiles {
             <quader-time-ago [at]="op.trashedAt" absolute="title" />
             &ngsp;<span class="secondary">{{ cause(op) }}</span>
           </td>
-          <td class="numeric">{{ size(op.bytes) }}</td>
+          <td class="num">{{ size(op.bytes) }}</td>
           <td class="kept">
             <time [attr.datetime]="op.expiresAt" [attr.title]="op.expiresAt">{{ kept(op) }}</time>
           </td>

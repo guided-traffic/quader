@@ -412,7 +412,8 @@ test.describe('a text cut with room beside it (R-UI-173)', () => {
 
 test.describe("a technical token's name fits its column (R-UI-171)", () => {
   // A token's name of 63 characters in the first column of a list, with the app's stylesheet: the column declares its least width
-  // (9.5 rem, as the token lists do) and the list is as wide as its room.
+  // (9.5 rem, as the token lists do) and the list is as wide as its room. The header of the actions is for assistive technology only, as
+  // the data table builds it (`hideLabel`).
   const name = 'release-pipeline-production-eu-central-1-artifact-publisher-ci1';
   const list = (width: number, cls: 'fit-name' | 'ellipsis'): string => {
     const cell =
@@ -422,7 +423,7 @@ test.describe("a technical token's name fits its column (R-UI-171)", () => {
     return (
       `<div class="quader-data-table" style="inline-size: ${width}px"><div class="table-frame"><div class="table-scroll">` +
       '<table class="data" style="inline-size: 100%"><thead><tr><th scope="col" style="min-inline-size: 9.5rem">Token</th>' +
-      '<th scope="col">Last used</th><th scope="col">Actions</th></tr></thead><tbody><tr>' +
+      '<th scope="col">Last used</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead><tbody><tr>' +
       `<th scope="row">${cell}<code class="secondary" translate="no">qdr_tt_k3…</code></th>` +
       '<td>4 minutes ago</td><td class="actions"><button type="button" class="btn btn-tertiary">Rotate</button></td>' +
       '</tr></tbody></table></div></div></div>'
@@ -2032,6 +2033,78 @@ test.describe("a list's cell without a value (R-UI-146)", () => {
       ),
     );
     expect(only(dash, 'empty-cell'), describe(dash)).toEqual([]);
+  });
+});
+
+test.describe("a column's values on the side of its header (R-UI-172)", () => {
+  // The trash can's deletions as they were before 2026-12-15 (SW-35): "Size" at the end of its column, each size under it carrying the
+  // class `numeric`, which no stylesheet knows, so the sizes stood at its start. With the app's stylesheet, as the data table builds it.
+  const trash = (sizeClass: string, sizeHead = 'num', stacked = false): string =>
+    `<div class="quader-data-table${stacked ? ' stacked' : ''}" style="inline-size: ${stacked ? 390 : 900}px"><div class="table-frame"><div class="table-scroll">
+     <table class="data"><caption class="visually-hidden">Deleted items of web-frontend/assets</caption><thead><tr>
+       <th scope="col"><span class="th-inner"><span>Deleted item</span></span></th>
+       <th scope="col"><span class="th-inner"><span>Deleted</span></span></th>
+       <th scope="col" class="${sizeHead}"><span class="th-inner"><span>Size</span></span></th>
+       <th scope="col" class="end"><span class="th-inner"><span class="visually-hidden">Actions</span></span></th>
+     </tr></thead><tbody>
+       <tr><th scope="row">docs/</th><td>2 days ago</td><td class="${sizeClass}" data-label="Size">18 B</td>
+         <td class="actions end"><button type="button" class="btn btn-tertiary">Restore</button></td></tr>
+       <tr><th scope="row">release-notes.txt</th><td>3 days ago</td><td class="${sizeClass}" data-label="Size">1.2 MB</td>
+         <td class="actions end"><button type="button" class="btn btn-tertiary">Restore</button></td></tr>
+     </tbody></table></div></div></div>`;
+
+  test('R-UI-172 sizes at the start under a header at the end are found, named by the table and the column; at the end they pass', async ({
+    page,
+  }) => {
+    const found = await check(page, trash('numeric'), '', true);
+    const side = only(found, 'column-side');
+    expect(side, describe(found)).toHaveLength(1);
+    expect(side[0]!.text).toBe('Size');
+    expect(side[0]!.detail).toBe(
+      'the column "Size" of the table "Deleted items of web-frontend/assets" has its header at the end and 2 of its 2 values at the start',
+    );
+    const fixed = await check(page, trash('num'), '', true);
+    expect(only(fixed, 'column-side'), describe(fixed)).toEqual([]);
+  });
+
+  test('R-UI-172 values at the end under a header at the start are found too', async ({ page }) => {
+    const found = await check(page, trash('num', ''), '', true);
+    const side = only(found, 'column-side');
+    expect(side, describe(found)).toHaveLength(1);
+    expect(side[0]!.detail).toContain('has its header at the start and 2 of its 2 values at the end');
+  });
+
+  test('R-UI-172 a value as wide as its column shows no side, and a table that stands as blocks is not measured', async ({
+    page,
+  }) => {
+    // One row whose size is the column's widest content: it touches both sides, whatever its alignment.
+    const widest = await check(
+      page,
+      `<table class="data" style="inline-size: auto"><thead><tr><th scope="col" style="text-align: end">Size</th></tr></thead>
+       <tbody><tr><td>1,234,567 bytes</td></tr></tbody></table>`,
+    );
+    expect(only(widest, 'column-side'), describe(widest)).toEqual([]);
+    // A usage meter at 0 % under "Now" at the start (2026-12-15): its bar is drawn from the start, its figure stands at the end.
+    const meter = await check(
+      page,
+      `<table class="data" style="inline-size: 400px"><thead><tr><th scope="col">Caller</th><th scope="col" style="inline-size: 160px">Now</th></tr></thead>
+       <tbody><tr><th scope="row">ci-runner</th><td><span style="display: flex; gap: 8px"><span style="flex: 1; block-size: 6px; background: #ddd"
+         ><span style="display: block; block-size: 100%; inline-size: 0%; background: #36c"></span></span><span>0%</span></span></td></tr></tbody></table>`,
+    );
+    expect(only(meter, 'column-side'), describe(meter)).toEqual([]);
+    // A switch under "On" at the end (the upstream registries, 2026-12-15): its word "On" keeps the room of "Off", so the switch ends
+    // where the column ends whichever word it shows.
+    const sw = (word: string): string =>
+      `<tr><th scope="row">npm</th><td style="text-align: end"><span style="display: inline-flex; gap: 8px"><button type="button" role="switch"
+        aria-checked="false" style="inline-size: 40px; block-size: 24px"></button><span style="display: inline-block; inline-size: 3em; text-align: start">${word}</span></span></td></tr>`;
+    const switches = await check(
+      page,
+      `<table class="data" style="inline-size: auto"><thead><tr><th scope="col">Registry</th><th scope="col" style="text-align: end">On</th></tr></thead>
+       <tbody>${sw('Off')}${sw('On')}</tbody></table>`,
+    );
+    expect(only(switches, 'column-side'), describe(switches)).toEqual([]);
+    const stacked = await check(page, trash('numeric', 'num', true), '', true);
+    expect(only(stacked, 'column-side'), describe(stacked)).toEqual([]);
   });
 });
 

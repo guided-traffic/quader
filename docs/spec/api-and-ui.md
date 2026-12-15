@@ -10259,12 +10259,16 @@ height, not on its baseline: **Set up client** beside the row's menu stood on th
 (found by the check, 2026-11-18). This holds for every table of the app, its head as well as its body, and for the first line of a
 row that stands as a block (R-UI-174); a document's table (the manual, a guide, a README) is prose and not measured. A control in a
 cell with text is measured against that text (R-UI-175). The action cells of one table are built one way in every row that has
-one: a menu, a word or an icon, as R-UI-163 asks.
+one: a menu, a word or an icon, as R-UI-163 asks. A column's values stand on the side of its header: a figure's at the end under its
+header at the end, one way for every table (`TableColumn.numeric` makes the header `th.num`, its cells carry `td.num`); a trash can's
+sizes stood at the start under **Size**, their cells carrying a class no stylesheet knew
+([Q-UI-2155](#q-ui-2155--the-render-check-column-side-compares-a-headers-declared-side-with-where-its-values-stand)).
 
 Acceptance criteria:
 
-- The render run's report names no `row-offset` and no `row-actions` finding (the checks of the same names in
-  [layout.ts](../../web/e2e/renders/layout.ts)).
+- The render run's report names no `row-offset`, no `row-actions` and no `column-side` finding (the checks of the same names in
+  [layout.ts](../../web/e2e/renders/layout.ts)); the fixtures of `column-side` (`layout-checks.spec.ts`) find the trash can's sizes
+  as they were, by the table's caption and the column's header, and pass them with `td.num`.
 
 ### R-UI-173 · Nothing is cut while there is room beside it, and nothing scrolls sideways
 Priority: **MVP** · Covers: quader-only
@@ -41283,6 +41287,33 @@ said "3 failed": manifests of an earlier German pass, of screens this one did no
 **Choice:** (a). Parts run one after the other locally no longer fill one sheet: each reports its own, as each leg of CI's `ui-layout`
 does in its own folder. `make docs-shots` writes no sheet. **Applied in the spec:** R-UI-047. Code and documentation:
 [web-ui.md](../developer/web-ui.md#renders-of-every-screen).
+
+### Q-UI-2155 · The render check column-side compares a header's declared side with where its values stand
+
+Status: **Decided by the development agent** on 2026-12-15 (SW-40) — selected from the options below; it stands until the owner objects.
+Built: `column-side` of `layoutFindings` in [layout.ts](../../web/e2e/renders/layout.ts); fixtures "a column's values on the side of its
+header" of [layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts) (Chromium, Firefox and WebKit, under a second each).
+
+Context: a cleanup table's sizes, then a trash can's, a deletion's files and a repository's service accounts carried the class `numeric`,
+which no stylesheet knows, under a header that `TableColumn.numeric` set at the end (SW-35): the figures stood at the start of their column,
+and no check saw it. R-UI-172 now asks that a column's values stand on its header's side.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The header's side is its `text-align`; a value's side is where its content stands in its cell, measured (chosen) | A header that fills its column (**Technical tokens** over "3") still has a side; a value laid out by a flex row is judged as it is seen | A value as wide as its column shows no side and is not counted |
+| (b) Both by `text-align` | One style read per cell | Passes a cell whose content a flex row or an inner block places on the other side |
+| (c) Both measured | Judges only what is seen | A header as wide as its column has no side: the service accounts' case passed |
+| (d) A lint of the templates: a `numeric` column's cells carry `num` | No browser | Misses hand-built tables and `end` columns; parses templates |
+
+**Choice:** (a). It reads the layout the walks before it read, before `cramped` changes the page's style, so no layout is computed for it.
+Measured on the development machine on 2026-12-15 (Chromium, the app's stylesheet, the median of five runs of ten): `layoutFindings`
+over a list of 20 rows took 6.0 ms with the check and 6.0 ms without it, over one of 230 rows 54.1 ms and 47.4 ms, once per picture
+of one to several seconds. On the rendered trash can with its cells set back to `numeric` it named the column **Size** of "Deletions of
+this repository". Its first full English pass found one more: the CI providers' **Accounts**, figures at the end under a header at the
+start, which now declares `numeric`. It also counted two values on the wrong side, which it now measures as they are seen: a usage
+meter at 0 %, whose bar is drawn without words, and a switch whose word "On" keeps the room of "Off".
+
+**Applied in the spec:** R-UI-172.
 
 ## What this does not cover
 

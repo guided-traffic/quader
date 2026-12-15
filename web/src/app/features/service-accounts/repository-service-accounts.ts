@@ -57,7 +57,7 @@ import { ServiceAccountCreateData, ServiceAccountCreateDialog } from './service-
               <span class="bad"><span class="material-icons inline" aria-hidden="true">block</span><ng-container i18n="@@repo-sas.disabled">Disabled</ng-container></span>
             }
           </td>
-          <td class="numeric">
+          <td class="num">
             @if (a.technicalTokens > 0) {
               {{ a.technicalTokens }}
             } @else {

@@ -12,7 +12,7 @@ export interface LayoutFinding {
    * Which check found it: `icon-apart`, `broken`, `row-offset`, `row-actions`, `stacked-offset`, `stacked-place`, `label-apart`,
    * `empty-cell`, `cell-overflow`, `clipped`, `cramped`, `stacked-fits`, `sideways`, `empty-scroll`, `tab-scrollbar`, `english`,
    * `inner-scroll`, `heading-broken`, `overlay-out`, `cut`, `separator-start`, `legal-apart`, `loading-place`, `loading-scroll`,
-   * `name-over`, `column-lines`, `switch-apart`, `facts-apart`, `facts-lines`, `copy-apart`, `hash-primary`, `contrast` (contrast.ts).
+   * `name-over`, `column-lines`, `column-side`, `switch-apart`, `facts-apart`, `facts-lines`, `copy-apart`, `hash-primary`, `contrast` (contrast.ts).
    */
   readonly check: string;
   /** The element, as a path of up to four tags with their first two classes. */
@@ -1240,6 +1240,138 @@ export function layoutFindings(): LayoutFinding[] {
     }
   }
 
+  /** The content box's left and width of a cell. */
+  const contentBox = (cell: Element): { left: number; width: number } => {
+    const r = cell.getBoundingClientRect();
+    const cs = getComputedStyle(cell);
+    const left = r.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft);
+    return {
+      left,
+      width: r.right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight) - left,
+    };
+  };
+
+  /** The visible text of a cell, without an icon's glyph name, a `.secondary` line and text for assistive technology only. */
+  const primaryText = (cell: Element): string => {
+    let text = '';
+    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const parent = n.parentElement;
+      if (!parent || inIcon(parent) || !shown(parent) || parent.closest('.secondary')) continue;
+      text += n.nodeValue ?? '';
+    }
+    return text.replace(/\s+/g, ' ').trim();
+  };
+  // ---- column-side: a column's cells stand on the side of its header (R-UI-172, Q-UI-2155) --------------------------------------
+  // A column whose header stands at its end (a figure's, `th.num`, or a column at the row's end, `th.end`) has its values at the end
+  // under it, and a column whose header stands at its start has its values at the start: a trash can's sizes stood at the start under
+  // "Size" at the end, the cells carrying a class no stylesheet knew (SW-35, SW-40). The header's side is its `text-align`, the side
+  // its column declares; a cell's side is where its content stands in its content box (its text, its units, the boxes that hold
+  // neither, a box drawn without words and a box of the line that keeps its width: a usage meter's bar at 0 % before its figure at
+  // the end, a switch whose word "On" leaves the room of "Off"), measured, so that a cell laid out by a flex row is judged as it is
+  // seen. A cell whose content touches both sides (the column's widest value) or neither
+  // (centred) shows no side and is not counted; nor is a column whose header shows no word (an action's, a check box's) or is
+  // centred. Read before `cramped` changes the page's style, from the layout the walks above read.
+  const sideOf = (el: Element): 'start' | 'end' | null => {
+    const s = getComputedStyle(el);
+    const rtl = s.direction === 'rtl';
+    switch (s.textAlign) {
+      case 'start':
+        return 'start';
+      case 'end':
+        return 'end';
+      case 'left':
+        return rtl ? 'end' : 'start';
+      case 'right':
+        return rtl ? 'start' : 'end';
+      default:
+        return null;
+    }
+  };
+  // A box that stands as content whatever it holds: one drawn without words (a meter's bar, its fill at 0 % empty), and a box of
+  // the line that keeps its own width (a switch with its word, as wide as the wider of On and Off whichever it shows).
+  const boxed = (el: Element): boolean => {
+    const s = getComputedStyle(el);
+    return (
+      /^inline-(block|flex|grid)$/.test(s.display) ||
+      (el.children.length > 0 && !/\S/.test(el.textContent ?? '') &&
+        (s.backgroundImage !== 'none' || !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(s.backgroundColor)))
+    );
+  };
+  const nameOfTable = (table: HTMLTableElement): string => {
+    const caption = (table.caption?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    if (caption) return caption;
+    const label = table.getAttribute('aria-label') ?? '';
+    if (label) return label;
+    const id = table.closest('[data-testid]')?.getAttribute('data-testid');
+    return id ?? pathOf(table);
+  };
+  for (const table of Array.from(
+    document.querySelectorAll<HTMLTableElement>('main table, [role="dialog"] table'),
+  )) {
+    if (
+      !shown(table) ||
+      table.closest('.readme, .quader-data-table.stacked') ||
+      getComputedStyle(table).display !== 'table'
+    )
+      continue;
+    const heads = Array.from(table.tHead?.rows[0]?.cells ?? []);
+    if (heads.length === 0 || heads.some((h) => h.colSpan !== 1)) continue;
+    const sides = heads.map((head) =>
+      shown(head) && textRects(head, true).length > 0 ? sideOf(head) : null,
+    );
+    if (sides.every((s) => s === null)) continue;
+    const against = new Map<number, { first: Element; count: number; of: number }>();
+    for (const body of Array.from(table.tBodies)) {
+      for (const row of Array.from(body.rows)) {
+        if (row.closest('table') !== table || !shown(row) || row.cells.length !== heads.length)
+          continue;
+        if (Array.from(row.cells).some((c) => c.colSpan !== 1)) continue;
+        Array.from(row.cells).forEach((cell, i) => {
+          const side = sides[i];
+          if (!side || !shown(cell)) return;
+          const box = contentBox(cell);
+          let left = Infinity;
+          let right = -Infinity;
+          for (const r of textRects(cell)) {
+            left = Math.min(left, r.left);
+            right = Math.max(right, r.right);
+          }
+          for (const el of Array.from(cell.querySelectorAll('*'))) {
+            const leaf = el.children.length === 0 && !/\S/.test(el.textContent ?? '');
+            if (!el.matches(UNIT) && !leaf && !boxed(el)) continue;
+            if (!shown(el) || positioned(el)) continue;
+            const r = el.getBoundingClientRect();
+            left = Math.min(left, r.left);
+            right = Math.max(right, r.right);
+          }
+          if (left > right) return;
+          const atStart = left - box.left <= 1;
+          const atEnd = box.left + box.width - right <= 1;
+          if (atStart === atEnd) return;
+          const known = against.get(i) ?? { first: cell, count: 0, of: 0 };
+          known.of++;
+          if ((side === 'end') !== atEnd) {
+            if (known.count === 0) known.first = cell;
+            known.count++;
+          }
+          against.set(i, known);
+        });
+      }
+    }
+    for (const [i, a] of against) {
+      if (a.count === 0) continue;
+      const side = sides[i]!;
+      const head = primaryText(heads[i]!);
+      add(
+        'column-side',
+        a.first,
+        head,
+        `the column "${head}" of the table "${nameOfTable(table)}" has its header at the ${side} and ${a.count} of its ${a.of} values at the ${side === 'end' ? 'start' : 'end'}`,
+      );
+    }
+  }
+
   // ---- cramped: a short text wrapped beside a column that has room to spare (R-UI-173, Q-UI-1060) -------------------------
   // In a table that stands as a table, a short text (a summary, a count with its unit: at most CRAMPED_CHARS characters of its first
   // line's text, a `.secondary` line left out) in two or more lines, while the other columns together have the room its one line needs
@@ -1252,27 +1384,6 @@ export function layoutFindings(): LayoutFinding[] {
   const CRAMPED = 'data-quader-layout-cramped';
   const crampedStyle = measureStyle();
   crampedStyle.textContent = `[${CRAMPED}], [${CRAMPED}] * { white-space: nowrap !important; }`;
-  /** The content box's left and width of a cell. */
-  const contentBox = (cell: Element): { left: number; width: number } => {
-    const r = cell.getBoundingClientRect();
-    const cs = getComputedStyle(cell);
-    const left = r.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft);
-    return {
-      left,
-      width: r.right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight) - left,
-    };
-  };
-  /** The visible text of a cell, without an icon's glyph name, a `.secondary` line and text for assistive technology only. */
-  const primaryText = (cell: Element): string => {
-    let text = '';
-    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
-    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      const parent = n.parentElement;
-      if (!parent || inIcon(parent) || !shown(parent) || parent.closest('.secondary')) continue;
-      text += n.nodeValue ?? '';
-    }
-    return text.replace(/\s+/g, ' ').trim();
-  };
   /**
    * How far a cell's content reaches from its content box's left: its text, its units (a badge with its padding, an icon, a control)
    * and the boxes that hold neither an element nor text (a meter's bar, a picture). A block that holds only text is as wide as the cell
