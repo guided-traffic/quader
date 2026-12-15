@@ -57,6 +57,7 @@ type Expected = blob.Expected
 // it.
 type Blobs interface {
 	Ingest(ctx context.Context, body io.Reader, o blob.IngestOptions) (*blob.Spooled, error)
+	Bound(body io.Reader, o blob.IngestOptions) (io.Reader, error)
 	CommitAll(ctx context.Context, sps []*blob.Spooled, link blob.LinkFunc) ([]blob.CommitResult, error)
 	LinkExisting(ctx context.Context, d blob.Digest, link blob.LinkFunc) error
 	Open(ctx context.Context, d blob.Digest, size int64, o blob.OpenOptions) (io.ReadCloser, error)

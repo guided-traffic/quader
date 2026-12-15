@@ -25,7 +25,7 @@ the verifying reader or a range.
 | [startcheck.go](../../internal/blob/startcheck.go) | `CheckConnection` (the start check of one connection with the marker and the capabilities), `AwaitConnections` (the first readiness of R-STOR-060), `MarkerKey`, `Marker.Displaces`, `WriteMarker`, `ClaimMarker` (a restore's claim, Q-BAK-133) |
 | [fence.go](../../internal/blob/fence.go) | `Fence` (the guards refuse every write and every delete outside `_probe/` once it is set, Q-BAK-137), `MarkerWatch` (the component `marker-watch`: reads the markers each minute, sets the fence, writes the sign of life `_probe/predecessor-<incarnation>`, the readiness check `objectStoreMarker`), `Predecessors` (the signs a resume reads, Q-BAK-134, Q-BAK-135) |
 | [spool.go](../../internal/blob/spool.go) | `Spool`: admission, the budget, spool files, the single hashing pass (its file written through `syncwrite.Writer`, flushed every 32 MiB, Q-STOR-486), cleanup |
-| [store.go](../../internal/blob/store.go), [commit.go](../../internal/blob/commit.go) | `Store`, `Ingest`, `Commit` (the commit protocol), `Lookup` |
+| [store.go](../../internal/blob/store.go), [commit.go](../../internal/blob/commit.go) | `Store`, `Ingest`, `Bound` (a body parsed as it arrives, held to `Ingest`'s maximum, ADR-629), `Commit` (the commit protocol), `Lookup` |
 | [transfer.go](../../internal/blob/transfer.go) | single `PutObject` or multipart from the spool file, part sizing, abort |
 | [staged.go](../../internal/blob/staged.go), [spool_segment.go](../../internal/blob/spool_segment.go) | the staging area of the upload sessions: `SessionKey`, `Staged` (a blob that is in the bucket already, committed by a server-side copy), `Spool.IngestSegment` (one part of a request, behind the recorded tail, through the session's hash functions) |
 | [gc_uploads.go](../../internal/blob/gc_uploads.go) | the session step of a collection run: expiry, `RemoveSession`, the cleaning of each session on its own connection (R-STOR-054) |
@@ -76,6 +76,8 @@ Store.Ingest(body, IngestOptions) ─▶ *Spooled ─▶ Store.Commit(spooled, l
   | above the whole budget (`Spool.Admits`, asked by the remote engine before a fill's first byte too) | `413`, final, naming `storage.spool.max_bytes` and the role's chart value (`WithBudgetSetting`) | `*BeyondSpoolError`: `ErrBeyondSpool` and `ErrTooLarge` |
   | within the budget, not its free part, or too little free space on the volume | `503` with `Retry-After` | `ErrSpoolFull` |
 
+  `Store.Bound` holds a body that is parsed as it arrives and never spooled whole (a Hugging Face commit) to the same maximum: the
+  declared length is refused first, the read that crosses it fails with the same `413`, and no budget is reserved.
   A body of unknown length reserves budget in 4 MiB steps (just what it needs when a step does not fit) and fails the same way as it
   crosses the maximum or the whole budget, or `503` when the next step cannot be reserved. The remote engine answers `ErrBeyondSpool` as
   502 `upstream_item_too_large` (`beyondSpool` of [fetch.go](../../internal/proxy/fetch.go)).

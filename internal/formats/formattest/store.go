@@ -837,18 +837,30 @@ func Spool(data []byte) formats.Spooled { return &memSpool{data: data, d: digest
 
 type ingestor struct{ h *Host }
 
+// tooLarge is the 413 of a body past the upload limit, as the production spool answers it.
+func tooLarge() error {
+	return errs.E(errs.TooLarge, errs.CodeTooLarge, "The upload is larger than the limit.")
+}
+
 func (i ingestor) Spool(_ context.Context, rq *formats.Request, body io.Reader, o formats.IngestOptions) (formats.Spooled, error) {
+	limit := o.MaxSize
+	if m := i.h.opts.MaxUpload; m > 0 && (limit <= 0 || m < limit) {
+		limit = m
+	}
 	r := body
-	if o.MaxSize > 0 {
-		r = io.LimitReader(body, o.MaxSize+1)
+	if limit > 0 {
+		r = io.LimitReader(body, limit+1)
 	}
 	data, err := io.ReadAll(r)
 	if err != nil {
 		return nil, err
 	}
-	if o.MaxSize > 0 && int64(len(data)) > o.MaxSize {
-		return nil, errs.E(errs.TooLarge, errs.CodeTooLarge, "The upload is larger than the limit.")
+	if limit > 0 && int64(len(data)) > limit {
+		return nil, tooLarge()
 	}
+	i.h.mu.Lock()
+	i.h.spooled += int64(len(data))
+	i.h.mu.Unlock()
 	sp := &memSpool{data: data, d: digests(data)}
 	for _, c := range []struct{ want, got []byte }{
 		{o.Expect.SHA256, sp.d.SHA256}, {o.Expect.SHA512, sp.d.SHA512}, {o.Expect.SHA1, sp.d.SHA1}, {o.Expect.MD5, sp.d.MD5},
@@ -859,6 +871,35 @@ func (i ingestor) Spool(_ context.Context, rq *formats.Request, body io.Reader, 
 	}
 	_ = rq
 	return sp, nil
+}
+
+// Bound holds the body to HostOptions.MaxUpload, as the production host holds it to the repository's and the system's limit.
+func (i ingestor) Bound(_ context.Context, _ *formats.Request, body io.Reader, length int64) (io.Reader, error) {
+	limit := i.h.opts.MaxUpload
+	if limit <= 0 {
+		return body, nil
+	}
+	if length > limit {
+		return nil, tooLarge()
+	}
+	return &boundedBody{r: body, left: limit}, nil
+}
+
+// boundedBody fails the read that takes its body past the limit.
+type boundedBody struct {
+	r    io.Reader
+	left int64
+}
+
+func (b *boundedBody) Read(p []byte) (int, error) {
+	if int64(len(p)) > b.left+1 {
+		p = p[:b.left+1]
+	}
+	n, err := b.r.Read(p)
+	if b.left -= int64(n); b.left < 0 {
+		return 0, tooLarge()
+	}
+	return n, err
 }
 
 // Commit stores the spooled body at the path and runs OnCommit in the same

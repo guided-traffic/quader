@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -372,6 +373,52 @@ func TestR_HF_025_CommitWritesOnTheBranchHead(t *testing.T) {
 	if len(pub) != 2 || pub[0].Commit != got.CommitOID || pub[0].Model != testModel || len(pub[0].Files) != 4 || pub[0].Claim != "" ||
 		pub[1].Commit != empty.CommitOID || len(pub[1].Files) != 0 {
 		t.Errorf("the recorded publishes %+v, want the two commits written, the first with its 4 files", pub)
+	}
+}
+
+// TestR_HF_025_ACommitSpoolsEachFileOnce: a commit of 200 regular files of one byte each stages 200 bytes in the spool, each file once
+// and its body's lines never, and lists the 200 files on main; a body past the upload limit answers 413 and moves nothing, counted as its
+// bytes arrive or refused by the Content-Length it declares (R-HF-025, storage.md R-STOR-004). Unit tier,
+// milliseconds; 200 lines of about 90 bytes, a limit of 4 KiB.
+func TestR_HF_025_ACommitSpoolsEachFileOnce(t *testing.T) {
+	h := localHost(t)
+	api := "api/models/" + testModel
+	lines := []string{headerLine("")}
+	for i := range 200 {
+		lines = append(lines, fileLine(fmt.Sprintf("many/f%03d.txt", i), string(rune('a'+i%26))))
+	}
+	before := h.SpooledBytes()
+	resp := send(t, h, http.MethodPost, api+"/commit/main", ndjson(lines...))
+	var got commitAnswer
+	if err := json.Unmarshal(resp.Body.Bytes(), &got); resp.Code != http.StatusOK || err != nil {
+		t.Fatalf("the commit of 200 files: %d %s", resp.Code, resp.Body.String())
+	}
+	if staged := h.SpooledBytes() - before; staged != 200 {
+		t.Errorf("the commit of 200 one-byte files staged %d bytes, want 200: each file once, the body not", staged)
+	}
+	if tree := get(t, h, http.MethodGet, api+"/tree/main/many").Body.String(); strings.Count(tree, `"type":"file"`) != 200 {
+		t.Errorf("the tree of main/many lists %d files, want 200", strings.Count(tree, `"type":"file"`))
+	}
+
+	bounded := formattest.NewHost(Format{}, formattest.HostOptions{
+		Class: formats.Local, Data: &memStore{}, Resolver: proceedResolver{}, MaxUpload: 4 << 10,
+	})
+	if err := seedLocal(testModel, keptCommit, refusedCommit)(bounded); err != nil {
+		t.Fatal(err)
+	}
+	over := ndjson(append([]string{headerLine("")}, lines[1:60]...)...)
+	for name, declared := range map[string]int64{"counted as it arrives": -1, "declared": int64(len(over))} {
+		resp, err := bounded.Serve(context.Background(), http.MethodPost, api+"/commit/main", strings.NewReader(over), false,
+			func(r *http.Request) { r.ContentLength = declared })
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.Code != http.StatusRequestEntityTooLarge || resp.Header().Get(headerErrorMessage) == "" {
+			t.Errorf("a body of %d bytes past a limit of 4 KiB, %s: %d %s, want 413 with its message", len(over), name, resp.Code, resp.Body.String())
+		}
+	}
+	if head := get(t, bounded, http.MethodGet, testModel+"/resolve/main/README.md").Header().Get(headerRepoCommit); head != refusedCommit {
+		t.Errorf("a refused commit moved main to %s", head)
 	}
 }
 

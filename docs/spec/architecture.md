@@ -3518,6 +3518,12 @@ func (m *MemberRules) Refusal(rq *Request, name string) error
 // quota admits the size as for Link (R-STOR-029); an item of another repository, a folder, and a file whose content is not intact are
 // errs.NotFound. It decides no read: the format has decided it for the path.
 //
+// Ingestor.Bound(ctx, rq, body, length) (io.Reader, error) is a body the format parses as it arrives instead of spooling it whole, held to
+// the limit Spool holds a request's body to (the repository's storage.maxUploadSize and storage.upload.max_size): a declared length above
+// it is refused before a byte is read, the read that crosses it fails, both with Spool's 413. The format spools what it keeps of the body,
+// each part once: a Hugging Face commit reads its NDJSON lines through it and spools each regular file from its line (ADR-629,
+// formats/huggingface.md Q-HF-127).
+//
 // ItemsEvent.Cascade(ctx, paths ...string) error removes the files at the paths of the event's repository in the transaction of the
 // event and runs OnItemsRemoved again for them, as the actor of the removal or as the system actor "removal" when the removal had no
 // request (a retention run, the purge of the trash, a job): the hook of an OCI manifest removes its tags and the manifests nobody else

@@ -70,6 +70,12 @@ func (s *Store) Spool(ctx context.Context, body io.Reader, o IngestOptions) (*Sp
 	})
 }
 
+// Bound holds a body that is parsed as it arrives to the bound Spool holds it to (blob.Store.Bound): o.MaxSize and storage.upload.max_size,
+// a declared length above it refused before a byte is read, the read that crosses it failed with Spool's 413.
+func (s *Store) Bound(body io.Reader, o IngestOptions) (io.Reader, error) {
+	return s.blobs.Bound(body, blob.IngestOptions{ContentLength: o.ContentLength, MaxSize: o.MaxSize})
+}
+
 // CommitSpec is one file to commit: the spooled body, the path it takes in a
 // repository, and what is recorded with it. It is the one commit of the item
 // store; the generic layer commits an upload with it, a format's route commits an

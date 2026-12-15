@@ -124,6 +124,40 @@ func (s *Store) Ingest(ctx context.Context, body io.Reader, o IngestOptions) (*S
 	return s.spool.Ingest(ctx, body, o)
 }
 
+// Bound holds a client's body that is parsed as it arrives instead of spooled whole (a Hugging Face commit, formats/huggingface.md
+// R-HF-025) to the bound Ingest holds an upload to (R-STOR-004, R-STOR-117): o.MaxSize and storage.upload.max_size, the smaller one. A
+// declared length above it (o.ContentLength) is refused before a byte is read, and the read that crosses it fails, both with Ingest's 413.
+// What the caller keeps of the body it spools with Ingest, each part once.
+func (s *Store) Bound(body io.Reader, o IngestOptions) (io.Reader, error) {
+	if max := int64(s.cfg.Upload.MaxSize); max > 0 && (o.MaxSize <= 0 || o.MaxSize > max) {
+		o.MaxSize = max
+	}
+	if o.MaxSize <= 0 {
+		return body, nil
+	}
+	if o.ContentLength > o.MaxSize {
+		return nil, tooLarge(o.MaxSize)
+	}
+	return &boundedBody{r: body, max: o.MaxSize}, nil
+}
+
+// boundedBody fails the read that takes its body past max.
+type boundedBody struct {
+	r      io.Reader
+	n, max int64
+}
+
+func (b *boundedBody) Read(p []byte) (int, error) {
+	if rest := b.max - b.n + 1; int64(len(p)) > rest {
+		p = p[:rest]
+	}
+	n, err := b.r.Read(p)
+	if b.n += int64(n); b.n > b.max {
+		return 0, tooLarge(b.max)
+	}
+	return n, err
+}
+
 type awaitedBodyKey struct{}
 
 // WithAwaitedBody marks ctx as the context of a request whose client waits for "100 Continue" before it sends its body.

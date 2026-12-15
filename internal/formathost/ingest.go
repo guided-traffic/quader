@@ -116,6 +116,19 @@ func (i ingestor) Spool(ctx context.Context, rq *formats.Request, body io.Reader
 	return s, nil
 }
 
+// Bound implements [formats.Ingestor]: the repository's upload limit and the system's, as Spool takes them, counted as the body's bytes
+// are read.
+func (i ingestor) Bound(_ context.Context, rq *formats.Request, body io.Reader, length int64) (io.Reader, error) {
+	limit, err := files.MaxUpload(*rq.Repo)
+	if err != nil {
+		return nil, err
+	}
+	if length <= 0 {
+		length = -1
+	}
+	return i.h.o.Items.Bound(body, items.IngestOptions{ContentLength: length, MaxSize: limit})
+}
+
 // Stored implements [formats.Ingestor]: the digests of a live file of the request's repository, as Stat read them, stand for its
 // content (blob.Hashed). The blob is live while the file is, so the commit's link round finds its row and writes no object; a blob a
 // collection took meanwhile fails the commit, because a spool of digests has no bytes to write.

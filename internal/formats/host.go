@@ -120,6 +120,11 @@ type Ingestor interface {
 	// (R-STOR-004): admission, single-pass digests, length and digest checks. The
 	// coarse check ran before; the body is not read earlier.
 	Spool(ctx context.Context, rq *Request, body io.Reader, o IngestOptions) (Spooled, error)
+	// Bound is a body the format parses as it arrives instead of spooling it whole (a Hugging Face commit, formats/huggingface.md
+	// R-HF-025), held to the bound Spool holds a request's body to: the repository's upload limit and the system's (R-STOR-117). A
+	// declared length above it (length, 0 or less unknown) is refused before a byte is read, and the read that crosses it fails, both with
+	// Spool's 413. The format spools what it keeps of the body with Spool, each part once, so nothing of it is staged twice (ADR-629).
+	Bound(ctx context.Context, rq *Request, body io.Reader, length int64) (io.Reader, error)
 	// Stored is the spool of the content of a live file of rq.Repo that Items().Stat read, without its body: the digests of the
 	// file's blob stand for the content, so that Commit links that blob as the lead or a companion and reads and writes no byte
 	// (R-STOR-005's deduplication; a Hugging Face commit keeps its parent's files so, formats/huggingface.md Q-HF-78). The caller

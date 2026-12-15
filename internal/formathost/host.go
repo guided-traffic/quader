@@ -43,6 +43,7 @@ import (
 // ItemOps is the part of the item store the host uses; *items.Store implements it.
 type ItemOps interface {
 	Spool(ctx context.Context, body io.Reader, o items.IngestOptions) (*items.Spooled, error)
+	Bound(body io.Reader, o items.IngestOptions) (io.Reader, error)
 	Commit(ctx context.Context, spec items.CommitSpec) (items.CommitResult, error)
 	CommitLinked(ctx context.Context, spec items.CommitSpec, d blob.Digests) (items.CommitResult, error)
 	Live(ctx context.Context, repo items.RepoRef, path string) (items.Item, bool, error)

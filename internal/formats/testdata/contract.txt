@@ -342,6 +342,7 @@ formats.IngestOptions: field Expect Digests
 formats.IngestOptions: field Length int64
 formats.IngestOptions: field MaxSize int64
 formats.IngestOptions: field MediaType string
+formats.Ingestor: method Bound(context.Context, *Request, io.Reader, int64) (io.Reader, error)
 formats.Ingestor: method Close(Spooled)
 formats.Ingestor: method Commit(context.Context, *Request, Spooled, Commit) (Committed, error)
 formats.Ingestor: method DeclareChecksum(context.Context, *Request, Path, io.Reader) (bool, error)

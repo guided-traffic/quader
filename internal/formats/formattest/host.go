@@ -49,6 +49,9 @@ const DefaultBaseURL = "https://quader.test"
 type HostOptions struct {
 	// Class is the class of the addressed repository; Local when empty.
 	Class formats.Class
+	// MaxUpload is the upload limit of a single request, the repository's and the system's in one (storage.md R-STOR-117): a body that
+	// Ingest().Spool or Ingest().Bound reads past it answers 413 too_large. 0 sets none.
+	MaxUpload int64
 	// RepoKey is the repository key within the project "it"; "main" when empty.
 	RepoKey string
 	// RepoID is the id of the repository row; 1 when zero. FirstID is the id the Host's first item, package and version follow; 0
@@ -187,6 +190,8 @@ type Host struct {
 	answered []answer
 	// packageReads counts the reads of the package store (PackageReads).
 	packageReads int
+	// spooled counts the bytes Ingest().Spool took (SpooledBytes).
+	spooled int64
 }
 
 // removal is one removal of items the Host began: the files its first event named, its reason, and whether a request made it.
@@ -413,6 +418,14 @@ func (h *Host) ServedPaths() []string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return append([]string(nil), h.servedPaths...)
+}
+
+// SpooledBytes returns the bytes the format's requests spooled through Ingest().Spool since the host was made: what a request stages in
+// the replica's spool (storage.md R-STOR-004).
+func (h *Host) SpooledBytes() int64 {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.spooled
 }
 
 // RecordedDownloads returns the paths of the items whose download the format recorded through ItemStore.RecordDownload, in order

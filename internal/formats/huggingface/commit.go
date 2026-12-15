@@ -26,7 +26,8 @@ import (
 // One ingest commit writes them all with the commit's rows and moves the branch; a commit that lists no file is written by Host.Write.
 //
 //	NDJSON body ──▶ header, ops ──▶ head's listing ± ops ──▶ lead + companions ──▶ OnCommit: version, commit, listing, branch
-//	                 (spooled)        (re-read when the branch moved, Q-HF-76)
+//	(bounded as it   (each regular    (re-read when the branch moved, Q-HF-76)
+//	 arrives)         file spooled once)
 
 // The bounds of a commit (R-HF-038).
 const (
@@ -351,19 +352,15 @@ func (f Format) commit(ctx context.Context, rq *formats.Request, w http.Response
 	return writeJSON(w, http.StatusOK, map[string]string{"commitUrl": base + id + "/" + opCommit + "/" + commit, "commitOid": commit})
 }
 
-// readPendingCommit reads the commit's body: spooled whole first, which holds it to the repository's and the system's upload limits
-// (413), then read line by line; each regular file is spooled on its own, each LFS file resolved to a file the model stores.
+// readPendingCommit reads the commit's body line by line as it arrives, held to the repository's and the system's upload limit as its
+// bytes arrive (Ingestor.Bound, 413); each regular file is spooled once, from its line, each LFS file resolved to a file the model
+// stores. Nothing of the body is staged but its regular files.
 func readPendingCommit(ctx context.Context, rq *formats.Request, st Store, id, rev string) (*pendingCommit, error) {
-	body, err := rq.Host.Ingest().Spool(ctx, rq, bodyOf(rq), formats.IngestOptions{Length: rq.ContentLength})
+	body, err := rq.Host.Ingest().Bound(ctx, rq, bodyOf(rq), rq.ContentLength)
 	if err != nil {
 		return nil, err
 	}
-	rc, err := body.Open()
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rc.Close() }()
-	cr := newCommitReader(rc)
+	cr := newCommitReader(body)
 	pc := &pendingCommit{id: id, branch: rev}
 	if pc.header, err = cr.Header(); err != nil {
 		return nil, err

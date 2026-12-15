@@ -96,6 +96,10 @@ func (refusedBlobs) Ingest(context.Context, io.Reader, blob.IngestOptions) (*blo
 	return nil, errRestoreOnly
 }
 
+func (refusedBlobs) Bound(io.Reader, blob.IngestOptions) (io.Reader, error) {
+	return nil, errRestoreOnly
+}
+
 func (refusedBlobs) CommitAll(context.Context, []*blob.Spooled, blob.LinkFunc) ([]blob.CommitResult, error) {
 	return nil, errRestoreOnly
 }
