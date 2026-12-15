@@ -880,7 +880,8 @@ func (l *lookups) gatedRepositories(ctx context.Context, qs *q.Queries) error {
 	return nil
 }
 
-// blobHolders looks up the repositories that hold a blob now and the virtual repositories above them, in that order.
+// blobHolders looks up the repositories that hold a blob now, live or in their trash (Q-BAS-581), and the virtual repositories above
+// them, in that order.
 func (l lookups) blobHolders(ctx context.Context, qs *q.Queries, digest string) error {
 	raw, _ := hex.DecodeString(digest) // mapBlob let only 64 hexadecimal digits through
 	holders, err := qs.BastionBlobHolders(ctx, raw)

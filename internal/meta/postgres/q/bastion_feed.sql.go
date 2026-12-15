@@ -16,12 +16,14 @@ SELECT DISTINCT (p.key || '/' || r.key)::text AS name
   FROM items i
   JOIN repositories r ON r.id = i.repo_id
   JOIN project p ON p.id = r.project_id
- WHERE i.blob_sha256 = $1::bytea AND i.kind = 'file' AND i.trashed_at IS NULL
+ WHERE i.blob_sha256 = $1::bytea AND i.kind = 'file'
  ORDER BY 1
 `
 
-// The repositories that hold a live item over a blob when the feed is read, by their qualified names: the content entry of
-// malware.found and malware.release.withdrawn (R-BAS-015, Q-BAS-164). A blob no item holds any more names none.
+// The repositories that hold an item over a blob when the feed is read, live or in their trash, by their qualified names: the content
+// entry of malware.found and malware.release.withdrawn (R-BAS-015, Q-BAS-164). A blob no item holds any more names none.
+// trash: a Bastion may keep an answer of a file that went to the trash (a removal reaches it by its revalidation), and a find in the
+// trash (malware-scanning.md Q-MAL-165) would otherwise reach no Bastion before a restore serves the file again (Q-BAS-581).
 func (q *Queries) BastionBlobHolders(ctx context.Context, sha256 []byte) ([]string, error) {
 	rows, err := q.db.Query(ctx, bastionBlobHolders, sha256)
 	if err != nil {

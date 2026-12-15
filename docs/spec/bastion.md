@@ -1007,7 +1007,7 @@ the content events below ([Q-BAS-29](#q-bas-29--the-feed-reads-the-journals-even
 | `user.external_changed` | `principal` with the user when the flag was set: the user read by `internal` through a Bastion as at the main installation (Q-BAS-148), and the flag ends that, so every answer the Bastion keeps for the user's credentials goes; clearing the flag only widens and yields none |
 | `npm.unpublish`, `package.deleted` | `{"kind": "content", "repositories": [<projectKey>/<repoKey>, …]}`: the repository and every virtual repository that includes it, recursively, at the time the feed is read, by their qualified names |
 | from M4b: `vulnerability.finding.status_changed` and `vulnerability.finding.reopened` with `block: set` ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-013) | `content` for the finding's repository and its virtual repositories |
-| `malware.found`, `malware.release.withdrawn` ([malware-scanning.md](malware-scanning.md) R-MAL-021, R-MAL-026) | `content` for every repository that holds the blob when the feed is read, and their virtual repositories ([Q-BAS-164](#q-bas-164--the-malware-scannings-events-in-the-feed-a-find-and-a-withdrawn-release-are-content)) |
+| `malware.found`, `malware.release.withdrawn` ([malware-scanning.md](malware-scanning.md) R-MAL-021, R-MAL-026) | `content` for every repository that holds the blob when the feed is read, live or in its trash, and their virtual repositories ([Q-BAS-164](#q-bas-164--the-malware-scannings-events-in-the-feed-a-find-and-a-withdrawn-release-are-content), [Q-BAS-581](#q-bas-581--a-find-names-the-repositories-whose-trash-holds-the-blob-too)) |
 | `storage.download_links.changed` that switches the delivery by signed links off ([storage.md](storage.md) R-STOR-014) | none: it changes how the main installation hands its own clients a download, never what it serves, and a Bastion's forward is never answered with a link (R-STOR-070 step 2) |
 | `artifact.deleted`, `artifact.restored` with the item store's entry ([storage.md](storage.md) Q-STOR-792) | none: the entry is there for a restore's replay; a Bastion learns of a removal as before, by the format's withdrawal events above and its revalidation after `artifact_revalidate_after` ([Q-BAS-31](#q-bas-31--cached-artifacts-are-revalidated-after-a-period)), and a restore only widens |
 | `artifact.deployed`, `artifact.copied`, `artifact.moved` with the item store's entry of an overwrite ([storage.md](storage.md) Q-STOR-800), and of a move's removal of its source (Q-STOR-801) | none: the entry is there for a restore's replay; a Bastion learns of the new content by its revalidation after `artifact_revalidate_after` ([Q-BAS-31](#q-bas-31--cached-artifacts-are-revalidated-after-a-period)), and of the removal as of any |
@@ -18642,6 +18642,24 @@ was kept for.
 
 **Choice:** (a). **Applied in the spec:** R-BAS-057, H-1248 (closed). Code: `keptFor` of
 [readflow.go](../../internal/bastion/engine/readflow.go), `renewed` of [forward.go](../../internal/bastion/engine/forward.go).
+
+### Q-BAS-581 · A find names the repositories whose trash holds the blob too
+
+Status: **Decided by the development agent** on 2026-12-15, building package LO-135 — selected from the options below; it stands until
+the owner objects.
+
+Context: R-BAS-015, Q-BAS-164. A file that goes to the trash yields no feed entry (`artifact.deleted`), so a Bastion keeps its answer of
+it until its revalidation (R-BAS-022). A blob the trash holds is scanned since [malware-scanning.md](malware-scanning.md) Q-MAL-165, and
+its `malware.found` named no repository, so it reached no Bastion: a restore within the revalidation was answered from the cache.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The content entry of `malware.found` and `malware.release.withdrawn` names the repositories that hold the blob live or in their trash (chosen) | One condition less in `BastionBlobHolders` | The mechanism the feed already uses; the Bastion drops the answer at the find, restore or not | A find in the trash empties the answers of a repository whose file is not served now |
+| (b) A restore writes a content entry for the restored repository | A feed entry of `oci.manifest.restored` and its kin, and one for a restore of every format | Touches the caches only when the bytes are served again | A new event per format's restore; a restore was classified as widening, which stays true of everything but a find in between |
+| (c) As before | — | — | An infected file restored is served by a Bastion until its revalidation, up to 10 minutes |
+
+**Choice:** (a). **Applied in the spec:** R-BAS-015. Code: `BastionBlobHolders` of
+[bastion_feed.sql](../../internal/meta/postgres/queries/bastion_feed.sql).
 
 ## What this does not cover
 

@@ -15143,10 +15143,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-484 questions on [spec/bastion.md](spec/bastion.md).
+485 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 484 questions</summary>
+<summary>Q-BAS: 485 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15634,6 +15634,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-578](spec/bastion.md#q-bas-578--a-miss-streamed-before-its-commit-failed-keeps-its-counted-mark-until-the-bastion-revalidates-it) | A miss streamed before its commit failed keeps its counted mark until the Bastion revalidates it | Decided by the development agent on 2026-12-15, building package SW-25 | (a) Keep the mark; the revalidation ends it | — |
 | [Q-BAS-579](spec/bastion.md#q-bas-579--a-change-of-host_roots-is-recorded-at-a-replicas-start-and-reaches-every-bastion-as-a-settings-entry) | A change of host_roots is recorded at a replica's start and reaches every Bastion as a settings entry | Decided by the development agent on 2026-12-15, building package LO-84 | (a) A replica with a client listener compares its `host_roots` at start with the ones the database recorded (`system_state` `bound_hosts`) and records a change with `endpoint.host_roots.changed`, which the feed maps to `settings` | — |
 | [Q-BAS-580](spec/bastion.md#q-bas-580--what-a-bastion-kept-under-a-key-serves-only-the-repository-it-was-kept-for) | What a Bastion kept under a key serves only the repository it was kept for | Decided by the development agent on 2026-12-15, building package LO-84 | (a) An entry, a URL answer and a copy serve a read only when kept for the request's repository; otherwise the conditional request decides, and its `304` renews the entry as the repository the marking names | — |
+| [Q-BAS-581](spec/bastion.md#q-bas-581--a-find-names-the-repositories-whose-trash-holds-the-blob-too) | A find names the repositories whose trash holds the blob too | Decided by the development agent on 2026-12-15, building package LO-135 | (a) The content entry of `malware.found` and `malware.release.withdrawn` names the repositories that hold the blob live or in their trash | — |
 
 </details>
 
