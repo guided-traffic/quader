@@ -4,7 +4,7 @@ package audit
 // in the operation's transaction. The event's repository and path are the source's, the filter subject; the data names both ends,
 // because a webhook delivery carries the data and not the columns. A move records artifact.moved and no artifact.deleted. Both carry the
 // revocation flag with an optional entry: the item store journals the content a copy's overwrite replaced in the target on the file's
-// event (storage.md Q-STOR-800).
+// event (storage.md Q-STOR-800), and a move's removal of its source beside it on artifact.moved (Q-STOR-801).
 const (
 	EventArtifactCopied = "artifact.copied"
 	EventArtifactMoved  = "artifact.moved"

@@ -652,7 +652,8 @@ func refusedUnit(u CopyUnit, r *unitRefusal) []CopyMessage {
 }
 
 // linkUnit links a unit's target items, runs the target's copier, records what the shadowing check let pass and, for a move, removes
-// the sources.
+// the sources; each file's artifact.copied or artifact.moved is recorded last, so a move's event carries the journal's entry of its
+// source's removal (Q-STOR-801).
 func (s *Store) linkUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec CopySpec, u CopyUnit, noted map[string]bool) (CopyResult, error) {
 	var out CopyResult
 	actor := actorID(spec.Actor)
@@ -671,6 +672,7 @@ func (s *Store) linkUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec Co
 		return CopyResult{}, err
 	}
 	ev := CopiedEvent{Source: spec.From, Target: spec.To, Version: u.Version, Actor: actor, Binding: spec.Binding}
+	var recs []copiedRecord
 	for _, f := range u.Files {
 		src := sources[f.ID]
 		it, n, err := s.linkCopy(ctx, qs, spec, f, src, actor)
@@ -686,9 +688,7 @@ func (s *Store) linkUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec Co
 		}
 		ev.Items = append(ev.Items, it)
 		if !it.Unchanged || spec.Move {
-			if err := s.recordCopied(ctx, tx, spec, u.Shadow, f.Source, f.Target, src.BlobSha256, src.Size, it.entry); err != nil {
-				return CopyResult{}, err
-			}
+			recs = append(recs, copiedRecord{source: f.Source, target: f.Target, digest: src.BlobSha256, size: src.Size, entry: it.entry})
 		}
 	}
 	if err := s.copied(ctx, tx, qs, ev); err != nil {
@@ -702,14 +702,38 @@ func (s *Store) linkUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec Co
 			return CopyResult{}, err
 		}
 	}
+	var removed map[string]json.RawMessage
 	if spec.Move {
-		kept, err := s.moveSources(ctx, tx, qs, spec, u, sources)
+		kept, entries, err := s.moveSources(ctx, tx, qs, spec, u, sources)
 		if err != nil {
 			return CopyResult{}, err
 		}
 		out.Messages = append(out.Messages, kept...)
+		removed = entries
+	}
+	for _, r := range recs {
+		if spec.Move {
+			var err error
+			if r.entry, err = moveEntry(removed[r.source], r.entry); err != nil {
+				return CopyResult{}, err
+			}
+			delete(removed, r.source) // a source a closure names twice carries its removal's entry once
+		}
+		if err := s.recordCopied(ctx, tx, spec, u.Shadow, r); err != nil {
+			return CopyResult{}, err
+		}
 	}
 	return out, nil
+}
+
+// copiedRecord is one file's artifact.copied or artifact.moved: the source's and the target's path, the bytes, and the journal's entry
+// the event carries: for a copy the overwrite's (Q-STOR-800), for a move the source's removal and the overwrite's (Q-STOR-801); nil
+// for none.
+type copiedRecord struct {
+	source, target string
+	digest         []byte
+	size           int64
+	entry          json.RawMessage
 }
 
 // copySignatures attaches the signatures of a unit's sources to the target items linked to the same blobs (Q-STOR-764): the target reads
@@ -932,11 +956,12 @@ func (s *Store) copied(ctx context.Context, tx meta.Tx, qs *q.Queries, ev Copied
 // implicit folders the sources leave empty go. What the source format keeps, because something the move leaves in the source still
 // names it (another tag, a manifest of another version), stays and is reported at level info (Q-STOR-778). A conflict the source's
 // removal answers (a concurrent write that named a source after the format looked) refuses the unit, as a refusal of the target's
-// copier does, instead of the whole operation.
-func (s *Store) moveSources(ctx context.Context, tx meta.Tx, qs *q.Queries, spec CopySpec, u CopyUnit, sources map[int64]copySource) ([]CopyMessage, error) {
+// copier does, instead of the whole operation. The removal is journaled as a person's removal for good (Q-STOR-801): the entries,
+// a version's files together, come back by the path of the source whose artifact.moved carries each.
+func (s *Store) moveSources(ctx context.Context, tx meta.Tx, qs *q.Queries, spec CopySpec, u CopyUnit, sources map[int64]copySource) ([]CopyMessage, map[string]json.RawMessage, error) {
 	keep, err := s.keptByMove(ctx, tx, spec.From, u, sources)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	rows := make([]subtreeRow, 0, len(u.Files))
 	parents := map[string]bool{}
@@ -955,18 +980,21 @@ func (s *Store) moveSources(ctx context.Context, tx meta.Tx, qs *q.Queries, spec
 			})
 			continue
 		}
-		rows = append(rows, subtreeRow{ID: src.ID, Path: src.Path, Kind: KindFile, Digest: src.BlobSha256, Size: src.Size})
+		rows = append(rows, subtreeRow{ID: src.ID, Path: src.Path, Kind: KindFile, Digest: src.BlobSha256, Size: src.Size, VersionID: src.Version})
 		parents[ParentOf(src.Path)] = true
 	}
 	if len(rows) == 0 {
-		return msgs, nil
+		return msgs, nil, nil
 	}
-	w := who{actor: spec.Actor, source: spec.Source, endpoint: spec.Endpoint, reason: reasonMove}
+	w := who{
+		actor: spec.Actor, source: spec.Source, endpoint: spec.Endpoint, reason: reasonMove,
+		journal: s.journals(spec.From, true), moved: map[string]json.RawMessage{},
+	}
 	if err := s.removeRows(ctx, tx, qs, w, spec.From, rows, scopeOf(rows)); err != nil {
 		if e, ok := errs.As(err); ok && e.Kind == errs.Conflict {
-			return nil, &unitRefusal{path: rows[0].Path, code: e.Code, text: e.Detail}
+			return nil, nil, &unitRefusal{path: rows[0].Path, code: e.Code, text: e.Detail}
 		}
-		return nil, err
+		return nil, nil, err
 	}
 	ps := make([]string, 0, len(parents))
 	for p := range parents {
@@ -975,10 +1003,10 @@ func (s *Store) moveSources(ctx context.Context, tx meta.Tx, qs *q.Queries, spec
 	sort.Sort(sort.Reverse(sort.StringSlice(ps)))
 	for _, p := range ps {
 		if err := s.sweepAncestors(ctx, tx, qs, spec.From.ID, p); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
-	return msgs, nil
+	return msgs, w.moved, nil
 }
 
 // keptByMove asks the source format which of a version unit's sources the move leaves (formats.MoveKeeper); a unit of files keeps none.
@@ -1004,17 +1032,17 @@ func (s *Store) keptByMove(ctx context.Context, tx meta.Tx, from RepoRef, u Copy
 
 // recordCopied writes artifact.copied, or artifact.moved for a move, for one file: the source's repository and path are the event's,
 // the target's are in its data (operations-and-observability.md R-OPS-037), and `shadowCheck: undetermined` when the unit passed a
-// shadowing check that could not ask a remote, on the strength of manage (R-REPO-048); entry is the journal's entry of an overwrite of the
-// target, nil for none (Q-STOR-800).
-func (s *Store) recordCopied(ctx context.Context, tx meta.Tx, spec CopySpec, sh ShadowNote, source, target string, digest []byte, size int64, entry json.RawMessage) error {
+// shadowing check that could not ask a remote, on the strength of manage (R-REPO-048); the record's entry is the journal's (Q-STOR-800,
+// Q-STOR-801).
+func (s *Store) recordCopied(ctx context.Context, tx meta.Tx, spec CopySpec, sh ShadowNote, r copiedRecord) error {
 	typ := audit.EventArtifactCopied
 	if spec.Move {
 		typ = audit.EventArtifactMoved
 	}
 	details := map[string]any{
-		"source": map[string]string{"repository": spec.From.Name.String(), "path": source},
-		"target": map[string]string{"repository": spec.To.Name.String(), "path": target},
-		"sha256": hex.EncodeToString(digest), "size": size,
+		"source": map[string]string{"repository": spec.From.Name.String(), "path": r.source},
+		"target": map[string]string{"repository": spec.To.Name.String(), "path": r.target},
+		"sha256": hex.EncodeToString(r.digest), "size": r.size,
 	}
 	if sh.Undetermined {
 		details["shadowCheck"] = "undetermined"
@@ -1026,8 +1054,8 @@ func (s *Store) recordCopied(ctx context.Context, tx meta.Tx, spec CopySpec, sh 
 	name := spec.From.Name
 	return s.rec.RecordTx(ctx, tx, audit.Event{
 		Type: typ, Actor: spec.Actor, Outcome: audit.Success, Source: spec.Source, Endpoint: spec.Endpoint,
-		Subject: audit.Subject{Kind: "repository", Name: name.String()}, Repository: name.String(), Project: name.Project, Path: source, Details: raw,
-		Journal: entry,
+		Subject: audit.Subject{Kind: "repository", Name: name.String()}, Repository: name.String(), Project: name.Project, Path: r.source, Details: raw,
+		Journal: r.entry,
 	})
 }
 

@@ -4,10 +4,13 @@ package files
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/authz"
@@ -16,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/formathost"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
@@ -107,8 +111,8 @@ func codes(out map[string]any) []string {
 
 // TestR_STOR_019_CopyAndMove runs the copy and the move of R-STOR-019 against PostgreSQL and the object store, in process: a copy
 // between generic repositories repeated, a dry run without deploy, a target over its quota, a generic file into a format's repository,
-// an overwrite whose replaced content goes to the trash can, a move, and the job of a tree above storage.delete.max_sync_items. About
-// 3 s; seven files of at most five bytes.
+// an overwrite whose replaced content goes to the trash can, a move, a rename over a file and the replay of both moves' journal entries,
+// and the job of a tree above storage.delete.max_sync_items. About 3 s; eleven files of at most five bytes.
 func TestR_STOR_019_CopyAndMove(t *testing.T) {
 	c := newCopyEnv(t)
 	r := c.r
@@ -212,6 +216,56 @@ func TestR_STOR_019_CopyAndMove(t *testing.T) {
 		}
 	})
 
+	t.Run("R-STOR-022 a move journals its source's removal, and a restore's replay withholds the source and leaves the target", func(t *testing.T) {
+		// A move between repositories, and a rename inside one over a file it replaces: each artifact.moved carries the source's removal,
+		// the rename's the overwrite's too (Q-STOR-801, Q-STOR-800).
+		for path, content := range map[string]string{"rename/r.bin": "ar", "renamed/r.bin": "old"} {
+			if res := r.put("ci", "/files/it/gen-staging/"+path, content); res.status != 201 {
+				t.Fatalf("upload %s: %d %s", path, res.status, res.body)
+			}
+		}
+		status, out := c.copy(t, "mover", "move", "gen-staging", "rename/r.bin", "gen-staging", "renamed/r.bin", map[string]any{"overwrite": true})
+		if status != 200 || out["files"] != 1.0 || len(codes(out)) != 0 {
+			t.Fatalf("rename: %d %v", status, out)
+		}
+		staging := c.e.text("SELECT id::text FROM repositories WHERE key = 'gen-staging'")
+		for _, m := range []struct{ source, target, content string }{
+			{"move/1/x.bin", "/files/it/gen-release/moved/1/x.bin", "ex"},
+			{"rename/r.bin", "/files/it/gen-staging/renamed/r.bin", "ar"},
+		} {
+			var entry string
+			for _, ev := range r.rec.ofType(audit.EventArtifactMoved) {
+				if ev.Path == m.source {
+					entry = string(ev.Journal)
+				}
+			}
+			if !strings.Contains(entry, `"removed":{"repository":`+staging+`,`) || !strings.Contains(entry, `"path":"`+m.source+`"`) {
+				t.Fatalf("the artifact.moved of %s carries %s, want the source's removal", m.source, entry)
+			}
+			if rename := m.source == "rename/r.bin"; rename != strings.Contains(entry, `"replaced":{"repository":`+staging+`,`) {
+				t.Errorf("the artifact.moved of %s carries %s: the overwrite's part only on the rename", m.source, entry)
+			}
+			// A restore to before the move holds the source live: an upload of the same bytes stands for its row.
+			if res := r.put("ci", "/files/it/gen-staging/"+m.source, m.content); res.status != 201 {
+				t.Fatalf("the source as a restore holds it: %d %s", res.status, res.body)
+			}
+			res := r.replay(t, audit.EventArtifactMoved, entry)
+			if res.Outcome != journal.Applied {
+				t.Fatalf("the replay of the move of %s: %q %s", m.source, res.Outcome, res.Detail)
+			}
+			// The rename's replaced bytes lie in the trash can already, as they do after a restore from after the overwrite.
+			if m.source == "rename/r.bin" && (len(res.Also) != 1 || res.Also[0].Outcome != journal.AlreadyInEffect) {
+				t.Errorf("the replay of the rename's overwrite: %+v, want already in effect", res.Also)
+			}
+			if got := r.get("ci", "/files/it/gen-staging/"+m.source); got.status != 404 {
+				t.Errorf("the source %s after the replay: %d, want withheld", m.source, got.status)
+			}
+			if got := r.get("ci", m.target); got.status != 200 || got.text() != m.content {
+				t.Errorf("the target %s after the replay: %d %q", m.target, got.status, got.body)
+			}
+		}
+	})
+
 	t.Run("R-STOR-019 a move asks the source's format about the removal of its sources and changes nothing when it refuses", func(t *testing.T) {
 		status, out := c.copy(t, "mover", "move", "gen-staging", "owned/1", "gen-release", "owned/1", nil)
 		if status != http.StatusForbidden || out["code"] != errs.CodePackageOwnedByOtherOwner {
@@ -240,4 +294,26 @@ func TestR_STOR_019_CopyAndMove(t *testing.T) {
 			}
 		}
 	})
+}
+
+// replay applies one journal entry with the handler its package registered, in one transaction, through the replica's item store, as a
+// restore's replay does through the restore's (R-HA-054): the restore's item store binds no port of this area's probe format.
+func (r *replica) replay(t *testing.T, event, entry string) journal.Result {
+	t.Helper()
+	h, ok := journal.HandlerFor(event)
+	if !ok {
+		t.Fatalf("no replay handler for %s", event)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	o := journal.Object{V: journal.Version, ID: uuid.NewString(), At: time.Now().UTC(), Event: event, Entry: json.RawMessage(entry)}
+	var res journal.Result
+	if err := r.db.InTx(ctx, func(tx meta.Tx) error {
+		var err error
+		res, err = h.Apply(ctx, tx, journal.Env{Now: time.Now(), Content: r.items}, o)
+		return err
+	}); err != nil {
+		t.Fatalf("replay %s: %v", event, err)
+	}
+	return res
 }

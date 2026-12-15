@@ -189,6 +189,9 @@ type who struct {
 	// in a local repository of a format that journals no removal of its own. A cascade, a removal of the system and the replay's own
 	// withholding write none.
 	journal bool
+	// moved receives, for a move's removal of its sources, the journal's entry of each source that carries one, by its path: the copy's
+	// half records artifact.moved for the file with it (Q-STOR-801).
+	moved map[string]json.RawMessage
 }
 
 type subtreeRow struct {
@@ -351,7 +354,10 @@ func (s *Store) removeRows(ctx context.Context, tx meta.Tx, qs *q.Queries, w who
 		}
 		for j, r := range removed {
 			if w.reason == reasonMove {
-				continue // the copy's half recorded artifact.moved for the file (R-STOR-019)
+				if entries[j] != nil {
+					w.moved[r.Path] = entries[j]
+				}
+				continue // the copy's half records artifact.moved for the file, with the entry (R-STOR-019, Q-STOR-801)
 			}
 			if err := s.recordDeleted(ctx, tx, w, repo, r.Path, r.BlobSha256, r.Size.Int64, entries[j]); err != nil {
 				return err

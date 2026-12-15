@@ -2809,7 +2809,8 @@ Content-Type: application/json
   `ollama_referenced`); at level `info`, `not_in_a_version` for an item no copied version takes, `generated_item` for a file Quader
   builds from the repository's rows, which the target builds itself, and `kept_in_source` for an item a move copied and left.
 - The audit records `artifact.copied` or `artifact.moved` per file in the operation's transaction
-  ([operations-and-observability.md](operations-and-observability.md) R-OPS-037); a move records no `artifact.deleted`.
+  ([operations-and-observability.md](operations-and-observability.md) R-OPS-037); a move records no `artifact.deleted`, and its
+  `artifact.moved` journals the source's removal ([Q-STOR-801](#q-stor-801--a-move-journals-its-sources-removal-on-its-own-artifactmoved)).
 - Response `200`: `{"files": 12, "folders": 3, "unchanged": 0, "bytes": 81233920, "messages": [{"level": "error", "path": "tools/widget/2.3/a.bin", "code": "exists", "text": "target exists and overwrite is false"}], "versions": []}`.
   Above `storage.delete.max_sync_items` items the operation runs as a background job (`202`), whose result is this body.
 - `versions` names each version the operation took or refused, in the order of the request's units: `package`, `version`,
@@ -3067,7 +3068,8 @@ flowchart LR
   `artifact.restored` ([ha-and-helm.md](ha-and-helm.md) R-HA-054). A backup's or a database's restore replays them, so a removal after the
   restore point stays withheld and a restore after it stays served, for every format ([Q-STOR-792](#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can)). A person's overwrite is journaled
   the same way, the replaced content on the overwrite's own event, and an entry holds a version's files together
-  ([Q-STOR-800](#q-stor-800--an-overwrite-is-journaled-on-its-own-event-and-an-entry-holds-whole-versions)). A format that journals its
+  ([Q-STOR-800](#q-stor-800--an-overwrite-is-journaled-on-its-own-event-and-an-entry-holds-whole-versions)); a move's removal of its source
+  on its `artifact.moved` ([Q-STOR-801](#q-stor-801--a-move-journals-its-sources-removal-on-its-own-artifactmoved)). A format that journals its
   removals with events of its own says so (`RemovalJournal` of the format's descriptor) and the item store writes nothing for it.
 - Trashed items are invisible to every protocol endpoint, `/files`, listings and package
   metadata; they remain blob references, count toward physical storage, and do not count
@@ -13754,7 +13756,8 @@ writes a tombstone of the source `move` [V, [npm/hooks_remove.go](../../internal
 
 **Choice:** (a). Properties travel with `copyProperties` (the default). A move is not a deletion: nothing goes to the trash can, and the
 audit records `artifact.moved` per file, no `artifact.deleted`. **Rationale:** a move's two halves already have their rules; (b) needs a
-third set that each format keeps in step. **Applied in the spec:** R-STOR-019.
+third set that each format keeps in step. **Applied in the spec:** R-STOR-019. Extended on 2026-12-15 by Q-STOR-801: the source's removal
+is journaled on `artifact.moved`.
 
 ### Q-STOR-744 · A cascade follows the reason of its removal
 
@@ -14705,7 +14708,8 @@ the entry's id for a removal for good. An operation the restored database holds 
 removal inside the replay margin is lifted by its restore too. A hook's refusal leaves the files and is reported `skipped` with its code.
 A restore's replay lifts nothing the person had trashed before the restore point (as Q-STOR-777 lifts only its own marks). A format with a
 journal of its own states it in `RemovalJournal`, and the item store writes nothing for it, so two replays never act on one removal.
-Extended on 2026-12-15 by Q-STOR-800: an overwrite is journaled too, and an entry is cut between versions only.
+Extended on 2026-12-15 by Q-STOR-800: an overwrite is journaled too, and an entry is cut between versions only; and by Q-STOR-801: a
+move's removal of its source is journaled on its `artifact.moved`.
 **Applied in the spec:** R-STOR-022, R-STOR-023; [ha-and-helm.md](ha-and-helm.md) R-HA-054;
 [backup-and-restore.md](backup-and-restore.md) R-BAK-024; [operations-and-observability.md](operations-and-observability.md) R-OPS-014;
 [formats/huggingface.md](formats/huggingface.md) R-HF-036; [architecture.md](architecture.md) R-ARCH-008, R-ARCH-010.
@@ -14820,6 +14824,45 @@ journaled. **Applied in the spec:** R-STOR-022, [ha-and-helm.md](ha-and-helm.md)
 [operations-and-observability.md](operations-and-observability.md) R-OPS-014, [bastion.md](bastion.md) R-BAS-015,
 [formats/huggingface.md](formats/huggingface.md) R-HF-036. Tests `TestR_STOR_022_AnOverwriteIsJournaledWithTheContentItReplaced`,
 `TestR_HF_036_ACommitsFilesAreJournaledInOneEntryAndOneBatch`.
+Extended on 2026-12-15 by Q-STOR-801: a move's `artifact.moved` carries the overwrite's entry as its `replaced` part.
+
+### Q-STOR-801 · A move journals its source's removal on its own artifact.moved
+
+Status: **Decided by the development agent** on 2026-12-15 (package SW-34) — selected from the options below; it stands until the owner
+objects. Closes [H-3692](#h-3692--a-moves-source-comes-back-with-a-restore). **Built**: `MoveEntry` and `replayMove` of
+[journal.go](../../internal/items/journal.go), `moveSources` and `linkUnit` of [copy.go](../../internal/items/copy.go).
+
+Context: a move removes its source for good with the reason `move` and records `artifact.moved`, no `artifact.deleted` (Q-STOR-743). That
+event carried at most the target's overwrite (Q-STOR-800), so the source's removal was in no journal. One event per file carries one entry,
+and a move over other content needs two for one file, in two repositories.
+
+```mermaid
+sequenceDiagram
+  participant P as Person
+  participant I as Item store
+  participant J as Journal
+  P->>I: move a/x over b/y
+  I->>J: artifact.moved {removed: a/x, replaced: b/y's old bytes}
+  Note over I: a backup from before the move is restored
+  J->>I: Withhold removed: a/x to the trash
+  J->>I: Withhold replaced: b/y's old bytes to the trash
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) `artifact.moved` carries `{removed, replaced}`, each a removal's entry: the source's removal cut by version onto the last moved file of each version as `artifact.deleted`'s, the target's overwrite on the file's own event; the replay withholds each (chosen) | One event per file as before; each part passes the checks of a removal's entry and goes through the same `Withhold` | `artifact.moved`'s entry has a shape of its own |
+| (b) An `artifact.deleted` per moved source | The removal's own event | A webhook and the audit log read a deletion where a move happened |
+| (c) An event type of its own for the journal | `artifact.moved` unchanged | A public event name and an audit row more for the same act |
+
+**Choice:** (a). Journaled is a move out of a local repository of a format without a journal of its own, between repositories or inside
+one (a rename), with the trash can on or off: the `removed` part names no operation, as a removal for good, and the replay withholds the
+source into the trash can (Q-STOR-792). A file the source keeps (Q-STOR-778) is in no entry. A format with a journal of its own gets none,
+as for a deletion; its removal hook runs for the reason `move`. The replay withholds `removed`, then `replaced`, the second's line as the
+first's `Also`; after a backup from after the move it finds no source (`subject unknown`). A move of a generic folder is one unit per file
+(Q-STOR-742), so it writes one entry per file. **Applied in the spec:** R-STOR-019, R-STOR-022, [ha-and-helm.md](ha-and-helm.md)
+R-HA-054, [operations-and-observability.md](operations-and-observability.md) R-OPS-014, [bastion.md](bastion.md) R-BAS-015,
+[formats/huggingface.md](formats/huggingface.md) R-HF-036. Tests: unit `TestR_STOR_022_AMoveJournalsTheRemovalOfItsSource`; integration
+`TestR_STOR_019_CopyAndMove` (`files`: a move between repositories and a rename over a file, each replayed).
 
 ## What this does not cover
 
@@ -15106,3 +15149,13 @@ models stay cached as they would without a rule; the unused-cache expiry (R-STOR
 remote Ollama repository a rule is written for; what makes it real is an operator who expects the rule to shrink that cache. What would
 end it: the units and the removal of a remote OCI repository's tags (Q-OCI-342) over Ollama's tag entries and its manifest rows
 (`ollama_manifests`).
+
+### H-3692 · A move's source comes back with a restore
+
+**Closed on 2026-12-15** by [Q-STOR-801](#q-stor-801--a-move-journals-its-sources-removal-on-its-own-artifactmoved): `artifact.moved`
+carries the source's removal, and the replay withholds the source.
+
+Stage: R-STOR-019, R-STOR-022, R-HA-054. A move removed its source without a journal entry (the item store skipped `artifact.deleted` for
+the reason `move` and wrote the removal on no other event), so a backup from before the move, restored, served the source again beside the
+target. Live for every move out of a local repository of a format without a journal of its own; what made it real: a harmful model moved
+to a quarantine repository, whose move was what ended it at the source.

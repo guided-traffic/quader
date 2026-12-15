@@ -96,7 +96,7 @@ func noFeedEntry() map[string]string {
 		// A person's overwrite is journaled for the same replay (Q-STOR-800); a Bastion learns of the new content by its revalidation.
 		audit.EventArtifactDeployed:       "journaled so that a restore's replay withholds what an overwrite replaced (Q-STOR-800); a Bastion learns of the new content by its revalidation after artifact_revalidate_after (Q-BAS-31)",
 		audit.EventArtifactCopied:         "journaled so that a restore's replay withholds what a copy's overwrite replaced (Q-STOR-800); a Bastion learns of the new content by its revalidation after artifact_revalidate_after (Q-BAS-31)",
-		audit.EventArtifactMoved:          "journaled so that a restore's replay withholds what a move's overwrite replaced (Q-STOR-800); a Bastion learns of the new content by its revalidation after artifact_revalidate_after (Q-BAS-31)",
+		audit.EventArtifactMoved:          "journaled so that a restore's replay withholds the move's source and what its overwrite replaced (Q-STOR-800, Q-STOR-801); a Bastion learns of the new content and of the removal by its revalidation after artifact_revalidate_after (Q-BAS-31)",
 		audit.EventPackagePublished:       "reserves the version numbers a publish took (R-HA-054); a Bastion never publishes",
 		audit.EventProjectDeleted:         "a project is deleted only when it holds no repository and no service account, and its policies are deleted before it, each journaled as authz.policy.deleted (grants)",
 		audit.EventBastionDeleted:         "a registration is no caller a Bastion answers; its tokens' token.revoked entries come before it, and the Bastion learns of its end from 401 bastion_token_invalid (R-BAS-006, Q-BAS-145)",

@@ -210,7 +210,7 @@ func TestR_STOR_019_AMovesSourceRemovalThatConflictsRefusesThatUnitOnly(t *testi
 		s := &Store{hooks: moveHooks{asked: &asked, lock: lock}}
 		sp := &fakeSavepoint{}
 		refusal, err := inUnit(t.Context(), &hookTx{}, sp, func() error {
-			_, err := s.moveSources(t.Context(), nil, nil, spec, u, sources)
+			_, _, err := s.moveSources(t.Context(), nil, nil, spec, u, sources)
 			return err
 		})
 		return refusal, asked, sp, err

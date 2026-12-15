@@ -22,9 +22,10 @@ import (
 // The platform's journal of a removal and a restore (storage.md R-STOR-022, R-STOR-023, Q-STOR-792; ha-and-helm.md R-HA-054). A person's
 // removal, or a person's rule's, of files of a local repository is journaled once by the item store, whatever the format: the files it
 // takes ride as the entry of artifact.deleted, the content a person's overwrite replaced as the entry of the overwrite's own event
-// (artifact.deployed, artifact.copied or artifact.moved, Q-STOR-800), and the files a restore from the trash brings back as the entry of
-// artifact.restored, all shared event types whose entry is optional. A format that journals with events of its own states it
-// (formats.Descriptor.RemovalJournal) and the item store writes nothing for it.
+// (artifact.deployed, artifact.copied or artifact.moved, Q-STOR-800), a move's removal of its sources beside it on artifact.moved
+// (Q-STOR-801), and the files a restore from the trash brings back as the entry of artifact.restored, all shared event types whose entry
+// is optional. A format that journals with events of its own states it (formats.Descriptor.RemovalJournal) and the item store writes
+// nothing for it.
 //
 // The replay after a restore of a backup or a database runs the entries through the removal path of the running system: a removal's entry
 // moves the files the restored database holds live with the entry's digests into the trash, in an operation that stands for the journaled
@@ -97,13 +98,31 @@ func (s *Store) restoreEntries(spec RestoreSpec, u TrashUnit, back []q.UntrashIt
 }
 
 // overwriteEntry is the journal entry of a person's overwrite (Q-STOR-800): the content it replaced at the path, and the trash operation
-// that keeps it ("" with the trash can off). The overwrite's own event carries it (artifact.deployed, artifact.copied, artifact.moved),
-// and the replay withholds the replaced content as it withholds a removal's file. nil when the overwrite is not journaled.
+// that keeps it ("" with the trash can off). The overwrite's own event carries it (artifact.deployed, artifact.copied, a move's
+// artifact.moved as the Replaced of its MoveEntry), and the replay withholds the replaced content as it withholds a removal's file. nil when the overwrite is not journaled.
 func (s *Store) overwriteEntry(repo RepoRef, asked bool, op, path string, replaced []byte, actor audit.Actor) (json.RawMessage, error) {
 	if !s.journals(repo, asked) || len(replaced) == 0 {
 		return nil, nil
 	}
 	return json.Marshal(FilesEntry{Repository: repo.ID, Operation: op, ActorID: actorID(actor), Files: []EntryFile{{Path: path, SHA256: hex.EncodeToString(replaced)}}})
+}
+
+// MoveEntry is the journal entry of a moved file's artifact.moved (Q-STOR-801): Removed is the entry of the source's removal, a
+// FilesEntry of the source's repository on the last moved file of each version's slice, as a removal's; Replaced is the entry of the
+// target's overwrite on the file's own event (Q-STOR-800). One event carries both, since a move over other content needs both for one
+// file; either may be absent.
+type MoveEntry struct {
+	Removed  json.RawMessage `json:"removed,omitempty"`
+	Replaced json.RawMessage `json:"replaced,omitempty"`
+}
+
+// moveEntry is the entry of a moved file's artifact.moved: nil when neither the source's removal nor the target's overwrite is journaled
+// on the file.
+func moveEntry(removed, replaced json.RawMessage) (json.RawMessage, error) {
+	if removed == nil && replaced == nil {
+		return nil, nil
+	}
+	return json.Marshal(MoveEntry{Removed: removed, Replaced: replaced})
 }
 
 // entryFile is a file of an entry with the version it belongs to (0 for none), which the cut keeps together.
@@ -179,26 +198,68 @@ func byVersion(files []entryFile) []int {
 
 func init() {
 	journal.Register(journal.Handler{Domain: "storage", Events: []string{
-		audit.EventArtifactDeleted, audit.EventArtifactDeployed, audit.EventArtifactCopied, audit.EventArtifactMoved,
+		audit.EventArtifactDeleted, audit.EventArtifactDeployed, audit.EventArtifactCopied,
 	}, Apply: replayRemoval(true)})
+	journal.Register(journal.Handler{Domain: "storage", Events: []string{audit.EventArtifactMoved}, Apply: replayMove})
 	journal.Register(journal.Handler{Domain: "storage", Events: []string{audit.EventArtifactRestored}, Apply: replayRemoval(false)})
 }
 
-// replayRemoval is the handler of artifact.deleted and of an overwrite's artifact.deployed, artifact.copied or artifact.moved (withhold),
-// or of artifact.restored: it hands the entry to the item store the replay was given. An event of these types without an entry is a file
-// a format or the system removed or wrote, which the platform does not journal.
+// replayRemoval is the handler of artifact.deleted and of an overwrite's artifact.deployed or artifact.copied (withhold), or of
+// artifact.restored: it hands the entry to the item store the replay was given. An event of these types without an entry is a file a
+// format or the system removed or wrote, which the platform does not journal.
 func replayRemoval(withhold bool) func(context.Context, meta.Tx, journal.Env, journal.Object) (journal.Result, error) {
 	return func(ctx context.Context, tx meta.Tx, env journal.Env, o journal.Object) (journal.Result, error) {
 		if env.Content == nil {
-			res := o.Result(journal.Skipped, "")
-			res.Detail, _ = json.Marshal(map[string]string{"reason": "the replay was given no item store"}) //nolint:errcheck // a map of strings marshals
-			return res, nil
+			return noItemStore(o), nil
 		}
 		if withhold {
 			return env.Content.Withhold(ctx, tx, env, o)
 		}
 		return env.Content.Lift(ctx, tx, env, o)
 	}
+}
+
+// replayMove is the handler of artifact.moved (Q-STOR-801): each part of its MoveEntry, the source's removal and the target's overwrite,
+// is withheld as a removal's entry, in that order, and the second part's line rides as the first's Also. An entry with neither part is
+// malformed.
+func replayMove(ctx context.Context, tx meta.Tx, env journal.Env, o journal.Object) (journal.Result, error) {
+	if env.Content == nil {
+		return noItemStore(o), nil
+	}
+	var e MoveEntry
+	if !o.Into(&e) {
+		return o.Malformed("the entry is not {removed, replaced}"), nil
+	}
+	var out journal.Result
+	n := 0
+	for _, part := range []json.RawMessage{e.Removed, e.Replaced} {
+		if len(part) == 0 || string(part) == "null" {
+			continue
+		}
+		sub := o
+		sub.Entry = part
+		res, err := env.Content.Withhold(ctx, tx, env, sub)
+		if err != nil {
+			return journal.Result{}, err
+		}
+		if n == 0 {
+			out = res
+		} else {
+			out.Also = append(out.Also, res)
+		}
+		n++
+	}
+	if n == 0 {
+		return o.Malformed("the entry names neither a removal nor an overwrite"), nil
+	}
+	return out, nil
+}
+
+// noItemStore is the result of a platform entry in a replay given no item store.
+func noItemStore(o journal.Object) journal.Result {
+	res := o.Result(journal.Skipped, "")
+	res.Detail, _ = json.Marshal(map[string]string{"reason": "the replay was given no item store"}) //nolint:errcheck // a map of strings marshals
+	return res
 }
 
 var _ journal.Content = (*Store)(nil)

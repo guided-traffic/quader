@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
 // A removal's batch of files of no version is cut into entries of at most journalFiles files and about journalBytes of paths, each
@@ -145,10 +146,10 @@ func TestR_HA_054_AMalformedPlatformEntryIsSkippedBeforeAnythingIsRead(t *testin
 	}
 }
 
-// The handlers of artifact.deleted and artifact.restored act through the item store the replay is given; a replay given none reports
-// the platform's entries skipped with the reason instead of passing over them as applied (R-HA-054, Q-STOR-792).
+// The handlers of artifact.deleted, artifact.moved and artifact.restored act through the item store the replay is given; a replay given
+// none reports the platform's entries skipped with the reason instead of passing over them as applied (R-HA-054, Q-STOR-792, Q-STOR-801).
 func TestR_HA_054_AReplayWithoutAnItemStoreSkipsThePlatformsEntries(t *testing.T) {
-	for _, event := range []string{audit.EventArtifactDeleted, audit.EventArtifactRestored} {
+	for _, event := range []string{audit.EventArtifactDeleted, audit.EventArtifactMoved, audit.EventArtifactRestored} {
 		h, ok := journal.HandlerFor(event)
 		if !ok {
 			t.Fatalf("%s has no replay handler", event)
@@ -306,6 +307,10 @@ func TestR_STOR_022_AnOverwriteIsJournaledWithTheContentItReplaced(t *testing.T)
 			t.Errorf("journalsOverwrite of %+v = %v", *spec, got)
 		}
 	}
+	moved, err := moveEntry(nil, raw)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for event, withhold := range map[string]bool{
 		audit.EventArtifactDeployed: true, audit.EventArtifactCopied: true, audit.EventArtifactMoved: true,
 		audit.EventArtifactDeleted: true, audit.EventArtifactRestored: false,
@@ -315,7 +320,11 @@ func TestR_STOR_022_AnOverwriteIsJournaledWithTheContentItReplaced(t *testing.T)
 			t.Fatalf("%s has no replay handler", event)
 		}
 		c := &recordingContent{}
-		if _, err := h.Apply(context.Background(), nil, journal.Env{Content: c}, journal.Object{Event: event, Entry: raw}); err != nil {
+		entry := raw
+		if event == audit.EventArtifactMoved {
+			entry = moved // a move's overwrite is the replaced part of its MoveEntry (Q-STOR-801)
+		}
+		if _, err := h.Apply(context.Background(), nil, journal.Env{Content: c}, journal.Object{Event: event, Entry: entry}); err != nil {
 			t.Fatal(err)
 		}
 		if want := map[bool]string{true: "withhold", false: "lift"}[withhold]; c.called != want {
@@ -324,11 +333,90 @@ func TestR_STOR_022_AnOverwriteIsJournaledWithTheContentItReplaced(t *testing.T)
 	}
 }
 
-// recordingContent is a journal.Content that records which of its methods the replay called.
-type recordingContent struct{ called string }
+// A move journals the removal of its source as a person's removal for good (storage.md R-STOR-022, Q-STOR-801): the source's
+// artifact.moved carries a MoveEntry whose removed part names the source's repository, each path and digest, a version's files in one
+// entry on its last file, beside the replaced part of an overwrite of the target; the replay withholds both parts, the source's first, and
+// reports the second as the first's Also. A remote source and a format with a journal of its own journal no removal, and an entry with
+// neither part is malformed. Unit, milliseconds, no database.
+func TestR_STOR_022_AMoveJournalsTheRemovalOfItsSource(t *testing.T) {
+	actor := audit.Actor{Kind: "user", ID: "0192f0c4-0000-7000-8000-0000000000cc", Name: "carol"}
+	op := "0192f0c4-0000-7000-8000-000000000003"
+	from, to := RepoRef{ID: 21, Class: "local", Format: "huggingface"}, RepoRef{ID: 22, Class: "local", Format: "huggingface"}
+	s := &Store{ownJrnl: func(format string) bool { return format == "oci" }}
+	digest := func(b byte) []byte { return []byte(strings.Repeat(string(rune(b)), 32)) }
+	removed := []q.DeleteItemsByIDRow{
+		{Path: "models/acme/tiny/c1/config.json", BlobSha256: digest('a'), VersionID: 4},
+		{Path: "models/acme/tiny/c1/model.gguf", BlobSha256: digest('b'), VersionID: 4},
+	}
+	entries, err := s.removalEntries(who{actor: actor, reason: reasonMove, journal: s.journals(from, true)}, from, removed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 2 || entries[0] != nil || entries[1] == nil {
+		t.Fatalf("the version's entry is not on its last file alone: %q", entries)
+	}
+	replaced, err := s.overwriteEntry(to, true, op, "models/acme/tiny/c1/model.gguf", digest('z'), actor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := moveEntry(entries[1], replaced)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var e MoveEntry
+	if err := json.Unmarshal(raw, &e); err != nil {
+		t.Fatal(err)
+	}
+	src, why := decodeEntry(journal.Object{Entry: e.Removed}, false)
+	if why != "" || src.Repository != from.ID || src.Operation != "" || src.ActorID != actor.ID || len(src.Files) != 2 ||
+		src.Files[0] != (EntryFile{Path: removed[0].Path, SHA256: strings.Repeat("61", 32)}) ||
+		src.Files[1] != (EntryFile{Path: removed[1].Path, SHA256: strings.Repeat("62", 32)}) {
+		t.Fatalf("the source's removal %s: %+v %q", e.Removed, src, why)
+	}
+	if string(e.Replaced) != string(replaced) {
+		t.Errorf("the target's overwrite %s, want %s", e.Replaced, replaced)
+	}
+	if none, err := moveEntry(nil, nil); none != nil || err != nil {
+		t.Errorf("a move with nothing journaled carries %s, %v", none, err)
+	}
+
+	h, ok := journal.HandlerFor(audit.EventArtifactMoved)
+	if !ok {
+		t.Fatal("artifact.moved has no replay handler")
+	}
+	c := &recordingContent{}
+	res, err := h.Apply(context.Background(), nil, journal.Env{Content: c}, journal.Object{Event: audit.EventArtifactMoved, Entry: raw})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.withheld) != 2 || string(c.withheld[0]) != string(e.Removed) || string(c.withheld[1]) != string(replaced) || len(res.Also) != 1 {
+		t.Errorf("the replay withheld %q with %d more lines, want the source's removal, then the target's overwrite", c.withheld, len(res.Also))
+	}
+	for _, entry := range []string{`{}`, `{"removed":null}`, `[1]`} {
+		c := &recordingContent{}
+		res, err := h.Apply(context.Background(), nil, journal.Env{Content: c}, journal.Object{Event: audit.EventArtifactMoved, Entry: json.RawMessage(entry)})
+		if err != nil || res.Outcome != journal.Skipped || !strings.Contains(string(res.Detail), "malformed") || c.called != "" {
+			t.Errorf("%s: outcome %s, detail %s, called %q", entry, res.Outcome, res.Detail, c.called)
+		}
+	}
+
+	for _, repo := range []RepoRef{{ID: 23, Class: "remote", Format: "huggingface"}, {ID: 24, Class: "local", Format: "oci"}} {
+		out, err := s.removalEntries(who{actor: actor, reason: reasonMove, journal: s.journals(repo, true)}, repo, removed)
+		if err != nil || out[0] != nil || out[1] != nil {
+			t.Errorf("a move out of %s %s journaled its removal: %q, %v", repo.Class, repo.Format, out, err)
+		}
+	}
+}
+
+// recordingContent is a journal.Content that records which of its methods the replay called, and the entries Withhold was handed.
+type recordingContent struct {
+	called   string
+	withheld []json.RawMessage
+}
 
 func (c *recordingContent) Withhold(_ context.Context, _ meta.Tx, _ journal.Env, o journal.Object) (journal.Result, error) {
 	c.called = "withhold"
+	c.withheld = append(c.withheld, o.Entry)
 	return o.Result(journal.Applied, ""), nil
 }
 
