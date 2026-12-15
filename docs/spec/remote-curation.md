@@ -689,16 +689,17 @@ Priority: **P1** · Covers: ART-044
   | Search of an upstream that answers searches | the query, each word, the level searched in and each level above it | an empty page with `note: guarded` |
   | Listing of a level | the level and each level above it (`acme`, `acme/team`) | what the repository holds of it (a stored document, Debian's parsed rows), never `unknown`, with `note: guarded` |
   | Lookup by exact name, its versions and a version's README | the name and each level above it (`@acme`, `@acme/secret`) | what the repository holds of it, with `note: guarded`: the stored versions, else the name with no version and no `404` (the page never says the upstream lacks it); a README the repository does not hold is `none` ([Q-CUR-280](#q-cur-280--a-lookup-is-guarded-and-hides-from-a-reader-what-the-search-hides)) |
-  | A download ahead's preview of a section (R-CUR-010), the check of an ask (R-CUR-015) | none: a person's explicit act asks for what the rules keep away (R-CUR-014, [Q-CUR-281](#q-cur-281--the-explicit-act-passes-the-guard-and-the-notes-are-codes)) | — |
+  | A reader's ask (R-CUR-015) | the name and each level above it | not checked at the upstream and not examined ([Q-CUR-282](#q-cur-282--a-readers-ask-asks-the-upstream-nothing-the-deciders-allow-checks-the-name)) |
+  | A download ahead's preview of a section (R-CUR-010), the check of an allow (R-CUR-015) | none: a decider's explicit act asks for what the rules keep away (R-CUR-014, [Q-CUR-281](#q-cur-281--the-explicit-act-passes-the-guard-and-the-notes-are-codes)) | — |
 
   Each withheld call counts the outcome `withheld`. A search over an index Quader holds (Debian's) leaves nothing for the upstream.
 
   ```mermaid
   flowchart LR
-    call[search, level, lookup, README] --> g{a term protected?}
+    call[search, level, lookup, README, ask] --> g{a term protected?}
     g -- no --> up[upstream]
     g -- yes --> st[what the repository holds] --> note["note: guarded"]
-    act[preview, ask's check] --> up
+    act[preview, allow's check] --> up
   ```
 
 Acceptance criteria:
@@ -1285,14 +1286,24 @@ CREATE INDEX remote_delivery_request_askers_principal ON remote_delivery_request
   and its count; what clients asked for and the rules refused counts in the entry of the same subject (`refusals`, R-CUR-004), so a
   subject that only clients asked for is an entry with no asker. The list tells them apart: "asked by 3 people", "refused to clients 214
   times", or both (the owner's addition of the development agent, T-24 item 5).
-- **Asking** (`POST delivery-requests`, `{"name", "version"?, "note"?}`): the caller may read the repository and may not set rules; the
-  subject is checked by the catalogue's lookup (`Package`), so a typo cannot become a request (`404 catalogue_not_found`); a subject the
-  rules deliver answers `409 already_delivered`. At most `proxy.delivery.open_requests_per_person` (20) open entries per person and
-  repository (`429 too_many_requests`). In mode `allExceptBlocked` the same act asks for a blocked package or version: one mechanism.
+- **Asking** (`POST delivery-requests`, `{"name", "version"?, "note"?}`): the caller may read the repository and may not set rules; a
+  subject the rules deliver answers `409 already_delivered`. An ask tells the asker no more of the upstream than the asker's own lookup
+  (R-CUR-009, [Q-CUR-282](#q-cur-282--a-readers-ask-asks-the-upstream-nothing-the-deciders-allow-checks-the-name)):
+
+  | Mode, name | The upstream is asked | Answer for a name the upstream lacks |
+  |---|---|---|
+  | `onlyAllowed`, any name | nothing | `201`, as for any well-formed name |
+  | any mode, a name the search guard withholds (R-CUR-008) | nothing, and no examination | `201` |
+  | `allExceptBlocked`, any other subject (a blocked version) | the catalogue's lookup, as the reader's own | `404 catalogue_not_found` |
+
+  At most `proxy.delivery.open_requests_per_person` (20) open entries per person and repository (`429 too_many_requests`); asks and
+  withdrawals are writes of the API's class `write` (R-API-016). In mode `allExceptBlocked` the same act asks for a blocked package or
+  version: one mechanism.
 - **Examination at once** (Q-CUR-23): with the repository's `remote.delivery.examineOnRequest` on (the default), a new entry starts a
   download ahead of origin `request` (R-CUR-010): the version asked for, or of a package the newest version that is no prerelease
   (`proxy.delivery.examine_versions_per_request`, 1), charged to the asker. A refusal by the asker's budget starts nothing and the entry
-  says so (`examinationRefused`). A second asker starts nothing more. The newest versions of a package are named by the worker that
+  says so (`examinationRefused`), as does a name the search guard withholds, which a reader's ask does not send to the upstream. A second
+  asker starts nothing more. What the examination finds, every reader of the queue sees ([H-3700](../security/remote-curation.md#h-3700--a-requests-examination-tells-the-asker-whether-the-upstream-has-the-name)). The newest versions of a package are named by the worker that
   expands a bulk of them (Q-CUR-141), whose rows carry the origin `request`, the entry and the asker's charge.
 - **Who sees them:** those who may set rules see every entry of the repository; the tab **Upstream** shows the count of open entries in
   its label and lists them first, set apart (R-CUR-018); an asker sees the entries they asked in, with the state and the reason of a
@@ -1302,7 +1313,9 @@ CREATE INDEX remote_delivery_request_askers_principal ON remote_delivery_request
   download at once: nothing more where the examination stored the version (it is delivered from that moment), else a row of origin `allow`
   of the version asked for (of a package, a bulk of its newest version that is no prerelease, Q-CUR-141), and with `downloadEveryVersion` a
   bulk of the package (R-CUR-010). A row of the examination that failed or was cancelled is started again; one that waits runs as it is.
-  "An allow starts the download" holds in every case. An entry that is not open answers `409 conflict`.
+  "An allow starts the download" holds in every case. An entry that is not open answers `409 conflict`. Where the examination stored no
+  version, the allow first looks the subject up at the upstream (the package for `as: package`), as the decider's explicit act; a subject
+  the upstream lacks answers `404 catalogue_not_found` ("… Nothing was allowed.") and writes nothing (Q-CUR-282).
 - **Decline** (`POST delivery-requests/{id}/decline`, `{"reason", "discard": true}`): a reason of 1 to 1,000 characters; the entry is
   `declined`; its examination's waiting rows and expanding bulk are cancelled; with `discard` (the default) what was stored for its
   examination is discarded (R-CUR-016, Q-CUR-143). Later refusals of clients count in the declined entry; a person's new ask opens a new
@@ -1324,7 +1337,13 @@ Acceptance criteria:
 - Integration (area `npm`, `TestR_CUR_015_…`, about 4 s): the Developer of `web` asks for `@acme/b`; its newest version is downloaded for
   examination, charged to the Developer; the Maintainer's list shows the entry with one asker and, after a client's refused `npm view`,
   `refusals: 1`; the Maintainer allows it: the rule exists, the entry is `allowed`, a client fetches the tarball without an upstream
-  request; a second entry is declined with a reason and its examined tarball is gone; the Developer reads both states.
+  request; a second entry is declined with a reason and its examined tarball is gone; the Developer reads both states. The Developer's
+  asks for a blocked name and for one the stub lacks answer `201`, the blocked one not examined and never asked of the stub; the
+  Maintainer's allow of the missing one answers `404 catalogue_not_found` and leaves the entry open without a rule.
+- Unit (`internal/remotecuration/requests`, `TestR_CUR_015_AnAskTellsTheAskerNoMoreOfTheUpstreamThanALookup`,
+  `TestR_CUR_015_AnAllowOfASubjectTheUpstreamLacksAllowsNothing`, microseconds, a stub catalogue that fails the test when asked for a
+  reader's ask): each row of the table above; an allow looks up only an open entry its examination stored nothing of. Unit
+  (`internal/remotecuration/catalogue`, `TestR_CUR_015_AnAskIsGuardedAsALookup`): the guard of an ask asks the name's levels.
 
 ### R-CUR-016 · What was fetched for examination is not kept for ever
 Priority: **P1** · Covers: quader-only
@@ -2386,6 +2405,8 @@ Made in the same change as this page, each named in a decision block below or on
 - Q-CUR-280 and Q-CUR-281 (2026-12-15): R-CUR-002, R-CUR-005, R-CUR-008 (the lookup's row), R-CUR-009 (the codes of `note`, a reader's
   lookup), R-CUR-018 (the sentences); [api-and-ui.md](api-and-ui.md) Q-UI-2142; [../security/remote-curation.md](../security/remote-curation.md)
   closes H-1721 and H-3669 and records H-3688.
+- Q-CUR-282 (2026-12-15): R-CUR-008 (the ask's row), R-CUR-015 (asking, the examination, the allow's check);
+  [../security/remote-curation.md](../security/remote-curation.md) closes H-3688 and records H-3700.
 - The format pages: R-NPM-037, R-NPM-049, R-NUGET-016, R-NUGET-035, R-OCI-017, R-OCI-038, R-DEB-036, R-ANS-017, R-ANS-047, and the
   sections "Mirror discovery" and the mirror settings (R-OCI-026, R-DEB-024, R-ANS-021), whose include patterns become
   `remote.mirror.include`.
@@ -4752,6 +4773,29 @@ whether the upstream has the name) would answer `404` for every blocked name; an
 [upstream_catalogue_api.go](../../internal/api/v1/upstream_catalogue_api.go), `guardText` and `upstreamPackageNoteText` of the tab
 ([remote-upstream.ts](../../web/src/app/features/repositories/upstream/remote-upstream.ts),
 [upstream-package.ts](../../web/src/app/features/repositories/upstream/upstream-package.ts)).
+
+**Revisited by [Q-CUR-282](#q-cur-282--a-readers-ask-asks-the-upstream-nothing-the-deciders-allow-checks-the-name) (2026-12-15):** a reader's
+ask no longer checks the upstream past the guard; the explicit act's check is the allow's.
+
+### Q-CUR-282 · A reader's ask asks the upstream nothing; the decider's allow checks the name
+
+Status: **Decided by the development agent on 2026-12-15** — selected from the options below; it stands until the owner objects.
+R-CUR-008, R-CUR-015. The check of an ask (Q-CUR-281) answered a reader `404` or `201` by whether the upstream has the name, past the
+search guard: in mode `onlyAllowed`, where a reader's lookup of a name not delivered asks the upstream nothing (Q-CUR-280), a reader who
+guessed names learned which a private upstream holds, and an ask for a blocked name sent it to the upstream's operator, with its
+examination's download after it (H-3688). One rule for one question, as for the lookup: an ask shows no more than the reader's lookup.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The ask checks the upstream only where the reader's lookup would (mode `allExceptBlocked`, a name the guard passes); a name the guard withholds is not examined either; the allow looks the subject up as the decider's act where no examination stored it (chosen) | The ask's answer is the same for any name; the check moves to the decider | No name a block protects leaves on a reader's act; an allow of a typo writes no rule that a later upstream package of that name would meet | A typo becomes an entry: the decider learns at the examination or at the allow; with `examineOnRequest` on, the examination tells the asker what the check told (H-3700) |
+| (b) As (a), and no examination of a reader's ask in mode `onlyAllowed` before a decider acts | Nothing reaches the upstream on a reader's act | Closes H-3700 too | The decider decides without verdicts, which Q-CUR-23 chose against; the switch `examineOnRequest` does this already where an upstream's names are confidential |
+| (c) Keep the check and answer `201` either way | One call | A typo is still found | The upstream is still asked on a reader's act; a blocked name still leaves |
+
+**Choice:** (a). Asks cost the upstream nothing more than their examination; the bounds that stay are 20 open entries per person and
+repository and the API's class `write` (R-API-016); the catalogue's budget per person no longer applies, since an ask spends no catalogue
+request. **Applied in the spec:** R-CUR-008, R-CUR-015. Code: `Check`, `CheckAllow` and `AskTx` of
+[requests.go](../../internal/remotecuration/requests/requests.go), `Withholds` of [the engine](../../internal/remotecuration/catalogue/catalogue.go),
+`catalogueLookup` of [wire_upstream_catalogue.go](../../internal/app/wire_upstream_catalogue.go).
 
 ### Q-CUR-200 · A switch shows the decision and writes a rule only where it departs from what is inherited
 

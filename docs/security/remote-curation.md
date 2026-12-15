@@ -44,12 +44,15 @@ who can make Quader download how much, and what is kept of content that no clien
   | the listing of a level | the level and each level above it | answered from what the repository holds, with the note `guarded` |
   | a lookup by exact name, its versions, a version's README | the name and each level above it | answered from what the repository holds, with the note `guarded`; never "the upstream has no such name" (Q-CUR-280) |
   | the link to a provider's site | not per term: the guard cannot see the typed text | the link carries no text wherever something can be protected (Q-CUR-279) |
-  | the check of an ask, a download ahead's preview | not asked: a person's explicit act | sent ([H-3688](#h-3688--the-check-of-an-ask-tells-the-asker-whether-the-upstream-has-a-name)) |
+  | a reader's ask for an allow | the name and each level above it | neither checked at the upstream nor examined; the ask answers `201` (Q-CUR-282) |
+  | the check of an allow, a download ahead's preview | not asked: a decider's explicit act | sent |
 
   A virtual repository's forwarded search and NuGet's remote search also withhold, in mode `onlyAllowed`, every term no allowing rule
   covers (`Routing.KeepsAway`); the catalogue does not, since a reader finds there what is not allowed yet and asks for it (R-CUR-009). A
-  download ahead's preview of a section and the check of an ask are not held back: each is a person's explicit act for what the rules
-  keep away (R-CUR-014, Q-CUR-281), and an ask's examination downloads the version from the upstream anyway. A block of part of a namespace (`acme/internal-*`) protects its names, not the namespace, which stays browsable.
+  download ahead's preview of a section and the check of an allow are not held back: each is a decider's explicit act for what the
+  rules keep away (R-CUR-014, Q-CUR-281). A reader's ask tells no more than the reader's lookup: in mode `onlyAllowed` it asks the
+  upstream nothing, in either mode nothing for a withheld name, and answers `201` whether the upstream has the name or not; the allow
+  checks it (Q-CUR-282). A block of part of a namespace (`acme/internal-*`) protects its names, not the namespace, which stays browsable.
 - With an upstream credential the catalogue shows what that credential sees: a private registry's packages to every signed-in reader of
   the repository in mode `allExceptBlocked`, and to its deciders in mode `onlyAllowed`
   ([H-1722](#h-1722--the-catalogue-shows-what-the-upstream-credential-sees)). In mode `onlyAllowed` a reader's search and levels list
@@ -208,9 +211,10 @@ What the tab Upstream shows of a package that is not stored (R-CUR-028): the fac
   fetched and no client downloaded: a layer another stored image shares stays (H-1842 closed on 2026-12-05).
 - Who removes it: the holders of `manage` and the administrator (a discard, a decline), and the task as `system:examination-cleanup`.
   A reader who asks for an allow starts an examination charged to the reader's own budget, at most one per entry it opens and 20 open
-  entries per repository.
+  entries per repository; none for a name the search guard withholds.
 - Who sees it: whoever reads the repository sees the stored version as not delivered, with its verdicts
-  ([H-1729](#h-1729--a-reader-learns-what-is-being-examined)).
+  ([H-1729](#h-1729--a-reader-learns-what-is-being-examined)), and the examination's row in the queue
+  ([H-3700](#h-3700--a-requests-examination-tells-the-asker-whether-the-upstream-has-the-name)).
 
 ## The link to a provider's own search
 
@@ -405,13 +409,13 @@ Live. A click carries the field's text to the site's operator from the person's 
 rules and the logs of Quader. What makes it real: a person who types an internal package's name into the field and then clicks the
 link, and an operator that logs searches per visitor.
 
-### H-3688 · The check of an ask tells the asker whether the upstream has a name
+### H-3700 · A request's examination tells the asker whether the upstream has the name
 
-Component: the check of an ask (`catalogueLookup.Exists` of [wire_upstream_catalogue.go](../../internal/app/wire_upstream_catalogue.go),
-`POST delivery-requests`, R-CUR-015). Subject: a reader of a remote in mode `onlyAllowed` whose upstream is private (a credential), and a
-remote with a block that protects an internal name. Live. The check asks the upstream for the name past the search guard, as a person's
-explicit act (Q-CUR-281), and answers `404` for a name the upstream does not have and `201` with a request for one it has: a reader who
-guesses names learns which exist in the private upstream, one request per guess, bounded by the catalogue's budget per person; an ask for
-a blocked name sends it to the upstream's operator. The versions are not answered. What makes it real: a private registry whose names are
-confidential to its deciders, and a person who asks for a blocked internal name.
+Component: the examination at once of a request (R-CUR-015, Q-CUR-23) and the queue's rows (R-CUR-012). Subject: a reader of a remote in
+mode `onlyAllowed` whose upstream is private (a credential), with `remote.delivery.examineOnRequest` on (the default). Live. The ask
+itself answers `201` for any name (Q-CUR-282), but its examination downloads what was asked, and its row or bulk in the queue, which
+the asker and every reader of the queue see, stores a version for a name the upstream has and fails with the class `upstream_not_found`
+for one it lacks; one guess per entry, at most 20 open entries per person and repository, each an audited entry the deciders see. A name the search
+guard withholds is not examined. Turning `examineOnRequest` off on such a remote closes it, at the cost of the verdicts before a
+decision. What makes it real: a private registry whose names are confidential to its deciders.
 

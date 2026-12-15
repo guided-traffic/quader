@@ -165,7 +165,9 @@ func TestR_CUR_014_AnExaminationIsStoredScannedAndNotDelivered(t *testing.T) {
 // TestR_CUR_015_ARequestIsExaminedAllowedOrDeclined: alice asks for a package; the newest version that is no prerelease is downloaded
 // for examination, charged to alice; lead's list shows the entry with alice and, after a client's refused request, the refusal; lead
 // allows it: the rule exists, the entry is allowed, a client fetches the examined tarball without an upstream request. A second entry
-// (a version) is declined with a reason and its examined tarball is gone; alice reads both states, carol sees none. About 6 s.
+// (a version) is declined with a reason and its examined tarball is gone; alice reads both states, carol sees none. Alice's asks for a
+// blocked name and for one the stub lacks are accepted without the stub being asked for the blocked one, and lead's allow of the
+// missing one is refused (Q-CUR-282). About 7 s.
 func TestR_CUR_015_ARequestIsExaminedAllowedOrDeclined(t *testing.T) {
 	r, rep := requestsEnv(t)
 	p := upstreamPackage(t, 2)
@@ -279,6 +281,37 @@ func TestR_CUR_015_ARequestIsExaminedAllowedOrDeclined(t *testing.T) {
 		}
 		if n := len(r.requestsList(rep, r.tokC, "")); n != 0 {
 			t.Errorf("carol sees %d entries, want none", n)
+		}
+	})
+	t.Run("R-CUR-015 alice's ask asks the upstream nothing; lead's allow of a name the upstream lacks allows nothing", func(t *testing.T) {
+		const blocked, absent = "quader-sw-blocked", "quader-sw-absent"
+		key := testenv.DefaultProject + "/" + rRemote
+		r.st.MustPutDeliveryRule(rep, r.tokL, key, testenv.PackageRule(blocked, "block"))
+		testenv.WaitFor(t, "the block in the snapshot", 15*time.Second, func() bool {
+			a := r.st.Do(rep, http.MethodPost, downloadsPath+"/delivery-rules/check", r.tokL, map[string]any{"name": blocked})
+			return a.Status == http.StatusOK && a.JSON(t)["reason"] == "blocked"
+		})
+		a := r.st.Do(rep, http.MethodPost, reqs, r.tokA, map[string]any{"name": blocked})
+		if e := a.JSON(t); a.Status != http.StatusCreated || e["examination"] != nil || e["examinationRefused"] == nil {
+			t.Errorf("alice's ask for a blocked name: %d %s, want 201, not examined, and why", a.Status, a.Body)
+		}
+		if n := r.stub.Counts().Documents(blocked); n != 0 {
+			t.Errorf("the blocked name was asked of the upstream %d times", n)
+		}
+		a = r.st.Do(rep, http.MethodPost, reqs, r.tokA, map[string]any{"name": absent})
+		if a.Status != http.StatusCreated {
+			t.Fatalf("alice's ask for a name the upstream lacks: %d %s, want 201", a.Status, a.Body)
+		}
+		id := a.JSON(t)["id"].(string)
+		d := r.st.Do(rep, http.MethodPost, reqs+"/"+id+"/allow", r.tokL, nil)
+		if d.Status != http.StatusNotFound || !strings.Contains(string(d.Body), "catalogue_not_found") || !strings.Contains(string(d.Body), "Nothing was allowed") {
+			t.Errorf("lead's allow of a name the upstream lacks: %d %s, want 404 catalogue_not_found", d.Status, d.Body)
+		}
+		if e := entryOf(r.requestsList(rep, r.tokL, ""), id); e == nil || e["state"] != "open" {
+			t.Errorf("the entry after the refused allow: %v, want open", e)
+		}
+		if r.st.Delivered(rep, r.tokL, key, absent, "") {
+			t.Error("the refused allow wrote a rule")
 		}
 	})
 }

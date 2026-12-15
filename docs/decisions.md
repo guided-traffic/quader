@@ -15359,10 +15359,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-150 questions on [spec/remote-curation.md](spec/remote-curation.md).
+151 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 150 questions</summary>
+<summary>Q-CUR: 151 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15516,6 +15516,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-279](spec/remote-curation.md#q-cur-279--a-sites-search-carries-the-typed-text-only-where-nothing-can-be-protected) | A site's search carries the typed text only where nothing can be protected | Decided by the development agent on 2026-12-14 | (a) Where the configuration can protect any term from the upstream (a package's or a section's block, an exclude pattern, a global claim under the remote refusal), the engine drops the site's parameter | — |
 | [Q-CUR-280](spec/remote-curation.md#q-cur-280--a-lookup-is-guarded-and-hides-from-a-reader-what-the-search-hides) | A lookup is guarded, and hides from a reader what the search hides | Decided by the development agent on 2026-12-15 | (a) The engine asks the guard of the name and each level above it, as of a level, and answers a withheld lookup, its versions and its README from what the repository holds; the API answers a reader's lookup of a package that is not delivered in `onlyAllowed` with its name and state, `note: notAllowed`, and asks the engine nothing | [ADR-585](#adr-585--the-catalogues-notes-are-codes-and-the-format-contract-drops-a-search-pages-note) |
 | [Q-CUR-281](spec/remote-curation.md#q-cur-281--the-explicit-act-passes-the-guard-and-the-notes-are-codes) | The explicit act passes the guard, and the notes are codes | Decided by the development agent on 2026-12-15 | (a) `Target.Explicit` (was `DownloadAhead`) marks a person's explicit act, a preview or an ask's check, which the guard passes; a page's `note` is a code (`guarded`, `notAllowed`) and `withheldNote` goes, the screen writes each sentence | [ADR-585](#adr-585--the-catalogues-notes-are-codes-and-the-format-contract-drops-a-search-pages-note) |
+| [Q-CUR-282](spec/remote-curation.md#q-cur-282--a-readers-ask-asks-the-upstream-nothing-the-deciders-allow-checks-the-name) | A reader's ask asks the upstream nothing; the decider's allow checks the name | Decided by the development agent on 2026-12-15 | (a) The ask checks the upstream only where the reader's lookup would (mode `allExceptBlocked`, a name the guard passes); a name the guard withholds is not examined either; the allow looks the subject up as the decider's act where no examination stored it | — |
 
 </details>
 

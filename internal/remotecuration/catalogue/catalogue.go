@@ -77,7 +77,7 @@ type Target struct {
 	Person string
 	// Explicit marks a person's explicit act that asks the upstream for what the rules keep from it, so the search guard holds back
 	// neither its listing of a level nor its lookup by name (Q-CUR-281): the preview of a download ahead (R-CUR-010, R-CUR-014) and the
-	// check of an ask for an allow, which starts the examination's download ahead (R-CUR-015).
+	// check of an allow (R-CUR-015, Q-CUR-282).
 	Explicit bool
 }
 
@@ -290,6 +290,12 @@ func (e *Engine) withheld(ctx context.Context, t Target, terms []string) (bool, 
 	return false, nil
 }
 
+// Withholds asks the search guard about a name as a lookup does, the name and every namespace it lies in (Q-CUR-280): the requests ask
+// it before an ask's examination, so that a reader's ask sends no name the guard protects (R-CUR-015, Q-CUR-282).
+func (e *Engine) Withholds(ctx context.Context, repoID int64, name string) (bool, error) {
+	return e.withheld(ctx, Target{RepoID: repoID}, levelTerms(discover.LevelRef{Path: []string{strings.TrimSpace(name)}}))
+}
+
 // siteText leaves the field's text out of the sites' searches where the configuration can protect a term from the upstream
 // (Q-CUR-279): the text goes from the person's browser, which the search guard cannot see, so a link opens the site's search empty
 // rather than with a name a block protects. A guard that cannot be read leaves the text out as well.
@@ -430,7 +436,7 @@ func (e *Engine) Package(ctx context.Context, t Target, name string, rq discover
 	return e.pkg(ctx, t, name, rq, discover.MaxVersionsOnPage)
 }
 
-// Versions reads one page of a package's versions of any size, for a preview that counts them (R-CUR-010) and the check of an ask
+// Versions reads one page of a package's versions of any size, for a preview that counts them (R-CUR-010) and the check of an allow
 // (R-CUR-015): a page of the bulk's bound, so that a document is read once where the format holds the list whole. Their targets are
 // Explicit; a name the guard withholds from another answers 404 catalogue_not_found where the repository holds nothing of it.
 func (e *Engine) Versions(ctx context.Context, t Target, name string, rq discover.VersionsRequest) (discover.PackageInfo, error) {

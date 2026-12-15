@@ -155,12 +155,21 @@ func (a *App) upstreamCatalogueAPI() v1.UpstreamCatalogueServices {
 	return out
 }
 
-// catalogueLookup is the requests' check of an ask against the upstream (requests.Lookup, R-CUR-015 "Asking"): the catalogue's lookup by
-// exact name, spent from the asker's budget; a version is looked for among the package's versions that hold its text. The ask is an
-// explicit act that starts its examination's download ahead, so the search guard does not hold the check back (Q-CUR-281).
+// catalogueLookup is the upstream catalogue as the requests use it (requests.Lookup, R-CUR-015, Q-CUR-282): the search guard of an ask,
+// and the check of a subject against the upstream, the catalogue's lookup by exact name spent from the caller's budget; a version is
+// looked for among the package's versions that hold its text. The check passes the guard (Q-CUR-281): the requests ask it for an allow,
+// the decider's act, and for a reader's ask only where the guard and the mode let the reader's own lookup through.
 type catalogueLookup struct{ a *App }
 
 var _ requests.Lookup = catalogueLookup{}
+
+func (l catalogueLookup) Withholds(ctx context.Context, repoID int64, name string) (bool, error) {
+	eng, err := l.a.upstreamCatalogue()
+	if err != nil {
+		return false, err
+	}
+	return eng.Withholds(ctx, repoID, name)
+}
 
 func (l catalogueLookup) Exists(ctx context.Context, repoID int64, name, version string) (bool, error) {
 	eng, err := l.a.upstreamCatalogue()

@@ -10286,15 +10286,17 @@ export interface paths {
         /**
          * Ask for an allow of a package or a version
          * @description Asks that a package (with its future versions) or one version be allowed in the repository (R-CUR-015): the subject in the
-         *     format's canonical forms (`422 invalid_name`, `422 invalid_version`); a subject the rules deliver answers `409 already_delivered`;
-         *     where the upstream catalogue is wired, a subject the upstream does not have `404 catalogue_not_found`. One open entry per subject:
+         *     format's canonical forms (`422 invalid_name`, `422 invalid_version`); a subject the rules deliver answers `409 already_delivered`.
+         *     The ask tells no more of the upstream than the caller's own lookup (Q-CUR-282): in mode `onlyAllowed`, and for a name the search
+         *     guard withholds, nothing is asked of the upstream and any well-formed name is accepted; in mode `allExceptBlocked` any other
+         *     subject the upstream does not have answers `404 catalogue_not_found`. One open entry per subject:
          *     the caller is added to it (`201`); a caller who asks in it already gets it unchanged (`200`). At most
          *     `proxy.delivery.open_requests_per_person` open entries per person and repository (`429 too_many_requests`). The first person of
          *     an entry starts its examination when the repository's `remote.delivery.examineOnRequest` is on: a download ahead of the version,
          *     or of the newest versions of a package that are no prereleases (`proxy.delivery.examine_versions_per_request`), charged to the
-         *     caller (R-CUR-010); a refusal by the caller's budget starts nothing and the entry says so in `examinationRefused`. Writes
-         *     `remote.request.created`. Needs `read` on the repository and no right to set its rules: a holder of `manage` or the system role
-         *     `admin` sets the rule instead (`403`).
+         *     caller (R-CUR-010); a refusal by the caller's budget, or a name the guard withholds, starts nothing and the entry says so in
+         *     `examinationRefused`. Writes `remote.request.created`. Needs `read` on the repository and no right to set its rules: a holder of
+         *     `manage` or the system role `admin` sets the rule instead (`403`).
          */
         post: operations["askDeliveryRequest"];
         delete?: never;
@@ -10326,9 +10328,11 @@ export interface paths {
          *     and starts the download at once: nothing more where the examination stored the version, which is delivered from that moment;
          *     else a download of the version asked, or of a package its newest version that is no prerelease; with `downloadEveryVersion` a
          *     bulk of every version within the bounds of `proxy.downloads`. A row of the examination that failed or was cancelled is started
-         *     again. An entry that is not open answers `409 conflict`. Writes `remote.request.allowed`. Needs what writing a rule needs:
-         *     `manage` on the repository or the system role `admin`; a system repository of the project `upstream` keeps the product's rules
-         *     (`409 managed_by_product`).
+         *     again. An entry that is not open answers `409 conflict`. Where the examination stored no version, the subject (the package for
+         *     `as: package`) is first looked up at the upstream, past the search guard, from the caller's catalogue budget: a subject the
+         *     upstream does not have answers `404 catalogue_not_found` and nothing is written (Q-CUR-282). Writes `remote.request.allowed`.
+         *     Needs what writing a rule needs: `manage` on the repository or the system role `admin`; a system repository of the project
+         *     `upstream` keeps the product's rules (`409 managed_by_product`).
          */
         post: operations["allowDeliveryRequest"];
         delete?: never;
@@ -50373,6 +50377,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
+            502: components["responses"]["BadGateway"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -50426,6 +50431,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
+            502: components["responses"]["BadGateway"];
             503: components["responses"]["Unavailable"];
         };
     };

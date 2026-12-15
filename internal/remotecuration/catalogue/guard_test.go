@@ -262,3 +262,23 @@ func TestR_CUR_008_ALookupOfANameTheGuardWithholdsIsAnsweredFromWhatTheRepositor
 		t.Errorf("R-CUR-028 the README of a withheld name the repository does not hold: %+v %v, want none", r, err)
 	}
 }
+
+// TestR_CUR_015_AnAskIsGuardedAsALookup: the guard of an ask asks about the name and every namespace it lies in, as a lookup does
+// (Q-CUR-280, Q-CUR-282), and sends nothing to the upstream. A fake format and a fake upstream in process; microseconds, no data.
+func TestR_CUR_015_AnAskIsGuardedAsALookup(t *testing.T) {
+	ctx := context.Background()
+	l := &fakeLender{}
+	e, asked := guardedEngine(t, &fakeCatalogue{}, l, "@acme")
+	if away, err := e.Withholds(ctx, 7, " @acme/secret "); err != nil || !away {
+		t.Errorf("a name in a protected scope: %v %v, want withheld", away, err)
+	}
+	if away, err := e.Withholds(ctx, 7, "left-pad"); err != nil || away {
+		t.Errorf("a name nothing protects: %v %v, want passed", away, err)
+	}
+	if want := []string{"@acme", "left-pad"}; !slices.Equal(*asked, want) {
+		t.Errorf("the guard was asked %q, want %q", *asked, want)
+	}
+	if gets, _ := l.totals(); gets != 0 {
+		t.Errorf("the guard sent %d requests to the upstream", gets)
+	}
+}

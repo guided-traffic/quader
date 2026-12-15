@@ -74,7 +74,7 @@ func (a *App) buildRequests() (*requests.Service, *retention.Service, error) {
 	}
 	req, err := requests.New(requests.Options{
 		Runner: db, Recorder: a.auditRecorder(), Rules: rules, Queue: q, Retention: ret, Settings: a.requestSettings,
-		// The upstream catalogue checks the subject of an ask (R-CUR-015, wire_upstream_catalogue.go).
+		// The upstream catalogue guards an ask and checks the subject of an allow (R-CUR-015, Q-CUR-282, wire_upstream_catalogue.go).
 		Lookup: catalogueLookup{a},
 	})
 	if err != nil {

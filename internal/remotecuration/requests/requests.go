@@ -54,9 +54,13 @@ func DefaultSettings() Settings {
 	return Settings{OpenPerPerson: 20, ExamineVersions: 1, MaxVersionsPerBulk: 10000, MaxBytesPerBulk: 100 << 30}
 }
 
-// Lookup checks that the upstream has a package (and a version) before an ask becomes an entry (R-CUR-015 "Asking": a typo cannot
-// become a request): the upstream catalogue's lookup by exact name. found false answers 404 catalogue_not_found.
+// Lookup is the upstream catalogue as the requests use it (R-CUR-015, Q-CUR-282): the search guard, and the lookup by exact name.
 type Lookup interface {
+	// Withholds reports whether the search guard keeps a name from the repository's upstream: a block, an exclude pattern or a global
+	// claim covers the name or a namespace it lies in (R-CUR-008, Q-CUR-280).
+	Withholds(ctx context.Context, repoID int64, name string) (bool, error)
+	// Exists reports whether the upstream has a package (and a version), spent from the caller's budget. It passes the guard: it is
+	// asked for a reader's ask only where the guard would let the reader's own lookup through, and for an allow, the decider's act.
 	Exists(ctx context.Context, repoID int64, name, version string) (found bool, err error)
 }
 
@@ -74,8 +78,7 @@ type Options struct {
 	Catalog *catalog.Registry
 	// Settings reads the bounds; nil is DefaultSettings.
 	Settings func() Settings
-	// Lookup is the catalogue's lookup; nil asks nothing (Q-CUR-145: until the catalogue is wired, the examination's download says
-	// whether the upstream has the subject).
+	// Lookup is the catalogue's guard and lookup; nil asks nothing and guards nothing (Q-CUR-145).
 	Lookup Lookup
 }
 
@@ -217,11 +220,16 @@ func (s *Service) canonical(format, name, version string) (string, string, error
 // Subject is what an ask names, in the format's canonical forms; Version "" is the package with its future versions.
 type Subject struct {
 	Name, Version string
+	// Withheld reports that the search guard keeps the name from the upstream: the ask sent it nowhere, and its examination does not
+	// start (Q-CUR-282).
+	Withheld bool
 }
 
 // Check reads an ask before it is written (R-CUR-015 "Asking"): the note's bound, the subject in the format's canonical forms (422
-// invalid_name, invalid_version), a subject the rules deliver (409 already_delivered), and the catalogue's lookup when one is wired
-// (404 catalogue_not_found). It holds no transaction, so the lookup's upstream call holds none either.
+// invalid_name, invalid_version), a subject the rules deliver (409 already_delivered), and the search guard. An ask tells the asker no
+// more of the upstream than the asker's own lookup would (Q-CUR-282): in mode onlyAllowed, and for a name the guard withholds, nothing is
+// asked of the upstream and any well-formed name becomes an entry; in mode allExceptBlocked the catalogue's lookup checks any other
+// subject (404 catalogue_not_found). It holds no transaction, so the lookup's upstream call holds none either.
 func (s *Service) Check(ctx context.Context, t Target, c Caller, in AskInput) (Subject, error) {
 	if c.PrincipalID == "" {
 		return Subject{}, errs.E(errs.Forbidden, errs.CodeForbidden, "Only a person or a service account can ask for an allow.")
@@ -240,17 +248,33 @@ func (s *Service) Check(ctx context.Context, t Target, c Caller, in AskInput) (S
 		return Subject{}, errs.E(errs.Conflict, errs.CodeAlreadyDelivered,
 			strings.TrimSpace(name+" "+version)+" is delivered by "+t.Repo.Name.String()+"; there is nothing to ask for.")
 	}
-	if s.o.Lookup != nil {
-		found, err := s.o.Lookup.Exists(ctx, t.id(), name, version)
-		if err != nil {
-			return Subject{}, err
-		}
-		if !found {
-			return Subject{}, errs.E(errs.NotFound, errs.CodeCatalogueNotFound,
-				"The upstream of "+t.Repo.Name.String()+" has no "+strings.TrimSpace(name+" "+version)+".")
-		}
+	sub := Subject{Name: name, Version: version}
+	if s.o.Lookup == nil {
+		return sub, nil
 	}
-	return Subject{Name: name, Version: version}, nil
+	if sub.Withheld, err = s.o.Lookup.Withholds(ctx, t.id(), name); err != nil {
+		return Subject{}, err
+	}
+	if sub.Withheld || t.Repo.Delivery().Mode() == rc.OnlyAllowed {
+		return sub, nil // a reader's lookup of this name asks the upstream nothing, so neither does the ask (Q-CUR-280)
+	}
+	if err := s.upstreamHas(ctx, t, name, version, ""); err != nil {
+		return Subject{}, err
+	}
+	return sub, nil
+}
+
+// upstreamHas asks the catalogue's lookup whether the upstream has a subject: 404 catalogue_not_found, with then, when it does not.
+func (s *Service) upstreamHas(ctx context.Context, t Target, name, version, then string) error {
+	found, err := s.o.Lookup.Exists(ctx, t.id(), name, version)
+	if err != nil {
+		return err
+	}
+	if !found {
+		return errs.E(errs.NotFound, errs.CodeCatalogueNotFound,
+			strings.TrimSpace("The upstream of "+t.Repo.Name.String()+" has no "+strings.TrimSpace(name+" "+version)+". "+then))
+	}
+	return nil
 }
 
 // Ask is [Service.Check] and [Service.AskTx] in a transaction of its own.
@@ -272,7 +296,8 @@ func (s *Service) Ask(ctx context.Context, t Target, c Caller, in AskInput, char
 // proxy.delivery.open_requests_per_person open entries in the repository (429 too_many_requests); one open entry per subject, the
 // person added to it. The first person of an entry starts its examination when the repository's remote.delivery.examineOnRequest is
 // on: a row of origin request of the version asked, or a bulk of the newest versions of a package (Q-CUR-141), charged to the asker by
-// charge. A refusal by the asker's budget, or by the bound of waiting rows, starts nothing and the entry says why (examination_refused).
+// charge. A refusal by the asker's budget, or by the bound of waiting rows, starts nothing and the entry says why (examination_refused);
+// so does a name the guard withholds, which the ask does not send to the upstream (Q-CUR-282).
 func (s *Service) AskTx(ctx context.Context, tx meta.Tx, t Target, c Caller, sub Subject, note string, charge Charge) (Asked, error) {
 	qs, err := queries(tx)
 	if err != nil {
@@ -312,6 +337,12 @@ func (s *Service) AskTx(ctx context.Context, tx meta.Tx, t Target, c Caller, sub
 	}
 	if !first || !t.examineOnRequest() {
 		return out, nil
+	}
+	if sub.Withheld {
+		// The guard keeps the name from the upstream: a reader's ask does not send it there; a decider's allow or download ahead does.
+		why := cut(t.Repo.Name.String()+" keeps "+name+" away from its upstream, so the request did not send it there.", MaxReason)
+		out.Entry.ExaminationRefused = &why
+		return out, qs.DeliveryRequestSetExaminationRefused(ctx, q.DeliveryRequestSetExaminationRefusedParams{ID: e.ID, Reason: why})
 	}
 	if err := s.examine(ctx, tx, qs, t, c, &out, charge); err != nil {
 		return Asked{}, err
@@ -447,9 +478,54 @@ type Allowed struct {
 	Bulk *queue.Bulk
 }
 
-// Allow is [Service.AllowTx] in a transaction of its own.
+// CheckAllow reads an allow before it is written (R-CUR-015 "Allow", Q-CUR-282): an open entry whose examination stored no version is
+// looked up at the upstream, as the decider's act that passes the guard, since a reader's ask was not; a subject the upstream does not
+// have answers 404 catalogue_not_found and nothing is allowed. An entry that is missing or not open is left to AllowTx's answer. It holds
+// no transaction while the lookup's upstream call runs.
+func (s *Service) CheckAllow(ctx context.Context, t Target, id string, in AllowInput) error {
+	if s.o.Lookup == nil {
+		return nil
+	}
+	if _, err := uuid.Parse(id); err != nil {
+		return nil //nolint:nilerr // AllowTx answers 404 for an ID of another form
+	}
+	var e Entry
+	var examined bool
+	err := s.o.Runner.InTx(ctx, func(tx meta.Tx) error {
+		qs, err := queries(tx)
+		if err != nil {
+			return err
+		}
+		var found bool
+		if e, found, err = firstEntry(qs.DeliveryRequestGet(ctx, q.DeliveryRequestGetParams{RepoID: t.id(), ID: id})); err != nil || !found {
+			return err
+		}
+		exams, err := qs.RemoteExaminationsOf(ctx, q.RemoteExaminationsOfParams{RepoID: t.id(), Name: e.Name, Version: e.VersionText()})
+		examined = len(exams) > 0
+		return err
+	})
+	if err != nil || !needsLookup(e, examined) {
+		return err
+	}
+	version := e.VersionText()
+	if in.AsPackage {
+		version = ""
+	}
+	return s.upstreamHas(ctx, t, e.Name, version, "Nothing was allowed.")
+}
+
+// needsLookup says that an allow asks the upstream first: an open entry whose examination stored nothing, which would prove the
+// upstream has the subject.
+func needsLookup(e Entry, examined bool) bool {
+	return e.ID != "" && e.State == rc.RequestOpen && !examined
+}
+
+// Allow is [Service.CheckAllow] and [Service.AllowTx], the latter in a transaction of its own.
 func (s *Service) Allow(ctx context.Context, t Target, c Caller, id string, in AllowInput) (Allowed, error) {
 	var out Allowed
+	if err := s.CheckAllow(ctx, t, id, in); err != nil {
+		return out, err
+	}
 	err := s.o.Runner.InTx(ctx, func(tx meta.Tx) error {
 		var err error
 		out, err = s.AllowTx(ctx, tx, t, c, id, in)

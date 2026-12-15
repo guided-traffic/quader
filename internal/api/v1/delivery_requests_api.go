@@ -263,21 +263,25 @@ func (s *Server) AllowDeliveryRequest(w http.ResponseWriter, r *http.Request, pr
 	_ gen.AllowDeliveryRequestParams,
 ) {
 	key := qname.Repo{Project: projectKey, Key: repoKey}
-	_, acc, repo, err := s.requestDecider(r.Context(), key)
+	ctx, acc, repo, err := s.requestDecider(r.Context(), key)
 	var in gen.DeliveryRequestAllowInput
 	var body []byte
 	if err == nil {
 		body, err = s.requestBody(w, r, &in, false)
 	}
+	input := requests.AllowInput{Note: strOf(in.Note)}
+	input.AsPackage = in.As != nil && *in.As == gen.DeliveryRequestAllowInputAsPackage
+	input.DownloadEveryVersion = in.DownloadEveryVersion != nil && *in.DownloadEveryVersion
+	t := requests.Target{Repo: repo}
+	if err == nil {
+		// The upstream is asked before the act's transaction, as the decider's act (Q-CUR-282); a replay finds the entry decided.
+		err = s.o.DeliveryRequests.Requests.CheckAllow(ctx, t, requestID.String(), input)
+	}
 	if err != nil {
 		httpserver.Problem(w, r, errs.Wrap(err, "api.allowDeliveryRequest"))
 		return
 	}
-	input := requests.AllowInput{Note: strOf(in.Note)}
-	input.AsPackage = in.As != nil && *in.As == gen.DeliveryRequestAllowInputAsPackage
-	input.DownloadEveryVersion = in.DownloadEveryVersion != nil && *in.DownloadEveryVersion
 	c := requestCaller(r)
-	t := requests.Target{Repo: repo}
 	dt := downloadTarget{ID: repo.NumericID(), Key: key, Format: repo.Format}
 	err = s.idem.Do(w, r, body, IdempotentOp{Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
 		got, err := s.o.DeliveryRequests.Requests.AllowTx(ctx, tx, t, c, requestID.String(), input)

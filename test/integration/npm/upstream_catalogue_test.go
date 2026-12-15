@@ -113,11 +113,8 @@ func TestR_CUR_009_TheRowsCarryTheRepositorysStateAndAReaderSeesWhatIsDelivered(
 			t.Fatalf("the Maintainer's search: %d %s", a.Status, a.Body)
 		}
 	})
-	t.Run("R-CUR-009 R-CUR-015 an ask is checked by the catalogue, and the Maintainer sees the open request on the hit", func(t *testing.T) {
+	t.Run("R-CUR-009 R-CUR-015 the Maintainer sees the open request on the hit", func(t *testing.T) {
 		reqs := downloadsPath + "/delivery-requests"
-		if a := r.st.Do(rep, http.MethodPost, reqs, r.tokA, map[string]any{"name": "no-such-package-anywhere"}); a.Status != http.StatusNotFound {
-			t.Fatalf("an ask for a name the upstream does not have: %d %s, want 404", a.Status, a.Body)
-		}
 		if a := r.st.Do(rep, http.MethodPost, reqs, r.tokA, map[string]any{"name": q.Name}); a.Status != http.StatusCreated {
 			t.Fatalf("alice's ask for %s: %d %s", q.Name, a.Status, a.Body)
 		}

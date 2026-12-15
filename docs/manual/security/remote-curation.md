@@ -53,9 +53,8 @@ refused package counts as not found in that member.
 > A Debian remote passes its upstream's signed indexes unchanged: APT lists every package and is refused only the download. A
 > virtual repository over the remote shows a filtered index ([Debian packages with APT](../formats/apt-packages.md)).
 
-Before **Only what is allowed** is saved, Quader names the stored packages no rule allows and offers, ticked, to allow them with every
-version, so they stay delivered. Back to **Everything except what is blocked**, every package no rule blocks is delivered again, and
-the allow rules stay.
+Before **Only what is allowed** is saved, Quader offers, ticked, to allow every stored package no rule allows, so it stays delivered.
+Back to **Everything except what is blocked**, the allow rules stay.
 
 ## The tab Upstream
 
@@ -74,7 +73,7 @@ the allow rules stay.
 The address keeps the search. When the registry cannot be asked, the tab says why and until when.
 
 Where only allowed packages are delivered, other readers see those and a count; one they look up that is not allowed offers only
-**Request every version**. A search, level or lookup naming what a block protects (`acme` of `acme/*`) is not sent to the registry.
+**Request every version**. A search, level, lookup or request naming what a block protects (`acme` of `acme/*`) is not sent to the registry.
 
 ### When the registry has no search
 
@@ -103,8 +102,8 @@ tags** finds a version by it. An image's tags are its versions.
 2. Select **Request** for a version, or **Request every version**, and say why you need it.
 3. Follow the request under **Your requests**: **Open**, **Allowed** or **Declined** with the reason. **Withdraw** takes back an open one.
 
-Quader usually downloads what you asked for at once, charged to your download budget, so it is scanned before anyone decides. It is
-delivered only once it is allowed.
+Quader usually downloads what you asked for at once, charged to your download budget, to scan it before anyone decides. It is delivered once it is
+allowed; an allow checks that the upstream has it.
 
 ## Allow and block
 
@@ -112,7 +111,7 @@ delivered only once it is allowed.
 
 | Control | What it does |
 |---|---|
-| **Requests** | Every open request with its notes, how often clients were refused, and what the examination found; **Allow…** writes a rule, **Decline…** takes a reason and discards what was fetched |
+| **Requests** | Every open request with its notes, its refusals of clients and what the examination found; **Allow…** writes a rule if the upstream has the package; **Decline…** takes a reason and discards what was fetched |
 | A version's switch | On delivers the version. Quader writes a rule only where your choice differs from the package's, and removes it when you switch back |
 | The package's switch | Decides every version without a setting of its own, future ones included; asks before it resets those |
 | **Limit versions…** | Delivers a range: from a version on, up to one (**included** or **below it**), or between two |
