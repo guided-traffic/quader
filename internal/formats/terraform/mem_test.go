@@ -44,6 +44,9 @@ type memStore struct {
 	remoteDocs func(path string) ([]byte, bool)
 	// itemProps reads the properties a storage hook set on an item (ModuleSubdirectory); nil reads none.
 	itemProps func(id int64) map[string]string
+	// liveItems reads the host's live files below a path prefix with their SHA-256 (LiveDigests, formattest.Host.LiveItems); nil reads
+	// none.
+	liveItems func(prefix string) map[string][32]byte
 	// versionOf names the generic id and the repository's qualified name of a stored version for DocFind, which the kit's WikiSearch
 	// case binds to its host; nil finds nothing.
 	versionOf func(repoID int64, name, ver string) (id int64, repo string, ok bool)
@@ -309,7 +312,7 @@ func (m *memStore) Sign(_ context.Context, _ int64, data []byte) ([]rows.Signatu
 	return out, nil
 }
 
-func (m *memStore) PutSignatures(_ context.Context, _ formats.Tx, repoID int64, name, ver string, sigs []rows.Signature, file bool) error {
+func (m *memStore) PutSignatures(_ context.Context, _ formats.Tx, repoID int64, name, ver string, sigs []rows.Signature, fileKey string) error {
 	want := m.signers()
 	if len(want) != len(sigs) {
 		return fmt.Errorf("the keys changed during the publish")
@@ -318,11 +321,33 @@ func (m *memStore) PutSignatures(_ context.Context, _ formats.Tx, repoID int64, 
 		if sig.Fingerprint != want[i] {
 			return fmt.Errorf("the keys changed during the publish")
 		}
-		if i > 0 || !file {
+		if sig.Fingerprint != fileKey && !m.signed(memKey(repoID, name, ver), sig.Fingerprint) {
 			m.putSignature(memKey(repoID, name, ver), sig)
 		}
 	}
 	return nil
+}
+
+// signed reports whether the version k holds a stored signature by the key fp.
+func (m *memStore) signed(k, fp string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	_, ok := m.signatures[k][fp]
+	return ok
+}
+
+// LiveDigests reads the host's live files (liveItems); nil reads none.
+func (m *memStore) LiveDigests(_ context.Context, _ formats.Tx, _ int64, paths []string) (map[string][]byte, error) {
+	out := map[string][]byte{}
+	if m.liveItems == nil {
+		return out, nil
+	}
+	for _, p := range paths {
+		if d, ok := m.liveItems(p)[p]; ok {
+			out[p] = d[:]
+		}
+	}
+	return out, nil
 }
 
 func (m *memStore) putSignature(k string, sig rows.Signature) {
@@ -458,6 +483,18 @@ func (m *memStore) promote() {
 			}
 		}
 	}
+}
+
+// signedByNext reports whether a stored signature by the next key's fingerprint exists.
+func (m *memStore) signedByNext() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, sigs := range m.signatures {
+		if _, ok := sigs[memNextFingerprint]; ok {
+			return true
+		}
+	}
+	return false
 }
 
 func (m *memStore) RecordPublished(context.Context, formats.Tx, rows.Published) error { return nil }

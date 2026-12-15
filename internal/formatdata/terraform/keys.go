@@ -170,11 +170,11 @@ func signWith(ring *secrets.KeyRing, id, sealed string, data []byte, now time.Ti
 	return sig, nil
 }
 
-// PutSignatures implements the port (R-TF-021, Q-TF-56, Q-TF-84): in the transaction of a publish or a copy, it holds the keys that sign
-// against a change and checks that the signatures were made with exactly those, then stores them: with file every one beyond the
-// publish's own (the first, its file), without every one. The keys changed between the signing and the commit answer 409: the publish or
-// the copy is sent again.
-func (s *Store) PutSignatures(ctx context.Context, tx meta.Tx, repoID int64, name, ver string, sigs []rows.Signature, file bool) error {
+// PutSignatures implements the port (R-TF-021, Q-TF-56, Q-TF-59, Q-TF-84): in the transaction of a publish, a copy or a restore, it holds
+// the keys that sign against a change and checks that the signatures were made with exactly those, then stores every one but that of
+// fileKey, whose signature is the version's file; one the version has stays. The keys changed between the signing and the commit answer
+// 409: the publish or the copy is sent again.
+func (s *Store) PutSignatures(ctx context.Context, tx meta.Tx, repoID int64, name, ver string, sigs []rows.Signature, fileKey string) error {
 	qs, err := txQueries(tx)
 	if err != nil {
 		return err
@@ -192,10 +192,10 @@ func (s *Store) PutSignatures(ctx context.Context, tx meta.Tx, repoID int64, nam
 		return errs.E(errs.Conflict, errs.CodeConflict,
 			"The repository's signing keys changed during the publish: send it again, and it is signed with the keys the repository has now.")
 	}
-	if file {
-		sigs = sigs[1:]
-	}
 	for _, sig := range sigs {
+		if sig.Fingerprint == fileKey {
+			continue
+		}
 		if _, err := qs.TerraformPutSignature(ctx, q.TerraformPutSignatureParams{
 			RepoID: repoID, Name: name, Version: ver, Fingerprint: sig.Fingerprint, Signature: sig.Signature,
 		}); err != nil {
@@ -203,6 +203,25 @@ func (s *Store) PutSignatures(ctx context.Context, tx meta.Tx, repoID int64, nam
 		}
 	}
 	return nil
+}
+
+// LiveDigests implements the port (R-TF-021): the SHA-256 of the live files at the paths, read in tx.
+func (s *Store) LiveDigests(ctx context.Context, tx meta.Tx, repoID int64, paths []string) (map[string][]byte, error) {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return nil, err
+	}
+	list, err := qs.ItemsAtPaths(ctx, q.ItemsAtPathsParams{RepoID: repoID, Paths: paths})
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string][]byte, len(list))
+	for _, it := range list {
+		if len(it.BlobSha256) > 0 {
+			out[it.Path] = it.BlobSha256
+		}
+	}
+	return out, nil
 }
 
 // sameSigners reports whether the signatures were made by the keys, in their order.

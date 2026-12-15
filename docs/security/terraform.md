@@ -286,7 +286,9 @@ another set of platforms, are `409` `terraform_version_exists`. Deleting the arc
 whole version and leaves a tombstone of the number; a tombstoned number is `409` `terraform_version_deleted` whatever the bytes, checked
 before the stored version, so a lock file or a pipeline that pins the number never gets other bytes under it. A version in the trash keeps
 its rows; restoring it brings the version back with its stored signature and clears its tombstone, and the purge of the trash deletes the
-rows and keeps the tombstone. There is no other way to clear a tombstone.
+rows and keeps the tombstone. A restore signs a provider version with the keys that sign now only when the live zips hold the digests
+its attributes name and the live `SHA256SUMS` is what they render, the bytes its publish already signed
+([Q-TF-59](../spec/formats/terraform.md#q-tf-59--the-promotion-waits-until-the-next-key-has-signed-every-live-version)). There is no other way to clear a tombstone.
 
 **The reindex.** `terraform-reindex` rebuilds the rows of modules from the stored archives' paths
 ([R-TF-011](../spec/formats/terraform.md)): it reads no archive, skips a tombstoned number and writes only what differs, so it cannot

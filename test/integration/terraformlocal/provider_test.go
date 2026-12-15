@@ -83,6 +83,13 @@ func providerParts(t *testing.T, sums bool, zips map[string][]byte) []providerPa
 // publishProvider sends the parts as one multipart publish of acme/inventory 0.3.0.
 func (e *env) publishProvider(token string, parts []providerPart) testenv.Answer {
 	e.t.Helper()
+	return e.publishProviderAs(token, providerName, parts)
+}
+
+// publishProviderAs sends the parts as one multipart publish of version 0.3.0 of the provider name, a namespace beside acme whose type
+// is inventory, as the parts' names say.
+func (e *env) publishProviderAs(token, name string, parts []providerPart) testenv.Answer {
+	e.t.Helper()
 	var buf bytes.Buffer
 	w := multipart.NewWriter(&buf)
 	for i, p := range parts {
@@ -99,7 +106,7 @@ func (e *env) publishProvider(token string, parts []providerPart) testenv.Answer
 	if err := w.Close(); err != nil {
 		e.t.Fatal(err)
 	}
-	return e.st.Do(e.r, http.MethodPut, providerBase+"upload/providers/"+providerName+"/0.3.0", token, buf.Bytes(),
+	return e.st.Do(e.r, http.MethodPut, providerBase+"upload/providers/"+name+"/0.3.0", token, buf.Bytes(),
 		"Content-Type", w.FormDataContentType())
 }
 

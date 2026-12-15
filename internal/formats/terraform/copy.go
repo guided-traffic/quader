@@ -211,7 +211,7 @@ func (c copied) store(ctx context.Context, tx formats.Tx) error {
 		return errs.E(errs.Conflict, errs.CodeConflict, c.display+" "+ver+" left the source while the copy ran; it is not copied.")
 	}
 	if len(sigs) > 0 {
-		if err := c.st.PutSignatures(ctx, tx, e.Target.ID, name, ver, sigs, false); err != nil {
+		if err := c.st.PutSignatures(ctx, tx, e.Target.ID, name, ver, sigs, ""); err != nil {
 			return err
 		}
 	}
@@ -219,33 +219,41 @@ func (c copied) store(ctx context.Context, tx formats.Tx) error {
 	return c.st.RecordPublished(ctx, tx, pub)
 }
 
-// provenSums renders the SHA256SUMS of a copied provider version from its copied zips' digests and checks it against the copied
-// SHA256SUMS and the version's platforms (Q-TF-84): the target signs nothing the source's publish did not seal.
+// provenSums checks a copied provider version's files with provenSums (Q-TF-84): the target signs nothing the source's publish did
+// not seal.
 func (c copied) provenSums(a providerAttributes) ([]byte, error) {
 	e := c.e
-	pr, _ := SplitProvider(e.Package)
-	rel := pr.Release(e.Version)
-	at := map[string]formats.CopiedItem{}
+	at := map[string][]byte{}
 	for _, it := range e.Items {
-		at[it.Target.Path] = it
+		at[it.Target.Path] = it.SHA256
 	}
-	notWhole := func(what string) error {
-		return errs.E(errs.Conflict, errs.CodeConflict, c.display+" "+e.Version+" is not whole in the source: "+what+"; it is not copied.")
-	}
-	zips := make(map[string][]byte, len(a.Platforms))
-	for _, p := range a.Platforms {
-		it, ok := at[ProviderFilePath(e.Package, e.Version, p.File)]
-		if !ok || hex.EncodeToString(it.SHA256) != p.SHA256 {
-			return nil, notWhole(p.File + " does not hold the bytes the version names")
-		}
-		zips[p.File] = it.SHA256
-	}
-	rendered := renderSHA256SUMS(zips)
-	sums, ok := at[ProviderFilePath(e.Package, e.Version, rel.SumsName())]
-	if d := sha256.Sum256(rendered); !ok || !bytes.Equal(d[:], sums.SHA256) {
-		return nil, notWhole("its SHA256SUMS is not what its zips' digests render")
+	rendered, fault := provenSums(e.Package, e.Version, a, at)
+	if fault != "" {
+		return nil, errs.E(errs.Conflict, errs.CodeConflict, c.display+" "+e.Version+" is not whole in the source: "+fault+"; it is not copied.")
 	}
 	return rendered, nil
+}
+
+// provenSums renders the SHA256SUMS of the provider version ver of pkg from the digests of the zips its attributes name and checks it
+// against the version's files, digests by their paths: every zip holds the bytes the version names, and the SHA256SUMS is what those
+// digests render. It answers the rendered SHA256SUMS, or what does not hold. A copy and a restore sign only what it answers (Q-TF-84,
+// Q-TF-59); nothing is read from the blobs.
+func provenSums(pkg, ver string, a providerAttributes, digests map[string][]byte) ([]byte, string) {
+	zips := make(map[string][]byte, len(a.Platforms))
+	for _, p := range a.Platforms {
+		d, ok := digests[ProviderFilePath(pkg, ver, p.File)]
+		if !ok || hex.EncodeToString(d) != p.SHA256 {
+			return nil, p.File + " does not hold the bytes the version names"
+		}
+		zips[p.File] = d
+	}
+	rendered := renderSHA256SUMS(zips)
+	pr, _ := SplitProvider(pkg)
+	sums, ok := digests[ProviderFilePath(pkg, ver, pr.Release(ver).SumsName())]
+	if d := sha256.Sum256(rendered); !ok || !bytes.Equal(d[:], sums) {
+		return nil, "its SHA256SUMS is not what its zips' digests render"
+	}
+	return rendered, ""
 }
 
 // publisherOfCopy is the principal the target's rows record as the version's publisher: the copy's actor, or nobody.

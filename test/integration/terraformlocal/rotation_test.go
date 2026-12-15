@@ -19,12 +19,15 @@ import (
 // that the creation queued signs the version with it, and its
 // signature verifies under the next key while the download answer still names the primary key. The promotion retires the old key,
 // erases its private key and records its event; from then on the download answer names the new key and points at its signature,
-// which verifies over the unchanged SHA256SUMS, and the same key cannot be imported again. After the rows of the version were lost, the job terraform-reindex rebuilds them from
-// the stored files, signature included, and the answer names the new key again (R-TF-011, R-TF-021).
+// which verifies over the unchanged SHA256SUMS, and the same key cannot be imported again. Two more provider versions, each with one zip
+// in the trash since before the import, are restored on the api replica: the one restored during the overlap holds the next key's
+// signature at once, so the promotion does not wait for it, and the one restored after the promotion is served under the new key at once;
+// neither restore queues terraform-reindex (Q-TF-59). After the rows of the versions were lost, the job terraform-reindex rebuilds them
+// from the stored files, signatures included, and the answer names the new key again (R-TF-011, R-TF-021).
 //
-// Integration, area terraformlocal: the two fixture zips of a few hundred bytes, an RSA-3072 key generated at the creation and one the
-// test generates for the import (a fresh one per run: a fingerprint Quader holds once is never imported again), three jobs; about 10 s
-// with the two replicas' start.
+// Integration, area terraformlocal: the two fixture zips of a few hundred bytes published as three providers, an RSA-3072 key generated
+// at the creation and one the test generates for the import (a fresh one per run: a fingerprint Quader holds once is never imported
+// again), three jobs; about 11 s with the two replicas' start.
 func TestR_TF_021_TheSigningKeyRotatesAndTheReindexRebuildsAProvider(t *testing.T) {
 	e := newEnv(t)
 	api := e.st.Start(t, testenv.ReplicaOptions{Name: "api-a", Role: "api"})
@@ -37,6 +40,27 @@ func TestR_TF_021_TheSigningKeyRotatesAndTheReindexRebuildsAProvider(t *testing.
 		t.Fatalf("the publish: %d %s", a.Status, a.Body)
 	}
 	old := e.st.Text(`SELECT k.fingerprint FROM tf_signing_keys k JOIN repositories r ON r.id = k.repo_id WHERE r.key = $1`, providerRepo)
+	// Two more providers of the same zips, each with its linux zip in the trash before the rotation starts.
+	const overlap, late = "beta/inventory", "gamma/inventory"
+	zipOf := func(name string) string { return "providers/" + name + "/0.3.0/" + providerRel + "linux_amd64.zip" }
+	for _, name := range []string{overlap, late} {
+		if a := e.publishProviderAs(e.tokAdmin, name, providerParts(t, false, nil)); a.Status != http.StatusCreated {
+			t.Fatalf("the publish of %s: %d %s", name, a.Status, a.Body)
+		}
+		if a := e.st.Do(api, http.MethodDelete, mgmt+"/items?path="+url.QueryEscape(zipOf(name)), e.tokAdmin, nil); a.Status != http.StatusNoContent {
+			t.Fatalf("the trash of %s: %d %s", name, a.Status, a.Body)
+		}
+	}
+	restore := func(name string) {
+		t.Helper()
+		a := e.st.Do(api, http.MethodPost, "/api/v1/trash-can/restorations", e.tokAdmin,
+			map[string]any{"source": map[string]string{"repository": project + "/" + providerRepo, "path": zipOf(name)}})
+		var res struct{ Restored, Skipped int }
+		if a.Status != http.StatusOK || json.Unmarshal(a.Body, &res) != nil || res.Restored != 1 || res.Skipped != 0 {
+			t.Fatalf("the restore of %s: %d %s", name, a.Status, a.Body)
+		}
+	}
+	reindexes := func() int64 { return e.st.Number(`SELECT count(*) FROM job WHERE kind = 'terraform-reindex'`) }
 	waitJob := func(kind string) {
 		t.Helper()
 		waitFor(t, "the job "+kind, 30*time.Second, func() bool {
@@ -80,6 +104,13 @@ func TestR_TF_021_TheSigningKeyRotatesAndTheReindexRebuildsAProvider(t *testing.
 		t.Errorf("the next key's signature: %d %q %v", sig.Status, signer, err)
 	}
 
+	// Restored during the overlap, after the job ran, a version holds the next key's signature at once: the promotion does not wait for it.
+	restore(overlap)
+	if n := e.st.Number(`SELECT count(*) FROM tf_signatures s JOIN repositories r ON r.id = s.repo_id WHERE r.key = $1 AND s.name = $2
+		AND s.fingerprint = $3`, providerRepo, overlap, next.Fingerprint); n != 1 || reindexes() != 0 {
+		t.Errorf("restored during the overlap: %d signatures by the next key, %d reindexes; want 1 and none", n, reindexes())
+	}
+
 	// The promotion.
 	if a := e.st.Do(api, http.MethodPost, mgmt+"/terraform/signing-keys/promote", e.tokAdmin, nil); a.Status != http.StatusOK ||
 		!strings.Contains(string(a.Body), `"state":"primary"`) {
@@ -94,6 +125,16 @@ func TestR_TF_021_TheSigningKeyRotatesAndTheReindexRebuildsAProvider(t *testing.
 	}
 	if id := e.download(t, providerBase, next.Fingerprint); id != next.Fingerprint {
 		t.Errorf("after the promotion the answer names %s, want the new key", id)
+	}
+	// Restored after the promotion, a version is served under the new key at once.
+	restore(late)
+	for _, name := range []string{overlap, late} {
+		if id := e.downloadOf(t, providerBase, name, next.Fingerprint); id != next.Fingerprint {
+			t.Errorf("%s after the promotion is served under %s, want the new key", name, id)
+		}
+	}
+	if n := reindexes(); n != 0 {
+		t.Errorf("%d reindexes after the restores, want none", n)
 	}
 	if a := e.st.Do(api, http.MethodPost, mgmt+"/terraform/signing-keys", e.tokAdmin, map[string]any{"privateKey": string(secret)}); a.Status != http.StatusConflict ||
 		!strings.Contains(string(a.Body), "terraform_key_in_use") {
@@ -125,7 +166,13 @@ func TestR_TF_021_TheSigningKeyRotatesAndTheReindexRebuildsAProvider(t *testing.
 // verifies the signature under the key the answer names and answers that key's fingerprint.
 func (e *env) download(t *testing.T, base, want string) string {
 	t.Helper()
-	d := e.st.Do(e.r, http.MethodGet, base+"v1/providers/"+providerName+"/0.3.0/download/linux/amd64", e.tokAdmin, nil)
+	return e.downloadOf(t, base, providerName, want)
+}
+
+// downloadOf is download of version 0.3.0 of the provider name.
+func (e *env) downloadOf(t *testing.T, base, name, want string) string {
+	t.Helper()
+	d := e.st.Do(e.r, http.MethodGet, base+"v1/providers/"+name+"/0.3.0/download/linux/amd64", e.tokAdmin, nil)
 	var doc struct {
 		ShasumsURL          string `json:"shasums_url"`
 		ShasumsSignatureURL string `json:"shasums_signature_url"`

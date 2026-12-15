@@ -45,10 +45,14 @@ type Store interface {
 	// primary key's first, then the next key's while a rotation runs. The private keys are opened for this call alone and never leave
 	// the data port.
 	Sign(ctx context.Context, repoID int64, data []byte) ([]rows.Signature, error)
-	// PutSignatures stores the signatures of a version in tx (Q-TF-56): with file, every one beyond the first, which the publish stores
-	// as its file; without, every one, as a copy has no such file (Q-TF-84). The keys that sign must still be those that made sigs; else
-	// it answers 409 and the publish or the copy is sent again.
-	PutSignatures(ctx context.Context, tx formats.Tx, repoID int64, name, ver string, sigs []rows.Signature, file bool) error
+	// PutSignatures stores the signatures of a version in tx (Q-TF-56) but the one by the key fileKey, whose signature the version holds
+	// as its publish's file: a publish names its primary key, a copy, which has no such file, "" (Q-TF-84), a restore the version's
+	// signer (Q-TF-59). A signature the version has stays as it is. The keys that sign must still be those that made sigs; else it
+	// answers 409 and the publish or the copy is sent again.
+	PutSignatures(ctx context.Context, tx formats.Tx, repoID int64, name, ver string, sigs []rows.Signature, fileKey string) error
+	// LiveDigests reads in tx the SHA-256 of the live files of a repository at the paths, by path; a path without one is absent. A restore
+	// proves a provider version's files with it before it signs them (R-TF-021).
+	LiveDigests(ctx context.Context, tx formats.Tx, repoID int64, paths []string) (map[string][]byte, error)
 	// CopyVersion writes the source's rows of a version, its files' and its documentation set under the target in tx (R-STOR-019,
 	// Q-TF-85); found is false when the source keeps no row of the version or the target keeps one already.
 	CopyVersion(ctx context.Context, tx formats.Tx, in rows.CopyInput) (found bool, err error)

@@ -151,7 +151,7 @@ func (f Format) commitProvider(ctx context.Context, tx formats.Tx, st Store, c f
 	if err := st.PutVersion(ctx, tx, p.row(c, at, rows.File{Name: p.lead, ItemID: c.Item.ID, SHA256: sum32(c.Digests.SHA256), Size: c.Size, H1: p.leadH1})); err != nil {
 		return err
 	}
-	if err := st.PutSignatures(ctx, tx, c.Repo.ID, pkgName, p.version, p.sigs, true); err != nil {
+	if err := st.PutSignatures(ctx, tx, c.Repo.ID, pkgName, p.version, p.sigs, p.signedBy); err != nil {
 		return err
 	}
 	if p.docs != nil {
@@ -304,9 +304,10 @@ func (f Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.Ite
 }
 
 // OnItemsRestored runs in the transaction that restored items from the trash (R-TF-011, storage.md R-STOR-022): the restored archive
-// brings its version back, so its tombstone goes and the version list names it again. A restored provider version queues the
-// repository's reindex: a promotion while it lay in the trash took every signature but its publish's (Q-TF-59), and the reindex adds
-// the primary key's, so the download answer names the key that signs now again (R-TF-021).
+// brings its version back, so its tombstone goes and the version list names it again. The job terraform-resign passes over a provider
+// version in the trash and a promotion takes every signature but its signer's (Q-TF-59): the restore signs the version with the keys
+// that sign now, as a copy signs (signRestored), so its download answer names the primary key at once (R-TF-021). A provider version it
+// cannot sign queues the repository's reindex instead.
 func (f Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	if e.Repo.Class != formats.Local {
 		return nil
@@ -319,24 +320,78 @@ func (f Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.It
 	if err != nil {
 		return err
 	}
-	provider := false
+	unproven := false
 	for _, name := range sortedKeys(groups) {
 		pkg, _, err := e.Packages.EnsureLocked(ctx, e.Repo, name, name)
 		if err != nil {
 			return err
 		}
+		var live []formats.VersionRow
 		for _, r := range groups[name] {
 			if err := st.ClearTombstone(ctx, tx, e.Repo.ID, name, r.version); err != nil {
 				return err
 			}
-			provider = provider || r.kind == rows.KindProvider
+			if r.kind != rows.KindProvider {
+				continue
+			}
+			if live == nil {
+				if live, err = e.Packages.Versions(ctx, pkg); err != nil {
+					return err
+				}
+			}
+			signed, err := signRestored(ctx, tx, st, e.Repo.ID, name, r.version, live)
+			if err != nil {
+				return err
+			}
+			unproven = unproven || !signed
 		}
 		if _, _, err := e.Packages.BumpRevision(ctx, pkg); err != nil {
 			return err
 		}
 	}
-	if !provider {
+	if !unproven {
 		return nil
 	}
 	return st.QueueReindex(ctx, tx, e.Repo.ID)
+}
+
+// signRestored signs the restored provider version ver of name with the keys that sign now, in the restore's transaction (R-TF-021,
+// Q-TF-59): its SHA256SUMS is rendered from the zips' digests its attributes name and must be what the live files hold (provenSums),
+// and every signature but its signer's is stored, one the version has staying as it is. Nothing is read from the blobs. It reports
+// false, signing nothing, for a version its live files do not prove and when the keys changed since the signing: the reindex takes it.
+func signRestored(ctx context.Context, tx formats.Tx, st Store, repoID int64, name, ver string, live []formats.VersionRow) (bool, error) {
+	var a providerAttributes
+	ok := false
+	for _, v := range live {
+		if v.Version == ver {
+			a, ok = providerAttributesOf(v.Attributes)
+		}
+	}
+	pr, isProvider := SplitProvider(name)
+	if !ok || !isProvider {
+		return false, nil
+	}
+	paths := []string{ProviderFilePath(name, ver, pr.Release(ver).SumsName())}
+	for _, p := range a.Platforms {
+		paths = append(paths, ProviderFilePath(name, ver, p.File))
+	}
+	digests, err := st.LiveDigests(ctx, tx, repoID, paths)
+	if err != nil {
+		return false, err
+	}
+	rendered, fault := provenSums(name, ver, a, digests)
+	if fault != "" {
+		return false, nil
+	}
+	sigs, err := st.Sign(ctx, repoID, rendered)
+	if err != nil {
+		return false, err
+	}
+	if err := st.PutSignatures(ctx, tx, repoID, name, ver, sigs, a.SignedBy); err != nil {
+		if errs.KindOf(err) == errs.Conflict {
+			return false, nil
+		}
+		return false, err
+	}
+	return true, nil
 }

@@ -61,8 +61,8 @@ func (s *Store) Reindex(ctx context.Context, tx meta.Tx, repoID int64, by string
 	return res.Job, !res.Created, nil
 }
 
-// QueueReindex queues the reindex of a repository in tx (R-TF-011): a restore from the trash queues it for the signatures a promotion
-// took from the restored version (R-TF-021). The kind coalesces, so a reindex that waits takes it with it and one that runs gets one
+// QueueReindex queues the reindex of a repository in tx (R-TF-011): a restore from the trash queues it for a provider version it could not
+// sign itself, whose live files do not prove it or whose keys changed while it signed (R-TF-021, Q-TF-59). The kind coalesces, so a reindex that waits takes it with it and one that runs gets one
 // queued behind it; unlike Reindex, a running job is no conflict.
 func (s *Store) QueueReindex(ctx context.Context, tx meta.Tx, repoID int64) error {
 	if s.o.Jobs == nil {

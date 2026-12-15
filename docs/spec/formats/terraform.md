@@ -614,8 +614,8 @@ provider version (TF-9); copy and move to another local repository (M8-11).
 
 - A deleted module or provider version goes to the trash with its items; its row leaves a tombstone (R-TF-003); the version lists stop
   naming it at the commit.
-- A restore from the trash brings the version back with its stored signature. A restored provider version queues the reindex, which
-  adds the signature of each key that signs now (R-TF-021).
+- A restore from the trash brings the version back with its stored signature, and a provider version gets the signature of each key that
+  signs now in the restore's transaction; one its live files do not prove queues the reindex, which adds them (R-TF-021).
 - The reindex (R-REPO-016) rebuilds the version rows from the stored items: digests, `h1:` hashes, platforms and protocols, and a
   module's README, read from its stored archive (R-TF-022, [Q-TF-72](#q-tf-72--a-version-stored-before-gets-its-readme-from-the-reindex)). A provider
   version is rebuilt only when its files prove it: its stored `SHA256SUMS` is what the zips' digests render, and its signature verifies
@@ -660,7 +660,7 @@ Acceptance criteria:
   purge of a retired repository of `upstream` deletes them with its content (R-REPO-067).
 - **Built** (TF-4, providers): the same hooks group a provider version's files (the zips, Quader's two files and the publisher's files)
   by package and version, so a delete of the version's folder or of one zip trashes the whole version and tombstones its number with the
-  kind `provider`; a restore brings the version back with its stored signature, which verifies while its key is stored. Tested at the
+  kind `provider`; a restore brings the version back with its stored signature and signs it with the keys that sign now (R-TF-021). Tested at the
   unit tier (the kit's change cases and `TestR_TF_006_AProviderVersionIsPublishedInOneRequest`), not in `terraformlocal`.
 - **Built** (TF-9, the provider reindex): after the modules, `terraform-reindex` walks the live items below `providers/` in path order,
   500 to a step, one version folder at a time ([reindex_providers.go](../../../internal/formatdata/terraform/reindex_providers.go)); the
@@ -1216,12 +1216,11 @@ stateDiagram-v2
 | Publish during the overlap | the upload of R-TF-006 | The version is signed by the primary and the next key (Q-TF-56). `signing-key.asc` serves both public keys. |
 | Promote | `POST …/signing-keys/promote` | Refused with `409` `terraform_resign_incomplete` while a live version lacks the next key's signature (Q-TF-59). Otherwise, in one transaction: the old primary becomes `retired` and its private key is erased, the next key becomes `primary`, and the stored signatures of every other key are deleted but a copied version's signature by its signer (Q-TF-84). |
 | Remove the next key | `DELETE …/signing-keys/{fingerprint}` (`204`) | Only the next key; its private key and its stored signatures are erased, the key is `retired`. The primary key leaves only by a promotion. |
+| Restore a version from the trash | `POST /api/v1/trash-can/restorations` (R-STOR-023) | The job and the promotion pass over a version in the trash, which keeps its publish's signature. The restore signs it with the keys that sign now in its transaction, so the answer names the primary key at once and a restore during the overlap holds no promotion back; a version whose live `SHA256SUMS` is not what its zips' digests render is signed with nothing and queues `terraform-reindex` (Q-TF-59). |
 
 - The download answer names the primary key when `tf_signatures` holds its signature of the version, with `shasums_signature_url` at the
   keyed name `<SHA256SUMS name>.<KEY ID>.sig`; otherwise the key of the publish with the canonical `.sig`. During the overlap that is
-  the old primary key; after the promotion it is the new one for every version the job signed. A version in the trash during the
-  promotion keeps only its publish's signature; its restore queues `terraform-reindex`, which adds the primary key's, and until that
-  job ran the answer names the publish's key (Q-TF-59).
+  the old primary key; after the promotion it is the new one for every version the job signed or a restore signed.
 - A copied version has no signature file: every signature of it is a row, its signer is the target's primary key at the copy, and its
   answer always names a keyed URL. The promotion keeps that key's row with the version, as the publish's file stays
   ([Q-TF-84](#q-tf-84--a-copied-provider-version-is-signed-with-the-targets-keys-every-signature-a-row)).
@@ -1246,13 +1245,21 @@ Acceptance criteria:
   [terraform_keys.go](../../../internal/api/v1/terraform_keys.go); the panel's section in
   [terraform-signing-keys.ts](../../../web/src/app/features/repositories/terraform-signing-keys.ts). Unit:
   `TestR_TF_021_TheStatesOfTheKeys`, `TestR_TF_021_TheResigningSignsOnlyWhatItChecked` (`internal/formatdata/terraform`),
-  `TestR_TF_021_TheDocumentsDuringARotation`, `TestR_TF_021_AVersionRestoredAfterAPromotionIsServedUnderTheNewKey`
+  `TestR_TF_021_TheDocumentsDuringARotation`, `TestR_TF_021_ARestoredVersionIsSignedWithTheKeysThatSignNow`
   (`internal/formats/terraform`), `TestR_TF_021_ARestoreQueuesTheReindexBehindARunningOne` (`internal/formatdata/terraform`), the
   panel's spec; integration:
   `TestR_TF_021_TheSigningKeyRotatesAndTheReindexRebuildsAProvider` of `terraformlocal` (on a replica of role `api`: an imported next
   key, the job, the promotion, the answers and signatures before and after, the refusals `terraform_key_unsupported`,
   `terraform_key_state` and `terraform_key_in_use`). The publish during the overlap is shown at the unit tier
   (`TestR_TF_021_TheDocumentsDuringARotation`), where both signatures of one publish are read back.
+- **Built** (LO-133, the restore signs): `OnItemsRestored` of [hooks.go](../../../internal/formats/terraform/hooks.go) signs a restored
+  provider version with `signRestored`: the `SHA256SUMS` rendered from the digests its attributes name, checked against the live files'
+  digests read in the transaction (`provenSums` of [copy.go](../../../internal/formats/terraform/copy.go), shared with the copy, and
+  `LiveDigests`), signed by `Sign` and stored by `PutSignatures` but the signer's; a version that is not proven, or whose keys changed
+  since the signing, queues `terraform-reindex`. Unit: `TestR_TF_021_ARestoredVersionIsSignedWithTheKeysThatSignNow` (after the
+  promotion, during the overlap, a `SHA256SUMS` that proves nothing); integration: the restores of
+  `TestR_TF_021_TheSigningKeyRotatesAndTheReindexRebuildsAProvider` (a version restored during the overlap and one after the
+  promotion, on the replica of role `api`, no reindex queued).
 
 ### R-TF-022 · What a module documents: its README, its inputs and outputs, its submodules and examples
 Priority: **P2** · Covers: quader-only
@@ -2110,9 +2117,19 @@ Status: **Decided by the development agent** (TF-9) — selected from the option
 | (a) `409` `terraform_resign_incomplete` while a live version lacks the next key's signature (chosen) | The count is a query of the promotion's transaction; the panel shows it and offers the job | None | After the promotion every answer names the new key; the retired key's private half can be erased at once | A promotion waits for the job |
 | (b) Promote at once; versions without the new signature keep naming the old key | The old key stays `primary`-like for some versions | None | No wait | Two keys in the answers for an unbounded time; the old private key cannot be erased |
 
-**Choice:** (a). A version in the trash is not counted; its restore after the promotion queues the reindex, which adds the primary
-key's signature, and until that job ran it is served under its publish's key.
+**Choice:** (a). A version in the trash is not counted; its restore signs it with the keys that sign now.
 **Applied in the spec:** R-TF-021.
+
+**Revised on 2026-12-15** (LO-133): the restore had queued the reindex, so a version restored after the promotion was served under its
+publish's retired key until the job ran, and one restored during the overlap held the promotion at `409` `terraform_resign_incomplete`.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) Sign in the restore's transaction as the copy signs (chosen) | The `SHA256SUMS` rendered from the digests the version's attributes name, checked against the live files' digests, signed with the keys that sign now; an unproven version queues the reindex | One RSA signature per key and restored version; one read of the version's items | The answer names the primary key when the restore answers; the promotion never waits for a restored version | A restore races a change of the keys: it then queues the reindex |
+| (b) An after-commit step | The signing after the restore's commit, narrowed to the restored versions and bounded | A step outside the transaction, its own failure path | None here: nothing is read from the blobs that would need a bound | A window in which the answer names the old key |
+| (c) Keep the queued reindex | Unchanged | A walk of the whole repository per restore | No new code | The answer names a retired key until the job ran; the overlap's promotion waits |
+
+**Choice:** (a). **Applied in the spec:** R-TF-021.
 
 ### Q-TF-42 · A remote's documents live 600 s and a missing version 300 s
 
