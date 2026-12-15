@@ -279,7 +279,7 @@ export class PackageDetailView {
   protected stateBadge(state: string | null): { readonly text: string; readonly cls: string } | null {
     const s = clamavState(state);
     if (!s) return null;
-    return { text: stateText(s), cls: s === 'in_use' ? 'ok' : s === 'files_removed' ? 'badge muted' : 'badge' };
+    return { text: stateText(s), cls: s === 'in_use' ? 'ok' : 'badge' };
   }
   /** How many rows are shown; a new search or sort starts again at one page. */
   protected readonly shownCount = linkedSignal({

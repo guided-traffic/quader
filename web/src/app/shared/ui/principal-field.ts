@@ -416,12 +416,14 @@ function placeList(popup: HTMLElement, anchor: HTMLElement): void {
     .chip-remove .material-icons {
       font-size: 1rem;
     }
+    /* The mark stands on the neutral fill of its chip or row, so it takes that badge's icon tone: the muted text tone is for the page
+       and was 1.4:1 on the dark scheme's grey chip (2026-12-15). */
     .mark {
       flex: none;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      color: var(--quader-text-muted);
+      color: var(--quader-badge-neutral-icon);
     }
     .chip .mark .material-icons {
       font-size: 1rem;

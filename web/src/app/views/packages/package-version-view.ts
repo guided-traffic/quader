@@ -1107,7 +1107,7 @@ export class PackageVersionView {
   protected readonly memberDigestsHeading = $localize`:@@clamav.member.digests:SHA-256 of each member`;
   /** The badge class of a version's state: the one in use is the positive one (R-UI-194). */
   protected stateClass(state: ClamavState): string {
-    return state === 'in_use' ? 'ok' : state === 'files_removed' ? 'badge muted' : 'badge';
+    return state === 'in_use' ? 'ok' : 'badge';
   }
 
   /**

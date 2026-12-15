@@ -52,7 +52,7 @@ import { versionCommands, versionsCommands } from '../../features/packages/packa
             @if (v.version === latest()) {
               <span class="badge" i18n="@@pkg.switch.latest">Latest</span>
             } @else if (v.prerelease) {
-              <span class="badge muted" i18n="@@pkg.badge.prerelease">Pre-release</span>
+              <span class="badge" i18n="@@pkg.badge.prerelease">Pre-release</span>
             }
             <!-- A deprecated, yanked or unlisted version says so here as in every list (R-API-085, Q-UI-1300, Q-UI-2016). -->
             <quader-deprecation-mark [deprecation]="v.deprecation" [yanked]="v.yanked" [unlisted]="v.unlisted" />
@@ -101,9 +101,6 @@ import { versionCommands, versionsCommands } from '../../features/packages/packa
     .item-version {
       min-inline-size: 0;
       overflow-wrap: anywhere;
-    }
-    .badge.muted {
-      color: var(--quader-text-muted);
     }
   `,
 })
