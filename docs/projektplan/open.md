@@ -806,8 +806,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    and `mirror_yield`, `metadata_changed` and the verdict areas lost their payloads the same way; Q-ARCH-1299) and LO-129 (a local or
    remote repository's gate preview counts and names only what the caller may read, as LO-5 made the virtual one: a caller with
    `repositories:read-config` and no read had seen every item; Q-SIG-504, H-3748 the release lists found).
-   **Nothing is in work:** the owner closed the session on 2026-12-15 ("Bitte dokumentiere alles und starte keine neuen Builder. Lass
-   die Arbeit landen und schließe die aktuellen Aufgaben ab."); the next session fills two slots from the plan's order. Planned from
+   **In work since the evening of 2026-12-15** (the owner: "Bitte setze zunächst die noch offenen Builder um und beginne danach mit
+   der nightly Aufgabe", [decisions.md](decisions.md#2026-12-15-evening--the-open-builders-then-the-nightly-the-agent-harness-from-0300)):
+   LO-130 with LO-131 and LO-81 with LO-41, two builders. Planned from
    the builders' reports, decided by the development agent on 2026-12-15: LO-127 (the well-known hosts of module sources offered as
    one-click further hosts) and LO-128 (a version fetched over plain `http://` carries a visible mark in its details, not only the
    reserved property), both from LO-112's report; LO-130 (the release lists name only releases the caller may read, H-3748) and LO-131

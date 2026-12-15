@@ -5,6 +5,20 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-15 evening · The open builders, then the nightly; the agent harness from 03:00
+
+The owner, starting the night's run: "Bitte kümmere dich nun um die verbleibenden Aufgaben aus docs/projektplan/plans/leftover-plan.md
+Die Agent Harness aus Quader ist noch nicht Teil der Aufgabe. Bitte setze zunächst die noch offenen Builder um und beginne danach mit
+der nightly Aufgabe. Ab 3 Uhr Nachts (Europe/Berlin) ist dann auch die Agent Harness zur Umsetzung freigegeben."
+
+- The leftover plan's build packages go first, two builders at a time (his "2 builder bitte" of the same day stands), in the plan's
+  order: data and security, correctness, CI and tests, screens, the documentation last. Small packages of one area go to one builder
+  together.
+- Then the nightly task of the morning's instruction (the entry below): once every push is released and no run is queued or running,
+  the development agent dispatches `performance.yml`, follows it and works its red legs; the packages that read a nightly (LO-11,
+  LO-57, LO-101) read that run.
+- From 03:00 Europe/Berlin on 2026-12-16 the agent harness ([agent-plan.md](plans/agent-plan.md), open.md §1 item 6) may be built.
+
 ## 2026-12-15 · The leftover sweep and its answers
 
 His instructions of the day: "Bitte nachdem alle pushen als Release gelandet sind und die ci des Projektes ohne Aufgaben ist, den
