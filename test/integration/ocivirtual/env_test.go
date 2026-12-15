@@ -49,13 +49,16 @@ const (
 	rTwo     = "docker-remotes" // virtual: hub-a, hub-b; no deploy target
 )
 
-// venv is one installation with the repositories above, two stubs, a reader and a writer.
+// venv is one installation with the repositories above, two stubs, a reader, a writer, a guest who reads docker and hub-a and not
+// docker-local, and an administrator.
 type venv struct {
 	t            *testing.T
 	st           *testenv.Stack
 	stubA, stubB *ocistub.Server
 	reader       string
 	writer       string
+	guest        string
+	admin        string
 	mu           sync.Mutex
 	tokens       map[string]cachedToken
 	rep          *testenv.Replica
@@ -68,6 +71,8 @@ type options struct {
 	plain bool
 	// autoClaim leaves the local repository its default, which claims the name of a first push (R-REPO-023).
 	autoClaim bool
+	// jobs runs the jobs in the replica (the role all), polled every 200 ms: a signature's check and its trust (R-SIG-011, R-SIG-008).
+	jobs bool
 }
 
 type cachedToken struct {
@@ -139,10 +144,12 @@ func newEnv(t *testing.T, o options) *venv {
 		e.st.Exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope) SELECT id, $1, 'manual', 'members' FROM repositories WHERE key = $2`, o.claim, rLocal)
 	}
 
-	rita, reader, writer := e.st.User("rita"), e.st.User("reader"), e.st.User("writer")
+	rita, reader, writer, guest := e.st.User("rita"), e.st.User("reader"), e.st.User("writer"), e.st.User("guest")
 	e.st.Bind("admin", rita)
+	e.admin = e.st.Token(rita, scope.Scope{Inherit: true, Admin: true})
 	e.reader = e.st.Token(reader, scope.Default())
 	e.writer = e.st.Token(writer, scope.Default())
+	e.guest = e.st.Token(guest, scope.Default())
 	all := []string{rLocal, rHubA, rHubB, rVirtual, rReverse, rTwo}
 	e.st.Policy("oci-readers", []string{"read"}, all, reader)
 	writes := []string{"read", "deploy", "delete"}
@@ -151,7 +158,12 @@ func newEnv(t *testing.T, o options) *venv {
 	}
 	e.st.Policy("oci-writers", writes, []string{rLocal, rVirtual, rReverse}, writer)
 	e.st.Policy("oci-writers-read", []string{"read"}, []string{rHubA, rHubB, rTwo}, writer)
-	e.rep = e.st.Start(t, testenv.ReplicaOptions{Name: "web-1", DialOverride: dial})
+	e.st.Policy("oci-guests", []string{"read"}, []string{rVirtual, rHubA}, guest)
+	ro := testenv.ReplicaOptions{Name: "web-1", DialOverride: dial}
+	if o.jobs {
+		ro.Role, ro.Env = "all", []string{"QUADER_JOBS_POLL_INTERVAL=200ms", "QUADER_SIGNATURES_GATE_DOWNLOAD_WAIT=1s"}
+	}
+	e.rep = e.st.Start(t, ro)
 	return e
 }
 

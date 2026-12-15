@@ -942,8 +942,9 @@ The kit's OCI signature cases set `RemoveSubject`: the DELETE of the image takes
 [signatures_fetch_test.go](../../internal/formats/oci/signatures_fetch_test.go), [signatures_follow_test.go](../../internal/formats/oci/signatures_follow_test.go);
 integration `ocilocal` [signatures_test.go](../../test/integration/ocilocal/signatures_test.go), `ociremote`
 [signatures_test.go](../../test/integration/ociremote/signatures_test.go) (a worker replica runs the job) and `ocivirtual`
-[signatures_test.go](../../test/integration/ocivirtual/signatures_test.go) (R-SIG-027: the referrers' union and the version's entry over two
-members that serve the image).
+[signatures_test.go](../../test/integration/ocivirtual/signatures_test.go) (R-SIG-027: a signature `cosign sign` leaves in the local member
+of an image the remote member serves, in the referrers' union, the version's entry, its gate and a pull's, for a caller who reads that
+member and for one who does not).
 
 ## An image's facts (R-OCI-039 to R-OCI-041)
 

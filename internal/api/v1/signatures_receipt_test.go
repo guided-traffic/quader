@@ -70,7 +70,7 @@ func TestR_SIG_055_QuadersReceiptInTheSignaturesAnswers(t *testing.T) {
 	answer := func(t *testing.T, st *fakeSigStore) map[string]any {
 		t.Helper()
 		_, in, _ := sigFixture()
-		out, err := (&Server{}).versionSignatureReport(context.Background(), sv(st), in, nil, nil)
+		out, err := (&Server{}).versionSignatureReport(context.Background(), sv(st), in, nil, sigReads{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -151,7 +151,7 @@ func TestR_SIG_055_QuadersReceiptInTheSignaturesAnswers(t *testing.T) {
 			}
 			return items.Item{ID: 42, Digest: tgz}, true, nil
 		}
-		out, err := (&Server{}).versionSignatureReport(context.Background(), sv(st), in, nil, lookup)
+		out, err := (&Server{}).versionSignatureReport(context.Background(), sv(st), in, nil, sigReads{item: lookup})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -161,7 +161,7 @@ func TestR_SIG_055_QuadersReceiptInTheSignaturesAnswers(t *testing.T) {
 			}
 		}
 		st.receiptPending = nil
-		if out, _ = (&Server{}).versionSignatureReport(context.Background(), sv(st), in, nil, lookup); out.Repositories[0].ReceiptPending {
+		if out, _ = (&Server{}).versionSignatureReport(context.Background(), sv(st), in, nil, sigReads{item: lookup}); out.Repositories[0].ReceiptPending {
 			t.Error("a receipt that is not queued is named as waiting")
 		}
 	})

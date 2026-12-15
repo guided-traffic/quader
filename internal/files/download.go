@@ -236,11 +236,18 @@ func (s *Service) serveOf(ctx context.Context, c Caller, repoKey qname.Repo, add
 func (s *Service) gateMembers(ctx context.Context, c Caller, v repository.Repository, path string) []sgate.Repo {
 	var out []sgate.Repo
 	for _, m := range v.Members() {
-		if ok, err := c.mayReadThrough(ctx, v, m, path, s.classify(m, path, false), authz.KindArtifact); err == nil && ok {
+		if ok, err := s.ReadsThrough(ctx, c, v, m, path); err == nil && ok {
 			out = append(out, GateRepo(m))
 		}
 	}
 	return out
+}
+
+// ReadsThrough reports whether the caller may read the path of the member m through the virtual repository v, asked without an audit
+// event: a member whose attachments v's signature gate and v's entry of a version's signatures read, whether or not it holds the path
+// (signatures.md R-SIG-027, R-SIG-065, Q-SIG-500).
+func (s *Service) ReadsThrough(ctx context.Context, c Caller, v, m repository.Repository, path string) (bool, error) {
+	return c.mayReadThrough(ctx, v, m, path, s.classify(m, path, false), authz.KindArtifact)
 }
 
 // Hold is what a download of the stored file at the path of the repository would answer the caller now (sgate.Serve.Hold, formats/oci.md

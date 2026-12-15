@@ -22,7 +22,7 @@ Without a badge the details say **Not checked yet** (seconds), **Scheme not supp
 (npm's, nuget.org's countersignature) reads "Origin confirmed by registry" and never carries the badge.
 
 The tab **Signatures** names where the artifact came from, then each signature with its signer, time, certificate, anchor and, for an
-attestation, its CI job (**Published from**). Each repository is listed apart: a signature in one says nothing of another.
+attestation, its CI job (**Published from**). Each repository is listed apart, a virtual one with every member you may read.
 
 | Format | What is checked |
 |---|---|

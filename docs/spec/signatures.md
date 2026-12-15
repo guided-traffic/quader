@@ -303,7 +303,8 @@ CREATE INDEX signature_attachments_repo_name ON signature_attachments (repo_id, 
   carries nothing: the measurement's defect 3, where discovery's empty batch of an Ansible archive removed the signature posted for it.
   npm's provenance bundle of a publish is stored beside its tarball and attached `sibling`, the signature file its gate judges it as.
 - What a reader sees of a subject is the attachments of the repositories it may read: the addressed repository and, for a virtual
-  repository, the members that serve the subject to the caller (R-SIG-027 and the format sections).
+  repository, every member the caller may read the subject through, whether or not that member holds it (R-SIG-027,
+  [Q-SIG-500](#q-sig-500--a-virtual-repository-reads-the-attachments-of-every-member-the-caller-reads)).
 
 Acceptance criteria:
 
@@ -1414,18 +1415,35 @@ Priority: **P1** · Covers: BEYOND-015
 
 - The referrers of a virtual repository stay the union of its members' (R-OCI-027, Q-OCI-161); the tags list stays the union and holds
   attachment tags.
-- The version page of an image through a virtual repository shows the attachments of the members that serve the image to the caller, in
-  the scope of the virtual repository's project (R-SIG-008).
+- The version page of an image through a virtual repository shows the attachments of every member the caller may read the image
+  through, in the scope of the virtual repository's project (R-SIG-008), and the virtual repository's gate on the page reads the same
+  ([Q-SIG-500](#q-sig-500--a-virtual-repository-reads-the-attachments-of-every-member-the-caller-reads)).
 - The background fetch runs at the remote member that stored the manifest.
 
-A member that holds an attachment of the digest and does not serve the image adds it to the referrers' union, not to the version's
-entry: the entry reads the members that hold the version.
+`cosign sign` through a virtual repository with a local deploy target leaves the signature in the local member and the image in the
+remote member that serves it. For each caller, the referrers' union, the version's entry, its gate and a pull's gate read the same
+members:
 
-Acceptance criteria: integration (area `ocivirtual`, `TestR_SIG_027_AVirtualRepositoryShowsTheAttachmentsOfEveryMemberThatServesTheImage`,
-about 4 s, 12 KiB): an image `hub-a` stores with two referrers through the virtual repository `docker`, and the same image in
-`docker-local` with a cosign signature of its digest; the referrers through `docker` are the union of both members', and `docker`'s entry
-in the version's signatures answer lists both members' attachments. Nothing new on the wire: the union of R-OCI-027 holds, and a remote
-member's fill queues its own fetch.
+| What | Reads the members | Member that holds only the signature |
+|---|---|---|
+| Referrers through the virtual repository (R-OCI-027) | the caller may use for the path | in the union |
+| The virtual repository's entry of the version | that hold the version, for its subjects; the caller may read the version's paths through, for the attachments | listed under its name; `members` names the holders |
+| Its gate on the page (R-SIG-073) and at a pull (R-SIG-065) | the caller may read the path through | a trusted signature there passes the image |
+
+A caller who may read the virtual repository and not that member sees the signature nowhere, and the gate refuses the image for them
+as it refuses an unsigned one.
+
+Acceptance criteria: integration (area `ocivirtual`,
+`TestR_SIG_027_AVirtualRepositoryShowsAndGatesTheAttachmentsOfEveryMemberTheCallerReads`, about 4 s, 12 KiB, a key made in the test):
+an image `hub-a` (its background fetch off) stores with two referrers through the virtual repository `docker`, and a cosign signature of its digest, made with
+a key the installation trusts, pushed through `docker` into `docker-local`, which never holds the image; `docker`'s gate on. For the
+reader, who reads every member, the referrers through `docker` are both members', `docker`'s entry lists `docker-local`'s signature
+beside `hub-a`'s referrers and names `hub-a` as its member, its gate passes by that signature, and a pull of the tag is served; for the
+guest, who reads `docker` and `hub-a` and not `docker-local`, the signature is in none of them, the gate refuses and the pull is
+refused. Unit (`internal/api/v1`, `TestR_SIG_027_AVirtualEntryReadsEveryMemberTheCallerReadsTheVersionThrough`, milliseconds): the entry
+asks about the members that do not hold the version at its paths and reads the attachments of those the caller reads them through.
+Built: `attachedMembers` of [signatures_views.go](../../internal/api/v1/signatures_views.go), decided by `files.Service.ReadsThrough`, the
+question the download's gate asks.
 
 ### R-SIG-028 · npm: registry signatures, the keys endpoint, provenance and the attestations endpoint
 Priority: **P1** · Covers: BEYOND-021, PKG-NPM-024
@@ -3954,7 +3972,8 @@ Built (package 2 of stage 3): the six operations in `api/openapi.yaml` (`preview
 [signatures_gate_releases.go](../../internal/api/v1/signatures_gate_releases.go), with [Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself);
 [signatures_gate.go](../../internal/api/v1/signatures_gate.go), [signatures_gate_lists.go](../../internal/api/v1/signatures_gate_lists.go)) and
 the members ([signatures_gate_members.go](../../internal/api/v1/signatures_gate_members.go)). Where it deviates or adds: each member is what
-the repository's own gate decides now, a virtual repository's over the members that hold the version for the caller; a member's own gate is in
+the repository's own gate decides now, a virtual repository's over the files of the members that hold the version for the caller, with the
+attachments of every member the caller reads them through ([Q-SIG-500](#q-sig-500--a-virtual-repository-reads-the-attachments-of-every-member-the-caller-reads)); a member's own gate is in
 its own entry ([Q-SIG-203](#q-sig-203--the-members-refused-and-gate-are-each-repositorys-own-gate)); a version is refused when one of its
 artifacts is, pending when one is, and in the version list when the gate of one repository that holds it for the caller refuses it there
 ([Q-SIG-203](#q-sig-203--the-members-refused-and-gate-are-each-repositorys-own-gate)); `refusedReason` is absent, not null, while the artifact
@@ -8069,6 +8088,32 @@ flowchart LR
 signed index that names a file by its digest. **Applied in the spec:** R-SIG-002, R-SIG-026, R-SIG-063, formats/terraform.md R-TF-016.
 Code: [signatures.go](../../internal/formats/terraform/signatures.go), the upstream keys of
 [checks.go](../../internal/signatures/store/checks.go). Closes H-3041 (2026-12-14).
+
+### Q-SIG-500 · A virtual repository reads the attachments of every member the caller reads
+
+Status: **Decided by the development agent on 2026-12-15** in building package SW-49; it stands until the owner objects.
+
+Context: `cosign sign` through a virtual repository with a local deploy target stores the signature in the local member, which does not
+hold the image its remote member serves. Measured on chain 29 (`ocivirtual`, the case of R-SIG-027 before this change, the signature
+trusted, `docker`'s gate on): the referrers through `docker` listed it; `docker`'s entry of the version did not, and its gate there
+answered `refused`, `missing`, while the reader's pull of the tag was served, because the download's gate reads every member the caller
+reads (R-SIG-065) and the entry read the members that hold the version. For the guest, who reads `docker` and `hub-a` and not
+`docker-local`, all four left the signature out and refused.
+
+| Option | Reader of the virtual repository and the local member | Reader of the virtual repository and not the local member |
+|---|---|---|
+| (a) The entry and its gate read every member the caller may read the version's paths through, as the download's gate does (chosen) | Sees the signature, the page's gate and the pull pass | Sees none, the page's gate and the pull refuse; `cosign verify` through the virtual repository finds none either |
+| (b) Every member regardless of the caller, for the gates only | As (a) | The gate passes on a signature the reader can neither see on the page nor fetch through the referrers, so `cosign verify` fails on an image the gate called verified; the download's gate (R-SIG-065) changes with it, and its verdict names a signature the page withholds |
+| (c) No change, recorded as a gap | The page lists no signature and its gate says refused while the pull is served | As (a) |
+
+**Choice:** (a). **Rationale:** the signature verifies against the anchors whichever member stores it, and once it is stored Quader's
+members and permissions decide who reads it (CLAUDE.md, "A remote's restrictions end where the data is stored"). A verdict that differs
+per caller is R-SIG-065's rule already; what was wrong was one reader of it that asked fewer members. (a) makes the page, its gate, the
+referrers and the pull agree for every caller, and changes no answer of the download. A member counts for the entry when the caller may
+read each path of the version through the virtual repository (its files', an image's manifest by digest), the question
+`files.Service.ReadsThrough` answers for the download; `members` still names the members that hold the version. **Applied in the spec:**
+R-SIG-004, R-SIG-027, R-SIG-073. Code: `attachedMembers` of [signatures_views.go](../../internal/api/v1/signatures_views.go). Record:
+[ADR-616](../decisions.md#adr-616--a-virtual-repository-reads-the-attachments-of-every-member-the-caller-reads).
 
 ## What this does not cover
 

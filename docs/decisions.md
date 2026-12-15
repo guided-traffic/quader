@@ -13617,6 +13617,30 @@ function as it was.
 
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-027, Q-ARCH-1297; [ha-and-helm.md](spec/ha-and-helm.md) Q-HA-565.
 
+### ADR-616 · A virtual repository reads the attachments of every member the caller reads
+
+**Status:** Decided by the development agent on 2026-12-15 while building SW-49
+([Q-SIG-500](spec/signatures.md#q-sig-500--a-virtual-repository-reads-the-attachments-of-every-member-the-caller-reads)) — it stands
+until the owner objects.
+
+**Context.** `cosign sign` through a virtual repository with a local deploy target leaves the signature in the local member and the image
+in the remote member that serves it. The referrers' union and the download's gate read every member the caller reads; the version's entry
+and its gate read the members that hold the version. Measured: the entry listed no signature and its gate said refused, while the same
+reader's pull was served.
+
+**Decision.** A virtual repository's entry of a version reads the subjects of the members that hold it and their attachments in every
+member the caller may read each path of the version through (`files.Service.ReadsThrough`, the download's question); its gate on the page
+reads the same members. `members` names the holders.
+
+**Consequences.** The page, its gate, the referrers and the pull agree for every caller; a caller who does not read the member sees the
+signature nowhere and is refused. A virtual entry costs one resolution of the caller's access and one decision per member and path, in
+memory, and the attachments' read takes the members as one more set of repositories.
+
+**Alternatives considered.** Every member regardless of the caller for the gates: a pass on a signature the reader cannot see or fetch
+to verify. No change: the page contradicts the pull.
+
+**Spec:** [signatures.md](spec/signatures.md) R-SIG-004, R-SIG-027, R-SIG-073, Q-SIG-500.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -17806,10 +17830,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-250 questions on [spec/signatures.md](spec/signatures.md).
+251 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 250 questions</summary>
+<summary>Q-SIG: 251 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18063,6 +18087,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-497](spec/signatures.md#q-sig-497--a-record-that-names-an-objects-scheme-more-exactly-renames-it-and-checks-it-anew) | A record that names an object's scheme more exactly renames it and checks it anew | Decided by the development agent on 2026-12-13 in building package OC-13 | (a) An order of exactness: a known scheme over `unknown`, `notation-cose` over `notation-jws`, never back. A record that names more renames the object in its upsert; every signature of it is `pending` without its verdict and trust rows, due at once at the record's priority, attempts anew, an arrival counted; the rows the record names take its role; a verdict of the old scheme is not written over it | — |
 | [Q-SIG-498](spec/signatures.md#q-sig-498--a-restored-signature-files-attachment-comes-back-with-it-hiding-a-trashed-carrier-stays-open) | A restored signature file's attachment comes back with it; hiding a trashed carrier stays open | Decided by the development agent on 2026-12-14 in building package M8-P2 | (a) The restore brings the row back as it is; the readers skipping a trashed carrier is a change of its own | — |
 | [Q-SIG-499](spec/signatures.md#q-sig-499--terraform-a-remotes-upstream-signature-is-a-registry-signature-of-the-sha256sums-that-covers-its-zips) | Terraform: a remote's upstream signature is a registry signature of the SHA256SUMS that covers its zips | Decided by the development agent on 2026-12-14 in building package FC-25 | (a) The signature is one of the role `registry` with the stored `SHA256SUMS` as its subject; the zip is covered by that `SHA256SUMS` in the panel (`formats.SignatureCoverage`) and at the gate; the integrity check takes the download answer's keys | — |
+| [Q-SIG-500](spec/signatures.md#q-sig-500--a-virtual-repository-reads-the-attachments-of-every-member-the-caller-reads) | A virtual repository reads the attachments of every member the caller reads | Decided by the development agent on 2026-12-15 in building package SW-49 | (a) The entry and its gate read every member the caller may read the version's paths through, as the download's gate does | [ADR-616](#adr-616--a-virtual-repository-reads-the-attachments-of-every-member-the-caller-reads) |
 
 </details>
 

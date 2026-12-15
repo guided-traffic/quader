@@ -61,7 +61,7 @@ func TestR_SIG_034_VersionSignatures(t *testing.T) {
 	}
 	t.Run("R-SIG-034 each repository that holds the version answers its own attachments, judged in its project's scope", func(t *testing.T) {
 		st, in, _ := sigFixture()
-		out, err := (&Server{}).versionSignatureReport(context.Background(), sv(st), in, nil, nil)
+		out, err := (&Server{}).versionSignatureReport(context.Background(), sv(st), in, nil, sigReads{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -101,12 +101,12 @@ func TestR_SIG_034_VersionSignatures(t *testing.T) {
 	t.Run("R-SIG-034 repository= answers only that repository, 404 for one that does not hold the version", func(t *testing.T) {
 		st, in, _ := sigFixture()
 		only := qname.Repo{Project: "web", Key: "npm-all"}
-		out, err := (&Server{}).versionSignatureReport(context.Background(), sv(st), in, &only, nil)
+		out, err := (&Server{}).versionSignatureReport(context.Background(), sv(st), in, &only, sigReads{})
 		if err != nil || len(out.Repositories) != 1 || out.Repositories[0].Repository != "web/npm-all" {
 			t.Fatalf("%v %+v", err, out)
 		}
 		other := qname.Repo{Project: "api", Key: "npm-local"}
-		if _, err := (&Server{}).versionSignatureReport(context.Background(), sv(st), in, &other, nil); err == nil {
+		if _, err := (&Server{}).versionSignatureReport(context.Background(), sv(st), in, &other, sigReads{}); err == nil {
 			t.Fatal("a repository that does not hold the version was answered")
 		}
 	})
@@ -123,7 +123,7 @@ func TestR_SIG_034_VersionSignatures(t *testing.T) {
 			}
 			return items.Item{ID: 71, Kind: items.KindFile, Digest: tgz, Path: path}, true, nil
 		}
-		out, err := (&Server{}).versionSignatureReport(context.Background(), sv(st), in, nil, lookup)
+		out, err := (&Server{}).versionSignatureReport(context.Background(), sv(st), in, nil, sigReads{item: lookup})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -155,7 +155,7 @@ func TestR_SIG_034_VersionSignatures(t *testing.T) {
 			topo: sigTopology(),
 		}
 		st.views = []signatures.View{sigViewFor(1, amd, signatures.RolePublisher, signatures.StateInvalid, nil, 1)}
-		out, err := (&Server{}).versionSignatureReport(context.Background(), sv(st), in, nil, nil)
+		out, err := (&Server{}).versionSignatureReport(context.Background(), sv(st), in, nil, sigReads{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -171,7 +171,7 @@ func TestR_SIG_034_VersionSignatures(t *testing.T) {
 		own.Scheme, own.Attachments[0].Source = signatures.SchemeNPMRegistry, "issued"
 		own.IssuedBy = &signatures.IssuedBy{Identity: 3, Subject: "CN=Quader signing", Fingerprint: strings.Repeat("ab", 32), State: "current"}
 		st.views = append(st.views, own)
-		out, err := (&Server{}).versionSignatureReport(context.Background(), sv(st), in, nil, nil)
+		out, err := (&Server{}).versionSignatureReport(context.Background(), sv(st), in, nil, sigReads{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -224,7 +224,7 @@ func TestR_SIG_034_VersionSignatures(t *testing.T) {
 			st := newFakeSigStore()
 			st.versionBlobs = []signatures.VersionBlob{{Version: "1.0", RepoID: 2, Blob: idx, Document: true}}
 			st.views = []signatures.View{sigViewFor(1, idx, signatures.RolePublisher, signatures.StateValid, nil, 2)}
-			out, err := (&Server{}).versionSignatureReport(context.Background(), sv(st), version(), nil, lookup)
+			out, err := (&Server{}).versionSignatureReport(context.Background(), sv(st), version(), nil, sigReads{item: lookup})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -243,7 +243,7 @@ func TestR_SIG_034_VersionSignatures(t *testing.T) {
 		t.Run("a remote's tag that names another manifest asks for that one", func(t *testing.T) {
 			st := newFakeSigStore()
 			st.versionBlobs = []signatures.VersionBlob{{Version: "1.0", RepoID: 2, Blob: moved, Document: true}}
-			if _, err := (&Server{}).versionSignatureReport(context.Background(), sv(st), version(), nil, lookup); err != nil {
+			if _, err := (&Server{}).versionSignatureReport(context.Background(), sv(st), version(), nil, sigReads{item: lookup}); err != nil {
 				t.Fatal(err)
 			}
 			if q := st.viewQueries[1]; len(q.Subjects) != 1 || q.Subjects[0] != moved {
@@ -253,10 +253,86 @@ func TestR_SIG_034_VersionSignatures(t *testing.T) {
 	})
 	t.Run("R-SIG-034 a signature's texts are returned as they were read, without markup or escaping", func(t *testing.T) {
 		st, in, _ := sigFixture()
-		out, _ := (&Server{}).versionSignatureReport(context.Background(), sv(st), in, nil, nil)
+		out, _ := (&Server{}).versionSignatureReport(context.Background(), sv(st), in, nil, sigReads{})
 		e := out.Repositories[0].Signatures[0]
 		if e.Signer == nil || *e.Signer != "CN=<b>Release</b>" || e.Ci == nil || len(e.Log) != 1 || e.TimeProof == nil || e.Original == "" || e.Trust == nil || e.Trust.Anchors[0].Title != "Team key" {
 			t.Fatalf("%+v", e)
+		}
+	})
+}
+
+// TestR_SIG_027_AVirtualEntryReadsEveryMemberTheCallerReadsTheVersionThrough (Q-SIG-500): an image only the remote upstream/npmjs holds,
+// as its tag's document, and a signature of its manifest that web/npm-local holds without the image, as `cosign sign` through web/npm-all
+// leaves it. The virtual repository's entry asks the files service about its members that do not hold the version, at the version's
+// paths, and reads the attachments of those the caller reads them through; the members it names stay the holders. Without the question
+// (no files service) the entry reads the holders alone. Unit, milliseconds, no document.
+func TestR_SIG_027_AVirtualEntryReadsEveryMemberTheCallerReadsTheVersionThrough(t *testing.T) {
+	idx := [32]byte{1}
+	manifest := "app/_manifests/sha256:" + hex.EncodeToString(idx[:])
+	version := sigVersion{
+		detail: view.VersionDetail{
+			Format: "oci", Name: "app", Version: "1.0", Repo: qname.Repo{Project: "upstream", Key: "npmjs"},
+			Repositories: []view.RepositoryEntry{
+				{Repo: qname.Repo{Project: "upstream", Key: "npmjs"}, Class: "remote"},
+				{Repo: qname.Repo{Project: "web", Key: "npm-all"}, Class: "virtual"},
+			},
+			Metadata: map[string]any{"digest": "sha256:" + hex.EncodeToString(idx[:])},
+		},
+		name: "app", topo: sigTopology(),
+	}
+	lookup := func(context.Context, qname.Repo, string) (items.Item, bool, error) { return items.Item{}, false, nil }
+	type asked struct {
+		virtual string
+		members []string
+		paths   []string
+	}
+	run := func(t *testing.T, reads bool, question bool) (gen.SignatureRepositoryReport, []asked) {
+		t.Helper()
+		st := newFakeSigStore()
+		st.versionBlobs = []signatures.VersionBlob{{Version: "1.0", RepoID: 2, Blob: idx, Document: true}}
+		trusted := &signatures.Trust{State: signatures.TrustInternal, ComputedAt: sigT0()}
+		st.views = []signatures.View{sigViewFor(1, idx, signatures.RolePublisher, signatures.StateValid, trusted, 1)}
+		var got []asked
+		rd := sigReads{item: lookup}
+		if question {
+			rd.members = func(_ context.Context, v repository.Repository, members []repository.Repository, paths []string) ([]int64, error) {
+				a := asked{virtual: v.Name.String(), paths: paths}
+				var out []int64
+				for _, m := range members {
+					a.members = append(a.members, m.Name.String())
+					if reads {
+						out = append(out, m.NumericID())
+					}
+				}
+				got = append(got, a)
+				return out, nil
+			}
+		}
+		out, err := (&Server{}).versionSignatureReport(context.Background(), SignatureServices{Store: st, Enabled: true, Repos: sigRepos()}, version, nil, rd)
+		if err != nil || len(out.Repositories) != 2 {
+			t.Fatalf("%v %+v", err, out)
+		}
+		return out.Repositories[1], got
+	}
+	t.Run("a caller who reads the member through the virtual repository sees its signature", func(t *testing.T) {
+		v, got := run(t, true, true)
+		if len(got) != 1 || got[0].virtual != "web/npm-all" || len(got[0].members) != 1 || got[0].members[0] != "web/npm-local" ||
+			len(got[0].paths) != 1 || got[0].paths[0] != manifest {
+			t.Fatalf("the files service was asked %+v, want web/npm-local through web/npm-all at %s", got, manifest)
+		}
+		if len(v.Members) != 1 || v.Members[0] != "upstream/npmjs" || len(v.Signatures) != 1 || v.Signatures[0].Repository != "web/npm-local" ||
+			v.State != "verified_internal" {
+			t.Fatalf("the entry: %+v", v)
+		}
+	})
+	t.Run("a caller who does not read it sees none", func(t *testing.T) {
+		if v, _ := run(t, false, true); len(v.Signatures) != 0 || v.State != "none" {
+			t.Fatalf("the entry: %+v", v)
+		}
+	})
+	t.Run("without the question the entry reads the holders alone", func(t *testing.T) {
+		if v, _ := run(t, true, false); len(v.Signatures) != 0 || v.State != "none" {
+			t.Fatalf("the entry: %+v", v)
 		}
 	})
 }

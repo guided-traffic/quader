@@ -246,8 +246,9 @@ What the handlers decide and what they leave to the store:
 
 - **Scope of the trust rows** ([Q-SIG-26](../spec/signatures.md#q-sig-26--the-scope-is-the-project-of-the-addressed-repository)):
   `scopeProject` hands the store the project of the addressed repository (its uuid as text) and `""`, the installation's scope, for a
-  repository of the project `upstream`. A virtual repository's entry asks with its own project for the members that hold the version and
-  that the caller reads (`members`), and each signature names the member in `repository`.
+  repository of the project `upstream`. A virtual repository's entry asks with its own project for the subjects of the members that hold
+  the version (`members`) and for their attachments in every member the caller reads the version's paths through (`attachedMembers`,
+  `files.Service.ReadsThrough`, the download gate's question, Q-SIG-500); each signature names the member in `repository`.
 - **Subjects** (`versionSubjects`): per holding repository the blobs of the version's files at the paths the package view read, looked up
   in that repository through the files service (`sigItems`, decided as `getItem` decides), so a holder whose file has other bytes is asked
   for its own; an OCI tag adds its manifest and each platform's manifest while the repository's tag points at that manifest, as a file or,

@@ -9271,8 +9271,9 @@ export interface paths {
          * @description Per readable repository that holds the version (R-SIG-034): the badge `state` and `stale` (R-SIG-009), every signature of
          *     the version's files and, for an OCI tag, of its manifest and of each platform's manifest (R-SIG-024), the attestations and
          *     SBOMs apart, the releases that cover a Debian package (R-SIG-030) and the origin of the upload (R-SIG-010). A virtual
-         *     repository lists the signatures attached in its members that hold the version and that the caller may read, each naming the
-         *     member in `repository`, and names those members in `members` (R-SIG-004). The trust of each signature is judged in the scope
+         *     repository lists the signatures attached in every member the caller may read the version through, also in a member that
+         *     holds only the signature, each naming the member in `repository`, and names the members that hold the version in `members`
+         *     (R-SIG-004, R-SIG-027). The trust of each signature is judged in the scope
          *     of the project of the listed repository; a repository of the project `upstream` is judged in the installation's scope
          *     (Q-SIG-26). `repository` (`<project>/<key>`) answers only that repository, `404` when it does not hold the version for the
          *     caller. The caller needs `read` on a repository that holds the version, or `content:metadata-read`; a version no such
@@ -24585,7 +24586,7 @@ export interface components {
             class: "local" | "remote" | "virtual";
             state: components["schemas"]["SignatureBadgeState"];
             stale: boolean;
-            /** @description For a virtual repository, the members that hold the version and that the caller may read, whose attachments are listed; empty otherwise. */
+            /** @description For a virtual repository, the members that hold the version and that the caller may read; the attachments listed are those of every member the caller reads the version through (R-SIG-027). Empty otherwise. */
             members: string[];
             /** @description The signatures of the roles publisher, provenance and registry, ordered by role, then by the time received. */
             signatures: components["schemas"]["SignatureEntry"][];

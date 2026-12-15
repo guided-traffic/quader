@@ -26809,7 +26809,7 @@ type SignatureRepositoryReport struct {
 	// index's order. Absent while the repository's gate is off.
 	Gate *SignatureGateView `json:"gate,omitempty"`
 
-	// Members For a virtual repository, the members that hold the version and that the caller may read, whose attachments are listed; empty otherwise.
+	// Members For a virtual repository, the members that hold the version and that the caller may read; the attachments listed are those of every member the caller reads the version through (R-SIG-027). Empty otherwise.
 	Members []string         `json:"members"`
 	Origin  *SignatureOrigin `json:"origin"`
 

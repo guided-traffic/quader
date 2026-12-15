@@ -31,9 +31,10 @@ import (
 // The reads of what an artifact carries (signatures.md R-SIG-034, R-SIG-035): the signatures of a version per repository and of
 // one stored file, the download of a signature's original, and the member `signatures` (the badge) of a stored file and of a
 // version. What a reader sees is the attachments of the repositories it reads (R-SIG-004): the addressed repository, and for a
-// virtual repository the members that hold the subject and that the caller may read. The trust rows are those of the scope of the
-// addressed repository's project, the installation's for a repository of the project upstream (R-SIG-008, Q-SIG-26). Every text a
-// signature carries is returned as text: JSON needs no escaping here, and the screens render it as text (R-SIG-034).
+// virtual repository every member the caller may read the version through, whether or not it holds the version (R-SIG-027,
+// Q-SIG-500). The trust rows are those of the scope of the addressed repository's project, the installation's for a repository of the
+// project upstream (R-SIG-008, Q-SIG-26). Every text a signature carries is returned as text: JSON needs no escaping here, and the
+// screens render it as text (R-SIG-034).
 
 // sigSubject is one subject of an answer: the file of the answer whose content it is, or the OCI platform whose manifest it is.
 type sigSubject struct {
@@ -334,10 +335,23 @@ func originCIRep(raw json.RawMessage) *gen.SignatureOriginCI {
 
 // ---- one version (R-SIG-034)
 
+// sigReads are what the files service decides of a version's answer for the caller (R-STOR-016): the stored file at a path of a
+// physical repository, and the members of a virtual repository the caller reads a path through. Both nil where the service is not
+// wired: the entries then ask for the subjects of the repository the version was read from, carry no origin, and a virtual
+// repository's entry reads the members that hold the version alone.
+type sigReads struct {
+	item    sigItemLookup
+	members sigMemberReads
+}
+
 // sigItemLookup resolves the stored file at a path of a physical repository for the caller: found false for a path the repository
-// does not hold (or the caller may not read). Nil where the files service is not wired: the entries then ask for the subjects of
-// the repository the version was read from and carry no origin.
+// does not hold (or the caller may not read).
 type sigItemLookup func(ctx context.Context, repo qname.Repo, path string) (items.Item, bool, error)
+
+// sigMemberReads answers, of members of the virtual repository v, the IDs of those the caller may read each of the paths of through v:
+// the members whose attachments v's entry and its gate read besides the holders', as v's download gate reads them (R-SIG-065,
+// files.Service.ReadsThrough, Q-SIG-500).
+type sigMemberReads func(ctx context.Context, v repository.Repository, members []repository.Repository, paths []string) ([]int64, error)
 
 // sigVersion is what the version's answer reads of the package view: the version as the caller sees it, the package's name as the
 // repositories store it, and the topology of the repositories it was read in.
@@ -386,7 +400,7 @@ func (s *Server) GetPackageVersionSignatures(w http.ResponseWriter, r *http.Requ
 	}
 	var out gen.SignatureVersionReport
 	if err == nil {
-		out, err = s.versionSignatureReport(ctx, sv, in, only, s.sigItems(r))
+		out, err = s.versionSignatureReport(ctx, sv, in, only, s.sigReads(r))
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -395,12 +409,51 @@ func (s *Server) GetPackageVersionSignatures(w http.ResponseWriter, r *http.Requ
 	writeJSON(w, r, http.StatusOK, out)
 }
 
-// sigItems is the item lookup of the version's answer through the files service, decided for the caller as the items API decides
-// a path (R-STOR-016); nil without the service.
-func (s *Server) sigItems(r *http.Request) sigItemLookup {
+// sigReads are the reads of the version's answer through the files service; none without the service.
+func (s *Server) sigReads(r *http.Request) sigReads {
 	if s.o.Files == nil {
-		return nil
+		return sigReads{}
 	}
+	return sigReads{item: s.sigItems(r), members: s.sigMembers(r)}
+}
+
+// sigMembers decides the members of a virtual repository as its download gate does, in one resolution of the caller's access for the
+// repository and the members asked about.
+func (s *Server) sigMembers(r *http.Request) sigMemberReads {
+	return func(ctx context.Context, v repository.Repository, members []repository.Repository, paths []string) ([]int64, error) {
+		if len(members) == 0 || len(paths) == 0 {
+			return nil, nil
+		}
+		keys := []qname.Repo{v.Name}
+		for _, m := range members {
+			keys = append(keys, m.Name)
+		}
+		c, err := s.filesCallerFor(r.WithContext(ctx), keys...)
+		if err != nil {
+			return nil, err
+		}
+		var out []int64
+		for _, m := range members {
+			reads := true
+			for _, p := range paths {
+				if reads, err = s.o.Files.ReadsThrough(ctx, c, v, m, p); err != nil {
+					return nil, err
+				}
+				if !reads {
+					break
+				}
+			}
+			if reads {
+				out = append(out, m.NumericID())
+			}
+		}
+		return out, nil
+	}
+}
+
+// sigItems is the item lookup of the version's answer through the files service, decided for the caller as the items API decides
+// a path (R-STOR-016).
+func (s *Server) sigItems(r *http.Request) sigItemLookup {
 	return func(ctx context.Context, repo qname.Repo, path string) (items.Item, bool, error) {
 		c, err := s.filesCaller(r.WithContext(ctx), repo)
 		if err != nil {
@@ -418,8 +471,9 @@ func (s *Server) sigItems(r *http.Request) sigItemLookup {
 }
 
 // versionSignatureReport answers the entries of the repositories that hold the version for the caller, or only the one asked for
-// (404 when it holds none for the caller).
-func (s *Server) versionSignatureReport(ctx context.Context, sv SignatureServices, in sigVersion, only *qname.Repo, lookup sigItemLookup) (gen.SignatureVersionReport, error) {
+// (404 when it holds none for the caller). A virtual repository's entry reads the subjects of the members that hold the version, and
+// their attachments in every member the caller reads them through (Q-SIG-500).
+func (s *Server) versionSignatureReport(ctx context.Context, sv SignatureServices, in sigVersion, only *qname.Repo, rd sigReads) (gen.SignatureVersionReport, error) {
 	d := in.detail
 	out := gen.SignatureVersionReport{PackageId: d.PackageID, Version: d.Version, Repositories: []gen.SignatureRepositoryReport{}}
 	physical := map[int64]bool{}
@@ -443,6 +497,7 @@ func (s *Server) versionSignatureReport(ctx context.Context, sv SignatureService
 		repo, _ := in.topo.Repository(id)
 		holders := []int64{id}
 		members := []string{}
+		var attached []int64
 		if e.Class == string(repository.Virtual) {
 			holders = holders[:0]
 			for _, m := range in.topo.Members(id) {
@@ -451,12 +506,16 @@ func (s *Server) versionSignatureReport(ctx context.Context, sv SignatureService
 					members = append(members, names(m))
 				}
 			}
+			var err error
+			if attached, err = attachedMembers(ctx, in, repo, holders, rd.members); err != nil {
+				return out, err
+			}
 		}
-		rep, err := s.repositorySignatures(ctx, sv, in, holders, docs, scopeProject(repo), lookup, names)
+		rep, err := s.repositorySignatures(ctx, sv, in, holders, attached, docs, scopeProject(repo), rd.item, names)
 		if err != nil {
 			return out, err
 		}
-		if rep.Gate, err = s.entryGate(ctx, sv, in, repo, holders, lookup); err != nil {
+		if rep.Gate, err = s.entryGate(ctx, sv, in, repo, holders, attached, rd.item); err != nil {
 			return out, err
 		}
 		rep.Repository, rep.Class, rep.Members = e.Repo.String(), gen.SignatureRepositoryReportClass(e.Class), members
@@ -468,9 +527,42 @@ func (s *Server) versionSignatureReport(ctx context.Context, sv SignatureService
 	return out, nil
 }
 
-// repositorySignatures reads one entry: the subjects of the version in each holding repository, their attachments there, and the
-// origin of the first file a holder stores. docs are the documents each holder keeps the version as (versionDocuments).
-func (s *Server) repositorySignatures(ctx context.Context, sv SignatureServices, in sigVersion, holders []int64, docs map[int64][][32]byte, project string, lookup sigItemLookup, names func(int64) string) (gen.SignatureRepositoryReport, error) {
+// attachedMembers are the physical members of the virtual repository v that do not hold the version and whose attachments its entry
+// reads all the same: those the caller may read the version's paths of through v, as v's download gate reads a member (Q-SIG-500). A
+// local member that holds only the signature `cosign sign` pushed through v for an image a remote member serves is one. None without
+// the question.
+func attachedMembers(ctx context.Context, in sigVersion, v repository.Repository, holders []int64, read sigMemberReads) ([]int64, error) {
+	paths := versionPaths(in.detail)
+	if read == nil || len(paths) == 0 {
+		return nil, nil
+	}
+	var others []repository.Repository
+	for _, m := range in.topo.Members(v.NumericID()) {
+		if mr, ok := in.topo.Repository(m); ok && !slices.Contains(holders, m) {
+			others = append(others, mr)
+		}
+	}
+	return read(ctx, v, others, paths)
+}
+
+// versionPaths are the paths the version's subjects are read at: its files', and an OCI image's manifest by its digest.
+func versionPaths(d view.VersionDetail) []string {
+	var out []string
+	for _, f := range d.Files {
+		out = append(out, f.Path)
+	}
+	if digest, ok := ociDigest(d.Metadata["digest"]); ok && d.Format == "oci" {
+		if p := ociManifestPath(d.Name, digest); !slices.Contains(out, p) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// repositorySignatures reads one entry: the subjects of the version in each holding repository, their attachments there and in the
+// attached members (a virtual repository's members that hold none of them), and the origin of the first file a holder stores. docs
+// are the documents each holder keeps the version as (versionDocuments).
+func (s *Server) repositorySignatures(ctx context.Context, sv SignatureServices, in sigVersion, holders, attached []int64, docs map[int64][][32]byte, project string, lookup sigItemLookup, names func(int64) string) (gen.SignatureRepositoryReport, error) {
 	rep := gen.SignatureRepositoryReport{Signatures: []gen.SignatureEntry{}, Attestations: []gen.SignatureEntry{}, Covering: []gen.SignatureCovering{}, State: gen.SignatureBadgeState(signatures.BadgeNone)}
 	var ss sigSubjects
 	var first items.Item
@@ -493,7 +585,7 @@ func (s *Server) repositorySignatures(ctx context.Context, sv SignatureServices,
 	var views []signatures.View
 	if len(holders) > 0 && (len(ss.list) > 0 || len(ss.names) > 0) {
 		var err error
-		views, err = sv.Store.Views(ctx, signatures.ViewQuery{RepoIDs: holders, Subjects: ss.digests(), SubjectNames: ss.names, ProjectID: project})
+		views, err = sv.Store.Views(ctx, signatures.ViewQuery{RepoIDs: slices.Concat(holders, attached), Subjects: ss.digests(), SubjectNames: ss.names, ProjectID: project})
 		if err != nil {
 			return rep, err
 		}
@@ -523,14 +615,19 @@ func (s *Server) repositorySignatures(ctx context.Context, sv SignatureServices,
 }
 
 // entryGate is the member gate of one repository's entry (R-SIG-073): the repository's own gate over the version's files as each holder
-// stores them, and over an image index's platforms apart (R-SIG-074); a virtual repository's gate reads the attachments of those holders.
-// Nil while no gate applies.
-func (s *Server) entryGate(ctx context.Context, sv SignatureServices, in sigVersion, repo repository.Repository, holders []int64, lookup sigItemLookup) (*gen.SignatureGateView, error) {
+// stores them, and over an image index's platforms apart (R-SIG-074); a virtual repository's gate reads the attachments of those holders
+// and of the attached members, the entry's own (Q-SIG-500). Nil while no gate applies.
+func (s *Server) entryGate(ctx context.Context, sv SignatureServices, in sigVersion, repo repository.Repository, holders, attached []int64, lookup sigItemLookup) (*gen.SignatureGateView, error) {
 	if !gateApplies(sv, repo) {
 		return nil, nil
 	}
 	var fs []gateFile
 	var members []repository.Repository
+	for _, id := range attached {
+		if mr, ok := in.topo.Repository(id); ok {
+			members = append(members, mr)
+		}
+	}
 	for _, h := range holders {
 		hr, ok := in.topo.Repository(h)
 		if !ok {
