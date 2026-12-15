@@ -7789,7 +7789,7 @@ Priority: **MVP** · Covers: quader-only
 | Accessibility | axe-core in Playwright, plus the manual pass of R-UI-044 | Every route × theme × locale | Every pull request; manual per release |
 | Internationalization | Build with missing-translation error; `make web-i18n-check` ([i18n-check.mjs](../../web/scripts/i18n-check.mjs)): the committed translation source equals a fresh `ng extract-i18n`, and the German file has every unit of it, no other, with its location notes and English source | Both locales | Every pull request |
 | Security | README XSS corpus; any `securitypolicyviolation` event fails an end-to-end test | Renderer, CSP | Every pull request |
-| Renders | `make ui-renders`: Playwright against the UI development profile with a seed through the API ([Q-UI-304](#q-ui-304--make-ui-renders-renders-the-working-tree-through-the-dev-server-signs-the-three-kinds-of-user-in-through-a-provider-of-the-profile-and-seeds-through-the-api)) | Every screen as each kind of user of R-UI-067, both schemes, 1440, 1024 and 390 px, every tab, the whole length; a screen with an error notice, a 4xx or 5xx of the app's own API or a console error fails | Locally, before a UI change is committed (rule 11 of the plan); no CI job |
+| Renders | `make ui-renders`: Playwright against the UI development profile with a seed through the API ([Q-UI-304](#q-ui-304--make-ui-renders-renders-the-working-tree-through-the-dev-server-signs-the-three-kinds-of-user-in-through-a-provider-of-the-profile-and-seeds-through-the-api)) | Every screen as each kind of user of R-UI-067, both schemes, 1440, 1024 and 390 px, every tab, the whole length; a screen with an error notice, a 4xx or 5xx of the app's own API or a console error fails; a pass's report counts only the screens it rendered ([Q-UI-2157](#q-ui-2157--a-pass-of-the-renders-reports-only-what-it-rendered)) | Locally, before a UI change is committed (rule 11 of the plan); no CI job |
 
 - End-to-end tests prepare data through the API, not through the UI (INV-17), and run in Chromium on
   pull requests and, in the full run of Test and Release on the commit that closes the phase, in Chromium, Firefox and WebKit.
@@ -41246,6 +41246,26 @@ English sentence stood on a German screen, as the notes of Q-UI-2142 did.
 | (c) The code itself | Nothing to translate | A code is no sentence for a person |
 
 **Choice:** (a). **Applied in the spec:** R-UI-214, [remote-curation.md](remote-curation.md) R-CUR-018.
+
+### Q-UI-2157 · A pass of the renders reports only what it rendered
+
+Status: **Decided by the development agent** on 2026-12-15 (SW-43) — selected from the options below; it stands until the owner objects. Built:
+`startPass` and `passId` of [paths.ts](../../web/e2e/renders/paths.ts), `writeSheet` of [sheet.ts](../../web/e2e/renders/sheet.ts), the
+manifest of [render.spec.ts](../../web/e2e/renders/render.spec.ts).
+
+Context: a pass of some screens (a grep, a part) keeps the other pictures in its folder, and the contact sheet, `report.json` and
+`failures.txt` were built from every manifest there. The lander's German pass of 42 screens on 2026-12-15 passed whole, and its sheet
+said "3 failed": manifests of an earlier German pass, of screens this one did not render.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The global setup stamps the pass (`UI_RENDERS_PASS`, its start), each manifest carries it, the sheet counts the manifests of this pass and names how many it left out (chosen) | Every picture stays; the report is the pass's | A sheet's failure is a failure of this pass; a later pass of the same screens replaces their pictures as before | Pictures of earlier passes stay on disk without a sheet |
+| (b) A pass deletes every manifest of its folder at its start | The sheet holds this pass's alone | No stamp | The pictures of the deleted manifests stay with nothing that removes them when a screen's tabs change |
+| (c) Every pass empties its folder | Nothing of an earlier pass | Simplest | A grep after a whole pass loses the whole pass's pictures |
+
+**Choice:** (a). Parts run one after the other locally no longer fill one sheet: each reports its own, as each leg of CI's `ui-layout`
+does in its own folder. `make docs-shots` writes no sheet. **Applied in the spec:** R-UI-047. Code and documentation:
+[web-ui.md](../developer/web-ui.md#renders-of-every-screen).
 
 ## What this does not cover
 

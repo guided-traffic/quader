@@ -425,8 +425,8 @@ make web-ci                       # once, and after a change of web/package-lock
 make ui-layout-test               # the layout checks and the run's request tracking on their own fixture pages: seconds, no stack (also the first step of ui-renders without SHARD)
 make ui-states                    # the dialogs' and the overlays' states, measured by the same checks without a stack (Dialog states, below)
 make ui-renders                   # every screen, into an empty .out/ui-renders
-make ui-renders GREP=repositories # the screens whose test title matches; the other pictures stay
-make ui-renders SHARD=2/6         # the second of six parts, as the second leg of CI renders it; the other pictures stay
+make ui-renders GREP=repositories # the screens whose test title matches; the other pictures stay, the sheet reports these alone
+make ui-renders SHARD=2/6         # the second of six parts, as the second leg of CI renders it; the same
 UI_RENDERS_FORMATS=none make ui-renders   # what a push that changes no format renders: the screens of no format and each format's budget
 UI_RENDERS_FORMATS=deb make ui-renders    # ... and Debian's screens whole, as a push that changes Debian's code
 make ui-renders-parts-check       # the six parts against the pass of the nightly and of a push, from Playwright's lists: seconds, nothing rendered (PARTS=n)
@@ -457,8 +457,8 @@ collection's version, 42 pictures instead of 126, [Q-UI-1090](../spec/api-and-ui
 of user, from the i-th, in the order of `render.spec.ts` (the screens of `screens.ts`, each with its kinds): the parts of one n hold
 each pair exactly once, differ by one pair at most, and a new screen joins one by its place in `screens.ts`, without a list to edit.
 A part loads `render.spec.ts` alone (the measurements run with the whole set and their `GREP`), leaves out the checks' fixtures
-(`make ui-layout-test` runs them, in CI the job `ui-layout-fixtures`) and keeps the pictures of the other parts, so parts run one after
-the other fill one contact sheet. `make ui-renders-parts-check` ([renders-parts-check.sh](../../deploy/ui-dev/renders-parts-check.sh))
+(`make ui-layout-test` runs them, in CI the job `ui-layout-fixtures`) and keeps the pictures of the other parts; its contact sheet reports
+its own part (below). `make ui-renders-parts-check` ([renders-parts-check.sh](../../deploy/ui-dev/renders-parts-check.sh))
 lists the tests with Playwright's `--list`, once for the whole pass and once per part, for the nightly's pass and for a push's that names
 no format (`UI_RENDERS_FORMATS=none`), the lists of a pass side by side, and fails on a screen in two parts or in none, on a screen of a
 push's pass that the nightly's lacks and on a spec file of `renders/` that no part loads; it renders nothing, needs no stack and takes
@@ -477,6 +477,20 @@ run writes into a folder of its own beside `.out/ui-renders` (`-de`, `-firefox`,
 | The contact sheet | `.out/ui-renders/index.html`: the failures, the screens whose page scrolls sideways at any width and those with a region that scrolls sideways at 1024 px and wider, each with its widest element, then every screen with a row per kind and tab |
 | What each picture measured | `.out/ui-renders/report.json` (how far the content and each region scroll sideways, the `offender`: the innermost element that reaches furthest past the panel's edge, hidden ones in closed sections included), `failures.txt` |
 | The logs of what it started | `.out/ui-renders.backend.log` (read for requests to the internet, below), `.out/ui-renders.web.log`, `.out/ui-renders.bastion.log` |
+
+**A pass reports what it rendered** ([Q-UI-2157](../spec/api-and-ui.md#q-ui-2157--a-pass-of-the-renders-reports-only-what-it-rendered)).
+The global setup stamps the pass with its start (`UI_RENDERS_PASS`, `startPass` of [paths.ts](../../web/e2e/renders/paths.ts)), each
+manifest of `.manifest/` carries it, and the contact sheet, `report.json` and `failures.txt` ([sheet.ts](../../web/e2e/renders/sheet.ts))
+count only the manifests of this pass. A grep or a part keeps the other pictures in the folder; the sheet says how many it left out
+(`earlier` in `report.json`). [sheet.spec.ts](../../web/e2e/renders/sheet.spec.ts) holds it on a folder of two passes
+(`make ui-layout-test`, milliseconds).
+
+| Pass | The folder before it | Its sheet |
+|---|---|---|
+| Every screen (`make ui-renders`) | emptied | every screen |
+| A grep or a part, in either language | kept | the grep's or the part's screens alone |
+| A leg of CI's `ui-layout` (`SHARD=i/n`) | the leg's own, empty | its part: one sheet per leg |
+| `make docs-shots` | kept | none written: the last pass's stays |
 
 **What it does.** [deploy/ui-dev/renders.sh](../../deploy/ui-dev/renders.sh) runs `up.sh` (idempotent), then starts what is not
 running and stops only what it started: the dev server first, which builds while Quader with the sign-in provider (`serve.sh`) and

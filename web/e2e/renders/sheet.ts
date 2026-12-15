@@ -1,10 +1,12 @@
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { manifestDir, outDir } from './paths';
+import { manifestDir, outDir, passId } from './paths';
 import type { Shot } from './render.spec';
 import { screens } from './screens';
 
 interface Entry {
+  /** The pass that wrote the manifest (passId of paths.ts). */
+  readonly pass: string;
   readonly kind: string;
   readonly screen: string;
   readonly path: string;
@@ -20,10 +22,23 @@ const kindOrder = ['anonymous', 'plain', 'power', 'admin', 'auditor'];
  * wider. It runs after failed renders too.
  */
 export default function sheet(): void {
-  if (!existsSync(manifestDir)) return;
-  const entries: Entry[] = readdirSync(manifestDir)
-    .filter((f) => f.endsWith('.json'))
-    .map((f) => JSON.parse(readFileSync(join(manifestDir, f), 'utf8')) as Entry);
+  writeSheet(manifestDir, outDir, passId());
+}
+
+/**
+ * The contact sheet, `report.json` and `failures.txt` in `out` of the manifests in `manifests` that the pass `pass` wrote (Q-UI-2157): a
+ * pass of some screens (a grep, a part) keeps the pictures and manifests of the others in the folder, and the sheet neither counts nor
+ * lists them, so a failure on it is this pass's. It names how many it left out. Returns what it counted.
+ */
+export function writeSheet(manifests: string, out: string, pass: string): { readonly entries: number; readonly failed: number; readonly earlier: number } {
+  const all: Entry[] = existsSync(manifests)
+    ? readdirSync(manifests)
+        .filter((f) => f.endsWith('.json'))
+        .map((f) => JSON.parse(readFileSync(join(manifests, f), 'utf8')) as Entry)
+    : [];
+  const entries = all.filter((e) => e.pass === pass);
+  const earlier = all.length - entries.length;
+  mkdirSync(out, { recursive: true });
   const order = new Map(screens.map((s, i) => [s.id, i]));
   entries.sort((a, b) => (order.get(a.screen) ?? 0) - (order.get(b.screen) ?? 0) || kindOrder.indexOf(a.kind) - kindOrder.indexOf(b.kind));
 
@@ -36,10 +51,10 @@ export default function sheet(): void {
   const layout = entries.flatMap((e) => e.shots.flatMap((s) => (s.findings ?? []).map((f) => ({ s, f }))));
   const allowedFindings = entries.flatMap((e) => e.shots.flatMap((s) => (s.allowedFindings ?? []).map((f) => ({ s, f }))));
   writeFileSync(
-    join(outDir, 'report.json'),
-    JSON.stringify({ entries, failed: failed.length, sideways: sideways.length, layout: layout.length, allowed: allowedFindings.length }, null, 1),
+    join(out, 'report.json'),
+    JSON.stringify({ pass, earlier, entries, failed: failed.length, sideways: sideways.length, layout: layout.length, allowed: allowedFindings.length }, null, 1),
   );
-  writeFileSync(join(outDir, 'failures.txt'), failed.map((e) => `${e.kind} ${e.screen} ${e.path}\n${e.failures.map((f) => `  ${f}`).join('\n')}\n`).join(''));
+  writeFileSync(join(out, 'failures.txt'), failed.map((e) => `${e.kind} ${e.screen} ${e.path}\n${e.failures.map((f) => `  ${f}`).join('\n')}\n`).join(''));
 
   const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const shotLine = (s: Shot): string =>
@@ -81,7 +96,9 @@ figure { margin: 0; } figure img { width: 220px; border: 1px solid #ccc; display
 .findings li { margin-block-end: .25rem; }
 </style></head><body>
 <h1>Quader UI renders</h1>
-<p>${entries.reduce((n, e) => n + e.shots.length, 0)} pictures of ${groups.size} screens, generated ${new Date().toISOString()} by <code>make ui-renders</code>. Each row: light, then dark, at 1440, 1024 and 390 px. Judge them against the <a href="../../docs/developer/ui-style-guide.md#checklist">checklist</a>.</p>
+<p>${entries.reduce((n, e) => n + e.shots.length, 0)} pictures of ${groups.size} screens, rendered by the pass that started ${esc(pass)} (<code>make ui-renders</code>)${
+    earlier > 0 ? `; the renders of ${earlier} ${earlier === 1 ? 'pair' : 'pairs'} of screen and kind of user from earlier passes stay in the folder and are not counted here` : ''
+  }. Each row: light, then dark, at 1440, 1024 and 390 px. Judge them against the <a href="../../docs/developer/ui-style-guide.md#checklist">checklist</a>.</p>
 <h2>Failures (${failed.length})</h2>
 <ul class="findings">${failed.map((e) => `<li><a href="#${esc(e.screen)}">${esc(e.screen)}</a> as ${esc(e.kind)}: ${e.failures.map(esc).join('; ')}</li>`).join('') || '<li>None.</li>'}</ul>
 <h2>Layout findings (${layout.length})</h2>
@@ -95,6 +112,11 @@ figure { margin: 0; } figure img { width: 220px; border: 1px solid #ccc; display
 ${sections.join('\n')}
 </body></html>
 `;
-  writeFileSync(join(outDir, 'index.html'), html);
-  console.log(`ui-renders: ${join(outDir, 'index.html')}; ${failed.length} failed, ${sideways.length} sideways, ${layout.length} layout findings`);
+  writeFileSync(join(out, 'index.html'), html);
+  console.log(
+    `ui-renders: ${join(out, 'index.html')}; this pass: ${entries.length} rendered, ${failed.length} failed, ${sideways.length} sideways, ${layout.length} layout findings${
+      earlier > 0 ? `; ${earlier} of earlier passes in the folder not counted` : ''
+    }`,
+  );
+  return { entries: entries.length, failed: failed.length, earlier };
 }

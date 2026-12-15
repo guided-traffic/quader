@@ -14,8 +14,8 @@
 # webkit renders in that engine (Q-UI-1049); each into a folder of its own (.out/ui-renders-de, -firefox, -webkit-de).
 # UI_RENDERS_SHARD=i/n (make ui-renders SHARD=i/n) renders the i-th of n parts of the screens, as the legs of the job ui-layout do
 # (Q-ARCH-1071): every n-th pair of screen and kind of user (web/e2e/renders/paths.ts). A part leaves the fixtures of the layout checks
-# out, which the job ui-layout-fixtures runs once for all parts (make ui-layout-test), and keeps the pictures of the other parts, so
-# that the parts run one after the other fill one contact sheet.
+# out, which the job ui-layout-fixtures runs once for all parts (make ui-layout-test), and keeps the pictures of the other parts. A
+# pass's contact sheet reports only what that pass rendered (web/e2e/renders/sheet.ts, Q-UI-2157).
 # A grep chosen by hand (--grep, in English) compares the docs shots the change reaches besides its screens; UI_RENDERS_SHOTS=0 does not.
 # A pass whose own quader asked a host outside this machine fails once its screens are rendered (Q-UI-2149, web/scripts/render-egress.mjs).
 set -euo pipefail
@@ -149,7 +149,7 @@ if [ "$#" -eq 2 ] && [ "$1" = --grep ] && [ -z "$shard" ] && [ "$docs_shots" != 
   fi
 fi
 cd web
-# Without arguments every screen is rendered into an empty folder; with --grep, and in a part, the other pictures stay.
+# Without arguments every screen is rendered into an empty folder; with --grep, and in a part, the other pictures stay, uncounted.
 if [ "$#" -eq 0 ] && [ -z "$shard" ] && [ "$docs_shots" != 1 ]; then export UI_RENDERS_CLEAN=1; fi
 status=0
 npx playwright test -c e2e/playwright.renders.config.ts "$@" || status=$?

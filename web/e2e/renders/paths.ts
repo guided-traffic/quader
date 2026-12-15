@@ -60,6 +60,15 @@ export const authFile = (kind: string): string => join(outDir, '.auth', `${kind}
 export const manifestDir = join(outDir, '.manifest');
 
 /**
+ * The id of the pass (Q-UI-2157): the global setup sets UI_RENDERS_PASS to the pass's start, the workers inherit it, each manifest the
+ * pass writes carries it, and the contact sheet reports only the manifests that carry it.
+ */
+export const passId = (): string => process.env['UI_RENDERS_PASS'] ?? '';
+export function startPass(): void {
+  process.env['UI_RENDERS_PASS'] = new Date().toISOString();
+}
+
+/**
  * Chromium's arguments for text (Q-UI-1045): no font hinting. On Linux, the runner's, Chromium hints the app's font and rounds
  * every glyph's advance to a whole pixel, which set the same words up to 3 % wider than on macOS (bold "Imported advisory data
  * from the vulnerability source" 366 px against 355.5 px), so the walk passed a table on the development machine that fell to

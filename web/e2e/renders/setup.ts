@@ -21,7 +21,7 @@ import {
   syncEndOfLife,
   syncExploitProbabilities,
 } from './seed';
-import { authFile, edge, outDir, stateDir } from './paths';
+import { authFile, edge, outDir, startPass, stateDir } from './paths';
 import { seedMalwareContent, seedMalwareVerdicts } from './malware';
 import { seedSearchFiles } from './search-files';
 import { seedSignatures, seedSignatureSettings, trustSettled } from './signatures';
@@ -56,8 +56,9 @@ import { seedDelegations } from './ci-delegations';
  * keeps their sessions for the renders, and publishes the packages and files as the power user.
  */
 export default async function setup(): Promise<void> {
-  // A run of every screen starts from an empty folder; a run of some (--grep) replaces their pictures and keeps the rest,
-  // so the contact sheet shows both.
+  // A run of every screen starts from an empty folder; a run of some (--grep, a part) replaces their pictures and keeps the rest, which
+  // its contact sheet does not count (startPass, Q-UI-2157).
+  startPass();
   if (process.env['UI_RENDERS_CLEAN'] === '1') rmSync(outDir, { recursive: true, force: true });
   mkdirSync(join(outDir, '.auth'), { recursive: true });
   await waitForEdge();

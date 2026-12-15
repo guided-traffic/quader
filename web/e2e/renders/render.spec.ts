@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path';
 import { Page, expect, test } from '@playwright/test';
 import { LayoutFinding, emptyScroll, findingLine, hashPrimary, innerScroll, judge, layoutFindings, loadingPlace, stackedFits } from './layout';
-import { inShard, locale, manifestDir, outDir } from './paths';
+import { inShard, locale, manifestDir, outDir, passId } from './paths';
 import { getsOf, trackRequests, watchCalls } from './requests';
 import { awaitAnswersOnUnroute } from './routes';
 import { debug, resizeAndSettle, settleAct, settleLoad } from './settle';
@@ -473,7 +473,7 @@ async function errorNotices(page: Page, screen: Screen, width: number, tab: stri
 
 function record(kind: Kind, screen: Screen, shots: readonly Shot[], failures: readonly string[]): void {
   mkdirSync(manifestDir, { recursive: true });
-  writeFileSync(join(manifestDir, `${kind}--${screen.id}.json`), JSON.stringify({ kind, screen: screen.id, path: screen.path, shots, failures }, null, 1));
+  writeFileSync(join(manifestDir, `${kind}--${screen.id}.json`), JSON.stringify({ pass: passId(), kind, screen: screen.id, path: screen.path, shots, failures }, null, 1));
 }
 
 /** Removes the pictures of the screen's last run as this kind of user: its tabs may have changed since. */

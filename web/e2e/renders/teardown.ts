@@ -16,7 +16,8 @@ import sheet from './sheet';
  * publisher would fail the run's check that no render reaches the internet (Q-UI-2149).
  */
 export default async function teardown(): Promise<void> {
-  sheet();
+  // `make docs-shots` renders no screen: the contact sheet of the last pass of the renders stays.
+  if (process.env['UI_DOCS_SHOTS'] !== '1') sheet();
   if (process.env['CI'] || process.env['UI_RENDERS_OWN_BACKEND'] === '1' || !existsSync(authFile('admin'))) return;
   const ctx = await request.newContext({ baseURL: edge, ignoreHTTPSErrors: true, storageState: authFile('admin') });
   try {
