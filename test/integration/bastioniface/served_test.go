@@ -14,7 +14,8 @@ import (
 
 // TestR_BAS_140_ABastionsCacheHitsMoveTheDownloadStatisticsOfTheItemsItDistributes: a report of served downloads, taken while
 // audit.record_downloads is off, adds its counts to every live item of the repositories the registration distributes that holds the
-// content, through a virtual repository into the members the registration distributes and no other, with the last download placed
+// content, through a virtual repository into the members the registration distributes and no other, and nothing for content no item
+// holds (a fill whose commit failed at the main installation, H-1290), with the last download placed
 // back from the time of receipt by its distance to the report's time of sending (the replica's clock is two hours off and moves
 // nothing); the same report sent again counts nothing twice; every report notes the registration's time of report, and a loss its time.
 // Integration with PostgreSQL and no Bastion, about 1 s, three items over two blobs of a few bytes.
@@ -55,6 +56,7 @@ func TestR_BAS_140_ABastionsCacheHitsMoveTheDownloadStatisticsOfTheItemsItDistri
 		{Repository: "it/npm-local", SHA256: digest("tarball b"), Count: 2, Last: replica.Add(-30 * time.Second)},
 		{Repository: "it/npm-other", SHA256: digest("tarball a"), Count: 5, Last: replica},
 		{Repository: "it/unknown", SHA256: digest("tarball a"), Count: 7, Last: replica},
+		{Repository: "it/npm-local", SHA256: digest("never stored"), Count: 11, Last: replica},
 	}}
 	for i := range 2 {
 		if rp := s.iface(bst, http.MethodPost, iface.PathDownloads, iface.DownloadsRequest{Served: &report}); rp.Status != http.StatusNoContent {
@@ -69,6 +71,10 @@ func TestR_BAS_140_ABastionsCacheHitsMoveTheDownloadStatisticsOfTheItemsItDistri
 	}
 	if n, _ := stats("npm-other", "a/-/a-1.0.0.tgz"); n != 0 {
 		t.Errorf("a member the registration does not distribute took %d downloads", n)
+	}
+	if n := e.number(`SELECT coalesce(sum(s.downloads), 0) FROM item_download_stats s JOIN items i ON i.id = s.item_id
+		JOIN repositories r ON r.id = i.repo_id WHERE r.key IN ('npm-local', 'npm-other')`); n != 5 {
+		t.Errorf("the items took %d downloads in all, want 5: content no item holds moved one", n)
 	}
 	if n := e.number(`SELECT count(*) FROM bastion_served WHERE bastion_id = $1::uuid AND reported_at > now() - interval '1 minute' AND lost_at IS NULL`, partnersID(e)); n != 1 {
 		t.Errorf("the registration's time of report: %d rows", n)

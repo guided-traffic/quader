@@ -14607,10 +14607,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-481 questions on [spec/bastion.md](spec/bastion.md).
+482 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 481 questions</summary>
+<summary>Q-BAS: 482 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15095,6 +15095,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-575](spec/bastion.md#q-bas-575--a-bastion-keeps-a-hugging-face-file-above-2-gib-only-when-its-operator-sizes-the-cache-for-it) | A Bastion keeps a Hugging Face file above 2 GiB only when its operator sizes the cache for it | Decided by the owner on 2026-12-14 | (a) A sizing note; the defaults stay (chosen by the owner) | — |
 | [Q-BAS-576](spec/bastion.md#q-bas-576--an-answer-the-main-installation-does-not-store-is-not-marked-counted-where-that-is-known-before-its-status-line) | An answer the main installation does not store is not marked counted where that is known before its status line | Decided by the development agent on 2026-12-14, building package SW-5 | (a) The engine tells the host before the status line of a body it does not store (`proxy.Request.Uncounted`), and the marking leaves the note out (`bastionmain.NoteUnstored`) | — |
 | [Q-BAS-577](spec/bastion.md#q-bas-577--a-replica-without-a-stored-format-table-starts-with-the-one-built-into-its-binary) | A replica without a stored format table starts with the one built into its binary | Decided by the development agent on 2026-12-14, building package SW-5 | (a) The handshake's table of the binary's own release, generated from the formats' descriptors into the Bastion's tree as data (`settings.BuiltinFormats`) | — |
+| [Q-BAS-578](spec/bastion.md#q-bas-578--a-miss-streamed-before-its-commit-failed-keeps-its-counted-mark-until-the-bastion-revalidates-it) | A miss streamed before its commit failed keeps its counted mark until the Bastion revalidates it | Decided by the development agent on 2026-12-15, building package SW-25 | (a) Keep the mark; the revalidation ends it | — |
 
 </details>
 

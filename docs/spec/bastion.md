@@ -4255,7 +4255,9 @@ The existing rules hold for every format: a hit at the Bastion is not counted at
   an answer the remote engine starts from a body it does not store is not marked: a remote's pass-through (R-REPO-044) and a held fill
   whose commit the object store refused (`proxy.Request.Uncounted`, `bastionmain.NoteUnstored`). Marked although not counted: a miss
   streamed before its commit found the object store unavailable
-  ([H-1290](#h-1290--a-miss-streamed-before-the-object-store-refused-its-commit-is-marked-as-counted)).
+  ([H-1290](#h-1290--a-miss-streamed-before-the-object-store-refused-its-commit-is-marked-as-counted)); *since 2026-12-15
+  ([Q-BAS-578](#q-bas-578--a-miss-streamed-before-its-commit-failed-keeps-its-counted-mark-until-the-bastion-revalidates-it)) by
+  decision:* its mark holds until the Bastion revalidates the entry, whose answer then replaces it.
 - **An image.** By the main installation's rule (formats/oci.md Q-OCI-222), a pull of a tag is the download of its manifest by the tag or
   by its digest, a `HEAD` is none, and a blob is a download of its item. Through a Bastion: `docker pull` of a warm single-platform image
   `GET`s the tag (a document, counted at its fill, so reported) and the blobs (artifacts, reported); containerd `HEAD`s the tag (not
@@ -4287,7 +4289,9 @@ Acceptance criteria:
   the note), `TestR_BAS_059_AnAnswerFromABodyThatIsNotStoredIsNotMarkedCounted` (`internal/bastionmain`) and
   `TestR_BAS_059_AnArtifactTheEngineDoesNotStoreIsToldUncountedBeforeItsStatusLine` (`internal/proxy`: a pass-through and a held fill the
   object store refused are told before their status line, a stored miss and a streamed one are not; bodies of 80 KiB and 5 bytes, about
-  0.03 s), `TestR_BAS_059_ARemoteTagIsCountedBeforeItsStatusLine` (`internal/formats/oci`: a remote tag's download exists when its status
+  0.03 s), `TestR_BAS_059_AnArtifactsCountedMarkHoldsUntilItsRevalidation` (`internal/bastion/engine`: the hits of a counted fill are
+  reported until `artifact_revalidate_after`; a `200` without the mark then replaces it, a `304` keeps it; 4 bytes, milliseconds),
+  `TestR_BAS_059_ARemoteTagIsCountedBeforeItsStatusLine` (`internal/formats/oci`: a remote tag's download exists when its status
   line goes out) and `TestR_BAS_059_ADownloadTheCoreCountedIsMarkedCounted` (`internal/api/bastionmark`: a download and a document marked, a
   `304`, a `404` and an ordinary caller not).
 - *Added on 2026-11-26 (W34-E19, [Q-BAS-479](#q-bas-479--a-get-a-bastion-sends-for-a-head-says-so-in-a-header-of-the-request) to [Q-BAS-482](#q-bas-482--the-main-installation-honours-the-statement-of-a-head-on-a-documents-route-only)), as built:*
@@ -8814,7 +8818,8 @@ Acceptance criteria:
   ([served_test.go](../../internal/bastionmain/served_test.go)).
 - Integration without a Bastion (`bastioniface`, about 1 s beside the package's set-up, three items over two blobs of a few bytes):
   `TestR_BAS_140_ABastionsCacheHitsMoveTheDownloadStatisticsOfTheItemsItDistributes` (through a virtual repository into the distributed
-  member and no other, a replica clock two hours off, the same report twice counted once, the loss placed back).
+  member and no other, nothing for content no item holds, a replica clock two hours off, the same report twice counted once, the loss
+  placed back).
 - Integration with the Bastion in process (`bastion`, inside `TestR_BAS_016_R_BAS_039_DownloadsServedFromTheCacheAreAuditedAtTheMainInstallation`,
   about 1 s more per variant, six npm tarballs of a few hundred bytes): a warm run moves the tarballs' statistics by one download each once
   the replica's minute passed.
@@ -18533,6 +18538,40 @@ streamed before that refusal.
 
 **Choice:** (a). **Applied in the spec:** R-BAS-059, H-1290.
 
+### Q-BAS-578 · A miss streamed before its commit failed keeps its counted mark until the Bastion revalidates it
+
+Status: **Decided by the development agent** on 2026-12-15, building package SW-25 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-BAS-059, [Q-BAS-576](#q-bas-576--an-answer-the-main-installation-does-not-store-is-not-marked-counted-where-that-is-known-before-its-status-line),
+[H-1290](#h-1290--a-miss-streamed-before-the-object-store-refused-its-commit-is-marked-as-counted). The remote engine writes the status
+line of a miss above 64 KiB before its commit; when the object store refuses the commit, the answer carries `Quader-Bastion-Counted`
+although the main installation recorded nothing. What the mark moves, read from the code:
+
+| What reads the mark | Effect while the Bastion keeps the entry marked |
+|---|---|
+| The audit log (`artifact.downloaded`, `origin: bastion`, R-BAS-016) | one event per `GET` the Bastion serves from the entry, a hit or a follower of the fill, while `audit.record_downloads` is on; each names a real delivery, which the main installation's own trail lacks for the same request during the outage (Q-REPO-331: a body passed through unstored counts nothing) |
+| Download counts, the last download, a cleanup rule's "not downloaded for", the remote cache's eviction, the usage screens | nothing: the report of R-BAS-140 moves only items that hold the content, and none does after the failed commit; once the main installation stores it, a delivery of it is a download and moves the item, as it should |
+| Usage and limits at the Bastion's place (R-BAS-096, R-LIM-045) | nothing: the charge does not read the mark |
+| The registration's event budget (Q-BAS-117) | one event per report above |
+
+The window is bounded: after `bastion.cache.artifact_revalidate_after` (default 10 minutes, at most 24 hours), or earlier when a `content`
+entry of the feed names the repository, the Bastion sends its conditional request. Content the main installation does not hold is a miss
+there again, answered `200` (the engine reads no `If-None-Match` on a miss), and the refilled entry takes that answer's mark; a `304`
+comes only from a stored item and keeps the mark, rightly. During a longer outage each revalidation starts a new window.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Keep the mark; the revalidation ends it (chosen) | No change | No cost; what is left names real deliveries in the audit log only, at most one per cache serve in a window of `artifact_revalidate_after` per failed fill | The audit log holds those deliveries although the main installation's rule counts none |
+| (b) A trailer after the body that takes the mark back | The interface's response gains a trailer | Exact where every hop passes it | Measured on 2026-12-15 with Go 1.27.5: a `200` with `Content-Length` and a declared trailer carries it over HTTP/2 and drops it silently over HTTP/1.1. A Bastion keeps only an answer whose length it knows (R-BAS-021), so HTTP/1.1 needs chunked framing and the length in a member of its own; the main installation's ingress decides what reaches the Bastion, and whether an operator's controller passes a trailer was not checked. A lost trailer either leaves the mark (the gap stays) or, read as "not counted", silences every report of the Bastion |
+| (c) Hold the fill of every forward of a Bastion until the commit | No status line before the commit | Exact | Every cold miss through a Bastion waits, at all times, for its whole upstream transfer before its first byte, for a case of an outage: derived, 1 GiB at 100 MiB/s about 10 s, 10 GiB about 100 s, beyond a read timeout of 60 s of a proxy |
+| (d) The intake records a reported download only of content the repository holds | A query per batch | No interface change | Drops the record of a real delivery of content removed between the delivery and its receipt, which a spooled event reaches up to `bastions.downloads.max_age` (default 720 h) later; the statistics already do it by their join |
+| (e) The main installation records the failed commit of a marked answer, and the intake drops events of that content until an item holds it | A record per failed commit | Exact for the audit log, no interface change | A hook in the engine after the commit, a shared record written during the outage, a migration and a lookup per batch, to drop records of deliveries that happened |
+
+**Choice:** (a). **Rationale:** the mark misstates nothing a person or a job acts on; it adds audit events of real deliveries in a window
+the revalidation already bounds. Every option that removes them costs more than they weigh: (b) a dependency on every hop with a silent
+failure, (c) latency at all times, (d) and (e) records of real deliveries. **Applied in the spec:** R-BAS-059, H-1290.
+
 ## What this does not cover
 
 ### H-382 · A volumetric attack on bandwidth is not absorbed by the Bastion
@@ -19179,17 +19218,18 @@ bound host to another repository while clients pull through the Bastion. What cl
 
 ### H-1290 · A miss streamed before the object store refused its commit is marked as counted
 
-Stage: R-BAS-059, the counted note at the status line of the remote engine's artifact answer (Q-BAS-186, Q-BAS-576). Subject: the main
-installation's audit trail of the downloads a Bastion serves from its cache.
+Stage: R-BAS-059, the counted note at the status line of the remote engine's artifact answer (Q-BAS-186, Q-BAS-576, Q-BAS-578). Subject:
+the main installation's audit trail of the downloads a Bastion serves from its cache.
 
-Live while the main installation's object store is unavailable: the remote engine streams a miss to the first caller and writes its status
-line, with `Quader-Bastion-Counted`, before the commit; when the commit finds the object store unavailable, the body is passed through, not
-stored and not counted (`passThrough` in [artifact.go](../../internal/proxy/artifact.go)). A Bastion that keeps the answer reports its later
-hits as downloads (`artifact.downloaded`) of a fill the main installation recorded none for; the statistics of R-BAS-140 move nothing, since
-no item holds the content. It over-reports and hands no caller anything its own permission does not cover. A pass-through and a held fill
-are not marked (Q-BAS-576). What makes it real: an outage of the object store during a cold fill of more than 64 KiB through a Bastion,
-and an answer whose `ETag` is a content address (an OCI blob), which the Bastion keeps. Taking the note back after the status line needs a
-signal after the body, a change of the interface (Q-BAS-576 option b).
+Live while the main installation's object store is unavailable: the remote engine streams a miss above 64 KiB to the first caller and
+writes its status line, with `Quader-Bastion-Counted`, before the commit; the commit fails and the body is passed through, not stored and
+not counted (`passThrough` in [artifact.go](../../internal/proxy/artifact.go)). A Bastion that keeps the answer (its `ETag` a content
+address, an OCI blob) reports each `GET` it serves from it as `artifact.downloaded` until it revalidates the entry, after
+`bastion.cache.artifact_revalidate_after` (default 10 minutes) or a `content` entry of the feed; the revalidation's answer then replaces
+the mark. The events name real deliveries the main installation's rule counts none of; download counts, the last download, a cleanup
+rule's selection and the usage figures move nothing, since no item holds the content (R-BAS-140). Kept by decision
+([Q-BAS-578](#q-bas-578--a-miss-streamed-before-its-commit-failed-keeps-its-counted-mark-until-the-bastion-revalidates-it)): what would
+close it is a signal after the body every hop passes, or holding every fill until its commit.
 
 ### H-1296 · A Bastion asks the main installation for each database's .cld once per negative period and replica
 
