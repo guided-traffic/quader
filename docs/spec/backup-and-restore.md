@@ -1823,11 +1823,12 @@ and a resumed restore with another value refuses (exit `6`).
   reuse, and so does `quader admin post-restore` for the incarnation of its clean-up.
 - **A predecessor that still runs writes and deletes nothing more**
   ([Q-BAK-134](#q-bak-134--a-replica-whose-marker-names-another-incarnation-deletes-nothing-and-is-not-ready),
-  [Q-BAK-137](#q-bak-137--a-displaced-replica-writes-nothing-its-uploads-and-its-journal-objects-are-refused)). Every replica reads
+  [Q-BAK-137](#q-bak-137--a-displaced-replica-writes-nothing-its-uploads-and-its-journal-objects-are-refused),
+  [Q-BAK-139](#q-bak-139--a-displaced-replicas-shipper-stops-for-good-with-one-error-line)). Every replica reads
   its connections' markers once a minute. Once one names another incarnation, the replica is displaced until it stops: its guards refuse
-  every write and every delete outside `_probe/` before a request leaves, so an upload answers `503` and its journal shipper keeps the
-  outbox's rows; its orphan sweep leaves the connection, its readiness check `objectStoreMarker` fails, and an `ERROR` line names the
-  marker.
+  every write and every delete outside `_probe/` before a request leaves, so an upload answers `503`; its journal shipper keeps the
+  outbox's rows and stops at the first refusal, with one `ERROR` line, reading the outbox no more; its orphan sweep leaves the connection,
+  its readiness check `objectStoreMarker` fails, and an `ERROR` line names the marker.
 - **Resume deletions waits for it**
   ([Q-BAK-135](#q-bak-135--resume-deletions-is-refused-while-a-displaced-installation-still-signals)). A displaced replica writes
   `<prefix>/_probe/predecessor-<incarnation>` on every connection each minute. A resume is refused (`409 predecessor_running`, exit `6`)
@@ -1854,7 +1855,8 @@ Acceptance criteria (`TestR_BAK_025_Checks`, `TestR_BAK_025_KeepRules`, `TestR_B
 `TestR_BAK_025_TheRestoreClaimsTheLocations` in [reuse_test.go](../../internal/backup/restore/reuse_test.go);
 `TestR_BAK_025_TheMarkerNamesTheIncarnation`, `TestR_BAK_025_ADisplacedReplicaWritesAndDeletesNothing`,
 `TestR_BAK_025_ThePredecessorsSignOfLife` in [fence_test.go](../../internal/blob/fence_test.go);
-`TestR_BAK_025_ADisplacedReplicaShipsNoJournalEntry` in [connections_test.go](../../internal/journal/ship/connections_test.go);
+`TestR_BAK_025_ADisplacedReplicaShipsNoJournalEntry`, `TestR_BAK_025_ADisplacedShipperLogsOnceAndStopsRetrying` in
+[connections_test.go](../../internal/journal/ship/connections_test.go);
 `TestR_BAK_025_RestoreOntoAnExistingBlobStore` in [restore_reuse_test.go](../../test/integration/backup/restore_reuse_test.go)):
 
 - After the old installation's database is dropped, `--existing-blobs reuse` against its buckets keeps the objects of the blobs present
@@ -1866,7 +1868,8 @@ Acceptance criteria (`TestR_BAK_025_Checks`, `TestR_BAK_025_KeepRules`, `TestR_B
 - After the restore both markers name the restored incarnation. The old installation's start check is refused, a replica of it that
   still runs is displaced and writes its sign of life, and a resume is refused while that sign is younger than 10 minutes.
 - A displaced replica's upload, part, copy and journal object are refused before a request leaves, its circuit stays closed, the
-  journal's row stays in its outbox, and its readiness probe's object and sign of life are still written.
+  journal's row stays in its outbox, and its readiness probe's object and sign of life are still written. Its shipper logs one `ERROR`
+  line, ends the run without failing the job and reads the outbox no more.
 
 ### R-BAK-030 · Backup and restore with several object-store connections
 Priority: **P1** · Covers: quader-only
@@ -3947,6 +3950,25 @@ Q-STOR-805), and a handler that sees one of them acts on part of the act.
 
 **Choice:** (a). The parts of one act are written in one transaction, so their entries share a time and lie together in the replay's
 order. A resumed replay applies the same group again and the handler answers `already in effect`.
+
+### Q-BAK-139 · A displaced replica's shipper stops for good with one ERROR line
+
+Status: **Decided by the development agent** on 2026-12-15 (package LO-41) — selected from the options below; it stands until the owner
+objects. **Built**: `Stopped` and `displace` of [ship.go](../../internal/journal/ship/ship.go), `shipperStopped` of
+[wire_journal.go](../../internal/app/wire_journal.go); unit `TestR_BAK_025_ADisplacedShipperLogsOnceAndStopsRetrying`.
+
+Context: Q-BAK-137 lets the guard refuse a displaced replica's journal objects with `ErrDisplaced`, which is also `ErrCircuitOpen`. The
+shipper took it for a connection that is down: a warning per row, a failed job each `ship_interval` (5 s by default), and the outbox
+read again, for as long as the replica ran.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The shipper tells `ErrDisplaced` from an outage: the first refusal ends the run without an error and stops the shipper for the process's life, with one `ERROR` line; a later run returns at once, and the trigger neither reads the outbox nor enqueues (chosen) | One line where an operator looks; no job fails, nothing is read or written for an installation that is no longer the one | A restore abandoned while the replica runs leaves its rows unshipped until it restarts |
+| (b) The shipper asks the fence before each run | The same stop | A second check beside the guard's, which Q-BAK-137 declined |
+| (c) As before | Nothing changes | A failed job and a warning per row every 5 s until the replica is stopped |
+
+**Choice:** (a). Displacement is the replica's and lasts until it stops (Q-BAK-134); a start that is not displaced ships the rows, so
+none is lost. The rows shipped in the run before the refusal stay shipped.
 
 ## What this does not cover
 

@@ -1,7 +1,10 @@
 package ship
 
 import (
+	"bytes"
+	"context"
 	"errors"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -79,9 +82,9 @@ func TestR_STOR_059_AConnectionThatIsDownDelaysOnlyItsOwnCopies(t *testing.T) {
 }
 
 // TestR_BAK_025_ADisplacedReplicaShipsNoJournalEntry ships through a connection's guard whose fence a restore set (backup-and-restore.md
-// Q-BAK-137): the guard refuses the write before a request leaves, the row stays in the old database's outbox, nothing lies
-// below _journal/ that a later restore of the restored installation would replay, and the run fails as for a connection that is down
-// (unit, about 0.01 s, one entry of less than 1 KiB).
+// Q-BAK-137, Q-BAK-139): the guard refuses the write before a request leaves, the row stays in the old database's outbox, nothing lies
+// below _journal/ that a later restore of the restored installation would replay, and the run ends without an error, so the job does
+// not fail (unit, about 0.01 s, one entry of less than 1 KiB).
 func TestR_BAK_025_ADisplacedReplicaShipsNoJournalEntry(t *testing.T) {
 	m := blobtest.New()
 	fence := &blob.Fence{}
@@ -89,9 +92,10 @@ func TestR_BAK_025_ADisplacedReplicaShipsNoJournalEntry(t *testing.T) {
 	g := blob.NewGuard(m, config.StorageS3Breaker{FailureThreshold: 1, OpenDuration: time.Minute}, blob.WithGuardFence(fence))
 	ob := &fakeOutbox{rows: rows(1)}
 
-	n, err := New(Options{Outbox: ob, Targets: []Target{{Connection: "default", Store: NewConnectionStore(g, "sha256"), Prefix: "quader"}}}).Ship(t.Context())
-	if n != 0 || !errors.Is(err, blob.ErrDisplaced) {
-		t.Fatalf("Ship on a displaced replica = %d, %v; want nothing shipped and the fence's refusal", n, err)
+	s := New(Options{Outbox: ob, Targets: []Target{{Connection: "default", Store: NewConnectionStore(g, "sha256"), Prefix: "quader"}}})
+	n, err := s.Ship(t.Context())
+	if n != 0 || err != nil || !s.Stopped() {
+		t.Fatalf("Ship on a displaced replica = %d, %v, stopped %v; want nothing shipped, no error, the shipper stopped", n, err, s.Stopped())
 	}
 	if keys := m.Keys("quader/_journal/"); len(keys) != 0 || m.Count("put") != 0 {
 		t.Fatalf("a displaced replica wrote %v (%d puts)", keys, m.Count("put"))
@@ -101,5 +105,59 @@ func TestR_BAK_025_ADisplacedReplicaShipsNoJournalEntry(t *testing.T) {
 	}
 	if g.Open() {
 		t.Error("the fence's refusal opened the circuit")
+	}
+}
+
+// displacingStore displaces the replica's fence once the store under it took after objects: a restore that claims the location while
+// a run ships.
+type displacingStore struct {
+	*ConnectionStore
+	fence *blob.Fence
+	after int
+	puts  int
+}
+
+func (s *displacingStore) Put(ctx context.Context, key string, body []byte) error {
+	if s.puts == s.after {
+		s.fence.Displace(blob.Displacement{Connection: "default", Incarnation: "inc-of-the-restore", At: time.Now()})
+	}
+	s.puts++
+	return s.ConnectionStore.Put(ctx, key, body)
+}
+
+// TestR_BAK_025_ADisplacedShipperLogsOnceAndStopsRetrying: a restore displaces the replica in the middle of a run (Q-BAK-139). The rows
+// shipped before stay shipped, the run ends at the first refusal without an error, one ERROR line says so, and the runs the trigger
+// would start every ship_interval afterwards neither read the outbox nor write, log or fail. Unit, milliseconds, three entries of less
+// than 1 KiB.
+func TestR_BAK_025_ADisplacedShipperLogsOnceAndStopsRetrying(t *testing.T) {
+	m := blobtest.New()
+	fence := &blob.Fence{}
+	g := blob.NewGuard(m, config.StorageS3Breaker{FailureThreshold: 1, OpenDuration: time.Minute}, blob.WithGuardFence(fence))
+	ob := &fakeOutbox{rows: rows(3)}
+	var logs bytes.Buffer
+	s := New(Options{
+		Outbox: ob, Targets: []Target{{Connection: "default", Store: &displacingStore{ConnectionStore: NewConnectionStore(g, "sha256"), fence: fence, after: 1}, Prefix: "quader"}},
+		Log: slog.New(slog.NewTextHandler(&logs, nil)),
+	})
+
+	n, err := s.Ship(t.Context())
+	if n != 1 || err != nil || !s.Stopped() {
+		t.Fatalf("the run a restore displaced = %d, %v, stopped %v; want the first row shipped, no error, the shipper stopped", n, err, s.Stopped())
+	}
+	if len(ob.rows) != 2 || m.Count("put") != 1 {
+		t.Fatalf("%d rows stay and %d objects were written; want the two the fence refused and the one before it", len(ob.rows), m.Count("put"))
+	}
+	claims := ob.claims
+	for range 3 {
+		if n, err := s.Ship(t.Context()); n != 0 || err != nil {
+			t.Fatalf("a run after the displacement = %d, %v; want nothing and no error", n, err)
+		}
+	}
+	if ob.claims != claims || m.Count("put") != 1 || len(ob.rows) != 2 {
+		t.Fatalf("the runs after the displacement read the outbox %d times and wrote %d objects", ob.claims-claims, m.Count("put")-1)
+	}
+	if got := strings.Count(logs.String(), "level=ERROR"); got != 1 || !strings.Contains(logs.String(), "inc-of-the-restore") ||
+		strings.Contains(logs.String(), "level=WARN") {
+		t.Fatalf("the log has %d ERROR lines, want one that names the marker and no warning:\n%s", got, logs.String())
 	}
 }

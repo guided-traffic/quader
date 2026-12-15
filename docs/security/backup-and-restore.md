@@ -425,9 +425,10 @@ source's registry tokens ([oci-registry.md](oci-registry.md#keys)); the copy acc
   before anything of the restored installation runs there (`TestR_BAK_025_RestoreOntoAnExistingBlobStore`).
 - **The old installation is shut out.** Before step 3 the restore writes its new incarnation into every connection's marker and waits
   90 s ([claim.go](../../internal/backup/restore/claim.go)). A replica of the old installation reads the change within a minute, refuses
-  every write and every delete outside `_probe/`, its uploads and its journal objects included, and fails its readiness; its next start
-  is refused ([fence.go](../../internal/blob/fence.go), [startcheck.go](../../internal/blob/startcheck.go),
-  `TestR_BAK_025_ADisplacedReplicaWritesAndDeletesNothing`, `TestR_BAK_025_ADisplacedReplicaShipsNoJournalEntry`). Who can write the
+  every write and every delete outside `_probe/`, its uploads and its journal objects included, and fails its readiness; its journal
+  shipper stops with one `ERROR` line (Q-BAK-139); its next start is refused ([fence.go](../../internal/blob/fence.go),
+  [startcheck.go](../../internal/blob/startcheck.go), `TestR_BAK_025_ADisplacedReplicaWritesAndDeletesNothing`,
+  `TestR_BAK_025_ADisplacedReplicaShipsNoJournalEntry`). Who can write the
   marker with the runtime credential can do the same to a running installation: that stops its writes and deletions, not its reads, and
   needs no more than that credential already allows (it can delete every object).
 

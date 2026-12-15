@@ -14979,10 +14979,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAK
 
-82 questions on [spec/backup-and-restore.md](spec/backup-and-restore.md).
+83 questions on [spec/backup-and-restore.md](spec/backup-and-restore.md).
 
 <details>
-<summary>Q-BAK: 82 questions</summary>
+<summary>Q-BAK: 83 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15068,6 +15068,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAK-136](spec/backup-and-restore.md#q-bak-136--a-copy-restored-from-a-backup-keeps-the-sources-quader-tokens) | A copy restored from a backup keeps the source's Quader tokens | Decided by the owner on 2026-12-14 | (b) Keep them always (chosen by the owner) | — |
 | [Q-BAK-137](spec/backup-and-restore.md#q-bak-137--a-displaced-replica-writes-nothing-its-uploads-and-its-journal-objects-are-refused) | A displaced replica writes nothing: its uploads and its journal objects are refused | Decided by the development agent on 2026-12-15 (package SW-24) | (a) The guard refuses every write outside `_probe/` as it refuses a delete: a put, a multipart upload's start, part, completion and abort, a copy; the journal shipper, which writes through the guard (R-STOR-059), fails the target as for a connection that is down and keeps the row | — |
 | [Q-BAK-138](spec/backup-and-restore.md#q-bak-138--the-replay-applies-an-entry-cut-into-parts-once-it-holds-every-part) | The replay applies an entry cut into parts once it holds every part | Decided by the development agent on 2026-12-15 (package LO-40) | (a) A handler says which part of which group an entry is (`PartOf`, which verifies the part); the replayer holds the parts until it holds every place and applies the group once, in one transaction, the parts in `Object.Parts`, with a line per part; a group the journal does not hold whole is reported `skipped`, each part, and changes nothing | — |
+| [Q-BAK-139](spec/backup-and-restore.md#q-bak-139--a-displaced-replicas-shipper-stops-for-good-with-one-error-line) | A displaced replica's shipper stops for good with one ERROR line | Decided by the development agent on 2026-12-15 (package LO-41) | (a) The shipper tells `ErrDisplaced` from an outage: the first refusal ends the run without an error and stops the shipper for the process's life, with one `ERROR` line; a later run returns at once, and the trigger neither reads the outbox nor enqueues | — |
 
 </details>
 

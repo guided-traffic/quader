@@ -22,7 +22,8 @@ import (
 //     value, because the registry is frozen first).
 //   - registerJournalJobs adds the job kind revocation-journal-ship to the registry.
 //   - startJournalShipTrigger (worker and all, from the coordination step) enqueues the job every ship_interval while the
-//     outbox holds a row. A change never waits for it.
+//     outbox holds a row. A change never waits for it. Once a restore displaced the replica and the shipper stopped, it neither
+//     reads the outbox nor enqueues (backup-and-restore.md Q-BAK-139).
 
 // wireJournalShipper builds the shipper for a replica that claims jobs.
 func (a *App) wireJournalShipper(conns *blob.Connections, db *postgres.DB) {
@@ -69,6 +70,8 @@ type journalTrigger struct {
 	queue    *jobs.Queue
 	interval time.Duration
 	log      interface{ Warn(msg string, args ...any) }
+	// stopped reports that the shipper stopped for good (a restore displaced the replica); nil is never.
+	stopped func() bool
 
 	mu     sync.Mutex
 	cancel context.CancelFunc
@@ -96,6 +99,9 @@ func (t *journalTrigger) run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-tick.C:
+		}
+		if t.stopped != nil && t.stopped() {
+			continue // the shipper said so once, in its ERROR line
 		}
 		rows, _, err := t.outbox.Pending(ctx)
 		if err != nil {
@@ -126,5 +132,17 @@ func (t *journalTrigger) Stop(context.Context) error {
 func (a *App) startJournalShipTrigger(ctx context.Context, db *postgres.DB, queue *jobs.Queue) error {
 	return a.startComponent(ctx, &journalTrigger{
 		outbox: ship.NewOutbox(db), queue: queue, interval: a.cfg.Backup.RevocationJournal.ShipInterval, log: a.log.With("component", "journal"),
+		stopped: a.shipperStopped,
 	})
+}
+
+// shipperStopped reports whether the replica's shipper stopped because a restore displaced the replica (Q-BAK-139). The shipper is
+// a late value: wireBlob builds it after the coordination step started the trigger.
+func (a *App) shipperStopped() bool {
+	s, ok := a.shipper.get()
+	if !ok {
+		return false
+	}
+	st, ok := s.(*ship.Shipper)
+	return ok && st.Stopped()
 }

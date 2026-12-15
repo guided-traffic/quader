@@ -9,7 +9,9 @@ import (
 	"log/slog"
 	"slices"
 	"sort"
+	"sync/atomic"
 
+	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/journal"
 )
 
@@ -48,7 +50,12 @@ type Quarantiner interface {
 }
 
 // Shipper is the [journal.Shipper] over an outbox and the stores of the connections.
-type Shipper struct{ o Options }
+type Shipper struct {
+	o Options
+	// displaced is set once a connection's guard refused a write because a restore displaced the replica (blob.ErrDisplaced): the
+	// shipper ships nothing for the rest of the process's life (backup-and-restore.md Q-BAK-139).
+	displaced atomic.Bool
+}
 
 var _ journal.Shipper = (*Shipper)(nil)
 
@@ -66,6 +73,22 @@ func New(o Options) *Shipper {
 	return &Shipper{o: o}
 }
 
+// Stopped reports whether the shipper stopped because a restore displaced the replica: Ship claims nothing more, and the trigger
+// enqueues no job for it. Only a new start, whose start check decides on the connections' markers, ends it (Q-BAK-139).
+func (s *Shipper) Stopped() bool { return s.displaced.Load() }
+
+// displace stops the shipper at the guard's refusal of a displaced replica, with one ERROR line for the life of the process; the
+// rows stay in the old database's outbox, where a start that is not displaced ships them (Q-BAK-137).
+func (s *Shipper) displace(err error) {
+	if s.displaced.CompareAndSwap(false, true) {
+		s.o.Log.Error("journal: a restore displaced this replica; it ships no journal entry until it is restarted, and the outbox keeps its rows",
+			"error", err)
+	}
+}
+
+// errDisplacedRun ends a run at the guard's refusal of a displaced replica: Ship answers it without an error.
+var errDisplacedRun = errors.New("journal: the replica is displaced")
+
 // run is the state of one Ship call.
 type run struct {
 	s       *Shipper
@@ -79,7 +102,13 @@ type run struct {
 // that hold it recorded, and is written to the others by a later run. A row whose object was written and whose deletion did not
 // commit is written again under the same key with the same bytes. Ship returns the number of rows deleted and an error when a
 // target failed; it never deletes an object.
+//
+// A replica a restore displaced (Q-BAK-134) ships nothing: the first write its guard refuses stops the shipper for good, and every
+// later Ship returns at once without reading the outbox. Neither is an error, so the job does not fail each ship_interval (Q-BAK-139).
 func (s *Shipper) Ship(ctx context.Context) (int, error) {
+	if s.Stopped() {
+		return 0, nil
+	}
 	r := &run{s: s, failing: map[string]error{}}
 	after := ""
 	for {
@@ -90,7 +119,9 @@ func (s *Shipper) Ship(ctx context.Context) (int, error) {
 		if len(rows) == 0 {
 			return r.total, r.err()
 		}
-		if err := r.batch(ctx, rows); err != nil {
+		if err := r.batch(ctx, rows); errors.Is(err, errDisplacedRun) {
+			return r.total, nil
+		} else if err != nil {
 			return r.total, err
 		}
 		if !s.o.Discard && len(r.failing) == len(s.o.Targets) {
@@ -131,13 +162,24 @@ func (r *run) batch(ctx context.Context, rows []journal.OutboxRow) error {
 				continue
 			}
 			key := journal.Key(t.Prefix, obj)
-			if err := t.Store.Put(ctx, key, body); err != nil {
+			if err := t.Store.Put(ctx, key, body); errors.Is(err, blob.ErrDisplaced) {
+				// The fence is the replica's, so every connection refuses alike: the run ends here (Q-BAK-139).
+				r.s.displace(err)
+				stop = errDisplacedRun
+				break
+			} else if err != nil {
 				r.failing[t.Connection] = fmt.Errorf("journal: writing %s on connection %s: %w", key, t.Connection, err)
 				o.Log.Warn("journal: a connection did not take an object; its copies wait for the next run", "connection", t.Connection, "key", key, "error", err)
 				continue
 			}
 			wrote = append(wrote, t.Connection)
 			holds = append(holds, t.Connection)
+		}
+		if stop != nil {
+			for _, c := range wrote { // a connection that took the object before the fence was set holds it
+				marks = append(marks, journal.Shipped{ID: row.ID, Connection: c})
+			}
+			break
 		}
 		if r.everyTarget(holds) {
 			done = append(done, row.ID)
