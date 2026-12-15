@@ -15937,10 +15937,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HA
 
-293 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
+294 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
 
 <details>
-<summary>Q-HA: 293 questions</summary>
+<summary>Q-HA: 294 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16237,6 +16237,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-563](spec/ha-and-helm.md#q-ha-563--the-npm-load-of-the-ha-legs-is-paced-and-its-k6-tarballs-are-small) | The npm load of the HA legs is paced and its k6 tarballs are small | Decided by the development agent on 2026-12-14 | (a) Every npm load of the HA legs starts an `npm ci` at most every 32 s per loop, the eight loops 4 s apart, and k6's tarballs are 128 to 640 KiB | — |
 | [Q-HA-564](spec/ha-and-helm.md#q-ha-564--a-pooler-that-refuses-a-login-with-bouncer-config-error-is-a-switchover-the-retry-rides-out) | A pooler that refuses a login with bouncer config error is a switchover the retry rides out | Decided by the development agent on 2026-12-14 | (a) `bouncer config error` at connect is retried like the switchover | — |
 | [Q-HA-565](spec/ha-and-helm.md#q-ha-565--the-item-lookup-of-a-download-runs-on-a-plan-each-server-connection-keeps) | The item lookup of a download runs on a plan each server connection keeps | Decided by the development agent on 2026-12-15 | (a) The lookup is the PL/pgSQL function `live_item` with `SET plan_cache_mode = force_generic_plan` | [ADR-604](#adr-604--the-item-lookup-of-a-download-is-a-function-whose-plan-each-server-connection-keeps) |
+| [Q-HA-566](spec/ha-and-helm.md#q-ha-566--the-rank-terms-of-the-malware-scanning-are-one-row-so-no-statement-that-joins-them-is-compiled) | The rank terms of the malware scanning are one row, so no statement that joins them is compiled | Decided by the development agent on 2026-12-15, building package SW-44 | (a) The view reads `LIMIT 1` of each table, which hold one row by their key | — |
 
 </details>
 

@@ -14117,6 +14117,34 @@ Code: migration [00280_live_item](../../internal/meta/postgres/migrations/00280_
 [q/live_item.go](../../internal/meta/postgres/q/live_item.go), held by `TestR_ARCH_027_TheItemLookupRunsOnThePlanItsConnectionKeeps`
 (integration area `postgres`).
 
+### Q-HA-566 · The rank terms of the malware scanning are one row, so no statement that joins them is compiled
+
+Status: **Decided by the development agent** on 2026-12-15, building package SW-44 — selected from the options below; it stands until
+the owner objects.
+
+Context: SW-29's measurement (Q-HA-565) saw a statement `WITH d AS (SELECT i.blob_sha256 …` take 22 to 27 ms every few seconds on an
+otherwise idle stack. It is `MalwareDemand` ([malware-scanning.md](malware-scanning.md#q-mal-114--demand-is-the-downloads-since-the-check-added-by-the-statistics-flush)
+Q-MAL-114), which each flush of the download statistics runs when it carries downloads: every `storage.stats.flush_interval` (10 s) per
+replica, as Q-MAL-114 promises. Its cost is not what it promises: `EXPLAIN ANALYZE` on PostgreSQL 18.7 showed a run of hundredths of a
+millisecond and a JIT compilation of 62 functions, 22 to 25 ms. The planner costed the statement at 271,467, past `jit_above_cost`
+(100,000, the default), because the view `malware_rank_terms` joins two one-row tables that are never analyzed (autovacuum analyzes after
+50 changes), which the planner took for 285 and 140 rows; the estimate multiplies through the joins as long as `malware_scan` is small.
+Measured with the view as it was: 100 analyzed verdicts compiled (cost 328,437, 45 ms), 2,000 and 20,000 did not (cost 17,160 and 4,840),
+so an installation of a few hundred blobs and every integration stack paid it on each flush.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The view reads `LIMIT 1` of each table, which hold one row by their key (chosen) | The planner knows the view is one row | Every statement that joins the view is costed by what it reads; no setting; the columns stay | A migration |
+| (b) `ANALYZE` the two tables in a migration | Statistics of one row | No change of the view | Holds only while the statistics do |
+| (c) `jit = off` as a session setting | No statement is compiled | Also covers a statement estimated wrong elsewhere | One more role default an operator of a pooler sets and preflight checks (R-HA-058); a large scan loses what JIT gains it |
+| (d) A longer flush interval | Fewer flushes | — | Each compilation as wasteful as before; the interval is Q-MAL-114's |
+
+**Choice:** (a). Measured on the same 100 verdicts: cost 50, no compilation, 0.2 ms; on 2,000 and 20,000 the plans stay index scans. On an
+integration stack of its own (two rounds, direct and through PgBouncer, host load 23 to 57 on 20 cores) each flush's `MalwareDemand` took
+20 to 99 ms before and 0.05 to 0.18 ms after. **Applied in the spec:** [malware-scanning.md](malware-scanning.md#r-mal-037--scan-pressure-ranks-the-rescans)
+R-MAL-037. Code: migration [00281_malware_rank_terms_one_row](../../internal/meta/postgres/migrations/00281_malware_rank_terms_one_row.sql);
+`TestR_MAL_037_PressureOrdersTheRescans` (integration area `malware`) keeps the rank's terms.
+
 ## What this does not cover
 
 

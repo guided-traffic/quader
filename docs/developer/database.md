@@ -1293,6 +1293,15 @@ changes that file in the same change ([download-statements.md](download-statemen
 `TestR_ARCH_027_TheItemLookupRunsOnThePlanItsConnectionKeeps` (integration area `postgres`) reads the function's plan through
 `auto_explain`. Expand phase only.
 
+## The rank terms of the malware scanning are one row (00281)
+
+[00281_malware_rank_terms_one_row](../../internal/meta/postgres/migrations/00281_malware_rank_terms_one_row.sql) replaces the view
+`malware_rank_terms` with the same columns over `LIMIT 1` of each of its one-row tables. The tables are never analyzed (autovacuum waits
+for 50 changes), the planner took each for hundreds of rows, and a statement joining the view was costed past `jit_above_cost`: each flush's
+`MalwareDemand` was compiled before it ran, 20 to 99 ms for a run of 0.1 ms
+([Q-HA-566](../spec/ha-and-helm.md#q-ha-566--the-rank-terms-of-the-malware-scanning-are-one-row-so-no-statement-that-joins-them-is-compiled)).
+Expand phase only.
+
 ## The rows of changes in the audit log (00144)
 
 [00144_audit_change_rows](../../internal/meta/postgres/migrations/00144_audit_change_rows.sql) replaces 00142's key and index with
