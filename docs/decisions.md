@@ -15219,10 +15219,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-485 questions on [spec/bastion.md](spec/bastion.md).
+486 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 485 questions</summary>
+<summary>Q-BAS: 486 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15711,6 +15711,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-579](spec/bastion.md#q-bas-579--a-change-of-host_roots-is-recorded-at-a-replicas-start-and-reaches-every-bastion-as-a-settings-entry) | A change of host_roots is recorded at a replica's start and reaches every Bastion as a settings entry | Decided by the development agent on 2026-12-15, building package LO-84 | (a) A replica with a client listener compares its `host_roots` at start with the ones the database recorded (`system_state` `bound_hosts`) and records a change with `endpoint.host_roots.changed`, which the feed maps to `settings` | — |
 | [Q-BAS-580](spec/bastion.md#q-bas-580--what-a-bastion-kept-under-a-key-serves-only-the-repository-it-was-kept-for) | What a Bastion kept under a key serves only the repository it was kept for | Decided by the development agent on 2026-12-15, building package LO-84 | (a) An entry, a URL answer and a copy serve a read only when kept for the request's repository; otherwise the conditional request decides, and its `304` renews the entry as the repository the marking names | — |
 | [Q-BAS-581](spec/bastion.md#q-bas-581--a-find-names-the-repositories-whose-trash-holds-the-blob-too) | A find names the repositories whose trash holds the blob too | Decided by the development agent on 2026-12-15, building package LO-135 | (a) The content entry of `malware.found` and `malware.release.withdrawn` names the repositories that hold the blob live or in their trash | — |
+| [Q-BAS-583](spec/bastion.md#q-bas-583--a-handover-whose-request-ended-before-its-read-counts-abandoned-and-tells-no-connection) | A handover whose request ended before its read counts abandoned and tells no connection | Decided by the development agent on 2026-12-15, building package LO-50 | (a) The outcome `abandoned` in `quader_bastion_handovers_total` and the request log's `bastion_handover`; not in the connection's account nor the alert | — |
 
 </details>
 
@@ -16731,10 +16732,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-91 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+92 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 91 questions</summary>
+<summary>Q-HF: 92 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16829,6 +16830,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-127](spec/formats/huggingface.md#q-hf-127--a-commits-body-is-read-as-it-arrives-and-each-regular-file-is-spooled-once) | A commit's body is read as it arrives, and each regular file is spooled once | Decided by the development agent on 2026-12-15 | (a) Read the body line by line through `Ingestor.Bound`, which counts its bytes against the upload limit; spool each regular file once | [ADR-629](#adr-629--a-format-reads-a-body-it-parses-as-it-arrives-held-to-the-upload-limit) |
 | [Q-HF-128](spec/formats/huggingface.md#q-hf-128--the-removal-of-a-models-last-file-takes-its-commits-that-hold-no-file) | The removal of a model's last file takes its commits that hold no file | Decided by the development agent on 2026-12-15 | (a) The hook takes the empty commits when the removal takes the model's last file, with Q-HF-126's rule | — |
 | [Q-HF-129](spec/formats/huggingface.md#q-hf-129--a-models-and-a-commits-url-redirect-to-the-page-on-the-web-interfaces-origin) | A model's and a commit's URL redirect to the page on the web interface's origin | Decided by the development agent on 2026-12-15 | (a) `LinkBuilder.Page("projects/<project>/packages/huggingface/<org>/<name>[@<commit>]")` | — |
+| [Q-HF-132](spec/formats/huggingface.md#q-hf-132--a-files-get-carries-the-xet-signals-of-its-head) | A file's GET carries the Xet signals of its HEAD | Decided by the development agent on 2026-12-15 | (a) The `GET`'s `200` carries both signals by the `HEAD`'s rule, and the format's Bastion facts replay `Link` | — |
 
 </details>
 

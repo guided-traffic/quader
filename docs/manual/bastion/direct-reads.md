@@ -84,7 +84,7 @@ The card's line per connection ([above](#switch-it-on)) is what the replicas rep
 | Where | Series | What it says |
 |---|---|---|
 | Bastion | `quader_bastion_handover_enabled` | `1` once the handshake says direct reads are on |
-| Bastion | `quader_bastion_handovers_total{outcome}` | `read`, `fallback` (before the first byte), `continued` (finished through the main installation), `refused` (wrong bytes) |
+| Bastion | `quader_bastion_handovers_total{outcome}` | `read`, `fallback` (before the first byte), `continued` (finished through the main installation), `refused` (wrong bytes), `abandoned` (the caller left before the read started) |
 | Bastion | `quader_bastion_handover_cooldown` | `1` while the replica pauses |
 | Bastion | `quader_outbound_requests_total{kind="bastion_handover", code}` | The store's answers, `error` for an unreachable network |
 | Main installation | `quader_storage_download_handovers_total{bastion, kind}` | Files handed, `link` or `link_and_key` |

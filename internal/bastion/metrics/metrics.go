@@ -105,11 +105,13 @@ const (
 	SourceMain  = "main"
 	SourceStore = "store"
 
-	// outcome of quader_bastion_handovers_total (R-BAS-075, Q-BAS-290): one per handover, by the path it took.
+	// outcome of quader_bastion_handovers_total (R-BAS-075, Q-BAS-290): one per handover, by the path it took; abandoned for one whose
+	// request ended before its read started (Q-BAS-583).
 	HandoverRead      = "read"
 	HandoverFallback  = "fallback"
 	HandoverContinued = "continued"
 	HandoverRefused   = "refused"
+	HandoverAbandoned = "abandoned"
 
 	// kind of quader_bastion_main_requests_total and of the main request duration.
 	KindForward     = "forward"
@@ -553,7 +555,7 @@ func (m *Metrics) seed() {
 	for _, o := range []string{AuditSent, AuditSpooled, AuditDropped} {
 		m.AuditEvents.WithLabelValues(o)
 	}
-	for _, o := range []string{HandoverRead, HandoverFallback, HandoverContinued, HandoverRefused} {
+	for _, o := range []string{HandoverRead, HandoverFallback, HandoverContinued, HandoverRefused, HandoverAbandoned} {
 		m.Handovers.WithLabelValues(o)
 	}
 	for _, s := range []string{SourceMain, SourceStore} {

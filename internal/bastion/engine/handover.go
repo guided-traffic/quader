@@ -135,6 +135,11 @@ func (e *engine) onHandover(q *rq, resp *mainclient.Response, sent time.Time) {
 	}
 	end, ok := q.hold.take()
 	if !ok {
+		// The request ended before the read started: its client went away while the answer was handled, or a hard disable cut it
+		// (Q-BAS-573). Nothing is read; the handover counts abandoned and enters no connection's account, which tells the store's
+		// path and learns nothing of it here (Q-BAS-583).
+		e.d.Metrics.Handovers.WithLabelValues(metrics.HandoverAbandoned).Inc()
+		q.handoverOutcome = func() string { return metrics.HandoverAbandoned }
 		e.abandonFill(q, fill, end)
 		return
 	}

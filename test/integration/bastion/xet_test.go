@@ -78,7 +78,9 @@ func pathOf(t *testing.T, raw string) string {
 // with its grant read the file to its bytes. The first xorb fetches the stored file from the main installation with the ask for the
 // source; a second read of the xorbs costs one conditional request each, answered 304, and is served from the kept file. The download is
 // counted once, at the reconstruction. The Xet token reads nothing but a Xet read, and the request for a Xet write token is refused as
-// every write. Integration; one file of 1 MiB and 4 KiB, about a second beside the stack's start.
+// every write. The same file kept from a plain GET answers its HEAD from the cache with both signals (Q-HF-132), and the LFS upload's
+// batch is refused read_only without a forward (R-BAS-095). Integration; one file of 1 MiB and 4 KiB, about a second beside the stack's
+// start.
 func TestR_HF_034_AFileAboveTheThresholdIsReadByXetThroughABastion(t *testing.T) {
 	w := newWorld(t, worldOptions{
 		Env: []string{"QUADER_HUGGINGFACE_XET_READ_THRESHOLD=1MiB"},
@@ -177,4 +179,36 @@ func TestR_HF_034_AFileAboveTheThresholdIsReadByXetThroughABastion(t *testing.T)
 	if n := downloads(); n != 1 {
 		t.Errorf("%d downloads recorded, want the reconstruction's one", n)
 	}
+
+	t.Run("R-BAS-054 a file kept from a plain GET answers its HEAD with both Xet signals", func(t *testing.T) {
+		path := base + hfModel + "/resolve/main/model.safetensors"
+		if a := r.get(t, path, tok); a.Status != http.StatusOK || !bytes.Equal(a.Body, file) {
+			t.Fatalf("the plain GET: %d, %d bytes", a.Status, len(a.Body))
+		}
+		m := w.front.Mark()
+		head := r.do(t, http.MethodHead, path, callOpts{token: tok})
+		link, ok := strings.CutSuffix(strings.TrimPrefix(head.Header.Get("Link"), "<"), `>; rel="xet-auth"`)
+		if head.Status != http.StatusOK || head.Header.Get("X-Xet-Hash") != hash || !ok || pathOf(t, link) != base+"api/models/"+hfModel+"/xet-read-token/"+hfCommit {
+			t.Fatalf("HEAD of the kept file: %d %v", head.Status, head.Header)
+		}
+		if fw := w.front.Forwards(m, path); len(fw) != 0 {
+			t.Fatalf("the HEAD was forwarded %d times, not answered from the kept file", len(fw))
+		}
+	})
+
+	t.Run("R-BAS-095 the LFS upload's batch is refused read_only and never forwarded", func(t *testing.T) {
+		m := w.front.Mark()
+		batch := []byte(`{"operation":"upload","transfers":["basic","multipart"],"objects":[{"oid":"` + hash + `","size":4}],"hash_algo":"sha256"}`)
+		a := r.do(t, http.MethodPost, base+hfModel+".git/info/lfs/objects/batch", callOpts{
+			token: tok, body: batch,
+			header: []string{"Content-Type", "application/vnd.git-lfs+json", "Accept", "application/vnd.git-lfs+json"},
+		})
+		// The Bastion's own refusal in the format's shape (npm's): huggingface_hub prints the body's error (R-HF-010, Q-HF-10).
+		if a.Status != http.StatusForbidden || a.Code() != "read_only" || !bytes.Contains(a.Body, []byte(`"error":"`+readOnlyText+`"`)) {
+			t.Fatalf("the LFS batch: %d %v %s", a.Status, a.Header, a.Body)
+		}
+		if fw := w.front.Forwards(m, base); len(fw) != 0 {
+			t.Fatalf("the refused upload reached the main installation: %+v", fw)
+		}
+	})
 }

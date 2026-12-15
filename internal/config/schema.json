@@ -2709,7 +2709,7 @@
       "properties": {
         "xet_read_threshold": {
           "default": "50GB",
-          "description": "Size above which the HEAD of a Hugging Face file carries the Xet signals (X-Xet-Hash, Link rel=xet-auth), so that hf with hf_xet reads it by Xet; a file at or below it is read by plain HTTP (R-HF-008, R-HF-033). The default is huggingface_hub's own limit of a plain-HTTP download, 50,000,000,000 bytes.",
+          "description": "Size above which the HEAD and the GET of a Hugging Face file carry the Xet signals (X-Xet-Hash, Link rel=xet-auth), so that hf with hf_xet reads it by Xet; a file at or below it is read by plain HTTP (R-HF-008, R-HF-033). The default is huggingface_hub's own limit of a plain-HTTP download, 50,000,000,000 bytes.",
           "type": [
             "string",
             "integer"

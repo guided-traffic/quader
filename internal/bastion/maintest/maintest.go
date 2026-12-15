@@ -346,7 +346,7 @@ func Formats() iface.HandshakeFormats {
 	terraform := plain("terraform")
 	terraform.BoundPrefixes = []string{"/.well-known/terraform.json"}
 	hf := plain("huggingface")
-	hf.ReplayHeaders, hf.ErrorShape = []string{"X-Error-Code", "X-Error-Message", "X-Linked-Etag", "X-Linked-Size", "X-Repo-Commit", "X-Xet-Hash"}, iface.ErrorShapeNPM
+	hf.ReplayHeaders, hf.ErrorShape = []string{"X-Error-Code", "X-Error-Message", "X-Linked-Etag", "X-Linked-Size", "X-Repo-Commit", "X-Xet-Hash", "Link"}, iface.ErrorShapeNPM
 	for _, p := range []string{"/api/models/{name}/paths-info/{rev}", "/api/models/{org}/{name}/paths-info/{rev}"} {
 		hf.ReadWithBody = append(hf.ReadWithBody, iface.BodyRoute{Method: http.MethodPost, Path: "/api/huggingface/{project}/{repo}" + p})
 	}

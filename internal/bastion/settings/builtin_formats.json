@@ -63,7 +63,8 @@
       "X-Linked-Etag",
       "X-Linked-Size",
       "X-Repo-Commit",
-      "X-Xet-Hash"
+      "X-Xet-Hash",
+      "Link"
     ],
     "rateLimitedStatus": 429,
     "retryAfterMaxSeconds": 0,

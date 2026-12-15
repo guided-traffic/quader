@@ -2731,7 +2731,7 @@ carries an address, a token, a path or a repository's name):
 | `quader_bastion_served_downloads_total` | counter | `outcome` (`sent`, `spooled`, `lost`): the downloads served from the cache by what became of their count (R-BAS-140) |
 | `quader_bastion_served_contents` | gauge | — (the contents counted and not yet taken by the main installation) |
 | `quader_bastion_served_reported_timestamp_seconds` | gauge | — (the last report the main installation took; 0 before the first) |
-| `quader_bastion_handovers_total` | counter | `outcome` (`read`, `fallback`, `continued`, `refused`) |
+| `quader_bastion_handovers_total` | counter | `outcome` (`read`, `fallback`, `continued`, `refused`, `abandoned`) |
 | `quader_bastion_fill_bytes_total` | counter | `source` (`main`, `store`), `class` (`authenticated`, `anonymous`) |
 | `quader_bastion_handover_enabled`, `quader_bastion_handover_cooldown` | gauge | — |
 | `quader_bastion_configuration_revision` | gauge | — |
@@ -3895,6 +3895,9 @@ address, committed, the last 64 KiB of every transfer withheld until then. Three
   [H-3648](../security/bastion.md#h-3648--a-xorb-served-during-its-files-fill-leaves-before-the-file-is-verified)). With the defaults a
   Xet-read file (above 50 GB) is above `max_object_bytes`, so every xorb is passed through; the defaults stay (Q-BAS-575)
   ([H-3649](../security/bastion.md#h-3649--a-xet-read-file-above-the-bastions-largest-object-is-read-from-the-main-installation-for-every-xorb)).
+  A file kept from a plain `GET` answers its `HEAD` with `X-Xet-Hash` and the token's `Link`, which the main installation's `200` carries
+  and the format declares (*added on 2026-12-15 by LO-50,* [formats/huggingface.md](formats/huggingface.md#q-hf-132--a-files-get-carries-the-xet-signals-of-its-head)
+  Q-HF-132; integration `TestR_HF_034_AFileAboveTheThresholdIsReadByXetThroughABastion`, 0.06 s).
 
 ```yaml
 bastion:
@@ -4897,7 +4900,8 @@ Every failure of the direct read ends in the bytes through the main installation
   refuses before the read starts the cooldown as well.
 - **Metrics** (the builder adds them to R-BAS-040's table with the code, which a test holds to it): `quader_bastion_handovers_total{outcome}`
   with `read` (read from the store and committed), `fallback` (failed before the first byte), `continued` (finished through the main
-  installation), `refused` (the bytes failed verification); `quader_bastion_fill_bytes_total{source}` with `main` and `store`; the gauges
+  installation), `refused` (the bytes failed verification), `abandoned` (the request ended before the read started, *added on 2026-12-15
+  by LO-50,* [Q-BAS-583](#q-bas-583--a-handover-whose-request-ended-before-its-read-counts-abandoned-and-tells-no-connection)); `quader_bastion_fill_bytes_total{source}` with `main` and `store`; the gauges
   `quader_bastion_handover_enabled` (the handshake's member) and `quader_bastion_handover_cooldown` (1 while the replica sends no offer).
   The store's answers count in `quader_outbound_requests_total{kind="bastion_handover",code}`: the link client and the client of the main
   installation share the outbound families, registered once per replica, so a `403`, a `5xx` and a network error (`code="error"`) are told
@@ -4954,13 +4958,15 @@ flowchart LR
   network error or another failure) and `reason`, the error's text without its package's prefix, which names neither the link nor a key.
 - **Bounds:** at most 16 connections (twice `storage.connections`' 8), the one heard of longest ago replaced; a connection id of at most
   128 bytes; a reason of at most 512 bytes, cut on a character. The main installation refuses a status outside them (`ReplicaStatus.Validate`).
-- **What is not in it:** a handover value the interface refuses names no connection; it counts `fallback` and is logged as before. A failure
-  after the first byte that ends the fill without an outcome (a body shorter than announced, a spool that cannot be written) is in neither
-  the metric nor the account. The account lives in the replica's memory and starts empty with it.
+- **What is not in it:** a handover value the interface refuses names no connection; it counts `fallback` and is logged as before. A
+  handover whose request ended before its read started counts `abandoned` and is logged so, and is not in the account: it says nothing of
+  the store's path (Q-BAS-583). A failure after the first byte that ends the fill without an outcome (a body shorter than announced, a
+  spool that cannot be written) is in neither the metric nor the account. The account lives in the replica's memory and starts empty with it.
 
 Unit tests (each milliseconds): `TestR_BAS_075_TheReplicaKeepsEachConnectionsLastHandover` (`internal/bastion/engine`, blobs of 8 to
 192 KiB: none before a handover, a read, a `403` as `fallback`, a cut as `continued`, other bytes as `refused`, one connection's failure
-beside another's read), `TestR_BAS_075_TheAccountOfTheConnections` (`internal/bastion/handover`: status, prefixes, the cut, the bound),
+beside another's read), `TestR_BAS_075_AHandoverWhoseRequestEndedBeforeItsReadCountsAbandoned` (`internal/bastion/engine`, an encrypted
+blob of 64 KiB: `abandoned` and no other outcome, no account, no read of the store, the key destroyed, nothing kept; 0.01 s), `TestR_BAS_075_TheAccountOfTheConnections` (`internal/bastion/handover`: status, prefixes, the cut, the bound),
 `TestR_BAS_075_TheStatusCarriesEachConnectionsLastHandover` (`internal/bastion/iface`: the wire and every refusal),
 `TestR_BAS_075_TheStatusCarriesTheHandoversOfEachConnection` (`internal/bastion/server`) and
 `TestR_BAS_075_TheReplicasHandoversReachTheDocument` (`internal/api/v1`: the document for `endpoints:read`, none for `limits:read` alone).
@@ -6084,7 +6090,9 @@ Acceptance criteria:
   millisecond per format; its defect is `DeclaresAnotherErrorShape` in `TestR_BAS_058_KitCheck19`, the read routes' are E7's.
 - Integration (area `bastion`): `write_test` asserts the Bastion's refusal and no request at the main installation; the probe's cases go, so
   the area's time falls. *As built:* `TestR_BAS_095_WritesAreRefusedAtTheBastion`, one Bastion instead of two (anonymous access no longer
-  matters to a write) and no loop of 1,000 writes.
+  matters to a write) and no loop of 1,000 writes. Hugging Face's LFS upload batch (`POST {org}/{name}.git/info/lfs/objects/batch`) is
+  refused `403 read_only` in the npm shape without a forward, in `TestR_HF_034_AFileAboveTheThresholdIsReadByXetThroughABastion`
+  (*added on 2026-12-15 by LO-50*; under 0.01 s).
 
 ### R-BAS-096 · Limits at a Bastion
 Priority: **MVP** · Covers: BEYOND-030
@@ -18528,8 +18536,9 @@ HTTP, nor a file above `huggingface.xet_read_threshold` (50 GB), read by Xet and
 | (c) A cache by xorb | The Bastion keeps each xorb as an entry of its own | A file above `max_object_bytes` is kept in pieces | About 3 builder-days, and it helps only single files above 50 GB |
 
 **Choice:** (a). The comment in the chart's [values.yaml](../../deploy/helm/quader-bastion/values.yaml) says what to raise: `max_object_bytes`
-above the largest file to keep, `spool_max_bytes` at least as much, `max_bytes` for several models, and above 50 GB for a Xet-read file,
-where a file kept from a plain `GET` carries no Xet signal. The manual's
+above the largest file to keep, `spool_max_bytes` at least as much, `max_bytes` for several models, and above 50 GB for a Xet-read file
+(*amended on 2026-12-15 by LO-50:* a file kept from a plain `GET` carries the Xet signals since
+[Q-HF-132](formats/huggingface.md#q-hf-132--a-files-get-carries-the-xet-signals-of-its-head)). The manual's
 [Set up a Bastion](../manual/bastion/set-up-a-bastion.md#install-the-chart) has the row. **Applied in the spec:** R-BAS-054;
 H-3649 narrowed to what stays with the defaults.
 
@@ -18665,6 +18674,27 @@ its `malware.found` named no repository, so it reached no Bastion: a restore wit
 
 **Choice:** (a). **Applied in the spec:** R-BAS-015. Code: `BastionBlobHolders` of
 [bastion_feed.sql](../../internal/meta/postgres/queries/bastion_feed.sql).
+
+### Q-BAS-583 · A handover whose request ended before its read counts abandoned and tells no connection
+
+Status: **Decided by the development agent** on 2026-12-15, building package LO-50 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-BAS-075, [Q-BAS-290](#q-bas-290--a-handover-counts-one-outcome-by-the-path-it-took),
+[Q-BAS-573](#q-bas-573--the-request-to-the-main-installation-is-the-fills-from-the-moment-its-answer-is-in). A handover whose request ended
+before the fill took it (its client went away in the instant between the transport's answer and the engine's keep, or a hard disable cut it)
+is answered by `engine.abandonFill`: no read, no outcome, no line in the request log. Q-BAS-290's counters no longer added up to the
+handovers the main installation counted (`quader_storage_download_handovers_total`).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The outcome `abandoned` in `quader_bastion_handovers_total` and the request log's `bastion_handover`; not in the connection's account nor the alert (chosen) | One label value | The counters add up again; the account and the alert keep telling the store's path, of which an abandoned handover says nothing | A label value no dashboard knew |
+| (b) Also a failure of the connection's account | `failure.outcome: abandoned` | One place for every outcome | The card would show a client that left as the store's failure and hide the connection's last real one; an interface change |
+| (c) Leave it uncounted | — | Nothing | The counters do not add up, and the request log of such a request names no handover |
+
+**Choice:** (a). The handed data key is destroyed as on every path that does not reach the read (R-BAS-076). **Applied in the spec:**
+R-BAS-040, R-BAS-075. Code: `onHandover` of [engine/handover.go](../../internal/bastion/engine/handover.go), `HandoverAbandoned` of
+[metrics.go](../../internal/bastion/metrics/metrics.go).
 
 ## What this does not cover
 

@@ -51,11 +51,12 @@ func weights(commit string) []byte {
 	panic("no file in LFS")
 }
 
-// TestR_HF_033_AHeadAboveTheThresholdSignalsXet: a HEAD of a file one byte above the threshold carries X-Xet-Hash with the file's SHA-256
-// and the Link to the token route of its commit, in the class local and remote (a remote's from the listing, before the file is stored);
-// at and below the threshold, for a file in git and on a replica nobody bound, neither (R-HF-033, R-HF-008, Q-HF-97). Unit tier,
-// milliseconds; the fixture's files of a few dozen bytes.
-func TestR_HF_033_AHeadAboveTheThresholdSignalsXet(t *testing.T) {
+// TestR_HF_033_AFileAboveTheThresholdSignalsXet: a HEAD and a GET's 200 of a file one byte above the threshold carry X-Xet-Hash with the
+// file's SHA-256 and the Link to the token route of its commit, in the class local and remote (a remote's HEAD from the listing, before the
+// file is stored; its GET from the listing once the answer's length is above the threshold, Q-HF-132); at and below the threshold, for a
+// file in git and on a replica nobody bound, neither (R-HF-033, R-HF-008, Q-HF-97). Unit tier, milliseconds; the fixture's files of a few
+// dozen bytes.
+func TestR_HF_033_AFileAboveTheThresholdSignalsXet(t *testing.T) {
 	size := int64(len(weights(keptCommit)))
 	link := "/api/models/" + testModel + "/xet-read-token/" + keptCommit + `>; rel="xet-auth"`
 	f := New()
@@ -73,20 +74,24 @@ func TestR_HF_033_AHeadAboveTheThresholdSignalsXet(t *testing.T) {
 			signals   bool
 		}{{size - 1, true}, {size, false}, {size + 1, false}} {
 			bindThreshold(f, h, c.threshold)
-			resp := get(t, h, http.MethodHead, file)
-			hd := resp.Header()
-			if resp.Code != http.StatusOK || hd.Get("Content-Length") != strconv.FormatInt(size, 10) {
-				t.Fatalf("%s, threshold %d: %d %v", class, c.threshold, resp.Code, hd)
-			}
-			got := hd.Get(headerXetHash) == weightsSHA256(keptCommit) && strings.HasPrefix(hd.Get("Link"), "<https://") &&
-				strings.HasSuffix(hd.Get("Link"), link)
-			if got != c.signals || (!c.signals && (hd.Get(headerXetHash) != "" || hd.Get("Link") != "")) {
-				t.Errorf("%s, threshold %d (file %d bytes): X-Xet-Hash %q, Link %q", class, c.threshold, size, hd.Get(headerXetHash), hd.Get("Link"))
+			for _, method := range []string{http.MethodHead, http.MethodGet} {
+				resp := get(t, h, method, file)
+				hd := resp.Header()
+				if resp.Code != http.StatusOK || hd.Get("Content-Length") != strconv.FormatInt(size, 10) {
+					t.Fatalf("%s %s, threshold %d: %d %v", class, method, c.threshold, resp.Code, hd)
+				}
+				got := hd.Get(headerXetHash) == weightsSHA256(keptCommit) && strings.HasPrefix(hd.Get("Link"), "<https://") &&
+					strings.HasSuffix(hd.Get("Link"), link)
+				if got != c.signals || (!c.signals && (hd.Get(headerXetHash) != "" || hd.Get("Link") != "")) {
+					t.Errorf("%s %s, threshold %d (file %d bytes): X-Xet-Hash %q, Link %q", class, method, c.threshold, size, hd.Get(headerXetHash), hd.Get("Link"))
+				}
 			}
 		}
 		bindThreshold(f, h, 1)
-		if hd := get(t, h, http.MethodHead, testModel+"/resolve/"+keptCommit+"/config.json").Header(); hd.Get(headerXetHash) != "" || hd.Get("Link") != "" {
-			t.Errorf("%s: a file in git signals Xet: %v", class, hd)
+		for _, method := range []string{http.MethodHead, http.MethodGet} {
+			if hd := get(t, h, method, testModel+"/resolve/"+keptCommit+"/config.json").Header(); hd.Get(headerXetHash) != "" || hd.Get("Link") != "" {
+				t.Errorf("%s %s: a file in git signals Xet: %v", class, method, hd)
+			}
 		}
 	}
 }

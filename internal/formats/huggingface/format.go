@@ -122,12 +122,13 @@ func (Format) Descriptor() formats.Descriptor {
 			SettingsSchema:             settingsSchema,
 			// huggingface_hub prints the member error of a refusal (R-HF-010); a Bastion answers in the same shape (Q-HF-10).
 			// The headers of the Hub's answers every reader of an answer may receive: the commit, a file's identity and size, and the
-			// code and message of a refusal, which huggingface_hub prints (R-HF-006, R-HF-010), and X-Xet-Hash, the signal of a file
-			// above the Xet threshold, without which the client reads no file by Xet through a Bastion (R-HF-033, bastion.md
-			// Q-BAS-570). paths-info reads with a form (R-HF-005), once per spelling of a model ID.
+			// code and message of a refusal, which huggingface_hub prints (R-HF-006, R-HF-010), and the two signals of a file above
+			// the Xet threshold, X-Xet-Hash and the Link to its token route, without which the client reads no file by Xet through a
+			// Bastion, also not one it kept from a plain GET (R-HF-033, Q-HF-132, bastion.md Q-BAS-570). paths-info reads with a
+			// form (R-HF-005), once per spelling of a model ID.
 			Bastion: catalog.BastionFacts{
 				ErrorShape:    catalog.ShapeNPM,
-				ReplayHeaders: []string{headerErrorCode, headerErrorMessage, "X-Linked-Etag", "X-Linked-Size", headerRepoCommit, headerXetHash},
+				ReplayHeaders: []string{headerErrorCode, headerErrorMessage, "X-Linked-Etag", "X-Linked-Size", headerRepoCommit, headerXetHash, "Link"},
 				ReadWithBody: []catalog.BodyRoute{
 					{Method: http.MethodPost, Template: "/api/models/{name}/paths-info/{rev}"},
 					{Method: http.MethodPost, Template: "/api/models/{org}/{name}/paths-info/{rev}"},

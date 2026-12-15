@@ -1370,14 +1370,17 @@ Priority: **P2** · Covers: PKG-HF-007, PKG-HF-015
 
 Status: **Built** (FC-16): `writeXetSignals` of [xet_read.go](../../../internal/formats/huggingface/xet_read.go), the setting of
 [config/huggingface.go](../../../internal/config/huggingface.go), the limit of [format.go](../../../internal/formats/huggingface/format.go);
-unit `TestR_HF_033_AHeadAboveTheThresholdSignalsXet`; integration `TestR_HF_034_ARemotesFileIsReadByXet`,
-`TestR_HF_034_ALocalFileIsReadByXet`, whose `HEAD`s carry both signals for 2 MiB and none for 512 KiB.
+unit `TestR_HF_033_AFileAboveTheThresholdSignalsXet`; integration `TestR_HF_034_ARemotesFileIsReadByXet`,
+`TestR_HF_034_ALocalFileIsReadByXet`, whose `HEAD`s carry both signals for 2 MiB and none for 512 KiB. *Built on 2026-12-15 (LO-50,
+[Q-HF-132](#q-hf-132--a-files-get-carries-the-xet-signals-of-its-head)):* the `GET`'s `200` carries them too (`commitWriter`,
+`remoteXetSignals`); integration (area `bastion`) `TestR_HF_034_AFileAboveTheThresholdIsReadByXetThroughABastion`.
 
 - **The threshold.** `huggingface.xet_read_threshold` (# default `50000000000`, the client's `MAX_HTTP_DOWNLOAD_SIZE` [V-code]; 1 MiB to
   50,000,000,000). A `HEAD` of `resolve` for a larger file adds `X-Xet-Hash: <the file's SHA-256>` and
   `Link: <<repo URL>/api/models/{org}/{name}/xet-read-token/{commit}>; rel="xet-auth"`, in every class (a remote's from the listing, also
   before the file is stored). A file at or below it gets neither (R-HF-008). No tree carries `xetHash`, so `snapshot_download` sends the
-  `HEAD` [V-code]. `GET` of `resolve` serves every file by HTTP as before. Only a file in LFS signals: a file in git names no SHA-256
+  `HEAD` [V-code]. `GET` of `resolve` serves every file by HTTP as before; its `200` carries the same two signals, so that a cache that
+keeps it answers the `HEAD` with them (Q-HF-132). Only a file in LFS signals: a file in git names no SHA-256
   ([Q-HF-97](#q-hf-97--only-a-file-in-lfs-signals-xet)).
 - **The limit** ([Q-HF-68](#q-hf-68--xet-reads-start-at-the-clients-50-gb-and-a-new-repository-holds-150-gib)): a new remote's
   `limits.maxArtifactBytes` becomes 161,061,273,600 (150 GiB), the most a staged fill and an upload session hold at the default part size
@@ -3169,6 +3172,27 @@ answers `404`, and on a further endpoint the host of an endpoint that serves no 
 **Choice:** (a). **Applied in the spec:** R-HF-021, R-HF-037. Code: `pageRoute` of
 [routes_l3.go](../../../internal/formats/huggingface/routes_l3.go).
 
+### Q-HF-132 · A file's GET carries the Xet signals of its HEAD
+
+Status: **Decided by the development agent on 2026-12-15** (package LO-50) — selected from the options below; it stands until the owner
+objects.
+
+Context: R-HF-033, [bastion.md](../bastion.md) R-BAS-054, [H-3649](../../security/bastion.md#h-3649--a-xet-read-file-above-the-bastions-largest-object-is-read-from-the-main-installation-for-every-xorb). Only the `HEAD` of `resolve` carried `X-Xet-Hash` and the token's
+`Link`. A Bastion keeps a file from the `200` of a `GET` and answers every later `HEAD` of it from what it kept, so a file above the threshold
+that a plain download had brought into its cache answered `huggingface_hub`'s `HEAD` without a signal, and the client refused the plain
+download above 50,000,000,000 bytes.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The `GET`'s `200` carries both signals by the `HEAD`'s rule, and the format's Bastion facts replay `Link` (chosen) | A remote's `GET` reads the commit's listing, which its `HEAD` cached, only when the answer's length is above the threshold | Every reader of the answer, a Bastion's cache included, holds what the `HEAD` says; no format name in the Bastion; `Link` is the format's only use of the header | A remote's file above the threshold costs a listing read on a `GET` without a `HEAD` before it |
+| (b) The Bastion forwards every `HEAD` of a Hugging Face file | — | Nothing changes at the main installation | One request to the main installation per `HEAD`, which the cache exists to save |
+| (c) The Bastion writes the signals itself | — | No request | The threshold, the listing's LFS rule and the token route of the format written again in the Bastion |
+
+**Choice:** (a). The kept entry has no `X-Linked-Etag` or `X-Linked-Size`, which the `GET` does not carry: `huggingface_hub` reads the `ETag`
+and the length instead. **Applied in the spec:** R-HF-033; H-3649 (its last row closed); [bastion.md](../bastion.md) Q-BAS-575;
+`commitWriter` of [handlers.go](../../../internal/formats/huggingface/handlers.go), `remoteXetSignals` of
+[xet_read.go](../../../internal/formats/huggingface/xet_read.go), the replay headers of [format.go](../../../internal/formats/huggingface/format.go).
+
 ## What this does not cover
 
 ### H-2921 · Files over 50 GB are out of reach for `huggingface_hub`
@@ -3273,8 +3297,8 @@ Bastion serving Xet itself, Q-HF-114's option (b).
 Closed on 2026-12-14 by FC-45 ([bastion.md](../bastion.md#q-bas-570--a-bastion-serves-a-xet-read-the-main-installation-answers-the-token-and-the-reconstruction-the-bastion-synthesizes-the-xorbs-from-the-file-it-keeps) Q-BAS-570): a Bastion takes the Xet token on the Xet read paths, forwards the token route and
 the reconstructions, replays `X-Xet-Hash` (a declared header of the format), and synthesizes the xorbs from the file it keeps. What
 remains is the Bastion's: a file above its `bastion.cache.max_object_bytes` (2 GiB by default, so every file above the default threshold) is
-read from the main installation for every xorb, and a `HEAD` the Bastion answers from a file it kept by a plain `GET` carries neither signal
-([security/bastion.md](../../security/bastion.md#h-3649--a-xet-read-file-above-the-bastions-largest-object-is-read-from-the-main-installation-for-every-xorb) H-3649).
+read from the main installation for every xorb (a `HEAD` the Bastion answers from a file it kept by a plain `GET` carries both signals since
+Q-HF-132) ([security/bastion.md](../../security/bastion.md#h-3649--a-xet-read-file-above-the-bastions-largest-object-is-read-from-the-main-installation-for-every-xorb) H-3649).
 
 ### H-3523 · A local model's gross size counts an unchanged file once per commit
 

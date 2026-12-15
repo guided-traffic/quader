@@ -449,7 +449,8 @@ func (f Format) file(ctx context.Context, rq *formats.Request, w http.ResponseWr
 	if rq.Method == http.MethodHead {
 		return f.headFile(ctx, rq, w, id, commit, file)
 	}
-	err := rq.Host.Remote().Artifact(ctx, rq, formats.Path{Path: stored}, formats.Digests{}, commitWriter{ResponseWriter: w, commit: commit})
+	cw := &commitWriter{ResponseWriter: w, commit: commit, xet: f.remoteXetSignals(ctx, rq, id, commit, file)}
+	err := rq.Host.Remote().Artifact(ctx, rq, formats.Path{Path: stored}, formats.Digests{}, cw)
 	if errs.KindOf(err) == errs.NotFound {
 		return missingFile(ctx, rq, id, commit, file)
 	}
@@ -468,27 +469,37 @@ func missingFile(ctx context.Context, rq *formats.Request, id, commit, file stri
 }
 
 // commitWriter puts the commit in X-Repo-Commit when the status line of a file's answer goes out below 400: a 404 carries it only as
-// EntryNotFound does, so a request for a model that does not exist is not told a commit the hidden model's 404 would not tell.
+// EntryNotFound does, so a request for a model that does not exist is not told a commit the hidden model's 404 would not tell. A 200
+// carries the file's Xet signals as its HEAD does (R-HF-033, Q-HF-132), so that a cache that keeps the answer answers the HEAD with them.
 type commitWriter struct {
 	http.ResponseWriter
 	commit string
+	// xet adds the file's Xet signals to the header of a 200; nil adds none.
+	xet   func(http.Header)
+	wrote bool
 }
 
-func (w commitWriter) WriteHeader(code int) {
-	if code < http.StatusBadRequest {
-		w.Header().Set(headerRepoCommit, w.commit)
+func (w *commitWriter) WriteHeader(code int) {
+	if !w.wrote {
+		w.wrote = true
+		if code < http.StatusBadRequest {
+			w.Header().Set(headerRepoCommit, w.commit)
+		}
+		if code == http.StatusOK && w.xet != nil {
+			w.xet(w.Header())
+		}
 	}
 	w.ResponseWriter.WriteHeader(code)
 }
 
-func (w commitWriter) Write(p []byte) (int, error) {
-	if w.Header().Get(headerRepoCommit) == "" {
-		w.Header().Set(headerRepoCommit, w.commit)
+func (w *commitWriter) Write(p []byte) (int, error) {
+	if !w.wrote {
+		w.WriteHeader(http.StatusOK)
 	}
 	return w.ResponseWriter.Write(p)
 }
 
-func (w commitWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+func (w *commitWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 // headFile answers a HEAD of a file from the commit's listing (R-HF-006): the commit, the identity in ETag and X-Linked-Etag, the size
 // in Content-Length and X-Linked-Size, no Location, and the Xet signals only above the threshold (R-HF-033).
@@ -525,7 +536,7 @@ func (f Format) writeFileHeaders(rq *formats.Request, w http.ResponseWriter, id,
 	h.Set("X-Linked-Size", size)
 	h.Set("Accept-Ranges", "bytes")
 	h.Set("Content-Type", "application/octet-stream")
-	f.writeXetSignals(rq, w, id, commit, e)
+	f.writeXetSignals(rq, h, id, commit, e)
 }
 
 // whoami is GET api/whoami-v2 (R-HF-009): the caller's name, so that hf auth login --token accepts a Quader token; 401 for an anonymous
