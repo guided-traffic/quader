@@ -160,8 +160,9 @@ func (f *Format) roleSearchKeep(ctx context.Context, rq *formats.Request) (func(
 }
 
 // renderRoleSearch renders the upstream's answer for the repository whose URL is repo: the roles keep decides on, each with its own
-// addresses on the repository's routes and without a download_url, the count less the roles left out of this page, and the links of the
-// page on the repository's search with the parameters that passed (R-ANS-056). Every other member passes unchanged.
+// addresses on the repository's routes and without a download_url or a GitHub repository, the count less the roles left out of this
+// page, and the links of the page on the repository's search with the parameters that passed (R-ANS-056). Every other member passes
+// unchanged.
 func renderRoleSearch(doc []byte, repo string, params url.Values, keep func(pkg string) bool) ([]byte, error) {
 	var page map[string]json.RawMessage
 	if len(doc) > MaxDocumentBytes || json.Unmarshal(doc, &page) != nil || page == nil {
@@ -185,6 +186,7 @@ func renderRoleSearch(doc []byte, repo string, params url.Values, keep func(pkg 
 		}
 		// A client is never sent to download from an address the repository did not write (R-ANS-020): a hit names none.
 		delete(r, "download_url")
+		withoutGitHubRepository(r)
 		r["url"] = rawString(repo + "v1/roles/" + sid + "/")
 		if raw, ok := r["related"]; ok {
 			var rel map[string]string

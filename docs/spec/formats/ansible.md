@@ -81,7 +81,8 @@ collection and a role were installed from the public Galaxy with `-vvvv` and the
 | The galaxy_ng documentation shows the part order `file`, then `sha256`; the client sends `sha256` first | the documentation page of the v3 API; `prepare_multipart` call in 2.21.6 | A publish handler accepts both orders (R-ANS-008) |
 | The client sends a configured `token=` or `--token` as `Authorization: Token <token>` (class `GalaxyToken`), a configured `username` and `password` as Basic, and a `token` with `auth_url` as a Bearer token it obtains from that URL with a refresh-token grant; the download of the archive carries the same header with `unredirected_headers=['Authorization']`; a role archive is downloaded with `open_url` **without** that header, which falls back to `~/.netrc` (a preemptive Basic header for the host) | `token.py`, `cli/galaxy.py` lines 650 to 690, `_download_file`, `role.py` `fetch`, `urls.py` `_configure_auth` in 2.21.6 | R-ANS-006, R-ANS-015 |
 | A token can come from the environment: the variable is `ANSIBLE_GALAXY_SERVER_<SERVER>_<KEY>` with the server name and key upper-cased (`ANSIBLE_GALAXY_SERVER_QUADER_TOKEN`); `ansible.cfg` itself has no variable expansion for the token | `load_galaxy_server_defs` in `config/manager.py` of 2.21.6 | The setup snippets (R-ANS-025) |
-| `role install <owner>.<role>` requests `GET <api root>v1/roles/?owner__username=<owner>&name=<role>` (owner is everything before the last dot), then `v1/roles/<id>/versions/?page_size=50`, follows `next_link` relative to the host root, and downloads `download_url` of the chosen version (or the `github_user`/`github_repo` archive of the role); `RoleDistributionServer` takes the first server whose `available_versions` has `v1` | `lookup_role_by_name`, `fetch_role_related`, `role.py` in 2.21.6; the request log of 2.15.8 | R-ANS-014, R-ANS-020 |
+| `role install <owner>.<role>` requests `GET <api root>v1/roles/?owner__username=<owner>&name=<role>` (owner is everything before the last dot), then `v1/roles/<id>/versions/?page_size=50`, follows `next_link` relative to the host root, and downloads `download_url` of the chosen version; `RoleDistributionServer` takes the first server whose `available_versions` has `v1` | `lookup_role_by_name`, `fetch_role_related`, `role.py` in 2.21.6; the request log of 2.15.8 | R-ANS-014, R-ANS-020 |
+| A chosen version without a `download_url` (none in the list, or `role install <o>.<n>,master`; an empty list chooses `github_branch`, else `master`) is downloaded from the entry's `source`, else from `https://github.com/<github_user>/<github_repo>/archive/<version>.tar.gz` of the role, else from the role's name as a URL, which fails: the install reports "was NOT installed successfully" | `GalaxyRole.install` and `fetch` in `role.py` of 2.15.8, 2.17, 2.20 and `devel` (read 2026-12-15), `execute_install` in `cli/galaxy.py` | R-ANS-020, Q-ANS-165 |
 | On the public Galaxy a role's `download_url` is a GitHub archive (`https://github.com/<user>/<repo>/archive/<tag>.tar.gz`), not a file Galaxy stores; GitHub answers 302 to `codeload.github.com`; two fetches of one tag a few seconds apart had the same SHA-256 | `curl` on `/api/v1/roles/16/versions/` and on the archive | Roles carry no digest (R-ANS-014, H-840) |
 | The signatures of a version are `signatures[]` of its document; the client verifies them locally against `--keyring` with `gpg` over the `MANIFEST.json` of the archive; without a keyring it skips verification | `collection/__init__.py` `verify_file_signatures`, `gpg.py` in 2.21.6 | R-ANS-013, Q-ANS-14 |
 | The collection name grammar of the client is `[a-zA-Z0-9_]` for namespace and name; Quader's stricter rule is its own decision | `validate_collection_name` in 2.21.6 | Q-ANS-5 |
@@ -843,8 +844,10 @@ serves the three role operations of the client, in the `v1` shape:
 - **Translation.** `download_url` of each served version entry is rewritten to the role archive route of this repository and
   `next_link`/`previous_link` to this repository's address. A version entry whose `download_url` is not an `https` URL on a host of
   `remote.extraHosts` (the defaults are the GitHub hosts) is **dropped from the served list** and counted in
-  `quader_ansible_role_versions_dropped_total`, so a client can never be sent to download from elsewhere than the operator allowed. A role
-  document's other fields pass unchanged (`github_user`, `github_repo`, `github_branch`, `summary_fields`, …).
+  `quader_ansible_role_versions_dropped_total`. A served entry carries no `source`, and a role of a lookup no `github_user` or
+  `github_repo`, the two addresses the client falls back to for a version the list lacks
+  ([Q-ANS-165](#q-ans-165--a-role-answer-names-no-github-repository)): a client downloads a role from this repository or not at all. A role
+  document's other fields pass unchanged (`github_branch`, `summary_fields`, …).
 - **Archive.** The first request for a role archive path fetches the upstream URL that the versions document recorded for exactly that
   path (the URL map of R-REPO-043, same rule: the path is built from the document's own role id and version name, a document cannot
   map another role's path), through the engine, with the redirect from `github.com` to `codeload.github.com` followed under the host
@@ -871,6 +874,8 @@ Acceptance criteria:
   GitHub stand-in serves, the stub counts one request per document and archive for any number of clients, and the stored archive is
   returned for a second install without an upstream request.
 - A versions document with a `download_url` on an unlisted host: that version is not in the served list.
+- Unit (milliseconds, the recorded lookup of 1.6 KB) and `ansibleremote` (one assertion on the install case): a lookup names no
+  `github_user` or `github_repo` and a version entry no `source`, while the role's page still links its GitHub repository.
 
 ### R-ANS-021 · Remote repository: mirror mode
 Priority: **P1** · Covers: PKG-ANSIBLE-009
@@ -2233,7 +2238,7 @@ Galaxy of 2026-11-25, recorded in `internal/formats/ansible/testdata/roles/`):
 | Description | `description` | The description of the package and of each version |
 | Install command | `ansible-galaxy role install <owner>.<name>` | The install snippets of the client setup for the role's package: `ansible-galaxy role install <owner>.<name>,<version>` and a `requirements.yml` with `roles:` (R-API-030, [Q-ANS-114](#q-ans-114--a-roles-install-snippets-are-its-own-and-name-it-by-its-display-name)); for a role whose owner and name the remote has not read, `<owner>.<name>` stands as the reader's to fill |
 | Tags | `summary_fields.tags` | The keywords of the package, shown as on every format's page |
-| Repository | `github_user` and `github_repo` | The link "Source repository" (`repositoryUrl`), an `https://github.com/<user>/<repo>` address built from the two names, never an address the upstream sent; the branch as a fact |
+| Repository | `github_user` and `github_repo` | The link "Source repository" (`repositoryUrl`), an `https://github.com/<user>/<repo>` address built from the two names of the facts, never an address the upstream sent; the branch as a fact. A client is served neither name (R-ANS-020) |
 | Versions | the versions document (all) and `summary_fields.versions` (the newest) | The versions the remote cached, in the version switch; every version of the upstream with what the delivery rules say of it in the tab Upstream, looked up as `role/<id>` ([Q-ANS-115](#q-ans-115--a-role-is-looked-up-in-the-tab-upstream-by-the-name-the-rules-see)) |
 | README | `v1/roles/<id>/content/`: `readme` (the file name) and `readme_html` (the HTML the Galaxy rendered; no Markdown is answered) | The README, the first thing of the page, the upstream's HTML sanitized on every serving (R-ANS-039) |
 | Download count | `download_count` | "Downloads at the upstream", named apart from Quader's own downloads |
@@ -2264,7 +2269,7 @@ Galaxy of 2026-11-25, recorded in `internal/formats/ansible/testdata/roles/`):
   circuit; an answer kept per replica for a minute, never stored; [Q-ANS-112](#q-ans-112--role-search-passes-through-and-keeps-what-the-caller-may-see));
   any other parameter is dropped and a value outside its bound is 400 in the `v1` shape without an upstream request. The answer keeps a hit
   whose package `role/<id>` the repository's patterns admit, its rules deliver and the caller may read; a hit's `url` and `related` are the
-  repository's, a hit names no `download_url`, `count` is the upstream's less the hits left out of the page (none for a page left empty, on which `ansible-galaxy` would fail), and the page links are the
+  repository's, a hit names no `download_url`, `github_user` or `github_repo` (R-ANS-020), `count` is the upstream's less the hits left out of the page (none for a page left empty, on which `ansible-galaxy` would fail), and the page links are the
   repository's search with the words that passed. A repository that may not ask its upstream answers 503. A virtual repository answers by
   its first remote member that answers (a member without the `v1` API is passed over), with the member's id in every hit (Q-ANS-19).
 - **Roles cached before.** A role whose archive was cached before the remote kept facts has no package: it appears when its archive is
@@ -4699,6 +4704,30 @@ address on the upstream's host at another port, or `http` under an `https` upstr
 outside the rule is not used and the address is derived. **Applied:** `collectionHostAllowed` of
 [remote_docs.go](../../../internal/formats/ansible/remote_docs.go). Test: `TestR_ANS_017_AnArchiveAddressIsTheUpstreamsOriginOrAnExtraHost`
 (unit, microseconds).
+
+### Q-ANS-165 · A role answer names no GitHub repository
+
+Status: **Decided by the development agent on 2026-12-15** (package LO-121, by the owner's rule of 2026-12-15 that no client is sent on to
+a remote outside Quader) — selected from the options below; it stands until the owner objects. **Built.** R-ANS-020, R-ANS-056.
+
+Context: for a version without a `download_url` in the list it read, `ansible-galaxy` downloads the entry's `source`, else
+`https://github.com/<github_user>/<github_repo>/archive/<version>.tar.gz` of the role (`GalaxyRole.fetch`, the same in 2.15.8, 2.17, 2.20
+and `devel`). Quader drops the versions whose `download_url` is off its extra hosts, and `role install <o>.<n>,master` asks for a version no
+list has, so a remote's lookup sent the client to github.com past Quader.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The lookup and the search drop `github_user` and `github_repo`, a version entry its `source`; the facts keep both (chosen)** | The client has no address but the repository's: a version Quader does not list fails at the client; the screens' "Source repository" link reads the stored facts, not the served document | `role info` prints no GitHub repository |
+| (b) Answer a lookup 404 when the version list would be empty | Keeps the names in `role info` | A version missing from a non-empty list, and `,master`, still fall back to GitHub |
+| (c) Keep both, as before | `role info` unchanged | A client downloads from github.com past the repository's rules, scans and cache |
+
+**Choice:** (a). `github_branch` stays: a branch name builds no address. **Applied:** `withoutGitHubRepository` and `renderRoleVersions`
+of [remote_docs.go](../../../internal/formats/ansible/remote_docs.go), `renderRoleSearch` of
+[role_search.go](../../../internal/formats/ansible/role_search.go); a virtual repository serves its member's rendering. Tests:
+`TestR_ANS_020_ALookupNamesNoGitHubRepositoryTheClientCouldDownloadFrom`,
+`TestR_ANS_020_AVersionOnAnUnlistedHostIsDroppedAndTheRestPointsToTheRepository`, `TestR_ANS_056_ARoleSearchAnswerKeepsWhatTheCallerMaySee`
+(unit, milliseconds, the recorded lookup of 1.6 KB and search of 2.4 KB), the lookup of
+`TestR_ANS_020_ARoleIsInstalledByTranslationFromTheGitHubArchive` (integration `ansibleremote`, one assertion).
 
 ## What this does not cover
 

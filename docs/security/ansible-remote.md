@@ -69,6 +69,10 @@ A role is not an archive the Galaxy stores: each version names a `download_url`,
   `remote.extraHosts` (the defaults are `github.com` and `codeload.github.com`). Any other version is left out of the list the client sees,
   counted in `quader_ansible_role_versions_dropped_total{repo}`, and no URL-map row is recorded for it, so neither the list nor a direct request
   can make Quader fetch from another host ([Q-ANS-40](../spec/formats/ansible.md#q-ans-40--the-role-host-rule-is-applied-twice-when-a-version-list-is-stored-and-when-it-is-served)). The engine's host check applies at the fetch as well.
+- **No address to fall back to.** For a version without a `download_url` in its list, `ansible-galaxy` downloads the entry's `source`, else
+  `https://github.com/<github_user>/<github_repo>/archive/<version>.tar.gz` (`GalaxyRole.fetch`). A served version entry carries no `source`
+  and a served role (lookup and search) no `github_user` or `github_repo`, so a version the list lacks, or `role install <o>.<n>,master`,
+  fails at the client instead of reaching GitHub past the host rule ([Q-ANS-165](../spec/formats/ansible.md#q-ans-165--a-role-answer-names-no-github-repository)).
 - **The path is built from the document's own id.** The archive path `roles/<id>/<ref>.tar.gz` is mapped only by the version page of the same
   `<id>`, so a document of one role cannot map another role's archive.
 - **No digest.** The upstream announces none, so nothing is verified except that the archive is a gzip-compressed tar archive within the bounds of
@@ -87,9 +91,9 @@ and the README of the role's content document. Every part of it is untrusted, an
 | What the upstream sends | What Quader does with it | Where |
 |---|---|---|
 | Owner, name, description, tags, dependencies, branch, commit | Text within the bounds of the table (an owner and a name of the lookup's grammar, a description of at most 4,096 characters, at most 64 tags and dependencies, no control character); a role without a usable id, owner or name is left out. The screens bind it as text | `roleFacts` |
-| `github_user`, `github_repo` | A link only as `https://github.com/<user>/<repo>`, built from two names of GitHub's grammar; no address the upstream sent becomes a link | `roleRepositoryURL` |
+| `github_user`, `github_repo` | Kept as facts and never served to a client; a link only as `https://github.com/<user>/<repo>`, built from two names of GitHub's grammar; no address the upstream sent becomes a link | `roleRepositoryURL`, `withoutGitHubRepository` |
 | `readme_html` of `v1/roles/<id>/content/` | Stored as received (at most 512 KiB), sanitized by the README renderer's policy on every serving ([R-ANS-039](../spec/formats/ansible.md#r-ans-039--rendering-and-sanitizing-markdown-html-and-the-ansible-markup)), wiki content of the repository | `parseRoleContent`, the README operation (`Renderer.RenderHTML`) |
-| A role search's answer | The hits the repository's patterns admit, its delivery rules deliver and the caller may read; their `url` and `related` on the repository; no `download_url`; the page links on the repository | `renderRoleSearch`, `roleSearchKeep` |
+| A role search's answer | The hits the repository's patterns admit, its delivery rules deliver and the caller may read; their `url` and `related` on the repository; no `download_url`, `github_user` or `github_repo`; the page links on the repository | `renderRoleSearch`, `roleSearchKeep` |
 
 The search passes the client's words through ([role_search.go](../../internal/formats/ansible/role_search.go)): only `autocomplete`, `tags_autocomplete`,
 `platforms_autocomplete`, `username_autocomplete` (each at most 128 characters of text, no control character), `page` and `page_size` (1 to 1,000)

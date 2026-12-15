@@ -103,8 +103,8 @@ func TestR_ANS_056_ARoleSearchPassesTheClientsWordsInTheirBounds(t *testing.T) {
 }
 
 // TestR_ANS_056_ARoleSearchAnswerKeepsWhatTheCallerMaySee: the answer the public Galaxy gave keeps the roles keep admits, each with its
-// addresses on the repository and without a download_url, the count less the roles left out, and its next link on the repository's
-// search with the parameters that passed (the upstream's own is an http address of the Galaxy).
+// addresses on the repository and without a download_url, a github_user or a github_repo (R-ANS-020), the count less the roles left out,
+// and its next link on the repository's search with the parameters that passed (the upstream's own is an http address of the Galaxy).
 func TestR_ANS_056_ARoleSearchAnswerKeepsWhatTheCallerMaySee(t *testing.T) {
 	const repo = "https://quader.example/api/ansible/p/remote/"
 	doc := roleFixture(t, "search.json")
@@ -127,8 +127,10 @@ func TestR_ANS_056_ARoleSearchAnswerKeepsWhatTheCallerMaySee(t *testing.T) {
 	if page.Results[0]["url"] != repo+"v1/roles/57/" || page.Results[0]["username"] != "0x646e78" {
 		t.Errorf("hit = %v", page.Results[0])
 	}
-	if _, ok := page.Results[0]["download_url"]; ok {
-		t.Error("a hit names a download_url")
+	for _, k := range []string{"download_url", "github_user", "github_repo"} {
+		if v, ok := page.Results[0][k]; ok {
+			t.Errorf("a hit names %s %v", k, v)
+		}
 	}
 	if page.Next != repo+"v1/search/roles/?autocomplete=docker&page=2&page_size=3" {
 		t.Errorf("next = %q", page.Next)

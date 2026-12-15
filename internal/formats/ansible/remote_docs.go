@@ -203,6 +203,8 @@ func renderRoleVersions(doc []byte, id string, repo string, allowed func(string)
 	for _, e := range page.kept {
 		obj := e.obj
 		obj["download_url"] = rawString(repo + "v1/roles/archives/" + id + "/" + e.ref + ".tar.gz")
+		// A version's source is an archive address of its own, which ansible-galaxy downloads from where download_url is missing.
+		delete(obj, "source")
 		results = append(results, obj)
 	}
 	return renderRolePage(page.doc, results, repo, "v1/roles/"+id+"/versions/", nil, roleVersionsPageSize)
@@ -253,8 +255,9 @@ func renderRolePage(doc map[string]json.RawMessage, results []map[string]json.Ra
 }
 
 // renderRoleLookup renders a role lookup for the repository whose URL is repo: the roles keep decides on, as the upstream sent them,
-// with their own addresses (url, related) on the repository's routes, the count less the roles left out, the links of the page on the
-// repository's routes. Every other member passes unchanged (R-ANS-020, Q-ANS-36).
+// with their own addresses (url, related) on the repository's routes and without their GitHub repository (withoutGitHubRepository), the
+// count less the roles left out, the links of the page on the repository's routes. Every other member passes unchanged (R-ANS-020,
+// Q-ANS-36).
 func renderRoleLookup(doc []byte, repo string, owner, name string, keep func(pkg string) bool) ([]byte, error) {
 	var page map[string]json.RawMessage
 	if len(doc) > MaxDocumentBytes || json.Unmarshal(doc, &page) != nil || page == nil {
@@ -276,6 +279,7 @@ func renderRoleLookup(doc []byte, repo string, owner, name string, keep func(pkg
 		if !keep(RolePackage(sid)) {
 			continue
 		}
+		withoutGitHubRepository(r)
 		r["url"] = rawString(repo + "v1/roles/" + sid + "/")
 		if raw, ok := r["related"]; ok {
 			var rel map[string]string
@@ -295,6 +299,14 @@ func renderRoleLookup(doc []byte, repo string, owner, name string, keep func(pkg
 		q.Set("name", name)
 	}
 	return renderRolePage(page, kept, repo, "v1/roles/", q, roleVersionsPageSize)
+}
+
+// withoutGitHubRepository takes github_user and github_repo out of a role a client is served (R-ANS-020, Q-ANS-165): ansible-galaxy
+// downloads https://github.com/<github_user>/<github_repo>/archive/<version>.tar.gz for a version that Quader's list does not have
+// (GalaxyRole.fetch), which would send the client past Quader. The facts the screens show are read from the stored document (roleFacts).
+func withoutGitHubRepository(r map[string]json.RawMessage) {
+	delete(r, "github_user")
+	delete(r, "github_repo")
 }
 
 func rawString(s string) json.RawMessage {

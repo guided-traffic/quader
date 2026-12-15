@@ -238,10 +238,14 @@ func rolesPage(entries ...string) []byte {
 		`"previous_link":"/api/v1/roles/16/versions/?page=1&page_size=50","cur_page":2,"results":[` + strings.Join(entries, ",") + `]}`)
 }
 
+// roleEntryJSON is an entry of a role's version list; source is a version's own archive address, which ansible-galaxy takes in place of
+// the role's name when download_url is missing.
 func roleEntryJSON(name, download string) string {
-	return `{"id":1,"name":"` + name + `","download_url":"` + download + `","commit_sha":"abc"}`
+	return `{"id":1,"name":"` + name + `","download_url":"` + download + `","source":"https://github.com/acme/r/archive/` + name + `.tar.gz","commit_sha":"abc"}`
 }
 
+// TestR_ANS_020_AVersionOnAnUnlistedHostIsDroppedAndTheRestPointsToTheRepository: a kept entry's download_url is the repository's role
+// archive route, and its source, an address of GitHub, is gone.
 func TestR_ANS_020_AVersionOnAnUnlistedHostIsDroppedAndTheRestPointsToTheRepository(t *testing.T) {
 	hosts := []string{"github.com", "*.github.com"}
 	allowed := func(u string) bool { return roleHostAllowed(hosts, u) }
@@ -299,10 +303,13 @@ func TestR_ANS_020_AVersionOnAnUnlistedHostIsDroppedAndTheRestPointsToTheReposit
 	}
 }
 
-func TestR_ANS_020_ALookupKeepsTheRolesFieldsAndNamesTheRepositoryAsTheirAddress(t *testing.T) {
-	doc := []byte(`{"count":1,"next":null,"previous":null,"results":[{"id":16,"url":"/api/v1/roles/16/","related":{"versions":"/api/v1/roles/16/versions/"},` +
-		`"github_user":"geerlingguy","summary_fields":{"tags":["x"]}},{"id":"bad","url":"/api/v1/roles/x/"}]}`)
-	out, err := renderRoleLookup(doc, "https://quader.example/api/ansible/p/r/", "geerlingguy", "pip", keepEveryRole)
+// TestR_ANS_020_ALookupNamesNoGitHubRepositoryTheClientCouldDownloadFrom: the lookup the public Galaxy answered (testdata/roles) is
+// served with the role's addresses on the repository and without github_user and github_repo, from which ansible-galaxy builds a
+// github.com archive address for a version Quader's list lacks (role.py fetch()); the role's other fields pass, and the facts the screens
+// show are still read from the stored document (R-ANS-056).
+func TestR_ANS_020_ALookupNamesNoGitHubRepositoryTheClientCouldDownloadFrom(t *testing.T) {
+	doc := roleFixture(t, "lookup.json")
+	out, err := renderRoleLookup(doc, "https://quader.example/api/ansible/p/r/", "geerlingguy", "docker", keepEveryRole)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -313,10 +320,23 @@ func TestR_ANS_020_ALookupKeepsTheRolesFieldsAndNamesTheRepositoryAsTheirAddress
 		t.Fatalf("%v %s", err, out)
 	}
 	r := got.Results[0]
-	if string(r["url"]) != `"https://quader.example/api/ansible/p/r/v1/roles/16/"` ||
-		string(r["related"]) != `{"versions":"https://quader.example/api/ansible/p/r/v1/roles/16/versions/"}` ||
-		string(r["github_user"]) != `"geerlingguy"` || !strings.Contains(string(r["summary_fields"]), "tags") {
+	if string(r["url"]) != `"https://quader.example/api/ansible/p/r/v1/roles/10923/"` || string(r["username"]) != `"geerlingguy"` ||
+		string(r["github_branch"]) != `"master"` || !strings.Contains(string(r["summary_fields"]), "orchestration") {
 		t.Errorf("role %v", r)
+	}
+	for _, k := range []string{"github_user", "github_repo"} {
+		if v, ok := r[k]; ok {
+			t.Errorf("the lookup names %s %s", k, v)
+		}
+	}
+	if facts := parseRoleFacts(doc); len(facts) != 1 || facts[0].GitHubUser != "geerlingguy" || facts[0].GitHubRepo != "ansible-role-docker" {
+		t.Errorf("facts %+v", facts)
+	}
+	odd := []byte(`{"count":2,"results":[{"id":16,"url":"/api/v1/roles/16/","related":{"versions":"/api/v1/roles/16/versions/"}},{"id":"bad"}]}`)
+	out, err = renderRoleLookup(odd, "https://quader.example/api/ansible/p/r/", "geerlingguy", "pip", keepEveryRole)
+	if err != nil || !strings.Contains(string(out), `"related":{"versions":"https://quader.example/api/ansible/p/r/v1/roles/16/versions/"}`) ||
+		strings.Contains(string(out), `"bad"`) {
+		t.Errorf("a role's related addresses, a role without an id: %v %s", err, out)
 	}
 	if _, err := renderRoleLookup([]byte(`[1]`), "https://t/", "a", "b", keepEveryRole); err == nil {
 		t.Error("a lookup that is no object was accepted")

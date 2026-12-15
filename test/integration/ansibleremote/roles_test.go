@@ -33,8 +33,12 @@ func TestR_ANS_020_ARoleIsInstalledByTranslationFromTheGitHubArchive(t *testing.
 	}
 	ld := look.JSON(t)
 	role := obj(list(ld["results"])[0])
-	if role["id"] != float64(16) || role["github_user"] != "geerlingguy" || role["url"] != baseURL+base(repo)+"v1/roles/16/" {
+	if role["id"] != float64(16) || role["name"] != "pip" || role["url"] != baseURL+base(repo)+"v1/roles/16/" {
 		t.Errorf("role = %v", role)
+	}
+	// The lookup names no GitHub repository: ansible-galaxy would download a version Quader's list lacks from it (Q-ANS-165).
+	if _, named := role["github_user"]; named || role["github_repo"] != nil {
+		t.Errorf("the lookup names the role's GitHub repository: %v", role)
 	}
 	// Only the owner and the name pass to the upstream: another parameter changes nothing and costs no request.
 	e.get(r, repo, "v1/roles/?owner__username=geerlingguy&name=pip&page_size=1000&foo=bar")

@@ -73,6 +73,8 @@ requests (document, archive) and every later request none.
 
 **A role.** Lookup, version pages and archives follow the table above; the version page's `PrepareFill` records an archive address for each version
 that passes the host rule and counts the others. The archive has no digest; the hook checks that it is a gzip-compressed tar archive within bounds.
+What a client is served names no address but the repository's: no version `source`, no role `github_user` or `github_repo`
+(`withoutGitHubRepository`, [Q-ANS-165](../spec/formats/ansible.md#q-ans-165--a-role-answer-names-no-github-repository)); the facts keep both.
 
 **The mirror** ([R-ANS-021](../spec/formats/ansible.md#r-ans-021--remote-repository-mirror-mode)). `MirrorNames` with the method `listing` reads the collection index through `Upstream.Get`,
 100 entries at a time, and returns the names the scope admits in the index's order; the cursor is `{"offset": n}`, the position after the last

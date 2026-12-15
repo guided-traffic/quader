@@ -40,7 +40,7 @@ ansible-galaxy collection build                           # writes acme-tools-1.
 ansible-galaxy collection publish acme-tools-1.0.0.tar.gz --server quader
 ```
 
-A collection's dependencies resolve through the same servers and rules. A role with a Git or URL source never passes through Quader. `--clear-response-cache` makes the client forget a removed version.
+A collection's dependencies resolve through the same servers and rules. A role version the remote does not list (one off its allowed hosts, or `,master`) fails to install instead of coming from GitHub. A role with a Git or URL source never passes through Quader. `--clear-response-cache` makes the client forget a removed version.
 
 Publishing needs deploy; on a virtual repository it goes to the deployment target. Namespace, name and version come from `galaxy.yml`, in lower case. The command prints the server's import messages, warnings included, such as a missing changelog; Quader runs no ansible-lint and no code of the collection.
 
