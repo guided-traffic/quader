@@ -16325,6 +16325,30 @@ in the spec:** R-ARCH-027 (the database budget and its criteria). Code: migratio
 `TestR_ARCH_027_TheItemLookupRunsOnThePlanItsConnectionKeeps` (integration, `postgres`) holds the item's statement to one generic plan and a
 call to the tables of its own kind. [ADR-614](../decisions.md#adr-614--the-item-lookup-runs-only-the-statements-its-call-asks-for).
 
+### Q-ARCH-1298 · Without Valkey, the per-change check of P-13 and P-14 is that the poll carried the work, and the p99 bound moves to the nightly run
+
+Status: **Decided by the development agent on 2026-12-15**, after a failed push run — selected from the options below; it stands until
+the owner objects.
+
+Context: `TestJobPickup` without Valkey failed in Test and Release 49508046052 (integration shard c) with `n=40 p50=507ms p99=2.065s`
+against the per-change bound `jobs.poll_interval` + 1 s = 2 s, the first failure of the test in 40 push runs. With 40 samples the p99 is the
+maximum, so one sample that waited out a stall of the runner of about a second decides the run. The runners ran on two of their three
+nodes that day. With Valkey the owner had already moved the tail bounds to the nightly run for this reason
+([Q-ARCH-220](#q-arch-220--p-13-starts-its-clock-at-the-commit-and-its-p99-is-enforced-in-the-nightly-performance-run)).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Raise the bound | `poll` + 2 s | One number | A bound moved to where the last failure was; the next longer stall fails it again |
+| (b) Per change: at most one sample in ten above `poll` + 1 s; the p99 bound in the nightly run (chosen) | A sample the poll finds waited at most one interval and a claim; `checkPolled` counts those above the bound | The structure a regression breaks (a poll that stopped, or runs at a fraction of its rate, leaves many samples above) is checked on every change; one stall no longer decides it | The p99 per change is checked only by the nightly run |
+| (c) Keep it, rerun on failure | Nothing changes | None | A red push leg that says nothing about the change |
+
+**Choice:** (b). `TestJobPickup` and `TestChangePropagation` without Valkey fail per change when more than one sample in ten took longer
+than the poll interval plus 1 s (`checkPolled` in [latency_test.go](../../test/integration/coordination/latency_test.go)) and enforce the
+p99 bound with `QUADER_PERF_GATE=1`, as with Valkey.
+
+**Applied in the spec:** the P-13 and P-14 rows of R-ARCH-027; [docs/developer/coordination.md](../developer/coordination.md) ("Bounds
+P-13 and P-14"). Tests: `TestJobPickup`, `TestChangePropagation`.
+
 ### Q-ARCH-1299 · A batch of signals too large for one message is sent as several
 
 Status: **Decided by the development agent on 2026-12-15**, building package LO-8 — selected from the options below; it stands until
@@ -16360,31 +16384,6 @@ goroutine; a lost one costs its payloads alone. **Applied in the spec:** R-ARCH-
 the subtests of `TestSignals` on a batch above 1 KiB and on what stays coarse (unit, `internal/cluster`).
 
 ## What this does not cover
-
-
-### Q-ARCH-1298 · Without Valkey, the per-change check of P-13 and P-14 is that the poll carried the work, and the p99 bound moves to the nightly run
-
-Status: **Decided by the development agent on 2026-12-15**, after a failed push run — selected from the options below; it stands until
-the owner objects.
-
-Context: `TestJobPickup` without Valkey failed in Test and Release 49508046052 (integration shard c) with `n=40 p50=507ms p99=2.065s`
-against the per-change bound `jobs.poll_interval` + 1 s = 2 s, the first failure of the test in 40 push runs. With 40 samples the p99 is the
-maximum, so one sample that waited out a stall of the runner of about a second decides the run. The runners ran on two of their three
-nodes that day. With Valkey the owner had already moved the tail bounds to the nightly run for this reason
-([Q-ARCH-220](#q-arch-220--p-13-starts-its-clock-at-the-commit-and-its-p99-is-enforced-in-the-nightly-performance-run)).
-
-| Option | What it means | For | Against |
-|---|---|---|---|
-| (a) Raise the bound | `poll` + 2 s | One number | A bound moved to where the last failure was; the next longer stall fails it again |
-| (b) Per change: at most one sample in ten above `poll` + 1 s; the p99 bound in the nightly run (chosen) | A sample the poll finds waited at most one interval and a claim; `checkPolled` counts those above the bound | The structure a regression breaks (a poll that stopped, or runs at a fraction of its rate, leaves many samples above) is checked on every change; one stall no longer decides it | The p99 per change is checked only by the nightly run |
-| (c) Keep it, rerun on failure | Nothing changes | None | A red push leg that says nothing about the change |
-
-**Choice:** (b). `TestJobPickup` and `TestChangePropagation` without Valkey fail per change when more than one sample in ten took longer
-than the poll interval plus 1 s (`checkPolled` in [latency_test.go](../../test/integration/coordination/latency_test.go)) and enforce the
-p99 bound with `QUADER_PERF_GATE=1`, as with Valkey.
-
-**Applied in the spec:** the P-13 and P-14 rows of R-ARCH-027; [docs/developer/coordination.md](../developer/coordination.md) ("Bounds
-P-13 and P-14"). Tests: `TestJobPickup`, `TestChangePropagation`.
 
 ### H-1 · Format code runs in-process without isolation
 
