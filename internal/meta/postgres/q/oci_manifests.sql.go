@@ -74,6 +74,42 @@ func (q *Queries) OCIBuildCacheLatest(ctx context.Context, arg OCIBuildCacheLate
 	return items, nil
 }
 
+const oCIChartWaiting = `-- name: OCIChartWaiting :many
+SELECT digest FROM oci_manifests
+ WHERE repo_id = $1::bigint AND name = $2::text AND chart_layer = $3::bytea
+   AND chart_files IS NULL
+ ORDER BY digest
+ LIMIT 64
+`
+
+type OCIChartWaitingParams struct {
+	RepoID     int64
+	Name       string
+	ChartLayer []byte
+}
+
+// The Helm charts of the name whose content layer is the blob and whose README and values are not read yet (R-OCI-042, Q-OCI-348): the
+// other question of every commit of a blob, answered from the partial index of such manifests.
+func (q *Queries) OCIChartWaiting(ctx context.Context, arg OCIChartWaitingParams) ([][]byte, error) {
+	rows, err := q.db.Query(ctx, oCIChartWaiting, arg.RepoID, arg.Name, arg.ChartLayer)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := [][]byte{}
+	for rows.Next() {
+		var digest []byte
+		if err := rows.Scan(&digest); err != nil {
+			return nil, err
+		}
+		items = append(items, digest)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const oCIChildPlatforms = `-- name: OCIChildPlatforms :many
 WITH tags AS (
   SELECT pv.id, pv.package_id, i.blob_sha256 AS manifest_sha256
@@ -174,9 +210,9 @@ func (q *Queries) OCIConfigWaiting(ctx context.Context, arg OCIConfigWaitingPara
 
 const oCICopyManifests = `-- name: OCICopyManifests :execrows
 INSERT INTO oci_manifests (repo_id, name, digest, media_type, artifact_type, subject, size, content_size, annotations, annotations_cut,
-                           attachment, image, config_digest, blobs, config_facts)
+                           attachment, image, config_digest, blobs, config_facts, chart_layer, chart_files)
 SELECT $1::bigint, $2::text, m.digest, m.media_type, m.artifact_type, m.subject, m.size, m.content_size,
-       m.annotations, m.annotations_cut, m.attachment, m.image, m.config_digest, m.blobs, m.config_facts
+       m.annotations, m.annotations_cut, m.attachment, m.image, m.config_digest, m.blobs, m.config_facts, m.chart_layer, m.chart_files
   FROM oci_manifests m
  WHERE m.repo_id = $3::bigint AND m.name = $4::text AND m.digest = ANY($5::bytea[])
 ON CONFLICT (repo_id, name, digest) DO NOTHING
@@ -193,7 +229,7 @@ type OCICopyManifestsParams struct {
 // The rows of the manifests a copy linked into another repository or under another name (formats/oci.md R-OCI-059, Q-OCI-337): each row
 // as the source records it, under the target's repository and name. A row is a function of the manifest's bytes and of the config's
 // the source read, which are the target's bytes too; a manifest the target records already keeps its row, and the untagged mark is the
-// target's sweep's to set.
+// target's sweep's to set. A chart's README and values go with its row (Q-OCI-348).
 func (q *Queries) OCICopyManifests(ctx context.Context, arg OCICopyManifestsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, oCICopyManifests,
 		arg.ToRepoID,
@@ -244,7 +280,12 @@ SELECT m.config_digest, (m.config_facts IS NULL)::boolean AS facts_unread,
        COALESCE(m.blobs -> 'config' ->> 'mediaType', '')::text AS config_media_type,
        COALESCE((SELECT i.size FROM items i
                   WHERE i.repo_id = m.repo_id AND i.path = m.name || '/_blobs/sha256:' || encode(m.config_digest, 'hex')
-                    AND i.kind = 'file' AND i.trashed_at IS NULL), -1)::bigint AS config_size
+                    AND i.kind = 'file' AND i.trashed_at IS NULL), -1)::bigint AS config_size,
+       m.chart_layer, (m.chart_files IS NULL)::boolean AS chart_unread,
+       COALESCE((SELECT i.size FROM items i
+                  WHERE m.chart_layer IS NOT NULL
+                    AND i.repo_id = m.repo_id AND i.path = m.name || '/_blobs/sha256:' || encode(m.chart_layer, 'hex')
+                    AND i.kind = 'file' AND i.trashed_at IS NULL), -1)::bigint AS chart_size
   FROM oci_manifests m
  WHERE m.repo_id = $1::bigint AND m.name = $2::text AND m.digest = $3::bytea
 `
@@ -260,10 +301,14 @@ type OCIDescribeTargetRow struct {
 	FactsUnread     bool
 	ConfigMediaType string
 	ConfigSize      int64
+	ChartLayer      []byte
+	ChartUnread     bool
+	ChartSize       int64
 }
 
 // What the job oci-describe reads of a manifest (R-OCI-040, Q-OCI-271): its configuration's digest and media type and whether it is
-// read, and the stored size of the configuration's item under the name (-1 for one the repository does not hold).
+// read, and the stored size of the configuration's item under the name (-1 for one the repository does not hold); for a Helm chart
+// (R-OCI-042, Q-OCI-348) the same of its content layer.
 func (q *Queries) OCIDescribeTarget(ctx context.Context, arg OCIDescribeTargetParams) ([]OCIDescribeTargetRow, error) {
 	rows, err := q.db.Query(ctx, oCIDescribeTarget, arg.RepoID, arg.Name, arg.Digest)
 	if err != nil {
@@ -278,6 +323,9 @@ func (q *Queries) OCIDescribeTarget(ctx context.Context, arg OCIDescribeTargetPa
 			&i.FactsUnread,
 			&i.ConfigMediaType,
 			&i.ConfigSize,
+			&i.ChartLayer,
+			&i.ChartUnread,
+			&i.ChartSize,
 		); err != nil {
 			return nil, err
 		}
@@ -541,6 +589,32 @@ func (q *Queries) OCILockExistingItems(ctx context.Context, arg OCILockExistingI
 	return items, nil
 }
 
+const oCIPutChartFiles = `-- name: OCIPutChartFiles :exec
+UPDATE oci_manifests
+   SET chart_files = $1::jsonb
+ WHERE repo_id = $2::bigint AND name = $3::text AND chart_layer = $4::bytea
+   AND chart_files IS NULL
+`
+
+type OCIPutChartFilesParams struct {
+	ChartFiles json.RawMessage
+	RepoID     int64
+	Name       string
+	ChartLayer []byte
+}
+
+// Records what the reader read of a Helm chart's content layer in every chart of the name that names it and has none yet (R-OCI-042,
+// Q-OCI-348).
+func (q *Queries) OCIPutChartFiles(ctx context.Context, arg OCIPutChartFilesParams) error {
+	_, err := q.db.Exec(ctx, oCIPutChartFiles,
+		arg.ChartFiles,
+		arg.RepoID,
+		arg.Name,
+		arg.ChartLayer,
+	)
+	return err
+}
+
 const oCIPutConfigFacts = `-- name: OCIPutConfigFacts :exec
 UPDATE oci_manifests
    SET config_facts = $1::jsonb
@@ -569,7 +643,7 @@ func (q *Queries) OCIPutConfigFacts(ctx context.Context, arg OCIPutConfigFactsPa
 const oCIPutManifest = `-- name: OCIPutManifest :exec
 
 INSERT INTO oci_manifests (repo_id, name, digest, media_type, artifact_type, subject, size, content_size, annotations, annotations_cut,
-                           attachment, image, config_digest, blobs, config_facts)
+                           attachment, image, config_digest, blobs, config_facts, chart_layer, chart_files)
 VALUES (
   $1::bigint, $2::text, $3::bytea, $4::text,
   NULLIF($5::text, ''), $6::bytea, $7::bigint, $8::bigint,
@@ -579,11 +653,19 @@ VALUES (
            (SELECT s.config_facts FROM oci_manifests s
              WHERE s.repo_id = $1::bigint AND s.name = $2::text
                AND s.config_digest = $13::bytea AND s.config_facts IS NOT NULL
+             LIMIT 1)),
+  $16::bytea,
+  COALESCE($17::jsonb,
+           (SELECT s.chart_files FROM oci_manifests s
+             WHERE s.repo_id = $1::bigint AND s.name = $2::text
+               AND s.chart_layer = $16::bytea AND s.chart_files IS NOT NULL
              LIMIT 1))
 )
 ON CONFLICT (repo_id, name, digest) DO UPDATE
-   SET config_facts = EXCLUDED.config_facts
- WHERE oci_manifests.config_facts IS NULL AND EXCLUDED.config_facts IS NOT NULL
+   SET config_facts = COALESCE(oci_manifests.config_facts, EXCLUDED.config_facts),
+       chart_files = COALESCE(oci_manifests.chart_files, EXCLUDED.chart_files)
+ WHERE (oci_manifests.config_facts IS NULL AND EXCLUDED.config_facts IS NOT NULL)
+    OR (oci_manifests.chart_files IS NULL AND EXCLUDED.chart_files IS NOT NULL)
 `
 
 type OCIPutManifestParams struct {
@@ -602,6 +684,8 @@ type OCIPutManifestParams struct {
 	ConfigDigest   []byte
 	Blobs          json.RawMessage
 	ConfigFacts    json.RawMessage
+	ChartLayer     []byte
+	ChartFiles     json.RawMessage
 }
 
 // The statements of the OCI data port for manifests: the rows a push writes, the checks it makes under the package's lock, and
@@ -610,7 +694,8 @@ type OCIPutManifestParams struct {
 // Records a manifest of an image name; its row is a function of its bytes, so one that is recorded already keeps what it holds. Only
 // the facts of an image's configuration (R-OCI-040) that a row lacks are written again, when the configuration was not read. A
 // configuration that another manifest of the name names was read already when that one's was: its facts are a function of the config's
-// bytes, so they are taken over.
+// bytes, so they are taken over. A Helm chart's README and values (chart_files, Q-OCI-348) are kept and taken over the same way, by the
+// digest of its content layer.
 func (q *Queries) OCIPutManifest(ctx context.Context, arg OCIPutManifestParams) error {
 	_, err := q.db.Exec(ctx, oCIPutManifest,
 		arg.RepoID,
@@ -628,6 +713,8 @@ func (q *Queries) OCIPutManifest(ctx context.Context, arg OCIPutManifestParams) 
 		arg.ConfigDigest,
 		arg.Blobs,
 		arg.ConfigFacts,
+		arg.ChartLayer,
+		arg.ChartFiles,
 	)
 	return err
 }
@@ -744,6 +831,7 @@ WITH tags AS (
          COALESCE(m.blobs->'config'->>'mediaType', '') AS config_media_type, m.annotations, m.config_digest,
          CASE WHEN $2::boolean THEN m.blobs END AS blobs,
          CASE WHEN $2::boolean THEN m.config_facts END AS config_facts,
+         CASE WHEN $2::boolean THEN m.chart_files END AS chart_files,
          COALESCE(m.config_facts->'chart'->>'deprecated' = 'true', false) AS chart_deprecated,
          ($2::boolean AND m.config_facts IS NULL AND m.config_digest IS NOT NULL
           AND EXISTS (SELECT 1 FROM items ci
@@ -757,6 +845,7 @@ WITH tags AS (
          COALESCE(c.blobs->'config'->>'mediaType', ''), c.annotations, c.config_digest,
          CASE WHEN $2::boolean THEN c.blobs END,
          CASE WHEN $2::boolean THEN c.config_facts END,
+         CASE WHEN $2::boolean THEN c.chart_files END,
          false,
          ($2::boolean AND c.config_facts IS NULL AND c.config_digest IS NOT NULL
           AND EXISTS (SELECT 1 FROM items ci
@@ -770,7 +859,8 @@ WITH tags AS (
 SELECT version_id::bigint AS version_id, repo_id::bigint AS repo_id, child::boolean AS child, platform::text AS platform, digest,
        media_type::text AS media_type, artifact_type::text AS artifact_type, config_media_type::text AS config_media_type, annotations,
        config_digest, blobs::jsonb AS blobs,
-       config_facts::jsonb AS config_facts, config_stored::boolean AS config_stored, chart_deprecated::boolean AS chart_deprecated
+       config_facts::jsonb AS config_facts, chart_files::jsonb AS chart_files, config_stored::boolean AS config_stored,
+       chart_deprecated::boolean AS chart_deprecated
 FROM facts
 ORDER BY version_id, child, platform = '', platform, digest
 `
@@ -793,6 +883,7 @@ type OCITagFactsRow struct {
 	ConfigDigest    []byte
 	Blobs           json.RawMessage
 	ConfigFacts     json.RawMessage
+	ChartFiles      json.RawMessage
 	ConfigStored    bool
 	ChartDeprecated bool
 }
@@ -825,6 +916,7 @@ func (q *Queries) OCITagFacts(ctx context.Context, arg OCITagFactsParams) ([]OCI
 			&i.ConfigDigest,
 			&i.Blobs,
 			&i.ConfigFacts,
+			&i.ChartFiles,
 			&i.ConfigStored,
 			&i.ChartDeprecated,
 		); err != nil {
@@ -1017,10 +1109,14 @@ SELECT i.id, m.repo_id, m.name::text AS name, m.digest
   JOIN items i ON i.repo_id = m.repo_id AND i.path = m.name || '/_manifests/sha256:' || encode(m.digest, 'hex')
               AND i.kind = 'file' AND i.trashed_at IS NULL
  WHERE i.id > $1::bigint
-   AND m.config_digest IS NOT NULL AND m.config_facts IS NULL
-   AND EXISTS (SELECT 1 FROM items c
-                WHERE c.repo_id = m.repo_id AND c.path = m.name || '/_blobs/sha256:' || encode(m.config_digest, 'hex')
-                  AND c.kind = 'file' AND c.trashed_at IS NULL)
+   AND ((m.config_digest IS NOT NULL AND m.config_facts IS NULL
+         AND EXISTS (SELECT 1 FROM items c
+                      WHERE c.repo_id = m.repo_id AND c.path = m.name || '/_blobs/sha256:' || encode(m.config_digest, 'hex')
+                        AND c.kind = 'file' AND c.trashed_at IS NULL))
+     OR (m.chart_layer IS NOT NULL AND m.chart_files IS NULL
+         AND EXISTS (SELECT 1 FROM items c
+                      WHERE c.repo_id = m.repo_id AND c.path = m.name || '/_blobs/sha256:' || encode(m.chart_layer, 'hex')
+                        AND c.kind = 'file' AND c.trashed_at IS NULL)))
  ORDER BY i.id
  LIMIT $2::int
 `
@@ -1039,8 +1135,9 @@ type OCIUndescribedManifestsRow struct {
 
 // The manifests after the cursor (by the id of the manifest's item) that the job oci-describe has to describe, at most row_limit of them
 // (the task describe, R-OCI-040, Q-OCI-271), in local and remote repositories alike: a manifest whose configuration is stored and not
-// read, answered from the partial index of such manifests; a configuration the repository does not hold is no candidate, since nothing
-// could read it without a request to an upstream.
+// read, or a Helm chart whose content layer is stored and whose README and values are not read (Q-OCI-349), answered from the partial
+// indexes of such manifests; a blob the repository does not hold is no candidate, since nothing could read it without a request to an
+// upstream.
 func (q *Queries) OCIUndescribedManifests(ctx context.Context, arg OCIUndescribedManifestsParams) ([]OCIUndescribedManifestsRow, error) {
 	rows, err := q.db.Query(ctx, oCIUndescribedManifests, arg.After, arg.RowLimit)
 	if err != nil {
@@ -1059,6 +1156,41 @@ func (q *Queries) OCIUndescribedManifests(ctx context.Context, arg OCIUndescribe
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const oCIUnreadAmong = `-- name: OCIUnreadAmong :many
+SELECT digest FROM oci_manifests
+ WHERE repo_id = $1::bigint AND name = $2::text AND digest = ANY($3::bytea[])
+   AND ((config_digest IS NOT NULL AND config_facts IS NULL) OR (chart_layer IS NOT NULL AND chart_files IS NULL))
+ ORDER BY digest
+`
+
+type OCIUnreadAmongParams struct {
+	RepoID  int64
+	Name    string
+	Digests [][]byte
+}
+
+// The manifests among the digests of the name whose configuration or chart's README and values are not read yet: those a copy took over
+// unread, for which it queues oci-describe in the target (Q-OCI-348).
+func (q *Queries) OCIUnreadAmong(ctx context.Context, arg OCIUnreadAmongParams) ([][]byte, error) {
+	rows, err := q.db.Query(ctx, oCIUnreadAmong, arg.RepoID, arg.Name, arg.Digests)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := [][]byte{}
+	for rows.Next() {
+		var digest []byte
+		if err := rows.Scan(&digest); err != nil {
+			return nil, err
+		}
+		items = append(items, digest)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

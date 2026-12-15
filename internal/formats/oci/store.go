@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/formats/chartarchive"
 	"github.com/guided-traffic/quader/internal/formats/oci/rows"
 )
 
@@ -96,13 +95,10 @@ type Store interface {
 	// ViewFind lists the tags of the repositories (qualified names), stored ones and a remote's, whose image description of the
 	// annotations contains the text, whatever the case, at most limit (R-OCI-039, the package search).
 	ViewFind(ctx context.Context, repos []string, text string, limit int) ([]int64, error)
-	// QueueConfigRead queues, in the transaction that commits a blob, the read of the configuration of every manifest of the name that
-	// names the blob as an image's or a chart's configuration not read yet (R-OCI-040, R-OCI-042, Q-OCI-271); a blob no such manifest
-	// waits for queues nothing.
-	QueueConfigRead(ctx context.Context, tx formats.Tx, repoID int64, name string, config [32]byte) error
-	// ChartFiles reads the README and values of a Helm chart's stored content layer, kept per digest for the OCI and the Helm formats'
-	// pages (R-OCI-042, Q-OCI-341); ok is false on a store that reads no blobs, err the failure to open the layer.
-	ChartFiles(ctx context.Context, sha256 [32]byte, size int64) (files chartarchive.Files, ok bool, err error)
+	// QueueBlobReads queues, in the transaction that commits a blob, the job oci-describe of every manifest of the name that names the
+	// blob as an image's or a chart's configuration not read yet (R-OCI-040, R-OCI-042, Q-OCI-271), or as a chart's content layer whose
+	// README and values are not read yet (Q-OCI-348); a blob no such manifest waits for queues nothing.
+	QueueBlobReads(ctx context.Context, tx formats.Tx, repoID int64, name string, blob [32]byte) error
 	// TagSizes reads, for the tags with the given version ids, what the size of the image each points at is made of: the content
 	// size of its manifest and, for an index, its children and the ones the repository holds (R-OCI-031, Q-OCI-221). One read for
 	// any number of tags; a version that is not a stored tag of a recorded manifest is absent.

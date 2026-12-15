@@ -1139,6 +1139,7 @@ type HelmVersion struct {
 	UploadedAt     pgtype.Timestamptz
 	State          string
 	RemovedAt      pgtype.Timestamptz
+	ChartFiles     json.RawMessage
 }
 
 type HuggingfaceCommit struct {
@@ -1663,6 +1664,8 @@ type OciManifest struct {
 	ConfigFacts      json.RawMessage
 	Image            bool
 	UnreachableSince pgtype.Timestamptz
+	ChartLayer       []byte
+	ChartFiles       json.RawMessage
 }
 
 type OciReference struct {

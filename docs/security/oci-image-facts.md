@@ -52,14 +52,23 @@ URL with a password in a label). This page says how that content is read, who se
 ## A Helm chart
 
 A chart's Chart.yaml is its config blob and is read, decided and shown as an image's configuration is (R-OCI-042). Its README and its
-`values.yaml` are read on demand from the chart's package, a gzip-compressed tar a pusher wrote, by the bounded reader of untrusted
-archives ([chartarchive.go](../../internal/formats/chartarchive/chartarchive.go), R-ARCH-028): nothing is unpacked to disk, at most
-10,000 entries, 256 MiB declared and 256 KiB read, each file cut at 64 KiB, a link entry never followed and one that points out of the archive refusing the
-read; a file below the chart's root is never taken for its README. The README is wiki content (R-AUTHZ-034), rendered and sanitized by
-the README renderer as every format's; the values are content of the package's blob, shown as text to a caller who may read that blob.
-The package is read only where the repository holds it, once per digest and replica: the files read are kept in the replica's cache
-`chart_files` (Q-OCI-341, 1,024 entries and 16 MiB), which the format `helm` shares, and who sees them is decided on every view as above.
-A read the blob store failed is not kept ([H-3677](#h-3677--a-reader-who-cycles-through-more-charts-than-a-replicas-cache-holds-inflates-one-per-view)).
+`values.yaml` are read from the chart's package, a gzip-compressed tar a pusher wrote, by the bounded reader of untrusted archives
+([chartarchive.go](../../internal/formats/chartarchive/chartarchive.go), R-ARCH-028): nothing is unpacked to disk, at most 10,000
+entries, 256 MiB declared and 256 KiB read, each file cut at 64 KiB, a link entry never followed and one that points out of the archive
+refusing the read; a file below the chart's root is never taken for its README. The README is wiki content (R-AUTHZ-034), rendered and
+sanitized by the README renderer as every format's; the values are content of the package's blob, shown as text to a caller who may
+read that blob.
+
+The package is read once, never by a view ([docs.go](../../internal/formats/chartarchive/docs.go), Q-OCI-348): a push reads the content
+layer the repository holds before the manifest's commit, and a layer stored later (a remote's, a push whose manifest came first) is read
+by the job `oci-describe` the blob's commit queues; the format `helm` reads a version's archive in the upload's one walk, and a remote's
+by the job `helm-describe` its fill queues (Q-HELM-42). The text read, or the reason it could not be read, is kept as JSON with the row
+(`oci_manifests.chart_files`, `helm_versions.chart_files`, at most 1 MiB by a check of the table), a copy or a promotion carries it, and
+who sees it is decided on every view as above. So the inflation of a hostile package is paid once, by the push or by a worker, and a
+reader who requests chart pages in turn costs a row's read, not an archive's: a chart whose first entry is 250 MiB of zeros (about
+250 KiB compressed, about 76 ms of a laptop's CPU, measured 2026-11-30) costs that once at the push of each manifest that names it, on the
+pusher's own request. A row whose package could not be opened shows neither text until the job or the task `describe` reads it
+(Q-OCI-349).
 
 ## A WebAssembly component
 
@@ -80,6 +89,12 @@ marked, at most 256 exports and 256 imports, the rest counted. The module's laye
 - `TestR_OCI_040_ContentGoesOnlyWhereItsDownloadWouldBeServed` (unit, `internal/packages/view`): a held file drops the members and names
   the code; a failed question holds them as `unavailable`.
 - `TestR_OCI_054_ReadsAWasmConfig` (unit, `internal/formats/oci/manifest`): a WebAssembly config's facts and bounds.
+- `TestR_OCI_042_APushKeepsAChartsReadmeAndValuesAndThePageReadsTheRow` (unit, `internal/formats/oci`) and
+  `TestR_HELM_021_AnUploadKeepsItsReadmeAndValuesAndTheViewReadsTheRow` (unit, `internal/formats/helm`): the page shows what the row
+  holds and opens no archive; a README past 64 KiB is cut and marked; a copy carries the text.
+- `TestR_OCI_042_AChartsPageShowsItsFactsReadmeAndValues` (integration, area `oci`) and `TestR_HELM_022_AVersionsFactsReachThePlatform`
+  (integration, area `helmlocal`): the text kept by the store's SQL is what the page shows, and a row left unread is read by the task
+  `describe`.
 - `TestR_OCI_040_ARemotesConfigurationIsReadOnceItIsStored` (integration, area `ociremote`): a remote whose delivery rules block the image
   holds its configuration with `not_allowed_in_repository`, and the pull of the config is refused.
 
@@ -103,14 +118,3 @@ The registry passes a writer through the signature gate so that a signing tool c
 decision holds the page's configuration, has no such pass. A person who may push to a repository whose signature gate refuses an unsigned
 image sees its configuration held on the page while `docker pull` serves it to them. Live since the hold; real for a writer of a gated
 repository before the image is signed; nothing is shown that should not be.
-
-### H-3677 · A reader who cycles through more charts than a replica's cache holds inflates one per view
-
-Stage: `Read` of [chartfiles.go](../../internal/formatdata/chartfiles/chartfiles.go) with the walk of
-[chartarchive.go](../../internal/formats/chartarchive/chartarchive.go). Subject: the CPU of the replica that serves a chart's version page,
-in an OCI or a Helm repository. Live. A chart's files are kept per digest, so a chart whose first entry is 250 MiB of zeros (about 250 KiB
-compressed) costs its inflation (about 76 ms of a laptop's CPU, measured 2026-11-30) once per replica, not once per view. It costs it again
-for a chart the cache let go: past 1,024 charts or 16 MiB of files, after a day, or for concurrent first views of one chart, which each read
-it. Who pushes them: a holder of `deploy`, one push per chart; who triggers it: every reader of the versions, anonymous on a public
-repository. What makes it real: more such charts than the cache holds (128 whose README and values are at their 64 KiB bounds, 1,024 at most) and a
-reader who requests their pages in turn.

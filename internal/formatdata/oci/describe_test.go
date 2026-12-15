@@ -41,3 +41,23 @@ func TestR_OCI_040_TheDescriptionReadsOnlyWhatTheRepositoryHolds(t *testing.T) {
 		}
 	}
 }
+
+// TestR_OCI_042_TheDescriptionReadsAStoredChartsContentLayer: the job oci-describe reads a chart's content layer whose README and values
+// are not read and that the repository holds, and no other: none read already, none the repository does not hold (a remote's, read once a
+// client pulls it), none of a manifest that is no chart (Q-OCI-348). Unit, microseconds.
+func TestR_OCI_042_TheDescriptionReadsAStoredChartsContentLayer(t *testing.T) {
+	stored := q.OCIDescribeTargetRow{ChartLayer: bytes.Repeat([]byte{2}, 32), ChartUnread: true, ChartSize: 700}
+	for name, c := range map[string]struct {
+		row  q.OCIDescribeTargetRow
+		want bool
+	}{
+		"a stored layer not read":              {stored, true},
+		"a layer read already":                 {q.OCIDescribeTargetRow{ChartLayer: stored.ChartLayer, ChartSize: 700}, false},
+		"a layer the repository does not hold": {q.OCIDescribeTargetRow{ChartLayer: stored.ChartLayer, ChartUnread: true, ChartSize: -1}, false},
+		"no chart":                             {q.OCIDescribeTargetRow{ChartUnread: true, ChartSize: -1}, false},
+	} {
+		if got := readsChart(c.row); got != c.want {
+			t.Errorf("%s: reads %v, want %v", name, got, c.want)
+		}
+	}
+}

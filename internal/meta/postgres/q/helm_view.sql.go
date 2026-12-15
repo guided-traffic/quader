@@ -7,6 +7,7 @@ package q
 
 import (
 	"context"
+	"encoding/json"
 )
 
 const helmSetDeprecation = `-- name: HelmSetDeprecation :execrows
@@ -172,13 +173,19 @@ SELECT pv.id,
        COALESCE(i.path, '')::text AS path,
        COALESCE(i.blob_sha256, ''::bytea)::bytea AS sha256,
        COALESCE(i.size, 0)::bigint AS size,
-       COALESCE(hv.chart -> 'deprecated' = 'true'::jsonb, false)::boolean AS deprecated
+       COALESCE(hv.chart -> 'deprecated' = 'true'::jsonb, false)::boolean AS deprecated,
+       (CASE WHEN $1::boolean AND hv.sha256 = i.blob_sha256 THEN hv.chart_files END)::jsonb AS chart_files
   FROM package_versions pv
   JOIN packages p ON p.id = pv.package_id
   LEFT JOIN items i ON i.id = pv.lead_item_id AND i.trashed_at IS NULL
   LEFT JOIN helm_versions hv ON hv.repo_id = p.repo_id AND hv.name = p.name COLLATE "C" AND hv.version = pv.version COLLATE "C"
- WHERE pv.id = ANY($1::bigint[])
+ WHERE pv.id = ANY($2::bigint[])
 `
+
+type HelmViewVersionsParams struct {
+	WithFiles bool
+	Ids       []int64
+}
 
 type HelmViewVersionsRow struct {
 	ID         int64
@@ -187,12 +194,14 @@ type HelmViewVersionsRow struct {
 	Sha256     []byte
 	Size       int64
 	Deprecated bool
+	ChartFiles json.RawMessage
 }
 
-// What the screens show of the given versions: the facts of Chart.yaml, the archive (the lead item while it is not in the trash) and
-// whether the index writes the version deprecated (a local version's row).
-func (q *Queries) HelmViewVersions(ctx context.Context, ids []int64) ([]HelmViewVersionsRow, error) {
-	rows, err := q.db.Query(ctx, helmViewVersions, ids)
+// What the screens show of the given versions: the facts of Chart.yaml, the archive (the lead item while it is not in the trash),
+// whether the index writes the version deprecated (the version's row) and, with with_files, the README and values read from the archive
+// once (the row's chart_files, Q-HELM-42; NULL while unread): a version's page asks for them, a list does not.
+func (q *Queries) HelmViewVersions(ctx context.Context, arg HelmViewVersionsParams) ([]HelmViewVersionsRow, error) {
+	rows, err := q.db.Query(ctx, helmViewVersions, arg.WithFiles, arg.Ids)
 	if err != nil {
 		return nil, err
 	}
@@ -207,6 +216,7 @@ func (q *Queries) HelmViewVersions(ctx context.Context, ids []int64) ([]HelmView
 			&i.Sha256,
 			&i.Size,
 			&i.Deprecated,
+			&i.ChartFiles,
 		); err != nil {
 			return nil, err
 		}

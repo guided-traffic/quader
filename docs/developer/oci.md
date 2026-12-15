@@ -50,7 +50,7 @@ names what is missing.
 | [view_latest.go](../../internal/formats/oci/view_latest.go) | The format's `ViewLatestNamer` (R-OCI-053): for a build cache's tag the image's other tags, so that a cache is never the latest while another tag is (`BuildCacheLatest` of the data port, one statement) |
 | [manifest/wasm.go](../../internal/formats/oci/manifest/wasm.go), [wasm-facts.ts](../../web/src/app/views/packages/wasm-facts.ts) | WebAssembly (R-OCI-054): the media types of both layouts, `IsWasm`, the bounded reader of the CNCF config (target world, exports, imports, `os`, author, created); the page's block of those facts and the word "component" or "module" |
 | [image-facts.ts](../../web/src/app/views/packages/image-facts.ts), [image-details.ts](../../web/src/app/views/packages/image-details.ts) | The web application's reading of an image's and a chart's metadata (the parts, the configuration, the history matched to its layers, the chart's facts and values) and the details of one image opened from its platform's row; `clientsOfKind` of [clients.ts](../../web/src/app/features/setup/clients.ts) offers Helm for a chart only (Q-UI-1250) |
-| [manifest/chart.go](../../internal/formats/oci/manifest/chart.go), [chartarchive](../../internal/formats/chartarchive/chartarchive.go) | A Helm chart (R-OCI-042): its Chart.yaml read from the config blob, its README and values read from its package by the reader of chart archives the format `helm` shares, once per digest into the cache `chart_files` of [formatdata/chartfiles](../../internal/formatdata/chartfiles/chartfiles.go) (`chartDocs` in `view_facts.go`, through the data port's `ChartFiles`, Q-OCI-341), and the client `helm` of `setup.go` |
+| [manifest/chart.go](../../internal/formats/oci/manifest/chart.go), [chartarchive](../../internal/formats/chartarchive/chartarchive.go) | A Helm chart (R-OCI-042): its Chart.yaml read from the config blob, its README and values read once from its package by the reader of chart archives the format `helm` shares and kept in `oci_manifests.chart_files` (`readStoredChart` at the push, the job `oci-describe` for a layer stored later; `chartDocs` in `view_facts.go` reads the row, Q-OCI-348), and the client `helm` of `setup.go` |
 | [chart_provenance.go](../../internal/formats/oci/chart_provenance.go) | A chart's provenance layer as a publisher's OpenPGP signature of its manifest, held to its chart layer (R-OCI-060) |
 | [image_facts.go](../../internal/formats/oci/image_facts.go), [manifest/config.go](../../internal/formats/oci/manifest/config.go) | Reading an image's configuration: before a push commits (`readStoredConfig`); every other stored config is read by the data port's job `oci-describe` that the blob's commit queues (Q-OCI-271); the bounded strict reader (`ReadConfig`, Q-OCI-272) and its stored forms (`ReadStoredConfig`, `ImageBlobs` of [manifest/stored.go](../../internal/formats/oci/manifest/stored.go)), a leaf the data port shares |
 | [handlers_upload.go](../../internal/formats/oci/handlers_upload.go) | The blob upload protocol over the host's session port: start, monolithic `POST`, `PATCH`, `PUT`, status, abort; `chunkStart` (the strict `Content-Range`), `outOfOrder` (the headers of a 416) |
@@ -953,13 +953,19 @@ An image manifest's row keeps its config and layers in the manifest's order (`oc
 configuration (`config_digest`) and what the reader read of it (`config_facts`, migration 00133). A push reads the config from the
 repository before it commits (`pushed.config`, written by `manifestInput`); a remote's fill writes the row with the configuration unread,
 and the commit of the config blob, whatever stores it (a fill, a mirror's download, a download ahead, a mount), queues the data port's
-job `oci-describe` for the manifests that wait for it (`OnCommit` → `QueueConfigRead`, one read of the partial index
-`oci_manifests_config_unread`); `PutManifest` queues it for a manifest whose config is stored already. The job
+job `oci-describe` for the manifests that wait for it (`OnCommit` → `QueueBlobReads`, one read each of the partial indexes
+`oci_manifests_config_unread` and `oci_manifests_chart_unread`); `PutManifest` queues it for a manifest whose config is stored already. The job
 ([describe.go](../../internal/formatdata/oci/describe.go)) reads the repository's own item of the config (`manifest.ReadStoredConfig`,
 `OCIPutConfigFacts`); `readsConfig` decides whether one is left. The task `describe` queues it for every manifest left (`QueueUndescribed`, `OCIUndescribedManifests`, by the id of the
 manifest's item). `OCIPutManifest` takes a configuration another row of the name read already, and a row recorded again keeps what it holds
 and takes a configuration's facts it lacks. A configuration not read shows `not-read` while its blob is stored and `not-stored` while it is not
 (`ManifestFacts.ConfigStored`).
+
+A Helm chart's README and values take the same road (Q-OCI-348): `chart_layer` names the content layer, `chart_files` holds
+`chartarchive.Docs` as JSON. The push reads the layer the repository holds (`pushed.chart`, `readStoredChart`), the job reads one stored
+later (`describeChart`, `OCIPutChartFiles`; `readsChart` decides), `OCIPutManifest` takes the text over from a row of the name with the same
+layer, and `CopyManifests` carries it and queues the job for a copy its source had not read (`OCIUnreadAmong`). The view never opens the
+layer; a row not read shows neither, until the task `describe` reads it (Q-OCI-349).
 
 The view reads the facts with `TagFacts`: the annotations for a list's summary, and with `full` the blobs and the configurations for the
 version's page (`formats.ViewFacts`). The members `configs` and `labeled` are content of the config blobs (`ContentMetadata`,

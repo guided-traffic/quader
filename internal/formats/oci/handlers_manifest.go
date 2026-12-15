@@ -209,6 +209,9 @@ type pushed struct {
 	// config is the JSON of what the reader read of an image's configuration before the commit (R-OCI-040); nil when the manifest is
 	// no image or its config could not be opened, which the next fetch of the config completes.
 	config []byte
+	// chart is the JSON of a Helm chart's README and values read from its content layer before the commit (chartarchive.Docs,
+	// R-OCI-042, Q-OCI-348); nil for any other manifest and for a layer that could not be opened, which the job oci-describe reads.
+	chart []byte
 }
 
 // tagCommit is the payload of the tag item, the lead of a push by tag; manifestCommit the payload of the manifest item, the companion
@@ -328,7 +331,10 @@ func (f *Format) handleManifestPut(ctx context.Context, addr *formats.Request, w
 	if err != nil {
 		return err
 	}
-	p := &pushed{name: name, tag: tag, m: m, shadowSkipped: skipped, shadow: shadow, config: readStoredConfig(ctx, rq, name, m)}
+	p := &pushed{
+		name: name, tag: tag, m: m, shadowSkipped: skipped, shadow: shadow,
+		config: readStoredConfig(ctx, rq, name, m), chart: readStoredChart(ctx, rq, name, m),
+	}
 	if byDigest {
 		_, err = rq.Host.Ingest().Commit(ctx, rq, sp, formats.Commit{
 			Path: formats.Path{Path: path}, MediaType: m.MediaType, Payload: &manifestCommit{p},

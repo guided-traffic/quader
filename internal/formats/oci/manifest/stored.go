@@ -60,6 +60,20 @@ func ConfigDigest(m *Manifest) (d [32]byte, ok bool) {
 	return ParseDigest(m.Config.Digest)
 }
 
+// ChartLayer is the digest of a Helm chart's content layer (R-OCI-042): the first layer of the media type MediaTypeHelmContent of an image
+// manifest whose config is a chart's, the layer whose README and values a chart's page shows (Q-OCI-348). ok is false for anything else.
+func ChartLayer(m *Manifest) (d [32]byte, ok bool) {
+	if m.Type != TypeImage || m.Config == nil || m.Config.MediaType != MediaTypeHelmConfig {
+		return d, false
+	}
+	for _, l := range m.Layers {
+		if l.MediaType == MediaTypeHelmContent {
+			return ParseDigest(l.Digest)
+		}
+	}
+	return d, false
+}
+
 // ReadStoredConfig reads a stored configuration of the media type, of the stored size: one larger than MaxConfigBytes is
 // recorded as too large without a byte of it opened; open opens it otherwise. The error is that of open or of the read, which a caller
 // leaves unrecorded so that a later read tries again; a configuration the reader refuses is a ConfigFacts that says why.

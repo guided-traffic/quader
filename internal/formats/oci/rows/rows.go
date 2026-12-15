@@ -65,6 +65,11 @@ type Manifest struct {
 	Blobs json.RawMessage
 	// ConfigFacts is the JSON of the [ConfigFacts] the reader read of the configuration; nil while it is not read.
 	ConfigFacts json.RawMessage
+	// ChartLayer is the digest of a Helm chart's content layer (R-OCI-042); nil for every other manifest.
+	ChartLayer *[32]byte
+	// ChartFiles is the JSON of the README and values read from the chart's content layer (chartarchive.Docs, Q-OCI-348); nil while
+	// they are not read.
+	ChartFiles json.RawMessage
 }
 
 // ManifestCopy names the manifests a copy linked from an image name of one repository to an image name of another (R-OCI-059): their

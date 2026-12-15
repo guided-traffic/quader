@@ -87,6 +87,10 @@ func (t *twin) PutVersion(_ context.Context, _ formats.Tx, v rows.Version) error
 	defer t.mu.Unlock()
 	k := vkey{v.RepoID, v.Name, v.Version}
 	v.State = rows.StateLive
+	// A row that holds the README and values of the same archive keeps them, as HelmPutVersion keeps them.
+	if old, ok := t.versions[k]; ok && v.Files == nil && old.SHA256 == v.SHA256 {
+		v.Files = old.Files
+	}
 	t.versions[k] = v
 	t.order = append(t.order, k)
 	return nil

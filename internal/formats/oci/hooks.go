@@ -37,15 +37,15 @@ func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEv
 			return errs.E(errs.Conflict, errs.CodeConflict, "The content of a blob is not the content its digest names.")
 		}
 		// The one place every stored blob passes (R-OCI-040, Q-OCI-271): when a manifest of the name waits for this blob as its
-		// configuration (a remote's manifest is stored before its config, a mirror's and a download ahead's config without a client's
-		// fetch), the read of it is queued in this transaction.
+		// configuration or as its chart's content layer (a remote's manifest is stored before its blobs, a mirror's and a download ahead's
+		// blobs without a client's fetch), the read of it is queued in this transaction (Q-OCI-348).
 		st, err := portOf(c.Data)
 		if err != nil {
 			return err
 		}
 		var sum [32]byte
 		copy(sum[:], d)
-		return st.QueueConfigRead(ctx, tx, c.Repo.ID, name, sum)
+		return st.QueueBlobReads(ctx, tx, c.Repo.ID, name, sum)
 	}
 	switch {
 	case c.Origin == formats.OriginFill && c.Repo.Class == formats.Remote:
@@ -206,7 +206,9 @@ func (f *Format) commitManifestItem(ctx context.Context, tx formats.Tx, c format
 	if err := checkReferences(ctx, st, tx, c.Repo.ID, p.name, p.m); err != nil {
 		return err
 	}
-	if err := st.PutManifest(ctx, tx, manifestInput(c.Repo.ID, p.name, p.m, p.config)); err != nil {
+	in := manifestInput(c.Repo.ID, p.name, p.m, p.config)
+	in.ChartFiles = p.chart
+	if err := st.PutManifest(ctx, tx, in); err != nil {
 		return err
 	}
 	_, _, err = c.Packages.BumpRevision(ctx, pkg)
@@ -223,7 +225,8 @@ func portOf(data any) (Store, error) {
 
 // manifestInput is the row of a parsed manifest and the references it names (R-OCI-007), with the facts of an image (R-OCI-040): the
 // config and the layers in the manifest's order, the digest of an image's configuration, and what the reader read of it when the
-// caller read it (facts nil: not read yet). The artifact type is the row's (manifest.RowArtifactType): a build cache's index is known
+// caller read it (facts nil: not read yet), and a Helm chart's content layer, whose README and values the caller sets when it read them
+// (R-OCI-042, Q-OCI-348). The artifact type is the row's (manifest.RowArtifactType): a build cache's index is known
 // by it as its image manifest is (R-OCI-053).
 func manifestInput(repoID int64, name string, m *manifest.Manifest, facts []byte) rows.ManifestInput {
 	annotations, cut := m.RowAnnotations(manifest.MaxAnnotationBytes)
@@ -236,6 +239,9 @@ func manifestInput(repoID int64, name string, m *manifest.Manifest, facts []byte
 		if d, ok := manifest.ConfigDigest(m); ok {
 			in.ConfigDigest = &d
 			in.ConfigFacts = facts
+		}
+		if d, ok := manifest.ChartLayer(m); ok {
+			in.ChartLayer = &d
 		}
 	}
 	if m.Subject != nil {

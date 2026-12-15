@@ -239,7 +239,8 @@ type TagFacts struct {
 	Children []ManifestFacts
 }
 
-// ManifestFacts are the facts of one manifest row. Blobs and ConfigFacts are nil when they were not asked for or are not known.
+// ManifestFacts are the facts of one manifest row. Blobs, ConfigFacts and ChartFiles are nil when they were not asked for or are not
+// known.
 type ManifestFacts struct {
 	// Platform is the platform the index names the child with; "" for the tag's own manifest.
 	Platform string
@@ -253,6 +254,9 @@ type ManifestFacts struct {
 	ConfigDigest    *[32]byte
 	Blobs           json.RawMessage
 	ConfigFacts     json.RawMessage
+	// ChartFiles is the JSON of a Helm chart's README and values read once from its content layer (chartarchive.Docs, Q-OCI-348); nil
+	// while they are not read, and when they were not asked for.
+	ChartFiles json.RawMessage
 	// ConfigStored is whether the repository holds the configuration's blob, asked only while the configuration is not read: a stored
 	// one waits for the job that reads it, one that is not stored is read once a client pulls the image through the repository.
 	ConfigStored bool

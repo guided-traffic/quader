@@ -75,7 +75,7 @@ func (f *Format) commitArchive(ctx context.Context, tx formats.Tx, c formats.Com
 	sum := sum32(c.Digests.SHA256)
 	row := rows.Version{
 		RepoID: c.Repo.ID, Name: in.name(), Folded: names.Fold(in.name()), Version: in.version(), Display: in.display(),
-		SHA256: sum, Size: c.Size, Chart: in.facts, State: rows.StateLive, UploadedAt: rev.ChangedAt,
+		SHA256: sum, Size: c.Size, Chart: in.facts, State: rows.StateLive, UploadedAt: rev.ChangedAt, Files: in.files,
 	}
 	if err := st.PutVersion(ctx, tx, row); err != nil {
 		return err

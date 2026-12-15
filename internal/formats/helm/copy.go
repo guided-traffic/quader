@@ -52,8 +52,9 @@ func (*Format) CopyFetchFailed(path string, cause error) error {
 //   - under the target's revision row, raised so that the index lists the version: the version once (R-HELM-010), a tombstone taking
 //     back its own archive only, and a name that differs from a held chart's only by case (Q-HELM-3), by the upload's own check;
 //   - the chart's ownership and, for its first version, the auto claim, as the caller of the copy (storage.md Q-STOR-762);
-//   - the version with the archive as its lead and the provenance file linked to it, the facts the index writes copied from the source's
-//     row (the platform's deprecation included), and package.published with the source repository.
+//   - the version with the archive as its lead and the provenance file linked to it, the facts the index writes and the README and values
+//     copied from the source's row (the platform's deprecation included; an unread row's read queued, Q-HELM-42), and package.published
+//     with the source repository.
 //
 // The provenance file signs the archive's bytes and file name, which the copy keeps, so it verifies in the target as in the source. A
 // version the target holds with the same archive is the same copy again: it takes a provenance file it lacked, and refuses another
@@ -140,6 +141,10 @@ func storeCopied(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEve
 	}
 	if !found {
 		return errs.E(errs.Conflict, errs.CodeConflict, e.Package+" "+e.Version+" is not described in the source; it is not copied.")
+	}
+	// The README and values come with the row; a row the source holds unread is read in the target (Q-HELM-42).
+	if err := st.QueueDescribe(ctx, tx, e.Target.ID, e.Package, e.Version); err != nil {
+		return err
 	}
 	return st.RecordPublished(ctx, tx, rows.Published{
 		RepoKey: e.Target.Name.String(), Name: name, Version: ver, Path: c.lead.Target.Path, SHA256: sum32(c.lead.SHA256), Size: c.lead.Size,

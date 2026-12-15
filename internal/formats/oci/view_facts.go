@@ -10,7 +10,6 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/chartarchive"
 	"github.com/guided-traffic/quader/internal/formats/oci/manifest"
 	"github.com/guided-traffic/quader/internal/formats/oci/rows"
-	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // An image's facts on the package screens (R-OCI-039 to R-OCI-041, Q-OCI-271 to Q-OCI-274).
@@ -235,26 +234,22 @@ func chartLayer(blobs []byte) (rows.BlobDescriptor, bool) {
 	return rows.BlobDescriptor{}, false
 }
 
-// chartDocs adds a Helm chart's README and values (R-OCI-042), read from its content layer once per digest (Q-OCI-341) when the
-// repository holds it: with facts, whether it has a README (wiki content, as every format's README) and its values (content of the
-// layer, with the layer's path); with the README, its text and its file's name. A layer the repository does not hold (a remote's that no client fetched), or
-// one that cannot be read, gives neither.
+// chartDocs adds a Helm chart's README and values (R-OCI-042), read once from its content layer and kept with the manifest's row
+// (Q-OCI-348), when the repository holds the layer: with facts, whether it has a README (wiki content, as every format's README) and its
+// values (content of the layer, with the layer's path); with the README, its text and its file's name. The layer is never opened here. A
+// layer the repository does not hold (a remote's that no client fetched), or one not read yet, gives neither.
 func chartDocs(ctx context.Context, st Store, d *formats.ViewData, name string, tf rows.TagFacts, want formats.ViewFields) {
 	layer, ok := chartLayer(tf.Image.Blobs)
 	if !ok || (!want.Has(formats.ViewFacts) && !want.Has(formats.ViewReadme)) {
 		return
 	}
-	sum, ok := manifest.ParseDigest(layer.Digest)
-	path := BlobPath(name, layer.Digest)
+	files, ok := chartarchive.ParseDocs(tf.Image.ChartFiles)
 	if !ok {
 		return
 	}
+	path := BlobPath(name, layer.Digest)
 	held, err := st.ExistingItems(ctx, nil, tf.RepoID, []string{path})
 	if err != nil || len(held) == 0 {
-		return
-	}
-	files, ok, err := st.ChartFiles(ctx, sum, layer.Size)
-	if err != nil || !ok {
 		return
 	}
 	d.HasReadme = files.Readme != ""
@@ -274,20 +269,12 @@ func chartDocs(ctx context.Context, st Store, d *formats.ViewData, name string, 
 	if files.ReadmeCut {
 		docs["readmeCut"] = true
 	}
-	if files.Err != nil {
-		docs["unreadable"] = chartUnreadable(files.Err)
+	if files.Unreadable != "" {
+		docs["unreadable"] = files.Unreadable
 	}
 	d.Metadata[memberChartFiles] = docs
 	d.ContentMetadata = append(d.ContentMetadata, memberChartFiles)
 	d.ContentPaths = append(d.ContentPaths, path)
-}
-
-// chartUnreadable names why a chart's package was not read to its end, as an unreadable configuration is named.
-func chartUnreadable(err error) string {
-	if untrusted.IsTooLarge(err) {
-		return rows.UnreadableTooLarge
-	}
-	return rows.UnreadableInvalid
 }
 
 // The kinds of a model (R-OCI-047), of BuildKit's registry cache (R-OCI-053) and of a WebAssembly module (R-OCI-054), and the member of

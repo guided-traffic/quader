@@ -47,6 +47,9 @@ type incoming struct {
 	sp   formats.Spooled
 	// facts is the JSON of meta, kept with the version (R-HELM-005).
 	facts []byte
+	// files is the JSON of the README and values the same walk read (chartarchive.Docs), kept with the version's row for its page
+	// (R-HELM-021, Q-HELM-42).
+	files []byte
 	// prov is the provenance file uploaded with the archive, checked against it (R-HELM-023); nil for none.
 	prov formats.Spooled
 }
@@ -209,10 +212,11 @@ func (form *uploadForm) read(ctx context.Context, rq *formats.Request, part *mul
 	return err
 }
 
-// read reads the archive's Chart.yaml within the format's bounds (R-HELM-005): a chart Helm's index lists, named as its file is.
+// read reads the archive's Chart.yaml within the format's bounds (R-HELM-005): a chart Helm's index lists, named as its file is; the same
+// walk reads its README and values for the version's page (Q-HELM-42).
 func (f *Format) read(ctx context.Context, sp formats.Spooled, filename string) (*incoming, error) {
 	lim := untrusted.DefaultLimits().Tighten(f.Descriptor().Limits)
-	m, err := readChart(ctx, sp, filename, lim)
+	m, docs, err := readChart(ctx, sp, filename, lim)
 	if err != nil {
 		return nil, ioError(err)
 	}
@@ -224,7 +228,7 @@ func (f *Format) read(ctx context.Context, sp formats.Spooled, filename string) 
 	if err != nil {
 		return nil, err
 	}
-	return &incoming{meta: m, ver: v, sp: sp, facts: facts}, nil
+	return &incoming{meta: m, ver: v, sp: sp, facts: facts, files: docs.JSON()}, nil
 }
 
 // opener is what readChart reads: a spool.
@@ -234,8 +238,9 @@ type opener interface {
 
 // readChart reads the Chart.yaml and the requirements.yaml at the root of the archive in src through the reader of chart archives and
 // validates them as Helm does (R-HELM-005); a filename other than "" must be the archive name its Chart.yaml gives. Every refusal of the
-// archive is 400 invalid_chart naming the file and the field.
-func readChart(ctx context.Context, src opener, filename string, lim untrusted.Limits) (*chart.Metadata, error) {
+// archive is 400 invalid_chart naming the file and the field. The one walk reads the README and the values too, bounded as a chart's page
+// shows them (R-HELM-021): an archive is inflated once, at its upload, and never by a view.
+func readChart(ctx context.Context, src opener, filename string, lim untrusted.Limits) (*chart.Metadata, chartarchive.Docs, error) {
 	if lim.Deadline > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, lim.Deadline)
@@ -243,27 +248,27 @@ func readChart(ctx context.Context, src opener, filename string, lim untrusted.L
 	}
 	r, err := src.Open()
 	if err != nil {
-		return nil, err
+		return nil, chartarchive.Docs{}, err
 	}
 	defer r.Close()
-	files := chartarchive.Read(ctx, r, chartarchive.ChartYAML|chartarchive.Requirements)
+	files := chartarchive.Read(ctx, r, chartarchive.ChartYAML|chartarchive.Requirements|chartarchive.Readme|chartarchive.Values)
 	if files.Err != nil {
 		if cerr := ctx.Err(); cerr != nil {
-			return nil, cerr
+			return nil, chartarchive.Docs{}, cerr
 		}
-		return nil, invalidChart("The archive is no chart archive Quader reads: " + files.Err.Error() + ".")
+		return nil, chartarchive.Docs{}, invalidChart("The archive is no chart archive Quader reads: " + files.Err.Error() + ".")
 	}
 	if files.ChartYAML == nil {
-		return nil, invalidChart("The archive holds no Chart.yaml in its chart's directory; helm package writes one.")
+		return nil, chartarchive.Docs{}, invalidChart("The archive holds no Chart.yaml in its chart's directory; helm package writes one.")
 	}
 	m, err := chart.Load(files.ChartYAML, files.RequirementsYAML)
 	if err == nil && filename != "" {
 		err = m.CheckFileName(filename)
 	}
 	if err != nil {
-		return nil, invalidChart("The chart is refused: " + err.Error() + ".")
+		return nil, chartarchive.Docs{}, invalidChart("The chart is refused: " + err.Error() + ".")
 	}
-	return m, nil
+	return m, chartarchive.DocsOf(files), nil
 }
 
 // parseVersion reads a version Chart.yaml's validation accepted.

@@ -2046,7 +2046,7 @@ whose version page shows the same blocks ([api-and-ui.md](../api-and-ui.md) Q-UI
   (`kubeVersion`) is read the same way by the grades, a local tag's and a remote's alike: it is the runtime of the chart's grade, which
   names Kubernetes with its end of life beside N/A ([vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-056,
   [Q-VULN-340](../vulnerability-scanning.md#q-vuln-340--a-charts-kubeversion-is-read-from-its-facts-and-a-debian-suite-is-judged-by-its-codename)).
-- **Its README and its `values.yaml`** are read on demand from the content layer the repository holds, never unpacked to disk, by the
+- **Its README and its `values.yaml`** are read once from the content layer the repository holds, never unpacked to disk, by the
   bounded reader of untrusted archives (R-ARCH-028) in the leaf `internal/formats/chartarchive`, which the format `helm` shares
   ([architecture.md](../architecture.md) Q-ARCH-1195): at most 10,000 entries, 256 MiB declared and 256 KiB read, the first `README.md` (else `README.markdown`, `README.txt`, `README`) and the first `values.yaml` at the chart's root only (a
   subchart's or a template folder's are not the chart's), each cut at 64 KiB and marked; a link entry is never followed (one that
@@ -2054,8 +2054,12 @@ whose version page shows the same blocks ([api-and-ui.md](../api-and-ui.md) Q-UI
   (R-API-029), rendered and sanitized by the README renderer as every format's. The values are `metadata.chartFiles` (`values`,
   `valuesCut`, `hasValues`), content of the layer (Q-OCI-273), shown on a tab Values in the code window of the snippets, which highlights
   YAML already (`code-syntax.ts`). A layer the repository does not hold (a
-  remote's that no client fetched) gives neither. The files read are kept per digest in the replica's cache `chart_files`, which the format
-  `helm` shares, so a chart is inflated once per replica, not per view ([Q-OCI-341](#q-oci-341--a-charts-readme-and-values-are-read-once-per-digest-and-replica)).
+  remote's that no client fetched) gives neither. The text read, or the reason it could not be read, is kept as JSON with the manifest's
+  row (`oci_manifests.chart_files`): a push reads it before its commit, and a layer stored after its manifest is read by the job
+  `oci-describe` its commit queues; a copy, a promotion and the trash's restore carry it, and a view reads the row and never opens the
+  layer ([Q-OCI-348](#q-oci-348--a-charts-readme-and-values-are-read-once-and-kept-with-the-manifests-row)). A row whose text was
+  not read shows neither until the job or the task `describe` reads it
+  ([Q-OCI-349](#q-oci-349--a-chart-stored-before-its-text-was-kept-is-read-by-the-task-describe-not-by-its-page)).
 - **The page leads with its documentation** ([Q-OCI-276](#q-oci-276--a-charts-version-page-opens-on-its-readme-an-images-keeps-its-page)):
   a chart's version page opens on its tab README where it has one; an image's page is unchanged, and the repository's list is unchanged.
 - **Helm's commands.** The format registers the client `helm` (`Descriptor.Clients`, R-OCI-030) with the templates `configure`
@@ -5332,7 +5336,7 @@ The job reads a few KiB of the repository's own items, never an upstream. The de
 mirror's pass crowd the queue `index` (then a batch per pass). **Applied in the spec:** R-OCI-040, R-OCI-042. Code:
 [image_facts.go](../../../internal/formats/oci/image_facts.go) (`readStoredConfig`), `OnCommit` of
 [hooks.go](../../../internal/formats/oci/hooks.go), [describe.go](../../../internal/formatdata/oci/describe.go) (`Describe`,
-`QueueUndescribed`), `QueueConfigRead` and `PutManifest` of [store_manifests.go](../../../internal/formatdata/oci/store_manifests.go), the
+`QueueUndescribed`), `QueueBlobReads` and `PutManifest` of [store_manifests.go](../../../internal/formatdata/oci/store_manifests.go), the
 statements `OCIConfigWaiting`, `OCIDescribeTarget`, `OCIPutConfigFacts` and `OCIUndescribedManifests` of
 [oci_manifests.sql](../../../internal/meta/postgres/queries/oci_manifests.sql), migrations
 [00133](../../../internal/meta/postgres/migrations/00133_oci_image_facts.sql) and
@@ -6191,9 +6195,11 @@ R-OCI-018's table, the trash bullet of R-OCI-007.
 
 ### Q-OCI-341 · A chart's README and values are read once per digest and replica
 
-Status: **Decided by the development agent on 2026-12-14** (package SW-4, [oci-image-facts.md](../../security/oci-image-facts.md) H-2462
-closed) — selected from the options below; it stands until the owner objects. **Built.** R-OCI-042,
-[ADR-574](../../decisions.md#adr-574--a-charts-files-are-kept-in-one-replica-cache-by-the-archives-digest-which-the-oci-and-the-helm-data-ports-share).
+Status: **Superseded on 2026-12-15 by [Q-OCI-348](#q-oci-348--a-charts-readme-and-values-are-read-once-and-kept-with-the-manifests-row)**
+(the text is kept with the manifest's row; the cache `chart_files` and `internal/formatdata/chartfiles` are gone). It was decided by the
+development agent on 2026-12-14 (package SW-4, [oci-image-facts.md](../../security/oci-image-facts.md) H-2462 closed),
+[ADR-574](../../decisions.md#adr-574--a-charts-files-are-kept-in-one-replica-cache-by-the-archives-digest-which-the-oci-and-the-helm-data-ports-share);
+the text below is kept as it was decided.
 
 Context: `chartDocs` opened the content layer and walked it on every view of a chart's page; the walk inflates what it skips, up to the
 256 MiB declared, so a chart whose first entry is 250 MiB of zeros cost about 76 ms of CPU per view (H-2462, measured 2026-11-30).
@@ -6204,9 +6210,8 @@ Context: `chartDocs` opened the content layer and walked it on every view of a c
 | (b) The archive's bytes kept | The walk could ask for other members later | Up to the archive's size per entry for 128 KiB of use, and the walk still runs per view |
 | (c) A bound on the bytes the walk skips | No memory | Still a walk per view; a chart with a large first file before its README loses its README |
 
-**Choice:** (a). **Applied:** `chartDocs` of [view_facts.go](../../../internal/formats/oci/view_facts.go) through the port's `ChartFiles`,
-[chartfiles.go](../../../internal/formatdata/chartfiles/chartfiles.go). Tests: `TestR_OCI_042_AChartsFilesAreReadOncePerDigest`,
-`…_TheChartFilesCacheIsBoundedByEntriesAndBytes`, `…_AFailedReadOfTheBlobIsNotKept` (unit, milliseconds, archives of 100 bytes to 4 KiB).
+**Choice:** (a). **Applied** until Q-OCI-348: `chartDocs` of `view_facts.go` through the port's `ChartFiles`, the package
+`internal/formatdata/chartfiles` (removed).
 
 ### Q-OCI-342 · A rule on a remote OCI repository selects the tags it lists and removes them as the cache evicts
 
@@ -6325,6 +6330,69 @@ A Bastion forwards a manifest pull to the main installation; the refusal (400 or
 [forward.go](../../../internal/bastion/engine/forward.go) keeps no answer but a 403, so the caller in the DMZ receives the refusal
 unchanged and the Bastion stores none of it. A Bastion never reads `urls`. What a Bastion cached before this change is served until it
 revalidates (H-3740).
+
+### Q-OCI-348 · A chart's README and values are read once and kept with the manifest's row
+
+Status: **Decided by the development agent on 2026-12-15** (package LO-49, [oci-image-facts.md](../../security/oci-image-facts.md)
+H-3677 closed) — selected from the options below; it stands until the owner objects. **Built.** R-OCI-042,
+[ADR-670](../../decisions.md#adr-670--a-charts-readme-and-values-are-kept-with-its-row-not-in-a-replica-cache), replaces
+[Q-OCI-341](#q-oci-341--a-charts-readme-and-values-are-read-once-per-digest-and-replica).
+
+Context: the cache of Q-OCI-341 read a chart's package once per digest and replica, so a reader who requested more chart pages than it
+held, one after the other, still cost an inflation per view, and concurrent first views each inflated (H-3677).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The text read (`chartarchive.Docs`) kept as JSON in a column `chart_files` of `oci_manifests`, beside the content layer's digest `chart_layer`; read at the push from the repository, else by the job `oci-describe` the layer's commit queues (chosen)** | Read once per manifest, by the push or a worker; a view reads one row; a copy carries the column; the job and the task `describe` exist for the configuration already | At most 128 KiB of text and its JSON per chart manifest in the database (a check bounds the column at 1 MiB) |
+| (b) A table of its own by the layer's SHA-256, shared by every manifest and the format `helm` | One row per content | A table and its own removal when the last row that names it goes; the hold and the reader's decision are per repository anyway |
+| (c) Keep the cache, larger | No schema | Still a walk per view past its size, per replica |
+
+**Choice:** (a). The flow:
+
+```mermaid
+flowchart LR
+  push[push of the manifest] -->|layer held| read[ReadDocs of the content layer]
+  push -->|layer not held yet| wait[row with chart_layer, chart_files NULL]
+  blob[commit of the layer's blob] -->|QueueBlobReads| job[job oci-describe]
+  wait --> job
+  task[task describe] -->|OCIUndescribedManifests| job
+  job --> read
+  read --> row[(oci_manifests.chart_files)]
+  copy[copy, promotion] -->|OCICopyManifests| row
+  view[version page, README] -->|TagFacts with facts| row
+```
+
+`OCIPutManifest` takes the text over from a manifest of the repository and name with the same `chart_layer`, as it takes a configuration's
+facts over, and a row recorded already keeps what it holds. A copy carries the column (`OCICopyManifests`) and queues `oci-describe` for a
+copy the source had not read (`OCIUnreadAmong`); a manifest in the trash keeps its row, so its restore keeps the text. **Applied:**
+[docs.go](../../../internal/formats/chartarchive/docs.go) (`ReadDocs`, `Docs`), `readStoredChart` of
+[image_facts.go](../../../internal/formats/oci/image_facts.go), `chartDocs` of
+[view_facts.go](../../../internal/formats/oci/view_facts.go), `describeChart` of
+[describe.go](../../../internal/formatdata/oci/describe.go), `QueueBlobReads` and `CopyManifests` of
+[store_manifests.go](../../../internal/formatdata/oci/store_manifests.go), the statements `OCIChartWaiting`, `OCIPutChartFiles` and
+`OCIUnreadAmong` of [oci_manifests.sql](../../../internal/meta/postgres/queries/oci_manifests.sql), migration
+[00286](../../../internal/meta/postgres/migrations/00286_chart_files.sql). Tests:
+`TestR_OCI_042_APushKeepsAChartsReadmeAndValuesAndThePageReadsTheRow` (unit, milliseconds, an archive of a few KiB),
+`TestR_OCI_042_TheDescriptionReadsAStoredChartsContentLayer` (unit, microseconds),
+`TestR_OCI_042_TheStoredDocumentSaysWhatTheArchiveDecided` (unit, milliseconds, an archive of 300 KiB of zeros),
+`TestR_OCI_042_AChartsPageShowsItsFactsReadmeAndValues` (integration, area `oci`).
+
+### Q-OCI-349 · A chart stored before its text was kept is read by the task describe, not by its page
+
+Status: **Decided by the development agent on 2026-12-15** (package LO-49) — selected from the options below; it stands until the owner
+objects. **Built.** R-OCI-042, [Q-OCI-348](#q-oci-348--a-charts-readme-and-values-are-read-once-and-kept-with-the-manifests-row).
+
+Context: a chart manifest stored before Q-OCI-348 has no `chart_files`; neither has one whose job `oci-describe` ended after its
+attempts. Migration 00286 records the content layer's digest of every stored chart manifest from its row's `blobs`.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The page shows neither until the task `describe`, which a worker queues when it starts and an administrator can run, queues `oci-describe` for the row (chosen)** | The page never opens a layer, so no reader can make a replica inflate one; the task exists for configurations a job left, and finds these rows by the same statement | After an upgrade a chart's README and values are missing until the worker's first run has read them |
+| (b) The page reads the layer once and writes the row | The text is there at the first view | A view writes, and the first view of every old chart is again an inflation a reader triggers, which H-3677 was about |
+
+**Choice:** (a). Pre-alpha, there is no installation whose old rows would wait long, and a worker's start runs the task. **Applied:**
+`OCIUndescribedManifests` and `OCIDescribeTarget` of [oci_manifests.sql](../../../internal/meta/postgres/queries/oci_manifests.sql);
+`TestR_OCI_042_AChartsPageShowsItsFactsReadmeAndValues` (integration, area `oci`) empties a row and sees the task read it.
 
 ## What this does not cover
 
@@ -6567,12 +6635,6 @@ make the client's layer upload impossible. The development agent would revisit i
 
 **Applied in the spec:** R-OCI-012 (the strip, in the bullet on registry tokens and the acceptance criterion); R-OCI-006 unchanged (it already
 says the source needs `pull`).
-
-### H-2115 · A chart's README and values are read from its package on every view of its page
-
-R-OCI-042 reads a chart's package from the object store each time its version page or its README is asked for, and keeps nothing. A
-package is a few KiB to a few MiB, bounded by the reader at 256 MiB declared. Live since R-OCI-042; real for a page of a large chart that
-many readers open at once, which reads the package once per view.
 
 ### H-2117 · A deprecated chart is not marked in the tab Upstream before it is cached
 

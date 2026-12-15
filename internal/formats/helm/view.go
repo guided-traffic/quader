@@ -12,7 +12,6 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/helm/chart"
 	"github.com/guided-traffic/quader/internal/formats/helm/rows"
 	"github.com/guided-traffic/quader/internal/formats/helm/version"
-	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // The package screens of the format (R-HELM-004, R-HELM-021, R-HELM-022, Q-HELM-31): a version row is keyed by its canonical form and
@@ -21,7 +20,8 @@ import (
 //
 //	summary  description, keywords, the deprecation (Chart.yaml's or the platform's, R-HELM-012)
 //	details  + licence, kind "helm-chart", chart (Chart.yaml in the OCI chart's field names), digest, images, homepage, repositoryUrl
-//	facts    + chartFiles (values.yaml) and the README, read from the stored archive (content of the archive's path)
+//	facts    + chartFiles (values.yaml) and the README, read from the archive once and kept with the version's row (content of the
+//	           archive's path, Q-HELM-42)
 
 // Facts is the part of the data port (Store) the screens, the extractors and the deprecation read and write (R-HELM-012, R-HELM-021,
 // R-HELM-022).
@@ -29,8 +29,9 @@ type Facts interface {
 	// PutVersionFacts writes the rows of the runtime and the dependencies a version declares (package_runtimes, package_dependencies)
 	// from the JSON of its Chart.yaml's facts, in tx.
 	PutVersionFacts(ctx context.Context, tx formats.Tx, versionID int64, chart []byte) error
-	// ViewVersions reads what the screens show of versions; a version without attributes is absent.
-	ViewVersions(ctx context.Context, versionIDs []int64) (map[int64]rows.ViewVersion, error)
+	// ViewVersions reads what the screens show of versions, with withFiles the README and values kept with each row; a version without
+	// attributes is absent.
+	ViewVersions(ctx context.Context, versionIDs []int64, withFiles bool) (map[int64]rows.ViewVersion, error)
 	// ViewFind returns at most limit versions of the repositories (qualified names) whose description contains text in any case or
 	// whose keywords hold keyword; exactly one of the two is set.
 	ViewFind(ctx context.Context, repos []string, text, keyword string, limit int) ([]int64, error)
@@ -39,9 +40,9 @@ type Facts interface {
 	// SetDeprecation sets or clears the platform's deprecation of a live version in tx, `deprecated` of what the index writes of it
 	// (Q-HELM-32), and records package.metadata_changed; changed is false when the version held it already.
 	SetDeprecation(ctx context.Context, tx formats.Tx, c rows.DeprecationChange) (changed bool, err error)
-	// ChartFiles reads the README and values of a stored archive, kept per digest for the OCI and the Helm formats' pages (Q-HELM-40);
-	// ok is false on a replica that reads no blobs, err the failure to open the archive.
-	ChartFiles(ctx context.Context, sha256 [32]byte, size int64) (files chartarchive.Files, ok bool, err error)
+	// QueueDescribe queues in tx the read of the README and values of a live version whose row holds none (the job helm-describe,
+	// Q-HELM-42): a remote's fill and a copy of an unread row ask for it.
+	QueueDescribe(ctx context.Context, tx formats.Tx, repoID int64, name, version string) error
 }
 
 // View is the format's part of the package screens.
@@ -110,8 +111,8 @@ func (viewAdapter) Find(ctx context.Context, ports formats.DataPorts, f formats.
 	return versionIDs(ids), err
 }
 
-// Describe reads what the screens show of versions (the table at the top of this file) in one statement, and for the version's page the
-// stored archive's README and values. A version whose attributes are no Chart.yaml's facts describes nothing.
+// Describe reads what the screens show of versions (the table at the top of this file) in one statement, for the version's page with the
+// README and values kept with the row. A version whose attributes are no Chart.yaml's facts describes nothing.
 func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion, want formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
 	out := make(map[formats.VersionID]formats.ViewData, len(vs))
 	if len(vs) == 0 {
@@ -125,7 +126,8 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 	for i, v := range vs {
 		ids[i] = int64(v.ID)
 	}
-	rs, err := st.ViewVersions(ctx, ids)
+	withFiles := want.Has(formats.ViewFacts) || want.Has(formats.ViewReadme)
+	rs, err := st.ViewVersions(ctx, ids, withFiles)
 	if err != nil {
 		return nil, err
 	}
@@ -139,8 +141,8 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 			continue
 		}
 		d := describeVersion(m, r, want)
-		if want.Has(formats.ViewFacts) || want.Has(formats.ViewReadme) {
-			chartFiles(ctx, st, &d, r, want)
+		if withFiles {
+			chartFiles(&d, r, want)
 		}
 		out[v.ID] = d
 	}
@@ -240,21 +242,15 @@ func nonNil(l []chartarchive.Image) []chartarchive.Image {
 	return l
 }
 
-// The reasons of an archive that was not read to its end, the words an OCI chart's page reads (formats/oci.md R-OCI-042).
-const (
-	unreadableTooLarge = "too-large"
-	unreadableInvalid  = "invalid"
-)
-
-// chartFiles adds a chart's README and values, read from its stored archive once per digest (Q-HELM-40), as an OCI chart's are read
-// from its content layer: with facts, whether it has a README and its values (content of the archive's path); with the README, its
-// text and its file's name. An archive the repository does not hold, or a replica that reads no blobs, gives neither.
-func chartFiles(ctx context.Context, st Store, d *formats.ViewData, r rows.ViewVersion, want formats.ViewFields) {
+// chartFiles adds a chart's README and values, read from its archive once and kept with its row (Q-HELM-42), as an OCI chart's are kept
+// with its manifest's: with facts, whether it has a README and its values (content of the archive's path); with the README, its text and
+// its file's name. The archive is never opened here. An archive the repository does not hold, or one not read yet, gives neither.
+func chartFiles(d *formats.ViewData, r rows.ViewVersion, want formats.ViewFields) {
 	if r.Path == "" {
 		return
 	}
-	files, ok, err := st.ChartFiles(ctx, r.SHA256, r.Size)
-	if err != nil || !ok {
+	files, ok := chartarchive.ParseDocs(r.Files)
+	if !ok {
 		return
 	}
 	d.HasReadme = files.Readme != ""
@@ -274,11 +270,8 @@ func chartFiles(ctx context.Context, st Store, d *formats.ViewData, r rows.ViewV
 	if files.ReadmeCut {
 		docs["readmeCut"] = true
 	}
-	if files.Err != nil {
-		docs["unreadable"] = unreadableInvalid
-		if untrusted.IsTooLarge(files.Err) {
-			docs["unreadable"] = unreadableTooLarge
-		}
+	if files.Unreadable != "" {
+		docs["unreadable"] = files.Unreadable
 	}
 	d.Metadata[memberChartFiles] = docs
 	d.ContentMetadata = append(d.ContentMetadata, memberChartFiles)

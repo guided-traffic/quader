@@ -11,20 +11,22 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/chartarchive"
 	"github.com/guided-traffic/quader/internal/formats/oci/manifest"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
-// The description of a stored manifest (formats/oci.md R-OCI-040, R-OCI-042, Q-OCI-271): the job oci-describe reads a configuration
-// that is not read yet and whose blob the repository holds, and records what the reader read of it with the manifest's row. It reads only
-// what the repository holds, never an upstream: a remote's manifest is stored before its config, and a mirror's download and a download
-// ahead store the config without a client's fetch.
+// The description of a stored manifest (formats/oci.md R-OCI-040, R-OCI-042, Q-OCI-271, Q-OCI-348): the job oci-describe reads a
+// configuration that is not read yet and whose blob the repository holds, and a Helm chart's content layer whose README and values are
+// not read yet and which the repository holds, and records what the readers read with the manifest's row. It reads only what the
+// repository holds, never an upstream: a remote's manifest is stored before its blobs, and a mirror's download and a download ahead store
+// them without a client's fetch.
 //
-// The commit of a config blob queues it for the manifests that wait for it (QueueConfigRead), the commit of a manifest whose config is
-// stored already queues it (PutManifest), and the task describe queues it for every manifest left (QueueUndescribed). The job
-// holds no transaction while it reads a blob, and logs nothing of a configuration.
+// The commit of a blob queues it for the manifests that wait for it (QueueBlobReads), the commit of a manifest whose blobs are stored
+// already queues it (PutManifest), a copy of an unread row queues it in the target (CopyManifests), and the task describe queues it for
+// every manifest left (QueueUndescribed). The job holds no transaction while it reads a blob, and logs nothing of what it reads.
 
 // DescribeJobKind is the job that describes one stored manifest (queue index, coalesce, key "oci-describe:<repository id>:<name>:<hex>",
 // see [DescribeKey]).
@@ -93,9 +95,9 @@ func (s *Store) queueDescribe(ctx context.Context, tx meta.Tx, repoID int64, nam
 	return r.Created, err
 }
 
-// configPath is the item path of a configuration's blob under an image name (the format's BlobPath).
-func configPath(name string, config [32]byte) string {
-	return name + "/_blobs/sha256:" + hex.EncodeToString(config[:])
+// blobPath is the item path of a blob under an image name (the format's BlobPath): a configuration, a chart's content layer.
+func blobPath(name string, blob [32]byte) string {
+	return name + "/_blobs/sha256:" + hex.EncodeToString(blob[:])
 }
 
 // readsConfig says whether the job reads the configuration a manifest's row names: one that a reader reads, not read yet and held by the
@@ -105,8 +107,9 @@ func readsConfig(t q.OCIDescribeTargetRow) bool {
 	return len(t.ConfigDigest) == 32 && t.FactsUnread && t.ConfigSize >= 0 && manifest.ConfigKind(t.ConfigMediaType) != ""
 }
 
-// Describe describes one stored manifest of an image name (R-OCI-040): its configuration, read from the repository's own item. A blob
-// store that fails is an error, and the job tries again; a configuration the reader refuses is recorded as such and not read again.
+// Describe describes one stored manifest of an image name (R-OCI-040, R-OCI-042): its configuration and a chart's README and values, read
+// from the repository's own items, each while its row lacks it. A blob store that fails is an error, and the job tries again; content
+// the reader refuses is recorded as such and not read again.
 func (s *Store) Describe(ctx context.Context, repoID int64, name string, digest [32]byte) error {
 	if s.o.Blobs == nil {
 		return jobs.Permanent(errors.New("oci-describe: this replica reads no blob"))
@@ -120,13 +123,48 @@ func (s *Store) Describe(ctx context.Context, repoID int64, name string, digest 
 		}
 		return err
 	})
-	if err != nil || !found || !readsConfig(t) {
+	if err != nil || !found {
 		return err
 	}
-	if err := s.describeConfig(ctx, repoID, name, t); err != nil {
-		return describeErr(err)
+	if readsConfig(t) {
+		if err := s.describeConfig(ctx, repoID, name, t); err != nil {
+			return describeErr(err)
+		}
+	}
+	if readsChart(t) {
+		if err := s.describeChart(ctx, repoID, name, t); err != nil {
+			return describeErr(err)
+		}
 	}
 	return nil
+}
+
+// readsChart says whether the job reads the README and values of a chart's content layer: a chart's, not read yet and held by the
+// repository (a remote's layer is read once a client pulls it through the repository).
+func readsChart(t q.OCIDescribeTargetRow) bool {
+	return len(t.ChartLayer) == 32 && t.ChartUnread && t.ChartSize >= 0
+}
+
+// describeChart reads the stored content layer of a chart and records its README and values in every chart of the name that names it and
+// has none yet (Q-OCI-348).
+func (s *Store) describeChart(ctx context.Context, repoID int64, name string, t q.OCIDescribeTargetRow) error {
+	layer, _ := digestOf(t.ChartLayer)
+	body, err := s.o.Blobs.Open(ctx, layer, t.ChartSize)
+	if err != nil {
+		return err
+	}
+	docs, err := chartarchive.ReadDocs(ctx, body)
+	_ = body.Close()
+	if err != nil {
+		return err
+	}
+	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		qs, err := txQueries(tx)
+		if err != nil {
+			return err
+		}
+		return qs.OCIPutChartFiles(ctx, q.OCIPutChartFilesParams{RepoID: repoID, Name: name, ChartLayer: layer[:], ChartFiles: docs.JSON()})
+	})
 }
 
 // describeConfig reads the stored configuration and records what the reader read of it in every manifest of the name that names it

@@ -32,6 +32,9 @@ type Version struct {
 	State string
 	// UploadedAt is when the archive was stored, the entry's `created`; a write sets it to the transaction's time.
 	UploadedAt time.Time
+	// Files is the JSON of the README and values read from the archive (chartarchive.Docs, R-HELM-021, Q-HELM-42); nil while they are
+	// not read: a remote's fill writes none and queues their read, and a row that holds them for the same archive keeps them.
+	Files []byte
 }
 
 // Revision is the repository's index revision (R-HELM-006): raised in every transaction that changes the repository's versions, so that

@@ -8,7 +8,6 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
-	"github.com/guided-traffic/quader/internal/formats/chartarchive"
 	"github.com/guided-traffic/quader/internal/formats/helm/rows"
 	"github.com/guided-traffic/quader/internal/formats/helm/version"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -21,7 +20,7 @@ import (
 
 // What the Helm format reads of a stored chart version beyond its index entry (formats/helm.md R-HELM-012, R-HELM-021, R-HELM-022): the
 // runtime and the dependencies its Chart.yaml declares, the statements of the package screens over the version's attributes and its
-// archive, and the deprecation set through the platform (queries/helm_view.sql).
+// row, and the deprecation set through the platform (queries/helm_view.sql).
 
 // Runtimes reads the runtime a chart version declares (R-VULN-038, R-HELM-022): its kubeVersion, a constraint over Kubernetes' releases
 // as Helm reads it (github.com/Masterminds/semver/v3), as written. None declares none, and neither does a text the library does not read.
@@ -125,13 +124,13 @@ func (s *Store) PutVersionFacts(ctx context.Context, tx meta.Tx, versionID int64
 }
 
 // ViewVersions implements the port.
-func (s *Store) ViewVersions(ctx context.Context, versionIDs []int64) (map[int64]rows.ViewVersion, error) {
+func (s *Store) ViewVersions(ctx context.Context, versionIDs []int64, withFiles bool) (map[int64]rows.ViewVersion, error) {
 	out := make(map[int64]rows.ViewVersion, len(versionIDs))
 	err := s.run(ctx, nil, func(qs *q.Queries) error {
 		clear(out)
-		rs, err := qs.HelmViewVersions(ctx, versionIDs)
+		rs, err := qs.HelmViewVersions(ctx, q.HelmViewVersionsParams{Ids: versionIDs, WithFiles: withFiles})
 		for _, r := range rs {
-			v := rows.ViewVersion{VersionID: r.ID, Chart: []byte(r.Chart), Size: r.Size, Deprecated: r.Deprecated}
+			v := rows.ViewVersion{VersionID: r.ID, Chart: []byte(r.Chart), Size: r.Size, Deprecated: r.Deprecated, Files: r.ChartFiles}
 			if len(r.Sha256) == 32 && r.Path != "" {
 				v.Path, v.SHA256 = r.Path, digest(r.Sha256)
 			}
@@ -188,11 +187,6 @@ func (s *Store) SetDeprecation(ctx context.Context, tx meta.Tx, c rows.Deprecati
 		return false, err
 	}
 	return true, s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventPackageMetadataChanged, c.RepoKey, c.Name, c.Actor, raw))
-}
-
-// ChartFiles implements the port through the reader shared with the OCI data port (Options.Charts); a replica without one reads none.
-func (s *Store) ChartFiles(ctx context.Context, sha256 [32]byte, size int64) (chartarchive.Files, bool, error) {
-	return s.o.Charts.Read(ctx, sha256, size)
 }
 
 func rowLimit(limit int) int32 { return int32(min(max(limit, 0), math.MaxInt32)) } //nolint:gosec // bounded above

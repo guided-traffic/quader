@@ -1331,6 +1331,17 @@ run of the fetch never raises it; `TerraformDocSetsToResume` is the task's selec
 (integration area `postgres`) holds the selection and the search by a resource's name to what they read; the search reads the pages
 through `tf_doc_pages_names` in a materialized step, since its generic plan otherwise started at the repositories. Expand phase only.
 
+## A chart's README and values are kept with its row (00286)
+
+[00286_chart_files](../../internal/meta/postgres/migrations/00286_chart_files.sql) adds `helm_versions.chart_files` and
+`oci_manifests.chart_files` (the JSON of `chartarchive.Docs`: a Helm chart's README with its file's name, its `values.yaml`, what was
+cut at 64 KiB and why an archive was not read to its end; NULL while unread; a CHECK bounds the text at 1 MiB) and
+`oci_manifests.chart_layer` (the digest of a chart's content layer, NULL for every other manifest), and fills `chart_layer` of the chart
+manifests stored before from their `blobs` ([formats/oci.md](../spec/formats/oci.md) Q-OCI-348, Q-OCI-349;
+[formats/helm.md](../spec/formats/helm.md) Q-HELM-42). The partial indexes `oci_manifests_chart_unread` (asked by the commit of a blob,
+`OCIChartWaiting`, and walked by the task `describe`) and `helm_versions_files_unread` (live versions still to be read) empty as the jobs
+`oci-describe` and `helm-describe` read the stored archives. A view reads the column and never the archive. Expand phase only.
+
 ## The rows of changes in the audit log (00144)
 
 [00144_audit_change_rows](../../internal/meta/postgres/migrations/00144_audit_change_rows.sql) replaces 00142's key and index with

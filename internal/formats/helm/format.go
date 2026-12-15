@@ -109,7 +109,7 @@ func (f *Format) Inspect(ctx context.Context, in formats.InspectInput) (*formats
 	if !ok {
 		return nil, errs.E(errs.Unprocessable, errs.CodeContentRefused, "The path "+in.Path.Path+" is no chart archive of the layout charts/<name>/<name>-<version>.tgz.")
 	}
-	m, err := readChart(ctx, in.Body, a.file, in.Limits)
+	m, _, err := readChart(ctx, in.Body, a.file, in.Limits)
 	if err != nil {
 		if e, ok := errs.As(err); ok && e.Kind == errs.Invalid {
 			return nil, errs.E(errs.Unprocessable, errs.CodeContentRefused, e.Detail, errs.WithCause(err))

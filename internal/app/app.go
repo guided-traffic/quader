@@ -265,6 +265,8 @@ type App struct {
 	// helmIndexFill is the handler of the job helm-remote-index, which fills a Helm remote's index for the shadowing check
 	// (formats/helm.md R-HELM-015, wire_helm_remote.go).
 	helmIndexFill late[jobs.Handler]
+	// helmDescribe is the handler of the job helm-describe, which reads a stored chart version's README and values (wire_remote_describe.go).
+	helmDescribe late[jobs.Handler]
 	// ociDescribe is the handler of the job oci-describe (wire_remote_describe.go).
 	ociDescribe late[jobs.Handler]
 	// remoteDescribe is the task describe (wire_remote_describe.go).

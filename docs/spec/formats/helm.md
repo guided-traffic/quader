@@ -819,8 +819,11 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
 - **The version's data** (Q-HELM-31): `metadata` holds `kind: "helm-chart"`, `chart` (the facts of `Chart.yaml` in the field names of an
   OCI chart's `chart`, R-OCI-042, the annotations a list of `name` and `value`), `digest` (`sha256:<hex>` of the archive), `size` (its bytes), `homepage`,
   `repositoryUrl` (the first source), `images` (`list` of `name` and `image`, `omitted`, `invalid`) and `chartFiles` (`hasValues`, `values`,
-  `valuesCut`, `readmeCut`, `unreadable`), the last read out of the stored archive with the README for a details read only, once per digest
-  and replica through the cache the format `oci` fills ([Q-HELM-40](#q-helm-40--a-versions-readme-and-values-are-read-through-the-cache-the-oci-format-fills)).
+  `valuesCut`, `readmeCut`, `unreadable`), the last with the README for a details read only, read from the row: an upload's one walk of
+  the archive reads them beside `Chart.yaml` and keeps them with the version (`helm_versions.chart_files`), a remote's fill queues the
+  job `helm-describe`, which reads them from the stored archive, and a copy carries them; a view never opens the archive, and a version
+  not read yet shows neither until the job or the task `describe` reads it
+  ([Q-HELM-42](#q-helm-42--a-versions-readme-and-values-are-read-once-and-kept-with-its-row)).
   The licence is the annotation `artifacthub.io/license`.
 - Package lists, the search and the suggestions find charts by name, description and keywords (R-API-062).
 - Every view reads again by itself (R-UI-213), every load shows the spinner (R-UI-217), and the page has one scrollbar (R-UI-215).
@@ -1469,9 +1472,10 @@ Context: a provenance file is published once per version (R-HELM-010), and one c
 
 ### Q-HELM-40 · A version's README and values are read through the cache the OCI format fills
 
-Status: **Decided by the development agent on 2026-12-14** (package SW-4) — selected from the options below; it stands until the owner
-objects. **Built.** R-HELM-021,
-[ADR-574](../../decisions.md#adr-574--a-charts-files-are-kept-in-one-replica-cache-by-the-archives-digest-which-the-oci-and-the-helm-data-ports-share).
+Status: **Superseded on 2026-12-15 by [Q-HELM-42](#q-helm-42--a-versions-readme-and-values-are-read-once-and-kept-with-its-row)**
+(the text is kept with the version's row; the cache is gone). It was decided by the development agent on 2026-12-14 (package SW-4),
+[ADR-574](../../decisions.md#adr-574--a-charts-files-are-kept-in-one-replica-cache-by-the-archives-digest-which-the-oci-and-the-helm-data-ports-share);
+the text below is kept as it was decided.
 
 Context: `chartFiles` opened and walked the stored archive on every view of a version's page, as an OCI chart's page did (H-2462 of
 [oci-image-facts.md](../../security/oci-image-facts.md)); no gap of this page recorded it.
@@ -1481,9 +1485,9 @@ Context: `chartFiles` opened and walked the stored archive on every view of a ve
 | **(a) The port's `ChartFiles` reads through the OCI port's reader and cache `chart_files` ([Q-OCI-341](oci.md#q-oci-341--a-charts-readme-and-values-are-read-once-per-digest-and-replica)) (chosen)** | One chart in both formats is one blob read once; one bound to size | A Helm page's files count against the OCI pages' bound |
 | (b) A cache of the format's own | Bounds apart | The same chart read twice; two caches of the same thing |
 
-**Choice:** (a). The cost per replica and the gap that remains are the OCI page's (H-3677). **Applied:** `chartFiles` of
-[view.go](../../../internal/formats/helm/view.go), `ChartFiles` of [facts.go](../../../internal/formatdata/helm/facts.go). Test:
-`TestR_HELM_021_AChartPushedToAnOCIAndAHelmRepositoryIsReadOnce` (unit, milliseconds, both data ports over one reader).
+**Choice:** (a). The cost per replica and the gap that remained were the OCI page's (H-3677, closed by Q-HELM-42 and
+[Q-OCI-348](oci.md#q-oci-348--a-charts-readme-and-values-are-read-once-and-kept-with-the-manifests-row)). **Applied** until Q-HELM-42:
+`chartFiles` of `view.go` through the port's `ChartFiles` (removed).
 
 ### Q-HELM-41 · A copy out of a remote fetches the provenance file first, and refuses the version when it cannot learn whether one exists
 
@@ -1507,6 +1511,39 @@ a remote arrived without its signature and `helm verify` failed in the target. T
 failure into the refusal (`CopyFetchFailed`, both of [copy.go](../../../internal/formats/helm/copy.go)). Once stored in the remote, the
 `.prov` is read in the target as every file there is, by the target's permissions alone (the owner's rule of 2026-12-10). **Applied in
 the spec:** R-HELM-012.
+
+### Q-HELM-42 · A version's README and values are read once and kept with its row
+
+Status: **Decided by the development agent on 2026-12-15** (package LO-49, [oci-image-facts.md](../../security/oci-image-facts.md)
+H-3677 closed) — selected from the options below; it stands until the owner objects. **Built.** R-HELM-021,
+[ADR-670](../../decisions.md#adr-670--a-charts-readme-and-values-are-kept-with-its-row-not-in-a-replica-cache), replaces
+[Q-HELM-40](#q-helm-40--a-versions-readme-and-values-are-read-through-the-cache-the-oci-format-fills).
+
+Context: Q-HELM-40 read a version's README and values through the replica cache of the OCI format; past its size a reader who requested
+pages in turn cost an inflation per view (H-3677). An upload walks the whole archive anyway, to read `Chart.yaml` and to check it to its
+end (R-HELM-021).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The upload's walk reads README and values with `Chart.yaml`; they are kept as JSON in `helm_versions.chart_files`; a remote's fill, an unread copy and the task `describe` queue the job `helm-describe`, which reads the stored archive (chosen)** | No second walk for an upload; a view reads one row; a remote's fill holds no client's stream for the read | A job kind more; a remote's version shows its text a moment after the fill |
+| (b) A remote's fill reads them inline as it stores the archive | No job | The fill's streaming path would have to tee the archive into a second reader, and a fill that fails the read would fail the client's download |
+| (c) The column shared with OCI by a table keyed by the archive's SHA-256 | One row per content | A table and its removal for a few KiB per version |
+
+**Choice:** (a). `HelmPutVersion` writes the column, and keeps the text of the row it replaces when the archive is the same
+(`sha256`); `HelmCopyVersion` copies it, and a copy the source had not read queues the target's read (`QueueDescribe`). The job
+(`helm-describe`, queue `index`, coalesced by repository, name and version, five attempts) reads the archive the version names and writes
+only a row that still names it and is still unread (`HelmPutChartFiles`); the task `describe` queues it for every live version left
+unread, so a version stored before this change is read by the worker's first run, never by its page (as
+[Q-OCI-349](oci.md#q-oci-349--a-chart-stored-before-its-text-was-kept-is-read-by-the-task-describe-not-by-its-page)). A trashed
+version keeps its row, so its restore keeps the text. **Applied:** `readChart` of [upload.go](../../../internal/formats/helm/upload.go),
+`chartFiles` of [view.go](../../../internal/formats/helm/view.go), `commitFill` of [remote_fill.go](../../../internal/formats/helm/remote_fill.go),
+`storeCopied` of [copy.go](../../../internal/formats/helm/copy.go), [describe.go](../../../internal/formatdata/helm/describe.go),
+[helm_describe.sql](../../../internal/meta/postgres/queries/helm_describe.sql), migration
+[00286](../../../internal/meta/postgres/migrations/00286_chart_files.sql). Tests:
+`TestR_HELM_021_AnUploadKeepsItsReadmeAndValuesAndTheViewReadsTheRow` and `TestR_HELM_021_ARemotesArchiveIsReadByTheJobItsFillQueues`
+(unit, milliseconds, archives of up to 70 KiB), `TestR_HELM_022_AVersionsFactsReachThePlatform` (integration, area `helmlocal`: the row
+is what the page shows, and the task reads a row left unread), `TestR_HELM_013_ARemoteServesAnUpstreamIndex` (integration, area
+`helmremote`: three fills, three rows read by the job).
 
 ## What this does not cover
 

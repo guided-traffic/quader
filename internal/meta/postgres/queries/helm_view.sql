@@ -11,14 +11,16 @@ SELECT pv.id, COALESCE(pv.attributes, '{}'::jsonb)::text AS attributes
  WHERE pv.id = ANY(sqlc.arg(ids)::bigint[]);
 
 -- name: HelmViewVersions :many
--- What the screens show of the given versions: the facts of Chart.yaml, the archive (the lead item while it is not in the trash) and
--- whether the index writes the version deprecated (a local version's row).
+-- What the screens show of the given versions: the facts of Chart.yaml, the archive (the lead item while it is not in the trash),
+-- whether the index writes the version deprecated (the version's row) and, with with_files, the README and values read from the archive
+-- once (the row's chart_files, Q-HELM-42; NULL while unread): a version's page asks for them, a list does not.
 SELECT pv.id,
        COALESCE(pv.attributes, '{}'::jsonb)::text AS chart,
        COALESCE(i.path, '')::text AS path,
        COALESCE(i.blob_sha256, ''::bytea)::bytea AS sha256,
        COALESCE(i.size, 0)::bigint AS size,
-       COALESCE(hv.chart -> 'deprecated' = 'true'::jsonb, false)::boolean AS deprecated
+       COALESCE(hv.chart -> 'deprecated' = 'true'::jsonb, false)::boolean AS deprecated,
+       (CASE WHEN sqlc.arg(with_files)::boolean AND hv.sha256 = i.blob_sha256 THEN hv.chart_files END)::jsonb AS chart_files
   FROM package_versions pv
   JOIN packages p ON p.id = pv.package_id
   LEFT JOIN items i ON i.id = pv.lead_item_id AND i.trashed_at IS NULL

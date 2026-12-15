@@ -15,9 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/formats/chartarchive"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/oci/manifest"
 	"github.com/guided-traffic/quader/internal/formats/oci/rows"
@@ -47,9 +45,7 @@ type twin struct {
 	fetches []string
 	// published are the versions package.published was recorded for (R-REPO-048).
 	published []rows.Published
-	// blobs are what OpenBlob reads, by digest.
-	blobs map[[32]byte][]byte
-	// configReads are the manifests whose configuration's read a blob's commit queued (R-OCI-040).
+	// configReads are the manifests whose configuration's or chart content layer's read a blob's commit queued (R-OCI-040, Q-OCI-348).
 	configReads []mkey
 	// attestations are the manifest digests AttestationReferrers names as Quader's attestation referrers (R-SIG-054).
 	attestations map[[32]byte]bool
@@ -662,7 +658,7 @@ func (t *twin) TagFacts(ctx context.Context, versionIDs []int64, full bool) ([]r
 		of := func(platform string, m rows.Manifest) rows.ManifestFacts {
 			f := rows.ManifestFacts{Platform: platform, Digest: m.Digest, Annotations: m.Annotations, ConfigDigest: m.ConfigDigest}
 			if full {
-				f.Blobs, f.ConfigFacts = m.Blobs, m.ConfigFacts
+				f.Blobs, f.ConfigFacts, f.ChartFiles = m.Blobs, m.ConfigFacts, m.ChartFiles
 			}
 			var cf rows.ConfigFacts
 			if platform == "" && json.Unmarshal(m.ConfigFacts, &cf) == nil && cf.Chart != nil {
@@ -705,27 +701,20 @@ type findCall struct {
 	limit int
 }
 
-// QueueConfigRead is the twin of the data port's queueing of oci-describe: it records the manifests that wait for the blob as their
-// configuration, as the job's queue would hold them.
-func (t *twin) QueueConfigRead(_ context.Context, _ formats.Tx, repo int64, name string, config [32]byte) error {
-	t.note("QueueConfigRead")
+// QueueBlobReads is the twin of the data port's queueing of oci-describe: it records the manifests that wait for the blob as their
+// configuration or as their chart's content layer, as the job's queue would hold them.
+func (t *twin) QueueBlobReads(_ context.Context, _ formats.Tx, repo int64, name string, blob [32]byte) error {
+	t.note("QueueBlobReads")
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	for k, m := range t.manifests {
-		if k.repo == repo && k.name == name && m.ConfigDigest != nil && *m.ConfigDigest == config && m.ConfigFacts == nil {
+		if k.repo != repo || k.name != name {
+			continue
+		}
+		if (m.ConfigDigest != nil && *m.ConfigDigest == blob && m.ConfigFacts == nil) ||
+			(m.ChartLayer != nil && *m.ChartLayer == blob && m.ChartFiles == nil) {
 			t.configReads = append(t.configReads, k)
 		}
 	}
 	return nil
-}
-
-// ChartFiles is the twin of the data port's chart reader: the files of the bytes a test put into blobs, read as a miss reads them.
-func (t *twin) ChartFiles(ctx context.Context, sum [32]byte, _ int64) (chartarchive.Files, bool, error) {
-	t.mu.Lock()
-	b, ok := t.blobs[sum]
-	t.mu.Unlock()
-	if !ok {
-		return chartarchive.Files{}, false, errs.E(errs.NotFound, errs.CodeNotFound, "no blob")
-	}
-	return chartarchive.Read(ctx, bytes.NewReader(b), chartarchive.Readme|chartarchive.Values), true, nil
 }

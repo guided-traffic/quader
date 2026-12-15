@@ -7,7 +7,6 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	ansibledata "github.com/guided-traffic/quader/internal/formatdata/ansible"
-	"github.com/guided-traffic/quader/internal/formatdata/chartfiles"
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
 	gomoddata "github.com/guided-traffic/quader/internal/formatdata/go"
 	helmdata "github.com/guided-traffic/quader/internal/formatdata/helm"
@@ -36,15 +35,15 @@ import (
 )
 
 // The jobs that describe what a remote repository cached (npm R-NPM-050, Debian R-DEB-037, the deprecation of a NuGet version
-// R-NUGET-036) and what an OCI repository stored (R-OCI-040):
+// R-NUGET-036) and what an OCI or a Helm repository stored (R-OCI-040, R-HELM-021):
 // their kinds are registered with the format jobs (registerFormatJobs), with handlers that find the data port's handler built here on a
 // replica that claims jobs.
 
-// startRemoteDescribe builds the handlers of npm-remote-describe, nuget-remote-describe, deb-remote-describe, deb-contents and
-// oci-describe over the data
-// ports, and the task describe, which it queues when a remote holds a cached version or file without its row (R-NPM-050,
-// R-DEB-037), a Debian repository a package file whose data archive the current reader has not read (R-DEB-039), or an OCI repository a
-// stored manifest with a stored configuration not read (R-OCI-040), or an Ansible Galaxy repository a version whose
+// startRemoteDescribe builds the handlers of npm-remote-describe, nuget-remote-describe, deb-remote-describe, deb-contents, oci-describe
+// and helm-describe over the data ports, and the task describe, which it queues when a remote holds a cached version or file without its
+// row (R-NPM-050, R-DEB-037), a Debian repository a package file whose data archive the current reader has not read (R-DEB-039), an OCI
+// repository a stored manifest with a stored configuration or chart content layer not read (R-OCI-040, R-OCI-042), a Helm repository a
+// version whose README and values are not read (R-HELM-021), or an Ansible Galaxy repository a version whose
 // documentation or changelog an older generator made or never read (R-ANS-044, R-ANS-053; the job is ansible-reindex), or a NuGet
 // symbol package that waits for its indexing without a job (R-NUGET-021, Q-NUGET-181), or a remote Terraform provider's documentation
 // set in part (R-TF-024, Q-TF-116): what a job that ended after its attempts, a restore or a raised reader left undescribed is described
@@ -74,6 +73,10 @@ func (a *App) startRemoteDescribe(ctx context.Context, in infra, ports map[forma
 	if !ok {
 		return fmt.Errorf("formats: the Terraform data port is not the PostgreSQL store")
 	}
+	helm, ok := ports[helmformat.ID].(*helmdata.Store)
+	if !ok {
+		return fmt.Errorf("formats: the Helm data port is not the PostgreSQL store")
+	}
 	a.nugetDescribe.set(nugetdata.DescribeHandler(nugetBackground{a}, func(ctx context.Context, up discover.Upstream, repoID int64, id string) error {
 		return nugetformat.DescribeCached(ctx, up, nuget, repoID, id)
 	}))
@@ -84,6 +87,7 @@ func (a *App) startRemoteDescribe(ctx context.Context, in infra, ports map[forma
 	a.debDescribe.set(debdata.DescribeHandler(deb))
 	a.debContents.set(debdata.ContentsHandler(deb))
 	a.ociDescribe.set(ocidata.DescribeHandler(oci))
+	a.helmDescribe.set(helmdata.DescribeHandler(helm))
 	task, err := remotedescribe.New(remotedescribe.Options{
 		DB: in.db, Jobs: in.queue,
 		Formats: []remotedescribe.Format{
@@ -95,6 +99,9 @@ func (a *App) startRemoteDescribe(ctx context.Context, in infra, ports map[forma
 			// The manifests of local and remote OCI repositories whose stored configuration is not read: a job that ended after its
 			// attempts (R-OCI-040, Q-OCI-271).
 			{Kind: ocidata.DescribeJobKind, Port: oci},
+			// The live versions of local and remote Helm repositories whose README and values are not read: a job that ended after its
+			// attempts, or a version stored before they were kept with its row (R-HELM-021, Q-HELM-42).
+			{Kind: helmdata.DescribeJobKind, Port: helm},
 			// The local and remote Ansible Galaxy repositories whose documentation or changelogs an older generator made, or whose cached
 			// archives' changelogs were never read: the job is the repository's reindex (R-ANS-044, R-ANS-053, Q-ANS-99).
 			{Kind: ansibledata.ReindexJobKind, Port: ansibledata.ReindexPort{S: ansible}},
@@ -171,9 +178,9 @@ func pypiBlobs(s *blob.Store) pypidata.BlobReader {
 	return npmBlobReader{s}
 }
 
-// chartBlobs is the blob reader of the chart files the OCI and the Helm data ports share: a stored chart archive a version's page reads
-// its README and values from, verified against the digest (formats/helm.md R-HELM-021, formats/oci.md R-OCI-042).
-func chartBlobs(s *blob.Store) chartfiles.BlobOpener {
+// chartBlobs is the blob reader of the Helm data port: a stored chart archive the job helm-describe reads its README and values from,
+// verified against the digest (formats/helm.md R-HELM-021, Q-HELM-42).
+func chartBlobs(s *blob.Store) helmdata.BlobOpener {
 	if s == nil {
 		return nil
 	}

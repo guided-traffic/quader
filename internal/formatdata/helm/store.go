@@ -12,7 +12,6 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/backup/tables"
 	"github.com/guided-traffic/quader/internal/errs"
-	"github.com/guided-traffic/quader/internal/formatdata/chartfiles"
 	"github.com/guided-traffic/quader/internal/formats/helm/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -40,10 +39,11 @@ type Options struct {
 	// Source describes the request of an event; Actor its principal.
 	Source func(ctx context.Context) audit.Source
 	Actor  func(ctx context.Context) audit.Actor
-	// Charts reads the README and values of a stored archive for a version's page, kept per digest and shared with the OCI data port
-	// (facts.go, formats/helm.md Q-HELM-40); nil reads none.
-	Charts *chartfiles.Reader
-	// Jobs queues the fill of a remote's index that the shadowing check asks for (remote_names.go); nil queues none.
+	// Blobs opens a stored archive by its digest, verified as it is read: the README and values the job helm-describe reads
+	// (describe.go, formats/helm.md Q-HELM-42). Nil opens none: the job then fails for good.
+	Blobs BlobOpener
+	// Jobs queues the fill of a remote's index that the shadowing check asks for (remote_names.go) and the job helm-describe; nil queues
+	// none.
 	Jobs Jobs
 }
 
@@ -121,7 +121,7 @@ func (s *Store) Confused(ctx context.Context, tx meta.Tx, repoID int64, name, fo
 func (s *Store) PutVersion(ctx context.Context, tx meta.Tx, v rows.Version) error {
 	p := q.HelmPutVersionParams{
 		RepoID: v.RepoID, Name: v.Name, NameFolded: v.Folded, Version: v.Version, DisplayVersion: v.Display,
-		Sha256: v.SHA256[:], Size: v.Size, Chart: v.Chart,
+		Sha256: v.SHA256[:], Size: v.Size, Chart: v.Chart, ChartFiles: v.Files,
 	}
 	return s.run(ctx, tx, func(qs *q.Queries) error { return qs.HelmPutVersion(ctx, p) })
 }

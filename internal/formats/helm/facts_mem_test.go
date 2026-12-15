@@ -15,12 +15,14 @@ import (
 )
 
 // twinFacts are the twin's rows of the facts of the port (view.go): the facts of a version by its id, the platform's deprecations by
-// chart and canonical version, and the archives a test lets the twin read.
+// chart and canonical version, the archives a test lets the twin's job read, and the versions whose read of the README and values was
+// queued (QueueDescribe).
 type twinFacts struct {
 	charts       map[int64][]byte
 	keys         map[int64][2]string
 	deprecations map[vkey]bool
 	blobs        map[[32]byte][]byte
+	described    []vkey
 }
 
 func (t *twin) PutVersionFacts(_ context.Context, _ formats.Tx, versionID int64, facts []byte) error {
@@ -38,7 +40,7 @@ func (t *twin) PutVersionFacts(_ context.Context, _ formats.Tx, versionID int64,
 	return nil
 }
 
-func (t *twin) ViewVersions(_ context.Context, ids []int64) (map[int64]rows.ViewVersion, error) {
+func (t *twin) ViewVersions(_ context.Context, ids []int64, withFiles bool) (map[int64]rows.ViewVersion, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	out := map[int64]rows.ViewVersion{}
@@ -52,6 +54,9 @@ func (t *twin) ViewVersions(_ context.Context, ids []int64) (map[int64]rows.View
 		row, rk, ok := t.live(k[0], k[1])
 		if ok {
 			v.Path, v.SHA256, v.Size = ArchivePath(row.Name, row.Display), row.SHA256, row.Size
+			if withFiles {
+				v.Files = row.Files
+			}
 		}
 		// The index's facts say deprecated for a Chart.yaml that does and for the platform's flag (Q-HELM-32).
 		v.Deprecated = (ok && t.facts.deprecations[rk]) || chartDeprecated(c)
@@ -108,18 +113,42 @@ func (t *twin) SetDeprecation(_ context.Context, _ formats.Tx, c rows.Deprecatio
 	return true, nil
 }
 
-// ChartFiles reads the files of an archive the twin holds, as the data port's reader reads them on a miss.
-func (t *twin) ChartFiles(ctx context.Context, sum [32]byte, _ int64) (chartarchive.Files, bool, error) {
+// QueueDescribe records the read of a live version's README and values while its row holds none, as the job's queue would hold it.
+func (t *twin) QueueDescribe(_ context.Context, _ formats.Tx, repoID int64, name, version string) error {
 	t.mu.Lock()
-	b, ok := t.facts.blobs[sum]
-	t.mu.Unlock()
-	if !ok {
-		return chartarchive.Files{}, false, nil
+	defer t.mu.Unlock()
+	k := vkey{repoID, name, version}
+	if v, ok := t.versions[k]; ok && v.State == rows.StateLive && v.Files == nil {
+		t.facts.described = append(t.facts.described, k)
 	}
-	return chartarchive.Read(ctx, bytes.NewReader(b), chartarchive.Readme|chartarchive.Values), true, nil
+	return nil
 }
 
-// holdArchive lets the twin read an archive's bytes by their digest, as the blob store would.
+// runDescribes runs the queued reads as the job helm-describe runs them: the archive the twin holds by the row's digest, read by
+// chartarchive.ReadDocs into the row that still lacks them. It returns the archives it opened.
+func (t *twin) runDescribes(ctx context.Context) int {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	opened := 0
+	for _, k := range t.facts.described {
+		v, ok := t.versions[k]
+		b, held := t.facts.blobs[v.SHA256]
+		if !ok || !held || v.Files != nil {
+			continue
+		}
+		opened++
+		docs, err := chartarchive.ReadDocs(ctx, bytes.NewReader(b))
+		if err != nil {
+			continue
+		}
+		v.Files = docs.JSON()
+		t.versions[k] = v
+	}
+	t.facts.described = nil
+	return opened
+}
+
+// holdArchive lets the twin's job read an archive's bytes by their digest, as the blob store would.
 func (t *twin) holdArchive(data []byte) {
 	t.mu.Lock()
 	defer t.mu.Unlock()

@@ -6,6 +6,7 @@ import (
 	"io"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/chartarchive"
 	"github.com/guided-traffic/quader/internal/formats/oci/manifest"
 )
 
@@ -16,6 +17,9 @@ import (
 // port's job oci-describe for the manifests that wait for it (OnCommit); a manifest stored while its config is stored already queues it in
 // the manifest's commit. A config that cannot be opened leaves the row unread for the job; one that cannot be read is recorded as
 // unreadable, with the reason, and is not read again. Nothing of a configuration is logged.
+//
+// A Helm chart's README and values (R-OCI-042, Q-OCI-348) are read the same way from its content layer: at a push from the repository,
+// else by oci-describe once the layer is stored, and kept with the manifest's row, so that the chart's page never opens the layer.
 
 // readStoredConfig reads the configuration of an image manifest that is about to be committed from the repository of the request. nil
 // for a manifest that is no image, a config no reader reads, and a config the repository cannot open now.
@@ -42,4 +46,28 @@ func readConfigItem(ctx context.Context, rq *formats.Request, repo formats.RepoR
 		return nil
 	}
 	return raw
+}
+
+// readStoredChart reads the README and values of a Helm chart's content layer that the push about to be committed names, from the
+// repository of the request (Q-OCI-348). nil for a manifest that is no chart and for a layer the repository cannot open now; a layer whose
+// content the reader refuses is a document that says why.
+func readStoredChart(ctx context.Context, rq *formats.Request, name string, m *manifest.Manifest) []byte {
+	d, ok := manifest.ChartLayer(m)
+	if !ok {
+		return nil
+	}
+	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), formats.Path{Path: BlobPath(name, digestText(d))})
+	if err != nil || !found || it.Folder {
+		return nil
+	}
+	body, err := rq.Host.Items().Open(ctx, it)
+	if err != nil {
+		return nil
+	}
+	defer body.Close()
+	docs, err := chartarchive.ReadDocs(ctx, body)
+	if err != nil {
+		return nil
+	}
+	return docs.JSON()
 }

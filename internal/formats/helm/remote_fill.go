@@ -14,11 +14,11 @@ import (
 // commitFill records an archive or a provenance file a remote stored (R-HELM-013), so that the screens and the cleanup rules see a
 // remote's versions as a local's and its index lists a stored version as stored: the chart's package row, the version with the archive
 // as its lead, named as the entry writes it and with the entry's chart fields as its attributes and the rows of the runtime and the
-// dependencies they declare (R-HELM-022, as an upload's), the archive's properties, and the version's row with the stored archive's
-// digest, the repository's revision raised last. An archive whose entry the index no longer holds (it was dropped between the fill of
-// the index and the archive's) keeps the name and the version its file name tells. A provenance file joins its version when the remote
-// holds the archive, as an upload's does (R-HELM-023), and is kept beside it otherwise. A remote claims nothing: a remote's chart is no
-// publish.
+// dependencies they declare (R-HELM-022, as an upload's), the archive's properties, the version's row with the stored archive's digest,
+// the repository's revision raised last, and the job that reads the archive's README and values (Q-HELM-42). An archive whose entry the
+// index no longer holds (it was dropped between the fill of the index and the archive's) keeps the name and the version its file name
+// tells. A provenance file joins its version when the remote holds the archive, as an upload's does (R-HELM-023), and is kept beside it
+// otherwise. A remote claims nothing: a remote's chart is no publish.
 func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	a, prov, ok := remoteFile(c.Path.Path)
 	if !ok {
@@ -80,10 +80,14 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	if err != nil {
 		return err
 	}
-	return st.PutVersion(ctx, tx, rows.Version{
+	if err := st.PutVersion(ctx, tx, rows.Version{
 		RepoID: c.Repo.ID, Name: a.name, Folded: names.Fold(a.name), Version: ver, Display: a.version, SHA256: sum32(c.Digests.SHA256),
 		Size: c.Size, Chart: facts, State: rows.StateLive, UploadedAt: rev.ChangedAt,
-	})
+	}); err != nil {
+		return err
+	}
+	// The README and values are read from the stored archive by the job this queues, outside the fill (Q-HELM-42).
+	return st.QueueDescribe(ctx, tx, c.Repo.ID, a.name, ver)
 }
 
 // fillFacts are the chart fields of a stored archive's version: its entry's in the upstream's index, or the name and the version its

@@ -51,8 +51,9 @@ func chartArchive(t *testing.T, files map[string]string) []byte {
 // TestR_OCI_042_AChartsPageShowsItsFactsReadmeAndValues: a Helm chart pushed as Helm's registry client pushes one (the config Chart.yaml
 // as JSON, the content layer the package; the requests in process, no helm binary) is the kind helm-chart; its version carries the
 // chart's facts read at the push (its description fills the one the annotations leave), its README (wiki content, rendered by the
-// README renderer) and its values read from the content layer on demand, all read on a replica of the role api. Two replicas,
-// three blobs of bytes; about 3 s.
+// README renderer) and its values read from the content layer once, at the push, and kept with the manifest's row (Q-OCI-348), all
+// read on a replica of the role api; a chart left unread is read by the task describe (Q-OCI-349). Two replicas and a worker, three blobs
+// of bytes; about 4 s.
 func TestR_OCI_042_AChartsPageShowsItsFactsReadmeAndValues(t *testing.T) {
 	p := newProto(t, protoOptions{replicas: 1})
 	cfg, _ := json.Marshal(map[string]any{
@@ -97,6 +98,21 @@ func TestR_OCI_042_AChartsPageShowsItsFactsReadmeAndValues(t *testing.T) {
 	}
 	if files, _ := md["chartFiles"].(map[string]any); files["values"] != "replicaCount: 2\n" {
 		t.Errorf("the values: %v", md["chartFiles"])
+	}
+	// Q-OCI-348: the README and the values were read once, at the push, and are kept with the manifest's row; the page reads the row and
+	// opens no archive, so a value written into the row is what the page shows.
+	if v := p.st.Text(`SELECT chart_files->>'values' FROM oci_manifests WHERE name = 'charts/web'`); v != "replicaCount: 2\n" {
+		t.Fatalf("the values kept with the row: %q", v)
+	}
+	p.st.Exec(`UPDATE oci_manifests SET chart_files = jsonb_set(chart_files, '{values}', '"replicaCount: 7\n"') WHERE name = 'charts/web'`)
+	chartFiles := func() map[string]any {
+		t.Helper()
+		v := p.st.Do(apiRep, http.MethodGet, "/api/v1/packages/"+id+"/versions/0.3.0", p.admin, nil)
+		files, _ := v.JSON(t)["metadata"].(map[string]any)["chartFiles"].(map[string]any)
+		return files
+	}
+	if files := chartFiles(); files["values"] != "replicaCount: 7\n" {
+		t.Errorf("the page read the archive, not the row: %v", files)
 	}
 	// R-API-085: the Chart.yaml's deprecated is the version's deprecation, without a message.
 	if dep, _ := d["deprecation"].(map[string]any); dep == nil || dep["scope"] != "version" || dep["message"] != nil {
@@ -149,6 +165,22 @@ func TestR_OCI_042_AChartsPageShowsItsFactsReadmeAndValues(t *testing.T) {
 		cg.Runtimes[0].Product != "kubernetes" || cg.Runtimes[0].Declared != ">=1.16.0-0, <1.20.0-0" || cg.Runtimes[0].State != "end_of_life" ||
 		cg.Runtimes[0].Since != "2021-10-28" {
 		t.Errorf("the chart's grade: %s", g.Body)
+	}
+
+	// Q-OCI-349: a chart whose README and values were not read (a row from before they were kept, a job that ended after its attempts)
+	// shows neither; the task describe, which a worker queues when it starts, queues the job oci-describe, which reads them from the
+	// stored content layer.
+	p.st.Exec(`UPDATE oci_manifests SET chart_files = NULL WHERE name = 'charts/web'`)
+	if files := chartFiles(); files["values"] != nil {
+		t.Fatalf("a chart not read shows values: %v", files)
+	}
+	p.st.Start(t, testenv.ReplicaOptions{Name: "worker", Role: "worker"})
+	if queued := describeRun(t, p.st, p.st.Text(`SELECT id::text FROM job WHERE kind = 'describe' ORDER BY created_at LIMIT 1`)); queued != 1 {
+		t.Fatalf("the run at the worker's start queued %d jobs oci-describe, want 1 for the chart left unread", queued)
+	}
+	p.st.WaitJobsOfKind(t, "oci-describe")
+	if files := chartFiles(); files["values"] != "replicaCount: 2\n" {
+		t.Errorf("the values read from the stored content layer: %v", files)
 	}
 }
 

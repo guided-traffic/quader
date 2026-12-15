@@ -5271,10 +5271,11 @@ at once).
 
 ### ADR-574 · A chart's files are kept in one replica cache by the archive's digest, which the OCI and the Helm data ports share
 
-**Status:** Decided by the development agent on 2026-12-14, building package SW-4
+**Status:** Superseded by [ADR-670](#adr-670--a-charts-readme-and-values-are-kept-with-its-row-not-in-a-replica-cache) (2026-12-15:
+the text is kept with the chart's row; the cache `chart_files` and `internal/formatdata/chartfiles` are gone). It was decided by the
+development agent on 2026-12-14, building package SW-4
 ([Q-OCI-341](spec/formats/oci.md#q-oci-341--a-charts-readme-and-values-are-read-once-per-digest-and-replica),
-[Q-HELM-40](spec/formats/helm.md#q-helm-40--a-versions-readme-and-values-are-read-through-the-cache-the-oci-format-fills)); it stands until
-the owner objects.
+[Q-HELM-40](spec/formats/helm.md#q-helm-40--a-versions-readme-and-values-are-read-through-the-cache-the-oci-format-fills)).
 
 **Context.** A chart's version page, in an OCI repository (R-OCI-042) and in a Helm repository (R-HELM-021), inflated the chart's package
 on every view to find its README and values: a walk bounded by 256 MiB declared, about 76 ms of CPU for a crafted chart (H-2462). One
@@ -5288,8 +5289,7 @@ chart pushed to both formats is one blob.
   of the request's context is answered and not kept. An entry larger than the bytes is never kept.
 - `internal/cache` takes both bounds at once: an entry goes while either is crossed.
 
-**Consequences.** A chart is inflated once per replica until the cache lets it go
-([H-3677](security/oci-image-facts.md#h-3677--a-reader-who-cycles-through-more-charts-than-a-replicas-cache-holds-inflates-one-per-view)).
+**Consequences.** A chart is inflated once per replica until the cache lets it go (H-3677, closed by ADR-670).
 At its bound the cache holds 16 MiB of text and about 256 KiB of overhead per replica [I]. No change invalidates an entry: a digest names
 one content, and who may see it is decided on every view.
 
@@ -13960,6 +13960,49 @@ document's checksum file from a file's.
 **Spec:** [storage.md](spec/storage.md) R-STOR-009, R-STOR-010; [formats/maven.md](spec/formats/maven.md) R-MVN-006, Q-MVN-51, Q-MVN-52;
 [architecture.md](spec/architecture.md) R-ARCH-008.
 
+### ADR-670 · A chart's README and values are kept with its row, not in a replica cache
+
+**Status:** Decided by the development agent on 2026-12-15 while building LO-49
+([Q-OCI-348](spec/formats/oci.md#q-oci-348--a-charts-readme-and-values-are-read-once-and-kept-with-the-manifests-row),
+[Q-OCI-349](spec/formats/oci.md#q-oci-349--a-chart-stored-before-its-text-was-kept-is-read-by-the-task-describe-not-by-its-page),
+[Q-HELM-42](spec/formats/helm.md#q-helm-42--a-versions-readme-and-values-are-read-once-and-kept-with-its-row)) — it stands until the owner
+objects. Supersedes [ADR-574](#adr-574--a-charts-files-are-kept-in-one-replica-cache-by-the-archives-digest-which-the-oci-and-the-helm-data-ports-share).
+Built: [internal/formats/chartarchive/docs.go](../internal/formats/chartarchive/docs.go),
+[internal/formatdata/helm/describe.go](../internal/formatdata/helm/describe.go), migration
+[00286](../internal/meta/postgres/migrations/00286_chart_files.sql).
+
+**Context.** ADR-574 kept a chart's README and values in a replica cache by the archive's digest. A reader who requested more chart pages
+than the cache held, one after the other, still made a replica inflate an archive per view, and concurrent first views each inflated
+(H-3677 of [oci-image-facts.md](security/oci-image-facts.md)). The alternative ADR-574 set aside, rows written at the push or the fill,
+costs a migration and a few KiB per chart, which pre-alpha weighs nothing against a reader's power to make a replica work.
+
+**Decision.**
+- `chartarchive.Docs` is what a walk of a chart's package decided, as JSON: the README and its file name, the values, the marks of a cut at
+  64 KiB, whether a `values.yaml` exists, and the reason (`too-large`, `invalid`) a walk refused the archive. `ReadDocs` reads it from a
+  stored blob and fails on a failure of the stream or the context, which is not kept.
+- OCI: `oci_manifests.chart_files` beside `chart_layer`, the content layer's digest. A push reads the layer the repository holds before
+  its commit; a layer stored later is read by the job `oci-describe`, which the layer's commit (`QueueBlobReads`) or the manifest's commit
+  queues; a push takes the text over from a manifest of the same name with the same layer.
+- Helm: `helm_versions.chart_files`. The upload's one walk reads README and values beside `Chart.yaml`; a remote's fill queues the new job
+  `helm-describe` (queue `index`, coalesced per version), which reads the stored archive.
+- A copy carries the column and queues the read of a copy its source had not read; the trash keeps both rows, so a restore keeps the text.
+- A view reads the row and never opens the archive; the hold of the blob and the reader's decision are still asked on every view. A row
+  not read yet shows neither; the task `describe` queues the jobs for such rows, so a chart stored before this change is read by the
+  worker's first run, not by a reader.
+
+**Consequences.** No reader can make a replica inflate an archive; the cost is paid once per manifest push or fill, by the pusher's request
+or a worker. Each chart row holds at most 128 KiB of text and its JSON (a check bounds the column at 1 MiB). The registered cache
+`chart_files` and the package `internal/formatdata/chartfiles` are gone; the data ports lose `ChartFiles`, the Helm port gains
+`QueueDescribe`, and the OCI port's `QueueConfigRead` became `QueueBlobReads`.
+
+**Alternatives considered.** A table keyed by the archive's SHA-256 shared by both formats (one row per content, but a removal of its own
+when the last row naming it goes); the view reading an unread row once and writing it (a write on a read, and the first view of every old
+chart an inflation a reader triggers); a Helm fill that reads the archive inline (a tee in the fill's streaming path, and a failed read would
+fail the client's download).
+
+**Spec:** [formats/oci.md](spec/formats/oci.md) R-OCI-042, Q-OCI-348, Q-OCI-349; [formats/helm.md](spec/formats/helm.md) R-HELM-021,
+Q-HELM-42; [security/oci-image-facts.md](security/oci-image-facts.md#a-helm-chart).
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -16636,10 +16679,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HELM
 
-39 questions on [spec/formats/helm.md](spec/formats/helm.md).
+40 questions on [spec/formats/helm.md](spec/formats/helm.md).
 
 <details>
-<summary>Q-HELM: 39 questions</summary>
+<summary>Q-HELM: 40 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16680,8 +16723,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HELM-37](spec/formats/helm.md#q-helm-37--the-e2e-set-renders-with-helm-template-and-uploads-its-signed-chart-with-curl) | The e2e set renders with `helm template` and uploads its signed chart with `curl` | Decided by the development agent on 2026-12-12 | (a) `helm template` of a chart from each class; the signed chart by `curl` with `chart` and `prov`, `helm pull --verify` and `helm verify` of it; `helm cm-push` for the unsigned ones | — |
 | [Q-HELM-38](spec/formats/helm.md#q-helm-38--a-copied-version-is-decided-as-an-upload-of-the-same-archive-and-its-row-is-copied) | A copied version is decided as an upload of the same archive, and its row is copied | Decided by the development agent on 2026-12-14 | (a) The copier runs the upload's own checks under the target's revision row and copies the source's `helm_versions` row by SQL (`HelmCopyVersion`) | — |
 | [Q-HELM-39](spec/formats/helm.md#q-helm-39--a-copy-adds-a-missing-provenance-file-to-the-same-version-and-refuses-another) | A copy adds a missing provenance file to the same version, and refuses another | Decided by the development agent on 2026-12-14 | (a) The same archive in the target takes a `.prov` it lacks; one that replaced another is refused `helm_provenance_exists` | — |
-| [Q-HELM-40](spec/formats/helm.md#q-helm-40--a-versions-readme-and-values-are-read-through-the-cache-the-oci-format-fills) | A version's README and values are read through the cache the OCI format fills | Decided by the development agent on 2026-12-14 | (a). | [ADR-574](#adr-574--a-charts-files-are-kept-in-one-replica-cache-by-the-archives-digest-which-the-oci-and-the-helm-data-ports-share) |
+| [Q-HELM-40](spec/formats/helm.md#q-helm-40--a-versions-readme-and-values-are-read-through-the-cache-the-oci-format-fills) | A version's README and values are read through the cache the OCI format fills | Superseded on 2026-12-15 by [Q-HELM-42](spec/formats/helm.md#q-helm-42--a-versions-readme-and-values-are-read-once-and-kept-with-its-row) | (a). | [ADR-574](#adr-574--a-charts-files-are-kept-in-one-replica-cache-by-the-archives-digest-which-the-oci-and-the-helm-data-ports-share) |
 | [Q-HELM-41](spec/formats/helm.md#q-helm-41--a-copy-out-of-a-remote-fetches-the-provenance-file-first-and-refuses-the-version-when-it-cannot-learn-whether-one-exists) | A copy out of a remote fetches the provenance file first, and refuses the version when it cannot learn whether one exists | Decided by the owner on 2026-12-15 ("(b) .prov vorher holen") as to where the `.prov` comes from | (a). | [ADR-496](#adr-496--a-copy-writes-what-the-targets-publish-writes-at-once-from-the-sources-rows-and-leaves-the-rest-to-the-targets-jobs), [ADR-628](#adr-628--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-before-the-transaction) |
+| [Q-HELM-42](spec/formats/helm.md#q-helm-42--a-versions-readme-and-values-are-read-once-and-kept-with-its-row) | A version's README and values are read once and kept with its row | Decided by the development agent on 2026-12-15 | (a). | [ADR-670](#adr-670--a-charts-readme-and-values-are-kept-with-its-row-not-in-a-replica-cache) |
 
 </details>
 
@@ -17405,10 +17449,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-177 questions on [spec/formats/oci.md](spec/formats/oci.md).
+179 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 177 questions</summary>
+<summary>Q-OCI: 179 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17582,13 +17626,15 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-338](spec/formats/oci.md#q-oci-338--the-target-name-and-tag-are-checked-as-a-push-checks-them) | The target name and tag are checked as a push checks them | Decided by the development agent on 2026-12-13 in building package OC-8 | (a) A target name or tag a push would refuse answers the push's code (`oci_name_invalid`, `oci_tag_invalid`); an attachment tag is neither a source nor a target version (`404`, `oci_tag_invalid`): it comes with its subject at its own name | — |
 | [Q-OCI-339](spec/formats/oci.md#q-oci-339--a-restore-from-the-trash-journals-the-manifests-it-brings-back) | A restore from the trash journals the manifests it brings back | Decided by the development agent on 2026-12-14 in building package M8-P2 | (a), as Ansible's `ansible.tombstone.cleared` does for its tombstone. | — |
 | [Q-OCI-340](spec/formats/oci.md#q-oci-340--a-manifest-in-the-trash-can-holds-nothing-against-a-deletion) | A manifest in the trash can holds nothing against a deletion | Decided by the development agent on 2026-12-14 after CI's conformance run of v0.287.0 | (a) The refusals count only live manifests; a restore of a manifest whose config, layer or child is not live, or of a tag whose manifest is not, is refused with `oci_manifest_blob_unknown` and the unit stays in the trash | — |
-| [Q-OCI-341](spec/formats/oci.md#q-oci-341--a-charts-readme-and-values-are-read-once-per-digest-and-replica) | A chart's README and values are read once per digest and replica | Decided by the development agent on 2026-12-14 | (a). | [ADR-574](#adr-574--a-charts-files-are-kept-in-one-replica-cache-by-the-archives-digest-which-the-oci-and-the-helm-data-ports-share) |
+| [Q-OCI-341](spec/formats/oci.md#q-oci-341--a-charts-readme-and-values-are-read-once-per-digest-and-replica) | A chart's README and values are read once per digest and replica | Superseded on 2026-12-15 by [Q-OCI-348](spec/formats/oci.md#q-oci-348--a-charts-readme-and-values-are-read-once-and-kept-with-the-manifests-row) | (a). | [ADR-574](#adr-574--a-charts-files-are-kept-in-one-replica-cache-by-the-archives-digest-which-the-oci-and-the-helm-data-ports-share) |
 | [Q-OCI-342](spec/formats/oci.md#q-oci-342--a-rule-on-a-remote-oci-repository-selects-the-tags-it-lists-and-removes-them-as-the-cache-evicts) | A rule on a remote OCI repository selects the tags it lists and removes them as the cache evicts | Decided by the development agent on 2026-12-15 | (a) The unit is each tag the repository lists (`oci_remote_tags`), named by the negative id of its entry as the listing names it; its removal is the entry and what no other tag entry of the name reaches, as the cache's eviction removes | — |
 | [Q-OCI-343](spec/formats/oci.md#q-oci-343--a-mark-and-an-exception-on-a-cached-tag-name-its-cache-entry) | A mark and an exception on a cached tag name its cache entry | Decided by the development agent on 2026-12-15 | (a) A third column `entry_id` on `cleanup_marks` and `cleanup_exceptions`, deleted with the entry | — |
 | [Q-OCI-344](spec/formats/oci.md#q-oci-344--an-image-with-a-foreign-layer-is-refused-and-foreign-is-the-media-type) | An image with a foreign layer is refused, and foreign is the media type | Decided by the owner on 2026-12-15 | — | — |
 | [Q-OCI-345](spec/formats/oci.md#q-oci-345--an-index-keeps-its-platforms-only-the-one-with-a-foreign-layer-is-refused) | An index keeps its platforms; only the one with a foreign layer is refused | Decided by the development agent on 2026-12-15 | (a) Refuse the platform manifest only | — |
 | [Q-OCI-346](spec/formats/oci.md#q-oci-346--what-is-stored-already-is-refused-by-the-layers-its-row-records) | What is stored already is refused by the layers its row records | Decided by the development agent on 2026-12-15 | (a), query `OCIManifestLayerOfTypes` over `oci_manifests.blobs`. | — |
 | [Q-OCI-347](spec/formats/oci.md#q-oci-347--a-bastion-passes-the-refusal-through-and-keeps-nothing-of-it) | A Bastion passes the refusal through and keeps nothing of it | Decided by the development agent on 2026-12-15 | — | — |
+| [Q-OCI-348](spec/formats/oci.md#q-oci-348--a-charts-readme-and-values-are-read-once-and-kept-with-the-manifests-row) | A chart's README and values are read once and kept with the manifest's row | Decided by the development agent on 2026-12-15 | (a). | [ADR-670](#adr-670--a-charts-readme-and-values-are-kept-with-its-row-not-in-a-replica-cache) |
+| [Q-OCI-349](spec/formats/oci.md#q-oci-349--a-chart-stored-before-its-text-was-kept-is-read-by-the-task-describe-not-by-its-page) | A chart stored before its text was kept is read by the task describe, not by its page | Decided by the development agent on 2026-12-15 | (a). | [ADR-670](#adr-670--a-charts-readme-and-values-are-kept-with-its-row-not-in-a-replica-cache) |
 
 </details>
 

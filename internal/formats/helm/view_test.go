@@ -38,12 +38,10 @@ annotations:
       image: registry.example.com/sidecar:1.0
 `
 
-// pushArchive uploads an archive built of files and lets the twin read its bytes, as the blob store would.
+// pushArchive uploads an archive built of files.
 func pushArchive(t *testing.T, h *formattest.Host, name, version string, files map[string]string) {
 	t.Helper()
-	data := tarOf(name, files)
-	twinOf(h).holdArchive(data)
-	r, err := pushForm(h, name+"-"+version+".tgz", data)
+	r, err := pushForm(h, name+"-"+version+".tgz", tarOf(name, files))
 	wantAnswer(t, r, err, http.StatusCreated, "")
 }
 
@@ -85,8 +83,8 @@ func asJSON(t *testing.T, v any) map[string]any {
 
 // TestR_HELM_021_AVersionIsDescribedInTheShapeOfAnOCIChart: a version's summary carries the description and the keywords of its
 // Chart.yaml; its details the kind helm-chart, the chart in the field names an OCI chart's configuration has, the archive's digest and size, the
-// licence and the images of the annotations, the links; its facts the values and the README read from the stored archive, as content of
-// the archive's path (R-HELM-021, R-HELM-022, Q-HELM-31). Find reads the description and the keywords. An archive of about 700 bytes;
+// licence and the images of the annotations, the links; its facts the values and the README the upload read and kept with the row, as
+// content of the archive's path (R-HELM-021, R-HELM-022, Q-HELM-31). Find reads the description and the keywords. An archive of about 700 bytes;
 // milliseconds.
 func TestR_HELM_021_AVersionIsDescribedInTheShapeOfAnOCIChart(t *testing.T) {
 	h := newHost()

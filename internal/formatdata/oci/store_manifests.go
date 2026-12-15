@@ -59,29 +59,26 @@ func (s *Store) PutManifest(ctx context.Context, tx meta.Tx, in rows.ManifestInp
 	if len(annotations) == 0 {
 		annotations = nil
 	}
-	var configDigest []byte
+	var configDigest, chartLayer []byte
 	if in.ConfigDigest != nil {
 		configDigest = in.ConfigDigest[:]
+	}
+	if in.ChartLayer != nil {
+		chartLayer = in.ChartLayer[:]
 	}
 	if err := qs.OCIPutManifest(ctx, q.OCIPutManifestParams{
 		RepoID: in.RepoID, Name: in.Name, Digest: in.Digest[:], MediaType: in.MediaType, ArtifactType: in.ArtifactType,
 		Subject: subject, Size: in.Size, ContentSize: in.ContentSize, Annotations: annotations, AnnotationsCut: in.AnnotationsCut,
 		Attachment: in.Attachment, Image: in.Image, ConfigDigest: configDigest, Blobs: nilIfEmpty(in.Blobs), ConfigFacts: nilIfEmpty(in.ConfigFacts),
+		ChartLayer: chartLayer, ChartFiles: nilIfEmpty(in.ChartFiles),
 	}); err != nil {
 		return err
 	}
-	// A manifest whose configuration the repository holds already and that was stored without reading it (a remote's manifest a mirror
-	// stores after the config, a manifest whose config another of the name names) queues its read here (R-OCI-040, Q-OCI-271).
-	if in.ConfigDigest != nil && len(in.ConfigFacts) == 0 && s.o.Jobs != nil {
-		have, err := qs.OCIExistingItems(ctx, q.OCIExistingItemsParams{RepoID: in.RepoID, Paths: []string{configPath(in.Name, *in.ConfigDigest)}})
-		if err != nil {
-			return err
-		}
-		if len(have) > 0 {
-			if _, err := s.queueDescribe(ctx, tx, in.RepoID, in.Name, in.Digest, 0); err != nil {
-				return err
-			}
-		}
+	// A manifest whose configuration, or whose chart's content layer, the repository holds already and that was stored without reading it
+	// (a remote's manifest a mirror stores after its blobs, a manifest whose config another of the name names) queues its read here
+	// (R-OCI-040, Q-OCI-271, Q-OCI-348). The job reads what the row still lacks.
+	if err := s.queueStoredReads(ctx, tx, qs, in); err != nil {
+		return err
 	}
 	if len(in.References) == 0 {
 		return nil
@@ -121,6 +118,30 @@ func (s *Store) PutManifest(ctx context.Context, tx meta.Tx, in rows.ManifestInp
 	return nil
 }
 
+// queueStoredReads queues oci-describe of a manifest just recorded when a blob it waits for, its configuration or its chart's content
+// layer, is stored already.
+func (s *Store) queueStoredReads(ctx context.Context, tx meta.Tx, qs *q.Queries, in rows.ManifestInput) error {
+	if s.o.Jobs == nil {
+		return nil
+	}
+	var paths []string
+	if in.ConfigDigest != nil && len(in.ConfigFacts) == 0 {
+		paths = append(paths, blobPath(in.Name, *in.ConfigDigest))
+	}
+	if in.ChartLayer != nil && len(in.ChartFiles) == 0 {
+		paths = append(paths, blobPath(in.Name, *in.ChartLayer))
+	}
+	if len(paths) == 0 {
+		return nil
+	}
+	have, err := qs.OCIExistingItems(ctx, q.OCIExistingItemsParams{RepoID: in.RepoID, Paths: paths})
+	if err != nil || len(have) == 0 {
+		return err
+	}
+	_, err = s.queueDescribe(ctx, tx, in.RepoID, in.Name, in.Digest, 0)
+	return err
+}
+
 // CopyManifests records the rows and references of the manifests a copy linked under the target's repository and name (R-OCI-059).
 func (s *Store) CopyManifests(ctx context.Context, tx meta.Tx, in rows.ManifestCopy) error {
 	if len(in.Digests) == 0 {
@@ -139,10 +160,32 @@ func (s *Store) CopyManifests(ctx context.Context, tx meta.Tx, in rows.ManifestC
 	}); err != nil {
 		return err
 	}
-	_, err = qs.OCICopyReferences(ctx, q.OCICopyReferencesParams{
+	if _, err := qs.OCICopyReferences(ctx, q.OCICopyReferencesParams{
 		ToRepoID: in.ToRepoID, ToName: in.ToName, FromRepoID: in.FromRepoID, FromName: in.FromName, Digests: digests,
-	})
-	return err
+	}); err != nil {
+		return err
+	}
+	return s.queueUnreadCopies(ctx, tx, qs, in.ToRepoID, in.ToName, digests)
+}
+
+// queueUnreadCopies queues oci-describe in the target of every copied manifest whose configuration or chart's README and values the source
+// had not read: the job reads them from the target's own items (Q-OCI-348). One whose blob the target does not hold is done at once.
+func (s *Store) queueUnreadCopies(ctx context.Context, tx meta.Tx, qs *q.Queries, repoID int64, name string, digests [][]byte) error {
+	if s.o.Jobs == nil {
+		return nil
+	}
+	unread, err := qs.OCIUnreadAmong(ctx, q.OCIUnreadAmongParams{RepoID: repoID, Name: name, Digests: digests})
+	if err != nil {
+		return err
+	}
+	for _, raw := range unread {
+		if d, ok := digestOf(raw); ok {
+			if _, err := s.queueDescribe(ctx, tx, repoID, name, d, 0); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // TagSizes reads what the size of the image of each tag with the given version id is made of, in one statement; a version that is
@@ -437,9 +480,10 @@ func nilIfEmpty(raw json.RawMessage) json.RawMessage {
 	return raw
 }
 
-// QueueConfigRead queues, in the transaction that commits a blob, the job oci-describe of every manifest of the name that names the
-// blob as a configuration not read yet (R-OCI-040, Q-OCI-271). A data port without a queue queues nothing.
-func (s *Store) QueueConfigRead(ctx context.Context, tx meta.Tx, repoID int64, name string, config [32]byte) error {
+// QueueBlobReads queues, in the transaction that commits a blob, the job oci-describe of every manifest of the name that names the blob
+// as a configuration not read yet (R-OCI-040, Q-OCI-271) or as a chart's content layer whose README and values are not read yet
+// (R-OCI-042, Q-OCI-348). A data port without a queue queues nothing.
+func (s *Store) QueueBlobReads(ctx context.Context, tx meta.Tx, repoID int64, name string, blob [32]byte) error {
 	if s.o.Jobs == nil {
 		return nil
 	}
@@ -447,11 +491,15 @@ func (s *Store) QueueConfigRead(ctx context.Context, tx meta.Tx, repoID int64, n
 	if err != nil {
 		return err
 	}
-	waiting, err := qs.OCIConfigWaiting(ctx, q.OCIConfigWaitingParams{RepoID: repoID, Name: name, ConfigDigest: config[:]})
+	waiting, err := qs.OCIConfigWaiting(ctx, q.OCIConfigWaitingParams{RepoID: repoID, Name: name, ConfigDigest: blob[:]})
 	if err != nil {
 		return err
 	}
-	for _, d := range waiting {
+	charts, err := qs.OCIChartWaiting(ctx, q.OCIChartWaitingParams{RepoID: repoID, Name: name, ChartLayer: blob[:]})
+	if err != nil {
+		return err
+	}
+	for _, d := range append(waiting, charts...) {
 		if m, ok := digestOf(d); ok {
 			if _, err := s.queueDescribe(ctx, tx, repoID, name, m, 0); err != nil {
 				return err
@@ -479,7 +527,7 @@ func (s *Store) TagFacts(ctx context.Context, versionIDs []int64, full bool) ([]
 			f := rows.ManifestFacts{
 				Platform: r.Platform, MediaType: r.MediaType, ArtifactType: r.ArtifactType, ConfigMediaType: r.ConfigMediaType, Annotations: r.Annotations,
 				Blobs:       r.Blobs,
-				ConfigFacts: r.ConfigFacts, ConfigStored: r.ConfigStored, ChartDeprecated: r.ChartDeprecated,
+				ConfigFacts: r.ConfigFacts, ChartFiles: r.ChartFiles, ConfigStored: r.ConfigStored, ChartDeprecated: r.ChartDeprecated,
 			}
 			copy(f.Digest[:], r.Digest)
 			if d, ok := digestOf(r.ConfigDigest); ok {
