@@ -175,7 +175,7 @@ func (s *Server) CountSignatureImpact(w http.ResponseWriter, r *http.Request) {
 	}
 	var released []gen.SignatureRelease
 	if err == nil {
-		released, err = s.impactReleased(ctx, sv, imp)
+		released, err = s.impactReleased(ctx, r, sv, imp)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)

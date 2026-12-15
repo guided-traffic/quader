@@ -220,10 +220,13 @@ right, which reads unsigned images so that it can sign them, audited and counted
 the caller may read in the repository, and through a virtual repository a member's signatures for a path only where the caller may read
 that path through it (R-SIG-065, [Q-SIG-502](../spec/signatures.md#q-sig-502--the-preview-of-a-virtual-repository-reads-a-member-where-the-caller-pulls-through-it),
 Q-SIG-503, [Q-SIG-504](../spec/signatures.md#q-sig-504--every-repositorys-preview-counts-only-what-the-caller-may-read)). A holder of
-`repositories:read-config` without a read of the content gets a preview with nothing examined. Before 2026-12-15 a holder of
-`repositories:read-config` saw the names, counts and verdicts of files outside its read in the preview of every class, and of a virtual
-repository saw a pass the pull refused and could release such a file. Nothing of that was live (pre-alpha, no installation in use). The
-lists of releases still name a path the caller may not read ([H-3748](#h-3748--a-list-of-releases-names-a-path-the-caller-may-not-read)).
+`repositories:read-config` without a read of the content gets a preview with nothing examined. The lists of releases (the repository's, the installation's and the impact's) ask the same read:
+a release is named by a stored file the caller reads and left out where it reads none
+([Q-SIG-505](../spec/signatures.md#q-sig-505--a-list-of-releases-names-a-release-by-a-file-the-caller-reads-and-leaves-out-the-others)).
+Before 2026-12-15 a holder of `repositories:read-config` saw the names, counts and verdicts of files outside its read in the preview of
+every class, and of a virtual repository saw a pass the pull refused and could release such a file; a triager with a path grant saw in the
+lists the path, package, version, digest and reason of a release outside its read. Nothing of that was live (pre-alpha, no installation
+in use).
 
 **What it does when it cannot decide: it refuses.** A signature not checked yet, a trust row not written yet, a remote whose signatures were
 not fetched yet make the request wait up to 25 s from its arrival while that work goes first, then answer `503` with `Retry-After`; nothing is
@@ -513,16 +516,6 @@ many keyless signatures. Live since package 2 of stage 3. A block of a key reads
 identity has no index to read through and reads at most `signatures.gate.preview_limit` signatures that carry an identity, in no order, and
 matches the pattern itself. Beyond the bound the answer says `complete: false` and its counts are lower bounds; the block itself refuses
 every match at once. What makes it real: more than 100,000 keyless signatures of publishers and builds attached in gated repositories.
-
-### H-3748 · A list of releases names a path the caller may not read
-
-Component: the name of a release (R-SIG-073, Q-SIG-424) in the repository's list of releases, `GET /api/v1/signatures/releases` and the
-impact's `released`. Subject: a holder of the triage right who reads a repository in part (a path grant), or a virtual repository and not
-all of its members. Present since releases name their artifact. The lists admit a repository the caller reads in full or in part and name
-each release by a stored file that holds its bytes, chosen among every such file of the repository or of every member of a virtual one,
-whether or not the caller may read its path; the list of refused downloads, the preview and the release check ask the read per path
-(Q-SIG-504). A caller so learns a path, the package and version it classifies to, the digest and the reason of a release another triager
-granted outside its read. What makes it real: two triagers of one repository, one of them limited by a path pattern.
 
 ### H-1229 · A holder of the write right pulls unverified images of a gated OCI repository
 

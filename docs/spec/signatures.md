@@ -3517,7 +3517,8 @@ against the pull by integration (area `signatures`,
 the test makes): a gated virtual repository over two local members, a caller who reads one of them only under `pub/**`; her pull, her
 preview and her release check agree on every file, of the virtual repository and of the local member, and an administrator's and an
 auditor's preview of the same repository count what the grant hides; a holder of `repositories:read-config` who reads none of the member
-previews it empty (Q-SIG-504).
+previews it empty (Q-SIG-504); the lists of releases name a release for her only by a file she reads, and the installation's list holds the
+virtual repository's release (Q-SIG-505).
 
 | What the caller asks of a virtual repository | A member counts for an item where | Code |
 |---|---|---|
@@ -3852,8 +3853,9 @@ file as the caller's pull judges it ([Q-SIG-198](#q-sig-198--a-release-names-a-s
 or `content:metadata-read`; of a virtual repository, its `read` as its listing decides it) answers 404 without it, as for a repository that
 does not exist. A release is kept by the purge of a retired
 well-known repository ([Q-SIG-201](#q-sig-201--the-purge-of-a-retired-repository-keeps-its-releases)); a later block of the signer withdraws it only where the block's author chooses so ([Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself)).
-A release names its artifact as its pages do: the path of a stored file that holds its bytes, an image's tag where one points at it, with the
-package and version its format gives that path ([Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself)).
+A release names its artifact as its pages do: the path of a stored file that holds its bytes and that the caller reads, an image's tag where
+one points at it, with the package and version its format gives that path ([Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself),
+[Q-SIG-505](#q-sig-505--a-list-of-releases-names-a-release-by-a-file-the-caller-reads-and-leaves-out-the-others)).
 
 Acceptance criteria:
 
@@ -3968,8 +3970,10 @@ In `api/openapi.yaml` under the tag `signatures`:
 | DELETE | `/api/v1/projects/{projectKey}/repositories/{repoKey}/signatures/releases/{sha256}` | Withdraws a release; `204` | R-SIG-070 |
 | GET | `/api/v1/signatures/releases` | Every repository's releases, newest first: filters `repository`, a signer (`signerKind` with `signer`, `signerIssuer`) or `anchor`; cursor paging ([Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself)) | as the refusals |
 
-- **A release** names its artifact: `format`, and `path`, `package` and `version` of a stored file that holds its bytes, null when none does
-  ([Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself)). **A block** (`POST /api/v1/signatures/blocks`, R-SIG-020) takes `withdrawReleases: [{"repository", "sha256"}]`, the
+- **A release** names its artifact: `format`, and `path`, `package` and `version` of a stored file that holds its bytes and whose path the
+  caller may read in the repository ([Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself)).
+  Every list of releases (the repository's, the installation's, the impact's `released`) leaves out a release the caller reads no such file
+  of; one no stored file holds any more is listed with them null to a caller who reads the repository in full ([Q-SIG-505](#q-sig-505--a-list-of-releases-names-a-release-by-a-file-the-caller-reads-and-leaves-out-the-others)). **A block** (`POST /api/v1/signatures/blocks`, R-SIG-020) takes `withdrawReleases: [{"repository", "sha256"}]`, the
   releases withdrawn in its transaction, each with R-SIG-070's right.
 
 - **The refused downloads** are rows of a table the gate writes, with the deduplication of its audit event (R-SIG-075), so the dashboard reads
@@ -8236,6 +8240,32 @@ read per path (Q-SIG-503; the page reads each file as the items API does).
 withholds. A writer who must judge the effect on the content asks for a read of it. **Applied in the spec:** R-SIG-065, R-SIG-072. Code:
 `gateReader.through` of [signatures_gate.go](../../internal/api/v1/signatures_gate.go), `PreviewRequest.Through` of
 [gate/preview.go](../../internal/signatures/gate/preview.go).
+
+### Q-SIG-505 · A list of releases names a release by a file the caller reads, and leaves out the others
+
+Status: **Decided by the development agent on 2026-12-15** in building package LO-130; it stands until the owner objects.
+
+Context: the lists of releases (the repository's, `GET /api/v1/signatures/releases` and the impact's `released`) admitted a repository the
+caller reads in full or in part and named each release by the first stored file with its bytes, read by the caller or not. Measured on
+R-SIG-065's case (area `signatures`): pia, who reads `files-a` only under `pub/**`, saw an administrator's release of `priv/y.bin` named by
+that path in both lists; the installation's list held no release of a virtual repository for anyone, since a virtual repository has no
+read scope of its own (R-SIG-065's table).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The read per path: a release is named by a stored file the caller may read in the repository and left out where it reads none (chosen) | `releaseReps` asks `gateReader.itemView` of each stored file, the question of the preview and a release | One rule with the pull, the preview and the release check; nothing of a release outside the read is shown | A question per stored file of each listed release |
+| (b) Every release of a readable repository, without path, package and version where the caller reads none | | The triager sees that a release exists | Digest, reason, releaser and time of an artifact outside the read stay visible; the reason often names the artifact |
+| (c) No change, kept as a gap | | | A path grant keeps leaking what the pull withholds |
+
+**Choice:** (a). **Rationale:** the pull is the reference for everything the gate shows (R-SIG-065, Q-SIG-504); a release is content of the
+artifact it passes, so who may not read the artifact may not read the release. Two consequences decided with it: a release no stored file
+holds any more (it survives its items, R-SIG-070) is listed, without a name, only to a caller who reads every repository that could hold
+it in full (`gateReader.readsAll`), since no path decides for anyone else; and a repository is admitted to the installation's and the
+impact's list as to the repository's own (`readableOf`: a virtual repository by its listing's read), so a release at a virtual repository
+stands in every list it is in. **Applied in the spec:** R-SIG-065, R-SIG-070, R-SIG-073;
+[artifact-signatures.md](../security/artifact-signatures.md) (H-3748 closed). Code: `releaseReps` and `releaseName` of
+[signatures_gate_releases.go](../../internal/api/v1/signatures_gate_releases.go), `readableOf` of
+[signatures_gate.go](../../internal/api/v1/signatures_gate.go).
 
 ## What this does not cover
 

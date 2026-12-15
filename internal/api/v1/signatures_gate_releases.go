@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/hex"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -48,7 +49,8 @@ func releaseLister(sv SignatureServices) (SignatureReleaseLister, error) {
 }
 
 // ListAllSignatureReleases implements GET /api/v1/signatures/releases. The scope is the releases' of one repository (R-SIG-073): a holder
-// of content:metadata-read reads every repository's releases, a caller with read on some repositories those of these.
+// of content:metadata-read reads every repository's releases, a caller with read on some repositories those of these, each as
+// releaseReps names it.
 func (s *Server) ListAllSignatureReleases(w http.ResponseWriter, r *http.Request, _ gen.ListAllSignatureReleasesParams) {
 	ctx := r.Context()
 	sv, err := s.signatureServices()
@@ -70,7 +72,7 @@ func (s *Server) ListAllSignatureReleases(w http.ResponseWriter, r *http.Request
 	}
 	var page Page[gen.SignatureRelease]
 	if err == nil {
-		page, err = s.releasesPage(ctx, sv, l, lq, rq, by)
+		page, err = s.releasesPage(ctx, r, sv, l, lq, rq, by)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -147,18 +149,34 @@ func releasesFilterBy(lq ListQuery) (sgate.Change, error) {
 	return sgate.Change{Block: &sgate.Block{Kind: kind, Value: value, Issuer: issuer}}, nil
 }
 
-func (s *Server) releasesPage(ctx context.Context, sv SignatureServices, l SignatureReleaseLister, lq ListQuery, rq signatures.ReleasesQuery, by sgate.Change) (Page[gen.SignatureRelease], error) {
+// releasesPage reads one page of the releases of the repositories the caller reads (readableOf). The cursor is the last row the store
+// read, whether or not the caller sees it: a page of releases it reads no file of must not end the list.
+func (s *Server) releasesPage(ctx context.Context, r *http.Request, sv SignatureServices, l SignatureReleaseLister, lq ListQuery, rq signatures.ReleasesQuery, by sgate.Change) (Page[gen.SignatureRelease], error) {
 	holders, err := l.ReleaseHolders(ctx)
 	if err != nil {
 		return Page[gen.SignatureRelease]{}, err
 	}
-	ctx, sc, err := s.malwareScopeOf(ctx, MalwareServices{Decider: sv.Decider}, holderRepos(holders))
+	repos := make([]repository.Repository, 0, len(holders))
+	for _, h := range holders {
+		repo, err := sv.Repos.ByName(ctx, qname.Repo{Project: h.ProjectKey, Key: h.RepoKey})
+		if errs.KindOf(err) == errs.NotFound {
+			continue
+		}
+		if err != nil {
+			return Page[gen.SignatureRelease]{}, err
+		}
+		repos = append(repos, repo)
+	}
+	ctx, readable, err := s.readableOf(ctx, sv, repos)
 	if err != nil {
 		return Page[gen.SignatureRelease]{}, err
 	}
-	rq.RepoIDs = append([]int64{}, sc.ids...)
-	if (by.Block != nil || by.Anchor != 0) && len(rq.RepoIDs) > 0 {
-		if rq.Only, err = s.signedBy(ctx, sv, by, holders, sc.ids); err != nil {
+	for _, repo := range readable {
+		rq.RepoIDs = append(rq.RepoIDs, repo.NumericID())
+	}
+	slices.Sort(rq.RepoIDs)
+	if (by.Block != nil || by.Anchor != 0) && len(readable) > 0 {
+		if rq.Only, err = s.signedBy(ctx, sv, by, readable); err != nil {
 			return Page[gen.SignatureRelease]{}, err
 		}
 	}
@@ -179,33 +197,19 @@ func (s *Server) releasesPage(ctx context.Context, sv SignatureServices, l Signa
 	for i, row := range rows {
 		rels[i] = heldRelease{Repo: qname.Repo{Project: row.ProjectKey, Key: row.RepoKey}, Release: row.Release}
 	}
-	items, err := s.releaseReps(ctx, sv, rels)
+	items, err := s.releaseReps(ctx, r, sv, rels)
 	return Page[gen.SignatureRelease]{Items: items, NextCursor: next}, err
 }
 
 // signedBy answers the artifacts per readable repository with a release that carry a counting signature of the filter's signer or a trust
 // of its anchor in the repository's view, over at most signatures.gate.preview_limit candidates.
-func (s *Server) signedBy(ctx context.Context, sv SignatureServices, by sgate.Change, holders []signatures.Holder, readable []int64) (map[int64]map[[32]byte]bool, error) {
+func (s *Server) signedBy(ctx context.Context, sv SignatureServices, by sgate.Change, readable []repository.Repository) (map[int64]map[[32]byte]bool, error) {
 	out := map[int64]map[[32]byte]bool{}
 	if sv.Gate == nil {
 		return out, nil
 	}
-	read := map[int64]bool{}
-	for _, id := range readable {
-		read[id] = true
-	}
-	var views []sgate.Gated
-	for _, h := range holders {
-		if !read[h.RepoID] {
-			continue
-		}
-		repo, err := sv.Repos.ByName(ctx, qname.Repo{Project: h.ProjectKey, Key: h.RepoKey})
-		if errs.KindOf(err) == errs.NotFound {
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
+	views := make([]sgate.Gated, 0, len(readable))
+	for _, repo := range readable {
 		g := sgate.Gated{Repo: files.GateRepo(repo)}
 		for _, m := range repo.Members() {
 			g.Members = append(g.Members, files.GateRepo(m))
@@ -222,27 +226,41 @@ type heldRelease struct {
 	Release signatures.GateRelease
 }
 
-// releaseReps answers the releases as the API shows them, each artifact named as its pages name it (Q-SIG-424): the stored file of the
-// repository (of a virtual one, of a member) that holds its bytes, preferring one the format gives a version (an image's tag over its
-// manifest by digest), with the package and the version of that path.
-func (s *Server) releaseReps(ctx context.Context, sv SignatureServices, rels []heldRelease) ([]gen.SignatureRelease, error) {
+// releaseReps answers the releases as the API shows them to the caller, each artifact named as its pages name it (Q-SIG-424): by a stored
+// file of the repository (of a virtual one, of a member) that holds its bytes and whose path the caller may read in the repository, the
+// question the preview and a release ask (gateReader), preferring one the format gives a version (an image's tag over its manifest by
+// digest), with the package and the version of that path. A release the caller reads no such file of is left out; one no stored file holds
+// any more is listed without a name to a caller who reads the repository in full (Q-SIG-505).
+func (s *Server) releaseReps(ctx context.Context, r *http.Request, sv SignatureServices, rels []heldRelease) ([]gen.SignatureRelease, error) {
 	out := make([]gen.SignatureRelease, 0, len(rels))
 	if len(rels) == 0 {
 		return out, nil
 	}
-	repos := map[qname.Repo]repository.Repository{}
+	type view struct {
+		ctx context.Context
+		g   gateReader
+	}
+	views := map[qname.Repo]*view{}
 	var ids []int64
 	var subjects [][32]byte
 	for _, rel := range rels {
 		subjects = append(subjects, rel.Release.Subject)
-		if _, seen := repos[rel.Repo]; seen {
+		if _, seen := views[rel.Repo]; seen {
 			continue
 		}
+		views[rel.Repo] = nil
 		repo, err := sv.Repos.ByName(ctx, rel.Repo)
-		if err != nil && errs.KindOf(err) != errs.NotFound {
+		if errs.KindOf(err) == errs.NotFound {
+			continue
+		}
+		if err != nil {
 			return nil, err
 		}
-		repos[rel.Repo] = repo
+		v := &view{}
+		if v.ctx, v.g, err = s.gateView(ctx, r, sv, repo); err != nil {
+			return nil, err
+		}
+		views[rel.Repo] = v
 		for _, h := range releaseHolders(repo) {
 			ids = append(ids, h.NumericID())
 		}
@@ -255,11 +273,20 @@ func (s *Server) releaseReps(ctx context.Context, sv SignatureServices, rels []h
 		}
 	}
 	for _, rel := range rels {
-		repo := repos[rel.Repo]
+		v := views[rel.Repo]
+		if v == nil {
+			continue
+		}
 		rep := releaseRep(rel.Repo, rel.Release)
-		rep.Format = repo.Format
-		rep.Path, rep.Package, rep.Version = s.releaseName(ctx, releaseHolders(repo), items, rel.Release.Subject)
-		out = append(out, rep)
+		rep.Format = v.g.repo.Format
+		var stored bool
+		var err error
+		if rep.Path, rep.Package, rep.Version, stored, err = s.releaseName(v.ctx, v.g, items, rel.Release.Subject); err != nil {
+			return nil, err
+		}
+		if rep.Path != nil || (!stored && v.g.readsAll()) {
+			out = append(out, rep)
+		}
 	}
 	return out, nil
 }
@@ -275,20 +302,30 @@ func releaseHolders(repo repository.Repository) []repository.Repository {
 	return []repository.Repository{repo}
 }
 
-// releaseName is the path, package and version that name an artifact: the first path a format gives a version, else the first path.
-func (s *Server) releaseName(ctx context.Context, holders []repository.Repository, items map[int64]map[[32]byte][]string, subject [32]byte) (path, pkg, version *string) {
-	for _, h := range holders {
+// releaseName is the path, package and version that name an artifact for the caller: of the stored files that hold it and whose path the
+// caller may read in the repository (gateReader.itemView), the first path a format gives a version, else the first path; nil for none.
+// stored reports whether any stored file holds the artifact, read by the caller or not.
+func (s *Server) releaseName(ctx context.Context, g gateReader, items map[int64]map[[32]byte][]string, subject [32]byte) (path, pkg, version *string, stored bool, err error) {
+	for _, h := range releaseHolders(g.repo) {
 		for _, p := range items[h.NumericID()][subject] {
+			stored = true
+			_, ok, err := g.itemView(ctx, h.NumericID(), p)
+			if err != nil {
+				return nil, nil, nil, stored, err
+			}
+			if !ok {
+				continue
+			}
 			pk, v := s.classifiedPath(ctx, h.Name, p)
 			if v != nil {
-				return optionalText(p), pk, v
+				return optionalText(p), pk, v, stored, nil
 			}
 			if path == nil {
 				path, pkg = optionalText(p), pk
 			}
 		}
 	}
-	return path, pkg, nil
+	return path, pkg, nil, stored, nil
 }
 
 func unique32(ds [][32]byte) [][32]byte {
@@ -304,18 +341,18 @@ func unique32(ds [][32]byte) [][32]byte {
 }
 
 // impactReleased answers the releases an impact lists apart (Q-SIG-424), each with its release, in the repositories the caller reads.
-func (s *Server) impactReleased(ctx context.Context, sv SignatureServices, imp sgate.Impact) ([]gen.SignatureRelease, error) {
+func (s *Server) impactReleased(ctx context.Context, r *http.Request, sv SignatureServices, imp sgate.Impact) ([]gen.SignatureRelease, error) {
 	if len(imp.Released) == 0 {
 		return []gen.SignatureRelease{}, nil
 	}
 	var repos []repository.Repository
 	seen := map[int64]bool{}
-	for _, r := range imp.Released {
-		if seen[r.RepoID] {
+	for _, rel := range imp.Released {
+		if seen[rel.RepoID] {
 			continue
 		}
-		seen[r.RepoID] = true
-		repo, err := sv.Repos.ByName(ctx, r.Name)
+		seen[rel.RepoID] = true
+		repo, err := sv.Repos.ByName(ctx, rel.Name)
 		if errs.KindOf(err) == errs.NotFound {
 			continue
 		}
@@ -330,14 +367,14 @@ func (s *Server) impactReleased(ctx context.Context, sv SignatureServices, imp s
 	}
 	read := map[int64]bool{}
 	var ids []int64
-	for _, r := range readable {
-		read[r.NumericID()] = true
-		ids = append(ids, r.NumericID())
+	for _, repo := range readable {
+		read[repo.NumericID()] = true
+		ids = append(ids, repo.NumericID())
 	}
 	var subjects [][32]byte
-	for _, r := range imp.Released {
-		if read[r.RepoID] {
-			subjects = append(subjects, r.Subject)
+	for _, rel := range imp.Released {
+		if read[rel.RepoID] {
+			subjects = append(subjects, rel.Subject)
 		}
 	}
 	if len(subjects) == 0 {
@@ -356,12 +393,12 @@ func (s *Server) impactReleased(ctx context.Context, sv SignatureServices, imp s
 		byKey[key{rel.RepoID, rel.Subject}] = rel
 	}
 	var rels []heldRelease
-	for _, r := range imp.Released {
-		if rel, ok := byKey[key{r.RepoID, r.Subject}]; ok && read[r.RepoID] {
-			rels = append(rels, heldRelease{Repo: r.Name, Release: rel})
+	for _, ir := range imp.Released {
+		if rel, ok := byKey[key{ir.RepoID, ir.Subject}]; ok && read[ir.RepoID] {
+			rels = append(rels, heldRelease{Repo: ir.Name, Release: rel})
 		}
 	}
-	return s.releaseReps(ctx, sv, rels)
+	return s.releaseReps(ctx, r, sv, rels)
 }
 
 // blockWithdrawals resolves the releases a block's request names for withdrawal (Q-SIG-424), each with the withdrawal's own right

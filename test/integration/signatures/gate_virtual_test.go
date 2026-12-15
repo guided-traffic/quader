@@ -21,8 +21,10 @@ import (
 // files-all's releases list it for her. rita, an administrator, and olga, an auditor who reads every repository's metadata and pulls
 // nothing, preview every item, and z.bin passes for them by files-a's signature: the difference is the path grant alone. The preview of the
 // local files-a asks the same read: pia's counts x.bin and its signature only, sam's, a security-admin who reads nothing of files-a, is
-// empty, rita's and olga's count all five files, and pia's release check of y.bin there is not found (R-SIG-065, R-SIG-070, R-SIG-072,
-// Q-SIG-502, Q-SIG-503, Q-SIG-504). Two locals stand for a local and a remote
+// empty, rita's and olga's count all five files, and pia's release check of y.bin there is not found. The lists of releases ask the same
+// read: rita's release of y.bin in files-a is not in pia's lists while only priv/y.bin holds it, is named pub/y.bin for her once that path
+// holds the same bytes, and, with both paths deleted, stands unnamed in rita's lists alone; the installation's list holds files-all's
+// release for pia (R-SIG-065, R-SIG-070, R-SIG-072, R-SIG-073, Q-SIG-502, Q-SIG-503, Q-SIG-504, Q-SIG-505). Two locals stand for a local and a remote
 // member: whether a member counts for a path is the same question for both classes, and a remote adds an upstream and a fill the
 // assertions do not read. Integration, about 3 s (6 s alone on a loaded host), four files of 16 bytes and two
 // signatures of about 120 bytes.
@@ -147,6 +149,62 @@ func TestR_SIG_065_AVirtualRepositorysPreviewAndReleaseReadAMemberWhereItsPullDo
 		var list struct{ Items []map[string]any }
 		if err := json.Unmarshal(e.call("GET", releases, tokPia, nil, http.StatusOK).Body, &list); err != nil || len(list.Items) != 1 || list.Items[0]["sha256"] != sha(z) {
 			t.Errorf("files-all's releases for pia: %v %v", list.Items, err)
+		}
+	})
+	t.Run("the lists of releases name only a release the caller reads a file of", func(t *testing.T) {
+		sha := hex.EncodeToString(sha256Of(y))
+		// named answers the path of y's release in a list of releases, "" for one listed without a name, absent when not listed.
+		named := func(list, token string) (string, bool) {
+			t.Helper()
+			var page struct{ Items []map[string]any }
+			if err := json.Unmarshal(e.call("GET", list, token, nil, http.StatusOK).Body, &page); err != nil {
+				t.Fatal(err)
+			}
+			for _, it := range page.Items {
+				if it["sha256"] == sha {
+					p, _ := it["path"].(string)
+					return p, true
+				}
+			}
+			return "", false
+		}
+		local := "/api/v1/projects/web/repositories/files-a/signatures/releases"
+		all := "/api/v1/signatures/releases"
+		e.call("POST", local, e.tokRita, map[string]string{"sha256": sha, "reason": "rita reads priv/"}, http.StatusCreated)
+		for _, list := range []string{local, all} {
+			if p, ok := named(list, e.tokRita); !ok || p != "priv/y.bin" {
+				t.Errorf("rita's %s: y's release at %q (listed %v), want priv/y.bin", list, p, ok)
+			}
+			if p, ok := named(list, tokPia); ok {
+				t.Errorf("pia's %s names y's release at %q, a path she does not read", list, p)
+			}
+		}
+		// The same bytes at a path pia reads name the release for her there.
+		e.put(e.tokRita, "web/files-a/pub/y.bin", y)
+		for _, list := range []string{local, all} {
+			if p, ok := named(list, tokPia); !ok || p != "pub/y.bin" {
+				t.Errorf("pia's %s: y's release at %q (listed %v), want pub/y.bin", list, p, ok)
+			}
+		}
+		// A virtual repository's release stands in the installation's list as in its own.
+		var page struct{ Items []map[string]any }
+		if err := json.Unmarshal(e.call("GET", all+"?repository=web/files-all", tokPia, nil, http.StatusOK).Body, &page); err != nil ||
+			len(page.Items) != 1 || page.Items[0]["path"] != "priv/z.bin" {
+			t.Errorf("pia's releases of files-all in the installation's list: %v %v, want z.bin's", page.Items, err)
+		}
+		// A release no stored file holds any more names nothing: it is listed to a caller who reads the repository in full.
+		for _, p := range []string{"pub/y.bin", "priv/y.bin"} {
+			if a := st.Do(e.r, "DELETE", "/files/web/files-a/"+p, e.tokRita, nil); a.Status != http.StatusNoContent && a.Status != http.StatusOK {
+				t.Fatalf("delete %s: %d %s", p, a.Status, a.Body)
+			}
+		}
+		for _, list := range []string{local, all} {
+			if p, ok := named(list, e.tokRita); !ok || p != "" {
+				t.Errorf("rita's %s: y's release at %q (listed %v), want it listed without a path", list, p, ok)
+			}
+			if _, ok := named(list, tokPia); ok {
+				t.Errorf("pia's %s lists y's release, which no file she reads holds", list)
+			}
 		}
 	})
 }

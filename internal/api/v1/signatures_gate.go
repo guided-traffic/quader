@@ -84,56 +84,63 @@ func gateRepository(ctx context.Context, sv SignatureServices, name qname.Repo) 
 }
 
 // readableOf answers those of the repositories the caller reads, in full or in part, or all of them for a holder of
-// content:metadata-read (malware's scope of finds, R-MAL-022).
+// content:metadata-read (malware's scope of finds, R-MAL-022): the read of the releases and the second half of the permission of a
+// release (the triage rule of R-VULN-013). A virtual repository stores no rows of its own, so its read is the repository's read as its
+// listing decides it (Q-SIG-503).
 func (s *Server) readableOf(ctx context.Context, sv SignatureServices, repos []repository.Repository) (context.Context, []repository.Repository, error) {
-	if len(repos) == 0 {
-		return ctx, nil, nil
+	var holders []malware.Holder
+	var virtual []qname.Repo
+	for _, r := range repos {
+		if r.Class == repository.Virtual {
+			virtual = append(virtual, r.Name)
+		} else {
+			holders = append(holders, malware.Holder{RepoID: r.NumericID(), ProjectKey: r.Name.Project, RepoKey: r.Name.Key})
+		}
 	}
-	holders := make([]malware.Holder, len(repos))
-	for i, r := range repos {
-		holders[i] = malware.Holder{RepoID: r.NumericID(), ProjectKey: r.Name.Project, RepoKey: r.Name.Key}
+	read := map[qname.Repo]bool{}
+	if len(holders) > 0 {
+		var sc *malwareScope
+		var err error
+		if ctx, sc, err = s.malwareScopeOf(ctx, MalwareServices{Decider: sv.Decider}, holders); err != nil {
+			return ctx, nil, err
+		}
+		for _, h := range holders {
+			read[qname.Repo{Project: h.ProjectKey, Key: h.RepoKey}] = sc.reads(h.RepoID)
+		}
 	}
-	ctx, sc, err := s.malwareScopeOf(ctx, MalwareServices{Decider: sv.Decider}, holders)
-	if err != nil {
-		return ctx, nil, err
+	if len(virtual) > 0 {
+		var acc *edge.Access
+		var err error
+		if ctx, acc, err = requestHolder(ctx, sv.Decider, virtual...); err != nil {
+			return ctx, nil, err
+		}
+		if acc == nil {
+			return ctx, nil, errNoDecisionPoint()
+		}
+		readable, err := acc.Readable(ctx, virtual)
+		if err != nil {
+			return ctx, nil, err
+		}
+		for _, k := range readable {
+			read[k] = true
+		}
 	}
 	var out []repository.Repository
 	for _, r := range repos {
-		if sc.reads(r.NumericID()) {
+		if read[r.Name] {
 			out = append(out, r)
 		}
 	}
 	return ctx, out, nil
 }
 
-// requireGateRead answers 404 unless the caller reads the repository or holds content:metadata-read: the read of the releases and the
-// second half of the permission of a release (the triage rule of R-VULN-013). A virtual repository stores no rows of its own, so its read
-// is the repository's read as its listing decides it (Q-SIG-503).
+// requireGateRead answers 404 unless the caller reads the repository or holds content:metadata-read (readableOf).
 func (s *Server) requireGateRead(ctx context.Context, sv SignatureServices, repo repository.Repository) (context.Context, error) {
-	var seen bool
-	if repo.Class == repository.Virtual {
-		var acc *edge.Access
-		var err error
-		if ctx, acc, err = requestHolder(ctx, sv.Decider, repo.Name); err != nil {
-			return ctx, err
-		}
-		if acc == nil {
-			return ctx, errNoDecisionPoint()
-		}
-		readable, err := acc.Readable(ctx, []qname.Repo{repo.Name})
-		if err != nil {
-			return ctx, err
-		}
-		seen = len(readable) == 1
-	} else {
-		var readable []repository.Repository
-		var err error
-		if ctx, readable, err = s.readableOf(ctx, sv, []repository.Repository{repo}); err != nil {
-			return ctx, err
-		}
-		seen = len(readable) == 1
+	ctx, readable, err := s.readableOf(ctx, sv, []repository.Repository{repo})
+	if err != nil {
+		return ctx, err
 	}
-	if !seen {
+	if len(readable) != 1 {
 		return ctx, errs.E(errs.NotFound, errs.CodeRepositoryNotFound, "no repository is named "+strconv.Quote(repo.Name.String()))
 	}
 	return ctx, nil
@@ -182,6 +189,17 @@ func (s *Server) gateView(ctx context.Context, r *http.Request, sv SignatureServ
 	g.caller = sync.OnceValues(func() (files.Caller, error) { return s.filesCallerFor(r.WithContext(at), keys...) })
 	g.metadata, err = s.holds(ctx, string(authz.ContentMetadataRead))
 	return ctx, g, err
+}
+
+// readsAll reports whether the caller reads in full every repository whose stored files hold the repository's items: the repository, or
+// each member of a virtual one.
+func (g gateReader) readsAll() bool {
+	for _, h := range releaseHolders(g.repo) {
+		if !g.scope.all[h.NumericID()] {
+			return false
+		}
+	}
+	return true
 }
 
 // gateMembers are the members as the gate takes them.
@@ -359,7 +377,7 @@ func (s *Server) ListSignatureReleases(w http.ResponseWriter, r *http.Request, p
 	}
 	var out gen.SignatureReleaseList
 	if err == nil {
-		out.Items, err = s.releaseReps(ctx, sv, held)
+		out.Items, err = s.releaseReps(ctx, r, sv, held)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -421,13 +439,19 @@ func (s *Server) CreateSignatureRelease(w http.ResponseWriter, r *http.Request, 
 	}
 	var reps []gen.SignatureRelease
 	if err == nil {
-		reps, err = s.releaseReps(ctx, sv, []heldRelease{{Repo: repo.Name, Release: rel}})
+		reps, err = s.releaseReps(ctx, r, sv, []heldRelease{{Repo: repo.Name, Release: rel}})
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	writeJSON(w, r, http.StatusCreated, reps[0])
+	// The check found a file the caller reads; one removed since names the release by nothing.
+	out := releaseRep(repo.Name, rel)
+	out.Format = repo.Format
+	if len(reps) == 1 {
+		out = reps[0]
+	}
+	writeJSON(w, r, http.StatusCreated, out)
 }
 
 // releasable decides whether the repository's gate passes the artifact (R-SIG-070): it judges the stored items with the digest that the
