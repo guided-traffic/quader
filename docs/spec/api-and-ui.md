@@ -10288,7 +10288,11 @@ Priority: **MVP** · Covers: quader-only
 - A short text in a table's cell (a summary, a count with its unit) stands on one line where the other columns have the room for it
   and no row uses that room: a column whose width was set wider than every value of it gives the room back (the check `cramped`,
   [Q-UI-1060](#q-ui-1060--what-a-layout-check-can-hold-of-the-render-sets-blind-spots-and-what-stays-to-the-eye); W-5's grade
-  "3 findings ·" over "0 fixable" at 1,024 px).
+  "3 findings ·" over "0 fixable" at 1,024 px). The data table does so by itself: a declared least width (`TableColumn.width`) holds
+  no more than the column's widest value, in a table of a group the widest of every table's, unless a column prefers the room or the
+  column shows times; the repositories of the project upstream kept 12 rem for **Project** beside "prometheus-community Off" in two
+  lines. The cap shares the room of a table that stands as a table and never keeps one from stacking that stacks at its declared
+  widths: a path that may break anywhere asks for no width, and a WebAssembly artifact's "http_router.wasm" stood broken at 390 px.
 - The renders take a screen at a further width where a list changes its form between the run's three (the start page at 1,100 px,
   the list of every project's repositories at 1,100 and 1,280 px; `widths` of a screen in
   [screens.ts](../../web/e2e/renders/screens.ts)).

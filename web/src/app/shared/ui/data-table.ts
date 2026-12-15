@@ -512,6 +512,7 @@ export class DataTable {
     // A pair of columns stands apart where the table has the room for it, joined where it has not (Q-UI-1708): decided first, and the
     // rest of the measurement is the form's it shows.
     this.choosePair(host, table, heads, region.clientWidth);
+    this.capLeast(table, heads, region.clientWidth);
     table.style.inlineSize = '0px';
     const need = table.getBoundingClientRect().width;
     const least = prefer?.getBoundingClientRect().width ?? 0;
@@ -552,6 +553,46 @@ export class DataTable {
     this.place(host, region, stacked, was);
   }
 
+  /**
+   * A declared least width (`TableColumn.width`) holds no more than the column's widest value (R-UI-173): the header cell's least becomes
+   * the smaller of the two, measured with the table at its widest and the declared least widths left out. Room a column declares and no
+   * value of it uses is the other columns' to share: the list of every project's repositories, filtered to the project upstream, kept
+   * 12 rem for "Upstream" and broke "prometheus-community Off" into two lines beside it (2026-12-15). A table of a group caps each column
+   * by its own values, and the group's least is the widest of them (R-UI-277). A list with a preferring column keeps its declared widths as
+   * sizes (Q-UI-330), and a column of times keeps the room of the widest time it may show (Q-UI-1069, Q-UI-2145): neither is capped.
+   * The cap shares the room of a table that stands as a table; it never makes one that stacks at its declared widths stand as a table: a
+   * path that may break anywhere asks for no width of its own, and a WebAssembly artifact's "http_router.wasm" stood broken in a 136 px
+   * column at 390 px once its neighbour's least was capped (2026-12-15).
+   */
+  private capLeast(table: HTMLElement, heads: readonly HTMLElement[], room: number): void {
+    const columns = untracked(() => this.columns());
+    if (columns.some((c) => c.prefer)) return;
+    const declared = heads.map((th, i) => (th.classList.contains('time-column') ? '' : (columns[i]?.width ?? '')));
+    if (!declared.some((w) => w !== '')) return;
+    heads.forEach((th, i) => {
+      if (declared[i]) th.style.minInlineSize = declared[i]!;
+    });
+    const width = table.style.inlineSize;
+    table.style.inlineSize = '0px';
+    const stacks = this.stack() && table.getBoundingClientRect().width > room + 0.5;
+    table.style.inlineSize = width;
+    if (stacks) return;
+    heads.forEach((th, i) => {
+      if (declared[i]) th.style.minInlineSize = '0px';
+    });
+    table.style.inlineSize = 'max-content';
+    // Read as a table only: a table that stands as blocks keeps its headers in boxes of a pixel, whose width is no column's.
+    const asTable = getComputedStyle(table).display === 'table';
+    const natural = heads.map((th) => (asTable && getComputedStyle(th).display === 'table-cell' ? th.getBoundingClientRect().width : 0));
+    table.style.inlineSize = width;
+    heads.forEach((th, i) => {
+      if (!declared[i]) return;
+      // A hidden column (a pair's other form, a column the narrow list drops) has no width to read: it keeps its declared least.
+      const own = Math.ceil(natural[i]!) - frameOf(th);
+      th.style.minInlineSize = own > 0 ? `min(${declared[i]}, ${own}px)` : declared[i]!;
+    });
+  }
+
   /** The group this table is in (R-UI-277), or null. */
   private groupKey(): string | null {
     return untracked(() => this.group()) || null;
@@ -569,8 +610,9 @@ export class DataTable {
     const was = host.classList.contains('stacked');
     const wasJoined = host.classList.contains('pair-joined');
     host.classList.remove('stacked');
-    const width = table.style.inlineSize;
     const room = region.clientWidth;
+    this.capLeast(table, heads, room);
+    const width = table.style.inlineSize;
     const start = region.getBoundingClientRect().left;
     // One form of the table, as the group lays it out (R-UI-277): each column at the table's least width and at its widest.
     const form = (): { need: number; extents: { min: number; max: number }[] } => {

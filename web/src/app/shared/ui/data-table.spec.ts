@@ -950,6 +950,56 @@ describe('Data tables in a group', () => {
       client.mockRestore();
     }
   });
+
+  // The list of every project's repositories filtered to upstream (2026-12-15): Project declares 12 rem and holds "Upstream" alone. The
+  // table needs 400 px at its declared widths; `room` is the room its region has.
+  async function capped(room: number): Promise<string[]> {
+    @Component({
+      imports: [DataTable],
+      template: `
+        <quader-data-table caption="Repositories" [columns]="columns">
+          <tr><th scope="row">prometheus-community Off</th><td>Upstream</td><td>4 minutes ago</td></tr>
+        </quader-data-table>
+      `,
+    })
+    class Across {
+      readonly columns: readonly TableColumn[] = [
+        { id: 'key', label: 'Repository', width: '13rem' },
+        { id: 'project', label: 'Project', width: '12rem' },
+        { id: 'activity', label: 'Last activity', width: '8rem', narrow: true },
+      ];
+    }
+    // Each column's whole value with its declared least left out: the key 240 px, the project 124; the last activity is hidden (0).
+    const natural = [240, 124, 0];
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const row = this.parentElement;
+      const head = this.tagName === 'TH' && row?.parentElement?.tagName === 'THEAD' ? Array.from(row.children).indexOf(this) : -1;
+      const open = (this as HTMLElement).style?.minInlineSize === '0px' && this.closest('table')?.style.inlineSize === 'max-content';
+      const width = head >= 0 ? (open ? natural[head]! : 200) : this.tagName === 'TABLE' ? 400 : 1000;
+      return { width, height: 10, top: 0, left: 0, right: width, bottom: 10, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    });
+    const client = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => room);
+    try {
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({ imports: [Across] }).compileComponents();
+      const fixture = TestBed.createComponent(Across);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const root = fixture.nativeElement as HTMLElement;
+      return [...root.querySelectorAll<HTMLElement>('thead th')].map((h) => h.style.minInlineSize);
+    } finally {
+      rect.mockRestore();
+      client.mockRestore();
+    }
+  }
+
+  it("R-UI-173 a declared least width holds no more than the column's widest value, so its room goes to the others", async () => {
+    expect(await capped(1000)).toEqual(['min(13rem, 240px)', 'min(12rem, 124px)', '8rem']);
+  });
+
+  it('R-UI-173 a table that stacks at its declared least widths keeps them: the cap shares room, it does not unstack a table', async () => {
+    expect(await capped(300)).toEqual(['13rem', '12rem', '8rem']);
+  });
 });
 
 // A pair of columns shown apart where they fit and joined where they do not (api-and-ui.md Q-UI-1708, the owner's "a" of 2026-12-06):
