@@ -264,6 +264,9 @@ func TestBackupPITR_R_HA_025_R_HA_023_R_HA_054_PointInTimeRestoreOfThePlatformLa
 		if r, err := retrying(func() (reply, error) { return adm.send(http.MethodDelete, filesAddr(bakFiles)+"/"+st.gone.path, nil) }); err != nil || (r.Status != 204 && r.Status != 200) {
 			t.Fatalf("delete %s after t: %v %s", st.gone.path, err, r)
 		}
+		// The delete keeps the file in the repository's trash can (R-STOR-018), which holds its blob; the trash can has no API yet
+		// (R-STOR-022 is P1), so the drill empties it as the load of the backup drill does: the trashed row goes and releases the blob.
+		sql(t, fmt.Sprintf(`DELETE FROM quader.items WHERE kind = 'file' AND trashed_at IS NOT NULL AND path = '%s'`, st.gone.path))
 		// The grace period of the profile is 0s: the collector deletes the blob, and the versioned bucket answers with a delete marker.
 		waitFor(t, "garbage collection to delete the object of "+st.gone.path, 3*time.Minute, 10*time.Second, func() bool {
 			_, _ = adm.send(http.MethodPost, "/api/v1/system/tasks/gc/run", nil)
