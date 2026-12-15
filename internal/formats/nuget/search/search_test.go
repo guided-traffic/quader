@@ -204,7 +204,7 @@ func TestR_NUGET_010_RenderBuildsTheResultDocument(t *testing.T) {
 	h := hit("Acme.Widgets", "1.0.0", "1.1.0-ci.5+sha.abc")
 	h.Latest.Metadata = []byte(`{"title":"T","summary":"S","description":"D","authors":"A, B","tags":["x","y"],"iconUrl":"I","licenseUrl":"L","projectUrl":"P",` +
 		`"packageTypes":[{"name":"DotnetTool","version":""}]}`)
-	b, err := Render("https://t/api/nuget/k/v3/", true, 7, []rows.SearchHit{h})
+	b, err := Render("https://t/api/nuget/k/v3/", nil, true, 7, []rows.SearchHit{h})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,7 +254,7 @@ func TestR_NUGET_010_RenderIsTolerantOfStoredMetadata(t *testing.T) {
 	h := hit("A", "1.0.0")
 	h.Latest.Metadata = []byte(`{"tags":"net json","authors":["A","B"]}`)
 	h.Latest.PackageTypes = nil
-	b, err := Render("f/", false, 1, []rows.SearchHit{h})
+	b, err := Render("f/", nil, false, 1, []rows.SearchHit{h})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -264,14 +264,14 @@ func TestR_NUGET_010_RenderIsTolerantOfStoredMetadata(t *testing.T) {
 		}
 	}
 	h.Latest.Metadata = nil
-	if b, err = Render("f/", false, 1, []rows.SearchHit{h}); err != nil || !strings.Contains(string(b), `"tags":[]`) {
+	if b, err = Render("f/", nil, false, 1, []rows.SearchHit{h}); err != nil || !strings.Contains(string(b), `"tags":[]`) {
 		t.Errorf("%v: %s", err, b)
 	}
-	if b, _ = Render("f/", false, 0, nil); string(b) != `{"totalHits":0,"data":[]}` {
+	if b, _ = Render("f/", nil, false, 0, nil); string(b) != `{"totalHits":0,"data":[]}` {
 		t.Errorf("empty result = %s", b)
 	}
 	h.Latest.Metadata = []byte(`{`)
-	if _, err = Render("f/", false, 1, []rows.SearchHit{h}); err == nil {
+	if _, err = Render("f/", nil, false, 1, []rows.SearchHit{h}); err == nil {
 		t.Error("broken metadata rendered")
 	}
 }

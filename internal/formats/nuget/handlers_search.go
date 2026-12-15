@@ -66,7 +66,7 @@ func (f *Format) handleSearch(ctx context.Context, rq *formats.Request, w http.R
 		}
 	}
 	feed := rq.Host.Links(rq).Registry(servingName(rq)) + FeedSegment + "/"
-	body, err := search.Render(feed, p.SemVer2, total, hits)
+	body, err := search.Render(feed, versionPages(rq), p.SemVer2, total, hits)
 	if err != nil {
 		return err
 	}

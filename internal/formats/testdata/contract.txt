@@ -396,6 +396,7 @@ formats.Limits: alias untrusted.Limits
 formats.LinkBuilder: method Base() string
 formats.LinkBuilder: method ClientName(string) string
 formats.LinkBuilder: method File(qname.Repo, string) string
+formats.LinkBuilder: method Page(string) string
 formats.LinkBuilder: method Path(string) string
 formats.LinkBuilder: method Registry(qname.Repo) string
 formats.LinkBuilder: method Repository() string

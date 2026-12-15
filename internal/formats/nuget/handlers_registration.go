@@ -57,6 +57,7 @@ func (f *Format) serveRegistration(ctx context.Context, rq *formats.Request, w h
 		Hive:    hive,
 		LowerID: lowerID,
 		Paging:  pg,
+		Pages:   versionPages(rq),
 	}
 	repoID := rq.RepoRef().ID
 	vulns, vulnInput, err := registrationVulns(ctx, rq, lowerID, kind)

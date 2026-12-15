@@ -130,8 +130,9 @@ func (m metadata) typeNames(stored []string) []packageType {
 // (R-NUGET-016). The downloads of a stored version are 0 until R-STOR-015 ships; the protocol
 // needs the property, not a value. A hit whose latest version carries what an upstream's
 // result said (rows.Forwarded) renders its owners, verified flag, deprecation, vulnerabilities
-// and total downloads as well.
-func Render(feed string, semVer2 bool, total int, hits []rows.SearchHit) ([]byte, error) {
+// and total downloads as well. pages builds a version's page in Quader, the licenseUrl beside a licence file the feed does not link
+// (Q-NUGET-199).
+func Render(feed string, pages rows.VersionPages, semVer2 bool, total int, hits []rows.SearchHit) ([]byte, error) {
 	hive := feed + hiveLegacy
 	if semVer2 {
 		hive = feed + hiveSemVer2
@@ -153,14 +154,16 @@ func Render(feed string, semVer2 bool, total int, hits []rows.SearchHit) ([]byte
 			PackageTypes: md.typeNames(h.Latest.PackageTypes),
 			Versions:     make([]versionRef, 0, len(h.Listed)),
 		}
-		// A file the latest version embeds within its limits is linked at the feed's own flat container (R-NUGET-024).
-		emb := rows.LinkedOf(h.Latest.Metadata)
-		if emb.Icon != "" {
+		// An icon the latest version embeds within its limits is linked at the feed's own flat container (R-NUGET-024); the licence
+		// follows the registration's rule (rows.LicenseURL, Q-NUGET-199).
+		if rows.LinkedOf(h.Latest.Metadata).Icon != "" {
 			r.IconURL = rows.EmbeddedURL(feed, h.LowerID, h.Latest.LowerVersion, "icon")
 		}
-		if emb.License != "" {
-			r.LicenseURL = rows.EmbeddedURL(feed, h.LowerID, h.Latest.LowerVersion, "license")
+		page := ""
+		if pages != nil {
+			page = pages(h.LowerID, h.Latest.LowerVersion)
 		}
+		r.LicenseURL = rows.LicenseURL(h.Latest.Metadata, md.LicenseURL, rows.EmbeddedURL(feed, h.LowerID, h.Latest.LowerVersion, "license"), page)
 		for _, v := range h.Listed {
 			r.Versions = append(r.Versions, versionRef{ID: hive + h.LowerID + "/" + v.LowerVersion + ".json", Version: v.FullVersion, Downloads: v.Downloads})
 			r.TotalDownloads += v.Downloads

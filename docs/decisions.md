@@ -8597,6 +8597,40 @@ nobody (H-3742). Only a format whose remote caches part of a version on demand i
 **Spec:** [storage.md](spec/storage.md) R-STOR-019, Q-STOR-808; [formats/helm.md](spec/formats/helm.md) R-HELM-012, Q-HELM-41;
 [architecture.md](spec/architecture.md) R-ARCH-008.
 
+### ADR-642 · A protocol answer links a screen of the web interface through the host, on the origin that serves it
+
+**Status:** Decided by the development agent on 2026-12-15 while building LO-43
+([Q-NUGET-199](spec/formats/nuget.md#q-nuget-199--the-registration-and-the-search-link-a-licence-file-quader-does-not-serve-at-the-versions-page))
+— it stands until the owner objects. Built: `LinkBuilder.Page` of [host.go](../internal/formats/host.go), `RequestInfo.UIBaseURL` of
+[context.go](../internal/httpserver/context.go), `WithUIBaseURL` of [clientaddr.go](../internal/httpserver/clientaddr.go).
+
+**Context.** NuGet's registration and search must link a licence file Quader does not serve at the version's page in Quader, and the
+owner's rule of 2026-12-15 sends no client outside Quader. A format knew only the response base URL, while the web interface is the
+default endpoint's alone (Q-EP-13): on a further endpoint that base answers `/ui/` with `404`.
+
+**Decision.** The resolver of every endpoint sets `RequestInfo.UIBaseURL`: on a further endpoint `server.base_url`, everywhere else the
+request's `BaseURL` (a Bastion serves its own pages, ADR-305). `LinkBuilder.Page(route)` answers `<UIBaseURL>/ui/<route>`; the route is
+the screen's address below a locale, its segments escaped by the caller. Both come from the configuration, never from a header of the
+request (outside development without `base_url`, as for `BaseURL`). The addition is a service of the Host and keeps `ContractVersion`.
+
+```mermaid
+flowchart LR
+  R[request] --> E{default endpoint?}
+  E -->|yes, or a Bastion| B[UIBaseURL = BaseURL]
+  E -->|further| S[UIBaseURL = server.base_url]
+  B --> P["Page(route) = UIBaseURL/ui/route"]
+  S --> P
+```
+
+**Consequences.** A format links a screen without knowing endpoints. `/ui/<route>` redirects to the reader's locale. The screen still
+needs the reader's sign-in; a link is no grant.
+
+**Alternatives considered.** The format concatenates `Base()` and `/ui/`: a `404` on every further endpoint. A configuration key of its
+own for the web interface's address: a second name for `server.base_url`.
+
+**Spec:** [formats/nuget.md](spec/formats/nuget.md) R-NUGET-024, Q-NUGET-199; [endpoints.md](spec/endpoints.md) R-EP-005;
+[architecture.md](spec/architecture.md) R-ARCH-009.
+
 ## Identity and authentication
 
 ### ADR-046 · Server-side UI sessions behind an opaque cookie
@@ -16088,7 +16122,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-EP-10](spec/endpoints.md#q-ep-10--credentials-a-further-endpoint-accepts-by-default) | Credentials a further endpoint accepts by default | Decided by the development agent | (b) Service-account tokens bound to the endpoint; no anonymous; no session | [ADR-128](#adr-128--endpoints-one-listener-each-identified-by-the-listener-with-exposure-rules-as-a-ceiling) |
 | [Q-EP-11](spec/endpoints.md#q-ep-11--exposure-on-virtual-repositories-the-addressed-repository-or-its-members) | Exposure on virtual repositories: the addressed repository or its members | Decided by the development agent | (a) Decided on the addressed repository | — |
 | [Q-EP-12](spec/endpoints.md#q-ep-12--whether-administrators-pass-the-exposure-ceiling) | Whether administrators pass the exposure ceiling | Decided by the development agent | (a) No: exposure binds every subject, `content:bypass` included | [ADR-128](#adr-128--endpoints-one-listener-each-identified-by-the-listener-with-exposure-rules-as-a-ceiling) |
-| [Q-EP-13](spec/endpoints.md#q-ep-13--sign-in-and-the-ui-on-further-endpoints) | Sign-in and the UI on further endpoints | Decided by the development agent | (a) The default endpoint only | [ADR-128](#adr-128--endpoints-one-listener-each-identified-by-the-listener-with-exposure-rules-as-a-ceiling) |
+| [Q-EP-13](spec/endpoints.md#q-ep-13--sign-in-and-the-ui-on-further-endpoints) | Sign-in and the UI on further endpoints | Decided by the development agent | (a) The default endpoint only | [ADR-128](#adr-128--endpoints-one-listener-each-identified-by-the-listener-with-exposure-rules-as-a-ceiling), [ADR-642](#adr-642--a-protocol-answer-links-a-screen-of-the-web-interface-through-the-host-on-the-origin-that-serves-it) |
 | [Q-EP-14](spec/endpoints.md#q-ep-14--labels-of-the-tls-series-and-of-the-ops-series) | Labels of the TLS series and of the ops series | Decided by the development agent | (a) `kind`, `listener`, `name`; the listener is `client:<endpoint>` for a further endpoint | [ADR-127](#adr-127--transport-encryption-on-every-connection-quaders-listeners-included) |
 | [Q-EP-15](spec/endpoints.md#q-ep-15--which-forwarded-host-counts-on-an-endpoint) | Which forwarded host counts on an endpoint | Decided by the development agent | (a) Only the header family `server.forwarded_header` selects; no fallback | [ADR-128](#adr-128--endpoints-one-listener-each-identified-by-the-listener-with-exposure-rules-as-a-ceiling) |
 | [Q-EP-16](spec/endpoints.md#q-ep-16--rendering-of-the-endpoint-map-and-of-the-pool-values) | Rendering of the endpoint map and of the pool values | Decided by the development agent | (a) `admin config validate` prints `server.endpoints` as one JSON row; a pool's values are merged key by key over the web values | — |
@@ -17151,10 +17185,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NUGET
 
-157 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
+158 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
 
 <details>
-<summary>Q-NUGET: 157 questions</summary>
+<summary>Q-NUGET: 158 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17315,6 +17349,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-196](spec/formats/nuget.md#q-nuget-196--the-version-page-never-links-the-licence-to-nugets-deprecation-notice) | The version page never links the licence to NuGet's deprecation notice | Decided by the development agent on 2026-12-15 (package SW-38) | (a). | — |
 | [Q-NUGET-197](spec/formats/nuget.md#q-nuget-197--the-tab-upstream-links-a-packages-licence-by-the-version-pages-rule) | The tab Upstream links a package's licence by the version page's rule | Decided by the development agent on 2026-12-15 (package SW-42) | (a). | — |
 | [Q-NUGET-198](spec/formats/nuget.md#q-nuget-198--the-searchs-questions-are-read-by-the-parser-of-their-vectors) | The search's questions are read by the parser of their vectors | Decided by the development agent on 2026-12-15 | the three statements read `tsq` and `tsq_id` with `to_tsquery('simple', …)`: `'00e3f8':*A` becomes `'00e3':*A <-> 'f8':*A`, in its place in the phrase, so the weight and the order hold. | [ADR-619](#adr-619--a-full-text-question-is-read-by-the-parser-of-its-vector) |
+| [Q-NUGET-199](spec/formats/nuget.md#q-nuget-199--the-registration-and-the-search-link-a-licence-file-quader-does-not-serve-at-the-versions-page) | The registration and the search link a licence file Quader does not serve at the version's page | Decided by the development agent on 2026-12-15 (package LO-43) under the owner's rule of 2026-12-15 that no client is sent outside Quader | (a). | [ADR-642](#adr-642--a-protocol-answer-links-a-screen-of-the-web-interface-through-the-host-on-the-origin-that-serves-it) |
 
 </details>
 

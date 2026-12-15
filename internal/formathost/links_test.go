@@ -34,6 +34,15 @@ func TestR_REPO_001_LinksCarryTheProjectOfTheRepository(t *testing.T) {
 	}
 }
 
+// A screen of the web interface is linked on its origin below /ui/, which on a further endpoint is not the response base URL
+// (R-EP-005, Q-EP-13).
+func TestR_EP_005_APageIsLinkedOnTheWebInterfacesOrigin(t *testing.T) {
+	l := linkBuilder{base: "https://packages.example.com", ui: "https://quader.example.com", template: "/api/nuget/{project}/{key}/"}
+	if got, want := l.Page("projects/web/packages/nuget/acme@1.0.0"), "https://quader.example.com/ui/projects/web/packages/nuget/acme@1.0.0"; got != want {
+		t.Errorf("%s, want %s", got, want)
+	}
+}
+
 // The link builder renders the base path of the format: the registry root's /v2/ one for the format that declares it (Q-OCI-4).
 func TestR_ARCH_007_LinksFollowTheBasePathOfTheFormat(t *testing.T) {
 	l := linkBuilder{base: "https://quader.example.com", template: "/v2/{project}/{key}/", key: qname.Repo{Project: "web", Key: "docker"}}

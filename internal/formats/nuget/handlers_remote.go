@@ -380,7 +380,7 @@ func (f *Format) remoteRegistration(ctx context.Context, rq *formats.Request, w 
 					vs = withHeldRegistration(vs, held)
 					return renderRegistration(ctx, registrationRender{
 						feed: feed, hive: hive, lowerID: lowerID, paging: pg, versions: vs, keep: keep, vulns: vulns,
-						kind: kind, lower: lower, upper: upper, version: ver,
+						kind: kind, lower: lower, upper: upper, version: ver, pages: versionPages(rq),
 					})
 				},
 			}, nil
@@ -557,6 +557,9 @@ type registrationRender struct {
 	kind  registrationKind
 	// lower and upper are the bounds of a page, version the URL form of a leaf.
 	lower, upper, version string
+	// pages builds a version's page in Quader for a held version's licence file the feed does not link (Q-NUGET-199); nil where
+	// every version is an upstream's leaf, which names no licence file.
+	pages rows.VersionPages
 }
 
 // renderRegistration renders the index, a page or a leaf of the hive from the versions of an
@@ -574,7 +577,7 @@ func renderRegistration(ctx context.Context, r registrationRender) (body []byte,
 	if len(vs) == 0 {
 		return nil, false, nil
 	}
-	doc := registration.Doc{Feed: r.feed, Hive: r.hive, LowerID: r.lowerID, Paging: r.paging, Extras: extras, UpstreamIDs: true}
+	doc := registration.Doc{Feed: r.feed, Hive: r.hive, LowerID: r.lowerID, Paging: r.paging, Extras: extras, UpstreamIDs: true, Pages: r.pages}
 	if doc.Vulnerabilities, err = r.vulns.byVersion(ctx, vs); err != nil {
 		return nil, false, err
 	}

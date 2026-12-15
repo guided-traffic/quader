@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"strconv"
 
 	"github.com/guided-traffic/quader/internal/qname"
@@ -14,13 +15,16 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/nuget/document"
+	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
 )
 
 // RenderVersion is the version of the rendering of the documents of this format. It is part
 // of every ETag, so a release that must make clients drop the documents they cached raises
 // it (R-NUGET-002, Q-NUGET-9). 3: the service index lists the autocomplete resource
-// (R-NUGET-011), so a client's cached index must not be confirmed by a 304.
-const RenderVersion = 3
+// (R-NUGET-011), so a client's cached index must not be confirmed by a 304. 4: the registration
+// and the search link a licence file the feed does not serve at the version's page in Quader,
+// never at NuGet's deprecation notice (Q-NUGET-199).
+const RenderVersion = 4
 
 // serviceIndexVersion is the "version" member of the service index (R-NUGET-002).
 const serviceIndexVersion = "3.0.0"
@@ -176,6 +180,18 @@ func servingSuffix(rq *formats.Request) string {
 		return cacheSuffix
 	}
 	return ""
+}
+
+// versionPages builds the address of a version's page in the web interface, in the project of the addressed repository
+// (api-and-ui.md R-UI-111: "/ui/projects/<project>/packages/nuget/<id>@<version>"): the licenseUrl the registration and the search
+// send beside a licence file the feed does not link (Q-NUGET-199). It is built on the origin of the web interface the request's
+// endpoint resolved from its configuration (LinkBuilder.Page), never on a header of the request.
+func versionPages(rq *formats.Request) rows.VersionPages {
+	links, project := rq.Host.Links(rq), rq.Addressed().Project
+	return func(lowerID, lowerVersion string) string {
+		return links.Page("projects/" + url.PathEscape(project) + "/packages/" + string(ID) + "/" + url.PathEscape(lowerID) + "@" +
+			url.PathEscape(lowerVersion))
+	}
 }
 
 // servingName is the name a document is served under, in the form of an address: the addressed

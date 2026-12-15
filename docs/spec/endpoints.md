@@ -415,7 +415,10 @@ An endpoint serves only the route families of its `surface`:
   `__Host-` cookies are bound to `server.base_url` (R-AUTH-003, Q-AUTH-2), so a sign-in started on
   another host could not complete there. A further endpoint that lists `ui` stops startup with
   `surface_not_supported`. Session cookies are not evaluated on any endpoint without `ui`
-  (R-EP-010).
+  (R-EP-010). A protocol answer of a further endpoint that links a screen (`LinkBuilder.Page`) names `server.base_url`, never its
+  own base URL ([ADR-642](../decisions.md#adr-642--a-protocol-answer-links-a-screen-of-the-web-interface-through-the-host-on-the-origin-that-serves-it);
+  the subtest `R-EP-005 the web interface is at …` of `TestBaseURL` in [addr_test.go](../../internal/httpserver/addr_test.go), unit,
+  microseconds).
 - **`api` on a further endpoint** serves the management API to token callers. Its content
   operations are subject to the endpoint's exposure (R-EP-014); its capability operations need the
   capability as everywhere. Startup logs a warning that names the endpoint when `api` or

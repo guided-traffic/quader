@@ -9,6 +9,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
 	"github.com/guided-traffic/quader/internal/formats/nuget/version"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
@@ -57,8 +58,8 @@ func (l newestLeaf) about() discover.About {
 	if e.ProjectURL != "" {
 		a.Links = append(a.Links, discover.Link{Kind: discover.LinkHomepage, URL: e.ProjectURL})
 	}
-	// The licence's address by the rule of a stored version's page (licenseLink, Q-NUGET-197): never NuGet's deprecation notice.
-	if u := licenseLink(e.LicenseURL, false); u != "" {
+	// The licence's address by the rule of a stored version's page (rows.LicenseLink, Q-NUGET-197): never NuGet's deprecation notice.
+	if u := rows.LicenseLink(e.LicenseURL, false); u != "" {
 		a.Links = append(a.Links, discover.Link{Kind: discover.LinkLicense, URL: u})
 	}
 	for _, g := range e.DependencyGroups {

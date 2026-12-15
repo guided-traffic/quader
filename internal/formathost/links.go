@@ -16,6 +16,8 @@ import (
 // a format's links come from: nothing reads the Host header.
 type linkBuilder struct {
 	base string
+	// ui is the origin of the web interface (httpserver.RequestInfo.UIBaseURL): base, but server.base_url on a further endpoint.
+	ui string
 	// template is the protocol base path of the request's format (catalog.Facts.ProtocolBasePath).
 	template string
 	key      qname.Repo
@@ -34,13 +36,17 @@ var _ formats.LinkBuilder = linkBuilder{}
 // newLinks builds the links of a request of a format whose protocol base path is template; boundBase is the path its routes lie below
 // on a host bound to one of its repositories, "" for a format whose routes answer there only below template.
 func newLinks(rq *formats.Request, template, boundBase string) linkBuilder {
+	info := httpserver.InfoFrom(rq.Context())
 	return linkBuilder{
-		base:     strings.TrimSuffix(httpserver.InfoFrom(rq.Context()).BaseURL, "/"),
+		base: strings.TrimSuffix(info.BaseURL, "/"), ui: strings.TrimSuffix(info.UIBaseURL, "/"),
 		template: template, key: rq.Repo.Name, bound: rq.Endpoint.Bound && boundBase != "", boundBase: boundBase,
 	}
 }
 
 func (l linkBuilder) Base() string { return l.base }
+
+// Page implements [formats.LinkBuilder]: a screen below the web interface's mount path (webui.MountPath) on its origin.
+func (l linkBuilder) Page(route string) string { return l.ui + "/ui/" + route }
 
 func (l linkBuilder) Registry(serving qname.Repo) string {
 	if l.bound {

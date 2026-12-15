@@ -184,6 +184,45 @@ func TestR_NUGET_024_TheDocumentsLinkTheEmbeddedFiles(t *testing.T) {
 	}
 }
 
+// TestR_NUGET_024_TheDocumentsLinkAnUnservedLicenceFileAtTheVersionsPage: a version whose licence file is outside its limits (no UTF-8
+// text), packed with NuGet's deprecation notice as its licenseUrl, is linked in the registration and the search at its page in Quader,
+// on the origin of the web interface and in the project of the addressed repository, never at the notice (Q-NUGET-199). The kit's
+// Host, a package of a few hundred bytes, milliseconds.
+func TestR_NUGET_024_TheDocumentsLinkAnUnservedLicenceFileAtTheVersionsPage(t *testing.T) {
+	h := newWriteHost(t, formattest.HostOptions{})
+	pushEmbedded(t, h, withMetadata(`<license type="file">LICENSE.txt</license><licenseUrl>`+rows.LicenseDeprecationNotice+`</licenseUrl>`),
+		withEntry("LICENSE.txt", []byte{0xff, 0xfe, 'M', 'I', 'T'}))
+	const page = formattest.DefaultBaseURL + "/ui/projects/it/packages/nuget/acme.widgets@1.2.3"
+	var reg struct {
+		Items []struct {
+			Items []struct {
+				CatalogEntry struct {
+					LicenseURL string `json:"licenseUrl"`
+				} `json:"catalogEntry"`
+			} `json:"items"`
+		} `json:"items"`
+	}
+	r := h.do(t, http.MethodGet, "v3/registration/acme.widgets/index.json")
+	if err := json.Unmarshal(r.Body.Bytes(), &reg); err != nil || len(reg.Items) != 1 || len(reg.Items[0].Items) != 1 {
+		t.Fatalf("registration: %d %v %s", r.Code, err, r.Body.String())
+	}
+	if got := reg.Items[0].Items[0].CatalogEntry.LicenseURL; got != page {
+		t.Errorf("the catalog entry links %q, want %q", got, page)
+	}
+	var search struct {
+		Data []struct {
+			LicenseURL string `json:"licenseUrl"`
+		} `json:"data"`
+	}
+	r = get(t, h.Host, http.MethodGet, "v3/search", func(r *http.Request) { r.URL.RawQuery = "q=widgets" })
+	if err := json.Unmarshal(r.Body.Bytes(), &search); err != nil || len(search.Data) != 1 {
+		t.Fatalf("search: %d %v %s", r.Code, err, r.Body.String())
+	}
+	if got := search.Data[0].LicenseURL; got != page {
+		t.Errorf("the search result links %q, want %q", got, page)
+	}
+}
+
 // seedCached records a version of a remote or a member's repository in the twin the way a cache fill does, with its metadata, and
 // stores its package in the Host and the twin.
 func seedCached(t *testing.T, h *formattest.Host, st *nugettest.Store, repoID int64, opts ...pkgOpt) {

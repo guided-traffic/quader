@@ -220,6 +220,19 @@ func TestBaseURL(t *testing.T) {
 			t.Fatalf("%+v", got)
 		}
 	})
+	t.Run("R-EP-005 the web interface is at the request's base URL, and at server.base_url for a further endpoint", func(t *testing.T) {
+		r, _ := NewResolver(trusted, "https://quader.example.com", extra)
+		if got := r.Resolve(req("10.42.1.7:1", map[string]string{"X-Forwarded-Host": "npm.example.com", "X-Forwarded-Proto": "https"})); got.UIBaseURL != "https://npm.example.com" {
+			t.Fatalf("the default endpoint: %+v", got)
+		}
+		f, _ := NewResolver(nil, "https://packages.example.com", nil, WithUIBaseURL("https://Quader.example.com/"))
+		if got := f.Resolve(req("192.0.2.1:1", nil)); got.BaseURL != "https://packages.example.com" || got.UIBaseURL != "https://quader.example.com" {
+			t.Fatalf("a further endpoint: %+v", got)
+		}
+		if _, err := NewResolver(nil, "", nil, WithUIBaseURL("quader.example.com")); err == nil {
+			t.Fatal("an origin without a scheme was taken")
+		}
+	})
 	t.Run("R-OPS-005 a trailing slash and a default port do not change the origin", func(t *testing.T) {
 		r, _ := NewResolver(nil, "https://Quader.example.com:443/", nil)
 		if got := r.Resolve(req("192.0.2.1:1", nil)); got.BaseURL != "https://quader.example.com" {

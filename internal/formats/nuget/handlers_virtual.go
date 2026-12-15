@@ -212,6 +212,7 @@ func (f *Format) virtualRegistration(ctx context.Context, rq *formats.Request, w
 		Hive:    hive,
 		LowerID: lowerID,
 		Paging:  pg,
+		Pages:   versionPages(rq),
 	}
 	keep := exposes(viewOf(rq), lowerID)
 	vulns, vulnInput, err := registrationVulns(ctx, rq, lowerID, kind)

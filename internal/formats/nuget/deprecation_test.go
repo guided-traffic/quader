@@ -93,7 +93,7 @@ func TestR_NUGET_036_TheRegistrationAndTheSearchServeAStoredVersionsDeprecation(
 	if got := entryOf(d); got != `{"reasons":["Other"]}` {
 		t.Errorf("the upstream's member: %s", got)
 	}
-	doc, err := search.Render("https://q.example/api/nuget/p/r/v3/", true, 1, []rows.SearchHit{{
+	doc, err := search.Render("https://q.example/api/nuget/p/r/v3/", nil, true, 1, []rows.SearchHit{{
 		LowerID: "acme.old", DisplayName: "Acme.Old", Latest: row,
 	}})
 	if err != nil {

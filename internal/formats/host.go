@@ -406,6 +406,11 @@ type LinkBuilder interface {
 	Path(p string) string
 	// File is the /files/ URL of a stored item (downloadUrl).
 	File(repoKey qname.Repo, p string) string
+	// Page is the address of a screen of the web interface, "<ui base>/ui/<route>", for a link a protocol answer hands a person:
+	// route is the screen's address below a locale ("projects/<project>/packages/<format>/<name>@<version>"), its segments escaped by
+	// the caller. The web interface is the default endpoint's alone (Q-EP-13), so on a further endpoint its base is server.base_url;
+	// everywhere else, a Bastion's own pages included, it is Base.
+	Page(route string) string
 }
 
 // RenditionKey identifies a rendered document. The cache is keyed by every field of

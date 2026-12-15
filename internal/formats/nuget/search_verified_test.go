@@ -22,7 +22,7 @@ func TestR_NUGET_010_AReservedIDIsVerified(t *testing.T) {
 	if err := markVerified(t.Context(), st, 7, hits); err != nil {
 		t.Fatal(err)
 	}
-	body, err := search.Render("https://q.example/api/nuget/p/r/v3/", false, 2, hits)
+	body, err := search.Render("https://q.example/api/nuget/p/r/v3/", nil, false, 2, hits)
 	if err != nil {
 		t.Fatal(err)
 	}

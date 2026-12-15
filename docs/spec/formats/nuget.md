@@ -2171,7 +2171,11 @@ Packages may embed an icon, a license file and a README
   read (Q-NUGET-136).
 - Emitted URLs: `iconUrl` and `licenseUrl` in registration and search point at these endpoints when
   the `.nuspec` names the file (an `icon`, a `license` of type `file`) and the verdict says it is within its limits, in place of the
-  legacy addresses the `.nuspec` may carry; a file outside them, and a version without a verdict, keeps the legacy address; the
+  legacy addresses the `.nuspec` may carry. An icon outside them, and one of a version without a verdict, keeps the legacy address; a
+  licence file outside them, or of a version without a verdict, is linked at the version's page in Quader,
+  `<web interface>/ui/projects/<project>/packages/nuget/<lower id>@<lower version>`; beside no licence file `licenseUrl` is the
+  package's, never NuGet's deprecation notice
+  ([Q-NUGET-199](#q-nuget-199--the-registration-and-the-search-link-a-licence-file-quader-does-not-serve-at-the-versions-page)). The
   service index of every class lists `ReadmeUriTemplate/6.13.0` with the `readme` template. Clients probe that template for every
   package they show, so the 404 path MUST be answered from PostgreSQL without touching object storage: what the `.nuspec` names is
   read from `nuget_version.metadata` in one statement (`NuGetEmbeddedNames`), and a version that names none of the asked file is a 404
@@ -2196,7 +2200,9 @@ Acceptance criteria:
   [embedded_test.go](../../../internal/formats/nuget/embedded_test.go)); the verdict of the reading (a PNG, a JPEG, a GIF, a PNG of
   1 MiB and one a byte over, a license that is no UTF-8 text, `TestR_NUGET_024_TheReadingOfAPackageChecksTheLimitsOfItsEmbeddedFiles`)
   and the links of the registration and the search with and without it (`TestR_NUGET_024_TheCatalogEntryLinksAnEmbeddedFileOnlyWithinItsLimits`,
-  `TestR_NUGET_024_AResultLinksAnEmbeddedFileOnlyWithinItsLimits`); the kit's content cases `embedded icon`, `embedded license`
+  `TestR_NUGET_024_AResultLinksAnEmbeddedFileOnlyWithinItsLimits`); the licence's address by the rows of Q-NUGET-199's table
+  (`TestR_NUGET_024_TheCatalogEntryNeverLinksNuGetsDeprecationNotice`, `TestR_NUGET_024_AResultNeverLinksNuGetsDeprecationNotice`) and
+  the version's page through the host (`TestR_NUGET_024_TheDocumentsLinkAnUnservedLicenceFileAtTheVersionsPage`); the kit's content cases `embedded icon`, `embedded license`
   and `embedded readme`. Integration (`nuget`, about a second each): the three files through the PostgreSQL store and the object store,
   local and through a virtual repository (`TestR_NUGET_024_TheEmbeddedFilesThroughTheDataPort`); an icon above 1 MiB not linked by the
   registration and the search after its push (`TestR_NUGET_024_AnIconOutsideItsLimitsIsNotLinked`).
@@ -6760,7 +6766,7 @@ flowchart LR
   V -->|yes| T[embeddedWithinLimits: true]
   V -->|no| F[embeddedWithinLimits: false]
   T --> L[registration and search link the flat container]
-  F --> N[no link, the legacy address stays]
+  F --> N[icon: the legacy address; licence: the version's page, Q-NUGET-199]
 ```
 
 **Applied in the spec:** R-NUGET-024, R-NUGET-005's metadata table, R-NUGET-025. Code: `withinLimits` of
@@ -6826,11 +6832,11 @@ package with nothing but the notice (which nuget.org refuses) shows none.
 | none | the notice | nothing |
 | none | another address | **License**, linked to it |
 
-The documents a client reads are unchanged: the registration and the search send the package's `licenseUrl` except where they link a
-licence file within its limits (R-NUGET-024). NuGet's protocol makes `licenseUrl` optional and says nothing of its value
-([H-3704](#h-3704--a-client-is-linked-to-nugets-deprecation-notice-for-a-licence-file-quader-does-not-link)).
+The registration and the search apply the same table to the documents a client reads, with the version's page in place of the facts
+line's file ([Q-NUGET-199](#q-nuget-199--the-registration-and-the-search-link-a-licence-file-quader-does-not-serve-at-the-versions-page)).
 
-**Applied in the spec:** R-NUGET-038, Q-NUGET-48. Code: `licenseAddress` and `licenseLink` of [view.go](../../../internal/formats/nuget/view.go). Tests:
+**Applied in the spec:** R-NUGET-038, Q-NUGET-48. Code: `licenseAddress` of [view.go](../../../internal/formats/nuget/view.go), `LicenseLink` of
+[license.go](../../../internal/formats/nuget/rows/license.go). Tests:
 `TestR_NUGET_038_TheLicenceIsNeverLinkedToNuGetsDeprecationNotice` (unit, milliseconds).
 
 ### Q-NUGET-197 · The tab Upstream links a package's licence by the version page's rule
@@ -6840,12 +6846,11 @@ objects. **Built.**
 
 Context: R-NUGET-035, [R-CUR-028](../remote-curation.md#r-cur-028--an-opened-package-of-the-tab-upstream-shows-its-documentation-and-the-facts-of-its-newest-version-read-through-and-not-stored).
 The facts of an upstream's package linked the newest registration leaf's `licenseUrl` where the leaf had no `licenseExpression`. A feed
-that serves a packed licence file without its own link (another Quader installation for a file outside its limits, H-3704) answers NuGet's
-deprecation notice there, and the tab linked **License** to it.
+that serves a packed licence file without its own link answers NuGet's deprecation notice there, and the tab linked **License** to it.
 
 | Option | For | Against |
 |---|---|---|
-| **(a) One rule on the server, `licenseLink` of view.go, which the version page and the catalogue's facts both ask; the catalogue asks without a licence file, which a leaf does not name (chosen)** | The notice is dropped in one place for both screens; an expression is linked to its address on both | A leaf's address beside a licence file is linked (nuget.org's licence page, another installation's flat container): the leaf does not say it is a file's |
+| **(a) One rule on the server, `LicenseLink` of rows/license.go, which the version page and the catalogue's facts both ask; the catalogue asks without a licence file, which a leaf does not name (chosen)** | The notice is dropped in one place for both screens; an expression is linked to its address on both | A leaf's address beside a licence file is linked (nuget.org's licence page, another installation's flat container): the leaf does not say it is a file's |
 | (b) The tab drops the notice in the browser | No change of the API | Two copies of one rule; the API answers a link nobody should follow |
 | (c) Drop only the notice and keep the expression unlinked | Smallest change | The tab and the version page differ for the same package |
 
@@ -6859,8 +6864,8 @@ to that file's text, which is the licence.
 | an expression | the notice | the expression, no link |
 | an expression | another address | the expression, linked to it |
 
-**Applied in the spec:** R-NUGET-035, [Q-UI-1340](../api-and-ui.md#q-ui-1340--an-upstream-packages-readme-shows-its-first-24-rem-and-the-versions-follow), H-3704. Code: `licenseLink` of
-[view.go](../../../internal/formats/nuget/view.go), `newestLeaf.about` of [catalogue_about.go](../../../internal/formats/nuget/catalogue_about.go). Tests:
+**Applied in the spec:** R-NUGET-035, [Q-UI-1340](../api-and-ui.md#q-ui-1340--an-upstream-packages-readme-shows-its-first-24-rem-and-the-versions-follow). Code: `LicenseLink` of
+[license.go](../../../internal/formats/nuget/rows/license.go), `newestLeaf.about` of [catalogue_about.go](../../../internal/formats/nuget/catalogue_about.go). Tests:
 `TestR_CUR_028_TheTabUpstreamLinksANuGetLicenceByTheVersionPagesRule` (unit, microseconds).
 
 ### Q-NUGET-198 · The search's questions are read by the parser of their vectors
@@ -6878,6 +6883,50 @@ ID's words (`"contoso 00e3f8"`, no substring of `contoso.00e3f8`) and a field te
 (Q-NUGET-180) are unchanged. **Applied in the spec:** R-NUGET-010. Code: `NuGetSearchCount`, `NuGetSearchPage` and `NuGetSearchScan` of
 [nuget_search.sql](../../../internal/meta/postgres/queries/nuget_search.sql). Tests: `TestR_NUGET_010_IDTokensAndSubstringsMatch`
 (integration `nuget`).
+
+### Q-NUGET-199 · The registration and the search link a licence file Quader does not serve at the version's page
+
+Status: **Decided by the development agent** on 2026-12-15 (package LO-43) under the owner's rule of 2026-12-15 that no client is sent
+outside Quader; it stands until the owner objects. **Built.**
+
+Context: R-NUGET-024. The documents replaced `licenseUrl` by the flat container's link only for a licence file within its limits
+(Q-NUGET-194); for one outside them, or of a version read before the check, they sent what the pack wrote, NuGet's deprecation notice, and
+a client that shows `licenseUrl` linked it. NuGet's protocol makes `licenseUrl` optional and says nothing of its value.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Beside a licence file Quader does not serve, the version's page in Quader; elsewhere Q-NUGET-196's table (chosen)** | The client stays in Quader, on the page that names the file in its details or offers it; one rule with the screens | The page of a version read before the check says nothing of the file until the reindex (Q-NUGET-195); the reader needs a sign-in where the repository is not public |
+| (b) No `licenseUrl` beside such a file | Nothing to build | The client shows no licence at all, where the package has one |
+| (c) The flat container's `…/license`, which answers `404` | One address for every licence file | A link that answers `404`, which Q-NUGET-194 removed |
+| (d) Drop only the notice and keep every other address | Smallest change | A hand-built package's address beside a licence file sends the client outside Quader |
+
+**Choice:** (a). **Rationale:** the version's page is the one place in Quader that says what the package holds as its licence; the page
+is built on the web interface's origin from the configuration, `server.base_url` on a further endpoint, never from a header
+([ADR-642](../../decisions.md#adr-642--a-protocol-answer-links-a-screen-of-the-web-interface-through-the-host-on-the-origin-that-serves-it)).
+The rendition key's `RenderVersion` is raised, so a cached document is rendered anew.
+
+| `license` | the verdict | `licenseUrl` of the registration and the search |
+|---|---|---|
+| file | within its limits | the flat container's `…/license` |
+| file | outside them, or none | the version's page in Quader |
+| expression | — | the package's address, none for the notice |
+| none | — | the package's address, none for the notice |
+
+```mermaid
+flowchart LR
+  F{licence file?} -->|within limits| S[flat container .../license]
+  F -->|outside, or not checked| P["/ui/projects/&lt;project&gt;/packages/nuget/&lt;id&gt;@&lt;version&gt;"]
+  F -->|no file| A{the notice?}
+  A -->|yes| N[no licenseUrl]
+  A -->|no| K[the package's address]
+```
+
+A remote's documents rendered from the upstream's leaves keep the upstream's `licenseUrl` except the notice: a leaf names no licence file.
+
+**Applied in the spec:** R-NUGET-024, Q-NUGET-194, Q-NUGET-196. Code: `LicenseURL` of
+[license.go](../../../internal/formats/nuget/rows/license.go), `versionPages` of [index.go](../../../internal/formats/nuget/index.go).
+Tests: `TestR_NUGET_024_TheCatalogEntryNeverLinksNuGetsDeprecationNotice`, `TestR_NUGET_024_AResultNeverLinksNuGetsDeprecationNotice`,
+`TestR_NUGET_024_TheDocumentsLinkAnUnservedLicenceFileAtTheVersionsPage` (unit, milliseconds).
 
 ## What this does not cover
 
@@ -6908,14 +6957,6 @@ The registration and the search link an icon and a license file when the `.nuspe
 its limits (1 MiB, PNG or JPEG by content, UTF-8 text) is known only when it is read (Q-NUGET-135), so a package whose icon is a GIF or
 larger than 1 MiB gets a link that answers 404, where R-NUGET-024 said the URL is not emitted. Live today; a client shows its default
 icon, as for a missing one.
-
-### H-3704 · A client is linked to NuGet's deprecation notice for a licence file Quader does not link
-
-The registration and the search replace a package's `licenseUrl` by the flat container's link only for a licence file within its limits
-(Q-NUGET-194). For one outside them, or of a version read before the check, they send what the pack wrote, NuGet's deprecation notice, and
-a client that shows `licenseUrl` links it. Neither the version page nor the tab Upstream of a remote reading such a feed shows the link
-(Q-NUGET-196, Q-NUGET-197). Live today for such a version; no data
-leaves Quader. Which client shows it was not checked.
 
 ### H-1682 · No client that asks for the embedded files was run against them
 

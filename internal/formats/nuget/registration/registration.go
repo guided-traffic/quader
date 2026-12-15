@@ -136,6 +136,8 @@ type Doc struct {
 	// UpstreamIDs says the ID of a dependency is judged by the rule of an upstream, which
 	// admits IDs outside ASCII (R-NUGET-003): the documents of a remote repository.
 	UpstreamIDs bool
+	// Pages builds a version's page in Quader, the licenseUrl beside a licence file the feed does not link (Q-NUGET-199).
+	Pages rows.VersionPages
 }
 
 // Visible keeps the versions a hive lists: the SemVer 2.0.0-specific ones only in the
@@ -377,16 +379,18 @@ func (d Doc) entry(v rows.RegistrationVersion) (entry, error) {
 	if l := m.License; l != nil && (l.Type == "" || l.Type == "expression") {
 		e.LicenseExpression = l.Value
 	}
-	// A file the package embeds within its limits is linked at the feed's own flat container (R-NUGET-024): the .nuspec's iconUrl and
-	// licenseUrl are legacy addresses, which a pack writes beside an embedded file (licenseUrl as a link to a deprecation notice), and
-	// give way. A file outside its limits gets no link and keeps the legacy address, if any.
-	emb := rows.LinkedOf(v.Metadata)
-	if emb.Icon != "" {
+	// An icon the package embeds within its limits is linked at the feed's own flat container (R-NUGET-024): the .nuspec's iconUrl is
+	// a legacy address and gives way; an icon outside its limits keeps it, if any. The licence follows rows.LicenseURL: a licence file
+	// within its limits at the flat container, one Quader does not link at the version's page in Quader, never NuGet's deprecation
+	// notice a pack writes beside a licence file (Q-NUGET-199).
+	if rows.LinkedOf(v.Metadata).Icon != "" {
 		e.IconURL = rows.EmbeddedURL(string(d.Feed), d.LowerID, v.LowerVersion, "icon")
 	}
-	if emb.License != "" {
-		e.LicenseURL = rows.EmbeddedURL(string(d.Feed), d.LowerID, v.LowerVersion, "license")
+	page := ""
+	if d.Pages != nil {
+		page = d.Pages(d.LowerID, v.LowerVersion)
 	}
+	e.LicenseURL = rows.LicenseURL(v.Metadata, m.LicenseURL, rows.EmbeddedURL(string(d.Feed), d.LowerID, v.LowerVersion, "license"), page)
 	for _, g := range m.DependencyGroups {
 		dg := dependencyGroup{TargetFramework: g.TargetFramework}
 		for _, dep := range g.Dependencies {

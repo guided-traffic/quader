@@ -68,9 +68,9 @@ func TestR_CUR_028_TheReadmeOfANuGetPackageIsAskedWhereTheTemplateNamesIt(t *tes
 	}
 }
 
-// TestR_CUR_028_TheTabUpstreamLinksANuGetLicenceByTheVersionPagesRule: the newest leaf's licence is linked by licenseLink, the rule of a
-// stored version's page (Q-NUGET-196, Q-NUGET-197): never NuGet's deprecation notice, which a feed serving a packed licence file answers
-// (another installation of Quader for a file outside its limits); an expression keeps the licence service's address, and a feed's link of
+// TestR_CUR_028_TheTabUpstreamLinksANuGetLicenceByTheVersionPagesRule: the newest leaf's licence is linked by rows.LicenseLink, the rule of
+// a stored version's page (Q-NUGET-196, Q-NUGET-197): never NuGet's deprecation notice, which a feed serving a packed licence file without
+// its own link answers; an expression keeps the licence service's address, and a feed's link of
 // a licence file (nuget.org's licence page) stays. Leaves of bytes, microseconds.
 func TestR_CUR_028_TheTabUpstreamLinksANuGetLicenceByTheVersionPagesRule(t *testing.T) {
 	for _, c := range []struct {

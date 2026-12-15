@@ -19,6 +19,9 @@ type Resolver struct {
 	// endpoint, when set, makes the resolver host-aware: it computes the effective
 	// host, the host check and the response base URL of that endpoint (R-EP-003).
 	endpoint *Endpoint
+	// uiBase is the origin of the web interface for an endpoint that does not serve
+	// it (WithUIBaseURL); "" where the request's own base URL serves it.
+	uiBase string
 }
 
 // ForwardedHeader names the one header family the edge rewrites
@@ -57,6 +60,24 @@ func WithForwardedHeader(h ForwardedHeader) ResolverOption {
 func ForEndpoint(e *Endpoint) ResolverOption {
 	return func(r *Resolver) error {
 		r.endpoint = e
+		return nil
+	}
+}
+
+// WithUIBaseURL names the origin of the web interface for the requests of an
+// endpoint that does not serve it, a further endpoint (endpoints.md Q-EP-13): the
+// default endpoint's base URL, server.base_url. Without it a request's web
+// interface is at its own base URL; an empty u keeps that (development only).
+func WithUIBaseURL(u string) ResolverOption {
+	return func(r *Resolver) error {
+		if u == "" {
+			return nil
+		}
+		o, err := normaliseOrigin(u)
+		if err != nil {
+			return err
+		}
+		r.uiBase = o
 		return nil
 	}
 }
@@ -175,6 +196,16 @@ func Peer(req *http.Request) netip.Addr {
 // itself); in every other case the base URL is server.base_url, or, with none
 // configured, derived from the request for development.
 func (r *Resolver) Resolve(req *http.Request) RequestInfo {
+	info := r.resolve(req)
+	info.UIBaseURL = info.BaseURL
+	if r.uiBase != "" {
+		info.UIBaseURL = r.uiBase
+	}
+	return info
+}
+
+// resolve is Resolve without the web interface's origin.
+func (r *Resolver) resolve(req *http.Request) RequestInfo {
 	peer := Peer(req)
 	info := RequestInfo{Peer: peer, Client: peer}
 	trusted := peer.IsValid() && r.isTrusted(peer)

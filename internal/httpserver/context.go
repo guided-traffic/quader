@@ -40,6 +40,11 @@ type RequestInfo struct {
 	// additional base URL, "request" when it was derived from the request
 	// (development only).
 	BaseURLSource string
+	// UIBaseURL is the origin of the web interface, without a trailing slash: the
+	// default endpoint serves it alone (endpoints.md Q-EP-13), so a request of a
+	// further endpoint names server.base_url, and every other request its own
+	// BaseURL. A link a protocol answer hands a person to a screen is built on it.
+	UIBaseURL string
 	// Host is the effective host: the request's own host, or a forwarded host
 	// within the endpoint's host set (R-EP-003). Empty outside an endpoint chain.
 	Host string
