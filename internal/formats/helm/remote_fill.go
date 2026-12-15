@@ -13,11 +13,12 @@ import (
 
 // commitFill records an archive or a provenance file a remote stored (R-HELM-013), so that the screens and the cleanup rules see a
 // remote's versions as a local's and its index lists a stored version as stored: the chart's package row, the version with the archive
-// as its lead, named as the entry writes it and with the entry's chart fields as its attributes, the archive's properties, and the
-// version's row with the stored archive's digest, the repository's revision raised last. An archive whose entry the index no longer
-// holds (it was dropped between the fill of the index and the archive's) keeps the name and the version its file name tells. A
-// provenance file joins its version when the remote holds the archive, as an upload's does (R-HELM-023), and is kept beside it
-// otherwise. A remote claims nothing: a remote's chart is no publish.
+// as its lead, named as the entry writes it and with the entry's chart fields as its attributes and the rows of the runtime and the
+// dependencies they declare (R-HELM-022, as an upload's), the archive's properties, and the version's row with the stored archive's
+// digest, the repository's revision raised last. An archive whose entry the index no longer holds (it was dropped between the fill of
+// the index and the archive's) keeps the name and the version its file name tells. A provenance file joins its version when the remote
+// holds the archive, as an upload's does (R-HELM-023), and is kept beside it otherwise. A remote claims nothing: a remote's chart is no
+// publish.
 func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	a, prov, ok := remoteFile(c.Path.Path)
 	if !ok {
@@ -57,9 +58,14 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	if held != nil {
 		err = c.Packages.LinkItem(ctx, c.Item, held.ID, held.LeadItem == 0)
 	} else {
-		_, err = c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
+		var id formats.VersionID
+		id, err = c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
 			Version: ver, DisplayVersion: a.version, LeadItem: &c.Item, Attributes: facts, CreatedBy: c.Actor,
 		})
+		if err == nil {
+			// The runtime and the dependencies the entry declares, as an upload writes them (R-HELM-022, api-and-ui.md R-API-086).
+			err = st.PutVersionFacts(ctx, tx, int64(id), facts)
+		}
 	}
 	if err != nil {
 		return err

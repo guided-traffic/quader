@@ -134,3 +134,50 @@ func TestR_GO_010_AFillIsStoredAsTheUpstreamSentItOrNotAtAll(t *testing.T) {
 		t.Errorf("the version's row %+v, want the zip's hashes %s %s", row, fx.ZipHash, fx.ModHash)
 	}
 }
+
+// TestR_API_086_ARemotesFillWritesTheRowsOfWhoItDependsOn: the .mod or zip a remote stores gives the version the modules its go.mod
+// requires, handed to the port's PutVersionFacts in the fill's commit as a publish's are (R-GO-020), the .mod's when it creates the
+// version and the zip's when it joins it; so "Used by" and the filter dependsOn read a remote's module at once rather than after the task
+// describe's next run. Unit, a go.mod of a few lines and a zip of a few hundred bytes.
+func TestR_API_086_ARemotesFillWritesTheRowsOfWhoItDependsOn(t *testing.T) {
+	h := remoteHost(kitRemote())
+	ctx := context.Background()
+	v := "v1.0.0"
+	gomod := "module " + kitModule + "\n\ngo 1.24\n\nrequire (\n\tgit.example.com/acme/dep v1.2.0\n\tgit.example.com/acme/far v0.3.0 // indirect\n)\n"
+	requires := func(step string) {
+		t.Helper()
+		vs, _, err := h.Packages().Versions(ctx, h.Ref(), kitModule)
+		if err != nil || len(vs) != 1 {
+			t.Fatalf("after the %s: %+v %v, want the version's row", step, vs, err)
+		}
+		tw := twinOf(h)
+		tw.mu.Lock()
+		fx, ok := tw.facts[int64(vs[0].ID)]
+		tw.mu.Unlock()
+		want := []rows.Require{{Path: "git.example.com/acme/dep", Version: "v1.2.0"}, {Path: "git.example.com/acme/far", Version: "v0.3.0", Indirect: true}}
+		if !ok || !reflect.DeepEqual(fx.Requires, want) {
+			t.Errorf("after the %s PutVersionFacts got %+v (handed: %v), want the go.mod's requirements %+v", step, fx.Requires, ok, want)
+		}
+	}
+	mod := kitPath(kindMod, v)
+	ins, err := inspectFill(h, mod, []byte(gomod))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.Fill(ctx, formats.Path{Path: mod}, mediaMod, []byte(gomod), ins); err != nil {
+		t.Fatal(err)
+	}
+	requires(".mod")
+	twinOf(h).mu.Lock()
+	clear(twinOf(h).facts)
+	twinOf(h).mu.Unlock()
+	zip := kitPath(kindZip, v)
+	zipBytes := moduleZip(kitModule, v, "a", map[string]string{"go.mod": gomod})
+	if ins, err = inspectFill(h, zip, zipBytes); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.Fill(ctx, formats.Path{Path: zip}, mediaZip, zipBytes, ins); err != nil {
+		t.Fatal(err)
+	}
+	requires("zip")
+}

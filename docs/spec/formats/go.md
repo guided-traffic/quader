@@ -799,9 +799,10 @@ Priority: **P1** · Covers: quader-only
 
 Status: **Built** (GO-7): the adapter ([vulnerability.go](../../../internal/formats/go/vulnerability.go)) and OSV's `Go` among the
 default ecosystems ([vulnerabilities.go](../../../internal/config/vulnerabilities.go)), the dependency rows written in the publish's
-transaction and read again by the task describe ([formatdata/go/facts.go](../../../internal/formatdata/go/facts.go)), `DependencyRanges`
+transaction and a remote's fill's ([remote_fill.go](../../../internal/formats/go/remote_fill.go)) and read again by the task describe ([formatdata/go/facts.go](../../../internal/formatdata/go/facts.go)), `DependencyRanges`
 ([dependencies.go](../../../internal/formats/go/dependencies.go)) and `VersionLiner` ([cleanup.go](../../../internal/formats/go/cleanup.go));
-unit `TestR_GO_020_AnAdvisoryNamesAModuleByItsPathAndItsVersionsWithoutV`, `TestR_GO_020_TheExtractorReadsTheRequirementsOfAGoMod`, kit
+unit `TestR_GO_020_AnAdvisoryNamesAModuleByItsPathAndItsVersionsWithoutV`, `TestR_GO_020_TheExtractorReadsTheRequirementsOfAGoMod`,
+`TestR_API_086_ARemotesFillWritesTheRowsOfWhoItDependsOn`, kit
 `TestR_GO_001_R_GO_022_Conformance` (check 11), integration `TestR_GO_021_AnEndpointServesOnlyTheVersionsItsRuleAdmits/R_GO_020_…`.
 
 - **Advisories** (R-VULN-009): `VulnerabilityAdapter` with the OSV ecosystem `Go`; an advisory's package is the module path as written,
@@ -816,6 +817,8 @@ unit `TestR_GO_020_AnAdvisoryNamesAModuleByItsPathAndItsVersionsWithoutV`, `Test
   marked `// indirect` and `""` for the others; `DependencyRanges` answers `RangeHolds` for a candidate of the same path at that version or
   later, as minimal version selection admits it, `RangeOutside` for an earlier one, `RangeUnknown` where either is no canonical version.
   `replace` and `exclude` of a dependency's `go.mod` change nothing: the go command applies them only in the main module [I].
+  A remote's version gets its rows in the fill's commit as a publish's, from the `.mod` that creates it and again from the zip that
+  joins it (R-GO-010).
 - **Cleanup rules** read the order of R-GO-004; `VersionLiner` gives major, minor and patch of the canonical version and the one line `""`
   of a format whose versions form one line (a major version 2 and up is another module path, `…/v2`, so a rule meets it as another
   package); a pre-release and a pseudo-version count in the numbers of their release, `+incompatible` in its version's; a string that is

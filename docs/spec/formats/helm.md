@@ -831,6 +831,7 @@ the rows written at the upload ([hooks.go](../../../internal/formats/helm/hooks.
 ```mermaid
 flowchart LR
   U[upload] --> H[hooks: InsertVersion]
+  RF[remote's fill of an archive] --> H
   H --> F[PutVersionFacts]
   F --> R[package_runtimes: kubernetes kubeVersion]
   F --> D[package_dependencies: name, range]
@@ -849,8 +850,9 @@ flowchart LR
 - **Dependencies** (R-API-086): the `dependencies` of `Chart.yaml` (of `requirements.yaml` where the chart has one) by name with their range;
   `DependencyRanges` answers by Helm's constraint check (Masterminds) for one candidate, `RangeUnknown` for a range the library does not
   read. A dependency's `repository` is shown as written; one at `oci://` or `file://` links to nothing and is no row: it names no chart of
-  a chart repository, so "Used by" of a Helm chart of its name would be wrong. The rows are written by the upload's hook in its
-  transaction and by the task `describe` for a version without them.
+  a chart repository, so "Used by" of a Helm chart of its name would be wrong. The rows are written in the transaction that creates the
+  version, by the upload's hook and by a remote's fill from the index entry's chart fields (R-HELM-013), and by the task `describe` for a
+  version without them.
 - **Images** (Q-HELM-23): the annotation `artifacthub.io/images` (a YAML list of `name` and `image`, at most 64 entries of 512 bytes),
   shown as text on the version's page. It is read out of the stored annotations when the version is described: entries beyond 64, without
   `image`, above 512 bytes or no mapping are counted in `omitted`, a text that is no YAML list sets `invalid`. Quader renders no template, so images a chart names only in its templates are not found, and no

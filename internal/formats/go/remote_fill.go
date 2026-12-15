@@ -126,7 +126,8 @@ func upstreamRefused(c coord, what string, err error) error {
 
 // commitFill records a .zip or .mod a remote stored (R-GO-010), so that the screens and the cleanup rules see a remote's versions as a
 // local's: the version with its first stored file, the zip its lead (FetchLeadFile), the facts of the file the fill read as its
-// attributes (the zip's, once it is stored, over the .mod's), the item's properties, the version's record against the checksum database
+// attributes (the zip's, once it is stored, over the .mod's) and the rows of who it depends on that they declare (R-GO-020, as a
+// publish's), the item's properties, the version's record against the checksum database
 // where it has none (notChecked, R-GO-012), and with the zip the version's row of both h1: hashes. A remote claims nothing: a fill is no
 // publish.
 func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
@@ -150,12 +151,21 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	if err != nil {
 		return err
 	}
+	st, err := portOf(c.Data)
+	if err != nil {
+		return err
+	}
 	i := slices.IndexFunc(live, func(r formats.VersionRow) bool { return r.Version == co.version })
 	switch {
 	case i < 0:
-		if _, err := c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
+		id, err := c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
 			Version: co.version, DisplayVersion: co.version, LeadItem: &c.Item, Attributes: ff.facts, CreatedBy: c.Actor,
-		}); err != nil {
+		})
+		if err != nil {
+			return err
+		}
+		// The modules the version requires are who it depends on, as a publish writes them (R-GO-020, api-and-ui.md R-API-086).
+		if err := st.PutVersionFacts(ctx, tx, int64(id), ff.facts); err != nil {
 			return err
 		}
 	default:
@@ -166,13 +176,12 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 			if err := c.Packages.SetVersionAttributes(ctx, live[i].ID, ff.facts); err != nil {
 				return err
 			}
+			if err := st.PutVersionFacts(ctx, tx, int64(live[i].ID), ff.facts); err != nil {
+				return err
+			}
 		}
 	}
 	if err := c.Packages.SetProperties(ctx, c.Item, ff.props); err != nil {
-		return err
-	}
-	st, err := portOf(c.Data)
-	if err != nil {
 		return err
 	}
 	if err := recordUnchecked(ctx, tx, st, c.Repo.ID, co.module, co.version); err != nil {

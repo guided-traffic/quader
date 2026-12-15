@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"slices"
@@ -16,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/helm/chart"
 	"github.com/guided-traffic/quader/internal/formats/helm/rows"
 )
 
@@ -219,5 +221,40 @@ func TestR_HELM_013_AnArchiveIsHeldToItsEntry(t *testing.T) {
 		if _, err := before(p); errs.KindOf(err) != errs.NotFound {
 			t.Errorf("BeforeArtifact of %s = %v, want 404", p, err)
 		}
+	}
+}
+
+// TestR_API_086_ARemotesFillWritesTheRowsOfWhoItDependsOn: the archive a remote stores gives its new version the runtime and the
+// dependencies its index entry declares, handed to the port's PutVersionFacts in the fill's commit as an upload's are (R-HELM-022), so
+// that "Used by" and the filter dependsOn read a remote's chart at once rather than after the task describe's next run. Unit, an index
+// of one entry and an archive of a few hundred bytes.
+func TestR_API_086_ARemotesFillWritesTheRowsOfWhoItDependsOn(t *testing.T) {
+	ctx := context.Background()
+	e := upstreamEntry{kitChart, kitKept, chartOf(kitChart, kitKept, "deps")}
+	up := kitRemote([]upstreamEntry{e})
+	up.Docs[fileIndex] = []byte(strings.Replace(string(upstreamIndex(e)), "    description: A chart of the kit\n",
+		"    description: A chart of the kit\n    kubeVersion: \">=1.25.0-0\"\n    dependencies:\n    - name: redis\n      version: ^17.0.0\n"+
+			"      repository: https://charts.kit.test/\n", 1))
+	h := remoteHost(up)
+	if err := h.FillUpstream(ctx, fileIndex); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.Fill(ctx, formats.Path{Path: ArchivePath(kitChart, kitKept)}, mediaArchive, e.archive, nil); err != nil {
+		t.Fatalf("the fill of an archive: %v", err)
+	}
+	vs, _, err := h.Packages().Versions(ctx, h.Ref(), kitChart)
+	if err != nil || len(vs) != 1 {
+		t.Fatalf("the chart's versions after the fill: %+v %v", vs, err)
+	}
+	tw := twinOf(h)
+	tw.mu.Lock()
+	facts, ok := tw.facts.charts[int64(vs[0].ID)]
+	tw.mu.Unlock()
+	var m chart.Metadata
+	if !ok || json.Unmarshal(facts, &m) != nil {
+		t.Fatalf("the fill handed no facts of version %d to PutVersionFacts", vs[0].ID)
+	}
+	if m.KubeVersion != ">=1.25.0-0" || len(m.Dependencies) != 1 || m.Dependencies[0].Name != "redis" || m.Dependencies[0].Version != "^17.0.0" {
+		t.Errorf("PutVersionFacts got %s, want the entry's kubeVersion and its dependency redis ^17.0.0", facts)
 	}
 }

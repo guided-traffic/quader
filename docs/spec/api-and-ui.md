@@ -2993,8 +2993,9 @@ reads the format's own stored row where that row is written, in the same transac
 | NuGet | one list (kind `""`), every target framework's group; a range per distinct range | the ID in lower case (`packages.name`) | the push's commit (`nuget_version.metadata`) | the fill's commit (origin `cache`) |
 | Debian | `Pre-Depends`, `Depends`, `Recommends`, `Suggests`, `Enhances`; `Provides` kept as provided names | as written, the architecture qualifier dropped (`python3:any` is `python3`); every alternative of `a \| b` | the upload's commit, from every live file of the version (`deb_binaries`), and again when one of several files goes to the trash, goes for good or is restored | the job `deb-remote-describe` (R-DEB-037) |
 | Ansible Galaxy | one list (kind `""`) | `<namespace>.<name>` in lower case | the publish's commit and the reindex (`ansible_collection_versions`) | the fill's commit |
-| PyPI | one list (kind `""`): every `Requires-Dist` of the version's first file, an extra's and a marker's included; a range per line, `@ <url>` for a direct reference | the name per PEP 503 (`names.Normalize`) | the upload's commit, from the attributes of the version (`package_versions.attributes`) | none yet: the remote is not built ([formats/pypi.md](formats/pypi.md) R-PYPI-023) |
-| Helm | one list (kind `""`): `Chart.yaml`'s `dependencies` (apiVersion v2) or `requirements.yaml`'s (v1), a range per entry; none for a repository `oci://` or `file://` | the chart's name as written; the repository address is not compared | the upload's commit (`PutVersionFacts` of `internal/formatdata/helm`) | none yet: the remote is HELM-4's ([formats/helm.md](formats/helm.md) R-HELM-013) |
+| PyPI | one list (kind `""`): every `Requires-Dist` of the version's first file, an extra's and a marker's included; a range per line, `@ <url>` for a direct reference | the name per PEP 503 (`names.Normalize`) | the upload's commit, from the attributes of the version (`package_versions.attributes`) | the fill's commit, from the core metadata the fill read; a file it read none of writes no row ([formats/pypi.md](formats/pypi.md) R-PYPI-013) |
+| Helm | one list (kind `""`): `Chart.yaml`'s `dependencies` (apiVersion v2) or `requirements.yaml`'s (v1), a range per entry; none for a repository `oci://` or `file://` | the chart's name as written; the repository address is not compared | the upload's commit (`PutVersionFacts` of `internal/formatdata/helm`) | the fill's commit, from the index entry's chart fields ([formats/helm.md](formats/helm.md) R-HELM-013) |
+| Go | `""` and `indirect`: each `require` line of the version's `go.mod`, its version a minimum | the module path as written | the publish's commit (`PutVersionFacts` of `internal/formatdata/go`) | the fill's commit, from the `go.mod` of the `.mod` or the zip ([formats/go.md](formats/go.md) R-GO-010, R-GO-020) |
 | Maven | `compile`, `provided`, `runtime`, `test`, `system`, `import`: the scope of each POM dependency (`compile` for none); the version as written, a property the POM defines resolved, "" for one its parent manages | `groupId:artifactId` as written | the deploy's commit, from the version's facts (`PutVersionFacts` of `internal/formatdata/maven`) | the fill's commit, the same way ([formats/maven.md](formats/maven.md) R-MVN-023) |
 | OCI | none: an image's base image is no dependency the format states; a Helm chart's dependencies name a chart and a repository address, which no stored package matches by its name alone ([H-2221](#h-2221--a-helm-chart-in-an-oci-repository-lists-its-dependencies-as-text)) | — | — | — |
 | generic files, ClamAV definitions | none | — | — | — |
@@ -3036,7 +3037,8 @@ is no path for an earlier release's data.
 
 **The screen** ([Q-UI-1350](#q-ui-1350--used-by-stands-under-the-dependencies-in-their-block),
 [Q-UI-1351](#q-ui-1351--past-50-the-section-says-how-many-more-and-leads-to-the-projects-package-list)): the tab **Details** of a version's
-page shows **Used by** right after **Dependencies**, in npm, NuGet, Debian, Ansible Galaxy and PyPI (an Ansible role has none): one line per
+page shows **Used by** right after **Dependencies**, in every format of the table that names dependencies, a remote's cached version as a
+local's (an Ansible role has none): one line per
 dependent, its name a link to its version that uses the version on the page (else its newest that depends), the version, then each
 relation as the format names it (the kind, the name it asks for where it is a name the package provides, the range muted), and a mark only
 where the range does not hold the version: **other version**, a neutral badge, or **range not read**, muted, each with its sentence on
@@ -3065,6 +3067,9 @@ Acceptance criteria:
   its `NoDependencies` (`TestR_API_086_Check11DependencyRanges` for the check itself); `internal/packages/view`
   (`TestR_API_086_UsedByShowsTheNewestVersionWhoseRangeHoldsThePagesVersion`): the pick and the provided names;
   `internal/app` (`TestR_API_086_EveryFormatWithDependenciesHasItsRangeAndItsSource`): the declaration and the task's readers are one list.
+- Unit, a remote's fill (`internal/formats/helm`, `internal/formats/go`: `TestR_API_086_ARemotesFillWritesTheRowsOfWhoItDependsOn`,
+  milliseconds each): the fill's commit hands the version's facts to the port's `PutVersionFacts`, a Go version's again when its zip
+  joins the `.mod`.
 - Integration (`packages`, `TestR_API_086_UsedByListsThePackagesTheCallerMayReadThatDependOnAPackage`, about 9 s with a replica of the role
   api and one of the role worker): the npm commit writes the rows; the read of a version on the role api, each dependent once by its
   newest version that holds it, else its newest, every relation marked (a range that holds, one that does not, a dist-tag, a pre-release);
