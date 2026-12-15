@@ -19,15 +19,19 @@ import (
 // through files-all, and y.bin is not found. Her preview of files-all examines and names only what she pulls, z.bin of files-b refused; the
 // release check decides as her pull: y.bin's digest is not found, z.bin's is released as missing, after which her pull serves it, and
 // files-all's releases list it for her. rita, an administrator, and olga, an auditor who reads every repository's metadata and pulls
-// nothing, preview every item, and z.bin passes for them by files-a's signature: the difference is the path grant alone (R-SIG-065, R-SIG-070, R-SIG-072, Q-SIG-502, Q-SIG-503). Two locals stand for a local and a remote
+// nothing, preview every item, and z.bin passes for them by files-a's signature: the difference is the path grant alone. The preview of the
+// local files-a asks the same read: pia's counts x.bin and its signature only, sam's, a security-admin who reads nothing of files-a, is
+// empty, rita's and olga's count all five files, and pia's release check of y.bin there is not found (R-SIG-065, R-SIG-070, R-SIG-072,
+// Q-SIG-502, Q-SIG-503, Q-SIG-504). Two locals stand for a local and a remote
 // member: whether a member counts for a path is the same question for both classes, and a remote adds an upstream and a fill the
-// assertions do not read. Integration, about 2 s (6 s alone on a loaded host), four files of 16 bytes and two
+// assertions do not read. Integration, about 3 s (6 s alone on a loaded host), four files of 16 bytes and two
 // signatures of about 120 bytes.
 func TestR_SIG_065_AVirtualRepositorysPreviewAndReleaseReadAMemberWhereItsPullDoes(t *testing.T) {
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "signatures"})
-	rita, pia, olga := st.User("rita"), st.User("pia"), st.User("olga")
+	rita, pia, olga, sam := st.User("rita"), st.User("pia"), st.User("olga"), st.User("sam")
 	st.Bind("admin", rita)
 	st.Bind("security-admin", pia)
+	st.Bind("security-admin", sam)
 	st.Bind("auditor", olga)
 	st.Repository("web/files-a", "local", "generic", `{}`)
 	st.Repository("web/files-b", "local", "generic", `{}`)
@@ -44,6 +48,7 @@ func TestR_SIG_065_AVirtualRepositorysPreviewAndReleaseReadAMemberWhereItsPullDo
 	e.tokRita = st.Token(rita, scope.Scope{Inherit: true, Admin: true})
 	tokPia := st.Token(pia, scope.Scope{Inherit: true, System: []string{"repositories:read-config", "vulnerabilities:triage"}})
 	tokOlga := st.Token(olga, scope.Scope{Inherit: true, System: []string{"repositories:read-config", "content:metadata-read"}})
+	tokSam := st.Token(sam, scope.Scope{Inherit: true, System: []string{"repositories:read-config", "vulnerabilities:triage"}})
 	env := []string{"QUADER_API_RATE_LIMITS_ENABLED=false", "QUADER_JOBS_POLL_INTERVAL=200ms", "QUADER_CLUSTER_EPOCH_POLL_INTERVAL=500ms"}
 	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web1", Env: env})
 	st.Start(t, testenv.ReplicaOptions{Name: "worker1", Role: "worker", Env: env})
@@ -82,27 +87,48 @@ func TestR_SIG_065_AVirtualRepositorysPreviewAndReleaseReadAMemberWhereItsPullDo
 		Refused                   map[string]int
 		Examples                  []struct{ Repository, Path, Reason string }
 	}
-	previewOf := func(token string) preview {
+	previewOf := func(repo, token string) preview {
 		t.Helper()
 		var p preview
-		a := e.call("GET", "/api/v1/projects/web/repositories/files-all/signatures/preview", token, nil, http.StatusOK)
+		a := e.call("GET", "/api/v1/projects/web/repositories/"+repo+"/signatures/preview", token, nil, http.StatusOK)
 		if err := json.Unmarshal(a.Body, &p); err != nil {
 			t.Fatal(err)
 		}
 		return p
 	}
 	t.Run("the preview counts and names what the pull serves the caller", func(t *testing.T) {
-		p := previewOf(tokPia)
+		p := previewOf("files-all", tokPia)
 		if p.Examined != 3 || p.Artifacts != 2 || p.Pass != 1 || p.Refused["missing"] != 1 || len(p.Examples) != 1 ||
 			p.Examples[0].Repository != "web/files-b" || p.Examples[0].Path != "priv/z.bin" || p.Examples[0].Reason != "missing" {
 			t.Errorf("pia's preview: %+v; want 3 examined, 2 artifacts, x.bin passing and files-b's z.bin refused as missing", p)
 		}
 		for who, token := range map[string]string{"rita": e.tokRita, "olga, an auditor": tokOlga} {
-			p = previewOf(token)
+			p = previewOf("files-all", token)
 			if p.Examined != 6 || p.Artifacts != 4 || p.Pass != 3 || p.Refused["missing"] != 1 || len(p.Examples) != 1 || p.Examples[0].Path != "priv/y.bin" {
 				t.Errorf("%s's preview: %+v; want 6 examined, 4 artifacts, 3 passing and y.bin refused as missing", who, p)
 			}
 		}
+	})
+	t.Run("a local repository's preview counts and names what the pull serves the caller", func(t *testing.T) {
+		if a := st.Do(e.r, "GET", "/files/web/files-a/priv/y.bin", tokPia, nil); a.Status != http.StatusNotFound {
+			t.Fatalf("pia's pull of files-a's y.bin: %d, want 404", a.Status)
+		}
+		if p := previewOf("files-a", tokPia); p.Examined != 2 || p.Artifacts != 1 || p.Pass != 1 || len(p.Examples) != 0 {
+			t.Errorf("pia's preview of files-a: %+v; want x.bin and its signature examined, x.bin passing, no example", p)
+		}
+		if p := previewOf("files-a", tokSam); p.Examined != 0 || p.Artifacts != 0 || len(p.Examples) != 0 {
+			t.Errorf("the preview of files-a for sam, who reads none of it: %+v; want the empty answer", p)
+		}
+		for who, token := range map[string]string{"rita": e.tokRita, "olga, an auditor": tokOlga} {
+			if p := previewOf("files-a", token); p.Examined != 5 || p.Artifacts != 3 || p.Pass != 2 || p.Refused["missing"] != 1 ||
+				len(p.Examples) != 1 || p.Examples[0].Path != "priv/y.bin" {
+				t.Errorf("%s's preview of files-a: %+v; want 5 examined, 3 artifacts, 2 passing and y.bin refused as missing", who, p)
+			}
+		}
+		// The release check of files-a judges only what the caller reads, as at files-all (Q-SIG-503).
+		wantStatus(t, e.call("POST", "/api/v1/projects/web/repositories/files-a/signatures/releases", tokPia,
+			map[string]string{"sha256": hex.EncodeToString(sha256Of(y)), "reason": "a file pia cannot read"}, http.StatusNotFound),
+			http.StatusNotFound, `"code":"not_found"`)
 	})
 	t.Run("the release check decides as the pull", func(t *testing.T) {
 		sha := func(b []byte) string { return hex.EncodeToString(sha256Of(b)) }

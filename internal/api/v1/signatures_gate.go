@@ -140,9 +140,10 @@ func (s *Server) requireGateRead(ctx context.Context, sv SignatureServices, repo
 }
 
 // gateReader is a repository's gate as the API judges it for the caller (R-SIG-065): the repository and, for a virtual repository, the
-// members the caller reads in full or in part. A member counts for an item exactly where the caller may read the item's path through the
-// virtual repository, the question the download's gate asks (Files.ReadsThrough), so the preview and a release decide as the pull does
-// (Q-SIG-502, Q-SIG-503). A holder of content:metadata-read pulls nothing; it reads a path where its metadata read admits it.
+// members the caller reads in full or in part. An item counts, and a member counts for it, exactly where the caller may read the item's
+// path through the repository, the question the download asks (Files.ReadsThrough), so the preview and a release of every class decide as
+// the pull does (Q-SIG-502, Q-SIG-503, Q-SIG-504). A holder of content:metadata-read pulls nothing; it reads a path where its metadata read
+// admits it.
 type gateReader struct {
 	repo    repository.Repository
 	gr      sgate.Repo
@@ -212,9 +213,17 @@ func (g gateReader) reads(ctx context.Context, m repository.Repository, path str
 	return g.files.ReadsThrough(ctx, c, g.repo, m, path)
 }
 
-// through answers the members whose attachments a virtual repository's gate reads for an item at the path: those the caller reads the
-// path through it in, as the download's gate (R-SIG-065).
+// through answers the repositories the caller may read the path in through the repository, as the download asks it: of a virtual
+// repository the members whose attachments its gate reads for an item at the path (R-SIG-065), of any other the repository itself or none
+// (Q-SIG-504).
 func (g gateReader) through(ctx context.Context, path string) ([]sgate.Repo, error) {
+	if g.repo.Class != repository.Virtual {
+		ok, err := g.reads(ctx, g.repo, path)
+		if err != nil || !ok {
+			return nil, err
+		}
+		return []sgate.Repo{g.gr}, nil
+	}
 	var out []sgate.Repo
 	for _, m := range g.members {
 		ok, err := g.reads(ctx, m, path)
@@ -228,15 +237,15 @@ func (g gateReader) through(ctx context.Context, path string) ([]sgate.Repo, err
 	return out, nil
 }
 
-// itemView answers the members the gate reads for a stored item of the holder at the path, and whether the caller reads the item at all:
-// through a virtual repository when the holder is among those members, in the repository itself when the caller may read the path there.
+// itemView answers the members the gate reads for a stored item of the holder at the path (none for a repository that is not virtual),
+// and whether the caller reads the item at all: when the holder is among the repositories through answers.
 func (g gateReader) itemView(ctx context.Context, holder int64, path string) ([]sgate.Repo, bool, error) {
-	if g.repo.Class != repository.Virtual {
-		ok, err := g.reads(ctx, g.repo, path)
-		return nil, ok, err
-	}
 	ms, err := g.through(ctx, path)
-	return ms, slices.ContainsFunc(ms, func(m sgate.Repo) bool { return m.ID == holder }), err
+	ok := slices.ContainsFunc(ms, func(m sgate.Repo) bool { return m.ID == holder })
+	if g.repo.Class != repository.Virtual {
+		ms = nil
+	}
+	return ms, ok, err
 }
 
 // ---- the preview (R-SIG-072)
@@ -261,11 +270,9 @@ func (s *Server) PreviewRepositorySignatureGate(w http.ResponseWriter, r *http.R
 	if err == nil {
 		setting.OnlyVerified = true
 		g.gr.Setting = setting
-		req := sgate.PreviewRequest{Repo: g.gr, Members: g.gateMembers(), Limit: sv.PreviewLimit, Deadline: time.Now().Add(previewTime)}
-		if repo.Class == repository.Virtual {
-			req.Through = g.through
-		}
-		p, err = sv.Gate.Preview(ctx, req)
+		p, err = sv.Gate.Preview(ctx, sgate.PreviewRequest{
+			Repo: g.gr, Members: g.gateMembers(), Limit: sv.PreviewLimit, Deadline: time.Now().Add(previewTime), Through: g.through,
+		})
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)

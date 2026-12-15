@@ -216,12 +216,14 @@ right, which reads unsigned images so that it can sign them, audited and counted
 | An administrator (`security-settings:write`) | remove or switch off an anchor, block a signer: the gate refuses at once; change an anchor's material: what only it passed waits for the recomputation (503); add an anchor: it passes after the recomputation | `POST /api/v1/signatures/impact` counts before the change what it makes the gates refuse, by the gate's own decision under the change (R-SIG-071); bounded, so a count beyond `preview_limit` says it is a lower bound ([H-1225](#h-1225--the-impact-of-a-block-of-an-identity-is-a-lower-bound-beyond-the-preview-limit)); the narrowing reaches the Bastions as `content` of every gated repository |
 | The operator | `signatures.enabled: false` switches every gate off ([H-1198](#h-1198--switching-the-signature-checks-off-lifts-every-repositorys-gate)) | the repository's section says so |
 
-**What a caller learns of a virtual repository's gate is what its pull shows.** The gate reads a member's signatures for a path only where
-the caller may read that path through the virtual repository, and the preview and a release ask the same question per stored file
-(R-SIG-065, [Q-SIG-502](../spec/signatures.md#q-sig-502--the-preview-of-a-virtual-repository-reads-a-member-where-the-caller-pulls-through-it),
-Q-SIG-503). Before 2026-12-15 they asked it per member: a holder of `repositories:read-config` with a path grant on a member saw the names,
-counts and verdicts of that member's files outside the grant in the preview, could release such a file, and saw a pass the pull refused; a
-release at any virtual repository answered 404 to every caller. Nothing of that was live (pre-alpha, no installation in use).
+**What a caller learns of a repository's gate is what its pull shows.** The preview and a release judge only the stored files whose path
+the caller may read in the repository, and through a virtual repository a member's signatures for a path only where the caller may read
+that path through it (R-SIG-065, [Q-SIG-502](../spec/signatures.md#q-sig-502--the-preview-of-a-virtual-repository-reads-a-member-where-the-caller-pulls-through-it),
+Q-SIG-503, [Q-SIG-504](../spec/signatures.md#q-sig-504--every-repositorys-preview-counts-only-what-the-caller-may-read)). A holder of
+`repositories:read-config` without a read of the content gets a preview with nothing examined. Before 2026-12-15 a holder of
+`repositories:read-config` saw the names, counts and verdicts of files outside its read in the preview of every class, and of a virtual
+repository saw a pass the pull refused and could release such a file. Nothing of that was live (pre-alpha, no installation in use). The
+lists of releases still name a path the caller may not read ([H-3748](#h-3748--a-list-of-releases-names-a-path-the-caller-may-not-read)).
 
 **What it does when it cannot decide: it refuses.** A signature not checked yet, a trust row not written yet, a remote whose signatures were
 not fetched yet make the request wait up to 25 s from its arrival while that work goes first, then answer `503` with `Retry-After`; nothing is
@@ -511,6 +513,16 @@ many keyless signatures. Live since package 2 of stage 3. A block of a key reads
 identity has no index to read through and reads at most `signatures.gate.preview_limit` signatures that carry an identity, in no order, and
 matches the pattern itself. Beyond the bound the answer says `complete: false` and its counts are lower bounds; the block itself refuses
 every match at once. What makes it real: more than 100,000 keyless signatures of publishers and builds attached in gated repositories.
+
+### H-3748 · A list of releases names a path the caller may not read
+
+Component: the name of a release (R-SIG-073, Q-SIG-424) in the repository's list of releases, `GET /api/v1/signatures/releases` and the
+impact's `released`. Subject: a holder of the triage right who reads a repository in part (a path grant), or a virtual repository and not
+all of its members. Present since releases name their artifact. The lists admit a repository the caller reads in full or in part and name
+each release by a stored file that holds its bytes, chosen among every such file of the repository or of every member of a virtual one,
+whether or not the caller may read its path; the list of refused downloads, the preview and the release check ask the read per path
+(Q-SIG-504). A caller so learns a path, the package and version it classifies to, the digest and the reason of a release another triager
+granted outside its read. What makes it real: two triagers of one repository, one of them limited by a path pattern.
 
 ### H-1229 · A holder of the write right pulls unverified images of a gated OCI repository
 

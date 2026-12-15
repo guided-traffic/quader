@@ -95,8 +95,8 @@ func TestR_SIG_070_AReleasePassesInItsRepositoryAlone(t *testing.T) {
 // by the configuration's anchor, one unsigned and a signature file the verifier read: with any anchor two pass and one is missing,
 // with only the release key's anchor chosen one passes, one is not_chosen and one is missing; the newest refused artifact comes first;
 // a limit below the items answers complete false with lower counts; a virtual repository previews its members' items over their
-// attachments, and for a caller who reads a member in part only the items it reads, each over the members it reads its path in. Unit,
-// milliseconds.
+// attachments, and for a caller who reads a member in part only the items it reads, each over the members it reads its path in; a local
+// repository read in part counts only the items the caller reads, and one read not at all answers the empty preview. Unit, milliseconds.
 func TestR_SIG_072_ThePreviewJudgesTheStoredItemsInBatches(t *testing.T) {
 	st := &fakeStore{
 		files: map[[32]byte]FileState{blobD: FileRead},
@@ -166,6 +166,30 @@ func TestR_SIG_072_ThePreviewJudgesTheStoredItemsInBatches(t *testing.T) {
 	if part.Examined != 3 || part.Artifacts != 2 || part.Pass != 1 || part.Refused[ReasonMissing] != 1 || len(part.Examples) != 1 ||
 		part.Examples[0].Path != "tools/e.bin" || len(st.rowRepos) != 2 || !slices.Equal(st.rowRepos[0], []int64{7, 8}) || !slices.Equal(st.rowRepos[1], []int64{8}) {
 		t.Errorf("a virtual repository read in part: %+v, rows read in %v", part, st.rowRepos)
+	}
+	// A local repository read in part counts and names only the items whose path the caller reads in it, and one read not at all
+	// answers the empty preview (Q-SIG-504).
+	local := func(paths ...string) func(context.Context, string) ([]Repo, error) {
+		return func(_ context.Context, path string) ([]Repo, error) {
+			if slices.Contains(paths, path) {
+				return []Repo{filesInternal}, nil
+			}
+			return nil, nil
+		}
+	}
+	own, err := g.Preview(ctx, PreviewRequest{Repo: filesInternal, Limit: 100, Batch: 2, Through: local("tools/a.bin", "tools/a.bin.asc", "tools/b.bin")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if own.Examined != 3 || own.Artifacts != 2 || own.Pass != 2 || len(own.Examples) != 0 {
+		t.Errorf("a local repository read in part: %+v", own)
+	}
+	none, err := g.Preview(ctx, PreviewRequest{Repo: filesInternal, Limit: 100, Through: local()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if none.Examined != 0 || none.Artifacts != 0 || len(none.Examples) != 0 || !none.Complete {
+		t.Errorf("a local repository read not at all: %+v", none)
 	}
 }
 

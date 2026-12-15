@@ -24442,9 +24442,11 @@ paths:
       description: |
         The preview before the gate is switched on (R-SIG-072): the gate applied to the repository's stored items as if
         `signatures.onlyVerified` were on, with the anchors of `anchors` (the stored `signatures.anchors` when the parameter is
-        absent; present and empty: any anchor), the formats' classification and the decision of R-SIG-062, without the wait. A remote
-        repository previews its cache, a virtual repository the items of its members whose path the caller may read through it, each
-        over the members the caller reads that path in, as the caller's download would judge it (Q-SIG-502). It reads at most
+        absent; present and empty: any anchor), the formats' classification and the decision of R-SIG-062, without the wait. It
+        counts and names only the stored items whose path the caller may read in the repository, as the caller's download would judge
+        them; a caller who reads none gets an answer with nothing examined (Q-SIG-504). A remote repository previews its cache, a
+        virtual repository the items of its members whose path the caller may read through it, each over the members the caller reads
+        that path in (Q-SIG-502). It reads at most
         `signatures.gate.preview_limit` items or for 10 s; beyond either `complete` is false and the counts are lower bounds.
         `examples` are up to 20 refused artifacts, the newest first. A reference that names no anchor in force matches nothing (fail
         closed). `422 not_applicable` on a Debian repository and a system repository of `upstream`, `409 signatures_not_enabled`

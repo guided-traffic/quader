@@ -3513,16 +3513,17 @@ both walks end on the two answers (`errs.IsMemberMiss` and `errs.IsMemberFailure
 (`TestR_SIG_065_EachGateJudgesInItsViewAndScope`): the integration test of npm with the private Sigstore is not written
 ([Q-SIG-141](#q-sig-141--the-integration-area-tests-the-gate-through-files-the-rest-at-the-unit-tier)). A path grant on a member is held
 against the pull by integration (area `signatures`,
-`TestR_SIG_065_AVirtualRepositorysPreviewAndReleaseReadAMemberWhereItsPullDoes`, about 2 s, files of 16 bytes and two OpenPGP signatures
+`TestR_SIG_065_AVirtualRepositorysPreviewAndReleaseReadAMemberWhereItsPullDoes`, about 3 s, files of 16 bytes and two OpenPGP signatures
 the test makes): a gated virtual repository over two local members, a caller who reads one of them only under `pub/**`; her pull, her
-preview and her release check agree on every file, and an administrator's and an auditor's preview of the same repository count what the
-grant hides.
+preview and her release check agree on every file, of the virtual repository and of the local member, and an administrator's and an
+auditor's preview of the same repository count what the grant hides; a holder of `repositories:read-config` who reads none of the member
+previews it empty (Q-SIG-504).
 
 | What the caller asks of a virtual repository | A member counts for an item where | Code |
 |---|---|---|
 | The pull (`/files/` and every format's protocol) | the caller may read the item's path through the virtual repository in that member | `gateMembers` of [download.go](../../internal/files/download.go), `readableMembers` of [signature_gate.go](../../internal/formathost/signature_gate.go) |
 | The version page (R-SIG-027) | the caller reads every path of the version through it; a path pattern names packages, never a version or a file of one ([Q-AUTHZ-255](authorization.md#q-authz-255--path-patterns-name-packages-and-folders-never-a-version-a-version-is-decided-as-its-package-and-a-pattern-inside-a-package-is-refused)), so every file of a version reads alike and the page counts the pull's members | `attachedMembers` of [signatures_views.go](../../internal/api/v1/signatures_views.go) |
-| The preview (R-SIG-072) and a release (R-SIG-070) | as for the pull; an item the caller cannot pull is neither counted nor named | `gateReader` of [signatures_gate.go](../../internal/api/v1/signatures_gate.go) |
+| The preview (R-SIG-072) and a release (R-SIG-070) | as for the pull; an item the caller cannot pull is neither counted nor named, in a repository of any class ([Q-SIG-504](#q-sig-504--every-repositorys-preview-counts-only-what-the-caller-may-read)) | `gateReader` of [signatures_gate.go](../../internal/api/v1/signatures_gate.go) |
 
 Acceptance criteria:
 
@@ -3920,8 +3921,11 @@ from locking a team out.
   R-SIG-062, without the wait. It answers `{"examined", "complete", "artifacts", "pass", "pending", "refused": {"missing", "untrusted",
   "notChosen", "invalid", "blocked", "notChecked"}, "examples": [{"path", "package", "version", "reason"}]}`, with at most 20 examples, the
   newest first. It reads at most `signatures.gate.preview_limit` items or for 10 s, else `complete: false`.
-- A virtual repository previews its own gate over the items of its members whose path the caller may read through it, each judged over the
-  members the caller reads that path in, as the caller's pull would judge it
+- **It is never looser than a pull:** of every class it counts and names only the stored items whose path the caller may read in the
+  repository; a caller who reads none gets the answer with nothing examined, not a refusal, so a configurator without a read of the content
+  still sees that the gate exists and what it would require
+  ([Q-SIG-504](#q-sig-504--every-repositorys-preview-counts-only-what-the-caller-may-read)). A virtual repository previews its own gate over
+  the items of its members whose path the caller may read through it, each judged over the members the caller reads that path in
   ([Q-SIG-502](#q-sig-502--the-preview-of-a-virtual-repository-reads-a-member-where-the-caller-pulls-through-it)); a remote its cache (what it
   has not stored, it does not know).
 - Permission: whoever may change the member: `repositories:read-config`, or the project's Owner.
@@ -3936,14 +3940,16 @@ are the newest refused artifacts among those read, by the item's id, not by a re
 the preview as at the download; a Debian repository and a system repository of `upstream` answer `422 not_applicable`, the signatures off
 `409 signatures_not_enabled`; `examples` name the holding repository (a member, for a virtual one). A preview of a remote's fetch state is
 tested at the unit tier, as the download's (Q-SIG-141): the revisit Q-SIG-141 names is not taken, because it needs a Sigstore or a CA of the
-test in the integration area. A virtual repository's preview for a caller with a path grant on a member is held against the pull by
-R-SIG-065's integration case (Q-SIG-502); `examined` counts the items the caller reads, and the limit bounds the items read.
+test in the integration area. The caller's read is one question for every class (`PreviewRequest.Through`, `gateReader.through`): a
+virtual repository's preview for a caller with a path grant on a member, and a local repository's for one with a path grant and for one
+without a read, are held against the pull by R-SIG-065's integration case (Q-SIG-502, Q-SIG-504); `examined` counts the items the caller
+reads, and the limit bounds the items read.
 
 Acceptance criteria:
 
 - Unit (`internal/signatures/gate`, milliseconds): batches, chosen anchors, a signature file that passes as it is, examples newest first, the
-  limit, and a virtual repository read in part: only the items the caller reads, each over the members it reads their path in
-  (`TestR_SIG_072_ThePreviewJudgesTheStoredItemsInBatches`).
+  limit, a virtual repository read in part: only the items the caller reads, each over the members it reads their path in, and a local
+  repository read in part and not at all (`TestR_SIG_072_ThePreviewJudgesTheStoredItemsInBatches`).
 - Integration (area `signatures`, in `TestR_SIG_070_…`, about 1 s): the preview of `files-internal` with files signed by the release key, one
   also by a second key, a released one and an unsigned one answers 3 passing and 1 `missing` with any anchor, and 2 passing, 1 `notChosen`
   and 1 `missing` with only the second key's anchor chosen.
@@ -8188,7 +8194,8 @@ reads a member for a path only where she may read that path through the virtual 
 
 **Choice:** (a). **Rationale:** the pull is the reference (R-SIG-065): the preview says what a download would do for the caller who asks,
 and shows no path the caller cannot read. The auditor reads every repository's metadata (Q-AUTHZ-172), so its preview stays whole.
-**Applied in the spec:** R-SIG-065, R-SIG-072. Code: `gateReader` of [signatures_gate.go](../../internal/api/v1/signatures_gate.go),
+**Applied in the spec:** R-SIG-065, R-SIG-072. Extended to every class by
+[Q-SIG-504](#q-sig-504--every-repositorys-preview-counts-only-what-the-caller-may-read). Code: `gateReader` of [signatures_gate.go](../../internal/api/v1/signatures_gate.go),
 `PreviewRequest.Through` of [gate/preview.go](../../internal/signatures/gate/preview.go).
 
 ### Q-SIG-503 · A release judges the stored files of the artifact that the caller reads
@@ -8208,6 +8215,27 @@ artifact her pull refuses.
 
 **Choice:** (a). **Rationale:** a release is the exception to a verdict the caller sees, so it is decided on the files and members the
 caller's pull reads; the bound keeps one request small. **Applied in the spec:** R-SIG-065, R-SIG-070, Q-SIG-198.
+
+### Q-SIG-504 · Every repository's preview counts only what the caller may read
+
+Status: **Decided by the development agent on 2026-12-15** in building package LO-129; it stands until the owner objects.
+
+Context: Q-SIG-502 made a virtual repository's preview ask the pull's question per item; a local or remote repository's preview still
+judged every stored item. Measured on R-SIG-065's case extended to `files-a` (local, area `signatures`): a security-admin who reads
+`files-a` only under `pub/**`, and one with `repositories:read-config` and no read of it at all, both got 5 items examined, 3 artifacts,
+2 passing and `priv/y.bin` as the example, a path their pull answers 404 for. A release of `files-a` and its version page already asked the
+read per path (Q-SIG-503; the page reads each file as the items API does).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Every class asks the pull's read per item; a caller who reads nothing gets the empty answer, not a refusal (chosen) | `Through` answers the repository itself or none for a class that is not virtual | One rule and one code path for every class: the preview is never looser than a pull; a configurator without a read still sees that the gate exists and what it would require | A question per item; a configurator who reads nothing cannot judge the gate's effect on the content |
+| (b) Counts without names or example for a caller without a read | | The configurator sees the scale of the effect | Discloses how many items and verdicts there are, which the pull withholds |
+| (c) No change, recorded as a gap | | | "Never looser than a pull" stays false for local and remote repositories |
+
+**Choice:** (a). **Rationale:** the pull is the reference (R-SIG-065) for every class, and the counts of (b) are content the caller's read
+withholds. A writer who must judge the effect on the content asks for a read of it. **Applied in the spec:** R-SIG-065, R-SIG-072. Code:
+`gateReader.through` of [signatures_gate.go](../../internal/api/v1/signatures_gate.go), `PreviewRequest.Through` of
+[gate/preview.go](../../internal/signatures/gate/preview.go).
 
 ## What this does not cover
 

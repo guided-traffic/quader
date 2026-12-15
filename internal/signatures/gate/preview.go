@@ -34,9 +34,10 @@ type PreviewRequest struct {
 	Deadline time.Time
 	// Batch is the items one read takes; zero is previewBatch.
 	Batch int
-	// Through, for a virtual Repo, answers the members whose attachments its gate reads for an item at the path: those the caller may
-	// read the path through Repo in, as the download's gate reads them (R-SIG-065, Q-SIG-502). An item whose holder is not among them is
-	// one the caller cannot pull through Repo: it is read and neither examined nor counted. Nil judges every item over Members.
+	// Through answers the repositories the caller may read the path in through Repo, as the download asks it: of a virtual Repo the
+	// members, whose attachments its gate then reads for the item (R-SIG-065, Q-SIG-502); of any other Repo itself, or none (Q-SIG-504).
+	// An item whose holder is not among them is one the caller cannot pull through Repo: it is read and neither examined nor counted. Nil
+	// judges every item over Members.
 	Through func(ctx context.Context, path string) ([]Repo, error)
 }
 
@@ -68,7 +69,8 @@ const (
 )
 
 // Preview judges the repository's stored items as Assess does, batch by batch: a remote judges its cache, a virtual repository the items
-// of its members the request names, each over the members Through answers for its path (R-SIG-072, Q-SIG-502).
+// of its members the request names, each over the members Through answers for its path; of every class only the items Through admits
+// (R-SIG-072, Q-SIG-502, Q-SIG-504).
 func (g *Gate) Preview(ctx context.Context, req PreviewRequest) (Preview, error) {
 	p := Preview{Refused: map[Reason]int{}, Complete: true}
 	holders := map[int64]Repo{req.Repo.ID: req.Repo}
@@ -160,11 +162,13 @@ type previewGroup struct {
 }
 
 // previewGroups parts a batch by the members the gate reads for each item (PreviewRequest.Through), in the order the items came, and
-// leaves out an item whose holder the caller does not read the path in; without Through, one group of every item over Members.
+// leaves out an item whose holder the caller does not read the path in; without Through, one group of every item over Members. A
+// repository that is not virtual reads no members: its items form one group.
 func previewGroups(ctx context.Context, req PreviewRequest, holders map[int64]Repo, items []StoredItem) ([]previewGroup, error) {
-	if req.Through == nil || req.Repo.Class != "virtual" {
+	if req.Through == nil {
 		return []previewGroup{{members: req.Members, items: items}}, nil
 	}
+	virtual := req.Repo.Class == "virtual"
 	byPath := map[string][]Repo{}
 	at := map[string]int{}
 	var out []previewGroup
@@ -179,6 +183,9 @@ func previewGroups(ctx context.Context, req PreviewRequest, holders map[int64]Re
 		}
 		if !slices.ContainsFunc(ms, func(m Repo) bool { return m.ID == holders[it.RepoID].ID }) {
 			continue
+		}
+		if !virtual {
+			ms = req.Members
 		}
 		key := memberKey(ms)
 		i, seen := at[key]

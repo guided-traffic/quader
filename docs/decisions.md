@@ -18074,10 +18074,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-254 questions on [spec/signatures.md](spec/signatures.md).
+255 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 254 questions</summary>
+<summary>Q-SIG: 255 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18335,6 +18335,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-501](spec/signatures.md#q-sig-501--the-fetch-of-a-remotes-signatures-ignores-the-signal-mirror_yield) | The fetch of a remote's signatures ignores the signal `mirror_yield` | Decided by the development agent on 2026-12-15 in building package SW-50 | (a) The fetch's requests ignore the signal: it neither holds them back nor pre-empts them | [ADR-617](#adr-617--the-fetch-of-a-remotes-signatures-ignores-the-signal-mirror_yield) |
 | [Q-SIG-502](spec/signatures.md#q-sig-502--the-preview-of-a-virtual-repository-reads-a-member-where-the-caller-pulls-through-it) | The preview of a virtual repository reads a member where the caller pulls through it | Decided by the development agent on 2026-12-15 in building package LO-5 | (a) An item counts where the caller may read its path through the virtual repository in its holder, judged over the members the caller reads that path in; a holder of `content:metadata-read`, who pulls nothing, reads a path where its metadata read admits it | — |
 | [Q-SIG-503](spec/signatures.md#q-sig-503--a-release-judges-the-stored-files-of-the-artifact-that-the-caller-reads) | A release judges the stored files of the artifact that the caller reads | Decided by the development agent on 2026-12-15 in building package LO-5 | (a) A virtual repository's read is its read as its listing decides it; the release judges the stored files with the digest that the caller reads (through a virtual repository: whose path the caller may read through it), each as the caller's pull judges it, at most 100; the first that does not pass gives the reason, none read answers 404 `not_found` | — |
+| [Q-SIG-504](spec/signatures.md#q-sig-504--every-repositorys-preview-counts-only-what-the-caller-may-read) | Every repository's preview counts only what the caller may read | Decided by the development agent on 2026-12-15 in building package LO-129 | (a) Every class asks the pull's read per item; a caller who reads nothing gets the empty answer, not a refusal | — |
 
 </details>
 
