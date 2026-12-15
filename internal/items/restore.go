@@ -448,7 +448,8 @@ func (s *Store) clearPath(ctx context.Context, tx meta.Tx, qs *q.Queries, spec R
 	case !spec.Overwrite:
 		return refuse(RestoreOccupied, "Another file holds the path and overwrite is false.")
 	}
-	w := who{actor: spec.Actor, source: spec.Source, endpoint: spec.Endpoint, root: path}
+	// The occupant's removal is a person's overwrite: journaled as a removal, so a replay withholds it before it lifts the restore (Q-STOR-800).
+	w := who{actor: spec.Actor, source: spec.Source, endpoint: spec.Endpoint, root: path, journal: !spec.replay && s.journals(repo, true)}
 	if trash, err := trashFor(ctx, qs, repo, true); err != nil {
 		return err
 	} else if trash {

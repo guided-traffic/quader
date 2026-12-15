@@ -259,20 +259,21 @@ func (s *Store) trashRows(ctx context.Context, qs *q.Queries, repo RepoRef, op *
 
 // trashReplaced keeps the content an overwrite replaces as an entry of its own (Q-STOR-746): a trashed copy of the live row with its
 // properties, in an operation of the cause overwrite, before the row's content is replaced in place.
-func (s *Store) trashReplaced(ctx context.Context, qs *q.Queries, repo RepoRef, id int64, path string, actor audit.Actor) error {
+// It returns the operation's id.
+func (s *Store) trashReplaced(ctx context.Context, qs *q.Queries, repo RepoRef, id int64, path string, actor audit.Actor) (string, error) {
 	op := newTrashOp(repo, path, CauseOverwrite, actor)
 	if err := op.ensure(ctx, qs); err != nil {
-		return err
+		return "", err
 	}
 	rows, err := qs.InsertTrashedCopy(ctx, q.InsertTrashedCopyParams{ID: id, Actor: actorID(actor), Operation: op.id})
 	if err != nil || len(rows) != 1 {
-		return err
+		return "", err
 	}
 	if err := qs.CopyPropertiesToTrashedCopy(ctx, q.CopyPropertiesToTrashedCopyParams{ToID: rows[0].ID, FromID: id}); err != nil {
-		return err
+		return "", err
 	}
 	pkg, ver := s.unitOf(repo.Format, []string{path})
-	return qs.AddToTrashOperation(ctx, q.AddToTrashOperationParams{ID: op.id, Pkg: pkg, Ver: ver, N: 1, Bytes: rows[0].Size.Int64})
+	return op.id, qs.AddToTrashOperation(ctx, q.AddToTrashOperationParams{ID: op.id, Pkg: pkg, Ver: ver, N: 1, Bytes: rows[0].Size.Int64})
 }
 
 // purgeBatch is the number of trashed items one transaction of the purge removes; purgeOperations the number of expired operations one

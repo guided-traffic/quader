@@ -472,7 +472,7 @@ The mechanisms of this page add:
 - [H-37](../spec/ha-and-helm.md#h-37--a-database-restore-revives-revoked-credentials-and-removed-grants): a database restore revives revoked credentials and removed grants where the journal does not reach.
 - [H-50](../spec/formats/nuget.md#h-50--a-restore-revives-nuget-versions-deleted-after-the-backups-snapshot-and-can-free-lost-version-numbers): a restore revives NuGet versions deleted after the backup's snapshot and can free lost version numbers.
 - [H-51](../spec/formats/npm.md#h-51--a-restore-reverts-npm-metadata-changes-made-after-the-backups-snapshot): a restore reverts npm metadata changes made after the backup's snapshot.
-- [H-3672](../spec/storage.md#h-3672--an-overwrite-and-a-removal-a-replay-could-not-take-come-back-with-a-restore): a restore serves again what an overwrite after the backup's snapshot replaced, and a removal whose entry the replay's hooks refuse.
+- [H-3672](../spec/storage.md#h-3672--a-removal-of-a-version-too-large-for-one-journal-entry-comes-back-with-a-restore): a restore serves again a removed version too large for one journal entry.
 - [H-585](nuget-publish.md#h-585--a-forged-nuget-journal-entry-takes-a-version-number-out-of-use-for-good): a forged NuGet journal entry takes a version number out of use for good.
 - [H-553](../spec/backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential): a journal object can be overwritten with the runtime credential.
 - [H-554](../spec/backup-and-restore.md#h-554--a-compromised-backup-pod-can-hold-garbage-collection): a compromised backup pod can hold garbage collection.

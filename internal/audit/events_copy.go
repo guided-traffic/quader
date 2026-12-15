@@ -2,7 +2,9 @@ package audit
 
 // The events of a copy and a move between repositories (storage.md R-STOR-019, operations-and-observability.md R-OPS-037): one per file,
 // in the operation's transaction. The event's repository and path are the source's, the filter subject; the data names both ends,
-// because a webhook delivery carries the data and not the columns. A move records artifact.moved and no artifact.deleted.
+// because a webhook delivery carries the data and not the columns. A move records artifact.moved and no artifact.deleted. Both carry the
+// revocation flag with an optional entry: the item store journals the content a copy's overwrite replaced in the target on the file's
+// event (storage.md Q-STOR-800).
 const (
 	EventArtifactCopied = "artifact.copied"
 	EventArtifactMoved  = "artifact.moved"
@@ -18,6 +20,10 @@ const copySchema = `{"type":"object","properties":{` +
 	`"required":["source","target","sha256","size"],"additionalProperties":false}`
 
 func init() {
-	Register(EventType{Name: EventArtifactCopied, Category: CategoryContent, Mode: Transactional, Webhook: true, Schema: copySchema})
-	Register(EventType{Name: EventArtifactMoved, Category: CategoryContent, Mode: Transactional, Webhook: true, Schema: copySchema})
+	for _, name := range []string{EventArtifactCopied, EventArtifactMoved} {
+		Register(EventType{
+			Name: name, Category: CategoryContent, Mode: Transactional, Webhook: true, Journal: JournalRevocation, Entry: EntryOptional,
+			Schema: copySchema,
+		})
+	}
 }

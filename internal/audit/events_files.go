@@ -9,6 +9,8 @@ package audit
 // trash, the files of a batch riding as the entry of its last event, so a
 // backup's replay withholds what was removed after its snapshot and lifts that
 // again for what was restored; every other producer writes them without one.
+// artifact.deployed carries the flag the same way for a person's overwrite, its
+// entry naming the content the overwrite replaced (Q-STOR-800).
 // artifact.downloaded is asynchronous and exists only with
 // audit.record_downloads (R-OPS-015); the request log holds every download
 // regardless.
@@ -32,7 +34,7 @@ const (
 
 func init() {
 	Register(EventType{
-		Name: EventArtifactDeployed, Category: CategoryContent, Mode: Transactional, Webhook: true,
+		Name: EventArtifactDeployed, Category: CategoryContent, Mode: Transactional, Webhook: true, Journal: JournalRevocation, Entry: EntryOptional,
 		Schema: `{"type":"object","properties":{` +
 			`"path":{"type":"string"},"sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},` +
 			`"size":{"type":"integer","minimum":0},"overwritten":{"type":"boolean"},` +

@@ -1515,7 +1515,9 @@ of its files, the trash can's answer for a refused unit
 - A removal and a restore are journaled by the item store, as for every format without a journal of its own
   ([storage.md](../storage.md#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can)
   Q-STOR-792): a backup's replay moves a removed commit's or model's files into the trash again through the format's hooks, which take
-  its version rows and refs with them, and brings back what a restore from the trash brought back.
+  its version rows and refs with them, and brings back what a restore from the trash brought back. A commit's files stand in one entry
+  and one batch of the delete job, so the hook takes them together at the replay as at the removal
+  ([storage.md](../storage.md#q-stor-800--an-overwrite-is-journaled-on-its-own-event-and-an-entry-holds-whole-versions) Q-STOR-800).
 - A remote's cache bypasses the trash (Q-STOR-745).
 
 Acceptance criteria: unit: the 409 for a commit a ref names; integration (`huggingfacelocal`, with M8-P1's trash): `delete_repo`, the model

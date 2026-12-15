@@ -3065,8 +3065,10 @@ flowchart LR
 - A person's removal and a person's rule's in a local repository is journaled, with the trash can on or off: the item store writes the files
   it took, path and digest, as the entry of `artifact.deleted`, and a restore from the trash can those it brought back as the entry of
   `artifact.restored` ([ha-and-helm.md](ha-and-helm.md) R-HA-054). A backup's or a database's restore replays them, so a removal after the
-  restore point stays withheld and a restore after it stays served, for every format ([Q-STOR-792](#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can)). A format that journals its removals with
-  events of its own says so (`RemovalJournal` of the format's descriptor) and the item store writes nothing for it.
+  restore point stays withheld and a restore after it stays served, for every format ([Q-STOR-792](#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can)). A person's overwrite is journaled
+  the same way, the replaced content on the overwrite's own event, and an entry holds a version's files together
+  ([Q-STOR-800](#q-stor-800--an-overwrite-is-journaled-on-its-own-event-and-an-entry-holds-whole-versions)). A format that journals its
+  removals with events of its own says so (`RemovalJournal` of the format's descriptor) and the item store writes nothing for it.
 - Trashed items are invisible to every protocol endpoint, `/files`, listings and package
   metadata; they remain blob references, count toward physical storage, and do not count
   toward the storage quotas (R-STOR-029). Every statement over `items` names `trashed_at` or says why not, held by a rule of the
@@ -14703,6 +14705,7 @@ the entry's id for a removal for good. An operation the restored database holds 
 removal inside the replay margin is lifted by its restore too. A hook's refusal leaves the files and is reported `skipped` with its code.
 A restore's replay lifts nothing the person had trashed before the restore point (as Q-STOR-777 lifts only its own marks). A format with a
 journal of its own states it in `RemovalJournal`, and the item store writes nothing for it, so two replays never act on one removal.
+Extended on 2026-12-15 by Q-STOR-800: an overwrite is journaled too, and an entry is cut between versions only.
 **Applied in the spec:** R-STOR-022, R-STOR-023; [ha-and-helm.md](ha-and-helm.md) R-HA-054;
 [backup-and-restore.md](backup-and-restore.md) R-BAK-024; [operations-and-observability.md](operations-and-observability.md) R-OPS-014;
 [formats/huggingface.md](formats/huggingface.md) R-HF-036; [architecture.md](architecture.md) R-ARCH-008, R-ARCH-010.
@@ -14778,6 +14781,45 @@ the tag names, had its own.
 | (c) None, as before | Nothing to build | The page of a pulled image shows no properties, a local one's does |
 
 **Choice:** (a). A tag that moves upstream shows the properties of the manifest it names then; the manifest's properties stay with it.
+
+### Q-STOR-800 · An overwrite is journaled on its own event, and an entry holds whole versions
+
+Status: **Decided by the development agent** on 2026-12-15 (package SW-24) — selected from the options below; it stands until the owner
+objects. Narrows H-3672. **Built**: `overwriteEntry`, `cutEntries` and the handlers of [journal.go](../../internal/items/journal.go),
+`versionChunks` and `wholeVersions` of [delete.go](../../internal/items/delete.go) with the statement `ListVersionFilesInRemoval`.
+
+Context: Q-STOR-792 journaled a person's removal, not a person's overwrite, so a restore from before an overwrite served the replaced
+content again. And it cut a removal's entries at 1,000 files and the delete job's batches at `storage.delete.batch_size` items, wherever
+that fell; the replay of a part of a Hugging Face commit is refused by the hook that takes a commit's files together (R-HF-036).
+
+**The overwrite.**
+
+| Option | For | Against |
+|---|---|---|
+| (a) The overwrite's own event carries the entry: `artifact.deployed` for `/files/`, `artifact.copied` or `artifact.moved` for a copy's target, `{repository, operation, actorId, files: [{path, sha256}]}` with the replaced digest and the trash operation that keeps it; the replay withholds it as a removal's file (chosen) | One event per overwrite as before; a replay after a backup from before the overwrite moves the replaced content into the trash, after one from after it finds it there (`already in effect`); the restore of that trash entry lifts it as any | Three more event types carry the flag |
+| (b) An extra `artifact.deleted` for the replaced content | No new flagged type | A webhook and the audit log would read a deletion where nothing was deleted |
+
+Journaled is what Q-STOR-746 sends to the trash: a person's overwrite through `/files/`, a copy's or a move's of a target, and the
+occupant a restore with `overwrite` displaces (as a removal, on its `artifact.deleted`); with the trash can on or off, in a local
+repository of a format without a journal of its own. A remote's fill, a format's own write and the system's are not. Of the six formats
+with a journal of their own, npm, NuGet, Debian and Ansible refuse an overwrite (a version is immutable, a copy over other bytes answers
+`409`); OCI and Ollama move a tag, which their journals do not record: the manifest the tag named stays stored and addressable by digest
+(OCI lists it as an earlier image, R-OCI-058), and its deletion is what their journal withholds (R-OCI-033, R-OLL-020), so a restore
+brings back where the tag pointed, not content someone removed.
+
+**The cut.**
+
+| Option | For | Against |
+|---|---|---|
+| (a) Keep a version's files together where they are written: an entry closes only between two versions, a statement's chunk of 5,000 files likewise, and a full batch of the delete job takes along the rest of its versions' files (chosen) | Every entry is whole by itself: the replay stays one entry per transaction, needs no other entry, and a lost entry costs only its own versions | An entry or a batch grows by one version beyond its bound |
+| (b) The replay hands the hook the whole operation: the scope of an entry spans the other entries of the same deletion | The writers stay as they are | A removal for good has no shared id across its entries; the replay would read ahead and keep state across entries |
+
+**Choice:** (a) and (a). An entry holds up to `maxEntryFiles` (10,000) files and 960 KiB of paths, below the audit writer's 1 MiB; only a
+version beyond those is cut inside (H-3672). A forged entry still withholds only the bytes it names, now in versions as they were
+journaled. **Applied in the spec:** R-STOR-022, [ha-and-helm.md](ha-and-helm.md) R-HA-054,
+[operations-and-observability.md](operations-and-observability.md) R-OPS-014, [bastion.md](bastion.md) R-BAS-015,
+[formats/huggingface.md](formats/huggingface.md) R-HF-036. Tests `TestR_STOR_022_AnOverwriteIsJournaledWithTheContentItReplaced`,
+`TestR_HF_036_ACommitsFilesAreJournaledInOneEntryAndOneBatch`.
 
 ## What this does not cover
 
@@ -15039,14 +15081,14 @@ answers `503 shadow_check_unavailable` with `Retry-After` for the whole transact
 version whose name moved. It fails closed: nothing is stored, and the retried copy is checked on the new configuration. What makes it
 worse: a large synchronous copy into a repository whose virtual repositories change often.
 
-### H-3672 · An overwrite, and a removal a replay could not take, come back with a restore
+### H-3672 · A removal of a version too large for one journal entry comes back with a restore
 
-Stage: R-STOR-022, R-HA-054 ([Q-STOR-792](#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can)).
-The item store journals a person's removal, not a person's overwrite: a restore from before the overwrite serves the replaced content at the
-path again until someone overwrites it again. A removal whose entry the replay cannot take stays served too, reported `skipped` with the
-hook's code: a Hugging Face commit whose files a removal job cut into two batches, or one entry into two, is refused by the hook that
-takes a commit's files together. Live since SW-3. What makes it real: content replaced because it was harmful, or a model of more than
-`storage.delete.batch_size` files removed in one request, followed by a restore from an older backup.
+Stage: R-STOR-022, R-HA-054 ([Q-STOR-800](#q-stor-800--an-overwrite-is-journaled-on-its-own-event-and-an-entry-holds-whole-versions)).
+**Narrowed on 2026-12-15** by Q-STOR-800: an overwrite is journaled, and an entry, a removal's chunk and a delete job's batch hold whole
+versions. What is left: a version of more than 10,000 files, or of more than 960 KiB of paths (some 5,000 files of a Hugging Face model),
+is cut into two entries, and the hook that takes a commit's files together refuses each part at the replay: it is reported `skipped` with
+the hook's code and stays served. What makes it real: a model commit of that many files removed, followed by a restore from an older
+backup.
 
 ### H-3680 · A version copied from a local repository reads as uploaded
 

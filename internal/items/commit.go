@@ -401,6 +401,7 @@ func (s *Store) linkFile(ctx context.Context, tx meta.Tx, repo RepoRef, spec Com
 		}
 		ref := Ref{Repo: repo, Path: path}
 		var prior []byte
+		var entry json.RawMessage // the journal's entry of a person's overwrite (Q-STOR-800)
 		switch {
 		case len(rows) == 0:
 			id, ok, err := insertFile(ctx, qs, p)
@@ -435,7 +436,11 @@ func (s *Store) linkFile(ctx context.Context, tx meta.Tx, repo RepoRef, spec Com
 			if !spec.MayOverwrite && (spec.MayReplace == nil || !bytes.Equal(rows[0].BlobSha256, spec.MayReplace)) {
 				return &OverwriteDeniedError{Path: path}
 			}
-			if err := s.keepReplaced(ctx, qs, repo, spec, rows[0].ID); err != nil {
+			op, err := s.keepReplaced(ctx, qs, repo, spec, rows[0].ID)
+			if err != nil {
+				return err
+			}
+			if entry, err = s.overwriteEntry(repo, spec.journalsOverwrite(), op, path, rows[0].BlobSha256, spec.Actor); err != nil {
 				return err
 			}
 			if err := replaceFile(ctx, qs, rows[0].ID, p); err != nil {
@@ -458,7 +463,7 @@ func (s *Store) linkFile(ctx context.Context, tx meta.Tx, repo RepoRef, spec Com
 		}); err != nil {
 			return err
 		}
-		if err := s.recordCommitted(ctx, tx, repo.Name, spec, out.overwritten); err != nil {
+		if err := s.recordCommitted(ctx, tx, repo.Name, spec, out.overwritten, entry); err != nil {
 			return err
 		}
 		return readCommitted(ctx, qs, repo, path, out)
@@ -481,16 +486,22 @@ func readCommitted(ctx context.Context, qs *q.Queries, repo RepoRef, path string
 }
 
 // keepReplaced sends the content an overwrite replaces to the trash as an entry of its own when the commit asks for it and the trash can
-// takes it (Q-STOR-746).
-func (s *Store) keepReplaced(ctx context.Context, qs *q.Queries, repo RepoRef, spec CommitSpec, id int64) error {
-	if spec.generated || spec.Origin != OriginUpload {
-		return nil
+// takes it (Q-STOR-746), and returns the trash operation, "" for none.
+func (s *Store) keepReplaced(ctx context.Context, qs *q.Queries, repo RepoRef, spec CommitSpec, id int64) (string, error) {
+	if !spec.journalsOverwrite() {
+		return "", nil
 	}
 	trash, err := trashFor(ctx, qs, repo, spec.TrashReplaced)
 	if err != nil || !trash {
-		return err
+		return "", err
 	}
 	return s.trashReplaced(ctx, qs, repo, id, spec.Path.Path, spec.Actor)
+}
+
+// journalsOverwrite reports a person's overwrite: an upload that asks for the trash can (TrashReplaced), which keeps what it replaces
+// there (Q-STOR-746) and journals it (Q-STOR-800). A fill, a format's tag and the system's writes are none.
+func (spec CommitSpec) journalsOverwrite() bool {
+	return spec.TrashReplaced && !spec.generated && spec.Origin == OriginUpload
 }
 
 func (s *Store) extra(ctx context.Context, tx meta.Tx, spec CommitSpec, ref Ref) error {
@@ -592,7 +603,7 @@ func lockAncestors(ctx context.Context, qs *q.Queries, rid int64, path string) (
 // recordCommitted writes the audit row of a commit that changed a row. An upload
 // is artifact.deployed; a fill has no event of its own yet (the cache event is
 // webhook-only and the proxy raises it), so it writes none (Q-STOR-146).
-func (s *Store) recordCommitted(ctx context.Context, tx meta.Tx, repoKey qname.Repo, spec CommitSpec, overwritten bool) error {
+func (s *Store) recordCommitted(ctx context.Context, tx meta.Tx, repoKey qname.Repo, spec CommitSpec, overwritten bool, entry json.RawMessage) error {
 	if spec.Origin != OriginUpload {
 		return nil
 	}
@@ -613,6 +624,7 @@ func (s *Store) recordCommitted(ctx context.Context, tx meta.Tx, repoKey qname.R
 	return s.rec.RecordTx(ctx, tx, audit.Event{
 		Type: audit.EventArtifactDeployed, Actor: spec.Actor, Outcome: audit.Success, Source: spec.Source, Endpoint: spec.Endpoint,
 		Subject: audit.Subject{Kind: "repository", Name: repoKey.String()}, Repository: repoKey.String(), Project: repoKey.Project, Path: spec.Path.Path, Details: raw,
+		Journal: entry,
 	})
 }
 

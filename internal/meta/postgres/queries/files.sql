@@ -323,6 +323,19 @@ SELECT id, path, kind, blob_sha256, size, generated, COALESCE(version_id, 0)::bi
  ORDER BY path
  LIMIT sqlc.arg(row_limit)::int;
 
+-- name: ListVersionFilesInRemoval :many
+-- The live files of the given versions in the subtree after the path after, bounded as ListSubtreeBatch: what a full batch of the delete
+-- job takes along of the versions it holds, so that a version's files go in one batch and the journal's entries of the removal hold
+-- whole versions (storage.md Q-STOR-800).
+SELECT id, path, kind, blob_sha256, size, generated, COALESCE(version_id, 0)::bigint AS version_id
+  FROM items
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND trashed_at IS NULL AND kind = 'file'
+   AND version_id = ANY(sqlc.arg(versions)::bigint[])
+   AND (path = sqlc.arg(path)::text OR (path >= sqlc.arg(lo)::text AND (sqlc.arg(hi)::text = '' OR path < sqlc.arg(hi)::text)))
+   AND path > sqlc.arg(after)::text
+   AND (NOT sqlc.arg(bounded)::bool OR id <= sqlc.arg(max_id)::bigint)
+ ORDER BY path;
+
 -- name: ItemInRemovalScope :one
 -- Whether the live file at the path belongs to the removal of the subtree (root path, bounds lo and hi) that was authorized at max_id
 -- (with bounded; the erasure of a cache is unbounded): a storage hook asks it of an item that another batch of the same removal takes

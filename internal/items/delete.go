@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 
@@ -310,17 +311,17 @@ func (s *Store) removeRows(ctx context.Context, tx meta.Tx, qs *q.Queries, w who
 			paths[r.ID] = r.Path
 		}
 	}
-	for i := 0; i < len(fileIDs); i += 5000 {
+	for _, ids := range versionChunks(rows, fileIDs, removeChunk) {
 		if l, ok := s.hooks.(RemovalLocker); ok {
-			chunk := make([]string, 0, min(5000, len(fileIDs)-i))
-			for _, id := range fileIDs[i:min(i+5000, len(fileIDs))] {
+			chunk := make([]string, 0, len(ids))
+			for _, id := range ids {
 				chunk = append(chunk, paths[id])
 			}
 			if err := l.LockRemoval(ctx, tx, repo, chunk); err != nil {
 				return err
 			}
 		}
-		removed, ev, err := s.takeFiles(ctx, qs, w, repo, fileIDs[i:min(i+5000, len(fileIDs))])
+		removed, ev, err := s.takeFiles(ctx, qs, w, repo, ids)
 		if err != nil {
 			return err
 		}
@@ -368,6 +369,34 @@ func (s *Store) removeRows(ctx context.Context, tx meta.Tx, qs *q.Queries, w who
 		}
 	}
 	return nil
+}
+
+// removeChunk is the number of files one statement of removeRows takes, and one event of the storage hooks carries, beyond the files of
+// a version that the chunk completes.
+const removeChunk = 5000
+
+// versionChunks cuts the file ids into chunks of about size, each version's files together in one chunk (Q-STOR-800): the files are
+// grouped by version in the order each version first appears among rows, and a chunk closes at the end of the version that reaches size.
+func versionChunks(rows []subtreeRow, ids []int64, size int) [][]int64 {
+	version := make(map[int64]int64, len(rows))
+	for _, r := range rows {
+		version[r.ID] = r.VersionID
+	}
+	files := make([]entryFile, len(ids))
+	for i, id := range ids {
+		files[i] = entryFile{version: version[id]}
+	}
+	var out [][]int64
+	var cur []int64
+	order := byVersion(files)
+	for k, i := range order {
+		cur = append(cur, ids[i])
+		if k+1 == len(order) || len(cur) >= size && (files[i].version == 0 || files[order[k+1]].version != files[i].version) {
+			out = append(out, cur)
+			cur = nil
+		}
+	}
+	return out
 }
 
 // takeFiles moves the files to the trash in the removal's operation, or deletes them for good, and returns what it took with the event
@@ -646,7 +675,19 @@ func (s *Store) deleteFileBatch(ctx context.Context, a DeleteArgs, st *deleteRun
 		}
 		items := make([]subtreeRow, len(rows))
 		for i, r := range rows {
-			items[i] = subtreeRow{ID: r.ID, Path: r.Path, Kind: r.Kind, Digest: r.BlobSha256, Size: r.Size.Int64}
+			items[i] = subtreeRow{ID: r.ID, Path: r.Path, Kind: r.Kind, Digest: r.BlobSha256, Size: r.Size.Int64, VersionID: r.VersionID}
+		}
+		if items, err = wholeVersions(ctx, items, batch, func(ctx context.Context, versions []int64, after string) ([]subtreeRow, error) {
+			more, err := qs.ListVersionFilesInRemoval(ctx, q.ListVersionFilesInRemovalParams{
+				RepoID: a.RepoID, Versions: versions, Path: a.Path, Lo: lo, Hi: hi, After: after, Bounded: !a.all, MaxID: a.MaxID,
+			})
+			out := make([]subtreeRow, len(more))
+			for i, r := range more {
+				out[i] = subtreeRow{ID: r.ID, Path: r.Path, Kind: r.Kind, Digest: r.BlobSha256, Size: r.Size.Int64, VersionID: r.VersionID}
+			}
+			return out, err
+		}); err != nil {
+			return err
 		}
 		n = int64(len(items))
 		if guard != nil && n > 0 {
@@ -664,6 +705,29 @@ func (s *Store) deleteFileBatch(ctx context.Context, a DeleteArgs, st *deleteRun
 		return s.removeRows(ctx, tx, qs, w, repo, items, jobScope(qs, a))
 	})
 	return n, err
+}
+
+// wholeVersions completes a full batch of the delete job with the files of its versions that lie beyond its last path (more lists them),
+// so that a version's files go in one batch, the batch's journal entries hold whole versions, and the replay hands a format's storage
+// hook a version's files together, as this removal does (storage.md Q-STOR-800). A batch that is not full holds the rest of the subtree.
+func wholeVersions(ctx context.Context, rows []subtreeRow, batch int, more func(ctx context.Context, versions []int64, after string) ([]subtreeRow, error)) ([]subtreeRow, error) {
+	if len(rows) < batch || len(rows) == 0 {
+		return rows, nil
+	}
+	var versions []int64
+	for _, r := range rows {
+		if r.VersionID != 0 && !slices.Contains(versions, r.VersionID) {
+			versions = append(versions, r.VersionID)
+		}
+	}
+	if len(versions) == 0 {
+		return rows, nil
+	}
+	rest, err := more(ctx, versions, rows[len(rows)-1].Path)
+	if err != nil {
+		return nil, err
+	}
+	return append(rows, rest...), nil
 }
 
 // deleteFolders removes the folders of the subtree deepest first, each in a

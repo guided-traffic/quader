@@ -178,6 +178,9 @@ type CopiedItem struct {
 	Size      int64
 	Unchanged bool
 	Replaced  []byte
+	// entry is the journal's entry of the overwrite that replaced Replaced (Q-STOR-800), which the file's artifact.copied or
+	// artifact.moved carries; nil for none.
+	entry json.RawMessage
 }
 
 // VersionRow is a live version with its package, as a copy reads it.
@@ -683,7 +686,7 @@ func (s *Store) linkUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec Co
 		}
 		ev.Items = append(ev.Items, it)
 		if !it.Unchanged || spec.Move {
-			if err := s.recordCopied(ctx, tx, spec, u.Shadow, f.Source, f.Target, src.BlobSha256, src.Size); err != nil {
+			if err := s.recordCopied(ctx, tx, spec, u.Shadow, f.Source, f.Target, src.BlobSha256, src.Size, it.entry); err != nil {
 				return CopyResult{}, err
 			}
 		}
@@ -834,13 +837,18 @@ func (s *Store) linkCopy(ctx context.Context, qs *q.Queries, spec CopySpec, f Co
 	case spec.MayOverwrite == nil || !spec.MayOverwrite(f.Target):
 		return refuse(errs.CodeForbidden, "Replacing the target needs overwrite on it.")
 	default:
-		// The replaced content goes to the trash can as an entry of its own, as a person's overwrite through /files/ does (Q-STOR-746).
+		// The replaced content goes to the trash can as an entry of its own, as a person's overwrite through /files/ does (Q-STOR-746),
+		// and the journal's entry of the overwrite names it (Q-STOR-800).
+		op := ""
 		if trash, err := trashFor(ctx, qs, spec.To, true); err != nil {
 			return CopiedItem{}, 0, err
 		} else if trash {
-			if err := s.trashReplaced(ctx, qs, spec.To, rows[0].ID, f.Target, spec.Actor); err != nil {
+			if op, err = s.trashReplaced(ctx, qs, spec.To, rows[0].ID, f.Target, spec.Actor); err != nil {
 				return CopiedItem{}, 0, err
 			}
+		}
+		if it.entry, err = s.overwriteEntry(spec.To, true, op, f.Target, rows[0].BlobSha256, spec.Actor); err != nil {
+			return CopiedItem{}, 0, err
 		}
 		if _, err := qs.ReplaceWithCopy(ctx, q.ReplaceWithCopyParams{ID: rows[0].ID, SourceID: src.ID, Actor: actor}); err != nil {
 			return CopiedItem{}, 0, err
@@ -996,8 +1004,9 @@ func (s *Store) keptByMove(ctx context.Context, tx meta.Tx, from RepoRef, u Copy
 
 // recordCopied writes artifact.copied, or artifact.moved for a move, for one file: the source's repository and path are the event's,
 // the target's are in its data (operations-and-observability.md R-OPS-037), and `shadowCheck: undetermined` when the unit passed a
-// shadowing check that could not ask a remote, on the strength of manage (R-REPO-048).
-func (s *Store) recordCopied(ctx context.Context, tx meta.Tx, spec CopySpec, sh ShadowNote, source, target string, digest []byte, size int64) error {
+// shadowing check that could not ask a remote, on the strength of manage (R-REPO-048); entry is the journal's entry of an overwrite of the
+// target, nil for none (Q-STOR-800).
+func (s *Store) recordCopied(ctx context.Context, tx meta.Tx, spec CopySpec, sh ShadowNote, source, target string, digest []byte, size int64, entry json.RawMessage) error {
 	typ := audit.EventArtifactCopied
 	if spec.Move {
 		typ = audit.EventArtifactMoved
@@ -1018,6 +1027,7 @@ func (s *Store) recordCopied(ctx context.Context, tx meta.Tx, spec CopySpec, sh 
 	return s.rec.RecordTx(ctx, tx, audit.Event{
 		Type: typ, Actor: spec.Actor, Outcome: audit.Success, Source: spec.Source, Endpoint: spec.Endpoint,
 		Subject: audit.Subject{Kind: "repository", Name: name.String()}, Repository: name.String(), Project: name.Project, Path: source, Details: raw,
+		Journal: entry,
 	})
 }
 

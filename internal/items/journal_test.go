@@ -9,18 +9,19 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/journal"
+	"github.com/guided-traffic/quader/internal/meta"
 )
 
-// A removal's batch is cut into entries of at most journalFiles files and about journalBytes of paths, each carried by the last file
-// of its slice, and together the entries name every file once (storage.md R-STOR-023, Q-STOR-792). A removal the platform does not
-// journal carries none.
+// A removal's batch of files of no version is cut into entries of at most journalFiles files and about journalBytes of paths, each
+// carried by the last file of its slice, and together the entries name every file once (storage.md R-STOR-023, Q-STOR-792). A removal
+// the platform does not journal carries none. Unit, milliseconds.
 func TestR_STOR_023_ARemovalsFilesAreCutIntoEntriesOnTheLastFileOfEachSlice(t *testing.T) {
 	digest := strings.Repeat("ab", 32)
-	files := func(n, pathLen int) []EntryFile {
-		out := make([]EntryFile, n)
+	files := func(n, pathLen int) []entryFile {
+		out := make([]entryFile, n)
 		for i := range out {
 			p := fmt.Sprintf("d/%06d", i)
-			out[i] = EntryFile{Path: p + strings.Repeat("x", max(0, pathLen-len(p))), SHA256: digest}
+			out[i] = entryFile{EntryFile: EntryFile{Path: p + strings.Repeat("x", max(0, pathLen-len(p))), SHA256: digest}}
 		}
 		return out
 	}
@@ -38,12 +39,12 @@ func TestR_STOR_023_ARemovalsFilesAreCutIntoEntriesOnTheLastFileOfEachSlice(t *t
 
 	for _, c := range []struct {
 		name    string
-		files   []EntryFile
+		files   []entryFile
 		carrier []int // the indexes whose file carries an entry
 	}{
 		{"one file", files(1, 0), []int{0}},
 		{"2500 short paths", files(2500, 0), []int{999, 1999, 2499}},
-		{"600 paths of 1000 bytes", files(600, 1000), []int{242, 485, 599}},
+		{"600 paths of 1000 bytes", files(600, 1000), []int{240, 481, 599}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			out, err := cutEntries(true, base, c.files)
@@ -91,7 +92,7 @@ func TestR_STOR_023_ARemovalsFilesAreCutIntoEntriesOnTheLastFileOfEachSlice(t *t
 func TestR_HA_054_AMalformedPlatformEntryIsSkippedBeforeAnythingIsRead(t *testing.T) {
 	digest := strings.Repeat("0f", 32)
 	op := "0192f0c4-0000-7000-8000-000000000001"
-	many := make([]EntryFile, journalFiles+1)
+	many := make([]EntryFile, maxEntryFiles+1)
 	for i := range many {
 		many[i] = EntryFile{Path: fmt.Sprintf("f%d", i), SHA256: digest}
 	}
@@ -160,4 +161,178 @@ func TestR_HA_054_AReplayWithoutAnItemStoreSkipsThePlatformsEntries(t *testing.T
 			t.Errorf("%s: outcome %s, detail %s", event, res.Outcome, res.Detail)
 		}
 	}
+}
+
+// A version's files go together into one entry, so that the replay hands a format's storage hook a version's files as the removal did
+// (storage.md Q-STOR-800, formats/huggingface.md R-HF-036): a Hugging Face commit whose files straddle the bound of journalFiles, or a
+// removal job's batch, is journaled whole; only a version beyond the hard bounds is cut inside. The chunks of a removal's statements and
+// the delete job's batches keep a version whole the same way. Unit, milliseconds, no database.
+func TestR_HF_036_ACommitsFilesAreJournaledInOneEntryAndOneBatch(t *testing.T) {
+	digest := strings.Repeat("cd", 32)
+	file := func(i int, version int64) entryFile {
+		return entryFile{EntryFile: EntryFile{Path: fmt.Sprintf("models/acme/tiny/%06d", i), SHA256: digest}, version: version}
+	}
+	decode := func(t *testing.T, raw json.RawMessage) FilesEntry {
+		t.Helper()
+		var e FilesEntry
+		if err := json.Unmarshal(raw, &e); err != nil {
+			t.Fatal(err)
+		}
+		return e
+	}
+	t.Run("a commit across the bound of an entry", func(t *testing.T) {
+		// 998 files of no version, then a commit of five files, two of them listed after a file of no version, then one more file.
+		var files []entryFile
+		for i := range 998 {
+			files = append(files, file(i, 0))
+		}
+		files = append(files, file(998, 7), file(999, 7), file(1000, 7), file(1001, 0), file(1002, 7), file(1003, 7))
+		out, err := cutEntries(true, FilesEntry{Repository: 3}, files)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The commit's group stands where its first file stood, so the entry of the files before it closes on its last file (1003) and
+		// the file of no version listed amid it follows in an entry of its own (on 1001).
+		n := 0
+		for _, raw := range out {
+			if raw != nil {
+				n++
+			}
+		}
+		if n != 2 || out[1003] == nil || out[1001] == nil {
+			t.Fatalf("%d entries, on 1003 %v and on 1001 %v", n, out[1003] != nil, out[1001] != nil)
+		}
+		first, second := decode(t, out[1003]), decode(t, out[1001])
+		commit := 0
+		for _, f := range first.Files {
+			if f.Path >= "models/acme/tiny/000998" {
+				commit++
+			}
+		}
+		if len(first.Files) != 1003 || commit != 5 || len(second.Files) != 1 || second.Files[0].Path != "models/acme/tiny/001001" {
+			t.Errorf("first entry %d files with %d of the commit, second %v", len(first.Files), commit, second.Files)
+		}
+	})
+	t.Run("a version beyond the hard bound is cut inside", func(t *testing.T) {
+		files := make([]entryFile, maxEntryFiles+5)
+		for i := range files {
+			files[i] = file(i, 9)
+		}
+		out, err := cutEntries(true, FilesEntry{Repository: 3}, files)
+		if err != nil {
+			t.Fatal(err)
+		}
+		named := 0
+		for _, raw := range out {
+			if raw == nil {
+				continue
+			}
+			if len(raw) > 1<<20 {
+				t.Errorf("an entry of %d bytes passes the audit writer's limit", len(raw))
+			}
+			e := decode(t, raw)
+			if len(e.Files) > maxEntryFiles {
+				t.Errorf("an entry of %d files", len(e.Files))
+			}
+			named += len(e.Files)
+		}
+		if named != len(files) || out[len(out)-1] == nil {
+			t.Errorf("the entries name %d files of %d", named, len(files))
+		}
+	})
+	t.Run("the removal's chunks keep a version whole", func(t *testing.T) {
+		rows := []subtreeRow{{ID: 1, VersionID: 4}, {ID: 2, VersionID: 4}, {ID: 3}, {ID: 4, VersionID: 5}, {ID: 5, VersionID: 4}, {ID: 6, VersionID: 5}, {ID: 7}}
+		got := versionChunks(rows, []int64{1, 2, 3, 4, 5, 6, 7}, 2)
+		if fmt.Sprint(got) != "[[1 2 5] [3 4 6] [7]]" {
+			t.Errorf("chunks %v, want [[1 2 5] [3 4 6] [7]]", got)
+		}
+	})
+	t.Run("a full batch of the delete job takes along the rest of its versions", func(t *testing.T) {
+		batch := []subtreeRow{{ID: 1, Path: "models/acme/tiny/c1/a", VersionID: 4}, {ID: 2, Path: "models/acme/tiny/c2/a", VersionID: 5}}
+		var asked []int64
+		var after string
+		more := func(_ context.Context, versions []int64, from string) ([]subtreeRow, error) {
+			asked, after = versions, from
+			return []subtreeRow{{ID: 3, Path: "models/acme/tiny/c2/b", VersionID: 5}}, nil
+		}
+		got, err := wholeVersions(context.Background(), batch, 2, more)
+		if err != nil || len(got) != 3 || got[2].ID != 3 || fmt.Sprint(asked) != "[4 5]" || after != "models/acme/tiny/c2/a" {
+			t.Fatalf("batch %+v, %v; asked %v after %q", got, err, asked, after)
+		}
+		asked = nil
+		if got, _ := wholeVersions(context.Background(), batch[:1], 2, more); len(got) != 1 || asked != nil {
+			t.Errorf("a batch that is not full asked for more: %+v", got)
+		}
+	})
+}
+
+// A person's overwrite is journaled on its own event with the content it replaced (storage.md R-STOR-022, Q-STOR-800): the entry names the
+// path, the replaced digest and the trash operation that keeps it, decodes as a removal's entry, and the replay hands artifact.deployed,
+// artifact.copied and artifact.moved to Withhold as it hands artifact.deleted, artifact.restored to Lift. A remote's write, a write that
+// did not ask for the trash can and a format with a journal of its own get none. Unit, milliseconds, no database.
+func TestR_STOR_022_AnOverwriteIsJournaledWithTheContentItReplaced(t *testing.T) {
+	op, actor := "0192f0c4-0000-7000-8000-000000000002", audit.Actor{Kind: "user", ID: "0192f0c4-0000-7000-8000-0000000000bb", Name: "bob"}
+	replaced := []byte(strings.Repeat("\x5a", 32))
+	local := RepoRef{ID: 11, Class: "local", Format: "generic"}
+	s := &Store{ownJrnl: func(format string) bool { return format == "oci" }}
+	raw, err := s.overwriteEntry(local, true, op, "docs/a.txt", replaced, actor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, why := decodeEntry(journal.Object{Entry: raw}, false)
+	if why != "" || e.Repository != 11 || e.Operation != op || e.ActorID != actor.ID || len(e.Files) != 1 ||
+		e.Files[0].Path != "docs/a.txt" || e.Files[0].SHA256 != strings.Repeat("5a", 32) {
+		t.Fatalf("entry %s: %+v %q", raw, e, why)
+	}
+	for name, c := range map[string]struct {
+		repo  RepoRef
+		asked bool
+	}{
+		"a remote's fill":               {RepoRef{ID: 11, Class: "remote", Format: "generic"}, true},
+		"a write that asked no trash":   {local, false},
+		"a format with its own journal": {RepoRef{ID: 12, Class: "local", Format: "oci"}, true},
+	} {
+		if raw, err := s.overwriteEntry(c.repo, c.asked, op, "a", replaced, actor); raw != nil || err != nil {
+			t.Errorf("%s: entry %s, %v", name, raw, err)
+		}
+	}
+	for spec, want := range map[*CommitSpec]bool{
+		{TrashReplaced: true, Origin: OriginUpload}:                  true,
+		{TrashReplaced: false, Origin: OriginUpload}:                 false,
+		{TrashReplaced: true, Origin: OriginFill}:                    false,
+		{TrashReplaced: true, Origin: OriginUpload, generated: true}: false,
+	} {
+		if got := spec.journalsOverwrite(); got != want {
+			t.Errorf("journalsOverwrite of %+v = %v", *spec, got)
+		}
+	}
+	for event, withhold := range map[string]bool{
+		audit.EventArtifactDeployed: true, audit.EventArtifactCopied: true, audit.EventArtifactMoved: true,
+		audit.EventArtifactDeleted: true, audit.EventArtifactRestored: false,
+	} {
+		h, ok := journal.HandlerFor(event)
+		if !ok {
+			t.Fatalf("%s has no replay handler", event)
+		}
+		c := &recordingContent{}
+		if _, err := h.Apply(context.Background(), nil, journal.Env{Content: c}, journal.Object{Event: event, Entry: raw}); err != nil {
+			t.Fatal(err)
+		}
+		if want := map[bool]string{true: "withhold", false: "lift"}[withhold]; c.called != want {
+			t.Errorf("%s: the replay called %q, want %q", event, c.called, want)
+		}
+	}
+}
+
+// recordingContent is a journal.Content that records which of its methods the replay called.
+type recordingContent struct{ called string }
+
+func (c *recordingContent) Withhold(_ context.Context, _ meta.Tx, _ journal.Env, o journal.Object) (journal.Result, error) {
+	c.called = "withhold"
+	return o.Result(journal.Applied, ""), nil
+}
+
+func (c *recordingContent) Lift(_ context.Context, _ meta.Tx, _ journal.Env, o journal.Object) (journal.Result, error) {
+	c.called = "lift"
+	return o.Result(journal.Applied, ""), nil
 }

@@ -114,6 +114,9 @@ var sharedTypes = map[string]bool{
 	// A removed file and a file restored from the trash are journaled by the item store for a person's removal, or a person's rule's,
 	// in a local repository of a format that keeps no journal of its own, and by no other producer (storage.md Q-STOR-792).
 	"artifact.deleted": true, "artifact.restored": true,
+	// A person's overwrite is journaled on its own event, with the content it replaced, by the item store under the same rule, and every
+	// other write of a file carries no entry (storage.md Q-STOR-800).
+	"artifact.deployed": true, "artifact.copied": true, "artifact.moved": true,
 }
 
 var namePattern = regexp.MustCompile(`^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){1,2}$`)

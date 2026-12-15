@@ -21,9 +21,10 @@ import (
 
 // The platform's journal of a removal and a restore (storage.md R-STOR-022, R-STOR-023, Q-STOR-792; ha-and-helm.md R-HA-054). A person's
 // removal, or a person's rule's, of files of a local repository is journaled once by the item store, whatever the format: the files it
-// takes ride as the entry of artifact.deleted, and the files a restore from the trash brings back as the entry of artifact.restored, both
-// shared event types whose entry is optional. A format that journals with events of its own states it (formats.Descriptor.RemovalJournal)
-// and the item store writes nothing for it.
+// takes ride as the entry of artifact.deleted, the content a person's overwrite replaced as the entry of the overwrite's own event
+// (artifact.deployed, artifact.copied or artifact.moved, Q-STOR-800), and the files a restore from the trash brings back as the entry of
+// artifact.restored, all shared event types whose entry is optional. A format that journals with events of its own states it
+// (formats.Descriptor.RemovalJournal) and the item store writes nothing for it.
 //
 // The replay after a restore of a backup or a database runs the entries through the removal path of the running system: a removal's entry
 // moves the files the restored database holds live with the entry's digests into the trash, in an operation that stands for the journaled
@@ -32,16 +33,22 @@ import (
 // restore hook. The replay deletes nothing: what it withholds lies in the trash can, where an administrator sees and restores it, until
 // the retention ends it as it ends every deletion (Q-STOR-760).
 
-// The bounds of one entry: a removal's batch is cut into entries of at most journalFiles files and about journalBytes of paths, far below
-// the audit writer's limit of a journal entry.
+// The bounds of one entry. A removal's batch is cut into entries between two versions, never inside one, so that the replay hands a
+// format's storage hook a version's files together, as the removal did (Q-STOR-800): an entry closes at the end of the first version
+// that reaches journalFiles files or about journalBytes of paths, and only a version beyond maxEntryFiles or maxEntryBytes, which no
+// format stores, is cut inside. maxEntryBytes stays below the audit writer's limit of an entry (1 MiB).
 const (
-	journalFiles = 1000
-	journalBytes = 256 << 10
-	maxEntryPath = 1024 // a canonical path's bound (R-STOR-003), applied to an entry before it reaches a statement
+	journalFiles  = 1000
+	journalBytes  = 256 << 10
+	maxEntryFiles = 10000
+	maxEntryBytes = 960 << 10
+	maxEntryPath  = 1024 // a canonical path's bound (R-STOR-003), applied to an entry before it reaches a statement
+	entryFileSize = 88   // what a file adds to an entry besides its path: the digest and the JSON around both
 )
 
-// FilesEntry is the journal entry of a removal's or a restore's files (Q-STOR-792): the repository by its id, the trash operation of the
-// deletion ("" for a removal that took the files for good), the principal that removed them, and each file with its digest.
+// FilesEntry is the journal entry of a removal's, an overwrite's or a restore's files (Q-STOR-792, Q-STOR-800): the repository by its
+// id, the trash operation of the deletion or the overwrite ("" for one that took the files for good), the principal, and each file with
+// its digest: for an overwrite, the digest of the content it replaced.
 type FilesEntry struct {
 	Repository int64       `json:"repository"`
 	Operation  string      `json:"operation,omitempty"`
@@ -55,9 +62,9 @@ type EntryFile struct {
 	SHA256 string `json:"sha256"`
 }
 
-// journals decides whether a removal that asked for the trash, or did not, writes the journal's entries: a person's or a person's rule's
-// removal (the ones that ask for the trash, Q-STOR-745) in a local repository of a format that keeps no journal of its own. It is decided
-// whether the trash can is enabled or not: a removal for good is withheld by the replay as one into the trash.
+// journals decides whether a removal or an overwrite that asked for the trash, or did not, writes the journal's entries: a person's or a
+// person's rule's (the ones that ask for the trash, Q-STOR-745, Q-STOR-746) in a local repository of a format that keeps no journal of
+// its own. It is decided whether the trash can is enabled or not: a removal for good is withheld by the replay as one into the trash.
 func (s *Store) journals(repo RepoRef, asked bool) bool {
 	if !asked || repo.Class != string(repository.Local) {
 		return false
@@ -68,9 +75,9 @@ func (s *Store) journals(repo RepoRef, asked bool) bool {
 // removalEntries returns, for each file a removal's batch took, the journal entry its artifact.deleted carries: the last file of each
 // entry's slice carries the entry, every other file none.
 func (s *Store) removalEntries(w who, repo RepoRef, removed []q.DeleteItemsByIDRow) ([]json.RawMessage, error) {
-	files := make([]EntryFile, len(removed))
+	files := make([]entryFile, len(removed))
 	for i, r := range removed {
-		files[i] = EntryFile{Path: r.Path, SHA256: hex.EncodeToString(r.BlobSha256)}
+		files[i] = entryFile{EntryFile: EntryFile{Path: r.Path, SHA256: hex.EncodeToString(r.BlobSha256)}, version: r.VersionID}
 	}
 	op := ""
 	if w.trash.on() {
@@ -81,45 +88,105 @@ func (s *Store) removalEntries(w who, repo RepoRef, removed []q.DeleteItemsByIDR
 
 // restoreEntries is removalEntries for the files a restore brought back: a restore names the deletion its files came from.
 func (s *Store) restoreEntries(spec RestoreSpec, u TrashUnit, back []q.UntrashItemsRow) ([]json.RawMessage, error) {
-	files := make([]EntryFile, len(back))
+	files := make([]entryFile, len(back))
 	for i, r := range back {
-		files[i] = EntryFile{Path: r.Path, SHA256: hex.EncodeToString(r.BlobSha256)}
+		files[i] = entryFile{EntryFile: EntryFile{Path: r.Path, SHA256: hex.EncodeToString(r.BlobSha256)}, version: r.VersionID}
 	}
 	on := !spec.replay && s.journals(u.Repo, true)
 	return cutEntries(on, FilesEntry{Repository: u.Repo.ID, Operation: u.Operation, ActorID: actorID(spec.Actor)}, files)
 }
 
-// cutEntries cuts files into entries of base and places each on its last file; off places none.
-func cutEntries(on bool, base FilesEntry, files []EntryFile) ([]json.RawMessage, error) {
+// overwriteEntry is the journal entry of a person's overwrite (Q-STOR-800): the content it replaced at the path, and the trash operation
+// that keeps it ("" with the trash can off). The overwrite's own event carries it (artifact.deployed, artifact.copied, artifact.moved),
+// and the replay withholds the replaced content as it withholds a removal's file. nil when the overwrite is not journaled.
+func (s *Store) overwriteEntry(repo RepoRef, asked bool, op, path string, replaced []byte, actor audit.Actor) (json.RawMessage, error) {
+	if !s.journals(repo, asked) || len(replaced) == 0 {
+		return nil, nil
+	}
+	return json.Marshal(FilesEntry{Repository: repo.ID, Operation: op, ActorID: actorID(actor), Files: []EntryFile{{Path: path, SHA256: hex.EncodeToString(replaced)}}})
+}
+
+// entryFile is a file of an entry with the version it belongs to (0 for none), which the cut keeps together.
+type entryFile struct {
+	EntryFile
+	version int64
+}
+
+// cutEntries cuts files into entries of base and places each on its last file; off places none. The files of a version go together: they
+// are grouped by version in the order each version first appears, and a cut falls only between two versions (a file of no version is a
+// version of its own), so an entry holds whole versions; only a version that alone passes maxEntryFiles or maxEntryBytes is cut inside.
+func cutEntries(on bool, base FilesEntry, files []entryFile) ([]json.RawMessage, error) {
 	out := make([]json.RawMessage, len(files))
 	if !on {
 		return out, nil
 	}
-	start, size := 0, 0
-	for i, f := range files {
-		size += len(f.Path) + 80
-		if i+1 < len(files) && i+1-start < journalFiles && size < journalBytes {
-			continue
-		}
+	order := byVersion(files)
+	var cur []EntryFile
+	size := 0
+	flush := func(carrier int) error {
 		e := base
-		e.Files = files[start : i+1]
+		e.Files = cur
 		raw, err := json.Marshal(e)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		out[i] = raw
-		start, size = i+1, 0
+		out[carrier] = raw
+		cur, size = nil, 0
+		return nil
+	}
+	for k, i := range order {
+		f := files[i]
+		if len(cur) > 0 && (len(cur)+1 > maxEntryFiles || size+len(f.Path)+entryFileSize > maxEntryBytes) {
+			if err := flush(order[k-1]); err != nil { // only a version beyond the hard bounds is cut inside
+				return nil, err
+			}
+		}
+		cur = append(cur, f.EntryFile)
+		size += len(f.Path) + entryFileSize
+		last := k+1 == len(order)
+		versionEnds := last || f.version == 0 || files[order[k+1]].version != f.version
+		if last || versionEnds && (len(cur) >= journalFiles || size >= journalBytes) {
+			if err := flush(i); err != nil {
+				return nil, err
+			}
+		}
 	}
 	return out, nil
 }
 
+// byVersion is the order of files with each version's files together, the versions in the order each first appears and a file of no
+// version where it stands.
+func byVersion(files []entryFile) []int {
+	first := make(map[int64]int, len(files))
+	group := make([]int, len(files))
+	for i, f := range files {
+		g, ok := first[f.version]
+		if f.version == 0 || !ok {
+			g = i
+			if f.version != 0 {
+				first[f.version] = i
+			}
+		}
+		group[i] = g
+	}
+	order := make([]int, len(files))
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortStableFunc(order, func(a, b int) int { return group[a] - group[b] })
+	return order
+}
+
 func init() {
-	journal.Register(journal.Handler{Domain: "storage", Events: []string{audit.EventArtifactDeleted}, Apply: replayRemoval(true)})
+	journal.Register(journal.Handler{Domain: "storage", Events: []string{
+		audit.EventArtifactDeleted, audit.EventArtifactDeployed, audit.EventArtifactCopied, audit.EventArtifactMoved,
+	}, Apply: replayRemoval(true)})
 	journal.Register(journal.Handler{Domain: "storage", Events: []string{audit.EventArtifactRestored}, Apply: replayRemoval(false)})
 }
 
-// replayRemoval is the handler of artifact.deleted (withhold) or artifact.restored: it hands the entry to the item store the replay was
-// given. An event of either type without an entry is a file a format or the system removed, which the platform does not journal.
+// replayRemoval is the handler of artifact.deleted and of an overwrite's artifact.deployed, artifact.copied or artifact.moved (withhold),
+// or of artifact.restored: it hands the entry to the item store the replay was given. An event of these types without an entry is a file
+// a format or the system removed or wrote, which the platform does not journal.
 func replayRemoval(withhold bool) func(context.Context, meta.Tx, journal.Env, journal.Object) (journal.Result, error) {
 	return func(ctx context.Context, tx meta.Tx, env journal.Env, o journal.Object) (journal.Result, error) {
 		if env.Content == nil {
@@ -147,8 +214,8 @@ func decodeEntry(o journal.Object, needOperation bool) (FilesEntry, string) {
 		return e, "the entry is not {repository, operation, files}"
 	case e.Repository <= 0:
 		return e, "the entry names no repository"
-	case len(e.Files) == 0 || len(e.Files) > journalFiles:
-		return e, fmt.Sprintf("the entry names no file or more than %d", journalFiles)
+	case len(e.Files) == 0 || len(e.Files) > maxEntryFiles:
+		return e, fmt.Sprintf("the entry names no file or more than %d", maxEntryFiles)
 	case e.Operation != "" && !journal.IsUUID(e.Operation), e.ActorID != "" && !journal.IsUUID(e.ActorID):
 		return e, "the entry names an operation or a principal that is no id"
 	case needOperation && e.Operation == "":

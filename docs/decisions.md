@@ -17916,10 +17916,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-354 questions on [spec/storage.md](spec/storage.md).
+355 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 354 questions</summary>
+<summary>Q-STOR: 355 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18277,6 +18277,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-797](spec/storage.md#q-stor-797--how-a-version-arrived-is-read-from-the-repositorys-class-and-the-lead-items-upstream-address) | How a version arrived is read from the repository's class and the lead item's upstream address | Decided by the development agent on 2026-12-14 (SW-6b) | (a) Derive it in the view's read: remote is `fetch`, a local repository's lead item with an upstream address is `copy`, else `upload` | — |
 | [Q-STOR-798](spec/storage.md#q-stor-798--a-marks-read-is-the-row-or-the-file-it-marks-each-repository-its-own) | A mark's read is the row or the file it marks, each repository its own | Decided by the development agent on 2026-12-15 (SW-7) | (a) Each read carries the mark of what it shows: the version the described row's, each repository of `repositories` its own rows' (the deletion that comes first), a list's entry the row whose date it shows, a file and a folder's row the file's own | — |
 | [Q-STOR-799](spec/storage.md#q-stor-799--a-remote-image-tags-properties-are-its-manifests) | A remote image tag's properties are its manifest's | Decided by the development agent on 2026-12-15 (SW-19) | (a) The tag's lead file is its manifest's item | — |
+| [Q-STOR-800](spec/storage.md#q-stor-800--an-overwrite-is-journaled-on-its-own-event-and-an-entry-holds-whole-versions) | An overwrite is journaled on its own event, and an entry holds whole versions | Decided by the development agent on 2026-12-15 (package SW-24) | (a) The overwrite's own event carries the entry: `artifact.deployed` for `/files/`, `artifact.copied` or `artifact.moved` for a copy's target, `{repository, operation, actorId, files: [{path, sha256}]}` with the replaced digest and the trash operation that keeps it; the replay withholds it as a removal's file; (a) The overwrite's own event carries the entry: `artifact.deployed` for `/files/`, `artifact.copied` or `artifact.moved` for a copy's target, `{repository, operation, actorId, files: [{path, sha256}]}` with the replaced digest and the trash operation that keeps it; the replay withholds it as a removal's file | — |
 
 </details>
 

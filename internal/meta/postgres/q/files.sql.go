@@ -1191,6 +1191,78 @@ func (q *Queries) ListSubtreeBatch(ctx context.Context, arg ListSubtreeBatchPara
 	return items, nil
 }
 
+const listVersionFilesInRemoval = `-- name: ListVersionFilesInRemoval :many
+SELECT id, path, kind, blob_sha256, size, generated, COALESCE(version_id, 0)::bigint AS version_id
+  FROM items
+ WHERE repo_id = $1::bigint AND trashed_at IS NULL AND kind = 'file'
+   AND version_id = ANY($2::bigint[])
+   AND (path = $3::text OR (path >= $4::text AND ($5::text = '' OR path < $5::text)))
+   AND path > $6::text
+   AND (NOT $7::bool OR id <= $8::bigint)
+ ORDER BY path
+`
+
+type ListVersionFilesInRemovalParams struct {
+	RepoID   int64
+	Versions []int64
+	Path     string
+	Lo       string
+	Hi       string
+	After    string
+	Bounded  bool
+	MaxID    int64
+}
+
+type ListVersionFilesInRemovalRow struct {
+	ID         int64
+	Path       string
+	Kind       string
+	BlobSha256 []byte
+	Size       pgtype.Int8
+	Generated  bool
+	VersionID  int64
+}
+
+// The live files of the given versions in the subtree after the path after, bounded as ListSubtreeBatch: what a full batch of the delete
+// job takes along of the versions it holds, so that a version's files go in one batch and the journal's entries of the removal hold
+// whole versions (storage.md Q-STOR-800).
+func (q *Queries) ListVersionFilesInRemoval(ctx context.Context, arg ListVersionFilesInRemovalParams) ([]ListVersionFilesInRemovalRow, error) {
+	rows, err := q.db.Query(ctx, listVersionFilesInRemoval,
+		arg.RepoID,
+		arg.Versions,
+		arg.Path,
+		arg.Lo,
+		arg.Hi,
+		arg.After,
+		arg.Bounded,
+		arg.MaxID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListVersionFilesInRemovalRow{}
+	for rows.Next() {
+		var i ListVersionFilesInRemovalRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Path,
+			&i.Kind,
+			&i.BlobSha256,
+			&i.Size,
+			&i.Generated,
+			&i.VersionID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockFolderExclusive = `-- name: LockFolderExclusive :many
 SELECT id, explicit_folder
   FROM items
