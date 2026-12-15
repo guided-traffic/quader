@@ -672,7 +672,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    has landed; two packages that own the same files never at once. SW-1, SW-2, SW-3, SW-12, SW-14, SW-22 and SW-23 landed on
    2026-12-14, SW-4, SW-5, SW-6a, SW-6b, SW-8, SW-9, SW-10, SW-11 and SW-13 on 2026-12-15, then SW-7, SW-17, SW-18, SW-20,
    SW-21 and SW-25, then SW-19, SW-24, SW-26, SW-27, SW-28, SW-30, SW-32, SW-33 and SW-34, then SW-31, SW-35 to SW-39 and
-   SW-41, then SW-15, SW-16, SW-29 and SW-42 to SW-46, then SW-40 and SW-47; in work: SW-48, then SW-49. SW-40: sizes and counts
+   SW-41, then SW-15, SW-16, SW-29 and SW-42 to SW-46, then SW-40 and SW-47, then SW-48 and SW-49; in work: SW-50. SW-48: a Helm
+   or Go remote's cached version lists who depends on it as soon as it is stored, and Go, Helm, PyPI and OCI repositories offer
+   their wiki level, which decides who reads a version's README (R-API-086, R-AUTHZ-034). SW-49: a virtual repository's version
+   page and its signature gate read the attachments in every member the caller reads the version through, as a pull does, so a
+   signature its local member holds for an image another member serves counts (Q-SIG-500). SW-40: sizes and counts
    stand at the end of their column in every table, held by the render check `column-side`; a column holds its declared least width
    only up to its widest value, so the upstreams' list no longer wraps; the cleanup's words follow its unit, tags or files
    (Q-STOR-804, Q-UI-2155; H-2173 deleted). SW-47: the item lookup of a download runs only the parts its request asks for, each
@@ -810,6 +814,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **A file that starts like a pickle is walked as one** (`0x80` and a protocol 0 to 5): no model file and clean for ClamAV, it ends
   `unscannable` `model_unreadable` and is refused under the switch; how often that happens is to be measured on a real artifact corpus
   before the recognition is tightened (the builder of HF-6, 2026-12-11).
+- **What SW-48 and SW-49 left** (their builders, 2026-12-15); the follow-up is SW-50 of [sweep-plan.md](plans/sweep-plan.md):
+  - A remote member's signature fetch stayed queued with no attempt in a replica of role `all` in SW-49's case, so a virtual
+    repository's gate said `pending` and a guest's pull waited 25 s for a `503`; the case switches the fetch off (SW-50).
+  - The version page counts a member only where the caller reads every path of the version through it, a download decides per
+    file: with a path-pattern grant on a virtual repository's member the page can be stricter than a pull, never looser. The gate's
+    preview and the release check read members by the repository's readability, not per path (read in the code, not measured).
+  - Versions a Helm or Go remote stored before SW-48 get their dependency rows when a worker next starts the describe task.
 - **What SW-15, SW-16, SW-29 and SW-42 to SW-46 left** (their builders, 2026-12-15); the follow-ups are SW-47 to SW-49 of
   [sweep-plan.md](plans/sweep-plan.md):
   - A download's database time after SW-29 and SW-44 (PostgreSQL CPU 0.64 to 0.76 ms direct, 0.84 to 1.13 ms through PgBouncer, a

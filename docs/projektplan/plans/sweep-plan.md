@@ -4,7 +4,7 @@
 > SW-4, SW-5, SW-6a, SW-6b, SW-8, SW-9, SW-10, SW-11 and SW-13 on 2026-12-15, then SW-7, SW-17, SW-18, SW-20, SW-21 and SW-25,
 > then SW-19, SW-24, SW-26, SW-27, SW-28, SW-30, SW-32, SW-33 and SW-34,
 > then SW-31, SW-35 to SW-39 and SW-41, then SW-15, SW-16, SW-29 and SW-42 to SW-46, then SW-40 and SW-47: every package of the
-> sweep has landed. The 2 follow-ups SW-48 and SW-49, about 1.5 builder-days, are left. Planned on the owner's order of 2026-12-14 ("Bitte starte nochmal einen Suchlauf
+> sweep has landed, then SW-48 and SW-49. The follow-up SW-50, about half a builder-day, is left. Planned on the owner's order of 2026-12-14 ("Bitte starte nochmal einen Suchlauf
 > nach offenen Features und Bugs der bestehenden Komponenten"). Four read-only searchers swept the spec's promises, the platform's and
 > the formats' open gaps, and what CI, the issues and the owner's installation show; their 65 findings, verified against the code at
 > `e7aac56d2`, become 22 packages, about 39 builder-days, and three questions the owner answered the same evening ([decisions.md](../decisions.md)). A package
@@ -42,8 +42,7 @@ touch every spec page). Two packages that own the same files never run at once.
 
 | ID | Content | Closes | Files it owns | Tests: tier, data, seconds [I] | Days [I] | Depends on |
 |---|---|---|---|---|---|---|
-| **SW-48** | R-API-086's table names a PyPI remote's dependencies as the fill writes them; the format kit's check 15 gives Go, Helm and PyPI a skip reason that agrees with R-AUTHZ-034 (their README is wiki content the core gates, not a document of the protocol) | SW-15's open points | `docs/spec/api-and-ui.md` R-API-086, the three formats' `conformance_test.go` | none new | 0.5 | SW-15 |
-| **SW-49** | A virtual OCI repository's version page and its signature gate count the attachments of the version's digest from every member, also one that stores only the signature (the usual `cosign sign` with a local deploy target) | SW-46's open point | `versionSignatureReport` and `entryGate` of `internal/api/v1/signatures_views.go`, R-SIG-008, R-SIG-027, R-SIG-073 | an `ocivirtual` case extended, seconds | 1 | SW-46 |
+| **SW-50** | A remote member's signature fetch that stays queued in a replica of role `all`: its cause measured; fixed if the row waits longer than its requirement allows, so SW-49's case runs with the fetch on | SW-49's open point | the job `signature-fetch`, a replica's job kinds, SW-49's `ocivirtual` case | the `ocivirtual` case, seconds; a unit test of the job's selection | 0.5 | SW-49 |
 
 ## Not packages
 
