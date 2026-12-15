@@ -128,7 +128,7 @@ func (s *Server) GetTerraformProviderDocs(w http.ResponseWriter, r *http.Request
 	out := gen.TerraformProviderDocIndex{
 		Repository: repoName(d.repo), Source: gen.TerraformProviderDocSource(idx.Source), BuiltAt: idx.BuiltAt,
 		Pages: int32(min(idx.Pages, 1<<30)), Ignored: int32(min(idx.Ignored, 1<<30)), //nolint:gosec // bounded
-		Listed: int32(min(idx.Listed, 1<<30)), //nolint:gosec // bounded
+		Listed: int32(min(idx.Listed, 1<<30)), FetchStopped: idx.FetchStopped, //nolint:gosec // bounded
 		Groups: []gen.TerraformProviderDocGroup{},
 	}
 	// The licence a registry set's upstream names (Q-TF-95).

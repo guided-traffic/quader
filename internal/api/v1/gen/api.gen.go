@@ -28523,8 +28523,13 @@ type TerraformProviderDocHead struct {
 
 // TerraformProviderDocIndex The index of a provider version's documentation (R-TF-023, R-TF-024).
 type TerraformProviderDocIndex struct {
-	BuiltAt time.Time                   `json:"builtAt"`
-	Groups  []TerraformProviderDocGroup `json:"groups"`
+	BuiltAt time.Time `json:"builtAt"`
+
+	// FetchStopped A remote's set holds fewer pages than it lists and gets no further page until another zip of the version is stored: it holds
+	// the 5,000 pages a set holds, or its fetch was taken up five times without progress and none is queued or running (R-TF-024,
+	// Q-TF-118). Always false for a complete set and for a publish.
+	FetchStopped bool                        `json:"fetchStopped"`
+	Groups       []TerraformProviderDocGroup `json:"groups"`
 
 	// Ignored The files of the source that are no page (another folder or extension, a second file of a page).
 	Ignored int32 `json:"ignored"`

@@ -208,7 +208,7 @@ func (s *Store) rebuildDocs(ctx context.Context, qs *q.Queries, repoID int64, g 
 	if archive == nil || archive.Size > providerdocs.MaxArchiveBytes {
 		return false, nil
 	}
-	have, err := qs.TerraformDocSet(ctx, q.TerraformDocSetParams{RepoID: repoID, Name: g.name, Version: g.ver})
+	have, err := qs.TerraformDocSet(ctx, q.TerraformDocSetParams{MaxResumes: maxResumes, RepoID: repoID, Name: g.name, Version: g.ver})
 	if err != nil || len(have) > 0 {
 		return false, err
 	}

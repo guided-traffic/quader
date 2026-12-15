@@ -45266,7 +45266,7 @@ components:
     TerraformProviderDocIndex:
       type: object
       additionalProperties: false
-      required: [repository, source, pages, listed, ignored, builtAt, groups]
+      required: [repository, source, pages, listed, fetchStopped, ignored, builtAt, groups]
       description: The index of a provider version's documentation (R-TF-023, R-TF-024).
       properties:
         repository:
@@ -45281,6 +45281,12 @@ components:
           type: integer
           format: int32
           description: The pages the source lists; more than `pages` while a remote's set is fetched in part (R-TF-024).
+        fetchStopped:
+          type: boolean
+          description: |
+            A remote's set holds fewer pages than it lists and gets no further page until another zip of the version is stored: it holds
+            the 5,000 pages a set holds, or its fetch was taken up five times without progress and none is queued or running (R-TF-024,
+            Q-TF-118). Always false for a complete set and for a publish.
         license:
           type: string
           description: |

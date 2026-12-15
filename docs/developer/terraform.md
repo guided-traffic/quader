@@ -160,7 +160,8 @@ flowchart LR
   the index, then each page neither held nor kept as not served, one at a time and `docsPace` apart, written `docsBatch` at a time. A
   page the upstream does not serve goes into `not_served` and out of `listed`, for good (Q-TF-117). A set whose job ended after its
   attempts is taken up by the task `describe` (`ResumePort` in [docs.go](../../internal/formatdata/terraform/docs.go), Q-TF-116): at most
-  five times without a run adding a page (`resumes`).
+  five times without a run adding a page (`resumes`). Once they are spent, or a set holds 5,000 pages, `TerraformDocSet` answers
+  `fetch_stopped`, the index's `fetchStopped`, and the screen stops reading it again (Q-TF-118).
 
 ```mermaid
 sequenceDiagram

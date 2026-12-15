@@ -51669,7 +51669,7 @@
     <unit id="upstream.docs.license">
       <notes>
         <note category="location">src/app/features/repositories/upstream/upstream-docs.html:46</note>
-        <note category="location">src/app/views/packages/terraform-docs.html:122</note>
+        <note category="location">src/app/views/packages/terraform-docs.html:128</note>
       </notes>
       <segment>
         <source>License</source>
@@ -84641,7 +84641,7 @@
     <unit id="docs.source.repository">
       <notes>
         <note category="location">src/app/views/packages/ansible-docs.html:191</note>
-        <note category="location">src/app/views/packages/terraform-docs.html:133</note>
+        <note category="location">src/app/views/packages/terraform-docs.html:139</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -89442,9 +89442,17 @@
         <source>All pages</source>
       </segment>
     </unit>
-    <unit id="tfdocs.partial">
+    <unit id="tfdocs.stopped">
       <notes>
         <note category="location">src/app/views/packages/terraform-docs.html:44</note>
+      </notes>
+      <segment>
+        <source>{VAR_PLURAL, plural, =1 {This documentation is incomplete and will not be fetched further: Quader holds <ph id="0" equiv="INTERPOLATION"/> of the 1 page the upstream lists.} other {This documentation is incomplete and will not be fetched further: Quader holds <ph id="1" equiv="INTERPOLATION"/> of the <ph id="2" equiv="INTERPOLATION_1"/> pages the upstream lists.}}</source>
+      </segment>
+    </unit>
+    <unit id="tfdocs.partial">
+      <notes>
+        <note category="location">src/app/views/packages/terraform-docs.html:50</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {Quader holds <ph id="0" equiv="INTERPOLATION"/> of the 1 page the upstream lists for this version.} other {Quader holds <ph id="1" equiv="INTERPOLATION"/> of the <ph id="2" equiv="INTERPOLATION_1"/> pages the upstream lists for this version.}}</source>
@@ -89452,8 +89460,8 @@
     </unit>
     <unit id="tfdocs.filter.label">
       <notes>
-        <note category="location">src/app/views/packages/terraform-docs.html:55,56</note>
-        <note category="location">src/app/views/packages/terraform-docs.html:57,58</note>
+        <note category="location">src/app/views/packages/terraform-docs.html:61,62</note>
+        <note category="location">src/app/views/packages/terraform-docs.html:63,64</note>
       </notes>
       <segment>
         <source>Filter the pages by name</source>
@@ -89461,7 +89469,7 @@
     </unit>
     <unit id="tfdocs.filter.none">
       <notes>
-        <note category="location">src/app/views/packages/terraform-docs.html:106,107</note>
+        <note category="location">src/app/views/packages/terraform-docs.html:112,113</note>
       </notes>
       <segment>
         <source>No page matches the filter.</source>
@@ -89469,7 +89477,7 @@
     </unit>
     <unit id="tfdocs.filter.clear">
       <notes>
-        <note category="location">src/app/views/packages/terraform-docs.html:107,109</note>
+        <note category="location">src/app/views/packages/terraform-docs.html:113,115</note>
       </notes>
       <segment>
         <source>Clear the filter</source>
@@ -89477,7 +89485,7 @@
     </unit>
     <unit id="tfdocs.source.registry">
       <notes>
-        <note category="location">src/app/views/packages/terraform-docs.html:113,115</note>
+        <note category="location">src/app/views/packages/terraform-docs.html:119,121</note>
       </notes>
       <segment>
         <source>Taken from the upstream registry</source>
@@ -89485,7 +89493,7 @@
     </unit>
     <unit id="tfdocs.source.publish">
       <notes>
-        <note category="location">src/app/views/packages/terraform-docs.html:115,116</note>
+        <note category="location">src/app/views/packages/terraform-docs.html:121,122</note>
       </notes>
       <segment>
         <source>Published with the provider</source>

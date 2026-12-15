@@ -1493,8 +1493,10 @@ flowchart LR
 - **Bounds:** 5,000 pages of a version (Q-TF-79), the index's further entries counted in `listed` and never fetched; the index at 8 MiB,
   a page's answer at 2 MiB, its Markdown cut at 500 KB (`truncated`); the outbound client's own limits; 30 minutes an attempt.
 - **What is shown.** The tab of R-TF-023 with "Taken from the upstream registry" and the licence linked; a set that holds fewer pages
-  than its index lists (`pages < listed`, while the job runs or after it stopped) says how many it holds of how many and reads its index
-  again by itself until it is complete (R-UI-213). A page the upstream does not serve (`404`, the registry's error page) is not in the
+  than its index lists (`pages < listed`) says how many it holds of how many and reads its index again by itself until it is complete
+  (R-UI-213). A set whose fetch stopped (`fetchStopped`: it holds the 5,000 pages a set holds, or its five take-ups are spent and no
+  fetch is queued or running) says in one sentence that it stays incomplete and is not read again by itself
+  ([Q-TF-118](#q-tf-118--a-set-whose-fetch-stopped-says-so-and-the-screen-stops-reading-it-again)). A page the upstream does not serve (`404`, the registry's error page) is not in the
   index, not counted in `listed` and not asked for again, so `listed` never rises during a later run
   ([Q-TF-117](#q-tf-117--a-page-the-upstream-does-not-serve-is-kept-as-such-and-never-asked-for-again)).
 - **Patterns.** A remote's include and exclude patterns decide which versions are filled (R-TF-019), and so which are fetched.
@@ -1511,8 +1513,9 @@ Acceptance criteria:
   (integration area `terraformremote`, against the stub's documentation host).
 - The task's selection reads the sets in part only, and the search by a resource's name reads the pages through the index
   `tf_doc_pages_names` (integration area `postgres`, plans of 1,000 seeded pages).
-- The licence and the notice of a set fetched in part, and the index read again until the set is complete (web unit); both schemes,
-  wide and narrow, English and German (renders `package-version-terraform-provider-docs-fetched`).
+- The licence and the notice of a set fetched in part, and the index read again until the set is complete; a set whose fetch stopped
+  says so and is not read again (web unit); both schemes, wide and narrow, English and German (renders
+  `package-version-terraform-provider-docs-fetched`, its steps `partial` and `stopped`).
 
 - **Built** (FC-31): the reader in [fetch.go](../../../internal/formats/terraform/providerdocs/fetch.go), the job in
   [docs_fetch.go](../../../internal/formatdata/terraform/docs_fetch.go) and [docs.go](../../../internal/formatdata/terraform/docs.go)
@@ -1531,6 +1534,10 @@ Acceptance criteria:
   ([terraform_docfind.sql](../../../internal/meta/postgres/queries/terraform_docfind.sql)). Integration:
   `TestR_TF_024_ARemoteFetchesItsProvidersDocumentation` (`terraformremote`),
   `TestR_TF_024_TheDocumentationStatementsReadTheirIndexes` (`postgres`).
+- **Built** (LO-53, Q-TF-118): `fetchStopped` of `TerraformProviderDocIndex` ([openapi.yaml](../../../api/openapi.yaml)), read by
+  `TerraformDocSet` ([terraform.sql](../../../internal/meta/postgres/queries/terraform.sql)); the notice and the end of the live reads in
+  [terraform-docs.ts](../../../web/src/app/views/packages/terraform-docs.ts). Web: the case `R-TF-024 a set whose fetch stopped …` of
+  `package-version.spec.ts`; integration: `TestR_TF_024_ARemoteFetchesItsProvidersDocumentation` reads `fetchStopped`.
 
 ## Test plan
 
@@ -3071,6 +3078,24 @@ reach, by the pages not served, until the run came to them again, and stayed so 
 
 **Choice:** (a). A version's documentation is that of a tagged release, so a page its host does not serve stays so; a key the index no
 longer lists is dropped. **Applied in the spec:** R-TF-024.
+
+### Q-TF-118 · A set whose fetch stopped says so, and the screen stops reading it again
+
+Status: **Decided by the development agent on 2026-12-15**, building LO-53 — selected from the options below; it stands until the owner
+objects. **Built.**
+
+A set in part read its index again by itself for as long as it was shown (R-UI-213), also when no fetch would ever add a page: one that
+holds the 5,000 pages of a set (Q-TF-79), or one whose five take-ups without progress are spent (Q-TF-116).
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) The index answers `fetchStopped`; the screen reads no more and says in one sentence that the documentation is incomplete and will not be fetched further (chosen) | The server decides, from the set and the job table | A computed column, a field | One rule, where the take-ups and the jobs are known; no poll that cannot end | A set taken up again by a later zip is shown as stopped until the page is opened again |
+| (b) The screen stops after a time of its own | No API change | Small | — | Stops a fetch that still runs; a guess the server does not share |
+| (c) The take-ups and the job's state in the answer, the screen decides | More fields | Larger | The screen could say more | Tuning detail in the main view (CLAUDE.md, "details on demand") and the rule in two places |
+
+**Choice:** (a). `fetchStopped` is true only for a `registry` set with `pages < listed` and either `pages >= 5000`, or its take-ups spent
+and no `terraform-provider-docs` job of the version queued or running; false for a complete set and for a publish. The sentence names no
+cause and no count of attempts. **Applied in the spec:** R-TF-024.
 
 ## What this does not cover
 

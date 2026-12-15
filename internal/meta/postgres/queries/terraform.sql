@@ -420,8 +420,17 @@ SELECT sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(version)::text,
                unnest(sqlc.arg(bodies)::text[]) AS body, unnest(sqlc.arg(truncated)::boolean[]) AS truncated) p;
 
 -- name: TerraformDocSet :many
--- The head of a version's set, none when it has none.
-SELECT d.source, d.pages, d.ignored, d.built_at, d.listed, d.license, d.license_url FROM tf_doc_sets d
+-- The head of a version's set, none when it has none. fetch_stopped says that a registry set holds fewer pages than it lists and that no
+-- fetch adds more until another zip of the version is stored (R-TF-024, Q-TF-118): it holds the 5,000 pages a set holds, or the task
+-- describe took it up max_resumes times without progress (Q-TF-116) and no fetch of it is queued or running.
+SELECT d.source, d.pages, d.ignored, d.built_at, d.listed, d.license, d.license_url,
+       (d.source = 'registry' AND d.pages < d.listed
+        AND (d.pages >= 5000
+             OR (d.resumes >= sqlc.arg(max_resumes)::int AND NOT EXISTS (
+                   SELECT 1 FROM job j
+                    WHERE j.dedup_key = 'terraform-docs:' || d.repo_id::text || ':' || d.name || ':' || d.version
+                      AND j.state IN ('queued', 'running', 'cancelling')))))::boolean AS fetch_stopped
+  FROM tf_doc_sets d
  WHERE d.repo_id = sqlc.arg(repo_id)::bigint AND d.name = sqlc.arg(name)::text AND d.version = sqlc.arg(version)::text;
 
 -- name: TerraformDocEntries :many

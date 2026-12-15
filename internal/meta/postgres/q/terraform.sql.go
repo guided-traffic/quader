@@ -622,29 +622,45 @@ func (q *Queries) TerraformDocProviderVersion(ctx context.Context, arg Terraform
 }
 
 const terraformDocSet = `-- name: TerraformDocSet :many
-SELECT d.source, d.pages, d.ignored, d.built_at, d.listed, d.license, d.license_url FROM tf_doc_sets d
- WHERE d.repo_id = $1::bigint AND d.name = $2::text AND d.version = $3::text
+SELECT d.source, d.pages, d.ignored, d.built_at, d.listed, d.license, d.license_url,
+       (d.source = 'registry' AND d.pages < d.listed
+        AND (d.pages >= 5000
+             OR (d.resumes >= $1::int AND NOT EXISTS (
+                   SELECT 1 FROM job j
+                    WHERE j.dedup_key = 'terraform-docs:' || d.repo_id::text || ':' || d.name || ':' || d.version
+                      AND j.state IN ('queued', 'running', 'cancelling')))))::boolean AS fetch_stopped
+  FROM tf_doc_sets d
+ WHERE d.repo_id = $2::bigint AND d.name = $3::text AND d.version = $4::text
 `
 
 type TerraformDocSetParams struct {
-	RepoID  int64
-	Name    string
-	Version string
+	MaxResumes int32
+	RepoID     int64
+	Name       string
+	Version    string
 }
 
 type TerraformDocSetRow struct {
-	Source     string
-	Pages      int32
-	Ignored    int32
-	BuiltAt    pgtype.Timestamptz
-	Listed     int32
-	License    string
-	LicenseUrl string
+	Source       string
+	Pages        int32
+	Ignored      int32
+	BuiltAt      pgtype.Timestamptz
+	Listed       int32
+	License      string
+	LicenseUrl   string
+	FetchStopped bool
 }
 
-// The head of a version's set, none when it has none.
+// The head of a version's set, none when it has none. fetch_stopped says that a registry set holds fewer pages than it lists and that no
+// fetch adds more until another zip of the version is stored (R-TF-024, Q-TF-118): it holds the 5,000 pages a set holds, or the task
+// describe took it up max_resumes times without progress (Q-TF-116) and no fetch of it is queued or running.
 func (q *Queries) TerraformDocSet(ctx context.Context, arg TerraformDocSetParams) ([]TerraformDocSetRow, error) {
-	rows, err := q.db.Query(ctx, terraformDocSet, arg.RepoID, arg.Name, arg.Version)
+	rows, err := q.db.Query(ctx, terraformDocSet,
+		arg.MaxResumes,
+		arg.RepoID,
+		arg.Name,
+		arg.Version,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -660,6 +676,7 @@ func (q *Queries) TerraformDocSet(ctx context.Context, arg TerraformDocSetParams
 			&i.Listed,
 			&i.License,
 			&i.LicenseUrl,
+			&i.FetchStopped,
 		); err != nil {
 			return nil, err
 		}

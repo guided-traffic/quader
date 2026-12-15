@@ -5485,7 +5485,7 @@ export const screens: readonly Screen[] = [
   },
   // A provider version's documentation (R-TF-023): its index by kind and subcategory, and one resource's page.
   { id: 'package-version-terraform-provider-docs', path: `${ver(O, terraformProvider, terraformProvider.version)}?tab=documentation`, kinds: ['plain'], de: true },
-  // The documentation as a remote of the OpenTofu Registry fetched it (R-TF-024): its licence, then a set fetched in part.
+  // The documentation as a remote of the OpenTofu Registry fetched it (R-TF-024): its licence, a set fetched in part, one whose fetch stopped.
   {
     id: 'package-version-terraform-provider-docs-fetched',
     path: `${ver(O, terraformProvider, terraformProvider.version)}?tab=documentation`,

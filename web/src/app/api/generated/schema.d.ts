@@ -21375,6 +21375,12 @@ export interface components {
              */
             listed: number;
             /**
+             * @description A remote's set holds fewer pages than it lists and gets no further page until another zip of the version is stored: it holds
+             *     the 5,000 pages a set holds, or its fetch was taken up five times without progress and none is queued or running (R-TF-024,
+             *     Q-TF-118). Always false for a complete set and for a publish.
+             */
+            fetchStopped: boolean;
+            /**
              * @description The SPDX identifiers the upstream names for the licence of a `registry` set's source, joined by `, `; absent for a publish
              *     (Q-TF-95).
              */

@@ -1466,6 +1466,28 @@ describe('The page of a version (R-UI-111)', () => {
       }
     });
 
+    it('R-TF-024 a set whose fetch stopped says it stays incomplete and is not read again by itself', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        const r = await open(
+          { format: 'terraform', version: '0.3.0', tab: 'documentation' },
+          (fake) => terraformProviderDocsFixture(fake, 0, { listed: 9, stopped: true }),
+          'acme/inventory',
+        );
+        expect(text(r.root.querySelector('[data-testid="tfdocs-stopped"] span:last-child')!)).toBe(
+          'This documentation is incomplete and will not be fetched further: Quader holds 6 of the 9 pages the upstream lists.',
+        );
+        expect(r.root.querySelector('[data-testid="tfdocs-partial"]')).toBeNull();
+        const reads = () => r.fake.providerDocCalls.filter((c) => c === 'index').length;
+        expect(reads()).toBe(1);
+        vi.advanceTimersByTime(120_000);
+        await settle(r.fixture);
+        expect(reads()).toBe(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('R-TF-023 a provider version without documentation shows no Documentation tab and asks for none', async () => {
       const r = await open({ format: 'terraform', version: '0.3.0' }, terraformProviderFixture, 'acme/inventory');
       expect(tabLabels(r)).not.toContain('Documentation');

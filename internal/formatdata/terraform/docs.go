@@ -56,14 +56,14 @@ func putDocSet(ctx context.Context, qs *q.Queries, repoID int64, name, ver strin
 // found is false when the version has none.
 func (s *Store) DocIndex(ctx context.Context, repoID int64, name, ver string) (idx rows.DocIndex, found bool, err error) {
 	err = s.read(ctx, nil, func(qs *q.Queries) error {
-		head, err := qs.TerraformDocSet(ctx, q.TerraformDocSetParams{RepoID: repoID, Name: name, Version: ver})
+		head, err := qs.TerraformDocSet(ctx, q.TerraformDocSetParams{MaxResumes: maxResumes, RepoID: repoID, Name: name, Version: ver})
 		if err != nil || len(head) == 0 {
 			return err
 		}
 		found = true
 		h := head[0]
 		idx = rows.DocIndex{
-			DocHead: rows.DocHead{Source: h.Source, Pages: int(h.Pages), Listed: int(h.Listed)}, Ignored: int(h.Ignored),
+			DocHead: rows.DocHead{Source: h.Source, Pages: int(h.Pages), Listed: int(h.Listed), FetchStopped: h.FetchStopped}, Ignored: int(h.Ignored),
 			License: rows.DocLicense{SPDX: h.License, URL: h.LicenseUrl},
 		}
 		if h.BuiltAt.Valid {
@@ -108,12 +108,12 @@ func (s *Store) DocPage(ctx context.Context, repoID int64, name, ver, kind, slug
 // DocHead is the head of a version's set; found is false when the version has none.
 func (s *Store) DocHead(ctx context.Context, repoID int64, name, ver string) (h rows.DocHead, found bool, err error) {
 	err = s.read(ctx, nil, func(qs *q.Queries) error {
-		head, err := qs.TerraformDocSet(ctx, q.TerraformDocSetParams{RepoID: repoID, Name: name, Version: ver})
+		head, err := qs.TerraformDocSet(ctx, q.TerraformDocSetParams{MaxResumes: maxResumes, RepoID: repoID, Name: name, Version: ver})
 		if err != nil || len(head) == 0 {
 			return err
 		}
 		found = true
-		h = rows.DocHead{Source: head[0].Source, Pages: int(head[0].Pages), Listed: int(head[0].Listed)}
+		h = rows.DocHead{Source: head[0].Source, Pages: int(head[0].Pages), Listed: int(head[0].Listed), FetchStopped: head[0].FetchStopped}
 		return nil
 	})
 	return h, found, err

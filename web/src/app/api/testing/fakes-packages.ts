@@ -990,9 +990,9 @@ export function pypiFixture(fake: FakePackagesApi): void {
  * Adds {@link TERRAFORM_PROVIDER} 0.3.0 with its documentation (R-TF-023): the overview, a guide, resources in two subcategories and one
  * without, and a data source; `resources` more resources make the index long enough for its filter. `fetched` makes it a set a remote
  * fetched from its registry (R-TF-024) under the MPL-2.0, `listed` pages listed by the registry, more than it holds for a set fetched in
- * part.
+ * part, and `stopped` a set in part whose fetch stopped (Q-TF-118).
  */
-export function terraformProviderDocsFixture(fake: FakePackagesApi, resources = 0, fetched?: { listed: number }): void {
+export function terraformProviderDocsFixture(fake: FakePackagesApi, resources = 0, fetched?: { listed: number; stopped?: boolean }): void {
   terraformProviderFixture(fake);
   const page = (kind: TerraformProviderDocPage['kind'], slug: string, name: string, title: string, subcategory = '', description = '') => ({
     repository: 'infra/terraform', kind, slug, name, title, subcategory, description, truncated: false, externalImagesBlocked: 0,
@@ -1024,7 +1024,10 @@ export function terraformProviderDocsFixture(fake: FakePackagesApi, resources = 
   const license = fetched ? { license: 'MPL-2.0', licenseUrl: 'https://github.com/acme/terraform-provider-inventory/blob/v0.3.0/LICENSE' } : {};
   v.metadata = { ...v.metadata, providerDocs: { source, pages: pages.length, listed } };
   fake.providerDocFixtures.set(`${TERRAFORM_PROVIDER.id}@0.3.0`, {
-    index: { repository: 'infra/terraform', source, pages: pages.length, listed, ...license, ignored: 0, builtAt: '2026-12-01T00:00:00.000Z', groups },
+    index: {
+      repository: 'infra/terraform', source, pages: pages.length, listed, fetchStopped: fetched?.stopped ?? false, ...license, ignored: 0,
+      builtAt: '2026-12-01T00:00:00.000Z', groups,
+    },
     pages: new Map(pages.map((p) => [`${p.kind}/${p.slug}`, p])),
   });
 }

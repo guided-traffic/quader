@@ -55,15 +55,18 @@ export class TerraformDocs {
     const idx = this.indexValue();
     return !!idx && idx.pages < idx.listed;
   });
+  /** A set in part that may still grow: its fetch has not stopped (R-TF-024, Q-TF-118). */
+  protected readonly growing = computed(() => this.partial() && !this.indexValue()?.fetchStopped);
 
   constructor() {
     // While a remote's set grows, the index reads itself again, fast at first and slower the longer it lasts, and at once when the
-    // index is shown again after a page; a complete set is never read again by itself, a page opened and closed included (R-UI-213).
-    const cadence = slowingWhile(() => this.partial());
+    // index is shown again after a page; a complete set, and one whose fetch stopped, is never read again by itself, a page opened and
+    // closed included (R-UI-213, Q-TF-118).
+    const cadence = slowingWhile(() => this.growing());
     live({
       reload: () => refreshResource(this.index, () => this.api.providerDocs(this.packageId(), this.version())),
-      every: () => (this.partial() ? cadence() : null),
-      when: () => !(this.partial() && this.open()),
+      every: () => (this.growing() ? cadence() : null),
+      when: () => !(this.growing() && this.open()),
     });
   }
 

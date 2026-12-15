@@ -115,6 +115,7 @@ type docIndex struct {
 	Source     string `json:"source"`
 	Pages      int    `json:"pages"`
 	Listed     int    `json:"listed"`
+	Stopped    bool   `json:"fetchStopped"`
 	License    string `json:"license"`
 	LicenseURL string `json:"licenseUrl"`
 	Groups     []struct {
@@ -165,7 +166,7 @@ func (e *docsEnv) awaitIndex(provider, ver string, until func(docIndex) bool) do
 // with source registry and the licence the upstream names, shown as a published set is; a page the upstream does not serve is not in the
 // index; a page that fails leaves a set in part, which says so, and the queue's next attempt asks only for what is missing and never
 // again for a page not served (Q-TF-117). A set whose job failed is taken up by the task describe, not once its five take-ups without
-// progress are spent (Q-TF-116).
+// progress are spent (Q-TF-116), and the index then says its fetch stopped (Q-TF-118).
 func TestR_TF_024_ARemoteFetchesItsProvidersDocumentation(t *testing.T) {
 	e := newDocsEnv(t, "tf-tofu")
 
@@ -212,17 +213,23 @@ func TestR_TF_024_ARemoteFetchesItsProvidersDocumentation(t *testing.T) {
 	e.awaitNoFetch()
 	e.stub.SetMode(terraformstub.Mode{})
 	const set = ` WHERE name = 'registry.opentofu.org/hashicorp/null' AND version = '3.2.3'`
+	if d = e.awaitIndex("hashicorp/null", "3.2.3", func(docIndex) bool { return true }); d.Stopped {
+		t.Error("a set in part with take-ups left says its fetch stopped")
+	}
 	e.st.Exec(`UPDATE tf_doc_sets SET resumes = 5` + set)
 	if queued := e.describe(); queued != 0 {
 		t.Errorf("the task describe took up a set whose five take-ups are spent: %d jobs", queued)
+	}
+	if d = e.awaitIndex("hashicorp/null", "3.2.3", func(docIndex) bool { return true }); !d.Stopped {
+		t.Error("a set in part whose take-ups are spent does not say its fetch stopped (Q-TF-118)")
 	}
 	e.st.Exec(`UPDATE tf_doc_sets SET resumes = 4` + set)
 	if queued := e.describe(); queued != 1 {
 		t.Errorf("the task describe queued %d jobs for the set in part, want 1", queued)
 	}
 	d = e.awaitIndex("hashicorp/null", "3.2.3", func(d docIndex) bool { return d.Pages == 4 })
-	if d.Listed != 4 {
-		t.Errorf("the set the task took up: %d of %d pages, want 4 of 4", d.Pages, d.Listed)
+	if d.Listed != 4 || d.Stopped {
+		t.Errorf("the set the task took up: %d of %d pages, stopped %t, want 4 of 4, not stopped", d.Pages, d.Listed, d.Stopped)
 	}
 	if n := e.st.Number(`SELECT resumes FROM tf_doc_sets` + set); n != 0 {
 		t.Errorf("a run that added pages left %d take-ups counted, want 0", n)

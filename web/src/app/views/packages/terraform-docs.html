@@ -37,8 +37,14 @@
   } @else {
     <section class="tfdocs-index" data-testid="tfdocs-index" aria-labelledby="tfdocs-index-heading">
       <h2 id="tfdocs-index-heading" class="visually-hidden" i18n="@@docs.tree.heading">Documentation</h2>
-      @if (idx.pages < idx.listed) {
-        <!-- A remote's set fetched in part (R-TF-024): while the job runs, after its attempts ran out, or above the bound of a set. -->
+      @if (idx.pages < idx.listed && idx.fetchStopped) {
+        <!-- A remote's set whose fetch stopped (R-TF-024, Q-TF-118): its take-ups are spent, or it holds the pages a set holds. -->
+        <p class="hint tfdocs-partial" role="status" data-testid="tfdocs-stopped">
+          <span class="material-icons" aria-hidden="true">info</span>
+          <span i18n="@@tfdocs.stopped">{idx.listed, plural, =1 {This documentation is incomplete and will not be fetched further: Quader holds {{ idx.pages | number }} of the 1&nbsp;page the upstream lists.} other {This documentation is incomplete and will not be fetched further: Quader holds {{ idx.pages | number }} of the {{ idx.listed | number }}&nbsp;pages the upstream lists.}}</span>
+        </p>
+      } @else if (idx.pages < idx.listed) {
+        <!-- A remote's set fetched in part (R-TF-024): while the job runs, or after its attempts ran out until the task takes it up. -->
         <p class="hint tfdocs-partial" role="status" data-testid="tfdocs-partial">
           <span class="material-icons" aria-hidden="true">downloading</span>
           <span i18n="@@tfdocs.partial">{idx.listed, plural, =1 {Quader holds {{ idx.pages | number }} of the 1&nbsp;page the upstream lists for this version.} other {Quader holds {{ idx.pages | number }} of the {{ idx.listed | number }}&nbsp;pages the upstream lists for this version.}}</span>

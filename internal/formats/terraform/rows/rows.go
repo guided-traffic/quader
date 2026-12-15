@@ -241,6 +241,9 @@ type DocHead struct {
 	Source string
 	Pages  int
 	Listed int
+	// FetchStopped says that a remote's set in part gets no further page until another zip of its version is stored: it holds the pages
+	// a set holds, or its take-ups without progress are spent and no fetch of it is queued or running (R-TF-024, Q-TF-118).
+	FetchStopped bool
 }
 
 // Partial says that the set holds fewer pages than its source lists.

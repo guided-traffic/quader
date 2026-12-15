@@ -262,10 +262,11 @@ export async function* upstreamSignature(page: Page): AsyncGenerator<string> {
  */
 export async function* fetchedProviderDocs(page: Page): AsyncGenerator<string> {
   const index = `**/api/v1/packages/*/versions/${coveredVersion}/provider-docs`;
-  const fetched = (listed: (pages: number) => number) => (b: Schema<'TerraformProviderDocIndex'>): Schema<'TerraformProviderDocIndex'> => ({
+  const fetched = (listed: (pages: number) => number, fetchStopped = false) => (b: Schema<'TerraformProviderDocIndex'>): Schema<'TerraformProviderDocIndex'> => ({
     ...b,
     source: 'registry',
     listed: listed(b.pages),
+    fetchStopped,
     license: 'MPL-2.0',
     licenseUrl: `https://github.com/acme/terraform-provider-inventory/blob/v${coveredVersion}/LICENSE`,
   });
@@ -278,5 +279,11 @@ export async function* fetchedProviderDocs(page: Page): AsyncGenerator<string> {
   await page.reload();
   await expect(page.locator('main [data-testid="tfdocs-partial"]')).toBeVisible();
   yield 'partial';
+  await page.unroute(index);
+  // A set whose fetch stopped (Q-TF-118): it says it stays incomplete.
+  await page.route(index, (route) => (route.request().method() === 'GET' ? amend<'TerraformProviderDocIndex'>(route, fetched((n) => n + 1_236, true)) : route.fallback()));
+  await page.reload();
+  await expect(page.locator('main [data-testid="tfdocs-stopped"]')).toBeVisible();
+  yield 'stopped';
   await page.unroute(index);
 }
