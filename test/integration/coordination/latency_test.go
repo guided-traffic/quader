@@ -28,9 +28,9 @@ const perfGateEnv = "QUADER_PERF_GATE"
 
 func perfGate() bool { return os.Getenv(perfGateEnv) == "1" }
 
-// checkLatency applies the bounds of one mode: the p50 bound always, the p99
-// bound always for the modes that are not tail-sensitive, and for the modes
-// marked gated only when QUADER_PERF_GATE=1.
+// checkLatency applies the bounds of one mode: the p50 bound always, and the p99
+// bound only when QUADER_PERF_GATE=1 for the modes marked gated, which are all of
+// them today (Q-ARCH-220, Q-ARCH-1298).
 func checkLatency(t *testing.T, p50, p99, p50Bound, p99Bound time.Duration, gated bool) {
 	t.Helper()
 	if p50Bound > 0 && p50 > p50Bound {
@@ -69,7 +69,7 @@ func TestJobPickup(t *testing.T) {
 		// With Valkey the poll is set far above the bound, so only the signal
 		// can explain a pick-up inside it.
 		{"with Valkey", vkLive, 5 * time.Second, func(time.Duration) time.Duration { return time.Second }, 100 * time.Millisecond, true, 60, 250 * time.Millisecond},
-		{"without Valkey", vkDead, time.Second, func(poll time.Duration) time.Duration { return poll + time.Second }, 0, false, 40, 1000 * time.Millisecond},
+		{"without Valkey", vkDead, time.Second, func(poll time.Duration) time.Duration { return poll + time.Second }, 0, true, 40, 1000 * time.Millisecond},
 	} {
 		t.Run("R-ARCH-027 P-14 job pick-up "+mode.name, func(t *testing.T) {
 			e := newEnv(t)
@@ -116,7 +116,10 @@ func TestJobPickup(t *testing.T) {
 			mu.Unlock()
 			p50, p99 := report(t, "pick-up "+mode.name, lat)
 			p50Bound := mode.p50
-			if mode.gated {
+			if mode.valkey == vkDead {
+				checkPolled(t, "pick-ups", lat, mode.bound(mode.poll))
+			}
+			if mode.gated && mode.valkey == vkLive {
 				// The structural check replaces the p50 bound per change: the percentile of a
 				// job that is woken in milliseconds is a statement about the runner's load.
 				checkWoken(t, "pick-ups", "jobs", lat, mode.poll)
@@ -152,6 +155,24 @@ func checkWoken(t *testing.T, what, carried string, lat []time.Duration, poll ti
 	}
 }
 
+// checkPolled asserts that the poll carried the work while the notification cannot: a sample the poll finds waited at most one poll
+// interval and a claim, so one above the bound missed a poll. A poll that stopped or runs at a fraction of its rate leaves many samples
+// there; one in ten is the room a stalled runner gets for the samples in flight while it stands still. The p99 bound itself is a
+// statement about the machine and is enforced in the nightly performance run (Q-ARCH-1298).
+func checkPolled(t *testing.T, what string, lat []time.Duration, bound time.Duration) {
+	t.Helper()
+	var late int
+	for _, d := range lat {
+		if d > bound {
+			late++
+		}
+	}
+	t.Logf("%s above %s: %d of %d", what, bound, late, len(lat))
+	if late > len(lat)/10 {
+		t.Fatalf("%d of %d %s took more than %s: the poll did not carry them", late, len(lat), what, bound)
+	}
+}
+
 // TestChangePropagation is P-13: the time from the commit of a change on one
 // replica until another replica's cache no longer serves the old value.
 func TestChangePropagation(t *testing.T) {
@@ -169,7 +190,7 @@ func TestChangePropagation(t *testing.T) {
 		// maximum: one scheduling outlier of a shared CI runner must not stand for
 		// the 99th percentile.
 		{"with Valkey", vkLive, 2 * time.Second, func(time.Duration) time.Duration { return 100 * time.Millisecond }, 20 * time.Millisecond, true, 200, 120 * time.Millisecond},
-		{"without Valkey", vkDead, time.Second, func(poll time.Duration) time.Duration { return poll + time.Second }, 0, false, 30, 400 * time.Millisecond},
+		{"without Valkey", vkDead, time.Second, func(poll time.Duration) time.Duration { return poll + time.Second }, 0, true, 30, 400 * time.Millisecond},
 	} {
 		t.Run("R-ARCH-027 P-13 change propagation "+mode.name, func(t *testing.T) {
 			e := newEnv(t)
@@ -222,7 +243,10 @@ func TestChangePropagation(t *testing.T) {
 			}
 			p50, p99 := report(t, "propagation "+mode.name, lat)
 			p50Bound := mode.p50
-			if mode.gated {
+			if mode.valkey == vkDead {
+				checkPolled(t, "changes", lat, mode.bound(mode.poll))
+			}
+			if mode.gated && mode.valkey == vkLive {
 				// As for the pick-up (Q-ARCH-468): per change the check is that the notification carried the changes, and the
 				// percentiles are enforced where the machine is known.
 				checkWoken(t, "changes", "changes", lat, mode.poll)

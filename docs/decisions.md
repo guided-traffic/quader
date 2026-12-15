@@ -14121,10 +14121,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-347 questions on [spec/architecture.md](spec/architecture.md).
+348 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 347 questions</summary>
+<summary>Q-ARCH: 348 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14475,6 +14475,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1292](spec/architecture.md#q-arch-1292--the-item-lookup-of-a-download-is-one-read-outside-a-transaction-bound-by-the-reads-deadline) | The item lookup of a download is one read outside a transaction, bound by the read's deadline | Decided by the development agent on 2026-12-15 | (a) `items.Store.Live` reads through `DB.Read`: the bound is a deadline on the statement's context, which the driver turns into a cancel request at the server, with the probe of [Q-ARCH-1082](spec/architecture.md#q-arch-1082--a-read-past-its-statement-bound-asks-the-database-whether-it-answers-before-it-ends) and the server's client check of [Q-ARCH-1041](spec/architecture.md#q-arch-1041--a-statement-whose-cancel-request-is-dropped-ends-when-the-server-sees-its-client-gone) behind it | [ADR-609](#adr-609--the-item-lookup-of-a-download-is-one-read-outside-a-transaction) |
 | [Q-ARCH-1293](spec/architecture.md#q-arch-1293--the-generator-refuses-the-marker--unbuilt-on-a-requirement-whose-block-marks-it-built) | The generator refuses the marker `-unbuilt` on a requirement whose block marks it built | Decided by the development agent on 2026-12-15 | (a) The generator reads a block as built when a line of it begins with the mark `Built` in those forms and no line says `not built`, `not yet built`, `partly built` or `unbuilt`, and refuses a test file's marker on such a requirement with the file, the line and the spec page | — |
 | [Q-ARCH-1297](spec/architecture.md#q-arch-1297--the-item-lookup-runs-only-the-statements-its-call-asks-for) | The item lookup runs only the statements its call asks for | Decided by the development agent on 2026-12-15 | (d) The function runs one statement for the item and one for each part its call asks for | [ADR-604](#adr-604--the-item-lookup-of-a-download-is-a-function-whose-plan-each-server-connection-keeps), [ADR-609](#adr-609--the-item-lookup-of-a-download-is-one-read-outside-a-transaction), [ADR-614](#adr-614--the-item-lookup-runs-only-the-statements-its-call-asks-for) |
+| [Q-ARCH-1298](spec/architecture.md#q-arch-1298--without-valkey-the-per-change-check-of-p-13-and-p-14-is-that-the-poll-carried-the-work-and-the-p99-bound-moves-to-the-nightly-run) | Without Valkey, the per-change check of P-13 and P-14 is that the poll carried the work, and the p99 bound moves to the nightly run | Decided by the development agent on 2026-12-15 | (b) Per change: at most one sample in ten above `poll` + 1 s; the p99 bound in the nightly run | — |
 
 </details>
 

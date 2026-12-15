@@ -369,11 +369,11 @@ Tests: `TestR_OPS_048_TheRowsOfTheScannerReplicas` against PostgreSQL ([scanner_
 | Bound | Spec | Test | Per change | With `QUADER_PERF_GATE=1` (nightly) | Measured (this machine, `-race`) |
 |---|---|---|---|---|---|
 | Change propagation with Valkey | P-13 | `TestChangePropagation`, with poll 2 s, so only the message can explain it | every change reaches B; at most 20 of 200 changes take 400 ms or longer (`checkWoken`, [Q-ARCH-495](../spec/architecture.md#q-arch-495--the-per-change-check-of-p-13-is-that-the-notification-carried-the-change-and-the-p50-bound-moves-to-the-nightly-run)) | p50 ≤ 20 ms, p99 ≤ 100 ms | p50 1.2 to 9 ms, p99 4 to 88 ms (host load 15 to 40) |
-| Change propagation without Valkey | P-13 | same, Sentinel address that does not answer, poll 1 s | p99 ≤ `epoch_poll_interval` + 1 s | same | p99 about 1.0 s |
+| Change propagation without Valkey | P-13 | same, Sentinel address that does not answer, poll 1 s | at most 3 of 30 changes take longer than `epoch_poll_interval` + 1 s (`checkPolled`, [Q-ARCH-1298](../spec/architecture.md#q-arch-1298--without-valkey-the-per-change-check-of-p-13-and-p-14-is-that-the-poll-carried-the-work-and-the-p99-bound-moves-to-the-nightly-run)) | p99 ≤ `epoch_poll_interval` + 1 s | p99 about 1.0 s |
 | Job pick-up with Valkey | P-14 | `TestJobPickup`, with `jobs.poll_interval` 5 s | at most 6 of 60 pick-ups take 1 s or longer (`checkWoken`: only the poll explains those, [Q-ARCH-468](../spec/architecture.md#q-arch-468--the-per-change-check-of-p-14-is-that-the-notification-woke-the-job-and-the-p50-bound-moves-to-the-nightly-run)) | p50 ≤ 100 ms, p99 ≤ 1 s | p50 5 ms, p99 13 to 52 ms |
-| Job pick-up without Valkey | P-14 | same, poll 1 s | p99 ≤ `poll_interval` + 1 s | same | p99 1.0 s |
+| Job pick-up without Valkey | P-14 | same, poll 1 s | at most 4 of 40 pick-ups take longer than `poll_interval` + 1 s (`checkPolled`) | p99 ≤ `poll_interval` + 1 s | p99 1.0 s |
 
-The p99 bounds with Valkey are tail-sensitive: the runner pods keep a CPU limit, and the throttling of the Linux scheduler stalls a
+The p99 bounds are tail-sensitive: the runner pods keep a CPU limit, and the throttling of the Linux scheduler stalls a
 process for periods of 100 ms ([Q-ARCH-220](../spec/architecture.md#q-arch-220--p-13-starts-its-clock-at-the-commit-and-its-p99-is-enforced-in-the-nightly-performance-run)),
 which CI showed as p99 100 to 122 ms with p50 1.5 ms. Without the switch the tests log a p99 above the bound and pass; the switch is set by
 `make test-performance`, which the workflow "HA and Performance (nightly)" runs ([releasing.md](releasing.md#ha-and-performance-nightly)):
