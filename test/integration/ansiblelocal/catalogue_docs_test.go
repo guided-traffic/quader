@@ -33,9 +33,11 @@ const (
 )
 
 // docsQueries are the texts asked: a name, a word of a description and an option, words in other cases, a term inside a name, a
-// version's digits, punctuation, a file's title, and a text nothing holds.
+// version's digits, punctuation, a file's title, a word the database's parser cuts (00e3f8 is 00e3 and f8 in the vector, ADR-619), a
+// prefix and a part of it, and a text nothing holds.
 var docsQueries = []string{
-	"host", "HOST answers", "fstype", "file", "1.2", "v1", "_check", "tim", "install", "acme", "ext4 xfs", "copy-file", "Sort_Order", "zz",
+	"host", "HOST answers", "fstype", "file", "1.2", "v1", "_check", "tim", "install", "acme", "ext4 xfs", "copy-file", "Sort_Order",
+	"00e3f8", "00e3f", "f8", "zz",
 }
 
 // docsSearchSpec is acme.tools 1.0.0 with three modules, a callback, a README and a file of docs/.
@@ -43,7 +45,7 @@ func docsSearchSpec() []byte {
 	s := spec("1.0.0")
 	delete(s.Files, "plugins/modules/x.py")
 	s.Files["plugins/modules/host_check.py"] = "DOCUMENTATION = r'''\nmodule: host_check\nshort_description: Checks whether a host answers\n" +
-		"description:\n  - Sends a probe to O(host) within O(timeout_seconds).\noptions:\n  host:\n    type: str\n    description: The host's name or address.\n" +
+		"description:\n  - Sends a probe to O(host) within O(timeout_seconds), as build 00e3f8 does.\noptions:\n  host:\n    type: str\n    description: The host's name or address.\n" +
 		"    required: true\n  timeout_seconds:\n    type: int\n    default: 5\n    description: How long to wait.\n'''\n" +
 		"RETURN = '''\nreachable:\n  description: Whether the host answered.\n  returned: always\n  type: bool\n'''\n"
 	s.Files["plugins/modules/mount.py"] = "DOCUMENTATION = r'''\nmodule: mount\nshort_description: Mounts a file system (ext4, xfs)\n" +

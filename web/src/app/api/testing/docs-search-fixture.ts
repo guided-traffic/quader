@@ -141,6 +141,33 @@ export const DOCS_SEARCH_FIXTURE: DocsSearchFixture = {
       "matchCount": 0
     },
     {
+      "q": "00e3f8",
+      "entries": [
+        "module/host_check"
+      ],
+      "files": [],
+      "changelog": false,
+      "matchCount": 1
+    },
+    {
+      "q": "00e3f",
+      "entries": [
+        "module/host_check"
+      ],
+      "files": [],
+      "changelog": false,
+      "matchCount": 1
+    },
+    {
+      "q": "f8",
+      "entries": [
+        "module/host_check"
+      ],
+      "files": [],
+      "changelog": false,
+      "matchCount": 1
+    },
+    {
       "q": "zz",
       "entries": [],
       "files": [],
@@ -178,7 +205,7 @@ export const DOCS_SEARCH_FIXTURE: DocsSearchFixture = {
               {
                 "hasDocs": true,
                 "name": "host_check",
-                "searchWords": "address answered answers checks host how long name or probe reachable seconds sends the timeout to wait whether within",
+                "searchWords": "00e3f8 address answered answers as build checks does f8 host how long name or probe reachable seconds sends the timeout to wait whether within",
                 "shortDescription": "Checks whether a host answers",
                 "type": "module"
               },

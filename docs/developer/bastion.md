@@ -2275,8 +2275,8 @@ package's changelog reach a Bastion's pages while its switch `docs` is on and th
 
 | File | Responsibility |
 |---|---|
-| [bastionmain/catalogue/builder.go](../../internal/bastionmain/catalogue/builder.go) | `publicWiki` (a holder of the public set with a public wiki), `announcesDocs` (the tree is asked for only where the version carries `metadata.docs`, Q-BAS-574), `withoutWiki` (`hasReadme` false, no `metadata.docs`), `searchWords` and `TreeWithSearchWords` (each entry's `searchWords`), `SearchWords` (lower case, sorted, without a word another begins); the salt with `Options.DocsPolicy`; revision `catalogue/2` |
-| [bastionmain/catalogue/store.go](../../internal/bastionmain/catalogue/store.go) | `DocSearchWords`: the statement `BastionCatalogueDocSearchWords` (`tsvector_to_array` of the vector, one per version) |
+| [bastionmain/catalogue/builder.go](../../internal/bastionmain/catalogue/builder.go) | `publicWiki` (a holder of the public set with a public wiki), `announcesDocs` (the tree is asked for only where the version carries `metadata.docs`, Q-BAS-574), `withoutWiki` (`hasReadme` false, no `metadata.docs`), `searchWords` and `TreeWithSearchWords` (each entry's `searchWords`), `SearchWords` (lower case, sorted, without a word another begins); the salt with `Options.DocsPolicy`; revision `catalogue/6` |
+| [bastionmain/catalogue/store.go](../../internal/bastionmain/catalogue/store.go) | `DocSearchWords`: the statement `BastionCatalogueDocSearchWords` (the vector's lexemes and the search text's words, one per version, Q-BAS-418) |
 | [app/wire_bastion_catalogue.go](../../internal/app/wire_bastion_catalogue.go) | `docsPolicy`: `readme.Version` and `docgen.MarkupVersion` |
 | [bastion/catalogue/docs.go](../../internal/bastion/catalogue/docs.go) | the index of the documentation (`docsOf`, built in `sync` and `take` from the trees of the index's `latestVersion`, a tree parsed once by its SHA-256), `SearchDocs` (R-ANS-058's rule and order: the sorted word list's range of the rarest query word, `hitMatches` on its entries, the best
 `limit+1` in a bounded heap), `DocEntries` (the sitemap's source for P10), `DocHit` |

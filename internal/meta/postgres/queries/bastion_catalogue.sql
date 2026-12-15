@@ -211,11 +211,14 @@ SELECT (pr.key || '/' || r.key)::text AS repository,
  GROUP BY pr.key, r.key;
 
 -- name: BastionCatalogueDocSearchWords :many
--- The words of the search vector of every entry of an Ansible collection version's documentation in a repository (formats/ansible.md
--- R-ANS-036): the lexemes the main installation's search matches a term's prefix against, which the builder hands to the Bastion's
--- catalogue as the tree's searchWords, so that a version's documentation is searched in the browser by the main installation's rule
--- (bastion.md R-BAS-124). One statement per version over its rows (at most 5,000), by the primary key.
-SELECT e.content_type, e.content_name, tsvector_to_array(e.search)::text[] AS words
+-- The words of every entry of an Ansible collection version's documentation in a repository (formats/ansible.md R-ANS-036): the
+-- lexemes of its search vector and the folded words of its search text, which the builder hands to the Bastion's catalogue as the
+-- tree's searchWords, so that a version's documentation is searched in the browser by the main installation's rule (bastion.md
+-- R-BAS-124). The two differ where the parser cuts a word (00e3f8 is 00e3 and f8): the main installation's question is cut alike
+-- (ADR-619) and finds the word, its prefixes and its parts, so the browser gets both. One statement per version over its rows (at
+-- most 5,000), by the primary key.
+SELECT e.content_type, e.content_name,
+       ARRAY(SELECT DISTINCT w FROM unnest(tsvector_to_array(e.search) || string_to_array(e.search_text, ' ')) AS w WHERE w <> '')::text[] AS words
   FROM ansible_doc_entries e
   JOIN repositories r ON r.id = e.repo_id
   JOIN project pr ON pr.id = r.project_id

@@ -36,7 +36,7 @@ const CodeAnonymousRefused = "anonymous_requests_refused"
 
 // revision is the builder's own part of every fingerprint: a change of what the builder makes of an answer (the strip, the paths)
 // raises it, and every registration's catalogue is rendered again at its next run.
-const revision = "catalogue/5"
+const revision = "catalogue/6"
 
 // indexPage is the number of packages of one page of the index (index/<n>).
 const indexPage = 100

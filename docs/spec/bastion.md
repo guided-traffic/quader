@@ -7154,7 +7154,8 @@ checks beside the fingerprint (`Facts.Checks`, the column `checks` of both state
 a row, and the job's result counts the units of which only what carries a check was rendered (`listed`). *Built on 2026-11-29 (later):*
 a rescan also writes the versions' states and the moved files' descriptions (`versionStates`, `movedFiles` of builder.go; revision
 `catalogue/4`). *Built on 2026-12-14 (FC-23):* a model's stored documents in the fingerprint (Q-BAS-566), its list of commits with
-`include=refs` and `include=declaredSize` (`versions` of builder.go; revision `catalogue/5`).
+`include=refs` and `include=declaredSize` (`versions` of builder.go; revision `catalogue/5`). *Built on 2026-12-15 (SW-52):* the
+search words of a documentation entry hold the words of its search text beside the lexemes (Q-BAS-418; revision `catalogue/6`).
 
 Acceptance criteria:
 
@@ -7900,9 +7901,9 @@ The priority is the one of R-BAS-101 to R-BAS-120.
   documentation does not travel carries `hasReadme: false` and no `metadata.docs`, R-AUTHZ-034's answer to a caller who may not read the
   wiki; a Debian package's contents carry no `changelog`, `changelogFile`, `changelogTruncated`, `copyright` or `copyrightTruncated`.
 - **The search words** ([Q-BAS-418](#q-bas-418--the-tree-carries-the-lexemes-of-the-search-vector-less-those-another-begins)). Every
-  entry of a tree the catalogue keeps carries `searchWords`: the lexemes of its search vector at the main installation
-  (`tsvector_to_array` of `ansible_doc_entries.search`, the statement `BastionCatalogueDocSearchWords`, one per version), lower case,
-  sorted, each once, without a word that begins another (a prefix of it is a prefix of the longer one), joined by a space. The member is
+  entry of a tree the catalogue keeps carries `searchWords`: the lexemes of its search vector at the main installation and the words of
+  its search text (`tsvector_to_array` of `ansible_doc_entries.search` and the words of `search_text`, the statement
+  `BastionCatalogueDocSearchWords`, one per version), lower case, sorted, each once, without a word that begins another (a prefix of it is a prefix of the longer one), joined by a space. The member is
   the catalogue's alone; the main installation's answer has none. A tree that the words would take above `cataloguebounds.DocumentMaxBytes`
   is kept without them, and its search finds by the names alone.
 - **What renders it again** ([Q-BAS-419](#q-bas-419--what-else-decides-the-documentations-html-is-in-the-salt-and-the-fingerprint-reads-the-documentation-built)).
@@ -7911,7 +7912,7 @@ The priority is the one of R-BAS-101 to R-BAS-120.
   converter's (`docgen.MarkupVersion`): the main installation converts on every read, so no stored fact changes with them, and a change
   renders every document again (W-35's D1). A package's fingerprint reads the documentation built for each version (its generator, its
   entries and its bytes), so a rebuild that changes the search words renders the package again. The builder's revision is
-  `catalogue/2`.
+  `catalogue/6`.
 
 *Built on 2026-11-26 (W-35's P11):* `publicWiki`, `withoutWiki`, `TreeWithSearchWords` and `SearchWords` of
 [builder.go](../../internal/bastionmain/catalogue/builder.go), `DocSearchWords` of [store.go](../../internal/bastionmain/catalogue/store.go),
@@ -15647,7 +15648,11 @@ nothing and `v1` finds it (measured on PostgreSQL by R-BAS-124's fixture).
 | (b) The search text, split in the browser into runs of letters and digits | The text as stored | No new statement | A different rule: `1.2` would find `v1.2.3` here and not at the main installation |
 | (c) A search route per version at the Bastion | — | No words in the tree | A route of the Bastion's own with the same rule written in Go; B.5 asks for the browser |
 
-**Choice:** (a). **Applied in the spec:** R-BAS-124, R-BAS-125.
+**Choice:** (a). **Applied in the spec:** R-BAS-124, R-BAS-125. *Amended on 2026-12-15 by the development agent* ([decisions.md](../decisions.md)
+ADR-619): the tree carries the lexemes and the words of the search text. The parser cuts `00e3f8` into the lexemes `00e3` and `f8`;
+the main installation's question is cut alike and finds the word, its prefixes and `f8`, while the browser matched the question's
+folded word (`00e3f8`) against the lexemes and found nothing. With both, every word and prefix the main installation finds by itself is
+found in the browser (measured with R-BAS-124's fixture, which holds such a word).
 
 ### Q-BAS-419 · What else decides the documentation's HTML is in the salt, and the fingerprint reads the documentation built
 
