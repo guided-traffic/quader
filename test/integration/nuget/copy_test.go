@@ -108,44 +108,37 @@ func TestR_STOR_019_ANuGetVersionIsCopiedAndMovedAsAPushDecides(t *testing.T) {
 	}
 }
 
-// TestR_NUGET_005_AVersionCopiedFromARemoteGetsItsNuspecInTheTarget: Newtonsoft.Json 13.0.3, cached by a remote without its .nuspec, is
-// copied into a local repository through the version route; the copy takes the .nupkg alone and queues nuget-nuspec-extract, and once a
-// worker ran it the target's flat container answers the .nuspec with the bytes the package holds, an ordinary item of the version
-// (Q-NUGET-193). One replica and one worker; one package of a few kilobytes; 5.8 s, most of it the worker's start.
-func TestR_NUGET_005_AVersionCopiedFromARemoteGetsItsNuspecInTheTarget(t *testing.T) {
+// TestR_NUGET_005_AVersionCopiedFromARemoteHasItsNuspecWhenTheCopyAnswers: Newtonsoft.Json 13.0.3, cached by a remote without its
+// .nuspec, is copied into a local repository through the version route on the role api; the copy takes the .nupkg alone, and once it
+// committed its request stores the .nuspec out of the copied package, so the target's flat container answers it with the bytes the
+// package holds, an ordinary item of the version, as the copy answers and with no worker running. The queued nuget-nuspec-extract waits
+// behind it and finds it held (Q-NUGET-193). A web and an api replica, no worker; one package of a few kilobytes.
+func TestR_NUGET_005_AVersionCopiedFromARemoteHasItsNuspecWhenTheCopyAnswers(t *testing.T) {
 	e := newRemoteEnv(t, remoteOptions{})
 	rep := e.start(1)[0]
+	api := e.st.Start(t, testenv.ReplicaOptions{Name: "api-a", Role: "api"})
 	pkg, _ := nugetstub.Default().Get(nugetstub.NewtonsoftID)
 	want := nuspecIn(t, nugetstub.Nupkg(pkg, pkg.Versions[1]))
 	if a := e.get(rep, rRemote, nupkgPath("Newtonsoft.Json", "13.0.3")); a.Status != 200 {
 		t.Fatalf("the package through the remote: %d %s", a.Status, a.Body)
 	}
 	route := "/api/v1/projects/it/repositories/" + rRemote + "/packages/" + newtonsoft + "/versions/13.0.3/copy"
-	a := e.st.Do(rep, http.MethodPost, route, e.tokAdmin, map[string]any{"target": "it/" + rLocal})
+	a := e.st.Do(api, http.MethodPost, route, e.tokAdmin, map[string]any{"target": "it/" + rLocal})
 	var res copyResult
 	if a.Status != 200 || json.Unmarshal(a.Body, &res) != nil || res.Files != 1 || len(res.errorCodes()) != 0 {
 		t.Fatalf("the copy: %d %s", a.Status, a.Body)
 	}
-	jobs := func(state string) int64 {
-		return e.st.Number(`SELECT count(*) FROM job WHERE kind = 'nuget-nuspec-extract' AND ($1 = '' OR result->>'state' = $1)`, state)
-	}
-	if n := jobs(""); n != 1 {
-		t.Fatalf("%d extraction jobs after the copy, want 1", n)
-	}
 	nuspec := "v3/flatcontainer/" + newtonsoft + "/13.0.3/" + newtonsoft + ".nuspec"
-	if b := e.get(rep, rLocal, nuspec); b.Status != 404 {
-		t.Errorf("the target's .nuspec before the job ran: %d, want 404", b.Status)
-	}
-
-	e.st.Start(t, testenv.ReplicaOptions{Name: "worker-a", Role: "worker"})
-	testenv.WaitFor(t, "the extraction job", 60*time.Second, func() bool { return jobs("stored") == 1 })
 	if b := e.get(rep, rLocal, nuspec); b.Status != 200 || !bytes.Equal(b.Body, want) {
-		t.Errorf("the target's .nuspec: %d, %d bytes, want the package's %d", b.Status, len(b.Body), len(want))
+		t.Errorf("the target's .nuspec when the copy answered: %d, %d bytes, want the package's %d", b.Status, len(b.Body), len(want))
 	}
 	if got := e.st.Text(`SELECT (NOT i.generated AND i.version_id = pv.id)::text FROM items i JOIN repositories r ON r.id = i.repo_id
 		JOIN packages p ON p.repo_id = r.id AND p.name = $2 JOIN package_versions pv ON pv.package_id = p.id AND pv.version = '13.0.3'
 		WHERE r.key = $1 AND i.path = $2 || '/13.0.3/' || $2 || '.nuspec' AND i.trashed_at IS NULL`, rLocal, newtonsoft); got != "true" {
 		t.Errorf("the extracted .nuspec is no ordinary item of its version: %q", got)
+	}
+	if n := e.st.Number(`SELECT count(*) FROM job WHERE kind = 'nuget-nuspec-extract' AND state = 'queued' AND run_at > now()`); n != 1 {
+		t.Errorf("%d extraction jobs waiting behind the request, want 1", n)
 	}
 }
 

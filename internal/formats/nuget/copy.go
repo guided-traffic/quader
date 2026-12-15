@@ -27,9 +27,9 @@ var _ formats.ItemsCopier = (*Format)(nil)
 //     copy (Q-STOR-762).
 //
 // The version keeps its listing state, its metadata with a deprecation, and its symbol rows: a PDB the source serves by its key the
-// target serves by the same key at once (Q-NUGET-187). A version without a .nuspec in the source (a remote's) gets the job
-// nuget-nuspec-extract, which stores it out of the copied .nupkg after the copy (Q-NUGET-193). A move's tombstone in the source is the source's removal hook's (R-NUGET-006),
-// which refuses a move back.
+// target serves by the same key at once (Q-NUGET-187). A version without a .nuspec in the source (a remote's) gets it out of the copied
+// .nupkg after the copy's commit, from the copy's request within its bound or from the job nuget-nuspec-extract (Q-NUGET-193). A move's
+// tombstone in the source is the source's removal hook's (R-NUGET-006), which refuses a move back.
 func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.CopyEvent) error {
 	if e.Version == "" {
 		return nil

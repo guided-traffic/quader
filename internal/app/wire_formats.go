@@ -97,6 +97,7 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 		return formatPortsArea{}, err
 	}
 	a.registerNuGetSymbolLag(ports)
+	a.bindNuGetNuspec(in, ports)
 	if a.sub.JobLoops {
 		if err := a.startRemoteCacheCleanup(in); err != nil {
 			return formatPortsArea{}, err

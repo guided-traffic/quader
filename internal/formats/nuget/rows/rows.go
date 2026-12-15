@@ -182,7 +182,8 @@ type CopyInput struct {
 	// CopiedFrom is the source repository ("<projectKey>/<repoKey>"), which package.published names.
 	CopiedFrom string
 	// ExtractNuspec says that the copy took no .nuspec along (a remote's version): the store queues the job nuget-nuspec-extract of the
-	// target's version in the copy's transaction, which stores the .nuspec out of the copied .nupkg (Q-NUGET-193).
+	// target's version in the copy's transaction, which stores the .nuspec out of the copied .nupkg, and the copy's request does so itself
+	// for its first versions once the transaction committed (Q-NUGET-193).
 	ExtractNuspec bool
 }
 

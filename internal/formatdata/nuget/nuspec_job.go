@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"strconv"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -25,7 +26,8 @@ import (
 
 // NuspecJobKind is the job that stores the .nuspec of a copied version out of its .nupkg (formats/nuget.md Q-NUGET-193): a copy from a
 // remote takes the .nupkg alone and reads no byte, so the target's flat container would answer the version's .nuspec with 404. Queue
-// index, exclusive per version (dedup key NuspecJobKind + ":" + version id, R-ARCH-016), enqueued in the copy's transaction.
+// index, exclusive per version (dedup key NuspecJobKind + ":" + version id, R-ARCH-016), enqueued in the copy's transaction; the copy's
+// request extracts its first versions itself once it committed (nuspec_now.go).
 const NuspecJobKind = "nuget-nuspec-extract"
 
 // Job states the job records as its result.
@@ -71,10 +73,17 @@ func RegisterNuspecJob(r *jobs.Registry, run jobs.Handler) {
 	r.RegisterKind(NuspecJobKind, jobs.KindSpec{Queue: "index", DedupMode: jobs.Exclusive, Handler: run})
 }
 
-// queueNuspec enqueues the job of a copied version in the copy's transaction, so that it exists exactly if the copy commits.
+// queueNuspec enqueues the job of a copied version in the copy's transaction, so that it exists exactly if the copy commits. With an
+// extractor bound, the version is noted for the request's own extraction and the job queued the request's budget later, so that it
+// normally finds the .nuspec held.
 func (s *Store) queueNuspec(ctx context.Context, tx meta.Tx, versionID, repoID int64) error {
+	var delay time.Duration
+	if s.now != nil {
+		delay = nowBudget
+		s.noteNuspec(ctx, tx, versionID)
+	}
 	_, err := s.o.Jobs.Enqueue(ctx, tx, jobs.EnqueueSpec{
-		Kind: NuspecJobKind, DedupKey: NuspecDedupKey(versionID), Args: NuspecArgs{VersionID: versionID, RepositoryID: repoID},
+		Kind: NuspecJobKind, DedupKey: NuspecDedupKey(versionID), Args: NuspecArgs{VersionID: versionID, RepositoryID: repoID}, Delay: delay,
 	})
 	return err
 }
@@ -106,14 +115,16 @@ func (x *NuspecExtractor) Run(ctx context.Context, run *jobs.Run) error {
 	if err := json.Unmarshal(run.Args, &args); err != nil || args.VersionID <= 0 {
 		return jobs.Permanent(fmt.Errorf("nuget-nuspec-extract: the arguments do not read: %w", errors.Join(err, errNoVersion)))
 	}
-	res, err := x.extract(ctx, args.VersionID)
+	res, err := x.extract(ctx, args.VersionID, nil)
 	if err != nil {
 		return err
 	}
 	return run.SetResult(res)
 }
 
-func (x *NuspecExtractor) extract(ctx context.Context, versionID int64) (NuspecResult, error) {
+// extract stores the .nuspec of one version; bound, when set, charges the reads of the package to the request's bound (nuspec_now.go), and
+// a read it refuses ends the extraction with errReadBound.
+func (x *NuspecExtractor) extract(ctx context.Context, versionID int64, bound *readBound) (NuspecResult, error) {
 	t, found, err := x.target(ctx, versionID)
 	switch {
 	case err != nil:
@@ -127,7 +138,13 @@ func (x *NuspecExtractor) extract(ctx context.Context, versionID int64) (NuspecR
 	if st == nil || x.Store.o.Blobs == nil {
 		return NuspecResult{}, errs.E(errs.Unavailable, errs.CodeUnavailable, "nuget-nuspec-extract: the item store is not wired on this replica yet")
 	}
-	data, err := x.read(ctx, t)
+	data, err := x.read(ctx, t, bound)
+	switch {
+	case bound.isSpent():
+		return NuspecResult{}, errReadBound // the reader turns a refused read into a damaged archive
+	case bound != nil && ctx.Err() != nil:
+		return NuspecResult{}, ctx.Err() // the request's budget ran out, not the package
+	}
 	if nupkg.IsRefusal(err) {
 		x.log(ctx).Warn("the .nupkg of a copied NuGet version no longer reads; it stays without a .nuspec",
 			"repo", qname.Repo{Project: t.ProjectKey, Key: t.RepositoryKey}.String(), "package", t.LowerID, "version", t.LowerVersion, "error", err)
@@ -156,13 +173,13 @@ func (x *NuspecExtractor) target(ctx context.Context, versionID int64) (q.NuGetN
 	return rs[0], true, nil
 }
 
-// read reads the .nuspec entry of the stored .nupkg within the reader's limits.
-func (x *NuspecExtractor) read(ctx context.Context, t q.NuGetNuspecTargetRow) ([]byte, error) {
+// read reads the .nuspec entry of the stored .nupkg within the reader's limits, and within bound where one is set.
+func (x *NuspecExtractor) read(ctx context.Context, t q.NuGetNuspecTargetRow, bound *readBound) ([]byte, error) {
 	lim := x.Limits.WithDefaults()
 	ctx, cancel := context.WithTimeout(ctx, lim.Deadline)
 	defer cancel()
 	size := t.Size.Int64
-	a, err := nupkg.Open(ctx, x.Store.o.Blobs.ReaderAt(ctx, t.BlobSha256, size), size, lim)
+	a, err := nupkg.Open(ctx, bound.wrap(x.Store.o.Blobs.ReaderAt(ctx, t.BlobSha256, size)), size, lim)
 	if err != nil {
 		return nil, err
 	}

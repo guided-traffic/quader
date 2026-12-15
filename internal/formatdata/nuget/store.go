@@ -60,7 +60,11 @@ type Options struct {
 }
 
 // Store implements the data port of the NuGet format.
-type Store struct{ o Options }
+type Store struct {
+	o Options
+	// now extracts the .nuspec of a copy's first versions in its request (BindNuspecExtractor); nil leaves them to the job.
+	now *NuspecExtractor
+}
 
 // New creates the store.
 func New(o Options) (*Store, error) {
