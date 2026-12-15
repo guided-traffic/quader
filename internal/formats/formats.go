@@ -394,6 +394,9 @@ type Capabilities struct {
 	// MoveKeeper names what a move leaves in the source because something there still names it (Q-STOR-778); nil for a format whose
 	// versions share no item.
 	MoveKeeper MoveKeeper
+	// CopyFetcher names the files a copy out of a remote repository fetches through it first (Q-STOR-808); nil for a format whose
+	// remotes' versions are whole once their row exists.
+	CopyFetcher CopyFetcher
 	// RemovalLocker takes the locks a format's writers take first, before a removal deletes item rows; nil for a format without one.
 	RemovalLocker RemovalLocker
 	// Remote are the optional interfaces of the format's remote adapter (the fill
@@ -496,6 +499,7 @@ func CapabilitiesOf(f Format) Capabilities {
 	if mk, ok := f.(MoveKeeper); ok {
 		c.MoveKeeper = mk
 	}
+	c.CopyFetcher, _ = f.(CopyFetcher)
 	if v, ok := f.(VulnerabilityAdapter); ok {
 		c.Vulnerability = v
 	}

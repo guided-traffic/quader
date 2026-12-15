@@ -2708,10 +2708,17 @@ Built (package M8-10): Ansible's copier, a version stored as its publish stores 
 generated documentation, or the target's reindex where the source has none generated ([formats/ansible.md](formats/ansible.md) R-ANS-012,
 Q-ANS-156, Q-ANS-157).
 
+Built (package LO-111): a copy out of a remote fetches what the source's format names as missing (Helm's `.prov`) through the remote before
+the units are decided, `fetchUnits` of [files/copy.go](../../internal/files/copy.go) through `FilesSeam.CopyFetch` of
+[formathost/copy.go](../../internal/formathost/copy.go) and `formats.CopyFetcher`
+([Q-STOR-808](#q-stor-808--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-as-the-callers-read-before-the-transaction)).
+
 ```mermaid
 flowchart LR
   R["copy or move: source path, target"] --> U["units: a version with its closure;<br/>a file where the format has no versions"]
-  U --> C{"per unit: read, deploy, overwrite,<br/>patterns, shadowing, quota"}
+  U --> F["out of a remote: fetch what the format<br/>names as missing, as the caller's read"]
+  F --> C{"per unit: read, deploy, overwrite,<br/>patterns, shadowing, quota"}
+  F -- "fetch failed" --> M
   C -- "refused" --> M["per-item code; savepoint rolled back"]
   C -- "allowed" --> I["item rows on the same blobs"] --> H["target's OnItemsCopied:<br/>its rows, decided as a publish"]
   H --> MV{"move?"}
@@ -2739,7 +2746,8 @@ Content-Type: application/json
   the guard trigger), and the target's format writes its rows from the source's
   ([Q-STOR-741](#q-stor-741--a-copied-items-format-rows-are-written-by-the-targets-format-from-the-sources-rows-decided-there-as-a-publish));
   a move is a copy and the source's removal with the reason `move` in one transaction
-  ([Q-STOR-743](#q-stor-743--a-move-is-a-copy-and-a-removal-with-the-reason-move-in-one-transaction)). No S3 request is made.
+  ([Q-STOR-743](#q-stor-743--a-move-is-a-copy-and-a-removal-with-the-reason-move-in-one-transaction)). No S3 request is made, but
+  for a file a remote source fetches first (below).
   A target of another format than the source's takes nothing, unless it is generic (`422 not_a_package`,
   [Q-STOR-751](#q-stor-751--a-copy-into-a-formats-repository-takes-only-that-formats-items)).
 - In a format with package names the unit is the version
@@ -2765,6 +2773,12 @@ Content-Type: application/json
   Targets: a local repository, or a virtual repository with a deployment target, of the same
   format as the source or of the generic format. The target format plug-in may reject items that
   do not fit its layout (reported per item).
+- **A remote source fetches first.** A remote holds some files of a version only once a client asked for them (a Helm chart's `.prov`).
+  Before the units are decided, a copy of versions out of a remote fetches each file the source's format names as missing from a unit
+  through the remote, as a GET of the caller through the format's route: the caller's `read` on the path first, then the populate
+  decision, the delivery rules and the remote's engine with its limits, charged to the caller's budget key at the source. The upstream's
+  404 copies the unit as it is; any other failure refuses the unit with the format's code. A dry run fetches as well; a job fetches before
+  each batch ([Q-STOR-808](#q-stor-808--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-as-the-callers-read-before-the-transaction)).
 - A format may also refuse an item with its own per-item codes, whatever `overwrite` says. NuGet
   refuses a version that the target holds with other bytes (`nuget_version_exists`) and a version
   that is tombstoned there (`nuget_version_deleted`); a version the target holds with identical
@@ -15037,6 +15051,39 @@ npm, NuGet and Ansible did so when read; no test held it.
 
 **Choice:** (a). A format with `RemovalJournal` fails check 9 without the accessor, or when no change case's removal journaled anything.
 
+### Q-STOR-808 · A copy out of a remote fetches what its format names through the remote, as the caller's read, before the transaction
+
+Status: **Decided by the owner** on 2026-12-15 ("(b) .prov vorher holen") as to the fetch before the transaction; how it is made and who
+pays **decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects. Built
+(package LO-111).
+
+Context: a copy reads no byte and runs in one transaction ([ADR-496](../decisions.md#adr-496--a-copy-writes-what-the-targets-publish-writes-at-once-from-the-sources-rows-and-leaves-the-rest-to-the-targets-jobs));
+a remote holds a file only once a client asked for it, so a Helm chart copied out of a remote that never served its `.prov` arrived
+unsigned ([formats/helm.md](formats/helm.md) Q-HELM-41). A fetch must not hold the transaction open, as the shadowing check must not
+(Q-STOR-761). The copy's management-API request carries no charge of the download limits (R-LIM-005) [V, `protocolStage` of
+[ratelimit.go](../../internal/api/v1/ratelimit.go)].
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The files layer asks the source's format (`formats.CopyFetcher`) per version unit, and fetches each named path through the format's own route of the remote as a GET of the caller, before the units are decided; a unit that gained a file is planned again from the rows (chosen)** | The fetch is decided, gated, limited and recorded as a client's read of it; nothing held open; the decisions and the quota see the whole unit | A unit the later decisions refuse may have fetched in vain; the fetches of a large copy run one after another |
+| (b) A path of the remote engine for the copy, past the format's route | No synthetic request | A second way to the upstream that skips the route's read decision and the format's gate |
+| (c) The format's copier fetches in the transaction | One place | A network request holds the transaction; ADR-496 rules it out |
+
+**Choice:** (a), in `fetchUnits` of [files/copy.go](../../internal/files/copy.go) and `FilesSeam.CopyFetch` of
+[formathost/copy.go](../../internal/formathost/copy.go):
+
+| Point | Rule |
+|---|---|
+| Who may | The caller's `read` on each path, decided before any fetch: a path it may not read refuses its unit as `forbidden`. The route decides `read` again, and the engine the populate check (R-AUTHZ-008) |
+| Who pays | The synchronous copy begins one charge of the caller's budget key at the source (`copyUpstream` of [copy_api.go](../../internal/api/v1/copy_api.go)), in which the engine's step 9a decides each upstream request and counts its uncached bytes, and the remote's own limits apply. A copy's job carries no request and fetches charged to nobody ([H-3742](#h-3742--a-copy-jobs-fetches-through-a-remote-are-charged-to-nobody)) |
+| What tells "none" | The upstream's 404 copies the unit as it is; an offline remote's `not_cached_offline`, which asked no upstream, is a failure |
+| A failure | Refuses the unit with the format's code (`formats.CopyFetcher.CopyFetchFailed`); under `stopOnError` the units after it are not run |
+| A dry run | Fetches as well, so that it predicts the copy, refusals included; the fetched file stays in the remote's cache |
+| A move | Takes from a local repository only, and fetches nothing |
+| After the fetch | The file is the remote's cached item; in the target the target's permissions alone decide who reads it |
+
+**Applied in the spec:** R-STOR-019.
+
 ## What this does not cover
 
 ### H-11 · Object-store principals bypass Quader's authorization and integrity checks
@@ -15227,6 +15274,15 @@ between the shadowing check and the commit, or a version of the name the check f
 answers `503 shadow_check_unavailable` with `Retry-After` for the whole transaction, every unit of the request included, not only the
 version whose name moved. It fails closed: nothing is stored, and the retried copy is checked on the new configuration. What makes it
 worse: a large synchronous copy into a repository whose virtual repositories change often.
+
+### H-3742 · A copy job's fetches through a remote are charged to nobody
+
+Component: the fetch before a copy's transaction (R-STOR-019, Q-STOR-808), in the jobs `items-copy`. Subject: a copy out of a remote of
+more than `storage.delete.max_sync_items` items whose versions lack a file the format fetches (a Helm chart's `.prov`). Live since LO-111.
+The job carries the caller's subject, not a request, so its fetches run without a charge: the remote's own limits (its concurrent fetches,
+its circuit) bound them, and no budget key or ceiling of the download limits counts them. What makes it real: a caller over its upstream
+budget who copies many unsigned versions of a remote at once, each asking the upstream for a `.prov` once (a 404 is remembered for the
+remote's `notFoundTtlSeconds`).
 
 ### H-3680 · A version copied from a local repository reads as uploaded
 

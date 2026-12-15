@@ -69,6 +69,12 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	e.stub.SetCharts("mirror", tiny1, tiny2, other)
 	e.repo("helm-mirror", "mirror", mirrorOf("tiny"))
 	e.st.Exec(`INSERT INTO mirror_state (repo_id, next_pass_at) SELECT id, now() + interval '1 hour' FROM repositories WHERE key = $1`, "helm-mirror")
+	// R-HELM-012: a signed and an unsigned chart a remote holds without a .prov, copied into a local repository of their own.
+	signed := helmstub.Chart{Name: "signed", Version: "0.1.0", Body: chart(t, "signed", "0.1.0", "m"), Prov: []byte("a provenance file of signed\n")}
+	unsigned := helmstub.Chart{Name: "unsigned", Version: "0.1.0", Body: chart(t, "unsigned", "0.1.0", "n")}
+	e.stub.SetCharts("signed", signed, unsigned)
+	e.repo("helm-signed", "signed")
+	e.st.Repository("helm-release", "local", "helm", "")
 	e.start()
 
 	t.Run("the index twice is asked once and rendered from its entries", func(t *testing.T) {
@@ -259,6 +265,40 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 		}
 		if n := e.count("helm_versions", "helm-mirror"); n != 2 {
 			t.Errorf("%d version rows of the mirror, want tiny's two", n)
+		}
+	})
+
+	t.Run("R-HELM-012 a chart copied out of the remote keeps its provenance file, which the remote fetches once", func(t *testing.T) {
+		copyOut := func(c helmstub.Chart) testenv.Answer {
+			return e.st.Do(e.r, http.MethodPost, "/api/v1/projects/"+project+"/repositories/helm-signed/packages/"+c.Name+"/versions/"+
+				c.Version+"/copy", e.admin, map[string]any{"target": project + "/helm-release"})
+		}
+		for _, c := range []helmstub.Chart{signed, unsigned} {
+			if a := e.get("helm-signed", helm.ArchivePath(c.Name, c.Version)); a.Status != http.StatusOK {
+				t.Fatalf("%s: %d %.200s", c.Name, a.Status, a.Body)
+			}
+		}
+		if a := copyOut(signed); a.Status != http.StatusOK || !bytes.Contains(a.Body, []byte(`"files":2`)) {
+			t.Fatalf("the copy of the signed chart: %d %s", a.Status, a.Body)
+		}
+		prov := helm.ArchivePath(signed.Name, signed.Version) + ".prov"
+		if a := e.st.Do(e.r, http.MethodGet, "/api/helm/"+project+"/helm-release/"+prov, e.admin, nil); a.Status != http.StatusOK ||
+			!bytes.Equal(a.Body, signed.Prov) {
+			t.Errorf("the target's .prov: %d %q", a.Status, a.Body)
+		}
+		// A second copy is unchanged and asks the upstream nothing: the remote holds the .prov now.
+		if a := copyOut(signed); a.Status != http.StatusOK || !bytes.Contains(a.Body, []byte(`"unchanged":2`)) {
+			t.Errorf("the second copy: %d %s", a.Status, a.Body)
+		}
+		if n := e.requests(helmstub.KindProv, "/signed/"+signed.File()+".prov"); n != 1 {
+			t.Errorf("the stub was asked for the .prov %d times, want once", n)
+		}
+		// An unsigned chart: the upstream answers 404 for its .prov, and the chart is copied without one.
+		if a := copyOut(unsigned); a.Status != http.StatusOK || !bytes.Contains(a.Body, []byte(`"files":1`)) {
+			t.Errorf("the copy of the unsigned chart: %d %s", a.Status, a.Body)
+		}
+		if n := e.requests(helmstub.KindProv, "/signed/"+unsigned.File()+".prov"); n != 1 {
+			t.Errorf("the stub was asked for the unsigned chart's .prov %d times, want once", n)
 		}
 	})
 

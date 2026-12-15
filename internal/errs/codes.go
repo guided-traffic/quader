@@ -1133,6 +1133,9 @@ const (
 	CodeInvalidProvenance = "invalid_provenance"
 	// CodeHelmProvenanceExists: helm_provenance_exists (Conflict), a chart version that holds its provenance file already (R-HELM-010).
 	CodeHelmProvenanceExists = "helm_provenance_exists"
+	// CodeHelmProvenanceUnavailable: helm_provenance_unavailable (UpstreamFailed), a chart version copied out of a remote that holds
+	// no provenance file of it, whose fetch through the remote failed otherwise than with 404 (R-HELM-012, Q-HELM-41).
+	CodeHelmProvenanceUnavailable = "helm_provenance_unavailable"
 )
 
 // Codes of the Go format (formats/go.md R-GO-003 to R-GO-007, Q-GO-2). The publish answers each as one line of text,
@@ -1695,6 +1698,7 @@ var registry = []CodeInfo{
 	{CodeHelmNameConfused, Conflict, "Chart name differs only by case", "The repository holds a chart whose name differs from the upload's only by case. A chart's name is its identity, case and all, and two names a person reads as one are refused: publish under the held chart's name."},
 	{CodeInvalidProvenance, Invalid, "Invalid provenance file", "The provenance file is not one Helm verifies: not an OpenPGP cleartext-signed message within 64 KiB, no chart name and version in its signed text, or a files entry that does not name the stored archive's SHA-256. Nothing was stored."},
 	{CodeHelmProvenanceExists, Conflict, "Helm provenance file exists", "The chart version holds its provenance file already. A provenance file is published once per version: publish a new version to sign it again."},
+	{CodeHelmProvenanceUnavailable, UpstreamFailed, "Helm provenance file unavailable", "The chart version is copied out of a remote repository that holds no provenance file of it, and asking the upstream for one failed: it did not answer, answered with an error, or the remote is offline. A chart is not copied without the signature it may have: copy it again once the upstream answers. The detail names the failure."},
 	{CodeInvalidModule, Invalid, "Invalid module", "The module path, the version, the zip or its go.mod is not one the go command takes: a path or a version it refuses or that is not canonical, a file outside <module>@<version>/, two names equal under case folding, a link, a file beyond its bound, or a go.mod that does not name the module. The detail names the file and the rule. Nothing was stored."},
 	{CodeGoVersionExists, Conflict, "Go module version exists", "The module version is published with other files, is in the trash, or was published with other files and deleted. A published version is never replaced, since every go.sum that uses it pins its h1: hashes: publish a new version."},
 	{CodeGoPathConfused, Conflict, "Module path differs only by case", "The repository holds a module whose path differs from the publish's only by case. A module path is its identity, case and all, and two paths a person reads as one are refused: publish under the held module's path."},

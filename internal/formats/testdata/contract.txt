@@ -47,6 +47,7 @@ formats.CacheStatus: field Stored bool
 formats.CacheStatus: field TTL time.Duration
 formats.Capabilities: field AttestationReferrer AttestationReferrer
 formats.Capabilities: field CleanupProtector CleanupProtector
+formats.Capabilities: field CopyFetcher CopyFetcher
 formats.Capabilities: field DependencyRanges DependencyRanges
 formats.Capabilities: field Deprecations DeprecationFinder
 formats.Capabilities: field Deprecator Deprecator
@@ -159,6 +160,8 @@ formats.CopyEvent: field TargetConfig []byte
 formats.CopyEvent: field TargetPackage string
 formats.CopyEvent: field TargetVersion string
 formats.CopyEvent: field Version string
+formats.CopyFetcher: method CopyFetchFailed(string, error) error
+formats.CopyFetcher: method CopyFetches([]string) []string
 formats.CopyVersion: field Package string
 formats.CopyVersion: field TargetPackage string
 formats.CopyVersion: field TargetVersion string

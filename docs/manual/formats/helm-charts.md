@@ -10,6 +10,8 @@ Install charts with Helm, publish them with Helm and its push plugin, with curl 
 
 A chart is a package, its SemVer version a version; a version is its archive, and its provenance file where one was uploaded. Charts at an `oci://` address, and `helm push`, belong to an OCI repository: **New Helm repository** links to **New OCI repository** under its title. A chart there shows the same blocks as below, its images and the provenance `helm push` stores with it included. The provenance is checked as a signature of the chart, at a remote also when Helm did not fetch it (without `--verify`).
 
+**Copy to…** a chart out of a remote repository keeps its signature: when the remote holds no provenance file of the version, Quader asks the upstream for it first. An upstream that has none copies the chart unsigned; one that does not answer refuses the version, and the copy says so: copy it again once the upstream answers.
+
 ## Configure the client
 
 **Set up client** has a tab for **Helm** and for the **Helm push plugin (helm cm-push)**. The token never stands on a command line: `helm repo add --password-stdin` reads it from standard input, and curl reads it from its configuration on standard input. The guide below the snippets says where Helm keeps it. The push plugin uploads no provenance file: a signed chart goes up with curl, as the guide shows.

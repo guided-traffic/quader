@@ -7,6 +7,8 @@ import (
 	"encoding/hex"
 	"io"
 	"net/http"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -177,5 +179,30 @@ func TestR_HELM_012_ACopiedProvenanceFileThatReplacedAnotherIsRefused(t *testing
 	wantAnswer(t, r, err, http.StatusCreated, "")
 	if err := copyChart(t, src, dst, "nginx", "1.0.0"); !hasCode(err, errs.CodeHelmProvenanceExists) {
 		t.Fatalf("a provenance file that replaced the target's: %v", err)
+	}
+}
+
+// TestR_HELM_012_ACopyOutOfARemoteFetchesTheProvenanceFileItLacks: of the paths a version unit holds, the format names the .prov beside
+// an archive that has none, and nothing for a unit that holds it or for a path that is no archive; a fetch that failed otherwise than
+// with 404 refuses the version with helm_provenance_unavailable, naming the file and the failure (Q-HELM-41). Microseconds, no data.
+func TestR_HELM_012_ACopyOutOfARemoteFetchesTheProvenanceFileItLacks(t *testing.T) {
+	f := New()
+	a := ArchivePath("nginx", "1.0.0")
+	for _, tc := range []struct {
+		paths, want []string
+	}{
+		{[]string{a}, []string{a + suffixProvenance}},
+		{[]string{a, a + suffixProvenance}, nil},
+		{[]string{a + suffixProvenance}, nil},
+		{[]string{fileIndex, "charts/nginx/README.md"}, nil},
+	} {
+		if got := f.CopyFetches(tc.paths); !slices.Equal(got, tc.want) {
+			t.Errorf("%v: %v, want %v", tc.paths, got, tc.want)
+		}
+	}
+	err := f.CopyFetchFailed(a+suffixProvenance, errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The upstream answered 503."))
+	if e, ok := errs.As(err); !ok || e.Code != errs.CodeHelmProvenanceUnavailable || !strings.Contains(e.Detail, "nginx-1.0.0.tgz.prov") ||
+		!strings.Contains(e.Detail, "The upstream answered 503") {
+		t.Errorf("the refusal: %v", err)
 	}
 }

@@ -227,6 +227,10 @@ type Caller struct {
 	// the answer is still a refusal: a path of a repository the caller may read a file of and may not list, which is no file
 	// (R-GENERIC-018). Nil counts nothing.
 	Refused func()
+	// Upstream charges the caller's reads through a remote repository that a copy out of it makes before its transaction (R-STOR-019,
+	// Q-STOR-808): the context the reads run in, which carries the caller's charge at the repository, and the function that ends it. Nil
+	// charges them to nobody (a copy's job, which no request carries).
+	Upstream func(ctx context.Context, repo repository.Repository) (context.Context, func())
 }
 
 // refused counts the refused request, when the caller counts any.

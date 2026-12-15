@@ -2,6 +2,8 @@ package files
 
 import (
 	"context"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/authz"
@@ -148,5 +150,116 @@ func TestR_STOR_019_TheShadowingCheckRunsOncePerNameAndRefusesItsUnits(t *testin
 	// A seam without the check refuses the copy.
 	if _, _, err := (&Service{formats: &copySeam{}}).shadowUnits(t.Context(), c, copyOp{}, units, &CopyBinding{}); errs.KindOf(err) != errs.Internal {
 		t.Errorf("no check wired: %v", err)
+	}
+}
+
+// fetchSeam is a format whose remote copies fetch the .prov beside an archive: the upstream holds the .prov of "signed" and none of
+// "unsigned", and its fetch of "down" fails. It counts the fetches.
+type fetchSeam struct {
+	copySeam
+	fetched []string
+}
+
+func (*fetchSeam) CopyFetches(_ repository.Repository, paths []string) []string {
+	var out []string
+	for _, p := range paths {
+		if !slices.Contains(paths, p+".prov") && !strings.HasSuffix(p, ".prov") {
+			out = append(out, p+".prov")
+		}
+	}
+	return out
+}
+
+func (s *fetchSeam) CopyFetch(_ context.Context, _ repository.Repository, _ *authz.Index, _ authz.Subject, path string) (bool, error) {
+	s.fetched = append(s.fetched, path)
+	switch {
+	case strings.Contains(path, "/down-"):
+		return false, errs.E(errs.UpstreamFailed, errs.CodeHelmProvenanceUnavailable, "the upstream answered 503")
+	case strings.Contains(path, "/signed-"):
+		return true, nil
+	}
+	return false, nil
+}
+
+// planStore plans a version again with its archive and its .prov, as the remote holds them after the fetch.
+type planStore struct{ CopyStore }
+
+func (planStore) PlanVersion(_ context.Context, _ items.RepoRef, v items.CopyVersion) (items.CopyPlan, error) {
+	a := "charts/" + v.Package + "/" + v.Package + "-" + v.Version + ".tgz"
+	return items.CopyPlan{Units: []items.CopyUnit{{Version: &v, Files: []items.CopyFile{{Source: a, Target: a}, {Source: a + ".prov", Target: a + ".prov"}}}}}, nil
+}
+
+// noProv may read everything but the .prov files of "hidden".
+type noProv struct{ access }
+
+func (a *noProv) PathsAllowed(ctx context.Context, base authz.Coordinate, act authz.Action, paths []string, c authz.Classifier) ([]bool, error) {
+	out, err := a.access.PathsAllowed(ctx, base, act, paths, c)
+	for i, p := range paths {
+		out[i] = out[i] && !strings.HasPrefix(p, "charts/hidden/")
+	}
+	return out, err
+}
+
+// TestR_STOR_019_ACopyOutOfARemoteFetchesWhatItsFormatNamesBeforeItsTransaction: a copy of versions out of a remote fetches, through
+// the remote and as the caller, each file the source's format names as missing (a Helm chart's .prov, Q-STOR-808, Q-HELM-41) once, and
+// plans the unit again when the fetch brought one; the upstream's 404 copies the version as it is; a failed fetch refuses the unit with
+// the format's code, and a path the caller may not read refuses it as forbidden without a fetch; a unit that holds the file is not
+// fetched for, a copy out of a local repository fetches nothing, and under stopOnError the units after a refused one go nowhere.
+// Microseconds, no data.
+func TestR_STOR_019_ACopyOutOfARemoteFetchesWhatItsFormatNamesBeforeItsTransaction(t *testing.T) {
+	unit := func(name string, prov bool) items.CopyUnit {
+		a := "charts/" + name + "/" + name + "-1.0.0.tgz"
+		u := items.CopyUnit{
+			Key: name, Version: &items.CopyVersion{Package: name, Version: "1.0.0", TargetPackage: name, TargetVersion: "1.0.0"},
+			Files: []items.CopyFile{{Source: a, Target: a}},
+		}
+		if prov {
+			u.Files = append(u.Files, items.CopyFile{Source: a + ".prov", Target: a + ".prov"})
+		}
+		return u
+	}
+	units := []items.CopyUnit{unit("signed", false), unit("unsigned", false), unit("down", false), unit("hidden", false), unit("whole", true)}
+	remote := repository.Repository{ID: "1", Format: "helm", Class: repository.Remote}
+	op := copyOp{source: remote, versions: true}
+	seam := &fetchSeam{}
+	s := &Service{formats: seam}
+	charged := 0
+	c := Caller{Access: &noProv{access{allow: true}}, Upstream: func(ctx context.Context, _ repository.Repository) (context.Context, func()) {
+		charged++
+		return ctx, func() {}
+	}}
+	all, next, msgs, err := s.fetchUnits(t.Context(), c, planStore{}, op, units)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"charts/signed/signed-1.0.0.tgz.prov", "charts/unsigned/unsigned-1.0.0.tgz.prov", "charts/down/down-1.0.0.tgz.prov"}; !slices.Equal(seam.fetched, want) || charged != 1 {
+		t.Errorf("fetched %v with %d charges, want %v with one", seam.fetched, charged, want)
+	}
+	if len(all) != 5 || len(all[0].Files) != 2 || len(all[1].Files) != 1 {
+		t.Errorf("the units as planned now: %+v", all)
+	}
+	var keys []string
+	for _, u := range next {
+		keys = append(keys, u.Key)
+	}
+	if !slices.Equal(keys, []string{"signed", "unsigned", "whole"}) {
+		t.Errorf("the units that go on: %v", keys)
+	}
+	if len(msgs) != 2 || msgs[0].Code != errs.CodeHelmProvenanceUnavailable || msgs[0].Path != "charts/down/down-1.0.0.tgz" ||
+		msgs[1].Code != errs.CodeForbidden || msgs[1].Path != "charts/hidden/hidden-1.0.0.tgz" {
+		t.Errorf("the refusals: %+v", msgs)
+	}
+
+	seam.fetched = nil
+	stop := op
+	stop.req.StopOnError = true
+	if _, next, _, _ := s.fetchUnits(t.Context(), c, planStore{}, stop, units); len(next) != 2 || len(seam.fetched) != 3 {
+		t.Errorf("stopOnError: %d units go on after %d fetches, want 2 after 3", len(next), len(seam.fetched))
+	}
+	seam.fetched = nil
+	local := op
+	local.source.Class = repository.Local
+	if _, next, msgs, _ := s.fetchUnits(t.Context(), c, planStore{}, local, units); len(next) != 5 || msgs != nil || seam.fetched != nil {
+		t.Errorf("out of a local repository: %d units, %v, fetched %v", len(next), msgs, seam.fetched)
 	}
 }

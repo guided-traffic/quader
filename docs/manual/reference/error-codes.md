@@ -556,7 +556,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 502 Bad Gateway
 
 <details>
-<summary>35 codes</summary>
+<summary>36 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -572,6 +572,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `deb_upstream_signature_invalid` | **Upstream signature invalid.** The upstream's release document is not signed by a key of deb.upstreamKeys that was valid then and now. |
 | `egress_denied` | **Egress denied.** The address policy of the outbound client refuses the upstream address. |
 | `foreign_host_denied` | **Foreign host denied.** The upstream document points to a host that is neither the upstream origin nor an entry of the remote repository's extraHosts; Quader did not send a request. |
+| `helm_provenance_unavailable` | **Helm provenance file unavailable.** The chart version is copied out of a remote repository that holds no provenance file of it, and asking the upstream for one failed: it did not answer, answered with an error, or the remote is offline. A chart is not copied without the signature it may have: copy it again once the upstream answers. The detail names the failure. |
 | `insecure_redirect` | **Insecure redirect.** The upstream sent a request from https to http, by a redirect or by a URL in its metadata, which Quader refuses. |
 | `npm_invalid_upstream_document` | **Invalid npm upstream document.** The upstream package document failed validation and was not stored. |
 | `nuget_invalid_upstream_document` | **Invalid NuGet upstream document.** The upstream answered a NuGet metadata request (version list, registration index or page) with a document that is not what the request promises. The previous copy, if any, is kept and served. |

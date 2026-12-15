@@ -75,6 +75,18 @@ type MoveKeeper interface {
 	KeptByMove(ctx context.Context, tx Tx, ports DataPorts, repo RepoRef, paths []string) ([]string, error)
 }
 
+// CopyFetcher is the optional interface of a format whose remote repositories hold a file of a version only once a client asked for it,
+// and whose version is not whole in a copy's target without it (a Helm chart's provenance file, storage.md Q-STOR-808, formats/helm.md
+// Q-HELM-41). CopyFetches names, of the canonical paths a version unit copied out of a remote repository holds, the paths the copy fetches
+// through the remote before its transaction, as the copying caller's read of them through the format's own route; none for a unit that
+// is whole. A fetch the upstream answers with 404 is no refusal: the version has no such file, and the copy goes on without it.
+// CopyFetchFailed turns any other failure of the fetch of path into the refusal of the unit, an errs.Error whose code the copy reports
+// for each of its items. [CapabilitiesOf] finds it.
+type CopyFetcher interface {
+	CopyFetches(paths []string) []string
+	CopyFetchFailed(path string, cause error) error
+}
+
 // CopyVersion is the version a [VersionCopier] names the closure of: normalized names and versions.
 type CopyVersion struct {
 	Package, Version             string

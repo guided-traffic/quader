@@ -2,6 +2,9 @@ package formathost
 
 import (
 	"context"
+	"net/http"
+	"net/url"
+	"strconv"
 
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -10,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/virtual"
 )
@@ -18,6 +22,7 @@ var (
 	_ items.CopyHooks     = (*Hooks)(nil)
 	_ files.Copiers       = (*FilesSeam)(nil)
 	_ files.CopyShadowing = (*FilesSeam)(nil)
+	_ files.CopyFetching  = (*FilesSeam)(nil)
 )
 
 // VersionClosure implements [items.CopyHooks]: the closure the repository's format names (formats.VersionCopier, R-STOR-119); ok is
@@ -190,3 +195,86 @@ func (h *Hooks) KeptByMove(ctx context.Context, tx meta.Tx, repo items.RepoRef, 
 	}
 	return mk.KeptByMove(ctx, tx, h.d.Bindings, refOf(repo), paths)
 }
+
+// CopyFetches implements [files.CopyFetching]: the paths the source's format fetches through a remote before a copy of the version takes
+// its files (formats.CopyFetcher, Q-STOR-808); none for a format without it.
+func (s *FilesSeam) CopyFetches(source repository.Repository, paths []string) []string {
+	f, ok := s.d.lookup(source.Format)
+	if !ok {
+		return nil
+	}
+	if cf := formats.CapabilitiesOf(f).CopyFetcher; cf != nil {
+		return cf.CopyFetches(paths)
+	}
+	return nil
+}
+
+// CopyFetch implements [files.CopyFetching]: a GET of the path through the format's own route of the remote, as the copy's caller
+// (Q-STOR-808), so that the route's read decision, the populate decision, the delivery rules, the format's gate and the remote engine
+// with its limits decide it as they decide a client's read; the body goes nowhere. The upstream's 404 is found false; any other failure is
+// the format's refusal (formats.CopyFetcher.CopyFetchFailed). The caller's charge, if any, travels in ctx.
+func (s *FilesSeam) CopyFetch(ctx context.Context, source repository.Repository, idx *authz.Index, sub authz.Subject, path string) (bool, error) {
+	f, ok := s.d.lookup(source.Format)
+	cf := formats.CapabilitiesOf(f).CopyFetcher
+	h, err := s.host()
+	switch {
+	case !ok || cf == nil:
+		return false, errs.E(errs.Internal, errs.CodeInternal, "The format of "+source.Name.String()+" fetches nothing for a copy.")
+	case err != nil:
+		return false, err
+	case h == nil:
+		return false, errs.E(errs.Internal, errs.CodeInternal, "The format host is not wired on this replica; the copy cannot fetch "+path+".")
+	}
+	escaped := (&url.URL{Path: path}).EscapedPath()
+	route, params, err := f.Match(http.MethodGet, escaped)
+	if err != nil || route == nil || !route.ServesClass(source.Class) {
+		return false, errs.E(errs.Internal, errs.CodeInternal, "No route of the format "+source.Format+" reads "+path+".")
+	}
+	base := "/api/" + source.Format + "/{project}/{key}/"
+	if e, ok := catalog.Default().Lookup(source.Format); ok && e.ProtocolBasePath != "" {
+		base = e.ProtocolBasePath
+	}
+	hr, err := http.NewRequestWithContext(ctx, http.MethodGet, qname.ProtocolBase(base, source.Name)+escaped, nil)
+	if err != nil {
+		return false, errs.E(errs.Internal, errs.CodeInternal, "", errs.WithCause(err))
+	}
+	repo := source
+	rq := &formats.Request{
+		Request: hr, Repo: &repo, Route: route, Params: params, Path: formats.Path{Path: path}, Escaped: escaped,
+		Subject: sub, Index: idx, Host: h, Log: s.d.log(),
+	}
+	defer h.Begin(rq)()
+	w := &discard{h: http.Header{}}
+	err = route.Handler(rq.Context(), rq, w)
+	if err == nil && w.status >= http.StatusBadRequest {
+		// An answer the route wrote itself instead of returning its error.
+		err = errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The read of "+path+" answered "+strconv.Itoa(w.status)+".")
+		if w.status == http.StatusNotFound {
+			return false, nil
+		}
+	}
+	switch {
+	case err == nil:
+		return true, nil
+	case isUpstreamNotFound(err):
+		return false, nil
+	}
+	return false, cf.CopyFetchFailed(path, err)
+}
+
+// isUpstreamNotFound tells the upstream's 404 from a 404 that says nothing of the upstream: an offline remote's miss
+// (not_cached_offline) is a failure of the fetch, as the upstream was not asked.
+func isUpstreamNotFound(err error) bool {
+	e, ok := errs.As(err)
+	return ok && e.Kind == errs.NotFound && e.Code != errs.CodeNotCachedOffline
+}
+
+// discard is the response of a copy's fetch: the remote stores the body, and the copy reads it from the remote's item afterwards.
+type discard struct {
+	h      http.Header
+	status int
+}
+
+func (d *discard) Header() http.Header         { return d.h }
+func (d *discard) Write(b []byte) (int, error) { return len(b), nil }
+func (d *discard) WriteHeader(code int)        { d.status = code }

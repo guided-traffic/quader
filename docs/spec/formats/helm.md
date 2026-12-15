@@ -435,7 +435,10 @@ unit `TestR_HELM_012_AVersionIsDeprecatedByItsChartOrThroughThePlatform`, integr
 M8-7: the copy and the move, `OnItemsCopied` of [copy.go](../../../internal/formats/helm/copy.go) and the query `HelmCopyVersion` of
 [helm.sql](../../../internal/meta/postgres/queries/helm.sql), unit `TestR_HELM_012_ACopyIsDecidedAsAnUploadOfTheSameArchive` and
 `TestR_HELM_012_ACopiedProvenanceFileThatReplacedAnotherIsRefused`, the kit's check 31, integration
-`TestR_HELM_012_ACopiedChartKeepsItsDigestItsProvenanceAndItsDeprecation`).
+`TestR_HELM_012_ACopiedChartKeepsItsDigestItsProvenanceAndItsDeprecation`; LO-111: a copy out of a remote fetches the `.prov` first,
+`CopyFetches` of [copy.go](../../../internal/formats/helm/copy.go) and storage.md's Q-STOR-808, unit
+`TestR_HELM_012_ACopyOutOfARemoteFetchesTheProvenanceFileItLacks`, integration `TestR_HELM_013_ARemoteServesAnUpstreamIndex`, its case
+R-HELM-012).
 
 - `DELETE <repo>api/charts/<name>/<version>` (ChartMuseum's) and the platform's delete of the version or its folder remove the archive and
   its `.prov` together (`ItemsEvent.Cascade`); a delete of the `.prov` alone removes only it. The caller needs `delete` (R-AUTHZ-006). The
@@ -453,6 +456,15 @@ M8-7: the copy and the move, `OnItemsCopied` of [copy.go](../../../internal/form
   into a local repository brings the archive and its `.prov`; the target raises its revision, so its index lists the version with the
   source's `digest`, facts and platform deprecation, and `created` the copy's time. The `.prov` signs the archive's bytes and file name,
   both kept, so `helm verify` passes in the target. `package.published` names the source as `copiedFrom`.
+- **Out of a remote** that holds the archive without its `.prov`, the copy first fetches the `.prov` through the remote as the caller's
+  read ([Q-HELM-41](#q-helm-41--a-copy-out-of-a-remote-fetches-the-provenance-file-first-and-refuses-the-version-when-it-cannot-learn-whether-one-exists),
+  [storage.md](../storage.md) Q-STOR-808):
+
+  | The upstream answers | The copy |
+  |---|---|
+  | the `.prov` | stores it in the remote and copies the version with it |
+  | 404 | copies the version unsigned |
+  | anything else, or the remote is offline | refuses the version `helm_provenance_unavailable`, naming the failure |
 
   | Target holds | Outcome |
   |---|---|
@@ -471,6 +483,8 @@ Acceptance criteria:
   the index; the restore lists the version again.
 - Integration (`helmlocal`): a signed, deprecated version copied into a second local repository is listed there with the source's digest
   and `deprecated: true`, its `.prov` byte for byte; a moved version leaves the source a tombstone that refuses other bytes.
+- Integration (`helmremote`): a chart a remote holds without its `.prov` is copied into a local repository with the `.prov`, which the
+  upstream is asked for once; a second copy is `unchanged`; an unsigned chart, whose `.prov` the upstream answers 404, is copied alone.
 
 ## The remote class
 
@@ -1471,6 +1485,29 @@ Context: `chartFiles` opened and walked the stored archive on every view of a ve
 [view.go](../../../internal/formats/helm/view.go), `ChartFiles` of [facts.go](../../../internal/formatdata/helm/facts.go). Test:
 `TestR_HELM_021_AChartPushedToAnOCIAndAHelmRepositoryIsReadOnce` (unit, milliseconds, both data ports over one reader).
 
+### Q-HELM-41 · A copy out of a remote fetches the provenance file first, and refuses the version when it cannot learn whether one exists
+
+Status: **Decided by the owner** on 2026-12-15 ("(b) .prov vorher holen") as to where the `.prov` comes from; the handling of a
+failed fetch **decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects. Built
+(package LO-111).
+
+Context: a remote caches a `.prov` only when a client fetched it, and a copy takes the files the source holds, so a version copied out of
+a remote arrived without its signature and `helm verify` failed in the target. The copy runs in one transaction and reads no byte
+(ADR-496); the fetch runs before it ([storage.md](../storage.md) Q-STOR-808). The upstream's 404 says the chart is unsigned; a timeout, a
+`5xx` or an offline remote (`not_cached_offline`, which asks no upstream) say nothing of it [V, `isUpstreamNotFound` of
+[formathost/copy.go](../../../internal/formathost/copy.go)].
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A failed fetch refuses the version with `helm_provenance_unavailable` (chosen)** | A signed chart never arrives unsigned; a pipeline that reads a version's outcome sees it; the repeated copy is cheap and adds the `.prov` (Q-HELM-39) | An unsigned chart of an offline remote, or of an upstream that is down, is not copied until the upstream answers |
+| (b) The version is copied without the `.prov`, and the answer carries an `info` message | The copy never waits on the upstream | The target serves the chart unsigned, and a caller that reads only the outcome never learns it |
+| (c) Every remote fetches the `.prov` with each archive it caches | Every copy is whole | One more upstream request per archive whether or not anyone verifies; not the owner's choice |
+
+**Choice:** (a). Of a version unit the format names the `.prov` beside an archive that has none (`CopyFetches`), and turns a fetch's
+failure into the refusal (`CopyFetchFailed`, both of [copy.go](../../../internal/formats/helm/copy.go)). Once stored in the remote, the
+`.prov` is read in the target as every file there is, by the target's permissions alone (the owner's rule of 2026-12-10). **Applied in
+the spec:** R-HELM-012.
+
 ## What this does not cover
 
 ### H-3300 · A remote's archive whose index entry has no digest is stored unverified
@@ -1538,12 +1575,3 @@ Component: the screen's **Upload chart** (R-HELM-011, Q-HELM-36). Subject: an ar
 since HELM-8. The archive and the `.prov` are two requests: the archive is stored first, and a `.prov` the server refuses (R-HELM-023)
 is shown in the dialog while the version stays published without it. What makes it real: a `.prov` signed for another archive. Uploading
 the right `.prov` from the screen or through `/files/` adds it to the stored version.
-
-### H-3546 · A chart copied from a remote that has not cached its provenance file arrives without it
-
-Component: the copy (R-HELM-012, Q-HELM-38). Subject: a version copied or moved out of a remote repository. Live since M8-7. A remote
-caches a `.prov` only when a client fetched it; the copy takes the files the source holds, so the target's version is stored unsigned and
-`helm verify` fails there. What makes it real: a promotion from a remote of signed charts that no client verified through Quader.
-Fetching the `.prov` through the remote and copying the version again adds it (Q-HELM-39). The copy itself is not where it is fixed: it
-runs in one transaction and reads no byte (ADR-496), so it cannot ask the upstream whether a `.prov` exists, and a fetch there would hold
-the transaction on a network request.

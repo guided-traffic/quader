@@ -2248,6 +2248,13 @@ type MoveKeeper interface {
 	KeptByMove(ctx context.Context, tx Tx, ports DataPorts, repo RepoRef, paths []string) ([]string, error)
 }
 
+// CopyFetcher names, of the paths a version unit copied out of a remote holds, those the copy fetches through the remote first (a Helm
+// chart's .prov), and turns a fetch's failure other than 404 into the unit's refusal (storage.md Q-STOR-808, ADR-628).
+type CopyFetcher interface {
+	CopyFetches(paths []string) []string
+	CopyFetchFailed(path string, cause error) error
+}
+
 // CopyEvent is one unit of a copy as the target's format meets it: the source's and the target's items on the same blobs, the
 // version's names in both, the source's version and package rows, and the writer bound to the target.
 type CopyEvent struct {
@@ -2294,6 +2301,7 @@ type Capabilities struct {
 	ItemsCopier   ItemsCopier   // nil for a format that takes no copy (Descriptor.NoCopy, ADR-480)
 	VersionCopier VersionCopier // nil for a format whose version is the items of its row (ADR-480)
 	MoveKeeper    MoveKeeper    // nil for a format whose versions share no item (ADR-506)
+	CopyFetcher   CopyFetcher   // nil for a format whose remotes' versions are whole once their row exists (ADR-628)
 	Remote        RemoteCaps    // the optional interfaces of the remote adapter (WP3.0a, WP3.0b)
 	Vulnerability VulnerabilityAdapter // nil for a format without the vulnerability adapter (R-VULN-009, ADR-150)
 	ImageScanned  ImageScanned         // nil for a format whose content the image scanning does not read (R-VULN-033, ADR-190)
@@ -3274,7 +3282,7 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 57: 32 on the format and 25 on its remote adapter, the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 58: 33 on the format and 25 on its remote adapter, the
 fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from seven of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
@@ -3286,6 +3294,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `ItemsCopier` | `ItemsCopier` | the target's rows of a copied version, written from the source's in the copy's transaction and decided as a publish; without it a format with package names declares `Descriptor.NoCopy` | R-STOR-019, Q-STOR-741, ADR-480 |
 | `VersionCopier` | `VersionCopier` | the closure of a version a copy takes (an OCI tag with its manifests and blobs, a PyPI release with its companions) and each item's target path; a rename only with `Descriptor.CopyRenames` | R-STOR-119, Q-STOR-740, ADR-480, Q-STOR-771 |
 | `MoveKeeper` | `MoveKeeper` | the closure items a move leaves in the source because a version there still names them (OCI's and Ollama's shared layers and manifests) | R-STOR-019, Q-STOR-778, [ADR-506](../decisions.md#adr-506--a-move-leaves-in-the-source-what-a-kept-version-names) |
+| `CopyFetcher` | `CopyFetcher` | the files a copy out of a remote fetches through it before its transaction (Helm's `.prov`), and the refusal of a failed fetch | R-STOR-019, Q-STOR-808, [ADR-628](../decisions.md#adr-628--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-before-the-transaction) |
 | `VulnerabilityAdapter` | `Vulnerability` | stored versions matched against advisories by name and version; `Entry.Ecosystem` | R-VULN-009, [ADR-150](../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter) |
 | `ImageScanned` | `ImageScanned` | stored content scanned for what it holds instead of matched by name; `Entry.ImageEcosystem` | R-VULN-033, [ADR-190](../decisions.md#adr-190--the-format-contract-gains-the-optional-interface-imagescanned-and-a-port-of-the-host-for-the-block-of-an-image-pull) |
 | `SourceSpeller` | `SourceSpeller` | the other spellings of an item a link's source is decided on (`nginx`, `library/nginx`) | Q-OCI-129 |

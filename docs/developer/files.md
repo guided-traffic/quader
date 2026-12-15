@@ -242,7 +242,8 @@ route with `Version` set).
 flowchart TD
   P["prepareCopy: coarse read and deploy,<br/>resolve, copySources, copyMode"] --> L["planCopy: Store.PlanCopy / PlanVersion<br/>units of files or versions"]
   L -- "more than max_sync_items" --> J["job items-copy / items-move<br/>(CopyJob: plan again, batches)"]
-  L --> D["decideUnits: read or delete, deploy,<br/>patterns, overwrite, quota per unit"]
+  L --> F["remote source: fetchUnits fetches what<br/>CopyFetching names, plans the unit again"]
+  F --> D["decideUnits: read or delete, deploy,<br/>patterns, overwrite, quota per unit"]
   D --> S["Store.Copy: one transaction; Extra holds the credential,<br/>a move's CheckRemoval, the recorded write"]
   D --> SH["claims format: shadowUnits,<br/>one check per name"] --> S
   S --> U["per unit: SAVEPOINT + Mark, linkCopy, OnItemsCopied,<br/>a move's removeRows (reason move), RELEASE or ROLLBACK TO + Discard"]
@@ -251,6 +252,11 @@ flowchart TD
 - `copyMode` picks the plan by the target's format: a generic target takes files (Q-STOR-752); any other target takes versions of its
   own format through its `ItemsCopier` (else `422 copy_not_supported` with the format's `NoCopy`) and refuses another format
   (`not_a_package`, Q-STOR-751).
+- Out of a remote `fetchUnits` asks `CopyFetching.CopyFetches` (the host's `FilesSeam`, the source format's `formats.CopyFetcher`) which
+  files a version unit lacks, decides the caller's `read` on them, and fetches each through `CopyFetch`: a GET of the format's own route
+  of the remote with the caller's subject and index, its body discarded; a fetch that brought a file has the unit planned again by
+  `PlanVersion` (Q-STOR-808). `Caller.Upstream` carries the caller's charge of the download limits into the fetches (`copyUpstream` of
+  [api/v1/copy_api.go](../../internal/api/v1/copy_api.go)); a job has none.
 - Into a format with claims `shadowUnits` runs R-REPO-048's check once per target package name through `CopyShadowing.CopyShadowCheck`
   (the host's `FilesSeam`, the publish's own check) and refuses a name's units per item (Q-STOR-761). A `CopyBinding` (the caller's index,
   subject, actor, source and the check's basis per name) travels through `CopySpec.Binding` to the host, whose `copyWriter` decides

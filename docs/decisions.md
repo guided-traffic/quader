@@ -8568,6 +8568,30 @@ letting the cascade decide: OCI keeps an untagged manifest and its layers until 
 **Spec:** [storage.md](spec/storage.md) R-STOR-019, Q-STOR-778; [formats/oci.md](spec/formats/oci.md) R-OCI-059;
 [formats/ollama.md](spec/formats/ollama.md) R-OLL-005.
 
+### ADR-628 · A copy out of a remote fetches what its format names through the remote before the transaction
+
+**Status:** Decided by the owner on 2026-12-15 ("(b) .prov vorher holen") as to the fetch; its form decided by the development agent on
+2026-12-15 while building LO-111 ([Q-STOR-808](spec/storage.md#q-stor-808--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-as-the-callers-read-before-the-transaction))
+— it stands until the owner objects. Built: `formats.CopyFetcher` of [copy.go](../internal/formats/copy.go), Helm's `CopyFetches`, the
+files layer's `fetchUnits` and the host's `FilesSeam.CopyFetch`.
+
+**Context.** A remote holds a Helm chart's provenance file only once a client asked for it, and a copy takes what the source holds, so a
+chart copied out of a remote arrived unsigned. A copy reads no byte and runs in one transaction (ADR-496).
+
+**Decision.** The format contract gains the optional `CopyFetcher`: of the paths a version unit copied out of a remote holds, it names
+those the copy fetches first, and turns a failed fetch into the unit's refusal. The files layer fetches each, before the units are decided,
+as a GET of the caller through the format's own route of the remote, and plans a unit that gained a file again from the rows. The
+upstream's 404 is no refusal. The addition keeps `ContractVersion`.
+
+**Consequences.** A copy may make upstream requests, decided, limited and charged as the caller's reads; a copy's job fetches charged to
+nobody (H-3742). Only a format whose remote caches part of a version on demand implements it; Helm is the first.
+
+**Alternatives considered.** A copier that fetches in the transaction: a network request holds it open. A remote that fetches every
+`.prov` with its archive: an upstream request per archive whether anyone verifies or not.
+
+**Spec:** [storage.md](spec/storage.md) R-STOR-019, Q-STOR-808; [formats/helm.md](spec/formats/helm.md) R-HELM-012, Q-HELM-41;
+[architecture.md](spec/architecture.md) R-ARCH-008.
+
 ## Identity and authentication
 
 ### ADR-046 · Server-side UI sessions behind an opaque cookie
@@ -16438,10 +16462,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HELM
 
-38 questions on [spec/formats/helm.md](spec/formats/helm.md).
+39 questions on [spec/formats/helm.md](spec/formats/helm.md).
 
 <details>
-<summary>Q-HELM: 38 questions</summary>
+<summary>Q-HELM: 39 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16483,6 +16507,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HELM-38](spec/formats/helm.md#q-helm-38--a-copied-version-is-decided-as-an-upload-of-the-same-archive-and-its-row-is-copied) | A copied version is decided as an upload of the same archive, and its row is copied | Decided by the development agent on 2026-12-14 | (a) The copier runs the upload's own checks under the target's revision row and copies the source's `helm_versions` row by SQL (`HelmCopyVersion`) | — |
 | [Q-HELM-39](spec/formats/helm.md#q-helm-39--a-copy-adds-a-missing-provenance-file-to-the-same-version-and-refuses-another) | A copy adds a missing provenance file to the same version, and refuses another | Decided by the development agent on 2026-12-14 | (a) The same archive in the target takes a `.prov` it lacks; one that replaced another is refused `helm_provenance_exists` | — |
 | [Q-HELM-40](spec/formats/helm.md#q-helm-40--a-versions-readme-and-values-are-read-through-the-cache-the-oci-format-fills) | A version's README and values are read through the cache the OCI format fills | Decided by the development agent on 2026-12-14 | (a). | [ADR-574](#adr-574--a-charts-files-are-kept-in-one-replica-cache-by-the-archives-digest-which-the-oci-and-the-helm-data-ports-share) |
+| [Q-HELM-41](spec/formats/helm.md#q-helm-41--a-copy-out-of-a-remote-fetches-the-provenance-file-first-and-refuses-the-version-when-it-cannot-learn-whether-one-exists) | A copy out of a remote fetches the provenance file first, and refuses the version when it cannot learn whether one exists | Decided by the owner on 2026-12-15 ("(b) .prov vorher holen") as to where the `.prov` comes from | (a). | [ADR-496](#adr-496--a-copy-writes-what-the-targets-publish-writes-at-once-from-the-sources-rows-and-leaves-the-rest-to-the-targets-jobs), [ADR-628](#adr-628--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-before-the-transaction) |
 
 </details>
 
@@ -18247,10 +18272,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-362 questions on [spec/storage.md](spec/storage.md).
+363 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 362 questions</summary>
+<summary>Q-STOR: 363 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18616,6 +18641,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-805](spec/storage.md#q-stor-805--a-version-too-large-for-one-entry-is-journaled-in-parts-that-the-replay-withholds-together) | A version too large for one entry is journaled in parts that the replay withholds together | Decided by the development agent on 2026-12-15 (package LO-40) | (a) The entries a version spans are the parts of one group: each carries `part: {i, sums}`, the SHA-256 of every part's files in order; the replayer holds the parts until it holds every place and hands the item store the group as one entry | — |
 | [Q-STOR-806](spec/storage.md#q-stor-806--a-removal-the-restored-database-holds-replays-as-already-in-effect) | A removal the restored database holds replays as already in effect | Decided by the development agent on 2026-12-15 (package LO-40) | (a), for every entry the item store withholds (a removal's, an overwrite's, each part of a move's). | — |
 | [Q-STOR-807](spec/storage.md#q-stor-807--the-format-kit-holds-that-a-move-journals-its-removal-in-a-formats-own-journal) | The format kit holds that a move journals its removal in a format's own journal | Decided by the development agent on 2026-12-15 (package LO-40) | (a) Check 9 compares what the format's own journal holds after each change case's removal for the reasons `delete` and `move`; the fixture shows the kit that journal | — |
+| [Q-STOR-808](spec/storage.md#q-stor-808--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-as-the-callers-read-before-the-transaction) | A copy out of a remote fetches what its format names through the remote, as the caller's read, before the transaction | Decided by the owner on 2026-12-15 ("(b) .prov vorher holen") as to the fetch before the transaction | (a), in `fetchUnits` of [files/copy.go](../internal/files/copy.go) and `FilesSeam.CopyFetch` of [formathost/copy.go](../internal/formathost/copy.go): | [ADR-496](#adr-496--a-copy-writes-what-the-targets-publish-writes-at-once-from-the-sources-rows-and-leaves-the-rest-to-the-targets-jobs), [ADR-628](#adr-628--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-before-the-transaction) |
 
 </details>
 

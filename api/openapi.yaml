@@ -35470,6 +35470,7 @@ components:
             - go_version_exists
             - helm_name_confused
             - helm_provenance_exists
+            - helm_provenance_unavailable
             - helm_version_exists
             - maven_file_exists
             - npm_invalid_name

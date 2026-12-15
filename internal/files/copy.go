@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -40,6 +41,17 @@ type Copiers interface {
 // the publisher's place. A target with claims on a seam without it refuses the copy (fail closed).
 type CopyShadowing interface {
 	CopyShadowCheck(ctx context.Context, target repository.Repository, idx *authz.Index, sub authz.Subject, name string) (ShadowResult, error)
+}
+
+// CopyFetching is an optional interface of [Formats]: the files a copy of versions out of a remote repository fetches through the remote
+// before its transaction (R-STOR-019, Q-STOR-808), those the remote caches only once a client asked for them and without which the version
+// is not whole in the target (a Helm chart's provenance file, formats.CopyFetcher). CopyFetches names them of the paths a unit holds, none
+// for a format without them. CopyFetch reads one through the format's own route as the caller (its read and populate decisions, the
+// remote's engine with its limits): found is false when the upstream answers 404, which is no refusal; an error is the refusal of the
+// unit, with the format's code. A seam without it copies what the remote holds.
+type CopyFetching interface {
+	CopyFetches(source repository.Repository, paths []string) []string
+	CopyFetch(ctx context.Context, source repository.Repository, idx *authz.Index, sub authz.Subject, path string) (found bool, err error)
 }
 
 // ShadowResult is the outcome of a copy's shadowing check of one package name: Proceed, or the Refusal to report for each item of the
@@ -267,10 +279,15 @@ func (s *Service) planCopy(ctx context.Context, store CopyStore, op copyOp) (ite
 // runCopy decides every item of the units and runs the allowed ones in one transaction; hold, when set, runs first in it (a job's
 // credential).
 func (s *Service) runCopy(ctx context.Context, c Caller, store CopyStore, op copyOp, units []items.CopyUnit, hold func(context.Context, meta.Tx) error) (items.CopyResult, error) {
-	allowed, msgs, mayOverwrite, err := s.decideUnits(ctx, c, op, units)
+	units, next, fetchMsgs, err := s.fetchUnits(ctx, c, store, op, units)
 	if err != nil {
 		return items.CopyResult{}, err
 	}
+	allowed, msgs, mayOverwrite, err := s.decideUnits(ctx, c, op, next)
+	if err != nil {
+		return items.CopyResult{}, err
+	}
+	msgs = append(fetchMsgs, msgs...)
 	binding := &CopyBinding{Index: c.Access.Index(), Subject: c.Subject, Actor: c.Actor, Source: c.Source, Target: op.target}
 	if op.claims {
 		var refused []items.CopyMessage
@@ -379,7 +396,12 @@ func (s *Service) shadowUnits(ctx context.Context, c Caller, op copyOp, units []
 
 // shadowRefused reports a unit whose package name the shadowing check refused, per item with the check's code.
 func shadowRefused(u items.CopyUnit, name string, refusal error) []items.CopyMessage {
-	code, text := errs.CodeShadowCheckUnavailable, "Whether a remote repository serves "+name+" could not be determined; retry later."
+	return unitRefused(u, refusal, errs.CodeShadowCheckUnavailable, "Whether a remote repository serves "+name+" could not be determined; retry later.")
+}
+
+// unitRefused reports every item of a refused unit with the refusal's code and text, or with code and text for an error that carries
+// none.
+func unitRefused(u items.CopyUnit, refusal error, code, text string) []items.CopyMessage {
 	if e, ok := errs.As(refusal); ok {
 		code, text = e.Code, e.Detail
 	}
@@ -388,6 +410,89 @@ func shadowRefused(u items.CopyUnit, name string, refusal error) []items.CopyMes
 		msgs = append(msgs, items.CopyMessage{Level: "error", Path: f.Source, Code: code, Text: text})
 	}
 	return msgs
+}
+
+// fetchUnits completes the version units of a copy out of a remote repository before they are decided (R-STOR-019, Q-STOR-808): the
+// files the source's format names as missing from a unit (CopyFetching) are fetched through the remote as the caller's read, each once,
+// and a unit that gained one is planned again from the source's rows, so that the decisions, the quota and the transaction see it whole.
+// A path the caller may not read refuses its unit as forbidden, before any fetch; a fetch the upstream answers 404 leaves the unit as it
+// is; any other failure refuses the unit, per item with the format's code. It returns every unit as planned now (all), those that go on
+// to the decisions (next) and the refusals; under stopOnError the units after the first refused one go nowhere. A copy that is no
+// version's, or not out of a remote, is returned as it is.
+func (s *Service) fetchUnits(ctx context.Context, c Caller, store CopyStore, op copyOp, units []items.CopyUnit) (all, next []items.CopyUnit, msgs []items.CopyMessage, err error) {
+	seam, ok := s.formats.(CopyFetching)
+	if !ok || !op.versions || op.source.Class != repository.Remote {
+		return units, units, nil, nil
+	}
+	wants := make([][]string, len(units))
+	var paths []string
+	for i, u := range units {
+		if u.Version != nil {
+			wants[i] = seam.CopyFetches(op.source, sourceFiles([]items.CopyUnit{u}))
+			paths = append(paths, wants[i]...)
+		}
+	}
+	if len(paths) == 0 {
+		return units, units, nil, nil
+	}
+	readable, err := c.Access.PathsAllowed(ctx, authz.Coordinate{Repository: op.req.Source, Kind: authz.KindArtifact}, authz.Read, paths, s.classifier(op.source))
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	fetchCtx := ctx
+	if c.Upstream != nil {
+		var done func()
+		fetchCtx, done = c.Upstream(ctx, op.source)
+		defer done()
+	}
+	all = slices.Clone(units)
+	at := 0
+	for i := range all {
+		u, refused, err := s.fetchUnit(fetchCtx, c, store, op, seam, all[i], wants[i], readable[at:at+len(wants[i])])
+		at += len(wants[i])
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		all[i] = u
+		if refused != nil {
+			msgs = append(msgs, refused...)
+			if op.req.StopOnError {
+				break
+			}
+			continue
+		}
+		next = append(next, u)
+	}
+	return all, next, msgs, nil
+}
+
+// fetchUnit fetches the paths one unit wants, readable saying which the caller may read, and plans the unit again when a fetch brought
+// a file; refused are the messages of a unit the caller may not complete.
+func (s *Service) fetchUnit(ctx context.Context, c Caller, store CopyStore, op copyOp, seam CopyFetching, u items.CopyUnit, want []string, readable []bool,
+) (items.CopyUnit, []items.CopyMessage, error) {
+	found := false
+	for i, p := range want {
+		if !readable[i] {
+			return u, unitRefused(u, errs.E(errs.Forbidden, errs.CodeForbidden, "The action read is not permitted on "+op.req.Source.String()+"/"+p+
+				", which the copy fetches through the remote first."), "", ""), nil
+		}
+		got, err := seam.CopyFetch(ctx, op.source, c.Access.Index(), c.Subject, p)
+		if err != nil {
+			return u, unitRefused(u, err, errs.CodeUpstreamFailed, "The copy could not fetch "+p+" through the remote: "+err.Error()), nil
+		}
+		found = found || got
+	}
+	if !found {
+		return u, nil, nil
+	}
+	plan, err := store.PlanVersion(ctx, items.RepoOf(op.source), *u.Version)
+	if err != nil {
+		return u, nil, err
+	}
+	if len(plan.Units) == 1 {
+		u.Files = plan.Units[0].Files
+	}
+	return u, nil, nil
 }
 
 // sourceFiles lists the source paths of the units' files.

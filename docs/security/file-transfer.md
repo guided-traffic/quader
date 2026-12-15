@@ -262,6 +262,11 @@ storage quota per unit; a refused item refuses its unit, reported per item. A mo
 sources in the transaction, before anything changes, as a delete does: the package ownership of R-AUTHZ-018 refuses the whole move
 (Q-AUTHZ-161). A dry run takes every step and rolls the transaction back. No byte is read: the target's items reference the source's blobs.
 
+A copy out of a remote may ask its upstream before the transaction: a file the source's format names as missing from a version (a Helm
+chart's `.prov`) is fetched through the remote as a GET of the caller, after its `read` on the path, through the populate check, the
+delivery rules and the remote's limits, as a client's read of it; a failure other than the upstream's 404 refuses the version, so a
+signature is never dropped unseen (Q-STOR-808, Q-HELM-41).
+
 Into a format with claims (npm, OCI, Maven, PyPI, Debian, Ansible), two more steps decide each version as its publish would, for the copy's caller:
 
 - **Shadowing.** Before the transaction, R-REPO-048's check runs once per package name with the caller in the publisher's place; a name it
@@ -347,6 +352,7 @@ The gaps of the spec pages whose mechanism this page describes:
 - [H-14](../spec/storage.md#h-14--one-principal-holds-its-share-of-every-replicas-spool-and-many-principals-together-the-whole): one caller's bodies in flight hold at most its share of a replica's spool (50 %, at least one upload of `storage.upload.max_size`), but that share on every replica at once, and several callers together the whole.
 - [H-131](../spec/formats/generic.md#h-131--generic-content-is-served-as-stored-to-whoever-can-read-it): generic content is served as stored, to whoever can read it.
 - [H-2820](../spec/storage.md#h-2820--a-checksum-file-read-through-a-bastion-reaches-the-main-installation-every-time): a checksum file read through a Bastion reaches the main installation every time.
+- [H-3742](../spec/storage.md#h-3742--a-copy-jobs-fetches-through-a-remote-are-charged-to-nobody): a copy job's fetches through a remote are charged to no budget key.
 
 ### H-659 · A delete job outlives the expiry of the credential that queued it
 

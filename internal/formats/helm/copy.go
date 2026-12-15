@@ -9,7 +9,40 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/helm/rows"
 )
 
-var _ formats.ItemsCopier = (*Format)(nil)
+var (
+	_ formats.ItemsCopier = (*Format)(nil)
+	_ formats.CopyFetcher = (*Format)(nil)
+)
+
+// CopyFetches implements formats.CopyFetcher (R-HELM-012, Q-HELM-41): a remote caches a chart's provenance file only when a client
+// asked for it, so a copied version whose archive the remote holds without its `.prov` has the `.prov` fetched through the remote first.
+// The upstream's 404 says the chart is unsigned, and it is copied without one.
+func (*Format) CopyFetches(paths []string) []string {
+	held := make(map[string]bool, len(paths))
+	for _, p := range paths {
+		held[p] = true
+	}
+	var out []string
+	for _, p := range paths {
+		if _, ok := archiveOf(p); ok && !held[p+suffixProvenance] {
+			out = append(out, p+suffixProvenance)
+		}
+	}
+	return out
+}
+
+// CopyFetchFailed implements formats.CopyFetcher (Q-HELM-41): a fetch of the provenance file that failed otherwise than with 404
+// refuses the version, so that a signed chart never arrives in the target without its signature; the caller copies it again once the
+// upstream answers.
+func (*Format) CopyFetchFailed(path string, cause error) error {
+	why := "it failed"
+	if e, ok := errs.As(cause); ok && e.Detail != "" {
+		why = e.Detail
+	}
+	return errs.E(errs.UpstreamFailed, errs.CodeHelmProvenanceUnavailable,
+		"Whether the chart is signed could not be learned: the remote holds no "+pathBase(path)+" and asking its upstream for it failed ("+
+			strings.TrimSuffix(why, ".")+"). Copy the version again once the upstream answers.")
+}
 
 // OnItemsCopied implements formats.ItemsCopier (R-HELM-012, storage.md R-STOR-019, Q-HELM-38): a chart version copied into a local Helm
 // repository is stored there as an upload of the same archive stores it, in the copy's transaction. The platform has linked the archive
