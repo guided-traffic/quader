@@ -774,13 +774,20 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    until then it did for up to ten minutes; Q-BAS-579, Q-BAS-580, H-1248 closed, H-3735 the rolling update's minute) and LO-110 (a
    Terraform remote serves every module version from its own store and never sends a client elsewhere: a GitHub location, an HTTPS
    archive and Git over HTTPS at a ref are fetched and stored, Git by a client of Quader's own, measured against github.com, gitlab.com
-   and bitbucket.org; Q-TF-100 to Q-TF-103, ADR-623, H-2963 closed, H-3734). In work: LO-112 (the sources LO-110 still refused, by the
-   owner's answers: SSH, `s3::`, `gcs::`, `hg::` through its archive endpoint, plain `http://`, credentials in the address, `.tar.xz`
-   and `.tar.bz2`), LO-120 (an OCI image with a foreign layer is refused, by the owner's answer). Landed with them: LO-121 (an Ansible
-   role answer a remote serves names no GitHub repository and no version `source`, so ansible-galaxy has no address of its own to fetch a
-   version Quader does not list; Q-ANS-165) and LO-122 (the go command checks modules against the checksum database only through
-   Quader: the setup names the database with the repository's address, and a `supported` question a repository cannot relay answers
-   `403 go_sumdb_not_relayed` instead of the 404 on which the go command went to sum.golang.org itself; Q-GO-43, Q-GO-44).
+   and bitbucket.org; Q-TF-100 to Q-TF-103, ADR-623, H-2963 closed, H-3734), LO-121 (an Ansible role answer a remote serves names no GitHub
+   repository and no version `source`, so ansible-galaxy has no address of its own to fetch a version Quader does not list; Q-ANS-165),
+   LO-122 (the go command checks modules against the checksum database only through Quader: the setup names the database with the
+   repository's address, and a `supported` question a repository cannot relay answers `403 go_sumdb_not_relayed` instead of the 404 on
+   which the go command went to sum.golang.org itself; Q-GO-43, Q-GO-44), LO-120 (an OCI image with a layer of a foreign media type
+   is refused where its manifest enters, at a push, a remote's fill and a mirror's plan, and is no longer served, copied or restored
+   when it was stored before; an index serves its other platforms; every layer with `urls` must be uploaded; Q-OCI-344 to Q-OCI-347,
+   H-600 and H-3340 closed, H-3740 what the serve-side check cannot see) and LO-111 (a chart copied or promoted out of a Helm
+   remote fetches its missing `.prov` through the remote as the caller's read before the copy's transaction, by the owner's answer; an
+   upstream `404` copies the chart unsigned, any other failure refuses the version with `helm_provenance_unavailable`, so an unsigned
+   chart of an offline remote is not copied until the upstream answers; Q-HELM-41, Q-STOR-808, ADR-628, H-3546 closed, H-3742 a copy
+   job's fetch charged to nobody). In work: LO-112 (the sources LO-110 still refused, by the owner's answers: SSH, `s3::`, `gcs::`,
+   `hg::` through its archive endpoint, plain `http://`, credentials in the address, `.tar.xz` and `.tar.bz2`), LO-3 (a Hugging Face
+   model restored from the trash keeps the branches and tags that named an empty commit; a commit counts each file once).
 9. **A version the upstream deleted carries a pill, from what Quader learns anyway** (the owner, 2026-12-15: "Eine für Quader bekannte
    Version die im Remote gelöscht wurde, soll eine Pille bekommen die zeigt, dass die Version remote nicht mehr verfügbar ist. Die Info
    soll durch Quader aber nicht aktiv beschafft werden. Vielmehr soll Quader diese Info dann bereitstellen, wenn er doch einen anderen
@@ -1035,6 +1042,14 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   recommendation; not yet seen in a PyPI provenance).
 
 ## 3 · Findings of tests and CI
+
+- **Chain 36's run (95fd69969, 2026-12-15):** every job passed; Semantic Release published v0.308.0, which the owner's installation
+  runs. The lander gate of chain 37 failed once in the setup of the English renders: the seed of the Ollama cleanup screens
+  (`seedOllamaCacheTags`, `web/e2e/renders/ollama-cleanup.ts`) waited 30 s for a blob of the second model tag through the remote
+  `ollama-docs-cache` (`pullOllamaModel`, `web/e2e/renders/ollama.ts:167`). The German pass of the same gate served every blob of
+  both tags in about 5 ms from the stored object, and a second English pass was green; the backend log of the failed pass was
+  overwritten, so whether the client's read waited on the background download its manifest read started (R-REPO-065) is not shown.
+  To watch: a second hang of that read is a finding of the remote's blob path, not of the renders.
 
 - **Chain 35's run (47a1ec4d3, 2026-12-15):** Semantic Release published v0.307.4, which the owner's installation runs. `integration
   (shard c)` failed on `TestR_SIG_011_ARemotesSignatureWhoseLayerArrivesLaterIsChecked` ("the check without its layer spends an

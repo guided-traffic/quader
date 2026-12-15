@@ -14,8 +14,8 @@ then correctness, CI and tests, screens, the documentation last; two packages th
 
 | State | Packages |
 |---|---|
-| Landed | LO-1, LO-2, LO-40 (with LO-80, which planned the same restore gap), LO-42, LO-83 (H-3666 narrowed to H-3733), LO-84, LO-110, LO-121, LO-122 |
-| In work | LO-112, LO-120 |
+| Landed | LO-1, LO-2, LO-40 (with LO-80, which planned the same restore gap), LO-42, LO-83 (H-3666 narrowed to H-3733), LO-84, LO-110, LO-111, LO-120, LO-121, LO-122 |
+| In work | LO-3, LO-112 |
 | Dropped | LO-45 (the owner kept H-3701's three channels), LO-80 (in LO-40), LO-82 (LO-1), LO-101 (LO-57); LO-96's first test (TestR_BAS_039) landed in chain 34 |
 | Open | every other row below |
 
