@@ -434,7 +434,9 @@ Integration `TestR_HF_009_TheRemotesTokenReadsAModelOnlyItsAccountMayRead` (HF-3
   public repository is read anonymously. Every route also reads the token in the Hub's spelling, `hf_qdr<type><rest>`, the one form
   llama.cpp sends ([R-AUTH-022](../identity-and-authentication.md#r-auth-022--token-types-and-format),
   [Q-HF-49](#q-hf-49--a-quader-token-in-the-hubs-spelling-on-every-route-of-the-format)); `hf` sends either. `api/whoami-v2` answers the
-  caller's username, so `hf auth login --token` accepts a Quader token in either spelling [NV: the members the client needs]. The client's token never leaves Quader: Quader answers every route itself and never
+  caller's username, so `hf auth login --token` accepts a Quader token in either spelling: the client needs `name` alone and stores the
+  token as `oauth-<name>`, since the answer has no `auth.accessToken.displayName` [V-code `_validate_and_save_token` of `_login.py`,
+  huggingface_hub 2.7.0]. The client's token never leaves Quader: Quader answers every route itself and never
   redirects a client to the upstream or the CDN.
 - **The upstream** is reached anonymously or with one Hub access token per remote: `authMode: bearer` with the token as the password
   (R-REPO-033), sent to `huggingface.co` only, never to the CDN (no extra host receives it, R-REPO-039). The token gives every reader of
@@ -2152,7 +2154,7 @@ llama.cpp sends it on `refs`, `tree` and `resolve` and `hf` may hold it from `hf
 Status: **Decided by the development agent on 2026-12-11**, building HF-LATEST; it stands until the owner objects.
 
 The lists, the model's page and its Latest named the highest hash the latest commit
-([H-3073](../api-and-ui.md#h-3073--a-models-latest-commit-is-the-highest-hash-not-the-default-branchs)): a commit no ref names any more
+(H-3073, closed by this decision): a commit no ref names any more
 ("formerly preview") could be the model's Latest. The Hub's model info resolves the default branch and names no other, and the Hub's default
 branch is `main`.
 

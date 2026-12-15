@@ -467,9 +467,18 @@ This requirement is the one place that says what is wiki; a format page marks it
 | Ansible Galaxy | The README and the documentation of a collection version | The README operation and `hasReadme` of R-API-029, and the documentation surfaces that [formats/ansible.md](formats/ansible.md) lists as wiki content (T-19) |
 | Hugging Face | The model card of a commit ([formats/huggingface.md](formats/huggingface.md) R-HF-018, Q-HF-122): the body of its `README.md` | The README operation and `hasReadme` of R-API-029, local, remote and virtual; the file `README.md` through `resolve` is a file of the commit, an artifact (H-880). The facts of R-HF-019 are no wiki content |
 | Terraform | What a module version documents ([formats/terraform.md](formats/terraform.md) R-TF-022: its README, its submodules and examples) and the documentation of a provider version (R-TF-023, Q-TF-81) | The README operation and `hasReadme` of R-API-029; `metadata.moduleDocs` and `metadata.providerDocs` of the version details, `getTerraformModuleView`, `getTerraformProviderDocs` and `getTerraformProviderDocPage`, local and virtual; a provider's resource and data source names in the package search (Q-TF-82) |
-| OCI | none: a registry serves no documentation | — |
+| PyPI | The long description of a release, its core metadata's `Description` ([formats/pypi.md](formats/pypi.md) R-PYPI-021); its `Summary` is no wiki content | The README operation and `hasReadme` of R-API-029; the `Description` inside a file and its `.metadata` is part of the artifact |
+| Go | The README at a module version's root, kept from its zip ([formats/go.md](formats/go.md) R-GO-005) | The README operation and `hasReadme` of R-API-029; no route of the module proxy serves it apart from the `.zip` |
+| Helm | A chart's README, read from its archive ([formats/helm.md](formats/helm.md) R-HELM-005) | The README operation and `hasReadme` of R-API-029; `index.yaml` carries the description, which is no wiki content |
+| OCI | A Helm chart's README, read from its content layer ([formats/oci.md](formats/oci.md) R-OCI-042); a registry serves no other documentation | The README operation and `hasReadme` of R-API-029 |
+| Maven | none: a POM's description and licences are facts of the version | — |
 | Debian | none ([formats/debian.md](formats/debian.md): there is no README) | — |
+| Ollama | none: a model has no README Quader reads; its licence and template are layers of the artifact | — |
+| ClamAV | none: a definition file has no documentation | — |
 | Generic | none: every file is an artifact | — |
+
+The README operation and `hasReadme` are gated by the core for every format (`ReadmeOf` and the version details of
+[service.go](../../internal/packages/view/service.go)); a row names a format's protocol surfaces besides them.
 
 - **Not wiki.** The description, keywords, licenses, authors, links and release notes, every member a client reads to resolve,
   install or list a package, and every file inside an artifact: a README inside an npm tarball, a `.nupkg` or a collection
@@ -1069,9 +1078,9 @@ R-REPO-048). A row that does not apply to a format, or that the format does not 
 | Row | npm | NuGet |
 |---|---|---|
 | Dist-tag add and remove, deprecate | applies | not applicable: NuGet has neither dist-tags nor deprecation |
-| Search | not built: `-/v1/search` answers 404 for every reader (R-NPM-043, `TestR_NPM_043_UnimplementedEndpointsAnswerPredictably`); the routes of what npm defines and Quader does not implement are decided with `read` (the fixture's `Actions`) | applies |
+| Search | applies: `read`, every name decided for the caller before it is counted (R-NPM-037, `TestR_NPM_037_TheQualifiersAndTheBoundsOfASearch`); the routes of what npm defines and Quader does not implement are decided with `read` (R-NPM-043, the fixture's `Actions`) | applies |
 | Autocomplete | not applicable | applies: `read`, filtered as the search (R-NUGET-011, `TestR_NUGET_011_AutocompleteCompletesIDsAndListsVersions`) |
-| Metadata recalculation | not built: the endpoint (R-REPO-016, R-API-024) answers `405 not_applicable` for npm, whose rebuild of the derived rows is not built | no row in the NuGet table; the NuGet reindex (R-NUGET-025) is covered by R-REPO-016 |
+| Metadata recalculation | applies: `manage` on a local repository, the job `npm-reindex` (R-REPO-016, R-NPM-035); a remote or a virtual answers `400 not_applicable` | no row in the NuGet table; the NuGet reindex (R-NUGET-025) is covered by R-REPO-016 |
 | `npm whoami` (and `npm ping`) | applies: an authenticated subject who may read the repository (Q-AUTHZ-167, `TestR_NPM_019_WhoamiAndPing`) | not applicable |
 | Unlist, relist, symbol package push | not applicable | applies; the delete row is tested in a repository of each `deleteMode` |
 | Push of an existing, deleted or moved-away version | applies: 409 `npm_version_exists` (`TestR_NPM_007_OnCommitRefusals`) | applies: 409 `nuget_version_exists`, `nuget_version_deleted` (`TestR_NUGET_006_*`); the `reserved` tombstone of a restore answers 409 `nuget_version_reserved`; a moved-away version arrives with P1 operations |
@@ -3034,6 +3043,9 @@ Acceptance criteria:
 
 ### R-AUTHZ-027 · Build resources
 Priority: **P1** · Covers: IAM-025
+
+Not built: build information is a global feature [kept for
+later](../projektplan/decisions.md#2026-12-06--new-formats-from-thursday-the-global-features-first); its page `builds.md` is not written.
 
 - Policies with `"resourceType": "build"` select build records by build name: `resources.builds`
   holds `include` and `exclude` lists of name globs (syntax of the `packages` dimension). Repository

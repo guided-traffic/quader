@@ -7531,6 +7531,9 @@ Build cleanup (R-STOR-043) is specified, not built; it would be a kind of rule b
 ### R-STOR-043 · Build cleanup policy and per-build retention
 Priority: **P1** · Covers: RET-023, RET-037
 
+Not built: build information is a global feature [kept for
+later](../projektplan/decisions.md#2026-12-06--new-formats-from-thursday-the-global-features-first); its page `builds.md` is not written.
+
 Build records are owned by a separate spec page, `builds.md` with prefix `R-BLD`, to be written
 before milestone M9 (Q-STOR-3). This requirement fixes the cleanup mechanics against the contract
 that page has to provide:
@@ -14579,7 +14582,7 @@ sequenceDiagram
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) An optional interface of the remote adapter, called once per batch of at most 500 entries of one repository in the transaction that deletes them, keyed by canonical path and variant; `Descriptor.DocumentRows` states it and kit check 34 holds the two to each other (chosen) | The entries and their rows go together or not at all | One statement per table per batch; the format decides what a stored file still needs; a format that states the rows cannot ship without the hook | A format that writes such rows and states nothing passes the kit: the statement is the format's ([H-3650](#h-3650--ansibles-remote-keeps-the-rows-of-a-removed-document)) |
+| (a) An optional interface of the remote adapter, called once per batch of at most 500 entries of one repository in the transaction that deletes them, keyed by canonical path and variant; `Descriptor.DocumentRows` states it and kit check 34 holds the two to each other (chosen) | The entries and their rows go together or not at all | One statement per table per batch; the format decides what a stored file still needs; a format that states the rows cannot ship without the hook | A format that writes such rows and states nothing passes the kit: the statement is the format's (H-3650 (closed by FC-47)) |
 | (b) The same interface called once per entry | — | The simplest signature | Up to 500 calls and statements per batch where one does |
 | (c) The format declares the tables and key columns of its document rows; the platform deletes by key | No code in the format | No hook to forget | A row a stored file still needs (npm's facts of a cached version, Debian's index with a by-hash copy) cannot be told apart by a key |
 | (d) The readers ignore rows whose document is not stored, and a sweep deletes them later | No change to the task | npm's search already joins the entry | Every reader of every format needs the join; the rows stay until the sweep |
@@ -14604,7 +14607,7 @@ What the rows mean for a file the remote holds decides what stays.
 | npm | (a) A version whose tarball the remote holds keeps its facts, and its package keeps its record; every other version's facts and a package with no such version go (chosen) | The tarball is served with its integrity while the upstream is unreachable, a later document still marks it removed (R-NPM-026), the provenance check reads its repository (R-SIG-084) | The kept record still counts as proxied for the audit's forwarding (R-NPM-038) of a package the remote holds a tarball of |
 | npm | (b) Every row of the package goes | One statement | A cached tarball is served offline without its announced integrity, and a version the upstream removed in between is no longer reported removed |
 | Helm | (a) Every entry of the removed `index.yaml` goes, the revision rises and each chart is announced (chosen) | The remote's index is rendered from the versions it stored (`helm_versions`), which stay with their archives | — |
-| Debian | (a) An index's rows go with its last stored copy: a metadata entry at its plain path under any compression, the by-hash file of the SHA-256 the parse read it by, or a SHA-512 by-hash file of the same bytes ([formats/debian.md](formats/debian.md) Q-DEB-165) (the file part of the task, through the item store's hook); the release records stay (chosen) | Debian's and Ubuntu's archives are read by hash, so a copy is mostly a file; the floor of the anti-rollback rule (R-DEB-019) stays | A package file fetched before a client's next update has no digest to be held to until its gate has the index parsed again ([H-3651](#h-3651--a-debian-remote-holds-a-package-file-to-no-digest-after-its-index-rows-went), closed) |
+| Debian | (a) An index's rows go with its last stored copy: a metadata entry at its plain path under any compression, the by-hash file of the SHA-256 the parse read it by, or a SHA-512 by-hash file of the same bytes ([formats/debian.md](formats/debian.md) Q-DEB-165) (the file part of the task, through the item store's hook); the release records stay (chosen) | Debian's and Ubuntu's archives are read by hash, so a copy is mostly a file; the floor of the anti-rollback rule (R-DEB-019) stays | A package file fetched before a client's next update has no digest to be held to until its gate has the index parsed again (H-3651 (closed by FC-48), closed) |
 | Debian | (b) Only the plain copy's removal drops rows | No change to the file part | A remote that clients read by hash never loses a row |
 | Debian | (c) The rows go with the release document | One copy to watch | An index nobody reads keeps its rows while the suite is used |
 
@@ -15010,18 +15013,6 @@ instance-wide rule whose `repositories.include` names a repository by key. The s
 repository deleted and created again under that name is cleaned by the rule as the old one was. Dormant until an administrator writes
 such a rule and a repository is re-created under its name; an exclude protects by name, so a protected name stays protected.
 
-### H-2579 · A cleanup rule's removal is permanent
-
-**Closed on 2026-12-13** by M8-P1: a rule's removal in a local repository goes to the trash can in one operation per unit (Q-STOR-745) and
-is permanent only after the retention; R-STOR-023's restore brings it back (built in M8-P2).
-
-Stage: R-STOR-038, R-STOR-041. Subject: every version a rule with `action: delete` or an execution of marks removes. The trash can
-(R-STOR-022) is not built: a removal is undone only by a point-in-time restore before `gc` collected the content
-(`storage.gc.grace_period`, 24h). Live from the first rule that deletes; what makes it real is a pattern or a condition wider than meant.
-What bounds it: the plain path marks and waits for the button (Q-STOR-546), the preview's numbers, `cleanup.max_versions_per_run`, the
-re-check at every execution, and the deletion pause, which stops every run before its next batch. What ends it: a rule's removal goes to
-the trash can ([Q-STOR-745](#q-stor-745--a-persons-removal-and-a-cleanup-rules-go-to-the-trash-can-in-a-local-repository), package M8-P1).
-
 ### H-2580 · A version's read shows the mark of one of its rows
 
 **Closed on 2026-12-15** by SW-7: each repository of a version's read carries its own rows' mark, the version page shows it beside the
@@ -15033,20 +15024,6 @@ Stage: R-STOR-037 (the member `cleanup` of a version's reads). Subject: a versio
 The package screens describe a version by its oldest visible row (R-API-029); the member names that row's mark only, so a mark on the
 version's row in another repository shows only where the list is narrowed to that repository, or in the rule's marks. Live wherever one
 version sits in several repositories and a rule marks one of them.
-
-### H-2583 · The cache cleanup leaves a remote's metadata entries
-
-**Closed on 2026-12-14** by RS-5: replicas write a document's use in batches (R-REPO-046) and the task removes the entries unused past
-the period (R-STOR-045).
-
-Component: the task `remote-cache-cleanup` (R-STOR-045, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-046). Subject: the
-cached documents of a remote whose `remote.cache.unusedRetentionHours` is above 0 (package documents, an OCI tag's document, an index of
-Debian). Live since the task is built (2026-12-05). R-REPO-046 has the same task remove metadata entries whose `last_used_at` is older than
-the period, but no replica records the use of a document: `last_used_at` is written when the entry is stored and never again, so a
-document clients ask for every minute would read as unused and be evicted, and one the upstream no longer has would be gone (D11). The
-task removes cached files only; a document stays until its own revalidation replaces it. What makes it real: a remote of many packages
-that clients stopped asking for, whose documents keep their bytes in the store; the files are the bulk of a cache, the documents a small
-part. Closed when the batched write of a document's use (R-REPO-046) is built and the task reads it.
 
 ### H-3627 · The cache cleanup leaves the rows a format derived from a removed document
 
@@ -15061,35 +15038,6 @@ for every such remote; what makes it real is a package no client asks for any mo
 and a request for it fetches the document again, or answers as an uncached document when the upstream no longer has it. The rows are
 bytes per version, the bulk of a cache stays the files. What would close it: a hook of the format contract that drops a document's rows
 with its entry.
-
-### H-3650 · Ansible's remote keeps the rows of a removed document
-
-**Closed on 2026-12-14** by FC-47: the Ansible format states `Descriptor.DocumentRows` and its `DocumentRowsDropper` drops a removed
-document's rows but those of a collection, version or role the remote holds an archive of ([formats/ansible.md](formats/ansible.md)
-Q-ANS-162); kit check 34 asks it.
-
-Component: the task `remote-cache-cleanup` (R-STOR-045) and the Ansible format's remote fill. Subject: an Ansible remote whose
-`remote.cache.unusedRetentionHours` is above 0. Its fill writes rows parsed from documents (the upstream's deprecation flag of a
-collection, R-ANS-060, the documentation rows of a version, the roles a lookup found), and the format does not state
-`Descriptor.DocumentRows`, so kit check 34 does not ask it for the hook and the cleanup leaves those rows when it removes the document. The
-digest a version document announced stays by design: the first one of a cached version is kept (R-ANS-018). Live since 2026-12-14; what
-makes it real is a collection no client asks for any more whose screens keep showing the upstream's flag of the day its document was
-fetched. The rows are bytes per collection. What would close it: the Ansible format states the rows and drops them in a
-`DocumentRowsDropper`, as npm does (Q-STOR-787).
-
-### H-3651 · A Debian remote holds a package file to no digest after its index rows went
-
-**Closed on 2026-12-14** by FC-48: the gate enqueues the parse of the indexes that could list the file and waits up to 10 seconds for it
-([formats/debian.md](formats/debian.md) Q-DEB-160); the parse fetches a release whose document went (Q-DEB-161). A parse longer than the
-bound answers as before.
-
-Component: the task `remote-cache-cleanup` (R-STOR-045) and the Debian remote's gate (formats/debian.md R-DEB-022). Subject: a Debian
-remote whose `remote.cache.unusedRetentionHours` is above 0, after the last copy of an index went with its rows (Q-STOR-788). Until a
-client fetches the index again, which enqueues its parse, a package file the index lists has no parsed digest: with
-`checksumPolicy: verify-if-available` its fill is stored unverified and counted (`quader_deb_unverified_fills_total`), with `require` it
-is refused. What makes it real is a client with package lists older than the period that installs without an update; APT updates first
-in the usual flow, and the release that names the index is verified either way. What would close it: the gate enqueues the parse of the
-indexes of the file's suite when it finds no row, and answers once it has run.
 
 ### H-2810 · Properties at deploy through a registry address need the header
 

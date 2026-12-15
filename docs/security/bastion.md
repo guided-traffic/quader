@@ -861,7 +861,7 @@ marked [derived] are calculated from the defaults, not measured.
 - [H-1247](../spec/bastion.md#h-1247--the-certificate-admission-of-the-clamav-definitions-does-not-reach-a-bastion): the certificate
   admission of the ClamAV definitions does not reach a Bastion (a limit of the design);
 - [H-1248](../spec/bastion.md#h-1248--a-binding-changed-at-the-main-installation-reaches-a-bastion-at-its-next-handshake): a binding
-  changed at the main installation reaches a Bastion at its next handshake (dormant until a main installation binds a Bastion's host);
+  changed at the main installation reaches a Bastion at its next handshake (dormant until a bound host is moved to another repository);
 - [H-1290](../spec/bastion.md#h-1290--a-miss-streamed-before-the-object-store-refused-its-commit-is-marked-as-counted): a miss streamed
   before the object store refused its commit is marked as counted (live while the object store is unavailable; audit events only, until
   the Bastion revalidates the entry, kept by Q-BAS-578);

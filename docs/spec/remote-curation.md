@@ -3136,9 +3136,9 @@ catalogue's (R-ARCH-010).
 - R-CUR-004: the refusal through a Bastion (`TestR_CUR_004_ARuleRefusalReachesTheClientThroughABastionAndIsNotKept`, unit,
   `internal/bastion/engine`); it found that a Bastion kept the refusal for its answer period, which Q-CUR-44 ends.
 
-**Not built** (the plan takes them over): the screens of the rules (R5a, R5b) and the manual's sentences about them (R6). The forms of a
-remote no longer offer the include and exclude patterns, and the mirror's form has **Mirror only these packages** (R-CUR-018, cut forward
-from R5b).
+**Built since** by R5a, R5b and R6: the screens of the rules (R-CUR-018, "As built") and the manual's sentences about them
+([remote-repositories.md](../manual/administer/remote-repositories.md)). The forms of a remote offer no include and exclude patterns, and the
+mirror's form has **Mirror only these packages**.
 
 **Rationale:** each detail keeps one answer per question. The development agent would revisit the treatment of a stored document of a
 refused package if serving it stale were wanted.

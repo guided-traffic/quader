@@ -1376,6 +1376,10 @@ Acceptance criteria:
 ### R-ARCH-029 · Optional separate content origin
 Priority: **P1** · Covers: quader-only
 
+Not built: a separate content origin is a global feature [kept for
+later](../projektplan/decisions.md#2026-12-06--new-formats-from-thursday-the-global-features-first); the key `server.content_base_url`
+exists, and nothing is served from it.
+
 With `server.content_base_url` set, package content that a browser could render is served from a
 second origin. That origin never sees the UI's session cookie and is not the UI's origin. The header
 defence of R-ARCH-007 stays in force on both origins. The content origin adds a second, independent

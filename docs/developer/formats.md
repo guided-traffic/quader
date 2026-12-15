@@ -962,7 +962,7 @@ and writes its row there.
    Debian's index rows, Ansible's flags, digests, documentation and role facts) states `Descriptor.DocumentRows` and implements `formats.DocumentRowsDropper` on its remote adapter: the task
    `remote-cache-cleanup` calls it in the transaction that removes the documents, and the format drops the rows they produced that no
    stored document or file needs ([storage.md](../spec/storage.md) Q-STOR-787, Q-STOR-788). **Held:** kit check 34, either half alone.
-   **Not held:** a format that writes such rows and states nothing (Ansible did until [H-3650](../spec/storage.md#h-3650--ansibles-remote-keeps-the-rows-of-a-removed-document) closed).
+   **Not held:** a format that writes such rows and states nothing (Ansible did until FC-47 closed H-3650).
    A format with the class `remote` declares what one download from an upstream is for its clients (`Descriptor.DownloadUnit`:
    `DownloadUnitFile`, `DownloadUnitVersion`, or `DownloadUnitImage` where a version's files name no version, as an image's blobs do;
    `Register` refuses a remote format without it), writes its row into the table "The unit per format" of

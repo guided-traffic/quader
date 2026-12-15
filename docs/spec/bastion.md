@@ -526,8 +526,8 @@ Priority: **MVP** · Covers: quader-only
 - *Revised on 2026-11-26 (W-34, W-35):* the card holds the registration's configuration (R-UI-240): the switches `gui` and `docs` beside
   the handover, the limits, and, while `gui` is on and a reporting replica's catalogue is not kept (`Quader-Bastion-Catalogue-Kept: false`),
   the sentence of W-35's B.2b; the client setup for a Bastion is rendered by the Bastion's own web interface as well, on its host and
-  without publish lines (W-35's P9). *Built by E12 (2026-11-26):* the card's configuration, switches and sentence (R-UI-240). *Today,
-  until P9 lands:* the client setup as below.
+  without publish lines (W-35's P9). *Built by E12 (2026-11-26):* the card's configuration, switches and sentence (R-UI-240). *Built by
+  W35-P9e (2026-11-27):* the Bastion's own page Set up client (R-BAS-129); the main installation's client setup stays as below.
 - **Manual.** The admin manual gains the section `docs/manual/bastion/`: register a Bastion, issue its token, the chart values of a
   minimal and of an HA install, the settings on the main installation (the registration's `egress`, R-BAS-017;
   `server.additional_base_urls`), verify with the handshake metric, renew the token, and what each alert of R-BAS-041 means.
@@ -6431,8 +6431,7 @@ sets it, `internal/vuln/scanner/pull.go`), so row 5 does not list it; the allowl
 
 *Built on 2026-11-26 by E7:* rows 1 and 2, the codes (`read_only`, and the Bastion's own codes of Q-BAS-321, in `iface/problems.go` and
 the code registry of `internal/errs`), and row 8, the readers of payload version 2 (`iface.RegistryTokenAnonymous`, `RegistryTokenExpiry`,
-`RegistryTokenGrant` read versions 1 and 2, the sealed part never). *Not built* (packages E15, E17, and W-35's catalogue, as the table
-says): row 1's refusal at the Bastion, row 8 for a signed-in caller (E17 issues version 2) and row 14. Row 8 for the anonymous caller is built by E14a: its token is the Bastion's, whose payload
+`RegistryTokenGrant` read versions 1 and 2, the sealed part never). Row 8 for the anonymous caller is built by E14a: its token is the Bastion's, whose payload
 names the key ID `bastion`, `a` and `exp` and nothing of the main installation (R-BAS-094). *Built on 2026-11-26 by E17 with W-35's P8:*
 row 8 for a signed-in caller: the main installation issues payload version 2 alone, `a`, `exp` and `g` readable behind an opaque key ID
 and every other claim sealed ([Q-BAS-388](#q-bas-388--the-sealed-part-of-a-registry-token-is-encrypted-under-a-key-of-the-ring-not-a-reference)),
@@ -6901,7 +6900,8 @@ the registration, off for a new one, set by `PATCH /api/v1/bastions/{name}` with
 *Built on 2026-11-26 (W-35's P6):* at the builder, which reads the
 stored switches: `gui` on builds the registration's catalogue, off drops it at the next run, `docs` off
 builds no documentation and deletes what was built (R-BAS-104, R-BAS-108; `TestR_BAS_102_TheSwitchesDecideWhatIsBuilt`). *Built by E12
-(2026-11-26):* the switches on the card, each with its sentence (R-UI-240). *Not built:* the pages the switches start and stop (P9).
+(2026-11-26):* the switches on the card, each with its sentence (R-UI-240). *Built by W-35's P9 (2026-11-26):* the pages the switches
+start and stop (R-BAS-116 to R-BAS-118).
 *Built on 2026-11-26 (W-35's P7):* at the Bastion: `gui` on starts the sync, off makes the catalogue unreadable at once and deletes its
 tree; `docs` off hides the documentation at once (R-BAS-112). *Built on 2026-11-26 (W-35's P11):* the documentation by `docs` and the
 wiki at the builder, at the data path and on the pages (R-BAS-124 to R-BAS-126). *Built on 2026-11-27 (W35-P9f):* a change of a
@@ -18580,7 +18580,7 @@ failure, (c) latency at all times, (d) and (e) records of real deliveries. **App
 Stage: the network in front of the Bastion's HAProxy Ingress (R-BAS-038). Subject: the availability of the Bastion for every
 caller.
 
-Dormant until phase 5b builds R-BAS-035 to R-BAS-038; then live on every Bastion reachable from the internet. Every stage of the
+Live on every Bastion reachable from the internet. Every stage of the
 Bastion limits requests, not bytes on the wire: a flood that fills the link or the ingress's connection capacity makes the
 Bastion unreachable, whatever its limits say. The main installation is not affected, because the concurrency budget bounds what
 reaches it (R-BAS-025). What makes it real: an attacker with more bandwidth than the Bastion's uplink; the owner assigns this to
@@ -18591,7 +18591,7 @@ the network provider (Q-BAS-16).
 Stage: R-BAS-027, with rule 1 of R-BAS-020 extended by `bastion.answers.grace_period`. Subject: cached content of the main
 installation, read with a credential the main installation has revoked or narrowed.
 
-Dormant until phase 5b; then live on every Bastion with a grace period above 0 (15 minutes by default). While the main
+Live on every Bastion with a grace period above 0 (15 minutes by default). While the main
 installation is unreachable the feed cannot be followed, so a revocation, a narrowing, an unpublish or a block made at the main
 installation during the outage is not seen: a caller with answers keeps reading cached artifacts and documents for up to
 `answers.period + grace_period` (20 minutes by default) after the outage began. An attacker who can cut the Bastion off from the
@@ -18602,7 +18602,7 @@ installation together with a revocation; `grace_period: 0` closes it at the pric
 
 Stage: R-BAS-023 and R-BAS-024. Subject: the freshness of what Bastion consumers install, security fixes included.
 
-Dormant until phase 5b; then live on every Bastion. A caller who reads the whole repository sees a new version, a moved tag and a
+Live on every Bastion. A caller who reads the whole repository sees a new version, a moved tag and a
 new name only after `metadata_revalidate_after` (1 minute) or `negative_period` (1 minute), because publishes are not in the feed
 (Q-BAS-30). A consumer that installs right after a security fix was published can get the vulnerable version once more. What
 makes it real: a fix published and consumed through a Bastion within the period; shorter periods narrow it.
@@ -18614,7 +18614,7 @@ upstream of a remote member, a member removed from a virtual repository, a delet
 automatically when an advisory marks a stored version malicious (no transactional event records it;
 `vulnerability.download_blocked` is written at download time only).
 
-Dormant until phase 5b (the automatic blocks until phase 6); then live on every Bastion. A caller who reads the whole repository
+Live on every Bastion. A caller who reads the whole repository
 gets such an artifact from the cache for up to `artifact_revalidate_after` (10 minutes) after the change, and its documents for up
 to the metadata period. Withdrawals the feed carries (unpublish, delete, a block set in triage) are dropped within seconds. What
 makes it real: a malicious version found while consumers install through a Bastion; a transactional event for an automatic block
@@ -18625,7 +18625,7 @@ on [vulnerability-scanning.md](vulnerability-scanning.md) would move that case i
 Stage: the Bastion interface (R-BAS-005, R-BAS-011, R-BAS-016, R-BAS-017). Subject: the main installation's failed-credential
 throttle, its audit trail, and the token and principal IDs of the feed.
 
-Dormant until phase 5b; then live wherever a Bastion token exists. The token is a bearer secret in a Secret of the Bastion's
+Live wherever a Bastion token exists. The token is a bearer secret in a Secret of the Bastion's
 namespace, accepted from any address. Its holder can ask the check about any credential with a client address of its choice, so
 the main installation's throttle and its `token.rejected` events count against that address (since E13 and 2026-11-30 an address it names
 counts only from its registration's networks, in the check and in the download intake, Q-BAS-432); add `artifact.downloaded` events
@@ -18642,7 +18642,7 @@ unknown addresses.
 
 Stage: R-BAS-032 and R-BAS-034. Subject: what the Bastion serves to whom, and the integrity of its cached bytes.
 
-Dormant until phase 5b; then live on every Bastion with the bucket backend or Valkey. The signing key is a Secret every replica
+Live on every Bastion with the bucket backend or Valkey. The signing key is a Secret every replica
 mounts. Whoever holds it and can write the Bastion's Valkey can store a signed `full` answer for a credential of their choice and
 read every cached artifact with it; whoever holds it and can write the bucket can point an entry at bytes of their choice, which
 the Bastion then serves under a URL clients trust. Write access without the key deletes (performance), or puts back a record signed
@@ -18655,7 +18655,7 @@ well; the answers in Valkey are signed only.
 
 Stage: R-BAS-025 and R-BAS-035. Subject: the availability of the Bastion for anonymous callers.
 
-Dormant until phase 5b; then live on a Bastion whose main installation has `public` repositories. Per-address limits and blocks do
+Live on a Bastion whose main installation has `public` repositories. Per-address limits and blocks do
 not bound a flood spread over many addresses. The anonymous share of `max_concurrent` bounds what reaches the main installation,
 and authenticated callers keep their share, but legitimate anonymous callers wait or get `503 busy` while it lasts. What
 makes it real: a botnet against a public repository; the edge limit (R-BAS-038) and the network provider are the next lines.
@@ -18669,7 +18669,7 @@ of 2,000 and 36,000 an hour for the whole Bastion (R-BAS-094); without Valkey ea
 
 Stage: R-BAS-034 to R-BAS-037. Subject: how fast a flood or a guesser is stopped on every replica.
 
-Dormant until phase 5b; then live on every Bastion without Valkey, and while its Valkey is unavailable. Counters run per replica
+Live on every Bastion without Valkey, and while its Valkey is unavailable. Counters run per replica
 at the configured value divided by `bastion.replicas`, so the total stays close to the configured one, but a block or a
 failed-authentication timeout set by one replica's count does not hold on the others until each counts enough itself; the
 Service's random distribution spreads the flood, so each replica blocks on its own schedule. What makes it real: a flood against
@@ -18683,7 +18683,7 @@ chart rule requires it.
 
 Stage: R-BAS-022 and R-BAS-023. Subject: which packages the other consumers of one Bastion use.
 
-Dormant until phase 5b; then live on every Bastion. A hit answers in milliseconds, a miss waits for the main installation; a
+Live on every Bastion. A hit answers in milliseconds, a miss waits for the main installation; a
 caller who may read a package learns from the time whether it was cached, that is whether another caller fetched it within the
 cache's lifetime. `Cache-Status` is not sent (Q-BAS-40), but the timing remains. What makes it real: parties sharing one Bastion
 who must not learn each other's dependencies; a Bastion per audience closes it.
@@ -18692,7 +18692,7 @@ who must not learn each other's dependencies; a Bastion per audience closes it.
 
 Stage: R-BAS-039. Subject: the completeness of the main installation's download audit for downloads served by a Bastion.
 
-Dormant until phase 5b; then live with `audit.record_downloads: true`. A full buffer drops events (counted and reported in the
+Live with `audit.record_downloads: true`. A full buffer drops events (counted and reported in the
 audit); a crashed replica loses its buffer, counted nowhere but in its last scraped metrics; a drain during an outage of the main
 installation spools to the cache backend, which with an ephemeral volume is deleted with the pod. It is the Bastion's form of
 [H-122](../security/audit.md#h-122--a-crashed-replica-loses-the-buffered-asynchronous-events-and-its-open-summaries). What makes it
@@ -18914,7 +18914,7 @@ against the digest, and damage outside its window is not seen.
 
 Stage: R-BAS-031, Q-BAS-88. Subject: the size of the bucket and the volume.
 
-Dormant until phase 5b; then live on every Bastion. A sweep deletes bytes and markers and does not read entries, so the entry of an
+Live on every Bastion. A sweep deletes bytes and markers and does not read entries, so the entry of an
 evicted object (about 1 KiB) stays until a request reads it, and the entries are not part of `quader_bastion_cache_bytes`. The number
 of entries is bounded by the distinct cache keys the main installation served (path and Vary values), not by a caller. What makes it
 real: a catalog with millions of keys and a short working set, where entries outgrow what `max_bytes` suggests; the revisit
@@ -18924,7 +18924,7 @@ condition of Q-BAS-88 names it.
 
 Stage: R-BAS-030 to R-BAS-032 below the entries. Subject: the integrity of bytes at rest and the order of eviction.
 
-Dormant until phase 5b; then live on every Bastion. Only entries are signed; the bytes are checked against their address when they
+Live on every Bastion. Only entries are signed; the bytes are checked against their address when they
 are served, and the access markers and modification times that order a sweep carry no signature. A holder of write access to the
 bucket (or of a replica's volume) who replaces an object leaves it until the next read, which aborts and deletes it; one who
 refreshes the markers of worthless objects makes a sweep evict the useful ones instead. Neither lets the Bastion serve other bytes;
@@ -19209,7 +19209,8 @@ external ClamAV installations admitted by certificate through a Bastion.
 
 Stage: R-BAS-057, the bound repository of a Bastion's host. Subject: what a Bastion of a bound host keys its answers and entries by.
 
-Dormant until a main installation binds a Bastion's host (the Bastion's side of R-BAS-057 is built). The Bastion learns `boundRepository` at the handshake (every
+Dormant until an administrator moves a bound host to another repository; both sides of R-BAS-057 are built, and the main installation
+sends `boundRepository` in every handshake. The Bastion learns it at the handshake (every
 `bastion.main.handshake_interval`); a binding changed at the main installation in between makes the Bastion key `/v2/<name>/…` and a
 declared bound path by the old repository while the main installation serves the new one. A forward and a conditional request are decided by the main installation
 on the new binding, so nothing is read that the caller may not read; a `full` answer and a cached entry of the old repository can serve

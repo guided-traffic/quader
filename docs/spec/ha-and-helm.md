@@ -6340,6 +6340,9 @@ Acceptance criteria: R-OPS-005's criteria pass through the chart's Ingress with
 ### R-HA-055 · Optional content host at the edge
 Priority: **P1** · Covers: quader-only
 
+Not built: it comes with R-ARCH-029's content origin, a global feature [kept for
+later](../projektplan/decisions.md#2026-12-06--new-formats-from-thursday-the-global-features-first).
+
 [architecture.md](architecture.md) R-ARCH-029 specifies the optional content origin: package
 content a browser could render is served from a second host name that never receives the UI's
 session cookie (Q-ARCH-10). This requirement is the chart side.

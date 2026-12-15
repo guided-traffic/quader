@@ -1,7 +1,7 @@
 # NuGet
 
-Status: built, except R-NUGET-025's re-parse of a remote's cached packages and its rows for `.nupkg` items without one (the re-parse of a local repository, the symbol part and the screen are built),
-and R-NUGET-029 (upstream package digests from catalog leaves); R-NUGET-035 (the upstream catalogue and the delivery rules of a remote,
+Status: built, except R-NUGET-029 (upstream package digests from catalog leaves); R-NUGET-025's reindex re-parses a local repository's
+packages, and a remote's cached packages are not re-parsed by its decision (Q-NUGET-182, H-2891); R-NUGET-035 (the upstream catalogue and the delivery rules of a remote,
 [remote-curation.md](../remote-curation.md)) is built; NuGet v2 is deferred (INV-14)
 
 This page specifies how Quader serves NuGet packages: the NuGet v3 server API for local, remote
@@ -2235,8 +2235,8 @@ The job runs on the `worker` role ([architecture.md](../architecture.md) R-ARCH-
 every step the last version id of each part with its counts; a job released at a drain keeps `attempt` unchanged
 ([ha-and-helm.md](../ha-and-helm.md) R-HA-011) and resumes after the checkpoint on another replica. Its progress counts the packages
 read of the live versions counted when the attempt starts (unit `packages`); it records `read`, `rewritten`, `refused` (the
-re-parse), `cleared` and `queued` (the symbol packages) as its result. On a virtual repository the job ends with nothing done; the
-endpoint answers `405` for a remote repository as for every format.
+re-parse), `cleared` and `queued` (the symbol packages) as its result. The endpoint answers `400 not_applicable` for a remote and a
+virtual repository (R-REPO-016).
 
 The screen: the repository's settings of a local NuGet repository have the section **Package metadata** for whoever may manage the
 repository (R-UI-087), with **Read all packages again** behind a confirmation. The section reads the repository's newest reindex
@@ -2247,9 +2247,9 @@ that meets a reindex already queued or running follows that one
 ([Q-NUGET-183](#q-nuget-183--the-reindex-section-reads-the-repositorys-newest-reindex-by-itself)). The section reads it once as the page
 opens, also while it is closed; closed, it reads again only while a reindex waits or runs, and its heading then says "Reading the packages
 again"; it reads at once when it is opened
-([Q-NUGET-184](#q-nuget-184--a-closed-package-metadata-section-says-in-its-heading-that-a-reindex-runs)). What is not built: the re-parse of a
-remote's cached packages and the creation of rows for `.nupkg` items without one
-([Q-NUGET-182](#q-nuget-182--the-reindex-re-parses-a-local-repositorys-stored-packages-with-the-reader-of-a-push)).
+([Q-NUGET-184](#q-nuget-184--a-closed-package-metadata-section-says-in-its-heading-that-a-reindex-runs)). Left out by
+[Q-NUGET-182](#q-nuget-182--the-reindex-re-parses-a-local-repositorys-stored-packages-with-the-reader-of-a-push): the re-parse of a
+remote's cached packages (H-2891) and rows for `.nupkg` items without one, which no path stores.
 
 Acceptance criteria:
 
@@ -6521,7 +6521,7 @@ which changes what a push stores and leaves the rows the old reader wrote.
 | A package that is refused | (a) Left as stored and counted as `refused`; the job succeeds (chosen); (b) the job fails; (c) the row is removed | (a): as Ansible Galaxy's reindex (R-ANS-012): a stricter reader is a finding of the repository, not a fault of the job; (b) would stop every other package's repair at the first one; (c) would remove what a client may still fetch. A package that reads as another ID or version is refused too: its stored files are named by the identity of the row |
 | Steps, checkpoint and progress | (a) The re-parse first, in steps of 50 versions by version id, reading outside a transaction and writing a step's rewrites and revision raises in one, then the symbol part; one checkpoint with both cursors and counts; the progress counts the packages read of the live versions counted when the attempt starts, unit `packages` (chosen); (b) one transaction per package | (a): a drain between two steps leaves rows all of one reader or the other; the object store is never read inside a transaction; the shared job progress of the screens shows the count without anything of its own |
 | The revision and the signal | (a) `packages.rev_seq` of every changed package raised in the step's transaction, and the early-eviction signal of Q-ARCH-259 attached through a function the composition root passes (chosen); (b) the raise alone, as `ansible-reindex` | (a): without the raise a registration rendered before the reindex is served again (the integration test shows it); the signal drops a virtual repository's merged entry before it expires, at no cost |
-| A remote's cached packages | (a) Not re-parsed: the endpoint answers `405` for a remote repository of every format (R-REPO-016) (chosen); (b) admit a NuGet remote at the endpoint | (a): R-REPO-016's rule stands for every format, and a remote's rows also carry what the upstream's registration states (R-NUGET-036). The gap this leaves is [H-2891](#h-2891--a-reader-fix-does-not-reach-a-remotes-cached-nuget-packages) |
+| A remote's cached packages | (a) Not re-parsed: the endpoint refuses a remote repository of every format (R-REPO-016) (chosen); (b) admit a NuGet remote at the endpoint | (a): R-REPO-016's rule stands for every format, and a remote's rows also carry what the upstream's registration states (R-NUGET-036). The gap this leaves is [H-2891](#h-2891--a-reader-fix-does-not-reach-a-remotes-cached-nuget-packages) |
 | Rows for `.nupkg` items without one | (a) Not built (chosen); (b) built as R-NUGET-025 said | (a): no path stores such an item: a push, an upload, a copy and a remote's fill write the row in the item's transaction, a raw deploy is refused (Q-NUGET-13), a restore replays the journal (R-NUGET-033), and the import tooling pushes through the protocol |
 | The screen | (a) A section **Package metadata** in the settings of a local NuGet repository, for whoever may manage it, in the place of Debian's **Indexes**, with **Read all packages again** behind a confirmation and the job's progress in place through `<quader-job-progress>`; how it learns of the job is Q-NUGET-183 (chosen); (b) the action in the page header | (a): Debian's rebuild has the same place, permission and confirmation; the action is a detail an expert needs after an upgrade, not part of the plain path (CLAUDE.md) |
 

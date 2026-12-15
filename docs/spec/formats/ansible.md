@@ -2309,7 +2309,7 @@ What Quader's search does of it, element by element (R-ANS-057, R-ANS-058, R-UI-
 | Filter `is_deprecated` | Yes: the filter Deprecated under State in the list's drawer (`deprecated=true`, R-API-085, R-ANS-060), beside `namespace` and `signed` |
 | Filter `is_highest` | Every hit is a package with its latest version |
 | Filter `repository_name` | The filter `repository`, and the project |
-| Filter `dependency` | Not built ("Used by", G5) |
+| Filter `dependency` | No search filter; a version's page lists the collections that require it under **Used by** (R-API-086) |
 | Hit: namespace, name, version, description | The name with its namespace as a link, the latest version, the description |
 | Hit: tags | The tags, five shown and "+N" |
 | Hit: `is_signed` | The badge of a verified signature (R-SIG-035), shown only for a verified latest version |

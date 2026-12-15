@@ -175,7 +175,7 @@ Acceptance criteria:
 ### R-HELM-003 · Chart names
 Priority: **P1** · Covers: PKG-HELM-010
 
-Status: **Partly built** (HELM-1: `Check`, `Fold` and `Confused` of [names/names.go](../../../internal/formats/helm/names/names.go); unit
+Status: **Built** (HELM-1: `Check`, `Fold` and `Confused` of [names/names.go](../../../internal/formats/helm/names/names.go); unit
 `TestR_HELM_003_*`; HELM-2: an upload's `400` for a name Helm refuses and `409` for a name that differs from a held chart's only by case,
 unit `TestR_HELM_010_AVersionIsPublishedOnce`; the delivery rules HELM-5).
 
@@ -216,7 +216,7 @@ Acceptance criteria:
 ### R-HELM-005 · A chart archive and what is read of it
 Priority: **P1** · Covers: PKG-HELM-009, PKG-HELM-010
 
-Status: **Partly built** (HELM-1, HELM-P2: the read of `Chart.yaml` and `requirements.yaml`, `Load`, `Parse` and `CheckFileName` of
+Status: **Built** (HELM-1, HELM-P2: the read of `Chart.yaml` and `requirements.yaml`, `Load`, `Parse` and `CheckFileName` of
 [chart/](../../../internal/formats/helm/chart/chart.go), the archive's reader `Read` of
 [chartarchive.go](../../../internal/formats/chartarchive/chartarchive.go); unit `TestR_HELM_005_*` of both; HELM-2: the refusal of an
 upload and what is kept, the facts of `Chart.yaml` with its dependencies and annotations as JSON in the version's attributes and in
@@ -1473,8 +1473,8 @@ Context: `chartFiles` opened and walked the stored archive on every view of a ve
 
 ### H-3300 · A remote's archive whose index entry has no digest is stored unverified
 
-Component: the remote's fill (R-HELM-013). Subject: an entry of an upstream index without `digest`, which Helm allows. Dormant until
-HELM-4 lands. The archive is stored as the upstream sent it and its digest is Quader's; a client's later install checks against Quader's
+Component: the remote's fill (R-HELM-013). Subject: an entry of an upstream index without `digest`, which Helm allows. Live since
+HELM-4 for a remote whose upstream writes such entries. The archive is stored as the upstream sent it and its digest is Quader's; a client's later install checks against Quader's
 index, which states the stored digest. What makes it real: a remote of a hand-made index without digests and an attacker between Quader
 and its archive host, which TLS verification (R-REPO-039) already blocks.
 
@@ -1500,8 +1500,8 @@ thousands of versions with frequent uploads.
 
 ### H-3304 · An upstream index above 32 MiB is refused whole
 
-Component: the remote's fill (R-HELM-013, Q-HELM-14). Subject: a chart repository whose index grew past the bound. Dormant until HELM-4
-lands. Every chart of such an upstream is unreachable through Quader, its stored archives excepted. What makes it real: a public
+Component: the remote's fill (R-HELM-013, Q-HELM-14). Subject: a chart repository whose index grew past the bound. Live since HELM-4
+for such an upstream. Every chart of such an upstream is unreachable through Quader, its stored archives excepted. What makes it real: a public
 repository that keeps every version it ever released; Bitnami's index stood at 27.7 MB on 2026-12-12 [V-live].
 
 ### H-3305 · A chart's dependencies are fetched from wherever they point

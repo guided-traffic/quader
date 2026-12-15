@@ -4719,7 +4719,7 @@ HF-LATEST. An addition: `ContractVersion` stays 21.
 **Context.** The package view chose every package's latest version by the format's order of versions (R-API-029). A Hugging Face model's
 versions are commits, ordered by their hash's text so that a range can be built over them (R-CUR-026), and that order says nothing of
 which commit is current: the model's Latest was a commit no ref names any more
-([H-3073](spec/api-and-ui.md#h-3073--a-models-latest-commit-is-the-highest-hash-not-the-default-branchs)).
+(H-3073, closed by this decision).
 
 **Decision.** `formats.ViewLatestNamer` (`ViewLatest`) is an optional interface of a `Format`, found by `CapabilitiesOf`
 (`Capabilities.ViewLatest`) and asked by the host's view bridge (`view.LatestNamer`). One question, once per page and format: given the

@@ -2996,7 +2996,7 @@ reads the format's own stored row where that row is written, in the same transac
 | PyPI | one list (kind `""`): every `Requires-Dist` of the version's first file, an extra's and a marker's included; a range per line, `@ <url>` for a direct reference | the name per PEP 503 (`names.Normalize`) | the upload's commit, from the attributes of the version (`package_versions.attributes`) | none yet: the remote is not built ([formats/pypi.md](formats/pypi.md) R-PYPI-023) |
 | Helm | one list (kind `""`): `Chart.yaml`'s `dependencies` (apiVersion v2) or `requirements.yaml`'s (v1), a range per entry; none for a repository `oci://` or `file://` | the chart's name as written; the repository address is not compared | the upload's commit (`PutVersionFacts` of `internal/formatdata/helm`) | none yet: the remote is HELM-4's ([formats/helm.md](formats/helm.md) R-HELM-013) |
 | Maven | `compile`, `provided`, `runtime`, `test`, `system`, `import`: the scope of each POM dependency (`compile` for none); the version as written, a property the POM defines resolved, "" for one its parent manages | `groupId:artifactId` as written | the deploy's commit, from the version's facts (`PutVersionFacts` of `internal/formatdata/maven`) | the fill's commit, the same way ([formats/maven.md](formats/maven.md) R-MVN-023) |
-| OCI | none: an image's base image is no dependency the format states; a Helm chart's dependencies name a chart and a repository address, which no stored package matches by its name alone ([H-2221](#h-2221--a-helm-charts-dependencies-are-not-matched-to-the-charts-quader-holds)) | — | — | — |
+| OCI | none: an image's base image is no dependency the format states; a Helm chart's dependencies name a chart and a repository address, which no stored package matches by its name alone ([H-2221](#h-2221--a-helm-chart-in-an-oci-repository-lists-its-dependencies-as-text)) | — | — | — |
 | generic files, ClamAV definitions | none | — | — | — |
 
 What a restore left without rows (the table is derived and not exported, R-BAK-004) and what an extractor of an older `Reader` read
@@ -3872,6 +3872,9 @@ Acceptance criteria:
 ### R-API-041 · Webhooks
 Priority: **P1** · Covers: API-148, API-149, API-150, API-151, API-152, API-153, API-154, API-155, ADMAPI-027
 
+Not built: webhooks are a global feature [kept for
+later](../projektplan/decisions.md#2026-12-06--new-formats-from-thursday-the-global-features-first).
+
 Owned by [operations-and-observability.md](operations-and-observability.md):
 
 | Method | Path | Purpose |
@@ -3896,6 +3899,9 @@ Acceptance criteria:
 
 ### R-API-042 · Build information
 Priority: **P1** · Covers: API-107, API-156, API-157, API-158, API-159, API-160, API-162, API-163, API-165
+
+Not built: build information is a global feature [kept for
+later](../projektplan/decisions.md#2026-12-06--new-formats-from-thursday-the-global-features-first); its page `builds.md` is not written.
 
 Build information gets its own spec page, `builds.md` with prefix `R-BLD`, written before P1
 build work starts (Q-API-5); it owns the record schema, the mapping of CI job names to
@@ -3945,6 +3951,9 @@ Acceptance criteria:
 
 ### R-API-044 · Configuration as code
 Priority: **P1** · Covers: ADMAPI-072, ADMAPI-073, ADMAPI-084
+
+Not built: configuration as code is a global feature [kept for
+later](../projektplan/decisions.md#2026-12-06--new-formats-from-thursday-the-global-features-first).
 
 Owned by [operations-and-observability.md](operations-and-observability.md):
 `GET /api/v1/config/export`, `POST /api/v1/config/diff` (plan) and `POST /api/v1/config/apply`
@@ -5263,8 +5272,9 @@ own and no tree across the repositories of a project.
   and so never name the token ([Q-UI-1336](#q-ui-1336--a-command-keeps-its-credential-off-the-command-line-where-the-client-can-and-says-so-where-it-cannot)). A file of a disabled
   repository, which answers every download 404 (R-REPO-005), has no **Download**, no download address and no download with `curl`;
   one muted sentence says why where the address stood, and its folder's rows have no address to copy and no image or version a
-  button **Pull** or **Install** ([Q-UI-965](#q-ui-965--a-disabled-repository-offers-no-download-address-or-command-and-says-why-once)). Properties (R-API-026: the API is built, the
-  file page's block is not yet) are not built yet. **Effective permissions** in **Details**
+  button **Pull** or **Install** ([Q-UI-965](#q-ui-965--a-disabled-repository-offers-no-download-address-or-command-and-says-why-once)). **Properties** in **Details**, before the
+  downloads: the block of every file, folder and version, with **Edit properties** for a holder of `annotate`
+  ([Q-UI-1840](#q-ui-1840--properties-stand-in-details-the-same-block-for-a-file-a-folder-and-a-version), R-API-026). **Effective permissions** in **Details**
   ([Q-UI-1904](#q-ui-1904--a-files-details-list-who-holds-which-permission-on-it-for-a-reader-of-the-policies-or-a-manager-of-it)), after
   the downloads: who holds which permission on the file, read from `GET /api/v1/authz/effective` with the file's path (R-API-034), the
   explainer's own grant index and no second evaluation: the principal, its actions in the order of R-AUTHZ-006, through what (a project
@@ -5308,7 +5318,7 @@ Priority: **MVP** · Covers: UI-012, UI-016
 | Delete | A file, a folder (not the root) of a local or remote repository | the file's page; **Delete folder** in the folder's **More actions for this folder** menu | `delete` | MVP |
 | Client setup | Repository | the header (R-UI-052) | `read` | MVP |
 | Copy, move | File, folder (not the root), a version | **Copy to…** and **Move to…** in the menu of the file's page and of the folder; **Copy to…** in a version's menu (R-UI-013) | R-API-027 | P1 (built) |
-| Edit properties | File, folder | the file's Details | `annotate` | P1 (not built) |
+| Edit properties | File, folder | the file's Details | `annotate` | P1 (built) |
 | Reindex | A local npm, NuGet or Debian repository, a virtual Debian one | its settings (R-UI-087) | `manage` | P1 (built: Debian's **Rebuild all indexes**, npm's and NuGet's **Package metadata**; the API also rebuilds Ansible Galaxy and Terraform, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-016) |
 | Invalidate cache (scope metadata, negative or all, R-API-024) | A remote or virtual repository that serves | its settings, a closed section **Cache**; path prefix and scope under **Advanced** in the question ([Q-UI-2098](#q-ui-2098--invalidate-cache-is-a-closed-section-of-the-settings-and-its-question-invalidates-everything-unless-advanced-says-otherwise)) | `manage` | MVP (built) |
 | Keep a copy of every downloaded artifact (`remote.cache.storeArtifacts`, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-044) | A remote repository whose format can pass artifacts through (`passThrough` of `GET /api/v1/formats`) | its settings, the closed section **Cache**, above **Invalidate cache** ([Q-UI-2114](#q-ui-2114--keep-a-copy-of-every-downloaded-artifact-is-a-check-box-in-the-section-cache)) | writing the settings | P1 (built) |
@@ -7187,6 +7197,9 @@ Acceptance criteria:
 ### R-UI-039 · Webhooks
 Priority: **P1** · Covers: UI-046, UI-047, EVT-034
 
+Not built: webhooks are a global feature [kept for
+later](../projektplan/decisions.md#2026-12-06--new-formats-from-thursday-the-global-features-first).
+
 List; editor (key, URL, handler kind standard or templated, for templated handlers the method,
 the body template and header templates of R-OPS-041 and named write-only secrets, otherwise the
 signing secret with rotation; event types from `/api/v1/webhooks/event-types`, repository
@@ -7444,6 +7457,9 @@ Built as Q-UI-234: [package-detail.ts](../../web/src/app/features/packages/packa
 
 ### R-UI-040 · Builds
 Priority: **P1** · Covers: UI-028, UI-029
+
+Not built: build information is a global feature [kept for
+later](../projektplan/decisions.md#2026-12-06--new-formats-from-thursday-the-global-features-first); its page `builds.md` is not written.
 
 Builds list, runs list, run details (number, start, duration, CI link, status; tabs modules,
 artifacts, dependencies, version control, environment with values masked by the server, raw JSON),
@@ -23242,7 +23258,7 @@ create of the service in the caller's transaction.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The eleven now, the rest on a named list with its reason, held by a test (chosen) | each listed create takes the key when its service gains a create in the caller's transaction | what a pipeline creates is safe to retry now; a new create is idempotent or listed | sixteen creates stay without the key for now |
+| (a) The eleven now, the rest on a named list with its reason, held by a test (chosen) | each listed create takes the key when its service gains a create in the caller's transaction | what a pipeline creates is safe to retry now; a new create is idempotent or listed | seventeen creates stay without the key for now |
 | (b) Every create now | | R-API-014 whole | the signing keys, signature anchors, Bastions and malware releases need their services reworked for creates no pipeline makes |
 | (c) The eleven without a test | | | the next create is forgotten |
 
@@ -23250,7 +23266,7 @@ create of the service in the caller's transaction.
 ([RFC 7644](https://www.rfc-editor.org/rfc/rfc7644)), which sends no key. Not built yet: `rotateCurrentToken`, `issueScimToken`,
 `connectOwnCiAccount`, `createFileLink`, `createUploadToken`, `createCiDelegation`, `createBastion`, `createMalwareRelease`,
 `createSignatureAnchor`, `createProjectSignatureAnchor`, `createSignatureBlock`, `createSignatureRelease`, `createSigningKey`,
-`importSigningIdentity`, `createDebSigningKey`, `addAnsibleVersionSignature`. **Rationale:** the key is built where a retry happens.
+`importSigningIdentity`, `createDebSigningKey`, `createTerraformSigningKey`, `addAnsibleVersionSignature`. **Rationale:** the key is built where a retry happens.
 
 **Applied in the spec:** R-API-014.
 ### Q-API-525 · A verification's findings carry the blobs they name; a build's version its build time
@@ -33712,7 +33728,7 @@ metadata, Debian's control paragraph, an Ansible collection's map), in four shap
 so that a version without dependencies is not read again and a changed extractor reads every version again. Both tables are derived: a
 backup does not export them and the task fills them after a restore (R-BAK-004). A Helm chart's dependencies are not kept: they name a
 chart and a repository address, and a chart of the same name in an OCI repository of this installation is another chart unless the
-address is this installation's ([H-2221](#h-2221--a-helm-charts-dependencies-are-not-matched-to-the-charts-quader-holds)). Revisit when a
+address is this installation's ([H-2221](#h-2221--a-helm-chart-in-an-oci-repository-lists-its-dependencies-as-text)). Revisit when a
 format is added whose dependencies name packages of another format. **Applied in the spec:** R-API-086. Code:
 `internal/packages/dependents`, `Dependencies` of `internal/formatdata/{npm,nuget,deb,ansible}`.
 
@@ -39703,7 +39719,7 @@ twelve of them, or whole in the lists (which put the package list into blocks at
 **Choice:** (a), [commit-name.ts](../../web/src/app/views/packages/commit-name.ts). The lists of packages (the project's, a repository's
 content, a name's page, the search) and the model's Latest name the latest commit by the package's `latestRefs` and `latestCommittedAt`
 (R-API-029), which the server reads with the latest version's description. The latest commit is the one the default branch names
-(formats/huggingface.md Q-HF-53, which closed [H-3073](#h-3073--a-models-latest-commit-is-the-highest-hash-not-the-default-branchs)).
+(formats/huggingface.md Q-HF-53, which closed H-3073).
 **Applied:** R-UI-283, formats/huggingface.md R-HF-014.
 
 ### Q-UI-1961 · A request ID is no hash: it stays beside the failure, marked data-not-hash
@@ -41351,12 +41367,14 @@ address. What remains: an egress pool wider than the prefix and not configured a
 as its poll is refused; and a login started over IPv4 and approved over IPv6 from another machine is not warned of. Live behind such a
 pool and on dual-stack networks; the warning decides nothing, and the token goes only to a poll the binding admits.
 
-### H-2221 · A Helm chart's dependencies are not matched to the charts Quader holds
+### H-2221 · A Helm chart in an OCI repository lists its dependencies as text
 
-Stage: R-API-086, Q-API-455, OCI. A chart's `Chart.yaml` names each dependency by a chart name and a repository address (`oci://…`,
-`https://…`); the chart a dependency means is the chart at that address. Only an address of this installation names a package Quader
-holds, and resolving it needs the installation's base URLs at the write. Until it is built, a chart's page has no "Used by", and its
-Dependencies block lists its dependencies as text. Dormant: no chart repository format exists, charts are OCI artifacts.
+Stage: R-API-086, Q-API-455, the OCI format. A chart's `Chart.yaml` names each dependency by a chart name and a repository address
+(`oci://…`, `https://…`); the chart a dependency means is the chart at that address. The Helm format keeps a chart's dependencies by name
+with their range and answers **Used by** among its own charts ([formats/helm.md](formats/helm.md) R-HELM-022). The OCI format states none:
+a chart pushed to an OCI repository has no **Used by**, and its Dependencies block lists its dependencies as text. Only an address of this
+installation names a package Quader holds, and resolving it needs the installation's base URLs at the write. Live for every chart in an
+OCI repository.
 
 ### H-2224 · The worker's start asks every version of the formats whether it was read
 
@@ -41417,24 +41435,19 @@ repository holds, reads Pushed. **Closed on 2026-12-14** by [Q-UI-2140](#q-ui-21
 each row reads how it came to its repository (Pushed, Copied, Fetched), from `arrivedBy`. What remains: a copy between two local
 repositories reads Pushed ([storage.md](storage.md) [H-3680](storage.md#h-3680--a-version-copied-from-a-local-repository-reads-as-uploaded)).
 
-### H-2143 · A version whose documentation is none shows no changelog on its tab
+### H-2143 · A version's changelog is announced from one holder
 
-Stage: R-UI-060, the state none (a remote with `ansible.fetchDocumentation` off, a version without documentation). **Closed on
-2026-12-05** by the owner's decision #124: `metadata.docs.changelog` says in every state whether the version has a changelog, and the tab
-in the state none shows the version's README and then the changelog, without a tree; with a changelog and no README the tab is there with
-the changelog alone. The same change reads that README through the README operation: the tab had asked the documentation's file operation
-for it, which answers no file but the changelog without documentation. What remains: the flag is the changelog of the repository the
-documentation is read from (the first readable holder whose state is not none, else the first readable holder, local before remote, as the
-tree's): where every holder's documentation is none and the first holder has no changelog, the tab shows none, even if another holder has
-one. Dormant: it needs a version that two repositories hold, both without documentation.
+Stage: R-UI-060, the state none. `metadata.docs.changelog` is the changelog of the repository the documentation is read from (the first
+readable holder whose state is not none, else the first readable holder, local before remote): where every holder's documentation is none
+and the first holder has no changelog, the tab shows none, even if another holder has one. Dormant: it needs a version that two
+repositories hold, both without documentation.
 
-### H-2151 · The page of a name names no principal who may publish
+### H-2151 · A reader of the configuration without the policies' read sees no principal who may publish
 
-**Closed on 2026-12-06** by #113 (A2 the effective read, A4 the screens, Q-UI-1770): the page of a name names a reservation's owners with
-its claim and opens, for a holder of `policies:read` or of `manage` on a repository, every principal that may publish a new name there;
-a package's Details name its owners and who may publish its next version. What remains: a reader of the configuration who holds neither
-reads the sentences of Q-UI-1292, which name the project's roles and its policies as links and no principal; the policies' page answers
-them one policy at a time. Live for such a reader (`repositories:read-config` without `policies:read`, an auditor).
+Stage: the page of a name and a package's Details (Q-UI-1770). A holder of `policies:read` or of `manage` on a repository sees every
+principal who may publish there; a reader of the configuration who holds neither reads the sentences of Q-UI-1292, which name the
+project's roles and its policies as links and no principal, and the policies' page answers them one policy at a time. Live for such a
+reader (`repositories:read-config` without `policies:read`, an auditor).
 
 ### H-2152 · The page of a name shows the claims of the repositories whose configuration the reader may read
 
@@ -41720,12 +41733,12 @@ makes it real: an owner that narrows its terms (Debian, NuGet, the Linux Foundat
 that opens them (npm, Red Hat, Docker) while Quader still shows the glyph. Hardening: read the pages of the table in Q-UI-225
 again when a format is added and before the first stable release, and record the day in the notice.
 
-### H-980 · Sorting by grade covered the first 1,000 entries of a list
+### H-980 · A sort by grade follows a change after the grade job
 
-Component: the repository content list (R-UI-094). Closed on 2026-12-03 by the revision of
-[Q-UI-373](#q-ui-373--the-list-sorts-by-a-stored-grade-on-the-server-over-the-whole-list): the server sorts by a stored grade over the
-whole list. What remains: a package whose newest version, findings or scan changed keeps its old place until `vuln-grade` ran, about 5 s
-after the write, and a package whose newest version the job has not graded yet comes last.
+Component: the repository content list (R-UI-094). The server sorts by a stored grade over the whole list
+([Q-UI-373](#q-ui-373--the-list-sorts-by-a-stored-grade-on-the-server-over-the-whole-list)). A package whose newest version, findings or
+scan changed keeps its old place until `vuln-grade` ran, about 5 s after the write, and a package whose newest version the job has not
+graded yet comes last.
 
 ### H-2001 · The list of CI issuers says a key fetch's failure in a sentence only
 
@@ -41787,41 +41800,6 @@ Stage: R-UI-282, [storage.md](storage.md) Q-STOR-798. A rule of a format with ve
 files' page and folder of an npm tarball, a NuGet package or a Debian file show no badge, though the execution deletes the file with its
 version. Live for every format with versions whose files a reader browses under **Files**; the file's fact **Version** links the version
 page, which shows the mark. What makes it real: a reader who browses raw files and never opens the version.
-
-### H-3073 · A model's latest commit is the highest hash, not the default branch's
-
-Stage: R-UI-283, Q-UI-1960, formats/huggingface.md R-HF-014. **Closed on 2026-12-11** by the format's own choice of the latest version
-(`formats.ViewLatestNamer`, [ADR-370](../decisions.md#adr-370--the-format-contract-gains-the-formats-own-choice-of-a-packages-latest-version),
-formats/huggingface.md Q-HF-53): a model's latest commit is the one its default branch names, else the stored commit with the newest
-upstream date, no longer the highest hash. Shown by `TestR_HF_014_AModelsLatestIsTheCommitItsDefaultBranchNames`
-([latest_test.go](../../test/integration/huggingfaceremote/latest_test.go)): after `main` moved to a commit whose hash sorts first, the
-package's page, the list and the search name it **Latest main**, not the commit before it ("formerly main").
-
-### H-3074 · Keys, stored blobs and builds are still named by their hash
-
-Stage: R-UI-283. **Closed on 2026-12-11** by UI-HASH2 with option (a), one decision per kind: a key by its owner's words
-(Q-UI-1967), a stored blob by the file that holds it (Q-UI-1968), a build and the analyser's image and database by version and date
-(Q-UI-1969), an audit entry by the artifact it acts on (Q-UI-1970), and the values that are no hash marked. The render check
-`hash-primary` passes on every screen below with no exemption; the renders' list of exemptions is gone. What remains: an image's part
-is named by its image, not by its layer's place in a version (Q-UI-1968). The audit of 2026-12-11 found these beyond the screens UI-HASH changed (the version and package views, the lists, the
-search, the finds and the Hugging Face pages). Each is live on the renders named and shows a hash where R-UI-283 allows none:
-
-- **A key by its fingerprint or key ID**: a signature without a signer's name (the fact **Key** of a version's tab Signatures,
-  `package-version-signatures`) and the releases whose index names a Debian package; a trust anchor's row (`admin-settings-signatures`,
-  `admin-settings-signing`, `failure-signature-root`); a signing identity's facts (`admin-settings-signing`); an upstream registry's
-  keys (`admin-upstream-registry`, `failure-upstream-registry`); the Terraform key that becomes the primary (`repository-terraform-keys`).
-- **A stored blob by its digest**: the damaged and detached blobs and their dialog (`admin-settings-storage`), a backup's verification
-  (`admin-system-backups-verification`), an audit entry whose subject is a blob and its column of SHA-256 (`admin-audit-rows`,
-  `admin-audit-data-keys`, `audit-search*`, `security-audit-search*`).
-- **A build or a database by its digest**: the revision of the running build (`admin-system*`, `failure-system-valkey`), the analyser's
-  image and database of the vulnerability settings (`admin-settings-vulnerabilities*`).
-- **No hash, unmarked**: an audit event's request and trace IDs (`admin-audit-event`), a CI provider's client ID (`ci-providers`), a
-  caller certificate's serial (`admin-usage-caller-certificate`); each wants `data-not-hash`.
-
-Before the close the renders held each by its screens and its element in a list of exemptions. The options were: (a) a key named by
-its owner's words with its fingerprint behind `<quader-hash-details>`, a blob by the files that hold it, a build by its version and date,
-an audit entry by the artifact it acts on (chosen); (b) the admin area exempt as a technical place (the owner's "im UI immer ein Detail"
-names no exception).
 
 ### H-3488 · The fixture of `tall-page` does not reproduce the closed fold that lengthened Chromium's page
 

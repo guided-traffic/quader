@@ -1678,7 +1678,7 @@ real: strict checksums on a busy artifact.
 
 ### H-3412 · Base-version snapshot deploys of sbt and Maven 2 are refused
 
-Component: the deploy (R-MVN-006). Subject: clients that write `<a>-<base>-SNAPSHOT.jar`. Dormant until MVN-2 lands. What makes it real:
+Component: the deploy (R-MVN-006). Subject: clients that write `<a>-<base>-SNAPSHOT.jar`. Live since MVN-2. What makes it real:
 an sbt project publishing snapshots; a format or a stamping rule for sbt closes it.
 
 ### H-3413 · Ivy layouts are not served
@@ -1700,12 +1700,12 @@ archetypes.
 ### H-3416 · A repository that hides its existence gets no credentials from Maven
 
 Component: authentication (R-MVN-018). Subject: a private repository with hidden existence, which answers `404` to an anonymous read.
-Dormant until MVN-2 lands. Maven sends credentials only after a `401`, so it never reads such a repository. What makes it real: hidden
+Live since MVN-2 wherever hidden existence is on. Maven sends credentials only after a `401`, so it never reads such a repository. What makes it real: hidden
 existence on a Maven repository; the guide says to leave it off for Maven.
 
 ### H-3417 · A legacy POM whose coordinates differ from its path cannot be deployed
 
-Component: the POM check (R-MVN-007). Subject: old artifacts imported with a hand-made path. Dormant until MVN-2 lands. What makes it real:
+Component: the POM check (R-MVN-007). Subject: old artifacts imported with a hand-made path. Live since MVN-2. What makes it real:
 a migration of an old repository; the import path of [import.md](../import.md) decides.
 
 ### H-3418 · A remote's file without an upstream `.sha1` is stored unchecked
@@ -1726,13 +1726,13 @@ a classified JAR. Live since MVN-7; the declaration is then too low.
 
 ### H-3421 · Superseded builds count against the quota until their version or the sweep removes them
 
-Component: R-MVN-009. Subject: a CI that deploys a snapshot on every commit. Live once MVN-2 lands. The sweep is off by default
+Component: R-MVN-009. Subject: a CI that deploys a snapshot on every commit. Live since MVN-2. The sweep is off by default
 (Q-MVN-27), so the version grows with every deploy until a cleanup rule removes it or the repository turns the sweep on, and a quota can
 refuse a deploy in the meantime; with the sweep on, superseded builds wait for their window.
 
 ### H-3422 · An interrupted deploy leaves a partial version
 
-Component: the deploy (R-MVN-006). Subject: a release whose client stopped after some files. Dormant until MVN-2 lands. The version is
+Component: the deploy (R-MVN-006). Subject: a release whose client stopped after some files. Live since MVN-2. The version is
 listed with what arrived; its files cannot change, so a new deploy must use a new version or remove this one first.
 
 ### H-3423 · A plugin prefix is the newest version's
@@ -1742,7 +1742,7 @@ the older prefix stops resolving.
 
 ### H-3424 · Gradle module metadata is stored but not read
 
-Component: R-MVN-019. Subject: the variants, capabilities and dependency constraints of a `.module` file. Dormant until MVN-2 lands; the
+Component: R-MVN-019. Subject: the variants, capabilities and dependency constraints of a `.module` file. Live since MVN-2; the
 screens show the POM's dependencies only.
 
 ### H-3425 · The repositories a POM names are reached directly by a client without the mirror
@@ -1751,8 +1751,8 @@ Component: R-MVN-017. Subject: a build whose settings have no `mirrorOf *`. Live
 
 ### H-3426 · A relocation is shown but not followed
 
-Component: the screens (R-MVN-021). Subject: a POM with `distributionManagement/relocation`. Dormant until MVN-10 lands; the version page
-names the new coordinates and links nothing.
+Component: the screens (R-MVN-021). Subject: a POM with `distributionManagement/relocation`. Live since MVN-10: the version page
+names the new coordinates (**Moved to**) and links nothing.
 
 ### H-3427 · A JAR of more than 10,000 entries declares no Java and no plugin prefix
 

@@ -4094,6 +4094,10 @@ content_types:
 ### R-OPS-029 · Configuration-as-code document
 Priority: **P1** · Covers: OPS-043, OPS-044, OPS-045
 
+Not built: configuration as code is a global feature [kept for
+later](../projektplan/decisions.md#2026-12-06--new-formats-from-thursday-the-global-features-first); of its keys only
+`config_as_code.secrets_dir` exists, for the secret references of R-REPO-033.
+
 A configuration document declares the desired state of database-held configuration (INV-15). It
 can be applied through the API (R-OPS-030), through the CLI, or at startup (R-OPS-031).
 
@@ -4250,6 +4254,9 @@ repository owned by `platform-baseline` answers `409`, and the problem names the
 ### R-OPS-030 · Diff and apply
 Priority: **P1** · Covers: OPS-043, OPS-045, ADMAPI-073
 
+Not built: configuration as code is a global feature [kept for
+later](../projektplan/decisions.md#2026-12-06--new-formats-from-thursday-the-global-features-first).
+
 | Method and path | Request | Response | Permission |
 |---|---|---|---|
 | `POST /api/v1/config/diff` | the document (`application/yaml` or `application/json`); query `adopt`, `allowDestructive` | `200` plan; `422` validation errors with JSON pointers | `config.read` |
@@ -4330,6 +4337,9 @@ the per-object events of R-OPS-016.
 ### R-OPS-031 · Startup bootstrap from configuration documents
 Priority: **P1** · Covers: OPS-046, HA-037
 
+Not built: configuration as code is a global feature [kept for
+later](../projektplan/decisions.md#2026-12-06--new-formats-from-thursday-the-global-features-first).
+
 When `config_as_code.files` names files (glob patterns, applied in lexical order), each `web` and
 `worker` replica does the following at startup, after the schema check and before it reports
 ready:
@@ -4364,6 +4374,9 @@ document. Its credential comes from its own Kubernetes Secret
 ### R-OPS-032 · Configuration export
 Priority: **P1** · Covers: ADMAPI-072, ADMAPI-084
 
+Not built: configuration as code is a global feature [kept for
+later](../projektplan/decisions.md#2026-12-06--new-formats-from-thursday-the-global-features-first).
+
 `GET /api/v1/config/export` (requires `config.read`) returns the current database-held
 configuration as a document (R-OPS-029). It is a logical configuration backup, and the starting
 point for moving an existing installation to configuration as code.
@@ -4392,6 +4405,9 @@ Audit: `system.config_exported`.
 
 ### R-OPS-033 · Outgoing mail
 Priority: **P1** · Covers: OPS-060
+
+Not built: outgoing mail comes with the notifications, a global feature [kept for
+later](../projektplan/decisions.md#2026-12-06--new-formats-from-thursday-the-global-features-first).
 
 Quader sends mail through one SMTP relay for features that declare mail notifications. Token
 expiry notices (TOK-023) are one example.
@@ -4499,6 +4515,9 @@ receiver cannot change the outcome. Synchronous hooks that can block an operatio
 ### R-OPS-035 · Event outbox and dispatch
 Priority: **P1** · Covers: EVT-001
 
+Not built: webhooks are a global feature [kept for
+later](../projektplan/decisions.md#2026-12-06--new-formats-from-thursday-the-global-features-first).
+
 **Outbox row.** A state change whose registry entry is webhook-capable (R-OPS-014) MUST insert one
 `event_outbox` row in the same transaction as the change. A rolled-back change therefore never
 produces an event, and a committed change always does. Remote cache fills (`artifact.cached`)
@@ -4566,6 +4585,9 @@ CREATE INDEX event_outbox_pending_idx ON event_outbox (occurred_at) WHERE dispat
 ### R-OPS-036 · Event envelope
 Priority: **P1** · Covers: EVT-002, EVT-003
 
+Not built: webhooks are a global feature [kept for
+later](../projektplan/decisions.md#2026-12-06--new-formats-from-thursday-the-global-features-first).
+
 The event body is a [CloudEvents 1.0](https://github.com/cloudevents/spec/blob/v1.0.2/cloudevents/spec.md)
 event in the
 [JSON format](https://github.com/cloudevents/spec/blob/v1.0.2/cloudevents/formats/json-format.md),
@@ -4628,6 +4650,9 @@ SDK.
 ### R-OPS-037 · Webhook event types and discovery
 Priority: **P1** · Covers: EVT-004, EVT-005, EVT-006, EVT-007, EVT-017
 
+Not built: webhooks are a global feature [kept for
+later](../projektplan/decisions.md#2026-12-06--new-formats-from-thursday-the-global-features-first).
+
 Subscriptions may select these types. Event types are always listed explicitly: there is no "all
 types" wildcard, so high-volume types such as `artifact.cached` are only delivered when someone
 selects them.
@@ -4685,6 +4710,9 @@ selects them.
 
 ### R-OPS-038 · Webhook subscriptions and filters
 Priority: **P1** · Covers: EVT-018, EVT-019, EVT-020, API-148, API-149, API-150, API-151, API-152, API-153
+
+Not built: webhooks are a global feature [kept for
+later](../projektplan/decisions.md#2026-12-06--new-formats-from-thursday-the-global-features-first).
 
 A subscription binds one domain, one or more event types of that domain, a filter and exactly one
 handler.
@@ -4783,6 +4811,9 @@ secrets given as `secretRef`.
 ### R-OPS-039 · Webhook authorization
 Priority: **P1** · Covers: EVT-030, ADMAPI-027
 
+Not built: webhooks are a global feature [kept for
+later](../projektplan/decisions.md#2026-12-06--new-formats-from-thursday-the-global-features-first).
+
 Event data reveals repository paths and package names. A subscription must therefore never become a
 way to observe content its owner cannot read.
 
@@ -4813,6 +4844,9 @@ Changing a permission policy needs no webhook update: the next dispatch evaluate
 
 ### R-OPS-040 · Request signing
 Priority: **P1** · Covers: EVT-023, EVT-024
+
+Not built: webhooks are a global feature [kept for
+later](../projektplan/decisions.md#2026-12-06--new-formats-from-thursday-the-global-features-first).
 
 The **standard handler** POSTs the envelope unchanged:
 
@@ -4866,6 +4900,9 @@ receiver that needs a static token gets it through a templated header from a han
 
 ### R-OPS-041 · Templated requests and handler secrets
 Priority: **P1** · Covers: EVT-025, EVT-026, EVT-027, EVT-035
+
+Not built: webhooks are a global feature [kept for
+later](../projektplan/decisions.md#2026-12-06--new-formats-from-thursday-the-global-features-first).
 
 The **templated handler** shapes method, headers and body for a receiver's own API.
 
@@ -5002,6 +5039,9 @@ CREATE TABLE webhook_secret (
 ### R-OPS-042 · Delivery, retries and outbound protection
 Priority: **P1** · Covers: EVT-001, EVT-028, EVT-029
 
+Not built: webhooks are a global feature [kept for
+later](../projektplan/decisions.md#2026-12-06--new-formats-from-thursday-the-global-features-first).
+
 **Jobs.** Each `webhook_delivery` row is executed by a job of kind `webhook.deliver` on the queue
 `delivery` of the job framework ([architecture.md](architecture.md) R-ARCH-016), so only `worker`
 replicas send deliveries; the test delivery of R-OPS-043 is the one request a `web` replica sends
@@ -5125,6 +5165,9 @@ webhooks:
 ### R-OPS-043 · Test delivery
 Priority: **P1** · Covers: EVT-031, API-154
 
+Not built: webhooks are a global feature [kept for
+later](../projektplan/decisions.md#2026-12-06--new-formats-from-thursday-the-global-features-first).
+
 | Method and path | Request | Permission |
 |---|---|---|
 | `POST /api/v1/webhooks/{key}/test` | optional `{"eventType":"package.published"}` | owner with `webhooks.manage`, or system administrator |
@@ -5163,6 +5206,9 @@ the event once, with the same address checks and timeout as a real delivery and 
 
 ### R-OPS-044 · Delivery log
 Priority: **P1** · Covers: EVT-032, EVT-033, API-155
+
+Not built: webhooks are a global feature [kept for
+later](../projektplan/decisions.md#2026-12-06--new-formats-from-thursday-the-global-features-first).
 
 Delivery records live in PostgreSQL (INV-3). Valkey carries only the wake-up of the follow stream
 below, so its loss delays the stream by one poll and loses nothing.
@@ -8699,15 +8745,6 @@ inside a pull, a pull split by H-2266, a manifest's event lost because the audit
 been asked for. The items and their paths say which is which. What would close it: an event of the `HEAD` of a tag, which R-OPS-015 does
 not record as a download.
 
-### H-2269 · With every allowed read recorded, a pull is one row per request
-
-Component: `authz.read.allowed` (R-AUTHZ-029, Q-OPS-442). Subject: whoever reads the audit log. Live only with `authz.audit.reads: all`:
-every allowed read is an event, one per request, so a pull of an image of ten layers is twelve rows of reads beside its download's one
-row. Narrowed by R-OPS-056 on 2026-11-26: a push, a publish, a delete and the allowed writes are one row each (Q-OPS-446). Closed on
-2026-12-04 (decided by the development agent, as the writes are joined): an allowed read names its unit (`authz.Engine.decisionEvent`)
-and is a row of the act `reads` beside its download (`audit.GroupedEvents`, the index of migration 00196). What remains: the reads written
-before 2026-12-04 name no unit and stay a row each.
-
 ### H-2341 · Two changes of one unit by one caller within a minute are one row
 
 Component: the key and the pause of a change's row (Q-OPS-447 to Q-OPS-449, `audit_row_key`). Subject: whoever reads the audit log. Live
@@ -8724,14 +8761,12 @@ files (a pipeline's `curl` loop over a build's output, a mirror tool): the scree
 tree is a row per folder it writes into. A delete of the tree's top folder is one row. What would close it: an ID of the act that the
 client sends, which the files API does not take.
 
-### H-2343 · A retention run that deletes many packages is a row per package
+### H-2343 · A retention run that pauses is a row per stretch
 
-Component: the unit of a delete (Q-OPS-449). Subject: whoever reads the audit log. Live for the system's removals (the actor `removal`, the
-retention of a remote's cache or of a local repository's versions): a run that removes 500 packages writes their events in one minute and
-reads as 500 rows of the same actor, one per package, each naming its versions. Closed on 2026-12-04 (decided by the development agent,
-as the writes are joined): the writer names the job of the run in the details of its removals (`details.job`) and the key joins them by
-it (migration 00196), so the run is one row naming the first package "and 499 more". What remains: a run whose removals pause for more
-than a minute is a row per stretch, and a removal of a system actor made outside a job names no job.
+Component: the unit of a delete (Q-OPS-449). Subject: whoever reads the audit log. The writer names the job of a run in the details of its
+removals (`details.job`) and the key joins them by it (migration 00196), so a run is one row naming the first package "and 499 more".
+Live for a run whose removals pause for more than a minute, which reads as a row per stretch, and for a removal of a system actor made
+outside a job, which names no job.
 
 ### H-2344 · The filter by an actor's name costs an index on every event
 

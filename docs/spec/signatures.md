@@ -7246,14 +7246,14 @@ names the signature that passed it, not a decision per platform.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Where the index passes on its own signature (the passing signature names no platform), each platform reads "Signed through its image index"; a refused index names no platform's decision (chosen) | | Says only what the answer decides; the case R-SIG-074's renders name | A platform pulled by its digest with a signature of its own is not shown as passing under a refused index ([H-1238](#h-1238--under-a-refused-image-index-the-screens-name-no-platforms-decision)) |
+| (a) Where the index passes on its own signature (the passing signature names no platform), each platform reads "Signed through its image index"; a refused index names no platform's decision (chosen) | | Says only what the answer decides; the case R-SIG-074's renders name | A platform pulled by its digest with a signature of its own is not shown as passing under a refused index ([H-1238](#h-1238--under-a-refused-image-index-the-tags-file-names-no-platforms-decision)) |
 | (b) A decision per platform derived in the browser from the platforms' signatures | | Every platform has a word | Chosen anchors, blocks and the subtraction of R-SIG-066 are the server's: the browser would guess |
 | (c) The API answers a decision per platform | | Exact | A change of the API for a case the gate decides at the download anyway |
 
 **Choice:** (a); the development agent would take (c) when a team asks why a platform passes that the screen does not show. **Applied in the
 spec:** R-SIG-074. **Amended on 2026-12-03** by the development agent under the owner's rule that an error shows all available information:
 (c). The version's answer carries `platforms`, each decided by the server as a pull by digest is (R-SIG-073), and a refused index lists
-each platform with its decision; a passing index keeps (a)'s words. Closes [H-1238](#h-1238--under-a-refused-image-index-the-screens-name-no-platforms-decision).
+each platform with its decision; a passing index keeps (a)'s words. Narrows [H-1238](#h-1238--under-a-refused-image-index-the-tags-file-names-no-platforms-decision) to the tag's file page.
 
 ### Q-SIG-227 · The section Releases lists one repository's releases
 
@@ -8293,13 +8293,13 @@ gate too, which shows in the member's own entry of the version's signatures answ
 hold the version, not a virtual repository's own gate. A client's download is decided at the serve point either way. What makes it real: a gated
 member under an ungated virtual repository, or a gated virtual repository.
 
-### H-1238 · Under a refused image index the screens name no platform's decision
+### H-1238 · Under a refused image index the tag's file names no platform's decision
 
 Component: the gate's block at an image ([Q-SIG-226](#q-sig-226--an-images-platforms-are-said-to-pass-through-their-index-where-the-answer-decides-it)).
 Subject: readers of a multi-platform image whose index the gate refuses while a platform manifest carries a signature of its own that passes.
-Closed on 2026-12-03 by Q-SIG-226's amendment: the version's tab **Signatures** lists each platform of a refused index with its decision and
-says that a passing one is still served by its digest. What remains: the page of the tag's own file (`<name>/_tags/<tag>`) in a repository's
-files lists no platforms; each platform's manifest under `_manifests/` has its own page with its own decision.
+The version's tab **Signatures** lists each platform with its decision; the page of the tag's own file (`<name>/_tags/<tag>`) in a
+repository's files lists no platforms, and each platform's manifest under `_manifests/` has its own page with its own decision. Live for
+such an image.
 
 ### H-1239 · No list of every release, and a release names a digest
 
