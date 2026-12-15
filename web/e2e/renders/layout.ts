@@ -12,7 +12,7 @@ export interface LayoutFinding {
    * Which check found it: `icon-apart`, `broken`, `row-offset`, `row-actions`, `stacked-offset`, `stacked-place`, `label-apart`,
    * `empty-cell`, `cell-overflow`, `clipped`, `cramped`, `stacked-fits`, `sideways`, `empty-scroll`, `tab-scrollbar`, `english`,
    * `inner-scroll`, `heading-broken`, `overlay-out`, `cut`, `separator-start`, `legal-apart`, `loading-place`, `loading-scroll`,
-   * `name-over`, `column-lines`, `switch-apart`, `facts-apart`, `facts-lines`, `copy-apart`, `hash-primary`.
+   * `name-over`, `column-lines`, `switch-apart`, `facts-apart`, `facts-lines`, `copy-apart`, `hash-primary`, `contrast` (contrast.ts).
    */
   readonly check: string;
   /** The element, as a path of up to four tags with their first two classes. */

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Page } from '@playwright/test';
 import { compile, compileString } from 'sass';
+import { lowContrast } from './contrast';
 import { expect, test } from './fixture-page';
 import {
   CODE_BLOCK_SCROLL,
@@ -2798,4 +2799,80 @@ test("R-UI-037 every word of a German audit action's name fits the action column
       .filter((x) => x.px > 120);
   }, [...words]);
   expect(wide).toEqual([]);
+});
+
+// ---- Contrast (R-UI-044, Q-UI-2147) ---------------------------------------------------------------------------------------------
+
+test.describe('contrast: a text and an icon keep their contrast on what they stand on, in both schemes (R-UI-044)', () => {
+  /** A page of the app's global stylesheet in the scheme, with `body` and the case's rules, measured by `lowContrast`. */
+  async function contrast(page: Page, scheme: 'light' | 'dark', body: string, css = '', before?: (page: Page) => Promise<void>): Promise<string[]> {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setContent(
+      `<!doctype html><html lang="en"><head><style>${shared()}</style><style>${fonts}${css}</style></head>` +
+        `<body><main class="content">${body}</main></body></html>`,
+    );
+    await before?.(page);
+    const found = await page.evaluate(lowContrast);
+    return found.map((f) => `${f.what}: ${f.detail}`);
+  }
+  test.afterEach(async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+  });
+
+  /** A principal's chip as the field draws it (principal-field.ts): the kind's icon in `mark`, on the neutral badge's fill. */
+  const chip = `<ul class="chips"><li class="chip"><span class="mark"><span class="material-icons">groups</span></span><span class="chip-name">web-team</span></li></ul>`;
+  const chipCss = (mark: string): string =>
+    `.chip { display: inline-flex; gap: 4px; padding-inline: 4px; border-radius: 999px; background: var(--quader-badge-neutral-bg); color: var(--quader-badge-neutral-fg); }
+     .chip .material-icons { font-size: 1rem; } .mark { color: var(${mark}); }`;
+
+  test("R-UI-044 the principal chip's icon in the muted text tone, 1.37:1 on the dark scheme's grey chip, is found; in the badge's icon tone it is none", async ({
+    page,
+  }) => {
+    expect(await contrast(page, 'dark', chip, chipCss('--quader-text-muted'))).toEqual([
+      'ul.chips > li.chip > span.mark > span.material-icons: an icon of 1.37:1 (#bfbfc3 on #a4a3a8), below 3:1',
+    ]);
+    expect(await contrast(page, 'light', chip, chipCss('--quader-text-muted'))).toEqual([]);
+    expect(await contrast(page, 'dark', chip, chipCss('--quader-badge-neutral-icon'))).toEqual([]);
+    expect(await contrast(page, 'light', chip, chipCss('--quader-badge-neutral-icon'))).toEqual([]);
+  });
+
+  test('R-UI-044 a neutral badge that also takes the muted text tone is found in both schemes; the badge alone is none', async ({ page }) => {
+    const muted = `<p><span class="badge muted">Pre-release</span></p>`;
+    expect(await contrast(page, 'dark', muted)).toEqual(['main.content > p > span.badge.muted: a text of 1.37:1 (#bfbfc3 on #a4a3a8), below 4.5:1']);
+    expect(await contrast(page, 'light', muted)).toEqual(['main.content > p > span.badge.muted: a text of 4.47:1 (#626168 on #dcdcde), below 4.5:1']);
+    for (const scheme of ['light', 'dark'] as const) {
+      expect(await contrast(page, scheme, `<p><span class="badge">Pre-release</span> <span class="muted">3 more</span></p>`)).toEqual([]);
+    }
+  });
+
+  test('R-UI-044 a large text needs 3:1, a smaller one 4.5:1, and a faded one is measured as painted', async ({ page }) => {
+    const css = `.grey { color: #8a8a8a; } .ink { color: #000000; }`;
+    const body = `<h1 class="grey" style="font-size: 24px">Settings</h1><p class="grey">A sentence.</p><p class="ink" style="opacity: 0.5">Faded.</p>`;
+    expect(await contrast(page, 'light', body, css)).toEqual([
+      'main.content > p.grey: a text of 3.45:1 (#8a8a8a on #ffffff), below 4.5:1',
+      'main.content > p.ink: a text of 3.98:1 (#808080 on #ffffff), below 4.5:1',
+    ]);
+  });
+
+  test('R-UI-044 an inactive control, a text on a picture, a text for assistive technology only, a text at opacity 0 and a colour in its transition are no finding', async ({
+    page,
+  }) => {
+    const css = `.faint { color: #eeeeee; } .striped { background: linear-gradient(#fff, #eee); } .moving { color: #eeeeee; transition: color 10s linear; }
+                 .moving.done { color: #18171d; }`;
+    const body = `<button class="btn faint" disabled>Save</button>
+      <button class="btn faint" aria-disabled="true">Delete</button>
+      <label class="check-row"><input type="checkbox" aria-disabled="true"><span class="faint">read</span></label>
+      <label for="box" class="faint">write</label><input id="box" type="checkbox" disabled>
+      <p class="striped"><span class="faint">On a gradient</span></p>
+      <span class="visually-hidden faint">Group:</span>
+      <span style="opacity: 0"><span class="material-icons">link</span></span>
+      <p class="moving">Changes its colour</p>`;
+    const found = await contrast(page, 'light', body, css, async (p) => {
+      await p.evaluate(() => {
+        void document.body.offsetWidth;
+        document.querySelector('.moving')!.classList.add('done');
+      });
+    });
+    expect(found).toEqual([]);
+  });
 });

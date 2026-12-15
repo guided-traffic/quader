@@ -8,6 +8,7 @@ import { awaitAnswersOnUnroute } from './routes';
 import { debug, resizeAndSettle, settleAct, settleLoad } from './settle';
 import { staleDocsShots, uncomparedDocsShots } from './docs-shots';
 import { TALL_PAGE_MARGIN, tallPage } from './tall-page';
+import { lowContrast } from './contrast';
 import { Kind } from './seed';
 import { KEEP_OPEN, Screen, screens } from './screens';
 import { budgetProblems, rendered, selection } from './selection';
@@ -351,6 +352,8 @@ async function shoot(
       }
     }
   }
+  // Every text and icon against what it is painted on (R-UI-044, Q-UI-2147), in each scheme: the colours are the scheme's.
+  findings.push(...(await page.evaluate(lowContrast)));
   const judged = judge(screen.id, findings);
   const name = `${screen.id}${tab ? `-${slug(tab)}` : ''}-${scheme}-${width}.png`;
   const file = join(kind, name);

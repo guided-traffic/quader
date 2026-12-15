@@ -7636,7 +7636,7 @@ specific criteria:
 | Criterion | Rule in Quader |
 |---|---|
 | 1.3.1 Info and relationships | Data tables are `<table>` with `<th scope>`; landmarks; one `h1` per screen, no skipped heading levels |
-| 1.4.1 Use of color; 1.4.3 and 1.4.11 contrast | Status, decision and diff marks carry icon and text; contrast verified in both themes |
+| 1.4.1 Use of color; 1.4.3 and 1.4.11 contrast | Status, decision and diff marks carry icon and text; contrast verified in both themes, on every screen by the render check `contrast` ([Q-UI-2147](#q-ui-2147--the-render-check-contrast-measures-every-text-and-icon-against-what-it-is-painted-on-in-both-schemes)) |
 | 1.4.10 Reflow | Usable at 320 CSS px; a list stacks its rows where its columns do not fit (R-UI-174); a code block and a document's table scroll sideways inside their own region |
 | 1.4.13 Content on hover or focus | Tooltips are dismissible and hoverable; no information exists only in a tooltip |
 | 2.1.1 Keyboard | Tree, member editor, reordering, file selection ("Choose files" button) and action menus work by keyboard |
@@ -39594,6 +39594,27 @@ both widths and schemes; a check inside them costs no new picture.
 `<details>` but not its `summary`, `.detail-popover`, `quader-tooltip`, `[role="tooltip"]`, `pre` and `.code-block`; a word holding `://` is
 an address; text in typographic quotes (“…”, „…“) is the reader's query echoed back. The check runs in the light scheme only (the text is the same in the dark) and adds milliseconds per picture.
 **Applied:** R-UI-283; [layout.ts](../../web/e2e/renders/layout.ts) `hashPrimary`; [web-ui.md](../developer/web-ui.md).
+
+### Q-UI-2147 · The render check contrast measures every text and icon against what it is painted on, in both schemes
+
+Status: **Decided by the development agent on 2026-12-15** (package SW-28) — selected from the options below; it stands until the owner
+objects.
+
+Context: the icon of a principal's chip (**Reserved for**, a group's members, a CI mapping) and the neutral badge **Pre-release** stood
+at 1.37:1 in the dark scheme, the muted text tone on the neutral badge's grey. The token pairs were right
+([palette.spec.ts](../../web/src/styles/palette.spec.ts)); the screens combined a text tone with a fill it was not made for. axe's
+`color-contrast` in the journeys skips an icon's glyph and runs the dark scheme in German only.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A check of the renders: every visible text and icon glyph against its ancestors' fills composited, 4.5:1 (3:1 for large text and icons), in the light and the dark picture (chosen) | Every screen in both schemes in the run that exists; 1 ms a picture (median; 11 ms at the 99th percentile, 29 at most) | Cannot judge a text on a picture or a gradient, nor one placed over a box that is not its ancestor |
+| (b) More token pairs in palette.spec.ts | Unit tier, seconds | Holds the pairs it lists; the defect was a pair nobody listed |
+| (c) axe's `color-contrast` in the renders | A known rule | Skips an icon font's glyphs, which is where the defect was |
+
+**Choice:** (a). A chip's or a badge's own edge is not measured: a badge is no control, and its text names it (WCAG 1.4.11 asks for the
+edge of a control only). An inactive control's text is not judged (WCAG 1.4.3). The first measurement, 6,647 pictures of 373 screens, found the
+two defects above and nothing else.
+**Applied:** R-UI-044; [contrast.ts](../../web/e2e/renders/contrast.ts) `lowContrast`; [web-ui.md](../developer/web-ui.md).
 
 ### Q-UI-1959 · A row's hashes open from a checksums button at the end of its size
 
