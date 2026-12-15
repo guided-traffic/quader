@@ -71,7 +71,10 @@ type SweepOptions struct {
 	Now func() time.Time
 	// Batch is the number of snapshot versions read per statement; 0 is 200.
 	Batch int
-	Log   *slog.Logger
+	// Removed counts the builds a run removed, quader_maven_sweep_builds_removed_total (R-MVN-009); nil is ignored. A dry run counts
+	// nothing.
+	Removed func(n int)
+	Log     *slog.Logger
 }
 
 // Sweeper is the job maven-sweep.
@@ -90,6 +93,9 @@ func NewSweeper(o SweepOptions) (*Sweeper, error) {
 	}
 	if o.Log == nil {
 		o.Log = slog.New(slog.DiscardHandler)
+	}
+	if o.Removed == nil {
+		o.Removed = func(int) {}
 	}
 	return &Sweeper{o: o}, nil
 }
@@ -270,6 +276,9 @@ func (s *Sweeper) sweepVersion(ctx context.Context, rm Remover, ref items.RepoRe
 	}
 	total.Superseded += got.Superseded
 	total.BuildsRemoved += got.BuildsRemoved
+	if !dry {
+		s.o.Removed(got.BuildsRemoved)
+	}
 	total.FilesRemoved += got.FilesRemoved
 	total.Bounded = total.Bounded || got.Bounded
 	return nil

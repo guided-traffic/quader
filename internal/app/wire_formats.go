@@ -179,8 +179,11 @@ func (a *App) startMavenSweep(in infra, ports map[formats.ID]any) error {
 	if !ok {
 		return fmt.Errorf("formats: the Maven data port is not the PostgreSQL store")
 	}
+	removed := a.tele.metrics.NewCounterVec("quader_maven_sweep_builds_removed_total",
+		"Superseded snapshot builds removed by maven-sweep with their files.").WithLabelValues()
 	sw, err := mavendata.NewSweeper(mavendata.SweepOptions{
 		Store: st, DB: in.db, Log: a.log.With("component", "maven-sweep"),
+		Removed: func(n int) { removed.Add(float64(n)) },
 		Items: func() mavendata.Remover {
 			if s, ok := a.itemStore.get(); ok {
 				return s

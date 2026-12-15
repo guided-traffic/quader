@@ -1692,6 +1692,7 @@ HTTP duration histograms use the buckets 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.
 | `quader_revocation_journal_quarantined_total` | counter | — | Outbox rows that could not be encoded and were set aside in `system_state.journal_quarantined`; any increase means a change is missing from the journal (R-HA-054, `QuaderRevocationJournalQuarantined`) |
 | `quader_oci_sweep_blobs_removed_total` | counter | — | Blob items removed by the task `oci-sweep` ([formats/oci.md](formats/oci.md) R-OCI-019, R-OCI-034, Q-OCI-71); exported by the `worker` replicas |
 | `quader_oci_sweep_manifests_removed_total` | counter | — | Manifests no tag reached for the untagged-manifest retention, removed by the task `oci-sweep` with their cascade ([formats/oci.md](formats/oci.md) R-OCI-018); exported by the `worker` replicas |
+| `quader_maven_sweep_builds_removed_total` | counter | — | Superseded snapshot builds removed with their files by the task `maven-sweep` ([formats/maven.md](formats/maven.md) R-MVN-009); exported by the `worker` replicas |
 | `quader_remote_cache_files_removed_total` | counter | — | Cached files of remote repositories removed by the task `remote-cache-cleanup` after their repository's unused period ([storage.md](storage.md) R-STOR-045); exported by the `worker` replicas |
 | `quader_nuget_push_replayed_total` | counter | `repo` | Pushes of the identical bytes of a stored NuGet version, answered as accepted without a new event ([formats/nuget.md](formats/nuget.md) R-NUGET-006, R-NUGET-028, Q-NUGET-6; that page's label `repository` is `repo` here) |
 | `quader_nuget_remote_unparseable_packages_total` | counter | `repo` | Packages a NuGet remote repository cached that could not be read as a NuGet package and were served without NuGet rows ([formats/nuget.md](formats/nuget.md) R-NUGET-015, R-NUGET-028, Q-NUGET-53; that page's label `repository` is `repo` here) |
@@ -3317,6 +3318,7 @@ maintenance:
     vuln-dismissal-expiry: {enabled: true, schedule: "13 * * * *"}     # default; owned by vulnerability-scanning.md R-VULN-031
     # secrets-reencrypt is manual-only: no entry; one here stops startup
     remote-cache-cleanup: {enabled: true, schedule: "0 3 * * *"}       # default; owned by storage.md R-STOR-045
+    maven-sweep: {enabled: true, schedule: "30 * * * *"}               # default; owned by formats/maven.md R-MVN-009
     sidecar-sweep: {enabled: true, schedule: "*/10 * * * *"}           # default; owned by storage.md R-STOR-010
     support-bundle-expiry: {enabled: true, schedule: "0 4 * * *"}      # default; owned by R-OPS-027
     # webhook-retention is specified, not built: until a replica registers it, a key here

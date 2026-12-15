@@ -342,7 +342,9 @@ the members `earlierBuilds` and `earlierBuildCount` of a version's details (`ear
 unit `TestR_MVN_009_ABuildIsDueOnceSupersededAndUnusedForTheWindow`, `TestR_MVN_009_TheWindowIsTheRepositorysDaysOrTheFieldsDefault`,
 `TestR_MVN_009_ARepositoryABastionLeftUnreportedIsHeld`, `TestR_MVN_009_TheSweepIsOffAndItsWindowHoldsSevenDays`,
 `TestR_MVN_009_ASnapshotVersionListsItsEarlierBuildsNewestFirst`, integration
-`TestR_MVN_002_ALocalRepositoryOnOneInstallation` (its case R-MVN-009). The screen's **Earlier builds** (MVN-10,
+`TestR_MVN_002_ALocalRepositoryOnOneInstallation` (its case R-MVN-009). The task's entry in the default `maintenance.tasks`
+([maintenance.go](../../../internal/config/maintenance.go)) and the counter `quader_maven_sweep_builds_removed_total` (LO-91), counted by
+the same integration case. The screen's **Earlier builds** (MVN-10,
 [maven-builds.ts](../../../web/src/app/views/packages/maven-builds.ts), render `package-version-maven-snapshot`).
 
 - A build that is no longer its snapshot's newest is **superseded**: it stays downloadable by its stamped name and listed under the
@@ -372,7 +374,8 @@ flowchart LR
   manifests (oci.md R-OCI-018). A build still read through Quader stays, whatever the window, as long as it is read within it; a read from
   a client's cache does not count, so a pinned build only caches read can go. `POST /api/v1/system/tasks/maven-sweep/run` with
   `{"dryRun": true}` counts what it would remove: the job's result names `repositories`, `superseded`, `buildsRemoved`, `filesRemoved`,
-  `bounded` and `held`.
+  `bounded` and `held`. `quader_maven_sweep_builds_removed_total` counts the builds a run removed; `maintenance.tasks.maven-sweep`
+  (default `{enabled: true, schedule: "30 * * * *"}`) moves or stops the task ([operations-and-observability.md](../operations-and-observability.md) R-OPS-019).
 - A download a Bastion served from its cache counts once its report arrives ([bastion.md](../bastion.md) R-BAS-140): while a registration
   that distributes the repository is overdue or lost a download within the window, the run removes nothing there and names the repository
   under `held` with the reason, as oci-sweep does (oci.md R-OCI-018).
@@ -617,8 +620,8 @@ the virtual repository as rows before the replica starts.
 Priority: **P1** · Covers: PKG-MAVEN-022
 
 Status: **Built** (MVN-6): the adapter ([virtual.go](../../../internal/formats/maven/virtual.go)) and the reads ([handlers_virtual.go](../../../internal/formats/maven/handlers_virtual.go));
-unit `TestR_MVN_016_AVersionComesFromTheFirstMemberThatHasIt`, `TestR_MVN_016_ALocalMembersPartIsWhatItHolds`, kit
-`TestR_MVN_001_R_MVN_022_Conformance` (check 5), integration
+unit `TestR_MVN_016_AVersionComesFromTheFirstMemberThatHasIt`, `TestR_MVN_016_ALocalMembersPartIsWhatItHolds`,
+`TestR_MVN_016_AGroupsDocumentSaysThatAMemberIsMissing` (the partial mark, LO-91), kit `TestR_MVN_001_R_MVN_022_Conformance` (check 5), integration
 [`TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploysToItsTarget`](../../../test/integration/mavenvirtual/virtual_test.go).
 
 ```mermaid
@@ -644,6 +647,8 @@ flowchart LR
   ([Q-MVN-38](#q-mvn-38--a-remote-members-version-counts-as-stored-by-its-pom-not-by-a-jar-stored-without-it)), of a snapshot version's document the builds it
   stored, of a group's document the plugins whose JAR it stored. A remote member whose upstream fails gives the versions and the builds it
   holds (Q-REPO-500).
+- A group's or a snapshot version's document that a member could not be asked for is answered from the others with
+  `Cache-Status: quader; detail=partial` (R-REPO-020), as the core marks an artifact's merge.
 - A merged document carries the checksums of its own bytes. A `PUT` through the virtual goes to its deploy target (R-REPO-021), else
   `405 no_deploy_target`.
 - A member that does not take the kind of the path is skipped (R-MVN-005).
@@ -808,7 +813,9 @@ Priority: **P1** · Covers: PKG-MAVEN-001
 Status: **Built** (MVN-8): the adapter of [exposure.go](../../../internal/formats/maven/exposure.go), the documents' filter (`visible` of
 [documents.go](../../../internal/formats/maven/documents.go); `readableVersions` and `remotePlugins` of the remote and the virtual), a
 missing path's `404` in the decision point's sentence (`notFound` of [errors.go](../../../internal/formats/maven/errors.go)); unit
-`TestR_MVN_024_*`, kit check 29, integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation` (its subtest `R-MVN-024`).
+`TestR_MVN_024_*`, kit check 29, integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation` (its subtest `R-MVN-024`, a rule by
+package names). The group's level alone on an endpoint whose exposure hides the folder's artifact (Q-MVN-53, LO-91): `groupAlone` and
+`authorizeDocument` of [exposure.go](../../../internal/formats/maven/exposure.go), unit `TestR_MVN_024_ARuleByPackageNamesServesTheGroupsDocument`.
 
 Maven implements `Exposure` (R-EP-012, R-EP-018, Q-MVN-21):
 
@@ -825,7 +832,7 @@ Maven implements `Exposure` (R-EP-012, R-EP-018, Q-MVN-21):
 | A file, its `.asc` and checksum files, a base-version name | the package, the version and the path | `404`, the bytes of a missing path |
 | An artifact's document | the package; then each version | the version is left out; nothing left is `404` |
 | A snapshot version's document | the package and the version | `404` |
-| A group's document `<g>/maven-metadata.xml` | the folder's artifact, as for grants ([Q-MVN-42](#q-mvn-42--on-an-endpoint-a-groups-document-is-decided-as-its-folders-artifact)); then each plugin by its main JAR's version | the plugin is left out (H-3470) |
+| A group's document `<g>/maven-metadata.xml` | the folder's artifact, as for grants ([Q-MVN-42](#q-mvn-42--on-an-endpoint-a-groups-document-is-decided-as-its-folders-artifact)); then each plugin by its main JAR's version; where the exposure hides that artifact, the group's level alone ([Q-MVN-53](#q-mvn-53--on-an-endpoint-that-hides-a-folders-artifact-its-groups-document-lists-the-plugins-it-exposes)) | the plugin is left out |
 
 - A document's checksum files and its `ETag` are of its filtered bytes, so they change with what it lists. The same filter serves a
   remote's rendered document and a virtual's merge.
@@ -1458,7 +1465,7 @@ own `rev_seq`, not the group's.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The members of the plan in their order, at each read: a local's plugins from its rows, a remote's from its upstream's document as the remote keeps it; per prefix the first member's (chosen) | Never stale: a plugin deployed a second ago is named; a remote's document is its own cache's | Each read asks every member; a member that could not be asked leaves its plugins out without the core's partial mark (H-3464) |
+| (a) The members of the plan in their order, at each read: a local's plugins from its rows, a remote's from its upstream's document as the remote keeps it; per prefix the first member's (chosen) | Never stale: a plugin deployed a second ago is named; a remote's document is its own cache's | Each read asks every member; a member that could not be asked leaves its plugins out; the answer carries the partial mark `Cache-Status: quader; detail=partial` |
 | (b) Through the merged-metadata cache | One merge per TTL | A plugin deployed to a local is unseen until the TTL ends, since no `rev_seq` of the group moves |
 
 **Choice:** (a). Debian's indexes and Go's lists plan their members the same way. **Applied in the spec:** R-MVN-016.
@@ -1491,7 +1498,7 @@ rule that names packages (`org.acme:*`) does not admit `org:acme`; a rule by pat
 
 | Option | For | Against |
 |---|---|---|
-| (a) As `Classify` names it; the plugins then filtered one by one (chosen) | One coordinate for grants, scopes and rules; nothing changes outside the format | A rule by package names hides the group's document (H-3470) |
+| (a) As `Classify` names it; the plugins then filtered one by one (chosen) | One coordinate for grants, scopes and rules; nothing changes outside the format | A rule by package names would hide the group's document; Q-MVN-53 serves the group's level there |
 | (b) The group's document decided at the repository level | Every rule with the repository admits it | A grant's path patterns would no longer decide it, against Q-AUTHZ-250 and kit check 13 |
 | (c) A group's document always `404` on an endpoint with rules | Nothing to decide | Plugin prefixes never resolve there |
 
@@ -1705,6 +1712,23 @@ were refused with `400 invalid_path`. A script that uploads a local `~/.m2` fold
 
 **Choice:** (a). **Applied in the spec:** R-MVN-006.
 
+### Q-MVN-53 · On an endpoint that hides a folder's artifact, its group's document lists the plugins it exposes
+
+Status: **Decided by the development agent** on 2026-12-15 while building LO-91 — selected from the options below; it stands until the
+owner objects.
+
+Context: Q-MVN-42 decides `org/acme/maven-metadata.xml` as the artifact `org:acme`. An endpoint rule that names packages (`org.acme:*`)
+does not expose `org:acme`, so the exposure ceiling refused the document and `mvn <prefix>:<goal>` found no prefix there.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Decided as `org:acme` as before; where the endpoint's exposure hides that artifact, the document lists the group's level alone: the plugins the endpoint exposes, each decided on its own coordinate, `404` when none (chosen) | Grants, scopes and an endpoint without rules decide as before; a prefix of an exposed plugin resolves; the document names nothing the caller could not read | On such an endpoint the grants on `org:acme` are not asked for the document, only those of each plugin it lists |
+| (b) The core decides the document's grants and its exposure on two coordinates | One rule in the decision point | A new question of the Host for one format |
+| (c) Keep the refusal | Nothing changes | Plugin prefixes do not resolve through a rule by package names |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-024. Code: `groupAlone` and `authorizeDocument` of
+[exposure.go](../../../internal/formats/maven/exposure.go).
+
 ## What this does not cover
 
 ### H-3410 · A range resolve during a release's deploy can name a version whose JAR has not arrived
@@ -1825,22 +1849,6 @@ Component: the remote's documents ([Q-MVN-31](#q-mvn-31--a-remote-renders-an-art
 Subject: a grant whose path pattern admits some builds of a snapshot version and not others. Live since MVN-4: a snapshot version's
 document is served as the upstream wrote it, so it names every build; the files themselves are authorized one by one, so a build the caller
 may not read answers `403` or `404`. What makes it real: a path pattern below a snapshot version's folder, which no setup writes.
-
-### H-3464 · A virtual's group document does not say that a member is missing
-
-Component: the virtual's group document ([Q-MVN-37](#q-mvn-37--a-virtuals-group-document-is-assembled-from-its-members-at-each-read),
-`virtualPlugins` of [handlers_virtual.go](../../../internal/formats/maven/handlers_virtual.go)). Subject: a read of `<g>/maven-metadata.xml` through a virtual repository while
-a remote member's upstream fails and nothing of its document is kept. Live since MVN-6: the plugins of the other members are answered
-`200` without `Cache-Status: quader; detail=partial`, so a client or a cache in front of it takes the list as whole; the next read asks
-again. What makes it real: a plugin prefix only that remote's upstream names, resolved while the upstream is down.
-
-### H-3470 · A rule by package names hides a group's document
-
-Component: the exposure of the documents (R-MVN-024, [Q-MVN-42](#q-mvn-42--on-an-endpoint-a-groups-document-is-decided-as-its-folders-artifact)).
-Subject: `mvn <prefix>:<goal>` through an endpoint whose rule names packages (`org.acme:*`) and no paths. Live since MVN-8: the group's
-document `org/acme/maven-metadata.xml` is decided as the package `org:acme`, which the rule does not name, so it answers `404` and Maven
-finds no prefix; a plugin named by its coordinates resolves. What makes it real: a plugin of the exposed group run by its prefix; a rule
-by paths (`org/acme/**`) serves the group's document with its admitted plugins.
 
 ### H-3820 · Matrix parameters on Maven's address are read by the dispatcher alone
 

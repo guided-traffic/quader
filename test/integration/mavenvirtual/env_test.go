@@ -6,7 +6,7 @@
 // the local member alone with the upstream never asked, a group's document whose plugin prefix the first member names, a snapshot
 // version's document and its base-version name whole from the first member that has the version, a file and its checksum file from the
 // member that serves it, a member skipped for the kind of version its versionPolicy does not take (R-MVN-005), and a caller who may not
-// fill the remote seeing what it stored. The merge's rule, the render and the filters are the unit tests' and the kit's
+// fill the remote seeing what it stored, and a group's document marked partial while the remote cannot be asked (Q-MVN-37). The merge's rule, the render and the filters are the unit tests' and the kit's
 // (internal/formats/maven). The stub runs in the test process on TLS; the replica reaches it through app.Options.DialOverride. POMs, JARs
 // and documents of a few hundred bytes; nothing reaches Maven Central.
 //

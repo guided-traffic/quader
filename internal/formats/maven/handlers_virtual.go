@@ -102,11 +102,13 @@ func (f *Format) virtualChecksum(ctx context.Context, rq *formats.Request, w htt
 //	                               + the group's level: the plan's members' plugins in order (virtualPlugins) ─▶ metadata.Render
 //
 // A checksum file is the digest of the same bytes; a level with nothing to list is 404, or the failure of a member that could not be
-// asked, since "not found" would be false about a version it may hold.
+// asked, since "not found" would be false about a version it may hold; what the others list beside such a failure is answered with the
+// partial mark (Cache-Status `quader; detail=partial`, Q-MVN-37).
 func (f *Format) handleVirtualDocument(ctx context.Context, rq *formats.Request, w http.ResponseWriter, lp layout.Path) error {
-	p, d := lp.String(), lp.Document
-	target := formats.Target{Package: rq.Params.Get(paramPackage), Version: d.Snapshot.Version, Path: p, Actions: []formats.Action{formats.ActionRead}}
-	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
+	p := lp.String()
+	target := formats.Target{Package: rq.Params.Get(paramPackage), Version: lp.Document.Snapshot.Version, Path: p, Actions: []formats.Action{formats.ActionRead}}
+	d, err := authorizeDocument(ctx, rq, lp.Document, target)
+	if err != nil {
 		return err
 	}
 	docPath := path.Join(d.Folder, layout.MetadataName)
@@ -132,6 +134,9 @@ func (f *Format) handleVirtualDocument(ctx context.Context, rq *formats.Request,
 		if err != nil {
 			return cmp.Or(failure, err)
 		}
+		if failure != nil { // the member that may hold the snapshot version could not be asked
+			status = statusPartial
+		}
 	}
 	if status != "" {
 		w.Header().Set("Cache-Status", status)
@@ -144,18 +149,20 @@ func (f *Format) handleVirtualDocument(ctx context.Context, rq *formats.Request,
 }
 
 // virtualMerged renders the artifact's and the group's levels of a folder through a virtual repository and returns the merge's
-// Cache-Status. A level whose members all answer "not found" lists nothing; a member's failure is the answer only when nothing is listed.
+// Cache-Status. A level whose members all answer "not found" lists nothing; a member's failure is the answer only when nothing is listed,
+// and otherwise marks the answer partial (R-REPO-020), as the core marks a merge it left a member out of.
 func (f *Format) virtualMerged(ctx context.Context, rq *formats.Request, d layout.Document, docPath string) ([]byte, string, error) {
 	var doc metadata.Document
 	var status string
 	var missing, failure error
+	partial := false
 	if a := d.Artifact; a.ArtifactID != "" {
 		vs, st, err := f.virtualVersions(ctx, rq, a, docPath)
 		switch {
 		case errs.KindOf(err) == errs.NotFound:
 			missing = err
 		case errs.IsMemberFailure(err) || errs.IsRuleRefusal(err):
-			failure = err
+			failure, partial = err, errs.IsMemberFailure(err)
 		case err != nil:
 			return nil, "", err
 		}
@@ -165,7 +172,7 @@ func (f *Format) virtualMerged(ctx context.Context, rq *formats.Request, d layou
 		ps, err := f.virtualPlugins(ctx, rq, d.Group, docPath)
 		switch {
 		case errs.IsMemberFailure(err):
-			failure = cmp.Or(failure, err)
+			failure, partial = cmp.Or(failure, err), true
 		case err != nil:
 			return nil, "", err
 		}
@@ -178,8 +185,15 @@ func (f *Format) virtualMerged(ctx context.Context, rq *formats.Request, d layou
 	case err != nil:
 		return nil, "", errs.E(errs.Internal, errs.CodeInternal, "maven: the members' versions render no document", errs.WithCause(err))
 	}
+	if partial {
+		status = statusPartial
+	}
 	return body, status, nil
 }
+
+// statusPartial is the Cache-Status of a document a member that could not be asked is missing from (R-REPO-020, R-REPO-047): a client
+// or a cache in front of it must not take it as whole.
+const statusPartial = "quader; detail=partial"
 
 // virtualVersions are the versions of an artifact's merged document the caller may read, each in the member it comes from, and the
 // merge's Cache-Status (R-REPO-020: a partial merge says so).

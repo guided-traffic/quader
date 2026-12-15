@@ -3104,6 +3104,10 @@
               "Enabled": true,
               "Schedule": "25 3 * * *"
             },
+            "maven-sweep": {
+              "Enabled": true,
+              "Schedule": "30 * * * *"
+            },
             "oci-sweep": {
               "Enabled": true,
               "Schedule": "0 * * * *"

@@ -65,9 +65,9 @@ func (f *Format) handleDocument(ctx context.Context, rq *formats.Request, w http
 	if lp.Kind == layout.KindSnapshotName {
 		return f.snapshotName(ctx, rq, w, st, lp)
 	}
-	d := lp.Document
-	target := formats.Target{Package: rq.Params.Get(paramPackage), Version: d.Snapshot.Version, Path: p, Actions: []formats.Action{formats.ActionRead}}
-	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
+	target := formats.Target{Package: rq.Params.Get(paramPackage), Version: lp.Document.Snapshot.Version, Path: p, Actions: []formats.Action{formats.ActionRead}}
+	d, err := authorizeDocument(ctx, rq, lp.Document, target)
+	if err != nil {
 		return err
 	}
 	body, err := renderDocument(ctx, rq, st, d)

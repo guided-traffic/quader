@@ -9,7 +9,7 @@
 //	GET https://repo.maven.localhost/<g>/<a>/<v>/<file>.sha1, .md5, …    ─▶ a checksum file (KindChecksum)
 //	GET https://<any host>/-/stub/…                                      ─▶ the control API, with the control token; never counted
 //
-// A path the stub does not hold answers 404, as a Maven repository does.
+// A path the stub does not hold answers 404, as a Maven repository does; a path of [Server.Fail] answers 503.
 package mavenstub
 
 import (
@@ -56,6 +56,7 @@ type Config struct {
 type Server struct {
 	mu            sync.Mutex
 	files         map[string][]byte
+	failing       map[string]bool
 	counts        stubkit.Counter
 	host, control string
 }
@@ -65,7 +66,7 @@ func New() *Server { return NewWith(Config{}) }
 
 // NewWith creates a stub of the configuration that holds nothing.
 func NewWith(cfg Config) *Server {
-	return &Server{files: map[string][]byte{}, host: strings.ToLower(cmp.Or(cfg.Host, Host)), control: cfg.ControlToken}
+	return &Server{files: map[string][]byte{}, failing: map[string]bool{}, host: strings.ToLower(cmp.Or(cfg.Host, Host)), control: cfg.ControlToken}
 }
 
 // Put stores a file at its path with its `.sha1`, as a deploy to Maven Central leaves it.
@@ -88,6 +89,15 @@ func (s *Server) Delete(paths ...string) {
 	s.mu.Lock()
 	for _, p := range paths {
 		delete(s.files, p)
+	}
+	s.mu.Unlock()
+}
+
+// Fail makes the paths answer 503, as an upstream that cannot answer does.
+func (s *Server) Fail(paths ...string) {
+	s.mu.Lock()
+	for _, p := range paths {
+		s.failing[p] = true
 	}
 	s.mu.Unlock()
 }
@@ -123,7 +133,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer done()
 	s.mu.Lock()
 	b, ok := s.files[p]
+	failing := s.failing[p]
 	s.mu.Unlock()
+	if failing {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
 	if !ok || stubkit.HostName(r.Host) != s.host || (r.Method != http.MethodGet && r.Method != http.MethodHead) {
 		w.WriteHeader(http.StatusNotFound)
 		return

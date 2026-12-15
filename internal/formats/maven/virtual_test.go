@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/maven/metadata"
@@ -283,5 +284,62 @@ func TestR_REPO_065_WhatAProbeOfMavenIsThroughAVirtualRepository(t *testing.T) {
 	}
 	if len(on) != 1 || on[0].Name.Key != "maven-all" || on[0].Class != formats.Virtual {
 		t.Errorf("the probe was told on %+v, want the virtual repository", on)
+	}
+}
+
+// planned is the plan of a virtual repository of a local and a remote member the caller may fill, and an artifact's level no member
+// holds: what a group's document asks of the core.
+type planned struct{ proceedResolver }
+
+func (planned) Plan(context.Context, *formats.Request, formats.Path, formats.PathInfo) (*formats.VirtualPlan, error) {
+	return &formats.VirtualPlan{Admitted: true, Members: []formats.PlannedMember{
+		{Member: vLocal, Tier: formats.TierLocal, Position: 0}, {Member: vRemote, Tier: formats.TierRemote, Position: 1, MayFill: true},
+	}}, nil
+}
+
+func (planned) Metadata(context.Context, *formats.Request, formats.Path, formats.PathInfo, string) (*formats.Merged, error) {
+	return nil, notFound()
+}
+
+// failingUpstream is a remote member whose upstream fails every document, or answers none.
+type failingUpstream struct {
+	*formattest.MemRemote
+	fail bool
+}
+
+func (u *failingUpstream) Metadata(ctx context.Context, rq *formats.Request, p formats.Path, v string) (*formats.RemoteDocument, error) {
+	if u.fail {
+		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "the upstream answered 502")
+	}
+	return u.MemRemote.Metadata(ctx, rq, p, v)
+}
+
+// TestR_MVN_016_AGroupsDocumentSaysThatAMemberIsMissing: through a virtual repository a group's document lists the local member's plugin;
+// while the remote member's upstream fails it is answered with the core's partial mark, so neither a client nor a cache in front of it
+// takes the list as whole, and while the upstream answers it carries none (R-MVN-016, R-REPO-020, Q-MVN-37). Unit over the twin; one
+// plugin of a few hundred bytes; milliseconds.
+func TestR_MVN_016_AGroupsDocumentSaysThatAMemberIsMissing(t *testing.T) {
+	up := &failingUpstream{MemRemote: &formattest.MemRemote{}}
+	o := hostOptions()
+	// The twin keeps the rows of the Host's repository: the local member's, whose plugin is seeded through it.
+	o.Class, o.Resolver, o.Remote, o.RepoID = formats.Virtual, planned{}, up, vLocal.ID
+	for _, m := range []formats.RepoRef{vLocal, vRemote} {
+		o.Members = append(o.Members, repository.Repository{
+			ID: strconv.FormatInt(m.ID, 10), Name: m.Name, Class: m.Class, Format: string(ID), Lifecycle: repository.Active, Version: 1,
+		})
+	}
+	h := newHostOf(o)
+	if err := plugin("org.acme", "acme-maven-plugin", "1.0", "acme")(h); err != nil {
+		t.Fatal(err)
+	}
+	for _, fail := range []bool{true, false} {
+		up.fail = fail
+		r, err := get(h, "org/acme/maven-metadata.xml")
+		if err != nil || r.Code != http.StatusOK || !strings.Contains(r.Body.String(), "<prefix>acme</prefix>") {
+			t.Fatalf("upstream failing %v: %v %d %s", fail, err, r.Code, r.Body.String())
+		}
+		if got := r.Header().Get("Cache-Status"); (got == statusPartial) != fail {
+			t.Errorf("upstream failing %v: Cache-Status %q", fail, got)
+		}
 	}
 }

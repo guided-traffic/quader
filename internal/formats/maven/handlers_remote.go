@@ -82,9 +82,9 @@ func remoteChecksum(ctx context.Context, rq *formats.Request, w http.ResponseWri
 // A checksum file is the digest of the same bytes. A level with nothing to list is 404.
 func (f *Format) handleRemoteDocument(ctx context.Context, rq *formats.Request, w http.ResponseWriter, lp layout.Path) error {
 	p := lp.String()
-	d := lp.Document
-	target := formats.Target{Package: rq.Params.Get(paramPackage), Version: d.Snapshot.Version, Path: p, Actions: []formats.Action{formats.ActionRead}}
-	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
+	target := formats.Target{Package: rq.Params.Get(paramPackage), Version: lp.Document.Snapshot.Version, Path: p, Actions: []formats.Action{formats.ActionRead}}
+	d, err := authorizeDocument(ctx, rq, lp.Document, target)
+	if err != nil {
 		return err
 	}
 	docPath := p

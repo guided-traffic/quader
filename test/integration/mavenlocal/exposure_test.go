@@ -56,11 +56,11 @@ func prefixJAR(t *testing.T, prefix string) []byte {
 	return b.Bytes()
 }
 
-// anEndpointServesOnlyWhatItsRuleAdmits: a rule on customers over the paths com/acme/**, without the packages com.acme:*-internal and
+// anEndpointServesOnlyWhatItsRuleAdmits: a rule on customers over the packages com.acme:*, without com.acme:*-internal and
 // com.acme:secret-*, with the range [2.0,) and no pre-releases, lists 2.0 alone in com.acme:sdk's document (not 1.0, 2.1-rc1 or
 // 3.0-SNAPSHOT) with the checksum of the filtered bytes; serves 2.0's JAR; answers a hidden file with the bytes of a missing one;
 // answers 404 for the hidden snapshot version's document and base-version name and for an excluded artifact's document; and names the
-// one admitted plugin in the group's document. The default endpoint lists everything (R-MVN-024, R-EP-013, R-EP-018). About thirty
+// one admitted plugin in the group's document, whose folder's artifact com:acme the rule does not name (Q-MVN-53). The default endpoint lists everything (R-MVN-024, R-EP-013, R-EP-018). About thirty
 // requests of files below 400 bytes.
 func anEndpointServesOnlyWhatItsRuleAdmits(t *testing.T, e *env) {
 	const sdk = "com/acme/sdk/"
@@ -83,8 +83,8 @@ func anEndpointServesOnlyWhatItsRuleAdmits(t *testing.T, e *env) {
 	sa := e.st.ServiceAccount("customer-acme")
 	e.st.Policy("maven-customer", []string{"read"}, []string{repo}, sa)
 	tok := e.st.Token(sa, scope.Scope{Inherit: true, Endpoints: []string{"customers"}})
-	rule := fmt.Sprintf(`{"name":"acme-2","repository":%q,"packages":{"include":[],"exclude":["com.acme:*-internal","com.acme:secret-*"]},`+
-		`"paths":{"include":["com/acme/**"],"exclude":[]},"versions":{"include":[],"exclude":[],"range":"[2.0,)"},"prereleases":false}`,
+	rule := fmt.Sprintf(`{"name":"acme-2","repository":%q,"packages":{"include":["com.acme:*"],"exclude":["com.acme:*-internal","com.acme:secret-*"]},`+
+		`"paths":{"include":[],"exclude":[]},"versions":{"include":[],"exclude":[],"range":"[2.0,)"},"prereleases":false}`,
 		project+"/"+repo)
 	a := e.st.Do(e.r, http.MethodPost, "/api/v1/endpoints/customers/exposure-rules", e.tokAdmin, rule)
 	if a.Status != http.StatusCreated {

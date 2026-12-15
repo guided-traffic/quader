@@ -53,6 +53,8 @@ type env struct {
 	// db and store are a connection of the test's own and the data port over it, for the sweeper the test runs under its own clock.
 	db    *postgres.DB
 	store *mavendata.Store
+	// counted is what the test's sweeper reported to its counter of removed builds.
+	counted int
 }
 
 func newEnv(t *testing.T) *env {

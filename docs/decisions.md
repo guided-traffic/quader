@@ -17050,10 +17050,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MVN
 
-50 questions on [spec/formats/maven.md](spec/formats/maven.md).
+51 questions on [spec/formats/maven.md](spec/formats/maven.md).
 
 <details>
-<summary>Q-MVN: 50 questions</summary>
+<summary>Q-MVN: 51 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17107,6 +17107,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MVN-50](spec/formats/maven.md#q-mvn-50--the-screens-upload-reads-the-pom-and-takes-a-release-version) | The screen's upload reads the POM and takes a release version | Decided by the development agent on 2026-12-14 while building FC-36 | (a) The screen reads the coordinates from the POM, lists each file's path, sends each through `/files/`; a release version only, a snapshot refused with the reason | — |
 | [Q-MVN-51](spec/formats/maven.md#q-mvn-51--matrix-parameters-are-read-on-mavens-own-address-a-put-takes-them-a-read-ignores-them) | Matrix parameters are read on Maven's own address: a PUT takes them, a read ignores them | Decided by the development agent on 2026-12-15 while building LO-90 | (a) The dispatcher cuts them from the key segment of Maven's address: a `PUT` stores them as properties (`annotate` besides `deploy`, malformed `400`), every other method is served without them | [ADR-665](#adr-665--the-format-contract-gains-a-deploys-matrix-parameters-and-a-raw-deploy-that-stores-no-item) |
 | [Q-MVN-52](spec/formats/maven.md#q-mvn-52--through-files-a-checksum-file-and-a-maven-metadataxml-are-taken-as-the-maven-route-takes-them) | Through /files/ a checksum file and a maven-metadata.xml are taken as the Maven route takes them | Decided by the development agent on 2026-12-15 while building LO-90 | (a) The same checks as the Maven route, answered in the files API's shape: a checksum file as `/files/` answers one (R-STOR-010: `201` with its file's description, `202` pending, `409 checksum_mismatch`), a document and its checksum files `201` without a body or a `Location` | [ADR-665](#adr-665--the-format-contract-gains-a-deploys-matrix-parameters-and-a-raw-deploy-that-stores-no-item) |
+| [Q-MVN-53](spec/formats/maven.md#q-mvn-53--on-an-endpoint-that-hides-a-folders-artifact-its-groups-document-lists-the-plugins-it-exposes) | On an endpoint that hides a folder's artifact, its group's document lists the plugins it exposes | Decided by the development agent on 2026-12-15 while building LO-91 | (a) Decided as `org:acme` as before; where the endpoint's exposure hides that artifact, the document lists the group's level alone: the plugins the endpoint exposes, each decided on its own coordinate, `404` when none | — |
 
 </details>
 

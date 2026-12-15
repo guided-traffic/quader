@@ -14,12 +14,14 @@ import (
 	"github.com/guided-traffic/quader/internal/packages/view"
 )
 
-// sweepAt runs the sweep of superseded snapshot builds as the task does, under the test's clock.
+// sweepAt runs the sweep of superseded snapshot builds as the task does, under the test's clock; e.counted adds what the run reports to
+// the counter quader_maven_sweep_builds_removed_total.
 func (e *env) sweepAt(t *testing.T, now time.Time, dry bool) mavendata.SweepResult {
 	t.Helper()
 	sw, err := mavendata.NewSweeper(mavendata.SweepOptions{
 		Store: e.store, DB: e.db, Now: func() time.Time { return now },
-		Items: func() mavendata.Remover { return e.r.App.Items() },
+		Items:   func() mavendata.Remover { return e.r.App.Items() },
+		Removed: func(n int) { e.counted += n },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -58,7 +60,7 @@ func (e *env) earlierBuilds(t *testing.T, pkg, version string) ([]string, int) {
 // actor removal, each file's row a tombstone that takes its own bytes again and no others; it keeps the newest build, a build downloaded
 // within the window, a build superseded within the window, a release and every build of a repository with the sweep off. The dry run
 // counts the same and changes nothing, the task takes it through the API, and the version's page lists its earlier builds newest first
-// before and after (R-MVN-009). About twenty PUTs of files below 300 bytes.
+// before and after, and the counter of removed builds takes the run's and not the dry run's (R-MVN-009). About twenty PUTs of files below 300 bytes.
 func supersededBuildsAreSwept(t *testing.T, e *env) {
 	const dir = "org/acme/swept/"
 	put := func(p string, body []byte) {
@@ -107,9 +109,15 @@ func supersededBuildsAreSwept(t *testing.T, e *env) {
 		t.Fatalf("the dry run removed build 1: %d", a.Status)
 	}
 
+	if e.counted != 0 {
+		t.Fatalf("the counter took %d builds before a run removed one", e.counted)
+	}
 	res := e.sweepAt(t, later, false)
 	if res.BuildsRemoved != 2 || res.FilesRemoved != 4 || res.Bounded {
 		t.Fatalf("the run %+v: want builds 1 and 3 of 1.0-SNAPSHOT removed with their 4 files", res)
+	}
+	if e.counted != 2 {
+		t.Errorf("the counter took %d builds, want the run's 2", e.counted)
 	}
 	for p, want := range map[string]int{
 		snap + stamps[0] + ".jar": http.StatusNotFound, snap + stamps[0] + ".pom": http.StatusNotFound,

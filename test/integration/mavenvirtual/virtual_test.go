@@ -14,7 +14,8 @@ import (
 
 // Integration, area mavenvirtual: one installation, a virtual repository over a local member and a remote of the stub with the local as
 // its deploy target, a second one over the local and a remote of releases alone without one, two readers (R-MVN-016, R-MVN-017,
-// R-MVN-005). The stub's counts show what the members asked; the rows show where a deploy landed. About fifty requests of files and
+// R-MVN-005), and a group's document marked partial while the remote member cannot be asked. The stub's counts show what the members
+// asked; the rows show where a deploy landed. About fifty requests of files and
 // documents below 1 KiB.
 func TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploysToItsTarget(t *testing.T) {
 	e := newEnv(t)
@@ -158,6 +159,20 @@ func TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploysToItsTa
 		status(t, e.do(http.MethodGet, all, mavenstub.Path(group, "lib", "2.5", "2.5", "jar"), e.carol, nil), http.StatusNotFound, "")
 		if n := e.requests(mavenstub.Path(group, "lib", "2.5", "2.5", "jar")); n != 0 {
 			t.Errorf("carol's read made the remote member ask the stub %d times", n)
+		}
+	})
+	// Last, since the stub's failures count against the remote member's circuit.
+	t.Run("R-MVN-016 a group's document says that a member could not be asked", func(t *testing.T) {
+		if a := e.do(http.MethodPut, all, mavenstub.Path("org.other", "other-maven-plugin", "1.0", "1.0", "jar"), e.admin, pluginJAR(t, "other")); a.Status != http.StatusCreated {
+			t.Fatalf("the plugin's deploy: %d %q", a.Status, a.Body)
+		}
+		e.stub.Fail("org/other/maven-metadata.xml")
+		a := e.get(all, "org/other/maven-metadata.xml")
+		if a.Status != http.StatusOK || !has(string(a.Body), "<prefix>other</prefix>") {
+			t.Fatalf("the group's document without the remote member: %d %q, want the local member's plugin", a.Status, a.Body)
+		}
+		if cs := a.Header.Get("Cache-Status"); !strings.Contains(cs, "detail=partial") {
+			t.Errorf("Cache-Status = %q, want the partial mark", cs)
 		}
 	})
 }
