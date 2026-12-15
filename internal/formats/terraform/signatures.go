@@ -163,7 +163,8 @@ func remoteZipSubject(ctx context.Context, h formats.Host, repo formats.RepoRef,
 	return sub, nil
 }
 
-// AttestationSubjects attests a module's archive and a provider's zip at their canonical paths and nothing else (R-SIG-044).
+// AttestationSubjects attests a module's archive, a local provider's zip and a remote's provider zip below mirror/ at their canonical
+// paths, and nothing else (R-SIG-044): never a SHA256SUMS, its signature, a publisher's file or a document.
 func (signatures) AttestationSubjects(_ context.Context, _ formats.Host, _ formats.RepoRef, items []formats.AttestationItem) ([]formats.AttestationSubject, error) {
 	out := formats.AttestNoneFor(items)
 	for i, it := range items {
@@ -171,6 +172,8 @@ func (signatures) AttestationSubjects(_ context.Context, _ formats.Host, _ forma
 			out[i] = formats.AttestationSubject{Attested: true, Name: s.Package, Version: s.Version}
 		} else if p, ok := ParseProviderPath(it.Path); ok && !p.Publisher && p.Kind == providerFileZip {
 			out[i] = formats.AttestationSubject{Attested: true, Name: p.Package, Version: p.Version}
+		} else if m, ok := ParseMirrorPath(it.Path); ok && m.File != "" && m.Kind == providerFileZip {
+			out[i] = formats.AttestationSubject{Attested: true, Name: m.Package, Version: m.Version}
 		}
 	}
 	return out, nil

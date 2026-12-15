@@ -113,3 +113,59 @@ func TestR_SIG_063_TheGateReadsARemotesZipWithTheUpstreamsSHA256SUMS(t *testing.
 		t.Errorf("the zip with its SHA256SUMS stored: %+v, want an artifact covered by the SHA256SUMS' digest", got)
 	}
 }
+
+// TestR_SIG_044_EveryArchiveAndZipATerraformRepositoryStoresIsAttested: every path form a Terraform repository stores a client's archive
+// or zip under is a subject, under its package and version (a module's archive of either type, a local provider's zip, a remote's
+// provider zip below mirror/, which both of a remote's protocols fill); no SHA256SUMS, signature, publisher's file or document is.
+// Microseconds; no payload.
+func TestR_SIG_044_EveryArchiveAndZipATerraformRepositoryStoresIsAttested(t *testing.T) {
+	const mod, pkg, ver = "acme/network/aws", "acme/inventory", "0.3.0"
+	rel := (Provider{Namespace: "acme", Type: "inventory"}).Release(ver)
+	mrel := upstreamProviderAddr.Release(upstreamKept)
+	cases := []struct {
+		path, name, version string
+	}{
+		{ArchivePath(mod, "1.2.0", ArchiveZip), mod, "1.2.0"},
+		{ArchivePath(mod, "1.2.0", ArchiveTarGz), mod, "1.2.0"},
+		{ProviderFilePath(pkg, ver, rel.ZipName("linux", "amd64")), pkg, ver},
+		{MirrorFilePath(upstreamPkg, upstreamKept, mrel.ZipName("linux", "amd64")), upstreamPkg, upstreamKept},
+		{MirrorFilePath(upstreamPkg, upstreamKept, mrel.ZipName("darwin", "arm64")), upstreamPkg, upstreamKept},
+		{VersionsDocumentPath(mod), "", ""},
+		{DownloadPath(mod, "1.2.0"), "", ""},
+		{LocationPath(mod, "1.2.0"), "", ""},
+		{RefsPath(mod, "1.2.0"), "", ""},
+		{ProviderVersionsPath(pkg), "", ""},
+		{ProviderDownloadPath(pkg, ver, "linux", "amd64"), "", ""},
+		{ProviderFilePath(pkg, ver, rel.SumsName()), "", ""},
+		{ProviderFilePath(pkg, ver, rel.SumsSigName()), "", ""},
+		{ProviderFilePath(pkg, ver, dirPublisher+"/"+rel.SumsName()), "", ""},
+		{ProviderFilePath(pkg, ver, dirPublisher+"/"+rel.SumsSigName()), "", ""},
+		{ProviderFilePath(pkg, ver, dirPublisher+"/"+rel.ManifestName()), "", ""},
+		{ProviderFilePath(pkg, ver, dirPublisher+"/"+rel.DocsName()), "", ""},
+		{MirrorVersionsPath(upstreamPkg), "", ""},
+		{MirrorDownloadPath(upstreamPkg, upstreamKept, "linux", "amd64"), "", ""},
+		{MirrorFilePath(upstreamPkg, upstreamKept, mrel.SumsName()), "", ""},
+		{MirrorFilePath(upstreamPkg, upstreamKept, mrel.SumsSigName()), "", ""},
+		{UpstreamDiscoveryPath, "", ""},
+		{SigningKeyPath, "", ""},
+	}
+	items := make([]formats.AttestationItem, len(cases))
+	for i, c := range cases {
+		items[i] = formats.AttestationItem{Path: c.path}
+	}
+	for _, class := range []formats.Class{formats.Local, formats.Remote} {
+		got, err := signatures{}.AttestationSubjects(context.Background(), nil, formats.RepoRef{ID: 7, Class: class}, items)
+		if err != nil || len(got) != len(cases) {
+			t.Fatalf("subjects in a %s repository: %d, %v, want %d", class, len(got), err, len(cases))
+		}
+		for i, c := range cases {
+			want := formats.AttestationSubject{}
+			if c.name != "" {
+				want = formats.AttestationSubject{Attested: true, Name: c.name, Version: c.version}
+			}
+			if !reflect.DeepEqual(got[i], want) {
+				t.Errorf("subject of %s in a %s repository: %+v, want %+v", c.path, class, got[i], want)
+			}
+		}
+	}
+}

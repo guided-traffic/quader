@@ -300,10 +300,11 @@ func remoteSignatureCase() formattest.SignatureCase {
 	}
 }
 
-// remoteGateCase is a remote's zip: an artifact its upstream's signature, of the role registry, never passes alone (Q-SIG-499).
+// remoteGateCase is a remote's zip: an artifact its upstream's signature, of the role registry, never passes alone (Q-SIG-499), and that
+// Quader's receipt attestation is about (R-SIG-044).
 func remoteGateCase() formattest.GateCase {
 	return formattest.GateCase{
-		Name: "a remote's provider zip", Class: formats.Remote, Seed: cacheZip(upstreamKept), Want: formats.GateArtifact,
+		Name: "a remote's provider zip", Class: formats.Remote, Seed: cacheZip(upstreamKept), Want: formats.GateArtifact, Attested: true,
 		Path: MirrorFilePath(upstreamPkg, upstreamKept, upstreamProviderAddr.Release(upstreamKept).ZipName("linux", "amd64")),
 	}
 }
