@@ -1113,6 +1113,9 @@ const (
 	CodeDigestRequired = "digest_required"
 	// CodePyPIFileExists: pypi_file_exists (Conflict), a file name stored, or deleted, with other bytes (R-PYPI-010).
 	CodePyPIFileExists = "pypi_file_exists"
+	// CodePyPIPageStale: pypi_page_stale (UpstreamFailed), a release copied out of a remote whose stored project page is past its
+	// period and whose upstream did not renew it: the upstream's yank is not known (R-PYPI-012, Q-PYPI-64).
+	CodePyPIPageStale = "pypi_page_stale"
 	// CodeAttestationInvalid: attestation_invalid (Invalid), an upload's PEP 740 attestation that is no attestation object or does not
 	// verify against the uploaded file, the uploading CI job or the trust roots of the repository's scope (R-PYPI-026).
 	CodeAttestationInvalid = "attestation_invalid"
@@ -1695,6 +1698,7 @@ var registry = []CodeInfo{
 	{CodeDigestMismatch, Invalid, "Digest mismatch", "A digest the upload announced (sha256_digest or md5_digest) is not the digest of the bytes received. Nothing was stored; upload the file again."},
 	{CodeDigestRequired, Invalid, "Digest required", "The upload announces neither sha256_digest nor md5_digest, so the bytes cannot be checked against what the client built. Send sha256_digest, the hexadecimal SHA-256 of the file, with it."},
 	{CodePyPIFileExists, Conflict, "PyPI file exists", "A file of this name is stored, or was stored and deleted, with other bytes. A file never changes: publish a new version, or a new build number of a wheel, to replace it."},
+	{CodePyPIPageStale, UpstreamFailed, "PyPI project page stale", "The release is copied out of a remote repository whose stored page of the project is older than the remote's metadata period (cache.metadataTtlSeconds), and the upstream did not renew it: it did not answer in time, answered with an error, or the remote is offline. Whether the upstream yanked the release since is not known, so it is not copied: copy it again once the upstream answers."},
 	{CodeAttestationInvalid, Invalid, "Attestation invalid", "An attestation of the upload is not a PEP 740 attestation object, names another file or digest, was not made by the CI job that uploads, or does not verify against the Sigstore trust roots of the repository's scope; attestations are taken only from the upload of a GitHub or GitLab CI job. The detail names the attestation and what failed. Nothing was stored."},
 	{CodeAttestationsTooLarge, TooLarge, "Attestations too large", "The upload's field attestations is longer than 256 KiB. An upload carries at most 8 attestations of together 256 KiB. Nothing was stored."},
 	{CodeInvalidChart, Invalid, "Invalid chart", "The archive is not a chart Quader stores: not a gzip-compressed tar with one top directory, no Chart.yaml at the chart's root, an entry beyond its bound or outside the archive, a Chart.yaml or requirements.yaml that Helm's validation refuses, or a file name other than <name>-<version>.tgz of its Chart.yaml. The detail names the file and the field. Nothing was stored."},

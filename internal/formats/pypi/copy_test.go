@@ -5,7 +5,9 @@ import (
 	"io"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -33,14 +35,26 @@ func copyPyPI(t *testing.T, src, dst *formattest.Host, project, version string, 
 // copyFrom is copyPyPI with the source repository named by ref: a source of another class than its host's.
 func copyFrom(t *testing.T, src *formattest.Host, ref formats.RepoRef, dst *formattest.Host, project, version string, skip ...string) error {
 	t.Helper()
+	return copyWith(t, New(), src, ref, dst, project, version, skip...)
+}
+
+// copyWith is copyFrom with the closure named by f. A closure that refuses an item copies nothing and answers its refusal, as the
+// platform reports the version refused.
+func copyWith(t *testing.T, f *Format, src *formattest.Host, ref formats.RepoRef, dst *formattest.Host, project, version string, skip ...string) error {
+	t.Helper()
 	ctx := context.Background()
 	sp, sv, ok := src.VersionRows(project, version)
 	if !ok {
 		t.Fatalf("the source holds no %s %s", project, version)
 	}
-	closure, err := New().VersionClosure(ctx, src, ref, formats.CopyVersion{Package: project, Version: version, TargetPackage: project, TargetVersion: version})
+	closure, err := f.VersionClosure(ctx, src, ref, formats.CopyVersion{Package: project, Version: version, TargetPackage: project, TargetVersion: version})
 	if err != nil {
 		return err
+	}
+	for _, c := range closure {
+		if c.Refusal != nil {
+			return c.Refusal
+		}
 	}
 	ev := formats.CopyEvent{
 		Source: ref, Target: dst.Ref(), Package: project, Version: version, TargetPackage: project, TargetVersion: version,
@@ -180,58 +194,80 @@ func TestR_PYPI_012_ACopiedReleaseKeepsItsFilesCompanionsAndYank(t *testing.T) {
 	}
 }
 
+// storePage stores the remote's page of six, validated age ago, whose release 1.17.0 is yanked or not, and leaves the wheel's core
+// metadata unheld.
+func storePage(tw *twin, repoID int64, yanked bool, age time.Duration) {
+	pg := index.Page{Name: "six", Files: []index.File{
+		{Filename: sixWheel, URL: index.FileURL("six", sixWheel), Yanked: yanked, YankReason: "broken on 3.13"},
+		{Filename: sixSdist, URL: index.FileURL("six", sixSdist), Yanked: yanked},
+		{Filename: "six-1.16.0.tar.gz", URL: index.FileURL("six", "six-1.16.0.tar.gz"), Yanked: true, YankReason: "another release"},
+	}}
+	k := fileKey{repo: repoID, filename: pagePath("six").Path}
+	tw.mu.Lock()
+	tw.pages[k] = pg.Render(index.JSON)
+	tw.pageAt[k] = tw.clock.Add(-age)
+	tw.unheld[MetadataPath("six", sixWheel)] = true
+	tw.mu.Unlock()
+}
+
+// remoteSource is a source host holding six 1.17.0, a wheel and an sdist, with its reference as a remote's, and a local target.
+func remoteSource(t *testing.T) (src, dst *formattest.Host, ref formats.RepoRef) {
+	t.Helper()
+	src, dst = copyHosts()
+	for _, s := range []func(*formattest.Host) error{wheel("six", "1.17.0"), sdist("six", "1.17.0")} {
+		if err := s(src); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ref = src.Ref()
+	ref.Class = catalog.Remote
+	return src, dst, ref
+}
+
 // TestR_PYPI_012_ACopyOutOfARemoteTakesTheUpstreamsYankAndCoreMetadata: a release copied out of a remote is yanked as the remote's
-// stored page lists it, with the first reason a copied file names, after the closure renewed that page through the remote's upstream;
-// the core metadata of a wheel the remote has not stored is fetched for the copy and announced in the target. A page whose upstream
-// lifted the yank yanks nothing, and a remote whose upstream cannot be asked copies what it holds (Q-PYPI-61, Q-PYPI-62). Milliseconds;
-// the in-memory twin with a fake upstream, files of a few hundred bytes.
+// stored page lists it, with the first reason a copied file names; a page past its 600 s is renewed through the remote's upstream first,
+// a page within them is read without a request; the core metadata of a wheel the remote has not stored is fetched for the copy and
+// announced in the target. A page whose upstream lifted the yank yanks nothing; a remote whose upstream cannot be asked copies a page
+// within its period without the core metadata and refuses one past it with pypi_page_stale (Q-PYPI-61, Q-PYPI-62, Q-PYPI-64).
+// Milliseconds; the in-memory twin with a fake upstream, files of a few hundred bytes.
 func TestR_PYPI_012_ACopyOutOfARemoteTakesTheUpstreamsYankAndCoreMetadata(t *testing.T) {
-	stored := func(tw *twin, repoID int64, yanked bool) {
-		pg := index.Page{Name: "six", Files: []index.File{
-			{Filename: sixWheel, URL: index.FileURL("six", sixWheel), Yanked: yanked, YankReason: "broken on 3.13"},
-			{Filename: sixSdist, URL: index.FileURL("six", sixSdist), Yanked: yanked},
-			{Filename: "six-1.16.0.tar.gz", URL: index.FileURL("six", "six-1.16.0.tar.gz"), Yanked: true, YankReason: "another release"},
-		}}
-		tw.mu.Lock()
-		tw.pages[fileKey{repo: repoID, filename: pagePath("six").Path}] = pg.Render(index.JSON)
-		tw.unheld[MetadataPath("six", sixWheel)] = true
-		tw.mu.Unlock()
-	}
-	remote := func(h *formattest.Host) formats.RepoRef {
-		ref := h.Ref()
-		ref.Class = catalog.Remote
-		return ref
-	}
+	renewed := []string{"document simple/six", "artifact " + MetadataPath("six", sixWheel)}
 	for _, c := range []struct {
 		name               string
 		yanked, upstream   bool
+		age                time.Duration
 		wantYank, wantMeta any
 		wantAsked          []string
+		wantCode           string
 	}{
 		{
-			name: "yanked upstream, core metadata fetched", yanked: true, upstream: true, wantYank: "broken on 3.13", wantMeta: true,
-			wantAsked: []string{"document simple/six", "artifact " + MetadataPath("six", sixWheel)},
+			name: "a stale page renewed, yanked upstream, core metadata fetched", yanked: true, upstream: true, age: 601 * time.Second,
+			wantYank: "broken on 3.13", wantMeta: true, wantAsked: renewed,
 		},
+		{name: "the yank lifted upstream", upstream: true, age: 601 * time.Second, wantYank: false, wantMeta: true, wantAsked: renewed},
 		{
-			name: "the yank lifted upstream", upstream: true, wantYank: false, wantMeta: true,
-			wantAsked: []string{"document simple/six", "artifact " + MetadataPath("six", sixWheel)},
+			name: "a page within its period is read without a request", yanked: true, upstream: true, age: 10 * time.Second,
+			wantYank: "broken on 3.13", wantMeta: true, wantAsked: renewed[1:],
 		},
-		{name: "no upstream: the stored page, no core metadata", yanked: true, wantYank: "broken on 3.13", wantMeta: false},
+		{name: "no upstream: a page within its period, no core metadata", yanked: true, age: 10 * time.Second, wantYank: "broken on 3.13", wantMeta: false},
+		{name: "no upstream: a page past its period refuses", yanked: true, age: 601 * time.Second, wantCode: errs.CodePyPIPageStale},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			src, dst := copyHosts()
-			for _, s := range []func(*formattest.Host) error{wheel("six", "1.17.0"), sdist("six", "1.17.0")} {
-				if err := s(src); err != nil {
-					t.Fatal(err)
-				}
-			}
+			src, dst, ref := remoteSource(t)
 			tw := twinOf(src)
-			stored(tw, src.Ref().ID, c.yanked)
+			storePage(tw, src.Ref().ID, c.yanked, c.age)
 			up := &fakeUpstream{tw: tw}
 			if c.upstream {
 				tw.upstream = up
 			}
-			if err := copyFrom(t, src, remote(src), dst, "six", "1.17"); err != nil {
+			err := copyFrom(t, src, ref, dst, "six", "1.17")
+			if c.wantCode != "" {
+				if e, ok := errs.As(err); !ok || e.Code != c.wantCode {
+					t.Fatalf("the copy: %v, want %s", err, c.wantCode)
+				}
+				return
+			}
+			if err != nil {
 				t.Fatalf("the copy: %v", err)
 			}
 			page := jsonPage(t, dst, "six")
@@ -244,4 +280,58 @@ func TestR_PYPI_012_ACopyOutOfARemoteTakesTheUpstreamsYankAndCoreMetadata(t *tes
 			}
 		})
 	}
+}
+
+// TestR_PYPI_012_ACopyOutOfARemoteWhoseUpstreamDoesNotAnswerRefusesAStalePage: an upstream that never answers, the closure's bound set
+// to 50 ms. A page stored 601 s ago, past the remote's 600 s, is asked for, not renewed, and the release is refused with
+// pypi_page_stale for each of its files, nothing copied; a page of 10 s is read as it stands and the release is copied with its yank,
+// the wheel's core metadata, asked for and not answered, not announced (Q-PYPI-64). About 150 ms; the in-memory twin, files of a few
+// hundred bytes.
+func TestR_PYPI_012_ACopyOutOfARemoteWhoseUpstreamDoesNotAnswerRefusesAStalePage(t *testing.T) {
+	f := New()
+	f.closureFetch = 50 * time.Millisecond
+	t.Run("a page of 601 s refuses", func(t *testing.T) {
+		src, dst, ref := remoteSource(t)
+		tw := twinOf(src)
+		storePage(tw, src.Ref().ID, true, 601*time.Second)
+		tw.upstream = &fakeUpstream{tw: tw, silent: true}
+		closure, err := f.VersionClosure(context.Background(), src, ref, formats.CopyVersion{Package: "six", Version: "1.17", TargetPackage: "six", TargetVersion: "1.17"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(closure) != 2 {
+			t.Fatalf("the closure: %+v, want the wheel and the sdist", closure)
+		}
+		for _, c := range closure {
+			if e, ok := errs.As(c.Refusal); !ok || e.Code != errs.CodePyPIPageStale || e.Kind != errs.UpstreamFailed ||
+				!strings.Contains(e.Detail, "six") || !strings.Contains(e.Detail, "1.17") {
+				t.Errorf("%s: refusal %v, want pypi_page_stale naming six 1.17", c.Source, c.Refusal)
+			}
+		}
+		if !slices.Equal(tw.upstream.asked, []string{"document simple/six"}) {
+			t.Errorf("the upstream was asked %q, want the page", tw.upstream.asked)
+		}
+		if err := copyWith(t, f, src, ref, dst, "six", "1.17"); err == nil {
+			t.Error("the copy went through")
+		}
+		if n := len(dst.LiveItems("")); n != 0 {
+			t.Errorf("the target holds %d items", n)
+		}
+	})
+	t.Run("a page of 10 s copies", func(t *testing.T) {
+		src, dst, ref := remoteSource(t)
+		tw := twinOf(src)
+		storePage(tw, src.Ref().ID, true, 10*time.Second)
+		tw.upstream = &fakeUpstream{tw: tw, silent: true}
+		if err := copyWith(t, f, src, ref, dst, "six", "1.17"); err != nil {
+			t.Fatalf("the copy: %v", err)
+		}
+		page := jsonPage(t, dst, "six")
+		if len(page.Files) != 2 || page.Files[0]["yanked"] != "broken on 3.13" || page.Files[0]["core-metadata"] != nil {
+			t.Errorf("the target's page: %+v", page.Files)
+		}
+		if !slices.Equal(tw.upstream.asked, []string{"artifact " + MetadataPath("six", sixWheel)}) {
+			t.Errorf("the upstream was asked %q, want the core metadata alone", tw.upstream.asked)
+		}
+	})
 }

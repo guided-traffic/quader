@@ -80,3 +80,14 @@ type Published struct {
 
 // ShadowPair names a virtual repository and its remote member, both "<project>/<key>".
 type ShadowPair struct{ Virtual, Remote string }
+
+// PageState is what a remote's stored project page says of its currency, on the database clock (formats/pypi.md R-PYPI-012, Q-PYPI-64).
+type PageState struct {
+	// Stored is false when the remote stores no page of the project.
+	Stored bool
+	// Current is a page within the period its entry records (the remote's cache.metadataTtlSeconds at its validation), or one the
+	// upstream deleted, which the engine serves without asking again (R-REPO-029).
+	Current bool
+	// ValidatedAt is when the upstream last confirmed the page.
+	ValidatedAt time.Time
+}

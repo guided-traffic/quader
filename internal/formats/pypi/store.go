@@ -55,6 +55,9 @@ type Store interface {
 	// StoredPage reads in tx the project page a remote stores at path, verified against its digest; found is false for a page that is
 	// not stored or is larger than limit, and on a replica without the blob store.
 	StoredPage(ctx context.Context, tx formats.Tx, repoID int64, path string, limit int64) (doc []byte, found bool, err error)
+	// StoredPageState says whether the project page a remote stores at path is current, on the database clock, and when the upstream
+	// last validated it (Q-PYPI-64); a page that is not stored is the zero state.
+	StoredPageState(ctx context.Context, repoID int64, path string) (rows.PageState, error)
 	// BackgroundUpstream is a remote's upstream for background requests (Host.BackgroundUpstream, Q-REPO-272): its egress rules, its
 	// offline switch and its background share apply. A replica that asks no upstream answers an error.
 	BackgroundUpstream(ctx context.Context, repoID int64) (discover.Upstream, error)

@@ -438,6 +438,34 @@ func (q *Queries) PyPIRemotePage(ctx context.Context, arg PyPIRemotePageParams) 
 	return i, err
 }
 
+const pyPIRemotePageState = `-- name: PyPIRemotePageState :one
+SELECT (e.expires_at > clock_timestamp() OR e.upstream_gone_at IS NOT NULL)::boolean AS current,
+       (extract(epoch FROM e.validated_at) * 1000000)::bigint AS validated_us
+  FROM remote_cache_entries e
+ WHERE e.repo_id = $1::bigint AND e.path = $2::text AND e.variant = '' AND e.kind = 'metadata'
+`
+
+type PyPIRemotePageStateParams struct {
+	RepoID int64
+	Path   string
+}
+
+type PyPIRemotePageStateRow struct {
+	Current     bool
+	ValidatedUs int64
+}
+
+// Whether the project page a remote stores at simple/<project> is current, on the database clock (formats/pypi.md R-PYPI-012,
+// Q-PYPI-64): within the period its expires_at records (cache.metadataTtlSeconds at its validation, shortened by an invalidation), or
+// marked deleted upstream, which the engine serves without asking again (R-REPO-029); and when it was last validated. No row: none is
+// stored.
+func (q *Queries) PyPIRemotePageState(ctx context.Context, arg PyPIRemotePageStateParams) (PyPIRemotePageStateRow, error) {
+	row := q.db.QueryRow(ctx, pyPIRemotePageState, arg.RepoID, arg.Path)
+	var i PyPIRemotePageStateRow
+	err := row.Scan(&i.Current, &i.ValidatedUs)
+	return i, err
+}
+
 const pyPIRemoveFile = `-- name: PyPIRemoveFile :many
 UPDATE pypi_files
    SET state = $1::text, removed_at = COALESCE(removed_at, now())

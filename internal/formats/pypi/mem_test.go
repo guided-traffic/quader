@@ -38,12 +38,17 @@ type twin struct {
 	yankLog   []rows.YankChange
 	fetches   []fetchQueued
 	clock     time.Time
-	// pages are the project pages a remote stores, by repository and path; unheld the companions a remote has not stored although its
-	// row names their digest; upstream the remote's upstream, nil for none (a copy out of a remote, Q-PYPI-61, Q-PYPI-62).
+	// pages are the project pages a remote stores, by repository and path, validated at pageAt and current for pageTTL after it on the
+	// twin's clock; unheld the companions a remote has not stored although its row names their digest; upstream the remote's upstream,
+	// nil for none (a copy out of a remote, Q-PYPI-61, Q-PYPI-62, Q-PYPI-64).
 	pages    map[fileKey][]byte
+	pageAt   map[fileKey]time.Time
 	unheld   map[string]bool
 	upstream *fakeUpstream
 }
+
+// pageTTL is the period of a remote's stored page in the twin: PyPI's default of cache.metadataTtlSeconds.
+const pageTTL = 600 * time.Second
 
 var _ Store = (*twin)(nil)
 
@@ -70,7 +75,7 @@ type fetchQueued struct {
 func newTwin() *twin {
 	return &twin{
 		files: map[fileKey]rows.File{}, yanks: map[int64]string{}, clock: time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC),
-		pages: map[fileKey][]byte{}, unheld: map[string]bool{},
+		pages: map[fileKey][]byte{}, pageAt: map[fileKey]time.Time{}, unheld: map[string]bool{},
 	}
 }
 
@@ -80,6 +85,18 @@ func (t *twin) StoredPage(_ context.Context, _ formats.Tx, repoID int64, path st
 	defer t.mu.Unlock()
 	doc, ok := t.pages[fileKey{repo: repoID, filename: path}]
 	return doc, ok && int64(len(doc)) <= limit, nil
+}
+
+// StoredPageState answers whether the page at path is within pageTTL of its validation on the twin's clock.
+func (t *twin) StoredPageState(_ context.Context, repoID int64, path string) (rows.PageState, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	k := fileKey{repo: repoID, filename: path}
+	if _, ok := t.pages[k]; !ok {
+		return rows.PageState{}, nil
+	}
+	at := t.pageAt[k]
+	return rows.PageState{Stored: true, Current: t.clock.Before(at.Add(pageTTL)), ValidatedAt: at}, nil
 }
 
 // BackgroundUpstream answers the fake upstream, an error without one.
@@ -92,11 +109,13 @@ func (t *twin) BackgroundUpstream(context.Context, int64) (discover.Upstream, er
 	return t.upstream, nil
 }
 
-// fakeUpstream is a remote's upstream as a copy asks it: it records the documents and artifacts asked, and an artifact it fills is
-// stored (its path leaves the twin's unheld).
+// fakeUpstream is a remote's upstream as a copy asks it: it records the documents and artifacts asked, a page it is asked for is
+// validated now, and an artifact it fills is stored (its path leaves the twin's unheld). A silent one never answers: each request waits
+// for the end of its context.
 type fakeUpstream struct {
-	tw    *twin
-	asked []string
+	tw     *twin
+	asked  []string
+	silent bool
 }
 
 func (u *fakeUpstream) Base() *url.URL            { return &url.URL{Scheme: "https", Host: "pypi.localhost"} }
@@ -105,19 +124,40 @@ func (u *fakeUpstream) Get(context.Context, *url.URL, string, int64) (*discover.
 	return nil, errors.New("not asked")
 }
 
-func (u *fakeUpstream) Document(_ context.Context, path, _ string) ([]byte, bool, error) {
+func (u *fakeUpstream) Document(ctx context.Context, path, _ string) ([]byte, bool, error) {
+	if err := u.ask(ctx, "document "+path); err != nil {
+		return nil, false, err
+	}
 	u.tw.mu.Lock()
 	defer u.tw.mu.Unlock()
-	u.asked = append(u.asked, "document "+path)
+	for k := range u.tw.pages {
+		if k.filename == path {
+			u.tw.pageAt[k] = u.tw.clock
+		}
+	}
 	return nil, true, nil
 }
 
-func (u *fakeUpstream) Artifact(_ context.Context, path string, _ int64) ([]byte, bool, error) {
+func (u *fakeUpstream) Artifact(ctx context.Context, path string, _ int64) ([]byte, bool, error) {
+	if err := u.ask(ctx, "artifact "+path); err != nil {
+		return nil, false, err
+	}
 	u.tw.mu.Lock()
 	defer u.tw.mu.Unlock()
-	u.asked = append(u.asked, "artifact "+path)
 	delete(u.tw.unheld, path)
 	return nil, true, nil
+}
+
+// ask records a request; a silent upstream then waits for the end of ctx and answers its error.
+func (u *fakeUpstream) ask(ctx context.Context, what string) error {
+	u.tw.mu.Lock()
+	u.asked = append(u.asked, what)
+	u.tw.mu.Unlock()
+	if !u.silent {
+		return nil
+	}
+	<-ctx.Done()
+	return ctx.Err()
 }
 
 func (t *twin) File(_ context.Context, _ formats.Tx, repoID int64, project, filename string) (rows.File, bool, error) {

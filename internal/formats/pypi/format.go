@@ -18,6 +18,7 @@ import (
 	"context"
 	"net/http"
 	"reflect"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -35,6 +36,8 @@ const Layout = "pypi"
 type Format struct {
 	formats.Base
 	routes []formats.Route
+	// closureFetch bounds the requests a copy out of a remote asks its upstream; zero is closureFetchTimeout (copy.go).
+	closureFetch time.Duration
 }
 
 var _ formats.Format = (*Format)(nil)

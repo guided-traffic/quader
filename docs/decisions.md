@@ -8439,9 +8439,10 @@ H-3544; [architecture.md](spec/architecture.md) R-ARCH-008; [api-and-ui.md](spec
 
 **Status:** Decided by the development agent on 2026-12-15 while building SW-9
 ([Q-PYPI-61](spec/formats/pypi.md#q-pypi-61--a-copy-out-of-a-remote-reads-the-upstreams-yank-from-the-page-it-renews-at-the-copy),
-[Q-PYPI-62](spec/formats/pypi.md#q-pypi-62--a-copy-out-of-a-remote-fetches-the-core-metadata-of-a-wheel-the-remote-has-not-stored)) — it
-stands until the owner objects. Built: `renewRemote` and `sourceYank` of [pypi/copy.go](../internal/formats/pypi/copy.go), `StoredPage`
-and `BackgroundUpstream` of [formatdata/pypi/remote_copy.go](../internal/formatdata/pypi/remote_copy.go), `pypiBackground` of
+[Q-PYPI-62](spec/formats/pypi.md#q-pypi-62--a-copy-out-of-a-remote-fetches-the-core-metadata-of-a-wheel-the-remote-has-not-stored),
+[Q-PYPI-64](spec/formats/pypi.md#q-pypi-64--a-copy-out-of-a-remote-refuses-a-release-whose-page-the-upstream-did-not-renew), LO-44) — it
+stands until the owner objects. Built: `renewRemote` and `sourceYank` of [pypi/copy.go](../internal/formats/pypi/copy.go), `StoredPage`,
+`StoredPageState` and `BackgroundUpstream` of [formatdata/pypi/remote_copy.go](../internal/formatdata/pypi/remote_copy.go), `pypiBackground` of
 [app/wire_formats.go](../internal/app/wire_formats.go).
 
 **Context.** A copy links the blobs the source holds and writes none (ADR-480); a closure names only what the source holds, and an OCI
@@ -8449,10 +8450,11 @@ remote refuses an image part it has not cached (Q-OCI-336). A PyPI remote's yank
 the yank stands on the page the remote stores, and the `.metadata` is stored only once a client asked for it. A copy that read the
 remote's rows alone lost both (H-3543, H-3544).
 
-**Decision.** PyPI's closure out of a remote renews the project's page through the engine's freshness and fetches each missing
-`.metadata` through `Host.BackgroundUpstream` (Q-REPO-272), the road a download ahead takes: the remote's egress rules, offline switch,
-background share and the page's digest apply, and the remote keeps what was fetched. The work is bounded to 30 s, and every failure costs
-the copy only what it would have fetched. The copier reads the yank from the stored page in the copy's transaction. The upstream reaches
+**Decision.** PyPI's closure out of a remote renews the project's page when it is past its period (the remote's
+`cache.metadataTtlSeconds`) and fetches each missing `.metadata` through `Host.BackgroundUpstream` (Q-REPO-272), the road a download ahead
+takes: the remote's egress rules, offline switch, background share and the page's digest apply, and the remote keeps what was fetched. The
+work is bounded to 30 s. A page still past its period then refuses the release with `pypi_page_stale` (Q-PYPI-64); a missing `.metadata`
+costs the copy only itself. The copier reads the yank from the stored page in the copy's transaction. The upstream reaches
 the format through its data port, as the Terraform and Debian jobs' does; the format contract is unchanged.
 
 ```mermaid
@@ -8462,17 +8464,19 @@ sequenceDiagram
     participant E as remote engine
     participant U as upstream
     C->>F: VersionClosure(remote, six 1.17)
-    F->>E: Document(simple/six) (fresh: no request)
-    E-->>U: revalidate when stale
+    F->>E: Document(simple/six), only when past its period
+    E-->>U: revalidate
     F->>E: Artifact(<wheel>.metadata), per wheel the remote lacks
     E->>U: GET, held to the page's digest
+    Note over F: page still past its period: refused, pypi_page_stale
     F-->>C: files + companions now held
     C->>F: OnItemsCopied: yank from the stored page
 ```
 
 **Consequences.** A promotion out of a remote resolves from `.metadata` and is yanked as on pypi.org; the remote also serves the fetched
-`.metadata` later without its upstream. A copy may take up to 30 s longer while the upstream is slow, and takes the last stored page
-when it does not answer (H-3683). Another format whose copy needs what only its upstream says may take the same road.
+`.metadata` later without its upstream. A copy may take up to 30 s longer while the upstream is slow; while it does not answer, a release
+whose page is within its period is copied without the `.metadata` the remote lacks (H-3770), and one whose page is past it is refused.
+Another format whose copy needs what only its upstream says may take the same road.
 
 **Alternatives considered.** Recording the upstream's yank on the remote's version rows at each page fill: a write per fill, and a
 version stored after its page's fill has none until the next. Extracting `METADATA` from the stored wheel: ranged reads of a blob and a
@@ -8480,7 +8484,7 @@ blob written by the copy. Storing the wheel's `METADATA` as the `.metadata` at t
 does not have, and bytes that are Quader's, not the upstream's. A method of the format contract for the copy's upstream: one format needs
 it, and the data port already carries a background upstream for other formats.
 
-**Spec:** [formats/pypi.md](spec/formats/pypi.md) R-PYPI-012, Q-PYPI-61, Q-PYPI-62, H-3543, H-3544, H-3683;
+**Spec:** [formats/pypi.md](spec/formats/pypi.md) R-PYPI-012, Q-PYPI-61, Q-PYPI-62, Q-PYPI-64, H-3543, H-3544, H-3770;
 [storage.md](spec/storage.md) R-STOR-119.
 
 ### ADR-595 · A PyPI remote records its upstream's yank on its version rows at each fill
@@ -17709,10 +17713,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PYPI
 
-46 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
+47 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
 
 <details>
-<summary>Q-PYPI: 46 questions</summary>
+<summary>Q-PYPI: 47 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17762,6 +17766,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PYPI-61](spec/formats/pypi.md#q-pypi-61--a-copy-out-of-a-remote-reads-the-upstreams-yank-from-the-page-it-renews-at-the-copy) | A copy out of a remote reads the upstream's yank from the page it renews at the copy | Decided by the development agent on 2026-12-15 while building SW-9 | (a) The copy reads the remote's stored page, renewed by the closure through the engine's freshness | [ADR-580](#adr-580--a-copy-out-of-a-pypi-remote-asks-the-remotes-upstream-for-what-the-copy-needs-and-the-remote-lacks), [ADR-595](#adr-595--a-pypi-remote-records-its-upstreams-yank-on-its-version-rows-at-each-fill) |
 | [Q-PYPI-62](spec/formats/pypi.md#q-pypi-62--a-copy-out-of-a-remote-fetches-the-core-metadata-of-a-wheel-the-remote-has-not-stored) | A copy out of a remote fetches the core metadata of a wheel the remote has not stored | Decided by the development agent on 2026-12-15 while building SW-9 | (a) The closure fetches each missing `.metadata` through the remote's upstream, as a download ahead does, before it names the companions | [ADR-580](#adr-580--a-copy-out-of-a-pypi-remote-asks-the-remotes-upstream-for-what-the-copy-needs-and-the-remote-lacks) |
 | [Q-PYPI-63](spec/formats/pypi.md#q-pypi-63--a-remote-records-its-upstreams-yank-at-each-fill) | A remote records its upstream's yank at each fill | Decided by the development agent on 2026-12-15 while building SW-30 | (a) The page's fill writes the yanks of the held versions into `pypi_yanks`; the fill of a version's first file reads the stored page | [ADR-595](#adr-595--a-pypi-remote-records-its-upstreams-yank-on-its-version-rows-at-each-fill) |
+| [Q-PYPI-64](spec/formats/pypi.md#q-pypi-64--a-copy-out-of-a-remote-refuses-a-release-whose-page-the-upstream-did-not-renew) | A copy out of a remote refuses a release whose page the upstream did not renew | Decided by the development agent on 2026-12-15 while building LO-44 | (a) A page past its period that the copy could not renew refuses each file of the release with `pypi_page_stale`; the period is the entry's `expires_at` | [ADR-580](#adr-580--a-copy-out-of-a-pypi-remote-asks-the-remotes-upstream-for-what-the-copy-needs-and-the-remote-lacks) |
 
 </details>
 

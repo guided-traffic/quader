@@ -3,8 +3,10 @@ package pypi
 import (
 	"context"
 	"io"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/pypi/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -62,4 +64,21 @@ func (s *Store) StoredPage(ctx context.Context, tx meta.Tx, repoID int64, path s
 		return nil, false, err
 	}
 	return doc, int64(len(doc)) <= limit, nil
+}
+
+// StoredPageState implements the port: whether the project page a remote stores at path is current on the database clock, and when it
+// was last validated (Q-PYPI-64).
+func (s *Store) StoredPageState(ctx context.Context, repoID int64, path string) (rows.PageState, error) {
+	var r q.PyPIRemotePageStateRow
+	err := s.run(ctx, nil, func(qs *q.Queries) (err error) {
+		r, err = qs.PyPIRemotePageState(ctx, q.PyPIRemotePageStateParams{RepoID: repoID, Path: path})
+		return err
+	})
+	switch {
+	case postgres.IsNoRows(err):
+		return rows.PageState{}, nil
+	case err != nil:
+		return rows.PageState{}, err
+	}
+	return rows.PageState{Stored: true, Current: r.Current, ValidatedAt: time.UnixMicro(r.ValidatedUs).UTC()}, nil
 }

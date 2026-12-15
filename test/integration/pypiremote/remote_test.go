@@ -173,6 +173,10 @@ func TestR_PYPI_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 		upstreamUnyank(t, e, eight)
 	})
 
+	t.Run("R-PYPI-012 a copy out of the offline remote refuses a release whose page is past its period", func(t *testing.T) {
+		copyOffline(t, e)
+	})
+
 	t.Run("R-BAK-008 the purger empties the remote's cache", func(t *testing.T) {
 		purgeAndRefetch(t, e, "py-remote", "six", whl16.Name)
 	})

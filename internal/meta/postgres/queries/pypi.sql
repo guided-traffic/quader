@@ -138,6 +138,16 @@ LEFT JOIN blobs b ON b.sha256 = f.core_metadata_sha256
 WHERE pv.id = ANY(sqlc.arg(ids)::bigint[])
   AND ((f.kind = 'wheel' AND b.size BETWEEN 1 AND sqlc.arg(max_metadata)::bigint) OR (f.kind = 'sdist' AND f.filename LIKE '%.tar.gz'));
 
+-- name: PyPIRemotePageState :one
+-- Whether the project page a remote stores at simple/<project> is current, on the database clock (formats/pypi.md R-PYPI-012,
+-- Q-PYPI-64): within the period its expires_at records (cache.metadataTtlSeconds at its validation, shortened by an invalidation), or
+-- marked deleted upstream, which the engine serves without asking again (R-REPO-029); and when it was last validated. No row: none is
+-- stored.
+SELECT (e.expires_at > clock_timestamp() OR e.upstream_gone_at IS NOT NULL)::boolean AS current,
+       (extract(epoch FROM e.validated_at) * 1000000)::bigint AS validated_us
+  FROM remote_cache_entries e
+ WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.path = sqlc.arg(path)::text AND e.variant = '' AND e.kind = 'metadata';
+
 -- name: PyPIRemotePage :one
 -- The project page a remote stores (formats/pypi.md R-PYPI-013): the blob of the stored metadata entry at simple/<project> and its size,
 -- which a copy out of the remote reads the upstream's yank from (R-PYPI-012, Q-PYPI-61). No row: none is stored.

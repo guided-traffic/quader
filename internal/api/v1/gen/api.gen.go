@@ -2247,6 +2247,7 @@ const (
 	CopyCodeOllamaReferenced          CopyCode = "ollama_referenced"
 	CopyCodePackageOwnedByOtherOwner  CopyCode = "package_owned_by_other_owner"
 	CopyCodePypiFileExists            CopyCode = "pypi_file_exists"
+	CopyCodePypiPageStale             CopyCode = "pypi_page_stale"
 	CopyCodeQuotaExceeded             CopyCode = "quota_exceeded"
 	CopyCodeRenameNotSupported        CopyCode = "rename_not_supported"
 	CopyCodeShadowCheckUnavailable    CopyCode = "shadow_check_unavailable"
@@ -2349,6 +2350,8 @@ func (e CopyCode) Valid() bool {
 	case CopyCodePackageOwnedByOtherOwner:
 		return true
 	case CopyCodePypiFileExists:
+		return true
+	case CopyCodePypiPageStale:
 		return true
 	case CopyCodeQuotaExceeded:
 		return true

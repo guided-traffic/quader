@@ -35739,9 +35739,17 @@
         <source>The target holds a file of this name with other content, or held it.</source>
       </segment>
     </unit>
-    <unit id="copy.refusal.terraform-version-deleted">
+    <unit id="copy.refusal.pypi-page-stale">
       <notes>
         <note category="location">src/app/features/repositories/content/copy-model.ts:218</note>
+      </notes>
+      <segment>
+        <source>The upstream did not answer, so whether it yanked this release since is not known; copy it again once it answers.</source>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.terraform-version-deleted">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:219</note>
       </notes>
       <segment>
         <source>This module or provider version was deleted in the target; its number is never taken again.</source>
@@ -35749,7 +35757,7 @@
     </unit>
     <unit id="copy.refusal.terraform-version-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:219</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:220</note>
       </notes>
       <segment>
         <source>The target holds this version with other files.</source>
@@ -35757,7 +35765,7 @@
     </unit>
     <unit id="copy.refusal.other">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:226</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:227</note>
       </notes>
       <segment>
         <source>The target refused it.</source>
