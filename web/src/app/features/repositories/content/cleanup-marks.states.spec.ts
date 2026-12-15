@@ -26,6 +26,7 @@ const timed: Item['cleanup'] = {
   markId: '0193f000-0000-7000-8000-0000000000c1',
   rule: 'nightly-builds-older-than-30-days',
   scope: 'repository',
+  repository: `${PROJECT}/${KEY}`,
   markedAt: '2026-12-01T02:30:00Z',
   executeAt: '2026-12-15T02:30:00Z',
 };
@@ -82,7 +83,7 @@ async function versionRepositories(): Promise<void> {
                     arrivedBy: 'fetch',
                     available: true,
                     badge: false,
-                    cleanup: timed,
+                    cleanup: { ...timed, repository: 'web/npm-registry-cache-with-a-long-name' },
                   },
                   { key: 'web/npm', class: 'virtual', publishedAt: '2026-11-01T00:00:00.000Z', arrivedBy: 'upload', available: true, badge: false },
                 ] as never,

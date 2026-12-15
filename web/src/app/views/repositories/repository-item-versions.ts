@@ -82,7 +82,7 @@ export const OPENED_OTHER_TAGS = 4;
                 [limit]="otherTags"
                 [signatures]="v.signatures ?? null"
               />
-              <quader-cleanup-badge [cleanup]="v.cleanup" [repositories]="v.repositories" [changed]="kept" [compact]="true" />
+              <quader-cleanup-badge [cleanup]="v.cleanup" [changed]="kept" [compact]="true" />
             } @else {
               <a [routerLink]="versionLink(v.version)" translate="no">{{ model() ? commitName(v.refs, v.committedAt, v.publishedAt, v.commitSummary) : v.version }}</a>
               @if (v.prerelease) {
@@ -90,7 +90,7 @@ export const OPENED_OTHER_TAGS = 4;
               }
               <quader-deprecation-mark [deprecation]="v.deprecation" [yanked]="v.yanked" [unlisted]="v.unlisted" />
               <!-- A cleanup rule scheduled it for deletion (storage.md R-STOR-041), with Keep for whoever may delete it. -->
-              <quader-cleanup-badge [cleanup]="v.cleanup" [repositories]="v.repositories" [changed]="kept" [compact]="true" />
+              <quader-cleanup-badge [cleanup]="v.cleanup" [changed]="kept" [compact]="true" />
             }
             <!-- Its size under it, muted, as on the package's page (H-2173): the size has no column of its own; a model's commit "held of
                  declared" while files of its listing are not stored (R-HF-014). An image's digest is a

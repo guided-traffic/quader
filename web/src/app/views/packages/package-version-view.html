@@ -32,10 +32,11 @@
         ><quader-signature-badge [state]="sig.state" [stale]="sig.stale"
       /></a>
     }
-    <!-- A cleanup rule scheduled the row the page describes for deletion (storage.md R-STOR-041): the time, and Keep for whoever may delete
-         it; another repository's mark stands beside it in Details › Repositories (Q-UI-2143). -->
+    <!-- A cleanup rule scheduled the row the page describes for deletion (storage.md R-STOR-041): the time, the rule's link and Keep,
+         each for whoever may in that row's repository (Q-UI-2153); another repository's mark stands beside it in Details › Repositories
+         (Q-UI-2143). -->
     @if (detail(); as d) {
-      <quader-cleanup-badge [cleanup]="d.cleanup" [repositories]="holders()" [changed]="kept" />
+      <quader-cleanup-badge [cleanup]="d.cleanup" [changed]="kept" />
     }
     <!-- A version of the ClamAV definitions says its state (R-UI-194): In use, Previous, Superseded, Files removed. -->
     @if (clamav()?.state; as st) {
@@ -1351,7 +1352,7 @@
                                head shows the mark of the row the page describes only (storage.md Q-STOR-798, Q-UI-2143). -->
                           @if (marksPerRepository() && r.cleanup; as mark) {
                             <span class="cleanup-mark"
-                              ><quader-cleanup-badge [cleanup]="mark" [repositories]="[r.key]" [changed]="kept" [compact]="true"
+                              ><quader-cleanup-badge [cleanup]="mark" [changed]="kept" [compact]="true"
                             /></span>
                           }
                         </th>

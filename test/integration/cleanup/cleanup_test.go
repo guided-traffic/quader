@@ -138,7 +138,7 @@ func num(v any) int64 {
 
 // TestR_STOR_041_PreviewMarkKeepExecute: one rule of a repository through its whole life. A preview selects and changes nothing, and
 // names the latest it matched but kept with both reasons, stored as the run's kept items and the report's cell (R-STOR-042, Q-STOR-790);
-// a run marks; a version's reads carry the mark; Keep removes it and the next run does not mark it again but names it kept for its
+// a run marks; a version's reads carry the mark, and so do the read and the folder of its tarball (Q-STOR-803); Keep removes it and the next run does not mark it again but names it kept for its
 // exception; a version downloaded after its mark is no longer selected and loses its mark at the execution, which deletes only what is
 // still marked and selected, through npm's own removal (the package document no longer lists it); the latest version is never touched.
 // Integration, about 4 s, 5 npm versions of a few hundred bytes.
@@ -222,8 +222,24 @@ func TestR_STOR_041_PreviewMarkKeepExecute(t *testing.T) {
 			t.Fatalf("%v", marks)
 		}
 		v := e.must(e.do("GET", "/api/v1/packages/"+view.ID("npm", "@acme/w")+"/versions/1.0.0", e.tokRead, nil), 200)
-		if c, _ := v["cleanup"].(map[string]any); c == nil || c["rule"] != "old-ones" || c["scheduled"] != true {
+		if c, _ := v["cleanup"].(map[string]any); c == nil || c["rule"] != "old-ones" || c["scheduled"] != true || c["repository"] != "it/npm-ci" {
 			t.Fatalf("the version's read: %v", v["cleanup"])
+		}
+		// A file of a marked version carries its version's mark with the version, in its read and in its folder, whose page asks once
+		// (storage.md Q-STOR-803, api-and-ui.md H-3689).
+		tgz := e.must(e.do("GET", "/api/v1/projects/it/repositories/npm-ci/items?path=@acme/w/-/w-1.0.0.tgz", e.tokRead, nil), 200)
+		if c, _ := tgz["cleanup"].(map[string]any); c == nil || c["rule"] != "old-ones" || c["repository"] != "it/npm-ci" ||
+			fmt.Sprint(c["version"]) != "map[format:npm key:@acme/w name:@acme/w version:1.0.0]" {
+			t.Fatalf("the tarball's read: %v", tgz["cleanup"])
+		}
+		marked := []string{}
+		for _, row := range e.must(e.do("GET", "/api/v1/projects/it/repositories/npm-ci/children?path=@acme/w/-", e.tokRead, nil), 200)["items"].([]any) {
+			if c, _ := row.(map[string]any)["cleanup"].(map[string]any); c != nil {
+				marked = append(marked, row.(map[string]any)["path"].(string)+" "+c["version"].(map[string]any)["version"].(string))
+			}
+		}
+		if !slices.Equal(marked, []string{"w-1.0.0.tgz 1.0.0", "w-1.1.0.tgz 1.1.0", "w-1.2.0.tgz 1.2.0", "w-1.3.0.tgz 1.3.0"}) {
+			t.Fatalf("the folder's marked rows: %v", marked)
 		}
 		var keep string
 		for _, m := range marks {

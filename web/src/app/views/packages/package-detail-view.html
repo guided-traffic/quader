@@ -100,7 +100,7 @@
                 [signatures]="v.signatures"
               />
               <!-- A cleanup rule scheduled the image's tag for deletion (storage.md R-STOR-041), with Keep for whoever may delete it. -->
-              <quader-cleanup-badge [cleanup]="v.cleanup" [repositories]="v.repositories" [changed]="kept" [compact]="true" />
+              <quader-cleanup-badge [cleanup]="v.cleanup" [changed]="kept" [compact]="true" />
               <!-- The image's size under its tags (H-2173): the size has no column of its own. Its digest is a detail (R-UI-283): whole,
                    with its copy, in the card of the button beside the size. -->
               <span class="secondary size-line"
@@ -132,7 +132,7 @@
                      under the version, not part of the pill: "Verifiziert · öffentlich" was the column's least width (Q-UI-2106). -->
                 <quader-signature-badge [state]="v.signatures?.state" [stale]="v.signatures?.stale ?? false" [parted]="true" />
                 <!-- A cleanup rule scheduled the version for deletion (storage.md R-STOR-041), with Keep for whoever may delete it. -->
-                <quader-cleanup-badge [cleanup]="v.cleanup" [repositories]="v.repositories" [changed]="kept" [compact]="true" />
+                <quader-cleanup-badge [cleanup]="v.cleanup" [changed]="kept" [compact]="true" />
               </span>
               <!-- Its size under it, muted, as a file's size stands under its path (H-2173, Q-UI-1002): no column of its own. -->
               <!-- A model's commit says the size held of the size its listing declares (formats/huggingface.md R-HF-014). -->

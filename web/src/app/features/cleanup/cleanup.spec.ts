@@ -1,15 +1,17 @@
 import { signal } from '@angular/core';
 import { describe, expect, it } from 'vitest';
-import { CleanupApi } from '../../api/cleanup-api';
+import { CleanupApi, ScheduledDeletion } from '../../api/cleanup-api';
+import { SessionApi } from '../../api/session-api';
+import { FakeSessionApi } from '../../api/testing/fakes';
 import { RepositoriesApi } from '../../api/repositories-api';
 import { FakeCleanupApi, cleanupMark, cleanupRule, cleanupRun, cleanupRunItem } from '../../api/testing/fakes-cleanup';
 import { FakeRepositoriesApi } from '../../api/testing/fakes-catalog';
 import { Notifier } from '../../core/notifier';
 import { Confirm, ConfirmData } from '../../shared/confirm-dialog';
 import { answerOf, button, renderScreen, text } from '../../testing/screen';
-import { CLEANUP_KEEP_ACT } from '../../views/acts';
+import { CLEANUP_MARK_ACTS } from '../../views/acts';
 import { CleanupBadge } from '../../views/packages/cleanup-badge';
-import { CleanupKeepAct } from '../packages/cleanup-keep-act';
+import { CleanupMarkActs } from '../packages/cleanup-mark-acts';
 import { CleanupAdmin } from './cleanup-admin';
 import { CleanupRuleEditor } from './cleanup-rule-editor';
 import { CleanupRulePage } from './cleanup-rule-page';
@@ -304,27 +306,95 @@ describe('The tab Cleanup and the admin area\'s page (R-STOR-037)', () => {
   });
 });
 
-describe('The badge Deletion scheduled on every format\'s versions (R-STOR-041)', () => {
-  it('R-STOR-041 names the time of the deletion, and offers Keep to a reader who may delete the version', async () => {
+describe("The badge Deletion scheduled on every format's versions and files (R-STOR-041, R-UI-282)", () => {
+  const acts = { provide: CLEANUP_MARK_ACTS, useValue: { component: CleanupMarkActs, offered: signal(true) } };
+  const mark = (over: Partial<ScheduledDeletion> = {}): ScheduledDeletion => ({
+    scheduled: true,
+    markId: 'm1',
+    rule: 'stale-versions',
+    scope: 'repository',
+    repository: 'web/npm-internal',
+    markedAt: '2026-12-05T02:30:00Z',
+    executeAt: '2027-12-19T02:30:00Z',
+    ...over,
+  });
+  /** A reader who may do what `allowed` names (`<repository> <action>`) and holds `roles`. */
+  const reader = (allowed: readonly string[], roles: readonly string[] = []) => (get: Get) => {
+    const session = get(SessionApi) as FakeSessionApi;
+    session.meResult = { ...(session.meResult as object), roles: [...roles] } as never;
+    session.allow = (c) => allowed.includes(`${c.repository} ${c.action}`);
+  };
+  const tipOf = (el: Element): string => document.getElementById(el.getAttribute('aria-describedby') ?? '')?.textContent ?? '';
+
+  it("R-UI-282 a holder of manage and delete in the mark's repository has the rule's link and Keep", async () => {
     const { root, fixture, get } = await renderScreen(CleanupBadge, {
-      providers: [{ provide: CLEANUP_KEEP_ACT, useValue: { component: CleanupKeepAct, offered: signal(true) } }],
-      inputs: {
-        cleanup: { scheduled: true, markId: 'm1', rule: 'stale-versions', scope: 'repository', markedAt: '2026-12-05T02:30:00Z', executeAt: '2027-12-19T02:30:00Z' },
-        repositories: ['web/npm-internal'],
-      },
+      providers: [acts],
+      inputs: { cleanup: mark() },
+      setup: reader(['web/npm-internal delete', 'web/npm-internal manage']),
     });
-    expect(text(root.querySelector('[data-testid="cleanup-badge"]')!)).toMatch(/^auto_deleteDeletion scheduled for 19\.12\.2027 \d\d:30$/);
+    const badge = root.querySelector('[data-testid="cleanup-badge"]')!;
+    expect(text(badge)).toMatch(/^auto_deleteDeletion scheduled for 19\.12\.2027 \d\d:30$/);
+    expect(tipOf(badge)).toMatch(/^Scheduled for deletion on .* by the cleanup rule stale-versions\. It is deleted on .*, unless a client downloads it/);
+    expect(root.querySelector('[data-testid="cleanup-rule"]')?.getAttribute('href')).toBe('/projects/web/repositories/npm-internal/cleanup/stale-versions');
+    expect(text(root.querySelector('[data-testid="cleanup-rule"]')!)).toBe('Rule stale-versions');
+    expect((get(SessionApi) as FakeSessionApi).checkCalls.flat()).toEqual([
+      { repository: 'web/npm-internal', action: 'delete' },
+      { repository: 'web/npm-internal', action: 'manage' },
+    ]);
     await answerOf(fixture, () => root.querySelector<HTMLButtonElement>('[data-testid="cleanup-keep"]')!.click());
     expect(cleanup(get).calls).toEqual([{ op: 'keep', body: 'm1' }]);
+    expect(get(Notifier).notices().map((n) => n.text)).toContain('The version is kept: the rule no longer schedules it for deletion.');
   });
 
-  it('R-STOR-041 draws nothing for a version without a mark, and no Keep without the place', async () => {
+  it("R-UI-282 a plain reader has the badge alone, the rule named by its tooltip; Keep and the link are decided in the mark's repository only", async () => {
+    const plain = await renderScreen(CleanupBadge, { providers: [acts], inputs: { cleanup: mark() }, setup: reader([]) });
+    expect(plain.root.querySelector('[data-testid="cleanup-badge"]')).not.toBeNull();
+    expect(plain.root.querySelector('[data-testid="cleanup-rule"], [data-testid="cleanup-keep"]')).toBeNull();
+    expect(tipOf(plain.root.querySelector('[data-testid="cleanup-badge"]')!)).toContain('by the cleanup rule stale-versions.');
+    // Who may delete and manage in another repository that holds the version gets neither here (Q-UI-2153).
+    const elsewhere = await renderScreen(CleanupBadge, { providers: [acts], inputs: { cleanup: mark() }, setup: reader(['web/npm-remote delete', 'web/npm-remote manage']) });
+    expect(elsewhere.root.querySelector('[data-testid="cleanup-rule"], [data-testid="cleanup-keep"]')).toBeNull();
+    // Who may delete but not manage keeps it without the rule's link.
+    const deleter = await renderScreen(CleanupBadge, { providers: [acts], inputs: { cleanup: mark() }, setup: reader(['web/npm-internal delete']) });
+    expect(deleter.root.querySelector('[data-testid="cleanup-keep"]')).not.toBeNull();
+    expect(deleter.root.querySelector('[data-testid="cleanup-rule"]')).toBeNull();
+  });
+
+  it("R-UI-282 an instance-wide rule links the admin area's page for an administrator alone, and a row of a list names no rule", async () => {
+    const instance = mark({ scope: 'instance', rule: 'stale-everywhere', executeAt: null });
+    const admin = await renderScreen(CleanupBadge, { providers: [acts], inputs: { cleanup: instance }, setup: reader([], ['admin']) });
+    expect(admin.root.querySelector('[data-testid="cleanup-rule"]')?.getAttribute('href')).toBe('/admin/cleanup/stale-everywhere');
+    expect(text(admin.root.querySelector('[data-testid="cleanup-badge"]')!)).toBe('auto_deleteDeletion scheduled');
+    const manager = await renderScreen(CleanupBadge, { providers: [acts], inputs: { cleanup: instance }, setup: reader(['web/npm-internal delete', 'web/npm-internal manage']) });
+    expect(manager.root.querySelector('[data-testid="cleanup-rule"]')).toBeNull();
+    const row = await renderScreen(CleanupBadge, {
+      providers: [acts],
+      inputs: { cleanup: mark(), compact: true },
+      setup: reader(['web/npm-internal delete', 'web/npm-internal manage']),
+    });
+    expect(text(row.root.querySelector('[data-testid="cleanup-badge"]')!)).toMatch(/^auto_deleteDeletion 19\.12\.2027 /);
+    expect(row.root.querySelector('[data-testid="cleanup-rule"]')).toBeNull();
+    expect(row.root.querySelector('[data-testid="cleanup-keep"]')).not.toBeNull();
+  });
+
+  it("R-STOR-041 a file of a version carries its version's mark: the badge leads to the version, and Keep keeps the version", async () => {
+    const { root, fixture, get } = await renderScreen(CleanupBadge, {
+      providers: [acts],
+      inputs: { cleanup: mark({ version: { format: 'npm', key: '@acme/w', name: '@acme/w', version: '1.0.0' } }), file: true },
+      setup: reader(['web/npm-internal delete']),
+    });
+    const badge = root.querySelector('a[data-testid="cleanup-badge"]')!;
+    expect(badge.getAttribute('href')).toBe('/projects/web/packages/npm/@acme/w@1.0.0');
+    expect(tipOf(badge)).toMatch(/^The file is deleted with its version @acme\/w 1\.0\.0\. Scheduled for deletion on /);
+    await answerOf(fixture, () => root.querySelector<HTMLButtonElement>('[data-testid="cleanup-keep"]')!.click());
+    expect(get(Notifier).notices().map((n) => n.text)).toContain('The version is kept: the rule no longer schedules it for deletion.');
+  });
+
+  it('R-STOR-041 draws nothing for a version without a mark, and no act without the place', async () => {
     const none = await renderScreen(CleanupBadge, { inputs: { cleanup: null } });
     expect(none.root.querySelector('[data-testid="cleanup-badge"]')).toBeNull();
-    const bare = await renderScreen(CleanupBadge, {
-      inputs: { cleanup: { scheduled: true, markId: 'm1', rule: 'r', scope: 'instance', markedAt: '2026-12-05T02:30:00Z', executeAt: null } },
-    });
+    const bare = await renderScreen(CleanupBadge, { inputs: { cleanup: mark({ scope: 'instance', rule: 'r', executeAt: null }) } });
     expect(text(bare.root)).toBe('auto_deleteDeletion scheduled');
-    expect(bare.root.querySelector('[data-testid="cleanup-keep"]')).toBeNull();
+    expect(bare.root.querySelector('[data-testid="cleanup-keep"], [data-testid="cleanup-rule"]')).toBeNull();
   });
 });

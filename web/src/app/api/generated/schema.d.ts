@@ -29290,14 +29290,32 @@ export interface components {
             scheduled: boolean;
             /** Format: uuid */
             markId: string;
-            /** @description The rule's key. */
+            /** @description The rule's key; a rule of scope `repository` is a rule of `repository`. */
             rule: string;
             /** @enum {string} */
             scope: "repository" | "instance";
+            /**
+             * @description `<project>/<key>` of the repository whose row or file the mark deletes: where Keep is decided (`delete`) and where a
+             *     repository's rule stands (storage.md Q-STOR-803).
+             */
+            repository: string;
             /** Format: date-time */
             markedAt: string;
             /** Format: date-time */
             executeAt: string | null;
+            version?: components["schemas"]["ScheduledDeletionVersion"];
+        };
+        /**
+         * @description On a file's read and a folder's row, the version the file belongs to, whose mark it is: the file is deleted with its version
+         *     (storage.md Q-STOR-803). Absent on a version's read and on a file's own mark.
+         */
+        ScheduledDeletionVersion: {
+            format: string;
+            /** @description The package's normalized name, the one its address uses. */
+            key: string;
+            /** @description The package's display name. */
+            name: string;
+            version: string;
         };
     };
     responses: {

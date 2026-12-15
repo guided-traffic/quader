@@ -2480,8 +2480,9 @@ version, a folder and a deploy's answer ([api-and-ui.md](api-and-ui.md)
 [files/search.go](../../internal/files/search.go) in `GetItem` of [items_api.go](../../internal/api/v1/items_api.go), unit
 `TestR_STOR_016_TheDescriptionNamesTheFilesPackageAsTheSearchDoes`, integration area `search`. `upstreamUrl` is the address a remote
 fetched the file from, also on a copy of such a file in a local repository (R-STOR-019 carries it along), and `null` for an upload.
-`cleanup`, present while a cleanup rule has the file scheduled for deletion, is a version's member of R-STOR-041 for a file of a format
-without versions ([Q-STOR-798](#q-stor-798--a-marks-read-is-the-row-or-the-file-it-marks-each-repository-its-own)).
+`cleanup`, present while a cleanup rule has the file scheduled for deletion, is a version's member of R-STOR-041: the file's own mark in a
+format without versions ([Q-STOR-798](#q-stor-798--a-marks-read-is-the-row-or-the-file-it-marks-each-repository-its-own)), else its
+version's with `version` ([Q-STOR-803](#q-stor-803--a-file-carries-the-mark-of-its-version-and-every-mark-names-its-repository)).
 
 Folders return `kind: "folder"`, `explicit`, timestamps and the URL of their listing; they do not
 embed their children (R-STOR-017). Through a virtual repository the item of the serving member is returned, for every format: the local
@@ -2520,7 +2521,8 @@ Priority: **P1** · Covers: ART-028, ART-042
   ([Q-STOR-780](#q-stor-780--a-listing-of-folders-alone-is-a-filter-of-the-children-listing); built: `FoldersOnly` of
   [children.go](../../internal/files/children.go)).
 - Entry: `{"path": "<relative>", "kind": "file", "size": 48213, "modifiedAt": "…", "sha256": "…", "sha1": "…"}`;
-  folders carry no size or digests. A file a cleanup rule marked carries `cleanup` as its read does (R-STOR-016, Q-STOR-798).
+  folders carry no size or digests. A file a cleanup rule marked, or whose version it marked, carries `cleanup` as its read does
+  (R-STOR-016, Q-STOR-798, Q-STOR-803).
 - `GET /files/{projectKey}/{repoKey}/{folder}/` answers with a directory index: HTML for `Accept: text/html`
   (every name HTML-escaped, every link written as `./` followed by the percent-encoded name so that
   a name such as `javascript:x` stays a relative path, the same CSP as R-STOR-012 without
@@ -7174,14 +7176,16 @@ Priority: **P1** · Covers: RET-001, RET-013, RET-019
   | `POST` | `/api/v1/cleanup-runs/{runId}/stop` | `202` (`manage` and `delete` on its repository, or `admin`) |
   | `POST` | `/api/v1/cleanup-marks/{markId}/keep` | `200 {"exceptionId"}` (`delete` on the marked version) |
 
-  The member `cleanup` (`scheduled`, `markId`, `rule`, `scope`, `markedAt`, `executeAt`) stands on each read of a marked unit
-  ([Q-STOR-798](#q-stor-798--a-marks-read-is-the-row-or-the-file-it-marks-each-repository-its-own)):
+  The member `cleanup` (`scheduled`, `markId`, `rule`, `scope`, `repository`, `markedAt`, `executeAt`, on a file of a version
+  `version`) stands on each read of a marked unit
+  ([Q-STOR-798](#q-stor-798--a-marks-read-is-the-row-or-the-file-it-marks-each-repository-its-own),
+  [Q-STOR-803](#q-stor-803--a-file-carries-the-mark-of-its-version-and-every-mark-names-its-repository)):
 
   | Read | Whose mark |
   |---|---|
   | a version list's entry (`GET /api/v1/packages/{id}/versions`) | the row whose date it shows: the oldest, in a list narrowed to repositories the oldest of those |
   | a version (`…/versions/{version}`) | the row the page describes (the oldest); each entry of `repositories` its own rows', none on a virtual repository |
-  | a file (`…/items`) and a folder's row (`…/children`) | the file's own, of a format without versions (R-STOR-039) |
+  | a file (`…/items`) and a folder's row (`…/children`) | the file's own, of a format without versions (R-STOR-039); else its version's row's, with `version` |
 
 ```sql
 CREATE TABLE cleanup_rules (
@@ -14778,8 +14782,8 @@ read described it by its oldest row and named that row's mark alone; a file's re
 | (b) The version carries every mark of every row in one list | One member | Says nothing of where; a reader matches marks to repositories by hand |
 | (c) The version carries the earliest mark of any row | Shows a deletion at once | "Deletion scheduled" on a version another repository keeps |
 
-**Choice:** (a). A virtual repository holds no row and carries no mark; its member's entry does. A file of a package version carries
-none: the rule marks its version, whose reads carry it (api-and-ui.md H-3689).
+**Choice:** (a). A virtual repository holds no row and carries no mark; its member's entry does. A file of a package version carries its
+version's mark ([Q-STOR-803](#q-stor-803--a-file-carries-the-mark-of-its-version-and-every-mark-names-its-repository)).
 
 ### Q-STOR-799 · A remote image tag's properties are its manifest's
 
@@ -14899,6 +14903,29 @@ repository page's quota line of a local repository shows the figure; a remote's 
 | (c) Nothing | Nothing to build | A remote's scheduled deletions are invisible |
 
 **Choice:** (a). Two marked tags of one digest count their manifest once; a rule's run report names each tag's `bytesFreed` (R-STOR-042).
+
+### Q-STOR-803 · A file carries the mark of its version, and every mark names its repository
+
+Status: **Decided by the development agent** on 2026-12-15 (SW-31) — selected from the options below; it stands until the owner objects.
+Built: `CleanupMarksOfItems` and `CleanupMarksOfVersions` of [cleanup.sql](../../internal/meta/postgres/queries/cleanup.sql), `MarksOfItems`
+of [cleanup/marks.go](../../internal/cleanup/marks.go), `itemCleanup` and `childrenCleanup` of
+[cleanup_api.go](../../internal/api/v1/cleanup_api.go); unit `TestR_STOR_041_AFileOfAPackageVersionCarriesItsVersionsMark`, integration
+`TestR_STOR_041_PreviewMarkKeepExecute` (area `cleanup`). Closes api-and-ui.md H-3689.
+
+Context: a rule of a format with versions marks the version's row, and the execution deletes its files with it; a file's read and a
+folder's rows read only marks of files, so an npm tarball under **Files** showed none. A mark's read named no repository, so the UI
+decided Keep in whatever repositories the page passed.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The read of files joins `items.version_id` to the marks of versions: a file's own mark or its version's, with `version` (format, package, version); every mark carries `repository` (chosen) | One statement for a folder's page, the same as before for a generic file; the UI links the version and decides Keep and the rule's link where the mark deletes | Two more members on the shared schema |
+| (b) A second statement for the versions of a page's files | Leaves the files' statement as it was | Two statements per page, and the version still has to be named |
+| (c) The UI reads the version's page for each file | No API change | One request per row of a folder |
+
+**Choice:** (a). `CleanupMarksOfItems` joins `cleanup_marks` on `m.item_id = i.id OR m.version_id = i.version_id` for the page's items
+(the partial indexes `cleanup_marks_item` and `cleanup_marks_version`), with the version's package and name; a cached tag's mark
+(`entry_id`) stays the version list's. `repository` is the `<project>/<key>` of the mark's row, named from the replica's snapshot; a mark
+of a repository that is gone is left out.
 
 ## What this does not cover
 

@@ -120,8 +120,8 @@ func (s *Server) GetItem(w http.ResponseWriter, r *http.Request, projectKey, rep
 	}
 	out := itemRep{ItemView: view}
 	if err == nil {
-		// A cleanup rule's mark of the file (storage.md Q-STOR-798).
-		out.Cleanup, err = s.itemCleanup(r.Context(), it)
+		// A cleanup rule's mark of the file or of its version (storage.md Q-STOR-798, Q-STOR-803).
+		out.Cleanup, err = itemCleanup(r.Context(), s.itemMarksOf(), it)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -255,7 +255,7 @@ func (s *Server) ListChildren(w http.ResponseWriter, r *http.Request, projectKey
 	}
 	reps, err := s.childrenMalware(r.Context(), repoKey, page.Items)
 	if err == nil {
-		err = s.childrenCleanup(r.Context(), reps)
+		err = childrenCleanup(r.Context(), s.itemMarksOf(), reps)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)

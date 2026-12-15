@@ -14589,9 +14589,12 @@ description are **Advanced settings**, every help is behind its info sign.
 - **The unit's words** follow the format: an image's tag ("Image", "Tag"), a model's tag of Ollama ("Model", "Tag",
   [Q-UI-2151](#q-ui-2151--an-ollama-rules-unit-is-a-models-tag)), a generic file, else a package's version.
 - **The badge Deletion scheduled** with the time of the deletion on every format's version list, opened item and version page, its tooltip
-  naming the rule and when it was scheduled; **Keep** beside it for a reader who may delete the version (`CLEANUP_KEEP_ACT`). A version
-  several repositories hold shows each one's mark beside it in **Details › Repositories**; a generic file shows its mark as the fact
-  **Cleanup** of its page and beside its name in its folder ([Q-UI-2143](#q-ui-2143--a-mark-stands-beside-what-it-deletes-from)).
+  naming the rule and when it was scheduled. Beside it (`CLEANUP_MARK_ACTS`), each decided in the repository the mark deletes from:
+  **Keep** for a reader who may delete there, and outside a list's row the rule's link for a holder of `manage` there (an instance-wide
+  rule's for an administrator) ([Q-UI-2153](#q-ui-2153--a-marks-acts-are-decided-in-its-repository-and-the-rule-is-a-link-for-who-may-open-it)).
+  A version several repositories hold shows each one's mark beside it in **Details › Repositories**; a file shows its own mark, or its
+  version's as a link to the version, as the fact **Cleanup** of its page and beside its name in its folder
+  ([Q-UI-2143](#q-ui-2143--a-mark-stands-beside-what-it-deletes-from)).
 - **Admin area › Cleanup rules** (the system role `admin`): the instance-wide rules, **Disable all** asking first, the runs of every rule.
 - Live (R-UI-213): fast while a run is open; a package's versions are read again for marks
   ([Q-UI-1707](#q-ui-1707--a-packages-versions-are-read-again-for-the-marks-of-a-cleanup-run)).
@@ -14602,14 +14605,15 @@ where it is set while the Helm configuration declares it; and a repository's own
 **Remove cached content no client used** in its upstream details ([Q-UI-1706](#q-ui-1706--a-remotes-cache-expiry-is-a-choice-whose-default-keeps-every-file)).
 
 Built: [features/cleanup](../../web/src/app/features/cleanup), [cleanup-badge.ts](../../web/src/app/views/packages/cleanup-badge.ts),
-[cleanup-keep-act.ts](../../web/src/app/features/packages/cleanup-keep-act.ts),
+[cleanup-mark-acts.ts](../../web/src/app/features/packages/cleanup-mark-acts.ts),
 [untagged-images-section.ts](../../web/src/app/features/settings/storage/untagged-images-section.ts),
 [inherited-setting.ts](../../web/src/app/features/repositories/inherited-setting.ts). Tests: [cleanup.spec.ts](../../web/src/app/features/cleanup/cleanup.spec.ts),
 [cleanup-model.spec.ts](../../web/src/app/features/cleanup/cleanup-model.spec.ts). Rendered ([cleanup.ts](../../web/e2e/renders/cleanup.ts)):
 `cleanup-tab-*`, `cleanup-rule-*`, `cleanup-editor-*`, `cleanup-admin*`, `cleanup-badge-*`; the state `cleanup-run-kept`
 ([cleanup.states.spec.ts](../../web/src/app/features/cleanup/cleanup.states.spec.ts)) holds a kept version of every reason kind; the
 states `cleanup-file`, `cleanup-folder` and `cleanup-version-repositories`
-([cleanup-marks.states.spec.ts](../../web/src/app/features/repositories/content/cleanup-marks.states.spec.ts)) the marks outside a list.
+([cleanup-marks.states.spec.ts](../../web/src/app/features/repositories/content/cleanup-marks.states.spec.ts)) the marks outside a list;
+`cleanup-file-npm` and `cleanup-folder-npm` ([cleanup-files.ts](../../web/e2e/renders/cleanup-files.ts)) an npm tarball's version's mark.
 
 Acceptance criteria:
 
@@ -41062,6 +41066,29 @@ held in several repositories …"; the states `cleanup-file`, `cleanup-folder`, 
 described row's mark and Details › Repositories each repository's. **Keep** is decided in the repository whose row or file the mark names
 (a merged folder's member for its entry); after a file's Keep the page says "The file is kept". **Applied in the spec:** R-UI-282; [H-2584](#h-2584--a-file-of-a-generic-repository-shows-no-badge-deletion-scheduled) closed.
 
+### Q-UI-2153 · A mark's acts are decided in its repository, and the rule is a link for who may open it
+
+Status: **Decided by the development agent** on 2026-12-15 (SW-31) — selected from the options below; it stands until the owner objects.
+Built: [cleanup-mark-acts.ts](../../web/src/app/features/packages/cleanup-mark-acts.ts) at `CLEANUP_MARK_ACTS` of
+[acts.ts](../../web/src/app/views/acts.ts), [cleanup-badge.ts](../../web/src/app/views/packages/cleanup-badge.ts); the member `repository`
+of `ScheduledDeletion` ([storage.md](storage.md) Q-STOR-803). Component tests of the badge's variants in
+[cleanup.spec.ts](../../web/src/app/features/cleanup/cleanup.spec.ts); rendered `cleanup-badge-version`, `cleanup-file-npm`,
+`cleanup-folder-npm`.
+
+Context: the version page's head offered **Keep** to whoever may delete in any repository that holds the version, though the mark is one
+row's; the rule that marked it was named only in the tooltip, for everyone.
+
+| Question | Chosen | Weighed and not taken |
+|---|---|---|
+| Where Keep and the link are decided | In the repository the mark names (`mark.repository`), wherever the badge stands: the head, Details › Repositories, a list's row, a file and a folder's row | The repositories the page passes: the head passed every holder and offered Keep where the server then refuses it |
+| Who sees the rule as a link | A holder of `manage` there for a repository's rule (its page below the tab Cleanup), an administrator for an instance-wide rule (the admin area's page), as the tab Cleanup links them | Everyone: a plain reader would open a page that refuses him |
+| What anyone else sees of the rule | Its name in the badge's tooltip, as before | The name beside the badge: a plain reader keeps artifacts, not rules (CLAUDE.md "simple by default") |
+| Where the link stands | Beside the badge on the version page's head and a file's fact **Cleanup**, "Rule stale-versions" | In a list's row: the row keeps the width of the list's other marks (H-2173); the tooltip names it there |
+
+**Choice:** as the table's middle column. A file's badge of its version's mark is a link to the version's page, and its Keep keeps the
+version ("The version is kept"). **Applied in the spec:** R-UI-282; [H-3689](#h-3689--a-file-of-a-package-version-shows-no-mark-of-its-version)
+closed.
+
 ### Q-UI-2142 · The tab Upstream says per code why it did not ask the upstream
 
 Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects. Built:
@@ -41662,6 +41689,10 @@ a file's page and a folder's rows show no badge, because a file's read carries n
 generic repository with a rule that schedules its deletions.
 
 ### H-3689 · A file of a package version shows no mark of its version
+
+**Closed on 2026-12-15** by SW-31: a file's read and its folder's rows carry its version's mark with the version, read through
+`items.version_id` in the folder's one statement ([storage.md](storage.md) Q-STOR-803); the badge links the version, and Keep and the rule's
+link are decided in the mark's repository ([Q-UI-2153](#q-ui-2153--a-marks-acts-are-decided-in-its-repository-and-the-rule-is-a-link-for-who-may-open-it)).
 
 Stage: R-UI-282, [storage.md](storage.md) Q-STOR-798. A rule of a format with versions marks the version row, not its files: the raw
 files' page and folder of an npm tarball, a NuGet package or a Debian file show no badge, though the execution deletes the file with its

@@ -1,4 +1,5 @@
 import { InjectionToken, Signal, Type, WritableSignal } from '@angular/core';
+import type { ScheduledDeletion } from '../api/cleanup-api';
 import { ApiError } from '../api/problem';
 import { SignatureGateRefusedReason } from '../api/signatures-api';
 
@@ -98,11 +99,12 @@ export interface SignatureAddActInputs extends Readonly<Record<string, unknown>>
 }
 
 /**
- * **Keep** beside a version's badge **Deletion scheduled** (storage.md R-STOR-041): removes the cleanup rule's mark and keeps the
- * version against that rule. The component receives {@link CleanupKeepActInputs} and draws nothing for a reader who may not delete the
- * version in one of its repositories.
+ * The acts beside a badge **Deletion scheduled** (storage.md R-STOR-041, api-and-ui.md Q-UI-2153): the rule's link for a reader who may
+ * open its page, and **Keep**, which removes the rule's mark and keeps the version (or the file) against that rule. The component receives
+ * {@link CleanupMarkActsInputs} and decides both in the repository the mark deletes from; it draws nothing for a reader who may do
+ * neither.
  */
-export const CLEANUP_KEEP_ACT = new InjectionToken<ActSlot>('CLEANUP_KEEP_ACT');
+export const CLEANUP_MARK_ACTS = new InjectionToken<ActSlot>('CLEANUP_MARK_ACTS');
 
 /**
  * The block **Properties** of a version in its tab Details (storage.md R-STOR-020, Q-STOR-621, Q-UI-1840): the properties of the
@@ -123,14 +125,15 @@ export interface VersionPropertiesInputs extends Readonly<Record<string, unknown
   readonly shown: boolean;
 }
 
-/** The inputs of the component at {@link CLEANUP_KEEP_ACT}; `changed` is called once the version was kept, and the view reads again. */
-export interface CleanupKeepActInputs extends Readonly<Record<string, unknown>> {
-  readonly markId: string;
-  /** `<project>/<key>` of the repositories that hold the version or the file. */
-  readonly repositories: readonly string[];
+/** The inputs of the component at {@link CLEANUP_MARK_ACTS}; `changed` is called once the version was kept, and the view reads again. */
+export interface CleanupMarkActsInputs extends Readonly<Record<string, unknown>> {
+  /** The mark, which names the repository it deletes from: Keep is decided there, and a repository's rule stands there. */
+  readonly mark: ScheduledDeletion;
   readonly changed: () => void;
-  /** The mark is a generic file's, not a version's: the sentence after Keep names the file. */
+  /** The mark is a generic file's own, not a version's: the sentence after Keep names the file. */
   readonly file: boolean;
+  /** A row of a list: Keep alone, the rule named by the badge's tooltip, so that the row stays as narrow as the list's other marks. */
+  readonly compact: boolean;
 }
 
 /**

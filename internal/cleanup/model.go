@@ -18,6 +18,8 @@ package cleanup
 import (
 	"encoding/json"
 	"time"
+
+	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // The lifetimes of a rule.
@@ -386,11 +388,22 @@ type Exception struct {
 // UnitMark is the mark of a unit as its reads show it, a version's or a file's of a format without versions: the badge "deletion
 // scheduled".
 type UnitMark struct {
-	MarkID    string
-	RuleKey   string
-	Scope     string
+	MarkID  string
+	RuleKey string
+	Scope   string
+	// Repo is the repository whose row or file the mark deletes, where Keep is decided and a repository's rule is found.
+	Repo      qname.Repo
 	MarkedAt  time.Time
 	ExecuteAt *time.Time
+	// Version is the version a file is deleted with, on the read of a file of a package version (storage.md Q-STOR-803); nil on a
+	// version's read and on a file's own mark.
+	Version *MarkedVersion
+}
+
+// MarkedVersion is the version whose mark a file's read carries: its format, package (the normalized name and the display name) and
+// version, which name its page.
+type MarkedVersion struct {
+	Format, Package, DisplayName, Version string
 }
 
 // micros is a time as microseconds since the epoch, 0 for nil.

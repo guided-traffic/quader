@@ -1,5 +1,5 @@
 import { RepositoryCleanup } from '../../cleanup/repository-cleanup';
-import { cleanupKeepAct } from '../../packages/package-acts';
+import { cleanupMarkActs } from '../../packages/package-acts';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { VisibilityIcon, levelName } from '../../../shared/ui/visibility-level';
 import { DistributionMark } from '../../../shared/ui/distribution-mark';
@@ -123,7 +123,7 @@ export const TYPE_TO_CONFIRM_ABOVE = 100;
   ],
   // Share by link at the end of a file's row of the folder view (R-UI-278, views/acts.ts): offered where a link can exist and the reader
   // may create one, which the constructor keeps in step with the page.
-  providers: [{ provide: FILE_LINK_ACT, useFactory: () => ({ component: FileLinkAct, offered: signal(false) }) }, cleanupKeepAct()],
+  providers: [{ provide: FILE_LINK_ACT, useFactory: () => ({ component: FileLinkAct, offered: signal(false) }) }, cleanupMarkActs()],
   templateUrl: './repository-content.html',
   styleUrl: './repository-content.scss',
 })

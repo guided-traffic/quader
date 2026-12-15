@@ -415,9 +415,9 @@ SELECT m.id::text AS id, m.rule_id::text AS rule_id, r.key AS rule_key, COALESCE
 DELETE FROM cleanup_marks WHERE id = sqlc.arg(id)::text::uuid;
 
 -- name: CleanupMarksOfVersions :many
--- The marks of versions, for their reads (the badge "deletion scheduled"): the rule's key and scope and the times. A remote OCI
--- repository's cached tag is asked and answered by the negative id of its entry, as the listing names it (Q-OCI-342).
-SELECT COALESCE(m.version_id, -m.entry_id)::bigint AS version_id, m.id::text AS id, r.key AS rule_key,
+-- The marks of versions, for their reads (the badge "deletion scheduled"): the rule's key and scope, the marked repository and the
+-- times. A remote OCI repository's cached tag is asked and answered by the negative id of its entry, as the listing names it (Q-OCI-342).
+SELECT COALESCE(m.version_id, -m.entry_id)::bigint AS version_id, m.id::text AS id, m.repo_id, r.key AS rule_key,
        COALESCE(r.repo_id, 0)::bigint AS rule_repo_id,
        (extract(epoch FROM m.marked_at) * 1000000)::bigint AS marked_us,
        COALESCE((extract(epoch FROM m.execute_at) * 1000000)::bigint, 0)::bigint AS execute_us
@@ -428,15 +428,21 @@ SELECT COALESCE(m.version_id, -m.entry_id)::bigint AS version_id, m.id::text AS 
  ORDER BY 1, m.execute_at NULLS LAST, m.marked_at;
 
 -- name: CleanupMarksOfItems :many
--- The marks of files of a format without versions, for a file's read and a folder's rows (the badge "deletion scheduled"): the rule's
--- key and scope and the times.
-SELECT m.item_id::bigint AS item_id, m.id::text AS id, r.key AS rule_key, COALESCE(r.repo_id, 0)::bigint AS rule_repo_id,
+-- The marks that delete files, for a file's read and a folder's rows (the badge "deletion scheduled"), one statement for all of them: a
+-- file's own, which a rule of a format without versions sets, and the mark of the version a file belongs to (items.version_id,
+-- Q-STOR-803) with the version's package and name; the rule's key and scope, the marked repository and the times.
+SELECT i.id AS item_id, m.id::text AS id, m.repo_id, r.key AS rule_key, COALESCE(r.repo_id, 0)::bigint AS rule_repo_id,
        (extract(epoch FROM m.marked_at) * 1000000)::bigint AS marked_us,
-       COALESCE((extract(epoch FROM m.execute_at) * 1000000)::bigint, 0)::bigint AS execute_us
-  FROM cleanup_marks m
+       COALESCE((extract(epoch FROM m.execute_at) * 1000000)::bigint, 0)::bigint AS execute_us,
+       COALESCE(m.version_id, 0)::bigint AS version_id, COALESCE((p.name COLLATE "C")::text, '')::text AS package,
+       COALESCE(p.display_name, '')::text AS display_name, COALESCE(pv.display_version, '')::text AS version
+  FROM items i
+  JOIN cleanup_marks m ON m.item_id = i.id OR m.version_id = i.version_id
   JOIN cleanup_rules r ON r.id = m.rule_id
- WHERE m.item_id = ANY(sqlc.arg(ids)::bigint[])
- ORDER BY m.item_id, m.execute_at NULLS LAST, m.marked_at;
+  LEFT JOIN package_versions pv ON pv.id = m.version_id
+  LEFT JOIN packages p ON p.id = pv.package_id
+ WHERE i.id = ANY(sqlc.arg(ids)::bigint[]) AND i.trashed_at IS NULL
+ ORDER BY i.id, m.execute_at NULLS LAST, m.marked_at;
 
 -- name: CleanupExceptionInsert :execrows
 -- A person kept a unit against a rule; a unit kept already stays as it was.

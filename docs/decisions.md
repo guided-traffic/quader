@@ -17977,10 +17977,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-357 questions on [spec/storage.md](spec/storage.md).
+358 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 357 questions</summary>
+<summary>Q-STOR: 358 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18341,6 +18341,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-800](spec/storage.md#q-stor-800--an-overwrite-is-journaled-on-its-own-event-and-an-entry-holds-whole-versions) | An overwrite is journaled on its own event, and an entry holds whole versions | Decided by the development agent on 2026-12-15 (package SW-24) | (a) The overwrite's own event carries the entry: `artifact.deployed` for `/files/`, `artifact.copied` or `artifact.moved` for a copy's target, `{repository, operation, actorId, files: [{path, sha256}]}` with the replaced digest and the trash operation that keeps it; the replay withholds it as a removal's file; (a) The overwrite's own event carries the entry: `artifact.deployed` for `/files/`, `artifact.copied` or `artifact.moved` for a copy's target, `{repository, operation, actorId, files: [{path, sha256}]}` with the replaced digest and the trash operation that keeps it; the replay withholds it as a removal's file | — |
 | [Q-STOR-801](spec/storage.md#q-stor-801--a-move-journals-its-sources-removal-on-its-own-artifactmoved) | A move journals its source's removal on its own artifact.moved | Decided by the development agent on 2026-12-15 (package SW-34) | (a) `artifact.moved` carries `{removed, replaced}`, each a removal's entry: the source's removal cut by version onto the last moved file of each version as `artifact.deleted`'s, the target's overwrite on the file's own event; the replay withholds each | — |
 | [Q-STOR-802](spec/storage.md#q-stor-802--the-scheduled-figure-counts-a-marked-cached-tags-manifest-as-a-local-tags-mark-counts-its-tag) | The scheduled figure counts a marked cached tag's manifest as a local tag's mark counts its tag | Decided by the development agent on 2026-12-15 (SW-35) | (a) The live item of the manifest the marked tag names, each item once | — |
+| [Q-STOR-803](spec/storage.md#q-stor-803--a-file-carries-the-mark-of-its-version-and-every-mark-names-its-repository) | A file carries the mark of its version, and every mark names its repository | Decided by the development agent on 2026-12-15 (SW-31) | (a) The read of files joins `items.version_id` to the marks of versions: a file's own mark or its version's, with `version` (format, package, version); every mark carries `repository` | — |
 
 </details>
 
@@ -18475,10 +18476,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1070 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1071 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1070 questions</summary>
+<summary>Q-UI: 1071 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19552,6 +19553,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2149](spec/api-and-ui.md#q-ui-2149--no-render-reaches-the-internet-and-a-pass-whose-quader-asked-a-host-outside-the-machine-fails) | No render reaches the internet, and a pass whose quader asked a host outside the machine fails | Decided by the development agent on 2026-12-15 (SW-37) | (a) After the screens, read the log of the quader the run started and fail on an upstream request to a host other than loopback or `localhost`, naming the request and the API call whose trace asked it | — |
 | [Q-UI-2151](spec/api-and-ui.md#q-ui-2151--an-ollama-rules-unit-is-a-models-tag) | An Ollama rule's unit is a model's tag | Decided by the development agent on 2026-12-15 (SW-35) | (a) A unit of its own, a model's tag: "Model" and "Tag", "tags", "all but the newest tag of each model", "The newest tag of its model" | — |
 | [Q-UI-2152](spec/api-and-ui.md#q-ui-2152--an-askers-open-request-reads-waiting-for-a-decision-and-nothing-of-its-examination) | An asker's open request reads "Waiting for a decision" and nothing of its examination | Decided by the development agent on 2026-12-15 | (a) An open entry: one plain line "Waiting for a decision" under its subject and time, no badge, no examination line; a decided one the badge **Allowed** or **Declined** with the reason | [ADR-600](#adr-600--what-a-requests-examination-withholds-is-one-leaf-value-read-once-per-call-by-each-surface) |
+| [Q-UI-2153](spec/api-and-ui.md#q-ui-2153--a-marks-acts-are-decided-in-its-repository-and-the-rule-is-a-link-for-who-may-open-it) | A mark's acts are decided in its repository, and the rule is a link for who may open it | Decided by the development agent on 2026-12-15 (SW-31) | as the table's middle column. | — |
 
 </details>
 

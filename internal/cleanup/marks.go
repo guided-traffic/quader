@@ -160,40 +160,78 @@ func (s *Service) MarksOfVersions(ctx context.Context, ids []int64) (map[int64][
 	if len(ids) == 0 {
 		return out, nil
 	}
-	err := s.inTx(ctx, func(_ meta.Tx, qs *q.Queries) error {
-		rows, err := qs.CleanupMarksOfVersions(ctx, ids)
-		for _, r := range rows {
-			out[r.VersionID] = append(out[r.VersionID], unitMark(r.ID, r.RuleKey, r.RuleRepoID, r.MarkedUs, r.ExecuteUs))
-		}
+	var rows []q.CleanupMarksOfVersionsRow
+	if err := s.inTx(ctx, func(_ meta.Tx, qs *q.Queries) (err error) {
+		rows, err = qs.CleanupMarksOfVersions(ctx, ids)
 		return err
-	})
-	return out, err
+	}); err != nil {
+		return nil, err
+	}
+	repos := s.markRepos()
+	for _, r := range rows {
+		if repo, ok := repos(ctx, r.RepoID); ok {
+			out[r.VersionID] = append(out[r.VersionID], unitMark(r.ID, r.RuleKey, r.RuleRepoID, repo.Name, r.MarkedUs, r.ExecuteUs))
+		}
+	}
+	return out, nil
 }
 
-// MarksOfItems reads the marks of files of a format without versions (storage.md R-STOR-039), for a file's read and a folder's rows,
-// as MarksOfVersions reads a version's; a file without one is absent.
+// MarksOfItems reads the marks that delete files, for a file's read and a folder's rows, in one statement: a file's own, which a rule
+// of a format without versions sets (storage.md R-STOR-039), and the mark of the version a file belongs to with that version
+// (storage.md Q-STOR-803); each file's in the order MarksOfVersions gives a version's. A file without one is absent.
 func (s *Service) MarksOfItems(ctx context.Context, ids []int64) (map[int64][]UnitMark, error) {
 	out := map[int64][]UnitMark{}
 	if len(ids) == 0 {
 		return out, nil
 	}
-	err := s.inTx(ctx, func(_ meta.Tx, qs *q.Queries) error {
-		rows, err := qs.CleanupMarksOfItems(ctx, ids)
-		for _, r := range rows {
-			out[r.ItemID] = append(out[r.ItemID], unitMark(r.ID, r.RuleKey, r.RuleRepoID, r.MarkedUs, r.ExecuteUs))
-		}
+	var rows []q.CleanupMarksOfItemsRow
+	if err := s.inTx(ctx, func(_ meta.Tx, qs *q.Queries) (err error) {
+		rows, err = qs.CleanupMarksOfItems(ctx, ids)
 		return err
-	})
-	return out, err
+	}); err != nil {
+		return nil, err
+	}
+	repos := s.markRepos()
+	for _, r := range rows {
+		repo, ok := repos(ctx, r.RepoID)
+		if !ok {
+			continue
+		}
+		m := unitMark(r.ID, r.RuleKey, r.RuleRepoID, repo.Name, r.MarkedUs, r.ExecuteUs)
+		if r.VersionID != 0 {
+			m.Version = &MarkedVersion{Format: repo.Format, Package: r.Package, DisplayName: r.DisplayName, Version: r.Version}
+		}
+		out[r.ItemID] = append(out[r.ItemID], m)
+	}
+	return out, nil
+}
+
+// markRepos names the repositories of a read's marks from the replica's snapshot, each once; a repository that is gone takes its marks
+// with it, so its mark is left out.
+func (s *Service) markRepos() func(context.Context, int64) (repository.Repository, bool) {
+	seen := map[int64]repository.Repository{}
+	return func(ctx context.Context, id int64) (repository.Repository, bool) {
+		if repo, ok := seen[id]; ok {
+			return repo, true
+		}
+		repo, err := s.o.Repos.ByID(ctx, id)
+		if err != nil {
+			return repository.Repository{}, false
+		}
+		seen[id] = repo
+		return repo, true
+	}
 }
 
 // unitMark is a mark's row as its reads show it: an instance-wide rule has no repository.
-func unitMark(id, ruleKey string, ruleRepoID, markedUs, executeUs int64) UnitMark {
+func unitMark(id, ruleKey string, ruleRepoID int64, repo qname.Repo, markedUs, executeUs int64) UnitMark {
 	sc := ScopeRepository
 	if ruleRepoID == 0 {
 		sc = ScopeInstance
 	}
-	return UnitMark{MarkID: id, RuleKey: ruleKey, Scope: sc, MarkedAt: time.UnixMicro(markedUs).UTC(), ExecuteAt: fromMicros(executeUs)}
+	return UnitMark{
+		MarkID: id, RuleKey: ruleKey, Scope: sc, Repo: repo, MarkedAt: time.UnixMicro(markedUs).UTC(), ExecuteAt: fromMicros(executeUs),
+	}
 }
 
 // selects reports whether an instance-wide rule reaches a repository: one of its formats, eligible, named by an include selector and by

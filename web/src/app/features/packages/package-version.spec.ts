@@ -424,7 +424,7 @@ describe('The page of a version (R-UI-111)', () => {
   });
 
   it("R-STOR-041 a version held in several repositories shows each repository's cleanup mark beside it, the head the described row's alone", async () => {
-    const mark = { scheduled: true, markId: 'm9', rule: 'stale-cache', scope: 'repository', markedAt: '2026-12-01T02:30:00Z', executeAt: '2027-12-15T02:30:00Z' } as const;
+    const mark = { scheduled: true, markId: 'm9', rule: 'stale-cache', scope: 'repository', repository: 'web/npm-remote', markedAt: '2026-12-01T02:30:00Z', executeAt: '2027-12-15T02:30:00Z' } as const;
     const holders = (repositories: object[], cleanup?: typeof mark) => (fake: FakePackagesApi) => {
       fake.versionList = fake.versionList.map((v) => (v.version !== '1.4.0' ? v : { ...v, repositories: repositories as never, ...(cleanup ? { cleanup } : {}) }));
     };
@@ -980,7 +980,7 @@ describe('The page of a version (R-UI-111)', () => {
     it("R-STOR-020 R-STOR-041 a remote repository's cached tag shows its manifest's properties and the mark a rule set on it", async () => {
       // A remote holds the tag as a cache entry with no version row: its one file, the manifest, is its lead file (storage.md Q-STOR-799).
       const manifest = `team/app/_manifests/sha256:${"a4d64".padStart(64, "0")}`;
-      const mark = { scheduled: true, markId: 'm7', rule: 'old-tags', scope: 'repository', markedAt: '2026-12-01T02:30:00Z', executeAt: '2027-01-15T02:30:00Z' } as const;
+      const mark = { scheduled: true, markId: 'm7', rule: 'old-tags', scope: 'repository', repository: 'web/oci-remote', markedAt: '2026-12-01T02:30:00Z', executeAt: '2027-01-15T02:30:00Z' } as const;
       const r = await image({ version: '1.1.0', tab: 'details' }, (fake) => {
         fake.versionList = fake.versionList.map((v) =>
           v.format !== 'oci' || v.version !== '1.1.0'

@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, Provider, input, signal } from '@angular/core';
 import { gateActSlot } from '../../shared/signatures/gate-act';
-import { CLEANUP_KEEP_ACT, FILE_LINK_ACT, GATE_ACT, PACKAGE_OWNERS_ACT, ROLE_UPLOAD_ACT, SIGNATURE_ADD_ACT, VERSION_IMPORT_LOG, VERSION_PROPERTIES } from '../../views/acts';
+import { CLEANUP_MARK_ACTS, FILE_LINK_ACT, GATE_ACT, PACKAGE_OWNERS_ACT, ROLE_UPLOAD_ACT, SIGNATURE_ADD_ACT, VERSION_IMPORT_LOG, VERSION_PROPERTIES } from '../../views/acts';
 import { VersionPropertiesAct } from '../properties/version-properties-act';
-import { CleanupKeepAct } from './cleanup-keep-act';
+import { CleanupMarkActs } from './cleanup-mark-acts';
 import { FileLinkAct } from '../file-links/file-link-act';
 import { collectionUpload } from '../repositories/content/ansible-upload-targets';
 import { AnsibleImportLog } from './ansible-import-log';
@@ -59,8 +59,8 @@ export function providePackageActs(): Provider[] {
     { provide: VERSION_IMPORT_LOG, useValue: { component: AnsibleImportLog, offered: signal(true) } },
     // Share by link of a version's file a local repository holds (R-UI-278); the act draws itself only for a reader who may deploy there.
     { provide: FILE_LINK_ACT, useValue: { component: FileLinkAct, offered: signal(true) } },
-    // Keep beside a version's Deletion scheduled (storage.md R-STOR-041); the act draws itself only for a reader who may delete it.
-    cleanupKeepAct(),
+    // The rule's link and Keep beside a version's Deletion scheduled (storage.md R-STOR-041, Q-UI-2153), each for a reader who may.
+    cleanupMarkActs(),
     // The properties of the version's lead file in its tab Details (Q-UI-1840); Edit properties only for a holder of annotate.
     { provide: VERSION_PROPERTIES, useValue: { component: VersionPropertiesAct, offered: signal(true) } },
   ];
@@ -74,7 +74,7 @@ export function packageOwnersAct(): Provider {
   return { provide: PACKAGE_OWNERS_ACT, useValue: { component: PackageOwnersAct, offered: signal(true) } };
 }
 
-/** Keep of a version a cleanup rule scheduled for deletion, for the pages that list versions (R-STOR-041). */
-export function cleanupKeepAct(): Provider {
-  return { provide: CLEANUP_KEEP_ACT, useValue: { component: CleanupKeepAct, offered: signal(true) } };
+/** The rule's link and Keep of a version or a file a cleanup rule scheduled for deletion (R-STOR-041, Q-UI-2153). */
+export function cleanupMarkActs(): Provider {
+  return { provide: CLEANUP_MARK_ACTS, useValue: { component: CleanupMarkActs, offered: signal(true) } };
 }

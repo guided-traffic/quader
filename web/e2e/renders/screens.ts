@@ -95,6 +95,7 @@ import { namesLong, namesNone, namesOff, namesOpened, namesReserved, namesSearch
 import { namespacePublishers, ownersMany, ownersOne, ownersOpened, ownersPublishers, ownersReserved, ownersTwelve } from './owners';
 import { explainAnswers, fileAccess, holdersListed, holdersPath, noAccessKey, noAccessStates, ownVerdictCan, ownVerdictCannot, testerExplain, userExplainAccess } from './explain';
 import { badgeTip, cleanupTab, debRule, disableAllAsked, editorWalk, executeAsked, instanceRule, npmOnceRule, npmRule, ociRule } from './cleanup';
+import { markedFilePath, markedFolderPath } from './cleanup-files';
 import {
   buildSet,
   fileProperties,
@@ -5341,6 +5342,10 @@ export const screens: readonly Screen[] = [
   { id: 'cleanup-badge-oci', path: pkg(P, { format: 'oci', name: ociRule.image }), kinds: ['power'], tables: versionList },
   { id: 'cleanup-badge-deb', path: pkg(O, debPackage), kinds: ['admin'], de: true, tables: versionList },
   { id: 'cleanup-badge-version', path: ver(P, { format: 'npm', name: npmRule.package }, '2.2.0'), kinds: ['plain', 'power'], de: ['power'] },
+  // A package's file carries its version's mark (Q-STOR-803, Q-UI-2153): the tarball's page with the badge that leads to its version and
+  // its tooltip, and the folder of the tarballs with the badge beside each marked one.
+  { id: 'cleanup-file-npm', path: markedFilePath, kinds: ['plain', 'power'], walk: badgeTip, states: overlays('badge-tip'), de: ['power'] },
+  { id: 'cleanup-folder-npm', path: markedFolderPath, kinds: ['plain', 'power'] },
   { id: 'package-ansible', path: pkg(O, { format: 'ansible', name: collectionName }), kinds: all, walk: versionHead, de: true },
   // The head's loads (R-UI-217): the panel while the commands are read, the switch while its versions are.
   { id: 'package-npm-loading', path: pkg(P, npmPackage), kinds: ['plain'], walk: headLoading, de: true },

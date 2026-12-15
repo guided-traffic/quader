@@ -25671,14 +25671,35 @@ type ScheduledDeletion struct {
 	MarkId    openapi_types.UUID `json:"markId"`
 	MarkedAt  time.Time          `json:"markedAt"`
 
-	// Rule The rule's key.
+	// Repository `<project>/<key>` of the repository whose row or file the mark deletes: where Keep is decided (`delete`) and where a
+	// repository's rule stands (storage.md Q-STOR-803).
+	Repository string `json:"repository"`
+
+	// Rule The rule's key; a rule of scope `repository` is a rule of `repository`.
 	Rule      string                 `json:"rule"`
 	Scheduled bool                   `json:"scheduled"`
 	Scope     ScheduledDeletionScope `json:"scope"`
+
+	// Version On a file's read and a folder's row, the version the file belongs to, whose mark it is: the file is deleted with its version
+	// (storage.md Q-STOR-803). Absent on a version's read and on a file's own mark.
+	Version *ScheduledDeletionVersion `json:"version,omitempty"`
 }
 
 // ScheduledDeletionScope defines model for ScheduledDeletion.Scope.
 type ScheduledDeletionScope string
+
+// ScheduledDeletionVersion On a file's read and a folder's row, the version the file belongs to, whose mark it is: the file is deleted with its version
+// (storage.md Q-STOR-803). Absent on a version's read and on a file's own mark.
+type ScheduledDeletionVersion struct {
+	Format string `json:"format"`
+
+	// Key The package's normalized name, the one its address uses.
+	Key string `json:"key"`
+
+	// Name The package's display name.
+	Name    string `json:"name"`
+	Version string `json:"version"`
+}
 
 // ScimDocument A SCIM resource or message (RFC 7643): a `User`, a `Group`, the service provider configuration. Its members are the RFC's;
 // `schemas` names what it is. Quader keeps of a user `userName`, `externalId`, `displayName` or `name`, the primary of

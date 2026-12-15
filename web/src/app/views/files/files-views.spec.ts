@@ -8,9 +8,9 @@ import { FakeSessionApi } from '../../api/testing/fakes';
 import { FakeCleanupApi } from '../../api/testing/fakes-cleanup';
 import { FakeFilesApi } from '../../api/testing/fakes-catalog';
 import { Notifier } from '../../core/notifier';
-import { CleanupKeepAct } from '../../features/packages/cleanup-keep-act';
+import { CleanupMarkActs } from '../../features/packages/cleanup-mark-acts';
 import { answerOf, renderScreen, text } from '../../testing/screen';
-import { CLEANUP_KEEP_ACT } from '../acts';
+import { CLEANUP_MARK_ACTS } from '../acts';
 import { FileView } from './file-view';
 import { FilesHead } from './files-head';
 import { FolderView } from './folder-view';
@@ -101,9 +101,9 @@ describe('The views of a repository\'s files (R-UI-223)', () => {
   });
 
   it('R-STOR-041 a generic file a cleanup rule scheduled has the badge of a version as its fact Cleanup, and Keep says the file is kept', async () => {
-    const mark: Item['cleanup'] = { scheduled: true, markId: 'f1', rule: 'old-builds', scope: 'repository', markedAt: '2026-12-01T02:30:00Z', executeAt: '2027-12-15T02:30:00Z' };
+    const mark: Item['cleanup'] = { scheduled: true, markId: 'f1', rule: 'old-builds', scope: 'repository', repository: 'web/generic-local', markedAt: '2026-12-01T02:30:00Z', executeAt: '2027-12-15T02:30:00Z' };
     const { root, fixture, get } = await renderScreen(FileView, {
-      providers: [{ provide: CLEANUP_KEEP_ACT, useValue: { component: CleanupKeepAct, offered: signal(true) } }],
+      providers: [{ provide: CLEANUP_MARK_ACTS, useValue: { component: CleanupMarkActs, offered: signal(true) } }],
       inputs: { item: file({ cleanup: mark }), signatures: false },
     });
     const changed = vi.spyOn(fixture.componentInstance.changed, 'emit');
@@ -117,12 +117,22 @@ describe('The views of a repository\'s files (R-UI-223)', () => {
     // A file without a mark has no such fact.
     const { root: plain } = await renderScreen(FileView, { inputs: { item: file(), signatures: false } });
     expect(plain.querySelector('[data-testid="cleanup-fact"]')).toBeNull();
+    // An npm tarball carries its version's mark (Q-STOR-803): the same fact, its badge the link to the version.
+    const version = { format: 'npm', key: '@acme/w', name: '@acme/w', version: '1.0.0' };
+    const tarball = file({
+      repository: 'web/npm-internal',
+      path: '@acme/w/-/w-1.0.0.tgz',
+      package: { id: 'pkg-w', key: '@acme/w', name: '@acme/w', version: '1.0.0' },
+      cleanup: { ...mark!, markId: 'v1', repository: 'web/npm-internal', version },
+    });
+    const { root: npm } = await renderScreen(FileView, { inputs: { item: tarball, format: 'npm', signatures: false } });
+    expect(npm.querySelector('[data-testid="cleanup-fact"] a[data-testid="cleanup-badge"]')?.getAttribute('href')).toBe('/projects/web/packages/npm/@acme/w@1.0.0');
   });
 
   it("R-STOR-041 a folder's marked file has the badge beside its name, Keep decided in the member a merged entry comes from", async () => {
-    const mark: Item['cleanup'] = { scheduled: true, markId: 'f2', rule: 'old-builds', scope: 'repository', markedAt: '2026-12-01T02:30:00Z', executeAt: '2027-12-15T02:30:00Z' };
+    const mark: Item['cleanup'] = { scheduled: true, markId: 'f2', rule: 'old-builds', scope: 'repository', repository: 'web/generic-local', markedAt: '2026-12-01T02:30:00Z', executeAt: '2027-12-15T02:30:00Z' };
     const { root, get } = await renderScreen(FolderView, {
-      providers: [{ provide: CLEANUP_KEEP_ACT, useValue: { component: CleanupKeepAct, offered: signal(true) } }],
+      providers: [{ provide: CLEANUP_MARK_ACTS, useValue: { component: CleanupMarkActs, offered: signal(true) } }],
       inputs: { repository: 'web/generic-all', path: 'tools', generic: true },
       setup: (g) =>
         (g(FilesApi) as FakeFilesApi).tree.set('web/generic-all', [

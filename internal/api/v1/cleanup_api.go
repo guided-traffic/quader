@@ -1020,10 +1020,14 @@ func scheduledDeletion(marks []cleanup.UnitMark) *gen.ScheduledDeletion {
 	if err != nil {
 		return nil
 	}
-	return &gen.ScheduledDeletion{
-		Scheduled: true, MarkId: id, Rule: m.RuleKey, Scope: gen.ScheduledDeletionScope(m.Scope), MarkedAt: m.MarkedAt,
-		ExecuteAt: m.ExecuteAt,
+	out := &gen.ScheduledDeletion{
+		Scheduled: true, MarkId: id, Rule: m.RuleKey, Scope: gen.ScheduledDeletionScope(m.Scope), Repository: m.Repo.String(),
+		MarkedAt: m.MarkedAt, ExecuteAt: m.ExecuteAt,
 	}
+	if v := m.Version; v != nil {
+		out.Version = &gen.ScheduledDeletionVersion{Format: v.Format, Key: v.Package, Name: v.DisplayName, Version: v.Version}
+	}
+	return out
 }
 
 // earliestMark is the mark of a repository's rows that is deleted first (storage.md Q-STOR-798): of their first marks, the earliest
@@ -1114,10 +1118,23 @@ func versionCleanups(d view.VersionDetail, marks map[int64][]cleanup.UnitMark, o
 	}
 }
 
-// itemCleanup is the member cleanup of a file's read (Q-STOR-798): the file's own mark, which a rule of a format without versions sets
-// (R-STOR-039); nil for a folder, without a mark and on a replica without the engine.
-func (s *Server) itemCleanup(ctx context.Context, it items.Item) (*gen.ScheduledDeletion, error) {
-	svc := s.o.Cleanup.Service
+// itemMarks reads the marks that delete files (*cleanup.Service): one statement for every file asked.
+type itemMarks interface {
+	MarksOfItems(ctx context.Context, ids []int64) (map[int64][]cleanup.UnitMark, error)
+}
+
+// itemMarksOf is the engine's reader of files' marks, nil on a replica without the engine.
+func (s *Server) itemMarksOf() itemMarks {
+	if s.o.Cleanup.Service == nil {
+		return nil
+	}
+	return s.o.Cleanup.Service
+}
+
+// itemCleanup is the member cleanup of a file's read (Q-STOR-798, Q-STOR-803): the file's own mark, which a rule of a format without
+// versions sets (R-STOR-039), or its version's, with the version (Q-STOR-803); nil for a folder, without a mark and on a replica
+// without the engine.
+func itemCleanup(ctx context.Context, svc itemMarks, it items.Item) (*gen.ScheduledDeletion, error) {
 	if svc == nil || it.Kind != items.KindFile || it.ID <= 0 {
 		return nil, nil
 	}
@@ -1128,10 +1145,9 @@ func (s *Server) itemCleanup(ctx context.Context, it items.Item) (*gen.Scheduled
 	return scheduledDeletion(marks[it.ID]), nil
 }
 
-// childrenCleanup sets the member cleanup of each file of a folder's page (Q-STOR-798): one statement for the page's files. A replica
-// without the engine sets none.
-func (s *Server) childrenCleanup(ctx context.Context, reps []childRep) error {
-	svc := s.o.Cleanup.Service
+// childrenCleanup sets the member cleanup of each file of a folder's page (Q-STOR-798, Q-STOR-803): one statement for the page's files,
+// a file of a package version carrying its version's mark. A replica without the engine sets none.
+func childrenCleanup(ctx context.Context, svc itemMarks, reps []childRep) error {
 	if svc == nil {
 		return nil
 	}
@@ -1140,6 +1156,9 @@ func (s *Server) childrenCleanup(ctx context.Context, reps []childRep) error {
 		if c.Kind == items.KindFile && c.ID > 0 {
 			ids = append(ids, c.ID)
 		}
+	}
+	if len(ids) == 0 {
+		return nil
 	}
 	marks, err := svc.MarksOfItems(ctx, ids)
 	if err != nil {

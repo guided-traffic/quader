@@ -56987,7 +56987,7 @@ components:
     ScheduledDeletion:
       type: object
       additionalProperties: false
-      required: [scheduled, markId, rule, scope, markedAt, executeAt]
+      required: [scheduled, markId, rule, scope, repository, markedAt, executeAt]
       description: |
         A version's row or a file is scheduled for deletion by a cleanup rule (storage.md R-STOR-041): of several marks, the one with the
         earliest time; one the rule's button executes comes last. `POST /api/v1/cleanup-marks/{markId}/keep` keeps it.
@@ -56999,14 +56999,39 @@ components:
           format: uuid
         rule:
           type: string
-          description: The rule's key.
+          description: The rule's key; a rule of scope `repository` is a rule of `repository`.
         scope:
           type: string
           enum: [repository, instance]
+        repository:
+          type: string
+          description: |
+            `<project>/<key>` of the repository whose row or file the mark deletes: where Keep is decided (`delete`) and where a
+            repository's rule stands (storage.md Q-STOR-803).
         markedAt:
           type: string
           format: date-time
         executeAt:
           type: [string, "null"]
           format: date-time
+        version:
+          $ref: "#/components/schemas/ScheduledDeletionVersion"
+    ScheduledDeletionVersion:
+      type: object
+      additionalProperties: false
+      required: [format, key, name, version]
+      description: |
+        On a file's read and a folder's row, the version the file belongs to, whose mark it is: the file is deleted with its version
+        (storage.md Q-STOR-803). Absent on a version's read and on a file's own mark.
+      properties:
+        format:
+          type: string
+        key:
+          type: string
+          description: The package's normalized name, the one its address uses.
+        name:
+          type: string
+          description: The package's display name.
+        version:
+          type: string
     # <<< W-82 cleanup rules

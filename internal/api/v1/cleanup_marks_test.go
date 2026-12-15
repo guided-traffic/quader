@@ -1,15 +1,18 @@
 package v1
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/guided-traffic/quader/internal/api/edge"
+	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/cleanup"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/packages/view"
@@ -38,8 +41,12 @@ func declares(t *testing.T, schema, member string) {
 	}
 }
 
+// markAt is a mark of a repository's rule in web/npm-remote.
 func markAt(rule string, marked time.Time, execute *time.Time) cleanup.UnitMark {
-	return cleanup.UnitMark{MarkID: uuid.NewString(), RuleKey: rule, Scope: cleanup.ScopeRepository, MarkedAt: marked, ExecuteAt: execute}
+	return cleanup.UnitMark{
+		MarkID: uuid.NewString(), RuleKey: rule, Scope: cleanup.ScopeRepository, Repo: qname.Repo{Project: "web", Key: "npm-remote"},
+		MarkedAt: marked, ExecuteAt: execute,
+	}
 }
 
 // TestR_STOR_041_AVersionsReadCarriesEachRepositorysMark: a version the caller reads in a local repository, a remote repository and a
@@ -69,7 +76,8 @@ func TestR_STOR_041_AVersionsReadCarriesEachRepositorysMark(t *testing.T) {
 	if out.Cleanup != nil {
 		t.Errorf("the version carries %+v, though the row the page describes has no mark", out.Cleanup)
 	}
-	if c := out.Repositories[1].Cleanup; c == nil || c.Rule != "old-tags" || !c.Scheduled || c.ExecuteAt == nil || !c.ExecuteAt.Equal(sooner) {
+	if c := out.Repositories[1].Cleanup; c == nil || c.Rule != "old-tags" || !c.Scheduled || c.ExecuteAt == nil || !c.ExecuteAt.Equal(sooner) ||
+		c.Repository != "web/npm-remote" || c.Version != nil {
 		t.Errorf("the remote's entry carries %+v, want old-tags's deletion on %v", c, sooner)
 	}
 	if out.Repositories[0].Cleanup != nil || out.Repositories[2].Cleanup != nil {
@@ -120,4 +128,77 @@ func TestR_STOR_041_AGenericFilesReadAndItsFolderCarryItsMark(t *testing.T) {
 	}
 	declares(t, "Child", "cleanup")
 	checkAnswer(t, "/api/v1/projects/web/repositories/files/children?path=builds/41", Page[childRep]{Items: reps})
+}
+
+// fakeItemMarks answers the marks of files from a map and counts its statements.
+type fakeItemMarks struct {
+	marks map[int64][]cleanup.UnitMark
+	calls [][]int64
+}
+
+func (f *fakeItemMarks) MarksOfItems(_ context.Context, ids []int64) (map[int64][]cleanup.UnitMark, error) {
+	f.calls = append(f.calls, ids)
+	out := map[int64][]cleanup.UnitMark{}
+	for _, id := range ids {
+		if m, ok := f.marks[id]; ok {
+			out[id] = m
+		}
+	}
+	return out, nil
+}
+
+// TestR_STOR_041_AFileOfAPackageVersionCarriesItsVersionsMark: a rule of npm marked the version 1.0.0 in web/npm-internal, not its files.
+// The folder of the package's tarballs asks the marks of its page's files in one statement, the folder left out; the tarball of 1.0.0
+// carries the version's mark with the version it is deleted with and the repository Keep is decided in, the tarball of 1.1.0 none; the
+// file's read carries the same; an empty page asks nothing (Q-STOR-803, api-and-ui.md H-3689). Validated against the OpenAPI document. No
+// database; milliseconds.
+func TestR_STOR_041_AFileOfAPackageVersionCarriesItsVersionsMark(t *testing.T) {
+	at := time.Date(2026, 12, 1, 2, 30, 0, 0, time.UTC)
+	execute := at.Add(14 * 24 * time.Hour)
+	repo := qname.Repo{Project: "web", Key: "npm-internal"}
+	mark := cleanup.UnitMark{
+		MarkID: uuid.NewString(), RuleKey: "stale-versions", Scope: cleanup.ScopeRepository, Repo: repo, MarkedAt: at, ExecuteAt: &execute,
+		Version: &cleanup.MarkedVersion{Format: "npm", Package: "@acme/w", DisplayName: "@acme/w", Version: "1.0.0"},
+	}
+	fake := &fakeItemMarks{marks: map[int64][]cleanup.UnitMark{31: {mark}}}
+	size := int64(180)
+	reps := []childRep{
+		{Child: items.Child{Path: "old", Kind: items.KindFolder, ID: 30}},
+		{Child: items.Child{Path: "w-1.0.0.tgz", Kind: items.KindFile, Size: &size, ModifiedAt: &at, ID: 31}},
+		{Child: items.Child{Path: "w-1.1.0.tgz", Kind: items.KindFile, Size: &size, ModifiedAt: &at, ID: 32}},
+	}
+	if err := childrenCleanup(context.Background(), fake, reps); err != nil {
+		t.Fatal(err)
+	}
+	if len(fake.calls) != 1 || !slices.Equal(fake.calls[0], []int64{31, 32}) {
+		t.Fatalf("the page's files were asked in %v, want one statement for 31 and 32", fake.calls)
+	}
+	c := reps[1].Cleanup
+	if c == nil || c.Rule != "stale-versions" || c.Repository != "web/npm-internal" || c.Version == nil ||
+		*c.Version != (gen.ScheduledDeletionVersion{Format: "npm", Key: "@acme/w", Name: "@acme/w", Version: "1.0.0"}) {
+		t.Fatalf("the tarball of 1.0.0 carries %+v", c)
+	}
+	if reps[0].Cleanup != nil || reps[2].Cleanup != nil {
+		t.Fatalf("the folder or the tarball of 1.1.0 carries a mark: %+v, %+v", reps[0].Cleanup, reps[2].Cleanup)
+	}
+	declares(t, "ScheduledDeletion", "version")
+	checkAnswer(t, "/api/v1/projects/web/repositories/npm-internal/children?path=@acme/w/-", Page[childRep]{Items: reps})
+
+	it := items.Item{
+		ID: 31, Repository: repo, Path: "@acme/w/-/w-1.0.0.tgz", Kind: items.KindFile, Size: size, CreatedAt: at, ModifiedAt: at,
+		UpdatedAt: at, ContentStatus: "ok", VersionID: 7,
+	}
+	got, err := itemCleanup(context.Background(), fake, it)
+	if err != nil || got == nil || got.Version == nil || got.Version.Version != "1.0.0" || len(fake.calls) != 2 {
+		t.Fatalf("the tarball's read carries %+v (%v), asked %v", got, err, fake.calls)
+	}
+	file := itemRep{ItemView: edge.DescribeItem(it, edge.Links{Base: "https://quader.example.com"}, nil), Cleanup: got}
+	checkAnswer(t, "/api/v1/projects/web/repositories/npm-internal/items?path=@acme/w/-/w-1.0.0.tgz", file)
+
+	if err := childrenCleanup(context.Background(), fake, reps[:1]); err != nil || len(fake.calls) != 2 {
+		t.Fatalf("a page without files asked %v (%v)", fake.calls, err)
+	}
+	if err := childrenCleanup(context.Background(), nil, reps); err != nil {
+		t.Fatalf("a replica without the engine: %v", err)
+	}
 }

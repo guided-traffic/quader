@@ -35,8 +35,8 @@ const SIBLING_SUFFIXES = ['.sigstore.json', '.jws.sig', '.cose.sig', '.asc', '.s
  * address to copy, which for a generic repository's file is in the panel of **Download** with every client's command (R-GENERIC-017,
  * Q-UI-1331), and for a file of a system repository the sentence why there is none (Q-UI-899); the facts a reader needs (size, the media
  * type in a word with the type beside it, Q-UI-1333, created, last changed, the malware scan's verdict of R-MAL-024, the signature,
- * SHA-256, a cleanup rule's scheduled deletion of Q-STOR-798 with **Keep** where the page provides it); the section **Signatures** where
- * the application reads a file's report (`signatures`); and the closed section **Details**
+ * SHA-256, a cleanup rule's scheduled deletion of the file or of its version, Q-STOR-798 and Q-STOR-803, with **Keep** where the page
+ * provides it); the section **Signatures** where the application reads a file's report (`signatures`); and the closed section **Details**
  * with every checksum, into which the page projects what only it reads as `[fileDetails]` (the main installation's download statistics
  * and the file as its API describes it, Q-UI-1457). A gate's release is the act the page provides at `GATE_ACT` (R-SIG-070).
  */
@@ -136,11 +136,11 @@ const SIBLING_SUFFIXES = ['.sigstore.json', '.jws.sig', '.cose.sig', '.asc', '.s
             }
           </dd>
         }
-        <!-- A cleanup rule scheduled the file for deletion (storage.md R-STOR-041, Q-STOR-798): the badge a version's page shows, with Keep
-             for whoever may delete it (Q-UI-2143). -->
+        <!-- A cleanup rule scheduled the file, or the version it belongs to, for deletion (storage.md R-STOR-041, Q-STOR-798, Q-STOR-803):
+             the badge a version's page shows, a link to that version for a version's mark, with its acts (Q-UI-2143, Q-UI-2153). -->
         @if (it.cleanup; as c) {
           <dt i18n="@@files.fact.cleanup">Cleanup</dt>
-          <dd class="cleanup-fact" data-testid="cleanup-fact"><quader-cleanup-badge [cleanup]="c" [repositories]="[it.repository]" [file]="true" [changed]="kept" /></dd>
+          <dd class="cleanup-fact" data-testid="cleanup-fact"><quader-cleanup-badge [cleanup]="c" [file]="true" [changed]="kept" /></dd>
         }
         @if (signatureOf(); as subject) {
           <dt i18n="@@files.fact.signature-of">Signature of</dt>

@@ -2755,8 +2755,10 @@ The cleanup rules of [cleanup.md](cleanup.md) (api-and-ui.md R-UI-282) in [featu
 | `cleanup.states.spec.ts` | The state `cleanup-run-kept`: a preview's kept versions, one of every reason kind |
 
 The badge **Deletion scheduled** is a view ([views/packages/cleanup-badge.ts](../../web/src/app/views/packages/cleanup-badge.ts)) on a version's
-list, its page and each of its repositories there, a generic file's page and its folder's rows (Q-UI-2143); its **Keep** is
-the place `CLEANUP_KEEP_ACT` of `views/acts.ts`, which the package pages and a repository's page provide. The API is
+list, its page and each of its repositories there, a file's page and its folder's rows, a package's file with a link to its version
+(Q-UI-2143); its **Keep** and the rule's link are the place `CLEANUP_MARK_ACTS` of `views/acts.ts`
+([cleanup-mark-acts.ts](../../web/src/app/features/packages/cleanup-mark-acts.ts), decided in the mark's `repository`, Q-UI-2153), which the
+package pages and a repository's page provide. The API is
 [cleanup-api.ts](../../web/src/app/api/cleanup-api.ts), its fake `api/testing/fakes-cleanup.ts`; the render seed's rules and runs are
 [e2e/renders/cleanup.ts](../../web/e2e/renders/cleanup.ts). A setting whose empty value follows the installation (a local OCI repository's
 retention of untagged images) is drawn by [inherited-setting.ts](../../web/src/app/features/repositories/inherited-setting.ts) (Q-UI-1705).
