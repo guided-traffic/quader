@@ -1,5 +1,5 @@
 import { expect, test } from './fixture-page';
-import { maskAria } from './docs-shots';
+import { comparable, maskAria } from './docs-shots';
 
 /**
  * The masks of a docs shot's fingerprint (docs-shots.ts maskAria, R-UI-276) on snapshot texts: no stack, no browser page, milliseconds.
@@ -58,4 +58,12 @@ test('R-UI-276 a time is one time in every form a reader can choose, on the day 
   for (const at of written) {
     expect(maskAria(`- paragraph:\n  - text: As of\n  - time: ${at}`, { maskNumbers: true }), at).toBe('- paragraph:\n  - text: As of\n  - time: <time>\n');
   }
+});
+
+test('R-UI-276 R-VULN-030 with numbers masked, a row with an exploit probability compares as one without', () => {
+  const row = (score: string) => `- row "Select DEMO-2026-00091 in image-convert-tools@4.0.1 Critical Needs triage${score} DEMO-2026-00091"`;
+  const committed = comparable(maskAria(row(' EPSS 12%'), { maskNumbers: true }), { maskNumbers: true });
+  const now = comparable(maskAria(row(''), { maskNumbers: true }), { maskNumbers: true });
+  expect(now).toBe(committed);
+  expect(comparable(maskAria(row(' EPSS 12%')), {})).toContain('EPSS 12%');
 });

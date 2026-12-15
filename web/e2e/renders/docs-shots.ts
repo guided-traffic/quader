@@ -383,6 +383,18 @@ function oneTime(text: string): string {
   return text.replace(/<time>(?:,? <time>)+/g, '<time>');
 }
 
+/**
+ * A snapshot as staleShot compares it, the committed one and the screen's alike: one time for a day and a clock time (oneTime), and in
+ * a shot with `maskNumbers` no exploit probability. Rows that tie in a list's order (a vulnerability list's findings of one severity)
+ * stand in the order their scans wrote them, which is another on each machine; only the renders' advisories with a CVE have a
+ * probability (advisories.ts epssFile), so whether the row at a place reads "EPSS 12%" depends on the machine, and CI found the
+ * security dashboard stale where the committed shot had another row there (run 49470094013). The file keeps what the screen showed.
+ */
+export function comparable(text: string, shot: Pick<DocsShot, 'maskNumbers'>): string {
+  const once = oneTime(text);
+  return shot.maskNumbers ? once.replace(/ EPSS <n>%/g, '') : once;
+}
+
 /** Waits until the region shows the shot's `ready` text, if it names one. */
 export async function shotReady(region: Locator, shot: DocsShot): Promise<void> {
   if (shot.ready !== undefined) await expect(region.getByText(shot.ready)).toBeVisible({ timeout: REGION_TIMEOUT });
@@ -434,8 +446,8 @@ export async function staleShot(page: Page, shot: DocsShot): Promise<string | nu
   }
   if ((await region.count()) !== 1) return `docs shot ${shot.id}: its region ${shot.region} is not one element on the screen: fix docs-shots.ts`;
   await shotReady(region, shot);
-  const now = await ariaOf(region, shot);
-  const committed = oneTime(readFileSync(file, 'utf8'));
+  const now = comparable(await ariaOf(region, shot), shot);
+  const committed = comparable(readFileSync(file, 'utf8'), shot);
   return now === committed ? null : `docs shot ${shot.id} is stale: run make docs-shots GREP=${shot.id}; ${firstDifference(committed, now)}`;
 }
 

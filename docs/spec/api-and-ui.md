@@ -14272,7 +14272,8 @@ stale unnoticed.
   1,024 px in English, the manual's language and the only one a shot is taken in (the German pass compares none): a difference fails
   the leg with "docs shot `<id>` is stale: run `make docs-shots GREP=<id>`"; a rendering of the shot's screen and kind that never
   shows its state at 1,024 px fails too ([Q-UI-2128](#q-ui-2128--a-docs-shot-that-no-render-compares-fails-its-screen)). A change of
-  colour alone is not caught.
+  colour alone is not caught. A shot whose numbers are masked compares without its findings' exploit probabilities: findings of one
+  severity stand in the order their scans wrote them, another on each machine, and only some of the renders' advisories have one.
 - **Bounded.** A picture is at most 120 KiB, all of them together at most 6 MiB, without the one `setup-<id>` shot a page of the section
   Formats may show, so that every format has room for its own (4.3 MiB on 2026-12-09, a setup pair about 90 KiB); `make docs-shots`
   recompresses every picture losslessly with the pinned oxipng (level 4) before the bounds count it; both pictures and the fingerprint
@@ -14300,7 +14301,7 @@ Acceptance criteria:
 - Script ([docs.spec.ts](../../web/src/docs/docs.spec.ts), jsdom): the lightbox opens a diagram by moving it and a screenshot by a copy,
   and gives both back on Escape.
 - Fixture ([docs-shots-mask.spec.ts](../../web/e2e/renders/docs-shots-mask.spec.ts), no page, ms): the masks of a snapshot, a time
-  in every form a reader can choose among them.
+  in every form a reader can choose among them, and a row with an exploit probability compared as one without.
 - Rendered: `docs-illustrated` (the pilot page) in both schemes at the three widths, and its lightbox open; every leg of `ui-layout`
   checks the fingerprints of the shots of its screens.
 

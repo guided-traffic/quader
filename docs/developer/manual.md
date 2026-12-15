@@ -139,7 +139,9 @@ that differs): take the shot again in the same change. A rendering of the shot's
 1,024 px fails as well (Q-UI-2128), so a walk names the screen as it opens `''`. A change of `_tokens.scss` takes them all again
 (`make docs-shots`). What honestly changes from run to run is masked in the snapshot (`ariaOf`: times in every form a reader can choose and
 ages, a day beside a clock time one `<time>` so a shot does not change with the hour it is taken at, IDs, digests, which
-have a letter among their hex digits, unlike a size in bytes, token hints, the instance's ports); what a shot shows must not depend on
+have a letter among their hex digits, unlike a size in bytes, token hints, the instance's ports; with `maskNumbers` every number, and
+`comparable` leaves a finding's "EPSS n%" out of the comparison, because findings of one severity stand in the order their scans wrote
+them, another on each machine, and only the advisories with a CVE have a probability); what a shot shows must not depend on
 the screens rendered before it or on the instance's age, so a state it needs is the seed's own, written by the global setup (the
 backup runs of `backups.ts`, for example) and written again when a reused instance drifted from it (the cleanup rules of
 `cleanup.ts`, Q-UI-2129), never left by another screen's walk. Nor may it depend on the run's pace:
