@@ -307,7 +307,7 @@ func (f Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.Ite
 // brings its version back, so its tombstone goes and the version list names it again. The job terraform-resign passes over a provider
 // version in the trash and a promotion takes every signature but its signer's (Q-TF-59): the restore signs the version with the keys
 // that sign now, as a copy signs (signRestored), so its download answer names the primary key at once (R-TF-021). A provider version it
-// cannot sign queues the repository's reindex instead.
+// cannot sign queues the repository's reindex instead. A backup's replay signs nothing and queues nothing (Q-TF-111).
 func (f Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	if e.Repo.Class != formats.Local {
 		return nil
@@ -320,7 +320,9 @@ func (f Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.It
 	if err != nil {
 		return err
 	}
-	unproven := false
+	// The replay of a backup restores what the backup held, with the signatures it held: its item store opens no key and queues no job
+	// (Q-TF-111).
+	sign, unproven := st.CanSign(), false
 	for _, name := range sortedKeys(groups) {
 		pkg, _, err := e.Packages.EnsureLocked(ctx, e.Repo, name, name)
 		if err != nil {
@@ -331,7 +333,7 @@ func (f Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.It
 			if err := st.ClearTombstone(ctx, tx, e.Repo.ID, name, r.version); err != nil {
 				return err
 			}
-			if r.kind != rows.KindProvider {
+			if r.kind != rows.KindProvider || !sign {
 				continue
 			}
 			if live == nil {

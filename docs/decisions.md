@@ -18801,10 +18801,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TF
 
-82 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
+83 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
 
 <details>
-<summary>Q-TF: 82 questions</summary>
+<summary>Q-TF: 83 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18890,6 +18890,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TF-108](spec/formats/terraform.md#q-tf-108--a-credential-in-the-location-is-used-for-its-one-fetch-and-never-stored) | A credential in the location is used for its one fetch and never stored | Decided by the owner on 2026-12-15 | (a) The stored download answer holds the location without its credential and `"credentials": true`; the archive's request reads the location from the upstream again and holds it for that request alone | — |
 | [Q-TF-109](spec/formats/terraform.md#q-tf-109--an-http-source-is-fetched-and-the-version-says-it-came-unencrypted) | An HTTP source is fetched, and the version says it came unencrypted | Decided by the owner on 2026-12-15 | (a), the owner's. | — |
 | [Q-TF-110](spec/formats/terraform.md#q-tf-110--mercurial-through-hgwebs-archive-tarxz-and-tarbz2-transcoded) | Mercurial through hgweb's archive; tar.xz and tar.bz2 transcoded | Decided by the owner on 2026-12-15 | (a) `hg::` as hgweb's `/archive/<rev>.tar.gz`, stored without its top directory and `.hg_archival.txt`; `tar.xz` and `tar.bz2` decompressed and stored as `tar.gz` as they arrive | — |
+| [Q-TF-111](spec/formats/terraform.md#q-tf-111--a-backups-replay-brings-a-restored-provider-version-back-with-the-signatures-the-backup-holds) | A backup's replay brings a restored provider version back with the signatures the backup holds | Decided by the development agent on 2026-12-15 (LO-133) | (a) The replay signs and queues nothing; the version comes back with the signatures the backup holds | — |
 
 </details>
 

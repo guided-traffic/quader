@@ -506,6 +506,14 @@ costs availability, not integrity. Storing the copied signatures as items of the
 not taken: it would add files to every copied version for a loss that only a hand-made `DELETE` or a damaged table causes, both of which a
 restore of the backup repairs.
 
+### H-3800 · After a backup restore, a version that lay in the trash across a promotion names the retired key
+
+Live with Q-TF-111 (LO-133). The replay of a backup restores a provider version from the trash without signing it: its item store holds
+no key ring. A version that was in the trash at the snapshot, after a promotion, comes back with its publish's signature alone, and its
+download answer names that retired key until `POST …/reindex` or the next rotation's re-signing signs it. The signature verifies, since
+the retired key's public half is restored with it; a policy that pins the new key ID refuses the version. One that lacks the next key's
+signature holds the promotion at `409` `terraform_resign_incomplete` until the re-signing job signs it.
+
 ### H-3024 · A token the setup writes into the CLI configuration stays there
 
 Live with TF-5, for a bound host with a port only, and with TF-6 for every remote: its snippet `<client>.configure.mirror` writes the

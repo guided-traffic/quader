@@ -118,8 +118,9 @@ func relative(t *testing.T, u string) string {
 // signature. Restored after the promotion, it is signed with the new primary key in the restore's transaction, so its download answer
 // names that key at once and its signature verifies under it, with no reindex queued; restored during the overlap, it holds the next
 // key's signature at once, so the promotion need not wait for a job. A restored version whose live SHA256SUMS is not what its zips'
-// digests render is signed with nothing and queues the reindex, whose run signs it (R-TF-021, Q-TF-59, R-TF-011). Milliseconds; the two
-// fixture zips and the two fixture keys.
+// digests render is signed with nothing and queues the reindex, whose run signs it (R-TF-021, Q-TF-59, R-TF-011). A backup's replay, whose
+// port holds no key ring and queues no job, brings the version back with the signatures it held and signs and queues nothing
+// (Q-TF-111). Milliseconds; the two fixture zips and the two fixture keys.
 func TestR_TF_021_ARestoredVersionIsSignedWithTheKeysThatSignNow(t *testing.T) {
 	zip := ProviderFilePath(providerPkg, "0.3.0", "terraform-provider-inventory_0.3.0_linux_amd64.zip")
 	sums := ProviderFilePath(providerPkg, "0.3.0", "terraform-provider-inventory_0.3.0_SHA256SUMS")
@@ -129,10 +130,13 @@ func TestR_TF_021_ARestoredVersionIsSignedWithTheKeysThatSignNow(t *testing.T) {
 		promote bool
 		// damaged hands the restore a SHA256SUMS of other bytes than the zips render.
 		damaged bool
+		// replay restores through the port of a backup's replay.
+		replay bool
 	}{
 		{name: "after the promotion", promote: true},
 		{name: "during the overlap"},
 		{name: "a SHA256SUMS that proves nothing", promote: true, damaged: true},
+		{name: "a backup's replay", promote: true, replay: true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			ctx := context.Background()
@@ -180,11 +184,17 @@ func TestR_TF_021_ARestoredVersionIsSignedWithTheKeysThatSignNow(t *testing.T) {
 			if c.promote {
 				m.promote()
 			}
+			m.noRing = c.replay
 			if err := h.Restore(ctx, nil, zip); err != nil {
 				t.Fatal(err)
 			}
 			queued := len(m.queued) > 0
 			switch {
+			case c.replay:
+				if id := served(); id != memKeyFingerprint[24:] || queued {
+					t.Errorf("after a backup's replay the version is served under %s, reindex queued %v; want its publish's key %s and no reindex",
+						id, queued, memKeyFingerprint[24:])
+				}
 			case !c.promote:
 				if !m.signedByNext() || queued {
 					t.Errorf("restored during the overlap: the next key's signature %v, reindex queued %v; want the signature and no reindex",

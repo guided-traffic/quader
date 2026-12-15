@@ -157,6 +157,9 @@ func (s *Store) Sign(ctx context.Context, repoID int64, data []byte) ([]rows.Sig
 	return out, nil
 }
 
+// CanSign implements the port (Q-TF-111): whether the store holds the key ring; the item store of a backup's restore binds none.
+func (s *Store) CanSign() bool { return s.o.Ring != nil }
+
 // signWith opens one sealed key and makes the binary detached signature of data at now.
 func signWith(ring *secrets.KeyRing, id, sealed string, data []byte, now time.Time) ([]byte, error) {
 	k, err := openKey(ring, id, sealed, now)

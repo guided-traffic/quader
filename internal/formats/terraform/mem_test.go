@@ -44,6 +44,8 @@ type memStore struct {
 	remoteDocs func(path string) ([]byte, bool)
 	// itemProps reads the properties a storage hook set on an item (ModuleSubdirectory); nil reads none.
 	itemProps func(id int64) map[string]string
+	// noRing is the port of a backup's replay, which holds no key ring: Sign is not called and QueueReindex refuses (Q-TF-111).
+	noRing bool
 	// liveItems reads the host's live files below a path prefix with their SHA-256 (LiveDigests, formattest.Host.LiveItems); nil reads
 	// none.
 	liveItems func(prefix string) map[string][32]byte
@@ -300,7 +302,13 @@ func (m *memStore) signers() []string {
 	return []string{m.primary, m.next}
 }
 
+// CanSign is false for the twin of a backup's replay (noRing).
+func (m *memStore) CanSign() bool { return !m.noRing }
+
 func (m *memStore) Sign(_ context.Context, _ int64, data []byte) ([]rows.Signature, error) {
+	if m.noRing {
+		return nil, fmt.Errorf("the signing keys need the stored-secret key ring")
+	}
 	var out []rows.Signature
 	for _, fp := range m.signers() {
 		sig, err := memSign(fp, data)
@@ -500,6 +508,9 @@ func (m *memStore) signedByNext() bool {
 func (m *memStore) RecordPublished(context.Context, formats.Tx, rows.Published) error { return nil }
 
 func (m *memStore) QueueReindex(_ context.Context, _ formats.Tx, repoID int64) error {
+	if m.noRing {
+		return fmt.Errorf("the replay's item store queues no job")
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.queued[repoID] = true
