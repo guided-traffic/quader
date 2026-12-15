@@ -161,15 +161,14 @@ func TestR_REPO_065_AProbeIsAProbeThroughAVirtualRepositoryToo(t *testing.T) {
 // is the table's. A format added later fails here until its row says what a person asks for when its client downloads.
 func TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs(t *testing.T) {
 	want := map[formats.ID]formats.DownloadUnit{
-		"npm":     formats.DownloadUnitVersion, // a version's tarball
-		"nuget":   formats.DownloadUnitVersion, // a version's package, with its symbols package fetched at once
-		"ansible": formats.DownloadUnitVersion, // a collection version's archive; a role's archive
-		"deb":     formats.DownloadUnitVersion, // a binary package's file; a source package's .dsc with its tarballs
-		"oci":     formats.DownloadUnitImage,   // the image with its manifests, configs, layers and attestations
-		"generic": formats.DownloadUnitFile,    // one file (R-GENERIC-023)
-		"clamav":  formats.DownloadUnitUndeclared,
-		// No class remote yet (R-TF-001).
-		"terraform":   formats.DownloadUnitFile,    // one platform's zip (R-TF-016)
+		"npm":         formats.DownloadUnitVersion, // a version's tarball
+		"nuget":       formats.DownloadUnitVersion, // a version's package, with its symbols package fetched at once
+		"ansible":     formats.DownloadUnitVersion, // a collection version's archive; a role's archive
+		"deb":         formats.DownloadUnitVersion, // a binary package's file; a source package's .dsc with its tarballs
+		"oci":         formats.DownloadUnitImage,   // the image with its manifests, configs, layers and attestations
+		"generic":     formats.DownloadUnitFile,    // one file (R-GENERIC-023)
+		"clamav":      formats.DownloadUnitUndeclared,
+		"terraform":   formats.DownloadUnitFile,    // one platform's zip of a provider version (R-TF-016)
 		"huggingface": formats.DownloadUnitVersion, // the files of one commit one caller fetches (R-HF-002)
 		"ollama":      formats.DownloadUnitImage,   // a tag pulled with its manifest, its config and its layers (R-OLL-016)
 		"pypi":        formats.DownloadUnitVersion, // the files of one version one caller fetches (R-PYPI-014)

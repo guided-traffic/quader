@@ -676,7 +676,8 @@ populate event of R-AUTHZ-029 and count in the engine's metrics with `format="hu
 names are data of the backup ([tables.go](../../../internal/formatdata/huggingface/tables.go), R-BAK-004); none of its removals is
 journaled (R-HF-036).
 
-Acceptance criteria: `TestR_BAK_008_TheFormatsRegisterTheirPurgers` (unit).
+Acceptance criteria: unit `TestR_HF_015_ALocalsTablesAreDataAndARemoteHasNone` (the migrations create the three tables of a local and none
+of a remote, each registered as data) and `TestR_BAK_008_TheFormatsRegisterTheirPurgers`.
 
 ### R-HF-016 · Limits for untrusted content
 Priority: **P2** · Covers: quader-only
