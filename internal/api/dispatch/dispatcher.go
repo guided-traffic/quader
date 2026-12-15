@@ -27,6 +27,7 @@ import (
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
+	"github.com/guided-traffic/quader/internal/properties"
 	"github.com/guided-traffic/quader/internal/qname"
 
 	"github.com/guided-traffic/quader/internal/api/edge"
@@ -104,6 +105,9 @@ type Dispatcher struct {
 	// files maps the ID of each format whose protocol is /files/ and that has routes to that format: it has no prefix, and
 	// [Dispatcher.ServeFiles] serves its routes for the reads the raw handler hands over (Q-ARCH-1172).
 	files map[string]formats.Format
+	// matrixed holds the IDs of the formats whose address takes matrix parameters after the repository key
+	// (catalog.Facts.MatrixParameters, [Dispatcher.address]).
+	matrixed map[string]bool
 }
 
 // New creates the dispatcher over the formats that have routes below /api/<id>/. The format that declares the registry root has
@@ -124,7 +128,7 @@ func New(o Options) (*Dispatcher, error) {
 	d := &Dispatcher{
 		o: o, formats: map[string]formats.Format{}, keyed: map[string]bool{}, tokened: map[string]bool{}, hubbed: map[string]bool{},
 		bound: map[string]formats.Format{}, granted: map[string]bool{}, xetted: map[string]bool{}, uploadGranted: map[string]bool{},
-		registries: map[string]formats.Format{}, files: map[string]formats.Format{},
+		registries: map[string]formats.Format{}, files: map[string]formats.Format{}, matrixed: map[string]bool{},
 	}
 	for _, f := range o.Formats() {
 		for _, p := range f.Descriptor().BoundPaths {
@@ -154,6 +158,7 @@ func New(o Options) (*Dispatcher, error) {
 		d.granted[id] = slices.ContainsFunc(routes, func(r formats.Route) bool { return r.DownloadGrant })
 		d.xetted[id] = slices.ContainsFunc(routes, func(r formats.Route) bool { return r.XetToken })
 		d.uploadGranted[id] = slices.ContainsFunc(routes, func(r formats.Route) bool { return r.UploadGrant })
+		d.matrixed[id] = f.Descriptor().MatrixParameters
 	}
 	return d, nil
 }
@@ -267,7 +272,7 @@ func servedHere(r *http.Request) bool {
 // [Dispatcher.ServeHTTP] takes before the coarse check); whether the key names a repository of the format is decided after
 // authentication, as on every route. flagged holds the IDs of the formats that have a route with the flag asked about.
 func (d *Dispatcher) matchedRoute(r *http.Request, flagged map[string]bool) *formats.Route {
-	id, addr, ok := splitPath(r.URL.EscapedPath())
+	id, addr, _, ok, _ := d.address(r.Method, r.URL.EscapedPath())
 	f := d.formats[id]
 	if !ok || f == nil || !flagged[id] {
 		return nil
@@ -319,10 +324,14 @@ func (d *Dispatcher) Register(r *httpserver.Router) {
 
 // ServeHTTP is the request path of R-ARCH-011 as far as the dispatcher owns it.
 func (d *Dispatcher) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	id, addr, ok := splitPath(r.URL.EscapedPath())
+	id, addr, matrix, ok, matrixErr := d.address(r.Method, r.URL.EscapedPath())
 	f := d.formats[id]
 	if f == nil {
 		httpserver.Problem(w, r, errs.E(errs.NotFound, errs.CodeNotFound, "No route matches the request path."))
+		return
+	}
+	if matrixErr != nil { // a deploy's malformed matrix parameters (R-STOR-009), before anything is decided
+		f.WriteError(w, r, matrixErr)
 		return
 	}
 	if !ok {
@@ -365,7 +374,7 @@ func (d *Dispatcher) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(err)
 		return
 	}
-	d.serveRoute(w, r, f, key, cacheView, routed{route: route, params: params, escaped: rest, cleaned: cleaned})
+	d.serveRoute(w, r, f, key, cacheView, routed{route: route, params: params, escaped: rest, cleaned: cleaned, matrix: matrix})
 }
 
 // cleanable is the path CleanPath reads: the path as received, except that a first segment "." is dropped. An APT client reads the source
@@ -398,6 +407,8 @@ type routed struct {
 	// toTarget says that the route is the deploy target's format's and the addressed repository may be a virtual repository of
 	// another format whose deploy target it is ([Dispatcher.ServeDeploy], R-REPO-021).
 	toTarget bool
+	// matrix are the properties of a deploy's matrix parameters (formats.Request.Matrix), nil for none.
+	matrix properties.Set
 }
 
 // serveRoute is the request path of R-ARCH-011 from the label of the matched route on: the Bastion's marking, the coarse
@@ -488,7 +499,7 @@ func (d *Dispatcher) serveRoute(w http.ResponseWriter, r *http.Request, f format
 	rq := &formats.Request{
 		Request: r, Repo: &repo, Route: route, Params: params, Path: cleaned, Escaped: rest,
 		Subject: acc.Subject, Index: acc.Index(), Endpoint: d.endpointFacts(r, acc, key, m.boundRepo),
-		Host: d.o.Host, Log: httpserver.Logger(ctx), CacheView: cacheView, SourceMaxBytes: bastionmain.SourceMaxBytes(ctx),
+		Host: d.o.Host, Log: httpserver.Logger(ctx), CacheView: cacheView, SourceMaxBytes: bastionmain.SourceMaxBytes(ctx), Matrix: m.matrix,
 	}
 	defer d.o.Host.Begin(rq)()
 	if !route.ServesClass(repo.Class) {
@@ -616,6 +627,23 @@ func (d *Dispatcher) endpointFacts(r *http.Request, acc *edge.Access, key, bound
 		facts.Exposure = &authz.ExposureView{}
 	}
 	return facts
+}
+
+// address splits a request path below /api/ as splitPath does. For a format whose address takes matrix parameters after the repository
+// key (catalog.Facts.MatrixParameters, storage.md R-STOR-009) it first cuts them from that segment: a PUT returns them as the properties
+// of its deploy, and malformed ones as err (400); every other method ignores them and is served by the address without them
+// (formats/maven.md Q-MVN-51). For every other format a key with ";" stays no key.
+func (d *Dispatcher) address(method, escaped string) (id string, addr qname.Address, matrix properties.Set, ok bool, err error) {
+	id, addr, ok = splitPath(escaped)
+	if !d.matrixed[id] {
+		return id, addr, nil, ok, nil
+	}
+	cut, set, err := properties.CutPathMatrix(escaped, 3)
+	if method != http.MethodPut {
+		set, err = nil, nil
+	}
+	id, addr, ok = splitPath(cut)
+	return id, addr, set, ok, err
 }
 
 // splitPath cuts "/api/<id>/<project>/<key>[~cache][/<rest>]" into the format ID and the address, parsed by

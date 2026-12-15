@@ -1,7 +1,8 @@
 //go:build integration
 
 // Package mavenlocal tests what only the integration stack shows of the local class of the Maven format (formats/maven.md): the deploy
-// by one PUT per file as Maven and Gradle send it, through the authentication stage and the grants (R-MVN-006, R-MVN-018), a file stored
+// by one PUT per file as Maven and Gradle send it, through the authentication stage and the grants (R-MVN-006, R-MVN-018), properties
+// as matrix parameters on Maven's address and a deploy through /files/ (R-STOR-009, Q-MVN-51, Q-MVN-52), a file stored
 // once (Q-MVN-6), a path outside the layout refused (Q-MVN-3), a file's checksum files through the platform's sidecars before and after
 // their file (R-MVN-012), the documents computed from the rows of two snapshot builds with their checksum files (R-MVN-008, R-MVN-010),
 // a removal through /files/ with its cascade and its tombstone (R-MVN-011, R-MVN-013), the rows and the page of a version's facts over
@@ -41,7 +42,7 @@ const (
 )
 
 // env is one installation with three private local Maven repositories, the second with the sweep on, the third a copy's target
-// (promoted), and three people: alice may read, deploy and delete, carol may only read, ops administers the installation and writes
+// (promoted), and three people: alice may read, deploy, delete and annotate, carol may only read, ops administers the installation and writes
 // the exposure rules of the endpoint customers (customersEndpoint).
 type env struct {
 	t  *testing.T
@@ -62,7 +63,7 @@ func newEnv(t *testing.T) *env {
 	st.Repository(repo, "local", "maven", "")
 	st.Repository(swept, "local", "maven", `{"maven":{"snapshotBuildSweep":true,"snapshotBuildRetentionDays":1}}`)
 	st.Repository(promoted, "local", "maven", "")
-	st.Policy("maven-writers", []string{"read", "deploy", "delete"}, []string{repo, swept, promoted}, alice)
+	st.Policy("maven-writers", []string{"read", "deploy", "delete", "annotate"}, []string{repo, swept, promoted}, alice)
 	st.Policy("maven-readers", []string{"read"}, []string{repo, swept, promoted}, carol)
 	st.Bind("admin", ops)
 	e.tokA, e.tokC = st.Token(alice, scope.Default()), st.Token(carol, scope.Default())

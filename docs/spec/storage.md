@@ -1135,7 +1135,12 @@ Priority: **P1** · Covers: ART-003
   are never parsed. This position also serves build tools that template a deploy base URL and
   append the artifact path (Maven distribution URLs).
 - Matrix parameters are read on `PUT` only; every other method keeps the answer of a key with `;`, which is no key (`404`), so
-  neither a read nor a Bastion's classification of a `/files/` path changes.
+  neither a read nor a Bastion's classification of a `/files/` path changes. A `PUT` through `/files/` that is a format's deploy
+  (R-STOR-007: npm, PyPI, Go, Helm, Maven) hands them to the format host, which writes them as it writes the header.
+- A format whose clients template a deploy URL declares it in its catalog facts (`MatrixParameters`), and its own address then reads
+  them in the same place, the repository-key segment (`/api/maven/{projectKey}/{repoKey};build.number=17/{path}` *(example)*): a `PUT`
+  takes them, every other method is served without them, because the client reads its documents from the deploy URL during the deploy.
+  Maven alone declares it ([formats/maven.md](formats/maven.md) Q-MVN-51).
 - Alternatively, and on **every format's upload** (the format host reads it in its spool and commit, so a format adds nothing for
   it), the header `Quader-Properties` carries a structured-field dictionary ([RFC 8941](https://www.rfc-editor.org/rfc/rfc8941))
   of string or inner-list values (`Quader-Properties: ci.run="8812", targets=("linux" "darwin")` *(example)*), with RFC 9651 display
@@ -1152,7 +1157,7 @@ Priority: **P1** · Covers: ART-003
   re-upload writes them and records `artifact.properties_changed` (`deploy: true`). A folder (`PUT …/dir/`) is created without
   properties (`400`). A request that stores no file ignores the header.
 - Matrix parameters in the registry addresses of the formats whose clients cannot send a header (npm, NuGet, OCI, Ansible Galaxy,
-  Debian) are not read: H-2810.
+  Debian) are not read: H-2810. In every other format's address a key with `;` stays no key.
 
 Acceptance criteria:
 

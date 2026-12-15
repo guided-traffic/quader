@@ -13928,6 +13928,38 @@ virtual's member, a mirror pass), and the error would have to carry the stored i
 **Spec:** [formats/go.md](spec/formats/go.md) R-GO-012, Q-GO-45; [architecture.md](spec/architecture.md) R-ARCH-009, R-ARCH-025;
 [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-041.
 
+### ADR-665 · The format contract gains a deploy's matrix parameters and a raw deploy that stores no item
+
+**Status:** Decided by the development agent on 2026-12-15 while building LO-90
+([Q-MVN-51](spec/formats/maven.md#q-mvn-51--matrix-parameters-are-read-on-mavens-own-address-a-put-takes-them-a-read-ignores-them),
+[Q-MVN-52](spec/formats/maven.md#q-mvn-52--through-files-a-checksum-file-and-a-maven-metadataxml-are-taken-as-the-maven-route-takes-them))
+— it stands until the owner objects. An addition to the frozen format contract: `ContractVersion` stays 25. Built:
+[dispatcher.go](../internal/api/dispatch/dispatcher.go) (`address`), [formathost/properties.go](../internal/formathost/properties.go),
+[rawfiles/handler.go](../internal/api/rawfiles/handler.go) (`deployed`), [maven/upload.go](../internal/formats/maven/upload.go).
+
+**Context.** R-STOR-009 reads a deploy's properties from matrix parameters after the repository key of `/files/` only, and a format's
+publish through `/files/` refused them because only the files service read them. A Maven CI templates its deploy URL, which is the
+format's own address, with them (`…/maven-local;build.number=17/`). And a raw deploy could only answer an item it stored, so Maven's
+`/files/` deploy refused a checksum file and a `maven-metadata.xml` (`400 invalid_path`) that its own route takes.
+
+**Decision.**
+- `catalog.Facts.MatrixParameters`: the dispatcher cuts the parameters from the key segment of such a format's address, a `PUT`'s into
+  `formats.Request.Matrix` (malformed: `400`), every other method's dropped. Maven declares it.
+- The host reads `Request.Matrix` with the header `Quader-Properties` in its spool and commit; the raw handler passes the parameters of
+  `/files/` the same way. Every format's publish through `/files/` (npm, PyPI, Go, Helm, Maven) takes them, no format reads them.
+- `formats.Deployed` gains `Checksum *DeployedChecksum` (algorithm, pending) and `Discarded`: the raw handler answers the first as the
+  files service answers a checksum file (`201` with the file's description, `202` pending), the second `201` without a body.
+
+**Consequences.** A format adds nothing for properties at deploy. A format whose registry address renders absolute links stays without
+the fact (H-2810). Through a Bastion such an address with parameters is not classified and not served, as on `/files/` (R-BAS-018).
+
+**Alternatives considered.** Reading the parameters in each format's handler: a second parser and annotate decision per format. Handing
+a Maven checksum file through `/files/` to the files service's sidecar path: a second rule beside the format's, which also had to tell a
+document's checksum file from a file's.
+
+**Spec:** [storage.md](spec/storage.md) R-STOR-009, R-STOR-010; [formats/maven.md](spec/formats/maven.md) R-MVN-006, Q-MVN-51, Q-MVN-52;
+[architecture.md](spec/architecture.md) R-ARCH-008.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -17018,10 +17050,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MVN
 
-48 questions on [spec/formats/maven.md](spec/formats/maven.md).
+50 questions on [spec/formats/maven.md](spec/formats/maven.md).
 
 <details>
-<summary>Q-MVN: 48 questions</summary>
+<summary>Q-MVN: 50 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17073,6 +17105,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MVN-48](spec/formats/maven.md#q-mvn-48--a-copied-build-is-the-copys-callers) | A copied build is the copy's caller's | Decided by the development agent on 2026-12-14 while building M8-5 | (a) The copy's caller, the stamp's time unchanged | — |
 | [Q-MVN-49](spec/formats/maven.md#q-mvn-49--settingsxml-names-the-token-as-the-property-envquader_token) | `settings.xml` names the token as the property `env.QUADER_TOKEN` | Decided by the development agent on 2026-12-14 while building FC-37 | (a) A fourth spelling of the token reference, `SetupTokenRefProp` = `${env.QUADER_TOKEN}`, which the API rewrites by the credential mode like the others | — |
 | [Q-MVN-50](spec/formats/maven.md#q-mvn-50--the-screens-upload-reads-the-pom-and-takes-a-release-version) | The screen's upload reads the POM and takes a release version | Decided by the development agent on 2026-12-14 while building FC-36 | (a) The screen reads the coordinates from the POM, lists each file's path, sends each through `/files/`; a release version only, a snapshot refused with the reason | — |
+| [Q-MVN-51](spec/formats/maven.md#q-mvn-51--matrix-parameters-are-read-on-mavens-own-address-a-put-takes-them-a-read-ignores-them) | Matrix parameters are read on Maven's own address: a PUT takes them, a read ignores them | Decided by the development agent on 2026-12-15 while building LO-90 | (a) The dispatcher cuts them from the key segment of Maven's address: a `PUT` stores them as properties (`annotate` besides `deploy`, malformed `400`), every other method is served without them | [ADR-665](#adr-665--the-format-contract-gains-a-deploys-matrix-parameters-and-a-raw-deploy-that-stores-no-item) |
+| [Q-MVN-52](spec/formats/maven.md#q-mvn-52--through-files-a-checksum-file-and-a-maven-metadataxml-are-taken-as-the-maven-route-takes-them) | Through /files/ a checksum file and a maven-metadata.xml are taken as the Maven route takes them | Decided by the development agent on 2026-12-15 while building LO-90 | (a) The same checks as the Maven route, answered in the files API's shape: a checksum file as `/files/` answers one (R-STOR-010: `201` with its file's description, `202` pending, `409 checksum_mismatch`), a document and its checksum files `201` without a body or a `Location` | [ADR-665](#adr-665--the-format-contract-gains-a-deploys-matrix-parameters-and-a-raw-deploy-that-stores-no-item) |
 
 </details>
 

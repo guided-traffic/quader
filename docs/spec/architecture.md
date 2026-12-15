@@ -1761,6 +1761,7 @@ type Request struct {
 	Endpoint EndpointFacts          // Name, Rules, CacheFill, ExposureFingerprint, Exposure, Bound, BoundRepo, HostRoot: derived from the listener's endpoint and the match
 	CacheView bool                 // the request addressed the cache view of a remote repository, "<key>~cache" (R-REPO-032)
 	SourceMaxBytes int64           // a Bastion's ask for the stored file a route's answer is computed from, up to this size; 0 otherwise (bastion.md Q-BAS-570, ADR-554)
+	Matrix   map[string][]string   // a deploy's matrix parameters after the repository key, which the host writes with Quader-Properties; no format reads them (storage.md R-STOR-009, ADR-665)
 	Host     Host                  // shadows http.Request.Host on purpose: no handler reads the Host header (R-ARCH-006)
 	Log      *slog.Logger          // request-scoped; nil logs to slog's default
 }
@@ -2437,11 +2438,23 @@ type RawDeployer interface {
 }
 
 // Deployed is what a RawDeployer stored: the file's canonical path in the repository the request wrote to, whether the deploy created
-// it (false for a retry acknowledged as the publish that stored it), and the headers the format adds to the answer (npm-notice).
+// it (false for a retry acknowledged as the publish that stored it), and the headers the format adds to the answer (npm-notice). A
+// deploy that stored no item says what it took (ADR-665): a checksum file beside the file at Path, answered as /files/ answers one
+// (storage.md R-STOR-010), or a body taken and discarded (Maven's maven-metadata.xml, formats/maven.md Q-MVN-52), answered 201 without
+// a body.
 type Deployed struct {
-	Path    string
-	Created bool
-	Header  http.Header
+	Path      string
+	Created   bool
+	Header    http.Header
+	Checksum  *DeployedChecksum
+	Discarded bool
+}
+
+// DeployedChecksum is a checksum file a RawDeployer declared through Ingestor.DeclareChecksum: its algorithm and whether it waits for
+// its file.
+type DeployedChecksum struct {
+	Algorithm string // sha256, sha512, sha1, md5
+	Pending   bool
 }
 
 // ViewSize is the size of a version as a ViewSizer reports it (R-API-080, ADR-205).
@@ -3692,6 +3705,11 @@ type UploadSession struct {
 // OpenRange(ctx, it Item, offset, length int64) (io.ReadCloser, error), length bytes of a stored item from offset, as stored (ADR-535,
 // formats/huggingface.md R-HF-029, R-HF-034). formats.Validate refuses XetToken on a route that is no GET or POST and in the format of the
 // registry root. It is an addition: ContractVersion stays 24.
+// Facts also gains MatrixParameters, Request gains Matrix, Deployed gains Checksum and Discarded with the type DeployedChecksum (ADR-665,
+// storage.md R-STOR-009, R-STOR-010, formats/maven.md Q-MVN-51, Q-MVN-52): a format whose own address takes a deploy's matrix parameters
+// after the repository key, which the dispatcher cuts from a PUT into Matrix and drops from every other method; the host writes Matrix
+// with the header Quader-Properties, also for a deploy through /files/; a RawDeployer names a checksum file or a discarded body it took
+// instead of an item. It is an addition: ContractVersion stays 25.
 
 type PackageStore interface {
 	Package(ctx context.Context, repo RepoRef, name string) (PackageRow, bool, error)

@@ -396,6 +396,11 @@ type Request struct {
 	// this many bytes may serve that file through ItemStore.Serve instead, which the Bastion keeps and synthesizes from; 0 on every
 	// other request. The dispatcher sets it.
 	SourceMaxBytes int64
+	// Matrix are the properties a deploy's address carries as matrix parameters after the repository key (storage.md R-STOR-009):
+	// of /files/, and of the format's own address where it declares catalog.Facts.MatrixParameters. The dispatcher sets them; the
+	// host writes them with the header Quader-Properties to what the request stores, and a format reads them nowhere. A plain map,
+	// since a format does not import the properties package (R-ARCH-008).
+	Matrix map[string][]string
 	// Host is the core as the format reaches it. It shadows the http.Request's
 	// Host string on purpose: no handler reads the Host header (R-ARCH-006).
 	Host Host

@@ -134,7 +134,7 @@ export function coordinatesOf(xml: string): PomRead {
  * The upload of the chosen files: exactly one POM, read; each other file sent to its version's folder when its name is the artifact's and
  * version's (`<a>-<v>.<ext>`, `<a>-<v>-<classifier>.<ext>`); the POM sent as `<a>-<v>.pom` whatever it is named (a project's `pom.xml`), and
  * a file named after the POM (`pom.xml.asc`) named after its new name. Checksum files and `maven-metadata.xml` are not sent: Quader
- * computes them (R-MVN-010, R-MVN-012), and the files route refuses them (H-3429).
+ * computes them (R-MVN-010, R-MVN-012), and the deploy only checks or discards them (Q-MVN-52).
  */
 export async function planUpload(files: readonly File[]): Promise<MavenPlan> {
   const poms = files.filter((f) => isPom(f.name));

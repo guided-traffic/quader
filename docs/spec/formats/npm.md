@@ -2158,7 +2158,8 @@ Priority: **P1** · Covers: PKG-NPM-017, PKG-NPM-018, ART-006
 - The latest guard applies as for `npm publish`: the deploy is a publish (Q-NPM-60), and its `201` carries the guard's `npm-notice`.
   A deploy of the same bytes by the same principal within `npm.publish.retry_window`, under the same tag, is the acknowledged retry of
   R-NPM-007 step 4 and answers `200` with its `npm-notice`; any other deploy of a stored version answers 409 `npm_version_exists`.
-- `Repr-Digest` is checked as on every deploy; properties come with the header `Quader-Properties`, and matrix parameters answer 400.
+- `Repr-Digest` is checked as on every deploy; properties come with the header `Quader-Properties` or as matrix parameters after the repository key ([storage.md](../storage.md)
+  R-STOR-009).
 - The UI's content route (`PUT …/content/{path}`, role `api`) publishes nothing: it answers 409 naming the npm protocol and `/files/`,
   because a publish asks the upstreams of the shadowing check, which the role `api` does not (R-ARCH-001). The screen uploads with the
   token of `createUploadToken`, whose `publishPath` for npm is the repository's `/files/` address

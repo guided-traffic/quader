@@ -179,9 +179,13 @@ formats.CredentialExchanger: method ReadExchange(context.Context, RemoteContext,
 formats.Currency: type uint8
 formats.DataPorts: method FormatData(ID) any
 formats.DependencyRanges: method RangeHolds(string, string) RangeVerdict
+formats.Deployed: field Checksum *DeployedChecksum
 formats.Deployed: field Created bool
+formats.Deployed: field Discarded bool
 formats.Deployed: field Header http.Header
 formats.Deployed: field Path string
+formats.DeployedChecksum: field Algorithm string
+formats.DeployedChecksum: field Pending bool
 formats.Deprecation: field Alternate *DeprecationAlternate
 formats.Deprecation: field Message string
 formats.Deprecation: field Package bool
@@ -629,6 +633,7 @@ formats.Request: field Escaped string
 formats.Request: field Host Host
 formats.Request: field Index *authz.Index
 formats.Request: field Log *slog.Logger
+formats.Request: field Matrix map[string][]string
 formats.Request: field Params Params
 formats.Request: field Path Path
 formats.Request: field Repo *repository.Repository
@@ -1180,6 +1185,7 @@ catalog.Facts: field DisplayName string
 catalog.Facts: field ID ID
 catalog.Facts: field Layout string
 catalog.Facts: field LowerCasePaths bool
+catalog.Facts: field MatrixParameters bool
 catalog.Facts: field Namespaces *NamespaceRule
 catalog.Facts: field NoPackageDocument string
 catalog.Facts: field OwnershipDefault string

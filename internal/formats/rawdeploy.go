@@ -18,9 +18,20 @@ type RawDeployer interface {
 
 // Deployed is what a [RawDeployer] stored: the canonical path of the file in the repository the request wrote to (rq.Repo), whether the
 // deploy created it (false for a deploy that changed nothing, a retry acknowledged as the one that stored it), and the headers the
-// format adds to the answer (npm's npm-notice).
+// format adds to the answer (npm's npm-notice). A deploy that stored no item says what it took instead: a checksum file beside the file at
+// Path (Checksum), answered as /files/ answers one (storage.md R-STOR-010), or a body the format takes and discards (Discarded, Maven's
+// maven-metadata.xml, formats/maven.md Q-MVN-9), answered 201 without a body.
 type Deployed struct {
-	Path    string
-	Created bool
-	Header  http.Header
+	Path      string
+	Created   bool
+	Header    http.Header
+	Checksum  *DeployedChecksum
+	Discarded bool
+}
+
+// DeployedChecksum is a checksum file a [RawDeployer] took through [Ingestor.DeclareChecksum]: its algorithm (sha256, sha512, sha1,
+// md5) and whether it waits for its file.
+type DeployedChecksum struct {
+	Algorithm string
+	Pending   bool
 }

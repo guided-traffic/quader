@@ -1,13 +1,17 @@
 package maven
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha1" //nolint:gosec // a client's checksum file, as Maven writes it
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/maven/rows"
@@ -175,5 +179,46 @@ func TestR_MVN_019_GradlesModuleFileIsAVersionFile(t *testing.T) {
 	}
 	if r.Code != http.StatusOK || r.Body.String() != string(module) || !strings.HasPrefix(r.Header().Get("Content-Type"), "application/json") {
 		t.Fatalf("GET the .module = %d %q (%s)", r.Code, r.Body.String(), r.Header().Get("Content-Type"))
+	}
+}
+
+// TestR_MVN_006_ADeployThroughFilesTakesWhatTheMavenRouteTakes: through /files/ a JAR is stored; its .sha1 after it is declared for it
+// and answered as the checksum file of the JAR, one before its file waits; a maven-metadata.xml and its .sha1 are taken and discarded,
+// so a whole ~/.m2 folder uploads; a folder is 400 (R-MVN-006, R-MVN-012, Q-MVN-52). Unit over the twin; bodies of a few dozen bytes;
+// milliseconds.
+func TestR_MVN_006_ADeployThroughFilesTakesWhatTheMavenRouteTakes(t *testing.T) {
+	h, f := newHost(), New()
+	deploy := func(p string, folder bool, body []byte) (formats.Deployed, error) {
+		t.Helper()
+		rq, err := h.NewRequest(context.Background(), http.MethodPut, p, bytes.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		rq.Path.Folder = folder
+		rq.ContentLength = int64(len(body))
+		return f.RawDeploy(context.Background(), rq, formats.Digests{})
+	}
+	const dir = "org/acme/lib/1.0/"
+	jar, sources := jarOf("org.acme:lib:1.0"), jarOf("org.acme:lib:1.0 sources")
+	if d, err := deploy(dir+"lib-1.0.jar", false, jar); err != nil || d.Path != dir+"lib-1.0.jar" || !d.Created || d.Checksum != nil || d.Discarded {
+		t.Fatalf("the JAR: %+v %v", d, err)
+	}
+	sum := sha1.Sum(jar) //nolint:gosec // a client's checksum file
+	d, err := deploy(dir+"lib-1.0.jar.sha1", false, []byte(hex.EncodeToString(sum[:])))
+	if err != nil || d.Path != dir+"lib-1.0.jar" || d.Checksum == nil || d.Checksum.Algorithm != "sha1" || d.Checksum.Pending {
+		t.Fatalf("the JAR's .sha1 after it: %+v %v", d, err)
+	}
+	sum = sha1.Sum(sources) //nolint:gosec // as above
+	d, err = deploy(dir+"lib-1.0-sources.jar.sha1", false, []byte(hex.EncodeToString(sum[:])))
+	if err != nil || d.Path != dir+"lib-1.0-sources.jar" || d.Checksum == nil || !d.Checksum.Pending {
+		t.Fatalf("a .sha1 before its file: %+v %v", d, err)
+	}
+	for _, p := range []string{"org/acme/lib/maven-metadata.xml", "org/acme/lib/maven-metadata.xml.sha1"} {
+		if d, err := deploy(p, false, []byte("<metadata/>")); err != nil || !d.Discarded || d.Checksum != nil || stored(t, h, p) {
+			t.Fatalf("%s: %+v %v, want taken and discarded", p, d, err)
+		}
+	}
+	if _, err := deploy("org/acme/lib", true, nil); errs.KindOf(err) != errs.Invalid {
+		t.Fatalf("a folder: %v, want 400", err)
 	}
 }

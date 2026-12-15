@@ -222,23 +222,27 @@ func (f *Format) limits() untrusted.Limits {
 
 var _ formats.RawDeployer = (*Format)(nil)
 
-// RawDeploy implements [formats.RawDeployer]: PUT /files/<project>/<maven repository>/<path> of a file of the layout is the format's
-// deploy, with every check of R-MVN-006. A checksum file and a maven-metadata.xml go through the Maven protocol: they are no item the
-// files API could describe (H-3429).
+// RawDeploy implements [formats.RawDeployer]: PUT /files/<project>/<maven repository>/<path> is the format's deploy, with every check of
+// R-MVN-006 (Q-MVN-52). A file of the layout is stored; a checksum file is declared for its file (R-MVN-012) and answered as /files/
+// answers one; a maven-metadata.xml and its checksum files are taken and discarded (Q-MVN-9).
 func (f *Format) RawDeploy(ctx context.Context, rq *formats.Request, declared formats.Digests) (formats.Deployed, error) {
 	p := rq.Path.Path
-	if !rq.Path.Folder {
-		if lp, err := layout.Parse(p); err == nil && (lp.Kind == layout.KindDocument || lp.Checksum != "") {
-			return formats.Deployed{}, errs.E(errs.Invalid, errs.CodeInvalidPath,
-				"A checksum file and a maven-metadata.xml are deployed through the Maven protocol at "+rq.Host.Links(rq).Path(p)+", not through /files/.")
-		}
-	}
 	if rq.Path.Folder {
 		return formats.Deployed{}, errs.E(errs.Invalid, errs.CodeInvalidPath, "A Maven repository takes files of the Maven 2 layout, not folders.")
 	}
 	status, err := f.deploy(ctx, rq, p, declared)
 	if err != nil {
 		return formats.Deployed{}, err
+	}
+	lp, _ := layout.Parse(p) // deploy parsed it
+	switch {
+	case lp.Kind == layout.KindDocument:
+		return formats.Deployed{Path: p, Discarded: true}, nil
+	case lp.Checksum != "":
+		return formats.Deployed{
+			Path: strings.TrimSuffix(p, "."+lp.Checksum), Created: true,
+			Checksum: &formats.DeployedChecksum{Algorithm: lp.Checksum, Pending: status == http.StatusAccepted},
+		}, nil
 	}
 	return formats.Deployed{Path: p, Created: status == http.StatusCreated}, nil
 }

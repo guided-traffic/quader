@@ -172,6 +172,25 @@ func TestR_STOR_009_MatrixParameters(t *testing.T) {
 			t.Errorf("CutMatrix(%q) = %v, want malformed_request", bad, err)
 		}
 	}
+	for _, c := range []struct {
+		path string
+		n    int
+		want string
+		set  Set
+		bad  bool
+	}{
+		{"/files/web/generic-local;build.number=17/a/b.bin", 2, "/files/web/generic-local/a/b.bin", Set{"build.number": {"17"}}, false},
+		{"/api/maven/web/maven-local;a=1/org/x.jar", 3, "/api/maven/web/maven-local/org/x.jar", Set{"a": {"1"}}, false},
+		{"/api/maven/web/maven-local;a=1", 3, "/api/maven/web/maven-local", Set{"a": {"1"}}, false},
+		{"/api/maven/web/maven-local;broken/org/x.jar", 3, "/api/maven/web/maven-local/org/x.jar", nil, true},
+		{"/files/web/generic-local/a;b=c.txt", 2, "/files/web/generic-local/a;b=c.txt", nil, false},
+		{"/files/web", 2, "/files/web", nil, false},
+	} {
+		got, set, err := CutPathMatrix(c.path, c.n)
+		if got != c.want || !reflect.DeepEqual(set, c.set) || (err != nil) != c.bad {
+			t.Errorf("CutPathMatrix(%q, %d) = %q %v %v, want %q %v bad %v", c.path, c.n, got, set, err, c.want, c.set, c.bad)
+		}
+	}
 	if got := Merge(Set{"a": {"1"}}, Set{"a": {"2", "1"}, "b": {"x"}}); !reflect.DeepEqual(got, Set{"a": {"1", "2"}, "b": {"x"}}) {
 		t.Errorf("Merge = %v", got)
 	}

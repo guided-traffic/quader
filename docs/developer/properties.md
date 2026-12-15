@@ -17,8 +17,9 @@ PATCH/DELETE …/properties ──► v1/properties_api.go ──► files.Chang
                                ParsePatch / ParseKeys     annotate on the path      count ≤ bound, Check: annotate on each item,
                                                           405 virtual, reserved     write rows, values ≤ bound, updated_at, event
 
-PUT /files/…;k=v (header)  ──► rawfiles: CutMatrix, ParseHeader ──► files.Deploy: deploy+annotate before the body ─┐
-format upload (header)     ──► formathost Spool/Link/commit: ParseHeader, annotate on the format's write targets ──┴─► CommitSpec.Properties
+PUT /files/…;k=v (header)  ──► rawfiles: CutPathMatrix, ParseHeader ──► files.Deploy: deploy+annotate before the body ─┐
+format upload (header)     ──► formathost Spool/Link/commit: ParseHeader, annotate on the format's write targets ──────┴─► CommitSpec.Properties
+  /files/ format deploy;k=v, Maven's address;k=v ──► dispatch: CutPathMatrix ──► Request.Matrix, merged by formathost ──┘
                                                                                                                        written after Extra,
                                                                                                                        named in artifact.deployed
 ```
@@ -47,10 +48,10 @@ format upload (header)     ──► formathost Spool/Link/commit: ParseHeader, 
 | [properties.go](../../internal/properties/properties.go) | key and value rules, `Set`, `Reserved` and its `422 reserved_property` |
 | [patch.go](../../internal/properties/patch.go) | the merge patch, `Change`, the `keys` parameter |
 | [header.go](../../internal/properties/header.go) | `Quader-Properties` |
-| [matrix.go](../../internal/properties/matrix.go) | matrix parameters of a `/files/` address, `Merge` |
+| [matrix.go](../../internal/properties/matrix.go) | matrix parameters of a `/files/` address and of a format's address that declares `MatrixParameters` (`CutPathMatrix`, cut by the dispatcher's `address`), `Merge` |
 | [files/properties.go](../../internal/files/properties.go) | the read, the write, the virtual read |
 | [items/properties.go](../../internal/items/properties.go) | the rows, the bounds, the event |
-| [formathost/properties.go](../../internal/formathost/properties.go) | the header on every format's upload |
+| [formathost/properties.go](../../internal/formathost/properties.go) | the header on every format's upload, merged with `Request.Matrix` |
 | [v1/properties_api.go](../../internal/api/v1/properties_api.go) | the ten operations of the tag `properties` |
 | [queries/properties.sql](../../internal/meta/postgres/queries/properties.sql) | every statement |
 

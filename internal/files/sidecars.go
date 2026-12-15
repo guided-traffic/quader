@@ -28,6 +28,9 @@ type SidecarOutcome struct {
 	TTL     time.Duration
 }
 
+// SidecarTTL is storage.sidecars.pending_ttl: how long a checksum file uploaded before its file waits for it (R-STOR-010).
+func (s *Service) SidecarTTL() time.Duration { return s.sidecarTTL }
+
 // sidecars says whether the repository's format answers checksum files beside its files (catalog.Facts.ChecksumSidecars); without
 // a seam every repository is the generic format's, which does.
 func (s *Service) sidecars(repo repository.Repository) bool {

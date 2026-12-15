@@ -236,8 +236,12 @@ integration `TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploy
 Priority: **P1** · Covers: PKG-MAVEN-004, PKG-MAVEN-008, PKG-MAVEN-012
 
 Status: **Built** (MVN-2): [upload.go](../../../internal/formats/maven/upload.go), [hooks.go](../../../internal/formats/maven/hooks.go);
-integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation` of `mavenlocal` (its subtest "R-MVN-006 … a deploy by one PUT per file"), unit `TestR_MVN_006_*`. Matrix parameters are not taken (H-3428); a
-checksum file and a `maven-metadata.xml` through `/files/` answer `400 invalid_path` (H-3429). The screen's upload is built (FC-36,
+integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation` of `mavenlocal` (its subtest "R-MVN-006 … a deploy by one PUT per file"), unit `TestR_MVN_006_*`. Matrix parameters on Maven's address
+([Q-MVN-51](#q-mvn-51--matrix-parameters-are-read-on-mavens-own-address-a-put-takes-them-a-read-ignores-them)) and a checksum file or a
+`maven-metadata.xml` through `/files/` ([Q-MVN-52](#q-mvn-52--through-files-a-checksum-file-and-a-maven-metadataxml-are-taken-as-the-maven-route-takes-them))
+are built (LO-90): unit `TestR_STOR_009_AFormatsAddressTakesMatrixParametersWhereItDeclaresThem`,
+`TestR_MVN_006_ADeployThroughFilesTakesWhatTheMavenRouteTakes`, integration subtests "R-STOR-009 …" and "R-MVN-006 … through /files/" of
+`mavenlocal`. The screen's upload is built (FC-36,
 [Q-MVN-50](#q-mvn-50--the-screens-upload-reads-the-pom-and-takes-a-release-version)):
 [maven-upload-dialog.ts](../../../web/src/app/features/repositories/content/maven-upload-dialog.ts),
 [maven-upload-plan.ts](../../../web/src/app/features/repositories/content/maven-upload-plan.ts), [maven-api.ts](../../../web/src/app/api/maven-api.ts);
@@ -259,8 +263,11 @@ flowchart LR
 ```
 
 - A `PUT` needs `deploy` on the path (R-AUTHZ-006); a file goes through ingestion (R-STOR-003), the malware gate and the quota of every
-  upload. Properties at deploy come in the header `Quader-Properties` (R-STOR-009); matrix parameters on the path (`;build.number=17`)
-  are not read (H-3428).
+  upload. Properties at deploy come in the header `Quader-Properties` or as matrix parameters after the repository key
+  (`/api/maven/web/maven-local;build.number=17/…` *(example)*); both need `annotate` besides `deploy` (R-STOR-009). A read on such an
+  address is served without them, since Maven reads the documents from the deploy URL during the deploy (Q-MVN-51).
+- Through `/files/` the same file is the same deploy: a checksum file answers as R-STOR-010's (`201` with its file's description, `202`
+  pending, `409 checksum_mismatch`), a `maven-metadata.xml` and its checksum files `201` without a body (Q-MVN-52).
 - **A release file never changes** (Q-MVN-6): the same bytes again answer `200` and change nothing (a retried deploy passes); other bytes
   answer `409 maven_file_exists` for every caller, the holder of `overwrite` included (R-AUTHZ-006's formats with immutable versions). A
   removed release file can be deployed again only with the same bytes: its tombstone stays (R-MVN-013).
@@ -1662,6 +1669,42 @@ follow from coordinates, and a snapshot build is named by a number the snapshot'
 Code: `planUpload` and `readPom` of [maven-upload-plan.ts](../../../web/src/app/features/repositories/content/maven-upload-plan.ts),
 [maven-upload-dialog.ts](../../../web/src/app/features/repositories/content/maven-upload-dialog.ts).
 
+### Q-MVN-51 · Matrix parameters are read on Maven's own address: a PUT takes them, a read ignores them
+
+Status: **Decided by the development agent** on 2026-12-15 while building LO-90 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-STOR-009 reads a deploy's properties from matrix parameters after the repository key of `/files/`, and answers a read of such
+an address `404`. A Maven CI puts them into its deploy URL, which is the format's own address (`<url>…/api/maven/web/maven-local;build.number=17</url>`
+*(example)*), and `mvn deploy` and Gradle read the artifact's and the snapshot version's `maven-metadata.xml` from that URL before they
+write theirs, which numbers the next snapshot build.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The dispatcher cuts them from the key segment of Maven's address: a `PUT` stores them as properties (`annotate` besides `deploy`, malformed `400`), every other method is served without them (chosen) | A templated deploy URL works for the whole deploy; one reader of properties in the host for every format (ADR-665) | A read with parameters is served where `/files/` answers `404` |
+| (b) As `/files/`: a `PUT` reads them, a read answers `404` | One rule for both addresses | Maven reads no document during the deploy: each snapshot build is number 1 again, and a release's document is rebuilt from nothing |
+| (c) Keep the header alone | Nothing to build | A CI that cannot set a header on `mvn deploy` sets no property |
+
+**Choice:** (a). Every other format's address keeps a key with `;` as no key ([storage.md](../storage.md) H-2810). **Applied in the
+spec:** R-MVN-006, [storage.md](../storage.md) R-STOR-009.
+
+### Q-MVN-52 · Through /files/ a checksum file and a maven-metadata.xml are taken as the Maven route takes them
+
+Status: **Decided by the development agent** on 2026-12-15 while building LO-90 — selected from the options below; it stands until the
+owner objects.
+
+Context: a deploy through `/files/` into a Maven repository is the format's deploy (R-MVN-006). Its answer is the files API's, which
+describes the item stored; a checksum file stores no item (R-MVN-012) and a client's `maven-metadata.xml` is discarded (Q-MVN-9), so both
+were refused with `400 invalid_path`. A script that uploads a local `~/.m2` folder with `curl -T` sends both.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The same checks as the Maven route, answered in the files API's shape: a checksum file as `/files/` answers one (R-STOR-010: `201` with its file's description, `202` pending, `409 checksum_mismatch`), a document and its checksum files `201` without a body or a `Location` (chosen) | A folder uploads whole; a checksum file means the same on both addresses | A `201` that created nothing for the document, as on the Maven route |
+| (b) A document `204` | Says that nothing was created | A second answer for the same request on the two addresses |
+| (c) Keep `400 invalid_path` | Nothing to build | A whole folder cannot be uploaded |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-006.
+
 ## What this does not cover
 
 ### H-3410 · A range resolve during a release's deploy can name a version whose JAR has not arrived
@@ -1761,20 +1804,6 @@ R-ARCH-028, or declares more than 2 GiB in all. Live since MVN-3 for the prefix 
 its facts are not read, so such a plugin's prefix is missing from the group's document and such a version declares no Java. What makes it
 real: a fat JAR or a large SDK bundle published to a local repository.
 
-### H-3428 · Matrix parameters at deploy are not read
-
-Component: the deploy (R-MVN-006). Subject: a deploy URL with properties after the repository key, `…/maven-local;build.number=17/…`, on
-`/api/maven/` or on `/files/`. Live since MVN-2: the format's route reads no matrix parameter, and `/files/` refuses one for a repository
-whose format deploys by its own rules (R-STOR-009's acceptance case names a repository `maven-local`; it holds for one of the generic
-format). The header `Quader-Properties` works on every route. What makes it real: a CI that templates its Maven deploy URL with properties.
-
-### H-3429 · A checksum file and a `maven-metadata.xml` through `/files/` answer `400 invalid_path`
-
-Component: the raw deploy (`RawDeployer`, R-MVN-006). Subject: a `curl -T` of `lib-1.0.jar.sha1` or a `maven-metadata.xml` to
-`/files/<p>/<r>/…` of a Maven repository. Live since MVN-2: the answer names the format's own route; there it is answered as R-MVN-012 and
-Q-MVN-9 say, because the files API has no answer to describe a checksum file it keeps for a later file or a document it discards. What
-makes it real: a script that uploads a whole local `~/.m2` folder through `/files/`.
-
 ### H-3443 · An artifact named like a snapshot version has no document beside that snapshot
 
 Component: the documents (R-MVN-010, [Q-MVN-30](#q-mvn-30--a-snapshot-versions-folder-is-read-as-the-snapshots-level-first)).
@@ -1812,3 +1841,13 @@ Subject: `mvn <prefix>:<goal>` through an endpoint whose rule names packages (`o
 document `org/acme/maven-metadata.xml` is decided as the package `org:acme`, which the rule does not name, so it answers `404` and Maven
 finds no prefix; a plugin named by its coordinates resolves. What makes it real: a plugin of the exposed group run by its prefix; a rule
 by paths (`org/acme/**`) serves the group's document with its admitted plugins.
+
+### H-3820 · Matrix parameters on Maven's address are read by the dispatcher alone
+
+Component: matrix parameters on Maven's own address (Q-MVN-51). Subject: a request to `/api/maven/<project>/<repository>;key=value/…`
+outside the dispatcher, which reads such a path as no address. Live since LO-90 in two places. The rate limiter's challenge from memory
+(`ChallengedByLevels` of [ratelimit.go](../../../internal/api/v1/ratelimit.go), [api-and-ui.md](../api-and-ui.md) R-API-016): an anonymous
+read of a repository that is not public is charged to the class of anonymous requests instead of being answered with the challenge, as a
+raw-file path is; real where rate limits are on and a build farm behind one address sends the first, credential-less read of a document
+during its deploys. A Bastion (`classifyPath` of [request.go](../../../internal/bastion/engine/request.go)) does not serve such a path;
+real only where a deploy URL names a Bastion's host.

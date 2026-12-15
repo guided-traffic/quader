@@ -29,7 +29,7 @@ which Quader writes for its own work, show none.
 | Read | `GET …/repositories/<repository>/properties?path=<path>`; `keys=a&keys=b` for some of them |
 | Set, replace, remove | `PATCH …/properties?path=<path>` with a merge patch: `{"qa.status": "passed", "targets": ["linux", "darwin"], "old": null}` |
 | A whole folder | add `recursive=true`: the folder and everything below it, in one step |
-| At upload | the header `Quader-Properties: ci.run="8812", targets=("linux" "darwin")` on any upload, or `/files/<project>/<repository>;build.number=17/<path>` |
+| At upload | the header `Quader-Properties: ci.run="8812", targets=("linux" "darwin")` on any upload, or `/files/<project>/<repository>;build.number=17/<path>`; for Maven also in the deploy URL, `/api/maven/<project>/<repository>;build.number=17` |
 
 ## Find files by a property
 

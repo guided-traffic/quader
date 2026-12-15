@@ -65,6 +65,8 @@ func (f *Format) Descriptor() formats.Descriptor {
 			OwnershipDefault: catalog.OwnershipEnforce,
 			// Maven and Gradle fetch and deploy `.sha1` and `.md5` beside every file (R-MVN-012).
 			ChecksumSidecars: true,
+			// A CI templates its deploy URL with properties, ";build.number=17" after the key (R-MVN-006, Q-MVN-51).
+			MatrixParameters: true,
 			SettingsSchema:   settingsSchema,
 			Bastion:          bastionFacts(),
 		},

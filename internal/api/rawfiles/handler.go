@@ -38,6 +38,7 @@ import (
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/properties"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/sidecar"
 )
 
 // Prefix is the path every route of the handler lies below.
@@ -87,7 +88,7 @@ type FormatReads interface {
 // false, having written nothing, for any other repository. *dispatch.Dispatcher implements it.
 type FormatDeploys interface {
 	ServeDeploy(w http.ResponseWriter, r *http.Request, key qname.Repo, rest string, cleaned repository.Cleaned, declared formats.Digests,
-		refused error, answer func(w http.ResponseWriter, r *http.Request, repo qname.Repo, d formats.Deployed) error) bool
+		matrix properties.Set, answer func(w http.ResponseWriter, r *http.Request, repo qname.Repo, d formats.Deployed) error) bool
 }
 
 // LinkUses counts the downloads of links and marks a link that opened its file; *filelinks.Service implements it.
@@ -156,25 +157,15 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 // cutMatrix removes the matrix parameters from the repository-key segment of an escaped /files/ path and returns them
-// (properties.CutMatrix): "/files/web/generic-local;build.number=17/a/b.bin" is "/files/web/generic-local/a/b.bin" with one property.
+// (properties.CutPathMatrix): "/files/web/generic-local;build.number=17/a/b.bin" is "/files/web/generic-local/a/b.bin" with one property.
 // A path without them is returned as it is.
 func cutMatrix(escaped string) (string, properties.Set, error) {
-	tail, ok := strings.CutPrefix(escaped, Prefix)
-	if !ok {
+	if !strings.HasPrefix(escaped, Prefix) {
 		return escaped, nil, nil
 	}
-	project, tail, ok := strings.Cut(tail, "/")
-	if !ok {
-		return escaped, nil, nil
-	}
-	seg, rest, hasRest := strings.Cut(tail, "/")
-	key, set, err := properties.CutMatrix(seg)
-	if err != nil || set == nil {
+	out, set, err := properties.CutPathMatrix(escaped, 2)
+	if err != nil {
 		return escaped, nil, err
-	}
-	out := Prefix + project + "/" + key
-	if hasRest {
-		out += "/" + rest
 	}
 	return out, set, nil
 }
@@ -542,8 +533,8 @@ func (h *Handler) put(w http.ResponseWriter, r *http.Request, caller files.Calle
 
 // formatDeploy hands a PUT through /files/ to the format dispatcher when the repository's format publishes the file itself
 // (formats.RawDeployer, formats/npm.md R-NPM-036), and reports whether it did. A Repr-Digest that does not parse is answered by the
-// files service, as for every deploy; properties in matrix parameters are refused once the deploy is decided, because only the files
-// service reads them: the format's publish takes the Quader-Properties header (R-STOR-009).
+// files service, as for every deploy; the matrix parameters travel with the request, and the host writes them with the header's
+// (R-STOR-009).
 func (h *Handler) formatDeploy(w http.ResponseWriter, r *http.Request, key qname.Repo, rest string, p repository.Cleaned, matrix properties.Set) bool {
 	if h.deploys == nil {
 		return false
@@ -557,31 +548,42 @@ func (h *Handler) formatDeploy(w http.ResponseWriter, r *http.Request, key qname
 		// every deploy into such a repository without the handover (storage.md R-STOR-008).
 		return false
 	}
-	var refused error
-	if len(matrix) > 0 {
-		refused = errs.E(errs.Invalid, errs.CodeInvalid,
-			"A package published through /files/ carries its properties in the Quader-Properties header, not as matrix parameters.")
-	}
 	declared := formats.Digests{SHA256: expect.SHA256, SHA512: expect.SHA512, SHA1: expect.SHA1, MD5: expect.MD5}
-	return h.deploys.ServeDeploy(w, r, key, rest, p, declared, refused, h.deployed)
+	return h.deploys.ServeDeploy(w, r, key, rest, p, declared, matrix, h.deployed)
 }
 
 // deployed answers a deploy a format published (formats/npm.md R-NPM-036) as every deploy is answered (R-STOR-007): 201 when it
 // stored the file, 200 when it changed nothing, Location and ETag of the file, the description of the item, and the headers the format
-// adds.
+// adds. A checksum file is answered as the files service answers one (R-STOR-010, writeSidecar); a body the format discarded is 201
+// without a body or a Location, since nothing is stored at the path (formats/maven.md Q-MVN-52).
 func (h *Handler) deployed(w http.ResponseWriter, r *http.Request, repo qname.Repo, d formats.Deployed) error {
-	it, err := h.svc.Deployed(r.Context(), repo, d.Path)
-	if err != nil {
-		return err
-	}
 	for k, v := range d.Header {
 		w.Header()[k] = v
+	}
+	if d.Discarded {
+		w.Header().Set("Content-Length", "0")
+		w.WriteHeader(http.StatusCreated)
+		return nil
+	}
+	var it items.Item
+	if d.Checksum == nil || !d.Checksum.Pending {
+		var err error
+		if it, err = h.svc.Deployed(r.Context(), repo, d.Path); err != nil {
+			return err
+		}
+	}
+	l := h.links(r)
+	if c := d.Checksum; c != nil {
+		res := files.DeployResult{Created: true, Item: it, Sidecar: &files.SidecarOutcome{
+			File: d.Path, Algorithm: sidecar.Algorithm(c.Algorithm), Pending: c.Pending, TTL: h.svc.SidecarTTL(),
+		}}
+		writeSidecar(w, r, l, h.types, repo, repository.Cleaned{Path: d.Path + "." + c.Algorithm}, res)
+		return nil
 	}
 	status := http.StatusOK
 	if d.Created {
 		status = http.StatusCreated
 	}
-	l := h.links(r)
 	w.Header().Set("Location", l.File(repo, it.Path, false))
 	w.Header().Set("ETag", it.ETag())
 	edge.WriteJSON(w, r, status, edge.DescribeItem(it, l, h.types))

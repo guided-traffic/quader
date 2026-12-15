@@ -222,6 +222,12 @@ type Facts struct {
 	// an uploaded one against it (internal/sidecar); the kit's check 26 holds the format to it. A format whose clients read their
 	// digests from its documents (npm, NuGet, OCI, Debian, Ansible) declares false, and a checksum file is then a path like any other.
 	ChecksumSidecars bool
+	// MatrixParameters is true for a format whose own address takes matrix parameters after the repository key, as /files/ does
+	// (storage.md R-STOR-009): a PUT stores them as properties of what it stores, every other method ignores them, because the
+	// format's build tools template a deploy URL with them and read the format's documents from the same URL during the deploy
+	// (Maven, formats/maven.md Q-MVN-51). A format whose clients cannot put them there, or whose documents carry addresses built from
+	// the request, declares false (storage.md H-2810), and a key with ";" is then no key on its address.
+	MatrixParameters bool
 	// OwnershipDefault is the packageOwnership a local repository of the format
 	// holds while its document does not set one (R-AUTHZ-018, Q-AUTHZ-2): enforce
 	// or off. Empty for a format without package names, where ownership does not

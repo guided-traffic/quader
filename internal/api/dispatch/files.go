@@ -8,6 +8,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/properties"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -20,11 +21,10 @@ import (
 // format's own routes on formats.RawDeployRoute (the Bastion's marking, the coarse check of deploy on the addressed key, the read-only
 // mode, the lifecycle, a virtual repository's deployment target and a remote repository's 405 with the methods /files/ serves there),
 // and every refusal is a problem body as on the rest of /files/ (R-API-009). answer writes, in the shape of the files API, what the
-// format stored in the repository the request wrote to. declared are the digests the client announced in Repr-Digest; refused, when
-// set, is the answer of a deploy the files handler refuses once it is decided (a property in a matrix parameter, which only the files
-// service reads).
+// format stored in the repository the request wrote to. declared are the digests the client announced in Repr-Digest; matrix are the
+// properties of the address's matrix parameters (storage.md R-STOR-009), which the host writes with the header's.
 func (d *Dispatcher) ServeDeploy(w http.ResponseWriter, r *http.Request, key qname.Repo, rest string, cleaned repository.Cleaned,
-	declared formats.Digests, refused error, answer func(w http.ResponseWriter, r *http.Request, repo qname.Repo, d formats.Deployed) error,
+	declared formats.Digests, matrix properties.Set, answer func(w http.ResponseWriter, r *http.Request, repo qname.Repo, d formats.Deployed) error,
 ) bool {
 	repo, err := d.o.Repos.ByName(r.Context(), key)
 	if err != nil {
@@ -40,16 +40,13 @@ func (d *Dispatcher) ServeDeploy(w http.ResponseWriter, r *http.Request, key qna
 	}
 	route := rawDeployRoute(f.Descriptor().ID)
 	route.Handler = func(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-		if refused != nil {
-			return refused
-		}
 		out, err := rd.RawDeploy(ctx, rq, declared)
 		if err != nil {
 			return err
 		}
 		return answer(w, rq.Request, rq.Repo.Name, out)
 	}
-	d.serveRoute(w, r, filesShaped{Format: f}, key, false, routed{route: &route, escaped: rest, cleaned: cleaned, toTarget: id != repo.Format})
+	d.serveRoute(w, r, filesShaped{Format: f}, key, false, routed{route: &route, escaped: rest, cleaned: cleaned, toTarget: id != repo.Format, matrix: matrix})
 	return true
 }
 
