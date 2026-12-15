@@ -189,7 +189,7 @@ func (a *App) limitsRepo(r *http.Request) qname.Repo {
 	}
 	disp := part[formatHostArea](a.parts).disp
 	if disp == nil {
-		return httplimit.Repo(r)
+		return httplimit.Repo(r, v1.MatrixFormat)
 	}
 	switch {
 	case strings.HasPrefix(p, "/v2/") && p != "/v2/" && p != "/v2/_catalog" && p != httplimit.TokenPath:
@@ -202,7 +202,7 @@ func (a *App) limitsRepo(r *http.Request) qname.Repo {
 			return bound
 		}
 	}
-	return httplimit.Repo(r)
+	return httplimit.Repo(r, v1.MatrixFormat)
 }
 
 // limitsFailedCredential records a request on a protocol path whose credential the authentication stage refused (R-LIM-003):

@@ -99,7 +99,9 @@ func TestR_API_016_ChallengedByLevels(t *testing.T) {
 		{Project: "main", Key: "team"}:     authz.LevelPrivate,
 		{Project: "main", Key: "upstream"}: authz.LevelInternal,
 	}
-	challenged := ChallengedByLevels(func() LevelReader { return levels })
+	// Maven reads matrix parameters after the repository key of its address (formats/maven.md Q-MVN-51); npm does not.
+	matrix := func(format string) bool { return format == "maven" }
+	challenged := ChallengedByLevels(func() LevelReader { return levels }, matrix)
 	for _, tc := range []struct {
 		name, path string
 		want       bool
@@ -118,6 +120,9 @@ func TestR_API_016_ChallengedByLevels(t *testing.T) {
 		{"a path that names no repository is charged", "/api/npm/main", false},
 		{"a refused spelling of the repository segment is charged", "/api/npm/main/st%61ff/x", false},
 		{"a raw-file path is charged", "/files/main/staff/a.txt", false},
+		{"R-STOR-009 a document read from a Maven deploy URL with properties answers the challenge as without them", "/api/maven/main/team;build.number=17/org/acme/lib/maven-metadata.xml", true},
+		{"R-STOR-009 a Maven deploy URL with properties into public artifacts is read without a credential", "/api/maven/main/open;build.number=17/org/acme/lib/maven-metadata.xml", false},
+		{"R-STOR-009 a key with ; of a format without matrix parameters names no repository and is charged", "/api/npm/main/team;a=b/left-pad", false},
 		{"the management API is charged", "/api/v1/repositories", false},
 		{"the registry's version check answers the challenge whoever asks", "/v2/", true},
 		{"a registry path of private artifacts answers the challenge", "/v2/main/team/app/manifests/latest", true},
@@ -138,7 +143,7 @@ func TestR_API_016_ChallengedByLevels(t *testing.T) {
 		})
 	}
 	t.Run("a replica without an installed index charges", func(t *testing.T) {
-		none := ChallengedByLevels(func() LevelReader { return nil })
+		none := ChallengedByLevels(func() LevelReader { return nil }, matrix)
 		if none(httptest.NewRequest("GET", "/api/nuget/main/staff/v3/index.json", nil)) {
 			t.Fatal("challenged without an index")
 		}

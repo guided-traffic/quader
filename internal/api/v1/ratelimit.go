@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/limits"
@@ -99,9 +100,13 @@ type LevelReader interface {
 // without a credential first, a HEAD of each blob and then the upload's POST, and no route of the registry admits a write
 // without one. The HEADs are reads and are charged; a write is answered with the challenge whatever the level. A POST of
 // another format can be a read (npm's audit), so this holds for the registry's paths alone.
-func ChallengedByLevels(index func() LevelReader) func(r *http.Request) bool {
+//
+// matrix reports whether a format reads matrix parameters after the repository key of its address (catalog.Facts.MatrixParameters,
+// formats/maven.md Q-MVN-51): the path is read without them, as the dispatcher serves it, so the document a Maven client reads without
+// a credential from a deploy URL with properties is answered with the challenge as it is without them.
+func ChallengedByLevels(index func() LevelReader, matrix func(format string) bool) func(r *http.Request) bool {
 	return func(r *http.Request) bool {
-		path := r.URL.EscapedPath()
+		path, _ := qname.CutAddressMatrix(r.URL.EscapedPath(), matrix)
 		if path == "/v2/" || path == "/v2" {
 			return true
 		}
@@ -129,6 +134,14 @@ func ChallengedByLevels(index func() LevelReader) func(r *http.Request) bool {
 		}
 		return artifacts != authz.LevelPublic
 	}
+}
+
+// MatrixFormat reports whether a format reads matrix parameters after the repository key of its address, from the process's catalog
+// (catalog.Facts.MatrixParameters, formats/maven.md Q-MVN-51): the question the readers of an address outside the dispatcher ask
+// before they cut them (qname.CutAddressMatrix).
+func MatrixFormat(format string) bool {
+	e, ok := catalog.Default().Lookup(format)
+	return ok && e.MatrixParameters
 }
 
 type classLimiter struct {
@@ -260,7 +273,7 @@ func (s protocolStage) serve(w http.ResponseWriter, r *http.Request, next http.H
 		name = ""
 	}
 	received := httpserver.InfoFrom(ctx).Received
-	repo := httplimit.Repo
+	repo := func(r *http.Request) qname.Repo { return httplimit.Repo(r, MatrixFormat) }
 	if s.o.Repo != nil {
 		repo = s.o.Repo
 	}

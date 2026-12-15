@@ -15092,6 +15092,9 @@ type BastionHandshakeFormat struct {
 	// Id The format's name, the format segment of `/api/<format>/`.
 	Id string `json:"id"`
 
+	// MatrixParameters The format reads matrix parameters after the repository key of its address (storage.md R-STOR-009, formats/maven.md Q-MVN-51): a Bastion reads such a path as the address without them (R-BAS-018).
+	MatrixParameters bool `json:"matrixParameters"`
+
 	// RateLimitedStatus The status of a Bastion's own rate-limit refusals on the format's family.
 	RateLimitedStatus BastionHandshakeFormatRateLimitedStatus `json:"rateLimitedStatus"`
 

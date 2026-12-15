@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -393,6 +394,7 @@ func (e *engine) stepBlocked(q *rq) bool {
 // the limit that counts the request (Q-BAS-529). A signed token request on the token service and a download grant in the query of a
 // request without Authorization are credentials of their own (Q-BAS-563); a grant's read is kept under grantTarget.
 func (e *engine) readPath(q *rq) {
+	e.cutMatrix(q)
 	c, ok := e.classifyRq(q)
 	if !ok {
 		q.fam = c.fam
@@ -421,6 +423,30 @@ func (e *engine) readPath(q *rq) {
 	readXet(q)
 	// An anonymous registry token is no credential: the request takes the anonymous limits and slots (Q-BAS-168).
 	q.hasAuth = q.hasAuth && !q.cred.dropped
+}
+
+// cutMatrix reads an address with matrix parameters after the repository key of a format the handshake's table says takes them
+// (matrixParameters, formats/maven.md Q-MVN-51) as the address without them, with the cut the main installation's dispatcher makes
+// (qname.CutAddressMatrix): the request's path, its cache key and the forward lose them. Maven reads its documents from a deploy URL
+// that carries properties, and the main installation serves such a read without them; a write of such an address is refused as every
+// write is (R-BAS-095). Another format's key with ";" stays no key: the path is not served.
+func (e *engine) cutMatrix(q *rq) {
+	table := e.d.Link.State().Formats
+	cut, ok := qname.CutAddressMatrix(q.r.URL.EscapedPath(), func(format string) bool { return table.Lookup(format).MatrixParameters })
+	if !ok {
+		return
+	}
+	path, err := url.PathUnescape(cut)
+	if err != nil {
+		return
+	}
+	u := *q.r.URL
+	u.Path, u.RawPath = path, cut
+	q.r.URL = &u
+	q.target = cut
+	if u.RawQuery != "" {
+		q.target += "?" + u.RawQuery
+	}
 }
 
 // stepRefusal answers what readPath or readTokenForm refused, once the request limit has counted it (Q-BAS-525).

@@ -147,7 +147,7 @@ func TestR_BAS_057_TheHandshakeCarriesTheFormatTable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`"formats":[{"id":"npm","registryRoot":false,"replayHeaders":[],"rateLimitedStatus":429,"retryAfterMaxSeconds":0,"boundPrefixes":[],"errorShape":"npm","readWithBody":[{"method":"POST","path":"/api/npm/{project}/{repo}/-/npm/v1/security/advisories/bulk"}]}`, `"boundRepository":"web/docker-hub"`} {
+	for _, want := range []string{`"formats":[{"id":"npm","registryRoot":false,"replayHeaders":[],"rateLimitedStatus":429,"retryAfterMaxSeconds":0,"boundPrefixes":[],"errorShape":"npm","readWithBody":[{"method":"POST","path":"/api/npm/{project}/{repo}/-/npm/v1/security/advisories/bulk"}],"matrixParameters":false}`, `"boundRepository":"web/docker-hub"`} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("the handshake %s lacks %s", b, want)
 		}

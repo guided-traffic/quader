@@ -282,7 +282,9 @@ Priority: **MVP** · Covers: BEYOND-030
   `/api/` that is not `/api/v1/`), `/files/…`, everything below `/v2/` (the version check `/v2/`, `/v2/_catalog` and `/v2/_token`
   included), everything below `/.well-known/`, where a format's bound paths are (charged to the bound repository,
   [endpoints.md](endpoints.md) R-EP-006, Q-EP-102), and the malware scanner's blob route `/scan/v1/blobs/…` of the scan listener, whose
-  reads are system work (Q-LIM-80). The registry's paths are counted like every other protocol path.
+  reads are system work (Q-LIM-80). The registry's paths are counted like every other protocol path. A request's repository is read
+  without the matrix parameters after its key, on `/files/` and on the address of a format that takes them, as the dispatcher reads it
+  ([storage.md](storage.md) R-STOR-009, `httplimit.Repo`).
 - **A download through the UI** is a `GET` or `HEAD` of the content route
   `/api/v1/projects/{projectKey}/repositories/{repoKey}/content/{path}` ([api-and-ui.md](api-and-ui.md) R-API-025, Q-UI-106), the
   `/files/` transfer of that repository on the role `api`: it is charged as the same repository's `/files/` download, to the session's

@@ -23068,6 +23068,8 @@ export interface components {
                 /** @example /api/npm/{project}/{repo}/-/npm/v1/security/advisories/bulk */
                 path: string;
             }[];
+            /** @description The format reads matrix parameters after the repository key of its address (storage.md R-STOR-009, formats/maven.md Q-MVN-51): a Bastion reads such a path as the address without them (R-BAS-018). */
+            matrixParameters: boolean;
         };
         BastionCheckRequest: {
             /** @description The token string the caller presented, or `null` for an anonymous caller. */

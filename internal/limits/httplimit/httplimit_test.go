@@ -114,3 +114,29 @@ func TestR_LIM_005_TheProtocolPaths(t *testing.T) {
 		}
 	}
 }
+
+// TestR_LIM_005_ADeployWithMatrixParametersCountsAgainstItsRepository: the repository of a request is read without the matrix
+// parameters after its key, on /files/ and on the address of a format that takes them, as the dispatcher and the raw handler read
+// it (storage.md R-STOR-009); a format that does not take them names no repository with such a key. Unit, microseconds.
+func TestR_LIM_005_ADeployWithMatrixParametersCountsAgainstItsRepository(t *testing.T) {
+	maven := func(format string) bool { return format == "maven" }
+	web := func(key string) qname.Repo { return qname.Repo{Project: "web", Key: key} }
+	for _, tc := range []struct {
+		method, path string
+		want         qname.Repo
+	}{
+		{http.MethodPut, "/api/maven/web/maven-local;build.number=17/org/acme/lib/1.0/lib-1.0.jar", web("maven-local")},
+		{http.MethodGet, "/api/maven/web/maven-local;build.number=17/org/acme/lib/maven-metadata.xml", web("maven-local")},
+		{http.MethodPut, "/files/web/generic-local;build.number=17/a/b.bin", web("generic-local")},
+		{http.MethodPut, "/api/npm/web/npm-local;a=b/left-pad", qname.Repo{}},
+		{http.MethodGet, "/api/maven/web/maven-local/org/acme/lib/maven-metadata.xml", web("maven-local")},
+	} {
+		r, err := http.NewRequestWithContext(context.Background(), tc.method, "http://quader.test"+tc.path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := httplimit.Repo(r, maven); got != tc.want {
+			t.Errorf("%s %s: %v, want %v", tc.method, tc.path, got, tc.want)
+		}
+	}
+}

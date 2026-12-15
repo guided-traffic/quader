@@ -926,7 +926,9 @@ challenge: one whose address names a repository the grant index holds with artif
 that level admits it, and the format dispatcher decides before any handler runs). A NuGet client
 sends every request without its configured credentials first and repeats it with them after the 401
 ([formats/nuget.md](formats/nuget.md) R-NUGET-012); that repetition is charged to the token's subject, and
-the first attempt is charged to nothing. A request that is not charged carries none of the fields.
+the first attempt is charged to nothing. An address with matrix parameters after the key of a format that takes them (Maven's deploy
+URL, [storage.md](storage.md) R-STOR-009) is read without them, as the dispatcher reads it (`qname.CutAddressMatrix`), so Maven's first
+read of a document during such a deploy is not charged either. A request that is not charged carries none of the fields.
 The stage reads the index the replica has installed. A repository the index does not hold is charged,
 because its request asks PostgreSQL whether the repository was just created before it is decided
 (R-ARCH-011 step 2); so are a path that names no repository and a replica without an index ([Q-API-290](#q-api-290--package_anonymous-does-not-charge-a-request-the-decision-point-challenges),

@@ -265,7 +265,11 @@ flowchart LR
 - A `PUT` needs `deploy` on the path (R-AUTHZ-006); a file goes through ingestion (R-STOR-003), the malware gate and the quota of every
   upload. Properties at deploy come in the header `Quader-Properties` or as matrix parameters after the repository key
   (`/api/maven/web/maven-local;build.number=17/…` *(example)*); both need `annotate` besides `deploy` (R-STOR-009). A read on such an
-  address is served without them, since Maven reads the documents from the deploy URL during the deploy (Q-MVN-51).
+  address is served without them, since Maven reads the documents from the deploy URL during the deploy (Q-MVN-51). Every reader of
+  the address outside the dispatcher reads it without them with the same cut (`qname.CutAddressMatrix`): the rate limiter's challenge
+  from memory ([api-and-ui.md](../api-and-ui.md) R-API-016), so a document read without a credential during a deploy gets the
+  challenge as it does without them; the limits' repository ([usage-and-limits.md](../usage-and-limits.md) R-LIM-005); and a Bastion,
+  which serves a read as the address without them and refuses a write as every write ([bastion.md](../bastion.md) R-BAS-018).
 - Through `/files/` the same file is the same deploy: a checksum file answers as R-STOR-010's (`201` with its file's description, `202`
   pending, `409 checksum_mismatch`), a `maven-metadata.xml` and its checksum files `201` without a body (Q-MVN-52).
 - **A release file never changes** (Q-MVN-6): the same bytes again answer `200` and change nothing (a retried deploy passes); other bytes
@@ -1849,13 +1853,3 @@ Component: the remote's documents ([Q-MVN-31](#q-mvn-31--a-remote-renders-an-art
 Subject: a grant whose path pattern admits some builds of a snapshot version and not others. Live since MVN-4: a snapshot version's
 document is served as the upstream wrote it, so it names every build; the files themselves are authorized one by one, so a build the caller
 may not read answers `403` or `404`. What makes it real: a path pattern below a snapshot version's folder, which no setup writes.
-
-### H-3820 · Matrix parameters on Maven's address are read by the dispatcher alone
-
-Component: matrix parameters on Maven's own address (Q-MVN-51). Subject: a request to `/api/maven/<project>/<repository>;key=value/…`
-outside the dispatcher, which reads such a path as no address. Live since LO-90 in two places. The rate limiter's challenge from memory
-(`ChallengedByLevels` of [ratelimit.go](../../../internal/api/v1/ratelimit.go), [api-and-ui.md](../api-and-ui.md) R-API-016): an anonymous
-read of a repository that is not public is charged to the class of anonymous requests instead of being answered with the challenge, as a
-raw-file path is; real where rate limits are on and a build farm behind one address sends the first, credential-less read of a document
-during its deploys. A Bastion (`classifyPath` of [request.go](../../../internal/bastion/engine/request.go)) does not serve such a path;
-real only where a deploy URL names a Bastion's host.

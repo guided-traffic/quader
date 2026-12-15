@@ -49,6 +49,7 @@ format upload (header)     ──► formathost Spool/Link/commit: ParseHeader, 
 | [patch.go](../../internal/properties/patch.go) | the merge patch, `Change`, the `keys` parameter |
 | [header.go](../../internal/properties/header.go) | `Quader-Properties` |
 | [matrix.go](../../internal/properties/matrix.go) | matrix parameters of a `/files/` address and of a format's address that declares `MatrixParameters` (`CutPathMatrix`, cut by the dispatcher's `address`), `Merge` |
+| [qname/matrix.go](../../internal/qname/matrix.go) | the one cut of matrix parameters from an address (`CutPathMatrix`, `CutAddressMatrix`), which the dispatcher, the raw handler, the rate limiter's challenge, the limits' repository and a Bastion read an address with |
 | [files/properties.go](../../internal/files/properties.go) | the read, the write, the virtual read |
 | [items/properties.go](../../internal/items/properties.go) | the rows, the bounds, the event |
 | [formathost/properties.go](../../internal/formathost/properties.go) | the header on every format's upload, merged with `Request.Matrix` |

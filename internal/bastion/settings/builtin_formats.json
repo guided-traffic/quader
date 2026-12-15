@@ -7,7 +7,8 @@
     "retryAfterMaxSeconds": 30,
     "boundPrefixes": [],
     "errorShape": "galaxy",
-    "readWithBody": []
+    "readWithBody": [],
+    "matrixParameters": false
   },
   {
     "id": "clamav",
@@ -17,7 +18,8 @@
     "retryAfterMaxSeconds": 0,
     "boundPrefixes": [],
     "errorShape": "problem",
-    "readWithBody": []
+    "readWithBody": [],
+    "matrixParameters": false
   },
   {
     "id": "deb",
@@ -27,7 +29,8 @@
     "retryAfterMaxSeconds": 0,
     "boundPrefixes": [],
     "errorShape": "problem",
-    "readWithBody": []
+    "readWithBody": [],
+    "matrixParameters": false
   },
   {
     "id": "go",
@@ -37,7 +40,8 @@
     "retryAfterMaxSeconds": 0,
     "boundPrefixes": [],
     "errorShape": "text",
-    "readWithBody": []
+    "readWithBody": [],
+    "matrixParameters": false
   },
   {
     "id": "helm",
@@ -47,7 +51,8 @@
     "retryAfterMaxSeconds": 0,
     "boundPrefixes": [],
     "errorShape": "npm",
-    "readWithBody": []
+    "readWithBody": [],
+    "matrixParameters": false
   },
   {
     "id": "huggingface",
@@ -73,7 +78,8 @@
         "method": "POST",
         "path": "/api/huggingface/{project}/{repo}/api/models/{org}/{name}/paths-info/{rev}"
       }
-    ]
+    ],
+    "matrixParameters": false
   },
   {
     "id": "maven",
@@ -83,7 +89,8 @@
     "retryAfterMaxSeconds": 0,
     "boundPrefixes": [],
     "errorShape": "text",
-    "readWithBody": []
+    "readWithBody": [],
+    "matrixParameters": true
   },
   {
     "id": "npm",
@@ -108,7 +115,8 @@
         "method": "POST",
         "path": "/api/npm/{project}/{repo}/-/npm/v1/security/audits/quick"
       }
-    ]
+    ],
+    "matrixParameters": false
   },
   {
     "id": "nuget",
@@ -120,7 +128,8 @@
     "retryAfterMaxSeconds": 30,
     "boundPrefixes": [],
     "errorShape": "text",
-    "readWithBody": []
+    "readWithBody": [],
+    "matrixParameters": false
   },
   {
     "id": "oci",
@@ -142,7 +151,8 @@
         "method": "POST",
         "path": "/v2/_token"
       }
-    ]
+    ],
+    "matrixParameters": false
   },
   {
     "id": "ollama",
@@ -156,7 +166,8 @@
       "/v2/"
     ],
     "errorShape": "distribution",
-    "readWithBody": []
+    "readWithBody": [],
+    "matrixParameters": false
   },
   {
     "id": "pypi",
@@ -166,7 +177,8 @@
     "retryAfterMaxSeconds": 0,
     "boundPrefixes": [],
     "errorShape": "text",
-    "readWithBody": []
+    "readWithBody": [],
+    "matrixParameters": false
   },
   {
     "id": "terraform",
@@ -178,6 +190,7 @@
       "/.well-known/terraform.json"
     ],
     "errorShape": "problem",
-    "readWithBody": []
+    "readWithBody": [],
+    "matrixParameters": false
   }
 ]

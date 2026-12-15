@@ -84,7 +84,9 @@ the same uploader's file then checks. The read answers the hex from the blob's d
 
 **Matrix parameters.** The descriptor's `MatrixParameters` lets the dispatcher cut `;key=value` from the repository-key segment of
 `/api/maven/…` (`address` of [dispatcher.go](../../internal/api/dispatch/dispatcher.go)): a `PUT` passes them as `Request.Matrix`, which
-the format host merges with the header and decides `annotate` on; every other method drops them (Q-MVN-51). The format reads none of it.
+the format host merges with the header and decides `annotate` on; every other method drops them (Q-MVN-51). The format reads none of it. The readers of an address outside the dispatcher cut
+them with the same `qname.CutAddressMatrix`: `ChallengedByLevels` of the rate limiter, `httplimit.Repo` of the limits, and a Bastion's
+`cutMatrix`, which learns the fact from the handshake's format table.
 
 ## The remote class
 

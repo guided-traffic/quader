@@ -1140,7 +1140,10 @@ Priority: **P1** · Covers: ART-003
 - A format whose clients template a deploy URL declares it in its catalog facts (`MatrixParameters`), and its own address then reads
   them in the same place, the repository-key segment (`/api/maven/{projectKey}/{repoKey};build.number=17/{path}` *(example)*): a `PUT`
   takes them, every other method is served without them, because the client reads its documents from the deploy URL during the deploy.
-  Maven alone declares it ([formats/maven.md](formats/maven.md) Q-MVN-51).
+  Maven alone declares it ([formats/maven.md](formats/maven.md) Q-MVN-51). Every reader of such an address cuts them as the dispatcher
+  does (`qname.CutAddressMatrix`): the rate limiter's challenge ([api-and-ui.md](api-and-ui.md) R-API-016), the limits' repository
+  ([usage-and-limits.md](usage-and-limits.md) R-LIM-005, which reads a `/files/` deploy's repository without them too) and a Bastion
+  ([bastion.md](bastion.md) R-BAS-018).
 - Alternatively, and on **every format's upload** (the format host reads it in its spool and commit, so a format adds nothing for
   it), the header `Quader-Properties` carries a structured-field dictionary ([RFC 8941](https://www.rfc-editor.org/rfc/rfc8941))
   of string or inner-list values (`Quader-Properties: ci.run="8812", targets=("linux" "darwin")` *(example)*), with RFC 9651 display

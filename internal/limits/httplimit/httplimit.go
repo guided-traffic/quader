@@ -56,9 +56,15 @@ func contentDownload(r *http.Request) bool {
 const TokenPath = "/v2/_token" //nolint:gosec // G101: a path, not a credential
 
 // Repo is the repository a protocol request names (R-LIM-005), a download of the content route included; zero for a path that
-// names none (/v2/, /v2/_catalog, /v2/_token, a key that does not parse).
-func Repo(r *http.Request) qname.Repo {
-	if a, ok := qname.ParseProtocolAddress(r.URL.EscapedPath()); ok {
+// names none (/v2/, /v2/_catalog, /v2/_token, a key that does not parse). Matrix parameters after the repository key are read as
+// the dispatcher and the raw handler read them (storage.md R-STOR-009): cut on /files/, and on the address of a format that takes
+// them, as matrix reports (catalog.Facts.MatrixParameters), so a deploy with properties counts against its repository's limits.
+func Repo(r *http.Request, matrix func(format string) bool) qname.Repo {
+	p, _ := qname.CutAddressMatrix(r.URL.EscapedPath(), matrix)
+	if strings.HasPrefix(p, "/"+string(qname.FamilyFiles)+"/") {
+		p, _, _ = qname.CutPathMatrix(p, qname.FilesKeySegment)
+	}
+	if a, ok := qname.ParseProtocolAddress(p); ok {
 		return a.Repo
 	}
 	if contentDownload(r) {

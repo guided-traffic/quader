@@ -106,4 +106,8 @@ package iface
 // Version 27 (R-BAS-019, R-BAS-021, R-BAS-052, Q-BAS-570): the request header [HeaderSource] with its value [SourceAsk], with which a
 // Bastion asks for the stored file a Xet xorb is synthesized from and synthesizes the xorb itself; and the reading of a registry
 // token's claim x ([RegistryTokenXet]), the mark of a Xet token, which a Bastion takes as the credential of a Xet read.
-const InterfaceVersion = 27
+//
+// Version 28 (R-BAS-018, R-BAS-057, formats/maven.md Q-MVN-51): the format table's member matrixParameters
+// ([HandshakeFormat.MatrixParameters]), with which a Bastion reads an address with matrix parameters after the repository key of
+// such a format as the address without them.
+const InterfaceVersion = 28

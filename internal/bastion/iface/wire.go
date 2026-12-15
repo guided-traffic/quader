@@ -110,6 +110,10 @@ type HandshakeFormat struct {
 	// match an entry ([HandshakeFormat.ReadsWithBody]) is forwarded with its body; every other request of a method that
 	// is not GET or HEAD is a write. Always present, [] when there are none.
 	ReadWithBody []BodyRoute `json:"readWithBody"`
+	// MatrixParameters is true for a format that reads matrix parameters after the repository key of its address,
+	// /api/<format>/<project>/<key>;k=v/… (storage.md R-STOR-009, formats/maven.md Q-MVN-51): the Bastion reads such a path as
+	// the address without them, as the main installation's dispatcher does ([qname.CutAddressMatrix]). Always present.
+	MatrixParameters bool `json:"matrixParameters"`
 }
 
 // ErrorShape is one of the shapes a Bastion renders its own answers in on a format's family (R-BAS-095, Q-BAS-337). A

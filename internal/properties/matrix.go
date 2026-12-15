@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // CutMatrix splits the escaped repository-key segment of a deploy's address into the key and its matrix parameters (R-STOR-009):
@@ -53,19 +54,18 @@ func CutMatrix(segment string) (key string, set Set, err error) {
 	return key, set, nil
 }
 
-// CutPathMatrix removes the matrix parameters from segment n of an escaped path, counted from 0 after the leading "/", and returns
-// them (CutMatrix): segment 2 of "/files/web/generic-local;build.number=17/a/b.bin" gives "/files/web/generic-local/a/b.bin" with one
-// property, as segment 3 of "/api/maven/web/maven-local;build.number=17/…" does. A path with fewer segments, or whose segment has no
-// ";", is returned as it is with nil. The path is returned without the parameters also with the error of malformed ones, so a request
-// that ignores them can still be served by its address.
+// CutPathMatrix removes the matrix parameters from segment n of an escaped path with qname.CutPathMatrix, the one cut every reader
+// of an address uses, and reads them (CutMatrix): segment 2 of "/files/web/generic-local;build.number=17/a/b.bin" gives
+// "/files/web/generic-local/a/b.bin" with one property, as segment 3 of "/api/maven/web/maven-local;build.number=17/…" does. A path
+// with fewer segments, or whose segment has no ";", is returned as it is with nil. The path is returned without the parameters also
+// with the error of malformed ones, so a request that ignores them can still be served by its address.
 func CutPathMatrix(escaped string, n int) (string, Set, error) {
-	parts := strings.SplitN(escaped, "/", n+3)
-	if len(parts) < n+2 || !strings.Contains(parts[n+1], ";") {
+	path, params, ok := qname.CutPathMatrix(escaped, n)
+	if !ok {
 		return escaped, nil, nil
 	}
-	_, set, err := CutMatrix(parts[n+1])
-	parts[n+1], _, _ = strings.Cut(parts[n+1], ";") // the key, also when the parameters are malformed
-	return strings.Join(parts, "/"), set, err
+	_, set, err := CutMatrix(";" + params)
+	return path, set, err
 }
 
 // Merge returns the properties of a deploy from its header and its matrix parameters: a key both name takes the values of both.

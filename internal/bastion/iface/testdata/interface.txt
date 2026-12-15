@@ -1,4 +1,4 @@
-interface version 27
+interface version 28
 const APIPrefix = "/api/"
 const APIv1Prefix = "/api/v1/"
 const BearerScheme = "Bearer"
@@ -477,6 +477,7 @@ type HandshakeFormat struct
 type HandshakeFormat: field BoundPrefixes []string `json:"boundPrefixes"`
 type HandshakeFormat: field ErrorShape ErrorShape `json:"errorShape"`
 type HandshakeFormat: field ID string `json:"id"`
+type HandshakeFormat: field MatrixParameters bool `json:"matrixParameters"`
 type HandshakeFormat: field RateLimitedStatus int `json:"rateLimitedStatus"`
 type HandshakeFormat: field ReadWithBody []BodyRoute `json:"readWithBody"`
 type HandshakeFormat: field RegistryRoot bool `json:"registryRoot"`

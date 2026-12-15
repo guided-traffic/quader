@@ -1273,7 +1273,10 @@ Q-BAS-17). Each request passes these steps in order; the first that answers ends
    bookkeeping (answer keys, the check, cache entries) until the main installation's `Quader-Bastion-Repository` confirms it; a
    project segment that does not match `^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` or a key that does not match
    `^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$` (INV-5) answers `404` without a request, and so does `/api/npm/web` with one segment after
-   the format. The Bastion reads no other part of a path. A family, format, project or key segment that is percent-encoded
+   the format. The Bastion reads no other part of a path. Matrix parameters after the key of a format whose entry of the format
+   table says `matrixParameters` (R-BAS-057; Maven, [formats/maven.md](formats/maven.md) Q-MVN-51) are cut as the main installation's
+   dispatcher cuts them (`qname.CutAddressMatrix`): the request is the address without them, its cache key and its forward included,
+   so a read is served as that address and a write is refused as every write (step 5); another format's key with `;` is no key. A family, format, project or key segment that is percent-encoded
    and a `.` or `..` segment are not classified: the path answers `404 not_found` (Q-BAS-121). *Revised on 2026-11-27 (H-2448,
    [Q-BAS-525](#q-bas-525--every-request-past-the-host-and-the-block-list-takes-one-token-of-its-addresss-request-limit)):* the step reads
    the path, its credential and the form of `POST /v2/_token` (R-BAS-051), because they choose the class of the limit, and answers
@@ -4016,7 +4019,9 @@ Priority: **MVP** · Covers: quader-only
   literal bound-host patterns of the format (endpoints.md R-EP-006), `catalog.Facts.BoundPrefixes()`: `/v2/` derived for the registry
   root, then the paths the format declares in `catalog.Facts.BoundPaths`
   ([Q-BAS-562](#q-bas-562--a-format-declares-its-bound-paths-and-a-bastion-serves-none-of-them-yet)). The interface's types are
-  `iface.HandshakeFormats` and `iface.HandshakeFormat` ([wire.go](../../internal/bastion/iface/wire.go)). The
+  `iface.HandshakeFormats` and `iface.HandshakeFormat` ([wire.go](../../internal/bastion/iface/wire.go)). `matrixParameters` is
+  `catalog.Facts.MatrixParameters` (*added on 2026-12-15 by LO-90*, interface version 28): the format reads matrix parameters after the
+  repository key of its address, which the Bastion cuts (R-BAS-018 step 3). The
   Bastion keeps the table until the next handshake; a format the table does not name gets the defaults (no replay headers, `429`,
   the true wait).
   A table that fails the interface's rules (`HandshakeFormats.Validate`) fails the handshake
