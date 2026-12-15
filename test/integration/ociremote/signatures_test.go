@@ -253,12 +253,15 @@ func (s cosignSigner) trust(t *testing.T, e *renv, web *testenv.Replica) {
 	}
 }
 
-// noFetchRemote adds the remote oci-nofetch of the stub, whose background fetch of signatures is off: what it stores, a client read.
+// noFetchRemote adds the remote oci-nofetch of the stub, whose background fetch of signatures is off and which downloads nothing ahead
+// when a client asks about a version (remote.downloadOnProbe off, R-REPO-065): what it stores, a client read. With the download on, a
+// client's read of a manifest stores the version's layers, a signature manifest's layer among them, within a second.
 func (e *renv) noFetchRemote() {
 	off := map[string]any{"pattern": ocistub.LoopbackRealmHost, "sendCredentials": false}
 	cdn := map[string]any{"pattern": ocistub.LoopbackCDNHost, "sendCredentials": false}
 	e.repo("oci-nofetch", e.run.URL, "none", 300, off, cdn)
-	e.st.Exec(`UPDATE repositories SET config = jsonb_set(config, '{signatures}', '{"fetch": false}') WHERE key = 'oci-nofetch'`)
+	e.st.Exec(`UPDATE repositories SET config = jsonb_set(jsonb_set(config, '{signatures}', '{"fetch": false}'), '{remote,downloadOnProbe}', 'false')
+		WHERE key = 'oci-nofetch'`)
 }
 
 // cosignStates is what the cosign signatures of a manifest (signed, the subject) or of one signature manifest (object) read: state, reason
