@@ -785,9 +785,22 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    remote fetches its missing `.prov` through the remote as the caller's read before the copy's transaction, by the owner's answer; an
    upstream `404` copies the chart unsigned, any other failure refuses the version with `helm_provenance_unavailable`, so an unsigned
    chart of an offline remote is not copied until the upstream answers; Q-HELM-41, Q-STOR-808, ADR-628, H-3546 closed, H-3742 a copy
-   job's fetch charged to nobody). In work: LO-112 (the sources LO-110 still refused, by the owner's answers: SSH, `s3::`, `gcs::`,
-   `hg::` through its archive endpoint, plain `http://`, credentials in the address, `.tar.xz` and `.tar.bz2`), LO-3 (a Hugging Face
-   model restored from the trash keeps the branches and tags that named an empty commit; a commit counts each file once).
+   job's fetch charged to nobody), LO-3 (a Hugging Face model restored from the trash keeps the branches and tags that named an empty
+   commit: `delete_repo` trashes the commits that hold no file with the files of their history, Q-HF-126; a commit's body is read as it
+   arrives and each file spooled once, 200 one-byte files stage 200 bytes instead of 17,263, Q-HF-127, ADR-629; H-3618 and H-3619
+   closed, H-3744 and H-3745 found), LO-112 (a Terraform remote fetches and stores the module sources LO-110 still refused, by the
+   owner's answers: SSH with a key and pinned host keys per remote, the forges' SSH addresses over HTTPS, `s3::` signed in house,
+   `gcs::` with a service account's token minted in house, `hg::` through hgweb's archive endpoint, plain `http://` marked on the
+   version, a credential in the address used for that fetch alone, `.tar.xz` and `.tar.bz2` stored as tar.gz; R-TF-017, Q-TF-104 to
+   Q-TF-110, ADR-626, H-3738 a source key reads whatever the upstream names on its hosts, H-3739 an http source without `checksum=`),
+   LO-6 (the file links' list and details are sent compressed: they answer a `FileLink` without `url` and `address`, create and reveal a
+   `RevealedFileLink`; the reveal of an ended link answers 404; Q-API-576, Q-API-577) and LO-126 (a model removed on the screen goes to
+   the trash can whole: the removal that takes a model's last file trashes its commits that hold no file, as `delete_repo` does; the
+   same hook closes a backup's replay of the deletion; Q-HF-128, H-3744 and H-3745 closed). In work: LO-47 (a version copied between
+   two local repositories reads as copied: the arrival stored on the version row, migration 00283), LO-5 (a virtual repository's
+   signature view and the gate's preview never looser than a pull, with a path-pattern grant on a member). Planned from LO-112's
+   report, decided by the development agent: LO-127 (the well-known hosts of module sources offered as one-click further hosts) and
+   LO-128 (a version fetched over plain `http://` carries a visible mark in its details, not only the reserved property).
 9. **A version the upstream deleted carries a pill, from what Quader learns anyway** (the owner, 2026-12-15: "Eine für Quader bekannte
    Version die im Remote gelöscht wurde, soll eine Pille bekommen die zeigt, dass die Version remote nicht mehr verfügbar ist. Die Info
    soll durch Quader aber nicht aktiv beschafft werden. Vielmehr soll Quader diese Info dann bereitstellen, wenn er doch einen anderen
@@ -841,9 +854,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
     replicas, a bundle without Valkey.
 - **What RS-12, FC-6, FC-43 and FC-12 left** (their builders, 2026-12-14):
   - FC-18 adds the shadow check of R-REPO-048 to `create_repo` with its audit event (H-3617, dormant until the class virtual); FC-13
-    Accepted: a model whose `main`
-    named an empty commit comes back from the trash without `main` (H-3618); a commit's regular files count about 2.3 times toward
-    staged bytes while it runs (H-3619). The lookup by SHA-256 scans no table and stays without an index (an index made one plan a merge
+    Closed by LO-3 (2026-12-15): a model
+    whose `main` named an empty commit came back from the trash without `main` (H-3618, Q-HF-126); a commit's regular files counted about
+    2.3 times toward staged bytes while it ran (H-3619, Q-HF-127). The lookup by SHA-256 scans no table and stays without an index (an index made one plan a merge
     join of 7 million rows); Hugging Face journals neither a removal nor a restore, so a replay withholds nothing (RS-38).
   - pnpm printing the `400` body of FC-6 is
     read in its source, not run.
@@ -1043,6 +1056,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **HA and Performance 49520075384, the drain sets:** `e2e (drain-load-pooler)` failed R-STOR-046: the `gc-full` run the drain is to meet
+  in flight found no candidate (`candidates:0`) and ended in the second of the first eviction, so it finished on the evicted worker
+  ("want a worker other than the evicted quader-worker-674c6c9f84-zvmw7"). The test makes its garbage by deleting files through
+  `/files/`, and since the trash can (746f5c57e, 2026-12-13) a deleted file's row holds its blob for 14 days, as in the backup drill's
+  failure: a run with no candidate skips its 30 s `delete_settle` wait. Every drain variant shares the code (A in `nuget-ha`, B, C, D,
+  E). The test now empties the trash can of the files it deletes (`garbageBlobs`, `test/e2e/drain_storage_test.go`); not run before
+  the next nightly.
 - **Chain 36's run (95fd69969, 2026-12-15):** every job passed; Semantic Release published v0.308.0, which the owner's installation
   runs. The lander gate of chain 37 failed once in the setup of the English renders: the seed of the Ollama cleanup screens
   (`seedOllamaCacheTags`, `web/e2e/renders/ollama-cleanup.ts`) waited 30 s for a blob of the second model tag through the remote
